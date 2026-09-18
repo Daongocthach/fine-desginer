@@ -147,27 +147,52 @@ Các trang màn hình tổng quan, trang chi tiết hoặc cửa sổ popup đi�
 
 ---
 
-### 2.8. Bảng `widgets` (Phần tử giao diện đồ họa)
+### 2.8. Bảng `widget_definitions` (Catalog loại Widget)
+Định nghĩa thư viện Widget dùng chung cho Designer. Admin có thể bổ sung loại custom hoặc tắt loại không còn cho phép tạo mới mà không làm mất các instance đang sử dụng.
+
+| Tên cột | Kiểu dữ liệu | Ràng buộc | Mặc định | Ý nghĩa |
+| :--- | :--- | :--- | :--- | :--- |
+| `type` | VARCHAR(100) | PK | | Mã loại ổn định (`TEXT`, `GAUGE`, `MOTOR`,...) |
+| `name` | VARCHAR(150) | NOT NULL | | Tên hiển thị trong Widget Library |
+| `category` | VARCHAR(50) | NOT NULL | | Nhóm `BASIC`, `DISPLAY`, `CONTROL`, `NAVIGATION`, `DATA`, `INDUSTRIAL`, `LAYOUT`, `CUSTOM` |
+| `description` | TEXT | | NULL | Mô tả chức năng |
+| `icon` | VARCHAR(100) | | NULL | Tên icon phía frontend |
+| `default_width` | DOUBLE PRECISION | NOT NULL, > 0 | `100` | Chiều rộng mặc định khi kéo vào Canvas |
+| `default_height` | DOUBLE PRECISION | NOT NULL, > 0 | `100` | Chiều cao mặc định khi kéo vào Canvas |
+| `default_config` | JSONB | NOT NULL | `'{}'::jsonb` | Properties mặc định của loại Widget |
+| `property_schema` | JSONB | NOT NULL | `'{}'::jsonb` | Metadata để Inspector dựng Design, Binding, Actions và States |
+| `is_active` | BOOLEAN | NOT NULL | `true` | Có cho phép tạo instance mới hay không |
+| `sort_order` | INTEGER | NOT NULL, >= 0 | `0` | Thứ tự trong Widget Library |
+| `created_at` | TIMESTAMPTZ | NOT NULL | `CURRENT_TIMESTAMP` | Thời điểm tạo |
+| `updated_at` | TIMESTAMPTZ | NOT NULL | `CURRENT_TIMESTAMP` | Thời điểm cập nhật |
+
+---
+
+### 2.9. Bảng `widgets` (Phần tử giao diện đồ họa)
 Các linh kiện hiển thị trên canvas như đèn LED báo trạng thái, đồng hồ kim Gauge, nhãn chữ Text, bình chứa Tank, nút bấm,...
 
 | Tên cột | Kiểu dữ liệu | Ràng buộc | Mặc định | Ý nghĩa |
 | :--- | :--- | :--- | :--- | :--- |
 | `id` | UUID | PK | `gen_random_uuid()` | Khóa chính của Widget |
 | `screen_id` | UUID | NOT NULL, FK -> `screens(id)` | | Đặt trên màn hình nào (`ON DELETE CASCADE`) |
-| `type` | VARCHAR(100) | NOT NULL | | Loại widget (`LED`, `GAUGE`, `TEXT`, `BUTTON`, `TANK`, `SLIDER`,...) |
+| `type` | VARCHAR(100) | NOT NULL, FK -> `widget_definitions(type)` | | Loại widget; `ON DELETE RESTRICT`, `ON UPDATE CASCADE` |
 | `name` | VARCHAR(200) | NOT NULL | | Tên định danh widget trên màn hình |
+| `parent_widget_id` | UUID | FK -> `widgets(id)` | NULL | Group/Panel cha; xóa cha sẽ đưa con về root bằng `ON DELETE SET NULL` |
 | `x` | DOUBLE PRECISION | NOT NULL | `0` | Tọa độ X trên canvas (pixels) |
 | `y` | DOUBLE PRECISION | NOT NULL | `0` | Tọa độ Y trên canvas (pixels) |
 | `width` | DOUBLE PRECISION | NOT NULL | `100` | Chiều rộng widget (pixels) |
 | `height` | DOUBLE PRECISION | NOT NULL | `100` | Chiều cao widget (pixels) |
+| `rotation` | DOUBLE PRECISION | NOT NULL | `0` | Góc xoay theo độ |
 | `z_index` | INTEGER | NOT NULL | `0` | Thứ tự hiển thị lớp đè (layer z-order) |
+| `visible` | BOOLEAN | NOT NULL | `true` | Có hiển thị trong runtime hay không |
+| `locked` | BOOLEAN | NOT NULL | `false` | Khóa thao tác trên Canvas Designer |
 | `config` | JSONB | NOT NULL | `'{}'::jsonb` | Thuộc tính styling: màu sắc, font chữ, viền, bán kính bo góc, vạch chia gauge,... |
 | `created_at` | TIMESTAMPTZ | NOT NULL | `CURRENT_TIMESTAMP` | Thời điểm tạo widget |
 | `updated_at` | TIMESTAMPTZ | NOT NULL | `CURRENT_TIMESTAMP` | Thời điểm cập nhật widget |
 
 ---
 
-### 2.9. Bảng `widget_bindings` (Liên kết thuộc tính Widget với Tag SCADA)
+### 2.10. Bảng `widget_bindings` (Liên kết thuộc tính Widget với Tag SCADA)
 Ánh xạ dữ liệu thời gian thực từ PLC Tag vào thuộc tính hiển thị của Widget.
 
 | Tên cột | Kiểu dữ liệu | Ràng buộc | Mặc định | Ý nghĩa |
@@ -185,7 +210,7 @@ Các linh kiện hiển thị trên canvas như đèn LED báo trạng thái, đ
 
 ---
 
-### 2.10. Bảng `widget_actions` (Sự kiện tương tác và hành động trên Widget)
+### 2.11. Bảng `widget_actions` (Sự kiện tương tác và hành động trên Widget)
 Quy định hành vi khi người dùng tương tác trên Widget (Click, Nhấn, Thả, Giá trị thay đổi).
 
 | Tên cột | Kiểu dữ liệu | Ràng buộc | Mặc định | Ý nghĩa |
@@ -211,7 +236,9 @@ Quy định hành vi khi người dùng tương tác trên Widget (Click, Nhấn
    - `idx_datasources_gateway_id` trên `datasources(gateway_id)`
    - `idx_tags_datasource_id` ON `tags(datasource_id)`
    - `idx_screens_project_id` ON `screens(project_id)`
+   - `idx_widget_definitions_category_sort` ON `widget_definitions(category, sort_order)`
    - `idx_widgets_screen_id` ON `widgets(screen_id)`
+   - `idx_widgets_parent_widget_id` ON `widgets(parent_widget_id)`
    - `idx_widget_bindings_widget_id` ON `widget_bindings(widget_id)`
    - `idx_widget_bindings_tag_id` ON `widget_bindings(tag_id)`
    - `idx_widget_actions_widget_id` ON `widget_actions(widget_id)`

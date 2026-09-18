@@ -1,0 +1,104 @@
+import {
+  ConflictException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
+import { Prisma, Role } from '@prisma/client';
+import { AuthUser } from '../../common/interfaces/auth-user.interface';
+import { PrismaService } from '../../database/prisma.service';
+import { CreateWidgetDefinitionDto } from './dto/create-widget-definition.dto';
+import { ListWidgetDefinitionsQueryDto } from './dto/list-widget-definitions-query.dto';
+import { UpdateWidgetDefinitionDto } from './dto/update-widget-definition.dto';
+
+@Injectable()
+export class WidgetDefinitionsService {
+  constructor(private readonly prisma: PrismaService) {}
+
+  findAll(user: AuthUser, query: ListWidgetDefinitionsQueryDto) {
+    return this.prisma.widgetDefinition.findMany({
+      where: {
+        category: query.category,
+        isActive:
+          user.role === Role.ADMIN && query.includeInactive ? undefined : true,
+      },
+      orderBy: [{ category: 'asc' }, { sortOrder: 'asc' }, { name: 'asc' }],
+    });
+  }
+
+  async findOne(type: string, user: AuthUser) {
+    const definition = await this.prisma.widgetDefinition.findUnique({
+      where: { type: this.normalizeType(type) },
+    });
+    if (!definition || (!definition.isActive && user.role !== Role.ADMIN)) {
+      throw new NotFoundException('Widget definition not found');
+    }
+    return definition;
+  }
+
+  async create(dto: CreateWidgetDefinitionDto) {
+    try {
+      return await this.prisma.widgetDefinition.create({
+        data: {
+          ...dto,
+          type: this.normalizeType(dto.type),
+          name: dto.name.trim(),
+          description: dto.description?.trim() || null,
+          icon: dto.icon?.trim() || null,
+          defaultConfig: (dto.defaultConfig ?? {}) as Prisma.InputJsonValue,
+          propertySchema: (dto.propertySchema ?? {}) as Prisma.InputJsonValue,
+        },
+      });
+    } catch (error) {
+      if (
+        error instanceof Prisma.PrismaClientKnownRequestError &&
+        error.code === 'P2002'
+      ) {
+        throw new ConflictException('Widget type already exists');
+      }
+      throw error;
+    }
+  }
+
+  update(type: string, dto: UpdateWidgetDefinitionDto) {
+    return this.prisma.widgetDefinition.update({
+      where: { type: this.normalizeType(type) },
+      data: {
+        name: dto.name?.trim(),
+        category: dto.category,
+        description:
+          dto.description === undefined
+            ? undefined
+            : dto.description.trim() || null,
+        icon: dto.icon === undefined ? undefined : dto.icon.trim() || null,
+        defaultWidth: dto.defaultWidth,
+        defaultHeight: dto.defaultHeight,
+        defaultConfig: dto.defaultConfig as Prisma.InputJsonValue,
+        propertySchema: dto.propertySchema as Prisma.InputJsonValue,
+        isActive: dto.isActive,
+        sortOrder: dto.sortOrder,
+      },
+    });
+  }
+
+  async remove(type: string) {
+    try {
+      return await this.prisma.widgetDefinition.delete({
+        where: { type: this.normalizeType(type) },
+      });
+    } catch (error) {
+      if (
+        error instanceof Prisma.PrismaClientKnownRequestError &&
+        error.code === 'P2003'
+      ) {
+        throw new ConflictException(
+          'Widget definition is in use; deactivate it instead',
+        );
+      }
+      throw error;
+    }
+  }
+
+  private normalizeType(type: string) {
+    return type.trim().toUpperCase();
+  }
+}

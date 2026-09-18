@@ -1,0 +1,96 @@
+import { BadRequestException, NotFoundException } from '@nestjs/common';
+import { PrismaService } from '../../database/prisma.service';
+import { WidgetsService } from './widgets.service';
+
+const definition = {
+  type: 'GAUGE',
+  name: 'Gauge',
+  category: 'DISPLAY',
+  description: null,
+  icon: 'gauge',
+  defaultWidth: 240,
+  defaultHeight: 240,
+  defaultConfig: { min: 0, max: 100, unit: '' },
+  propertySchema: {},
+  isActive: true,
+  sortOrder: 40,
+  createdAt: new Date(),
+  updatedAt: new Date(),
+};
+
+describe('WidgetsService', () => {
+  it('creates a widget from catalog defaults and merges custom properties', async () => {
+    const create = jest.fn().mockImplementation(({ data }) => data);
+    const prisma = {
+      widgetDefinition: { findUnique: jest.fn().mockResolvedValue(definition) },
+      widget: { create },
+    } as unknown as PrismaService;
+    const service = new WidgetsService(prisma);
+
+    await service.create({
+      screenId: '10000000-0000-4000-8000-000000000001',
+      name: 'Main pressure',
+      type: 'gauge',
+      config: { max: 250, unit: 'bar' },
+    });
+
+    expect(create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({
+          type: 'GAUGE',
+          width: 240,
+          height: 240,
+          visible: true,
+          locked: false,
+          config: { min: 0, max: 250, unit: 'bar' },
+        }),
+      }),
+    );
+  });
+
+  it('rejects an inactive widget type', async () => {
+    const prisma = {
+      widgetDefinition: {
+        findUnique: jest.fn().mockResolvedValue({
+          ...definition,
+          isActive: false,
+        }),
+      },
+    } as unknown as PrismaService;
+    const service = new WidgetsService(prisma);
+
+    await expect(
+      service.create({
+        screenId: '10000000-0000-4000-8000-000000000001',
+        name: 'Disabled gauge',
+        type: 'GAUGE',
+      }),
+    ).rejects.toThrow(
+      new NotFoundException('Active widget definition not found'),
+    );
+  });
+
+  it('rejects a parent widget from another screen', async () => {
+    const prisma = {
+      widgetDefinition: { findUnique: jest.fn().mockResolvedValue(definition) },
+      widget: {
+        findUnique: jest.fn().mockResolvedValue({
+          screenId: '20000000-0000-4000-8000-000000000002',
+          parentWidgetId: null,
+        }),
+      },
+    } as unknown as PrismaService;
+    const service = new WidgetsService(prisma);
+
+    await expect(
+      service.create({
+        screenId: '10000000-0000-4000-8000-000000000001',
+        name: 'Nested gauge',
+        type: 'GAUGE',
+        parentWidgetId: '30000000-0000-4000-8000-000000000003',
+      }),
+    ).rejects.toThrow(
+      new BadRequestException('Parent widget must belong to the same screen'),
+    );
+  });
+});

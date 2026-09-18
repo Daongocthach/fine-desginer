@@ -156,7 +156,10 @@ export class ProjectsService {
   }
 
   screens(id: string) {
-    return this.prisma.screen.findMany({ where: { projectId: id } });
+    return this.prisma.screen.findMany({
+      where: { projectId: id },
+      orderBy: [{ isStartup: 'desc' }, { createdAt: 'asc' }],
+    });
   }
 
   private projectInclude(user: AuthUser) {

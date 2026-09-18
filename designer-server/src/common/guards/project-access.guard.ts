@@ -119,10 +119,12 @@ export class ProjectAccessGuard implements CanActivate {
     }
     if (resource === 'widget') {
       const widgetId = routeId || this.uuid(String(body?.widgetId ?? ''));
-      const row = await this.prisma.widget.findUnique({
-        where: { id: widgetId },
-        select: { screen: { select: { projectId: true } } },
-      });
+      const row = widgetId
+        ? await this.prisma.widget.findUnique({
+            where: { id: widgetId },
+            select: { screen: { select: { projectId: true } } },
+          })
+        : null;
       if (row) return row.screen.projectId;
       const screenId = body?.screenId
         ? this.uuid(String(body.screenId))

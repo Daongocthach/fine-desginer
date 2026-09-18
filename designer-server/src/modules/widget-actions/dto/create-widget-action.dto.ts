@@ -13,6 +13,13 @@ export class CreateWidgetActionDto {
   @IsString()
   @MaxLength(100)
   action: string;
+  @ApiPropertyOptional({
+    description: 'Target screen ID, tag ID or popup ID depending on action',
+  })
+  @IsOptional()
+  @IsString()
+  @MaxLength(255)
+  target?: string;
   @ApiPropertyOptional({ type: Object })
   @IsOptional()
   @IsObject()

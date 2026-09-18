@@ -1,8 +1,15 @@
-export default function DesignerLayout({ header, children }) {
+import type { ReactNode } from 'react'
+
+interface DesignerLayoutProps {
+  header: ReactNode
+  children: ReactNode
+}
+
+export default function DesignerLayout({ header, children }: DesignerLayoutProps) {
   return (
-    <main className="designer-page">
+    <main className="h-screen w-screen flex flex-col bg-[#050912] text-slate-100 overflow-hidden antialiased select-none">
       {header}
-      <div className="designer-workspace">{children}</div>
+      <div className="flex-1 flex overflow-hidden">{children}</div>
     </main>
   )
 }

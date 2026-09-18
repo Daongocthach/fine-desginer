@@ -9,11 +9,14 @@ import PlaceholderPage from '../pages/PlaceholderPage'
 import PreviewPage from '../pages/PreviewPage'
 import ProjectDetailPage from '../pages/ProjectDetailPage'
 import ProjectsPage from '../pages/ProjectsPage'
+import ScreenManagerPage from '../pages/ScreenManagerPage'
 import ProfilePage from '../pages/ProfilePage'
 import RegisterPage from '../pages/RegisterPage'
 import RolesPage from '../pages/RolesPage'
 import SettingsPage from '../pages/SettingsPage'
 import UsersPage from '../pages/UsersPage'
+import SystemHealthPage from '../pages/SystemHealthPage'
+import AuditLogsPage from '../pages/AuditLogsPage'
 
 export const router = createBrowserRouter([
   { path: '/', element: <Navigate to="/projects" replace /> },
@@ -26,6 +29,7 @@ export const router = createBrowserRouter([
       { path: '/projects', element: <ProjectsPage /> },
       { path: '/projects/new', element: <NewProjectPage /> },
       { path: '/projects/:projectId', element: <ProjectDetailPage /> },
+      { path: '/projects/:projectId/screens', element: <ScreenManagerPage /> },
       {
         element: <AdminRoute />,
         children: [
@@ -34,8 +38,8 @@ export const router = createBrowserRouter([
         ],
       },
       { path: '/api-docs', element: <Navigate to="/settings" replace /> },
-      { path: '/system-health', element: <PlaceholderPage pageKey="system-health" /> },
-      { path: '/audit-logs', element: <PlaceholderPage pageKey="audit-logs" /> },
+      { path: '/system-health', element: <SystemHealthPage /> },
+      { path: '/audit-logs', element: <AuditLogsPage /> },
       { path: '/settings', element: <SettingsPage /> },
       { path: '/profile', element: <ProfilePage /> },
       { path: '/designer/:screenId', element: <DesignerPage /> },

@@ -736,7 +736,13 @@ export default function ProjectsPage() {
 
                         {/* Screens */}
                         <TableCell className="py-3 px-4 whitespace-nowrap">
-                          <span className="text-xs font-semibold text-slate-300">{project._count?.screens ?? 0}</span>
+                          <Link
+                            to={`/projects/${project.id}`}
+                            className="text-xs font-semibold text-slate-300 hover:text-blue-400 transition-colors inline-flex items-center gap-1"
+                            title="Xem chi tiết màn hình"
+                          >
+                            <span>{project._count?.screens ?? 0}</span>
+                          </Link>
                         </TableCell>
 
                         {/* Tags */}
@@ -787,6 +793,16 @@ export default function ProjectsPage() {
                                 >
                                   <Eye size={14} />
                                   <span>Xem chi tiết</span>
+                                </Link>
+                              </DropdownMenuItem>
+
+                              <DropdownMenuItem asChild>
+                                <Link
+                                  to={`/projects/${project.id}`}
+                                  className="flex items-center gap-2.5 w-full cursor-pointer"
+                                >
+                                  <Layers size={14} />
+                                  <span>Quản lý màn hình</span>
                                 </Link>
                               </DropdownMenuItem>
 

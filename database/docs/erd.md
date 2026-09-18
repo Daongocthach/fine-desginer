@@ -86,16 +86,35 @@ erDiagram
         timestamptz updated_at
     }
 
+    WIDGET_DEFINITIONS {
+        varchar type PK
+        varchar name
+        varchar category
+        varchar icon
+        double_precision default_width
+        double_precision default_height
+        jsonb default_config
+        jsonb property_schema
+        boolean is_active
+        integer sort_order
+        timestamptz created_at
+        timestamptz updated_at
+    }
+
     WIDGETS {
         uuid id PK
         uuid screen_id FK
         varchar type
         varchar name
+        uuid parent_widget_id FK
         double_precision x
         double_precision y
         double_precision width
         double_precision height
+        double_precision rotation
         integer z_index
+        boolean visible
+        boolean locked
         jsonb config
         timestamptz created_at
         timestamptz updated_at
@@ -133,6 +152,8 @@ erDiagram
 
     PROJECTS ||--o{ SCREENS : "has (CASCADE)"
     SCREENS ||--o{ WIDGETS : "contains (CASCADE)"
+    WIDGET_DEFINITIONS ||--o{ WIDGETS : "defines (RESTRICT)"
+    WIDGETS ||--o{ WIDGETS : "groups (SET NULL)"
 
     WIDGETS ||--o{ WIDGET_BINDINGS : "has (CASCADE)"
     TAGS ||--o{ WIDGET_BINDINGS : "binds (CASCADE)"
@@ -153,7 +174,11 @@ erDiagram
 4. **PROJECTS ↔ SCREENS ↔ WIDGETS (Cây giao diện HMI)**:
    - Xóa `projects` sẽ **`CASCADE`** xóa toàn bộ `screens` (màn hình hiển thị).
    - Xóa `screens` sẽ **`CASCADE`** xóa toàn bộ `widgets` (phần tử đồ họa) nằm trên màn hình đó.
-5. **WIDGETS ↔ WIDGET_BINDINGS ↔ TAGS & WIDGET_ACTIONS**:
+5. **WIDGET_DEFINITIONS ↔ WIDGETS**:
+   - Catalog định nghĩa category, kích thước, config và property schema mặc định của từng loại Widget.
+   - Loại đang được instance sử dụng không thể xóa (`ON DELETE RESTRICT`); dùng `is_active = false` để ngăn tạo mới.
+   - Widget con tham chiếu Group/Panel qua `parent_widget_id`; xóa cha chỉ đưa con về root (`ON DELETE SET NULL`).
+6. **WIDGETS ↔ WIDGET_BINDINGS ↔ TAGS & WIDGET_ACTIONS**:
    - `widget_bindings` liên kết thuộc tính của Widget (ví dụ: giá trị kim đồng hồ `value`, màu sắc `color`) với Tag dữ liệu PLC.
    - Nếu Widget bị xóa: **`CASCADE`** xóa các binding và action của widget đó.
    - Nếu Tag bị xóa: **`CASCADE`** xóa các binding tham chiếu đến Tag đó để đảm bảo không còn liên kết rác mồ côi (orphaned bindings).

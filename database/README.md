@@ -12,7 +12,8 @@ Thư mục này chứa toàn bộ mã nguồn schema, migration, seed data và t
 database/
 ├── migrations/
 │   ├── 001_initial_schema.sql             # Schema migration khởi tạo
-│   └── 002_add_project_catalog_fields.sql # Mã, thumbnail và trạng thái Project
+│   ├── 002_add_project_catalog_fields.sql # Mã, thumbnail và trạng thái Project
+│   └── 003_add_widget_catalog_and_properties.sql # Catalog và properties Widget
 ├── seeds/
 │   └── 001_demo_data.sql       # Dữ liệu mẫu chuẩn (User, Project, Gateway, Datasource, Tags, Screens, Widgets, Bindings, Actions)
 ├── docs/
@@ -23,7 +24,7 @@ database/
 
 ---
 
-## 2. Các bảng trong hệ thống (10 Tables)
+## 2. Các bảng trong hệ thống (11 Tables)
 
 1. `users`: Người dùng, kỹ sư, quản trị viên hệ thống.
 2. `projects`: Dự án SCADA/HMI đại diện cho dây chuyền, nhà máy.
@@ -32,9 +33,10 @@ database/
 5. `datasources`: Thiết bị/nguồn cấp dữ liệu được quản lý qua Gateway (OPC-UA, Modbus, Siemens S7,...).
 6. `tags`: Danh mục biến truyền thông, địa chỉ ô nhớ và kiểu dữ liệu từ PLC.
 7. `screens`: Màn hình giao diện HMI (`PAGE` hoặc `POPUP`), hỗ trợ ràng buộc duy nhất 1 màn hình `is_startup`.
-8. `widgets`: Các linh kiện đồ họa đặt trên màn hình (LED, Gauge, Text, Tank, Button,...).
-9. `widget_bindings`: Liên kết thuộc tính của Widget với Tag dữ liệu thời gian thực.
-10. `widget_actions`: Định nghĩa sự kiện tương tác (click, change) và hành động (write_tag, navigate_screen, popup).
+8. `widget_definitions`: Catalog loại Widget, category, kích thước và properties mặc định.
+9. `widgets`: Các instance đồ họa đặt trên màn hình (LED, Gauge, Text, Tank, Button,...).
+10. `widget_bindings`: Liên kết thuộc tính của Widget với Tag dữ liệu thời gian thực.
+11. `widget_actions`: Định nghĩa sự kiện tương tác (click, change) và hành động (write_tag, navigate_screen, popup).
 
 ---
 
@@ -52,6 +54,7 @@ createdb fine_designer
 ```bash
 psql -d fine_designer -f database/migrations/001_initial_schema.sql
 psql -d fine_designer -f database/migrations/002_add_project_catalog_fields.sql
+psql -d fine_designer -f database/migrations/003_add_widget_catalog_and_properties.sql
 ```
 
 ### Bước 3: Chạy Seed (Nạp dữ liệu mẫu)

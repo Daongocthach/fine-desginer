@@ -17,6 +17,7 @@ import { TagsModule } from './modules/tags/tags.module';
 import { UsersModule } from './modules/users/users.module';
 import { WidgetActionsModule } from './modules/widget-actions/widget-actions.module';
 import { WidgetBindingsModule } from './modules/widget-bindings/widget-bindings.module';
+import { WidgetDefinitionsModule } from './modules/widget-definitions/widget-definitions.module';
 import { WidgetsModule } from './modules/widgets/widgets.module';
 @Module({
   imports: [
@@ -30,6 +31,7 @@ import { WidgetsModule } from './modules/widgets/widgets.module';
     DatasourcesModule,
     TagsModule,
     ScreensModule,
+    WidgetDefinitionsModule,
     WidgetsModule,
     WidgetBindingsModule,
     WidgetActionsModule,
