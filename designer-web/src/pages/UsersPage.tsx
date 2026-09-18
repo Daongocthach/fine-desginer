@@ -1,5 +1,15 @@
 import { useEffect, useMemo, useState, type FormEvent, type ReactNode } from 'react'
 import { Pencil, Plus, Search, Trash2 } from 'lucide-react'
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from '@/components/ui/alert-dialog'
 import { usersApi } from '../api/users.api'
 import { useAuth } from '../features/auth/use-auth'
 import DashboardLayout from '../layouts/DashboardLayout'
@@ -18,6 +28,10 @@ export default function UsersPage() {
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
+
+  // Delete user alert dialog state
+  const [deletingUser, setDeletingUser] = useState<User | null>(null)
+  const [isDeletingUser, setIsDeletingUser] = useState(false)
 
   useEffect(() => {
     usersApi
@@ -70,14 +84,18 @@ export default function UsersPage() {
     }
   }
 
-  async function remove(user: User) {
-    if (!window.confirm(`Xóa tài khoản ${user.email}?`)) return
+  async function confirmDeleteUser() {
+    if (!deletingUser) return
+    setIsDeletingUser(true)
     setError('')
     try {
-      await usersApi.remove(user.id)
-      setUsers((items) => items.filter((item) => item.id !== user.id))
+      await usersApi.remove(deletingUser.id)
+      setUsers((items) => items.filter((item) => item.id !== deletingUser.id))
+      setDeletingUser(null)
     } catch (requestError) {
       setError(requestError instanceof Error ? requestError.message : 'Không thể xóa người dùng.')
+    } finally {
+      setIsDeletingUser(false)
     }
   }
 
@@ -149,7 +167,7 @@ export default function UsersPage() {
                           <button
                             disabled={user.id === currentUser?.id}
                             aria-label={`Xóa ${user.email}`}
-                            onClick={() => void remove(user)}
+                            onClick={() => setDeletingUser(user)}
                             className={`${iconButton} text-rose-400 disabled:opacity-30`}
                           >
                             <Trash2 size={16} />
@@ -240,6 +258,33 @@ export default function UsersPage() {
           </form>
         </div>
       )}
+
+      {/* Delete User Confirmation Alert Dialog */}
+      <AlertDialog open={Boolean(deletingUser)} onOpenChange={(open) => !open && setDeletingUser(null)}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle className="text-rose-400">Xác nhận xóa người dùng?</AlertDialogTitle>
+            <AlertDialogDescription>
+              Bạn có chắc chắn muốn xóa tài khoản{' '}
+              <strong className="text-white">{deletingUser?.displayName || deletingUser?.email}</strong> (
+              {deletingUser?.email}) khỏi hệ thống không? Thao tác này không thể hoàn tác.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={isDeletingUser}>Hủy bỏ</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={(e) => {
+                e.preventDefault()
+                void confirmDeleteUser()
+              }}
+              disabled={isDeletingUser}
+              className="bg-rose-600 hover:bg-rose-500 text-white"
+            >
+              {isDeletingUser ? 'Đang xóa...' : 'Xóa vĩnh viễn'}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </DashboardLayout>
   )
 }

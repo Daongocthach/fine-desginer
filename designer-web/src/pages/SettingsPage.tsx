@@ -14,6 +14,16 @@ import {
   RefreshCw,
   Mail,
 } from 'lucide-react'
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from '@/components/ui/alert-dialog'
 import DashboardLayout from '../layouts/DashboardLayout'
 import { storage } from '../utils/storage'
 
@@ -132,6 +142,7 @@ export default function SettingsPage() {
   const [errorMessage, setErrorMessage] = useState<string | null>(null)
   const [backupTriggering, setBackupTriggering] = useState(false)
   const [testEmailSending, setTestEmailSending] = useState(false)
+  const [showResetDialog, setShowResetDialog] = useState(false)
 
   const updateSetting = <K extends keyof SystemSettings>(key: K, value: SystemSettings[K]) => {
     setSettings((prev) => ({ ...prev, [key]: value }))
@@ -153,12 +164,11 @@ export default function SettingsPage() {
     }, 400)
   }
 
-  const handleResetDefaults = () => {
-    if (window.confirm('Bạn có chắc chắn muốn khôi phục tất cả cài đặt về giá trị mặc định của nhà sản xuất?')) {
-      setSettings(DEFAULT_SETTINGS)
-      storage.set(SETTINGS_STORAGE_KEY, JSON.stringify(DEFAULT_SETTINGS))
-      setStatusMessage('Đã khôi phục cài đặt về cấu hình mặc định ban đầu.')
-    }
+  const handleConfirmResetDefaults = () => {
+    setSettings(DEFAULT_SETTINGS)
+    storage.set(SETTINGS_STORAGE_KEY, JSON.stringify(DEFAULT_SETTINGS))
+    setStatusMessage('Đã khôi phục cài đặt về cấu hình mặc định ban đầu.')
+    setShowResetDialog(false)
   }
 
   const handleExportJson = () => {
@@ -199,7 +209,7 @@ export default function SettingsPage() {
         <div className="flex flex-wrap items-center gap-2">
           <button
             type="button"
-            onClick={handleResetDefaults}
+            onClick={() => setShowResetDialog(true)}
             className="inline-flex items-center gap-1.5 px-3 py-2 text-xs md:text-sm font-medium text-slate-300 bg-slate-800/80 hover:bg-slate-700/80 border border-slate-700 rounded-lg transition-colors"
           >
             <RotateCcw size={15} />
@@ -905,6 +915,28 @@ export default function SettingsPage() {
           )}
         </section>
       </div>
+
+      {/* Reset Settings Confirmation Alert Dialog */}
+      <AlertDialog open={showResetDialog} onOpenChange={setShowResetDialog}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle className="text-rose-400">Khôi phục cài đặt mặc định?</AlertDialogTitle>
+            <AlertDialogDescription>
+              Bạn có chắc chắn muốn khôi phục tất cả cài đặt về giá trị mặc định của nhà sản xuất? Toàn bộ các tùy chỉnh
+              hiện tại trên hệ thống sẽ bị xóa và đưa về cấu hình ban đầu.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Hủy bỏ</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={handleConfirmResetDefaults}
+              className="bg-rose-600 hover:bg-rose-500 text-white"
+            >
+              Khôi phục mặc định
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </DashboardLayout>
   )
 }

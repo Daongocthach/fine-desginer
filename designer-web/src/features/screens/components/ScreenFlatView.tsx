@@ -13,11 +13,13 @@ import {
   FileText,
   Layers,
   Flame,
+  Plus,
 } from 'lucide-react'
-import type { Screen, TableViewMode, ScreenStatus } from '../screen.types'
+import type { Screen, TableViewMode } from '../screen.types'
 import { formatScreenDate } from '../screen-defaults'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
+import { Checkbox } from '@/components/ui/checkbox'
 import { Table, TableHeader, TableBody, TableHead, TableRow, TableCell } from '@/components/ui/table'
 import {
   DropdownMenu,
@@ -27,6 +29,15 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
+import {
+  Pagination,
+  PaginationContent,
+  PaginationEllipsis,
+  PaginationItem,
+  PaginationLink,
+  PaginationNext,
+  PaginationPrevious,
+} from '@/components/ui/pagination'
 
 interface ScreenFlatViewProps {
   screens: Screen[]
@@ -36,11 +47,16 @@ interface ScreenFlatViewProps {
   onEditScreen: (screen: Screen) => void
   onDeleteScreen: (screen: Screen) => void
   onBulkDelete?: (screenIds: string[]) => void
-  onBulkStatusChange?: (screenIds: string[], status: ScreenStatus) => void
   onDuplicateScreen?: (screen: Screen) => void
+  onCreateNewScreen?: () => void
+  embedded?: boolean
+  viewMode?: TableViewMode
+  searchTerm?: string
+  filterType?: string
+  hideHeaderControls?: boolean
 }
 
-type SortField = 'name' | 'type' | 'status' | 'updatedAt'
+type SortField = 'name' | 'type' | 'updatedAt'
 type SortOrder = 'asc' | 'desc'
 
 export default function ScreenFlatView({
@@ -51,13 +67,22 @@ export default function ScreenFlatView({
   onEditScreen,
   onDeleteScreen,
   onBulkDelete,
-  onBulkStatusChange,
   onDuplicateScreen,
+  onCreateNewScreen,
+  embedded = false,
+  viewMode: controlledViewMode,
+  searchTerm,
+  filterType: controlledFilterType,
+  hideHeaderControls = false,
 }: ScreenFlatViewProps) {
-  const [search, setSearch] = useState('')
-  const [statusFilter, setStatusFilter] = useState<string>('ALL')
-  const [typeFilter, setTypeFilter] = useState<string>('ALL')
-  const [viewMode, setViewMode] = useState<TableViewMode>('table')
+  const [internalSearch, setInternalSearch] = useState('')
+  const [internalFilterType, setInternalFilterType] = useState<string>('ALL')
+  const [internalViewMode, setInternalViewMode] = useState<TableViewMode>('table')
+
+  const search = searchTerm !== undefined ? searchTerm : internalSearch
+  const typeFilter = controlledFilterType !== undefined ? controlledFilterType : internalFilterType
+  const viewMode = controlledViewMode !== undefined ? controlledViewMode : internalViewMode
+
   const [sortField, setSortField] = useState<SortField>('name')
   const [sortOrder, setSortOrder] = useState<SortOrder>('asc')
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set())
@@ -66,10 +91,17 @@ export default function ScreenFlatView({
   const [pageSize, setPageSize] = useState<number>(10)
   const [currentPage, setCurrentPage] = useState<number>(1)
 
+  // Reset page when search or filter changes
+  const [prevFilterKey, setPrevFilterKey] = useState('')
+  const filterKey = `${search}-${typeFilter}`
+  if (prevFilterKey !== filterKey) {
+    setPrevFilterKey(filterKey)
+    setCurrentPage(1)
+  }
+
   // Filter and Sort
   const filteredScreens = useMemo(() => {
     const result = screens.filter((s) => {
-      const matchStatus = statusFilter === 'ALL' || (s.config?.status || 'ACTIVE').toUpperCase() === statusFilter
       const matchType = typeFilter === 'ALL' || s.type === typeFilter
 
       const q = search.trim().toLowerCase()
@@ -77,10 +109,9 @@ export default function ScreenFlatView({
         !q ||
         s.name.toLowerCase().includes(q) ||
         Boolean(s.description && s.description.toLowerCase().includes(q)) ||
-        Boolean(s.config?.folder && s.config.folder.toLowerCase().includes(q)) ||
-        Boolean(s.config?.createdBy && s.config.createdBy.toLowerCase().includes(q))
+        Boolean(s.config?.folder && s.config.folder.toLowerCase().includes(q))
 
-      return matchStatus && matchType && matchQuery
+      return matchType && matchQuery
     })
 
     result.sort((a, b) => {
@@ -90,18 +121,13 @@ export default function ScreenFlatView({
       if (sortField === 'type') {
         return sortOrder === 'asc' ? a.type.localeCompare(b.type) : b.type.localeCompare(a.type)
       }
-      if (sortField === 'status') {
-        const stA = a.config?.status || 'ACTIVE'
-        const stB = b.config?.status || 'ACTIVE'
-        return sortOrder === 'asc' ? stA.localeCompare(stB) : stB.localeCompare(stA)
-      }
       const timeA = new Date(a.updatedAt || a.createdAt).getTime()
       const timeB = new Date(b.updatedAt || b.createdAt).getTime()
       return sortOrder === 'asc' ? timeA - timeB : timeB - timeA
     })
 
     return result
-  }, [screens, statusFilter, typeFilter, search, sortField, sortOrder])
+  }, [screens, typeFilter, search, sortField, sortOrder])
 
   // Pagination slice
   const totalPages = Math.max(1, Math.ceil(filteredScreens.length / pageSize))
@@ -118,8 +144,8 @@ export default function ScreenFlatView({
     }
   }
 
-  const toggleSelectOne = (id: string, e: React.MouseEvent) => {
-    e.stopPropagation()
+  const toggleSelectOne = (id: string, e?: React.MouseEvent) => {
+    e?.stopPropagation()
     const next = new Set(selectedIds)
     if (next.has(id)) {
       next.delete(id)
@@ -139,52 +165,24 @@ export default function ScreenFlatView({
   }
 
   const isAllSelected = paginatedScreens.length > 0 && selectedIds.size === paginatedScreens.length
-
-  const renderStatusBadge = (status?: string) => {
-    const st = (status || 'ACTIVE').toUpperCase()
-    if (st === 'WARNING') {
-      return (
-        <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-amber-500/15 border border-amber-500/30 text-amber-400">
-          <span className="w-2 h-2 rounded-full bg-amber-400" />
-          Warning
-        </span>
-      )
-    }
-    if (st === 'OFFLINE') {
-      return (
-        <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-rose-500/15 border border-rose-500/30 text-rose-400">
-          <span className="w-2 h-2 rounded-full bg-rose-500" />
-          Offline
-        </span>
-      )
-    }
-    return (
-      <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-emerald-500/15 border border-emerald-500/30 text-emerald-400">
-        <span className="w-2 h-2 rounded-full bg-emerald-400" />
-        Active
-      </span>
-    )
-  }
+  const isSomeSelected = selectedIds.size > 0 && !isAllSelected
 
   return (
-    <div className="flex flex-col h-full rounded-2xl border border-slate-800/80 bg-[#09101d] shadow-sm overflow-hidden">
+    <div
+      className={`flex flex-col h-full overflow-hidden ${
+        embedded ? 'bg-transparent' : 'rounded-2xl border border-slate-800/80 bg-[#09101d] shadow-sm'
+      }`}
+    >
       {/* Search and Control Bar */}
-      <div className="p-4 border-b border-slate-800/80 bg-[#0b1324] flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 shrink-0">
-        <div className="flex items-center gap-3">
-          <h2 className="text-base font-semibold text-white tracking-tight">Screens</h2>
+      <div className="p-3.5 border-b border-slate-800/80 bg-[#0b1324]/90 backdrop-blur flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 shrink-0">
+        <div className="flex items-center gap-2.5">
+          <h2 className="text-sm font-semibold text-white tracking-tight">Screens</h2>
+          <span className="text-[11px] px-1.5 py-0.5 rounded bg-slate-800 border border-slate-700/80 text-slate-400 font-mono">
+            {filteredScreens.length}
+          </span>
           {selectedIds.size > 0 && (
             <div className="flex items-center gap-2 pl-3 border-l border-slate-700/80">
               <span className="text-xs text-slate-300 font-medium">{selectedIds.size} đã chọn</span>
-              {onBulkStatusChange && (
-                <Button
-                  size="sm"
-                  variant="outline"
-                  onClick={() => onBulkStatusChange(Array.from(selectedIds), 'ACTIVE')}
-                  className="h-7 text-xs bg-emerald-950/40 text-emerald-300 border-emerald-800/60 hover:bg-emerald-900/60"
-                >
-                  Đặt Active
-                </Button>
-              )}
               {onBulkDelete && (
                 <Button
                   size="sm"
@@ -195,132 +193,152 @@ export default function ScreenFlatView({
                   }}
                   className="h-7 text-xs bg-rose-950/40 text-rose-300 border-rose-800/60 hover:bg-rose-900/60"
                 >
-                  Xóa
+                  Xóa ({selectedIds.size})
                 </Button>
               )}
             </div>
           )}
         </div>
 
-        <div className="flex items-center gap-2.5 flex-wrap">
-          {/* Search Box */}
-          <div className="relative w-48 sm:w-56">
-            <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-500 pointer-events-none" />
-            <Input
-              type="text"
-              value={search}
-              onChange={(e) => {
-                setSearch(e.target.value)
-                setCurrentPage(1)
-              }}
-              placeholder="Search screens..."
-              className="h-8 pl-8 pr-3 text-xs bg-[#080e1a] border-slate-800 hover:border-slate-700 text-slate-200 placeholder:text-slate-500"
-            />
-          </div>
-
-          {/* Filter Dropdown */}
-          <DropdownMenu>
-            <DropdownMenuTrigger asChild>
+        {hideHeaderControls ? (
+          onCreateNewScreen && (
+            <div className="flex items-center gap-2 self-end sm:self-auto">
               <Button
-                variant="outline"
+                type="button"
                 size="sm"
-                className={`h-8 gap-1.5 text-xs bg-[#080e1a] border-slate-800 ${
-                  statusFilter !== 'ALL' || typeFilter !== 'ALL' ? 'text-blue-400 border-blue-500/50' : 'text-slate-300'
-                }`}
+                onClick={onCreateNewScreen}
+                className="h-7 gap-1.5 text-xs bg-blue-600 hover:bg-blue-500 text-white font-medium"
               >
-                <Filter size={13} />
-                <span>Bộ lọc</span>
+                <Plus size={13} />
+                <span>Thêm màn hình</span>
               </Button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="end" className="w-48 bg-[#0c1628] border-slate-700 text-xs p-2 space-y-2">
-              <div>
-                <div className="text-[10px] font-bold uppercase text-slate-400 mb-1">Trạng thái</div>
-                <div className="space-y-0.5">
-                  {['ALL', 'ACTIVE', 'WARNING', 'OFFLINE'].map((st) => (
-                    <button
-                      key={st}
-                      type="button"
-                      onClick={() => setStatusFilter(st)}
-                      className={`w-full text-left px-2 py-1 rounded text-xs transition ${
-                        statusFilter === st
-                          ? 'bg-blue-600/30 text-blue-300 font-semibold'
-                          : 'text-slate-400 hover:text-slate-200'
-                      }`}
-                    >
-                      {st === 'ALL' ? 'Tất cả trạng thái' : st}
-                    </button>
-                  ))}
-                </div>
-              </div>
-              <DropdownMenuSeparator className="bg-slate-700/60" />
-              <div>
-                <div className="text-[10px] font-bold uppercase text-slate-400 mb-1">Loại màn hình</div>
-                <div className="space-y-0.5">
-                  {['ALL', 'PAGE', 'POPUP'].map((tp) => (
-                    <button
-                      key={tp}
-                      type="button"
-                      onClick={() => setTypeFilter(tp)}
-                      className={`w-full text-left px-2 py-1 rounded text-xs transition ${
-                        typeFilter === tp
-                          ? 'bg-blue-600/30 text-blue-300 font-semibold'
-                          : 'text-slate-400 hover:text-slate-200'
-                      }`}
-                    >
-                      {tp === 'ALL' ? 'Tất cả loại' : tp}
-                    </button>
-                  ))}
-                </div>
-              </div>
-            </DropdownMenuContent>
-          </DropdownMenu>
+            </div>
+          )
+        ) : (
+          <div className="flex items-center gap-2.5 flex-wrap">
+            {/* Search Box */}
+            <div className="relative w-48 sm:w-56">
+              <Search
+                size={14}
+                className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-500 pointer-events-none"
+              />
+              <Input
+                type="text"
+                value={search}
+                onChange={(e) => {
+                  setInternalSearch(e.target.value)
+                  setCurrentPage(1)
+                }}
+                placeholder="Search screens..."
+                className="h-8 pl-8 pr-3 text-xs bg-[#080e1a] border-slate-800 hover:border-slate-700 text-slate-200 placeholder:text-slate-500"
+              />
+            </div>
 
-          {/* View Mode Toggle: Table or Grid */}
-          <div className="flex items-center bg-[#080e1a] border border-slate-800 rounded-lg p-0.5">
-            <Button
-              type="button"
-              variant={viewMode === 'table' ? 'default' : 'ghost'}
-              size="icon"
-              onClick={() => setViewMode('table')}
-              className="h-7 w-7 text-xs"
-              title="Table View"
-              aria-label="Table View"
-            >
-              <List size={14} />
-            </Button>
-            <Button
-              type="button"
-              variant={viewMode === 'grid' ? 'default' : 'ghost'}
-              size="icon"
-              onClick={() => setViewMode('grid')}
-              className="h-7 w-7 text-xs"
-              title="Grid View"
-              aria-label="Grid View"
-            >
-              <LayoutGrid size={14} />
-            </Button>
+            {/* Filter Dropdown */}
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  className="h-8 gap-1.5 text-xs bg-[#080e1a] border-slate-800 text-slate-300 hover:text-white"
+                >
+                  <Filter size={13} />
+                  <span>Lọc</span>
+                  {typeFilter !== 'ALL' && <span className="w-1.5 h-1.5 rounded-full bg-blue-500" />}
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end" className="w-48 bg-[#0c1628] border-slate-700 p-2 text-xs">
+                <div>
+                  <div className="text-[10px] font-bold uppercase text-slate-400 mb-1">Loại màn hình</div>
+                  <div className="space-y-0.5">
+                    {['ALL', 'PAGE', 'POPUP'].map((tp) => (
+                      <button
+                        key={tp}
+                        type="button"
+                        onClick={() => setInternalFilterType(tp)}
+                        className={`w-full text-left px-2 py-1 rounded text-xs transition ${
+                          typeFilter === tp
+                            ? 'bg-blue-600/30 text-blue-300 font-semibold'
+                            : 'text-slate-400 hover:text-slate-200'
+                        }`}
+                      >
+                        {tp === 'ALL' ? 'Tất cả loại' : tp}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              </DropdownMenuContent>
+            </DropdownMenu>
+
+            {/* View Mode Toggle: Table or Grid */}
+            <div className="flex items-center bg-[#080e1a] border border-slate-800 rounded-lg p-0.5">
+              <Button
+                type="button"
+                variant={viewMode === 'table' ? 'default' : 'ghost'}
+                size="icon"
+                onClick={() => setInternalViewMode('table')}
+                className="h-7 w-7 text-xs"
+                title="Table View"
+                aria-label="Table View"
+              >
+                <List size={14} />
+              </Button>
+              <Button
+                type="button"
+                variant={viewMode === 'grid' ? 'default' : 'ghost'}
+                size="icon"
+                onClick={() => setInternalViewMode('grid')}
+                className="h-7 w-7 text-xs"
+                title="Grid View"
+                aria-label="Grid View"
+              >
+                <LayoutGrid size={14} />
+              </Button>
+            </div>
+
+            {onCreateNewScreen && (
+              <Button
+                type="button"
+                size="sm"
+                onClick={onCreateNewScreen}
+                className="h-7 gap-1.5 text-xs bg-blue-600 hover:bg-blue-500 text-white font-medium"
+              >
+                <Plus size={13} />
+                <span>Thêm màn hình</span>
+              </Button>
+            )}
           </div>
-        </div>
+        )}
       </div>
 
       {/* Content Area: Table or Grid */}
-      <div className="flex-1 overflow-auto min-h-[300px]">
+      <div className="flex-1 overflow-auto min-h-0">
         {filteredScreens.length === 0 ? (
           <div className="flex flex-col items-center justify-center p-12 text-slate-400 text-center">
             <FileText size={36} className="text-slate-600 mb-3" />
             <p className="text-sm font-medium text-slate-300">Không tìm thấy màn hình phù hợp</p>
             <p className="text-xs text-slate-500 mt-1">Thử đổi từ khóa tìm kiếm hoặc bỏ chọn các bộ lọc.</p>
+            {onCreateNewScreen && (
+              <Button
+                type="button"
+                size="sm"
+                onClick={onCreateNewScreen}
+                className="mt-4 gap-1.5 text-xs bg-blue-600 hover:bg-blue-500 text-white font-medium"
+              >
+                <Plus size={14} />
+                <span>Tạo màn hình mới</span>
+              </Button>
+            )}
           </div>
         ) : viewMode === 'table' ? (
           <Table className="w-full text-left">
             <TableHeader className="sticky top-0 z-10 bg-[#070c16] backdrop-blur border-b border-slate-800">
               <TableRow className="hover:bg-transparent border-slate-800">
                 <TableHead className="w-10 py-3 px-3.5">
-                  <input
-                    type="checkbox"
-                    checked={isAllSelected}
-                    onChange={toggleSelectAll}
-                    className="rounded border-slate-700 bg-slate-800 text-blue-600 focus:ring-blue-500 h-4 w-4 cursor-pointer"
+                  <Checkbox
+                    checked={isAllSelected ? true : isSomeSelected ? 'indeterminate' : false}
+                    onCheckedChange={toggleSelectAll}
+                    aria-label="Chọn tất cả màn hình"
                   />
                 </TableHead>
                 <TableHead className="w-20 py-3 px-3 text-slate-400 font-semibold text-xs">Preview</TableHead>
@@ -344,16 +362,7 @@ export default function ScreenFlatView({
                     <ArrowUpDown size={12} />
                   </button>
                 </TableHead>
-                <TableHead className="py-3 px-3 text-slate-400 font-semibold text-xs">
-                  <button
-                    type="button"
-                    onClick={() => handleSort('status')}
-                    className="inline-flex items-center gap-1 hover:text-white transition cursor-pointer"
-                  >
-                    <span>Status</span>
-                    <ArrowUpDown size={12} />
-                  </button>
-                </TableHead>
+                <TableHead className="py-3 px-3 text-slate-400 font-semibold text-xs">Resolution</TableHead>
                 <TableHead className="py-3 px-3 text-slate-400 font-semibold text-xs">
                   <button
                     type="button"
@@ -373,7 +382,7 @@ export default function ScreenFlatView({
                 const isChecked = selectedIds.has(screen.id)
                 const dateInfo = formatScreenDate(screen.updatedAt || screen.createdAt)
                 const isPopup = screen.type === 'POPUP'
-                const createdBy = screen.config?.createdBy || 'Tran Ninh'
+                const isStartup = screen.isStartup
 
                 return (
                   <TableRow
@@ -385,11 +394,11 @@ export default function ScreenFlatView({
                   >
                     {/* Checkbox */}
                     <TableCell className="py-2.5 px-3.5" onClick={(e) => toggleSelectOne(screen.id, e)}>
-                      <input
-                        type="checkbox"
+                      <Checkbox
                         checked={isChecked}
-                        onChange={() => {}}
-                        className="rounded border-slate-700 bg-slate-800 text-blue-600 focus:ring-blue-500 h-4 w-4 cursor-pointer"
+                        onCheckedChange={() => toggleSelectOne(screen.id)}
+                        onClick={(e) => e.stopPropagation()}
+                        aria-label={`Chọn màn hình ${screen.name}`}
                       />
                     </TableCell>
 
@@ -412,9 +421,16 @@ export default function ScreenFlatView({
                     {/* Name & Subtitle */}
                     <TableCell className="py-2.5 px-3">
                       <div className="min-w-[160px]">
-                        <span className="text-xs font-semibold text-white block hover:text-blue-400 transition-colors">
-                          {screen.name}
-                        </span>
+                        <div className="flex items-center gap-2">
+                          <span className="text-xs font-semibold text-white hover:text-blue-400 transition-colors">
+                            {screen.name}
+                          </span>
+                          {isStartup && (
+                            <span className="px-1.5 py-0.5 rounded text-[10px] font-semibold bg-blue-500/20 text-blue-400 border border-blue-500/40">
+                              Startup
+                            </span>
+                          )}
+                        </div>
                         <span className="text-[11px] text-slate-400 block truncate max-w-[200px]">
                           {screen.description || 'Chưa có mô tả.'}
                         </span>
@@ -438,18 +454,16 @@ export default function ScreenFlatView({
                       </div>
                     </TableCell>
 
-                    {/* Status */}
-                    <TableCell className="py-2.5 px-3 whitespace-nowrap">
-                      {renderStatusBadge(screen.config?.status)}
+                    {/* Resolution */}
+                    <TableCell className="py-2.5 px-3 whitespace-nowrap text-xs text-slate-300 font-mono">
+                      {screen.width} × {screen.height}
                     </TableCell>
 
                     {/* Last Updated */}
                     <TableCell className="py-2.5 px-3 whitespace-nowrap">
                       <div>
                         <div className="text-xs text-slate-300 font-medium">{dateInfo.date}</div>
-                        <div className="text-[11px] text-slate-500">
-                          {dateInfo.time} <span className="text-slate-400">by {createdBy}</span>
-                        </div>
+                        <div className="text-[11px] text-slate-500">{dateInfo.time}</div>
                       </div>
                     </TableCell>
 
@@ -508,6 +522,21 @@ export default function ScreenFlatView({
         ) : (
           /* Grid View Mode */
           <div className="p-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5">
+            {onCreateNewScreen && safePage === 1 && (
+              <button
+                type="button"
+                onClick={onCreateNewScreen}
+                className="group rounded-xl border-2 border-dashed border-slate-800/90 hover:border-blue-500/60 p-4 flex flex-col items-center justify-center text-center transition-all bg-[#0b1324]/40 hover:bg-blue-500/5 min-h-[140px] cursor-pointer"
+              >
+                <div className="w-10 h-10 rounded-xl bg-slate-800/80 group-hover:bg-blue-600/20 border border-slate-700/60 group-hover:border-blue-500/40 flex items-center justify-center text-slate-400 group-hover:text-blue-400 mb-2.5 transition">
+                  <Plus size={20} />
+                </div>
+                <span className="text-xs font-semibold text-slate-300 group-hover:text-blue-400 transition">
+                  Tạo màn hình mới
+                </span>
+                <span className="text-[11px] text-slate-500 mt-0.5">Thêm trang hoặc popup mới</span>
+              </button>
+            )}
             {paginatedScreens.map((screen) => {
               const isSelected = selectedScreenId === screen.id
               const isPopup = screen.type === 'POPUP'
@@ -531,7 +560,16 @@ export default function ScreenFlatView({
                         <Flame size={18} className="text-orange-400" />
                       )}
                     </div>
-                    {renderStatusBadge(screen.config?.status)}
+                    <div className="flex items-center gap-1.5">
+                      {screen.isStartup && (
+                        <span className="px-2 py-0.5 rounded text-[10px] font-semibold bg-blue-500/20 text-blue-400 border border-blue-500/40">
+                          Startup
+                        </span>
+                      )}
+                      <span className="text-[11px] text-slate-400 font-mono">
+                        {screen.width}×{screen.height}
+                      </span>
+                    </div>
                   </div>
 
                   <div className="mt-3">
@@ -553,7 +591,7 @@ export default function ScreenFlatView({
       </div>
 
       {/* Pagination Footer */}
-      <div className="p-3 border-t border-slate-800/80 bg-[#070d18] flex items-center justify-between text-xs text-slate-400 shrink-0">
+      <div className="p-3 border-t border-slate-800/80 bg-[#070d18] flex flex-wrap items-center justify-between gap-3 text-xs text-slate-400 shrink-0">
         <div>
           Showing{' '}
           <span className="text-slate-200 font-semibold">
@@ -563,13 +601,59 @@ export default function ScreenFlatView({
           of <span className="text-slate-200 font-semibold">{filteredScreens.length}</span> screens
         </div>
 
-        <div className="flex items-center gap-2">
-          <div className="w-[110px]">
-            <Select value={String(pageSize)} onValueChange={(val) => setPageSize(Number(val))}>
-              <SelectTrigger className="h-7 text-xs bg-[#080e1a] border-slate-800">
+        <div className="flex items-center gap-3">
+          <Pagination className="mx-0 w-auto">
+            <PaginationContent>
+              <PaginationItem>
+                <PaginationPrevious
+                  disabled={safePage <= 1}
+                  onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
+                />
+              </PaginationItem>
+
+              {Array.from({ length: totalPages }, (_, i) => i + 1)
+                .filter((p) => {
+                  if (totalPages <= 5) return true
+                  if (p === 1 || p === totalPages) return true
+                  return Math.abs(p - safePage) <= 1
+                })
+                .map((num, idx, arr) => {
+                  const prev = arr[idx - 1]
+                  const showEllipsisBefore = prev && num - prev > 1
+
+                  return (
+                    <span key={num} className="flex items-center">
+                      {showEllipsisBefore && <PaginationEllipsis />}
+                      <PaginationItem>
+                        <PaginationLink isActive={num === safePage} onClick={() => setCurrentPage(num)}>
+                          {num}
+                        </PaginationLink>
+                      </PaginationItem>
+                    </span>
+                  )
+                })}
+
+              <PaginationItem>
+                <PaginationNext
+                  disabled={safePage >= totalPages}
+                  onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
+                />
+              </PaginationItem>
+            </PaginationContent>
+          </Pagination>
+
+          <div className="w-[105px]">
+            <Select
+              value={String(pageSize)}
+              onValueChange={(val) => {
+                setPageSize(Number(val))
+                setCurrentPage(1)
+              }}
+            >
+              <SelectTrigger className="h-8 text-xs bg-[#080e1a] border-slate-800">
                 <SelectValue placeholder="10 / page" />
               </SelectTrigger>
-              <SelectContent>
+              <SelectContent align="end" className="bg-[#0c1628] border-slate-700 text-xs">
                 <SelectItem value="5">5 / page</SelectItem>
                 <SelectItem value="10">10 / page</SelectItem>
                 <SelectItem value="20">20 / page</SelectItem>

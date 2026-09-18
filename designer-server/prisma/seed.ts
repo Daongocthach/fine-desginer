@@ -36,6 +36,112 @@ async function main() {
     update: { permission: 'ADMIN' },
     create: { projectId: project.id, userId: admin.id, permission: 'ADMIN' },
   });
+  const screens = [
+    {
+      id: '50000000-0000-4000-8000-000000000001',
+      name: '001 - Tổng quan dây chuyền',
+      description:
+        'Màn hình tổng quan trạng thái và các chỉ số chính của dây chuyền.',
+      type: 'PAGE',
+      width: 1920,
+      height: 1080,
+      isStartup: true,
+      background: '#0B1220',
+      config: {
+        folder: 'Main',
+        status: 'ACTIVE',
+        showInNavigation: true,
+        requireAuth: true,
+        customId: 'SCR-001',
+        resolutionName: '1920 x 1080 (Full HD)',
+        createdBy: 'FINE Administrator',
+        lastUpdatedBy: 'FINE Administrator',
+      },
+    },
+    {
+      id: '50000000-0000-4000-8000-000000000002',
+      name: '002 - Quy trình sản xuất',
+      description: 'Sơ đồ vận hành và giám sát thiết bị theo thời gian thực.',
+      type: 'PAGE',
+      width: 1920,
+      height: 1080,
+      isStartup: false,
+      background: '#0B1220',
+      config: {
+        folder: 'Main',
+        status: 'ACTIVE',
+        showInNavigation: true,
+        requireAuth: true,
+        customId: 'SCR-002',
+        resolutionName: '1920 x 1080 (Full HD)',
+        createdBy: 'FINE Administrator',
+        lastUpdatedBy: 'FINE Administrator',
+      },
+    },
+    {
+      id: '50000000-0000-4000-8000-000000000003',
+      name: '003 - Cảnh báo',
+      description:
+        'Danh sách cảnh báo đang hoạt động và lịch sử xác nhận cảnh báo.',
+      type: 'PAGE',
+      width: 1366,
+      height: 768,
+      isStartup: false,
+      background: '#0B1220',
+      config: {
+        folder: 'System',
+        status: 'WARNING',
+        showInNavigation: true,
+        requireAuth: true,
+        customId: 'SCR-003',
+        resolutionName: '1366 x 768 (HD)',
+        createdBy: 'FINE Administrator',
+        lastUpdatedBy: 'FINE Administrator',
+      },
+    },
+    {
+      id: '50000000-0000-4000-8000-000000000004',
+      name: 'Chi tiết động cơ',
+      description:
+        'Popup hiển thị trạng thái, thông số và lệnh điều khiển động cơ.',
+      type: 'POPUP',
+      width: 960,
+      height: 540,
+      isStartup: false,
+      background: '#0B1220',
+      config: {
+        folder: 'Popups',
+        status: 'ACTIVE',
+        showInNavigation: false,
+        requireAuth: true,
+        customId: 'SCR-004',
+        resolutionName: '960 x 540 (Popup)',
+        createdBy: 'FINE Administrator',
+        lastUpdatedBy: 'FINE Administrator',
+      },
+    },
+  ] as const;
+  await prisma.screen.updateMany({
+    where: { projectId: project.id, isStartup: true },
+    data: { isStartup: false },
+  });
+  for (const screen of screens) {
+    await prisma.screen.upsert({
+      where: { id: screen.id },
+      update: {
+        projectId: project.id,
+        name: screen.name,
+        description: screen.description,
+        type: screen.type,
+        width: screen.width,
+        height: screen.height,
+        isStartup: screen.isStartup,
+        background: screen.background,
+        config: screen.config,
+      },
+      create: { ...screen, projectId: project.id },
+    });
+  }
   const gateway = await prisma.gateway.upsert({
     where: { id: '20000000-0000-4000-8000-000000000001' },
     update: {},
@@ -73,7 +179,9 @@ async function main() {
       config: {},
     },
   });
-  console.log(`Seeded admin ${admin.email} and project ${project.name}`);
+  console.log(
+    `Seeded admin ${admin.email}, project ${project.name}, and ${screens.length} screens`,
+  );
 }
 main()
   .catch((error) => {

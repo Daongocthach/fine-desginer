@@ -237,9 +237,9 @@ export default function DashboardLayout({
       </aside>
 
       {/* Main Content Area */}
-      <div className="flex-1 flex flex-col min-w-0">
+      <div className="flex-1 flex flex-col min-w-0 md:h-screen md:overflow-hidden">
         {/* Top Bar Header */}
-        <header className="h-16 px-6 md:px-8 border-b border-slate-800/60 bg-[#080f1c]/80 backdrop-blur sticky top-0 z-20 flex items-center justify-end gap-3.5">
+        <header className="h-16 px-6 md:px-8 border-b border-slate-800/60 bg-[#080f1c]/80 backdrop-blur sticky top-0 z-20 flex items-center justify-end gap-3.5 shrink-0">
           {/* Top Search */}
           <div className="relative w-64 md:w-80">
             <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" />
@@ -282,7 +282,7 @@ export default function DashboardLayout({
         </header>
 
         {/* Page Content Body */}
-        <main className={cn('flex-1 p-6 md:p-8 overflow-y-auto flex flex-col', contentClassName)}>
+        <main className={cn('flex-1 p-6 md:p-8 overflow-y-auto flex flex-col min-h-0', contentClassName)}>
           {/* If page has title or eyebrow, render header */}
           {title && (
             <div className="mb-6">

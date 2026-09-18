@@ -1,6 +1,6 @@
 export type ScreenType = 'PAGE' | 'POPUP'
 export type ScreenStatus = 'ACTIVE' | 'WARNING' | 'OFFLINE'
-export type ViewMode = 'tree' | 'flat'
+export type ViewMode = 'tree' | 'flat' | 'grid'
 export type TableViewMode = 'table' | 'grid'
 
 export interface ScreenConfig {

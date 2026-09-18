@@ -4,7 +4,6 @@ import {
   Plus,
   Search,
   Folder,
-  Clock,
   List,
   LayoutGrid,
   ArrowUpDown,
@@ -149,24 +148,6 @@ export default function ProjectsPage() {
       if (imagePreviewUrl) URL.revokeObjectURL(imagePreviewUrl)
     }
   }, [imagePreviewUrl])
-
-  // Compute status metrics based on projects list
-  const metrics = useMemo(() => {
-    const total = projects.length
-    let active = 0
-    let warning = 0
-    let offline = 0
-    let archived = 0
-
-    for (const p of projects) {
-      const st = (p.status || '').toUpperCase()
-      if (st === 'ACTIVE') active++
-      else if (st === 'WARNING') warning++
-      else if (st === 'OFFLINE') offline++
-      else if (st === 'ARCHIVED') archived++
-    }
-    return { total, active, warning, offline, archived }
-  }, [projects])
 
   // Filter and sort projects
   const filteredProjects = useMemo(() => {
@@ -405,110 +386,7 @@ export default function ProjectsPage() {
           </div>
         )}
 
-        {/* 1. TOP METRIC STATUS CARDS */}
-        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3.5 shrink-0">
-          {/* Card 1: Total Projects */}
-          <Card
-            onClick={() => setStatusFilter('ALL')}
-            className={`cursor-pointer transition border ${
-              statusFilter === 'ALL'
-                ? 'bg-[#0e1b33] border-blue-600/60 shadow-sm shadow-blue-500/10 ring-1 ring-blue-500/30'
-                : 'bg-[#0b1324] border-slate-800/80 hover:border-slate-700/80'
-            }`}
-          >
-            <CardContent className="p-4 flex items-center gap-3.5">
-              <div className="w-11 h-11 rounded-xl bg-blue-600/20 border border-blue-500/30 text-blue-400 flex items-center justify-center shrink-0">
-                <Folder size={20} className="fill-blue-500/20" />
-              </div>
-              <div className="min-w-0">
-                <div className="text-2xl font-bold text-white tracking-tight leading-none">{metrics.total}</div>
-                <div className="text-xs text-slate-400 font-medium mt-1 truncate">Total Projects</div>
-              </div>
-            </CardContent>
-          </Card>
-
-          {/* Card 2: Active */}
-          <Card
-            onClick={() => setStatusFilter(statusFilter === 'ACTIVE' ? 'ALL' : 'ACTIVE')}
-            className={`cursor-pointer transition border ${
-              statusFilter === 'ACTIVE'
-                ? 'bg-[#092218] border-emerald-600/60 shadow-sm shadow-emerald-500/10 ring-1 ring-emerald-500/30'
-                : 'bg-[#0b1324] border-slate-800/80 hover:border-slate-700/80'
-            }`}
-          >
-            <CardContent className="p-4 flex items-center gap-3.5">
-              <div className="w-11 h-11 rounded-xl bg-emerald-500/15 border border-emerald-500/30 flex items-center justify-center shrink-0">
-                <span className="w-3 h-3 rounded-full bg-emerald-400 shadow-[0_0_8px_rgba(52,211,153,0.8)]" />
-              </div>
-              <div className="min-w-0">
-                <div className="text-2xl font-bold text-white tracking-tight leading-none">{metrics.active}</div>
-                <div className="text-xs text-slate-400 font-medium mt-1 truncate">Active</div>
-              </div>
-            </CardContent>
-          </Card>
-
-          {/* Card 3: Warning */}
-          <Card
-            onClick={() => setStatusFilter(statusFilter === 'WARNING' ? 'ALL' : 'WARNING')}
-            className={`cursor-pointer transition border ${
-              statusFilter === 'WARNING'
-                ? 'bg-[#261b07] border-amber-600/60 shadow-sm shadow-amber-500/10 ring-1 ring-amber-500/30'
-                : 'bg-[#0b1324] border-slate-800/80 hover:border-slate-700/80'
-            }`}
-          >
-            <CardContent className="p-4 flex items-center gap-3.5">
-              <div className="w-11 h-11 rounded-xl bg-amber-500/15 border border-amber-500/30 flex items-center justify-center shrink-0">
-                <span className="w-3 h-3 rounded-full bg-amber-400 shadow-[0_0_8px_rgba(251,191,36,0.8)]" />
-              </div>
-              <div className="min-w-0">
-                <div className="text-2xl font-bold text-white tracking-tight leading-none">{metrics.warning}</div>
-                <div className="text-xs text-slate-400 font-medium mt-1 truncate">Warning</div>
-              </div>
-            </CardContent>
-          </Card>
-
-          {/* Card 4: Offline */}
-          <Card
-            onClick={() => setStatusFilter(statusFilter === 'OFFLINE' ? 'ALL' : 'OFFLINE')}
-            className={`cursor-pointer transition border ${
-              statusFilter === 'OFFLINE'
-                ? 'bg-[#290d13] border-rose-600/60 shadow-sm shadow-rose-500/10 ring-1 ring-rose-500/30'
-                : 'bg-[#0b1324] border-slate-800/80 hover:border-slate-700/80'
-            }`}
-          >
-            <CardContent className="p-4 flex items-center gap-3.5">
-              <div className="w-11 h-11 rounded-xl bg-rose-500/15 border border-rose-500/30 flex items-center justify-center shrink-0">
-                <span className="w-3 h-3 rounded-full bg-rose-500 shadow-[0_0_8px_rgba(244,63,94,0.8)]" />
-              </div>
-              <div className="min-w-0">
-                <div className="text-2xl font-bold text-white tracking-tight leading-none">{metrics.offline}</div>
-                <div className="text-xs text-slate-400 font-medium mt-1 truncate">Offline</div>
-              </div>
-            </CardContent>
-          </Card>
-
-          {/* Card 5: Archived */}
-          <Card
-            onClick={() => setStatusFilter(statusFilter === 'ARCHIVED' ? 'ALL' : 'ARCHIVED')}
-            className={`cursor-pointer transition border ${
-              statusFilter === 'ARCHIVED'
-                ? 'bg-[#151c2c] border-slate-600/60 shadow-sm shadow-slate-500/10 ring-1 ring-slate-500/30'
-                : 'bg-[#0b1324] border-slate-800/80 hover:border-slate-700/80'
-            }`}
-          >
-            <CardContent className="p-4 flex items-center gap-3.5">
-              <div className="w-11 h-11 rounded-xl bg-slate-800/80 border border-slate-700/60 text-slate-300 flex items-center justify-center shrink-0">
-                <Clock size={19} />
-              </div>
-              <div className="min-w-0">
-                <div className="text-2xl font-bold text-white tracking-tight leading-none">{metrics.archived}</div>
-                <div className="text-xs text-slate-400 font-medium mt-1 truncate">Archived</div>
-              </div>
-            </CardContent>
-          </Card>
-        </div>
-
-        {/* 2. FILTER, SEARCH & VIEW CONTROLS */}
+        {/* FILTER, SEARCH & VIEW CONTROLS */}
         <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 shrink-0">
           {/* Search Box */}
           <div className="relative flex-1 max-w-sm">
@@ -637,55 +515,62 @@ export default function ProjectsPage() {
         ) : viewMode === 'table' ? (
           /* TABLE VIEW - FULL MÀN HÌNH (STRETCHES FULL AVAILABLE HEIGHT & WIDTH) */
           <div className="flex-1 min-h-0 flex flex-col rounded-2xl border border-slate-800/80 bg-[#0b1324] overflow-hidden shadow-sm">
-            <div className="flex-1 overflow-auto min-h-[350px]">
-              <Table className="w-full text-left">
-                <TableHeader className="sticky top-0 z-10 bg-[#09101d] backdrop-blur shadow-sm">
-                  <TableRow className="border-b border-slate-800/90 hover:bg-transparent">
-                    <TableHead className="py-3.5 px-4 font-semibold text-slate-400">
-                      <button
-                        type="button"
-                        onClick={() => handleSort('name')}
-                        className="inline-flex items-center gap-1.5 hover:text-slate-200 transition cursor-pointer"
-                      >
-                        <span>Name</span>
-                        <ArrowUpDown size={12} />
-                      </button>
-                    </TableHead>
-                    <TableHead className="py-3.5 px-4 font-semibold text-slate-400">Description</TableHead>
-                    <TableHead className="py-3.5 px-4 font-semibold text-slate-400">Status</TableHead>
-                    <TableHead className="py-3.5 px-4 font-semibold text-slate-400">
-                      <button
-                        type="button"
-                        onClick={() => handleSort('screens')}
-                        className="inline-flex items-center gap-1.5 hover:text-slate-200 transition cursor-pointer"
-                      >
-                        <span>Screens</span>
-                      </button>
-                    </TableHead>
-                    <TableHead className="py-3.5 px-4 font-semibold text-slate-400">
-                      <button
-                        type="button"
-                        onClick={() => handleSort('tags')}
-                        className="inline-flex items-center gap-1.5 hover:text-slate-200 transition cursor-pointer"
-                      >
-                        <span>Tags</span>
-                      </button>
-                    </TableHead>
-                    <TableHead className="py-3.5 px-4 font-semibold text-slate-400">
-                      <button
-                        type="button"
-                        onClick={() => handleSort('updatedAt')}
-                        className="inline-flex items-center gap-1.5 hover:text-slate-200 transition cursor-pointer"
-                      >
-                        <span>Last Updated</span>
-                        <ArrowUpDown size={12} />
-                      </button>
-                    </TableHead>
-                    <TableHead className="py-3.5 px-4 font-semibold text-slate-400">Owner</TableHead>
-                    <TableHead className="py-3.5 px-4 font-semibold text-right text-slate-400">Actions</TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
+            <Table wrapperClassName="flex-1 overflow-auto min-h-[350px]" className="w-full min-w-[1050px] text-left">
+              <TableHeader className="sticky top-0 z-10 bg-[#09101d] backdrop-blur shadow-sm">
+                <TableRow className="border-b border-slate-800/90 hover:bg-transparent">
+                  <TableHead className="py-3.5 px-4 font-semibold text-slate-400 min-w-[240px] whitespace-nowrap">
+                    <button
+                      type="button"
+                      onClick={() => handleSort('name')}
+                      className="inline-flex items-center gap-1.5 hover:text-slate-200 transition cursor-pointer"
+                    >
+                      <span>Name</span>
+                      <ArrowUpDown size={12} />
+                    </button>
+                  </TableHead>
+                  <TableHead className="py-3.5 px-4 font-semibold text-slate-400 min-w-[200px] whitespace-nowrap">
+                    Description
+                  </TableHead>
+                  <TableHead className="py-3.5 px-4 font-semibold text-slate-400 min-w-[120px] whitespace-nowrap">
+                    Status
+                  </TableHead>
+                  <TableHead className="py-3.5 px-4 font-semibold text-slate-400 min-w-[90px] whitespace-nowrap">
+                    <button
+                      type="button"
+                      onClick={() => handleSort('screens')}
+                      className="inline-flex items-center gap-1.5 hover:text-slate-200 transition cursor-pointer"
+                    >
+                      <span>Screens</span>
+                    </button>
+                  </TableHead>
+                  <TableHead className="py-3.5 px-4 font-semibold text-slate-400 min-w-[80px] whitespace-nowrap">
+                    <button
+                      type="button"
+                      onClick={() => handleSort('tags')}
+                      className="inline-flex items-center gap-1.5 hover:text-slate-200 transition cursor-pointer"
+                    >
+                      <span>Tags</span>
+                    </button>
+                  </TableHead>
+                  <TableHead className="py-3.5 px-4 font-semibold text-slate-400 min-w-[140px] whitespace-nowrap">
+                    <button
+                      type="button"
+                      onClick={() => handleSort('updatedAt')}
+                      className="inline-flex items-center gap-1.5 hover:text-slate-200 transition cursor-pointer"
+                    >
+                      <span>Last Updated</span>
+                      <ArrowUpDown size={12} />
+                    </button>
+                  </TableHead>
+                  <TableHead className="py-3.5 px-4 font-semibold text-slate-400 min-w-[150px] whitespace-nowrap">
+                    Owner
+                  </TableHead>
+                  <TableHead className="py-3.5 px-4 font-semibold text-right text-slate-400 min-w-[80px] whitespace-nowrap">
+                    Actions
+                  </TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
                   {paginatedProjects.map((project) => {
                     const dateInfo = formatProjectDate(project.updatedAt || project.createdAt)
                     const ownerName = project.owner?.displayName || project.owner?.email || 'Không xác định'
@@ -852,7 +737,6 @@ export default function ProjectsPage() {
                   })}
                 </TableBody>
               </Table>
-            </div>
 
             {/* 4. PINNED PAGINATION FOOTER */}
             {filteredProjects.length > 0 && (

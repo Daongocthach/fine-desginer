@@ -2,6 +2,8 @@ import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import {
   IsBoolean,
   IsInt,
+  IsIn,
+  IsObject,
   IsOptional,
   IsString,
   IsUUID,
@@ -20,7 +22,7 @@ export class CreateScreenDto {
   @ApiPropertyOptional({ default: 'PAGE' })
   @IsOptional()
   @IsString()
-  @MaxLength(50)
+  @IsIn(['PAGE', 'POPUP'])
   type?: string;
   @ApiPropertyOptional({ default: 1920 })
   @IsOptional()
@@ -45,5 +47,6 @@ export class CreateScreenDto {
   background?: string;
   @ApiPropertyOptional()
   @IsOptional()
-  config?: any;
+  @IsObject()
+  config?: Record<string, unknown>;
 }

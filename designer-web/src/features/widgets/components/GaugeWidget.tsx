@@ -1,3 +1,22 @@
-export default function GaugeWidget({ value = 72 }) {
-  return <div className="widget-placeholder">Gauge: {value}%</div>
+import type { WidgetComponentProps } from '../registry/widget-registry'
+
+export default function GaugeWidget({ widget, value }: WidgetComponentProps) {
+  const config = widget.config
+  const min = typeof config.min === 'number' ? config.min : 0
+  const max = typeof config.max === 'number' ? config.max : 100
+  const raw = typeof value === 'number' ? value : typeof config.value === 'number' ? config.value : min
+  const current = Math.min(max, Math.max(min, raw))
+  const percent = max === min ? 0 : ((current - min) / (max - min)) * 100
+  const unit = typeof config.unit === 'string' ? config.unit : ''
+  return (
+    <div className="flex h-full w-full flex-col items-center justify-center gap-2 text-xs text-slate-200">
+      <div className="relative h-2 w-4/5 overflow-hidden rounded-full bg-slate-700">
+        <div className="h-full rounded-full bg-blue-400 transition-[width]" style={{ width: `${percent}%` }} />
+      </div>
+      <span className="font-mono">
+        {current}
+        {unit}
+      </span>
+    </div>
+  )
 }

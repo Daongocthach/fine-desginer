@@ -7,21 +7,32 @@ import {
   ParseUUIDPipe,
   Patch,
   Post,
+  Put,
   Query,
+  UploadedFile,
+  UseInterceptors,
 } from '@nestjs/common';
+import { FileInterceptor } from '@nestjs/platform-express';
 import { ApiBearerAuth, ApiQuery, ApiTags } from '@nestjs/swagger';
+import { ApiBody, ApiConsumes } from '@nestjs/swagger';
+import { memoryStorage } from 'multer';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { ProjectAccess } from '../../common/decorators/project-access.decorator';
 import { ProjectPermission } from '../../common/enums/project-permission.enum';
 import { AuthUser } from '../../common/interfaces/auth-user.interface';
 import { CreateScreenDto } from './dto/create-screen.dto';
+import { SaveScreenDesignDto } from './dto/save-screen-design.dto';
 import { UpdateScreenDto } from './dto/update-screen.dto';
 import { ScreensService } from './screens.service';
+import { ScreenImagesService } from './screen-images.service';
 @ApiTags('Screens')
 @ApiBearerAuth()
 @Controller('screens')
 export class ScreensController {
-  constructor(private readonly service: ScreensService) {}
+  constructor(
+    private readonly service: ScreensService,
+    private readonly images: ScreenImagesService,
+  ) {}
   @Get()
   @ApiQuery({ name: 'projectId', required: false, type: String })
   findAll(
@@ -45,6 +56,36 @@ export class ScreensController {
     @Body() dto: UpdateScreenDto,
   ) {
     return this.service.update(id, dto);
+  }
+  @Put(':id/design')
+  @ProjectAccess(ProjectPermission.EDIT, 'screen')
+  saveDesign(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: SaveScreenDesignDto,
+  ) {
+    return this.service.saveDesign(id, dto);
+  }
+  @Post(':id/assets/images')
+  @ProjectAccess(ProjectPermission.EDIT, 'screen')
+  @ApiConsumes('multipart/form-data')
+  @ApiBody({
+    schema: {
+      type: 'object',
+      required: ['image'],
+      properties: { image: { type: 'string', format: 'binary' } },
+    },
+  })
+  @UseInterceptors(
+    FileInterceptor('image', {
+      storage: memoryStorage(),
+      limits: { fileSize: 5 * 1024 * 1024, files: 1 },
+    }),
+  )
+  uploadImage(
+    @Param('id', ParseUUIDPipe) id: string,
+    @UploadedFile() image: Express.Multer.File | undefined,
+  ) {
+    return this.images.save(id, image?.buffer);
   }
   @Delete(':id') @ProjectAccess(ProjectPermission.EDIT, 'screen') remove(
     @Param('id', ParseUUIDPipe) id: string,

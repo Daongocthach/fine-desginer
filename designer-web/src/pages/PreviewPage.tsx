@@ -1,45 +1,70 @@
-import { ArrowLeft, Gauge, Maximize2, Settings2 } from 'lucide-react'
-import { Link } from 'react-router-dom'
+import { useEffect, useState } from 'react'
+import { ArrowLeft, Maximize2 } from 'lucide-react'
+import { Link, useParams } from 'react-router-dom'
+import { screensApi } from '@/api/screens.api'
+import { widgetsApi } from '@/api/widgets.api'
+import WidgetRenderer from '@/features/widgets/common/WidgetRenderer'
+import type { DesignerWidget } from '@/features/designer/designer.types'
+import type { Screen } from '@/features/screens/screen.types'
 
 export default function PreviewPage() {
+  const { screenId } = useParams<{ screenId: string }>()
+  const [screen, setScreen] = useState<Screen | null>(null)
+  const [widgets, setWidgets] = useState<DesignerWidget[]>([])
+  const [error, setError] = useState('')
+
+  useEffect(() => {
+    if (!screenId) return
+    Promise.all([screensApi.get(screenId), widgetsApi.listByScreen(screenId)])
+      .then(([nextScreen, nextWidgets]) => {
+        setScreen(nextScreen)
+        setWidgets(nextWidgets)
+      })
+      .catch((requestError) =>
+        setError(requestError instanceof Error ? requestError.message : 'Không thể tải bản xem trước.'),
+      )
+  }, [screenId])
+
+  if (error) return <main className="grid h-screen place-items-center bg-slate-950 text-rose-300">{error}</main>
+  if (!screen)
+    return <main className="grid h-screen place-items-center bg-slate-950 text-slate-400">Đang tải preview…</main>
+
   return (
-    <main className="preview-page">
-      <header className="preview-header">
-        <Link className="icon-button" to="/designer/demo-screen">
-          <ArrowLeft size={19} />
+    <main className="flex h-screen flex-col overflow-hidden bg-[#050912] text-slate-100">
+      <header className="flex h-12 shrink-0 items-center gap-3 border-b border-slate-800 bg-[#080e1a] px-4">
+        <Link to={`/designer/${screen.id}`} aria-label="Quay lại Designer" className="rounded p-1.5 hover:bg-slate-800">
+          <ArrowLeft size={18} />
         </Link>
-        <div>
-          <strong>Main Overview</strong>
-          <span>Chế độ xem trước</span>
+        <div className="min-w-0 flex-1">
+          <strong className="block truncate text-sm">{screen.name}</strong>
+          <span className="text-[11px] text-slate-500">Bản thiết kế đã lưu</span>
         </div>
-        <button className="icon-button">
-          <Settings2 size={18} />
-        </button>
-        <button className="icon-button">
-          <Maximize2 size={18} />
+        <button type="button" aria-label="Toàn màn hình" className="rounded p-1.5 hover:bg-slate-800">
+          <Maximize2 size={17} />
         </button>
       </header>
-      <section className="preview-board">
-        <div className="preview-title">
-          <div>
-            <p>Smart Factory Line</p>
-            <h1>Production Overview</h1>
-          </div>
-          <span className="status-pill">● Hệ thống hoạt động</span>
-        </div>
-        <div className="metric-grid">
-          {['Line Speed · 85 m/min', 'Output · 1,240 pcs', 'Efficiency · 92%'].map((value) => (
-            <article key={value}>
-              <Gauge />
-              <strong>{value}</strong>
-              <p>Dữ liệu minh họa</p>
-            </article>
-          ))}
-        </div>
-        <div className="chart-placeholder">
-          <div>
-            <strong>Biểu đồ sản lượng</strong>
-            <p>Khu vực dữ liệu biểu đồ tượng trưng</p>
+      <section className="flex-1 overflow-auto p-6">
+        <div className="flex min-h-full min-w-full items-center justify-center">
+          <div
+            className="relative shrink-0 overflow-hidden border border-slate-800 shadow-2xl"
+            style={{ width: screen.width, height: screen.height, backgroundColor: screen.background ?? '#0B1220' }}
+          >
+            {widgets.map((widget) => (
+              <div
+                key={widget.id}
+                style={{
+                  position: 'absolute',
+                  left: widget.x,
+                  top: widget.y,
+                  width: widget.width,
+                  height: widget.height,
+                  transform: `rotate(${widget.rotation}deg)`,
+                  zIndex: widget.zIndex,
+                }}
+              >
+                <WidgetRenderer widget={widget} />
+              </div>
+            ))}
           </div>
         </div>
       </section>
