@@ -6,15 +6,25 @@ let refreshSessionPromise: Promise<AuthResponse> | null = null
 
 async function request(path: string, options: RequestInit) {
   const token = authStore.token
+  const headers = new Headers(options.headers)
+  if (options.body instanceof FormData) {
+    headers.delete('Content-Type')
+  } else if (!headers.has('Content-Type')) {
+    headers.set('Content-Type', 'application/json')
+  }
+  if (token) headers.set('Authorization', `Bearer ${token}`)
+
   return fetch(`${API_URL}${path}`, {
     ...options,
     credentials: 'include',
-    headers: {
-      'Content-Type': 'application/json',
-      ...(token ? { Authorization: `Bearer ${token}` } : {}),
-      ...options.headers,
-    },
+    headers,
   })
+}
+
+export function resolveApiAssetUrl(path?: string | null): string | undefined {
+  if (!path) return undefined
+  if (/^(https?:|blob:|data:)/i.test(path)) return path
+  return new URL(path, new URL(API_URL, window.location.origin).origin).toString()
 }
 
 export async function refreshSession(): Promise<AuthResponse> {

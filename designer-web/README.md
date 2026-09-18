@@ -1,6 +1,6 @@
 # FINE Designer Web
 
-Frontend Vite + React + TypeScript cho FINE Designer. Luồng xác thực đã kết nối backend; các màn hình nghiệp vụ còn lại đang dùng dữ liệu mẫu.
+Frontend Vite + React + TypeScript + Tailwind CSS + shadcn/ui cho FINE Designer. Luồng xác thực đã kết nối backend; các màn hình nghiệp vụ còn lại đang dùng dữ liệu mẫu. Khi xây dựng hoặc cập nhật giao diện, ưu tiên sử dụng các component của shadcn/ui và Tailwind CSS utility classes.
 
 Luồng xác thực dùng access token lưu trong memory và refresh token trong cookie `HttpOnly`. Mọi request API đều gửi cookie với `credentials: include`; khi access token hết hạn, frontend tự xoay refresh token một lần rồi gửi lại request.
 

@@ -8,7 +8,7 @@ Frontend cung cấp đăng nhập, quản lý dự án, màn hình thiết kế 
 
 - React 19, React DOM 19, TypeScript 5.9 và Vite 7.
 - React Router DOM 7, TanStack React Query 5 và i18next/react-i18next.
-- Tailwind CSS 4, class-variance-authority, clsx và tailwind-merge.
+- Tailwind CSS 4, shadcn/ui primitives, class-variance-authority, clsx và tailwind-merge.
 - Fetch API qua client dùng chung; Lucide React cho icon.
 - npm với `package-lock.json`.
 
@@ -85,13 +85,16 @@ route → page → layout/component → hook/store → API wrapper → shared ty
 
 ## Components, UI và styling
 
-- Tái sử dụng component trong `src/components/` trước khi tạo primitive mới.
+- **Ưu tiên shadcn/ui và Tailwind CSS**: Khi dựng giao diện mới hoặc refactor/sửa đổi UI hiện có, luôn ưu tiên sử dụng các component của **shadcn/ui** và utility classes của **Tailwind CSS**.
+- **Tái sử dụng UI primitives**: Sử dụng và mở rộng các component trong `src/components/ui/` (được xây dựng theo quy chuẩn shadcn/ui, Radix primitives, CVA, `cn()`). Khi cần UI primitive mới (Dialog, Dropdown, Table, Card, Tabs, Select, v.v.), hãy khởi tạo/bổ sung component theo chuẩn shadcn/ui (đã cấu hình qua `components.json`).
+- **Styling với Tailwind CSS**:
+  - Sử dụng Tailwind CSS classes kết hợp design tokens/CSS variables đã định nghĩa trong `src/styles/globals.css` (như `bg-background`, `text-foreground`, `bg-primary`, `border-border`, `text-muted-foreground`, `ring-ring`, v.v.).
+  - Hạn chế tối đa viết CSS thủ công trong file `.css` hoặc inline style, trừ trường hợp canvas/animation SCADA đặc thù.
 - Component feature-specific ở trong feature; chỉ đưa vào shared khi thực sự được nhiều feature dùng.
 - Dùng semantic HTML. Control tương tác phải có keyboard behavior và accessible name phù hợp.
 - Icon-only button cần nội dung, `aria-label` hoặc label liên kết.
 - Lỗi động nên có semantics phù hợp như `role="alert"` khi cần thông báo ngay.
 - Hiện chưa có i18n và UI có cả tiếng Việt lẫn tiếng Anh. Giữ ngôn ngữ nhất quán với màn hình đang sửa; không tự ý dịch toàn bộ ứng dụng trong thay đổi cục bộ.
-- Source dùng Tailwind CSS 4 cùng CSS trong `src/styles/`; chưa có CSS Modules hoặc CSS-in-JS.
 - Tái sử dụng class/pattern hiện có; tránh inline style cho giá trị tĩnh và không reformat CSS không liên quan.
 - Khi sửa layout, kiểm tra các breakpoint hiện có ở `900px` và `600px` nếu màn hình bị ảnh hưởng.
 

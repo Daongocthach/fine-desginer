@@ -8,5 +8,10 @@ export const projectsApi = {
     httpClient<Project>('/projects', { method: 'POST', body: JSON.stringify(payload) }),
   update: (id: string, payload: ProjectPayload) =>
     httpClient<Project>(`/projects/${id}`, { method: 'PATCH', body: JSON.stringify(payload) }),
+  uploadThumbnail: (id: string, image: File) => {
+    const body = new FormData()
+    body.append('image', image)
+    return httpClient<Project>(`/projects/${id}/thumbnail`, { method: 'POST', body })
+  },
   remove: (id: string) => httpClient<Project>(`/projects/${id}`, { method: 'DELETE' }),
 }

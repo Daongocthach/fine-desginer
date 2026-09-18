@@ -21,6 +21,7 @@ import {
 } from 'lucide-react'
 import FineLogo from '../components/common/FineLogo'
 import { useAuth } from '../features/auth/use-auth'
+import { cn } from '@/lib/utils'
 
 interface DashboardLayoutProps {
   title?: string
@@ -29,6 +30,7 @@ interface DashboardLayoutProps {
   children: ReactNode
   action?: ReactNode
   breadcrumb?: string
+  contentClassName?: string
 }
 
 export default function DashboardLayout({
@@ -38,6 +40,7 @@ export default function DashboardLayout({
   children,
   action,
   breadcrumb,
+  contentClassName,
 }: DashboardLayoutProps) {
   const { user, logout } = useAuth()
   const navigate = useNavigate()
@@ -279,7 +282,7 @@ export default function DashboardLayout({
         </header>
 
         {/* Page Content Body */}
-        <main className="flex-1 p-6 md:p-8 overflow-y-auto">
+        <main className={cn('flex-1 p-6 md:p-8 overflow-y-auto flex flex-col', contentClassName)}>
           {/* If page has title or eyebrow, render header */}
           {title && (
             <div className="mb-6">

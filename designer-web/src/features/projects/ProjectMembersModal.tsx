@@ -1,7 +1,23 @@
 import { useEffect, useState, type FormEvent } from 'react'
-import { Crown, Plus, Trash2, UserRound, Users, X } from 'lucide-react'
+import { Crown, Plus, Trash2, UserRound, Users } from 'lucide-react'
 import { projectMembersApi } from '../../api/project-members.api'
 import type { Project, ProjectMember, ProjectMemberCandidate, ProjectPermission } from './project.types'
+
+import { Button } from '@/components/ui/button'
+import { Badge } from '@/components/ui/badge'
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog'
+import { Select, SelectTrigger, SelectValue, SelectContent, SelectItem } from '@/components/ui/select'
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from '@/components/ui/alert-dialog'
+import { toast } from '@/components/ui/sonner'
 
 interface ProjectMembersModalProps {
   project: Project
@@ -19,6 +35,10 @@ export default function ProjectMembersModal({ project, onClose, onMemberCountCha
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
+
+  // Delete member dialog state
+  const [deletingMember, setDeletingMember] = useState<ProjectMember | null>(null)
+  const [isDeletingMember, setIsDeletingMember] = useState(false)
 
   async function reload() {
     const [nextMembers, nextCandidates] = await Promise.all([
@@ -57,9 +77,12 @@ export default function ProjectMembersModal({ project, onClose, onMemberCountCha
         userId: selectedUserId,
         permission,
       })
+      toast.success('Đã thêm thành viên vào dự án!')
       await reload()
     } catch (requestError) {
-      setError(requestError instanceof Error ? requestError.message : 'Không thể thêm thành viên.')
+      const msg = requestError instanceof Error ? requestError.message : 'Không thể thêm thành viên.'
+      setError(msg)
+      toast.error(msg)
     } finally {
       setSaving(false)
     }
@@ -70,170 +93,202 @@ export default function ProjectMembersModal({ project, onClose, onMemberCountCha
     try {
       const updated = await projectMembersApi.update(project.id, member.id, nextPermission)
       setMembers((items) => items.map((item) => (item.id === updated.id ? updated : item)))
+      toast.success(`Đã cập nhật quyền cho ${member.user.displayName || member.user.email}!`)
     } catch (requestError) {
-      setError(requestError instanceof Error ? requestError.message : 'Không thể cập nhật quyền.')
+      const msg = requestError instanceof Error ? requestError.message : 'Không thể cập nhật quyền.'
+      setError(msg)
+      toast.error(msg)
     }
   }
 
-  async function removeMember(member: ProjectMember) {
-    if (!window.confirm(`Xóa ${member.user.email} khỏi dự án?`)) return
+  async function confirmRemoveMember() {
+    if (!deletingMember) return
+    setIsDeletingMember(true)
     setError('')
     try {
-      await projectMembersApi.remove(project.id, member.id)
+      await projectMembersApi.remove(project.id, deletingMember.id)
+      toast.success(`Đã xóa ${deletingMember.user.displayName || deletingMember.user.email} khỏi dự án!`)
+      setDeletingMember(null)
       await reload()
     } catch (requestError) {
-      setError(requestError instanceof Error ? requestError.message : 'Không thể xóa thành viên.')
+      const msg = requestError instanceof Error ? requestError.message : 'Không thể xóa thành viên.'
+      setError(msg)
+      toast.error(msg)
+    } finally {
+      setIsDeletingMember(false)
     }
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm">
-      <section
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="project-members-title"
-        className="max-h-[90vh] w-full max-w-3xl overflow-y-auto rounded-2xl border border-slate-700/80 bg-[#0d1627] p-6 shadow-2xl"
-      >
-        <header className="flex items-start justify-between border-b border-slate-800 pb-4">
-          <div>
-            <h2 id="project-members-title" className="flex items-center gap-2 text-lg font-bold text-white">
-              <Users size={19} /> Thành viên dự án
-            </h2>
-            <p className="mt-1 text-sm text-slate-400">
-              {project.name} · {project.code}
+    <>
+      <Dialog open onOpenChange={(open) => !open && onClose()}>
+        <DialogContent className="max-w-3xl max-h-[90vh] overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <Users size={20} className="text-blue-400" />
+              <span>Thành viên dự án</span>
+            </DialogTitle>
+            <DialogDescription>
+              {project.name} {project.code && `· ${project.code}`}
+            </DialogDescription>
+          </DialogHeader>
+
+          {error && (
+            <p role="alert" className="rounded-xl border border-rose-800/60 bg-rose-950/40 p-3 text-sm text-rose-300">
+              {error}
             </p>
-          </div>
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label="Đóng"
-            className="rounded-lg p-2 text-slate-400 hover:bg-slate-800 hover:text-white"
-          >
-            <X size={18} />
-          </button>
-        </header>
+          )}
 
-        {error && (
-          <p
-            role="alert"
-            className="mt-4 rounded-xl border border-rose-800/60 bg-rose-950/40 p-3 text-sm text-rose-300"
-          >
-            {error}
-          </p>
-        )}
-
-        <form
-          onSubmit={addMember}
-          className="mt-5 grid gap-3 rounded-xl border border-slate-800 bg-[#09101d] p-4 sm:grid-cols-[1fr_140px_auto]"
-        >
-          <select
-            aria-label="Người dùng"
-            disabled={!candidates.length || saving}
-            value={selectedUserId}
-            onChange={(event) => setSelectedUserId(event.target.value)}
-            className={fieldClass}
+          <form
+            onSubmit={addMember}
+            className="grid gap-3 rounded-xl border border-slate-800 bg-[#09101d] p-4 sm:grid-cols-[1fr_140px_auto] items-center"
           >
             {candidates.length ? (
-              candidates.map((candidate) => (
-                <option key={candidate.id} value={candidate.id}>
-                  {candidate.displayName || candidate.email} · {candidate.email}
-                </option>
-              ))
+              <Select value={selectedUserId} onValueChange={setSelectedUserId} disabled={saving}>
+                <SelectTrigger className="bg-[#070d18] border-slate-700">
+                  <SelectValue placeholder="Chọn người dùng" />
+                </SelectTrigger>
+                <SelectContent>
+                  {candidates.map((candidate) => (
+                    <SelectItem key={candidate.id} value={candidate.id}>
+                      {candidate.displayName || candidate.email} · {candidate.email}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
             ) : (
-              <option value="">Không còn người dùng để thêm</option>
+              <div className="text-xs text-slate-500 py-2 px-3 bg-[#070d18] rounded-xl border border-slate-800">
+                Không còn người dùng để thêm
+              </div>
             )}
-          </select>
-          <select
-            aria-label="Quyền dự án"
-            disabled={saving}
-            value={permission}
-            onChange={(event) => setPermission(event.target.value as ProjectPermission)}
-            className={fieldClass}
-          >
-            {permissions.map((item) => (
-              <option key={item} value={item}>
-                {item}
-              </option>
-            ))}
-          </select>
-          <button
-            disabled={!selectedUserId || saving}
-            className="inline-flex items-center justify-center gap-2 rounded-xl bg-blue-600 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-500 disabled:opacity-40"
-          >
-            <Plus size={16} /> Thêm
-          </button>
-        </form>
 
-        <div className="mt-5 overflow-hidden rounded-xl border border-slate-800">
-          {loading ? (
-            <p className="p-5 text-sm text-slate-400">Đang tải thành viên...</p>
-          ) : (
-            <div className="divide-y divide-slate-800">
-              {members.map((member) => {
-                const isOwner = member.userId === project.ownerId
-                return (
-                  <div
-                    key={member.id}
-                    className="flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between"
-                  >
-                    <div className="flex min-w-0 items-center gap-3">
-                      <span className="rounded-full bg-blue-950/70 p-2 text-blue-400">
-                        <UserRound size={17} />
-                      </span>
-                      <div className="min-w-0">
-                        <div className="flex items-center gap-2">
-                          <strong className="truncate text-sm text-white">
-                            {member.user.displayName || member.user.email}
-                          </strong>
-                          {isOwner && (
-                            <span className="inline-flex items-center gap-1 rounded-full border border-amber-700/50 bg-amber-950/50 px-2 py-0.5 text-[10px] font-semibold text-amber-300">
-                              <Crown size={11} /> OWNER
-                            </span>
-                          )}
+            <Select
+              value={permission}
+              onValueChange={(val) => setPermission(val as ProjectPermission)}
+              disabled={saving}
+            >
+              <SelectTrigger className="bg-[#070d18] border-slate-700">
+                <SelectValue placeholder="Quyền hạn" />
+              </SelectTrigger>
+              <SelectContent>
+                {permissions.map((item) => (
+                  <SelectItem key={item} value={item}>
+                    {item}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+
+            <Button type="submit" disabled={!selectedUserId || saving} className="gap-1.5 shrink-0">
+              <Plus size={16} />
+              <span>Thêm</span>
+            </Button>
+          </form>
+
+          <div className="overflow-hidden rounded-xl border border-slate-800 bg-[#0b1324]">
+            {loading ? (
+              <p className="p-5 text-sm text-slate-400 text-center">Đang tải thành viên...</p>
+            ) : members.length === 0 ? (
+              <p className="p-5 text-sm text-slate-400 text-center">Chưa có thành viên nào.</p>
+            ) : (
+              <div className="divide-y divide-slate-800">
+                {members.map((member) => {
+                  const isOwner = member.userId === project.ownerId
+                  return (
+                    <div
+                      key={member.id}
+                      className="flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between hover:bg-slate-800/30 transition-colors"
+                    >
+                      <div className="flex min-w-0 items-center gap-3">
+                        <span className="rounded-full bg-blue-950/70 p-2 text-blue-400 shrink-0">
+                          <UserRound size={17} />
+                        </span>
+                        <div className="min-w-0">
+                          <div className="flex items-center gap-2">
+                            <strong className="truncate text-sm text-white">
+                              {member.user.displayName || member.user.email}
+                            </strong>
+                            {isOwner && (
+                              <Badge variant="warning" className="text-[10px] py-0 px-2">
+                                <Crown size={11} className="mr-1 inline" /> OWNER
+                              </Badge>
+                            )}
+                          </div>
+                          <p className="truncate text-xs text-slate-500">
+                            {member.user.email} · {member.user.role}
+                          </p>
                         </div>
-                        <p className="truncate text-xs text-slate-500">
-                          {member.user.email} · {member.user.role}
-                        </p>
+                      </div>
+                      <div className="flex items-center gap-2">
+                        <div className="w-28">
+                          <Select
+                            disabled={isOwner}
+                            value={member.permission}
+                            onValueChange={(val) => void changePermission(member, val as ProjectPermission)}
+                          >
+                            <SelectTrigger className="h-8 text-xs bg-[#070d18] border-slate-700 disabled:opacity-60">
+                              <SelectValue />
+                            </SelectTrigger>
+                            <SelectContent>
+                              {permissions.map((item) => (
+                                <SelectItem key={item} value={item}>
+                                  {item}
+                                </SelectItem>
+                              ))}
+                            </SelectContent>
+                          </Select>
+                        </div>
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="icon"
+                          disabled={isOwner}
+                          onClick={() => setDeletingMember(member)}
+                          aria-label={`Xóa ${member.user.email}`}
+                          className="h-8 w-8 text-rose-400 hover:bg-rose-950/40 hover:text-rose-300 disabled:cursor-not-allowed disabled:opacity-30"
+                        >
+                          <Trash2 size={16} />
+                        </Button>
                       </div>
                     </div>
-                    <div className="flex items-center gap-2">
-                      <select
-                        aria-label={`Quyền của ${member.user.email}`}
-                        disabled={isOwner}
-                        value={member.permission}
-                        onChange={(event) => void changePermission(member, event.target.value as ProjectPermission)}
-                        className={`${fieldClass} w-28 disabled:opacity-60`}
-                      >
-                        {permissions.map((item) => (
-                          <option key={item} value={item}>
-                            {item}
-                          </option>
-                        ))}
-                      </select>
-                      <button
-                        type="button"
-                        disabled={isOwner}
-                        onClick={() => void removeMember(member)}
-                        aria-label={`Xóa ${member.user.email}`}
-                        className="rounded-lg p-2 text-rose-400 hover:bg-rose-950/40 hover:text-rose-300 disabled:cursor-not-allowed disabled:opacity-30"
-                      >
-                        <Trash2 size={16} />
-                      </button>
-                    </div>
-                  </div>
-                )
-              })}
-            </div>
-          )}
-        </div>
+                  )
+                })}
+              </div>
+            )}
+          </div>
 
-        <p className="mt-4 text-xs text-slate-500">
-          VIEW: chỉ xem · EDIT: chỉnh sửa nội dung · ADMIN: quản lý dự án và thành viên. Owner luôn giữ quyền ADMIN.
-        </p>
-      </section>
-    </div>
+          <p className="text-xs text-slate-500">
+            VIEW: chỉ xem · EDIT: chỉnh sửa nội dung · ADMIN: quản lý dự án và thành viên. Owner luôn giữ quyền ADMIN.
+          </p>
+        </DialogContent>
+      </Dialog>
+
+      {/* Remove Member Alert Dialog */}
+      <AlertDialog open={Boolean(deletingMember)} onOpenChange={(open) => !open && setDeletingMember(null)}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Xóa thành viên khỏi dự án?</AlertDialogTitle>
+            <AlertDialogDescription>
+              Bạn có chắc chắn muốn xóa thành viên{' '}
+              <strong className="text-white">{deletingMember?.user.displayName || deletingMember?.user.email}</strong> (
+              {deletingMember?.user.email}) khỏi dự án này không?
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={isDeletingMember}>Hủy bỏ</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={(e) => {
+                e.preventDefault()
+                void confirmRemoveMember()
+              }}
+              disabled={isDeletingMember}
+              className="bg-rose-600 hover:bg-rose-500 text-white"
+            >
+              {isDeletingMember ? 'Đang xóa...' : 'Xóa thành viên'}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+    </>
   )
 }
-
-const fieldClass =
-  'w-full rounded-xl border border-slate-700 bg-[#070d18] px-3 py-2 text-sm text-slate-200 outline-none focus:border-blue-500 disabled:opacity-50'

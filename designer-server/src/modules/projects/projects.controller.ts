@@ -7,8 +7,12 @@ import {
   ParseUUIDPipe,
   Patch,
   Post,
+  UploadedFile,
+  UseInterceptors,
 } from '@nestjs/common';
-import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
+import { FileInterceptor } from '@nestjs/platform-express';
+import { ApiBearerAuth, ApiBody, ApiConsumes, ApiTags } from '@nestjs/swagger';
+import { memoryStorage } from 'multer';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { ProjectAccess } from '../../common/decorators/project-access.decorator';
 import { Roles } from '../../common/decorators/roles.decorator';
@@ -45,6 +49,29 @@ export class ProjectsController {
     @CurrentUser() user: AuthUser,
   ) {
     return this.service.update(id, dto, user);
+  }
+  @Post(':id/thumbnail')
+  @ProjectAccess(ProjectPermission.ADMIN, 'project')
+  @ApiConsumes('multipart/form-data')
+  @ApiBody({
+    schema: {
+      type: 'object',
+      required: ['image'],
+      properties: { image: { type: 'string', format: 'binary' } },
+    },
+  })
+  @UseInterceptors(
+    FileInterceptor('image', {
+      storage: memoryStorage(),
+      limits: { fileSize: 5 * 1024 * 1024, files: 1 },
+    }),
+  )
+  updateThumbnail(
+    @Param('id', ParseUUIDPipe) id: string,
+    @UploadedFile() image: Express.Multer.File | undefined,
+    @CurrentUser() user: AuthUser,
+  ) {
+    return this.service.updateThumbnail(id, image, user);
   }
   @Delete(':id') @ProjectAccess(ProjectPermission.ADMIN, 'project') remove(
     @Param('id', ParseUUIDPipe) id: string,

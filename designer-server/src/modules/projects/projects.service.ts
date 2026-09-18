@@ -1,13 +1,21 @@
-import { ConflictException, Injectable } from '@nestjs/common';
+import {
+  BadRequestException,
+  ConflictException,
+  Injectable,
+} from '@nestjs/common';
 import { Prisma, Role } from '@prisma/client';
 import { AuthUser } from '../../common/interfaces/auth-user.interface';
 import { PrismaService } from '../../database/prisma.service';
 import { CreateProjectDto } from './dto/create-project.dto';
 import { UpdateProjectDto } from './dto/update-project.dto';
+import { ProjectImagesService } from './project-images.service';
 
 @Injectable()
 export class ProjectsService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly projectImages: ProjectImagesService,
+  ) {}
 
   async findAll(user: AuthUser) {
     const projects = await this.prisma.project.findMany({
@@ -60,6 +68,15 @@ export class ProjectsService {
 
   async update(id: string, dto: UpdateProjectDto, user: AuthUser) {
     try {
+      const previousThumbnailUrl =
+        dto.thumbnailUrl === undefined
+          ? null
+          : (
+              await this.prisma.project.findUniqueOrThrow({
+                where: { id },
+                select: { thumbnailUrl: true },
+              })
+            ).thumbnailUrl;
       await this.prisma.project.update({
         where: { id },
         data: {
@@ -76,6 +93,12 @@ export class ProjectsService {
           status: dto.status,
         },
       });
+      if (
+        previousThumbnailUrl &&
+        previousThumbnailUrl !== this.normalizeOptional(dto.thumbnailUrl)
+      ) {
+        await this.projectImages.remove(previousThumbnailUrl, id);
+      }
       return this.findOne(id, user);
     } catch (error) {
       this.throwKnownConflict(error);
@@ -83,8 +106,37 @@ export class ProjectsService {
     }
   }
 
-  remove(id: string) {
-    return this.prisma.project.delete({ where: { id } });
+  async updateThumbnail(
+    id: string,
+    image: Express.Multer.File | undefined,
+    user: AuthUser,
+  ) {
+    if (!image) throw new BadRequestException('Image file is required');
+
+    const project = await this.prisma.project.findUniqueOrThrow({
+      where: { id },
+      select: { thumbnailUrl: true },
+    });
+    const thumbnailUrl = await this.projectImages.save(id, image.buffer);
+
+    try {
+      await this.prisma.project.update({
+        where: { id },
+        data: { thumbnailUrl },
+      });
+    } catch (error) {
+      await this.projectImages.remove(thumbnailUrl, id);
+      throw error;
+    }
+
+    await this.projectImages.remove(project.thumbnailUrl, id);
+    return this.findOne(id, user);
+  }
+
+  async remove(id: string) {
+    const deleted = await this.prisma.project.delete({ where: { id } });
+    await this.projectImages.remove(deleted.thumbnailUrl, id);
+    return deleted;
   }
 
   gateways(id: string) {
@@ -121,6 +173,11 @@ export class ProjectsService {
           },
         },
       },
+      screens: {
+        select: { id: true },
+        orderBy: [{ isStartup: 'desc' }, { createdAt: 'asc' }],
+        take: 1,
+      },
       _count: { select: { members: true, gateways: true, screens: true } },
     } satisfies Prisma.ProjectInclude;
   }
@@ -131,7 +188,7 @@ export class ProjectsService {
     }>,
     user: AuthUser,
   ) {
-    const { gateways, members, ...result } = project;
+    const { gateways, members, screens, ...result } = project;
     const tagsCount = gateways.reduce(
       (projectTotal, gateway) =>
         projectTotal +
@@ -144,6 +201,7 @@ export class ProjectsService {
     return {
       ...result,
       tagsCount,
+      defaultScreenId: screens[0]?.id ?? null,
       accessPermission:
         user.role === Role.ADMIN ? 'ADMIN' : (members[0]?.permission ?? 'VIEW'),
     };

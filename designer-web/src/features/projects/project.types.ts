@@ -14,6 +14,7 @@ export interface Project {
   createdAt: string
   updatedAt: string
   tagsCount: number
+  defaultScreenId: string | null
   accessPermission: ProjectPermission
   owner?: { id: string; displayName: string | null; email: string }
   _count: { members: number; gateways: number; screens: number; tags?: number }

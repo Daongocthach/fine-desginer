@@ -7,8 +7,9 @@ import {
   ParseUUIDPipe,
   Patch,
   Post,
+  Query,
 } from '@nestjs/common';
-import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
+import { ApiBearerAuth, ApiQuery, ApiTags } from '@nestjs/swagger';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { ProjectAccess } from '../../common/decorators/project-access.decorator';
 import { ProjectPermission } from '../../common/enums/project-permission.enum';
@@ -21,8 +22,13 @@ import { ScreensService } from './screens.service';
 @Controller('screens')
 export class ScreensController {
   constructor(private readonly service: ScreensService) {}
-  @Get() findAll(@CurrentUser() user: AuthUser) {
-    return this.service.findAll(user);
+  @Get()
+  @ApiQuery({ name: 'projectId', required: false, type: String })
+  findAll(
+    @CurrentUser() user: AuthUser,
+    @Query('projectId') projectId?: string,
+  ) {
+    return this.service.findAll(user, projectId);
   }
   @Post() @ProjectAccess(ProjectPermission.EDIT, 'screen') create(
     @Body() dto: CreateScreenDto,

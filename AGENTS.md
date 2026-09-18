@@ -14,7 +14,7 @@ Khi làm trong một thư mục con, áp dụng cả file này và `AGENTS.md` g
 
 FINE Designer là ứng dụng Web SCADA/HMI gồm:
 
-- `designer-web/`: React + TypeScript + Vite.
+- `designer-web/`: React + TypeScript + Vite + Tailwind CSS + shadcn/ui.
 - `designer-server/`: NestJS + Prisma.
 - `database/`: PostgreSQL migrations, seed và tài liệu thiết kế.
 
@@ -37,6 +37,7 @@ React page/feature
 5. Không đọc ra câu trả lời, commit hoặc ghi log secret từ `.env`. Khi thêm cấu hình, cập nhật `.env.example` bằng giá trị mẫu an toàn.
 6. Không tự ý commit, push, deploy, publish hoặc thay đổi hệ thống production.
 7. Không xóa dữ liệu, reset database, chạy seed hoặc thao tác phá hủy trên môi trường chưa xác định.
+8. Đối với Frontend (`designer-web/`), khi dựng mới hoặc chỉnh sửa giao diện, luôn ưu tiên sử dụng hệ thống component **shadcn/ui** và **Tailwind CSS** (chi tiết tại `designer-web/AGENTS.md`).
 
 ## Thay đổi xuyên package
 

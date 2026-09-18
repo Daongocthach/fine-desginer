@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState, useRef, type FormEvent } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
 import { Link } from 'react-router-dom'
 import {
   Plus,
@@ -8,8 +8,6 @@ import {
   List,
   LayoutGrid,
   ArrowUpDown,
-  ChevronLeft,
-  ChevronRight,
   MoreHorizontal,
   Pencil,
   Trash2,
@@ -19,7 +17,9 @@ import {
   Layers,
   Tag,
   UserCog,
+  ImagePlus,
 } from 'lucide-react'
+import { resolveApiAssetUrl } from '../api/http-client'
 import { projectsApi } from '../api/projects.api'
 import { useAuth } from '../features/auth/use-auth'
 import ProjectThumbnail from '../features/projects/ProjectThumbnail'
@@ -32,6 +32,49 @@ import {
 } from '../features/projects/project-defaults'
 import type { Project, ProjectPayload, ProjectStatusType } from '../features/projects/project.types'
 import DashboardLayout from '../layouts/DashboardLayout'
+
+// shadcn UI Primitives
+import { Button } from '@/components/ui/button'
+import { Input } from '@/components/ui/input'
+import { Textarea } from '@/components/ui/textarea'
+import { Badge } from '@/components/ui/badge'
+import { Card, CardContent } from '@/components/ui/card'
+import { Table, TableHeader, TableBody, TableHead, TableRow, TableCell } from '@/components/ui/table'
+import {
+  DropdownMenu,
+  DropdownMenuTrigger,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+} from '@/components/ui/dropdown-menu'
+import { Select, SelectTrigger, SelectValue, SelectContent, SelectItem } from '@/components/ui/select'
+import {
+  Pagination,
+  PaginationContent,
+  PaginationItem,
+  PaginationLink,
+  PaginationNext,
+  PaginationPrevious,
+} from '@/components/ui/pagination'
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogDescription,
+  DialogFooter,
+} from '@/components/ui/dialog'
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from '@/components/ui/alert-dialog'
+import { toast } from '@/components/ui/sonner'
 
 type ViewMode = 'table' | 'grid'
 type SortField = 'updatedAt' | 'name' | 'screens' | 'tags'
@@ -53,6 +96,9 @@ const defaultForm: FormState = {
   thumbnailUrl: INDUSTRIAL_PRESETS[0].thumb,
 }
 
+const MAX_IMAGE_SIZE = 5 * 1024 * 1024
+const ACCEPTED_IMAGE_TYPES = new Set(['image/jpeg', 'image/png', 'image/webp'])
+
 export default function ProjectsPage() {
   const { user } = useAuth()
   const [projects, setProjects] = useState<Project[]>([])
@@ -67,19 +113,23 @@ export default function ProjectsPage() {
   const [sortOrder, setSortOrder] = useState<SortOrder>('desc')
   const [viewMode, setViewMode] = useState<ViewMode>('table')
 
-  // Pagination
+  // Pagination - Mặc định 20 dòng theo yêu cầu
   const [page, setPage] = useState(1)
-  const [pageSize, setPageSize] = useState(10)
+  const [pageSize, setPageSize] = useState(20)
 
   // Modal create/edit
   const [showModal, setShowModal] = useState(false)
   const [editingProject, setEditingProject] = useState<Project | null>(null)
   const [membersProject, setMembersProject] = useState<Project | null>(null)
   const [form, setForm] = useState<FormState>(defaultForm)
+  const [pendingImage, setPendingImage] = useState<File | null>(null)
+  const [imagePreviewUrl, setImagePreviewUrl] = useState('')
+  const [isDraggingImage, setIsDraggingImage] = useState(false)
+  const imageInputRef = useRef<HTMLInputElement>(null)
 
-  // Active dropdown action menu for a project
-  const [openActionId, setOpenActionId] = useState<string | null>(null)
-  const actionMenuRef = useRef<HTMLDivElement>(null)
+  // Confirm delete state
+  const [deletingProject, setDeletingProject] = useState<Project | null>(null)
+  const [isDeleting, setIsDeleting] = useState(false)
 
   const canCreate = user?.role === 'ADMIN' || user?.role === 'ENGINEER'
 
@@ -94,16 +144,11 @@ export default function ProjectsPage() {
       .finally(() => setLoading(false))
   }, [])
 
-  // Close actions dropdown on outside click
   useEffect(() => {
-    function handleClickOutside(event: MouseEvent) {
-      if (actionMenuRef.current && !actionMenuRef.current.contains(event.target as Node)) {
-        setOpenActionId(null)
-      }
+    return () => {
+      if (imagePreviewUrl) URL.revokeObjectURL(imagePreviewUrl)
     }
-    document.addEventListener('mousedown', handleClickOutside)
-    return () => document.removeEventListener('mousedown', handleClickOutside)
-  }, [])
+  }, [imagePreviewUrl])
 
   // Compute status metrics based on projects list
   const metrics = useMemo(() => {
@@ -189,6 +234,8 @@ export default function ProjectsPage() {
       thumbnailUrl: preset.thumb,
     })
     setError('')
+    setPendingImage(null)
+    setImagePreviewUrl('')
     setShowModal(true)
   }
 
@@ -202,8 +249,40 @@ export default function ProjectsPage() {
       thumbnailUrl: project.thumbnailUrl || INDUSTRIAL_PRESETS[0].thumb,
     })
     setError('')
+    setPendingImage(null)
+    setImagePreviewUrl('')
     setShowModal(true)
-    setOpenActionId(null)
+  }
+
+  function closeProjectModal() {
+    if (saving) return
+    setShowModal(false)
+    setPendingImage(null)
+    setImagePreviewUrl('')
+    setIsDraggingImage(false)
+  }
+
+  function selectImage(file?: File) {
+    setIsDraggingImage(false)
+    if (!file) return
+    if (!ACCEPTED_IMAGE_TYPES.has(file.type)) {
+      setError('Chỉ hỗ trợ ảnh JPEG, PNG hoặc WebP.')
+      return
+    }
+    if (file.size > MAX_IMAGE_SIZE) {
+      setError('Ảnh không được vượt quá 5 MB.')
+      return
+    }
+
+    setError('')
+    setPendingImage(file)
+    setImagePreviewUrl(URL.createObjectURL(file))
+  }
+
+  function selectPreset(thumbnailUrl: string) {
+    setPendingImage(null)
+    setImagePreviewUrl('')
+    setForm((current) => ({ ...current, thumbnailUrl }))
   }
 
   async function handleSave(event: FormEvent) {
@@ -220,30 +299,58 @@ export default function ProjectsPage() {
     }
 
     try {
+      let savedProject: Project
       if (editingProject) {
-        const updated = await projectsApi.update(editingProject.id, payload)
-        setProjects((prev) => prev.map((item) => (item.id === updated.id ? updated : item)))
+        savedProject = await projectsApi.update(editingProject.id, payload)
       } else {
-        const created = await projectsApi.create(payload)
-        setProjects((prev) => [created, ...prev])
+        savedProject = await projectsApi.create(payload)
+        setEditingProject(savedProject)
+      }
+
+      setProjects((prev) => {
+        const exists = prev.some((item) => item.id === savedProject.id)
+        return exists
+          ? prev.map((item) => (item.id === savedProject.id ? savedProject : item))
+          : [savedProject, ...prev]
+      })
+
+      if (pendingImage) {
+        savedProject = await projectsApi.uploadThumbnail(savedProject.id, pendingImage)
+        setProjects((prev) => prev.map((item) => (item.id === savedProject.id ? savedProject : item)))
+      }
+
+      if (editingProject) {
+        toast.success(`Đã cập nhật dự án "${savedProject.name}" thành công!`)
+      } else {
+        toast.success(`Đã tạo dự án "${savedProject.name}" thành công!`)
       }
 
       setShowModal(false)
+      setPendingImage(null)
+      setImagePreviewUrl('')
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Không thể lưu dự án.')
+      const msg = err instanceof Error ? err.message : 'Không thể lưu dự án.'
+      setError(msg)
+      toast.error(msg)
     } finally {
       setSaving(false)
     }
   }
 
-  async function handleDelete(project: Project) {
-    if (!window.confirm(`Xác nhận xóa dự án "${project.name}" (${project.code || project.id})?`)) return
-    setOpenActionId(null)
+  async function confirmDelete() {
+    if (!deletingProject) return
+    setIsDeleting(true)
     try {
-      await projectsApi.remove(project.id)
-      setProjects((prev) => prev.filter((item) => item.id !== project.id))
+      await projectsApi.remove(deletingProject.id)
+      setProjects((prev) => prev.filter((item) => item.id !== deletingProject.id))
+      toast.success(`Đã xóa dự án "${deletingProject.name}" thành công!`)
+      setDeletingProject(null)
     } catch (requestError) {
-      setError(requestError instanceof Error ? requestError.message : 'Không thể xóa dự án.')
+      const msg = requestError instanceof Error ? requestError.message : 'Không thể xóa dự án.'
+      setError(msg)
+      toast.error(msg)
+    } finally {
+      setIsDeleting(false)
     }
   }
 
@@ -264,14 +371,10 @@ export default function ProjectsPage() {
   }
 
   const newProjectButton = canCreate ? (
-    <button
-      type="button"
-      onClick={openCreateModal}
-      className="inline-flex items-center justify-center gap-2 rounded-xl bg-[#1b5bd8] hover:bg-blue-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition-all active:scale-95"
-    >
+    <Button type="button" onClick={openCreateModal} className="gap-2 font-semibold shadow-sm">
       <Plus size={18} className="stroke-[2.5]" />
       <span>New Project</span>
-    </button>
+    </Button>
   ) : null
 
   return (
@@ -280,128 +383,140 @@ export default function ProjectsPage() {
       subtitle="Manage your industrial HMI projects. Create, edit and organize all projects in one place."
       breadcrumb="Overview > Projects"
       action={newProjectButton}
+      contentClassName="h-full flex flex-col"
     >
-      <div className="space-y-6">
+      <div className="flex-1 flex flex-col space-y-5 min-h-0">
         {/* Error notification banner */}
         {error && (
           <div
             role="alert"
-            className="flex items-center justify-between rounded-xl border border-rose-800/60 bg-rose-950/40 p-3.5 text-sm text-rose-300"
+            className="flex items-center justify-between rounded-xl border border-rose-800/60 bg-rose-950/40 p-3.5 text-sm text-rose-300 shrink-0"
           >
             <span>{error}</span>
-            <button type="button" onClick={() => setError('')} className="p-1 hover:text-white rounded text-rose-400">
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon"
+              onClick={() => setError('')}
+              className="h-6 w-6 text-rose-400 hover:text-white"
+            >
               <X size={16} />
-            </button>
+            </Button>
           </div>
         )}
 
         {/* 1. TOP METRIC STATUS CARDS */}
-        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3.5">
+        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3.5 shrink-0">
           {/* Card 1: Total Projects */}
-          <button
-            type="button"
+          <Card
             onClick={() => setStatusFilter('ALL')}
-            className={`p-4 rounded-2xl border text-left transition flex items-center gap-3.5 ${
+            className={`cursor-pointer transition border ${
               statusFilter === 'ALL'
                 ? 'bg-[#0e1b33] border-blue-600/60 shadow-sm shadow-blue-500/10 ring-1 ring-blue-500/30'
                 : 'bg-[#0b1324] border-slate-800/80 hover:border-slate-700/80'
             }`}
           >
-            <div className="w-11 h-11 rounded-xl bg-blue-600/20 border border-blue-500/30 text-blue-400 flex items-center justify-center shrink-0">
-              <Folder size={20} className="fill-blue-500/20" />
-            </div>
-            <div className="min-w-0">
-              <div className="text-2xl font-bold text-white tracking-tight leading-none">{metrics.total}</div>
-              <div className="text-xs text-slate-400 font-medium mt-1 truncate">Total Projects</div>
-            </div>
-          </button>
+            <CardContent className="p-4 flex items-center gap-3.5">
+              <div className="w-11 h-11 rounded-xl bg-blue-600/20 border border-blue-500/30 text-blue-400 flex items-center justify-center shrink-0">
+                <Folder size={20} className="fill-blue-500/20" />
+              </div>
+              <div className="min-w-0">
+                <div className="text-2xl font-bold text-white tracking-tight leading-none">{metrics.total}</div>
+                <div className="text-xs text-slate-400 font-medium mt-1 truncate">Total Projects</div>
+              </div>
+            </CardContent>
+          </Card>
 
           {/* Card 2: Active */}
-          <button
-            type="button"
+          <Card
             onClick={() => setStatusFilter(statusFilter === 'ACTIVE' ? 'ALL' : 'ACTIVE')}
-            className={`p-4 rounded-2xl border text-left transition flex items-center gap-3.5 ${
+            className={`cursor-pointer transition border ${
               statusFilter === 'ACTIVE'
                 ? 'bg-[#092218] border-emerald-600/60 shadow-sm shadow-emerald-500/10 ring-1 ring-emerald-500/30'
                 : 'bg-[#0b1324] border-slate-800/80 hover:border-slate-700/80'
             }`}
           >
-            <div className="w-11 h-11 rounded-xl bg-emerald-500/15 border border-emerald-500/30 flex items-center justify-center shrink-0">
-              <span className="w-3 h-3 rounded-full bg-emerald-400 shadow-[0_0_8px_rgba(52,211,153,0.8)]" />
-            </div>
-            <div className="min-w-0">
-              <div className="text-2xl font-bold text-white tracking-tight leading-none">{metrics.active}</div>
-              <div className="text-xs text-slate-400 font-medium mt-1 truncate">Active</div>
-            </div>
-          </button>
+            <CardContent className="p-4 flex items-center gap-3.5">
+              <div className="w-11 h-11 rounded-xl bg-emerald-500/15 border border-emerald-500/30 flex items-center justify-center shrink-0">
+                <span className="w-3 h-3 rounded-full bg-emerald-400 shadow-[0_0_8px_rgba(52,211,153,0.8)]" />
+              </div>
+              <div className="min-w-0">
+                <div className="text-2xl font-bold text-white tracking-tight leading-none">{metrics.active}</div>
+                <div className="text-xs text-slate-400 font-medium mt-1 truncate">Active</div>
+              </div>
+            </CardContent>
+          </Card>
 
           {/* Card 3: Warning */}
-          <button
-            type="button"
+          <Card
             onClick={() => setStatusFilter(statusFilter === 'WARNING' ? 'ALL' : 'WARNING')}
-            className={`p-4 rounded-2xl border text-left transition flex items-center gap-3.5 ${
+            className={`cursor-pointer transition border ${
               statusFilter === 'WARNING'
                 ? 'bg-[#261b07] border-amber-600/60 shadow-sm shadow-amber-500/10 ring-1 ring-amber-500/30'
                 : 'bg-[#0b1324] border-slate-800/80 hover:border-slate-700/80'
             }`}
           >
-            <div className="w-11 h-11 rounded-xl bg-amber-500/15 border border-amber-500/30 flex items-center justify-center shrink-0">
-              <span className="w-3 h-3 rounded-full bg-amber-400 shadow-[0_0_8px_rgba(251,191,36,0.8)]" />
-            </div>
-            <div className="min-w-0">
-              <div className="text-2xl font-bold text-white tracking-tight leading-none">{metrics.warning}</div>
-              <div className="text-xs text-slate-400 font-medium mt-1 truncate">Warning</div>
-            </div>
-          </button>
+            <CardContent className="p-4 flex items-center gap-3.5">
+              <div className="w-11 h-11 rounded-xl bg-amber-500/15 border border-amber-500/30 flex items-center justify-center shrink-0">
+                <span className="w-3 h-3 rounded-full bg-amber-400 shadow-[0_0_8px_rgba(251,191,36,0.8)]" />
+              </div>
+              <div className="min-w-0">
+                <div className="text-2xl font-bold text-white tracking-tight leading-none">{metrics.warning}</div>
+                <div className="text-xs text-slate-400 font-medium mt-1 truncate">Warning</div>
+              </div>
+            </CardContent>
+          </Card>
 
           {/* Card 4: Offline */}
-          <button
-            type="button"
+          <Card
             onClick={() => setStatusFilter(statusFilter === 'OFFLINE' ? 'ALL' : 'OFFLINE')}
-            className={`p-4 rounded-2xl border text-left transition flex items-center gap-3.5 ${
+            className={`cursor-pointer transition border ${
               statusFilter === 'OFFLINE'
                 ? 'bg-[#290d13] border-rose-600/60 shadow-sm shadow-rose-500/10 ring-1 ring-rose-500/30'
                 : 'bg-[#0b1324] border-slate-800/80 hover:border-slate-700/80'
             }`}
           >
-            <div className="w-11 h-11 rounded-xl bg-rose-500/15 border border-rose-500/30 flex items-center justify-center shrink-0">
-              <span className="w-3 h-3 rounded-full bg-rose-500 shadow-[0_0_8px_rgba(244,63,94,0.8)]" />
-            </div>
-            <div className="min-w-0">
-              <div className="text-2xl font-bold text-white tracking-tight leading-none">{metrics.offline}</div>
-              <div className="text-xs text-slate-400 font-medium mt-1 truncate">Offline</div>
-            </div>
-          </button>
+            <CardContent className="p-4 flex items-center gap-3.5">
+              <div className="w-11 h-11 rounded-xl bg-rose-500/15 border border-rose-500/30 flex items-center justify-center shrink-0">
+                <span className="w-3 h-3 rounded-full bg-rose-500 shadow-[0_0_8px_rgba(244,63,94,0.8)]" />
+              </div>
+              <div className="min-w-0">
+                <div className="text-2xl font-bold text-white tracking-tight leading-none">{metrics.offline}</div>
+                <div className="text-xs text-slate-400 font-medium mt-1 truncate">Offline</div>
+              </div>
+            </CardContent>
+          </Card>
 
           {/* Card 5: Archived */}
-          <button
-            type="button"
+          <Card
             onClick={() => setStatusFilter(statusFilter === 'ARCHIVED' ? 'ALL' : 'ARCHIVED')}
-            className={`p-4 rounded-2xl border text-left transition flex items-center gap-3.5 ${
+            className={`cursor-pointer transition border ${
               statusFilter === 'ARCHIVED'
                 ? 'bg-[#151c2c] border-slate-600/60 shadow-sm shadow-slate-500/10 ring-1 ring-slate-500/30'
                 : 'bg-[#0b1324] border-slate-800/80 hover:border-slate-700/80'
             }`}
           >
-            <div className="w-11 h-11 rounded-xl bg-slate-800/80 border border-slate-700/60 text-slate-300 flex items-center justify-center shrink-0">
-              <Clock size={19} />
-            </div>
-            <div className="min-w-0">
-              <div className="text-2xl font-bold text-white tracking-tight leading-none">{metrics.archived}</div>
-              <div className="text-xs text-slate-400 font-medium mt-1 truncate">Archived</div>
-            </div>
-          </button>
+            <CardContent className="p-4 flex items-center gap-3.5">
+              <div className="w-11 h-11 rounded-xl bg-slate-800/80 border border-slate-700/60 text-slate-300 flex items-center justify-center shrink-0">
+                <Clock size={19} />
+              </div>
+              <div className="min-w-0">
+                <div className="text-2xl font-bold text-white tracking-tight leading-none">{metrics.archived}</div>
+                <div className="text-xs text-slate-400 font-medium mt-1 truncate">Archived</div>
+              </div>
+            </CardContent>
+          </Card>
         </div>
 
         {/* 2. FILTER, SEARCH & VIEW CONTROLS */}
-        <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
+        <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 shrink-0">
           {/* Search Box */}
           <div className="relative flex-1 max-w-sm">
             <Search
               size={16}
               className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none"
             />
-            <input
+            <Input
               type="text"
               value={search}
               onChange={(e) => {
@@ -409,162 +524,168 @@ export default function ProjectsPage() {
                 setPage(1)
               }}
               placeholder="Search projects..."
-              className="w-full bg-[#0b1324] border border-slate-800 hover:border-slate-700 focus:border-blue-500 rounded-xl pl-10 pr-9 py-2 text-sm text-slate-200 placeholder-slate-400 outline-none transition"
+              className="pl-10 pr-9 bg-[#0b1324] border-slate-800 hover:border-slate-700 focus-visible:border-blue-500"
             />
             {search && (
-              <button
+              <Button
                 type="button"
+                variant="ghost"
+                size="icon"
                 onClick={() => setSearch('')}
-                className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-200"
+                className="absolute right-1 top-1/2 -translate-y-1/2 h-7 w-7 text-slate-400 hover:text-slate-200"
               >
                 <X size={14} />
-              </button>
+              </Button>
             )}
           </div>
 
           {/* Right Filters & View Toggles */}
           <div className="flex items-center gap-2.5 flex-wrap">
             {/* Status Select */}
-            <select
-              value={statusFilter}
-              onChange={(e) => {
-                setStatusFilter(e.target.value)
-                setPage(1)
-              }}
-              className="bg-[#0b1324] border border-slate-800 hover:border-slate-700 focus:border-blue-500 rounded-xl px-3.5 py-2 text-sm text-slate-300 outline-none transition cursor-pointer"
-            >
-              <option value="ALL">All Status</option>
-              <option value="ACTIVE">Active</option>
-              <option value="WARNING">Warning</option>
-              <option value="OFFLINE">Offline</option>
-              <option value="ARCHIVED">Archived</option>
-            </select>
+            <div className="w-[140px]">
+              <Select
+                value={statusFilter}
+                onValueChange={(val) => {
+                  setStatusFilter(val)
+                  setPage(1)
+                }}
+              >
+                <SelectTrigger>
+                  <SelectValue placeholder="All Status" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="ALL">All Status</SelectItem>
+                  <SelectItem value="ACTIVE">Active</SelectItem>
+                  <SelectItem value="WARNING">Warning</SelectItem>
+                  <SelectItem value="OFFLINE">Offline</SelectItem>
+                  <SelectItem value="ARCHIVED">Archived</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
 
             {/* Sort Select */}
-            <select
-              value={`${sortField}-${sortOrder}`}
-              onChange={(e) => {
-                const [field, order] = e.target.value.split('-') as [SortField, SortOrder]
-                setSortField(field)
-                setSortOrder(order)
-              }}
-              className="bg-[#0b1324] border border-slate-800 hover:border-slate-700 focus:border-blue-500 rounded-xl px-3.5 py-2 text-sm text-slate-300 outline-none transition cursor-pointer"
-            >
-              <option value="updatedAt-desc">Sort by: Last updated</option>
-              <option value="updatedAt-asc">Sort by: Oldest updated</option>
-              <option value="name-asc">Sort by: Name (A-Z)</option>
-              <option value="name-desc">Sort by: Name (Z-A)</option>
-              <option value="screens-desc">Sort by: Screens (High-Low)</option>
-              <option value="tags-desc">Sort by: Tags (High-Low)</option>
-            </select>
+            <div className="w-[190px]">
+              <Select
+                value={`${sortField}-${sortOrder}`}
+                onValueChange={(val) => {
+                  const [field, order] = val.split('-') as [SortField, SortOrder]
+                  setSortField(field)
+                  setSortOrder(order)
+                }}
+              >
+                <SelectTrigger>
+                  <SelectValue placeholder="Sort by" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="updatedAt-desc">Sort by: Last updated</SelectItem>
+                  <SelectItem value="updatedAt-asc">Sort by: Oldest updated</SelectItem>
+                  <SelectItem value="name-asc">Sort by: Name (A-Z)</SelectItem>
+                  <SelectItem value="name-desc">Sort by: Name (Z-A)</SelectItem>
+                  <SelectItem value="screens-desc">Sort by: Screens (High-Low)</SelectItem>
+                  <SelectItem value="tags-desc">Sort by: Tags (High-Low)</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
 
             {/* View Mode Toggle: Table or Grid */}
             <div className="flex items-center bg-[#0b1324] border border-slate-800 rounded-xl p-1">
-              <button
+              <Button
                 type="button"
+                variant={viewMode === 'table' ? 'default' : 'ghost'}
+                size="icon"
                 onClick={() => setViewMode('table')}
                 aria-label="Table View"
                 title="Table View"
-                className={`p-1.5 rounded-lg transition-colors ${
-                  viewMode === 'table'
-                    ? 'bg-blue-600 text-white shadow-sm'
-                    : 'text-slate-400 hover:text-slate-200 hover:bg-slate-800/60'
-                }`}
+                className="h-7 w-7"
               >
-                <List size={17} />
-              </button>
-              <button
+                <List size={16} />
+              </Button>
+              <Button
                 type="button"
+                variant={viewMode === 'grid' ? 'default' : 'ghost'}
+                size="icon"
                 onClick={() => setViewMode('grid')}
                 aria-label="Grid View"
                 title="Grid View"
-                className={`p-1.5 rounded-lg transition-colors ${
-                  viewMode === 'grid'
-                    ? 'bg-blue-600 text-white shadow-sm'
-                    : 'text-slate-400 hover:text-slate-200 hover:bg-slate-800/60'
-                }`}
+                className="h-7 w-7"
               >
-                <LayoutGrid size={17} />
-              </button>
+                <LayoutGrid size={16} />
+              </Button>
             </div>
           </div>
         </div>
 
-        {/* 3. CONTENT AREA: TABLE VIEW OR GRID VIEW */}
+        {/* 3. CONTENT AREA: TABLE VIEW (FULL SCREEN) OR GRID VIEW */}
         {loading ? (
-          <div className="rounded-2xl border border-slate-800/80 bg-[#0b1324] p-16 text-center text-slate-400">
+          <div className="flex-1 min-h-[300px] rounded-2xl border border-slate-800/80 bg-[#0b1324] p-16 flex flex-col items-center justify-center text-slate-400">
             <div className="inline-block animate-spin rounded-full h-8 w-8 border-b-2 border-blue-500 mb-3" />
             <p className="text-sm font-medium">Đang tải danh sách dự án...</p>
           </div>
         ) : filteredProjects.length === 0 ? (
-          <div className="rounded-2xl border border-dashed border-slate-800 bg-[#0b1324]/50 p-16 text-center text-slate-400">
+          <div className="flex-1 min-h-[300px] rounded-2xl border border-dashed border-slate-800 bg-[#0b1324]/50 p-16 flex flex-col items-center justify-center text-center text-slate-400">
             <Folder size={40} className="mx-auto mb-3.5 text-slate-600" />
             <h3 className="text-base font-semibold text-slate-300">Không tìm thấy dự án phù hợp</h3>
             <p className="mt-1 text-xs text-slate-400 max-w-sm mx-auto">
               Thử thay đổi từ khóa tìm kiếm hoặc bỏ chọn các bộ lọc trạng thái để xem dự án.
             </p>
             {canCreate && (
-              <button
-                type="button"
-                onClick={openCreateModal}
-                className="mt-4 inline-flex items-center gap-1.5 rounded-xl bg-blue-600 px-3.5 py-2 text-xs font-semibold text-white hover:bg-blue-500"
-              >
+              <Button type="button" onClick={openCreateModal} className="mt-4 gap-1.5" size="sm">
                 <Plus size={15} /> Tạo dự án mới
-              </button>
+              </Button>
             )}
           </div>
         ) : viewMode === 'table' ? (
-          /* TABLE VIEW */
-          <div className="rounded-2xl border border-slate-800/80 bg-[#0b1324] overflow-hidden shadow-sm">
-            <div className="overflow-x-auto">
-              <table className="w-full text-left border-collapse">
-                <thead>
-                  <tr className="border-b border-slate-800/90 bg-[#09101d]/60 text-[11px] font-semibold text-slate-400 uppercase tracking-wider select-none">
-                    <th className="py-3.5 px-4 font-semibold">
+          /* TABLE VIEW - FULL MÀN HÌNH (STRETCHES FULL AVAILABLE HEIGHT & WIDTH) */
+          <div className="flex-1 min-h-0 flex flex-col rounded-2xl border border-slate-800/80 bg-[#0b1324] overflow-hidden shadow-sm">
+            <div className="flex-1 overflow-auto min-h-[350px]">
+              <Table className="w-full text-left">
+                <TableHeader className="sticky top-0 z-10 bg-[#09101d] backdrop-blur shadow-sm">
+                  <TableRow className="border-b border-slate-800/90 hover:bg-transparent">
+                    <TableHead className="py-3.5 px-4 font-semibold text-slate-400">
                       <button
                         type="button"
                         onClick={() => handleSort('name')}
-                        className="inline-flex items-center gap-1.5 hover:text-slate-200 transition"
+                        className="inline-flex items-center gap-1.5 hover:text-slate-200 transition cursor-pointer"
                       >
                         <span>Name</span>
                         <ArrowUpDown size={12} />
                       </button>
-                    </th>
-                    <th className="py-3.5 px-4 font-semibold">Description</th>
-                    <th className="py-3.5 px-4 font-semibold">Status</th>
-                    <th className="py-3.5 px-4 font-semibold">
+                    </TableHead>
+                    <TableHead className="py-3.5 px-4 font-semibold text-slate-400">Description</TableHead>
+                    <TableHead className="py-3.5 px-4 font-semibold text-slate-400">Status</TableHead>
+                    <TableHead className="py-3.5 px-4 font-semibold text-slate-400">
                       <button
                         type="button"
                         onClick={() => handleSort('screens')}
-                        className="inline-flex items-center gap-1.5 hover:text-slate-200 transition"
+                        className="inline-flex items-center gap-1.5 hover:text-slate-200 transition cursor-pointer"
                       >
                         <span>Screens</span>
                       </button>
-                    </th>
-                    <th className="py-3.5 px-4 font-semibold">
+                    </TableHead>
+                    <TableHead className="py-3.5 px-4 font-semibold text-slate-400">
                       <button
                         type="button"
                         onClick={() => handleSort('tags')}
-                        className="inline-flex items-center gap-1.5 hover:text-slate-200 transition"
+                        className="inline-flex items-center gap-1.5 hover:text-slate-200 transition cursor-pointer"
                       >
                         <span>Tags</span>
                       </button>
-                    </th>
-                    <th className="py-3.5 px-4 font-semibold">
+                    </TableHead>
+                    <TableHead className="py-3.5 px-4 font-semibold text-slate-400">
                       <button
                         type="button"
                         onClick={() => handleSort('updatedAt')}
-                        className="inline-flex items-center gap-1.5 hover:text-slate-200 transition"
+                        className="inline-flex items-center gap-1.5 hover:text-slate-200 transition cursor-pointer"
                       >
                         <span>Last Updated</span>
                         <ArrowUpDown size={12} />
                       </button>
-                    </th>
-                    <th className="py-3.5 px-4 font-semibold">Owner</th>
-                    <th className="py-3.5 px-4 font-semibold text-right">Actions</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-800/60 text-xs">
+                    </TableHead>
+                    <TableHead className="py-3.5 px-4 font-semibold text-slate-400">Owner</TableHead>
+                    <TableHead className="py-3.5 px-4 font-semibold text-right text-slate-400">Actions</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
                   {paginatedProjects.map((project) => {
                     const dateInfo = formatProjectDate(project.updatedAt || project.createdAt)
                     const ownerName = project.owner?.displayName || project.owner?.email || 'Không xác định'
@@ -574,15 +695,15 @@ export default function ProjectsPage() {
                       user?.role === 'ADMIN' || project.ownerId === user?.id || project.accessPermission === 'ADMIN'
 
                     return (
-                      <tr key={project.id} className="hover:bg-slate-800/25 transition-colors group">
+                      <TableRow key={project.id}>
                         {/* Name & Thumbnail */}
-                        <td className="py-3 px-4">
+                        <TableCell className="py-3 px-4">
                           <div className="flex items-center gap-3.5 min-w-[200px]">
                             <ProjectThumbnail
                               src={project.thumbnailUrl}
                               alt={project.name}
                               presetName={project.name}
-                              className="w-12 h-12 rounded-xl"
+                              className="w-12 h-12 rounded-xl shrink-0"
                             />
                             <div className="min-w-0">
                               <Link
@@ -596,43 +717,43 @@ export default function ProjectsPage() {
                               </span>
                             </div>
                           </div>
-                        </td>
+                        </TableCell>
 
                         {/* Description */}
-                        <td className="py-3 px-4">
+                        <TableCell className="py-3 px-4">
                           <div
                             className="text-xs text-slate-400 max-w-[220px] line-clamp-2 leading-relaxed"
                             title={project.description || ''}
                           >
                             {project.description || 'Không có mô tả.'}
                           </div>
-                        </td>
+                        </TableCell>
 
                         {/* Status */}
-                        <td className="py-3 px-4 whitespace-nowrap">
+                        <TableCell className="py-3 px-4 whitespace-nowrap">
                           <StatusBadge status={project.status} />
-                        </td>
+                        </TableCell>
 
                         {/* Screens */}
-                        <td className="py-3 px-4 whitespace-nowrap">
+                        <TableCell className="py-3 px-4 whitespace-nowrap">
                           <span className="text-xs font-semibold text-slate-300">{project._count?.screens ?? 0}</span>
-                        </td>
+                        </TableCell>
 
                         {/* Tags */}
-                        <td className="py-3 px-4 whitespace-nowrap">
+                        <TableCell className="py-3 px-4 whitespace-nowrap">
                           <span className="text-xs font-semibold text-slate-300">{project.tagsCount}</span>
-                        </td>
+                        </TableCell>
 
                         {/* Last Updated */}
-                        <td className="py-3 px-4 whitespace-nowrap">
+                        <TableCell className="py-3 px-4 whitespace-nowrap">
                           <div>
                             <div className="text-xs text-slate-300 font-medium">{dateInfo.date}</div>
                             <div className="text-[11px] text-slate-400 mt-0.5">{dateInfo.time}</div>
                           </div>
-                        </td>
+                        </TableCell>
 
                         {/* Owner */}
-                        <td className="py-3 px-4 whitespace-nowrap">
+                        <TableCell className="py-3 px-4 whitespace-nowrap">
                           <div className="flex items-center gap-2.5">
                             <div
                               className={`w-7 h-7 rounded-full flex items-center justify-center text-[11px] font-semibold border ${avatarStyle.bg} ${avatarStyle.text} ${avatarStyle.border}`}
@@ -643,401 +764,486 @@ export default function ProjectsPage() {
                               {ownerName}
                             </span>
                           </div>
-                        </td>
+                        </TableCell>
 
-                        {/* Actions */}
-                        <td className="py-3 px-4 text-right whitespace-nowrap relative">
-                          <div className="inline-block">
-                            <button
-                              type="button"
-                              onClick={(e) => {
-                                e.stopPropagation()
-                                setOpenActionId(openActionId === project.id ? null : project.id)
-                              }}
-                              className="p-1.5 text-slate-400 hover:text-white hover:bg-slate-800/70 rounded-lg transition-colors"
-                              aria-label="Actions"
-                            >
-                              <MoreHorizontal size={17} />
-                            </button>
-
-                            {/* Dropdown Menu */}
-                            {openActionId === project.id && (
-                              <div
-                                ref={actionMenuRef}
-                                className="absolute right-4 top-12 z-50 w-44 rounded-xl border border-slate-800 bg-[#0d1627] p-1.5 shadow-2xl text-left text-xs"
+                        {/* Actions Dropdown */}
+                        <TableCell className="py-3 px-4 text-right whitespace-nowrap">
+                          <DropdownMenu>
+                            <DropdownMenuTrigger asChild>
+                              <Button
+                                variant="ghost"
+                                size="icon"
+                                className="h-8 w-8 text-slate-400 hover:text-white"
+                                aria-label="Actions"
                               >
+                                <MoreHorizontal size={17} />
+                              </Button>
+                            </DropdownMenuTrigger>
+                            <DropdownMenuContent align="end" className="w-44">
+                              <DropdownMenuItem asChild>
                                 <Link
                                   to={`/projects/${project.id}`}
-                                  className="flex items-center gap-2.5 px-3 py-2 rounded-lg text-slate-300 hover:text-white hover:bg-slate-800/60"
+                                  className="flex items-center gap-2.5 w-full cursor-pointer"
                                 >
                                   <Eye size={14} />
                                   <span>Xem chi tiết</span>
                                 </Link>
+                              </DropdownMenuItem>
 
-                                {project._count?.screens && project._count.screens > 0 ? (
+                              {project._count?.screens && project._count.screens > 0 ? (
+                                <DropdownMenuItem asChild>
                                   <Link
                                     to={`/designer/${project.id}-screen-1`}
-                                    className="flex items-center gap-2.5 px-3 py-2 rounded-lg text-slate-300 hover:text-white hover:bg-slate-800/60"
+                                    className="flex items-center gap-2.5 w-full cursor-pointer"
                                   >
                                     <ExternalLink size={14} />
                                     <span>Mở Designer</span>
                                   </Link>
-                                ) : null}
+                                </DropdownMenuItem>
+                              ) : null}
 
-                                {canManage && (
-                                  <>
-                                    <button
-                                      type="button"
-                                      onClick={() => {
-                                        setMembersProject(project)
-                                        setOpenActionId(null)
-                                      }}
-                                      className="w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-slate-300 hover:text-white hover:bg-slate-800/60 text-left"
-                                    >
-                                      <UserCog size={14} />
-                                      <span>Quản lý thành viên</span>
-                                    </button>
-                                    <button
-                                      type="button"
-                                      onClick={() => openEditModal(project)}
-                                      className="w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-slate-300 hover:text-white hover:bg-slate-800/60 text-left"
-                                    >
-                                      <Pencil size={14} />
-                                      <span>Chỉnh sửa</span>
-                                    </button>
-                                    <div className="my-1 border-t border-slate-800" />
-                                    <button
-                                      type="button"
-                                      onClick={() => void handleDelete(project)}
-                                      className="w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-rose-400 hover:text-rose-300 hover:bg-rose-950/30 text-left"
-                                    >
-                                      <Trash2 size={14} />
-                                      <span>Xóa dự án</span>
-                                    </button>
-                                  </>
-                                )}
-                              </div>
-                            )}
-                          </div>
-                        </td>
-                      </tr>
+                              {canManage && (
+                                <>
+                                  <DropdownMenuItem
+                                    onClick={() => setMembersProject(project)}
+                                    className="flex items-center gap-2.5 cursor-pointer"
+                                  >
+                                    <UserCog size={14} />
+                                    <span>Quản lý thành viên</span>
+                                  </DropdownMenuItem>
+                                  <DropdownMenuItem
+                                    onClick={() => openEditModal(project)}
+                                    className="flex items-center gap-2.5 cursor-pointer"
+                                  >
+                                    <Pencil size={14} />
+                                    <span>Chỉnh sửa</span>
+                                  </DropdownMenuItem>
+                                  <DropdownMenuSeparator />
+                                  <DropdownMenuItem
+                                    onClick={() => setDeletingProject(project)}
+                                    className="flex items-center gap-2.5 text-rose-400 focus:text-rose-300 focus:bg-rose-950/40 cursor-pointer"
+                                  >
+                                    <Trash2 size={14} />
+                                    <span>Xóa dự án</span>
+                                  </DropdownMenuItem>
+                                </>
+                              )}
+                            </DropdownMenuContent>
+                          </DropdownMenu>
+                        </TableCell>
+                      </TableRow>
                     )
                   })}
-                </tbody>
-              </table>
+                </TableBody>
+              </Table>
             </div>
+
+            {/* 4. PINNED PAGINATION FOOTER */}
+            {filteredProjects.length > 0 && (
+              <div className="shrink-0 border-t border-slate-800/80 bg-[#09101d]/80 backdrop-blur px-4 py-3 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-slate-400">
+                {/* Showing Range */}
+                <div>
+                  Showing{' '}
+                  <span className="text-slate-200 font-semibold">
+                    {(safePage - 1) * pageSize + 1} - {Math.min(safePage * pageSize, filteredProjects.length)}
+                  </span>{' '}
+                  of <span className="text-slate-200 font-semibold">{filteredProjects.length}</span> projects
+                </div>
+
+                {/* Controls */}
+                <div className="flex items-center gap-4">
+                  {/* Page Buttons */}
+                  <Pagination className="mx-0 w-auto">
+                    <PaginationContent>
+                      <PaginationItem>
+                        <PaginationPrevious disabled={safePage <= 1} onClick={() => setPage(safePage - 1)} />
+                      </PaginationItem>
+
+                      {Array.from({ length: totalPages }, (_, i) => i + 1).map((num) => (
+                        <PaginationItem key={num}>
+                          <PaginationLink isActive={num === safePage} onClick={() => setPage(num)}>
+                            {num}
+                          </PaginationLink>
+                        </PaginationItem>
+                      ))}
+
+                      <PaginationItem>
+                        <PaginationNext disabled={safePage >= totalPages} onClick={() => setPage(safePage + 1)} />
+                      </PaginationItem>
+                    </PaginationContent>
+                  </Pagination>
+
+                  {/* Rows Per Page Dropdown - Mặc định 20 */}
+                  <div className="w-[105px]">
+                    <Select
+                      value={String(pageSize)}
+                      onValueChange={(val) => {
+                        setPageSize(Number(val))
+                        setPage(1)
+                      }}
+                    >
+                      <SelectTrigger className="h-8 text-xs">
+                        <SelectValue placeholder="20 / page" />
+                      </SelectTrigger>
+                      <SelectContent align="end">
+                        <SelectItem value="10">10 / page</SelectItem>
+                        <SelectItem value="20">20 / page</SelectItem>
+                        <SelectItem value="50">50 / page</SelectItem>
+                        <SelectItem value="100">100 / page</SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </div>
+                </div>
+              </div>
+            )}
           </div>
         ) : (
           /* GRID VIEW */
-          <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-4">
-            {paginatedProjects.map((project) => {
-              const dateInfo = formatProjectDate(project.updatedAt || project.createdAt)
-              const ownerName = project.owner?.displayName || project.owner?.email || 'Không xác định'
-              const initials = getOwnerInitials(ownerName)
-              const avatarStyle = getAvatarColor(initials)
-              const canManage =
-                user?.role === 'ADMIN' || project.ownerId === user?.id || project.accessPermission === 'ADMIN'
+          <div className="space-y-4">
+            <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-4">
+              {paginatedProjects.map((project) => {
+                const dateInfo = formatProjectDate(project.updatedAt || project.createdAt)
+                const ownerName = project.owner?.displayName || project.owner?.email || 'Không xác định'
+                const initials = getOwnerInitials(ownerName)
+                const avatarStyle = getAvatarColor(initials)
+                const canManage =
+                  user?.role === 'ADMIN' || project.ownerId === user?.id || project.accessPermission === 'ADMIN'
 
-              return (
-                <article
-                  key={project.id}
-                  className="rounded-2xl border border-slate-800/80 bg-[#0b1324] overflow-hidden hover:border-slate-700 transition-all flex flex-col group shadow-sm"
-                >
-                  {/* Banner Image */}
-                  <div className="relative h-32 w-full overflow-hidden bg-slate-900">
-                    <ProjectThumbnail
-                      src={project.thumbnailUrl}
-                      alt={project.name}
-                      presetName={project.name}
-                      className="w-full h-full rounded-none"
-                    />
-                    <div className="absolute inset-0 bg-gradient-to-t from-[#0b1324] via-transparent to-black/40" />
-
-                    {/* Status badge in top right */}
-                    <div className="absolute top-3 right-3">
-                      <StatusBadge status={project.status} />
-                    </div>
-
-                    {/* Code badge in top left */}
-                    <div className="absolute top-3 left-3 bg-black/60 backdrop-blur-md px-2 py-0.5 rounded text-[10px] font-mono text-slate-300 border border-white/10">
-                      {project.code}
-                    </div>
-                  </div>
-
-                  {/* Body Content */}
-                  <div className="p-4 flex-1 flex flex-col justify-between">
-                    <div>
-                      <Link
-                        to={`/projects/${project.id}`}
-                        className="text-base font-bold text-white hover:text-blue-400 transition-colors truncate block"
-                      >
-                        {project.name}
-                      </Link>
-                      <p className="mt-1 text-xs text-slate-400 line-clamp-2 min-h-8">
-                        {project.description || 'Không có mô tả.'}
-                      </p>
-                    </div>
-
-                    {/* Metrics Row */}
-                    <div className="mt-4 pt-3 border-t border-slate-800/80 grid grid-cols-2 gap-2 text-center text-xs">
-                      <div className="bg-[#070d18] rounded-xl p-2">
-                        <div className="flex items-center justify-center gap-1.5 text-slate-400 text-[11px] mb-0.5">
-                          <Layers size={13} />
-                          <span>Screens</span>
-                        </div>
-                        <strong className="text-sm text-slate-200">{project._count?.screens ?? 0}</strong>
-                      </div>
-                      <div className="bg-[#070d18] rounded-xl p-2">
-                        <div className="flex items-center justify-center gap-1.5 text-slate-400 text-[11px] mb-0.5">
-                          <Tag size={13} />
-                          <span>Tags</span>
-                        </div>
-                        <strong className="text-sm text-slate-200">{project.tagsCount}</strong>
-                      </div>
-                    </div>
-
-                    {/* Owner & Last update footer */}
-                    <div className="mt-4 pt-3 border-t border-slate-800/80 flex items-center justify-between text-xs text-slate-400">
-                      <div className="flex items-center gap-2 truncate">
-                        <div
-                          className={`w-6 h-6 rounded-full flex items-center justify-center text-[10px] font-semibold border ${avatarStyle.bg} ${avatarStyle.text} ${avatarStyle.border}`}
-                        >
-                          {initials}
-                        </div>
-                        <span className="truncate text-slate-300 max-w-[100px]">{ownerName}</span>
-                      </div>
-                      <span className="text-[11px] text-slate-400 shrink-0">{dateInfo.date}</span>
-                    </div>
-
-                    {/* Action buttons */}
-                    {canManage && (
-                      <div className="mt-3 pt-3 border-t border-slate-800/60 flex items-center justify-end gap-1.5">
-                        <button
-                          type="button"
-                          onClick={() => setMembersProject(project)}
-                          className="p-1.5 text-slate-400 hover:text-white hover:bg-slate-800/60 rounded-lg transition"
-                          title="Quản lý thành viên"
-                          aria-label={`Quản lý thành viên ${project.name}`}
-                        >
-                          <UserCog size={14} />
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => openEditModal(project)}
-                          className="p-1.5 text-slate-400 hover:text-white hover:bg-slate-800/60 rounded-lg transition"
-                          title="Sửa dự án"
-                        >
-                          <Pencil size={14} />
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => void handleDelete(project)}
-                          className="p-1.5 text-rose-400 hover:text-rose-300 hover:bg-rose-950/40 rounded-lg transition"
-                          title="Xóa dự án"
-                        >
-                          <Trash2 size={14} />
-                        </button>
-                      </div>
-                    )}
-                  </div>
-                </article>
-              )
-            })}
-          </div>
-        )}
-
-        {/* 4. PAGINATION FOOTER */}
-        {filteredProjects.length > 0 && (
-          <div className="flex flex-col sm:flex-row items-center justify-between gap-4 pt-2 text-xs text-slate-400">
-            {/* Showing Range */}
-            <div>
-              Showing{' '}
-              <span className="text-slate-200 font-semibold">
-                {(safePage - 1) * pageSize + 1} - {Math.min(safePage * pageSize, filteredProjects.length)}
-              </span>{' '}
-              of <span className="text-slate-200 font-semibold">{filteredProjects.length}</span> projects
-            </div>
-
-            {/* Controls */}
-            <div className="flex items-center gap-3">
-              {/* Page Buttons */}
-              <div className="flex items-center gap-1">
-                <button
-                  type="button"
-                  disabled={safePage <= 1}
-                  onClick={() => setPage(safePage - 1)}
-                  className="p-1.5 rounded-lg border border-slate-800 bg-[#0b1324] text-slate-400 hover:text-white hover:border-slate-700 disabled:opacity-30 disabled:pointer-events-none transition"
-                  aria-label="Previous Page"
-                >
-                  <ChevronLeft size={16} />
-                </button>
-
-                {Array.from({ length: totalPages }, (_, i) => i + 1).map((num) => (
-                  <button
-                    key={num}
-                    type="button"
-                    onClick={() => setPage(num)}
-                    className={`w-8 h-8 rounded-lg text-xs font-semibold transition ${
-                      num === safePage
-                        ? 'bg-blue-600 text-white shadow-sm'
-                        : 'border border-slate-800 bg-[#0b1324] text-slate-400 hover:text-white hover:border-slate-700'
-                    }`}
+                return (
+                  <Card
+                    key={project.id}
+                    className="overflow-hidden hover:border-slate-700 transition-all flex flex-col group shadow-sm bg-[#0b1324] border-slate-800/80"
                   >
-                    {num}
-                  </button>
-                ))}
+                    {/* Banner Image */}
+                    <div className="relative h-32 w-full overflow-hidden bg-slate-900">
+                      <ProjectThumbnail
+                        src={project.thumbnailUrl}
+                        alt={project.name}
+                        presetName={project.name}
+                        className="w-full h-full rounded-none"
+                      />
+                      <div className="absolute inset-0 bg-gradient-to-t from-[#0b1324] via-transparent to-black/40" />
 
-                <button
-                  type="button"
-                  disabled={safePage >= totalPages}
-                  onClick={() => setPage(safePage + 1)}
-                  className="p-1.5 rounded-lg border border-slate-800 bg-[#0b1324] text-slate-400 hover:text-white hover:border-slate-700 disabled:opacity-30 disabled:pointer-events-none transition"
-                  aria-label="Next Page"
-                >
-                  <ChevronRight size={16} />
-                </button>
-              </div>
+                      {/* Status badge in top right */}
+                      <div className="absolute top-3 right-3">
+                        <StatusBadge status={project.status} />
+                      </div>
 
-              {/* Rows Per Page Dropdown */}
-              <select
-                value={pageSize}
-                onChange={(e) => {
-                  setPageSize(Number(e.target.value))
-                  setPage(1)
-                }}
-                className="bg-[#0b1324] border border-slate-800 hover:border-slate-700 rounded-lg px-2.5 py-1.5 text-xs text-slate-300 outline-none transition cursor-pointer"
-              >
-                <option value={8}>8 / page</option>
-                <option value={10}>10 / page</option>
-                <option value={20}>20 / page</option>
-                <option value={50}>50 / page</option>
-              </select>
+                      {/* Code badge in top left */}
+                      <div className="absolute top-3 left-3 bg-black/60 backdrop-blur-md px-2 py-0.5 rounded text-[10px] font-mono text-slate-300 border border-white/10">
+                        {project.code}
+                      </div>
+                    </div>
+
+                    {/* Body Content */}
+                    <CardContent className="p-4 flex-1 flex flex-col justify-between">
+                      <div>
+                        <Link
+                          to={`/projects/${project.id}`}
+                          className="text-base font-bold text-white hover:text-blue-400 transition-colors truncate block"
+                        >
+                          {project.name}
+                        </Link>
+                        <p className="mt-1 text-xs text-slate-400 line-clamp-2 min-h-8">
+                          {project.description || 'Không có mô tả.'}
+                        </p>
+                      </div>
+
+                      {/* Metrics Row */}
+                      <div className="mt-4 pt-3 border-t border-slate-800/80 grid grid-cols-2 gap-2 text-center text-xs">
+                        <div className="bg-[#070d18] rounded-xl p-2">
+                          <div className="flex items-center justify-center gap-1.5 text-slate-400 text-[11px] mb-0.5">
+                            <Layers size={13} />
+                            <span>Screens</span>
+                          </div>
+                          <strong className="text-sm text-slate-200">{project._count?.screens ?? 0}</strong>
+                        </div>
+                        <div className="bg-[#070d18] rounded-xl p-2">
+                          <div className="flex items-center justify-center gap-1.5 text-slate-400 text-[11px] mb-0.5">
+                            <Tag size={13} />
+                            <span>Tags</span>
+                          </div>
+                          <strong className="text-sm text-slate-200">{project.tagsCount}</strong>
+                        </div>
+                      </div>
+
+                      {/* Owner & Last update footer */}
+                      <div className="mt-4 pt-3 border-t border-slate-800/80 flex items-center justify-between text-xs text-slate-400">
+                        <div className="flex items-center gap-2 truncate">
+                          <div
+                            className={`w-6 h-6 rounded-full flex items-center justify-center text-[10px] font-semibold border ${avatarStyle.bg} ${avatarStyle.text} ${avatarStyle.border}`}
+                          >
+                            {initials}
+                          </div>
+                          <span className="truncate text-slate-300 max-w-[100px]">{ownerName}</span>
+                        </div>
+                        <span className="text-[11px] text-slate-400 shrink-0">{dateInfo.date}</span>
+                      </div>
+
+                      {/* Action buttons */}
+                      {canManage && (
+                        <div className="mt-3 pt-3 border-t border-slate-800/60 flex items-center justify-end gap-1.5">
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="icon"
+                            onClick={() => setMembersProject(project)}
+                            className="h-8 w-8 text-slate-400 hover:text-white"
+                            title="Quản lý thành viên"
+                            aria-label={`Quản lý thành viên ${project.name}`}
+                          >
+                            <UserCog size={14} />
+                          </Button>
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="icon"
+                            onClick={() => openEditModal(project)}
+                            className="h-8 w-8 text-slate-400 hover:text-white"
+                            title="Sửa dự án"
+                          >
+                            <Pencil size={14} />
+                          </Button>
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="icon"
+                            onClick={() => setDeletingProject(project)}
+                            className="h-8 w-8 text-rose-400 hover:text-rose-300 hover:bg-rose-950/40"
+                            title="Xóa dự án"
+                          >
+                            <Trash2 size={14} />
+                          </Button>
+                        </div>
+                      )}
+                    </CardContent>
+                  </Card>
+                )
+              })}
             </div>
+
+            {/* Pagination for Grid View */}
+            {filteredProjects.length > 0 && (
+              <div className="rounded-2xl border border-slate-800/80 bg-[#0b1324] px-4 py-3 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-slate-400">
+                <div>
+                  Showing{' '}
+                  <span className="text-slate-200 font-semibold">
+                    {(safePage - 1) * pageSize + 1} - {Math.min(safePage * pageSize, filteredProjects.length)}
+                  </span>{' '}
+                  of <span className="text-slate-200 font-semibold">{filteredProjects.length}</span> projects
+                </div>
+
+                <div className="flex items-center gap-4">
+                  <Pagination className="mx-0 w-auto">
+                    <PaginationContent>
+                      <PaginationItem>
+                        <PaginationPrevious disabled={safePage <= 1} onClick={() => setPage(safePage - 1)} />
+                      </PaginationItem>
+                      {Array.from({ length: totalPages }, (_, i) => i + 1).map((num) => (
+                        <PaginationItem key={num}>
+                          <PaginationLink isActive={num === safePage} onClick={() => setPage(num)}>
+                            {num}
+                          </PaginationLink>
+                        </PaginationItem>
+                      ))}
+                      <PaginationItem>
+                        <PaginationNext disabled={safePage >= totalPages} onClick={() => setPage(safePage + 1)} />
+                      </PaginationItem>
+                    </PaginationContent>
+                  </Pagination>
+
+                  <div className="w-[105px]">
+                    <Select
+                      value={String(pageSize)}
+                      onValueChange={(val) => {
+                        setPageSize(Number(val))
+                        setPage(1)
+                      }}
+                    >
+                      <SelectTrigger className="h-8 text-xs">
+                        <SelectValue placeholder="20 / page" />
+                      </SelectTrigger>
+                      <SelectContent align="end">
+                        <SelectItem value="10">10 / page</SelectItem>
+                        <SelectItem value="20">20 / page</SelectItem>
+                        <SelectItem value="50">50 / page</SelectItem>
+                        <SelectItem value="100">100 / page</SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </div>
+                </div>
+              </div>
+            )}
           </div>
         )}
       </div>
 
-      {/* 5. CREATE / EDIT PROJECT MODAL */}
-      {showModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 backdrop-blur-sm p-4 animate-in fade-in">
-          <div className="w-full max-w-xl rounded-2xl border border-slate-700/80 bg-[#0d1627] p-6 shadow-2xl space-y-5">
-            <div className="flex items-start justify-between border-b border-slate-800 pb-4">
-              <div>
-                <h2 className="text-lg font-bold text-white tracking-tight">
-                  {editingProject ? 'Chỉnh sửa dự án' : 'Tạo dự án mới'}
-                </h2>
-                <p className="mt-1 text-xs text-slate-400">
-                  Nhập thông tin hệ thống giám sát và điều khiển công nghiệp.
-                </p>
+      {/* 5. CREATE / EDIT PROJECT DIALOG (SHADCN DIALOG) */}
+      <Dialog
+        open={showModal}
+        onOpenChange={(open) => {
+          if (!open) closeProjectModal()
+        }}
+      >
+        <DialogContent className="max-w-xl">
+          <DialogHeader>
+            <DialogTitle>{editingProject ? 'Chỉnh sửa dự án' : 'Tạo dự án mới'}</DialogTitle>
+            <DialogDescription>Nhập thông tin hệ thống giám sát và điều khiển công nghiệp.</DialogDescription>
+          </DialogHeader>
+
+          <form onSubmit={handleSave} className="space-y-4">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              {/* Name */}
+              <div className="space-y-1.5">
+                <label className="text-xs font-semibold text-slate-300">Tên dự án *</label>
+                <Input
+                  required
+                  minLength={1}
+                  maxLength={150}
+                  value={form.name}
+                  onChange={(e) => setForm({ ...form, name: e.target.value })}
+                  placeholder="VD: Furnace W1, Boiler System..."
+                  className="bg-[#070d18] border-slate-700"
+                />
               </div>
-              <button
-                type="button"
-                onClick={() => setShowModal(false)}
-                className="p-1.5 text-slate-400 hover:text-white rounded-lg hover:bg-slate-800/60"
-              >
-                <X size={18} />
-              </button>
+
+              {/* Code */}
+              <div className="space-y-1.5">
+                <label className="text-xs font-semibold text-slate-300">Mã dự án (Code)</label>
+                <Input
+                  maxLength={50}
+                  value={form.code}
+                  onChange={(e) => setForm({ ...form, code: e.target.value })}
+                  placeholder="VD: PRJ-001"
+                  className="bg-[#070d18] border-slate-700 font-mono"
+                />
+              </div>
             </div>
 
-            <form onSubmit={handleSave} className="space-y-4">
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                {/* Name */}
-                <label className="block space-y-1 text-xs font-semibold text-slate-300">
-                  <span>Tên dự án *</span>
-                  <input
-                    required
-                    minLength={1}
-                    maxLength={150}
-                    value={form.name}
-                    onChange={(e) => setForm({ ...form, name: e.target.value })}
-                    placeholder="VD: Furnace W1, Boiler System..."
-                    className="w-full rounded-xl border border-slate-700 bg-[#070d18] px-3 py-2 text-sm text-slate-200 outline-none focus:border-blue-500"
-                  />
-                </label>
+            {/* Status */}
+            <div className="space-y-1.5">
+              <label className="text-xs font-semibold text-slate-300">Trạng thái hoạt động</label>
+              <Select
+                value={form.status}
+                onValueChange={(val) => setForm({ ...form, status: val as ProjectStatusType })}
+              >
+                <SelectTrigger className="bg-[#070d18] border-slate-700">
+                  <SelectValue placeholder="Chọn trạng thái" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="ACTIVE">Active (Đang hoạt động bình thường)</SelectItem>
+                  <SelectItem value="WARNING">Warning (Cảnh báo thông số)</SelectItem>
+                  <SelectItem value="OFFLINE">Offline (Mất kết nối gateway/thiết bị)</SelectItem>
+                  <SelectItem value="ARCHIVED">Archived (Đã lưu trữ)</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
 
-                {/* Code */}
-                <label className="block space-y-1 text-xs font-semibold text-slate-300">
-                  <span>Mã dự án (Code)</span>
-                  <input
-                    maxLength={50}
-                    value={form.code}
-                    onChange={(e) => setForm({ ...form, code: e.target.value })}
-                    placeholder="VD: PRJ-001"
-                    className="w-full rounded-xl border border-slate-700 bg-[#070d18] px-3 py-2 text-sm font-mono text-slate-200 outline-none focus:border-blue-500"
-                  />
-                </label>
-              </div>
-
-              {/* Status */}
-              <label className="block space-y-1 text-xs font-semibold text-slate-300">
-                <span>Trạng thái hoạt động</span>
-                <select
-                  value={form.status}
-                  onChange={(e) => setForm({ ...form, status: e.target.value as ProjectStatusType })}
-                  className="w-full rounded-xl border border-slate-700 bg-[#070d18] px-3 py-2 text-sm text-slate-200 outline-none focus:border-blue-500"
-                >
-                  <option value="ACTIVE">Active (Đang hoạt động bình thường)</option>
-                  <option value="WARNING">Warning (Cảnh báo thông số)</option>
-                  <option value="OFFLINE">Offline (Mất kết nối gateway/thiết bị)</option>
-                  <option value="ARCHIVED">Archived (Đã lưu trữ)</option>
-                </select>
-              </label>
-
-              {/* Thumbnail Selector */}
-              <div className="space-y-1.5">
-                <label className="block text-xs font-semibold text-slate-300">Hình ảnh thiết bị công nghiệp</label>
-                <div className="grid grid-cols-4 sm:grid-cols-7 gap-2">
-                  {INDUSTRIAL_PRESETS.map((preset) => (
-                    <button
-                      key={preset.id}
-                      type="button"
-                      onClick={() => setForm({ ...form, thumbnailUrl: preset.thumb })}
-                      className={`relative rounded-xl overflow-hidden aspect-square border-2 transition-all group ${
-                        form.thumbnailUrl === preset.thumb
-                          ? 'border-blue-500 ring-2 ring-blue-500/30 scale-105'
-                          : 'border-slate-800 hover:border-slate-600 opacity-70 hover:opacity-100'
-                      }`}
-                      title={preset.name}
-                    >
-                      <img src={preset.thumb} alt={preset.name} className="w-full h-full object-cover" />
-                    </button>
-                  ))}
-                </div>
-              </div>
-
-              {/* Description */}
-              <label className="block space-y-1 text-xs font-semibold text-slate-300">
-                <span>Mô tả hệ thống</span>
-                <textarea
-                  maxLength={1000}
-                  rows={3}
-                  value={form.description}
-                  onChange={(e) => setForm({ ...form, description: e.target.value })}
-                  placeholder="Mô tả chức năng, dây chuyền sản xuất hoặc khu vực lắp đặt..."
-                  className="w-full rounded-xl border border-slate-700 bg-[#070d18] px-3 py-2 text-sm text-slate-200 outline-none focus:border-blue-500 resize-none"
-                />
-              </label>
-
-              <div className="flex justify-end gap-3 border-t border-slate-800 pt-4">
+            {/* Thumbnail Selector */}
+            <div className="space-y-1.5">
+              <label className="block text-xs font-semibold text-slate-300">Hình ảnh thiết bị công nghiệp</label>
+              <div className="grid grid-cols-4 sm:grid-cols-7 gap-2">
                 <button
                   type="button"
-                  onClick={() => setShowModal(false)}
-                  className="rounded-xl border border-slate-700 px-4 py-2 text-xs font-semibold text-slate-300 hover:bg-slate-800"
+                  onClick={() => imageInputRef.current?.click()}
+                  onDragEnter={(event) => {
+                    event.preventDefault()
+                    setIsDraggingImage(true)
+                  }}
+                  onDragOver={(event) => event.preventDefault()}
+                  onDragLeave={() => setIsDraggingImage(false)}
+                  onDrop={(event) => {
+                    event.preventDefault()
+                    selectImage(event.dataTransfer.files[0])
+                  }}
+                  className={`relative flex aspect-square cursor-pointer items-center justify-center overflow-hidden rounded-xl border-2 border-dashed transition-all ${
+                    isDraggingImage
+                      ? 'border-blue-400 bg-blue-500/15'
+                      : pendingImage
+                        ? 'border-blue-500 ring-2 ring-blue-500/30'
+                        : 'border-slate-600 bg-slate-900/60 hover:border-blue-500 hover:bg-blue-500/10'
+                  }`}
+                  title="Bấm hoặc kéo ảnh vào để tải lên"
+                  aria-label="Bấm hoặc kéo ảnh vào để tải lên"
                 >
-                  Hủy bỏ
+                  {imagePreviewUrl || form.thumbnailUrl.startsWith('/uploads/') ? (
+                    <>
+                      <img
+                        src={imagePreviewUrl || resolveApiAssetUrl(form.thumbnailUrl)}
+                        alt="Ảnh thiết bị đã chọn"
+                        className="h-full w-full object-cover"
+                      />
+                      <span className="absolute inset-0 flex items-center justify-center bg-black/35 opacity-0 transition-opacity hover:opacity-100">
+                        <ImagePlus size={21} className="text-white" />
+                      </span>
+                    </>
+                  ) : (
+                    <ImagePlus size={24} className="text-slate-400" />
+                  )}
                 </button>
-                <button
-                  type="submit"
-                  disabled={saving}
-                  className="rounded-xl bg-blue-600 px-5 py-2 text-xs font-semibold text-white hover:bg-blue-500 disabled:opacity-50 transition"
-                >
-                  {saving ? 'Đang lưu...' : editingProject ? 'Cập nhật' : 'Tạo dự án'}
-                </button>
+                <input
+                  ref={imageInputRef}
+                  type="file"
+                  accept="image/jpeg,image/png,image/webp"
+                  className="sr-only"
+                  onChange={(event) => {
+                    selectImage(event.target.files?.[0])
+                    event.target.value = ''
+                  }}
+                />
+                {INDUSTRIAL_PRESETS.map((preset) => (
+                  <button
+                    key={preset.id}
+                    type="button"
+                    onClick={() => selectPreset(preset.thumb)}
+                    className={`relative rounded-xl overflow-hidden aspect-square border-2 transition-all group cursor-pointer ${
+                      form.thumbnailUrl === preset.thumb
+                        ? 'border-blue-500 ring-2 ring-blue-500/30 scale-105'
+                        : 'border-slate-800 hover:border-slate-600 opacity-70 hover:opacity-100'
+                    }`}
+                    title={preset.name}
+                  >
+                    <img src={preset.thumb} alt={preset.name} className="w-full h-full object-cover" />
+                  </button>
+                ))}
               </div>
-            </form>
-          </div>
-        </div>
-      )}
+              <p className="text-[11px] text-slate-500">
+                Bấm dấu cộng hoặc kéo ảnh vào. JPEG, PNG, WebP tối đa 5 MB; ảnh chỉ được tải lên khi bạn bấm Lưu.
+              </p>
+            </div>
+
+            {/* Description */}
+            <div className="space-y-1.5">
+              <label className="text-xs font-semibold text-slate-300">Mô tả hệ thống</label>
+              <Textarea
+                maxLength={1000}
+                rows={3}
+                value={form.description}
+                onChange={(e) => setForm({ ...form, description: e.target.value })}
+                placeholder="Mô tả chức năng, dây chuyền sản xuất hoặc khu vực lắp đặt..."
+                className="resize-none"
+              />
+            </div>
+
+            {error && (
+              <p role="alert" className="text-xs text-rose-400">
+                {error}
+              </p>
+            )}
+
+            <DialogFooter className="gap-2 sm:gap-0">
+              <Button type="button" variant="outline" onClick={closeProjectModal} disabled={saving}>
+                Hủy bỏ
+              </Button>
+              <Button type="submit" disabled={saving}>
+                {saving ? 'Đang lưu...' : editingProject ? 'Cập nhật' : 'Tạo dự án'}
+              </Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
+
+      {/* Project Members Dialog */}
       {membersProject && (
         <ProjectMembersModal
           project={membersProject}
@@ -1045,48 +1251,75 @@ export default function ProjectsPage() {
           onMemberCountChange={handleMemberCountChange}
         />
       )}
+
+      {/* Delete Confirmation Alert Dialog (shadcn UI) */}
+      <AlertDialog open={Boolean(deletingProject)} onOpenChange={(open) => !open && setDeletingProject(null)}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Xác nhận xóa dự án?</AlertDialogTitle>
+            <AlertDialogDescription>
+              Hành động này sẽ xóa vĩnh viễn dự án <strong className="text-white">{deletingProject?.name}</strong>{' '}
+              {deletingProject?.code && `(${deletingProject.code})`} cùng toàn bộ màn hình và cấu hình liên quan. Thao
+              tác này không thể hoàn tác.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={isDeleting}>Hủy bỏ</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={(e) => {
+                e.preventDefault()
+                void confirmDelete()
+              }}
+              disabled={isDeleting}
+              className="bg-rose-600 hover:bg-rose-500 text-white"
+            >
+              {isDeleting ? 'Đang xóa...' : 'Xóa vĩnh viễn'}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </DashboardLayout>
   )
 }
 
 /**
- * Renders status pill badge matching the design
+ * Renders status pill badge matching shadcn UI
  */
 function StatusBadge({ status }: { status?: string }) {
   const st = (status || '').toUpperCase()
 
   if (st === 'ACTIVE') {
     return (
-      <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-semibold bg-[#06291e] text-[#10b981] border border-[#10b981]/30">
+      <Badge variant="active">
         <span className="w-1.5 h-1.5 rounded-full bg-[#10b981]" />
         <span>Active</span>
-      </span>
+      </Badge>
     )
   }
 
   if (st === 'WARNING') {
     return (
-      <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-semibold bg-[#2c2006] text-[#f59e0b] border border-[#f59e0b]/30">
+      <Badge variant="warning">
         <span className="w-1.5 h-1.5 rounded-full bg-[#f59e0b]" />
         <span>Warning</span>
-      </span>
+      </Badge>
     )
   }
 
   if (st === 'OFFLINE') {
     return (
-      <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-semibold bg-[#2f1115] text-[#f43f5e] border border-[#f43f5e]/30">
+      <Badge variant="offline">
         <span className="w-1.5 h-1.5 rounded-full bg-[#f43f5e]" />
         <span>Offline</span>
-      </span>
+      </Badge>
     )
   }
 
   // ARCHIVED or fallback
   return (
-    <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-semibold bg-[#1c2433] text-[#94a3b8] border border-[#94a3b8]/30">
+    <Badge variant="archived">
       <span className="w-1.5 h-1.5 rounded-full bg-[#94a3b8]" />
       <span>Archived</span>
-    </span>
+    </Badge>
   )
 }

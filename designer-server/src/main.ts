@@ -1,15 +1,31 @@
 import { ValidationPipe } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { NestFactory } from '@nestjs/core';
+import { NestExpressApplication } from '@nestjs/platform-express';
 import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
 import helmet from 'helmet';
-import cookieParser = require('cookie-parser');
+import * as cookieParser from 'cookie-parser';
 import { json, urlencoded } from 'express';
+import { mkdirSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { AppModule } from './app.module';
 import { HttpExceptionFilter } from './common/filters/http-exception.filter';
 async function bootstrap() {
-  const app = await NestFactory.create(AppModule, { bodyParser: false });
+  const app = await NestFactory.create<NestExpressApplication>(AppModule, {
+    bodyParser: false,
+  });
   const config = app.get(ConfigService);
+  const uploadDirectory = resolve(
+    __dirname,
+    '..',
+    config.get<string>('UPLOAD_DIR', 'uploads'),
+  );
+  mkdirSync(uploadDirectory, { recursive: true });
+  app.useStaticAssets(uploadDirectory, {
+    prefix: '/uploads/',
+    immutable: true,
+    maxAge: '1y',
+  });
   app.setGlobalPrefix('api');
   const rawCors = config.get<string>('CORS_ORIGINS', 'http://localhost:5173');
   const allowedOrigins = rawCors
@@ -23,7 +39,8 @@ async function bootstrap() {
     // Allow Cloudflare Tunnel temporary domains (*.trycloudflare.com)
     if (/^https:\/\/[a-z0-9-]+\.trycloudflare\.com$/i.test(origin)) return true;
     // Allow local development origins (localhost, 127.0.0.1)
-    if (/^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/i.test(origin)) return true;
+    if (/^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/i.test(origin))
+      return true;
     return false;
   };
 

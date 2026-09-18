@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { Factory } from 'lucide-react'
+import { resolveApiAssetUrl } from '../../api/http-client'
 
 interface ProjectThumbnailProps {
   src?: string | null
@@ -14,7 +15,9 @@ export default function ProjectThumbnail({
   className = 'w-12 h-12 rounded-xl',
   presetName = '',
 }: ProjectThumbnailProps) {
-  const [failed, setFailed] = useState(false)
+  const [failedUrl, setFailedUrl] = useState('')
+  const imageUrl = resolveApiAssetUrl(src)
+  const failed = failedUrl === imageUrl
 
   // Fallback gradient based on name
   const isFurnace = presetName.toLowerCase().includes('furnace')
@@ -41,7 +44,7 @@ export default function ProjectThumbnail({
                 ? 'from-blue-950/80 via-slate-900 to-slate-950 border-blue-800/40 text-blue-400'
                 : 'from-slate-800 to-slate-900 border-slate-700/60 text-slate-400'
 
-  if (!src || failed) {
+  if (!imageUrl || failed) {
     return (
       <div
         className={`flex shrink-0 items-center justify-center bg-gradient-to-br border ${fallbackBg} ${className} shadow-sm overflow-hidden`}
@@ -54,7 +57,13 @@ export default function ProjectThumbnail({
 
   return (
     <div className={`relative shrink-0 overflow-hidden border border-slate-800 bg-[#09101d] ${className}`}>
-      <img src={src} alt={alt} onError={() => setFailed(true)} className="w-full h-full object-cover" loading="lazy" />
+      <img
+        src={imageUrl}
+        alt={alt}
+        onError={() => setFailedUrl(imageUrl)}
+        className="w-full h-full object-cover"
+        loading="lazy"
+      />
     </div>
   )
 }
