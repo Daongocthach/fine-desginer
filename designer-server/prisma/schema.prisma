@@ -14,6 +14,13 @@ enum Role {
   VIEWER
 }
 
+enum ProjectStatus {
+  ACTIVE
+  WARNING
+  OFFLINE
+  ARCHIVED
+}
+
 model User {
   id           String          @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   username     String          @unique @db.VarChar(100)
@@ -64,20 +71,23 @@ model RefreshToken {
 }
 
 model Project {
-  id          String          @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  name        String          @db.VarChar(200)
-  description String?
-  ownerId     String          @map("owner_id") @db.Uuid
-  status      String          @default("ACTIVE") @db.VarChar(50)
-  owner       User            @relation("ProjectOwner", fields: [ownerId], references: [id], onUpdate: NoAction)
-  members     ProjectMember[]
-  gateways    Gateway[]
-  screens     Screen[]
-  createdAt   DateTime        @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt   DateTime        @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+  id           String          @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  code         String          @unique @default(dbgenerated("('PRJ-'::text || lpad((nextval('project_code_seq'::regclass))::text, 6, '0'::text))")) @db.VarChar(50)
+  name         String          @db.VarChar(200)
+  description  String?
+  thumbnailUrl String?         @map("thumbnail_url") @db.VarChar(2048)
+  ownerId      String          @map("owner_id") @db.Uuid
+  status       ProjectStatus   @default(ACTIVE)
+  owner        User            @relation("ProjectOwner", fields: [ownerId], references: [id], onUpdate: NoAction)
+  members      ProjectMember[]
+  gateways     Gateway[]
+  screens      Screen[]
+  createdAt    DateTime        @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt    DateTime        @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
 
   @@index([name], map: "idx_projects_name")
   @@index([ownerId], map: "idx_projects_owner_id")
+  @@index([status], map: "idx_projects_status")
   @@map("projects")
 }
 

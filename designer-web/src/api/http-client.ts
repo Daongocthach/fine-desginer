@@ -2,7 +2,7 @@ import type { AuthResponse } from '../features/auth/auth.types'
 import { authStore } from '../features/auth/auth.store'
 
 const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:3000/api'
-let refreshPromise: Promise<string | null> | null = null
+let refreshSessionPromise: Promise<AuthResponse> | null = null
 
 async function request(path: string, options: RequestInit) {
   const token = authStore.token
@@ -17,25 +17,35 @@ async function request(path: string, options: RequestInit) {
   })
 }
 
-async function refreshAccessToken() {
-  if (!refreshPromise) {
-    refreshPromise = fetch(`${API_URL}/auth/refresh`, {
-      method: 'POST',
-      credentials: 'include',
-      headers: { 'Content-Type': 'application/json' },
+export async function refreshSession(): Promise<AuthResponse> {
+  if (!refreshSessionPromise) {
+    refreshSessionPromise = (async () => {
+      const response = await fetch(`${API_URL}/auth/refresh`, {
+        method: 'POST',
+        credentials: 'include',
+        headers: { 'Content-Type': 'application/json' },
+      })
+      if (!response.ok) {
+        const error = await response.json().catch(() => ({ message: 'Phiên đăng nhập đã hết hạn' }))
+        const rawMessage = error?.message
+        const message =
+          typeof rawMessage === 'string'
+            ? rawMessage
+            : Array.isArray(rawMessage?.message)
+              ? rawMessage.message.join(', ')
+              : typeof rawMessage?.message === 'string'
+                ? rawMessage.message
+                : 'Phiên đăng nhập đã hết hạn'
+        throw new Error(message)
+      }
+      const session = (await response.json()) as AuthResponse
+      authStore.setSession(session)
+      return session
+    })().finally(() => {
+      refreshSessionPromise = null
     })
-      .then(async (response) => {
-        if (!response.ok) return null
-        const session = (await response.json()) as AuthResponse
-        authStore.setSession(session)
-        return session.accessToken
-      })
-      .catch(() => null)
-      .finally(() => {
-        refreshPromise = null
-      })
   }
-  return refreshPromise
+  return refreshSessionPromise
 }
 
 export async function httpClient<T = unknown>(
@@ -46,9 +56,10 @@ export async function httpClient<T = unknown>(
   let response = await request(path, options)
 
   if (response.status === 401 && allowRefresh && !path.startsWith('/auth/')) {
-    const refreshed = await refreshAccessToken()
-    if (refreshed) response = await request(path, options)
-    else {
+    try {
+      const session = await refreshSession()
+      if (session) response = await request(path, options)
+    } catch {
       authStore.clearSession()
       window.dispatchEvent(new Event('auth:expired'))
     }

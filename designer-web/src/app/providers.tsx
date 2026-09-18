@@ -8,24 +8,37 @@ export const AuthContext = createContext<AuthContextValue | null>(null)
 
 export function AppProviders({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<User | null>(authStore.user)
-  const [isLoading, setIsLoading] = useState(true)
+  const [isLoading, setIsLoading] = useState(!authStore.token)
 
   useEffect(() => {
-    authApi
-      .refresh()
-      .then((session) => {
-        authStore.setSession(session)
-        setUser(session.user)
-      })
-      .catch(() => {
-        authStore.clearSession()
-        setUser(null)
-      })
-      .finally(() => setIsLoading(false))
+    let isMounted = true
 
-    const handleExpiredSession = () => setUser(null)
+    if (!authStore.token) {
+      authApi
+        .refresh()
+        .then((session) => {
+          if (!isMounted) return
+          authStore.setSession(session)
+          setUser(session.user)
+        })
+        .catch(() => {
+          if (!isMounted) return
+          authStore.clearSession()
+          setUser(null)
+        })
+        .finally(() => {
+          if (isMounted) setIsLoading(false)
+        })
+    }
+
+    const handleExpiredSession = () => {
+      if (isMounted) setUser(null)
+    }
     window.addEventListener('auth:expired', handleExpiredSession)
-    return () => window.removeEventListener('auth:expired', handleExpiredSession)
+    return () => {
+      isMounted = false
+      window.removeEventListener('auth:expired', handleExpiredSession)
+    }
   }, [])
 
   const value = useMemo<AuthContextValue>(

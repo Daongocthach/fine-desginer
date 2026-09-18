@@ -1,16 +1,47 @@
+import type { UserRole, UserStatus } from '../../types/user.types'
+
+export type ProjectStatusType = 'ACTIVE' | 'WARNING' | 'OFFLINE' | 'ARCHIVED'
+export type ProjectPermission = 'VIEW' | 'EDIT' | 'ADMIN'
+
 export interface Project {
   id: string
+  code: string
   name: string
   description: string | null
+  thumbnailUrl: string | null
   ownerId: string
-  status: string
+  status: ProjectStatusType
   createdAt: string
   updatedAt: string
+  tagsCount: number
+  accessPermission: ProjectPermission
   owner?: { id: string; displayName: string | null; email: string }
-  _count?: { members: number; gateways: number; screens: number }
+  _count: { members: number; gateways: number; screens: number; tags?: number }
 }
 
 export interface ProjectPayload {
   name: string
+  code?: string
   description?: string
+  status?: ProjectStatusType
+  thumbnailUrl?: string
 }
+
+export interface ProjectMemberUser {
+  id: string
+  email: string
+  displayName: string | null
+  role: UserRole
+  status: UserStatus
+}
+
+export interface ProjectMember {
+  id: string
+  projectId: string
+  userId: string
+  permission: ProjectPermission
+  createdAt: string
+  user: ProjectMemberUser
+}
+
+export type ProjectMemberCandidate = ProjectMemberUser

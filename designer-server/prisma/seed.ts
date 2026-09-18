@@ -1,4 +1,4 @@
-import { PrismaClient, Role } from '@prisma/client';
+import { PrismaClient, ProjectStatus, Role } from '@prisma/client';
 import * as bcrypt from 'bcrypt';
 const prisma = new PrismaClient();
 async function main() {
@@ -20,12 +20,15 @@ async function main() {
   });
   const project = await prisma.project.upsert({
     where: { id: '10000000-0000-4000-8000-000000000001' },
-    update: {},
+    update: {
+      status: ProjectStatus.ACTIVE,
+    },
     create: {
       id: '10000000-0000-4000-8000-000000000001',
       name: 'Smart Factory Line',
       description: 'Sample industrial visualization project',
       ownerId: admin.id,
+      status: ProjectStatus.ACTIVE,
     },
   });
   await prisma.projectMember.upsert({

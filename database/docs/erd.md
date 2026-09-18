@@ -17,10 +17,12 @@ erDiagram
 
     PROJECTS {
         uuid id PK
+        varchar code UK
         varchar name
         text description
+        varchar thumbnail_url
         uuid owner_id FK
-        varchar status
+        ProjectStatus status
         timestamptz created_at
         timestamptz updated_at
     }

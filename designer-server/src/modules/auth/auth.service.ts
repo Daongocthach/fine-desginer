@@ -70,8 +70,75 @@ export class AuthService {
     return this.issueSession(safeUser, metadata);
   }
 
+  private inFlightRefreshes = new Map<
+    string,
+    Promise<{
+      accessToken: string;
+      refreshToken: string;
+      user: Prisma.UserGetPayload<{ select: typeof publicUserSelect }>;
+    }>
+  >();
+  private rotationGraceCache = new Map<
+    string,
+    {
+      result: {
+        accessToken: string;
+        refreshToken: string;
+        user: Prisma.UserGetPayload<{ select: typeof publicUserSelect }>;
+      };
+      expiresAt: number;
+      sessionId: string;
+    }
+  >();
+
+  private pruneGraceCache() {
+    const now = Date.now();
+    for (const [key, val] of this.rotationGraceCache.entries()) {
+      if (val.expiresAt <= now) {
+        this.rotationGraceCache.delete(key);
+      }
+    }
+  }
+
   async refresh(rawRefreshToken: string) {
     const tokenHash = this.hashToken(rawRefreshToken);
+
+    // 1. Deduplicate concurrent in-flight refresh requests with the same token
+    const inFlight = this.inFlightRefreshes.get(tokenHash);
+    if (inFlight) {
+      return inFlight;
+    }
+
+    // 2. Return cached rotation result if within the 15-second grace window
+    this.pruneGraceCache();
+    const cached = this.rotationGraceCache.get(tokenHash);
+    if (cached && cached.expiresAt > Date.now()) {
+      return cached.result;
+    }
+
+    const refreshPromise = this.performRefresh(rawRefreshToken, tokenHash);
+    this.inFlightRefreshes.set(tokenHash, refreshPromise);
+    try {
+      const result = await refreshPromise;
+      // Cache rotation result for 15s to tolerate immediate duplicate calls or race conditions
+      const stored = await this.prisma.refreshToken.findUnique({
+        where: { tokenHash },
+        select: { sessionId: true },
+      });
+      if (stored?.sessionId) {
+        this.rotationGraceCache.set(tokenHash, {
+          result,
+          expiresAt: Date.now() + 15_000,
+          sessionId: stored.sessionId,
+        });
+      }
+      return result;
+    } finally {
+      this.inFlightRefreshes.delete(tokenHash);
+    }
+  }
+
+  private async performRefresh(rawRefreshToken: string, tokenHash: string) {
     const storedToken = await this.prisma.refreshToken.findUnique({
       where: { tokenHash },
       include: { session: { include: { user: true } } },
@@ -83,6 +150,11 @@ export class AuthService {
 
     const now = new Date();
     if (storedToken.usedAt || storedToken.revokedAt) {
+      // Check if this used token is still within the grace cache
+      const cached = this.rotationGraceCache.get(tokenHash);
+      if (cached && cached.expiresAt > Date.now()) {
+        return cached.result;
+      }
       await this.revokeSession(storedToken.sessionId);
       throw new UnauthorizedException('Refresh token reuse detected');
     }
@@ -121,6 +193,10 @@ export class AuthService {
       });
     } catch (error) {
       if (error instanceof UnauthorizedException) {
+        const cached = this.rotationGraceCache.get(tokenHash);
+        if (cached && cached.expiresAt > Date.now()) {
+          return cached.result;
+        }
         await this.revokeSession(storedToken.sessionId);
       }
       throw error;
@@ -136,8 +212,11 @@ export class AuthService {
 
   async logout(rawRefreshToken?: string) {
     if (!rawRefreshToken) return;
+    const tokenHash = this.hashToken(rawRefreshToken);
+    this.rotationGraceCache.delete(tokenHash);
+    this.inFlightRefreshes.delete(tokenHash);
     const storedToken = await this.prisma.refreshToken.findUnique({
-      where: { tokenHash: this.hashToken(rawRefreshToken) },
+      where: { tokenHash },
       select: { sessionId: true },
     });
     if (storedToken) await this.revokeSession(storedToken.sessionId);

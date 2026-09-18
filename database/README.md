@@ -11,7 +11,8 @@ Thư mục này chứa toàn bộ mã nguồn schema, migration, seed data và t
 ```
 database/
 ├── migrations/
-│   └── 001_initial_schema.sql  # Schema migration khởi tạo toàn bộ 10 bảng, triggers, indexes
+│   ├── 001_initial_schema.sql             # Schema migration khởi tạo
+│   └── 002_add_project_catalog_fields.sql # Mã, thumbnail và trạng thái Project
 ├── seeds/
 │   └── 001_demo_data.sql       # Dữ liệu mẫu chuẩn (User, Project, Gateway, Datasource, Tags, Screens, Widgets, Bindings, Actions)
 ├── docs/
@@ -50,6 +51,7 @@ createdb fine_designer
 ### Bước 2: Chạy Migration (Khởi tạo Schema)
 ```bash
 psql -d fine_designer -f database/migrations/001_initial_schema.sql
+psql -d fine_designer -f database/migrations/002_add_project_catalog_fields.sql
 ```
 
 ### Bước 3: Chạy Seed (Nạp dữ liệu mẫu)

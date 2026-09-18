@@ -5,7 +5,6 @@ import {
   Folder,
   Users,
   ShieldCheck,
-  FileCode,
   Activity,
   ClipboardList,
   Settings,
@@ -18,19 +17,28 @@ import {
   User as UserIcon,
   Menu,
   X,
+  ChevronRight,
 } from 'lucide-react'
 import FineLogo from '../components/common/FineLogo'
 import { useAuth } from '../features/auth/use-auth'
 
 interface DashboardLayoutProps {
   title?: string
+  subtitle?: ReactNode
   eyebrow?: string
   children: ReactNode
   action?: ReactNode
   breadcrumb?: string
 }
 
-export default function DashboardLayout({ title, eyebrow, children, action, breadcrumb }: DashboardLayoutProps) {
+export default function DashboardLayout({
+  title,
+  subtitle,
+  eyebrow,
+  children,
+  action,
+  breadcrumb,
+}: DashboardLayoutProps) {
   const { user, logout } = useAuth()
   const navigate = useNavigate()
   const [isProfileMenuOpen, setIsProfileMenuOpen] = useState(false)
@@ -156,10 +164,6 @@ export default function DashboardLayout({ title, eyebrow, children, action, brea
             <div>
               <div className="px-3 mb-2 text-[11px] font-bold uppercase tracking-wider text-slate-500">System</div>
               <div className="space-y-1">
-                <NavLink to="/api-docs" onClick={() => setIsMobileNavOpen(false)} className={navItemClasses}>
-                  <FileCode size={18} />
-                  <span>API Docs</span>
-                </NavLink>
                 <NavLink to="/system-health" onClick={() => setIsMobileNavOpen(false)} className={navItemClasses}>
                   <Activity size={18} />
                   <span>System Health</span>
@@ -279,12 +283,22 @@ export default function DashboardLayout({ title, eyebrow, children, action, brea
           {/* If page has title or eyebrow, render header */}
           {title && (
             <div className="mb-6">
-              <div className="flex items-center gap-1.5 text-xs text-slate-500 mb-1 font-medium">
-                {breadcrumb || eyebrow || 'Overview > Projects'}
+              <div className="flex items-center gap-1.5 text-xs text-slate-400 mb-1.5 font-medium">
+                {typeof breadcrumb === 'string' && breadcrumb.includes('>')
+                  ? breadcrumb.split('>').map((part, index, arr) => (
+                      <span key={index} className="flex items-center gap-1.5">
+                        <span className={index === arr.length - 1 ? 'text-slate-300' : 'text-slate-400'}>
+                          {part.trim()}
+                        </span>
+                        {index < arr.length - 1 && <ChevronRight size={12} className="text-slate-500" />}
+                      </span>
+                    ))
+                  : breadcrumb || eyebrow || 'Overview > Projects'}
               </div>
               <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
                 <div>
                   <h1 className="text-2xl md:text-3xl font-bold text-white tracking-tight">{title}</h1>
+                  {subtitle && <p className="mt-1 text-sm text-slate-400 font-normal">{subtitle}</p>}
                 </div>
                 {action && <div>{action}</div>}
               </div>

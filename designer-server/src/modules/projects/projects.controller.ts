@@ -35,14 +35,16 @@ export class ProjectsController {
   }
   @Get(':id') @ProjectAccess(ProjectPermission.VIEW, 'project') findOne(
     @Param('id', ParseUUIDPipe) id: string,
+    @CurrentUser() user: AuthUser,
   ) {
-    return this.service.findOne(id);
+    return this.service.findOne(id, user);
   }
   @Patch(':id') @ProjectAccess(ProjectPermission.ADMIN, 'project') update(
     @Param('id', ParseUUIDPipe) id: string,
     @Body() dto: UpdateProjectDto,
+    @CurrentUser() user: AuthUser,
   ) {
-    return this.service.update(id, dto);
+    return this.service.update(id, dto, user);
   }
   @Delete(':id') @ProjectAccess(ProjectPermission.ADMIN, 'project') remove(
     @Param('id', ParseUUIDPipe) id: string,

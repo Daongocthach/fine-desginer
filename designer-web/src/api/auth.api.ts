@@ -1,4 +1,4 @@
-import { httpClient } from './http-client'
+import { httpClient, refreshSession } from './http-client'
 import type { AuthResponse, LoginPayload, RegisterPayload } from '../features/auth/auth.types'
 import type { User } from '../types/user.types'
 
@@ -7,7 +7,7 @@ export const authApi = {
     httpClient<AuthResponse>('/auth/login', { method: 'POST', body: JSON.stringify(payload) }),
   register: (payload: RegisterPayload) =>
     httpClient<AuthResponse>('/auth/register', { method: 'POST', body: JSON.stringify(payload) }),
-  refresh: () => httpClient<AuthResponse>('/auth/refresh', { method: 'POST' }, false),
+  refresh: () => refreshSession(),
   logout: () => httpClient<void>('/auth/logout', { method: 'POST' }, false),
   me: () => httpClient<User>('/auth/me'),
   updateProfile: (payload: Pick<User, 'displayName' | 'email'>) =>

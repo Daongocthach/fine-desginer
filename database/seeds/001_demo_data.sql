@@ -44,7 +44,8 @@ BEGIN
         'ACTIVE'
     )
     ON CONFLICT (id) DO UPDATE 
-    SET name = EXCLUDED.name
+    SET name = EXCLUDED.name,
+        status = EXCLUDED.status
     RETURNING id INTO v_project_id;
 
     -- 3. Add Project Member (Owner as ADMIN)

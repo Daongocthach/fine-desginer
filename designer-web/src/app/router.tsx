@@ -12,6 +12,7 @@ import ProjectsPage from '../pages/ProjectsPage'
 import ProfilePage from '../pages/ProfilePage'
 import RegisterPage from '../pages/RegisterPage'
 import RolesPage from '../pages/RolesPage'
+import SettingsPage from '../pages/SettingsPage'
 import UsersPage from '../pages/UsersPage'
 
 export const router = createBrowserRouter([
@@ -32,10 +33,10 @@ export const router = createBrowserRouter([
           { path: '/roles', element: <RolesPage /> },
         ],
       },
-      { path: '/api-docs', element: <PlaceholderPage pageKey="api-docs" /> },
+      { path: '/api-docs', element: <Navigate to="/settings" replace /> },
       { path: '/system-health', element: <PlaceholderPage pageKey="system-health" /> },
       { path: '/audit-logs', element: <PlaceholderPage pageKey="audit-logs" /> },
-      { path: '/settings', element: <PlaceholderPage pageKey="settings" /> },
+      { path: '/settings', element: <SettingsPage /> },
       { path: '/profile', element: <ProfilePage /> },
       { path: '/designer/:screenId', element: <DesignerPage /> },
       { path: '/preview/:screenId', element: <PreviewPage /> },

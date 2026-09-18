@@ -38,12 +38,16 @@ Lưu thông tin tài khoản của kỹ sư, quản trị viên và người v�
 | Tên cột | Kiểu dữ liệu | Ràng buộc | Mặc định | Ý nghĩa |
 | :--- | :--- | :--- | :--- | :--- |
 | `id` | UUID | PK | `gen_random_uuid()` | Khóa chính duy nhất của dự án |
+| `code` | VARCHAR(50) | NOT NULL, UNIQUE | `PRJ-` + sequence 6 chữ số | Mã dự án ổn định, dễ đọc (Ví dụ: `PRJ-000001`) |
 | `name` | VARCHAR(200) | NOT NULL | | Tên dự án (Ví dụ: "Smart Factory Line") |
 | `description` | TEXT | | NULL | Mô tả chi tiết dự án |
+| `thumbnail_url` | VARCHAR(2048) | | NULL | URL hoặc đường dẫn ảnh đại diện của dự án |
 | `owner_id` | UUID | NOT NULL, FK -> `users(id)` | | Khóa ngoại người sở hữu dự án (`ON DELETE RESTRICT`) |
-| `status` | VARCHAR(50) | NOT NULL | `'ACTIVE'` | Trạng thái dự án (`ACTIVE`, `ARCHIVED`, `DRAFT`) |
+| `status` | `ProjectStatus` | NOT NULL | `'ACTIVE'` | Trạng thái dự án (`ACTIVE`, `WARNING`, `OFFLINE`, `ARCHIVED`) |
 | `created_at` | TIMESTAMPTZ | NOT NULL | `CURRENT_TIMESTAMP` | Thời điểm khởi tạo dự án |
 | `updated_at` | TIMESTAMPTZ | NOT NULL | `CURRENT_TIMESTAMP` | Thời điểm cập nhật dự án gần nhất |
+
+Số lượng màn hình và tags không được lưu lặp trên `projects`: chúng được tổng hợp từ quan hệ `screens` và chuỗi `gateways → datasources → tags` khi truy vấn API.
 
 > **Quy tắc xóa (ON DELETE RESTRICT)**: Khi một tài khoản người dùng bị xóa, nếu người đó vẫn đang sở hữu dự án thì PostgreSQL sẽ chặn lệnh xóa để bảo vệ dự án SCADA không bị mất mát dữ liệu vô ý. Quản trị viên cần chuyển quyền sở hữu dự án sang người khác trước khi xóa tài khoản.
 
@@ -212,7 +216,9 @@ Quy định hành vi khi người dùng tương tác trên Widget (Click, Nhấn
    - `idx_widget_bindings_tag_id` ON `widget_bindings(tag_id)`
    - `idx_widget_actions_widget_id` ON `widget_actions(widget_id)`
 
-2. **Chỉ mục tìm kiếm danh xưng & định danh Gateway (Search & External ID)**:
+2. **Chỉ mục tìm kiếm, trạng thái & định danh (Search, Status & External ID)**:
+   - `projects_code_key` là unique index trên `projects(code)`
+   - `idx_projects_status` trên `projects(status)` phục vụ bộ lọc trạng thái
    - `idx_datasources_external_id` trên `datasources(external_id)`
    - `idx_tags_external_id` trên `tags(external_id)`
    - `idx_tags_address` trên `tags(address)`
