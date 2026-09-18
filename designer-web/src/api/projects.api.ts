@@ -1,0 +1,12 @@
+import type { Project, ProjectPayload } from '../features/projects/project.types'
+import { httpClient } from './http-client'
+
+export const projectsApi = {
+  list: () => httpClient<Project[]>('/projects'),
+  get: (id: string) => httpClient<Project>(`/projects/${id}`),
+  create: (payload: ProjectPayload) =>
+    httpClient<Project>('/projects', { method: 'POST', body: JSON.stringify(payload) }),
+  update: (id: string, payload: ProjectPayload) =>
+    httpClient<Project>(`/projects/${id}`, { method: 'PATCH', body: JSON.stringify(payload) }),
+  remove: (id: string) => httpClient<Project>(`/projects/${id}`, { method: 'DELETE' }),
+}

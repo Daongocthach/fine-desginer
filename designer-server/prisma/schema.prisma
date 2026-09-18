@@ -1,0 +1,236 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  ADMIN
+  ENGINEER
+  OPERATOR
+  VIEWER
+}
+
+model User {
+  id           String          @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  username     String          @unique @db.VarChar(100)
+  email        String          @unique @db.VarChar(255)
+  passwordHash String          @map("password_hash")
+  displayName  String?         @map("display_name") @db.VarChar(150)
+  role         Role            @default(VIEWER)
+  status       String          @default("ACTIVE") @db.VarChar(50)
+  projects     Project[]       @relation("ProjectOwner")
+  memberships  ProjectMember[]
+  authSessions AuthSession[]
+  createdAt    DateTime        @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt    DateTime        @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  @@map("users")
+}
+
+model AuthSession {
+  id            String         @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId        String         @map("user_id") @db.Uuid
+  expiresAt     DateTime       @map("expires_at") @db.Timestamptz(6)
+  revokedAt     DateTime?      @map("revoked_at") @db.Timestamptz(6)
+  userAgent     String?        @map("user_agent") @db.VarChar(500)
+  ipAddress     String?        @map("ip_address") @db.VarChar(100)
+  user          User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  refreshTokens RefreshToken[]
+  createdAt     DateTime       @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt     DateTime       @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  @@index([userId], map: "idx_auth_sessions_user_id")
+  @@index([expiresAt], map: "idx_auth_sessions_expires_at")
+  @@map("auth_sessions")
+}
+
+model RefreshToken {
+  id        String      @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  sessionId String      @map("session_id") @db.Uuid
+  tokenHash String      @unique @map("token_hash") @db.VarChar(64)
+  expiresAt DateTime    @map("expires_at") @db.Timestamptz(6)
+  usedAt    DateTime?   @map("used_at") @db.Timestamptz(6)
+  revokedAt DateTime?   @map("revoked_at") @db.Timestamptz(6)
+  session   AuthSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  createdAt DateTime    @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  @@index([sessionId], map: "idx_refresh_tokens_session_id")
+  @@index([expiresAt], map: "idx_refresh_tokens_expires_at")
+  @@map("refresh_tokens")
+}
+
+model Project {
+  id          String          @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  name        String          @db.VarChar(200)
+  description String?
+  ownerId     String          @map("owner_id") @db.Uuid
+  status      String          @default("ACTIVE") @db.VarChar(50)
+  owner       User            @relation("ProjectOwner", fields: [ownerId], references: [id], onUpdate: NoAction)
+  members     ProjectMember[]
+  gateways    Gateway[]
+  screens     Screen[]
+  createdAt   DateTime        @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt   DateTime        @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  @@index([name], map: "idx_projects_name")
+  @@index([ownerId], map: "idx_projects_owner_id")
+  @@map("projects")
+}
+
+model ProjectMember {
+  id         String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  projectId  String   @map("project_id") @db.Uuid
+  userId     String   @map("user_id") @db.Uuid
+  permission String   @db.VarChar(50)
+  project    Project  @relation(fields: [projectId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  @@unique([projectId, userId], map: "uq_project_members_project_user")
+  @@index([projectId], map: "idx_project_members_project_id")
+  @@index([userId], map: "idx_project_members_user_id")
+  @@map("project_members")
+}
+
+model Gateway {
+  id          String       @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  projectId   String       @map("project_id") @db.Uuid
+  name        String       @db.VarChar(200)
+  baseUrl     String       @map("base_url")
+  description String?
+  status      String       @default("OFFLINE") @db.VarChar(50)
+  config      Json         @default("{}")
+  project     Project      @relation(fields: [projectId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  datasources Datasource[]
+  createdAt   DateTime     @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt   DateTime     @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  @@index([name], map: "idx_gateways_name")
+  @@index([projectId], map: "idx_gateways_project_id")
+  @@map("gateways")
+}
+
+model Datasource {
+  id         String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  gatewayId  String   @map("gateway_id") @db.Uuid
+  externalId String   @map("external_id") @db.VarChar(255)
+  name       String   @db.VarChar(200)
+  type       String   @db.VarChar(50)
+  status     String   @default("ACTIVE") @db.VarChar(50)
+  config     Json     @default("{}")
+  gateway    Gateway  @relation(fields: [gatewayId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  tags       Tag[]
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt  DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  @@unique([gatewayId, externalId], map: "uq_datasources_gateway_external_id")
+  @@index([externalId], map: "idx_datasources_external_id")
+  @@index([gatewayId], map: "idx_datasources_gateway_id")
+  @@index([name], map: "idx_datasources_name")
+  @@map("datasources")
+}
+
+model Tag {
+  id           String          @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  datasourceId String          @map("datasource_id") @db.Uuid
+  externalId   String          @map("external_id") @db.VarChar(255)
+  name         String          @db.VarChar(200)
+  address      String          @db.VarChar(255)
+  dataType     String          @map("data_type") @db.VarChar(50)
+  access       String          @default("READ") @db.VarChar(50)
+  unit         String?         @db.VarChar(50)
+  config       Json            @default("{}")
+  datasource   Datasource      @relation(fields: [datasourceId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  bindings     WidgetBinding[]
+  createdAt    DateTime        @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt    DateTime        @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  @@unique([datasourceId, externalId], map: "uq_tags_datasource_external_id")
+  @@index([address], map: "idx_tags_address")
+  @@index([config], map: "idx_tags_config_gin", type: Gin)
+  @@index([datasourceId], map: "idx_tags_datasource_id")
+  @@index([externalId], map: "idx_tags_external_id")
+  @@index([name], map: "idx_tags_name")
+  @@map("tags")
+}
+
+model Screen {
+  id          String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  projectId   String   @map("project_id") @db.Uuid
+  name        String   @db.VarChar(200)
+  description String?
+  type        String   @default("PAGE") @db.VarChar(50)
+  width       Int      @default(1920)
+  height      Int      @default(1080)
+  isStartup   Boolean  @default(false) @map("is_startup")
+  background  String?  @db.VarChar(100)
+  config      Json     @default("{}")
+  project     Project  @relation(fields: [projectId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  widgets     Widget[]
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt   DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  @@index([name], map: "idx_screens_name")
+  @@index([projectId], map: "idx_screens_project_id")
+  @@map("screens")
+}
+
+model Widget {
+  id        String          @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  screenId  String          @map("screen_id") @db.Uuid
+  type      String          @db.VarChar(100)
+  name      String          @db.VarChar(200)
+  x         Float           @default(0)
+  y         Float           @default(0)
+  width     Float           @default(100)
+  height    Float           @default(100)
+  zIndex    Int             @default(0) @map("z_index")
+  config    Json            @default("{}")
+  screen    Screen          @relation(fields: [screenId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  bindings  WidgetBinding[]
+  actions   WidgetAction[]
+  createdAt DateTime        @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt DateTime        @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  @@index([config], map: "idx_widgets_config_gin", type: Gin)
+  @@index([name], map: "idx_widgets_name")
+  @@index([screenId], map: "idx_widgets_screen_id")
+  @@map("widgets")
+}
+
+model WidgetBinding {
+  id          String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  widgetId    String   @map("widget_id") @db.Uuid
+  tagId       String   @map("tag_id") @db.Uuid
+  property    String   @db.VarChar(100)
+  bindingType String   @default("READ") @map("binding_type") @db.VarChar(50)
+  config      Json     @default("{}")
+  widget      Widget   @relation(fields: [widgetId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  tag         Tag      @relation(fields: [tagId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt   DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  @@unique([widgetId, property], map: "uq_widget_bindings_widget_prop")
+  @@index([tagId], map: "idx_widget_bindings_tag_id")
+  @@index([widgetId], map: "idx_widget_bindings_widget_id")
+  @@map("widget_bindings")
+}
+
+model WidgetAction {
+  id        String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  widgetId  String   @map("widget_id") @db.Uuid
+  event     String   @db.VarChar(50)
+  action    String   @map("action_type") @db.VarChar(100)
+  target    String?  @db.VarChar(255)
+  config    Json     @default("{}")
+  widget    Widget   @relation(fields: [widgetId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  @@index([widgetId], map: "idx_widget_actions_widget_id")
+  @@map("widget_actions")
+}

@@ -1,0 +1,157 @@
+# Entity Relationship Diagram (ERD) - FINE Designer
+
+Hệ thống thiết kế giao diện điều khiển và giám sát thu thập dữ liệu công nghiệp (Web SCADA / HMI Designer) phiên bản V1.
+
+```mermaid
+erDiagram
+    USERS {
+        uuid id PK
+        varchar username UK
+        varchar email UK
+        text password_hash
+        varchar display_name
+        varchar status
+        timestamptz created_at
+        timestamptz updated_at
+    }
+
+    PROJECTS {
+        uuid id PK
+        varchar name
+        text description
+        uuid owner_id FK
+        varchar status
+        timestamptz created_at
+        timestamptz updated_at
+    }
+
+    PROJECT_MEMBERS {
+        uuid id PK
+        uuid project_id FK
+        uuid user_id FK
+        varchar permission
+        timestamptz created_at
+    }
+
+    GATEWAYS {
+        uuid id PK
+        uuid project_id FK
+        varchar name
+        text base_url
+        varchar status
+        jsonb config
+        timestamptz created_at
+        timestamptz updated_at
+    }
+
+    DATASOURCES {
+        uuid id PK
+        uuid gateway_id FK
+        varchar external_id
+        varchar name
+        type varchar
+        varchar status
+        jsonb config
+        timestamptz created_at
+        timestamptz updated_at
+    }
+
+    TAGS {
+        uuid id PK
+        uuid datasource_id FK
+        varchar external_id
+        varchar name
+        varchar address
+        varchar data_type
+        varchar access
+        varchar unit
+        jsonb config
+        timestamptz created_at
+        timestamptz updated_at
+    }
+
+    SCREENS {
+        uuid id PK
+        uuid project_id FK
+        varchar name
+        varchar type
+        integer width
+        integer height
+        boolean is_startup
+        varchar background
+        jsonb config
+        timestamptz created_at
+        timestamptz updated_at
+    }
+
+    WIDGETS {
+        uuid id PK
+        uuid screen_id FK
+        varchar type
+        varchar name
+        double_precision x
+        double_precision y
+        double_precision width
+        double_precision height
+        integer z_index
+        jsonb config
+        timestamptz created_at
+        timestamptz updated_at
+    }
+
+    WIDGET_BINDINGS {
+        uuid id PK
+        uuid widget_id FK
+        uuid tag_id FK
+        varchar property
+        varchar binding_type
+        jsonb config
+        timestamptz created_at
+        timestamptz updated_at
+    }
+
+    WIDGET_ACTIONS {
+        uuid id PK
+        uuid widget_id FK
+        varchar event
+        varchar action_type
+        varchar target
+        jsonb config
+        timestamptz created_at
+        timestamptz updated_at
+    }
+
+    USERS ||--o{ PROJECTS : "owns (RESTRICT)"
+    USERS ||--o{ PROJECT_MEMBERS : "joins (CASCADE)"
+    PROJECTS ||--o{ PROJECT_MEMBERS : "has (CASCADE)"
+
+    PROJECTS ||--o{ GATEWAYS : "has (CASCADE)"
+    GATEWAYS ||--o{ DATASOURCES : "contains (CASCADE)"
+    DATASOURCES ||--o{ TAGS : "contains (CASCADE)"
+
+    PROJECTS ||--o{ SCREENS : "has (CASCADE)"
+    SCREENS ||--o{ WIDGETS : "contains (CASCADE)"
+
+    WIDGETS ||--o{ WIDGET_BINDINGS : "has (CASCADE)"
+    TAGS ||--o{ WIDGET_BINDINGS : "binds (CASCADE)"
+
+    WIDGETS ||--o{ WIDGET_ACTIONS : "has (CASCADE)"
+```
+
+## Giải thích quan hệ và tính toàn vẹn (Integrity & Cascade Strategy)
+
+1. **USERS ↔ PROJECTS**:
+   - Khóa ngoại `projects.owner_id` sử dụng **`ON DELETE RESTRICT`**. Khi xóa người dùng sở hữu dự án, PostgreSQL sẽ chặn hành động để ngăn chặn mất mát dữ liệu nghiêm trọng cho cả dự án công nghiệp. Phải chuyển giao quyền sở hữu (transfer ownership) hoặc xóa dự án có chủ đích trước.
+2. **PROJECTS ↔ PROJECT_MEMBERS**:
+   - `project_members` liên kết N-N giữa Users và Projects với vai trò cấp quyền (`VIEW`, `EDIT`, `ADMIN`). Ràng buộc duy nhất `(project_id, user_id)`. Xóa Project hoặc User sẽ **`CASCADE`** dọn dẹp các bản ghi thành viên tương ứng.
+3. **PROJECTS ↔ GATEWAYS ↔ DATASOURCES ↔ TAGS (Cây dữ liệu công nghiệp)**:
+   - Xóa `projects` sẽ **`CASCADE`** xóa tất cả `gateways`.
+   - Xóa `gateways` sẽ **`CASCADE`** xóa các `datasources` kết nối qua gateway đó.
+   - Xóa `datasources` sẽ **`CASCADE`** xóa tất cả các `tags` thuộc nguồn dữ liệu đó.
+4. **PROJECTS ↔ SCREENS ↔ WIDGETS (Cây giao diện HMI)**:
+   - Xóa `projects` sẽ **`CASCADE`** xóa toàn bộ `screens` (màn hình hiển thị).
+   - Xóa `screens` sẽ **`CASCADE`** xóa toàn bộ `widgets` (phần tử đồ họa) nằm trên màn hình đó.
+5. **WIDGETS ↔ WIDGET_BINDINGS ↔ TAGS & WIDGET_ACTIONS**:
+   - `widget_bindings` liên kết thuộc tính của Widget (ví dụ: giá trị kim đồng hồ `value`, màu sắc `color`) với Tag dữ liệu PLC.
+   - Nếu Widget bị xóa: **`CASCADE`** xóa các binding và action của widget đó.
+   - Nếu Tag bị xóa: **`CASCADE`** xóa các binding tham chiếu đến Tag đó để đảm bảo không còn liên kết rác mồ côi (orphaned bindings).

@@ -1,0 +1,42 @@
+export function validateEnvironment(config: Record<string, unknown>) {
+  const required = ['DATABASE_URL', 'JWT_SECRET'];
+  for (const key of required) {
+    if (!config[key])
+      throw new Error(`Missing required environment variable: ${key}`);
+  }
+  const jwtSecret = String(config.JWT_SECRET);
+  if (jwtSecret.length < 32) {
+    throw new Error('JWT_SECRET must contain at least 32 characters');
+  }
+  if (
+    config.NODE_ENV === 'production' &&
+    jwtSecret.includes('replace-with')
+  ) {
+    throw new Error('JWT_SECRET must be replaced before production');
+  }
+  const port = Number(config.PORT ?? 3000);
+  if (!Number.isInteger(port) || port < 1 || port > 65535) {
+    throw new Error('PORT must be a valid TCP port');
+  }
+  const refreshTokenTtlDays = Number(config.REFRESH_TOKEN_TTL_DAYS ?? 7);
+  if (!Number.isInteger(refreshTokenTtlDays) || refreshTokenTtlDays < 1) {
+    throw new Error('REFRESH_TOKEN_TTL_DAYS must be a positive integer');
+  }
+  const corsOrigins = String(
+    config.CORS_ORIGINS ?? 'http://localhost:5173',
+  );
+  if (
+    config.NODE_ENV === 'production' &&
+    corsOrigins.split(',').some((origin) => origin.trim() === '*')
+  ) {
+    throw new Error('CORS_ORIGINS cannot contain a wildcard in production');
+  }
+  return {
+    ...config,
+    PORT: port,
+    JWT_EXPIRES_IN: config.JWT_EXPIRES_IN ?? '15m',
+    REFRESH_TOKEN_TTL_DAYS: refreshTokenTtlDays,
+    REFRESH_COOKIE_NAME: config.REFRESH_COOKIE_NAME ?? 'fine_refresh_token',
+    CORS_ORIGINS: corsOrigins,
+  };
+}

@@ -1,0 +1,40 @@
+# FINE Designer Server
+
+NestJS backend for FINE Designer. This first version provides PostgreSQL persistence, Prisma CRUD APIs, JWT authentication, project authorization, and Swagger documentation. Gateway communication, realtime/WebSocket, alarms, trends, and history are intentionally out of scope.
+
+## Local setup
+
+```bash
+cp .env.example .env
+pnpm install
+docker compose up -d postgres
+pnpm prisma:generate
+pnpm prisma:deploy
+pnpm prisma:seed
+pnpm start:dev
+```
+
+For an existing database initialized by `database/migrations/001_initial_schema.sql`
+and not yet tracked by Prisma, preserve its data and baseline it once:
+
+```bash
+pnpm prisma db execute --file prisma/existing-schema-upgrade.sql --schema prisma/schema.prisma
+pnpm prisma migrate resolve --applied 20260916000000_init
+pnpm prisma:seed
+```
+
+For future schema changes in development, create a migration with
+`pnpm prisma:migrate --name <change_name>`. In deployment, use
+`pnpm prisma:deploy`.
+
+Open Swagger at http://localhost:3000/api/docs and health at http://localhost:3000/api/health.
+
+## Authentication
+
+- Access tokens expire after 15 minutes by default and are sent with `Authorization: Bearer <token>`.
+- Refresh tokens are random opaque values stored only in an `HttpOnly` cookie; PostgreSQL stores their SHA-256 hashes.
+- `POST /api/auth/refresh` rotates the refresh token. Reuse of a consumed token revokes its entire session.
+- `POST /api/auth/logout` revokes the current session immediately.
+- Set `NODE_ENV=production` and serve over HTTPS to enable `Secure` refresh cookies.
+
+Seed login: `admin@finepro.com` / `Admin@123`. Change this password outside local development.

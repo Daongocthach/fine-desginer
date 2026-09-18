@@ -1,0 +1,53 @@
+import { Sun } from 'lucide-react'
+import LoginForm from '../features/auth/components/LoginForm'
+import FineLogo from '../components/common/FineLogo'
+import '../styles/login.css'
+
+export default function LoginPage() {
+  return (
+    <div className="login-screen">
+      {/* Top right theme toggle */}
+      <button className="login-theme-toggle" type="button" aria-label="Toggle theme">
+        <Sun size={17} strokeWidth={1.75} />
+      </button>
+
+      {/* Main card area */}
+      <main className="login-main-wrapper">
+        <section className="login-container-card">
+          <header className="login-brand-header">
+            <FineLogo size={38} />
+            <div className="brand-text-col">
+              <div className="brand-title">
+                <span className="brand-word-fine">Fine</span>
+                <span className="brand-word-designer">Designer</span>
+              </div>
+              <div className="brand-tagline">
+                <span>Design</span>
+                <span className="dot">•</span>
+                <span>Configure</span>
+                <span className="dot">•</span>
+                <span>Visualize</span>
+              </div>
+            </div>
+          </header>
+
+          <div className="login-divider">
+            <span>Sign in to your account</span>
+          </div>
+
+          <LoginForm />
+        </section>
+      </main>
+
+      {/* Page footer */}
+      <footer className="login-page-footer">
+        <span className="footer-copyright">© 2026 Fine Designer. All rights reserved.</span>
+        <div className="footer-links">
+          <a href="#privacy">Privacy</a>
+          <a href="#terms">Terms</a>
+          <a href="#support">Support</a>
+        </div>
+      </footer>
+    </div>
+  )
+}

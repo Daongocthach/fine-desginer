@@ -1,0 +1,80 @@
+import { ValidationPipe } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
+import { NestFactory } from '@nestjs/core';
+import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
+import helmet from 'helmet';
+import cookieParser = require('cookie-parser');
+import { json, urlencoded } from 'express';
+import { AppModule } from './app.module';
+import { HttpExceptionFilter } from './common/filters/http-exception.filter';
+async function bootstrap() {
+  const app = await NestFactory.create(AppModule, { bodyParser: false });
+  const config = app.get(ConfigService);
+  app.setGlobalPrefix('api');
+  const rawCors = config.get<string>('CORS_ORIGINS', 'http://localhost:5173');
+  const allowedOrigins = rawCors
+    .split(',')
+    .map((origin) => origin.trim())
+    .filter(Boolean);
+
+  const isOriginAllowed = (origin: string): boolean => {
+    if (allowedOrigins.includes('*')) return true;
+    if (allowedOrigins.includes(origin)) return true;
+    // Allow Cloudflare Tunnel temporary domains (*.trycloudflare.com)
+    if (/^https:\/\/[a-z0-9-]+\.trycloudflare\.com$/i.test(origin)) return true;
+    // Allow local development origins (localhost, 127.0.0.1)
+    if (/^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/i.test(origin)) return true;
+    return false;
+  };
+
+  app.enableCors({
+    origin: (
+      origin: string | undefined,
+      callback: (err: Error | null, allow?: boolean) => void,
+    ) => {
+      if (!origin || isOriginAllowed(origin)) {
+        callback(null, true);
+      } else {
+        callback(null, false);
+      }
+    },
+    credentials: true,
+    methods: ['GET', 'HEAD', 'PUT', 'PATCH', 'POST', 'DELETE', 'OPTIONS'],
+    allowedHeaders: [
+      'Content-Type',
+      'Authorization',
+      'X-Requested-With',
+      'Accept',
+      'Origin',
+    ],
+  });
+  app.use(
+    helmet({
+      crossOriginResourcePolicy: false,
+    }),
+  );
+  app.use(cookieParser());
+  app.use(json({ limit: '2mb' }));
+  app.use(urlencoded({ extended: true, limit: '2mb' }));
+  app.useGlobalPipes(
+    new ValidationPipe({
+      whitelist: true,
+      forbidNonWhitelisted: true,
+      transform: true,
+    }),
+  );
+  app.useGlobalFilters(new HttpExceptionFilter());
+  const swaggerConfig = new DocumentBuilder()
+    .setTitle('FINE Designer API')
+    .setVersion('1.0')
+    .setDescription('Backend API for FINE Designer')
+    .addBearerAuth()
+    .build();
+  SwaggerModule.setup(
+    'api/docs',
+    app,
+    SwaggerModule.createDocument(app, swaggerConfig),
+  );
+  await app.listen(config.get<number>('PORT', 3000));
+}
+void bootstrap();

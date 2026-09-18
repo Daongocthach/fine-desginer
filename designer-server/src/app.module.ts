@@ -1,0 +1,44 @@
+import { Module } from '@nestjs/common';
+import { APP_GUARD } from '@nestjs/core';
+import { ConfigModule } from '@nestjs/config';
+import { JwtAuthGuard } from './common/guards/jwt-auth.guard';
+import { ProjectAccessGuard } from './common/guards/project-access.guard';
+import { RolesGuard } from './common/guards/roles.guard';
+import { validateEnvironment } from './config/env.validation';
+import { PrismaModule } from './database/prisma.module';
+import { HealthController } from './health.controller';
+import { AuthModule } from './modules/auth/auth.module';
+import { DatasourcesModule } from './modules/datasources/datasources.module';
+import { GatewaysModule } from './modules/gateways/gateways.module';
+import { ProjectMembersModule } from './modules/project-members/project-members.module';
+import { ProjectsModule } from './modules/projects/projects.module';
+import { ScreensModule } from './modules/screens/screens.module';
+import { TagsModule } from './modules/tags/tags.module';
+import { UsersModule } from './modules/users/users.module';
+import { WidgetActionsModule } from './modules/widget-actions/widget-actions.module';
+import { WidgetBindingsModule } from './modules/widget-bindings/widget-bindings.module';
+import { WidgetsModule } from './modules/widgets/widgets.module';
+@Module({
+  imports: [
+    ConfigModule.forRoot({ isGlobal: true, validate: validateEnvironment }),
+    PrismaModule,
+    AuthModule,
+    UsersModule,
+    ProjectsModule,
+    ProjectMembersModule,
+    GatewaysModule,
+    DatasourcesModule,
+    TagsModule,
+    ScreensModule,
+    WidgetsModule,
+    WidgetBindingsModule,
+    WidgetActionsModule,
+  ],
+  controllers: [HealthController],
+  providers: [
+    { provide: APP_GUARD, useClass: JwtAuthGuard },
+    { provide: APP_GUARD, useClass: RolesGuard },
+    { provide: APP_GUARD, useClass: ProjectAccessGuard },
+  ],
+})
+export class AppModule {}

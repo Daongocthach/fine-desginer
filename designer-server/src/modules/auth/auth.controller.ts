@@ -1,0 +1,194 @@
+import {
+  Body,
+  Controller,
+  Get,
+  Header,
+  HttpCode,
+  HttpStatus,
+  Patch,
+  Post,
+  Req,
+  Res,
+  UnauthorizedException,
+} from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
+import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
+import { CookieOptions, Request, Response } from 'express';
+import { CurrentUser } from '../../common/decorators/current-user.decorator';
+import { Public } from '../../common/decorators/public.decorator';
+import { AuthUser } from '../../common/interfaces/auth-user.interface';
+import { AuthService } from './auth.service';
+import { LoginDto } from './dto/login.dto';
+import { RegisterDto } from './dto/register.dto';
+import { ChangePasswordDto } from './dto/change-password.dto';
+import { UpdateProfileDto } from './dto/update-profile.dto';
+
+@ApiTags('Authentication')
+@Controller('auth')
+export class AuthController {
+  constructor(
+    private readonly authService: AuthService,
+    private readonly config: ConfigService,
+  ) {}
+
+  @Public()
+  @Post('register')
+  @Header('Cache-Control', 'no-store')
+  @ApiOperation({ summary: 'Register and create a secure auth session' })
+  async register(
+    @Body() dto: RegisterDto,
+    @Req() request: Request,
+    @Res({ passthrough: true }) response: Response,
+  ) {
+    const result = await this.authService.register(dto, this.metadata(request));
+    this.setRefreshCookie(request, response, result.refreshToken);
+    const { refreshToken: _, ...body } = result;
+    return body;
+  }
+
+  @Public()
+  @Post('login')
+  @HttpCode(HttpStatus.OK)
+  @Header('Cache-Control', 'no-store')
+  @ApiOperation({ summary: 'Authenticate and create a secure auth session' })
+  async login(
+    @Body() dto: LoginDto,
+    @Req() request: Request,
+    @Res({ passthrough: true }) response: Response,
+  ) {
+    const result = await this.authService.login(dto, this.metadata(request));
+    this.setRefreshCookie(request, response, result.refreshToken);
+    const { refreshToken: _, ...body } = result;
+    return body;
+  }
+
+  @Public()
+  @Post('refresh')
+  @HttpCode(HttpStatus.OK)
+  @Header('Cache-Control', 'no-store')
+  @ApiOperation({
+    summary: 'Rotate the refresh token and issue an access token',
+  })
+  async refresh(
+    @Req() request: Request,
+    @Res({ passthrough: true }) response: Response,
+  ) {
+    const refreshToken = request.cookies?.[this.cookieName()] as
+      string | undefined;
+    if (!refreshToken) throw new UnauthorizedException('Missing refresh token');
+    try {
+      const result = await this.authService.refresh(refreshToken);
+      this.setRefreshCookie(request, response, result.refreshToken);
+      const { refreshToken: _, ...body } = result;
+      return body;
+    } catch (error) {
+      this.clearRefreshCookie(request, response);
+      throw error;
+    }
+  }
+
+  @Public()
+  @Post('logout')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  @Header('Cache-Control', 'no-store')
+  @ApiOperation({ summary: 'Revoke the current auth session' })
+  async logout(
+    @Req() request: Request,
+    @Res({ passthrough: true }) response: Response,
+  ) {
+    const refreshToken = request.cookies?.[this.cookieName()] as
+      string | undefined;
+    await this.authService.logout(refreshToken);
+    this.clearRefreshCookie(request, response);
+  }
+
+  @Get('me')
+  @Header('Cache-Control', 'no-store')
+  @ApiBearerAuth()
+  me(@CurrentUser() user: AuthUser) {
+    return this.authService.me(user);
+  }
+
+  @Patch('me')
+  @Header('Cache-Control', 'no-store')
+  @ApiBearerAuth()
+  updateProfile(@CurrentUser() user: AuthUser, @Body() dto: UpdateProfileDto) {
+    return this.authService.updateProfile(user, dto);
+  }
+
+  @Patch('password')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  @Header('Cache-Control', 'no-store')
+  @ApiBearerAuth()
+  changePassword(
+    @CurrentUser() user: AuthUser,
+    @Body() dto: ChangePasswordDto,
+  ) {
+    return this.authService.changePassword(user, dto);
+  }
+
+  private metadata(request: Request) {
+    return {
+      userAgent: request.get('user-agent'),
+      ipAddress: request.ip,
+    };
+  }
+
+  private cookieName() {
+    return this.config.get<string>('REFRESH_COOKIE_NAME', 'fine_refresh_token');
+  }
+
+  private cookieOptions(request?: Request): CookieOptions {
+    const isProduction = this.config.get<string>('NODE_ENV') === 'production';
+    const origin = request?.get('origin');
+    const isCloudflareTunnel = Boolean(
+      origin && /^https:\/\/[a-z0-9-]+\.trycloudflare\.com$/i.test(origin),
+    );
+
+    const configuredSameSite = this.config
+      .get<string>('COOKIE_SAME_SITE', '')
+      .toLowerCase();
+
+    let sameSite: 'strict' | 'lax' | 'none' = 'lax';
+    if (
+      configuredSameSite === 'none' ||
+      configuredSameSite === 'strict' ||
+      configuredSameSite === 'lax'
+    ) {
+      sameSite = configuredSameSite;
+    } else if (isCloudflareTunnel) {
+      sameSite = 'none';
+    }
+
+    const secure =
+      this.config.get<string>('COOKIE_SECURE') !== undefined
+        ? this.config.get<string>('COOKIE_SECURE') === 'true'
+        : isProduction || sameSite === 'none';
+
+    return {
+      httpOnly: true,
+      secure,
+      sameSite,
+      path: '/api/auth',
+      maxAge:
+        this.config.get<number>('REFRESH_TOKEN_TTL_DAYS', 7) *
+        24 *
+        60 *
+        60 *
+        1000,
+    };
+  }
+
+  private setRefreshCookie(
+    request: Request,
+    response: Response,
+    token: string,
+  ) {
+    response.cookie(this.cookieName(), token, this.cookieOptions(request));
+  }
+
+  private clearRefreshCookie(request: Request, response: Response) {
+    const { maxAge: _, ...options } = this.cookieOptions(request);
+    response.clearCookie(this.cookieName(), options);
+  }
+}

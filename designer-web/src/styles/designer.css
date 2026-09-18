@@ -1,0 +1,16 @@
+.widget-wrapper {
+  position: relative;
+}
+
+.widget-wrapper.selected {
+  outline: 2px solid #06b6d4;
+}
+
+.widget-placeholder {
+  display: grid;
+  min-height: 80px;
+  place-items: center;
+  border: 1px dashed #94a3b8;
+  border-radius: 8px;
+  color: #64748b;
+}

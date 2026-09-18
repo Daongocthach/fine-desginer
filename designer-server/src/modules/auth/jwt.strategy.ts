@@ -1,0 +1,47 @@
+import { Injectable, UnauthorizedException } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
+import { PassportStrategy } from '@nestjs/passport';
+import { Role } from '@prisma/client';
+import { ExtractJwt, Strategy } from 'passport-jwt';
+import { PrismaService } from '../../database/prisma.service';
+
+interface JwtPayload {
+  sub: string;
+  email: string;
+  role: Role;
+  sid: string;
+}
+
+@Injectable()
+export class JwtStrategy extends PassportStrategy(Strategy) {
+  constructor(
+    config: ConfigService,
+    private readonly prisma: PrismaService,
+  ) {
+    super({
+      jwtFromRequest: ExtractJwt.fromAuthHeaderAsBearerToken(),
+      ignoreExpiration: false,
+      secretOrKey: config.getOrThrow<string>('JWT_SECRET'),
+      issuer: 'fine-designer-server',
+      audience: 'fine-designer-api',
+    });
+  }
+
+  async validate(payload: JwtPayload) {
+    const session = await this.prisma.authSession.findFirst({
+      where: {
+        id: payload.sid,
+        userId: payload.sub,
+        revokedAt: null,
+        expiresAt: { gt: new Date() },
+        user: { status: 'ACTIVE' },
+      },
+      select: {
+        id: true,
+        user: { select: { id: true, email: true, role: true } },
+      },
+    });
+    if (!session) throw new UnauthorizedException('Session expired or revoked');
+    return { ...session.user, sessionId: session.id };
+  }
+}

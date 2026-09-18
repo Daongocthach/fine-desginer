@@ -1,0 +1,60 @@
+# AGENTS.md — FINE Designer
+
+Hướng dẫn chung cho AI coding agents làm việc trong workspace `fine-designer`.
+
+Các thư mục chính có hướng dẫn riêng:
+
+- Frontend: `designer-web/AGENTS.md`.
+- Backend: `designer-server/AGENTS.md`.
+- Database SQL và tài liệu schema: `database/AGENTS.md`.
+
+Khi làm trong một thư mục con, áp dụng cả file này và `AGENTS.md` gần source nhất. Hướng dẫn ở file con được ưu tiên cho các chi tiết thuộc package đó.
+
+## Tổng quan kiến trúc
+
+FINE Designer là ứng dụng Web SCADA/HMI gồm:
+
+- `designer-web/`: React + TypeScript + Vite.
+- `designer-server/`: NestJS + Prisma.
+- `database/`: PostgreSQL migrations, seed và tài liệu thiết kế.
+
+Luồng chính:
+
+```text
+React page/feature
+→ frontend API wrapper
+→ NestJS controller/DTO/service
+→ Prisma
+→ PostgreSQL
+```
+
+## Source of truth và phạm vi thay đổi
+
+1. Đọc file mục tiêu, cấu hình thực thi và các file lân cận trước khi sửa. Source/config hiện tại được ưu tiên hơn tài liệu cũ.
+2. Giữ thay đổi đúng phạm vi yêu cầu; không refactor phần không liên quan.
+3. Giữ nguyên thay đổi đang làm dở của người dùng. Không revert, ghi đè, stage hoặc commit nếu chưa được yêu cầu.
+4. Không sửa file sinh tự động như `dist/`, `node_modules/`, `*.tsbuildinfo` hoặc Prisma Client generated code.
+5. Không đọc ra câu trả lời, commit hoặc ghi log secret từ `.env`. Khi thêm cấu hình, cập nhật `.env.example` bằng giá trị mẫu an toàn.
+6. Không tự ý commit, push, deploy, publish hoặc thay đổi hệ thống production.
+7. Không xóa dữ liệu, reset database, chạy seed hoặc thao tác phá hủy trên môi trường chưa xác định.
+
+## Thay đổi xuyên package
+
+Khi thay đổi API contract hoặc database schema, lần theo toàn bộ luồng bị ảnh hưởng:
+
+- Request/response type và API wrapper ở frontend.
+- Controller, DTO, validation và service ở backend.
+- Prisma schema/migration và tài liệu database khi phù hợp.
+- Auth, role và project permission liên quan.
+
+Không coi thay đổi full-stack là hoàn thành nếu tên field, status code, nullable behavior hoặc xử lý lỗi chưa khớp giữa hai phía.
+
+## Cách làm việc
+
+1. Xác định package và luồng code liên quan.
+2. Nêu giả định nếu yêu cầu thiếu chi tiết nhưng vẫn có thể tiến hành an toàn.
+3. Thực hiện thay đổi nhỏ nhất giải quyết đúng yêu cầu.
+4. Chạy kiểm tra theo `AGENTS.md` của package đã sửa.
+5. Báo cáo ngắn gọn file đã đổi, kiểm tra đã chạy và giới hạn/rủi ro còn lại.
+
+Nếu không thể chạy một bước kiểm tra, nói rõ bước nào chưa chạy và lý do; không suy đoán rằng nó đã pass.

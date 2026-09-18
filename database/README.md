@@ -1,0 +1,106 @@
+# FINE Designer - PostgreSQL Database V1
+
+FINE Designer là nền tảng Web SCADA / HMI Designer hiện đại phục vụ việc thiết kế giao diện vận hành, thu thập và trực quan hóa dữ liệu công nghiệp.
+
+Thư mục này chứa toàn bộ mã nguồn schema, migration, seed data và tài liệu thiết kế cơ sở dữ liệu cho dự án.
+
+---
+
+## 1. Cấu trúc thư mục
+
+```
+database/
+├── migrations/
+│   └── 001_initial_schema.sql  # Schema migration khởi tạo toàn bộ 10 bảng, triggers, indexes
+├── seeds/
+│   └── 001_demo_data.sql       # Dữ liệu mẫu chuẩn (User, Project, Gateway, Datasource, Tags, Screens, Widgets, Bindings, Actions)
+├── docs/
+│   ├── database-schema.md      # Tài liệu giải thích chi tiết bảng và trường bằng tiếng Việt
+│   └── erd.md                  # Biểu đồ quan hệ thực thể (Mermaid ERD) và giải thích quan hệ
+└── README.md                   # Hướng dẫn cài đặt, vận hành và kiểm tra
+```
+
+---
+
+## 2. Các bảng trong hệ thống (10 Tables)
+
+1. `users`: Người dùng, kỹ sư, quản trị viên hệ thống.
+2. `projects`: Dự án SCADA/HMI đại diện cho dây chuyền, nhà máy.
+3. `project_members`: Quản lý phân quyền thành viên dự án (`VIEW`, `EDIT`, `ADMIN`).
+4. `gateways`: Cổng dịch vụ Gateway kết nối ngoài (FINE Designer V1 không cắm trực tiếp PLC mà kết nối qua Gateway URL).
+5. `datasources`: Thiết bị/nguồn cấp dữ liệu được quản lý qua Gateway (OPC-UA, Modbus, Siemens S7,...).
+6. `tags`: Danh mục biến truyền thông, địa chỉ ô nhớ và kiểu dữ liệu từ PLC.
+7. `screens`: Màn hình giao diện HMI (`PAGE` hoặc `POPUP`), hỗ trợ ràng buộc duy nhất 1 màn hình `is_startup`.
+8. `widgets`: Các linh kiện đồ họa đặt trên màn hình (LED, Gauge, Text, Tank, Button,...).
+9. `widget_bindings`: Liên kết thuộc tính của Widget với Tag dữ liệu thời gian thực.
+10. `widget_actions`: Định nghĩa sự kiện tương tác (click, change) và hành động (write_tag, navigate_screen, popup).
+
+---
+
+## 3. Hướng dẫn khởi tạo và thực thi Database
+
+### Bước 1: Tạo Database `fine_designer`
+Đăng nhập PostgreSQL và tạo database:
+```bash
+createdb fine_designer
+# Hoặc qua psql:
+# psql -c "CREATE DATABASE fine_designer;"
+```
+
+### Bước 2: Chạy Migration (Khởi tạo Schema)
+```bash
+psql -d fine_designer -f database/migrations/001_initial_schema.sql
+```
+
+### Bước 3: Chạy Seed (Nạp dữ liệu mẫu)
+```bash
+psql -d fine_designer -f database/seeds/001_demo_data.sql
+```
+
+---
+
+## 4. Kiểm tra và xác thực (Validation)
+
+### 4.1. Kiểm tra danh sách bảng
+```sql
+\dt
+```
+
+### 4.2. Kiểm tra dữ liệu liên kết Widget - Tag
+```sql
+SELECT 
+    s.name AS screen_name,
+    w.name AS widget_name,
+    w.type AS widget_type,
+    wb.property AS bound_property,
+    t.name AS tag_name,
+    t.data_type,
+    t.unit,
+    t.address
+FROM widgets w
+JOIN screens s ON s.id = w.screen_id
+JOIN widget_bindings wb ON wb.widget_id = w.id
+JOIN tags t ON t.id = wb.tag_id;
+```
+
+### 4.3. Kiểm tra hành động tương tác (Widget Actions)
+```sql
+SELECT 
+    w.name AS widget_name,
+    wa.event,
+    wa.action_type,
+    wa.target,
+    wa.config
+FROM widget_actions wa
+JOIN widgets w ON w.id = wa.widget_id;
+```
+
+### 4.4. Kiểm tra cơ chế Cascade
+- Xóa một Project sẽ tự động dọn dẹp toàn bộ Gateways, Datasources, Tags, Screens, Widgets, Bindings, Actions tương ứng.
+- Xóa một User đang sở hữu Project sẽ bị **chặn** bởi `ON DELETE RESTRICT` để bảo vệ dữ liệu dự án.
+
+---
+
+## 5. Lưu ý kiến trúc cho các giai đoạn tiếp theo (Roadmap)
+- **Alarm Engine**: Sẽ bổ sung bảng `alarm_definitions`, `alarm_events`, `alarm_acknowledgements`.
+- **Historian / Trend Engine**: Khuyến nghị dùng TimescaleDB extension hoặc phân vùng bảng (Table Partitioning by time) cho `tag_history` khi lưu trữ chuỗi thời gian hàng triệu mẫu/giây.

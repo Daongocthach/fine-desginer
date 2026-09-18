@@ -1,0 +1,224 @@
+# Tài liệu Thiết kế Database V1 - FINE Designer (Web SCADA / HMI Designer)
+
+Hệ thống lưu trữ và quản lý cấu hình cho nền tảng thiết kế SCADA/HMI trên nền Web.
+
+---
+
+## 1. Tổng quan kiến trúc dữ liệu
+
+- **Hệ quản trị cơ sở dữ liệu**: PostgreSQL (v13+)
+- **Định danh khóa chính (Primary Key)**: `UUID` chuẩn (sinh tự động qua hàm `gen_random_uuid()`), chống lộ số lượng thực thể, hỗ trợ phân tán dữ liệu và tích hợp đa hệ thống không xung đột ID.
+- **Thời gian (Timestamps)**: `TIMESTAMPTZ` (Timestamp with Time Zone), đảm bảo độ chính xác tuyệt đối theo giờ chuẩn quốc tế UTC đối với các hệ thống SCADA trải dài nhiều múi giờ nhà máy.
+- **Cấu hình động (Dynamic Configuration)**: Sử dụng kiểu dữ liệu `JSONB` cho phép lưu trữ cấu hình linh hoạt (kèm chỉ mục GIN hỗ trợ tìm kiếm nhanh bên trong cấu hình JSON).
+- **Tự động cập nhật thời gian**: Toàn bộ các bảng có trường `updated_at` đều được gắn trigger function `update_updated_at_column()` để tự động cập nhật thời điểm sửa đổi dữ liệu.
+
+---
+
+## 2. Chi tiết các bảng (Tables)
+
+### 2.1. Bảng `users` (Người dùng hệ thống)
+Lưu thông tin tài khoản của kỹ sư, quản trị viên và người vận hành hệ thống SCADA.
+
+| Tên cột | Kiểu dữ liệu | Ràng buộc | Mặc định | Ý nghĩa |
+| :--- | :--- | :--- | :--- | :--- |
+| `id` | UUID | PK | `gen_random_uuid()` | Khóa chính duy nhất của người dùng |
+| `username` | VARCHAR(100) | NOT NULL, UNIQUE | | Tên đăng nhập của tài khoản |
+| `email` | VARCHAR(255) | NOT NULL, UNIQUE | | Địa chỉ thư điện tử xác thực |
+| `password_hash` | TEXT | NOT NULL | | Mật khẩu đã được mã hóa an toàn (bcrypt/argon2) |
+| `display_name` | VARCHAR(150) | | NULL | Tên hiển thị người dùng (họ và tên) |
+| `status` | VARCHAR(50) | NOT NULL | `'ACTIVE'` | Trạng thái tài khoản (`ACTIVE`, `INACTIVE`, `SUSPENDED`) |
+| `created_at` | TIMESTAMPTZ | NOT NULL | `CURRENT_TIMESTAMP` | Thời điểm tạo tài khoản |
+| `updated_at` | TIMESTAMPTZ | NOT NULL | `CURRENT_TIMESTAMP` | Thời điểm cập nhật tài khoản gần nhất |
+
+---
+
+### 2.2. Bảng `projects` (Dự án SCADA / HMI)
+Đại diện cho một không gian làm việc hoặc một dây chuyền / nhà máy cụ thể được giám sát.
+
+| Tên cột | Kiểu dữ liệu | Ràng buộc | Mặc định | Ý nghĩa |
+| :--- | :--- | :--- | :--- | :--- |
+| `id` | UUID | PK | `gen_random_uuid()` | Khóa chính duy nhất của dự án |
+| `name` | VARCHAR(200) | NOT NULL | | Tên dự án (Ví dụ: "Smart Factory Line") |
+| `description` | TEXT | | NULL | Mô tả chi tiết dự án |
+| `owner_id` | UUID | NOT NULL, FK -> `users(id)` | | Khóa ngoại người sở hữu dự án (`ON DELETE RESTRICT`) |
+| `status` | VARCHAR(50) | NOT NULL | `'ACTIVE'` | Trạng thái dự án (`ACTIVE`, `ARCHIVED`, `DRAFT`) |
+| `created_at` | TIMESTAMPTZ | NOT NULL | `CURRENT_TIMESTAMP` | Thời điểm khởi tạo dự án |
+| `updated_at` | TIMESTAMPTZ | NOT NULL | `CURRENT_TIMESTAMP` | Thời điểm cập nhật dự án gần nhất |
+
+> **Quy tắc xóa (ON DELETE RESTRICT)**: Khi một tài khoản người dùng bị xóa, nếu người đó vẫn đang sở hữu dự án thì PostgreSQL sẽ chặn lệnh xóa để bảo vệ dự án SCADA không bị mất mát dữ liệu vô ý. Quản trị viên cần chuyển quyền sở hữu dự án sang người khác trước khi xóa tài khoản.
+
+---
+
+### 2.3. Bảng `project_members` (Thành viên tham gia dự án)
+Phân quyền truy cập và chỉnh sửa dự án cho từng người dùng.
+
+| Tên cột | Kiểu dữ liệu | Ràng buộc | Mặc định | Ý nghĩa |
+| :--- | :--- | :--- | :--- | :--- |
+| `id` | UUID | PK | `gen_random_uuid()` | Khóa chính bản ghi thành viên |
+| `project_id` | UUID | NOT NULL, FK -> `projects(id)` | | Khóa ngoại dự án (`ON DELETE CASCADE`) |
+| `user_id` | UUID | NOT NULL, FK -> `users(id)` | | Khóa ngoại người dùng (`ON DELETE CASCADE`) |
+| `permission` | VARCHAR(50) | NOT NULL, CHECK in ('VIEW', 'EDIT', 'ADMIN') | | Quyền hạn: `VIEW` (xem), `EDIT` (chỉnh sửa thiết kế), `ADMIN` (quản trị toàn diện) |
+| `created_at` | TIMESTAMPTZ | NOT NULL | `CURRENT_TIMESTAMP` | Thời điểm người dùng được thêm vào dự án |
+
+- **Ràng buộc duy nhất**: `UNIQUE (project_id, user_id)` tránh gán quyền trùng lặp.
+
+---
+
+### 2.4. Bảng `gateways` (Cổng kết nối dịch vụ Gateway bên ngoài)
+FINE Designer V1 không kết nối trực tiếp đến phần cứng PLC mà giao tiếp thông qua dịch vụ Gateway trung gian đã tồn tại.
+
+| Tên cột | Kiểu dữ liệu | Ràng buộc | Mặc định | Ý nghĩa |
+| :--- | :--- | :--- | :--- | :--- |
+| `id` | UUID | PK | `gen_random_uuid()` | Khóa chính của Gateway |
+| `project_id` | UUID | NOT NULL, FK -> `projects(id)` | | Khóa ngoại thuộc dự án nào (`ON DELETE CASCADE`) |
+| `name` | VARCHAR(200) | NOT NULL | | Tên định danh Gateway |
+| `base_url` | TEXT | NOT NULL | | URL của Gateway server (Ví dụ: `http://192.168.1.50:8080`) |
+| `status` | VARCHAR(50) | NOT NULL | `'OFFLINE'` | Trạng thái kết nối (`ONLINE`, `OFFLINE`, `ERROR`) |
+| `config` | JSONB | NOT NULL | `'{}'::jsonb` | Cấu hình mở rộng: timeout, token xác thực, số lần retry,... |
+| `created_at` | TIMESTAMPTZ | NOT NULL | `CURRENT_TIMESTAMP` | Thời điểm tạo kết nối Gateway |
+| `updated_at` | TIMESTAMPTZ | NOT NULL | `CURRENT_TIMESTAMP` | Thời điểm cập nhật trạng thái/cấu hình |
+
+---
+
+### 2.5. Bảng `datasources` (Nguồn dữ liệu / Thiết bị ngoại vi)
+Đại diện cho các PLC, RTU, máy móc kết nối qua Gateway.
+
+| Tên cột | Kiểu dữ liệu | Ràng buộc | Mặc định | Ý nghĩa |
+| :--- | :--- | :--- | :--- | :--- |
+| `id` | UUID | PK | `gen_random_uuid()` | Khóa chính của Datasource |
+| `gateway_id` | UUID | NOT NULL, FK -> `gateways(id)` | | Khóa ngoại thuộc Gateway nào (`ON DELETE CASCADE`) |
+| `external_id` | VARCHAR(255) | NOT NULL | | Mã ID nguồn dữ liệu trả về từ Gateway bên ngoài |
+| `name` | VARCHAR(200) | NOT NULL | | Tên gọi thiết bị hiển thị (Ví dụ: "PLC_Line_01") |
+| `type` | VARCHAR(50) | NOT NULL | | Giao thức/loại driver (OPC_UA, MODBUS_TCP, S7, ETHERNET_IP,...) |
+| `status` | VARCHAR(50) | NOT NULL | `'ACTIVE'` | Trạng thái của nguồn dữ liệu |
+| `config` | JSONB | NOT NULL | `'{}'::jsonb` | Tham số kết nối chi tiết: IP, Port, Rack, Slot, Scan rate,... |
+| `created_at` | TIMESTAMPTZ | NOT NULL | `CURRENT_TIMESTAMP` | Thời điểm tạo nguồn dữ liệu |
+| `updated_at` | TIMESTAMPTZ | NOT NULL | `CURRENT_TIMESTAMP` | Thời điểm cập nhật gần nhất |
+
+- **Ràng buộc duy nhất**: `UNIQUE (gateway_id, external_id)` đảm bảo trong cùng 1 Gateway không có 2 datasource trùng mã định danh ngoài.
+
+---
+
+### 2.6. Bảng `tags` (Biến truyền thông SCADA)
+Từng biến số/điểm dữ liệu cần giám sát hoặc điều khiển từ PLC/Sensor.
+
+| Tên cột | Kiểu dữ liệu | Ràng buộc | Mặc định | Ý nghĩa |
+| :--- | :--- | :--- | :--- | :--- |
+| `id` | UUID | PK | `gen_random_uuid()` | Khóa chính của Tag |
+| `datasource_id` | UUID | NOT NULL, FK -> `datasources(id)` | | Thuộc nguồn dữ liệu nào (`ON DELETE CASCADE`) |
+| `external_id` | VARCHAR(255) | NOT NULL | | Tag ID / Variable NodeID định danh từ Gateway |
+| `name` | VARCHAR(200) | NOT NULL | | Tên gợi nhớ của Tag (Ví dụ: "MotorSpeed", "MotorRunning") |
+| `address` | VARCHAR(255) | NOT NULL | | Địa chỉ ô nhớ vật lý/logic (Ví dụ: `DB1.DBD2`, `%MW100`) |
+| `data_type` | VARCHAR(50) | NOT NULL | | Kiểu dữ liệu công nghiệp (`BOOL`, `INT`, `FLOAT`, `DOUBLE`, `STRING`) |
+| `access` | VARCHAR(50) | NOT NULL, CHECK in ('READ', 'WRITE', 'READ_WRITE') | | Quyền truy cập biến: chỉ đọc, chỉ ghi, hoặc đọc/ghi |
+| `unit` | VARCHAR(50) | | NULL | Đơn vị đo lường (Ví dụ: `RPM`, `°C`, `bar`, `pcs`) |
+| `config` | JSONB | NOT NULL | `'{}'::jsonb` | Giới hạn Min, Max, tỉ lệ Scale, cấu hình làm tròn, Deadband |
+| `created_at` | TIMESTAMPTZ | NOT NULL | `CURRENT_TIMESTAMP` | Thời điểm tạo Tag |
+| `updated_at` | TIMESTAMPTZ | NOT NULL | `CURRENT_TIMESTAMP` | Thời điểm cập nhật Tag |
+
+- **Ràng buộc duy nhất**: `UNIQUE (datasource_id, external_id)`.
+
+---
+
+### 2.7. Bảng `screens` (Màn hình thiết kế HMI / SCADA)
+Các trang màn hình tổng quan, trang chi tiết hoặc cửa sổ popup điều khiển.
+
+| Tên cột | Kiểu dữ liệu | Ràng buộc | Mặc định | Ý nghĩa |
+| :--- | :--- | :--- | :--- | :--- |
+| `id` | UUID | PK | `gen_random_uuid()` | Khóa chính của màn hình |
+| `project_id` | UUID | NOT NULL, FK -> `projects(id)` | | Thuộc dự án nào (`ON DELETE CASCADE`) |
+| `name` | VARCHAR(200) | NOT NULL | | Tên màn hình (Ví dụ: "Main Dashboard", "Machine Details") |
+| `type` | VARCHAR(50) | NOT NULL, CHECK in ('PAGE', 'POPUP') | `'PAGE'` | Loại màn hình: `PAGE` (toàn màn hình) hoặc `POPUP` (hộp thoại nổi) |
+| `width` | INTEGER | NOT NULL | `1920` | Chiều rộng canvas thiết kế (pixels) |
+| `height` | INTEGER | NOT NULL | `1080` | Chiều cao canvas thiết kế (pixels) |
+| `is_startup` | BOOLEAN | NOT NULL | `false` | Đánh dấu màn hình khởi động mặc định khi mở dự án |
+| `background` | VARCHAR(100) | | NULL | Màu nền (mã hex `#1E1E24`) hoặc URL ảnh nền |
+| `config` | JSONB | NOT NULL | `'{}'::jsonb` | Tùy chọn lưới: grid_size, snap_to_grid, refresh_rate_ms,... |
+| `created_at` | TIMESTAMPTZ | NOT NULL | `CURRENT_TIMESTAMP` | Thời điểm tạo màn hình |
+| `updated_at` | TIMESTAMPTZ | NOT NULL | `CURRENT_TIMESTAMP` | Thời điểm cập nhật màn hình |
+
+- **Chỉ mục bán phần duy nhất (Partial Unique Index)**:
+  `CREATE UNIQUE INDEX idx_screens_project_startup ON screens (project_id) WHERE is_startup = true;`
+  -> Đảm bảo ở cấp cơ sở dữ liệu: Mỗi dự án chỉ có tối đa duy nhất 1 màn hình `is_startup = true`.
+
+---
+
+### 2.8. Bảng `widgets` (Phần tử giao diện đồ họa)
+Các linh kiện hiển thị trên canvas như đèn LED báo trạng thái, đồng hồ kim Gauge, nhãn chữ Text, bình chứa Tank, nút bấm,...
+
+| Tên cột | Kiểu dữ liệu | Ràng buộc | Mặc định | Ý nghĩa |
+| :--- | :--- | :--- | :--- | :--- |
+| `id` | UUID | PK | `gen_random_uuid()` | Khóa chính của Widget |
+| `screen_id` | UUID | NOT NULL, FK -> `screens(id)` | | Đặt trên màn hình nào (`ON DELETE CASCADE`) |
+| `type` | VARCHAR(100) | NOT NULL | | Loại widget (`LED`, `GAUGE`, `TEXT`, `BUTTON`, `TANK`, `SLIDER`,...) |
+| `name` | VARCHAR(200) | NOT NULL | | Tên định danh widget trên màn hình |
+| `x` | DOUBLE PRECISION | NOT NULL | `0` | Tọa độ X trên canvas (pixels) |
+| `y` | DOUBLE PRECISION | NOT NULL | `0` | Tọa độ Y trên canvas (pixels) |
+| `width` | DOUBLE PRECISION | NOT NULL | `100` | Chiều rộng widget (pixels) |
+| `height` | DOUBLE PRECISION | NOT NULL | `100` | Chiều cao widget (pixels) |
+| `z_index` | INTEGER | NOT NULL | `0` | Thứ tự hiển thị lớp đè (layer z-order) |
+| `config` | JSONB | NOT NULL | `'{}'::jsonb` | Thuộc tính styling: màu sắc, font chữ, viền, bán kính bo góc, vạch chia gauge,... |
+| `created_at` | TIMESTAMPTZ | NOT NULL | `CURRENT_TIMESTAMP` | Thời điểm tạo widget |
+| `updated_at` | TIMESTAMPTZ | NOT NULL | `CURRENT_TIMESTAMP` | Thời điểm cập nhật widget |
+
+---
+
+### 2.9. Bảng `widget_bindings` (Liên kết thuộc tính Widget với Tag SCADA)
+Ánh xạ dữ liệu thời gian thực từ PLC Tag vào thuộc tính hiển thị của Widget.
+
+| Tên cột | Kiểu dữ liệu | Ràng buộc | Mặc định | Ý nghĩa |
+| :--- | :--- | :--- | :--- | :--- |
+| `id` | UUID | PK | `gen_random_uuid()` | Khóa chính của liên kết |
+| `widget_id` | UUID | NOT NULL, FK -> `widgets(id)` | | Widget nhận liên kết (`ON DELETE CASCADE`) |
+| `tag_id` | UUID | NOT NULL, FK -> `tags(id)` | | Tag truyền thông được gán (`ON DELETE CASCADE`) |
+| `property` | VARCHAR(100) | NOT NULL | | Tên thuộc tính được liên kết (Ví dụ: `value`, `color`, `visible`, `opacity`) |
+| `binding_type` | VARCHAR(50) | NOT NULL | `'READ'` | Cơ chế liên kết: `READ` (nhận dữ liệu từ PLC), `WRITE` (ghi giá trị xuống PLC), `TWO_WAY` |
+| `config` | JSONB | NOT NULL | `'{}'::jsonb` | Biến đổi công thức (transform formula, scale, mapping true/false color) |
+| `created_at` | TIMESTAMPTZ | NOT NULL | `CURRENT_TIMESTAMP` | Thời điểm tạo binding |
+| `updated_at` | TIMESTAMPTZ | NOT NULL | `CURRENT_TIMESTAMP` | Thời điểm cập nhật binding |
+
+- **Ràng buộc duy nhất**: `UNIQUE (widget_id, property)` đảm bảo mỗi thuộc tính của 1 widget chỉ liên kết với 1 nguồn tag tại một thời điểm.
+
+---
+
+### 2.10. Bảng `widget_actions` (Sự kiện tương tác và hành động trên Widget)
+Quy định hành vi khi người dùng tương tác trên Widget (Click, Nhấn, Thả, Giá trị thay đổi).
+
+| Tên cột | Kiểu dữ liệu | Ràng buộc | Mặc định | Ý nghĩa |
+| :--- | :--- | :--- | :--- | :--- |
+| `id` | UUID | PK | `gen_random_uuid()` | Khóa chính của hành động |
+| `widget_id` | UUID | NOT NULL, FK -> `widgets(id)` | | Widget phát sinh sự kiện (`ON DELETE CASCADE`) |
+| `event` | VARCHAR(50) | NOT NULL | | Sự kiện kích hoạt (`click`, `press`, `release`, `value_change`) |
+| `action_type` | VARCHAR(100) | NOT NULL | | Loại hành động thực thi (`write_tag`, `navigate_screen`, `open_popup`, `close_popup`) |
+| `target` | VARCHAR(255) | | NULL | Đối tượng mục tiêu (Tag ID nếu write_tag, Screen ID nếu chuyển màn hình) |
+| `config` | JSONB | NOT NULL | `'{}'::jsonb` | Tham số hành động (giá trị ghi, hiệu ứng chuyển cảnh, xác nhận mật khẩu trước khi thao tác) |
+| `created_at` | TIMESTAMPTZ | NOT NULL | `CURRENT_TIMESTAMP` | Thời điểm tạo action |
+| `updated_at` | TIMESTAMPTZ | NOT NULL | `CURRENT_TIMESTAMP` | Thời điểm cập nhật action |
+
+---
+
+## 3. Danh mục chỉ mục (Indexes) & Tối ưu hiệu năng truy vấn
+
+1. **Khóa ngoại (Foreign Keys Index)**:
+   - `idx_projects_owner_id` trên `projects(owner_id)`
+   - `idx_project_members_project_id` trên `project_members(project_id)`
+   - `idx_project_members_user_id` trên `project_members(user_id)`
+   - `idx_gateways_project_id` trên `gateways(project_id)`
+   - `idx_datasources_gateway_id` trên `datasources(gateway_id)`
+   - `idx_tags_datasource_id` ON `tags(datasource_id)`
+   - `idx_screens_project_id` ON `screens(project_id)`
+   - `idx_widgets_screen_id` ON `widgets(screen_id)`
+   - `idx_widget_bindings_widget_id` ON `widget_bindings(widget_id)`
+   - `idx_widget_bindings_tag_id` ON `widget_bindings(tag_id)`
+   - `idx_widget_actions_widget_id` ON `widget_actions(widget_id)`
+
+2. **Chỉ mục tìm kiếm danh xưng & định danh Gateway (Search & External ID)**:
+   - `idx_datasources_external_id` trên `datasources(external_id)`
+   - `idx_tags_external_id` trên `tags(external_id)`
+   - `idx_tags_address` trên `tags(address)`
+   - `idx_projects_name`, `idx_gateways_name`, `idx_datasources_name`, `idx_tags_name`, `idx_screens_name`, `idx_widgets_name` để tối ưu autocomplete và tìm kiếm cây SCADA object tree.
+
+3. **Chỉ mục JSONB (GIN Indexes)**:
+   - `idx_widgets_config_gin` trên `widgets USING gin (config)`
+   - `idx_tags_config_gin` trên `tags USING gin (config)`
+   Cho phép truy vấn các trường cấu hình lồng nhau cực nhanh mà không cần quét toàn bộ bảng.
