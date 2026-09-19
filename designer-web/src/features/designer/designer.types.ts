@@ -55,6 +55,26 @@ export type WidgetType =
 
 export type WidgetConfig = Record<string, unknown>
 
+export type WidgetBindingType = 'READ' | 'WRITE' | 'TWO_WAY'
+
+export interface DesignerTag {
+  id: string
+  datasourceId?: string
+  projectId?: string
+  externalId?: string
+  name: string
+  address?: string
+  dataType?: string
+  access?: string
+  unit?: string | null
+  config?: WidgetConfig
+  datasource?: {
+    id?: string
+    projectId?: string
+    gateway?: { projectId?: string }
+  }
+}
+
 export interface WidgetPosition {
   x: number
   y: number
@@ -69,6 +89,12 @@ export interface WidgetBinding {
   widgetId?: string
   property?: string
   tagId?: string
+  bindingType?: WidgetBindingType
+  /** API returns this persisted JSON as `config`. */
+  config?: WidgetConfig
+  /** Create/update DTO accepts this alias and the server stores it as config. */
+  transform?: WidgetConfig
+  tag?: DesignerTag
   expression?: string
   [key: string]: unknown
 }

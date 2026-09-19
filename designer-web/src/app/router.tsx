@@ -17,6 +17,7 @@ import SettingsPage from '../pages/SettingsPage'
 import UsersPage from '../pages/UsersPage'
 import SystemHealthPage from '../pages/SystemHealthPage'
 import AuditLogsPage from '../pages/AuditLogsPage'
+import ProjectDataSourcesPage from '../pages/ProjectDataSourcesPage'
 
 export const router = createBrowserRouter([
   { path: '/', element: <Navigate to="/projects" replace /> },
@@ -30,6 +31,7 @@ export const router = createBrowserRouter([
       { path: '/projects/new', element: <NewProjectPage /> },
       { path: '/projects/:projectId', element: <ProjectDetailPage /> },
       { path: '/projects/:projectId/screens', element: <ScreenManagerPage /> },
+      { path: '/projects/:projectId/data-sources', element: <ProjectDataSourcesPage /> },
       {
         element: <AdminRoute />,
         children: [

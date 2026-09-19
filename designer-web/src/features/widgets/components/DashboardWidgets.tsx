@@ -31,19 +31,31 @@ export function NumericValueWidget({ widget, value }: WidgetComponentProps) {
   const Icon = icons[text(config.icon, 'chart')] ?? BarChart3
 
   return (
-    <div className="flex h-full w-full items-center gap-4 overflow-hidden rounded-xl border border-slate-200 bg-white p-4 text-slate-900 shadow-sm">
-      <div className="grid h-12 w-12 shrink-0 place-items-center rounded-xl bg-blue-50 text-blue-600">
+    <div
+      className="flex h-full w-full items-center gap-4 overflow-hidden rounded-xl p-4 shadow-sm"
+      style={{ color: text(config.textColor, '#0f172a') }}
+    >
+      <div
+        className="grid h-12 w-12 shrink-0 place-items-center rounded-xl"
+        style={{ background: text(config.iconBackground, '#eff6ff'), color: text(config.iconColor, '#2563eb') }}
+      >
         <Icon size={25} />
       </div>
       <div className="min-w-0 flex-1">
-        <p className="truncate text-xs font-medium text-slate-500">{label}</p>
+        <p className="truncate text-xs font-medium" style={{ color: text(config.labelColor, '#64748b') }}>
+          {label}
+        </p>
         <p className="truncate text-2xl font-bold tracking-tight">
           {formatted}
           {unit && <span className="ml-1 text-base">{unit}</span>}
         </p>
         {trend && (
           <span
-            className={`mt-1 inline-block rounded-full px-2 py-0.5 text-[10px] font-semibold ${trendPositive ? 'bg-emerald-50 text-emerald-600' : 'bg-rose-50 text-rose-600'}`}
+            className="mt-1 inline-block rounded-full px-2 py-0.5 text-[10px] font-semibold"
+            style={{
+              background: text(config.trendBackground, trendPositive ? '#ecfdf5' : '#fff1f2'),
+              color: text(config.trendColor, trendPositive ? '#059669' : '#e11d48'),
+            }}
           >
             {trendPositive ? '↑ ' : '↓ '}
             {trend}
@@ -67,7 +79,10 @@ export function PanelWidget({ widget }: WidgetComponentProps) {
       }}
     >
       {config.title ? (
-        <div className="border-b border-slate-200 px-4 py-3 text-sm font-semibold text-slate-900">
+        <div
+          className="border-b px-4 py-3 text-sm font-semibold"
+          style={{ color: text(config.titleColor, '#0f172a'), borderColor: text(config.dividerColor, '#e2e8f0') }}
+        >
           {String(config.title)}
         </div>
       ) : null}
@@ -102,7 +117,10 @@ export function ProgressBarWidget({ widget, value }: WidgetComponentProps) {
   const current = typeof value === 'number' ? value : number(config.value, 0)
   const percentage = Math.max(0, Math.min(100, ((current - min) / Math.max(1, max - min)) * 100))
   return (
-    <div className="flex h-full w-full flex-col justify-center gap-1.5 text-xs text-slate-700">
+    <div
+      className="flex h-full w-full flex-col justify-center gap-1.5 px-2 text-xs"
+      style={{ color: text(config.textColor, '#334155') }}
+    >
       <div className="flex justify-between">
         <span>{text(config.label, 'Progress')}</span>
         <strong>
@@ -110,7 +128,7 @@ export function ProgressBarWidget({ widget, value }: WidgetComponentProps) {
           {text(config.unit, '%')}
         </strong>
       </div>
-      <div className="h-2.5 overflow-hidden rounded-full bg-slate-200">
+      <div className="h-2.5 overflow-hidden rounded-full" style={{ background: text(config.trackColor, '#e2e8f0') }}>
         <div
           className="h-full rounded-full transition-[width]"
           style={{ width: `${percentage}%`, backgroundColor: text(config.color, '#2563eb') }}
@@ -124,8 +142,11 @@ export function DateTimeWidget({ widget }: WidgetComponentProps) {
   const config = widget.config
   const configured = text(config.text)
   return (
-    <div className="flex h-full w-full items-center justify-center gap-2 font-mono text-sm text-slate-700">
-      <Clock3 size={16} />
+    <div
+      className="flex h-full w-full items-center justify-center gap-2 font-mono text-sm"
+      style={{ color: text(config.textColor, '#334155') }}
+    >
+      <Clock3 size={16} color={text(config.iconColor, '#334155')} />
       {configured || new Date().toLocaleString()}
     </div>
   )

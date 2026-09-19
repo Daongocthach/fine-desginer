@@ -1,10 +1,12 @@
-import { AlignCenter, AlignLeft, AlignRight, ImagePlus, Loader2, Trash2 } from 'lucide-react'
+import { AlignCenter, AlignLeft, AlignRight, ImagePlus, Loader2, PanelRightClose, Trash2 } from 'lucide-react'
 import { useRef, useState, type ReactNode } from 'react'
 import { resolveApiAssetUrl } from '@/api/http-client'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
+import { NumberInput } from '@/components/ui/number-input'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import type { DesignerWidget, WidgetConfig, WidgetPatch } from '../designer.types'
+import DataBindingPanel from './DataBindingPanel'
 
 interface WidgetPropertyPanelProps {
   widget: DesignerWidget
@@ -12,6 +14,8 @@ interface WidgetPropertyPanelProps {
   onConfigChange: (patch: WidgetConfig) => void
   onDelete: () => void
   onImageUpload?: (file: File) => Promise<string>
+  projectId?: string
+  onClose?: () => void
 }
 
 export default function WidgetPropertyPanel({
@@ -20,6 +24,8 @@ export default function WidgetPropertyPanel({
   onConfigChange,
   onDelete,
   onImageUpload,
+  projectId,
+  onClose,
 }: WidgetPropertyPanelProps) {
   const type = widget.type.toUpperCase()
   const textTypes = ['TEXT', 'BUTTON', 'PUSH_BUTTON', 'NAVIGATION_BUTTON', 'POPUP_BUTTON']
@@ -48,16 +54,32 @@ export default function WidgetPropertyPanel({
           <p className="truncate text-sm font-semibold text-white">{widget.name || type}</p>
           <p className="font-mono text-[10px] text-blue-400">{type}</p>
         </div>
-        <Button
-          type="button"
-          variant="ghost"
-          size="icon"
-          className="h-7 w-7 text-slate-500 hover:text-rose-400"
-          onClick={onDelete}
-          aria-label="Xóa widget"
-        >
-          <Trash2 size={14} />
-        </Button>
+        <div className="flex items-center gap-1">
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon"
+            className="h-7 w-7 text-slate-500 hover:text-rose-400"
+            onClick={onDelete}
+            aria-label="Xóa widget"
+            title="Xóa widget"
+          >
+            <Trash2 size={14} />
+          </Button>
+          {onClose && (
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon"
+              className="h-7 w-7 text-slate-400 hover:text-slate-200"
+              onClick={onClose}
+              aria-label="Đóng thanh thuộc tính"
+              title="Đóng thanh thuộc tính"
+            >
+              <PanelRightClose size={15} />
+            </Button>
+          )}
+        </div>
       </div>
 
       <div className="flex-1 space-y-5 overflow-y-auto p-4">
@@ -70,15 +92,67 @@ export default function WidgetPropertyPanel({
             />
           </Field>
           <div className="grid grid-cols-2 gap-2">
-            <NumberField label="X" value={widget.x} onChange={(x) => onChange({ x })} />
-            <NumberField label="Y" value={widget.y} onChange={(y) => onChange({ y })} />
-            <NumberField label="Width" value={widget.width} min={1} onChange={(width) => onChange({ width })} />
-            <NumberField label="Height" value={widget.height} min={1} onChange={(height) => onChange({ height })} />
-            <NumberField label="Rotation" value={widget.rotation} onChange={(rotation) => onChange({ rotation })} />
+            <NumberField label="X" value={widget.x} unit="px" onChange={(x) => onChange({ x })} />
+            <NumberField label="Y" value={widget.y} unit="px" onChange={(y) => onChange({ y })} />
+            <NumberField
+              label="Width"
+              value={widget.width}
+              min={1}
+              unit="px"
+              onChange={(width) => onChange({ width })}
+            />
+            <NumberField
+              label="Height"
+              value={widget.height}
+              min={1}
+              unit="px"
+              onChange={(height) => onChange({ height })}
+            />
+            <NumberField
+              label="Rotation"
+              value={widget.rotation}
+              unit="°"
+              onChange={(rotation) => onChange({ rotation })}
+            />
             <NumberField label="Layer" value={widget.zIndex} onChange={(zIndex) => onChange({ zIndex })} />
           </div>
           <Toggle label="Visible" value={widget.visible !== false} onChange={(visible) => onChange({ visible })} />
           <Toggle label="Locked" value={widget.locked === true} onChange={(locked) => onChange({ locked })} />
+        </Section>
+
+        <Section title="Appearance">
+          <ColorField
+            label="Background"
+            value={stringValue(widget.config.background, '#ffffff')}
+            onChange={(background) => onConfigChange({ background })}
+          />
+          <div className="grid grid-cols-2 gap-2">
+            <ColorField
+              label="Border"
+              value={stringValue(widget.config.borderColor, '#dbe3ef')}
+              onChange={(borderColor) => onConfigChange({ borderColor })}
+            />
+            <NumberField
+              label="Border width"
+              value={numberValue(widget.config.borderWidth, 0)}
+              min={0}
+              onChange={(borderWidth) => onConfigChange({ borderWidth })}
+            />
+            <NumberField
+              label="Corner radius"
+              value={numberValue(widget.config.radius, 0)}
+              min={0}
+              onChange={(radius) => onConfigChange({ radius })}
+            />
+            <NumberField
+              label="Opacity"
+              value={numberValue(widget.config.opacity, 1)}
+              min={0}
+              max={1}
+              step={0.05}
+              onChange={(opacity) => onConfigChange({ opacity: Math.max(0, Math.min(1, opacity)) })}
+            />
+          </div>
         </Section>
 
         <Section title="Content & style">
@@ -152,6 +226,11 @@ export default function WidgetPropertyPanel({
                 label="Disabled"
                 value={widget.config.disabled === true}
                 onChange={(disabled) => onConfigChange({ disabled })}
+              />
+              <ColorField
+                label="Text color"
+                value={stringValue(widget.config.textColor, '#ffffff')}
+                onChange={(textColor) => onConfigChange({ textColor })}
               />
             </>
           )}
@@ -288,15 +367,37 @@ export default function WidgetPropertyPanel({
                   className="h-8 border-slate-700 bg-[#0b1424] text-xs text-white"
                 />
               </Field>
+              <ColorField
+                label="Value bar"
+                value={stringValue(widget.config.color, '#60a5fa')}
+                onChange={(color) => onConfigChange({ color })}
+              />
+              <ColorField
+                label="Track"
+                value={stringValue(widget.config.trackColor, '#334155')}
+                onChange={(trackColor) => onConfigChange({ trackColor })}
+              />
+              <ColorField
+                label="Text color"
+                value={stringValue(widget.config.textColor, '#e2e8f0')}
+                onChange={(textColor) => onConfigChange({ textColor })}
+              />
             </>
           )}
 
           {type === 'CHART' && (
-            <ColorField
-              label="Line color"
-              value={stringValue(widget.config.color, '#38bdf8')}
-              onChange={(color) => onConfigChange({ color })}
-            />
+            <>
+              <ColorField
+                label="Line color"
+                value={stringValue(widget.config.color, '#38bdf8')}
+                onChange={(color) => onConfigChange({ color })}
+              />
+              <ColorField
+                label="Grid color"
+                value={stringValue(widget.config.gridColor, '#334155')}
+                onChange={(gridColor) => onConfigChange({ gridColor })}
+              />
+            </>
           )}
 
           {type === 'NUMERIC_VALUE' && (
@@ -328,6 +429,31 @@ export default function WidgetPropertyPanel({
                   className="h-8 border-slate-700 bg-[#0b1424] text-xs text-white"
                 />
               </Field>
+              <ColorField
+                label="Icon color"
+                value={stringValue(widget.config.iconColor, '#2563eb')}
+                onChange={(iconColor) => onConfigChange({ iconColor })}
+              />
+              <ColorField
+                label="Icon background"
+                value={stringValue(widget.config.iconBackground, '#eff6ff')}
+                onChange={(iconBackground) => onConfigChange({ iconBackground })}
+              />
+              <ColorField
+                label="Value color"
+                value={stringValue(widget.config.textColor, '#0f172a')}
+                onChange={(textColor) => onConfigChange({ textColor })}
+              />
+              <ColorField
+                label="Label color"
+                value={stringValue(widget.config.labelColor, '#64748b')}
+                onChange={(labelColor) => onConfigChange({ labelColor })}
+              />
+              <ColorField
+                label="Trend color"
+                value={stringValue(widget.config.trendColor, '#059669')}
+                onChange={(trendColor) => onConfigChange({ trendColor })}
+              />
             </>
           )}
 
@@ -397,17 +523,125 @@ export default function WidgetPropertyPanel({
                   className="h-8 border-slate-700 bg-[#0b1424] text-xs text-white"
                 />
               </Field>
+              {type === 'PROGRESS_BAR' && (
+                <>
+                  <ColorField
+                    label="Bar color"
+                    value={stringValue(widget.config.color, '#2563eb')}
+                    onChange={(color) => onConfigChange({ color })}
+                  />
+                  <ColorField
+                    label="Track color"
+                    value={stringValue(widget.config.trackColor, '#e2e8f0')}
+                    onChange={(trackColor) => onConfigChange({ trackColor })}
+                  />
+                </>
+              )}
             </>
           )}
 
           {['ALARM_LIST', 'TAG_TABLE', 'REALTIME_TREND'].includes(type) && (
-            <Field label="Title">
-              <Input
-                value={stringValue(widget.config.title)}
-                onChange={(event) => onConfigChange({ title: event.target.value })}
-                className="h-8 border-slate-700 bg-[#0b1424] text-xs text-white"
+            <>
+              <Field label="Title">
+                <Input
+                  value={stringValue(widget.config.title)}
+                  onChange={(event) => onConfigChange({ title: event.target.value })}
+                  className="h-8 border-slate-700 bg-[#0b1424] text-xs text-white"
+                />
+              </Field>
+              <ColorField
+                label="Title color"
+                value={stringValue(widget.config.titleColor, '#0f172a')}
+                onChange={(titleColor) => onConfigChange({ titleColor })}
               />
-            </Field>
+              <ColorField
+                label="Header / grid"
+                value={stringValue(
+                  type === 'REALTIME_TREND' ? widget.config.gridColor : widget.config.headerBackground,
+                  '#e2e8f0',
+                )}
+                onChange={(color) =>
+                  onConfigChange(type === 'REALTIME_TREND' ? { gridColor: color } : { headerBackground: color })
+                }
+              />
+              <ColorField
+                label="Content color"
+                value={stringValue(widget.config.textColor, '#334155')}
+                onChange={(textColor) => onConfigChange({ textColor })}
+              />
+              {type === 'ALARM_LIST' && (
+                <ColorField
+                  label="Alarm icon"
+                  value={stringValue(widget.config.iconColor, '#f59e0b')}
+                  onChange={(iconColor) => onConfigChange({ iconColor })}
+                />
+              )}
+            </>
+          )}
+
+          {['MOTOR', 'PUMP', 'VALVE', 'CONVEYOR', 'FAN', 'SENSOR', 'HEATER', 'CIRCUIT_BREAKER'].includes(type) && (
+            <>
+              <ColorField
+                label="Running color"
+                value={stringValue(widget.config.runningColor, '#10b981')}
+                onChange={(runningColor) => onConfigChange({ runningColor })}
+              />
+              <ColorField
+                label="Stopped color"
+                value={stringValue(widget.config.stoppedColor, '#64748b')}
+                onChange={(stoppedColor) => onConfigChange({ stoppedColor })}
+              />
+              <ColorField
+                label="Alarm color"
+                value={stringValue(widget.config.alarmColor, '#ef4444')}
+                onChange={(alarmColor) => onConfigChange({ alarmColor })}
+              />
+              <ColorField
+                label="Badge background"
+                value={stringValue(widget.config.badgeBackground, '#f1f5f9')}
+                onChange={(badgeBackground) => onConfigChange({ badgeBackground })}
+              />
+            </>
+          )}
+
+          {type === 'TANK' && (
+            <>
+              <ColorField
+                label="Liquid color"
+                value={stringValue(widget.config.fillColor, '#38bdf8')}
+                onChange={(fillColor) => onConfigChange({ fillColor })}
+              />
+              <ColorField
+                label="Empty color"
+                value={stringValue(widget.config.emptyColor, '#f1f5f9')}
+                onChange={(emptyColor) => onConfigChange({ emptyColor })}
+              />
+              <ColorField
+                label="Tank border"
+                value={stringValue(widget.config.tankBorderColor, '#94a3b8')}
+                onChange={(tankBorderColor) => onConfigChange({ tankBorderColor })}
+              />
+            </>
+          )}
+
+          {type === 'PIPE' && (
+            <>
+              <ColorField
+                label="Pipe color"
+                value={stringValue(widget.config.color, '#94a3b8')}
+                onChange={(color) => onConfigChange({ color })}
+              />
+              <ColorField
+                label="Flow color"
+                value={stringValue(widget.config.flowColor, '#38bdf8')}
+                onChange={(flowColor) => onConfigChange({ flowColor })}
+              />
+              <ColorField
+                label="Flow highlight"
+                value={stringValue(widget.config.flowHighlightColor, '#bae6fd')}
+                onChange={(flowHighlightColor) => onConfigChange({ flowHighlightColor })}
+              />
+            </>
           )}
 
           {![
@@ -440,6 +674,8 @@ export default function WidgetPropertyPanel({
             </p>
           )}
         </Section>
+
+        <DataBindingPanel projectId={projectId} widget={widget} onChange={(bindings) => onChange({ bindings })} />
       </div>
     </aside>
   )
@@ -467,33 +703,34 @@ function NumberField({
   label,
   value,
   min,
+  max,
+  step,
+  unit,
   onChange,
 }: {
   label: string
   value: number
   min?: number
+  max?: number
+  step?: number
+  unit?: string
   onChange: (value: number) => void
 }) {
   return (
     <Field label={label}>
-      <Input
-        type="number"
-        min={min}
-        value={value}
-        onChange={(event) => onChange(Number(event.target.value))}
-        className="h-8 border-slate-700 bg-[#0b1424] text-xs text-white"
-      />
+      <NumberInput min={min} max={max} step={step} unit={unit} value={value} onValueChange={onChange} />
     </Field>
   )
 }
 
 function ColorField({ label, value, onChange }: { label: string; value: string; onChange: (value: string) => void }) {
+  const pickerValue = /^#[0-9a-f]{6}$/i.test(value) ? value : '#ffffff'
   return (
     <Field label={label}>
       <div className="flex gap-2">
         <input
           type="color"
-          value={value}
+          value={pickerValue}
           onChange={(event) => onChange(event.target.value)}
           className="h-8 w-9 rounded border border-slate-700 bg-[#0b1424] p-1"
         />

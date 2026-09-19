@@ -1,4 +1,8 @@
-import { BadRequestException, Injectable } from '@nestjs/common';
+import {
+  BadRequestException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
 import { Prisma, Role } from '@prisma/client';
 import { AuthUser } from '../../common/interfaces/auth-user.interface';
 import { PrismaService } from '../../database/prisma.service';
@@ -21,7 +25,13 @@ export class DatasourcesService {
     await this.validateGateway(dto.projectId, dto.gatewayId);
     const { projectId: _, ...data } = dto;
     return this.prisma.datasource.create({
-      data: { ...data, config: dto.config as Prisma.InputJsonValue },
+      data: {
+        ...data,
+        name: dto.name.trim(),
+        externalId: dto.externalId.trim(),
+        type: this.normalizeType(dto.type),
+        config: (dto.config ?? {}) as Prisma.InputJsonValue,
+      },
     });
   }
   findOne(id: string) {
@@ -36,12 +46,111 @@ export class DatasourcesService {
       await this.validateGateway(current.gateway.projectId, dto.gatewayId);
     return this.prisma.datasource.update({
       where: { id },
-      data: { ...dto, config: dto.config as Prisma.InputJsonValue },
+      data: {
+        ...dto,
+        name: dto.name?.trim(),
+        externalId: dto.externalId?.trim(),
+        type: dto.type ? this.normalizeType(dto.type) : undefined,
+        config: dto.config as Prisma.InputJsonValue | undefined,
+      },
     });
   }
   remove(id: string) {
     return this.prisma.datasource.delete({ where: { id } });
   }
+
+  /**
+   * Checks a datasource without opening a network connection. Only the local
+   * simulator is supported until PLC drivers are introduced.
+   */
+  async testConnection(id: string) {
+    const datasource = await this.prisma.datasource.findUnique({
+      where: { id },
+      select: {
+        id: true,
+        name: true,
+        type: true,
+        status: true,
+        _count: { select: { tags: true } },
+      },
+    });
+    if (!datasource) throw new NotFoundException('Datasource not found');
+
+    const checkedAt = new Date().toISOString();
+    if (this.normalizeType(datasource.type) === 'SIMULATOR') {
+      return {
+        datasourceId: datasource.id,
+        name: datasource.name,
+        type: 'SIMULATOR',
+        connected: true,
+        supported: true,
+        status: 'SIMULATED',
+        tagCount: datasource._count.tags,
+        checkedAt,
+        message: 'Simulator is ready; no network connection was attempted.',
+      };
+    }
+
+    return {
+      datasourceId: datasource.id,
+      name: datasource.name,
+      type: this.normalizeType(datasource.type),
+      connected: false,
+      supported: false,
+      status: 'UNSUPPORTED',
+      tagCount: datasource._count.tags,
+      checkedAt,
+      message:
+        'PLC connection testing is not available yet. Use datasource type SIMULATOR.',
+    };
+  }
+
+  async snapshot(id: string) {
+    const datasource = await this.prisma.datasource.findUnique({
+      where: { id },
+      include: {
+        gateway: { select: { projectId: true } },
+        tags: { orderBy: { name: 'asc' } },
+      },
+    });
+    if (!datasource) throw new NotFoundException('Datasource not found');
+
+    const timestamp = new Date().toISOString();
+    const type = this.normalizeType(datasource.type);
+    if (type !== 'SIMULATOR') {
+      return {
+        datasourceId: datasource.id,
+        projectId: datasource.gateway.projectId,
+        type,
+        status: 'UNSUPPORTED',
+        supported: false,
+        timestamp,
+        values: [],
+        message:
+          'Simulated snapshots are available only for datasource type SIMULATOR.',
+      };
+    }
+    return {
+      datasourceId: datasource.id,
+      projectId: datasource.gateway.projectId,
+      type,
+      status: 'SIMULATED',
+      supported: true,
+      timestamp,
+      values: datasource.tags.map((tag) => ({
+        tagId: tag.id,
+        externalId: tag.externalId,
+        name: tag.name,
+        address: tag.address,
+        dataType: tag.dataType,
+        unit: tag.unit,
+        value: this.simulateValue(tag.dataType, tag.config, Date.now()),
+        quality: 'GOOD',
+        timestamp,
+      })),
+    };
+  }
+
   private async validateGateway(projectId: string, gatewayId?: string) {
     if (!gatewayId) return;
     const gateway = await this.prisma.gateway.findUnique({
@@ -49,5 +158,113 @@ export class DatasourcesService {
     });
     if (!gateway || gateway.projectId !== projectId)
       throw new BadRequestException('Gateway must belong to the same project');
+  }
+
+  private normalizeType(value: string) {
+    return value.trim().toUpperCase();
+  }
+
+  private simulateValue(
+    dataType: string,
+    rawConfig: Prisma.JsonValue,
+    nowMs: number,
+  ): string | number | boolean | null {
+    const config = this.jsonObject(rawConfig);
+    const simulation = this.jsonObject(config.simulation);
+    const mode = String(
+      simulation.mode ?? config.simulationMode ?? 'constant',
+    ).toLowerCase();
+    const normalizedType = dataType.trim().toUpperCase();
+    const min = this.numberValue(simulation.min ?? config.min);
+    const max = this.numberValue(simulation.max ?? config.max);
+    const configuredValue =
+      simulation.value ??
+      config.value ??
+      simulation.initialValue ??
+      config.initialValue ??
+      config.defaultValue;
+    const numericMin = min ?? 0;
+    const numericMax = max ?? (normalizedType.includes('BOOL') ? 1 : 100);
+    const periodMs = Math.max(
+      100,
+      this.numberValue(simulation.periodMs ?? config.periodMs) ?? 5000,
+    );
+    let value: unknown = configuredValue;
+
+    if (mode === 'sine') {
+      const phase = this.numberValue(simulation.phase) ?? 0;
+      const ratio =
+        (Math.sin((nowMs / periodMs) * Math.PI * 2 + phase) + 1) / 2;
+      value = numericMin + ratio * (numericMax - numericMin);
+    } else if (mode === 'sawtooth') {
+      const ratio = (nowMs % periodMs) / periodMs;
+      value = numericMin + ratio * (numericMax - numericMin);
+    } else if (mode === 'toggle') {
+      value = Math.floor(nowMs / periodMs) % 2 === 0;
+    }
+
+    if (value === undefined) {
+      if (normalizedType.includes('BOOL')) value = false;
+      else if (
+        normalizedType.includes('INT') ||
+        normalizedType.includes('FLOAT') ||
+        normalizedType.includes('DOUBLE') ||
+        normalizedType.includes('NUMBER') ||
+        normalizedType.includes('REAL')
+      ) {
+        value = numericMin;
+      } else if (
+        normalizedType.includes('STRING') ||
+        normalizedType.includes('TEXT')
+      ) {
+        value = '';
+      } else {
+        value = null;
+      }
+    }
+    return this.coerceValue(value, normalizedType);
+  }
+
+  private coerceValue(value: unknown, dataType: string) {
+    if (dataType.includes('BOOL')) {
+      if (typeof value === 'string')
+        return ['true', '1', 'on', 'yes'].includes(value.toLowerCase());
+      return Boolean(value);
+    }
+    if (
+      dataType.includes('INT') ||
+      dataType.includes('FLOAT') ||
+      dataType.includes('DOUBLE') ||
+      dataType.includes('NUMBER') ||
+      dataType.includes('REAL')
+    ) {
+      const numeric = typeof value === 'number' ? value : Number(value);
+      if (!Number.isFinite(numeric)) return 0;
+      return dataType.includes('INT') ? Math.round(numeric) : numeric;
+    }
+    if (value === null || value === undefined) return null;
+    if (dataType.includes('STRING') || dataType.includes('TEXT')) {
+      return String(value);
+    }
+    return typeof value === 'string' ||
+      typeof value === 'number' ||
+      typeof value === 'boolean'
+      ? value
+      : null;
+  }
+
+  private numberValue(value: unknown) {
+    if (typeof value === 'number' && Number.isFinite(value)) return value;
+    if (typeof value === 'string' && value.trim() !== '') {
+      const numeric = Number(value);
+      if (Number.isFinite(numeric)) return numeric;
+    }
+    return undefined;
+  }
+
+  private jsonObject(value: unknown): Record<string, unknown> {
+    return value && typeof value === 'object' && !Array.isArray(value)
+      ? (value as Record<string, unknown>)
+      : {};
   }
 }

@@ -1,5 +1,5 @@
 import { useMemo, useState, type DragEvent } from 'react'
-import { Braces, Plus } from 'lucide-react'
+import { Braces, PanelLeftClose, Plus } from 'lucide-react'
 import { Input } from '@/components/ui/input'
 import { cn } from '@/lib/utils'
 import JsonEditorPanel, { type JsonEditorPanelProps } from './JsonEditorPanel'
@@ -29,6 +29,7 @@ export interface DesignerSidebarProps {
   selectedWidgetId?: string | null
   documentDirty?: boolean
   className?: string
+  onClose?: () => void
 }
 
 function getDragPayload(item: DesignerPaletteItem) {
@@ -54,6 +55,7 @@ export default function DesignerSidebar({
   selectedWidgetId,
   documentDirty = false,
   className,
+  onClose,
 }: DesignerSidebarProps) {
   const [internalMode, setInternalMode] = useState<DesignerSidebarMode>(defaultMode)
   const [search, setSearch] = useState('')
@@ -93,7 +95,7 @@ export default function DesignerSidebar({
       <div
         role="tablist"
         aria-label="Designer sidebar modes"
-        className="flex shrink-0 border-b border-slate-800/80 bg-[#09101d]"
+        className="flex shrink-0 items-center border-b border-slate-800/80 bg-[#09101d] px-1"
       >
         <button
           type="button"
@@ -125,6 +127,17 @@ export default function DesignerSidebar({
           <Braces size={14} aria-hidden="true" />
           JSON
         </button>
+        {onClose && (
+          <button
+            type="button"
+            onClick={onClose}
+            title="Đóng thanh bên trái"
+            aria-label="Đóng thanh bên trái"
+            className="flex h-7 w-7 shrink-0 items-center justify-center rounded text-slate-400 transition hover:bg-slate-800 hover:text-slate-200"
+          >
+            <PanelLeftClose size={15} aria-hidden="true" />
+          </button>
+        )}
       </div>
 
       {mode === 'components' ? (

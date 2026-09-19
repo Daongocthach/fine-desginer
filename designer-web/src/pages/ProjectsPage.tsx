@@ -571,172 +571,170 @@ export default function ProjectsPage() {
                 </TableRow>
               </TableHeader>
               <TableBody>
-                  {paginatedProjects.map((project) => {
-                    const dateInfo = formatProjectDate(project.updatedAt || project.createdAt)
-                    const ownerName = project.owner?.displayName || project.owner?.email || 'Không xác định'
-                    const initials = getOwnerInitials(ownerName)
-                    const avatarStyle = getAvatarColor(initials)
-                    const canManage =
-                      user?.role === 'ADMIN' || project.ownerId === user?.id || project.accessPermission === 'ADMIN'
+                {paginatedProjects.map((project) => {
+                  const dateInfo = formatProjectDate(project.updatedAt || project.createdAt)
+                  const ownerName = project.owner?.displayName || project.owner?.email || 'Không xác định'
+                  const initials = getOwnerInitials(ownerName)
+                  const avatarStyle = getAvatarColor(initials)
+                  const canManage =
+                    user?.role === 'ADMIN' || project.ownerId === user?.id || project.accessPermission === 'ADMIN'
 
-                    return (
-                      <TableRow key={project.id}>
-                        {/* Name & Thumbnail */}
-                        <TableCell className="py-3 px-4">
-                          <div className="flex items-center gap-3.5 min-w-[200px]">
-                            <ProjectThumbnail
-                              src={project.thumbnailUrl}
-                              alt={project.name}
-                              presetName={project.name}
-                              className="w-12 h-12 rounded-xl shrink-0"
-                            />
-                            <div className="min-w-0">
-                              <Link
-                                to={`/projects/${project.id}`}
-                                className="text-sm font-semibold text-white hover:text-blue-400 transition-colors block truncate max-w-[160px]"
-                              >
-                                {project.name}
-                              </Link>
-                              <span className="text-[11px] text-slate-400 font-mono block mt-0.5 tracking-wide">
-                                {project.code}
-                              </span>
-                            </div>
-                          </div>
-                        </TableCell>
-
-                        {/* Description */}
-                        <TableCell className="py-3 px-4">
-                          <div
-                            className="text-xs text-slate-400 max-w-[220px] line-clamp-2 leading-relaxed"
-                            title={project.description || ''}
-                          >
-                            {project.description || 'Không có mô tả.'}
-                          </div>
-                        </TableCell>
-
-                        {/* Status */}
-                        <TableCell className="py-3 px-4 whitespace-nowrap">
-                          <StatusBadge status={project.status} />
-                        </TableCell>
-
-                        {/* Screens */}
-                        <TableCell className="py-3 px-4 whitespace-nowrap">
-                          <Link
-                            to={`/projects/${project.id}`}
-                            className="text-xs font-semibold text-slate-300 hover:text-blue-400 transition-colors inline-flex items-center gap-1"
-                            title="Xem chi tiết màn hình"
-                          >
-                            <span>{project._count?.screens ?? 0}</span>
-                          </Link>
-                        </TableCell>
-
-                        {/* Tags */}
-                        <TableCell className="py-3 px-4 whitespace-nowrap">
-                          <span className="text-xs font-semibold text-slate-300">{project.tagsCount}</span>
-                        </TableCell>
-
-                        {/* Last Updated */}
-                        <TableCell className="py-3 px-4 whitespace-nowrap">
-                          <div>
-                            <div className="text-xs text-slate-300 font-medium">{dateInfo.date}</div>
-                            <div className="text-[11px] text-slate-400 mt-0.5">{dateInfo.time}</div>
-                          </div>
-                        </TableCell>
-
-                        {/* Owner */}
-                        <TableCell className="py-3 px-4 whitespace-nowrap">
-                          <div className="flex items-center gap-2.5">
-                            <div
-                              className={`w-7 h-7 rounded-full flex items-center justify-center text-[11px] font-semibold border ${avatarStyle.bg} ${avatarStyle.text} ${avatarStyle.border}`}
+                  return (
+                    <TableRow key={project.id}>
+                      {/* Name & Thumbnail */}
+                      <TableCell className="py-3 px-4">
+                        <div className="flex items-center gap-3.5 min-w-[200px]">
+                          <ProjectThumbnail
+                            src={project.thumbnailUrl}
+                            alt={project.name}
+                            presetName={project.name}
+                            className="w-12 h-12 rounded-xl shrink-0"
+                          />
+                          <div className="min-w-0">
+                            <Link
+                              to={`/projects/${project.id}`}
+                              className="text-sm font-semibold text-white hover:text-blue-400 transition-colors block truncate max-w-[160px]"
                             >
-                              {initials}
-                            </div>
-                            <span className="text-xs font-medium text-slate-300 truncate max-w-[120px]">
-                              {ownerName}
+                              {project.name}
+                            </Link>
+                            <span className="text-[11px] text-slate-400 font-mono block mt-0.5 tracking-wide">
+                              {project.code}
                             </span>
                           </div>
-                        </TableCell>
+                        </div>
+                      </TableCell>
 
-                        {/* Actions Dropdown */}
-                        <TableCell className="py-3 px-4 text-right whitespace-nowrap">
-                          <DropdownMenu>
-                            <DropdownMenuTrigger asChild>
-                              <Button
-                                variant="ghost"
-                                size="icon"
-                                className="h-8 w-8 text-slate-400 hover:text-white"
-                                aria-label="Actions"
+                      {/* Description */}
+                      <TableCell className="py-3 px-4">
+                        <div
+                          className="text-xs text-slate-400 max-w-[220px] line-clamp-2 leading-relaxed"
+                          title={project.description || ''}
+                        >
+                          {project.description || 'Không có mô tả.'}
+                        </div>
+                      </TableCell>
+
+                      {/* Status */}
+                      <TableCell className="py-3 px-4 whitespace-nowrap">
+                        <StatusBadge status={project.status} />
+                      </TableCell>
+
+                      {/* Screens */}
+                      <TableCell className="py-3 px-4 whitespace-nowrap">
+                        <Link
+                          to={`/projects/${project.id}`}
+                          className="text-xs font-semibold text-slate-300 hover:text-blue-400 transition-colors inline-flex items-center gap-1"
+                          title="Xem chi tiết màn hình"
+                        >
+                          <span>{project._count?.screens ?? 0}</span>
+                        </Link>
+                      </TableCell>
+
+                      {/* Tags */}
+                      <TableCell className="py-3 px-4 whitespace-nowrap">
+                        <span className="text-xs font-semibold text-slate-300">{project.tagsCount}</span>
+                      </TableCell>
+
+                      {/* Last Updated */}
+                      <TableCell className="py-3 px-4 whitespace-nowrap">
+                        <div>
+                          <div className="text-xs text-slate-300 font-medium">{dateInfo.date}</div>
+                          <div className="text-[11px] text-slate-400 mt-0.5">{dateInfo.time}</div>
+                        </div>
+                      </TableCell>
+
+                      {/* Owner */}
+                      <TableCell className="py-3 px-4 whitespace-nowrap">
+                        <div className="flex items-center gap-2.5">
+                          <div
+                            className={`w-7 h-7 rounded-full flex items-center justify-center text-[11px] font-semibold border ${avatarStyle.bg} ${avatarStyle.text} ${avatarStyle.border}`}
+                          >
+                            {initials}
+                          </div>
+                          <span className="text-xs font-medium text-slate-300 truncate max-w-[120px]">{ownerName}</span>
+                        </div>
+                      </TableCell>
+
+                      {/* Actions Dropdown */}
+                      <TableCell className="py-3 px-4 text-right whitespace-nowrap">
+                        <DropdownMenu>
+                          <DropdownMenuTrigger asChild>
+                            <Button
+                              variant="ghost"
+                              size="icon"
+                              className="h-8 w-8 text-slate-400 hover:text-white"
+                              aria-label="Actions"
+                            >
+                              <MoreHorizontal size={17} />
+                            </Button>
+                          </DropdownMenuTrigger>
+                          <DropdownMenuContent align="end" className="w-44">
+                            <DropdownMenuItem asChild>
+                              <Link
+                                to={`/projects/${project.id}`}
+                                className="flex items-center gap-2.5 w-full cursor-pointer"
                               >
-                                <MoreHorizontal size={17} />
-                              </Button>
-                            </DropdownMenuTrigger>
-                            <DropdownMenuContent align="end" className="w-44">
+                                <Eye size={14} />
+                                <span>Xem chi tiết</span>
+                              </Link>
+                            </DropdownMenuItem>
+
+                            <DropdownMenuItem asChild>
+                              <Link
+                                to={`/projects/${project.id}`}
+                                className="flex items-center gap-2.5 w-full cursor-pointer"
+                              >
+                                <Layers size={14} />
+                                <span>Quản lý màn hình</span>
+                              </Link>
+                            </DropdownMenuItem>
+
+                            {project._count?.screens && project._count.screens > 0 ? (
                               <DropdownMenuItem asChild>
                                 <Link
-                                  to={`/projects/${project.id}`}
+                                  to={`/designer/${project.id}-screen-1`}
                                   className="flex items-center gap-2.5 w-full cursor-pointer"
                                 >
-                                  <Eye size={14} />
-                                  <span>Xem chi tiết</span>
+                                  <ExternalLink size={14} />
+                                  <span>Mở Designer</span>
                                 </Link>
                               </DropdownMenuItem>
+                            ) : null}
 
-                              <DropdownMenuItem asChild>
-                                <Link
-                                  to={`/projects/${project.id}`}
-                                  className="flex items-center gap-2.5 w-full cursor-pointer"
+                            {canManage && (
+                              <>
+                                <DropdownMenuItem
+                                  onClick={() => setMembersProject(project)}
+                                  className="flex items-center gap-2.5 cursor-pointer"
                                 >
-                                  <Layers size={14} />
-                                  <span>Quản lý màn hình</span>
-                                </Link>
-                              </DropdownMenuItem>
-
-                              {project._count?.screens && project._count.screens > 0 ? (
-                                <DropdownMenuItem asChild>
-                                  <Link
-                                    to={`/designer/${project.id}-screen-1`}
-                                    className="flex items-center gap-2.5 w-full cursor-pointer"
-                                  >
-                                    <ExternalLink size={14} />
-                                    <span>Mở Designer</span>
-                                  </Link>
+                                  <UserCog size={14} />
+                                  <span>Quản lý thành viên</span>
                                 </DropdownMenuItem>
-                              ) : null}
-
-                              {canManage && (
-                                <>
-                                  <DropdownMenuItem
-                                    onClick={() => setMembersProject(project)}
-                                    className="flex items-center gap-2.5 cursor-pointer"
-                                  >
-                                    <UserCog size={14} />
-                                    <span>Quản lý thành viên</span>
-                                  </DropdownMenuItem>
-                                  <DropdownMenuItem
-                                    onClick={() => openEditModal(project)}
-                                    className="flex items-center gap-2.5 cursor-pointer"
-                                  >
-                                    <Pencil size={14} />
-                                    <span>Chỉnh sửa</span>
-                                  </DropdownMenuItem>
-                                  <DropdownMenuSeparator />
-                                  <DropdownMenuItem
-                                    onClick={() => setDeletingProject(project)}
-                                    className="flex items-center gap-2.5 text-rose-400 focus:text-rose-300 focus:bg-rose-950/40 cursor-pointer"
-                                  >
-                                    <Trash2 size={14} />
-                                    <span>Xóa dự án</span>
-                                  </DropdownMenuItem>
-                                </>
-                              )}
-                            </DropdownMenuContent>
-                          </DropdownMenu>
-                        </TableCell>
-                      </TableRow>
-                    )
-                  })}
-                </TableBody>
-              </Table>
+                                <DropdownMenuItem
+                                  onClick={() => openEditModal(project)}
+                                  className="flex items-center gap-2.5 cursor-pointer"
+                                >
+                                  <Pencil size={14} />
+                                  <span>Chỉnh sửa</span>
+                                </DropdownMenuItem>
+                                <DropdownMenuSeparator />
+                                <DropdownMenuItem
+                                  onClick={() => setDeletingProject(project)}
+                                  className="flex items-center gap-2.5 text-rose-400 focus:text-rose-300 focus:bg-rose-950/40 cursor-pointer"
+                                >
+                                  <Trash2 size={14} />
+                                  <span>Xóa dự án</span>
+                                </DropdownMenuItem>
+                              </>
+                            )}
+                          </DropdownMenuContent>
+                        </DropdownMenu>
+                      </TableCell>
+                    </TableRow>
+                  )
+                })}
+              </TableBody>
+            </Table>
 
             {/* 4. PINNED PAGINATION FOOTER */}
             {filteredProjects.length > 0 && (

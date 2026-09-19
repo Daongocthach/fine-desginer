@@ -15,6 +15,7 @@ export function AlarmListWidget({ widget }: WidgetComponentProps) {
       columns={['Time', 'Level', 'Source', 'Message']}
       rows={rows}
       alarm
+      config={widget.config}
     />
   )
 }
@@ -31,6 +32,7 @@ export function TagTableWidget({ widget }: WidgetComponentProps) {
       title={text(widget.config.title, 'Machine Status')}
       columns={['Machine', 'Status', 'Value']}
       rows={rows}
+      config={widget.config}
     />
   )
 }
@@ -38,13 +40,18 @@ export function TagTableWidget({ widget }: WidgetComponentProps) {
 export function RealtimeTrendWidget({ widget }: WidgetComponentProps) {
   const color = text(widget.config.color, '#2563eb')
   return (
-    <div className="flex h-full w-full flex-col rounded-xl border border-slate-200 bg-white p-4 text-slate-900 shadow-sm">
+    <div
+      className="flex h-full w-full flex-col rounded-xl p-4 shadow-sm"
+      style={{ color: text(widget.config.textColor, '#0f172a') }}
+    >
       <div className="mb-3 flex items-center justify-between">
         <strong>{text(widget.config.title, 'Production Trend')}</strong>
-        <span className="text-[10px] text-slate-500">Last 1 Hour</span>
+        <span className="text-[10px]" style={{ color: text(widget.config.secondaryTextColor, '#64748b') }}>
+          Last 1 Hour
+        </span>
       </div>
       <svg viewBox="0 0 400 140" className="min-h-0 flex-1">
-        <g stroke="#e2e8f0" strokeWidth="1">
+        <g stroke={text(widget.config.gridColor, '#e2e8f0')} strokeWidth="1">
           {[20, 50, 80, 110].map((y) => (
             <line key={y} x1="0" x2="400" y1={y} y2={y} />
           ))}
@@ -66,21 +73,30 @@ function TableFrame({
   columns,
   rows,
   alarm = false,
+  config,
 }: {
   title: string
   columns: string[]
   rows: Row[]
   alarm?: boolean
+  config: Record<string, unknown>
 }) {
+  const headerBackground = text(config.headerBackground, '#f8fafc')
+  const headerColor = text(config.headerColor, '#64748b')
+  const textColor = text(config.textColor, '#334155')
+  const dividerColor = text(config.dividerColor, '#f1f5f9')
   return (
-    <div className="h-full w-full overflow-hidden rounded-xl border border-slate-200 bg-white p-4 text-slate-700 shadow-sm">
-      <div className="mb-3 flex items-center gap-2 text-sm font-semibold text-slate-900">
-        {alarm && <TriangleAlert size={16} className="text-amber-500" />}
+    <div className="h-full w-full overflow-hidden rounded-xl p-4 shadow-sm" style={{ color: textColor }}>
+      <div
+        className="mb-3 flex items-center gap-2 text-sm font-semibold"
+        style={{ color: text(config.titleColor, '#0f172a') }}
+      >
+        {alarm && <TriangleAlert size={16} color={text(config.iconColor, '#f59e0b')} />}
         {title}
       </div>
       <table className="w-full table-fixed text-left text-[11px]">
         <thead>
-          <tr className="bg-slate-50 text-slate-500">
+          <tr style={{ background: headerBackground, color: headerColor }}>
             {columns.map((column) => (
               <th key={column} className="px-2 py-2 font-medium">
                 {column}
@@ -90,7 +106,7 @@ function TableFrame({
         </thead>
         <tbody>
           {rows.map((row, index) => (
-            <tr key={index} className="border-t border-slate-100">
+            <tr key={index} className="border-t" style={{ borderColor: dividerColor }}>
               {columns.map((column) => (
                 <td key={column} className="truncate px-2 py-2">
                   {formatCell(row[column.toLowerCase()])}

@@ -1,21 +1,10 @@
 import { useState } from 'react'
-import {
-  ExternalLink,
-  Pencil,
-  Trash2,
-  Calendar,
-  Monitor,
-  Folder as FolderIcon,
-  Home,
-  FileText,
-  Layers,
-} from 'lucide-react'
+import { ExternalLink, Pencil, Trash2, Calendar, Monitor, Folder as FolderIcon } from 'lucide-react'
 import type { Screen } from '../screen.types'
 import { RESOLUTION_OPTIONS, FOLDER_OPTIONS, formatScreenDate } from '../screen-defaults'
-import ScadaFurnacePreview from './ScadaFurnacePreview'
+import ScreenPreview from './ScreenPreview'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
-import { Checkbox } from '@/components/ui/checkbox'
 import { Textarea } from '@/components/ui/textarea'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 
@@ -27,6 +16,7 @@ interface ScreenDetailPanelProps {
   onDeleteScreen: (screen: Screen) => void
   onSaveQuickUpdate?: (updated: Screen) => Promise<void>
   embedded?: boolean
+  folders?: string[]
 }
 
 export default function ScreenDetailPanel({
@@ -37,6 +27,7 @@ export default function ScreenDetailPanel({
   onDeleteScreen,
   onSaveQuickUpdate,
   embedded = false,
+  folders,
 }: ScreenDetailPanelProps) {
   if (!screen) {
     return (
@@ -45,7 +36,7 @@ export default function ScreenDetailPanel({
           embedded ? 'bg-transparent' : 'rounded-2xl border border-slate-800/80 bg-[#09101d]'
         }`}
       >
-        <FileText size={40} className="text-slate-600 mb-3" />
+        <FolderIcon size={40} className="text-slate-600 mb-3" />
         <p className="text-sm font-semibold text-slate-300">Chưa chọn màn hình</p>
         <p className="text-xs text-slate-500 mt-1 max-w-xs">
           Chọn một màn hình trong danh sách để xem chi tiết, cấu hình và bản xem trước HMI.
@@ -64,6 +55,7 @@ export default function ScreenDetailPanel({
       onDeleteScreen={onDeleteScreen}
       onSaveQuickUpdate={onSaveQuickUpdate}
       embedded={embedded}
+      folders={folders}
     />
   )
 }
@@ -76,6 +68,7 @@ function ScreenDetailForm({
   onDeleteScreen,
   onSaveQuickUpdate,
   embedded = false,
+  folders,
 }: {
   screen: Screen
   viewMode: 'tree' | 'flat' | 'grid'
@@ -84,6 +77,7 @@ function ScreenDetailForm({
   onDeleteScreen: (screen: Screen) => void
   onSaveQuickUpdate?: (updated: Screen) => Promise<void>
   embedded?: boolean
+  folders?: string[]
 }) {
   const [name, setName] = useState(screen.name)
   const [resolutionName, setResolutionName] = useState(
@@ -91,26 +85,27 @@ function ScreenDetailForm({
   )
   const [parentFolder, setParentFolder] = useState(screen.config?.folder || 'Main')
   const [description, setDescription] = useState(screen.description || '')
-  const [isStartup, setIsStartup] = useState(screen.isStartup)
 
-  const handleFieldChange = async (key: string, value: string | boolean) => {
+  const availableFolders = Array.from(
+    new Set([...(folders || FOLDER_OPTIONS), parentFolder, 'Main', 'Settings', 'Popups', 'System'].filter(Boolean)),
+  )
+
+  const handleFieldChange = async (key: string, value: string) => {
     if (!onSaveQuickUpdate) return
     const updated: Screen = {
       ...screen,
-      name: key === 'name' ? (value as string) : name,
-      description: key === 'description' ? (value as string) : description,
-      isStartup: key === 'isStartup' ? (value as boolean) : isStartup,
+      name: key === 'name' ? value : name,
+      description: key === 'description' ? value : description,
       config: {
         ...screen.config,
-        folder: key === 'parentFolder' ? (value as string) : parentFolder,
-        resolutionName: key === 'resolutionName' ? (value as string) : resolutionName,
+        folder: key === 'parentFolder' ? value : parentFolder,
+        resolutionName: key === 'resolutionName' ? value : resolutionName,
       },
     }
     await onSaveQuickUpdate(updated)
   }
 
   const dateInfo = formatScreenDate(screen.updatedAt || screen.createdAt)
-  const isPopup = screen.type === 'POPUP'
 
   return (
     <div
@@ -136,60 +131,23 @@ function ScreenDetailForm({
 
       {/* Main Body (Scrollable) */}
       <div className="flex-1 overflow-y-auto p-4 space-y-4">
-        {/* In Flat View, Preview is placed at the top */}
-        {viewMode === 'flat' && (
+        {/* In Flat/Grid View, Preview is placed at the top */}
+        {viewMode !== 'tree' && (
           <div className="space-y-1.5">
-            <ScadaFurnacePreview screenTitle={screen.name} showControls={false} />
+            <ScreenPreview screen={screen} showControls={false} onOpenDesigner={onOpenDesigner} />
           </div>
         )}
 
-        {/* Basic Fields: Screen Name & Screen Type */}
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-          <div className="sm:col-span-2 space-y-1.5">
-            <label className="text-xs font-semibold text-slate-300">Screen Name</label>
-            <Input
-              type="text"
-              value={name}
-              onChange={(e) => {
-                setName(e.target.value)
-              }}
-              onBlur={() => void handleFieldChange('name', name)}
-              className="h-9 text-xs bg-[#080e1a] border-slate-800 hover:border-slate-700 text-white font-medium"
-            />
-          </div>
-
-          <div className="space-y-1.5">
-            <label className="text-xs font-semibold text-slate-300">Type</label>
-            <div className="h-9 px-3 rounded-md bg-[#080e1a] border border-slate-800 flex items-center gap-2 text-xs font-medium text-white">
-              {isPopup ? (
-                <>
-                  <Layers size={15} className="text-purple-400" />
-                  <span>Popup</span>
-                </>
-              ) : (
-                <>
-                  <FileText size={15} className="text-blue-400" />
-                  <span>Page</span>
-                </>
-              )}
-            </div>
-          </div>
-        </div>
-
-        {/* Startup screen checkbox */}
-        <div className="py-1">
-          <label className="flex items-center gap-2.5 text-xs text-slate-300 cursor-pointer hover:text-white select-none">
-            <Checkbox
-              checked={isStartup}
-              onCheckedChange={(checked) => {
-                const val = checked === true
-                setIsStartup(val)
-                void handleFieldChange('isStartup', val)
-              }}
-            />
-            <Home size={14} className="text-blue-400 shrink-0" />
-            <span className="font-medium">Set as startup screen (Trang khởi động mặc định)</span>
-          </label>
+        {/* Basic Field: Screen Name */}
+        <div className="space-y-1.5">
+          <label className="text-xs font-semibold text-slate-300">Screen Name</label>
+          <Input
+            type="text"
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+            onBlur={() => void handleFieldChange('name', name)}
+            className="h-9 text-xs bg-[#080e1a] border-slate-800 hover:border-slate-700 text-white font-medium"
+          />
         </div>
 
         {/* Resolution and Parent Screen Dropdowns */}
@@ -206,7 +164,7 @@ function ScreenDetailForm({
                 void handleFieldChange('resolutionName', val)
               }}
             >
-              <SelectTrigger className="h-9 text-[11px] bg-[#080e1a] border-slate-800">
+              <SelectTrigger className="h-9 text-[11px] bg-[#080e1a] border-slate-800 text-slate-200">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent className="bg-[#0c1628] border-slate-700 text-[11px]">
@@ -222,7 +180,7 @@ function ScreenDetailForm({
           <div className="space-y-1.5">
             <label className="text-xs font-semibold text-slate-300 flex items-center gap-1.5">
               <FolderIcon size={14} className="text-amber-400" />
-              <span>Parent Screen</span>
+              <span>Parent Folder</span>
             </label>
             <Select
               value={parentFolder}
@@ -231,11 +189,11 @@ function ScreenDetailForm({
                 void handleFieldChange('parentFolder', val)
               }}
             >
-              <SelectTrigger className="h-9 text-[11px] bg-[#080e1a] border-slate-800">
+              <SelectTrigger className="h-9 text-[11px] bg-[#080e1a] border-slate-800 text-slate-200">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent className="bg-[#0c1628] border-slate-700 text-[11px]">
-                {FOLDER_OPTIONS.map((f) => (
+                {availableFolders.map((f) => (
                   <SelectItem key={f} value={f}>
                     {f}
                   </SelectItem>
@@ -250,9 +208,7 @@ function ScreenDetailForm({
           <label className="text-xs font-semibold text-slate-300">Description</label>
           <Textarea
             value={description}
-            onChange={(e) => {
-              setDescription(e.target.value)
-            }}
+            onChange={(e) => setDescription(e.target.value)}
             onBlur={() => void handleFieldChange('description', description)}
             placeholder="Mô tả mục đích và chức năng của màn hình này..."
             rows={2}
@@ -263,7 +219,7 @@ function ScreenDetailForm({
         {/* In Tree View Mode: Preview is rendered here */}
         {viewMode === 'tree' && (
           <div className="pt-1">
-            <ScadaFurnacePreview screenTitle={screen.name} showControls={true} />
+            <ScreenPreview screen={screen} showControls={true} onOpenDesigner={onOpenDesigner} />
           </div>
         )}
       </div>

@@ -1,7 +1,8 @@
 import { useState, useEffect, useMemo, useCallback } from 'react'
 import { useParams, useNavigate } from 'react-router-dom'
-import { FolderTree, List, LayoutGrid, X, RefreshCw, Search, Plus } from 'lucide-react'
+import { FolderTree, List, LayoutGrid, X, RefreshCw, Search, Plus, DatabaseZap } from 'lucide-react'
 import type { Screen, ScreenPayload, ViewMode } from '../features/screens/screen.types'
+import { FOLDER_OPTIONS } from '../features/screens/screen-defaults'
 import ScreenTreeView from '../features/screens/components/ScreenTreeView'
 import ScreenFlatView from '../features/screens/components/ScreenFlatView'
 import ScreenDetailPanel from '../features/screens/components/ScreenDetailPanel'
@@ -12,7 +13,6 @@ import type { Project } from '../features/projects/project.types'
 import DashboardLayout from '../layouts/DashboardLayout'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import {
   AlertDialog,
   AlertDialogAction,
@@ -32,7 +32,7 @@ export default function ProjectDetailPage() {
   // Mode state: 'tree' | 'flat' | 'grid'
   const [viewMode, setViewMode] = useState<ViewMode>('tree')
   const [search, setSearch] = useState('')
-  const [typeFilter, setTypeFilter] = useState<string>('ALL')
+  const [selectedFolder, setSelectedFolder] = useState<string>('Main')
 
   // Project & screen data
   const [project, setProject] = useState<Project | null>(null)
@@ -60,7 +60,11 @@ export default function ProjectDetailPage() {
       setScreens(loadedScreens)
       setSelectedScreenId((current) => {
         if (current && loadedScreens.some((screen) => screen.id === current)) return current
-        return loadedScreens.find((screen) => screen.isStartup)?.id ?? loadedScreens[0]?.id ?? null
+        const defaultScreen = loadedScreens.find((screen) => screen.isStartup) ?? loadedScreens[0] ?? null
+        if (defaultScreen?.config?.folder) {
+          setSelectedFolder(defaultScreen.config.folder)
+        }
+        return defaultScreen?.id ?? null
       })
     } catch (err) {
       setProject(null)
@@ -81,6 +85,14 @@ export default function ProjectDetailPage() {
     return screens.find((s) => s.id === selectedScreenId) || screens[0] || null
   }, [screens, selectedScreenId])
 
+  const allFolders = useMemo(() => {
+    const folderSet = new Set<string>(FOLDER_OPTIONS)
+    screens.forEach((s) => {
+      if (s.config?.folder) folderSet.add(s.config.folder)
+    })
+    return Array.from(folderSet)
+  }, [screens])
+
   // Handlers
   const handleOpenDesigner = useCallback(
     (screen: Screen) => {
@@ -89,14 +101,13 @@ export default function ProjectDetailPage() {
     [navigate],
   )
 
-  const handleCreateNewScreen = (type: 'PAGE' | 'POPUP' = 'PAGE', defaultFolder?: string) => {
-    const targetFolder = defaultFolder || (type === 'POPUP' ? 'Popups' : 'Main')
-    const screenType = defaultFolder === 'Popups' ? 'POPUP' : type
+  const handleCreateNewScreen = (defaultFolder?: string) => {
+    const targetFolder = defaultFolder || selectedFolder || selectedScreen?.config?.folder || 'Main'
     setEditingScreen({
       id: '',
       projectId: projectId || 'prj-001',
       name: '',
-      type: screenType,
+      type: 'PAGE',
       width: 1920,
       height: 1080,
       isStartup: false,
@@ -114,16 +125,6 @@ export default function ProjectDetailPage() {
 
   const handleDeleteScreen = (screen: Screen) => {
     setDeletingScreen(screen)
-  }
-
-  const handleSetStartup = async (screen: Screen) => {
-    try {
-      await screensApi.update(screen.id, { isStartup: true })
-      setScreens((current) => current.map((item) => ({ ...item, isStartup: item.id === screen.id })))
-      toast.success(`Đã đặt "${screen.name}" làm màn hình khởi động.`)
-    } catch (err) {
-      toast.error(err instanceof Error ? err.message : 'Không thể đặt màn hình khởi động.')
-    }
   }
 
   const handleDuplicateScreen = async (screen: Screen) => {
@@ -268,9 +269,9 @@ export default function ProjectDetailPage() {
           </div>
         )}
 
-        {/* SEARCH, FILTER & COMPACT VIEW MODE CONTROLS */}
+        {/* SEARCH & COMPACT VIEW MODE CONTROLS */}
         <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 shrink-0">
-          {/* Left: Search input & Type Filter */}
+          {/* Left: Search input */}
           <div className="flex items-center gap-2.5 flex-1 max-w-md">
             <div className="relative flex-1">
               <Search
@@ -296,23 +297,20 @@ export default function ProjectDetailPage() {
                 </Button>
               )}
             </div>
-
-            <div className="w-[130px] shrink-0">
-              <Select value={typeFilter} onValueChange={setTypeFilter}>
-                <SelectTrigger className="h-9 text-[11px] bg-[#0b1324] border-slate-800 text-slate-300 hover:text-white">
-                  <SelectValue placeholder="All Types" />
-                </SelectTrigger>
-                <SelectContent className="bg-[#0c1628] border-slate-700 text-[11px]">
-                  <SelectItem value="ALL">Tất cả loại</SelectItem>
-                  <SelectItem value="PAGE">Chỉ Pages</SelectItem>
-                  <SelectItem value="POPUP">Chỉ Popups</SelectItem>
-                </SelectContent>
-              </Select>
-            </div>
           </div>
 
           {/* Right: Compact View Mode Switcher (Tree, Table, Grid) + Add Screen Button */}
           <div className="flex items-center gap-2 self-end sm:self-auto">
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => navigate(`/projects/${projectId}/data-sources`)}
+              className="h-9 gap-1.5 px-3 text-xs shrink-0"
+              title="Quản lý data sources và tags"
+            >
+              <DatabaseZap size={15} />
+              <span>Data sources & Tags</span>
+            </Button>
             <div className="flex items-center bg-[#0b1324] border border-slate-800 rounded-xl p-1 shrink-0">
               <Button
                 type="button"
@@ -351,7 +349,7 @@ export default function ProjectDetailPage() {
 
             <Button
               type="button"
-              onClick={() => handleCreateNewScreen(typeFilter === 'POPUP' ? 'POPUP' : 'PAGE')}
+              onClick={() => handleCreateNewScreen(selectedFolder)}
               className="h-9 gap-1.5 px-3 text-xs bg-blue-600 hover:bg-blue-500 text-white font-medium shadow-sm shrink-0"
               title="Thêm màn hình mới"
             >
@@ -383,34 +381,37 @@ export default function ProjectDetailPage() {
                     projectName={projectName}
                     screens={screens}
                     selectedScreenId={selectedScreenId}
-                    onSelectScreen={(s) => setSelectedScreenId(s.id)}
+                    selectedFolder={selectedFolder}
+                    onSelectFolder={(f) => setSelectedFolder(f)}
+                    onSelectScreen={(s) => {
+                      setSelectedScreenId(s.id)
+                      if (s.config?.folder) setSelectedFolder(s.config.folder)
+                    }}
                     onOpenDesigner={handleOpenDesigner}
                     onEditScreen={handleEditScreen}
                     onDeleteScreen={handleDeleteScreen}
                     onDuplicateScreen={handleDuplicateScreen}
-                    onSetStartup={handleSetStartup}
-                    onCreateNewScreen={(folder) =>
-                      handleCreateNewScreen(folder === 'Popups' ? 'POPUP' : 'PAGE', folder)
-                    }
+                    onCreateNewScreen={(folder) => handleCreateNewScreen(folder)}
                     embedded
                     searchTerm={search}
-                    filterType={typeFilter as 'ALL' | 'PAGE' | 'POPUP'}
                   />
                 ) : (
                   <ScreenFlatView
                     screens={screens}
                     selectedScreenId={selectedScreenId}
-                    onSelectScreen={(s) => setSelectedScreenId(s.id)}
+                    onSelectScreen={(s) => {
+                      setSelectedScreenId(s.id)
+                      if (s.config?.folder) setSelectedFolder(s.config.folder)
+                    }}
                     onOpenDesigner={handleOpenDesigner}
                     onEditScreen={handleEditScreen}
                     onDeleteScreen={handleDeleteScreen}
                     onBulkDelete={handleBulkDelete}
                     onDuplicateScreen={handleDuplicateScreen}
-                    onCreateNewScreen={() => handleCreateNewScreen(typeFilter === 'POPUP' ? 'POPUP' : 'PAGE')}
+                    onCreateNewScreen={() => handleCreateNewScreen(selectedFolder)}
                     embedded
                     viewMode={viewMode === 'grid' ? 'grid' : 'table'}
                     searchTerm={search}
-                    filterType={typeFilter}
                     hideHeaderControls
                   />
                 )}
@@ -432,6 +433,7 @@ export default function ProjectDetailPage() {
                   onDeleteScreen={handleDeleteScreen}
                   onSaveQuickUpdate={handleSaveQuickUpdate}
                   embedded
+                  folders={allFolders}
                 />
               </div>
             </div>
@@ -445,7 +447,9 @@ export default function ProjectDetailPage() {
         onOpenChange={setIsModalOpen}
         projectId={projectId || 'prj-001'}
         screenToEdit={editingScreen?.id ? editingScreen : null}
+        defaultFolder={editingScreen?.config?.folder || selectedFolder || 'Main'}
         onSave={handleSaveModal}
+        folders={allFolders}
       />
 
       {/* Delete Single Screen Confirmation Alert */}

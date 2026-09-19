@@ -84,6 +84,8 @@ export class ScreensService {
    */
   async saveDesign(id: string, dto: SaveScreenDesignDto) {
     const widgets = this.prepareDesignWidgets(dto.widgets);
+    const bindings = this.prepareDesignBindings(widgets);
+    const actions = this.prepareDesignActions(widgets);
 
     return this.prisma.$transaction(async (tx) => {
       const current = await tx.screen.findUnique({
@@ -109,12 +111,40 @@ export class ScreensService {
         }
       }
 
-      const screen = dto.screen
-        ? await this.updateDesignScreen(tx, id, dto.screen)
-        : await tx.screen.findUniqueOrThrow({ where: { id } });
+      if (bindings.length > 0) {
+        const tags = await tx.tag.findMany({
+          where: {
+            id: { in: [...new Set(bindings.map((binding) => binding.tagId))] },
+          },
+          select: {
+            id: true,
+            datasource: {
+              select: { gateway: { select: { projectId: true } } },
+            },
+          },
+        });
+        const tagsById = new Map(tags.map((tag) => [tag.id, tag]));
+        for (const binding of bindings) {
+          const tag = tagsById.get(binding.tagId);
+          if (!tag) {
+            throw new BadRequestException(
+              `Binding tag not found: ${binding.tagId}`,
+            );
+          }
+          if (tag.datasource.gateway.projectId !== current.projectId) {
+            throw new BadRequestException(
+              'Widget binding tag must belong to the same project',
+            );
+          }
+        }
+      }
 
-      // Delete first so removed widgets and their bindings/actions cannot
-      // survive a JSON save. The surrounding transaction keeps this atomic.
+      if (dto.screen) {
+        await this.updateDesignScreen(tx, id, dto.screen);
+      }
+
+      // Delete first so removed widgets and dependent rows cannot survive a
+      // JSON save. Supplied bindings/actions are recreated below atomically.
       await tx.widget.deleteMany({ where: { screenId: id } });
       if (widgets.length > 0) {
         await tx.widget.createMany({
@@ -158,6 +188,32 @@ export class ScreensService {
               data: { parentWidgetId: widget.parentWidgetId },
             });
           }
+        }
+
+        if (bindings.length > 0) {
+          await tx.widgetBinding.createMany({
+            data: bindings.map((binding) => ({
+              id: binding.id,
+              widgetId: binding.widgetId,
+              tagId: binding.tagId,
+              property: binding.property,
+              bindingType: binding.bindingType,
+              config: binding.config as Prisma.InputJsonValue,
+            })),
+          });
+        }
+
+        if (actions.length > 0) {
+          await tx.widgetAction.createMany({
+            data: actions.map((action) => ({
+              id: action.id,
+              widgetId: action.widgetId,
+              event: action.event,
+              action: action.action,
+              target: action.target,
+              config: action.config as Prisma.InputJsonValue,
+            })),
+          });
         }
       }
 
@@ -272,6 +328,72 @@ export class ScreensService {
     }
     this.assertNoWidgetCycles(widgets);
     return widgets;
+  }
+
+  private prepareDesignBindings(
+    widgets: Array<ScreenDesignWidgetDto & { id: string }>,
+  ) {
+    const bindings: Array<{
+      id: string;
+      widgetId: string;
+      tagId: string;
+      property: string;
+      bindingType: 'READ' | 'WRITE' | 'TWO_WAY';
+      config: Record<string, unknown>;
+    }> = [];
+    for (const widget of widgets) {
+      const properties = new Set<string>();
+      for (const binding of widget.bindings ?? []) {
+        const property = binding.property.trim();
+        if (!property) {
+          throw new BadRequestException('Binding property is required');
+        }
+        if (properties.has(property)) {
+          throw new BadRequestException(
+            `Duplicate binding property on widget: ${property}`,
+          );
+        }
+        properties.add(property);
+        bindings.push({
+          id: binding.id ?? randomUUID(),
+          widgetId: widget.id,
+          tagId: binding.tagId,
+          property,
+          bindingType: binding.bindingType ?? 'READ',
+          config: {
+            ...(binding.config ?? binding.transform ?? {}),
+            ...(binding.expression === undefined
+              ? {}
+              : { expression: binding.expression }),
+          },
+        });
+      }
+    }
+    return bindings;
+  }
+
+  private prepareDesignActions(
+    widgets: Array<ScreenDesignWidgetDto & { id: string }>,
+  ) {
+    return widgets.flatMap((widget) =>
+      (widget.actions ?? []).map((action) => {
+        const event = action.event.trim();
+        const actionType = (action.action ?? action.type)?.trim();
+        if (!event || !actionType) {
+          throw new BadRequestException(
+            'Widget action event and action are required',
+          );
+        }
+        return {
+          id: action.id ?? randomUUID(),
+          widgetId: widget.id,
+          event,
+          action: actionType,
+          target: action.target?.trim() || null,
+          config: action.config ?? {},
+        };
+      }),
+    );
   }
 
   private assertValidPosition(widget: ScreenDesignWidgetDto) {

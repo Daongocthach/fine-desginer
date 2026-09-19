@@ -9,8 +9,20 @@ export default function ButtonWidget({ widget }: WidgetComponentProps) {
     <button
       type="button"
       disabled={config.disabled === true}
-      className={`flex h-full w-full items-center justify-center rounded-md px-3 text-center font-semibold ${variant === 'primary' ? 'bg-blue-600 text-white' : 'border border-slate-600 bg-slate-800 text-slate-100'}`}
-      style={{ cursor: config.disabled === true ? 'not-allowed' : 'pointer' }}
+      className="flex h-full w-full items-center justify-center rounded-md px-3 text-center font-semibold"
+      style={{
+        cursor: config.disabled === true ? 'not-allowed' : 'pointer',
+        background:
+          typeof config.background === 'string' ? config.background : variant === 'primary' ? '#2563eb' : '#1e293b',
+        color: typeof config.textColor === 'string' ? config.textColor : '#ffffff',
+        borderColor:
+          typeof config.borderColor === 'string'
+            ? config.borderColor
+            : variant === 'secondary'
+              ? '#475569'
+              : 'transparent',
+        borderWidth: 1,
+      }}
       aria-label={label}
     >
       {label}

@@ -52,7 +52,7 @@ export default function ScadaFurnacePreview({
                 value={currentScale}
                 onValueChange={(val) => handleScaleSelect(val as 'fit' | '100' | '75' | '50')}
               >
-                <SelectTrigger className="h-7 text-xs bg-[#080e1a] border-slate-700/80">
+                <SelectTrigger className="h-7 text-[11px] bg-[#080e1a] border-slate-700/80">
                   <SelectValue placeholder="Fit to screen" />
                 </SelectTrigger>
                 <SelectContent>

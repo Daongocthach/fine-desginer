@@ -1,13 +1,19 @@
 import { createElement, type ComponentType } from 'react'
 import type { DesignerWidget } from '@/features/designer/designer.types'
+import {
+  resolveWidgetBindingValue,
+  resolveWidgetBindingValues,
+  type TagValueSnapshot,
+} from '@/features/designer/binding-values'
 import { getWidgetComponent } from '../registry/widget-registry'
 
 interface WidgetRendererProps {
   widget: DesignerWidget
   value?: unknown
+  values?: TagValueSnapshot
 }
 
-export default function WidgetRenderer({ widget, value }: WidgetRendererProps) {
+export default function WidgetRenderer({ widget, value, values }: WidgetRendererProps) {
   if (widget.visible === false) return null
   const Component = getWidgetComponent(widget.type)
   if (!Component) {
@@ -17,5 +23,27 @@ export default function WidgetRenderer({ widget, value }: WidgetRendererProps) {
       </div>
     )
   }
-  return createElement(Component as ComponentType<{ widget: DesignerWidget; value?: unknown }>, { widget, value })
+  const boundValues = resolveWidgetBindingValues(widget, values)
+  const resolvedValue = value ?? resolveWidgetBindingValue(widget, values)
+  const content = createElement(
+    Component as ComponentType<{ widget: DesignerWidget; value?: unknown; values?: Record<string, unknown> }>,
+    { widget, value: resolvedValue, values: boundValues },
+  )
+  const config = widget.config
+  return createElement(
+    'div',
+    {
+      className: 'h-full w-full',
+      style: {
+        background: typeof config.background === 'string' ? config.background : undefined,
+        borderColor: typeof config.borderColor === 'string' ? config.borderColor : undefined,
+        borderStyle: typeof config.borderColor === 'string' ? 'solid' : undefined,
+        borderWidth: typeof config.borderWidth === 'number' ? config.borderWidth : undefined,
+        borderRadius: typeof config.radius === 'number' ? config.radius : undefined,
+        opacity: typeof config.opacity === 'number' ? config.opacity : undefined,
+        overflow: 'hidden',
+      },
+    },
+    content,
+  )
 }

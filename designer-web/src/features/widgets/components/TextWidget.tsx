@@ -11,6 +11,7 @@ export default function TextWidget({ widget, value }: WidgetComponentProps) {
     <div
       style={{
         color,
+        background: typeof config.background === 'string' ? config.background : undefined,
         fontSize,
         textAlign: align,
         width: '100%',

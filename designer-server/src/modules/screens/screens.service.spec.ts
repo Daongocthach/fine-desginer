@@ -177,4 +177,172 @@ describe('ScreensService', () => {
     ).rejects.toThrow('Widget hierarchy cannot contain cycles');
     expect(transaction).not.toHaveBeenCalled();
   });
+
+  it('recreates widget bindings and validates the tag project', async () => {
+    const tagId = '60000000-0000-4000-8000-000000000001';
+    const bindingId = '70000000-0000-4000-8000-000000000001';
+    const actionId = '80000000-0000-4000-8000-000000000001';
+    const createMany = jest.fn().mockResolvedValue({ count: 1 });
+    const actionCreateMany = jest.fn().mockResolvedValue({ count: 1 });
+    const transaction = jest.fn().mockImplementation((callback) =>
+      callback({
+        screen: {
+          findUnique: jest.fn().mockResolvedValue({ projectId: 'project-1' }),
+          findUniqueOrThrow: jest.fn().mockResolvedValue({ id: screenId }),
+        },
+        widgetDefinition: {
+          findMany: jest.fn().mockResolvedValue([
+            {
+              type: 'TEXT',
+              defaultWidth: 160,
+              defaultHeight: 40,
+              defaultConfig: {},
+            },
+          ]),
+        },
+        tag: {
+          findMany: jest.fn().mockResolvedValue([
+            {
+              id: tagId,
+              datasource: { gateway: { projectId: 'project-1' } },
+            },
+          ]),
+        },
+        widget: {
+          deleteMany: jest.fn().mockResolvedValue({ count: 0 }),
+          createMany: jest.fn().mockResolvedValue({ count: 1 }),
+          update: jest.fn().mockResolvedValue({}),
+        },
+        widgetBinding: { createMany },
+        widgetAction: { createMany: actionCreateMany },
+      }),
+    );
+    const service = new ScreensService({
+      $transaction: transaction,
+    } as unknown as PrismaService);
+
+    await service.saveDesign(screenId, {
+      widgets: [
+        {
+          id: parentId,
+          name: 'Temperature',
+          type: 'TEXT',
+          bindings: [
+            {
+              id: bindingId,
+              tagId,
+              property: 'value',
+              bindingType: 'READ',
+              transform: { decimals: 1 },
+            },
+          ],
+          actions: [
+            {
+              id: actionId,
+              event: 'click',
+              type: 'navigate',
+              target: 'screen-2',
+              config: { transition: 'fade' },
+            },
+          ],
+        },
+      ],
+    });
+
+    expect(createMany).toHaveBeenCalledWith({
+      data: [
+        {
+          id: bindingId,
+          widgetId: parentId,
+          tagId,
+          property: 'value',
+          bindingType: 'READ',
+          config: { decimals: 1 },
+        },
+      ],
+    });
+    expect(actionCreateMany).toHaveBeenCalledWith({
+      data: [
+        {
+          id: actionId,
+          widgetId: parentId,
+          event: 'click',
+          action: 'navigate',
+          target: 'screen-2',
+          config: { transition: 'fade' },
+        },
+      ],
+    });
+  });
+
+  it('rejects duplicate binding properties before saving the design', async () => {
+    const transaction = jest.fn();
+    const service = new ScreensService({
+      $transaction: transaction,
+    } as unknown as PrismaService);
+
+    await expect(
+      service.saveDesign(screenId, {
+        widgets: [
+          {
+            id: parentId,
+            name: 'Temperature',
+            type: 'TEXT',
+            bindings: [
+              { tagId: childId, property: 'value' },
+              { tagId: childId, property: 'value' },
+            ],
+          },
+        ],
+      }),
+    ).rejects.toThrow('Duplicate binding property on widget: value');
+    expect(transaction).not.toHaveBeenCalled();
+  });
+
+  it('rejects a binding tag from another project before deleting widgets', async () => {
+    const tagId = '60000000-0000-4000-8000-000000000002';
+    const deleteMany = jest.fn();
+    const transaction = jest.fn().mockImplementation((callback) =>
+      callback({
+        screen: {
+          findUnique: jest.fn().mockResolvedValue({ projectId: 'project-1' }),
+        },
+        widgetDefinition: {
+          findMany: jest.fn().mockResolvedValue([
+            {
+              type: 'TEXT',
+              defaultWidth: 100,
+              defaultHeight: 40,
+              defaultConfig: {},
+            },
+          ]),
+        },
+        tag: {
+          findMany: jest.fn().mockResolvedValue([
+            {
+              id: tagId,
+              datasource: { gateway: { projectId: 'project-2' } },
+            },
+          ]),
+        },
+      }),
+    );
+    const service = new ScreensService({
+      $transaction: transaction,
+    } as unknown as PrismaService);
+
+    await expect(
+      service.saveDesign(screenId, {
+        widgets: [
+          {
+            id: parentId,
+            name: 'Temperature',
+            type: 'TEXT',
+            bindings: [{ tagId, property: 'value' }],
+          },
+        ],
+      }),
+    ).rejects.toThrow('Widget binding tag must belong to the same project');
+    expect(deleteMany).not.toHaveBeenCalled();
+  });
 });

@@ -1,6 +1,7 @@
 import { useState } from 'react'
-import { Monitor, Folder, Image as ImageIcon, Check } from 'lucide-react'
+import { Monitor, Folder, Image as ImageIcon, Check, PanelRightClose } from 'lucide-react'
 import { Input } from '@/components/ui/input'
+import { NumberInput } from '@/components/ui/number-input'
 import { Textarea } from '@/components/ui/textarea'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { RESOLUTION_OPTIONS } from '../../screens/screen-defaults'
@@ -17,6 +18,7 @@ interface PropertyPanelProps {
   snapToGrid?: boolean
   enableResponsive?: boolean
   onScreenChange?: (key: string, value: string | number | boolean) => void
+  onClose?: () => void
 }
 
 export default function PropertyPanel({
@@ -30,6 +32,7 @@ export default function PropertyPanel({
   snapToGrid = true,
   enableResponsive = false,
   onScreenChange,
+  onClose,
 }: PropertyPanelProps) {
   const [activeTab, setActiveTab] = useState<'design' | 'binding' | 'actions' | 'states'>('design')
   const [name, setName] = useState(screenName)
@@ -51,7 +54,7 @@ export default function PropertyPanel({
   return (
     <aside className="w-72 bg-[#080e1a] border-l border-slate-800/80 flex flex-col h-full select-none shrink-0 z-20 text-xs">
       {/* 1. TOP 4 TABS: Design | Binding | Actions | States */}
-      <div className="flex items-center border-b border-slate-800/80 bg-[#09101d] shrink-0">
+      <div className="flex items-center border-b border-slate-800/80 bg-[#09101d] shrink-0 px-1">
         {(
           [
             { id: 'design', label: 'Design' },
@@ -73,6 +76,17 @@ export default function PropertyPanel({
             {tab.label}
           </button>
         ))}
+        {onClose && (
+          <button
+            type="button"
+            onClick={onClose}
+            title="Đóng thanh thuộc tính"
+            aria-label="Đóng thanh thuộc tính"
+            className="flex h-7 w-7 shrink-0 items-center justify-center rounded text-slate-400 transition hover:bg-slate-800 hover:text-slate-200"
+          >
+            <PanelRightClose size={15} aria-hidden="true" />
+          </button>
+        )}
       </div>
 
       {activeTab === 'design' ? (
@@ -222,18 +236,19 @@ export default function PropertyPanel({
             {/* Grid Size */}
             <div className="flex items-center justify-between gap-2">
               <span className="text-xs text-slate-300">Grid Size</span>
-              <div className="flex items-center gap-1 w-20">
-                <Input
-                  type="number"
+              <div className="w-24">
+                <NumberInput
                   value={gSize}
-                  onChange={(e) => {
-                    const val = Number(e.target.value)
+                  min={1}
+                  max={100}
+                  step={1}
+                  unit="px"
+                  onValueChange={(val) => {
                     setGSize(val)
                     handleField('gridSize', val)
                   }}
-                  className="h-7 text-xs bg-[#0b1424] border-slate-700 text-white text-right px-2"
+                  className="h-7"
                 />
-                <span className="text-xs text-slate-400">px</span>
               </div>
             </div>
 

@@ -27,6 +27,7 @@ import { IndustrialWidget, PipeWidget, TankWidget } from '../components/Industri
 export interface WidgetComponentProps {
   widget: DesignerWidget
   value?: unknown
+  values?: Record<string, unknown>
 }
 
 export type WidgetComponent = ComponentType<WidgetComponentProps>

@@ -1,15 +1,20 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useParams } from 'react-router-dom'
+import { PanelLeftOpen, PanelRightOpen } from 'lucide-react'
 import { toast } from '@/components/ui/sonner'
 import { screensApi, type SaveScreenDesignPayload } from '@/api/screens.api'
 import { widgetsApi } from '@/api/widgets.api'
+import { tagValuesApi } from '@/api/tag-values.api'
+import { cn } from '@/lib/utils'
 import DesignerCanvas from '@/features/designer/components/DesignerCanvas'
 import DesignerHeader from '@/features/designer/components/DesignerHeader'
 import DesignerSidebar, { type DesignerSidebarMode } from '@/features/designer/components/DesignerSidebar'
 import PropertyPanel from '@/features/designer/components/PropertyPanel'
 import WidgetPropertyPanel from '@/features/designer/components/WidgetPropertyPanel'
-import { DesignerProvider, parseDesignerJson, useDesignerStore } from '@/features/designer/stores/designer.store'
+import { useDesignerStore, DesignerProvider, parseDesignerJson } from '@/features/designer/stores/designer.store'
+import { useKeyboardShortcuts } from '@/features/designer/hooks/use-keyboard-shortcuts'
 import type { DesignerScreen, DesignerWidget } from '@/features/designer/designer.types'
+import type { TagValueSnapshot } from '@/features/designer/binding-values'
 import type { Screen } from '@/features/screens/screen.types'
 import DesignerLayout from '@/layouts/DesignerLayout'
 
@@ -44,25 +49,39 @@ function DesignerWorkspace({ screenId }: { screenId: string }) {
   const [gridColor, setGridColor] = useState('#334155')
   const [sidebarMode, setSidebarMode] = useState<DesignerSidebarMode>('components')
   const [activeTool, setActiveTool] = useState<'select' | 'pan'>('select')
+  const [leftSidebarOpen, setLeftSidebarOpen] = useState(true)
+  const [rightSidebarOpen, setRightSidebarOpen] = useState(true)
+  const [simulatorEnabled, setSimulatorEnabled] = useState(true)
+  const [simulatorStatus, setSimulatorStatus] = useState<'idle' | 'loading' | 'connected' | 'error'>('idle')
+  const [tagValues, setTagValues] = useState<TagValueSnapshot>({})
   const screen = state.screen
   const selectedWidgetId = state.selectedIds[0] ?? null
   const selectedWidget = state.widgets.find((widget) => widget.id === selectedWidgetId) ?? null
 
   useEffect(() => {
-    const handleToolShortcut = (event: KeyboardEvent) => {
-      const target = event.target
-      if (
-        target instanceof HTMLInputElement ||
-        target instanceof HTMLTextAreaElement ||
-        (target instanceof HTMLElement && target.isContentEditable)
-      )
-        return
-      if (event.key.toLowerCase() === 'v') setActiveTool('select')
-      if (event.key.toLowerCase() === 'h') setActiveTool('pan')
+    const projectId = screen?.projectId
+    if (!simulatorEnabled || !projectId) return
+
+    let active = true
+    const refresh = async () => {
+      setSimulatorStatus((current) => (current === 'connected' ? current : 'loading'))
+      try {
+        const snapshot = await tagValuesApi.snapshot(projectId, 'simulator')
+        if (!active) return
+        setTagValues(snapshot.values ?? {})
+        setSimulatorStatus('connected')
+      } catch {
+        if (!active) return
+        setSimulatorStatus('error')
+      }
     }
-    window.addEventListener('keydown', handleToolShortcut)
-    return () => window.removeEventListener('keydown', handleToolShortcut)
-  }, [])
+    void refresh()
+    const timer = window.setInterval(() => void refresh(), 1000)
+    return () => {
+      active = false
+      window.clearInterval(timer)
+    }
+  }, [screen?.projectId, simulatorEnabled])
 
   const savePayload = useCallback(
     (nextScreen: DesignerScreen | null, widgets: DesignerWidget[]): SaveScreenDesignPayload => ({
@@ -94,6 +113,15 @@ function DesignerWorkspace({ screenId }: { screenId: string }) {
         visible: widget.visible,
         locked: widget.locked,
         config: widget.config,
+        bindings: (widget.bindings ?? [])
+          .filter((binding) => Boolean(binding.tagId && binding.property))
+          .map((binding) => ({
+            id: binding.id,
+            tagId: binding.tagId as string,
+            property: binding.property as string,
+            bindingType: binding.bindingType ?? 'READ',
+            transform: binding.transform ?? binding.config ?? {},
+          })),
       })),
     }),
     [],
@@ -134,6 +162,92 @@ function DesignerWorkspace({ screenId }: { screenId: string }) {
     if (key === 'gridColor') setGridColor(String(value))
   }
 
+  const handleZoomIn = useCallback(() => {
+    actions.setZoom(Math.min(4, Math.round((state.zoom + 0.25) * 100) / 100))
+  }, [actions, state.zoom])
+
+  const handleZoomOut = useCallback(() => {
+    actions.setZoom(Math.max(0.1, Math.round((state.zoom - 0.25) * 100) / 100))
+  }, [actions, state.zoom])
+
+  const handleZoomReset = useCallback(() => {
+    actions.setZoom(1.0)
+  }, [actions])
+
+  const handleDuplicate = useCallback(() => {
+    if (!screen || state.selectedIds.length === 0) return
+    const toDuplicate = state.widgets.filter((w) => state.selectedIds.includes(w.id))
+    if (toDuplicate.length === 0) return
+
+    const maxZ = Math.max(0, ...state.widgets.map((w) => w.zIndex))
+    toDuplicate.forEach((widget, index) => {
+      actions.addWidget({
+        screenId: screen.id,
+        type: widget.type,
+        name: `${widget.name || widget.type} copy`,
+        x: widget.x + state.gridSize,
+        y: widget.y + state.gridSize,
+        width: widget.width,
+        height: widget.height,
+        rotation: widget.rotation,
+        zIndex: maxZ + index + 1,
+        parentWidgetId: widget.parentWidgetId,
+        config: { ...widget.config },
+      })
+    })
+    toast.info(`Đã nhân bản ${toDuplicate.length} widget`)
+  }, [actions, screen, state.gridSize, state.selectedIds, state.widgets])
+
+  const handleSelectAll = useCallback(() => {
+    if (state.widgets.length > 0) {
+      actions.select(state.widgets.map((w) => w.id))
+    }
+  }, [actions, state.widgets])
+
+  const handleClearSelection = useCallback(() => {
+    actions.clearSelection()
+  }, [actions])
+
+  const handleToggleSimulator = useCallback(() => {
+    if (simulatorEnabled) {
+      setTagValues({})
+      setSimulatorStatus('idle')
+    }
+    setSimulatorEnabled(!simulatorEnabled)
+  }, [simulatorEnabled])
+
+  const handleNudge = useCallback(
+    (dx: number, dy: number) => {
+      if (state.selectedIds.length === 0) return
+      for (const id of state.selectedIds) {
+        const widget = state.widgets.find((w) => w.id === id)
+        if (!widget || widget.locked) continue
+        actions.updateWidget(id, {
+          x: Math.max(0, widget.x + dx),
+          y: Math.max(0, widget.y + dy),
+        })
+      }
+    },
+    [actions, state.selectedIds, state.widgets],
+  )
+
+  useKeyboardShortcuts({
+    onUndo: actions.undo,
+    onRedo: actions.redo,
+    onSave: () => void persist(state.screen, state.widgets),
+    onZoomIn: handleZoomIn,
+    onZoomOut: handleZoomOut,
+    onZoomReset: handleZoomReset,
+    onToolSelect: () => setActiveTool('select'),
+    onToolPan: () => setActiveTool('pan'),
+    onDuplicate: handleDuplicate,
+    onSelectAll: handleSelectAll,
+    onClearSelection: handleClearSelection,
+    onNudge: handleNudge,
+    onToggleLeftSidebar: () => setLeftSidebarOpen((prev) => !prev),
+    onToggleRightSidebar: () => setRightSidebarOpen((prev) => !prev),
+  })
+
   return (
     <DesignerLayout
       header={
@@ -150,63 +264,102 @@ function DesignerWorkspace({ screenId }: { screenId: string }) {
           canRedo={state.future.length > 0}
           activeTool={activeTool}
           onToolChange={setActiveTool}
+          leftSidebarOpen={leftSidebarOpen}
+          rightSidebarOpen={rightSidebarOpen}
+          onToggleLeftSidebar={() => setLeftSidebarOpen((prev) => !prev)}
+          onToggleRightSidebar={() => setRightSidebarOpen((prev) => !prev)}
+          simulatorEnabled={simulatorEnabled}
+          simulatorStatus={simulatorStatus}
+          onToggleSimulator={handleToggleSimulator}
         />
       }
     >
-      <DesignerSidebar
-        jsonValue={jsonValue}
-        activeMode={sidebarMode}
-        onModeChange={setSidebarMode}
-        selectedWidgetId={selectedWidgetId}
-        documentDirty={state.saveState === 'dirty' || state.saveState === 'error'}
-        savingJson={state.saveState === 'saving'}
-        onWidgetClick={(item) => {
-          actions.addWidget({
-            screenId,
-            type: item.type === 'circle' ? 'ELLIPSE' : item.type,
-            name: item.label,
-            x: 40,
-            y: 40,
-            width: item.defaultSize?.width,
-            height: item.defaultSize?.height,
-            zIndex: state.widgets.length,
-            config: item.defaultConfig,
-          })
-        }}
-        onJsonSave={async ({ text }) => {
-          const document = parseDesignerJson(text)
-          await persist(document.screen ? { ...document.screen, id: screenId } : state.screen, document.widgets)
-        }}
-      />
-
-      <DesignerCanvas showGrid={showGrid} gridColor={gridColor} activeTool={activeTool} />
-
-      {selectedWidget ? (
-        <WidgetPropertyPanel
-          widget={selectedWidget}
-          onChange={(patch) => actions.updateWidget(selectedWidget.id, patch)}
-          onConfigChange={(patch) => actions.updateWidgetConfig(selectedWidget.id, patch)}
-          onDelete={() => actions.removeWidgets([selectedWidget.id])}
-          onImageUpload={async (file) => {
-            const result = await screensApi.uploadImage(screenId, file)
-            actions.updateWidgetConfig(selectedWidget.id, { src: result.url })
-            toast.success('Đã tải ảnh lên. Bấm Save để lưu vào thiết kế.')
-            return result.url
+      <div className={cn('h-full shrink-0', !leftSidebarOpen && 'hidden')}>
+        <DesignerSidebar
+          jsonValue={jsonValue}
+          activeMode={sidebarMode}
+          onModeChange={setSidebarMode}
+          selectedWidgetId={selectedWidgetId}
+          documentDirty={state.saveState === 'dirty' || state.saveState === 'error'}
+          savingJson={state.saveState === 'saving'}
+          onClose={() => setLeftSidebarOpen(false)}
+          onWidgetClick={(item) => {
+            actions.addWidget({
+              screenId,
+              type: item.type === 'circle' ? 'ELLIPSE' : item.type,
+              name: item.label,
+              x: 40,
+              y: 40,
+              width: item.defaultSize?.width,
+              height: item.defaultSize?.height,
+              zIndex: state.widgets.length,
+              config: item.defaultConfig,
+            })
+          }}
+          onJsonSave={async ({ text }) => {
+            const document = parseDesignerJson(text)
+            await persist(document.screen ? { ...document.screen, id: screenId } : state.screen, document.widgets)
           }}
         />
-      ) : (
-        <PropertyPanel
-          screenName={screen?.name}
-          description={screen?.description ?? ''}
-          resolution={screen ? `${screen.width} x ${screen.height}` : undefined}
-          backgroundColor={screen?.background ?? '#0B1220'}
-          showGrid={showGrid}
-          gridSize={state.gridSize}
-          gridColor={gridColor}
-          snapToGrid={state.snapToGrid}
-          onScreenChange={updateScreen}
-        />
+      </div>
+
+      {!leftSidebarOpen && (
+        <button
+          type="button"
+          onClick={() => setLeftSidebarOpen(true)}
+          title="Mở thanh bên trái"
+          aria-label="Mở thanh bên trái"
+          className="absolute left-0 top-3 z-30 flex h-9 w-7 items-center justify-center rounded-r-md border border-l-0 border-slate-700/80 bg-[#080e1a]/95 text-slate-400 shadow-md backdrop-blur transition-all hover:w-8 hover:bg-[#112344] hover:text-white"
+        >
+          <PanelLeftOpen size={16} />
+        </button>
       )}
+
+      <DesignerCanvas showGrid={showGrid} gridColor={gridColor} activeTool={activeTool} tagValues={tagValues} />
+
+      {!rightSidebarOpen && (
+        <button
+          type="button"
+          onClick={() => setRightSidebarOpen(true)}
+          title="Mở thanh thuộc tính"
+          aria-label="Mở thanh thuộc tính"
+          className="absolute right-0 top-3 z-30 flex h-9 w-7 items-center justify-center rounded-l-md border border-r-0 border-slate-700/80 bg-[#080e1a]/95 text-slate-400 shadow-md backdrop-blur transition-all hover:w-8 hover:bg-[#112344] hover:text-white"
+        >
+          <PanelRightOpen size={16} />
+        </button>
+      )}
+
+      <div className={cn('h-full shrink-0 z-20', !rightSidebarOpen && 'hidden')}>
+        {selectedWidget ? (
+          <WidgetPropertyPanel
+            widget={selectedWidget}
+            projectId={screen?.projectId}
+            onChange={(patch) => actions.updateWidget(selectedWidget.id, patch)}
+            onConfigChange={(patch) => actions.updateWidgetConfig(selectedWidget.id, patch)}
+            onDelete={() => actions.removeWidgets([selectedWidget.id])}
+            onClose={() => setRightSidebarOpen(false)}
+            onImageUpload={async (file) => {
+              const result = await screensApi.uploadImage(screenId, file)
+              actions.updateWidgetConfig(selectedWidget.id, { src: result.url })
+              toast.success('Đã tải ảnh lên. Bấm Save để lưu vào thiết kế.')
+              return result.url
+            }}
+          />
+        ) : (
+          <PropertyPanel
+            screenName={screen?.name}
+            description={screen?.description ?? ''}
+            resolution={screen ? `${screen.width} x ${screen.height}` : undefined}
+            backgroundColor={screen?.background ?? '#0B1220'}
+            showGrid={showGrid}
+            gridSize={state.gridSize}
+            gridColor={gridColor}
+            snapToGrid={state.snapToGrid}
+            onScreenChange={updateScreen}
+            onClose={() => setRightSidebarOpen(false)}
+          />
+        )}
+      </div>
     </DesignerLayout>
   )
 }

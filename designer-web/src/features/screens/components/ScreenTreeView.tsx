@@ -5,22 +5,17 @@ import {
   Folder,
   FolderOpen,
   FileText,
-  Home,
-  Layers,
   Search,
-  Filter,
   Plus,
   MoreHorizontal,
   ExternalLink,
   Pencil,
   Trash2,
   Copy,
-  Star,
 } from 'lucide-react'
 import type { Screen } from '../screen.types'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
-import { Badge } from '@/components/ui/badge'
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -42,37 +37,35 @@ interface ScreenTreeViewProps {
   projectName: string
   screens: Screen[]
   selectedScreenId: string | null
+  selectedFolder?: string
+  onSelectFolder?: (folder: string) => void
   onSelectScreen: (screen: Screen) => void
   onOpenDesigner: (screen: Screen) => void
   onEditScreen: (screen: Screen) => void
   onDeleteScreen: (screen: Screen) => void
   onDuplicateScreen?: (screen: Screen) => void
-  onSetStartup?: (screen: Screen) => void
   onCreateNewScreen: (folder?: string) => void
   embedded?: boolean
   searchTerm?: string
-  filterType?: 'ALL' | 'PAGE' | 'POPUP'
 }
 
 export default function ScreenTreeView({
   projectName,
   screens,
   selectedScreenId,
+  selectedFolder,
+  onSelectFolder,
   onSelectScreen,
   onOpenDesigner,
   onEditScreen,
   onDeleteScreen,
   onDuplicateScreen,
-  onSetStartup,
   onCreateNewScreen,
   embedded = false,
   searchTerm,
-  filterType: externalFilterType,
 }: ScreenTreeViewProps) {
   const [internalSearch, setInternalSearch] = useState('')
-  const [internalFilterType, setInternalFilterType] = useState<'ALL' | 'PAGE' | 'POPUP'>('ALL')
   const search = searchTerm !== undefined ? searchTerm : internalSearch
-  const filterType = externalFilterType !== undefined ? externalFilterType : internalFilterType
   const [isRootOpen, setIsRootOpen] = useState(true)
   const [expandedFolders, setExpandedFolders] = useState<Record<string, boolean>>({
     Main: true,
@@ -88,23 +81,20 @@ export default function ScreenTreeView({
   // Filtered screens
   const filteredScreens = useMemo(() => {
     return screens.filter((s) => {
-      const matchSearch =
+      return (
         s.name.toLowerCase().includes(search.toLowerCase()) ||
         (s.description && s.description.toLowerCase().includes(search.toLowerCase()))
-      const matchType = filterType === 'ALL' || s.type === filterType
-      return matchSearch && matchType
+      )
     })
-  }, [screens, search, filterType])
+  }, [screens, search])
 
   // Pagination
   const [pageSize, setPageSize] = useState<number>(10)
   const [currentPage, setCurrentPage] = useState<number>(1)
 
   const [prevSearch, setPrevSearch] = useState(search)
-  const [prevFilter, setPrevFilter] = useState(filterType)
-  if (prevSearch !== search || prevFilter !== filterType) {
+  if (prevSearch !== search) {
     setPrevSearch(search)
-    setPrevFilter(filterType)
     setCurrentPage(1)
   }
 
@@ -167,33 +157,6 @@ export default function ScreenTreeView({
             </span>
           </div>
           <div className="flex items-center gap-1.5">
-            {searchTerm === undefined && (
-              <DropdownMenu>
-                <DropdownMenuTrigger asChild>
-                  <Button
-                    variant="ghost"
-                    size="icon"
-                    className={`h-7 w-7 ${filterType !== 'ALL' ? 'text-blue-400 bg-blue-600/10' : 'text-slate-400 hover:text-white'}`}
-                    title="Filter type"
-                    aria-label="Filter type"
-                  >
-                    <Filter size={14} />
-                  </Button>
-                </DropdownMenuTrigger>
-                <DropdownMenuContent align="end" className="w-36 bg-[#0c1628] border-slate-700 text-xs">
-                  <DropdownMenuItem onClick={() => setInternalFilterType('ALL')} className="cursor-pointer">
-                    Tất cả loại ({screens.length})
-                  </DropdownMenuItem>
-                  <DropdownMenuItem onClick={() => setInternalFilterType('PAGE')} className="cursor-pointer">
-                    Chỉ Pages ({screens.filter((s) => s.type === 'PAGE').length})
-                  </DropdownMenuItem>
-                  <DropdownMenuItem onClick={() => setInternalFilterType('POPUP')} className="cursor-pointer">
-                    Chỉ Popups ({screens.filter((s) => s.type === 'POPUP').length})
-                  </DropdownMenuItem>
-                </DropdownMenuContent>
-              </DropdownMenu>
-            )}
-
             <Button
               variant="ghost"
               size="icon"
@@ -288,14 +251,22 @@ export default function ScreenTreeView({
                     <div
                       role="button"
                       tabIndex={0}
-                      onClick={() => toggleFolder(folderName)}
+                      onClick={() => {
+                        toggleFolder(folderName)
+                        onSelectFolder?.(folderName)
+                      }}
                       onKeyDown={(e) => {
                         if (e.key === 'Enter' || e.key === ' ') {
                           e.preventDefault()
                           toggleFolder(folderName)
+                          onSelectFolder?.(folderName)
                         }
                       }}
-                      className="w-full flex items-center justify-between px-2 py-1.5 rounded-md text-slate-300 hover:bg-slate-800/40 hover:text-white transition-colors group cursor-pointer select-none"
+                      className={`w-full flex items-center justify-between px-2 py-1.5 rounded-md text-slate-300 hover:bg-slate-800/40 hover:text-white transition-colors group cursor-pointer select-none ${
+                        selectedFolder === folderName
+                          ? 'bg-slate-800/60 text-white font-medium ring-1 ring-blue-500/40'
+                          : ''
+                      }`}
                     >
                       <div className="flex items-center gap-2 min-w-0 pr-2">
                         {isOpen ? (
@@ -318,6 +289,7 @@ export default function ScreenTreeView({
                             if (!isOpen) {
                               toggleFolder(folderName)
                             }
+                            onSelectFolder?.(folderName)
                             onCreateNewScreen(folderName)
                           }}
                           className="h-6 w-6 opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 focus-visible:opacity-100 transition-opacity text-slate-400 hover:text-white hover:bg-slate-700/60"
@@ -334,8 +306,6 @@ export default function ScreenTreeView({
                       <div className="ml-4 pl-2 border-l border-slate-800/60 space-y-0.5 mt-0.5">
                         {folderScreens.map((screen) => {
                           const isSelected = selectedScreenId === screen.id
-                          const isPopup = screen.type === 'POPUP'
-                          const isStartup = screen.isStartup
 
                           return (
                             <div
@@ -348,24 +318,11 @@ export default function ScreenTreeView({
                               }`}
                             >
                               <div className="flex items-center gap-2 min-w-0 pr-1">
-                                {/* Screen Icon: Home if Startup, Square/AppWindow if Popup, FileText if Page */}
-                                {isStartup ? (
-                                  <Home size={14} className="text-blue-400 shrink-0" />
-                                ) : isPopup ? (
-                                  <Layers size={14} className="text-purple-400 shrink-0" />
-                                ) : (
-                                  <FileText size={14} className="text-blue-400 shrink-0" />
-                                )}
+                                <FileText size={14} className="text-blue-400 shrink-0" />
                                 <span className="truncate text-xs">{screen.name}</span>
                               </div>
 
                               <div className="flex items-center gap-1.5 shrink-0">
-                                {isStartup && (
-                                  <Badge className="h-4 px-1.5 text-[9px] bg-blue-600/30 text-blue-300 border-blue-500/40 font-medium">
-                                    Startup
-                                  </Badge>
-                                )}
-
                                 {/* Context Menu */}
                                 <DropdownMenu>
                                   <DropdownMenuTrigger asChild onClick={(e) => e.stopPropagation()}>
@@ -394,14 +351,6 @@ export default function ScreenTreeView({
                                     >
                                       <Pencil size={13} /> Chỉnh sửa
                                     </DropdownMenuItem>
-                                    {onSetStartup && !screen.isStartup && (
-                                      <DropdownMenuItem
-                                        onClick={() => onSetStartup(screen)}
-                                        className="cursor-pointer flex items-center gap-2"
-                                      >
-                                        <Star size={13} /> Đặt làm Startup
-                                      </DropdownMenuItem>
-                                    )}
                                     {onDuplicateScreen && (
                                       <DropdownMenuItem
                                         onClick={() => onDuplicateScreen(screen)}
@@ -499,22 +448,6 @@ export default function ScreenTreeView({
               <SelectItem value="100">Tất cả</SelectItem>
             </SelectContent>
           </Select>
-        </div>
-      </div>
-
-      {/* Bottom Legend */}
-      <div className="px-3 py-2 border-t border-slate-800/80 bg-[#060b14] flex items-center justify-around text-[11px] text-slate-400 font-medium shrink-0">
-        <div className="flex items-center gap-1.5">
-          <FileText size={13} className="text-blue-400" />
-          <span>Page</span>
-        </div>
-        <div className="flex items-center gap-1.5">
-          <Layers size={13} className="text-purple-400" />
-          <span>Popup</span>
-        </div>
-        <div className="flex items-center gap-1.5">
-          <Home size={13} className="text-blue-400" />
-          <span>Startup</span>
         </div>
       </div>
     </div>

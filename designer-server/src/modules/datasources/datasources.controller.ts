@@ -29,6 +29,16 @@ export class DatasourcesController {
   ) {
     return this.service.create(dto);
   }
+  @Post(':id/test-connection')
+  @ProjectAccess(ProjectPermission.VIEW, 'datasource')
+  testConnection(@Param('id', ParseUUIDPipe) id: string) {
+    return this.service.testConnection(id);
+  }
+  @Get(':id/snapshot')
+  @ProjectAccess(ProjectPermission.VIEW, 'datasource')
+  snapshot(@Param('id', ParseUUIDPipe) id: string) {
+    return this.service.snapshot(id);
+  }
   @Get(':id') @ProjectAccess(ProjectPermission.VIEW, 'datasource') findOne(
     @Param('id', ParseUUIDPipe) id: string,
   ) {

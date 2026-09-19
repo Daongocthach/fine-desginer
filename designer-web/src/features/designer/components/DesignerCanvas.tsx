@@ -11,6 +11,7 @@ import { BringToFront, Copy, Eye, EyeOff, Grid3X3, Lock, Minus, Plus, SendToBack
 import { createPortal } from 'react-dom'
 import { Button } from '@/components/ui/button'
 import WidgetRenderer from '@/features/widgets/common/WidgetRenderer'
+import type { TagValueSnapshot } from '../binding-values'
 import { useDesignerStore } from '../stores/designer.store'
 import { DESIGNER_WIDGET_MIME } from './designer-sidebar.constants'
 
@@ -19,6 +20,7 @@ interface DesignerCanvasProps {
   gridColor?: string
   onWidgetSelect?: (widgetId: string) => void
   activeTool?: 'select' | 'pan'
+  tagValues?: TagValueSnapshot
 }
 
 interface Interaction {
@@ -55,6 +57,7 @@ export default function DesignerCanvas({
   gridColor = '#334155',
   onWidgetSelect,
   activeTool = 'select',
+  tagValues = {},
 }: DesignerCanvasProps) {
   const { state, actions } = useDesignerStore()
   const canvasRef = useRef<HTMLDivElement>(null)
@@ -398,7 +401,7 @@ export default function DesignerCanvas({
                           }}
                         />
                       ) : (
-                        <WidgetRenderer widget={widget} />
+                        <WidgetRenderer widget={widget} values={tagValues} />
                       )}
                       {selected && !widget.locked && (
                         <button

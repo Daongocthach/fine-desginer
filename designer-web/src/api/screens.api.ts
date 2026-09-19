@@ -1,6 +1,14 @@
 import { httpClient } from './http-client'
 import type { Screen, ScreenPayload } from '../features/screens/screen.types'
 import type { DesignerWidget } from '../features/designer/designer.types'
+import type { WidgetBindingType, WidgetConfig } from '../features/designer/designer.types'
+
+export interface SaveScreenBindingPayload {
+  tagId: string
+  property: string
+  bindingType?: WidgetBindingType
+  transform?: WidgetConfig
+}
 
 export interface SaveScreenDesignPayload {
   screen?: Partial<ScreenPayload>
@@ -20,6 +28,7 @@ export interface SaveScreenDesignPayload {
     visible?: boolean
     locked?: boolean
     config?: Record<string, unknown>
+    bindings?: SaveScreenBindingPayload[]
   }>
 }
 

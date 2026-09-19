@@ -2,9 +2,13 @@ import type { WidgetComponentProps } from '../registry/widget-registry'
 
 export default function ChartWidget({ widget }: WidgetComponentProps) {
   const color = typeof widget.config.color === 'string' ? widget.config.color : '#38bdf8'
+  const gridColor = typeof widget.config.gridColor === 'string' ? widget.config.gridColor : '#334155'
   return (
-    <div className="flex h-full w-full items-center justify-center rounded border border-slate-700 bg-slate-900/60 p-2">
+    <div className="flex h-full w-full items-center justify-center rounded p-2">
       <svg viewBox="0 0 100 40" className="h-full w-full" role="img" aria-label="Biểu đồ mô phỏng">
+        {[10, 20, 30].map((y) => (
+          <line key={y} x1="0" x2="100" y1={y} y2={y} stroke={gridColor} strokeWidth="0.5" />
+        ))}
         <polyline
           points="0,32 12,25 25,28 38,12 50,20 64,8 76,18 88,10 100,14"
           fill="none"

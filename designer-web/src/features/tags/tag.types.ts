@@ -1,0 +1,32 @@
+import type { Datasource } from '../datasources/datasource.types'
+
+export interface Tag {
+  id: string
+  datasourceId: string
+  externalId: string
+  name: string
+  address: string
+  dataType: string
+  access?: string | null
+  unit?: string | null
+  config?: Record<string, unknown> | null
+  metadata?: Record<string, unknown> | null
+  projectId?: string
+  datasource?: Pick<Datasource, 'id' | 'gatewayId' | 'name' | 'projectId' | 'gateway'>
+  createdAt?: string
+  updatedAt?: string
+}
+
+export interface TagPayload {
+  projectId: string
+  datasourceId: string
+  externalId: string
+  name: string
+  address: string
+  dataType: string
+  access?: string
+  unit?: string
+  metadata?: Record<string, unknown>
+}
+
+export type TagUpdatePayload = Omit<Partial<TagPayload>, 'projectId'>
