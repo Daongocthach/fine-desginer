@@ -36,6 +36,7 @@ export type DesignerAction =
   | { type: 'set-screen'; screen: DesignerScreen | null }
   | { type: 'replace-widgets'; widgets: DesignerWidget[] }
   | { type: 'add-widget'; widget: WidgetCreateInput }
+  | { type: 'add-widgets'; widgets: WidgetCreateInput[] }
   | { type: 'update-widget'; id: string; patch: WidgetPatch }
   | { type: 'update-widget-config'; id: string; patch: WidgetConfig }
   | { type: 'remove-widgets'; ids: string[] }
@@ -55,6 +56,7 @@ export interface DesignerActions {
   setScreen: (screen: DesignerScreen | null) => void
   replaceWidgets: (widgets: DesignerWidget[]) => void
   addWidget: (widget: WidgetCreateInput) => void
+  addWidgets: (widgets: WidgetCreateInput[]) => void
   updateWidget: (id: string, patch: WidgetPatch) => void
   updateWidgetConfig: (id: string, patch: WidgetConfig) => void
   removeWidgets: (ids: string[]) => void
@@ -145,6 +147,14 @@ export function designerReducer(state: DesignerState, action: DesignerAction): D
         selectedIds: [widget.id],
       }
     }
+    case 'add-widgets': {
+      const widgets = action.widgets.map(normalizeWidget)
+      if (widgets.length === 0) return state
+      return {
+        ...withHistory(state, { screen: state.screen, widgets: [...state.widgets, ...widgets] }),
+        selectedIds: widgets.map((widget) => widget.id),
+      }
+    }
     case 'update-widget':
       return withHistory(state, {
         screen: state.screen,
@@ -229,6 +239,7 @@ export function DesignerProvider({ children, initial }: PropsWithChildren<{ init
       setScreen: (screen) => dispatch({ type: 'set-screen', screen }),
       replaceWidgets: (widgets) => dispatch({ type: 'replace-widgets', widgets }),
       addWidget: (widget) => dispatch({ type: 'add-widget', widget }),
+      addWidgets: (widgets) => dispatch({ type: 'add-widgets', widgets }),
       updateWidget: (id, patch) => dispatch({ type: 'update-widget', id, patch }),
       updateWidgetConfig: (id, patch) => dispatch({ type: 'update-widget-config', id, patch }),
       removeWidgets: (ids) => dispatch({ type: 'remove-widgets', ids }),

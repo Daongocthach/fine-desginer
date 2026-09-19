@@ -96,12 +96,7 @@ export default function ScreenFlatView({
   const filteredScreens = useMemo(() => {
     const q = search.trim().toLowerCase()
     const result = screens.filter((s) => {
-      return (
-        !q ||
-        s.name.toLowerCase().includes(q) ||
-        Boolean(s.description && s.description.toLowerCase().includes(q)) ||
-        Boolean(s.config?.folder && s.config.folder.toLowerCase().includes(q))
-      )
+      return !q || s.name.toLowerCase().includes(q) || Boolean(s.description && s.description.toLowerCase().includes(q))
     })
 
     result.sort((a, b) => {
@@ -479,7 +474,7 @@ export default function ScreenFlatView({
                   </div>
 
                   <div className="mt-3 pt-2.5 border-t border-slate-800/80 flex items-center justify-between text-[11px] text-slate-400">
-                    <span>{screen.config?.folder || 'Main'}</span>
+                    <span>{screen.type === 'POPUP' ? 'Popup' : 'Screen'}</span>
                     <span>{dateInfo.date}</span>
                   </div>
                 </div>

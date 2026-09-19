@@ -10,6 +10,8 @@ export interface KeyboardShortcutHandlers {
   onToolSelect?: () => void
   onToolPan?: () => void
   onDuplicate?: () => void
+  onCopy?: () => void
+  onPaste?: () => void
   onSelectAll?: () => void
   onClearSelection?: () => void
   onNudge?: (dx: number, dy: number) => void
@@ -65,6 +67,18 @@ export function useKeyboardShortcuts(handlers: KeyboardShortcutHandlers) {
       if (isEditable) return
 
       // 3. UNDO / REDO:
+      if (modifier && key === 'c' && !event.shiftKey && !event.altKey) {
+        event.preventDefault()
+        handlers.onCopy?.()
+        return
+      }
+
+      if (modifier && key === 'v' && !event.shiftKey && !event.altKey) {
+        event.preventDefault()
+        handlers.onPaste?.()
+        return
+      }
+
       // Ctrl+Z or Cmd+Z
       if (modifier && key === 'z') {
         event.preventDefault()

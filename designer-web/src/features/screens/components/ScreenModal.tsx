@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from 'react'
-import { Monitor, Folder } from 'lucide-react'
+import { Monitor, Compass } from 'lucide-react'
 import type { Screen, ScreenPayload } from '../screen.types'
-import { RESOLUTION_OPTIONS, FOLDER_OPTIONS } from '../screen-defaults'
+import { RESOLUTION_OPTIONS } from '../screen-defaults'
 import {
   Dialog,
   DialogContent,
@@ -14,40 +14,27 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Textarea } from '@/components/ui/textarea'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
+import { Checkbox } from '@/components/ui/checkbox'
 
 interface ScreenModalProps {
   open: boolean
   onOpenChange: (open: boolean) => void
   projectId: string
   screenToEdit: Screen | null
-  defaultFolder?: string
   onSave: (payload: ScreenPayload, screenId?: string) => Promise<void>
-  folders?: string[]
 }
 
-export default function ScreenModal({
-  open,
-  onOpenChange,
-  projectId,
-  screenToEdit,
-  defaultFolder,
-  onSave,
-  folders,
-}: ScreenModalProps) {
-  const targetFolder = screenToEdit?.config?.folder || defaultFolder || 'Main'
-
+export default function ScreenModal({ open, onOpenChange, projectId, screenToEdit, onSave }: ScreenModalProps) {
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-w-lg bg-[#09101d] border-slate-800 text-slate-100 p-6">
         {open && (
           <ScreenModalForm
-            key={screenToEdit?.id ? screenToEdit.id : `new-${targetFolder}`}
+            key={screenToEdit?.id || 'new-screen'}
             projectId={projectId}
             screenToEdit={screenToEdit}
-            defaultFolder={defaultFolder}
             onSave={onSave}
             onClose={() => onOpenChange(false)}
-            folders={folders}
           />
         )}
       </DialogContent>
@@ -58,32 +45,25 @@ export default function ScreenModal({
 function ScreenModalForm({
   projectId,
   screenToEdit,
-  defaultFolder,
   onSave,
   onClose,
-  folders,
 }: {
   projectId: string
   screenToEdit: Screen | null
-  defaultFolder?: string
   onSave: (payload: ScreenPayload, screenId?: string) => Promise<void>
   onClose: () => void
-  folders?: string[]
 }) {
   const isEdit = Boolean(screenToEdit?.id)
   const [name, setName] = useState(screenToEdit?.name ?? '')
-  const initialFolder = screenToEdit?.config?.folder || defaultFolder || 'Main'
-  const [folder, setFolder] = useState(initialFolder)
-
-  const availableFolders = Array.from(
-    new Set([...(folders || FOLDER_OPTIONS), folder, 'Main', 'Settings', 'Popups', 'System'].filter(Boolean)),
-  )
 
   const initialResIdx = screenToEdit
     ? RESOLUTION_OPTIONS.findIndex((r) => r.width === screenToEdit.width && r.height === screenToEdit.height)
     : 0
   const [resolutionIndex, setResolutionIndex] = useState(initialResIdx >= 0 ? initialResIdx : 0)
   const [description, setDescription] = useState(screenToEdit?.description || '')
+  const [showInNavigation, setShowInNavigation] = useState(
+    screenToEdit ? screenToEdit.type !== 'POPUP' && screenToEdit.config?.showInNavigation !== false : true,
+  )
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
 
@@ -108,8 +88,8 @@ function ScreenModalForm({
       isStartup: screenToEdit?.isStartup ?? false,
       config: {
         ...(screenToEdit?.config || {}),
-        folder,
         resolutionName: res.label,
+        showInNavigation,
       },
     }
 
@@ -154,45 +134,23 @@ function ScreenModalForm({
         />
       </div>
 
-      {/* Folder & Resolution */}
-      <div className="grid grid-cols-2 gap-3">
-        <div className="space-y-1.5">
-          <label className="text-xs font-semibold text-slate-300 flex items-center gap-1.5">
-            <Folder size={13} className="text-amber-400" />
-            <span>Thư mục cha</span>
-          </label>
-          <Select value={folder} onValueChange={setFolder}>
-            <SelectTrigger className="h-9 text-[11px] bg-[#0b1424] border-slate-700/80 text-slate-200">
-              <SelectValue placeholder="Chọn thư mục" />
-            </SelectTrigger>
-            <SelectContent className="bg-[#0c1628] border-slate-700 text-[11px]">
-              {availableFolders.map((f) => (
-                <SelectItem key={f} value={f}>
-                  {f}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-        </div>
-
-        <div className="space-y-1.5">
-          <label className="text-xs font-semibold text-slate-300 flex items-center gap-1">
-            <Monitor size={13} className="text-slate-400" />
-            <span>Độ phân giải</span>
-          </label>
-          <Select value={String(resolutionIndex)} onValueChange={(val) => setResolutionIndex(Number(val))}>
-            <SelectTrigger className="h-9 text-[11px] bg-[#0b1424] border-slate-700/80 text-slate-200">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent className="bg-[#0c1628] border-slate-700 text-[11px]">
-              {RESOLUTION_OPTIONS.map((opt, idx) => (
-                <SelectItem key={opt.label} value={String(idx)}>
-                  {opt.label}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-        </div>
+      <div className="space-y-1.5">
+        <label className="text-xs font-semibold text-slate-300 flex items-center gap-1">
+          <Monitor size={13} className="text-slate-400" />
+          <span>Độ phân giải</span>
+        </label>
+        <Select value={String(resolutionIndex)} onValueChange={(val) => setResolutionIndex(Number(val))}>
+          <SelectTrigger className="h-9 text-[11px] bg-[#0b1424] border-slate-700/80 text-slate-200">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent className="bg-[#0c1628] border-slate-700 text-[11px]">
+            {RESOLUTION_OPTIONS.map((opt, idx) => (
+              <SelectItem key={opt.label} value={String(idx)}>
+                {opt.label}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
       </div>
 
       {/* Description */}
@@ -206,6 +164,22 @@ function ScreenModalForm({
           className="text-xs bg-[#0b1424] border-slate-700/80 text-white resize-none"
         />
       </div>
+
+      <label className="flex cursor-pointer items-start gap-3 rounded-lg border border-slate-800 bg-[#0b1424] p-3">
+        <Checkbox
+          checked={showInNavigation}
+          onCheckedChange={(checked) => setShowInNavigation(checked === true)}
+          className="mt-0.5"
+        />
+        <span className="space-y-0.5">
+          <span className="flex items-center gap-1.5 text-xs font-semibold text-slate-200">
+            <Compass size={13} className="text-emerald-400" /> Cho phép dùng làm đích điều hướng
+          </span>
+          <span className="block text-[11px] leading-relaxed text-slate-500">
+            Screen này sẽ được đánh dấu trong cây để người thiết kế biết có thể navigation tới.
+          </span>
+        </span>
+      </label>
 
       <DialogFooter className="pt-3 border-t border-slate-800 flex items-center justify-end gap-2">
         <Button

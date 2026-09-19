@@ -1,5 +1,6 @@
 import {
   useEffect,
+  useLayoutEffect,
   useRef,
   useState,
   type DragEvent,
@@ -52,6 +53,16 @@ interface PanState {
   scrollTop: number
 }
 
+interface ZoomAnchor {
+  clientX: number
+  clientY: number
+  canvasX: number
+  canvasY: number
+}
+
+const CANVAS_HORIZONTAL_GUTTER = 384
+const CANVAS_VERTICAL_GUTTER = 192
+
 export default function DesignerCanvas({
   showGrid = true,
   gridColor = '#334155',
@@ -64,6 +75,7 @@ export default function DesignerCanvas({
   const scrollportRef = useRef<HTMLDivElement>(null)
   const interactionRef = useRef<Interaction | null>(null)
   const panRef = useRef<PanState | null>(null)
+  const zoomAnchorRef = useRef<ZoomAnchor | null>(null)
   const [interaction, setInteraction] = useState<Interaction | null>(null)
   const [contextMenu, setContextMenu] = useState<ContextMenuState | null>(null)
   const [editingWidgetId, setEditingWidgetId] = useState<string | null>(null)
@@ -71,6 +83,20 @@ export default function DesignerCanvas({
   const [isPanning, setIsPanning] = useState(false)
   const screen = state.screen
   const isPanMode = activeTool === 'pan' || spacePressed
+
+  useLayoutEffect(() => {
+    const anchor = zoomAnchorRef.current
+    const scrollport = scrollportRef.current
+    const canvas = canvasRef.current
+    if (!anchor || !scrollport || !canvas) return
+
+    const canvasRect = canvas.getBoundingClientRect()
+    const anchoredClientX = canvasRect.left + anchor.canvasX * state.zoom
+    const anchoredClientY = canvasRect.top + anchor.canvasY * state.zoom
+    scrollport.scrollLeft += anchoredClientX - anchor.clientX
+    scrollport.scrollTop += anchoredClientY - anchor.clientY
+    zoomAnchorRef.current = null
+  }, [state.zoom])
 
   useEffect(() => {
     const isEditable = (target: EventTarget | null) =>
@@ -225,19 +251,24 @@ export default function DesignerCanvas({
   function handleViewportWheel(event: ReactWheelEvent<HTMLDivElement>) {
     if (!event.ctrlKey && !event.metaKey) return
     event.preventDefault()
-    const scrollport = scrollportRef.current
-    if (!scrollport) return
-    const rect = scrollport.getBoundingClientRect()
-    const pointerX = event.clientX - rect.left
-    const pointerY = event.clientY - rect.top
-    const canvasX = (scrollport.scrollLeft + pointerX) / state.zoom
-    const canvasY = (scrollport.scrollTop + pointerY) / state.zoom
-    const nextZoom = Math.min(4, Math.max(0.1, state.zoom * (event.deltaY < 0 ? 1.1 : 0.9)))
+    const canvas = canvasRef.current
+    if (!canvas) return
+
+    const canvasRect = canvas.getBoundingClientRect()
+    zoomAnchorRef.current = {
+      clientX: event.clientX,
+      clientY: event.clientY,
+      canvasX: (event.clientX - canvasRect.left) / state.zoom,
+      canvasY: (event.clientY - canvasRect.top) / state.zoom,
+    }
+
+    const zoomFactor = Math.exp(-event.deltaY * 0.002)
+    const nextZoom = Math.min(4, Math.max(0.1, state.zoom * zoomFactor))
+    if (nextZoom === state.zoom) {
+      zoomAnchorRef.current = null
+      return
+    }
     actions.setZoom(nextZoom)
-    requestAnimationFrame(() => {
-      scrollport.scrollLeft = canvasX * nextZoom - pointerX
-      scrollport.scrollTop = canvasY * nextZoom - pointerY
-    })
   }
 
   function openContextMenu(event: ReactMouseEvent, widgetId: string) {
@@ -319,7 +350,7 @@ export default function DesignerCanvas({
     <section className="flex min-w-0 flex-1 flex-col overflow-hidden bg-[#050912]">
       <div
         ref={scrollportRef}
-        className={`flex-1 overflow-auto p-12 ${isPanMode ? (isPanning ? 'cursor-grabbing' : 'cursor-grab') : 'cursor-default'}`}
+        className={`flex-1 overflow-auto ${isPanMode ? (isPanning ? 'cursor-grabbing' : 'cursor-grab') : 'cursor-default'}`}
         onClick={() => !isPanMode && actions.clearSelection()}
         onPointerDown={beginPan}
         onPointerMove={movePan}
@@ -327,7 +358,17 @@ export default function DesignerCanvas({
         onPointerCancel={endPan}
         onWheel={handleViewportWheel}
       >
-        <div className="flex min-h-full min-w-full items-center justify-center">
+        <div
+          style={
+            screen
+              ? {
+                  width: `calc(${screen.width * state.zoom}px + max(${CANVAS_HORIZONTAL_GUTTER}px, 100%))`,
+                  height: `calc(${screen.height * state.zoom}px + max(${CANVAS_VERTICAL_GUTTER}px, 100%))`,
+                }
+              : undefined
+          }
+          className="flex min-h-full min-w-full items-center justify-center"
+        >
           {screen ? (
             <div
               style={{ width: screen.width * state.zoom, height: screen.height * state.zoom }}

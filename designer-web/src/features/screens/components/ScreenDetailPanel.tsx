@@ -1,7 +1,7 @@
 import { useState } from 'react'
-import { ExternalLink, Pencil, Trash2, Calendar, Monitor, Folder as FolderIcon } from 'lucide-react'
+import { ExternalLink, Pencil, Trash2, Calendar, Monitor } from 'lucide-react'
 import type { Screen } from '../screen.types'
-import { RESOLUTION_OPTIONS, FOLDER_OPTIONS, formatScreenDate } from '../screen-defaults'
+import { RESOLUTION_OPTIONS, formatScreenDate } from '../screen-defaults'
 import ScreenPreview from './ScreenPreview'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -10,24 +10,20 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 
 interface ScreenDetailPanelProps {
   screen: Screen | null
-  viewMode: 'tree' | 'flat' | 'grid'
   onOpenDesigner: (screen: Screen) => void
   onEditScreen: (screen: Screen) => void
   onDeleteScreen: (screen: Screen) => void
   onSaveQuickUpdate?: (updated: Screen) => Promise<void>
   embedded?: boolean
-  folders?: string[]
 }
 
 export default function ScreenDetailPanel({
   screen,
-  viewMode,
   onOpenDesigner,
   onEditScreen,
   onDeleteScreen,
   onSaveQuickUpdate,
   embedded = false,
-  folders,
 }: ScreenDetailPanelProps) {
   if (!screen) {
     return (
@@ -36,7 +32,7 @@ export default function ScreenDetailPanel({
           embedded ? 'bg-transparent' : 'rounded-2xl border border-slate-800/80 bg-[#09101d]'
         }`}
       >
-        <FolderIcon size={40} className="text-slate-600 mb-3" />
+        <Monitor size={40} className="text-slate-600 mb-3" />
         <p className="text-sm font-semibold text-slate-300">Chưa chọn màn hình</p>
         <p className="text-xs text-slate-500 mt-1 max-w-xs">
           Chọn một màn hình trong danh sách để xem chi tiết, cấu hình và bản xem trước HMI.
@@ -49,46 +45,35 @@ export default function ScreenDetailPanel({
     <ScreenDetailForm
       key={screen.id}
       screen={screen}
-      viewMode={viewMode}
       onOpenDesigner={onOpenDesigner}
       onEditScreen={onEditScreen}
       onDeleteScreen={onDeleteScreen}
       onSaveQuickUpdate={onSaveQuickUpdate}
       embedded={embedded}
-      folders={folders}
     />
   )
 }
 
 function ScreenDetailForm({
   screen,
-  viewMode,
   onOpenDesigner,
   onEditScreen,
   onDeleteScreen,
   onSaveQuickUpdate,
   embedded = false,
-  folders,
 }: {
   screen: Screen
-  viewMode: 'tree' | 'flat' | 'grid'
   onOpenDesigner: (screen: Screen) => void
   onEditScreen: (screen: Screen) => void
   onDeleteScreen: (screen: Screen) => void
   onSaveQuickUpdate?: (updated: Screen) => Promise<void>
   embedded?: boolean
-  folders?: string[]
 }) {
   const [name, setName] = useState(screen.name)
   const [resolutionName, setResolutionName] = useState(
     screen.config?.resolutionName || `${screen.width} x ${screen.height} (Full HD)`,
   )
-  const [parentFolder, setParentFolder] = useState(screen.config?.folder || 'Main')
   const [description, setDescription] = useState(screen.description || '')
-
-  const availableFolders = Array.from(
-    new Set([...(folders || FOLDER_OPTIONS), parentFolder, 'Main', 'Settings', 'Popups', 'System'].filter(Boolean)),
-  )
 
   const handleFieldChange = async (key: string, value: string) => {
     if (!onSaveQuickUpdate) return
@@ -98,7 +83,6 @@ function ScreenDetailForm({
       description: key === 'description' ? value : description,
       config: {
         ...screen.config,
-        folder: key === 'parentFolder' ? value : parentFolder,
         resolutionName: key === 'resolutionName' ? value : resolutionName,
       },
     }
@@ -131,12 +115,9 @@ function ScreenDetailForm({
 
       {/* Main Body (Scrollable) */}
       <div className="flex-1 overflow-y-auto p-4 space-y-4">
-        {/* In Flat/Grid View, Preview is placed at the top */}
-        {viewMode !== 'tree' && (
-          <div className="space-y-1.5">
-            <ScreenPreview screen={screen} showControls={false} onOpenDesigner={onOpenDesigner} />
-          </div>
-        )}
+        <div className="space-y-1.5">
+          <ScreenPreview screen={screen} showControls={false} onOpenDesigner={onOpenDesigner} />
+        </div>
 
         {/* Basic Field: Screen Name */}
         <div className="space-y-1.5">
@@ -150,8 +131,7 @@ function ScreenDetailForm({
           />
         </div>
 
-        {/* Resolution and Parent Screen Dropdowns */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+        <div>
           <div className="space-y-1.5">
             <label className="text-xs font-semibold text-slate-300 flex items-center gap-1.5">
               <Monitor size={14} className="text-slate-400" />
@@ -176,31 +156,6 @@ function ScreenDetailForm({
               </SelectContent>
             </Select>
           </div>
-
-          <div className="space-y-1.5">
-            <label className="text-xs font-semibold text-slate-300 flex items-center gap-1.5">
-              <FolderIcon size={14} className="text-amber-400" />
-              <span>Parent Folder</span>
-            </label>
-            <Select
-              value={parentFolder}
-              onValueChange={(val) => {
-                setParentFolder(val)
-                void handleFieldChange('parentFolder', val)
-              }}
-            >
-              <SelectTrigger className="h-9 text-[11px] bg-[#080e1a] border-slate-800 text-slate-200">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent className="bg-[#0c1628] border-slate-700 text-[11px]">
-                {availableFolders.map((f) => (
-                  <SelectItem key={f} value={f}>
-                    {f}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
         </div>
 
         {/* Description Field */}
@@ -215,13 +170,6 @@ function ScreenDetailForm({
             className="text-xs bg-[#080e1a] border-slate-800 hover:border-slate-700 text-slate-200 resize-none leading-relaxed"
           />
         </div>
-
-        {/* In Tree View Mode: Preview is rendered here */}
-        {viewMode === 'tree' && (
-          <div className="pt-1">
-            <ScreenPreview screen={screen} showControls={true} onOpenDesigner={onOpenDesigner} />
-          </div>
-        )}
       </div>
 
       {/* Footer Action Buttons */}

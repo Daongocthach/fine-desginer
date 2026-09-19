@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useParams } from 'react-router-dom'
 import { PanelLeftOpen, PanelRightOpen } from 'lucide-react'
 import { toast } from '@/components/ui/sonner'
@@ -13,7 +13,12 @@ import PropertyPanel from '@/features/designer/components/PropertyPanel'
 import WidgetPropertyPanel from '@/features/designer/components/WidgetPropertyPanel'
 import { useDesignerStore, DesignerProvider, parseDesignerJson } from '@/features/designer/stores/designer.store'
 import { useKeyboardShortcuts } from '@/features/designer/hooks/use-keyboard-shortcuts'
-import type { DesignerScreen, DesignerWidget } from '@/features/designer/designer.types'
+import {
+  createWidgetId,
+  type DesignerScreen,
+  type DesignerWidget,
+  type WidgetCreateInput,
+} from '@/features/designer/designer.types'
 import type { TagValueSnapshot } from '@/features/designer/binding-values'
 import type { Screen } from '@/features/screens/screen.types'
 import DesignerLayout from '@/layouts/DesignerLayout'
@@ -55,6 +60,8 @@ function DesignerWorkspace({ screenId }: { screenId: string }) {
   const [simulatorStatus, setSimulatorStatus] = useState<'idle' | 'loading' | 'connected' | 'error'>('idle')
   const [tagValues, setTagValues] = useState<TagValueSnapshot>({})
   const screen = state.screen
+  const widgetClipboardRef = useRef<DesignerWidget[]>([])
+  const pasteCountRef = useRef(0)
   const selectedWidgetId = state.selectedIds[0] ?? null
   const selectedWidget = state.widgets.find((widget) => widget.id === selectedWidgetId) ?? null
 
@@ -198,6 +205,52 @@ function DesignerWorkspace({ screenId }: { screenId: string }) {
     toast.info(`Đã nhân bản ${toDuplicate.length} widget`)
   }, [actions, screen, state.gridSize, state.selectedIds, state.widgets])
 
+  const handleCopy = useCallback(() => {
+    const selected = state.widgets.filter((widget) => state.selectedIds.includes(widget.id))
+    if (selected.length === 0) return
+    widgetClipboardRef.current = selected.map((widget) => structuredClone(widget))
+    pasteCountRef.current = 0
+    toast.info(`Đã copy ${selected.length} component`)
+  }, [state.selectedIds, state.widgets])
+
+  const handlePaste = useCallback(() => {
+    if (!screen || widgetClipboardRef.current.length === 0) return
+
+    pasteCountRef.current += 1
+    const offset = state.gridSize * pasteCountRef.current
+    const maxZ = Math.max(0, ...state.widgets.map((widget) => widget.zIndex))
+    const idMap = new Map(widgetClipboardRef.current.map((widget) => [widget.id, createWidgetId()]))
+    const pasted: WidgetCreateInput[] = widgetClipboardRef.current.map((widget, index) => ({
+      id: idMap.get(widget.id),
+      screenId: screen.id,
+      type: widget.type,
+      name: `${widget.name || widget.type} copy`,
+      parentWidgetId: widget.parentWidgetId ? (idMap.get(widget.parentWidgetId) ?? null) : null,
+      x: Math.max(0, widget.x + offset),
+      y: Math.max(0, widget.y + offset),
+      width: widget.width,
+      height: widget.height,
+      rotation: widget.rotation,
+      zIndex: maxZ + index + 1,
+      visible: widget.visible,
+      locked: widget.locked,
+      config: structuredClone(widget.config),
+      bindings: (widget.bindings ?? []).map((binding) => ({
+        ...structuredClone(binding),
+        id: undefined,
+        widgetId: undefined,
+      })),
+      actions: (widget.actions ?? []).map((action) => ({
+        ...structuredClone(action),
+        id: undefined,
+        widgetId: undefined,
+      })),
+    }))
+
+    actions.addWidgets(pasted)
+    toast.info(`Đã paste ${pasted.length} component`)
+  }, [actions, screen, state.gridSize, state.widgets])
+
   const handleSelectAll = useCallback(() => {
     if (state.widgets.length > 0) {
       actions.select(state.widgets.map((w) => w.id))
@@ -241,6 +294,8 @@ function DesignerWorkspace({ screenId }: { screenId: string }) {
     onToolSelect: () => setActiveTool('select'),
     onToolPan: () => setActiveTool('pan'),
     onDuplicate: handleDuplicate,
+    onCopy: handleCopy,
+    onPaste: handlePaste,
     onSelectAll: handleSelectAll,
     onClearSelection: handleClearSelection,
     onNudge: handleNudge,

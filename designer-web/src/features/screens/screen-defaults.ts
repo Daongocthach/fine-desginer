@@ -8,8 +8,6 @@ export const RESOLUTION_OPTIONS = [
   { label: '800 x 600 (SVGA)', width: 800, height: 600 },
 ]
 
-export const FOLDER_OPTIONS = ['Main', 'Settings', 'Popups', 'System']
-
 export function formatScreenDate(dateString?: string): { date: string; time: string } {
   if (!dateString) return { date: '—', time: '' }
   try {
