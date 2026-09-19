@@ -29,25 +29,25 @@ export default function ProjectThumbnail({
   const isCompressor = presetName.toLowerCase().includes('compressor')
 
   const fallbackBg = isFurnace
-    ? 'from-orange-950/80 via-amber-950/60 to-slate-900 border-amber-800/40 text-amber-500'
+    ? 'from-orange-950/80 via-amber-950/60 to-slate-900 text-amber-500'
     : isBoiler
-      ? 'from-sky-950/80 via-cyan-950/60 to-slate-900 border-sky-800/40 text-sky-400'
+      ? 'from-sky-950/80 via-cyan-950/60 to-slate-900 text-sky-400'
       : isCooling
-        ? 'from-teal-950/80 via-emerald-950/60 to-slate-900 border-teal-800/40 text-teal-400'
+        ? 'from-teal-950/80 via-emerald-950/60 to-slate-900 text-teal-400'
         : isPackaging
-          ? 'from-purple-950/80 via-indigo-950/60 to-slate-900 border-purple-800/40 text-purple-400'
+          ? 'from-purple-950/80 via-indigo-950/60 to-slate-900 text-purple-400'
           : isWater
-            ? 'from-cyan-950/80 via-blue-950/60 to-slate-900 border-cyan-800/40 text-cyan-400'
+            ? 'from-cyan-950/80 via-blue-950/60 to-slate-900 text-cyan-400'
             : isPower
-              ? 'from-amber-950/80 via-yellow-950/60 to-slate-900 border-amber-800/40 text-amber-400'
+              ? 'from-amber-950/80 via-yellow-950/60 to-slate-900 text-amber-400'
               : isCompressor
-                ? 'from-blue-950/80 via-slate-900 to-slate-950 border-blue-800/40 text-blue-400'
-                : 'from-slate-800 to-slate-900 border-slate-700/60 text-slate-400'
+                ? 'from-blue-950/80 via-slate-900 to-slate-950 text-blue-400'
+                : 'from-slate-800 to-slate-900 text-slate-400'
 
   if (!imageUrl || failed) {
     return (
       <div
-        className={`flex shrink-0 items-center justify-center bg-gradient-to-br border ${fallbackBg} ${className} shadow-sm overflow-hidden`}
+        className={`flex shrink-0 items-center justify-center bg-gradient-to-br ${fallbackBg} ${className} shadow-sm overflow-hidden`}
         title={alt}
       >
         <Factory size={Math.min(22, 24)} className="opacity-80 drop-shadow" />
@@ -56,7 +56,7 @@ export default function ProjectThumbnail({
   }
 
   return (
-    <div className={`relative shrink-0 overflow-hidden border border-slate-800 bg-[#09101d] ${className}`}>
+    <div className={`relative shrink-0 overflow-hidden ${className}`}>
       <img
         src={imageUrl}
         alt={alt}

@@ -8,21 +8,23 @@ export default function GaugeWidget({ widget, value }: WidgetComponentProps) {
   const current = Math.min(max, Math.max(min, raw))
   const percent = max === min ? 0 : ((current - min) / (max - min)) * 100
   const unit = typeof config.unit === 'string' ? config.unit : ''
+  const textColor =
+    typeof config.textColor === 'string' && config.textColor !== '#e2e8f0' ? config.textColor : undefined
   return (
     <div
-      className="flex h-full w-full flex-col items-center justify-center gap-2 text-xs"
-      style={{ color: typeof config.textColor === 'string' ? config.textColor : '#e2e8f0' }}
+      className="flex h-full w-full flex-col items-center justify-center gap-2 text-xs text-slate-800 dark:text-slate-100"
+      style={{ color: textColor }}
     >
       <div
-        className="relative h-2 w-4/5 overflow-hidden rounded-full"
-        style={{ background: typeof config.trackColor === 'string' ? config.trackColor : '#334155' }}
+        className="relative h-2 w-4/5 overflow-hidden rounded-full bg-slate-200 dark:bg-slate-700"
+        style={{ background: typeof config.trackColor === 'string' ? config.trackColor : undefined }}
       >
         <div
           className="h-full rounded-full transition-[width]"
-          style={{ width: `${percent}%`, background: typeof config.color === 'string' ? config.color : '#60a5fa' }}
+          style={{ width: `${percent}%`, background: typeof config.color === 'string' ? config.color : '#2563eb' }}
         />
       </div>
-      <span className="font-mono">
+      <span className="font-mono font-medium">
         {current}
         {unit}
       </span>

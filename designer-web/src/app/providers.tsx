@@ -3,6 +3,7 @@ import { authApi } from '../api/auth.api'
 import { authStore } from '../features/auth/auth.store'
 import type { AuthContextValue, LoginPayload, RegisterPayload } from '../features/auth/auth.types'
 import type { User } from '../types/user.types'
+import { ThemeProvider } from './theme-provider'
 
 export const AuthContext = createContext<AuthContextValue | null>(null)
 
@@ -77,5 +78,9 @@ export function AppProviders({ children }: { children: ReactNode }) {
     [isLoading, user],
   )
 
-  return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>
+  return (
+    <ThemeProvider>
+      <AuthContext.Provider value={value}>{children}</AuthContext.Provider>
+    </ThemeProvider>
+  )
 }

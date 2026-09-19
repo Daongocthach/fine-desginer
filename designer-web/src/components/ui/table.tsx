@@ -14,21 +14,36 @@ Table.displayName = 'Table'
 
 const TableHeader = React.forwardRef<HTMLTableSectionElement, React.HTMLAttributes<HTMLTableSectionElement>>(
   ({ className, ...props }, ref) => (
-    <thead ref={ref} className={cn('[&_tr]:border-b [&_tr]:border-slate-800/90', className)} {...props} />
+    <thead
+      ref={ref}
+      className={cn('[&_tr]:border-b [&_tr]:border-border', className)}
+      {...props}
+    />
   ),
 )
 TableHeader.displayName = 'TableHeader'
 
 const TableBody = React.forwardRef<HTMLTableSectionElement, React.HTMLAttributes<HTMLTableSectionElement>>(
   ({ className, ...props }, ref) => (
-    <tbody ref={ref} className={cn('[&_tr:last-child]:border-0 divide-y divide-slate-800/60', className)} {...props} />
+    <tbody
+      ref={ref}
+      className={cn('[&_tr:last-child]:border-0 divide-y divide-border', className)}
+      {...props}
+    />
   ),
 )
 TableBody.displayName = 'TableBody'
 
 const TableFooter = React.forwardRef<HTMLTableSectionElement, React.HTMLAttributes<HTMLTableSectionElement>>(
   ({ className, ...props }, ref) => (
-    <tfoot ref={ref} className={cn('border-t border-slate-800 bg-[#09101d] font-medium', className)} {...props} />
+    <tfoot
+      ref={ref}
+      className={cn(
+        'border-t border-border bg-muted/50 font-medium',
+        className,
+      )}
+      {...props}
+    />
   ),
 )
 TableFooter.displayName = 'TableFooter'
@@ -37,7 +52,10 @@ const TableRow = React.forwardRef<HTMLTableRowElement, React.HTMLAttributes<HTML
   ({ className, ...props }, ref) => (
     <tr
       ref={ref}
-      className={cn('border-b border-slate-800/60 transition-colors hover:bg-slate-800/30 group', className)}
+      className={cn(
+        'border-b border-border transition-colors hover:bg-muted/50 group',
+        className,
+      )}
       {...props}
     />
   ),
@@ -49,7 +67,7 @@ const TableHead = React.forwardRef<HTMLTableCellElement, React.ThHTMLAttributes<
     <th
       ref={ref}
       className={cn(
-        'h-11 px-4 text-left align-middle text-[11px] font-semibold uppercase tracking-wider text-slate-400 select-none [&:has([role=checkbox])]:pr-0',
+        'h-11 px-4 text-left align-middle text-[11px] font-semibold uppercase tracking-wider text-muted-foreground select-none [&:has([role=checkbox])]:pr-0',
         className,
       )}
       {...props}
@@ -60,14 +78,21 @@ TableHead.displayName = 'TableHead'
 
 const TableCell = React.forwardRef<HTMLTableCellElement, React.TdHTMLAttributes<HTMLTableCellElement>>(
   ({ className, ...props }, ref) => (
-    <td ref={ref} className={cn('p-4 align-middle text-xs [&:has([role=checkbox])]:pr-0', className)} {...props} />
+    <td
+      ref={ref}
+      className={cn(
+        'p-4 align-middle text-xs text-foreground [&:has([role=checkbox])]:pr-0',
+        className,
+      )}
+      {...props}
+    />
   ),
 )
 TableCell.displayName = 'TableCell'
 
 const TableCaption = React.forwardRef<HTMLTableCaptionElement, React.HTMLAttributes<HTMLTableCaptionElement>>(
   ({ className, ...props }, ref) => (
-    <caption ref={ref} className={cn('mt-4 text-sm text-slate-400', className)} {...props} />
+    <caption ref={ref} className={cn('mt-4 text-sm text-muted-foreground', className)} {...props} />
   ),
 )
 TableCaption.displayName = 'TableCaption'

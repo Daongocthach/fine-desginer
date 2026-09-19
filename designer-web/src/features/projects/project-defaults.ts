@@ -8,12 +8,6 @@ export const INDUSTRIAL_PRESETS = [
     color: '#ea580c',
   },
   {
-    id: 'boiler',
-    name: 'Boiler & Steam System',
-    thumb: 'https://images.unsplash.com/photo-1504917599217-d4dc5ebe6122?w=160&auto=format&fit=crop&q=80',
-    color: '#0284c7',
-  },
-  {
     id: 'cooling',
     name: 'Cooling Towers',
     thumb: 'https://images.unsplash.com/photo-1513836279014-a89f7a76ae86?w=160&auto=format&fit=crop&q=80',
@@ -24,12 +18,6 @@ export const INDUSTRIAL_PRESETS = [
     name: 'Automated Packaging Line',
     thumb: 'https://images.unsplash.com/photo-1581091226825-a6a2a5aee158?w=160&auto=format&fit=crop&q=80',
     color: '#7c3aed',
-  },
-  {
-    id: 'water',
-    name: 'Water Treatment Plant',
-    thumb: 'https://images.unsplash.com/photo-1574689049597-7e6df3db0425?w=160&auto=format&fit=crop&q=80',
-    color: '#0891b2',
   },
   {
     id: 'power',
@@ -46,7 +34,7 @@ export const INDUSTRIAL_PRESETS = [
 ]
 
 export const DEMO_PROJECTS: Array<
-  Omit<Project, 'accessPermission' | 'defaultScreenId' | '_count'> & {
+  Omit<Project, 'accessPermission' | 'defaultScreenId' | 'screenWidth' | 'screenHeight' | '_count'> & {
     _count: Project['_count'] & { tags: number }
   }
 > = [
@@ -84,7 +72,7 @@ export const DEMO_PROJECTS: Array<
     name: 'Boiler System',
     description: 'Steam boiler monitoring and control',
     status: 'WARNING',
-    thumbnailUrl: 'https://images.unsplash.com/photo-1504917599217-d4dc5ebe6122?w=160&auto=format&fit=crop&q=80',
+    thumbnailUrl: null,
     ownerId: 'u-3',
     createdAt: '2026-08-25T11:00:00.000Z',
     updatedAt: '2026-09-15T09:20:00.000Z',
@@ -126,7 +114,7 @@ export const DEMO_PROJECTS: Array<
     name: 'Water Treatment',
     description: 'Water treatment plant monitoring',
     status: 'ACTIVE',
-    thumbnailUrl: 'https://images.unsplash.com/photo-1574689049597-7e6df3db0425?w=160&auto=format&fit=crop&q=80',
+    thumbnailUrl: null,
     ownerId: 'u-5',
     createdAt: '2026-08-10T08:45:00.000Z',
     updatedAt: '2026-09-12T15:45:00.000Z',
@@ -255,12 +243,12 @@ export function getOwnerInitials(name?: string | null): string {
 
 export function getAvatarColor(initials: string): { bg: string; text: string; border: string } {
   const colors = [
-    { bg: 'bg-indigo-600/30', text: 'text-indigo-300', border: 'border-indigo-500/40' },
-    { bg: 'bg-blue-600/30', text: 'text-blue-300', border: 'border-blue-500/40' },
-    { bg: 'bg-sky-600/30', text: 'text-sky-300', border: 'border-sky-500/40' },
-    { bg: 'bg-purple-600/30', text: 'text-purple-300', border: 'border-purple-500/40' },
-    { bg: 'bg-emerald-600/30', text: 'text-emerald-300', border: 'border-emerald-500/40' },
-    { bg: 'bg-amber-600/30', text: 'text-amber-300', border: 'border-amber-500/40' },
+    { bg: 'bg-indigo-600', text: 'text-white', border: 'border-indigo-700/50 dark:border-indigo-500/50' },
+    { bg: 'bg-blue-600', text: 'text-white', border: 'border-blue-700/50 dark:border-blue-500/50' },
+    { bg: 'bg-sky-600', text: 'text-white', border: 'border-sky-700/50 dark:border-sky-500/50' },
+    { bg: 'bg-purple-600', text: 'text-white', border: 'border-purple-700/50 dark:border-purple-500/50' },
+    { bg: 'bg-emerald-600', text: 'text-white', border: 'border-emerald-700/50 dark:border-emerald-500/50' },
+    { bg: 'bg-amber-600', text: 'text-white', border: 'border-amber-700/50 dark:border-amber-500/50' },
   ]
   const charCode = (initials.charCodeAt(0) || 0) + (initials.charCodeAt(1) || 0)
   return colors[charCode % colors.length]

@@ -13,11 +13,7 @@
   box-sizing: border-box;
   padding: 24px 20px 30px 20px;
   overflow-x: hidden;
-  font-family:
-    Inter,
-    system-ui,
-    -apple-system,
-    sans-serif;
+  font-family: var(--font-sans);
 }
 
 .login-theme-toggle {
@@ -392,4 +388,125 @@
   .login-container-card {
     padding: 28px 20px 24px 20px;
   }
+}
+
+/* ==========================================================================
+   Login Page - Light Mode Styles
+   ========================================================================== */
+html:not(.dark) .login-screen {
+  background-color: #f1f5f9;
+  background-image: radial-gradient(circle at 50% 38%, #e2e8f0 0%, #f1f5f9 75%);
+  color: #0f172a;
+}
+
+html:not(.dark) .login-theme-toggle {
+  color: #64748b;
+}
+
+html:not(.dark) .login-theme-toggle:hover {
+  color: #0f172a;
+  background: rgba(0, 0, 0, 0.06);
+}
+
+html:not(.dark) .login-container-card {
+  background: rgba(255, 255, 255, 0.88);
+  border: 1px solid rgba(226, 232, 240, 0.9);
+  box-shadow:
+    0 20px 45px rgba(15, 23, 42, 0.08),
+    0 0 1px 1px rgba(255, 255, 255, 0.6) inset;
+}
+
+html:not(.dark) .brand-word-fine {
+  color: #0f172a;
+}
+
+html:not(.dark) .brand-word-designer {
+  color: #2563eb;
+}
+
+html:not(.dark) .brand-tagline {
+  color: #64748b;
+}
+
+html:not(.dark) .brand-tagline .dot {
+  color: #94a3b8;
+}
+
+html:not(.dark) .login-divider::before {
+  background: #e2e8f0;
+}
+
+html:not(.dark) .login-divider span {
+  background: #ffffff;
+  color: #64748b;
+}
+
+html:not(.dark) .login-field-group label {
+  color: #334155;
+}
+
+html:not(.dark) .login-input {
+  background: #ffffff;
+  border-color: #cbd5e1;
+  color: #0f172a;
+}
+
+html:not(.dark) .login-input:focus {
+  border-color: #2563eb;
+  box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.15);
+}
+
+html:not(.dark) .login-input::placeholder {
+  color: #94a3b8;
+}
+
+html:not(.dark) .login-input-wrapper .input-icon-left,
+html:not(.dark) .login-input-wrapper .input-icon-right-btn {
+  color: #94a3b8;
+}
+
+html:not(.dark) .login-input-wrapper .input-icon-right-btn:hover {
+  color: #475569;
+}
+
+html:not(.dark) .login-remember-label {
+  color: #475569;
+}
+
+html:not(.dark) .custom-checkbox-box {
+  background: #ffffff;
+  border-color: #cbd5e1;
+}
+
+html:not(.dark) .login-forgot-link,
+html:not(.dark) .login-create-link {
+  color: #2563eb;
+}
+
+html:not(.dark) .login-forgot-link:hover,
+html:not(.dark) .login-create-link:hover {
+  color: #1d4ed8;
+}
+
+html:not(.dark) .login-submit-btn {
+  background: #2563eb;
+}
+
+html:not(.dark) .login-submit-btn:hover {
+  background: #1d4ed8;
+}
+
+html:not(.dark) .login-card-footer {
+  border-top-color: #e2e8f0;
+  color: #64748b;
+}
+
+html:not(.dark) .login-page-footer,
+html:not(.dark) .footer-copyright,
+html:not(.dark) .footer-links a {
+  color: #64748b;
+}
+
+html:not(.dark) .footer-links a:hover {
+  color: #0f172a;
 }

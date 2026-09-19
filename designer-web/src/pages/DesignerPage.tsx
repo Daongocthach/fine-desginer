@@ -9,7 +9,9 @@ import { cn } from '@/lib/utils'
 import DesignerCanvas from '@/features/designer/components/DesignerCanvas'
 import DesignerHeader from '@/features/designer/components/DesignerHeader'
 import DesignerSidebar, { type DesignerSidebarMode } from '@/features/designer/components/DesignerSidebar'
+import DesignerProjectSidebar, { type ProjectSidebarTab } from '@/features/designer/components/DesignerProjectSidebar'
 import PropertyPanel from '@/features/designer/components/PropertyPanel'
+import DesignerRightSidebar from '@/features/designer/components/DesignerRightSidebar'
 import WidgetPropertyPanel from '@/features/designer/components/WidgetPropertyPanel'
 import { useDesignerStore, DesignerProvider, parseDesignerJson } from '@/features/designer/stores/designer.store'
 import { useKeyboardShortcuts } from '@/features/designer/hooks/use-keyboard-shortcuts'
@@ -31,18 +33,30 @@ export default function DesignerPage() {
   useEffect(() => {
     if (!screenId) return
     Promise.all([screensApi.get(screenId), widgetsApi.listByScreen(screenId)])
-      .then(([screen, widgets]) => setInitial({ screen: toDesignerScreen(screen), widgets }))
+      .then(([screen, widgets]) => {
+        setError('')
+        setInitial({ screen: toDesignerScreen(screen), widgets })
+      })
       .catch((requestError) =>
         setError(requestError instanceof Error ? requestError.message : 'Không thể tải dữ liệu thiết kế.'),
       )
   }, [screenId])
 
-  if (error) return <main className="grid h-screen place-items-center bg-slate-950 text-rose-300">{error}</main>
-  if (!initial)
-    return <main className="grid h-screen place-items-center bg-slate-950 text-slate-400">Đang tải Designer…</main>
+  if (error)
+    return (
+      <main className="grid h-screen place-items-center bg-slate-100 text-rose-600 dark:bg-slate-950 dark:text-rose-300">
+        {error}
+      </main>
+    )
+  if (!initial || initial.screen.id !== screenId)
+    return (
+      <main className="grid h-screen place-items-center bg-slate-100 text-slate-600 dark:bg-slate-950 dark:text-slate-400">
+        Đang tải Designer…
+      </main>
+    )
 
   return (
-    <DesignerProvider initial={initial}>
+    <DesignerProvider key={screenId} initial={initial}>
       <DesignerWorkspace screenId={screenId!} />
     </DesignerProvider>
   )
@@ -52,13 +66,14 @@ function DesignerWorkspace({ screenId }: { screenId: string }) {
   const { state, actions, toJson } = useDesignerStore()
   const [showGrid, setShowGrid] = useState(true)
   const [gridColor, setGridColor] = useState('#334155')
-  const [sidebarMode, setSidebarMode] = useState<DesignerSidebarMode>('components')
+  const [sidebarMode, setSidebarMode] = useState<ProjectSidebarTab>('components')
   const [activeTool, setActiveTool] = useState<'select' | 'pan'>('select')
   const [leftSidebarOpen, setLeftSidebarOpen] = useState(true)
   const [rightSidebarOpen, setRightSidebarOpen] = useState(true)
   const [simulatorEnabled, setSimulatorEnabled] = useState(true)
   const [simulatorStatus, setSimulatorStatus] = useState<'idle' | 'loading' | 'connected' | 'error'>('idle')
   const [tagValues, setTagValues] = useState<TagValueSnapshot>({})
+  const [projectName, setProjectName] = useState('Project')
   const screen = state.screen
   const widgetClipboardRef = useRef<DesignerWidget[]>([])
   const pasteCountRef = useRef(0)
@@ -159,10 +174,6 @@ function DesignerWorkspace({ screenId }: { screenId: string }) {
     if (key === 'screenName') actions.setScreen({ ...screen, name: String(value) })
     if (key === 'description') actions.setScreen({ ...screen, description: String(value) })
     if (key === 'backgroundColor') actions.setScreen({ ...screen, background: String(value) })
-    if (key === 'resolution') {
-      const match = String(value).match(/(\d+)\s*x\s*(\d+)/i)
-      if (match) actions.setScreen({ ...screen, width: Number(match[1]), height: Number(match[2]) })
-    }
     if (key === 'gridSize') actions.setGrid(Number(value), undefined)
     if (key === 'snapToGrid') actions.setGrid(undefined, Boolean(value))
     if (key === 'showGrid') setShowGrid(Boolean(value))
@@ -269,6 +280,10 @@ function DesignerWorkspace({ screenId }: { screenId: string }) {
     setSimulatorEnabled(!simulatorEnabled)
   }, [simulatorEnabled])
 
+  const handleProjectLoaded = useCallback((project: { name: string }) => {
+    setProjectName(project.name)
+  }, [])
+
   const handleNudge = useCallback(
     (dx: number, dy: number) => {
       if (state.selectedIds.length === 0) return
@@ -330,32 +345,46 @@ function DesignerWorkspace({ screenId }: { screenId: string }) {
       }
     >
       <div className={cn('h-full shrink-0', !leftSidebarOpen && 'hidden')}>
-        <DesignerSidebar
-          jsonValue={jsonValue}
-          activeMode={sidebarMode}
-          onModeChange={setSidebarMode}
-          selectedWidgetId={selectedWidgetId}
-          documentDirty={state.saveState === 'dirty' || state.saveState === 'error'}
-          savingJson={state.saveState === 'saving'}
-          onClose={() => setLeftSidebarOpen(false)}
-          onWidgetClick={(item) => {
-            actions.addWidget({
-              screenId,
-              type: item.type === 'circle' ? 'ELLIPSE' : item.type,
-              name: item.label,
-              x: 40,
-              y: 40,
-              width: item.defaultSize?.width,
-              height: item.defaultSize?.height,
-              zIndex: state.widgets.length,
-              config: item.defaultConfig,
-            })
-          }}
-          onJsonSave={async ({ text }) => {
-            const document = parseDesignerJson(text)
-            await persist(document.screen ? { ...document.screen, id: screenId } : state.screen, document.widgets)
-          }}
-        />
+        {screen?.projectId && (
+          <DesignerProjectSidebar
+            projectId={screen.projectId}
+            screenId={screenId}
+            tab={sidebarMode}
+            onTabChange={setSidebarMode}
+            onClose={() => setLeftSidebarOpen(false)}
+            tagValues={tagValues}
+            onProjectLoaded={handleProjectLoaded}
+            designerPanel={
+              <DesignerSidebar
+                className="w-full border-r-0"
+                hideModeTabs
+                jsonValue={jsonValue}
+                activeMode={sidebarMode as DesignerSidebarMode}
+                onModeChange={setSidebarMode}
+                selectedWidgetId={selectedWidgetId}
+                documentDirty={state.saveState === 'dirty' || state.saveState === 'error'}
+                savingJson={state.saveState === 'saving'}
+                onWidgetClick={(item) => {
+                  actions.addWidget({
+                    screenId,
+                    type: item.type === 'circle' ? 'ELLIPSE' : item.type,
+                    name: item.label,
+                    x: 40,
+                    y: 40,
+                    width: item.defaultSize?.width,
+                    height: item.defaultSize?.height,
+                    zIndex: state.widgets.length,
+                    config: item.defaultConfig,
+                  })
+                }}
+                onJsonSave={async ({ text }) => {
+                  const document = parseDesignerJson(text)
+                  await persist(document.screen ? { ...document.screen, id: screenId } : state.screen, document.widgets)
+                }}
+              />
+            }
+          />
+        )}
       </div>
 
       {!leftSidebarOpen && (
@@ -364,7 +393,7 @@ function DesignerWorkspace({ screenId }: { screenId: string }) {
           onClick={() => setLeftSidebarOpen(true)}
           title="Mở thanh bên trái"
           aria-label="Mở thanh bên trái"
-          className="absolute left-0 top-3 z-30 flex h-9 w-7 items-center justify-center rounded-r-md border border-l-0 border-slate-700/80 bg-[#080e1a]/95 text-slate-400 shadow-md backdrop-blur transition-all hover:w-8 hover:bg-[#112344] hover:text-white"
+          className="absolute left-0 top-3 z-30 flex h-9 w-7 items-center justify-center rounded-r-md border border-l-0 border-slate-300 bg-white/95 text-slate-600 shadow-md backdrop-blur transition-all hover:w-8 hover:bg-slate-100 hover:text-slate-900 dark:border-slate-700/80 dark:bg-[#080e1a]/95 dark:text-slate-400 dark:hover:bg-[#112344] dark:hover:text-white"
         >
           <PanelLeftOpen size={16} />
         </button>
@@ -378,42 +407,46 @@ function DesignerWorkspace({ screenId }: { screenId: string }) {
           onClick={() => setRightSidebarOpen(true)}
           title="Mở thanh thuộc tính"
           aria-label="Mở thanh thuộc tính"
-          className="absolute right-0 top-3 z-30 flex h-9 w-7 items-center justify-center rounded-l-md border border-r-0 border-slate-700/80 bg-[#080e1a]/95 text-slate-400 shadow-md backdrop-blur transition-all hover:w-8 hover:bg-[#112344] hover:text-white"
+          className="absolute right-0 top-3 z-30 flex h-9 w-7 items-center justify-center rounded-l-md border border-r-0 border-slate-300 bg-white/95 text-slate-600 shadow-md backdrop-blur transition-all hover:w-8 hover:bg-slate-100 hover:text-slate-900 dark:border-slate-700/80 dark:bg-[#080e1a]/95 dark:text-slate-400 dark:hover:bg-[#112344] dark:hover:text-white"
         >
           <PanelRightOpen size={16} />
         </button>
       )}
 
       <div className={cn('h-full shrink-0 z-20', !rightSidebarOpen && 'hidden')}>
-        {selectedWidget ? (
-          <WidgetPropertyPanel
-            widget={selectedWidget}
-            projectId={screen?.projectId}
-            onChange={(patch) => actions.updateWidget(selectedWidget.id, patch)}
-            onConfigChange={(patch) => actions.updateWidgetConfig(selectedWidget.id, patch)}
-            onDelete={() => actions.removeWidgets([selectedWidget.id])}
-            onClose={() => setRightSidebarOpen(false)}
-            onImageUpload={async (file) => {
-              const result = await screensApi.uploadImage(screenId, file)
-              actions.updateWidgetConfig(selectedWidget.id, { src: result.url })
-              toast.success('Đã tải ảnh lên. Bấm Save để lưu vào thiết kế.')
-              return result.url
-            }}
-          />
-        ) : (
-          <PropertyPanel
-            screenName={screen?.name}
-            description={screen?.description ?? ''}
-            resolution={screen ? `${screen.width} x ${screen.height}` : undefined}
-            backgroundColor={screen?.background ?? '#0B1220'}
-            showGrid={showGrid}
-            gridSize={state.gridSize}
-            gridColor={gridColor}
-            snapToGrid={state.snapToGrid}
-            onScreenChange={updateScreen}
-            onClose={() => setRightSidebarOpen(false)}
-          />
-        )}
+        <DesignerRightSidebar
+          onClose={() => setRightSidebarOpen(false)}
+          projectName={projectName}
+          designPanel={
+            selectedWidget ? (
+              <WidgetPropertyPanel
+                widget={selectedWidget}
+                projectId={screen?.projectId}
+                onChange={(patch) => actions.updateWidget(selectedWidget.id, patch)}
+                onConfigChange={(patch) => actions.updateWidgetConfig(selectedWidget.id, patch)}
+                onDelete={() => actions.removeWidgets([selectedWidget.id])}
+                onImageUpload={async (file) => {
+                  const result = await screensApi.uploadImage(screenId, file)
+                  actions.updateWidgetConfig(selectedWidget.id, { src: result.url })
+                  toast.success('Đã tải ảnh lên. Bấm Save để lưu vào thiết kế.')
+                  return result.url
+                }}
+              />
+            ) : (
+              <PropertyPanel
+                embedded
+                screenName={screen?.name}
+                description={screen?.description ?? ''}
+                backgroundColor={screen?.background ?? '#0B1220'}
+                showGrid={showGrid}
+                gridSize={state.gridSize}
+                gridColor={gridColor}
+                snapToGrid={state.snapToGrid}
+                onScreenChange={updateScreen}
+              />
+            )
+          }
+        />
       </div>
     </DesignerLayout>
   )

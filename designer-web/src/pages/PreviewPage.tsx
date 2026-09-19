@@ -43,28 +43,28 @@ export default function PreviewPage() {
     }
   }, [screenId])
 
-  if (error) return <main className="grid h-screen place-items-center bg-slate-950 text-rose-300">{error}</main>
+  if (error) return <main className="grid h-screen place-items-center bg-background text-destructive">{error}</main>
   if (!screen)
-    return <main className="grid h-screen place-items-center bg-slate-950 text-slate-400">Đang tải preview…</main>
+    return <main className="grid h-screen place-items-center bg-background text-muted-foreground">Đang tải preview…</main>
 
   return (
-    <main className="flex h-screen flex-col overflow-hidden bg-[#050912] text-slate-100">
-      <header className="flex h-12 shrink-0 items-center gap-3 border-b border-slate-800 bg-[#080e1a] px-4">
-        <Link to={`/designer/${screen.id}`} aria-label="Quay lại Designer" className="rounded p-1.5 hover:bg-slate-800">
+    <main className="flex h-screen flex-col overflow-hidden bg-background text-foreground">
+      <header className="flex h-12 shrink-0 items-center gap-3 border-b border-border bg-card px-4 text-card-foreground">
+        <Link to={`/designer/${screen.id}`} aria-label="Quay lại Designer" className="rounded p-1.5 hover:bg-muted">
           <ArrowLeft size={18} />
         </Link>
         <div className="min-w-0 flex-1">
-          <strong className="block truncate text-sm">{screen.name}</strong>
-          <span className="text-[11px] text-slate-500">Bản thiết kế đã lưu</span>
+          <strong className="block truncate text-sm text-foreground">{screen.name}</strong>
+          <span className="text-[11px] text-muted-foreground">Bản thiết kế đã lưu</span>
         </div>
-        <button type="button" aria-label="Toàn màn hình" className="rounded p-1.5 hover:bg-slate-800">
+        <button type="button" aria-label="Toàn màn hình" className="rounded p-1.5 hover:bg-muted">
           <Maximize2 size={17} />
         </button>
       </header>
       <section className="flex-1 overflow-auto p-6">
         <div className="flex min-h-full min-w-full items-center justify-center">
           <div
-            className="relative shrink-0 overflow-hidden border border-slate-800 shadow-2xl"
+            className="relative shrink-0 overflow-hidden border border-border shadow-2xl"
             style={{ width: screen.width, height: screen.height, backgroundColor: screen.background ?? '#0B1220' }}
           >
             {widgets.map((widget) => (

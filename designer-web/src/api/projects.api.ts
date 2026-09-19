@@ -6,7 +6,7 @@ export const projectsApi = {
   get: (id: string) => httpClient<Project>(`/projects/${id}`),
   create: (payload: ProjectPayload) =>
     httpClient<Project>('/projects', { method: 'POST', body: JSON.stringify(payload) }),
-  update: (id: string, payload: ProjectPayload) =>
+  update: (id: string, payload: Partial<ProjectPayload>) =>
     httpClient<Project>(`/projects/${id}`, { method: 'PATCH', body: JSON.stringify(payload) }),
   uploadThumbnail: (id: string, image: File) => {
     const body = new FormData()

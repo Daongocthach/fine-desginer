@@ -141,11 +141,11 @@ export default function ProjectMembersModal({ project, onClose, onMemberCountCha
 
           <form
             onSubmit={addMember}
-            className="grid gap-3 rounded-xl border border-slate-800 bg-[#09101d] p-4 sm:grid-cols-[1fr_140px_auto] items-center"
+            className="grid gap-3 rounded-xl border border-slate-200 bg-slate-50 p-4 sm:grid-cols-[1fr_140px_auto] items-center dark:border-slate-800 dark:bg-[#09101d]"
           >
             {candidates.length ? (
               <Select value={selectedUserId} onValueChange={setSelectedUserId} disabled={saving}>
-                <SelectTrigger className="bg-[#070d18] border-slate-700">
+                <SelectTrigger className="bg-white border-slate-300 dark:bg-[#070d18] dark:border-slate-700">
                   <SelectValue placeholder="Chọn người dùng" />
                 </SelectTrigger>
                 <SelectContent>
@@ -157,7 +157,7 @@ export default function ProjectMembersModal({ project, onClose, onMemberCountCha
                 </SelectContent>
               </Select>
             ) : (
-              <div className="text-xs text-slate-500 py-2 px-3 bg-[#070d18] rounded-xl border border-slate-800">
+              <div className="text-xs text-slate-500 py-2 px-3 bg-white rounded-xl border border-slate-200 dark:bg-[#070d18] dark:border-slate-800">
                 Không còn người dùng để thêm
               </div>
             )}
@@ -167,7 +167,7 @@ export default function ProjectMembersModal({ project, onClose, onMemberCountCha
               onValueChange={(val) => setPermission(val as ProjectPermission)}
               disabled={saving}
             >
-              <SelectTrigger className="bg-[#070d18] border-slate-700">
+              <SelectTrigger className="bg-white border-slate-300 dark:bg-[#070d18] dark:border-slate-700">
                 <SelectValue placeholder="Quyền hạn" />
               </SelectTrigger>
               <SelectContent>
@@ -185,27 +185,27 @@ export default function ProjectMembersModal({ project, onClose, onMemberCountCha
             </Button>
           </form>
 
-          <div className="overflow-hidden rounded-xl border border-slate-800 bg-[#0b1324]">
+          <div className="overflow-hidden rounded-xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-[#0b1324]">
             {loading ? (
-              <p className="p-5 text-sm text-slate-400 text-center">Đang tải thành viên...</p>
+              <p className="p-5 text-sm text-slate-500 dark:text-slate-400 text-center">Đang tải thành viên...</p>
             ) : members.length === 0 ? (
-              <p className="p-5 text-sm text-slate-400 text-center">Chưa có thành viên nào.</p>
+              <p className="p-5 text-sm text-slate-500 dark:text-slate-400 text-center">Chưa có thành viên nào.</p>
             ) : (
-              <div className="divide-y divide-slate-800">
+              <div className="divide-y divide-slate-200 dark:divide-slate-800">
                 {members.map((member) => {
                   const isOwner = member.userId === project.ownerId
                   return (
                     <div
                       key={member.id}
-                      className="flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between hover:bg-slate-800/30 transition-colors"
+                      className="flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between hover:bg-slate-50 dark:hover:bg-slate-800/30 transition-colors"
                     >
                       <div className="flex min-w-0 items-center gap-3">
-                        <span className="rounded-full bg-blue-950/70 p-2 text-blue-400 shrink-0">
+                        <span className="rounded-full bg-blue-100 text-blue-600 dark:bg-blue-950/70 dark:text-blue-400 p-2 shrink-0">
                           <UserRound size={17} />
                         </span>
                         <div className="min-w-0">
                           <div className="flex items-center gap-2">
-                            <strong className="truncate text-sm text-white">
+                            <strong className="truncate text-sm text-slate-900 dark:text-white">
                               {member.user.displayName || member.user.email}
                             </strong>
                             {isOwner && (
@@ -226,7 +226,7 @@ export default function ProjectMembersModal({ project, onClose, onMemberCountCha
                             value={member.permission}
                             onValueChange={(val) => void changePermission(member, val as ProjectPermission)}
                           >
-                            <SelectTrigger className="h-8 text-xs bg-[#070d18] border-slate-700 disabled:opacity-60">
+                            <SelectTrigger className="h-8 text-xs bg-white border-slate-300 dark:bg-[#070d18] dark:border-slate-700 disabled:opacity-60">
                               <SelectValue />
                             </SelectTrigger>
                             <SelectContent>

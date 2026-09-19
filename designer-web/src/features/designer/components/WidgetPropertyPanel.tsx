@@ -54,18 +54,18 @@ export default function WidgetPropertyPanel({
   }
 
   return (
-    <aside className="z-20 flex h-full w-72 shrink-0 select-none flex-col border-l border-slate-800/80 bg-[#080e1a] text-xs">
-      <div className="flex items-center justify-between border-b border-slate-800/80 bg-[#09101d] px-4 py-3">
+    <aside className="z-20 flex h-full w-72 shrink-0 select-none flex-col border-l border-slate-200 bg-white text-xs text-slate-800 shadow-xs dark:border-slate-800/80 dark:bg-[#080e1a] dark:text-slate-200">
+      <div className="flex items-center justify-between border-b border-slate-200 bg-slate-50 px-4 py-3 dark:border-slate-800/80 dark:bg-[#09101d]">
         <div className="min-w-0">
-          <p className="truncate text-sm font-semibold text-white">{widget.name || type}</p>
-          <p className="font-mono text-[10px] text-blue-400">{type}</p>
+          <p className="truncate text-sm font-semibold text-slate-900 dark:text-white">{widget.name || type}</p>
+          <p className="font-mono text-[10px] text-blue-600 dark:text-blue-400">{type}</p>
         </div>
         <div className="flex items-center gap-1">
           <Button
             type="button"
             variant="ghost"
             size="icon"
-            className="h-7 w-7 text-slate-500 hover:text-rose-400"
+            className="h-7 w-7 text-slate-500 hover:text-rose-600 dark:hover:text-rose-400"
             onClick={onDelete}
             aria-label="Xóa widget"
             title="Xóa widget"
@@ -77,7 +77,7 @@ export default function WidgetPropertyPanel({
               type="button"
               variant="ghost"
               size="icon"
-              className="h-7 w-7 text-slate-400 hover:text-slate-200"
+              className="h-7 w-7 text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-200"
               onClick={onClose}
               aria-label="Đóng thanh thuộc tính"
               title="Đóng thanh thuộc tính"
@@ -94,7 +94,7 @@ export default function WidgetPropertyPanel({
             <Input
               value={widget.name ?? ''}
               onChange={(event) => onChange({ name: event.target.value })}
-              className="h-8 border-slate-700 bg-[#0b1424] text-xs text-white"
+              className="h-8 border-slate-200 bg-white text-xs text-slate-900 dark:border-slate-700 dark:bg-[#0b1424] dark:text-white"
             />
           </Field>
           <div className="grid grid-cols-2 gap-2">
@@ -167,7 +167,7 @@ export default function WidgetPropertyPanel({
               <Input
                 value={stringValue(widget.config.text)}
                 onChange={(event) => onConfigChange({ text: event.target.value })}
-                className="h-8 border-slate-700 bg-[#0b1424] text-xs text-white"
+                className="h-8 border-slate-200 bg-white text-xs text-slate-900 dark:border-slate-700 dark:bg-[#0b1424] dark:text-white"
               />
             </Field>
           )}
@@ -186,7 +186,7 @@ export default function WidgetPropertyPanel({
                 onChange={(color) => onConfigChange({ color })}
               />
               <Field label="Text alignment">
-                <div className="grid grid-cols-3 overflow-hidden rounded-md border border-slate-700 bg-[#0b1424]">
+                <div className="grid grid-cols-3 overflow-hidden rounded-md border border-slate-200 bg-slate-50 dark:border-slate-700 dark:bg-[#0b1424]">
                   {[
                     { value: 'left', label: 'Căn trái', icon: AlignLeft },
                     { value: 'center', label: 'Căn giữa', icon: AlignCenter },
@@ -201,7 +201,7 @@ export default function WidgetPropertyPanel({
                         aria-label={label}
                         aria-pressed={active}
                         onClick={() => onConfigChange({ align: value })}
-                        className={`grid h-8 place-items-center border-r border-slate-700 last:border-r-0 ${active ? 'bg-blue-600 text-white' : 'text-slate-400 hover:bg-slate-800 hover:text-white'}`}
+                        className={`grid h-8 place-items-center border-r border-slate-200 last:border-r-0 dark:border-slate-700 ${active ? 'bg-blue-600 !text-white' : 'text-slate-600 hover:bg-slate-200/60 hover:text-slate-900 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-white'}`}
                       >
                         <Icon size={15} />
                       </button>
@@ -219,7 +219,7 @@ export default function WidgetPropertyPanel({
                   value={stringValue(widget.config.variant, 'primary')}
                   onValueChange={(variant) => onConfigChange({ variant })}
                 >
-                  <SelectTrigger className="h-8 border-slate-700 bg-[#0b1424] text-xs">
+                  <SelectTrigger className="h-8 border-slate-200 bg-white text-xs text-slate-900 dark:border-slate-700 dark:bg-[#0b1424] dark:text-white">
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
@@ -260,7 +260,7 @@ export default function WidgetPropertyPanel({
               <Button
                 type="button"
                 variant="outline"
-                className="h-8 w-full gap-2 border-slate-700 bg-[#0b1424] text-xs"
+                className="h-8 w-full gap-2 border-slate-200 bg-white text-xs text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-[#0b1424] dark:text-slate-200 dark:hover:bg-slate-800"
                 disabled={uploadingImage || !onImageUpload}
                 onClick={() => imageInputRef.current?.click()}
               >
@@ -268,7 +268,7 @@ export default function WidgetPropertyPanel({
                 {uploadingImage ? 'Đang tải ảnh…' : 'Tải ảnh từ máy'}
               </Button>
               {uploadError && (
-                <p role="alert" className="text-[11px] text-rose-400">
+                <p role="alert" className="text-[11px] text-rose-600 dark:text-rose-400">
                   {uploadError}
                 </p>
               )}
@@ -276,7 +276,7 @@ export default function WidgetPropertyPanel({
                 <Input
                   value={stringValue(widget.config.src)}
                   onChange={(event) => onConfigChange({ src: event.target.value })}
-                  className="h-8 border-slate-700 bg-[#0b1424] text-xs text-white"
+                  className="h-8 border-slate-200 bg-white text-xs text-slate-900 dark:border-slate-700 dark:bg-[#0b1424] dark:text-white"
                 />
               </Field>
               <Field label="Object fit">
@@ -284,7 +284,7 @@ export default function WidgetPropertyPanel({
                   value={stringValue(widget.config.objectFit, 'contain')}
                   onValueChange={(objectFit) => onConfigChange({ objectFit })}
                 >
-                  <SelectTrigger className="h-8 border-slate-700 bg-[#0b1424] text-xs">
+                  <SelectTrigger className="h-8 border-slate-200 bg-white text-xs text-slate-900 dark:border-slate-700 dark:bg-[#0b1424] dark:text-white">
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
@@ -304,10 +304,10 @@ export default function WidgetPropertyPanel({
                   value={iconSearch}
                   onChange={(event) => setIconSearch(event.target.value)}
                   placeholder="Tìm icon, ví dụ: alarm, motor…"
-                  className="h-8 border-slate-700 bg-[#0b1424] text-xs text-white"
+                  className="h-8 border-slate-200 bg-white text-xs text-slate-900 dark:border-slate-700 dark:bg-[#0b1424] dark:text-white"
                 />
               </Field>
-              <div className="grid max-h-48 grid-cols-6 gap-1 overflow-y-auto rounded-md border border-slate-800 bg-[#0b1424] p-1.5">
+              <div className="grid max-h-48 grid-cols-6 gap-1 overflow-y-auto rounded-md border border-slate-200 bg-slate-50 p-1.5 dark:border-slate-800 dark:bg-[#0b1424]">
                 {filteredIconNames.map((name) => {
                   const active = stringValue(widget.config.icon, 'activity') === name
                   return (
@@ -320,8 +320,8 @@ export default function WidgetPropertyPanel({
                       onClick={() => onConfigChange({ icon: name })}
                       className={`grid aspect-square place-items-center rounded border transition ${
                         active
-                          ? 'border-blue-500 bg-blue-500/20 text-blue-300'
-                          : 'border-transparent text-slate-400 hover:border-slate-700 hover:bg-slate-800 hover:text-white'
+                          ? 'border-blue-500 bg-blue-50 text-blue-600 dark:border-blue-500 dark:bg-blue-500/20 dark:text-blue-300'
+                          : 'border-transparent text-slate-500 hover:border-slate-300 hover:bg-slate-200/50 hover:text-slate-900 dark:text-slate-400 dark:hover:border-slate-700 dark:hover:bg-slate-800 dark:hover:text-white'
                       }`}
                     >
                       <DynamicIcon name={name as IconName} size={16} />
@@ -329,9 +329,11 @@ export default function WidgetPropertyPanel({
                   )
                 })}
               </div>
-              <p className="text-[10px] text-slate-500">
+              <p className="text-[10px] text-slate-500 dark:text-slate-400">
                 Đang chọn:{' '}
-                <span className="font-mono text-blue-300">{stringValue(widget.config.icon, 'activity')}</span>
+                <span className="font-mono text-blue-600 dark:text-blue-300">
+                  {stringValue(widget.config.icon, 'activity')}
+                </span>
                 {iconSearch && ` · ${filteredIconNames.length} kết quả đầu tiên`}
               </p>
               <div className="grid grid-cols-2 gap-2">
@@ -393,7 +395,7 @@ export default function WidgetPropertyPanel({
                 <Input
                   value={stringValue(widget.config.label)}
                   onChange={(event) => onConfigChange({ label: event.target.value })}
-                  className="h-8 border-slate-700 bg-[#0b1424] text-xs text-white"
+                  className="h-8 border-slate-200 bg-white text-xs text-slate-900 dark:border-slate-700 dark:bg-[#0b1424] dark:text-white"
                 />
               </Field>
               <Toggle
@@ -437,7 +439,7 @@ export default function WidgetPropertyPanel({
                 <Input
                   value={stringValue(widget.config.unit)}
                   onChange={(event) => onConfigChange({ unit: event.target.value })}
-                  className="h-8 border-slate-700 bg-[#0b1424] text-xs text-white"
+                  className="h-8 border-slate-200 bg-white text-xs text-slate-900 dark:border-slate-700 dark:bg-[#0b1424] dark:text-white"
                 />
               </Field>
               <ColorField
@@ -479,7 +481,7 @@ export default function WidgetPropertyPanel({
                 <Input
                   value={stringValue(widget.config.label)}
                   onChange={(event) => onConfigChange({ label: event.target.value })}
-                  className="h-8 border-slate-700 bg-[#0b1424] text-xs text-white"
+                  className="h-8 border-slate-200 bg-white text-xs text-slate-900 dark:border-slate-700 dark:bg-[#0b1424] dark:text-white"
                 />
               </Field>
               <NumberField
@@ -491,7 +493,7 @@ export default function WidgetPropertyPanel({
                 <Input
                   value={stringValue(widget.config.unit)}
                   onChange={(event) => onConfigChange({ unit: event.target.value })}
-                  className="h-8 border-slate-700 bg-[#0b1424] text-xs text-white"
+                  className="h-8 border-slate-200 bg-white text-xs text-slate-900 dark:border-slate-700 dark:bg-[#0b1424] dark:text-white"
                 />
               </Field>
               <Field label="Trend">
@@ -499,7 +501,7 @@ export default function WidgetPropertyPanel({
                   value={stringValue(widget.config.trend)}
                   onChange={(event) => onConfigChange({ trend: event.target.value })}
                   placeholder="+12%"
-                  className="h-8 border-slate-700 bg-[#0b1424] text-xs text-white"
+                  className="h-8 border-slate-200 bg-white text-xs text-slate-900 dark:border-slate-700 dark:bg-[#0b1424] dark:text-white"
                 />
               </Field>
               <ColorField
@@ -536,7 +538,7 @@ export default function WidgetPropertyPanel({
                 <Input
                   value={stringValue(widget.config.title)}
                   onChange={(event) => onConfigChange({ title: event.target.value })}
-                  className="h-8 border-slate-700 bg-[#0b1424] text-xs text-white"
+                  className="h-8 border-slate-200 bg-white text-xs text-slate-900 dark:border-slate-700 dark:bg-[#0b1424] dark:text-white"
                 />
               </Field>
               <ColorField
@@ -569,7 +571,7 @@ export default function WidgetPropertyPanel({
                 <Input
                   value={stringValue(widget.config.label)}
                   onChange={(event) => onConfigChange({ label: event.target.value })}
-                  className="h-8 border-slate-700 bg-[#0b1424] text-xs text-white"
+                  className="h-8 border-slate-200 bg-white text-xs text-slate-900 dark:border-slate-700 dark:bg-[#0b1424] dark:text-white"
                 />
               </Field>
               <NumberField
@@ -593,7 +595,7 @@ export default function WidgetPropertyPanel({
                 <Input
                   value={stringValue(widget.config.unit)}
                   onChange={(event) => onConfigChange({ unit: event.target.value })}
-                  className="h-8 border-slate-700 bg-[#0b1424] text-xs text-white"
+                  className="h-8 border-slate-200 bg-white text-xs text-slate-900 dark:border-slate-700 dark:bg-[#0b1424] dark:text-white"
                 />
               </Field>
               {type === 'PROGRESS_BAR' && (
@@ -619,7 +621,7 @@ export default function WidgetPropertyPanel({
                 <Input
                   value={stringValue(widget.config.title)}
                   onChange={(event) => onConfigChange({ title: event.target.value })}
-                  className="h-8 border-slate-700 bg-[#0b1424] text-xs text-white"
+                  className="h-8 border-slate-200 bg-white text-xs text-slate-900 dark:border-slate-700 dark:bg-[#0b1424] dark:text-white"
                 />
               </Field>
               <ColorField
@@ -757,7 +759,9 @@ export default function WidgetPropertyPanel({
 function Section({ title, children }: { title: string; children: ReactNode }) {
   return (
     <section className="space-y-3">
-      <h3 className="border-b border-slate-800 pb-2 font-semibold text-slate-200">{title}</h3>
+      <h3 className="border-b border-slate-200 pb-2 font-semibold text-slate-800 dark:border-slate-800 dark:text-slate-200">
+        {title}
+      </h3>
       {children}
     </section>
   )
@@ -766,7 +770,7 @@ function Section({ title, children }: { title: string; children: ReactNode }) {
 function Field({ label, children }: { label: string; children: ReactNode }) {
   return (
     <label className="block space-y-1.5">
-      <span className="font-medium text-slate-400">{label}</span>
+      <span className="font-medium text-slate-600 dark:text-slate-400">{label}</span>
       {children}
     </label>
   )
@@ -805,12 +809,12 @@ function ColorField({ label, value, onChange }: { label: string; value: string; 
           type="color"
           value={pickerValue}
           onChange={(event) => onChange(event.target.value)}
-          className="h-8 w-9 rounded border border-slate-700 bg-[#0b1424] p-1"
+          className="h-8 w-9 rounded border border-slate-200 bg-white p-1 dark:border-slate-700 dark:bg-[#0b1424]"
         />
         <Input
           value={value}
           onChange={(event) => onChange(event.target.value)}
-          className="h-8 border-slate-700 bg-[#0b1424] font-mono text-xs text-white"
+          className="h-8 border-slate-200 bg-white font-mono text-xs text-slate-900 dark:border-slate-700 dark:bg-[#0b1424] dark:text-white"
         />
       </div>
     </Field>
@@ -819,14 +823,14 @@ function ColorField({ label, value, onChange }: { label: string; value: string; 
 
 function Toggle({ label, value, onChange }: { label: string; value: boolean; onChange: (value: boolean) => void }) {
   return (
-    <label className="flex items-center justify-between text-slate-300">
+    <label className="flex items-center justify-between text-slate-700 dark:text-slate-300">
       <span>{label}</span>
       <button
         type="button"
         role="switch"
         aria-checked={value}
         onClick={() => onChange(!value)}
-        className={`relative h-5 w-9 rounded-full ${value ? 'bg-blue-600' : 'bg-slate-700'}`}
+        className={`relative h-5 w-9 rounded-full ${value ? 'bg-blue-600' : 'bg-slate-300 dark:bg-slate-700'}`}
       >
         <span
           className={`absolute top-0.5 h-4 w-4 rounded-full bg-white transition-transform ${value ? 'left-[18px]' : 'left-0.5'}`}

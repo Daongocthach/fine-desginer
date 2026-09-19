@@ -44,6 +44,8 @@ Lưu thông tin tài khoản của kỹ sư, quản trị viên và người v�
 | `thumbnail_url` | VARCHAR(2048) | | NULL | URL hoặc đường dẫn ảnh đại diện của dự án |
 | `owner_id` | UUID | NOT NULL, FK -> `users(id)` | | Khóa ngoại người sở hữu dự án (`ON DELETE RESTRICT`) |
 | `status` | `ProjectStatus` | NOT NULL | `'ACTIVE'` | Trạng thái dự án (`ACTIVE`, `WARNING`, `OFFLINE`, `ARCHIVED`) |
+| `screen_width` | INTEGER | NOT NULL, CHECK 1–16384 | `1920` | Chiều rộng chuẩn áp dụng cho mọi màn hình của dự án |
+| `screen_height` | INTEGER | NOT NULL, CHECK 1–16384 | `1080` | Chiều cao chuẩn áp dụng cho mọi màn hình của dự án |
 | `created_at` | TIMESTAMPTZ | NOT NULL | `CURRENT_TIMESTAMP` | Thời điểm khởi tạo dự án |
 | `updated_at` | TIMESTAMPTZ | NOT NULL | `CURRENT_TIMESTAMP` | Thời điểm cập nhật dự án gần nhất |
 
@@ -125,7 +127,7 @@ Từng biến số/điểm dữ liệu cần giám sát hoặc điều khiển t
 ---
 
 ### 2.7. Bảng `screens` (Màn hình thiết kế HMI / SCADA)
-Các trang màn hình tổng quan, trang chi tiết hoặc cửa sổ popup điều khiển.
+Các trang màn hình tổng quan, trang chi tiết hoặc cửa sổ popup điều khiển. `width` và `height` được đồng bộ theo kích thước chuẩn của project; chúng được giữ trên bảng này để tương thích với document thiết kế hiện tại.
 
 | Tên cột | Kiểu dữ liệu | Ràng buộc | Mặc định | Ý nghĩa |
 | :--- | :--- | :--- | :--- | :--- |

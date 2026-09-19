@@ -163,16 +163,16 @@ export default function WidgetLibrary() {
   }
 
   return (
-    <aside className="w-64 bg-[#080e1a] border-r border-slate-800/80 flex flex-col h-full select-none shrink-0 z-20 text-xs">
+    <aside className="w-64 bg-white border-r border-slate-200 flex flex-col h-full select-none shrink-0 z-20 text-xs text-slate-800 shadow-xs dark:bg-[#080e1a] dark:border-slate-800/80 dark:text-slate-200">
       {/* Top Tabs: Widgets vs Layers */}
-      <div className="flex items-center border-b border-slate-800/80 bg-[#09101d] shrink-0">
+      <div className="flex items-center border-b border-slate-200 bg-slate-50 shrink-0 dark:border-slate-800/80 dark:bg-[#09101d]">
         <button
           type="button"
           onClick={() => setActiveTab('widgets')}
           className={`flex-1 py-2.5 text-center font-semibold text-xs transition border-b-2 ${
             activeTab === 'widgets'
-              ? 'border-blue-500 text-blue-400 bg-blue-600/10'
-              : 'border-transparent text-slate-400 hover:text-slate-200'
+              ? 'border-blue-600 text-blue-600 bg-blue-50 dark:border-blue-500 dark:text-blue-300 dark:bg-blue-600/15'
+              : 'border-transparent text-slate-600 hover:text-slate-900 hover:bg-slate-100 dark:text-slate-300 dark:hover:text-white dark:hover:bg-slate-800/40'
           }`}
         >
           Widgets
@@ -182,8 +182,8 @@ export default function WidgetLibrary() {
           onClick={() => setActiveTab('layers')}
           className={`flex-1 py-2.5 text-center font-semibold text-xs transition border-b-2 ${
             activeTab === 'layers'
-              ? 'border-blue-500 text-blue-400 bg-blue-600/10'
-              : 'border-transparent text-slate-400 hover:text-slate-200'
+              ? 'border-blue-600 text-blue-600 bg-blue-50 dark:border-blue-500 dark:text-blue-300 dark:bg-blue-600/15'
+              : 'border-transparent text-slate-600 hover:text-slate-900 hover:bg-slate-100 dark:text-slate-300 dark:hover:text-white dark:hover:bg-slate-800/40'
           }`}
         >
           Layers
@@ -193,18 +193,18 @@ export default function WidgetLibrary() {
       {activeTab === 'widgets' ? (
         <>
           {/* Search Box */}
-          <div className="p-3 border-b border-slate-800/60 bg-[#080e1a] shrink-0">
+          <div className="p-3 border-b border-slate-200 bg-white shrink-0 dark:border-slate-800/60 dark:bg-[#080e1a]">
             <div className="relative">
               <Search
-                size={13}
-                className="absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-500 pointer-events-none"
+                size={14}
+                className="absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none"
               />
               <Input
                 type="text"
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
                 placeholder="Search widgets..."
-                className="h-8 pl-7 pr-3 text-xs bg-[#0c1424] border-slate-800 hover:border-slate-700 text-slate-200 placeholder:text-slate-500"
+                className="h-8 pl-7 pr-3 text-xs bg-white border-slate-200 hover:border-slate-300 text-slate-900 placeholder:text-slate-400 dark:bg-[#0c1629] dark:border-slate-700/90 dark:hover:border-slate-600 dark:text-slate-100 dark:placeholder:text-slate-400"
               />
             </div>
           </div>
@@ -220,7 +220,7 @@ export default function WidgetLibrary() {
                   <button
                     type="button"
                     onClick={() => toggleCategory(category.id)}
-                    className="w-full flex items-center justify-between text-slate-400 hover:text-slate-200 font-semibold text-[11px] tracking-wide uppercase transition"
+                    className="w-full flex items-center justify-between text-slate-700 hover:text-slate-900 font-semibold text-xs tracking-wide uppercase transition dark:text-slate-200 dark:hover:text-white"
                   >
                     <span>{category.name}</span>
                     {isCollapsed ? <ChevronRight size={12} /> : <ChevronDown size={12} />}
@@ -237,15 +237,15 @@ export default function WidgetLibrary() {
                             draggable
                             onDragStart={(e) => handleWidgetDragStart(e, widget)}
                             onClick={() => handleWidgetClick(widget)}
-                            className="group flex flex-col items-center justify-center p-2 rounded-lg bg-[#0b1324] border border-slate-800/80 hover:border-blue-500/60 hover:bg-[#112344] cursor-grab active:cursor-grabbing transition-all text-center"
+                            className="group flex flex-col items-center justify-center p-2 rounded-lg bg-slate-50/80 border border-slate-200 hover:border-blue-500 hover:bg-blue-50/50 hover:shadow-sm cursor-grab active:cursor-grabbing transition-all text-center dark:bg-[#0d172a] dark:border-slate-700/80 dark:hover:border-blue-400 dark:hover:bg-[#142342] dark:hover:shadow-md"
                           >
-                            <div className="relative mb-1 text-slate-400 group-hover:text-blue-400 transition-colors">
-                              <Icon size={18} />
+                            <div className="relative mb-1 text-blue-600 group-hover:text-blue-700 transition-colors dark:text-blue-400 dark:group-hover:text-blue-300">
+                              <Icon size={19} />
                               {widget.badge === 'green' && (
-                                <span className="absolute -top-0.5 -right-0.5 w-1.5 h-1.5 rounded-full bg-emerald-400 shadow-[0_0_4px_#34d399]" />
+                                <span className="absolute -top-0.5 -right-0.5 w-1.5 h-1.5 rounded-full bg-emerald-500 shadow-[0_0_4px_#34d399]" />
                               )}
                             </div>
-                            <span className="text-[10px] text-slate-400 group-hover:text-slate-200 truncate w-full">
+                            <span className="text-[11px] font-medium text-slate-800 group-hover:text-slate-900 dark:text-slate-100 dark:group-hover:text-white truncate w-full">
                               {widget.name}
                             </span>
                           </div>
@@ -261,7 +261,7 @@ export default function WidgetLibrary() {
       ) : (
         /* Layers Tab Content */
         <div className="flex-1 overflow-y-auto p-3 space-y-1">
-          <div className="text-[11px] font-semibold text-slate-400 uppercase tracking-wide px-2 py-1">
+          <div className="text-[11px] font-semibold text-slate-500 uppercase tracking-wide px-2 py-1 dark:text-slate-400">
             Screen Layers
           </div>
           {[

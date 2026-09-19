@@ -11,7 +11,6 @@ import {
   Pencil,
   Trash2,
   ExternalLink,
-  Eye,
   X,
   Layers,
   Tag,
@@ -78,6 +77,10 @@ import { toast } from '@/components/ui/sonner'
 type ViewMode = 'table' | 'grid'
 type SortField = 'updatedAt' | 'name' | 'screens' | 'tags'
 type SortOrder = 'asc' | 'desc'
+
+function projectEntryPath(project: Project) {
+  return project.defaultScreenId ? `/designer/${project.defaultScreenId}` : `/projects/${project.id}`
+}
 
 interface FormState {
   name: string
@@ -271,13 +274,19 @@ export default function ProjectsPage() {
     setSaving(true)
     setError('')
 
-    const payload: ProjectPayload = {
-      name: form.name.trim(),
-      code: form.code.trim() || undefined,
-      description: form.description.trim(),
-      status: form.status,
-      thumbnailUrl: form.thumbnailUrl,
-    }
+    const payload: ProjectPayload = editingProject
+      ? {
+          name: form.name.trim(),
+          description: form.description.trim(),
+          thumbnailUrl: form.thumbnailUrl,
+        }
+      : {
+          name: form.name.trim(),
+          code: form.code.trim() || undefined,
+          description: form.description.trim(),
+          status: 'ACTIVE',
+          thumbnailUrl: form.thumbnailUrl,
+        }
 
     try {
       let savedProject: Project
@@ -359,13 +368,7 @@ export default function ProjectsPage() {
   ) : null
 
   return (
-    <DashboardLayout
-      title="Projects"
-      subtitle="Manage your industrial HMI projects. Create, edit and organize all projects in one place."
-      breadcrumb="Overview > Projects"
-      action={newProjectButton}
-      contentClassName="h-full flex flex-col"
-    >
+    <DashboardLayout breadcrumb="Overview > Projects" contentClassName="h-full flex flex-col">
       <div className="flex-1 flex flex-col space-y-5 min-h-0">
         {/* Error notification banner */}
         {error && (
@@ -402,7 +405,7 @@ export default function ProjectsPage() {
                 setPage(1)
               }}
               placeholder="Search projects..."
-              className="pl-10 pr-9 bg-[#0b1324] border-slate-800 hover:border-slate-700 focus-visible:border-blue-500"
+              className="pl-10 pr-9 bg-white border-slate-300 text-slate-900 placeholder:text-slate-400 hover:border-slate-400 focus-visible:border-blue-500 dark:bg-[#0b1324] dark:border-slate-800 dark:text-slate-200 dark:placeholder:text-slate-500"
             />
             {search && (
               <Button
@@ -410,7 +413,7 @@ export default function ProjectsPage() {
                 variant="ghost"
                 size="icon"
                 onClick={() => setSearch('')}
-                className="absolute right-1 top-1/2 -translate-y-1/2 h-7 w-7 text-slate-400 hover:text-slate-200"
+                className="absolute right-1 top-1/2 -translate-y-1/2 h-7 w-7 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200"
               >
                 <X size={14} />
               </Button>
@@ -428,21 +431,31 @@ export default function ProjectsPage() {
                   setPage(1)
                 }}
               >
-                <SelectTrigger>
+                <SelectTrigger className="bg-white text-sm font-medium dark:bg-[#0b1324]">
                   <SelectValue placeholder="All Status" />
                 </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="ALL">All Status</SelectItem>
-                  <SelectItem value="ACTIVE">Active</SelectItem>
-                  <SelectItem value="WARNING">Warning</SelectItem>
-                  <SelectItem value="OFFLINE">Offline</SelectItem>
-                  <SelectItem value="ARCHIVED">Archived</SelectItem>
+                <SelectContent className="text-sm">
+                  <SelectItem value="ALL" className="text-sm">
+                    All Status
+                  </SelectItem>
+                  <SelectItem value="ACTIVE" className="text-sm">
+                    Active
+                  </SelectItem>
+                  <SelectItem value="WARNING" className="text-sm">
+                    Warning
+                  </SelectItem>
+                  <SelectItem value="OFFLINE" className="text-sm">
+                    Offline
+                  </SelectItem>
+                  <SelectItem value="ARCHIVED" className="text-sm">
+                    Archived
+                  </SelectItem>
                 </SelectContent>
               </Select>
             </div>
 
             {/* Sort Select */}
-            <div className="w-[190px]">
+            <div className="w-[150px]">
               <Select
                 value={`${sortField}-${sortOrder}`}
                 onValueChange={(val) => {
@@ -451,22 +464,28 @@ export default function ProjectsPage() {
                   setSortOrder(order)
                 }}
               >
-                <SelectTrigger>
-                  <SelectValue placeholder="Sort by" />
+                <SelectTrigger className="bg-white text-left text-sm font-medium dark:bg-[#0b1324] [&>span]:text-left">
+                  <SelectValue placeholder="Sắp xếp" />
                 </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="updatedAt-desc">Sort by: Last updated</SelectItem>
-                  <SelectItem value="updatedAt-asc">Sort by: Oldest updated</SelectItem>
-                  <SelectItem value="name-asc">Sort by: Name (A-Z)</SelectItem>
-                  <SelectItem value="name-desc">Sort by: Name (Z-A)</SelectItem>
-                  <SelectItem value="screens-desc">Sort by: Screens (High-Low)</SelectItem>
-                  <SelectItem value="tags-desc">Sort by: Tags (High-Low)</SelectItem>
+                <SelectContent className="text-sm">
+                  <SelectItem value="updatedAt-desc" className="text-sm">
+                    Mới cập nhật
+                  </SelectItem>
+                  <SelectItem value="updatedAt-asc" className="text-sm">
+                    Cũ nhất (Oldest)
+                  </SelectItem>
+                  <SelectItem value="tags-desc" className="text-sm">
+                    Tags (Nhiều nhất)
+                  </SelectItem>
+                  <SelectItem value="screens-desc" className="text-sm">
+                    Screens (Nhiều nhất)
+                  </SelectItem>
                 </SelectContent>
               </Select>
             </div>
 
             {/* View Mode Toggle: Table or Grid */}
-            <div className="flex items-center bg-[#0b1324] border border-slate-800 rounded-xl p-1">
+            <div className="flex items-center bg-slate-100 border border-slate-200 dark:bg-[#0b1324] dark:border-slate-800 rounded-xl p-1">
               <Button
                 type="button"
                 variant={viewMode === 'table' ? 'default' : 'ghost'}
@@ -474,7 +493,11 @@ export default function ProjectsPage() {
                 onClick={() => setViewMode('table')}
                 aria-label="Table View"
                 title="Table View"
-                className="h-7 w-7"
+                className={`h-7 w-7 ${
+                  viewMode === 'table'
+                    ? 'bg-primary text-white shadow-xs'
+                    : 'text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-200'
+                }`}
               >
                 <List size={16} />
               </Button>
@@ -485,53 +508,59 @@ export default function ProjectsPage() {
                 onClick={() => setViewMode('grid')}
                 aria-label="Grid View"
                 title="Grid View"
-                className="h-7 w-7"
+                className={`h-7 w-7 ${
+                  viewMode === 'grid'
+                    ? 'bg-primary text-white shadow-xs'
+                    : 'text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-200'
+                }`}
               >
                 <LayoutGrid size={16} />
               </Button>
             </div>
+
+            {newProjectButton}
           </div>
         </div>
 
         {/* 3. CONTENT AREA: TABLE VIEW (FULL SCREEN) OR GRID VIEW */}
         {loading ? (
-          <div className="flex-1 min-h-[300px] rounded-2xl border border-slate-800/80 bg-[#0b1324] p-16 flex flex-col items-center justify-center text-slate-400">
+          <div className="flex-1 min-h-[300px] rounded-2xl border border-slate-200 bg-white dark:border-slate-800/80 dark:bg-[#0b1324] p-16 flex flex-col items-center justify-center text-slate-500 dark:text-slate-400">
             <div className="inline-block animate-spin rounded-full h-8 w-8 border-b-2 border-blue-500 mb-3" />
             <p className="text-sm font-medium">Đang tải danh sách dự án...</p>
           </div>
         ) : filteredProjects.length === 0 ? (
-          <div className="flex-1 min-h-[300px] rounded-2xl border border-dashed border-slate-800 bg-[#0b1324]/50 p-16 flex flex-col items-center justify-center text-center text-slate-400">
-            <Folder size={40} className="mx-auto mb-3.5 text-slate-600" />
-            <h3 className="text-base font-semibold text-slate-300">Không tìm thấy dự án phù hợp</h3>
-            <p className="mt-1 text-xs text-slate-400 max-w-sm mx-auto">
+          <div className="flex-1 min-h-[300px] rounded-2xl border border-dashed border-slate-300 bg-slate-50/60 dark:border-slate-800 dark:bg-[#0b1324]/50 p-16 flex flex-col items-center justify-center text-center text-slate-500 dark:text-slate-400">
+            <Folder size={40} className="mx-auto mb-3.5 text-slate-400 dark:text-slate-600" />
+            <h3 className="text-base font-semibold text-slate-800 dark:text-slate-300">Không tìm thấy dự án phù hợp</h3>
+            <p className="mt-1 text-xs text-slate-500 dark:text-slate-400 max-w-sm mx-auto">
               Thử thay đổi từ khóa tìm kiếm hoặc bỏ chọn các bộ lọc trạng thái để xem dự án.
             </p>
             {canCreate && (
-              <Button type="button" onClick={openCreateModal} className="mt-4 gap-1.5" size="sm">
+              <Button type="button" onClick={openCreateModal} className="mt-4 gap-1.5 text-white" size="sm">
                 <Plus size={15} /> Tạo dự án mới
               </Button>
             )}
           </div>
         ) : viewMode === 'table' ? (
           /* TABLE VIEW - FULL MÀN HÌNH (STRETCHES FULL AVAILABLE HEIGHT & WIDTH) */
-          <div className="flex-1 min-h-0 flex flex-col rounded-2xl border border-slate-800/80 bg-[#0b1324] overflow-hidden shadow-sm">
+          <div className="flex-1 min-h-0 flex flex-col rounded-2xl border border-slate-200 bg-white dark:border-slate-800/80 dark:bg-[#0b1324] overflow-hidden shadow-sm">
             <Table wrapperClassName="flex-1 overflow-auto min-h-[350px]" className="w-full min-w-[1050px] text-left">
-              <TableHeader className="sticky top-0 z-10 bg-[#09101d] backdrop-blur shadow-sm">
-                <TableRow className="border-b border-slate-800/90 hover:bg-transparent">
-                  <TableHead className="py-3.5 px-4 font-semibold text-slate-400 min-w-[240px] whitespace-nowrap">
+              <TableHeader className="sticky top-0 z-10 bg-slate-50 border-b border-slate-200 dark:bg-[#09101d] dark:border-slate-800/90 backdrop-blur shadow-xs">
+                <TableRow className="border-b border-slate-200 dark:border-slate-800/90 hover:bg-transparent">
+                  <TableHead className="py-3.5 px-4 font-semibold text-slate-600 dark:text-slate-400 min-w-[240px] whitespace-nowrap">
                     <button
                       type="button"
                       onClick={() => handleSort('name')}
-                      className="inline-flex items-center gap-1.5 hover:text-slate-200 transition cursor-pointer"
+                      className="inline-flex items-center gap-1.5 hover:text-slate-900 dark:hover:text-slate-200 transition cursor-pointer"
                     >
                       <span>Name</span>
                       <ArrowUpDown size={12} />
                     </button>
                   </TableHead>
-                  <TableHead className="py-3.5 px-4 font-semibold text-slate-400 min-w-[200px] whitespace-nowrap">
+                  <TableHead className="py-3.5 px-4 font-semibold text-slate-600 dark:text-slate-400 min-w-[200px] whitespace-nowrap">
                     Description
                   </TableHead>
-                  <TableHead className="py-3.5 px-4 font-semibold text-slate-400 min-w-[120px] whitespace-nowrap">
+                  <TableHead className="py-3.5 px-4 font-semibold text-slate-600 dark:text-slate-400 min-w-[120px] whitespace-nowrap">
                     Status
                   </TableHead>
                   <TableHead className="py-3.5 px-4 font-semibold text-slate-400 min-w-[90px] whitespace-nowrap">
@@ -580,7 +609,7 @@ export default function ProjectsPage() {
                     user?.role === 'ADMIN' || project.ownerId === user?.id || project.accessPermission === 'ADMIN'
 
                   return (
-                    <TableRow key={project.id}>
+                    <TableRow key={project.id} className="hover:bg-slate-50/80 dark:hover:bg-slate-800/30">
                       {/* Name & Thumbnail */}
                       <TableCell className="py-3 px-4">
                         <div className="flex items-center gap-3.5 min-w-[200px]">
@@ -592,12 +621,12 @@ export default function ProjectsPage() {
                           />
                           <div className="min-w-0">
                             <Link
-                              to={`/projects/${project.id}`}
-                              className="text-sm font-semibold text-white hover:text-blue-400 transition-colors block truncate max-w-[160px]"
+                              to={projectEntryPath(project)}
+                              className="text-sm font-semibold text-slate-900 hover:text-blue-600 dark:text-white dark:hover:text-blue-400 transition-colors block truncate max-w-[160px]"
                             >
                               {project.name}
                             </Link>
-                            <span className="text-[11px] text-slate-400 font-mono block mt-0.5 tracking-wide">
+                            <span className="text-[11px] text-slate-500 dark:text-slate-400 font-mono block mt-0.5 tracking-wide">
                               {project.code}
                             </span>
                           </div>
@@ -607,7 +636,7 @@ export default function ProjectsPage() {
                       {/* Description */}
                       <TableCell className="py-3 px-4">
                         <div
-                          className="text-xs text-slate-400 max-w-[220px] line-clamp-2 leading-relaxed"
+                          className="text-xs text-slate-600 dark:text-slate-400 max-w-[220px] line-clamp-2 leading-relaxed"
                           title={project.description || ''}
                         >
                           {project.description || 'Không có mô tả.'}
@@ -622,8 +651,8 @@ export default function ProjectsPage() {
                       {/* Screens */}
                       <TableCell className="py-3 px-4 whitespace-nowrap">
                         <Link
-                          to={`/projects/${project.id}`}
-                          className="text-xs font-semibold text-slate-300 hover:text-blue-400 transition-colors inline-flex items-center gap-1"
+                          to={projectEntryPath(project)}
+                          className="text-xs font-semibold text-slate-700 hover:text-blue-600 dark:text-slate-300 dark:hover:text-blue-400 transition-colors inline-flex items-center gap-1"
                           title="Xem chi tiết màn hình"
                         >
                           <span>{project._count?.screens ?? 0}</span>
@@ -632,14 +661,16 @@ export default function ProjectsPage() {
 
                       {/* Tags */}
                       <TableCell className="py-3 px-4 whitespace-nowrap">
-                        <span className="text-xs font-semibold text-slate-300">{project.tagsCount}</span>
+                        <span className="text-xs font-semibold text-slate-700 dark:text-slate-300">
+                          {project.tagsCount}
+                        </span>
                       </TableCell>
 
                       {/* Last Updated */}
                       <TableCell className="py-3 px-4 whitespace-nowrap">
                         <div>
-                          <div className="text-xs text-slate-300 font-medium">{dateInfo.date}</div>
-                          <div className="text-[11px] text-slate-400 mt-0.5">{dateInfo.time}</div>
+                          <div className="text-xs text-slate-700 dark:text-slate-300 font-medium">{dateInfo.date}</div>
+                          <div className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">{dateInfo.time}</div>
                         </div>
                       </TableCell>
 
@@ -651,7 +682,9 @@ export default function ProjectsPage() {
                           >
                             {initials}
                           </div>
-                          <span className="text-xs font-medium text-slate-300 truncate max-w-[120px]">{ownerName}</span>
+                          <span className="text-xs font-medium text-slate-700 dark:text-slate-300 truncate max-w-[120px]">
+                            {ownerName}
+                          </span>
                         </div>
                       </TableCell>
 
@@ -662,37 +695,17 @@ export default function ProjectsPage() {
                             <Button
                               variant="ghost"
                               size="icon"
-                              className="h-8 w-8 text-slate-400 hover:text-white"
+                              className="h-8 w-8 text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white"
                               aria-label="Actions"
                             >
                               <MoreHorizontal size={17} />
                             </Button>
                           </DropdownMenuTrigger>
                           <DropdownMenuContent align="end" className="w-44">
-                            <DropdownMenuItem asChild>
-                              <Link
-                                to={`/projects/${project.id}`}
-                                className="flex items-center gap-2.5 w-full cursor-pointer"
-                              >
-                                <Eye size={14} />
-                                <span>Xem chi tiết</span>
-                              </Link>
-                            </DropdownMenuItem>
-
-                            <DropdownMenuItem asChild>
-                              <Link
-                                to={`/projects/${project.id}`}
-                                className="flex items-center gap-2.5 w-full cursor-pointer"
-                              >
-                                <Layers size={14} />
-                                <span>Quản lý màn hình</span>
-                              </Link>
-                            </DropdownMenuItem>
-
                             {project._count?.screens && project._count.screens > 0 ? (
                               <DropdownMenuItem asChild>
                                 <Link
-                                  to={`/designer/${project.id}-screen-1`}
+                                  to={projectEntryPath(project)}
                                   className="flex items-center gap-2.5 w-full cursor-pointer"
                                 >
                                   <ExternalLink size={14} />
@@ -720,7 +733,7 @@ export default function ProjectsPage() {
                                 <DropdownMenuSeparator />
                                 <DropdownMenuItem
                                   onClick={() => setDeletingProject(project)}
-                                  className="flex items-center gap-2.5 text-rose-400 focus:text-rose-300 focus:bg-rose-950/40 cursor-pointer"
+                                  className="flex items-center gap-2.5 text-rose-600 focus:text-rose-700 focus:bg-rose-50 dark:text-rose-400 dark:focus:text-rose-300 dark:focus:bg-rose-950/40 cursor-pointer"
                                 >
                                   <Trash2 size={14} />
                                   <span>Xóa dự án</span>
@@ -738,14 +751,15 @@ export default function ProjectsPage() {
 
             {/* 4. PINNED PAGINATION FOOTER */}
             {filteredProjects.length > 0 && (
-              <div className="shrink-0 border-t border-slate-800/80 bg-[#09101d]/80 backdrop-blur px-4 py-3 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-slate-400">
+              <div className="shrink-0 border-t border-slate-200 bg-slate-50/90 dark:border-slate-800/80 dark:bg-[#09101d]/80 backdrop-blur px-4 py-3 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-slate-500 dark:text-slate-400">
                 {/* Showing Range */}
                 <div>
                   Showing{' '}
-                  <span className="text-slate-200 font-semibold">
+                  <span className="text-slate-800 dark:text-slate-200 font-semibold">
                     {(safePage - 1) * pageSize + 1} - {Math.min(safePage * pageSize, filteredProjects.length)}
                   </span>{' '}
-                  of <span className="text-slate-200 font-semibold">{filteredProjects.length}</span> projects
+                  of <span className="text-slate-800 dark:text-slate-200 font-semibold">{filteredProjects.length}</span>{' '}
+                  projects
                 </div>
 
                 {/* Controls */}
@@ -810,17 +824,17 @@ export default function ProjectsPage() {
                 return (
                   <Card
                     key={project.id}
-                    className="overflow-hidden hover:border-slate-700 transition-all flex flex-col group shadow-sm bg-[#0b1324] border-slate-800/80"
+                    className="overflow-hidden hover:border-blue-400 dark:hover:border-slate-700 transition-all flex flex-col group shadow-sm bg-white dark:bg-[#0b1324] border border-slate-200 dark:border-slate-800/80"
                   >
                     {/* Banner Image */}
-                    <div className="relative h-32 w-full overflow-hidden bg-slate-900">
+                    <div className="relative h-32 w-full overflow-hidden bg-slate-100 dark:bg-slate-900">
                       <ProjectThumbnail
                         src={project.thumbnailUrl}
                         alt={project.name}
                         presetName={project.name}
                         className="w-full h-full rounded-none"
                       />
-                      <div className="absolute inset-0 bg-gradient-to-t from-[#0b1324] via-transparent to-black/40" />
+                      <div className="absolute inset-0 bg-gradient-to-t from-black/40 via-transparent to-black/20 dark:from-[#0b1324] dark:via-transparent dark:to-black/40" />
 
                       {/* Status badge in top right */}
                       <div className="absolute top-3 right-3">
@@ -828,7 +842,7 @@ export default function ProjectsPage() {
                       </div>
 
                       {/* Code badge in top left */}
-                      <div className="absolute top-3 left-3 bg-black/60 backdrop-blur-md px-2 py-0.5 rounded text-[10px] font-mono text-slate-300 border border-white/10">
+                      <div className="absolute top-3 left-3 bg-black/60 backdrop-blur-md px-2 py-0.5 rounded text-[10px] font-mono text-white border border-white/10">
                         {project.code}
                       </div>
                     </div>
@@ -837,56 +851,58 @@ export default function ProjectsPage() {
                     <CardContent className="p-4 flex-1 flex flex-col justify-between">
                       <div>
                         <Link
-                          to={`/projects/${project.id}`}
-                          className="text-base font-bold text-white hover:text-blue-400 transition-colors truncate block"
+                          to={projectEntryPath(project)}
+                          className="text-base font-bold text-slate-900 hover:text-blue-600 dark:text-white dark:hover:text-blue-400 transition-colors truncate block"
                         >
                           {project.name}
                         </Link>
-                        <p className="mt-1 text-xs text-slate-400 line-clamp-2 min-h-8">
+                        <p className="mt-1 text-xs text-slate-600 dark:text-slate-400 line-clamp-2 min-h-8">
                           {project.description || 'Không có mô tả.'}
                         </p>
                       </div>
 
                       {/* Metrics Row */}
-                      <div className="mt-4 pt-3 border-t border-slate-800/80 grid grid-cols-2 gap-2 text-center text-xs">
-                        <div className="bg-[#070d18] rounded-xl p-2">
-                          <div className="flex items-center justify-center gap-1.5 text-slate-400 text-[11px] mb-0.5">
+                      <div className="mt-4 pt-3 border-t border-slate-200 dark:border-slate-800/80 grid grid-cols-2 gap-2 text-center text-xs">
+                        <div className="bg-slate-50 border border-slate-200/80 dark:border-transparent dark:bg-[#070d18] rounded-xl p-2">
+                          <div className="flex items-center justify-center gap-1.5 text-slate-500 dark:text-slate-400 text-[11px] mb-0.5">
                             <Layers size={13} />
                             <span>Screens</span>
                           </div>
-                          <strong className="text-sm text-slate-200">{project._count?.screens ?? 0}</strong>
+                          <strong className="text-sm text-slate-800 dark:text-slate-200">
+                            {project._count?.screens ?? 0}
+                          </strong>
                         </div>
-                        <div className="bg-[#070d18] rounded-xl p-2">
-                          <div className="flex items-center justify-center gap-1.5 text-slate-400 text-[11px] mb-0.5">
+                        <div className="bg-slate-50 border border-slate-200/80 dark:border-transparent dark:bg-[#070d18] rounded-xl p-2">
+                          <div className="flex items-center justify-center gap-1.5 text-slate-500 dark:text-slate-400 text-[11px] mb-0.5">
                             <Tag size={13} />
                             <span>Tags</span>
                           </div>
-                          <strong className="text-sm text-slate-200">{project.tagsCount}</strong>
+                          <strong className="text-sm text-slate-800 dark:text-slate-200">{project.tagsCount}</strong>
                         </div>
                       </div>
 
                       {/* Owner & Last update footer */}
-                      <div className="mt-4 pt-3 border-t border-slate-800/80 flex items-center justify-between text-xs text-slate-400">
+                      <div className="mt-4 pt-3 border-t border-slate-200 dark:border-slate-800/80 flex items-center justify-between text-xs text-slate-500 dark:text-slate-400">
                         <div className="flex items-center gap-2 truncate">
                           <div
                             className={`w-6 h-6 rounded-full flex items-center justify-center text-[10px] font-semibold border ${avatarStyle.bg} ${avatarStyle.text} ${avatarStyle.border}`}
                           >
                             {initials}
                           </div>
-                          <span className="truncate text-slate-300 max-w-[100px]">{ownerName}</span>
+                          <span className="truncate text-slate-700 dark:text-slate-300 max-w-[100px]">{ownerName}</span>
                         </div>
-                        <span className="text-[11px] text-slate-400 shrink-0">{dateInfo.date}</span>
+                        <span className="text-[11px] text-slate-500 dark:text-slate-400 shrink-0">{dateInfo.date}</span>
                       </div>
 
                       {/* Action buttons */}
                       {canManage && (
-                        <div className="mt-3 pt-3 border-t border-slate-800/60 flex items-center justify-end gap-1.5">
+                        <div className="mt-3 pt-3 border-t border-slate-200 dark:border-slate-800/60 flex items-center justify-end gap-1.5">
                           <Button
                             type="button"
                             variant="ghost"
                             size="icon"
                             onClick={() => setMembersProject(project)}
-                            className="h-8 w-8 text-slate-400 hover:text-white"
+                            className="h-8 w-8 text-slate-500 hover:text-slate-900 hover:bg-slate-100 dark:text-slate-400 dark:hover:text-white dark:hover:bg-slate-800"
                             title="Quản lý thành viên"
                             aria-label={`Quản lý thành viên ${project.name}`}
                           >
@@ -897,7 +913,7 @@ export default function ProjectsPage() {
                             variant="ghost"
                             size="icon"
                             onClick={() => openEditModal(project)}
-                            className="h-8 w-8 text-slate-400 hover:text-white"
+                            className="h-8 w-8 text-slate-500 hover:text-slate-900 hover:bg-slate-100 dark:text-slate-400 dark:hover:text-white dark:hover:bg-slate-800"
                             title="Sửa dự án"
                           >
                             <Pencil size={14} />
@@ -907,7 +923,7 @@ export default function ProjectsPage() {
                             variant="ghost"
                             size="icon"
                             onClick={() => setDeletingProject(project)}
-                            className="h-8 w-8 text-rose-400 hover:text-rose-300 hover:bg-rose-950/40"
+                            className="h-8 w-8 text-rose-600 hover:text-rose-700 hover:bg-rose-50 dark:text-rose-400 dark:hover:text-rose-300 dark:hover:bg-rose-950/40"
                             title="Xóa dự án"
                           >
                             <Trash2 size={14} />
@@ -922,13 +938,14 @@ export default function ProjectsPage() {
 
             {/* Pagination for Grid View */}
             {filteredProjects.length > 0 && (
-              <div className="rounded-2xl border border-slate-800/80 bg-[#0b1324] px-4 py-3 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-slate-400">
+              <div className="rounded-2xl border border-slate-200 bg-white dark:border-slate-800/80 dark:bg-[#0b1324] px-4 py-3 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-slate-500 dark:text-slate-400 shadow-xs">
                 <div>
                   Showing{' '}
-                  <span className="text-slate-200 font-semibold">
+                  <span className="text-slate-800 dark:text-slate-200 font-semibold">
                     {(safePage - 1) * pageSize + 1} - {Math.min(safePage * pageSize, filteredProjects.length)}
                   </span>{' '}
-                  of <span className="text-slate-200 font-semibold">{filteredProjects.length}</span> projects
+                  of <span className="text-slate-800 dark:text-slate-200 font-semibold">{filteredProjects.length}</span>{' '}
+                  projects
                 </div>
 
                 <div className="flex items-center gap-4">
@@ -990,57 +1007,56 @@ export default function ProjectsPage() {
           </DialogHeader>
 
           <form onSubmit={handleSave} className="space-y-4">
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              {/* Name */}
+            {editingProject ? (
+              /* Name (Full Width when editing) */
               <div className="space-y-1.5">
-                <label className="text-xs font-semibold text-slate-300">Tên dự án *</label>
+                <label className="text-xs font-semibold text-slate-700 dark:text-slate-300">Tên dự án *</label>
                 <Input
                   required
                   minLength={1}
                   maxLength={150}
                   value={form.name}
                   onChange={(e) => setForm({ ...form, name: e.target.value })}
-                  placeholder="VD: Furnace W1, Boiler System..."
-                  className="bg-[#070d18] border-slate-700"
+                  placeholder="VD: Furnace W1, Power Station..."
+                  className="bg-white border-slate-300 dark:bg-[#070d18] dark:border-slate-700 text-slate-900 dark:text-slate-100"
                 />
               </div>
+            ) : (
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                {/* Name */}
+                <div className="space-y-1.5">
+                  <label className="text-xs font-semibold text-slate-700 dark:text-slate-300">Tên dự án *</label>
+                  <Input
+                    required
+                    minLength={1}
+                    maxLength={150}
+                    value={form.name}
+                    onChange={(e) => setForm({ ...form, name: e.target.value })}
+                    placeholder="VD: Furnace W1, Power Station..."
+                    className="bg-white border-slate-300 dark:bg-[#070d18] dark:border-slate-700 text-slate-900 dark:text-slate-100"
+                  />
+                </div>
 
-              {/* Code */}
-              <div className="space-y-1.5">
-                <label className="text-xs font-semibold text-slate-300">Mã dự án (Code)</label>
-                <Input
-                  maxLength={50}
-                  value={form.code}
-                  onChange={(e) => setForm({ ...form, code: e.target.value })}
-                  placeholder="VD: PRJ-001"
-                  className="bg-[#070d18] border-slate-700 font-mono"
-                />
+                {/* Code */}
+                <div className="space-y-1.5">
+                  <label className="text-xs font-semibold text-slate-700 dark:text-slate-300">Mã dự án (Code)</label>
+                  <Input
+                    maxLength={50}
+                    value={form.code}
+                    onChange={(e) => setForm({ ...form, code: e.target.value })}
+                    placeholder="VD: PRJ-001"
+                    className="bg-white border-slate-300 dark:bg-[#070d18] dark:border-slate-700 text-slate-900 dark:text-slate-100 font-mono"
+                  />
+                </div>
               </div>
-            </div>
-
-            {/* Status */}
-            <div className="space-y-1.5">
-              <label className="text-xs font-semibold text-slate-300">Trạng thái hoạt động</label>
-              <Select
-                value={form.status}
-                onValueChange={(val) => setForm({ ...form, status: val as ProjectStatusType })}
-              >
-                <SelectTrigger className="bg-[#070d18] border-slate-700">
-                  <SelectValue placeholder="Chọn trạng thái" />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="ACTIVE">Active (Đang hoạt động bình thường)</SelectItem>
-                  <SelectItem value="WARNING">Warning (Cảnh báo thông số)</SelectItem>
-                  <SelectItem value="OFFLINE">Offline (Mất kết nối gateway/thiết bị)</SelectItem>
-                  <SelectItem value="ARCHIVED">Archived (Đã lưu trữ)</SelectItem>
-                </SelectContent>
-              </Select>
-            </div>
+            )}
 
             {/* Thumbnail Selector */}
             <div className="space-y-1.5">
-              <label className="block text-xs font-semibold text-slate-300">Hình ảnh thiết bị công nghiệp</label>
-              <div className="grid grid-cols-4 sm:grid-cols-7 gap-2">
+              <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300">
+                Hình ảnh thiết bị công nghiệp
+              </label>
+              <div className="grid grid-cols-3 sm:grid-cols-6 gap-2">
                 <button
                   type="button"
                   onClick={() => imageInputRef.current?.click()}
@@ -1056,10 +1072,10 @@ export default function ProjectsPage() {
                   }}
                   className={`relative flex aspect-square cursor-pointer items-center justify-center overflow-hidden rounded-xl border-2 border-dashed transition-all ${
                     isDraggingImage
-                      ? 'border-blue-400 bg-blue-500/15'
+                      ? 'border-blue-500 bg-blue-50 dark:bg-blue-500/15'
                       : pendingImage
                         ? 'border-blue-500 ring-2 ring-blue-500/30'
-                        : 'border-slate-600 bg-slate-900/60 hover:border-blue-500 hover:bg-blue-500/10'
+                        : 'border-slate-300 bg-slate-50 hover:border-blue-500 hover:bg-blue-50/50 dark:border-slate-600 dark:bg-slate-900/60 dark:hover:bg-blue-500/10'
                   }`}
                   title="Bấm hoặc kéo ảnh vào để tải lên"
                   aria-label="Bấm hoặc kéo ảnh vào để tải lên"
@@ -1097,7 +1113,7 @@ export default function ProjectsPage() {
                     className={`relative rounded-xl overflow-hidden aspect-square border-2 transition-all group cursor-pointer ${
                       form.thumbnailUrl === preset.thumb
                         ? 'border-blue-500 ring-2 ring-blue-500/30 scale-105'
-                        : 'border-slate-800 hover:border-slate-600 opacity-70 hover:opacity-100'
+                        : 'border-slate-200 hover:border-slate-400 dark:border-slate-800 dark:hover:border-slate-600 opacity-80 hover:opacity-100'
                     }`}
                     title={preset.name}
                   >
@@ -1112,7 +1128,7 @@ export default function ProjectsPage() {
 
             {/* Description */}
             <div className="space-y-1.5">
-              <label className="text-xs font-semibold text-slate-300">Mô tả hệ thống</label>
+              <label className="text-xs font-semibold text-slate-700 dark:text-slate-300">Mô tả hệ thống</label>
               <Textarea
                 maxLength={1000}
                 rows={3}

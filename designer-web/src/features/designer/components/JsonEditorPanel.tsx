@@ -166,19 +166,27 @@ export default function JsonEditorPanel({
   const lineCount = Math.max(1, draft.split('\n').length)
 
   return (
-    <section className={cn('flex min-h-0 flex-1 flex-col bg-[#080e1a]', className)} aria-label="JSON editor">
-      <div className="flex items-center justify-between border-b border-slate-800/80 px-3 py-2.5">
+    <section
+      className={cn(
+        'flex min-h-0 flex-1 flex-col bg-white text-slate-800 dark:bg-[#080e1a] dark:text-slate-200',
+        className,
+      )}
+      aria-label="JSON editor"
+    >
+      <div className="flex items-center justify-between border-b border-slate-200 bg-slate-50 px-3 py-2.5 dark:border-slate-800/80 dark:bg-[#09101d]">
         <div className="flex min-w-0 items-center gap-2">
-          <FileJson size={15} className="shrink-0 text-blue-400" aria-hidden="true" />
+          <FileJson size={15} className="shrink-0 text-blue-600 dark:text-blue-400" aria-hidden="true" />
           <div className="min-w-0">
-            <p className="truncate text-xs font-semibold text-slate-200">Screen JSON</p>
-            <p className="truncate text-[10px] text-slate-500">Chỉ áp dụng sau khi lưu</p>
+            <p className="truncate text-xs font-semibold text-slate-900 dark:text-white">Screen JSON</p>
+            <p className="truncate text-[10px] text-slate-500 dark:text-slate-400">Chỉ áp dụng sau khi lưu</p>
           </div>
         </div>
         <span
           className={cn(
             'rounded-full px-2 py-0.5 text-[10px] font-medium',
-            isDirty ? 'bg-amber-500/15 text-amber-300' : 'bg-emerald-500/15 text-emerald-300',
+            isDirty
+              ? 'bg-amber-100 text-amber-800 dark:bg-amber-500/15 dark:text-amber-300'
+              : 'bg-emerald-100 text-emerald-800 dark:bg-emerald-500/15 dark:text-emerald-300',
           )}
         >
           {isDirty ? 'Chưa lưu' : 'Đã lưu'}
@@ -191,8 +199,8 @@ export default function JsonEditorPanel({
           <span>JSON object / widget list</span>
         </div>
 
-        <div className="relative flex min-h-0 flex-1 overflow-hidden rounded-lg border border-slate-800 bg-[#050912] focus-within:border-blue-500/70">
-          <div className="select-none border-r border-slate-800/80 bg-[#080e1a] px-2 py-2 text-right font-mono text-[11px] leading-5 text-slate-600">
+        <div className="relative flex min-h-0 flex-1 overflow-hidden rounded-lg border border-slate-200 bg-slate-50 focus-within:border-blue-500/70 dark:border-slate-800 dark:bg-[#050912]">
+          <div className="select-none border-r border-slate-200 bg-slate-100 px-2 py-2 text-right font-mono text-[11px] leading-5 text-slate-500 dark:border-slate-800/80 dark:bg-[#080e1a] dark:text-slate-600">
             {Array.from({ length: lineCount }, (_, index) => (
               <div key={index}>{index + 1}</div>
             ))}
@@ -209,7 +217,7 @@ export default function JsonEditorPanel({
             spellCheck={false}
             aria-label="Screen JSON source"
             aria-describedby={error ? 'screen-json-error' : undefined}
-            className="min-h-[240px] flex-1 resize-none rounded-none border-0 bg-transparent p-2 font-mono text-[11px] leading-5 text-slate-200 shadow-none focus-visible:border-0 focus-visible:ring-0"
+            className="min-h-[240px] flex-1 resize-none rounded-none border-0 bg-transparent p-2 font-mono text-[11px] leading-5 text-slate-900 shadow-none focus-visible:border-0 focus-visible:ring-0 dark:text-slate-200"
           />
         </div>
 
@@ -245,14 +253,14 @@ export default function JsonEditorPanel({
           </p>
         )}
 
-        <div className="flex items-center justify-between gap-2 border-t border-slate-800/80 pt-2">
+        <div className="flex items-center justify-between gap-2 border-t border-slate-200 pt-2 dark:border-slate-800/80">
           <Button
             type="button"
             variant="ghost"
             size="sm"
             onClick={handleReset}
             disabled={isBusy || !hasEditorChanges}
-            className="h-8 px-2 text-[11px] text-slate-400 hover:text-slate-100"
+            className="h-8 px-2 text-[11px] text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-100"
           >
             <RotateCcw size={13} aria-hidden="true" />
             Hoàn tác

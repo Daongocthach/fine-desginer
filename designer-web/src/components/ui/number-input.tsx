@@ -140,7 +140,7 @@ const NumberInput = React.forwardRef<HTMLInputElement, NumberInputProps>(
     return (
       <div
         className={cn(
-          'group relative flex h-8 w-full items-center rounded-lg border border-slate-700/80 bg-[#0b1424] text-xs transition-colors focus-within:border-blue-500 focus-within:ring-1 focus-within:ring-blue-500',
+          'group relative flex h-8 w-full items-center rounded-lg border border-slate-200 bg-white text-slate-900 text-xs transition-colors focus-within:border-blue-500 focus-within:ring-1 focus-within:ring-blue-500 dark:border-slate-700/80 dark:bg-[#0b1424] dark:text-white',
           disabled && 'opacity-50 cursor-not-allowed',
           className,
         )}
@@ -155,13 +155,13 @@ const NumberInput = React.forwardRef<HTMLInputElement, NumberInputProps>(
           min={min}
           max={max}
           step={step}
-          className="h-full w-full min-w-0 bg-transparent px-2.5 py-1 font-mono text-xs text-white placeholder:text-slate-500 focus:outline-none [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
+          className="h-full w-full min-w-0 bg-transparent px-2.5 py-1 font-mono text-xs text-slate-900 placeholder:text-slate-400 focus:outline-none dark:text-white dark:placeholder:text-slate-500 [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
           {...props}
         />
 
-        {unit && <span className="mr-1 shrink-0 select-none text-[10px] text-slate-400 font-mono">{unit}</span>}
+        {unit && <span className="mr-1 shrink-0 select-none text-[10px] text-slate-500 dark:text-slate-400 font-mono">{unit}</span>}
 
-        <div className="flex h-full w-5 shrink-0 flex-col border-l border-slate-700/70 overflow-hidden rounded-r-lg">
+        <div className="flex h-full w-5 shrink-0 flex-col border-l border-slate-200 dark:border-slate-700/70 overflow-hidden rounded-r-lg">
           <button
             type="button"
             tabIndex={-1}
@@ -173,7 +173,7 @@ const NumberInput = React.forwardRef<HTMLInputElement, NumberInputProps>(
             }}
             onMouseUp={stopTimer}
             onMouseLeave={stopTimer}
-            className="flex flex-1 items-center justify-center text-slate-400 hover:bg-slate-700/50 hover:text-white active:bg-slate-700 transition disabled:opacity-25 disabled:hover:bg-transparent disabled:hover:text-slate-400"
+            className="flex flex-1 items-center justify-center text-slate-400 hover:bg-slate-100 hover:text-slate-900 active:bg-slate-200 dark:hover:bg-slate-700/50 dark:hover:text-white dark:active:bg-slate-700 transition disabled:opacity-25 disabled:hover:bg-transparent disabled:hover:text-slate-400"
             aria-label="Tăng giá trị"
           >
             <ChevronUp size={11} strokeWidth={2.5} />
@@ -189,7 +189,7 @@ const NumberInput = React.forwardRef<HTMLInputElement, NumberInputProps>(
             }}
             onMouseUp={stopTimer}
             onMouseLeave={stopTimer}
-            className="flex flex-1 items-center justify-center border-t border-slate-700/70 text-slate-400 hover:bg-slate-700/50 hover:text-white active:bg-slate-700 transition disabled:opacity-25 disabled:hover:bg-transparent disabled:hover:text-slate-400"
+            className="flex flex-1 items-center justify-center border-t border-slate-200 dark:border-slate-700/70 text-slate-400 hover:bg-slate-100 hover:text-slate-900 active:bg-slate-200 dark:hover:bg-slate-700/50 dark:hover:text-white dark:active:bg-slate-700 transition disabled:opacity-25 disabled:hover:bg-transparent disabled:hover:text-slate-400"
             aria-label="Giảm giá trị"
           >
             <ChevronDown size={11} strokeWidth={2.5} />

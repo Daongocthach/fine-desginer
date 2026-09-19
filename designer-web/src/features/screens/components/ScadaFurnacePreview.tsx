@@ -41,18 +41,20 @@ export default function ScadaFurnacePreview({
   }
 
   return (
-    <div className={`flex flex-col rounded-xl overflow-hidden border border-slate-800/90 bg-[#080f1a] ${className}`}>
+    <div
+      className={`flex flex-col rounded-xl overflow-hidden border border-slate-200 bg-slate-50 dark:border-slate-800/90 dark:bg-[#080f1a] ${className}`}
+    >
       {/* Top control bar inside Preview */}
       {showControls && (
-        <div className="flex items-center justify-between px-3.5 py-2 bg-[#0b1424] border-b border-slate-800/80 text-xs shrink-0">
-          <span className="font-semibold text-slate-300">Preview</span>
+        <div className="flex items-center justify-between px-3.5 py-2 bg-white border-b border-slate-200 text-xs shrink-0 dark:bg-[#0b1424] dark:border-slate-800/80">
+          <span className="font-semibold text-slate-800 dark:text-slate-300">Preview</span>
           <div className="flex items-center gap-2">
             <div className="w-[125px]">
               <Select
                 value={currentScale}
                 onValueChange={(val) => handleScaleSelect(val as 'fit' | '100' | '75' | '50')}
               >
-                <SelectTrigger className="h-7 text-[11px] bg-[#080e1a] border-slate-700/80">
+                <SelectTrigger className="h-7 text-[11px] bg-white border-slate-200 text-slate-800 dark:bg-[#080e1a] dark:border-slate-700/80 dark:text-slate-200">
                   <SelectValue placeholder="Fit to screen" />
                 </SelectTrigger>
                 <SelectContent>
@@ -67,7 +69,7 @@ export default function ScadaFurnacePreview({
               type="button"
               variant="ghost"
               size="icon"
-              className="h-7 w-7 text-slate-400 hover:text-white"
+              className="h-7 w-7 text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white"
               onClick={() => setIsFullscreen(true)}
               title="Fullscreen Preview"
               aria-label="Fullscreen Preview"
@@ -391,7 +393,7 @@ export default function ScadaFurnacePreview({
 
       {/* Fullscreen Preview Modal */}
       <Dialog open={isFullscreen} onOpenChange={setIsFullscreen}>
-        <DialogContent className="max-w-5xl bg-[#09101d] border-slate-700 p-6 text-white">
+        <DialogContent className="max-w-5xl border-border bg-popover p-6 text-popover-foreground">
           <DialogHeader>
             <DialogTitle className="flex items-center justify-between text-base">
               <span>Preview: {screenTitle}</span>
@@ -399,13 +401,13 @@ export default function ScadaFurnacePreview({
                 variant="ghost"
                 size="sm"
                 onClick={() => setIsFullscreen(false)}
-                className="gap-1.5 text-xs text-slate-400"
+                className="gap-1.5 text-xs text-muted-foreground hover:text-foreground"
               >
                 <Minimize2 size={14} /> Thu nhỏ
               </Button>
             </DialogTitle>
           </DialogHeader>
-          <div className="mt-4 w-full aspect-[16/9] bg-[#070c16] rounded-xl overflow-hidden border border-slate-800 flex items-center justify-center p-6">
+          <div className="mt-4 w-full aspect-[16/9] bg-muted/30 rounded-xl overflow-hidden border border-border flex items-center justify-center p-6">
             <ScadaFurnacePreview
               screenTitle={screenTitle}
               scaleMode="100"

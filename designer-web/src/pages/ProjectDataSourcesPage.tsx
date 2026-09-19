@@ -421,40 +421,46 @@ export default function ProjectDataSourcesPage() {
       <div className="space-y-4">
         {error && <ErrorBanner message={error} onDismiss={() => setError('')} onRetry={() => void loadData()} />}
 
-        <div className="flex flex-col gap-3 rounded-2xl border border-slate-800/80 bg-[#0b1324] p-3.5 shadow-sm sm:flex-row sm:items-center sm:justify-between">
-          <div className="flex items-center gap-1 rounded-xl bg-[#070d18] p-1">
+        <div className="flex flex-col gap-3 rounded-2xl border border-slate-200 bg-white p-3.5 shadow-sm dark:border-slate-800/80 dark:bg-[#0b1324] sm:flex-row sm:items-center sm:justify-between">
+          <div className="flex items-center gap-1 rounded-xl bg-slate-100 p-1 dark:bg-[#070d18]">
             <button
               type="button"
               onClick={() => setActiveTab('datasources')}
               className={cn(
                 'inline-flex items-center gap-2 rounded-lg px-3 py-2 text-xs font-semibold transition',
                 activeTab === 'datasources'
-                  ? 'bg-blue-600 text-white'
-                  : 'text-slate-400 hover:bg-slate-800 hover:text-white',
+                  ? 'bg-primary !text-white shadow-sm'
+                  : 'text-slate-600 hover:bg-white hover:text-slate-900 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-white',
               )}
             >
               <Database size={15} />
               Data sources
-              <span className="rounded-full bg-white/10 px-1.5 py-0.5 text-[10px]">{datasources.length}</span>
+              <span className="rounded-full bg-slate-200 px-1.5 py-0.5 text-[10px] text-slate-700 dark:bg-white/10 dark:text-white">
+                {datasources.length}
+              </span>
             </button>
             <button
               type="button"
               onClick={() => setActiveTab('tags')}
               className={cn(
                 'inline-flex items-center gap-2 rounded-lg px-3 py-2 text-xs font-semibold transition',
-                activeTab === 'tags' ? 'bg-blue-600 text-white' : 'text-slate-400 hover:bg-slate-800 hover:text-white',
+                activeTab === 'tags'
+                  ? 'bg-primary !text-white shadow-sm'
+                  : 'text-slate-600 hover:bg-white hover:text-slate-900 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-white',
               )}
             >
               <TagIcon size={15} />
               Tags
-              <span className="rounded-full bg-white/10 px-1.5 py-0.5 text-[10px]">{tags.length}</span>
+              <span className="rounded-full bg-slate-200 px-1.5 py-0.5 text-[10px] text-slate-700 dark:bg-white/10 dark:text-white">
+                {tags.length}
+              </span>
             </button>
           </div>
           <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
             <div className="relative min-w-[220px]">
               <Search
                 size={14}
-                className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-500"
+                className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 dark:text-slate-500"
                 aria-hidden="true"
               />
               <Input
@@ -462,7 +468,7 @@ export default function ProjectDataSourcesPage() {
                 onChange={(event) => setSearch(event.target.value)}
                 placeholder={activeTab === 'datasources' ? 'Tìm data source…' : 'Tìm tag…'}
                 aria-label="Tìm kiếm"
-                className="h-9 border-slate-800 bg-[#070d18] pl-9 text-xs"
+                className="h-9 border-slate-200 bg-white pl-9 text-xs text-slate-900 dark:border-slate-800 dark:bg-[#070d18] dark:text-slate-100"
               />
             </div>
             <Button
@@ -503,21 +509,21 @@ export default function ProjectDataSourcesPage() {
         </div>
 
         {activeTab === 'datasources' && gateways.length === 0 && !loading && (
-          <div className="flex items-start gap-3 rounded-xl border border-amber-700/40 bg-amber-950/20 p-3 text-xs text-amber-200">
+          <div className="flex items-start gap-3 rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs text-amber-800 dark:border-amber-700/40 dark:bg-amber-950/20 dark:text-amber-200">
             <Server size={16} className="mt-0.5 shrink-0" />
             <span>Project chưa có gateway. Hãy tạo gateway trước khi thêm data source.</span>
           </div>
         )}
         {activeTab === 'tags' && datasources.length === 0 && !loading && (
-          <div className="flex items-start gap-3 rounded-xl border border-amber-700/40 bg-amber-950/20 p-3 text-xs text-amber-200">
+          <div className="flex items-start gap-3 rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs text-amber-800 dark:border-amber-700/40 dark:bg-amber-950/20 dark:text-amber-200">
             <Database size={16} className="mt-0.5 shrink-0" />
             <span>Project chưa có data source. Hãy tạo data source trước khi thêm tag.</span>
           </div>
         )}
 
-        <div className="overflow-hidden rounded-2xl border border-slate-800/80 bg-[#0b1324] shadow-sm">
+        <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm dark:border-slate-800/80 dark:bg-[#0b1324]">
           {loading ? (
-            <div className="flex min-h-[360px] flex-col items-center justify-center gap-3 text-sm text-slate-400">
+            <div className="flex min-h-[360px] flex-col items-center justify-center gap-3 text-sm text-slate-500 dark:text-slate-400">
               <div className="h-8 w-8 animate-spin rounded-full border-b-2 border-blue-500" />
               Đang tải dữ liệu…
             </div>
@@ -541,29 +547,35 @@ export default function ProjectDataSourcesPage() {
                     <TableRow key={datasource.id}>
                       <TableCell>
                         <div className="flex items-center gap-2.5">
-                          <span className="flex h-8 w-8 items-center justify-center rounded-lg border border-blue-500/20 bg-blue-500/10 text-blue-300">
+                          <span className="flex h-8 w-8 items-center justify-center rounded-lg border border-blue-500/20 bg-blue-500/10 text-blue-600 dark:text-blue-300">
                             <Database size={15} />
                           </span>
                           <div>
-                            <p className="font-semibold text-slate-100">{datasource.name}</p>
+                            <p className="font-semibold text-slate-900 dark:text-slate-100">{datasource.name}</p>
                             <p className="text-[11px] text-slate-500">{datasource.id}</p>
                           </div>
                         </div>
                       </TableCell>
-                      <TableCell className="font-mono text-[11px] text-slate-300">{datasource.externalId}</TableCell>
+                      <TableCell className="font-mono text-[11px] text-slate-700 dark:text-slate-300">
+                        {datasource.externalId}
+                      </TableCell>
                       <TableCell>
                         <Badge variant="secondary" className="font-mono text-[10px]">
                           {datasource.type}
                         </Badge>
                       </TableCell>
                       <TableCell>
-                        <span className="text-slate-300">{gateway?.name || datasource.gateway?.name || '—'}</span>
+                        <span className="text-slate-800 dark:text-slate-300">
+                          {gateway?.name || datasource.gateway?.name || '—'}
+                        </span>
                         <span className="block text-[11px] text-slate-500">{gateway?.baseUrl || 'Gateway'}</span>
                       </TableCell>
                       <TableCell>
                         <Badge variant={statusVariant(datasource.status)}>{datasource.status || 'ACTIVE'}</Badge>
                       </TableCell>
-                      <TableCell className="text-[11px] text-slate-400">{formatDate(datasource.updatedAt)}</TableCell>
+                      <TableCell className="text-[11px] text-slate-500 dark:text-slate-400">
+                        {formatDate(datasource.updatedAt)}
+                      </TableCell>
                       <TableCell>
                         <div className="flex justify-end gap-1">
                           <Button
@@ -572,7 +584,7 @@ export default function ProjectDataSourcesPage() {
                             size="icon"
                             onClick={() => void handleTestConnection(datasource)}
                             aria-label={`Kiểm tra kết nối ${datasource.name}`}
-                            className="h-8 w-8 text-emerald-400 hover:bg-emerald-950/40 hover:text-emerald-300"
+                            className="h-8 w-8 text-emerald-600 hover:bg-emerald-50 hover:text-emerald-700 dark:text-emerald-400 dark:hover:bg-emerald-950/40 dark:hover:text-emerald-300"
                           >
                             <PlugZap size={14} />
                           </Button>
@@ -583,7 +595,7 @@ export default function ProjectDataSourcesPage() {
                             onClick={() => openDatasourceDialog(datasource)}
                             disabled={!canManageDatasources}
                             aria-label={`Sửa ${datasource.name}`}
-                            className="h-8 w-8 text-slate-400 hover:text-white"
+                            className="h-8 w-8 text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white"
                           >
                             <Edit3 size={14} />
                           </Button>
@@ -596,7 +608,7 @@ export default function ProjectDataSourcesPage() {
                             }
                             disabled={!canManageDatasources}
                             aria-label={`Xóa ${datasource.name}`}
-                            className="h-8 w-8 text-rose-400 hover:bg-rose-950/40 hover:text-rose-300"
+                            className="h-8 w-8 text-rose-600 hover:bg-rose-50 hover:text-rose-700 dark:text-rose-400 dark:hover:bg-rose-950/40 dark:hover:text-rose-300"
                           >
                             <Trash2 size={14} />
                           </Button>
@@ -634,29 +646,33 @@ export default function ProjectDataSourcesPage() {
                     <TableRow key={tag.id}>
                       <TableCell>
                         <div className="flex items-center gap-2.5">
-                          <span className="flex h-8 w-8 items-center justify-center rounded-lg border border-violet-500/20 bg-violet-500/10 text-violet-300">
+                          <span className="flex h-8 w-8 items-center justify-center rounded-lg border border-violet-500/20 bg-violet-500/10 text-violet-600 dark:text-violet-300">
                             <TagIcon size={15} />
                           </span>
                           <div>
-                            <p className="font-semibold text-slate-100">{tag.name}</p>
+                            <p className="font-semibold text-slate-900 dark:text-slate-100">{tag.name}</p>
                             <p className="font-mono text-[11px] text-slate-500">{tag.externalId}</p>
                           </div>
                         </div>
                       </TableCell>
-                      <TableCell className="font-mono text-[11px] text-slate-300">{tag.address}</TableCell>
+                      <TableCell className="font-mono text-[11px] text-slate-700 dark:text-slate-300">
+                        {tag.address}
+                      </TableCell>
                       <TableCell>
                         <Badge variant="secondary" className="font-mono text-[10px]">
                           {tag.dataType}
                         </Badge>
                       </TableCell>
                       <TableCell>
-                        <span className="text-xs text-slate-300">{tag.access || 'READ'}</span>
+                        <span className="text-xs text-slate-800 dark:text-slate-300">{tag.access || 'READ'}</span>
                         <span className="block text-[11px] text-slate-500">{tag.unit || 'No unit'}</span>
                       </TableCell>
-                      <TableCell className="text-slate-300">
+                      <TableCell className="text-slate-800 dark:text-slate-300">
                         {datasource?.name || tag.datasource?.name || '—'}
                       </TableCell>
-                      <TableCell className="text-[11px] text-slate-400">{formatDate(tag.updatedAt)}</TableCell>
+                      <TableCell className="text-[11px] text-slate-500 dark:text-slate-400">
+                        {formatDate(tag.updatedAt)}
+                      </TableCell>
                       <TableCell>
                         <div className="flex justify-end gap-1">
                           <Button
@@ -666,7 +682,7 @@ export default function ProjectDataSourcesPage() {
                             onClick={() => openTagDialog(tag)}
                             disabled={!canManageTags}
                             aria-label={`Sửa ${tag.name}`}
-                            className="h-8 w-8 text-slate-400 hover:text-white"
+                            className="h-8 w-8 text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white"
                           >
                             <Edit3 size={14} />
                           </Button>
@@ -677,7 +693,7 @@ export default function ProjectDataSourcesPage() {
                             onClick={() => setDeleteTarget({ kind: 'tags', id: tag.id, label: tag.name })}
                             disabled={!canManageTags}
                             aria-label={`Xóa ${tag.name}`}
-                            className="h-8 w-8 text-rose-400 hover:bg-rose-950/40 hover:text-rose-300"
+                            className="h-8 w-8 text-rose-600 hover:bg-rose-50 hover:text-rose-700 dark:text-rose-400 dark:hover:bg-rose-950/40 dark:hover:text-rose-300"
                           >
                             <Trash2 size={14} />
                           </Button>
@@ -709,13 +725,13 @@ export default function ProjectDataSourcesPage() {
             {formError && (
               <p
                 role="alert"
-                className="rounded-lg border border-rose-700/50 bg-rose-950/30 p-2.5 text-xs text-rose-300"
+                className="rounded-lg border border-rose-200 bg-rose-50 p-2.5 text-xs text-rose-800 dark:border-rose-700/50 dark:bg-rose-950/30 dark:text-rose-300"
               >
                 {formError}
               </p>
             )}
             <div className="grid gap-3 sm:grid-cols-2">
-              <label className="space-y-1.5 text-xs text-slate-300">
+              <label className="space-y-1.5 text-xs text-slate-700 dark:text-slate-300">
                 <span>Tên *</span>
                 <Input
                   value={datasourceForm.name}
@@ -724,7 +740,7 @@ export default function ProjectDataSourcesPage() {
                   autoFocus
                 />
               </label>
-              <label className="space-y-1.5 text-xs text-slate-300">
+              <label className="space-y-1.5 text-xs text-slate-700 dark:text-slate-300">
                 <span>External ID *</span>
                 <Input
                   value={datasourceForm.externalId}
@@ -732,7 +748,7 @@ export default function ProjectDataSourcesPage() {
                   placeholder="plc-line-1"
                 />
               </label>
-              <label className="space-y-1.5 text-xs text-slate-300">
+              <label className="space-y-1.5 text-xs text-slate-700 dark:text-slate-300">
                 <span>Type *</span>
                 <Input
                   value={datasourceForm.type}
@@ -740,7 +756,7 @@ export default function ProjectDataSourcesPage() {
                   placeholder="MODBUS_TCP"
                 />
               </label>
-              <label className="space-y-1.5 text-xs text-slate-300">
+              <label className="space-y-1.5 text-xs text-slate-700 dark:text-slate-300">
                 <span>Gateway *</span>
                 <Select
                   value={datasourceForm.gatewayId || 'none'}
@@ -762,7 +778,7 @@ export default function ProjectDataSourcesPage() {
                 </Select>
               </label>
             </div>
-            <label className="block space-y-1.5 text-xs text-slate-300">
+            <label className="block space-y-1.5 text-xs text-slate-700 dark:text-slate-300">
               <span>Config JSON</span>
               <Textarea
                 value={datasourceForm.config}
@@ -797,13 +813,13 @@ export default function ProjectDataSourcesPage() {
             {formError && (
               <p
                 role="alert"
-                className="rounded-lg border border-rose-700/50 bg-rose-950/30 p-2.5 text-xs text-rose-300"
+                className="rounded-lg border border-rose-200 bg-rose-50 p-2.5 text-xs text-rose-800 dark:border-rose-700/50 dark:bg-rose-950/30 dark:text-rose-300"
               >
                 {formError}
               </p>
             )}
             <div className="grid gap-3 sm:grid-cols-2">
-              <label className="space-y-1.5 text-xs text-slate-300">
+              <label className="space-y-1.5 text-xs text-slate-700 dark:text-slate-300">
                 <span>Tên *</span>
                 <Input
                   value={tagForm.name}
@@ -812,7 +828,7 @@ export default function ProjectDataSourcesPage() {
                   autoFocus
                 />
               </label>
-              <label className="space-y-1.5 text-xs text-slate-300">
+              <label className="space-y-1.5 text-xs text-slate-700 dark:text-slate-300">
                 <span>External ID *</span>
                 <Input
                   value={tagForm.externalId}
@@ -820,7 +836,7 @@ export default function ProjectDataSourcesPage() {
                   placeholder="line-speed"
                 />
               </label>
-              <label className="space-y-1.5 text-xs text-slate-300 sm:col-span-2">
+              <label className="space-y-1.5 text-xs text-slate-700 dark:text-slate-300 sm:col-span-2">
                 <span>Datasource *</span>
                 <Select
                   value={tagForm.datasourceId || 'none'}
@@ -841,7 +857,7 @@ export default function ProjectDataSourcesPage() {
                   </SelectContent>
                 </Select>
               </label>
-              <label className="space-y-1.5 text-xs text-slate-300 sm:col-span-2">
+              <label className="space-y-1.5 text-xs text-slate-700 dark:text-slate-300 sm:col-span-2">
                 <span>Address *</span>
                 <Input
                   value={tagForm.address}
@@ -849,7 +865,7 @@ export default function ProjectDataSourcesPage() {
                   placeholder="holding:40001"
                 />
               </label>
-              <label className="space-y-1.5 text-xs text-slate-300">
+              <label className="space-y-1.5 text-xs text-slate-700 dark:text-slate-300">
                 <span>Data type *</span>
                 <Input
                   value={tagForm.dataType}
@@ -857,7 +873,7 @@ export default function ProjectDataSourcesPage() {
                   placeholder="FLOAT"
                 />
               </label>
-              <label className="space-y-1.5 text-xs text-slate-300">
+              <label className="space-y-1.5 text-xs text-slate-700 dark:text-slate-300">
                 <span>Access</span>
                 <Select
                   value={tagForm.access || 'READ'}
@@ -873,7 +889,7 @@ export default function ProjectDataSourcesPage() {
                   </SelectContent>
                 </Select>
               </label>
-              <label className="space-y-1.5 text-xs text-slate-300">
+              <label className="space-y-1.5 text-xs text-slate-700 dark:text-slate-300">
                 <span>Unit</span>
                 <Input
                   value={tagForm.unit}
@@ -882,7 +898,7 @@ export default function ProjectDataSourcesPage() {
                 />
               </label>
             </div>
-            <label className="block space-y-1.5 text-xs text-slate-300">
+            <label className="block space-y-1.5 text-xs text-slate-700 dark:text-slate-300">
               <span>Metadata JSON</span>
               <Textarea
                 value={tagForm.metadata}

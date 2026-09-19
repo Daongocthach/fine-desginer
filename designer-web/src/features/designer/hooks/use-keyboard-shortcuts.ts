@@ -33,8 +33,7 @@ export function useKeyboardShortcuts(handlers: KeyboardShortcutHandlers) {
 
     const handleKeyDown = (event: KeyboardEvent) => {
       const isEditable = isEditableTarget(event.target)
-      const isMac = typeof navigator !== 'undefined' && /Mac|iPod|iPhone|iPad/.test(navigator.platform)
-      const modifier = isMac ? event.metaKey : event.ctrlKey
+      const modifier = event.ctrlKey || event.metaKey
       const key = event.key.toLowerCase()
 
       // 1. SAVE: Ctrl+S or Cmd+S
@@ -158,7 +157,7 @@ export function useKeyboardShortcuts(handlers: KeyboardShortcutHandlers) {
       }
     }
 
-    window.addEventListener('keydown', handleKeyDown)
-    return () => window.removeEventListener('keydown', handleKeyDown)
+    window.addEventListener('keydown', handleKeyDown, { capture: true })
+    return () => window.removeEventListener('keydown', handleKeyDown, { capture: true })
   }, [handlers])
 }

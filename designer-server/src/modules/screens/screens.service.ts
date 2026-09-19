@@ -40,13 +40,23 @@ export class ScreensService {
   }
   async create(dto: CreateScreenDto) {
     return this.prisma.$transaction(async (tx) => {
+      const project = await tx.project.findUniqueOrThrow({
+        where: { id: dto.projectId },
+        select: { screenWidth: true, screenHeight: true },
+      });
       if (dto.isStartup) {
         await tx.screen.updateMany({
           where: { projectId: dto.projectId, isStartup: true },
           data: { isStartup: false },
         });
       }
-      return tx.screen.create({ data: this.createData(dto) });
+      return tx.screen.create({
+        data: {
+          ...this.createData(dto),
+          width: project.screenWidth,
+          height: project.screenHeight,
+        },
+      });
     });
   }
   findOne(id: string) {
@@ -243,8 +253,9 @@ export class ScreensService {
   }
 
   private updateData(dto: UpdateScreenDto): Prisma.ScreenUncheckedUpdateInput {
+    const { width: _width, height: _height, ...screenData } = dto;
     return {
-      ...dto,
+      ...screenData,
       name: dto.name?.trim(),
       description:
         dto.description === undefined
@@ -263,6 +274,7 @@ export class ScreensService {
     id: string,
     dto: ScreenDesignMetadataDto,
   ) {
+    const { width: _width, height: _height, ...screenData } = dto;
     if (dto.isStartup) {
       const current = await tx.screen.findUniqueOrThrow({
         where: { id },
@@ -281,7 +293,7 @@ export class ScreensService {
     return tx.screen.update({
       where: { id },
       data: {
-        ...dto,
+        ...screenData,
         name: dto.name?.trim(),
         description:
           dto.description === undefined

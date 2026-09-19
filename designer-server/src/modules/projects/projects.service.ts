@@ -39,6 +39,8 @@ export class ProjectsService {
             description: this.normalizeOptional(dto.description),
             thumbnailUrl: this.normalizeOptional(dto.thumbnailUrl),
             status: dto.status,
+            screenWidth: dto.screenWidth,
+            screenHeight: dto.screenHeight,
             ownerId: user.id,
           },
         });
@@ -47,6 +49,17 @@ export class ProjectsService {
             projectId: created.id,
             userId: user.id,
             permission: 'ADMIN',
+          },
+        });
+        await tx.screen.create({
+          data: {
+            projectId: created.id,
+            name: 'Main',
+            type: 'PAGE',
+            width: created.screenWidth,
+            height: created.screenHeight,
+            isStartup: true,
+            config: { showInNavigation: true },
           },
         });
         return created;
@@ -77,21 +90,35 @@ export class ProjectsService {
                 select: { thumbnailUrl: true },
               })
             ).thumbnailUrl;
-      await this.prisma.project.update({
-        where: { id },
-        data: {
-          name: dto.name?.trim(),
-          code: this.normalizeCode(dto.code),
-          description:
-            dto.description === undefined
-              ? undefined
-              : this.normalizeOptional(dto.description),
-          thumbnailUrl:
-            dto.thumbnailUrl === undefined
-              ? undefined
-              : this.normalizeOptional(dto.thumbnailUrl),
-          status: dto.status,
-        },
+      await this.prisma.$transaction(async (tx) => {
+        await tx.project.update({
+          where: { id },
+          data: {
+            name: dto.name?.trim(),
+            code: this.normalizeCode(dto.code),
+            description:
+              dto.description === undefined
+                ? undefined
+                : this.normalizeOptional(dto.description),
+            thumbnailUrl:
+              dto.thumbnailUrl === undefined
+                ? undefined
+                : this.normalizeOptional(dto.thumbnailUrl),
+            status: dto.status,
+            screenWidth: dto.screenWidth,
+            screenHeight: dto.screenHeight,
+          },
+        });
+        if (dto.screenWidth !== undefined || dto.screenHeight !== undefined) {
+          const project = await tx.project.findUniqueOrThrow({
+            where: { id },
+            select: { screenWidth: true, screenHeight: true },
+          });
+          await tx.screen.updateMany({
+            where: { projectId: id },
+            data: { width: project.screenWidth, height: project.screenHeight },
+          });
+        }
       });
       if (
         previousThumbnailUrl &&

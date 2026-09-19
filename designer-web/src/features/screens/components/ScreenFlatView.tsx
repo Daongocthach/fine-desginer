@@ -152,19 +152,21 @@ export default function ScreenFlatView({
   return (
     <div
       className={`flex flex-col h-full overflow-hidden ${
-        embedded ? 'bg-transparent' : 'rounded-2xl border border-slate-800/80 bg-[#09101d] shadow-sm'
+        embedded
+          ? 'bg-transparent'
+          : 'rounded-2xl border border-slate-200 bg-white dark:border-slate-800/80 dark:bg-[#09101d] shadow-sm'
       }`}
     >
       {/* Search and Control Bar */}
-      <div className="p-3.5 border-b border-slate-800/80 bg-[#0b1324]/90 backdrop-blur flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 shrink-0">
+      <div className="p-3.5 border-b border-slate-200 bg-slate-50/90 backdrop-blur flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 shrink-0 dark:border-slate-800/80 dark:bg-[#0b1324]/90">
         <div className="flex items-center gap-2.5">
-          <h2 className="text-sm font-semibold text-white tracking-tight">Screens</h2>
-          <span className="text-[11px] px-1.5 py-0.5 rounded bg-slate-800 border border-slate-700/80 text-slate-400 font-mono">
+          <h2 className="text-sm font-semibold text-slate-900 dark:text-white tracking-tight">Screens</h2>
+          <span className="text-[11px] px-1.5 py-0.5 rounded bg-slate-100 border border-slate-200 text-slate-600 font-mono dark:bg-slate-800 dark:border-slate-700/80 dark:text-slate-400">
             {filteredScreens.length}
           </span>
           {selectedIds.size > 0 && (
-            <div className="flex items-center gap-2 pl-3 border-l border-slate-700/80">
-              <span className="text-xs text-slate-300 font-medium">{selectedIds.size} đã chọn</span>
+            <div className="flex items-center gap-2 pl-3 border-l border-slate-200 dark:border-slate-700/80">
+              <span className="text-xs text-slate-700 dark:text-slate-300 font-medium">{selectedIds.size} đã chọn</span>
               {onBulkDelete && (
                 <Button
                   size="sm"
@@ -189,7 +191,7 @@ export default function ScreenFlatView({
                 type="button"
                 size="sm"
                 onClick={onCreateNewScreen}
-                className="h-7 gap-1.5 text-xs bg-blue-600 hover:bg-blue-500 text-white font-medium"
+                className="h-7 gap-1.5 text-xs bg-primary hover:bg-primary/90 text-white font-medium"
               >
                 <Plus size={13} />
                 <span>Thêm màn hình</span>
@@ -202,7 +204,7 @@ export default function ScreenFlatView({
             <div className="relative w-48 sm:w-56">
               <Search
                 size={14}
-                className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-500 pointer-events-none"
+                className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none"
               />
               <Input
                 type="text"
@@ -212,12 +214,12 @@ export default function ScreenFlatView({
                   setCurrentPage(1)
                 }}
                 placeholder="Search screens..."
-                className="h-8 pl-8 pr-3 text-xs bg-[#080e1a] border-slate-800 hover:border-slate-700 text-slate-200 placeholder:text-slate-500"
+                className="h-8 pl-8 pr-3 text-xs bg-white border-slate-300 hover:border-slate-400 text-slate-900 placeholder:text-slate-400 dark:bg-[#080e1a] dark:border-slate-800 dark:hover:border-slate-700 dark:text-slate-200 dark:placeholder:text-slate-500"
               />
             </div>
 
             {/* View Mode Toggle: Table or Grid */}
-            <div className="flex items-center bg-[#080e1a] border border-slate-800 rounded-lg p-0.5">
+            <div className="flex items-center bg-slate-100 border border-slate-200 rounded-lg p-0.5 dark:bg-[#080e1a] dark:border-slate-800">
               <Button
                 type="button"
                 variant={viewMode === 'table' ? 'default' : 'ghost'}
@@ -247,7 +249,7 @@ export default function ScreenFlatView({
                 type="button"
                 size="sm"
                 onClick={onCreateNewScreen}
-                className="h-7 gap-1.5 text-xs bg-blue-600 hover:bg-blue-500 text-white font-medium"
+                className="h-7 gap-1.5 text-xs bg-primary hover:bg-primary/90 text-white font-medium shadow-xs"
               >
                 <Plus size={13} />
                 <span>Thêm màn hình</span>
@@ -260,16 +262,16 @@ export default function ScreenFlatView({
       {/* Content Area: Table or Grid */}
       <div className="flex-1 overflow-auto min-h-0">
         {filteredScreens.length === 0 ? (
-          <div className="flex flex-col items-center justify-center p-12 text-slate-400 text-center">
-            <FileText size={36} className="text-slate-600 mb-3" />
-            <p className="text-sm font-medium text-slate-300">Không tìm thấy màn hình phù hợp</p>
+          <div className="flex flex-col items-center justify-center p-12 text-slate-500 dark:text-slate-400 text-center">
+            <FileText size={36} className="text-slate-400 dark:text-slate-600 mb-3" />
+            <p className="text-sm font-medium text-slate-900 dark:text-slate-300">Không tìm thấy màn hình phù hợp</p>
             <p className="text-xs text-slate-500 mt-1">Thử đổi từ khóa tìm kiếm hoặc bỏ chọn các bộ lọc.</p>
             {onCreateNewScreen && (
               <Button
                 type="button"
                 size="sm"
                 onClick={onCreateNewScreen}
-                className="mt-4 gap-1.5 text-xs bg-blue-600 hover:bg-blue-500 text-white font-medium"
+                className="mt-4 gap-1.5 text-xs bg-blue-600 hover:bg-blue-500 text-white font-medium shadow-xs"
               >
                 <Plus size={14} />
                 <span>Tạo màn hình mới</span>
@@ -278,8 +280,8 @@ export default function ScreenFlatView({
           </div>
         ) : viewMode === 'table' ? (
           <Table className="w-full text-left">
-            <TableHeader className="sticky top-0 z-10 bg-[#070c16] backdrop-blur border-b border-slate-800">
-              <TableRow className="hover:bg-transparent border-slate-800">
+            <TableHeader className="sticky top-0 z-10 bg-slate-50 backdrop-blur border-b border-slate-200 dark:bg-[#070c16] dark:border-slate-800">
+              <TableRow className="hover:bg-transparent border-slate-200 dark:border-slate-800">
                 <TableHead className="w-10 py-3 px-3.5">
                   <Checkbox
                     checked={isAllSelected ? true : isSomeSelected ? 'indeterminate' : false}
@@ -287,29 +289,35 @@ export default function ScreenFlatView({
                     aria-label="Chọn tất cả màn hình"
                   />
                 </TableHead>
-                <TableHead className="w-20 py-3 px-3 text-slate-400 font-semibold text-xs">Preview</TableHead>
-                <TableHead className="py-3 px-3 text-slate-400 font-semibold text-xs">
+                <TableHead className="w-20 py-3 px-3 text-slate-500 dark:text-slate-400 font-semibold text-xs">
+                  Preview
+                </TableHead>
+                <TableHead className="py-3 px-3 text-slate-500 dark:text-slate-400 font-semibold text-xs">
                   <button
                     type="button"
                     onClick={() => handleSort('name')}
-                    className="inline-flex items-center gap-1 hover:text-white transition cursor-pointer"
+                    className="inline-flex items-center gap-1 hover:text-slate-900 dark:hover:text-white transition cursor-pointer"
                   >
                     <span>Name</span>
                     <ArrowUpDown size={12} />
                   </button>
                 </TableHead>
-                <TableHead className="py-3 px-3 text-slate-400 font-semibold text-xs">Resolution</TableHead>
-                <TableHead className="py-3 px-3 text-slate-400 font-semibold text-xs">
+                <TableHead className="py-3 px-3 text-slate-500 dark:text-slate-400 font-semibold text-xs">
+                  Resolution
+                </TableHead>
+                <TableHead className="py-3 px-3 text-slate-500 dark:text-slate-400 font-semibold text-xs">
                   <button
                     type="button"
                     onClick={() => handleSort('updatedAt')}
-                    className="inline-flex items-center gap-1 hover:text-white transition cursor-pointer"
+                    className="inline-flex items-center gap-1 hover:text-slate-900 dark:hover:text-white transition cursor-pointer"
                   >
                     <span>Last Updated</span>
                     <ArrowUpDown size={12} />
                   </button>
                 </TableHead>
-                <TableHead className="py-3 px-3 text-right text-slate-400 font-semibold text-xs">Actions</TableHead>
+                <TableHead className="py-3 px-3 text-right text-slate-500 dark:text-slate-400 font-semibold text-xs">
+                  Actions
+                </TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -322,8 +330,10 @@ export default function ScreenFlatView({
                   <TableRow
                     key={screen.id}
                     onClick={() => onSelectScreen(screen)}
-                    className={`cursor-pointer transition-colors border-slate-800/60 ${
-                      isSelected ? 'bg-[#112344]/70 hover:bg-[#112344]' : 'hover:bg-slate-800/30'
+                    className={`cursor-pointer transition-colors border-slate-200 dark:border-slate-800/60 ${
+                      isSelected
+                        ? 'bg-blue-50/80 hover:bg-blue-50 dark:bg-[#112344]/70 dark:hover:bg-[#112344]'
+                        : 'hover:bg-slate-50 dark:hover:bg-slate-800/30'
                     }`}
                   >
                     {/* Checkbox */}
@@ -338,36 +348,36 @@ export default function ScreenFlatView({
 
                     {/* Preview Thumbnail */}
                     <TableCell className="py-2.5 px-3">
-                      <div className="w-14 h-9 rounded-md bg-[#080f1a] border border-slate-700/60 overflow-hidden relative flex items-center justify-center shadow-inner">
-                        <div className="w-full h-full bg-[#0d1b33] flex items-center justify-center text-blue-400">
-                          <Flame size={15} className="text-orange-400" />
+                      <div className="w-14 h-9 rounded-md bg-slate-100 border border-slate-200 overflow-hidden relative flex items-center justify-center shadow-inner dark:bg-[#080f1a] dark:border-slate-700/60">
+                        <div className="w-full h-full bg-blue-50 flex items-center justify-center text-blue-500 dark:bg-[#0d1b33] dark:text-blue-400">
+                          <Flame size={15} className="text-orange-500 dark:text-orange-400" />
                         </div>
-                        <div className="absolute inset-0 bg-gradient-to-t from-black/40 to-transparent pointer-events-none" />
+                        <div className="absolute inset-0 bg-gradient-to-t from-black/15 to-transparent pointer-events-none dark:from-black/40" />
                       </div>
                     </TableCell>
 
                     {/* Name & Subtitle */}
                     <TableCell className="py-2.5 px-3">
                       <div className="min-w-[160px]">
-                        <span className="text-xs font-semibold text-white hover:text-blue-400 transition-colors">
+                        <span className="text-xs font-semibold text-slate-900 hover:text-blue-600 transition-colors dark:text-white dark:hover:text-blue-400">
                           {screen.name}
                         </span>
-                        <span className="text-[11px] text-slate-400 block truncate max-w-[200px]">
+                        <span className="text-[11px] text-slate-500 dark:text-slate-400 block truncate max-w-[200px]">
                           {screen.description || 'Chưa có mô tả.'}
                         </span>
                       </div>
                     </TableCell>
 
                     {/* Resolution */}
-                    <TableCell className="py-2.5 px-3 whitespace-nowrap text-xs text-slate-300 font-mono">
+                    <TableCell className="py-2.5 px-3 whitespace-nowrap text-xs text-slate-600 font-mono dark:text-slate-300">
                       {screen.width} × {screen.height}
                     </TableCell>
 
                     {/* Last Updated */}
                     <TableCell className="py-2.5 px-3 whitespace-nowrap">
                       <div>
-                        <div className="text-xs text-slate-300 font-medium">{dateInfo.date}</div>
-                        <div className="text-[11px] text-slate-500">{dateInfo.time}</div>
+                        <div className="text-xs text-slate-700 font-medium dark:text-slate-300">{dateInfo.date}</div>
+                        <div className="text-[11px] text-slate-400 dark:text-slate-500">{dateInfo.time}</div>
                       </div>
                     </TableCell>
 
@@ -381,13 +391,16 @@ export default function ScreenFlatView({
                           <Button
                             variant="ghost"
                             size="icon"
-                            className="h-7 w-7 text-slate-400 hover:text-white"
+                            className="h-7 w-7 text-slate-400 hover:text-slate-700 dark:hover:text-white"
                             aria-label="Actions"
                           >
                             <MoreHorizontal size={15} />
                           </Button>
                         </DropdownMenuTrigger>
-                        <DropdownMenuContent align="end" className="w-40 bg-[#0c1628] border-slate-700 text-xs">
+                        <DropdownMenuContent
+                          align="end"
+                          className="w-40 bg-white border-slate-200 text-slate-800 dark:bg-[#0c1628] dark:border-slate-700 dark:text-slate-200 text-xs shadow-md"
+                        >
                           <DropdownMenuItem
                             onClick={() => onOpenDesigner(screen)}
                             className="cursor-pointer flex items-center gap-2"
@@ -408,10 +421,10 @@ export default function ScreenFlatView({
                               <Copy size={13} /> Nhân bản
                             </DropdownMenuItem>
                           )}
-                          <DropdownMenuSeparator className="bg-slate-700/60" />
+                          <DropdownMenuSeparator className="bg-slate-200 dark:bg-slate-700/60" />
                           <DropdownMenuItem
                             onClick={() => onDeleteScreen(screen)}
-                            className="cursor-pointer flex items-center gap-2 text-rose-400 focus:text-rose-300 focus:bg-rose-950/40"
+                            className="cursor-pointer flex items-center gap-2 text-rose-600 hover:text-rose-700 dark:text-rose-400 dark:focus:text-rose-300 dark:focus:bg-rose-950/40"
                           >
                             <Trash2 size={13} /> Xóa màn hình
                           </DropdownMenuItem>
@@ -430,12 +443,12 @@ export default function ScreenFlatView({
               <button
                 type="button"
                 onClick={onCreateNewScreen}
-                className="group rounded-xl border-2 border-dashed border-slate-800/90 hover:border-blue-500/60 p-4 flex flex-col items-center justify-center text-center transition-all bg-[#0b1324]/40 hover:bg-blue-500/5 min-h-[140px] cursor-pointer"
+                className="group rounded-xl border-2 border-dashed border-slate-300 hover:border-blue-500/60 p-4 flex flex-col items-center justify-center text-center transition-all bg-slate-50/50 hover:bg-blue-50/20 min-h-[140px] cursor-pointer dark:border-slate-800/90 dark:bg-[#0b1324]/40 dark:hover:bg-blue-500/5"
               >
-                <div className="w-10 h-10 rounded-xl bg-slate-800/80 group-hover:bg-blue-600/20 border border-slate-700/60 group-hover:border-blue-500/40 flex items-center justify-center text-slate-400 group-hover:text-blue-400 mb-2.5 transition">
+                <div className="w-10 h-10 rounded-xl bg-slate-100 group-hover:bg-blue-100 border border-slate-200 group-hover:border-blue-300 flex items-center justify-center text-slate-500 group-hover:text-blue-600 mb-2.5 transition dark:bg-slate-800/80 dark:border-slate-700/60 dark:text-slate-400 dark:group-hover:bg-blue-600/20 dark:group-hover:border-blue-500/40 dark:group-hover:text-blue-400">
                   <Plus size={20} />
                 </div>
-                <span className="text-xs font-semibold text-slate-300 group-hover:text-blue-400 transition">
+                <span className="text-xs font-semibold text-slate-700 group-hover:text-blue-600 transition dark:text-slate-300 dark:group-hover:text-blue-400">
                   Tạo màn hình mới
                 </span>
                 <span className="text-[11px] text-slate-500 mt-0.5">Thêm màn hình mới cho dự án</span>
@@ -451,29 +464,29 @@ export default function ScreenFlatView({
                   onClick={() => onSelectScreen(screen)}
                   className={`group rounded-xl border p-3.5 flex flex-col justify-between cursor-pointer transition-all ${
                     isSelected
-                      ? 'bg-[#112344] border-blue-500 shadow-md ring-1 ring-blue-500/40'
-                      : 'bg-[#0b1324] border-slate-800/90 hover:border-slate-700'
+                      ? 'bg-blue-50/60 border-blue-500 shadow-xs ring-1 ring-blue-500/30 dark:bg-[#112344] dark:border-blue-500 dark:shadow-md dark:ring-blue-500/40'
+                      : 'bg-white border-slate-200 hover:border-slate-300 shadow-xs dark:bg-[#0b1324] dark:border-slate-800/90 dark:hover:border-slate-700'
                   }`}
                 >
                   <div className="flex items-start justify-between gap-2">
-                    <div className="w-12 h-10 rounded-lg bg-[#080f1a] border border-slate-700/60 flex items-center justify-center shrink-0">
-                      <Flame size={18} className="text-orange-400" />
+                    <div className="w-12 h-10 rounded-lg bg-slate-100 border border-slate-200 flex items-center justify-center shrink-0 dark:bg-[#080f1a] dark:border-slate-700/60">
+                      <Flame size={18} className="text-orange-500 dark:text-orange-400" />
                     </div>
                     <div className="flex items-center gap-1.5">
-                      <span className="text-[11px] text-slate-400 font-mono">
+                      <span className="text-[11px] text-slate-500 font-mono dark:text-slate-400">
                         {screen.width}×{screen.height}
                       </span>
                     </div>
                   </div>
 
                   <div className="mt-3">
-                    <h3 className="text-sm font-semibold text-white truncate">{screen.name}</h3>
-                    <p className="text-xs text-slate-400 line-clamp-2 mt-0.5 leading-relaxed">
+                    <h3 className="text-sm font-semibold text-slate-900 dark:text-white truncate">{screen.name}</h3>
+                    <p className="text-xs text-slate-500 dark:text-slate-400 line-clamp-2 mt-0.5 leading-relaxed">
                       {screen.description || 'Chưa có mô tả.'}
                     </p>
                   </div>
 
-                  <div className="mt-3 pt-2.5 border-t border-slate-800/80 flex items-center justify-between text-[11px] text-slate-400">
+                  <div className="mt-3 pt-2.5 border-t border-slate-100 dark:border-slate-800/80 flex items-center justify-between text-[11px] text-slate-400 dark:text-slate-500">
                     <span>{screen.type === 'POPUP' ? 'Popup' : 'Screen'}</span>
                     <span>{dateInfo.date}</span>
                   </div>
@@ -485,14 +498,14 @@ export default function ScreenFlatView({
       </div>
 
       {/* Pagination Footer */}
-      <div className="p-3 border-t border-slate-800/80 bg-[#070d18] flex flex-wrap items-center justify-between gap-3 text-xs text-slate-400 shrink-0">
+      <div className="p-3 border-t border-slate-200 bg-slate-50 flex flex-wrap items-center justify-between gap-3 text-xs text-slate-500 shrink-0 dark:border-slate-800/80 dark:bg-[#070d18] dark:text-slate-400">
         <div>
           Showing{' '}
-          <span className="text-slate-200 font-semibold">
+          <span className="text-slate-800 dark:text-slate-200 font-semibold">
             {filteredScreens.length === 0 ? 0 : (safePage - 1) * pageSize + 1} -{' '}
             {Math.min(safePage * pageSize, filteredScreens.length)}
           </span>{' '}
-          of <span className="text-slate-200 font-semibold">{filteredScreens.length}</span> screens
+          of <span className="text-slate-800 dark:text-slate-200 font-semibold">{filteredScreens.length}</span> screens
         </div>
 
         <div className="flex items-center gap-3">
@@ -544,10 +557,13 @@ export default function ScreenFlatView({
                 setCurrentPage(1)
               }}
             >
-              <SelectTrigger className="h-8 text-[11px] bg-[#080e1a] border-slate-800">
+              <SelectTrigger className="h-8 text-[11px] bg-white border-slate-300 text-slate-800 dark:bg-[#080e1a] dark:border-slate-800 dark:text-slate-200">
                 <SelectValue placeholder="10 / page" />
               </SelectTrigger>
-              <SelectContent align="end" className="bg-[#0c1628] border-slate-700 text-[11px]">
+              <SelectContent
+                align="end"
+                className="bg-white border-slate-200 text-slate-800 dark:bg-[#0c1628] dark:border-slate-700 dark:text-slate-200 text-[11px]"
+              >
                 <SelectItem value="5">5 / page</SelectItem>
                 <SelectItem value="10">10 / page</SelectItem>
                 <SelectItem value="20">20 / page</SelectItem>

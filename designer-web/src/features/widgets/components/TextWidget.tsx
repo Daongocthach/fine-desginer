@@ -4,13 +4,14 @@ export default function TextWidget({ widget, value }: WidgetComponentProps) {
   const config = widget.config
   const text = value ?? config.text ?? config.label ?? 'Văn bản'
   const fontSize = typeof config.fontSize === 'number' ? config.fontSize : 16
-  const color = typeof config.color === 'string' ? config.color : 'inherit'
+  const colorStr = typeof config.color === 'string' && config.color !== '#f8fafc' ? config.color : undefined
   const align = config.align === 'left' || config.align === 'right' ? config.align : 'center'
 
   return (
     <div
+      className="text-slate-900 dark:text-slate-100"
       style={{
-        color,
+        color: colorStr,
         background: typeof config.background === 'string' ? config.background : undefined,
         fontSize,
         textAlign: align,

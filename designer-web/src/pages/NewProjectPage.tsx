@@ -31,43 +31,46 @@ export default function NewProjectPage() {
     <DashboardLayout title="Tạo dự án" breadcrumb="Projects > New">
       <form
         onSubmit={submit}
-        className="mx-auto max-w-2xl space-y-5 rounded-2xl border border-slate-800 bg-[#0b1424] p-6"
+        className="mx-auto max-w-2xl space-y-5 rounded-2xl border border-slate-200 bg-white p-6 shadow-sm dark:border-slate-800 dark:bg-[#0b1424]"
       >
         {error && (
-          <p role="alert" className="rounded-lg border border-rose-800/50 bg-rose-950/50 p-3 text-sm text-rose-400">
+          <p
+            role="alert"
+            className="rounded-lg border border-rose-200 bg-rose-50 p-3 text-sm text-rose-800 dark:border-rose-800/50 dark:bg-rose-950/50 dark:text-rose-400"
+          >
             {error}
           </p>
         )}
-        <label className="block space-y-1.5 text-sm text-slate-300">
+        <label className="block space-y-1.5 text-sm text-slate-700 dark:text-slate-300">
           <span>Tên dự án</span>
           <input
             required
             maxLength={150}
             value={name}
             onChange={(event) => setName(event.target.value)}
-            className="w-full rounded-lg border border-slate-800 bg-[#070d18] px-3 py-2 text-slate-200 outline-none focus:border-blue-500"
+            className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-slate-900 outline-none transition focus:border-blue-500 dark:border-slate-800 dark:bg-[#070d18] dark:text-slate-200"
           />
         </label>
-        <label className="block space-y-1.5 text-sm text-slate-300">
+        <label className="block space-y-1.5 text-sm text-slate-700 dark:text-slate-300">
           <span>Mô tả</span>
           <textarea
             rows={5}
             maxLength={1000}
             value={description}
             onChange={(event) => setDescription(event.target.value)}
-            className="w-full rounded-lg border border-slate-800 bg-[#070d18] px-3 py-2 text-slate-200 outline-none focus:border-blue-500"
+            className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-slate-900 outline-none transition focus:border-blue-500 dark:border-slate-800 dark:bg-[#070d18] dark:text-slate-200"
           />
         </label>
-        <div className="flex justify-between border-t border-slate-800 pt-4">
+        <div className="flex justify-between border-t border-slate-200 pt-4 dark:border-slate-800">
           <Link
             to="/projects"
-            className="inline-flex items-center gap-2 rounded-lg border border-slate-700 px-4 py-2 text-sm text-slate-300"
+            className="inline-flex items-center gap-2 rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm text-slate-700 transition hover:bg-slate-50 hover:text-slate-900 dark:border-slate-700 dark:bg-slate-800/70 dark:text-slate-300 dark:hover:bg-slate-700/80 dark:hover:text-white"
           >
             <ArrowLeft size={16} /> Quay lại
           </Link>
           <button
             disabled={saving}
-            className="rounded-lg bg-blue-600 px-4 py-2 text-sm font-semibold text-white disabled:opacity-50"
+            className="rounded-lg bg-primary px-4 py-2 text-sm font-semibold !text-white transition hover:bg-primary/90 disabled:opacity-50"
           >
             {saving ? 'Đang tạo...' : 'Tạo dự án'}
           </button>

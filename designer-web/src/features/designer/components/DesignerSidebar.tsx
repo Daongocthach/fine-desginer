@@ -1,5 +1,25 @@
 import { useMemo, useState, type DragEvent } from 'react'
-import { Braces, PanelLeftClose, Plus } from 'lucide-react'
+import {
+  Activity,
+  Bell,
+  Braces,
+  ChartSpline,
+  ChevronDown,
+  ChevronRight,
+  Clock3,
+  Cog,
+  Fan,
+  Flame,
+  Gauge,
+  Image as ImageIcon,
+  PanelLeftClose,
+  RadioTower,
+  RotateCw,
+  Search,
+  Wind,
+  X,
+  Zap,
+} from 'lucide-react'
 import { Input } from '@/components/ui/input'
 import { cn } from '@/lib/utils'
 import JsonEditorPanel, { type JsonEditorPanelProps } from './JsonEditorPanel'
@@ -30,6 +50,7 @@ export interface DesignerSidebarProps {
   documentDirty?: boolean
   className?: string
   onClose?: () => void
+  hideModeTabs?: boolean
 }
 
 function getDragPayload(item: DesignerPaletteItem) {
@@ -38,6 +59,275 @@ function getDragPayload(item: DesignerPaletteItem) {
     defaultSize: item.defaultSize,
     defaultConfig: item.defaultConfig,
   })
+}
+
+function WidgetVisualPreview({ item }: { item: DesignerPaletteItem }) {
+  const type = item.type.toUpperCase()
+  const Icon = item.icon ?? Blocks
+
+  if (item.icon) {
+    return <Icon size={14} strokeWidth={1.75} aria-hidden="true" />
+  }
+
+  switch (type) {
+    case 'BUTTON':
+      return (
+        <div className="flex h-5 w-14 items-center justify-center rounded bg-blue-600 px-1 text-[9px] font-semibold text-white shadow-xs">
+          Button
+        </div>
+      )
+    case 'PUSH_BUTTON':
+      return (
+        <div className="flex h-5 w-14 items-center justify-center rounded bg-blue-700 px-1 text-[9px] font-bold text-white shadow-xs">
+          Start
+        </div>
+      )
+    case 'TOGGLE_BUTTON':
+      return (
+        <div className="flex h-5 w-14 items-center justify-center rounded bg-emerald-600 px-1 text-[8px] font-semibold text-white shadow-xs">
+          Running
+        </div>
+      )
+    case 'SWITCH':
+      return (
+        <div className="flex items-center gap-1">
+          <div className="relative h-3.5 w-6 rounded-full bg-emerald-500 p-0.5 shadow-2xs">
+            <div className="ml-auto h-2.5 w-2.5 rounded-full bg-white shadow-xs" />
+          </div>
+        </div>
+      )
+    case 'NUMERIC_INPUT':
+      return (
+        <div className="flex h-5 w-14 items-center justify-between rounded border border-slate-300 bg-white px-1 font-mono text-[8.5px] text-slate-800 shadow-2xs dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100">
+          <span>50%</span>
+          <div className="flex flex-col text-[5px] leading-none text-slate-400">
+            <span>▲</span>
+            <span>▼</span>
+          </div>
+        </div>
+      )
+    case 'SLIDER':
+      return (
+        <div className="flex h-5 w-14 items-center">
+          <div className="relative h-1 w-full rounded-full bg-slate-200 dark:bg-slate-700">
+            <div className="h-full w-3/5 rounded-full bg-blue-500" />
+            <div className="absolute top-1/2 left-3/5 h-2.5 w-2.5 -translate-x-1/2 -translate-y-1/2 rounded-full border border-blue-600 bg-white shadow-xs" />
+          </div>
+        </div>
+      )
+    case 'NAVIGATION_BUTTON':
+      return (
+        <div className="flex h-5 w-14 items-center justify-between rounded border border-slate-200 bg-white px-1.5 text-[8px] font-medium text-slate-800 shadow-2xs dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200">
+          <span>Nav</span>
+          <span className="text-[9px] text-blue-500">›</span>
+        </div>
+      )
+    case 'PROGRESS_BAR':
+      return (
+        <div className="flex h-5 w-14 flex-col justify-center gap-0.5">
+          <div className="flex justify-between text-[6.5px] font-mono leading-none text-slate-500 dark:text-slate-400">
+            <span>87%</span>
+          </div>
+          <div className="h-1.5 w-full overflow-hidden rounded-full bg-slate-200 dark:bg-slate-700">
+            <div className="h-full w-[87%] rounded-full bg-blue-600" />
+          </div>
+        </div>
+      )
+    case 'GAUGE':
+      return (
+        <div className="relative flex h-6 w-9 items-center justify-center">
+          <Gauge size={20} className="text-blue-500 dark:text-blue-400" />
+          <span className="absolute -bottom-0.5 font-mono text-[6.5px] font-bold text-slate-700 dark:text-slate-300">
+            72%
+          </span>
+        </div>
+      )
+    case 'TANK':
+      return (
+        <div className="relative h-6 w-5 overflow-hidden rounded-b-md border border-slate-400 bg-slate-100 shadow-2xs dark:border-slate-600 dark:bg-slate-800">
+          <div className="absolute bottom-0 h-3/5 w-full bg-sky-400" />
+          <span className="absolute inset-0 flex items-center justify-center font-mono text-[6px] font-bold text-slate-900 dark:text-white">
+            65%
+          </span>
+        </div>
+      )
+    case 'PIPE':
+      return (
+        <div className="flex h-5 w-14 items-center justify-center">
+          <div className="h-2 w-full rounded-full border border-slate-400 bg-gradient-to-r from-sky-400 via-sky-200 to-sky-400 shadow-2xs dark:border-slate-600" />
+        </div>
+      )
+    case 'INDICATOR':
+      return (
+        <div className="flex items-center gap-1 rounded-full border border-emerald-500/30 bg-emerald-50 px-1.5 py-0.5 text-[7.5px] font-semibold text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-400">
+          <span className="h-1.5 w-1.5 rounded-full bg-emerald-500 animate-pulse" />
+          RUN
+        </div>
+      )
+    case 'LED':
+      return (
+        <div className="flex h-5 w-5 items-center justify-center rounded-full bg-emerald-500 shadow-xs shadow-emerald-500 ring-2 ring-emerald-300 dark:ring-emerald-800">
+          <div className="h-1.5 w-1.5 rounded-full bg-white opacity-80" />
+        </div>
+      )
+    case 'DATETIME':
+      return (
+        <div className="flex items-center gap-1 rounded border border-slate-200 bg-slate-100 px-1 py-0.5 font-mono text-[7.5px] font-bold text-slate-800 shadow-2xs dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200">
+          <Clock3 size={9} className="text-blue-500" />
+          <span>12:45</span>
+        </div>
+      )
+    case 'NUMERIC_VALUE':
+      return (
+        <div className="flex h-5 w-14 items-center justify-between rounded border border-slate-200 bg-white px-1 shadow-2xs dark:border-slate-700 dark:bg-slate-800">
+          <div className="flex flex-col text-left">
+            <span className="text-[5.5px] font-medium leading-none text-slate-400">KPI</span>
+            <span className="text-[8.5px] font-bold leading-tight text-blue-600 dark:text-blue-400">1,248</span>
+          </div>
+          <span className="text-[6.5px] font-bold text-emerald-500">↗</span>
+        </div>
+      )
+    case 'CHART':
+      return (
+        <div className="flex h-5 w-11 items-end justify-center gap-1 border-b border-slate-300 pb-0.5 dark:border-slate-600">
+          <div className="h-2 w-1.5 rounded-t-xs bg-blue-400" />
+          <div className="h-4 w-1.5 rounded-t-xs bg-blue-600" />
+          <div className="h-2.5 w-1.5 rounded-t-xs bg-blue-500" />
+        </div>
+      )
+    case 'REALTIME_TREND':
+      return (
+        <div className="flex h-5 w-11 items-center justify-center text-blue-600 dark:text-blue-400">
+          <ChartSpline size={18} />
+        </div>
+      )
+    case 'ALARM_LIST':
+      return (
+        <div className="flex h-5 w-14 items-center justify-center gap-1 rounded border border-rose-200 bg-rose-50 px-1 text-[7.5px] font-semibold text-rose-700 dark:border-rose-900 dark:bg-rose-950/60 dark:text-rose-300">
+          <Bell size={9} className="text-rose-500" />
+          <span>Alarms</span>
+        </div>
+      )
+    case 'TAG_TABLE':
+      return (
+        <div className="flex h-5 w-11 flex-col justify-center gap-0.5 rounded border border-slate-200 bg-white p-0.5 shadow-2xs dark:border-slate-700 dark:bg-slate-800">
+          <div className="h-1 w-full rounded-2xs bg-blue-500/40" />
+          <div className="h-0.5 w-full rounded-2xs bg-slate-200 dark:bg-slate-700" />
+          <div className="h-0.5 w-full rounded-2xs bg-slate-200 dark:bg-slate-700" />
+        </div>
+      )
+    case 'MOTOR':
+      return (
+        <div className="relative flex h-6 w-6 items-center justify-center text-slate-700 dark:text-slate-200">
+          <Cog size={19} className="text-slate-700 dark:text-slate-200" />
+          <span className="absolute -top-0.5 -right-0.5 h-1.5 w-1.5 rounded-full border border-white bg-emerald-500 dark:border-slate-900" />
+        </div>
+      )
+    case 'PUMP':
+      return (
+        <div className="relative flex h-6 w-6 items-center justify-center text-slate-700 dark:text-slate-200">
+          <RotateCw size={17} className="text-slate-700 dark:text-slate-200" />
+          <span className="absolute -top-0.5 -right-0.5 h-1.5 w-1.5 rounded-full border border-white bg-emerald-500 dark:border-slate-900" />
+        </div>
+      )
+    case 'VALVE':
+      return (
+        <div className="relative flex h-6 w-6 items-center justify-center text-slate-700 dark:text-slate-200">
+          <Wind size={18} className="text-slate-700 dark:text-slate-200" />
+          <span className="absolute -top-0.5 -right-0.5 h-1.5 w-1.5 rounded-full border border-white bg-emerald-500 dark:border-slate-900" />
+        </div>
+      )
+    case 'CONVEYOR':
+      return (
+        <div className="relative flex h-4.5 w-12 items-center justify-between rounded border border-slate-400 bg-slate-100 px-1 dark:border-slate-600 dark:bg-slate-800">
+          <div className="h-2.5 w-2.5 rounded-full border border-slate-500 flex items-center justify-center">
+            <div className="h-1 w-1 rounded-full bg-emerald-500" />
+          </div>
+          <div className="h-2.5 w-2.5 rounded-full border border-slate-500 flex items-center justify-center">
+            <div className="h-1 w-1 rounded-full bg-emerald-500" />
+          </div>
+        </div>
+      )
+    case 'FAN':
+      return (
+        <div className="relative flex h-6 w-6 items-center justify-center text-slate-700 dark:text-slate-200">
+          <Fan size={19} className="text-slate-700 dark:text-slate-200" />
+          <span className="absolute -top-0.5 -right-0.5 h-1.5 w-1.5 rounded-full border border-white bg-emerald-500 dark:border-slate-900" />
+        </div>
+      )
+    case 'SENSOR':
+      return (
+        <div className="relative flex h-6 w-6 items-center justify-center text-blue-600 dark:text-blue-400">
+          <RadioTower size={18} />
+          <span className="absolute -top-0.5 -right-0.5 h-1.5 w-1.5 rounded-full border border-white bg-emerald-500 dark:border-slate-900" />
+        </div>
+      )
+    case 'HEATER':
+      return (
+        <div className="relative flex h-6 w-6 items-center justify-center text-amber-500">
+          <Flame size={18} />
+          <span className="absolute -top-0.5 -right-0.5 h-1.5 w-1.5 rounded-full border border-white bg-amber-500 dark:border-slate-900" />
+        </div>
+      )
+    case 'CIRCUIT_BREAKER':
+      return (
+        <div className="relative flex h-6 w-6 items-center justify-center text-amber-400">
+          <Zap size={18} />
+          <span className="absolute -top-0.5 -right-0.5 h-1.5 w-1.5 rounded-full border border-white bg-emerald-500 dark:border-slate-900" />
+        </div>
+      )
+    case 'TEXT':
+      return (
+        <div className="flex h-5 items-center justify-center font-serif text-xs font-bold text-slate-800 dark:text-slate-100">
+          Aa Text
+        </div>
+      )
+    case 'IMAGE':
+      return (
+        <div className="flex h-5 w-10 items-center justify-center rounded border border-dashed border-slate-300 bg-slate-100/80 text-slate-400 dark:border-slate-600 dark:bg-slate-800">
+          <ImageIcon size={13} />
+        </div>
+      )
+    case 'ICON':
+      return (
+        <div className="flex h-5 w-5 items-center justify-center rounded-full bg-blue-50 text-blue-600 dark:bg-blue-950/60 dark:text-blue-400">
+          <Activity size={13} />
+        </div>
+      )
+    case 'RECTANGLE':
+      return (
+        <div className="h-4.5 w-10 rounded border border-slate-400 bg-slate-100 shadow-2xs dark:border-slate-500 dark:bg-slate-800/80" />
+      )
+    case 'ELLIPSE':
+    case 'CIRCLE':
+      return (
+        <div className="h-5 w-5 rounded-full border border-slate-400 bg-slate-100 shadow-2xs dark:border-slate-500 dark:bg-slate-800/80" />
+      )
+    case 'LINE':
+      return (
+        <div className="flex h-5 w-10 items-center justify-center">
+          <div className="h-0.5 w-full rounded-full bg-slate-400 dark:bg-slate-500" />
+        </div>
+      )
+    case 'PANEL':
+      return (
+        <div className="flex h-5 w-11 flex-col rounded border border-slate-300 bg-white p-0.5 shadow-2xs dark:border-slate-700 dark:bg-slate-800">
+          <div className="h-1 w-2/3 rounded-xs bg-slate-200 dark:bg-slate-700" />
+        </div>
+      )
+    case 'GROUP':
+      return (
+        <div className="flex h-5 w-11 items-center justify-center rounded border border-dashed border-slate-400 text-[7px] font-mono text-slate-400 dark:border-slate-600">
+          Group
+        </div>
+      )
+    default:
+      return (
+        <div className="flex h-5 w-5 items-center justify-center rounded bg-blue-500/10 text-blue-600 dark:bg-blue-500/15 dark:text-blue-400">
+          <Icon size={14} />
+        </div>
+      )
+  }
 }
 
 export default function DesignerSidebar({
@@ -56,16 +346,18 @@ export default function DesignerSidebar({
   documentDirty = false,
   className,
   onClose,
+  hideModeTabs = false,
 }: DesignerSidebarProps) {
   const [internalMode, setInternalMode] = useState<DesignerSidebarMode>(defaultMode)
   const [search, setSearch] = useState('')
+  const [collapsedCategories, setCollapsedCategories] = useState<Set<string>>(new Set())
   const mode = activeMode ?? internalMode
 
   const groupedItems = useMemo(() => {
     const query = search.trim().toLowerCase()
     const filtered = paletteItems.filter((item) => {
       if (!query) return true
-      return `${item.label} ${item.type} ${item.category ?? ''}`.toLowerCase().includes(query)
+      return `${item.label} ${item.type} ${item.category ?? ''} ${item.description ?? ''}`.toLowerCase().includes(query)
     })
 
     return filtered.reduce<Record<string, DesignerPaletteItem[]>>((groups, item) => {
@@ -80,6 +372,15 @@ export default function DesignerSidebar({
     onModeChange?.(nextMode)
   }
 
+  const toggleCategory = (category: string) => {
+    setCollapsedCategories((current) => {
+      const next = new Set(current)
+      if (next.has(category)) next.delete(category)
+      else next.add(category)
+      return next
+    })
+  }
+
   const handleDragStart = (event: DragEvent<HTMLButtonElement>, item: DesignerPaletteItem) => {
     event.dataTransfer.setData(DESIGNER_WIDGET_MIME, getDragPayload(item))
     // Keep application/json for compatibility with the existing WidgetLibrary/canvas drop handler.
@@ -90,117 +391,153 @@ export default function DesignerSidebar({
 
   return (
     <aside
-      className={cn('flex h-full w-72 shrink-0 flex-col border-r border-slate-800/80 bg-[#080e1a] text-xs', className)}
+      className={cn(
+        'flex h-full w-72 shrink-0 flex-col border-r border-slate-200/80 bg-white text-xs text-slate-800 shadow-xs dark:border-slate-800/80 dark:bg-[#080e1a] dark:text-slate-200',
+        className,
+      )}
     >
-      <div
-        role="tablist"
-        aria-label="Designer sidebar modes"
-        className="flex shrink-0 items-center border-b border-slate-800/80 bg-[#09101d] px-1"
-      >
-        <button
-          type="button"
-          role="tab"
-          aria-selected={mode === 'components'}
-          onClick={() => setMode('components')}
-          className={cn(
-            'flex flex-1 items-center justify-center gap-1.5 border-b-2 py-2.5 font-semibold transition',
-            mode === 'components'
-              ? 'border-blue-500 bg-blue-600/10 text-blue-300'
-              : 'border-transparent text-slate-400 hover:text-slate-200',
-          )}
+      {!hideModeTabs && (
+        <div
+          role="tablist"
+          aria-label="Designer sidebar modes"
+          className="flex shrink-0 items-center border-b border-slate-200/80 bg-slate-50/70 px-1 dark:border-slate-800/80 dark:bg-[#09101d]"
         >
-          <Blocks size={14} aria-hidden="true" />
-          Components
-        </button>
-        <button
-          type="button"
-          role="tab"
-          aria-selected={mode === 'json'}
-          onClick={() => setMode('json')}
-          className={cn(
-            'flex flex-1 items-center justify-center gap-1.5 border-b-2 py-2.5 font-semibold transition',
-            mode === 'json'
-              ? 'border-blue-500 bg-blue-600/10 text-blue-300'
-              : 'border-transparent text-slate-400 hover:text-slate-200',
-          )}
-        >
-          <Braces size={14} aria-hidden="true" />
-          JSON
-        </button>
-        {onClose && (
           <button
             type="button"
-            onClick={onClose}
-            title="Đóng thanh bên trái"
-            aria-label="Đóng thanh bên trái"
-            className="flex h-7 w-7 shrink-0 items-center justify-center rounded text-slate-400 transition hover:bg-slate-800 hover:text-slate-200"
+            role="tab"
+            aria-selected={mode === 'components'}
+            onClick={() => setMode('components')}
+            className={cn(
+              'flex flex-1 items-center justify-center gap-1.5 border-b-2 py-2.5 font-semibold transition',
+              mode === 'components'
+                ? 'border-blue-600 bg-blue-50 text-blue-600 dark:border-blue-500 dark:bg-blue-600/15 dark:text-blue-300'
+                : 'border-transparent text-slate-600 hover:bg-slate-100 hover:text-slate-900 dark:text-slate-300 dark:hover:bg-slate-800/40 dark:hover:text-white',
+            )}
           >
-            <PanelLeftClose size={15} aria-hidden="true" />
+            <Blocks size={14} aria-hidden="true" />
+            Components
           </button>
-        )}
-      </div>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={mode === 'json'}
+            onClick={() => setMode('json')}
+            className={cn(
+              'flex flex-1 items-center justify-center gap-1.5 border-b-2 py-2.5 font-semibold transition',
+              mode === 'json'
+                ? 'border-blue-600 bg-blue-50 text-blue-600 dark:border-blue-500 dark:bg-blue-600/15 dark:text-blue-300'
+                : 'border-transparent text-slate-600 hover:bg-slate-100 hover:text-slate-900 dark:text-slate-300 dark:hover:bg-slate-800/40 dark:hover:text-white',
+            )}
+          >
+            <Braces size={14} aria-hidden="true" />
+            JSON
+          </button>
+          {onClose && (
+            <button
+              type="button"
+              onClick={onClose}
+              title="Đóng thanh bên trái"
+              aria-label="Đóng thanh bên trái"
+              className="flex h-7 w-7 shrink-0 items-center justify-center rounded text-slate-500 transition hover:bg-slate-100 hover:text-slate-900 dark:text-slate-300 dark:hover:bg-slate-800 dark:hover:text-white"
+            >
+              <PanelLeftClose size={15} aria-hidden="true" />
+            </button>
+          )}
+        </div>
+      )}
 
       {mode === 'components' ? (
         <div className="flex min-h-0 flex-1 flex-col">
-          <div className="border-b border-slate-800/60 p-3">
-            <div className="flex items-center justify-between">
-              <div>
-                <p className="font-semibold text-slate-200">Component library</p>
-                <p className="mt-0.5 text-[10px] text-slate-500">Kéo component vào canvas để thêm</p>
-              </div>
-              <Plus size={15} className="text-slate-500" aria-hidden="true" />
+          <div className="shrink-0 border-b border-slate-200 bg-slate-50 dark:border-slate-800 dark:bg-[#09101d]">
+            <div className="flex h-8 items-center gap-2 border-b border-slate-200 px-2 dark:border-slate-800">
+              <Blocks size={15} className="text-sky-500" aria-hidden="true" />
+              <p className="font-semibold text-slate-800 dark:text-slate-100">Widget List</p>
             </div>
-            <Input
-              value={search}
-              onChange={(event) => setSearch(event.target.value)}
-              placeholder="Tìm component…"
-              aria-label="Tìm component"
-              disabled={disabled}
-              className="mt-3 h-8 border-slate-800 bg-[#0c1424] text-xs text-slate-200 placeholder:text-slate-500"
-            />
+
+            <div className="relative p-1">
+              <Search
+                size={14}
+                className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-500"
+                aria-hidden="true"
+              />
+              <Input
+                value={search}
+                onChange={(event) => setSearch(event.target.value)}
+                placeholder="Find Widgets"
+                aria-label="Tìm widget"
+                disabled={disabled}
+                className="h-7 rounded-sm border-slate-300 bg-white pr-7 pl-7 text-xs text-slate-900 placeholder:text-slate-400 focus-visible:border-sky-500 focus-visible:ring-1 focus-visible:ring-sky-500 dark:border-slate-700 dark:bg-[#0c1629] dark:text-slate-100"
+              />
+              {search && (
+                <button
+                  type="button"
+                  onClick={() => setSearch('')}
+                  aria-label="Xoá tìm kiếm"
+                  className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700 dark:hover:text-slate-200"
+                >
+                  <X size={13} aria-hidden="true" />
+                </button>
+              )}
+            </div>
           </div>
 
-          <div className="min-h-0 flex-1 overflow-y-auto p-3">
+          <div className="min-h-0 flex-1 overflow-y-auto py-1">
             {Object.keys(groupedItems).length === 0 ? (
-              <p className="rounded-md border border-dashed border-slate-800 p-4 text-center text-[11px] text-slate-500">
-                Không tìm thấy component.
-              </p>
+              <div className="rounded-xl border border-dashed border-slate-200/90 p-6 text-center text-xs dark:border-slate-800">
+                <p className="text-slate-500 dark:text-slate-400">Không tìm thấy component phù hợp.</p>
+                {search && (
+                  <button
+                    type="button"
+                    onClick={() => setSearch('')}
+                    className="mt-2 text-[11px] font-medium text-blue-600 hover:underline dark:text-blue-400"
+                  >
+                    Xoá bộ lọc
+                  </button>
+                )}
+              </div>
             ) : (
-              <div className="space-y-4">
-                {Object.entries(groupedItems).map(([category, items]) => (
-                  <section key={category} aria-label={category}>
-                    <h2 className="mb-2 text-[10px] font-semibold uppercase tracking-wide text-slate-500">
-                      {category}
-                    </h2>
-                    <div className="grid grid-cols-2 gap-2">
-                      {items.map((item) => {
-                        const Icon = item.icon ?? Blocks
-                        return (
-                          <button
-                            key={item.type}
-                            type="button"
-                            draggable={!disabled}
-                            disabled={disabled}
-                            onDragStart={(event) => handleDragStart(event, item)}
-                            onClick={() => onWidgetClick?.(item)}
-                            title={item.description || `Kéo ${item.label} vào canvas`}
-                            className="group flex min-h-[68px] cursor-grab flex-col items-center justify-center gap-1 rounded-lg border border-slate-800/80 bg-[#0b1324] p-2 text-center transition hover:border-blue-500/60 hover:bg-[#112344] active:cursor-grabbing disabled:cursor-not-allowed disabled:opacity-50"
-                          >
-                            <Icon
-                              size={19}
-                              className="text-slate-400 transition group-hover:text-blue-300"
-                              aria-hidden="true"
-                            />
-                            <span className="w-full truncate text-[10px] text-slate-300 group-hover:text-slate-100">
-                              {item.label}
-                            </span>
-                            <span className="font-mono text-[9px] text-slate-600">{item.type}</span>
-                          </button>
-                        )
-                      })}
-                    </div>
-                  </section>
-                ))}
+              <div role="tree" aria-label="Component library">
+                {Object.entries(groupedItems).map(([category, items]) => {
+                  const collapsed = !search && collapsedCategories.has(category)
+                  return (
+                    <section key={category} aria-label={category} role="treeitem" aria-expanded={!collapsed}>
+                      <button
+                        type="button"
+                        onClick={() => toggleCategory(category)}
+                        className="flex h-7 w-full items-center gap-1 px-1 text-left font-semibold text-slate-700 transition hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-slate-800"
+                      >
+                        {collapsed ? <ChevronRight size={12} /> : <ChevronDown size={12} />}
+                        <Blocks size={15} className="text-slate-500 dark:text-slate-400" />
+                        <span className="min-w-0 flex-1 truncate">{category}</span>
+                      </button>
+
+                      {!collapsed && (
+                        <div role="group">
+                          {items.map((item) => (
+                            <button
+                              key={item.type}
+                              type="button"
+                              role="treeitem"
+                              draggable={!disabled}
+                              disabled={disabled}
+                              onDragStart={(event) => handleDragStart(event, item)}
+                              onClick={() => onWidgetClick?.(item)}
+                              title={item.description || `Kéo ${item.label} vào canvas`}
+                              className="group flex h-7 w-full cursor-grab items-center gap-1.5 px-6 text-left transition hover:bg-sky-50 active:cursor-grabbing disabled:cursor-not-allowed disabled:opacity-50 dark:hover:bg-sky-950/40"
+                            >
+                              <span className="flex h-5 w-5 shrink-0 items-center justify-center overflow-hidden text-slate-600 dark:text-slate-300">
+                                <WidgetVisualPreview item={item} />
+                              </span>
+                              <span className="min-w-0 flex-1 truncate text-[11px] text-slate-700 group-hover:text-sky-700 dark:text-slate-200 dark:group-hover:text-sky-300">
+                                {item.label}
+                              </span>
+                            </button>
+                          ))}
+                        </div>
+                      )}
+                    </section>
+                  )
+                })}
               </div>
             )}
           </div>

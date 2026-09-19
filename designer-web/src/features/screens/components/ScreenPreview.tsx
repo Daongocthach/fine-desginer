@@ -127,7 +127,7 @@ export default function ScreenPreview({
 
   if (!screen) {
     return (
-      <div className="flex h-48 w-full items-center justify-center rounded-xl border border-slate-800 bg-[#080f1a] text-xs text-slate-500">
+      <div className="flex h-48 w-full items-center justify-center rounded-xl border border-border bg-muted/40 text-xs text-muted-foreground">
         Chưa có màn hình được chọn.
       </div>
     )
@@ -135,17 +135,17 @@ export default function ScreenPreview({
 
   return (
     <div
-      className={`flex flex-col rounded-xl overflow-hidden border border-slate-800/90 bg-[#080f1a] shadow-sm ${className}`}
+      className={`flex flex-col rounded-xl overflow-hidden border border-border bg-card shadow-sm ${className}`}
     >
       {/* Top Preview Toolbar */}
       {showControls && (
-        <div className="flex items-center justify-between px-3.5 py-2 bg-[#0b1424] border-b border-slate-800/80 text-xs shrink-0">
+        <div className="flex items-center justify-between px-3.5 py-2 bg-muted/30 border-b border-border text-xs shrink-0">
           <div className="flex items-center gap-2">
-            <span className="font-semibold text-slate-300">Preview DB</span>
-            <span className="rounded bg-slate-800/90 px-1.5 py-0.5 text-[10px] font-mono text-slate-400 border border-slate-700/60">
+            <span className="font-semibold text-foreground">Preview DB</span>
+            <span className="rounded bg-secondary px-1.5 py-0.5 text-[10px] font-mono text-muted-foreground border border-border">
               {screenWidth}×{screenHeight}
             </span>
-            <span className="rounded bg-blue-500/10 px-1.5 py-0.5 text-[10px] font-medium text-blue-400 border border-blue-500/30">
+            <span className="rounded bg-blue-50 px-1.5 py-0.5 text-[10px] font-medium text-blue-600 border border-blue-200 dark:bg-blue-500/10 dark:text-blue-400 dark:border-blue-500/30">
               {widgets.length} widgets
             </span>
           </div>
@@ -155,13 +155,13 @@ export default function ScreenPreview({
               type="button"
               variant="ghost"
               size="icon"
-              className="h-7 w-7 text-slate-400 hover:text-white"
+              className="h-7 w-7 text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white"
               onClick={() => void fetchWidgets(screen.id)}
               disabled={loading}
               title="Làm mới từ DB"
               aria-label="Làm mới từ DB"
             >
-              <RefreshCw size={13} className={loading ? 'animate-spin text-blue-400' : ''} />
+              <RefreshCw size={13} className={loading ? 'animate-spin text-blue-500' : ''} />
             </Button>
 
             <div className="w-[125px]">
@@ -169,10 +169,10 @@ export default function ScreenPreview({
                 value={currentScale}
                 onValueChange={(val) => handleScaleSelect(val as 'fit' | '100' | '75' | '50')}
               >
-                <SelectTrigger className="h-7 text-xs bg-[#080e1a] border-slate-700/80">
+                <SelectTrigger className="h-7 text-xs bg-white border-slate-200 text-slate-900 dark:bg-[#080e1a] dark:border-slate-700/80 dark:text-slate-100">
                   <SelectValue placeholder="Fit to screen" />
                 </SelectTrigger>
-                <SelectContent className="bg-[#0c1628] border-slate-700 text-xs">
+                <SelectContent className="text-xs">
                   <SelectItem value="fit">Fit to screen</SelectItem>
                   <SelectItem value="100">100%</SelectItem>
                   <SelectItem value="75">75%</SelectItem>
@@ -185,7 +185,7 @@ export default function ScreenPreview({
               type="button"
               variant="ghost"
               size="icon"
-              className="h-7 w-7 text-slate-400 hover:text-white"
+              className="h-7 w-7 text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white"
               onClick={() => setIsFullscreen(true)}
               title="Xem toàn màn hình"
               aria-label="Xem toàn màn hình"
@@ -201,7 +201,7 @@ export default function ScreenPreview({
         ref={containerRef}
         className={`relative w-full ${
           currentScale === 'fit' ? 'overflow-hidden flex items-center justify-center' : 'overflow-auto'
-        } bg-[#060b14] p-3 select-none`}
+        } bg-slate-900 p-3 select-none`}
         style={{
           minHeight: 220,
           aspectRatio: currentScale === 'fit' ? `${screenWidth} / ${screenHeight}` : undefined,
@@ -305,15 +305,15 @@ export default function ScreenPreview({
 
       {/* Fullscreen Preview Modal */}
       <Dialog open={isFullscreen} onOpenChange={setIsFullscreen}>
-        <DialogContent className="max-w-6xl bg-[#09101d] border-slate-700 p-6 text-white max-h-[92vh] flex flex-col">
+        <DialogContent className="max-w-6xl border-border bg-popover p-6 text-popover-foreground max-h-[92vh] flex flex-col">
           <DialogHeader className="shrink-0">
             <DialogTitle className="flex items-center justify-between text-base">
               <div className="flex items-center gap-2">
                 <span>Bản xem trước: {screen.name}</span>
-                <span className="rounded bg-slate-800 px-2 py-0.5 text-xs font-mono text-slate-400 border border-slate-700">
+                <span className="rounded bg-secondary px-2 py-0.5 text-xs font-mono text-muted-foreground border border-border">
                   {screenWidth} × {screenHeight}
                 </span>
-                <span className="rounded bg-blue-500/10 px-2 py-0.5 text-xs font-medium text-blue-400 border border-blue-500/30">
+                <span className="rounded bg-blue-500/10 px-2 py-0.5 text-xs font-medium text-blue-500 dark:text-blue-400 border border-blue-500/30">
                   {widgets.length} widgets
                 </span>
               </div>
@@ -322,14 +322,14 @@ export default function ScreenPreview({
                 variant="ghost"
                 size="sm"
                 onClick={() => setIsFullscreen(false)}
-                className="gap-1.5 text-xs text-slate-400 hover:text-white"
+                className="gap-1.5 text-xs text-muted-foreground hover:text-foreground"
               >
                 <Minimize2 size={14} /> Thu nhỏ
               </Button>
             </DialogTitle>
           </DialogHeader>
 
-          <div className="mt-4 flex-1 min-h-0 overflow-auto rounded-xl border border-slate-800 bg-[#060b14] p-4 flex items-center justify-center">
+          <div className="mt-4 flex-1 min-h-0 overflow-auto rounded-xl border border-border bg-muted/20 p-4 flex items-center justify-center">
             <FullscreenCanvas
               screen={screen}
               widgets={widgets}

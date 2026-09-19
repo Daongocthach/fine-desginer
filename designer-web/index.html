@@ -7,6 +7,22 @@
     <link rel="icon" type="image/png" href="/images/fine-logo.png" />
     <link rel="apple-touch-icon" href="/images/fine-logo.png" />
     <title>FINE Designer</title>
+    <script>
+      (function () {
+        try {
+          var theme = localStorage.getItem('fine_designer_theme');
+          var isDark =
+            theme === 'dark' || (!theme && window.matchMedia('(prefers-color-scheme: dark)').matches) || !theme;
+          if (isDark) {
+            document.documentElement.classList.add('dark');
+            document.documentElement.style.colorScheme = 'dark';
+          } else {
+            document.documentElement.classList.remove('dark');
+            document.documentElement.style.colorScheme = 'light';
+          }
+        } catch (e) {}
+      })();
+    </script>
   </head>
   <body>
     <div id="root"></div>

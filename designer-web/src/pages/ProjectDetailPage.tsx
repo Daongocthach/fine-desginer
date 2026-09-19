@@ -1,12 +1,33 @@
-import { useState, useEffect, useMemo, useCallback } from 'react'
-import { useParams, useNavigate } from 'react-router-dom'
-import { List, LayoutGrid, X, RefreshCw, Search, Plus, DatabaseZap } from 'lucide-react'
-import type { Screen, ScreenPayload, ViewMode } from '../features/screens/screen.types'
-import ScreenFlatView from '../features/screens/components/ScreenFlatView'
-import ScreenDetailPanel from '../features/screens/components/ScreenDetailPanel'
-import ScreenModal from '../features/screens/components/ScreenModal'
-import { screensApi } from '../api/screens.api'
-import DashboardLayout from '../layouts/DashboardLayout'
+import { useCallback, useEffect, useMemo, useState, type ComponentType, type FormEvent } from 'react'
+import { useNavigate, useParams } from 'react-router-dom'
+import {
+  BellRing,
+  Braces,
+  Cable,
+  Calculator,
+  ChevronRight,
+  CircleDot,
+  Code2,
+  Database,
+  FileCode2,
+  Gauge,
+  HardDrive,
+  History,
+  House,
+  Layers3,
+  Pencil,
+  Plus,
+  Radio,
+  RefreshCw,
+  Search,
+  Settings2,
+  Star,
+  Tag,
+  Trash2,
+  X,
+} from 'lucide-react'
+import { projectsApi } from '@/api/projects.api'
+import { screensApi } from '@/api/screens.api'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import {
@@ -20,414 +41,553 @@ import {
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog'
 import { toast } from '@/components/ui/sonner'
+import ScreenModal from '@/features/screens/components/ScreenModal'
+import ScreenPreview from '@/features/screens/components/ScreenPreview'
+import type { Screen, ScreenPayload } from '@/features/screens/screen.types'
+import type { Project } from '@/features/projects/project.types'
+import DashboardLayout from '@/layouts/DashboardLayout'
+import { cn } from '@/lib/utils'
+
+type ProjectTab = 'screens' | 'communication' | 'data' | 'code' | 'alarms' | 'settings'
+type IconType = ComponentType<{ size?: number; className?: string }>
+const NAV: { id: ProjectTab; label: string; icon: IconType }[] = [
+  { id: 'screens', label: 'Screens', icon: Layers3 },
+  { id: 'communication', label: 'Communication', icon: Cable },
+  { id: 'data', label: 'Data Manager', icon: Database },
+  { id: 'code', label: 'Code', icon: Code2 },
+  { id: 'alarms', label: 'Alarm / History', icon: BellRing },
+  { id: 'settings', label: 'Project Settings', icon: Settings2 },
+]
+const COMMUNICATION = [
+  { label: 'OPC UA', icon: CircleDot },
+  { label: 'Modbus', icon: Gauge },
+  { label: 'MQTT', icon: Radio },
+  { label: 'Database Connections', icon: HardDrive },
+]
+const DATA = [
+  { label: 'PLC Tags', icon: Tag },
+  { label: 'MQTT Tags', icon: Radio },
+  { label: 'Database Tags', icon: Database },
+  { label: 'Internal Tags', icon: Braces },
+  { label: 'Calculated Tags', icon: Calculator },
+]
 
 export default function ProjectDetailPage() {
   const { projectId } = useParams<{ projectId: string }>()
   const navigate = useNavigate()
-
-  const [viewMode, setViewMode] = useState<ViewMode>('flat')
-  const [search, setSearch] = useState('')
-
-  // Project & screen data
+  const [project, setProject] = useState<Project | null>(null)
   const [screens, setScreens] = useState<Screen[]>([])
-  const [selectedScreenId, setSelectedScreenId] = useState<string | null>(null)
+  const [tab, setTab] = useState<ProjectTab>('screens')
+  const [selectedId, setSelectedId] = useState<string | null>(null)
+  const [search, setSearch] = useState('')
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
+  const [editing, setEditing] = useState<Screen | null>(null)
+  const [modalOpen, setModalOpen] = useState(false)
+  const [deleting, setDeleting] = useState<Screen | null>(null)
 
-  // Modals state
-  const [isModalOpen, setIsModalOpen] = useState(false)
-  const [editingScreen, setEditingScreen] = useState<Screen | null>(null)
-  const [deletingScreen, setDeletingScreen] = useState<Screen | null>(null)
-  const [bulkDeletingIds, setBulkDeletingIds] = useState<string[] | null>(null)
-
-  const loadData = useCallback(async () => {
+  const load = useCallback(async () => {
     if (!projectId) return
     setLoading(true)
     setError('')
     try {
-      const loadedScreens = await screensApi.listByProject(projectId)
-      setScreens(loadedScreens)
-      setSelectedScreenId((current) => {
-        if (current && loadedScreens.some((screen) => screen.id === current)) return current
-        const defaultScreen = loadedScreens.find((screen) => screen.isStartup) ?? loadedScreens[0] ?? null
-        return defaultScreen?.id ?? null
-      })
-    } catch (err) {
-      setScreens([])
-      setSelectedScreenId(null)
-      setError(err instanceof Error ? err.message : 'Không thể tải dữ liệu dự án.')
+      const [nextProject, nextScreens] = await Promise.all([
+        projectsApi.get(projectId),
+        screensApi.listByProject(projectId),
+      ])
+      setProject(nextProject)
+      setScreens(nextScreens)
+      setSelectedId((current) =>
+        current && nextScreens.some((item) => item.id === current)
+          ? current
+          : ((nextScreens.find((item) => item.isStartup) ?? nextScreens[0])?.id ?? null),
+      )
+    } catch (requestError) {
+      setError(requestError instanceof Error ? requestError.message : 'Không thể tải dự án.')
     } finally {
       setLoading(false)
     }
   }, [projectId])
-
   useEffect(() => {
-    const timer = window.setTimeout(() => void loadData(), 0)
+    const timer = window.setTimeout(() => void load(), 0)
     return () => window.clearTimeout(timer)
-  }, [loadData])
+  }, [load])
 
-  const selectedScreen = useMemo(() => {
-    return screens.find((s) => s.id === selectedScreenId) || screens[0] || null
-  }, [screens, selectedScreenId])
-
-  // Handlers
-  const handleOpenDesigner = useCallback(
-    (screen: Screen) => {
-      navigate(`/designer/${screen.id}`)
-    },
-    [navigate],
-  )
-
-  const handleCreateNewScreen = () => {
-    setEditingScreen({
-      id: '',
-      projectId: projectId || 'prj-001',
-      name: '',
-      type: 'PAGE',
-      width: 1920,
-      height: 1080,
-      isStartup: false,
-      config: { status: 'ACTIVE' },
-      createdAt: '',
-      updatedAt: '',
-    })
-    setIsModalOpen(true)
+  const filtered = useMemo(() => {
+    const value = search.trim().toLowerCase()
+    return value
+      ? screens.filter(
+          (item) => item.name.toLowerCase().includes(value) || item.description?.toLowerCase().includes(value),
+        )
+      : screens
+  }, [screens, search])
+  const selected = screens.find((item) => item.id === selectedId) ?? null
+  const createScreen = () => {
+    setEditing(null)
+    setModalOpen(true)
   }
-
-  const handleEditScreen = (screen: Screen) => {
-    setEditingScreen(screen)
-    setIsModalOpen(true)
+  const editScreen = (screen: Screen) => {
+    setEditing(screen)
+    setModalOpen(true)
   }
-
-  const handleDeleteScreen = (screen: Screen) => {
-    setDeletingScreen(screen)
-  }
-
-  const handleDuplicateScreen = async (screen: Screen) => {
-    const dupName = `${screen.name} (Copy)`
-    try {
-      const saved = await screensApi.create({
-        projectId: screen.projectId,
-        name: dupName,
-        description: screen.description || undefined,
-        type: screen.type,
-        width: screen.width,
-        height: screen.height,
-        isStartup: false,
-        config: screen.config,
-      })
-      setScreens((prev) => [...prev, saved])
-      setSelectedScreenId(saved.id)
-      toast.success(`Đã nhân bản màn hình "${dupName}".`)
-    } catch (err) {
-      toast.error(err instanceof Error ? err.message : 'Không thể nhân bản màn hình.')
-    }
-  }
-
-  const handleSaveModal = async (payload: ScreenPayload, screenId?: string) => {
+  const saveScreen = async (payload: ScreenPayload, screenId?: string) => {
     if (screenId) {
       const updated = await screensApi.update(screenId, payload)
-      setScreens((prev) =>
-        prev.map((s) => (s.id === screenId ? updated : payload.isStartup ? { ...s, isStartup: false } : s)),
-      )
-      toast.success(`Đã cập nhật màn hình "${payload.name}".`)
+      setScreens((items) => items.map((item) => (item.id === screenId ? updated : item)))
+      toast.success('Đã cập nhật màn hình.')
     } else {
       const created = await screensApi.create(payload)
-      setScreens((prev) => [
-        ...prev.map((screen) => (created.isStartup ? { ...screen, isStartup: false } : screen)),
-        created,
-      ])
-      setSelectedScreenId(created.id)
-      toast.success(`Đã tạo màn hình "${payload.name}".`)
+      setScreens((items) => [...items, created])
+      setSelectedId(created.id)
+      toast.success('Đã tạo màn hình.')
     }
   }
-
-  const handleConfirmDelete = async () => {
-    if (!deletingScreen) return
-    const id = deletingScreen.id
-    const screenName = deletingScreen.name
-
+  const setStartup = async (screen: Screen) => {
+    if (screen.isStartup) return
     try {
-      await screensApi.remove(id)
-    } catch (err) {
-      toast.error(err instanceof Error ? err.message : 'Không thể xóa màn hình.')
-      return
+      const updated = await screensApi.update(screen.id, { isStartup: true })
+      setScreens((items) => items.map((item) => ({ ...item, isStartup: item.id === updated.id })))
+      toast.success(`“${updated.name}” là màn hình khởi đầu.`)
+    } catch (requestError) {
+      toast.error(requestError instanceof Error ? requestError.message : 'Không thể cập nhật.')
     }
-
-    setScreens((prev) => {
-      const next = prev.filter((s) => s.id !== id)
-      if (selectedScreenId === id && next.length > 0) {
-        setSelectedScreenId(next[0].id)
-      }
-      return next
-    })
-    setDeletingScreen(null)
-    toast.success(`Đã xóa màn hình "${screenName}".`)
   }
-
-  const handleBulkDelete = (screenIds: string[]) => {
-    setBulkDeletingIds(screenIds)
-  }
-
-  const handleConfirmBulkDelete = async () => {
-    if (!bulkDeletingIds || bulkDeletingIds.length === 0) return
-    const ids = new Set(bulkDeletingIds)
-
+  const removeScreen = async () => {
+    if (!deleting) return
     try {
-      await Promise.all(bulkDeletingIds.map((id) => screensApi.remove(id)))
-    } catch (err) {
-      toast.error(err instanceof Error ? err.message : 'Không thể xóa các màn hình đã chọn.')
-      setBulkDeletingIds(null)
-      await loadData()
-      return
-    }
-
-    setScreens((prev) => {
-      const next = prev.filter((s) => !ids.has(s.id))
-      if (selectedScreenId && ids.has(selectedScreenId) && next.length > 0) {
-        setSelectedScreenId(next[0].id)
-      }
-      return next
-    })
-    toast.success(`Đã xóa ${bulkDeletingIds.length} màn hình đã chọn.`)
-    setBulkDeletingIds(null)
-  }
-
-  const handleSaveQuickUpdate = async (updated: Screen) => {
-    try {
-      const saved = await screensApi.update(updated.id, {
-        name: updated.name,
-        description: updated.description || undefined,
-        isStartup: updated.isStartup,
-        config: updated.config,
-      })
-      setScreens((prev) =>
-        prev.map((screen) =>
-          screen.id === saved.id ? saved : saved.isStartup ? { ...screen, isStartup: false } : screen,
-        ),
-      )
-    } catch (err) {
-      toast.error(err instanceof Error ? err.message : 'Không thể lưu thay đổi màn hình.')
+      await screensApi.remove(deleting.id)
+      setScreens((items) => items.filter((item) => item.id !== deleting.id))
+      if (selectedId === deleting.id) setSelectedId(null)
+      setDeleting(null)
+      toast.success('Đã xóa màn hình.')
+    } catch (requestError) {
+      toast.error(requestError instanceof Error ? requestError.message : 'Không thể xóa.')
     }
   }
 
   return (
-    <DashboardLayout contentClassName="min-h-full lg:h-full flex flex-col min-h-0 overflow-y-auto lg:overflow-hidden p-3.5 sm:p-5">
-      <div className="flex-1 flex flex-col space-y-3 min-h-0 lg:h-full lg:overflow-hidden">
-        {/* Error notification banner */}
+    <DashboardLayout contentClassName="min-h-0 overflow-hidden p-0">
+      <div className="flex h-full min-h-0 flex-col bg-slate-50 dark:bg-[#070d18]">
+        <div className="flex h-14 shrink-0 items-center justify-between border-b border-slate-200 bg-white px-4 dark:border-slate-800 dark:bg-[#09101d]">
+          <div className="flex min-w-0 items-center gap-2 text-sm">
+            <button
+              type="button"
+              onClick={() => navigate('/projects')}
+              className="rounded-md p-1.5 text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800"
+              aria-label="Danh sách dự án"
+            >
+              <House size={16} />
+            </button>
+            <ChevronRight size={14} className="text-slate-400" />
+            <strong className="truncate">{project?.name ?? 'Project'}</strong>
+            <span className="hidden text-xs text-slate-400 sm:inline">{project?.code}</span>
+          </div>
+          {project && (
+            <span className="rounded-md border px-2 py-1 font-mono text-[11px] text-slate-500 dark:border-slate-700">
+              {project.screenWidth} × {project.screenHeight}
+            </span>
+          )}
+        </div>
         {error && (
           <div
             role="alert"
-            className="flex items-center justify-between rounded-xl border border-rose-800/60 bg-rose-950/40 p-3.5 text-sm text-rose-300 shrink-0"
+            className="m-3 flex items-center gap-2 rounded-lg border border-destructive/20 bg-destructive/10 px-3 py-2 text-xs text-destructive"
           >
-            <span>{error}</span>
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon"
-              onClick={() => setError('')}
-              className="h-6 w-6 text-rose-400 hover:text-white"
-            >
-              <X size={16} />
-            </Button>
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              onClick={() => void loadData()}
-              className="ml-3 h-7 gap-1.5 border-rose-800 text-rose-200 hover:bg-rose-900/40"
-            >
-              <RefreshCw size={13} />
-              Thử lại
+            <span className="flex-1">{error}</span>
+            <Button size="sm" variant="ghost" onClick={() => void load()}>
+              <RefreshCw size={13} /> Thử lại
             </Button>
           </div>
         )}
-
-        {/* SEARCH & COMPACT VIEW MODE CONTROLS */}
-        <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 shrink-0">
-          {/* Left: Search input */}
-          <div className="flex items-center gap-2.5 flex-1 max-w-md">
-            <div className="relative flex-1">
-              <Search
-                size={14}
-                className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none"
-              />
-              <Input
-                type="text"
-                value={search}
-                onChange={(e) => setSearch(e.target.value)}
-                placeholder="Search screens..."
-                className="h-9 pl-9 pr-8 bg-[#0b1324] border-slate-800 hover:border-slate-700 text-xs text-slate-100 placeholder:text-slate-500"
-              />
-              {search && (
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="icon"
-                  onClick={() => setSearch('')}
-                  className="absolute right-1 top-1/2 -translate-y-1/2 h-6 w-6 text-slate-400 hover:text-slate-200"
-                >
-                  <X size={12} />
-                </Button>
-              )}
+        <div className="flex min-h-0 flex-1 overflow-hidden">
+          <aside className="w-[210px] shrink-0 overflow-y-auto border-r border-border bg-card p-3">
+            <div className="mb-3 px-2">
+              <p className="truncate text-sm font-semibold text-foreground">{project?.name ?? 'Project'}</p>
+              <p className="text-[10px] uppercase tracking-wider text-muted-foreground">Project explorer</p>
             </div>
-          </div>
-
-          {/* Right: Compact View Mode Switcher (Table, Grid) + Add Screen Button */}
-          <div className="flex items-center gap-2 self-end sm:self-auto">
-            <Button
-              type="button"
-              variant="outline"
-              onClick={() => navigate(`/projects/${projectId}/data-sources`)}
-              className="h-9 gap-1.5 px-3 text-xs shrink-0"
-              title="Quản lý data sources và tags"
-            >
-              <DatabaseZap size={15} />
-              <span>Data sources & Tags</span>
-            </Button>
-            <div className="flex items-center bg-[#0b1324] border border-slate-800 rounded-xl p-1 shrink-0">
-              <Button
-                type="button"
-                variant={viewMode === 'flat' ? 'default' : 'ghost'}
-                size="icon"
-                onClick={() => setViewMode('flat')}
-                aria-label="Table View"
-                title="Flat / Table View (Dạng danh sách bảng)"
-                className="h-7 w-7 text-xs"
-              >
-                <List size={15} />
-              </Button>
-              <Button
-                type="button"
-                variant={viewMode === 'grid' ? 'default' : 'ghost'}
-                size="icon"
-                onClick={() => setViewMode('grid')}
-                aria-label="Grid View"
-                title="Grid View (Sắp xếp dạng khối vuông)"
-                className="h-7 w-7 text-xs"
-              >
-                <LayoutGrid size={15} />
-              </Button>
-            </div>
-
-            <Button
-              type="button"
-              onClick={handleCreateNewScreen}
-              className="h-9 gap-1.5 px-3 text-xs bg-blue-600 hover:bg-blue-500 text-white font-medium shadow-sm shrink-0"
-              title="Thêm màn hình mới"
-            >
-              <Plus size={15} />
-              <span>Thêm màn hình</span>
-            </Button>
-          </div>
+            <nav className="space-y-1">
+              {NAV.map((item) => {
+                const Icon = item.icon
+                return (
+                  <button
+                    key={item.id}
+                    type="button"
+                    onClick={() => setTab(item.id)}
+                    className={cn(
+                      'flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-left text-xs font-medium transition-colors outline-none',
+                      tab === item.id
+                        ? 'bg-primary/15 text-primary font-semibold'
+                        : 'text-muted-foreground hover:bg-primary/10 hover:text-primary focus-visible:bg-primary/10 focus-visible:text-primary',
+                    )}
+                  >
+                    <Icon size={15} />
+                    <span className="flex-1">{item.label}</span>
+                    <ChevronRight size={13} />
+                  </button>
+                )
+              })}
+            </nav>
+          </aside>
+          <aside className="w-[330px] shrink-0 overflow-y-auto border-r bg-white dark:border-slate-800 dark:bg-[#0b1324]">
+            <ExplorerPanel
+              tab={tab}
+              screens={filtered}
+              selectedId={selectedId}
+              search={search}
+              onSearch={setSearch}
+              onSelect={setSelectedId}
+              onCreate={createScreen}
+              onEdit={editScreen}
+              onDelete={setDeleting}
+              onStartup={setStartup}
+            />
+          </aside>
+          <main className="min-w-0 flex-1 overflow-y-auto p-5 lg:p-7">
+            {loading ? (
+              <div className="grid h-full place-items-center text-sm text-slate-400">Đang tải dự án…</div>
+            ) : tab === 'screens' ? (
+              <ScreenWorkspace
+                screen={selected}
+                project={project}
+                onOpen={(screen) => navigate(`/designer/${screen.id}`)}
+                onEdit={editScreen}
+                onCreate={createScreen}
+              />
+            ) : tab === 'settings' && project ? (
+              <ProjectSettings
+                project={project}
+                onSaved={(updated) => {
+                  setProject(updated)
+                  void load()
+                }}
+              />
+            ) : (
+              <Placeholder tab={tab} />
+            )}
+          </main>
         </div>
-
-        {/* 1 CARD BỌC FULL CONTENT CỐ ĐỊNH LAYOUT GIỐNG BẢNG QUẢN LÝ PROJECTS */}
-        {loading ? (
-          <div className="flex-1 min-h-[400px] rounded-2xl border border-slate-800/80 bg-[#0b1324] flex flex-col items-center justify-center text-slate-400">
-            <div className="inline-block animate-spin rounded-full h-8 w-8 border-b-2 border-blue-500 mb-3" />
-            <p className="text-sm font-medium">Đang tải danh sách màn hình...</p>
-          </div>
-        ) : (
-          <div className="flex-1 min-h-0 flex flex-col rounded-2xl border border-slate-800/80 bg-[#0b1324] shadow-sm lg:overflow-hidden">
-            <div className="flex-1 min-h-0 flex flex-col lg:flex-row divide-y lg:divide-y-0 lg:divide-x divide-slate-800/80 lg:overflow-hidden">
-              {/* LEFT PANE: TABLE HOẶC GRID */}
-              <div className="min-h-0 flex w-full shrink-0 flex-col h-[440px] sm:h-[480px] lg:flex-1 lg:shrink lg:h-full lg:overflow-hidden">
-                <ScreenFlatView
-                  screens={screens}
-                  selectedScreenId={selectedScreenId}
-                  onSelectScreen={(s) => setSelectedScreenId(s.id)}
-                  onOpenDesigner={handleOpenDesigner}
-                  onEditScreen={handleEditScreen}
-                  onDeleteScreen={handleDeleteScreen}
-                  onBulkDelete={handleBulkDelete}
-                  onDuplicateScreen={handleDuplicateScreen}
-                  onCreateNewScreen={handleCreateNewScreen}
-                  embedded
-                  viewMode={viewMode === 'grid' ? 'grid' : 'table'}
-                  searchTerm={search}
-                  hideHeaderControls
-                />
-              </div>
-
-              {/* RIGHT PANE: SCREEN DETAILS & PREVIEW */}
-              <div className="min-h-0 flex w-full shrink-0 flex-col h-[580px] sm:h-[640px] lg:w-[460px] xl:w-[500px] lg:h-full lg:overflow-hidden">
-                <ScreenDetailPanel
-                  screen={selectedScreen}
-                  onOpenDesigner={handleOpenDesigner}
-                  onEditScreen={handleEditScreen}
-                  onDeleteScreen={handleDeleteScreen}
-                  onSaveQuickUpdate={handleSaveQuickUpdate}
-                  embedded
-                />
-              </div>
-            </div>
-          </div>
-        )}
       </div>
-
-      {/* Screen Create/Edit Modal */}
       <ScreenModal
-        open={isModalOpen}
-        onOpenChange={setIsModalOpen}
-        projectId={projectId || 'prj-001'}
-        screenToEdit={editingScreen?.id ? editingScreen : null}
-        onSave={handleSaveModal}
+        open={modalOpen}
+        onOpenChange={setModalOpen}
+        projectId={projectId ?? ''}
+        screenToEdit={editing}
+        onSave={saveScreen}
+        screenWidth={project?.screenWidth ?? 1920}
+        screenHeight={project?.screenHeight ?? 1080}
       />
-
-      {/* Delete Single Screen Confirmation Alert */}
-      <AlertDialog open={!!deletingScreen} onOpenChange={(open) => !open && setDeletingScreen(null)}>
-        <AlertDialogContent className="bg-[#09101d] border-slate-700 text-white">
+      <AlertDialog open={Boolean(deleting)} onOpenChange={(open) => !open && setDeleting(null)}>
+        <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle className="text-base font-bold text-rose-400">Xác nhận xóa màn hình?</AlertDialogTitle>
-            <AlertDialogDescription className="text-xs text-slate-300">
-              Bạn có chắc chắn muốn xóa màn hình{' '}
-              <strong className="text-white font-semibold">"{deletingScreen?.name}"</strong>? Toàn bộ widgets và cấu
-              hình liên kết sẽ bị xóa và không thể hoàn tác.
+            <AlertDialogTitle>Xóa màn hình?</AlertDialogTitle>
+            <AlertDialogDescription>
+              Màn hình “{deleting?.name}” và toàn bộ widget bên trong sẽ bị xóa vĩnh viễn.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel className="h-8 text-xs bg-transparent border-slate-700 text-slate-300 hover:text-white hover:bg-slate-800">
-              Hủy
-            </AlertDialogCancel>
-            <AlertDialogAction
-              onClick={handleConfirmDelete}
-              className="h-8 text-xs font-semibold bg-rose-600 hover:bg-rose-500 text-white"
-            >
-              Xóa màn hình
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
-
-      {/* Bulk Delete Screens Confirmation Alert */}
-      <AlertDialog
-        open={!!bulkDeletingIds && bulkDeletingIds.length > 0}
-        onOpenChange={(open) => !open && setBulkDeletingIds(null)}
-      >
-        <AlertDialogContent className="bg-[#09101d] border-slate-700 text-white">
-          <AlertDialogHeader>
-            <AlertDialogTitle className="text-base font-bold text-rose-400">
-              Xác nhận xóa {bulkDeletingIds?.length} màn hình đã chọn?
-            </AlertDialogTitle>
-            <AlertDialogDescription className="text-xs text-slate-300">
-              Hành động này sẽ xóa vĩnh viễn {bulkDeletingIds?.length} màn hình đã chọn cùng toàn bộ widgets liên quan.
-              Thao tác này không thể hoàn tác.
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel className="h-8 text-xs bg-transparent border-slate-700 text-slate-300 hover:text-white hover:bg-slate-800">
-              Hủy
-            </AlertDialogCancel>
-            <AlertDialogAction
-              onClick={handleConfirmBulkDelete}
-              className="h-8 text-xs font-semibold bg-rose-600 hover:bg-rose-500 text-white"
-            >
-              Xóa các màn hình đã chọn
+            <AlertDialogCancel>Hủy</AlertDialogCancel>
+            <AlertDialogAction onClick={() => void removeScreen()} className="bg-rose-600 text-white hover:bg-rose-500">
+              Xóa
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
     </DashboardLayout>
+  )
+}
+
+function ExplorerPanel({
+  tab,
+  screens,
+  selectedId,
+  search,
+  onSearch,
+  onSelect,
+  onCreate,
+  onEdit,
+  onDelete,
+  onStartup,
+}: {
+  tab: ProjectTab
+  screens: Screen[]
+  selectedId: string | null
+  search: string
+  onSearch: (value: string) => void
+  onSelect: (id: string) => void
+  onCreate: () => void
+  onEdit: (screen: Screen) => void
+  onDelete: (screen: Screen) => void
+  onStartup: (screen: Screen) => void
+}) {
+  const title = NAV.find((item) => item.id === tab)?.label ?? ''
+  if (tab !== 'screens') {
+    const items = tab === 'communication' ? COMMUNICATION : tab === 'data' ? DATA : []
+    return (
+      <div>
+        <div className="border-b p-4 dark:border-slate-800">
+          <h2 className="text-sm font-semibold">{title}</h2>
+          <p className="text-[11px] text-slate-400">Cấu trúc chức năng của dự án</p>
+        </div>
+        {items.length ? (
+          <div className="p-2">
+            {items.map((item) => {
+              const Icon = item.icon
+              return (
+                <div
+                  key={item.label}
+                  className="flex items-center gap-2 rounded-lg px-3 py-2.5 text-xs text-slate-600 dark:text-slate-300"
+                >
+                  <Icon size={14} className="text-slate-400" />
+                  {item.label}
+                </div>
+              )
+            })}
+          </div>
+        ) : (
+          <p className="p-4 text-xs leading-relaxed text-slate-400">
+            Nội dung cấu hình sẽ được bổ sung ở giai đoạn tiếp theo.
+          </p>
+        )}
+      </div>
+    )
+  }
+  return (
+    <div>
+      <div className="border-b p-3 dark:border-slate-800">
+        <div className="mb-3 flex items-center justify-between">
+          <div>
+            <h2 className="text-sm font-semibold">Screens</h2>
+            <p className="text-[11px] text-slate-400">{screens.length} màn hình</p>
+          </div>
+          <Button size="icon" onClick={onCreate} className="h-8 w-8">
+            <Plus size={15} />
+          </Button>
+        </div>
+        <div className="relative">
+          <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+          <Input
+            value={search}
+            onChange={(event) => onSearch(event.target.value)}
+            placeholder="Tìm kiếm màn hình..."
+            className="h-8 pl-8 pr-8 text-xs"
+          />
+          {search && (
+            <button
+              type="button"
+              onClick={() => onSearch('')}
+              className="absolute right-2 top-1/2 -translate-y-1/2 text-slate-400"
+            >
+              <X size={13} />
+            </button>
+          )}
+        </div>
+      </div>
+      <div className="space-y-1 p-2">
+        {screens.length === 0 ? (
+          <p className="py-10 text-center text-xs text-slate-400">Không tìm thấy màn hình.</p>
+        ) : (
+          screens.map((screen) => (
+            <div
+              key={screen.id}
+              className={cn(
+                'rounded-lg border p-2',
+                selectedId === screen.id
+                  ? 'border-blue-200 bg-blue-50 dark:border-blue-800 dark:bg-blue-500/10'
+                  : 'border-transparent hover:bg-slate-50 dark:hover:bg-slate-800/50',
+              )}
+            >
+              <button
+                type="button"
+                onClick={() => onSelect(screen.id)}
+                className="flex w-full items-center gap-2 text-left"
+              >
+                <Layers3 size={14} className="text-slate-400" />
+                <span className="min-w-0 flex-1 truncate text-xs font-medium">{screen.name}</span>
+                {screen.isStartup && <Star size={13} className="fill-amber-400 text-amber-400" />}
+              </button>
+              {screen.description && (
+                <p className="mt-1 truncate pl-[22px] text-[10px] text-slate-400">{screen.description}</p>
+              )}
+              <div className="mt-2 flex justify-end gap-1 border-t pt-1.5 dark:border-slate-700">
+                <IconButton
+                  title={screen.isStartup ? 'Màn hình khởi đầu' : 'Đặt làm màn hình khởi đầu'}
+                  onClick={() => void onStartup(screen)}
+                  disabled={screen.isStartup}
+                >
+                  <Star size={13} className={screen.isStartup ? 'fill-amber-400 text-amber-400' : ''} />
+                </IconButton>
+                <IconButton title="Sửa màn hình" onClick={() => onEdit(screen)}>
+                  <Pencil size={13} />
+                </IconButton>
+                <IconButton title="Xóa màn hình" onClick={() => onDelete(screen)}>
+                  <Trash2 size={13} />
+                </IconButton>
+              </div>
+            </div>
+          ))
+        )}
+      </div>
+    </div>
+  )
+}
+
+function IconButton({
+  title,
+  onClick,
+  disabled,
+  children,
+}: {
+  title: string
+  onClick: () => void
+  disabled?: boolean
+  children: React.ReactNode
+}) {
+  return (
+    <button
+      type="button"
+      title={title}
+      aria-label={title}
+      onClick={onClick}
+      disabled={disabled}
+      className="rounded p-1.5 text-slate-400 hover:bg-white hover:text-blue-600 disabled:cursor-default dark:hover:bg-slate-900"
+    >
+      {children}
+    </button>
+  )
+}
+
+function ScreenWorkspace({
+  screen,
+  project,
+  onOpen,
+  onEdit,
+  onCreate,
+}: {
+  screen: Screen | null
+  project: Project | null
+  onOpen: (screen: Screen) => void
+  onEdit: (screen: Screen) => void
+  onCreate: () => void
+}) {
+  if (!screen)
+    return (
+      <div className="grid h-full min-h-80 place-items-center rounded-xl border border-dashed border-border bg-card">
+        <div className="text-center">
+          <Layers3 size={34} className="mx-auto text-muted-foreground" />
+          <p className="mt-3 text-sm font-semibold text-foreground">Dự án chưa có màn hình</p>
+          <Button size="sm" onClick={onCreate} className="mt-4">
+            <Plus size={14} /> Tạo màn hình
+          </Button>
+        </div>
+      </div>
+    )
+  return (
+    <div className="mx-auto max-w-5xl space-y-4">
+      <div className="flex items-center justify-between gap-3">
+        <div>
+          <div className="flex items-center gap-2">
+            <h1 className="text-xl font-semibold text-foreground">{screen.name}</h1>
+            {screen.isStartup && (
+              <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[10px] text-amber-700">Startup</span>
+            )}
+          </div>
+          <p className="mt-1 text-xs text-muted-foreground">{screen.description || 'Chưa có mô tả.'}</p>
+        </div>
+        <div className="flex gap-2">
+          <Button variant="outline" size="sm" onClick={() => onEdit(screen)}>
+            <Pencil size={13} /> Chỉnh sửa
+          </Button>
+          <Button size="sm" onClick={() => onOpen(screen)}>
+            <FileCode2 size={14} /> Mở Designer
+          </Button>
+        </div>
+      </div>
+      <div className="rounded-xl border border-border bg-card p-4">
+        <div className="mb-3 flex justify-between text-xs text-muted-foreground">
+          <span>Xem trước màn hình</span>
+          <span>
+            {project?.screenWidth} × {project?.screenHeight}
+          </span>
+        </div>
+        <ScreenPreview screen={screen} showControls={false} onOpenDesigner={onOpen} />
+      </div>
+    </div>
+  )
+}
+
+function ProjectSettings({ project, onSaved }: { project: Project; onSaved: (project: Project) => void }) {
+  const [width, setWidth] = useState(String(project.screenWidth))
+  const [height, setHeight] = useState(String(project.screenHeight))
+  const [saving, setSaving] = useState(false)
+  const save = async (event: FormEvent) => {
+    event.preventDefault()
+    const screenWidth = Number(width)
+    const screenHeight = Number(height)
+    if (!Number.isInteger(screenWidth) || !Number.isInteger(screenHeight) || screenWidth < 1 || screenHeight < 1) {
+      toast.error('Kích thước phải là số nguyên dương.')
+      return
+    }
+    setSaving(true)
+    try {
+      const updated = await projectsApi.update(project.id, { screenWidth, screenHeight })
+      onSaved(updated)
+      toast.success('Đã đồng bộ kích thước cho toàn bộ màn hình.')
+    } catch (requestError) {
+      toast.error(requestError instanceof Error ? requestError.message : 'Không thể lưu.')
+    } finally {
+      setSaving(false)
+    }
+  }
+  return (
+    <div className="mx-auto max-w-2xl">
+      <h1 className="text-xl font-semibold text-foreground">Project Settings</h1>
+      <p className="mt-1 text-xs text-muted-foreground">Kích thước chuẩn áp dụng cho tất cả màn hình trong dự án.</p>
+      <form onSubmit={save} className="mt-5 rounded-xl border border-border bg-card p-5">
+        <h2 className="text-sm font-semibold text-foreground">Kích thước màn hình chính</h2>
+        <p className="mb-4 text-[11px] text-muted-foreground">Các screen không còn kích thước riêng.</p>
+        <div className="grid gap-4 sm:grid-cols-2">
+          <label className="space-y-1.5 text-xs font-medium text-foreground">
+            Chiều rộng (px)
+            <Input type="number" min={1} max={16384} value={width} onChange={(event) => setWidth(event.target.value)} />
+          </label>
+          <label className="space-y-1.5 text-xs font-medium text-foreground">
+            Chiều cao (px)
+            <Input
+              type="number"
+              min={1}
+              max={16384}
+              value={height}
+              onChange={(event) => setHeight(event.target.value)}
+            />
+          </label>
+        </div>
+        <div className="mt-5 flex justify-end border-t border-border pt-4">
+          <Button disabled={saving}>{saving ? 'Đang lưu…' : 'Lưu cài đặt'}</Button>
+        </div>
+      </form>
+    </div>
+  )
+}
+
+function Placeholder({ tab }: { tab: ProjectTab }) {
+  const content = {
+    communication: ['Communication', 'Cấu hình OPC UA, Modbus, MQTT và Database Connections.', Cable],
+    data: ['Data Manager', 'Quản lý các nhóm biến kết nối của dự án.', Database],
+    code: ['Code', 'Quản lý các script HTML và JavaScript nhúng.', Code2],
+    alarms: ['Alarm / History', 'Cấu hình cảnh báo và lịch sử dữ liệu.', History],
+  } as const
+  if (tab === 'screens' || tab === 'settings') return null
+  const [title, description, Icon] = content[tab]
+  return (
+    <div className="grid h-full min-h-80 place-items-center rounded-xl border border-dashed border-border bg-card">
+      <div className="text-center">
+        <Icon size={36} className="mx-auto text-muted-foreground" />
+        <h1 className="mt-4 text-lg font-semibold text-foreground">{title}</h1>
+        <p className="mt-2 text-sm text-muted-foreground">{description}</p>
+        <span className="mt-4 inline-block rounded-full bg-muted px-3 py-1 text-[10px] uppercase text-muted-foreground">
+          Coming soon
+        </span>
+      </div>
+    </div>
   )
 }

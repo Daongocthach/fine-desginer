@@ -23,6 +23,8 @@ erDiagram
         varchar thumbnail_url
         uuid owner_id FK
         ProjectStatus status
+        int screen_width
+        int screen_height
         timestamptz created_at
         timestamptz updated_at
     }

@@ -25,26 +25,29 @@ export default function RolesPage() {
   return (
     <DashboardLayout title="Vai trò & phân quyền" breadcrumb="Administration > Roles">
       <div className="space-y-5">
-        <div className="rounded-xl border border-blue-900/50 bg-blue-950/30 p-4 text-sm text-blue-200">
+        <div className="rounded-xl border border-blue-200 bg-blue-50 p-4 text-sm text-blue-800 dark:border-blue-900/50 dark:bg-blue-950/30 dark:text-blue-200">
           Vai trò hệ thống là tập cố định trong database. Quản trị viên gán hoặc đổi vai trò tại trang Users; quyền
           trong từng dự án được quản lý qua thành viên dự án.
         </div>
         <div className="grid gap-4 md:grid-cols-2">
           {roleDefinitions.map(({ role, description, permissions }) => (
-            <article key={role} className="rounded-2xl border border-slate-800 bg-[#0b1424] p-5">
+            <article
+              key={role}
+              className="rounded-2xl border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-[#0b1424]"
+            >
               <div className="flex items-center gap-3">
-                <span className="rounded-xl bg-blue-950/60 p-2.5 text-blue-400">
+                <span className="rounded-xl bg-blue-50 p-2.5 text-blue-600 dark:bg-blue-950/60 dark:text-blue-400">
                   <ShieldCheck size={20} />
                 </span>
                 <div>
-                  <h2 className="font-semibold text-white">{role}</h2>
-                  <p className="text-sm text-slate-400">{description}</p>
+                  <h2 className="font-semibold text-slate-900 dark:text-white">{role}</h2>
+                  <p className="text-sm text-slate-600 dark:text-slate-400">{description}</p>
                 </div>
               </div>
               <ul className="mt-4 space-y-2">
                 {permissions.map((permission) => (
-                  <li key={permission} className="flex items-center gap-2 text-sm text-slate-300">
-                    <Check size={15} className="text-emerald-400" />
+                  <li key={permission} className="flex items-center gap-2 text-sm text-slate-700 dark:text-slate-300">
+                    <Check size={15} className="text-emerald-500 dark:text-emerald-400" />
                     {permission}
                   </li>
                 ))}

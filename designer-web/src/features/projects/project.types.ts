@@ -11,6 +11,8 @@ export interface Project {
   thumbnailUrl: string | null
   ownerId: string
   status: ProjectStatusType
+  screenWidth: number
+  screenHeight: number
   createdAt: string
   updatedAt: string
   tagsCount: number
@@ -26,6 +28,8 @@ export interface ProjectPayload {
   description?: string
   status?: ProjectStatusType
   thumbnailUrl?: string
+  screenWidth?: number
+  screenHeight?: number
 }
 
 export interface ProjectMemberUser {

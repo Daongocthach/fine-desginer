@@ -13,7 +13,8 @@ database/
 ├── migrations/
 │   ├── 001_initial_schema.sql             # Schema migration khởi tạo
 │   ├── 002_add_project_catalog_fields.sql # Mã, thumbnail và trạng thái Project
-│   └── 003_add_widget_catalog_and_properties.sql # Catalog và properties Widget
+│   ├── 003_add_widget_catalog_and_properties.sql # Catalog và properties Widget
+│   └── 004_add_project_screen_size.sql    # Kích thước màn hình chuẩn theo Project
 ├── seeds/
 │   └── 001_demo_data.sql       # Dữ liệu mẫu chuẩn (User, Project, Gateway, Datasource, Tags, Screens, Widgets, Bindings, Actions)
 ├── docs/
@@ -55,6 +56,7 @@ createdb fine_designer
 psql -d fine_designer -f database/migrations/001_initial_schema.sql
 psql -d fine_designer -f database/migrations/002_add_project_catalog_fields.sql
 psql -d fine_designer -f database/migrations/003_add_widget_catalog_and_properties.sql
+psql -d fine_designer -f database/migrations/004_add_project_screen_size.sql
 ```
 
 ### Bước 3: Chạy Seed (Nạp dữ liệu mẫu)

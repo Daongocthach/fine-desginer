@@ -9,11 +9,16 @@ describe('ScreensService', () => {
   it('creates a startup screen and clears the previous startup atomically', async () => {
     const updateMany = jest.fn().mockResolvedValue({ count: 1 });
     const create = jest.fn().mockImplementation(({ data }) => data);
-    const transaction = jest
-      .fn()
-      .mockImplementation((callback) =>
-        callback({ screen: { updateMany, create } }),
-      );
+    const findProject = jest.fn().mockResolvedValue({
+      screenWidth: 1366,
+      screenHeight: 768,
+    });
+    const transaction = jest.fn().mockImplementation((callback) =>
+      callback({
+        project: { findUniqueOrThrow: findProject },
+        screen: { updateMany, create },
+      }),
+    );
     const service = new ScreensService({
       $transaction: transaction,
     } as unknown as PrismaService);
@@ -38,6 +43,8 @@ describe('ScreensService', () => {
         name: 'Startup screen',
         description: 'Main screen',
         config: { folder: 'Main' },
+        width: 1366,
+        height: 768,
       }),
     });
     expect(result.name).toBe('Startup screen');

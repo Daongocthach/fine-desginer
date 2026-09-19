@@ -78,6 +78,8 @@ model Project {
   thumbnailUrl String?         @map("thumbnail_url") @db.VarChar(2048)
   ownerId      String          @map("owner_id") @db.Uuid
   status       ProjectStatus   @default(ACTIVE)
+  screenWidth  Int             @default(1920) @map("screen_width")
+  screenHeight Int             @default(1080) @map("screen_height")
   owner        User            @relation("ProjectOwner", fields: [ownerId], references: [id], onUpdate: NoAction)
   members      ProjectMember[]
   gateways     Gateway[]

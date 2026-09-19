@@ -1,7 +1,6 @@
 import { useState, type FormEvent } from 'react'
-import { Monitor, Compass } from 'lucide-react'
+import { Compass } from 'lucide-react'
 import type { Screen, ScreenPayload } from '../screen.types'
-import { RESOLUTION_OPTIONS } from '../screen-defaults'
 import {
   Dialog,
   DialogContent,
@@ -13,7 +12,6 @@ import {
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Textarea } from '@/components/ui/textarea'
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Checkbox } from '@/components/ui/checkbox'
 
 interface ScreenModalProps {
@@ -22,18 +20,30 @@ interface ScreenModalProps {
   projectId: string
   screenToEdit: Screen | null
   onSave: (payload: ScreenPayload, screenId?: string) => Promise<void>
+  screenWidth: number
+  screenHeight: number
 }
 
-export default function ScreenModal({ open, onOpenChange, projectId, screenToEdit, onSave }: ScreenModalProps) {
+export default function ScreenModal({
+  open,
+  onOpenChange,
+  projectId,
+  screenToEdit,
+  onSave,
+  screenWidth,
+  screenHeight,
+}: ScreenModalProps) {
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-lg bg-[#09101d] border-slate-800 text-slate-100 p-6">
+      <DialogContent className="max-w-lg bg-white border-slate-200 text-slate-900 p-6 dark:bg-[#09101d] dark:border-slate-800 dark:text-slate-100">
         {open && (
           <ScreenModalForm
             key={screenToEdit?.id || 'new-screen'}
             projectId={projectId}
             screenToEdit={screenToEdit}
             onSave={onSave}
+            screenWidth={screenWidth}
+            screenHeight={screenHeight}
             onClose={() => onOpenChange(false)}
           />
         )}
@@ -47,19 +57,19 @@ function ScreenModalForm({
   screenToEdit,
   onSave,
   onClose,
+  screenWidth,
+  screenHeight,
 }: {
   projectId: string
   screenToEdit: Screen | null
   onSave: (payload: ScreenPayload, screenId?: string) => Promise<void>
   onClose: () => void
+  screenWidth: number
+  screenHeight: number
 }) {
   const isEdit = Boolean(screenToEdit?.id)
   const [name, setName] = useState(screenToEdit?.name ?? '')
 
-  const initialResIdx = screenToEdit
-    ? RESOLUTION_OPTIONS.findIndex((r) => r.width === screenToEdit.width && r.height === screenToEdit.height)
-    : 0
-  const [resolutionIndex, setResolutionIndex] = useState(initialResIdx >= 0 ? initialResIdx : 0)
   const [description, setDescription] = useState(screenToEdit?.description || '')
   const [showInNavigation, setShowInNavigation] = useState(
     screenToEdit ? screenToEdit.type !== 'POPUP' && screenToEdit.config?.showInNavigation !== false : true,
@@ -77,18 +87,16 @@ function ScreenModalForm({
     setSaving(true)
     setError('')
 
-    const res = RESOLUTION_OPTIONS[resolutionIndex] || RESOLUTION_OPTIONS[0]
     const payload: ScreenPayload = {
       projectId,
       name: name.trim(),
       description: description.trim() || undefined,
       type: screenToEdit?.type || 'PAGE',
-      width: res.width,
-      height: res.height,
+      width: screenWidth,
+      height: screenHeight,
       isStartup: screenToEdit?.isStartup ?? false,
       config: {
         ...(screenToEdit?.config || {}),
-        resolutionName: res.label,
         showInNavigation,
       },
     }
@@ -106,74 +114,55 @@ function ScreenModalForm({
   return (
     <form onSubmit={handleSubmit} className="space-y-4">
       <DialogHeader>
-        <DialogTitle className="text-lg font-bold text-white tracking-tight">
+        <DialogTitle className="text-lg font-bold text-slate-900 dark:text-white tracking-tight">
           {isEdit ? 'Chỉnh sửa màn hình' : 'Tạo màn hình mới'}
         </DialogTitle>
-        <DialogDescription className="text-xs text-slate-400">
-          {isEdit
-            ? 'Cập nhật thuộc tính và thông số kỹ thuật cho màn hình HMI.'
-            : 'Thêm một màn hình mới vào dự án của bạn.'}
+        <DialogDescription className="text-xs text-slate-500 dark:text-slate-400">
+          {isEdit ? 'Cập nhật tên và mô tả cho màn hình HMI.' : 'Thêm một màn hình mới vào dự án của bạn.'}
         </DialogDescription>
       </DialogHeader>
 
       {error && (
-        <div className="p-2.5 rounded-lg bg-rose-950/50 border border-rose-800 text-xs text-rose-300">{error}</div>
+        <div className="p-2.5 rounded-lg bg-rose-50 border border-rose-200 text-xs text-rose-700 dark:bg-rose-950/50 dark:border-rose-800 dark:text-rose-300">
+          {error}
+        </div>
       )}
 
       {/* Screen Name */}
       <div className="space-y-1.5">
-        <label className="text-xs font-semibold text-slate-300">
-          Tên màn hình <span className="text-rose-400">*</span>
+        <label className="text-xs font-semibold text-slate-700 dark:text-slate-300">
+          Tên màn hình <span className="text-rose-500 dark:text-rose-400">*</span>
         </label>
         <Input
           value={name}
           onChange={(e) => setName(e.target.value)}
           placeholder="Ví dụ: 005 - Giám sát động cơ"
-          className="h-9 text-xs bg-[#0b1424] border-slate-700/80 text-white"
+          className="h-9 text-xs bg-white border-slate-300 text-slate-900 dark:bg-[#0b1424] dark:border-slate-700/80 dark:text-white"
           required
         />
       </div>
 
-      <div className="space-y-1.5">
-        <label className="text-xs font-semibold text-slate-300 flex items-center gap-1">
-          <Monitor size={13} className="text-slate-400" />
-          <span>Độ phân giải</span>
-        </label>
-        <Select value={String(resolutionIndex)} onValueChange={(val) => setResolutionIndex(Number(val))}>
-          <SelectTrigger className="h-9 text-[11px] bg-[#0b1424] border-slate-700/80 text-slate-200">
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent className="bg-[#0c1628] border-slate-700 text-[11px]">
-            {RESOLUTION_OPTIONS.map((opt, idx) => (
-              <SelectItem key={opt.label} value={String(idx)}>
-                {opt.label}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
-      </div>
-
       {/* Description */}
       <div className="space-y-1.5">
-        <label className="text-xs font-semibold text-slate-300">Mô tả</label>
+        <label className="text-xs font-semibold text-slate-700 dark:text-slate-300">Mô tả</label>
         <Textarea
           value={description}
           onChange={(e) => setDescription(e.target.value)}
           placeholder="Mô tả chức năng màn hình..."
           rows={2}
-          className="text-xs bg-[#0b1424] border-slate-700/80 text-white resize-none"
+          className="text-xs bg-white border-slate-300 text-slate-900 resize-none dark:bg-[#0b1424] dark:border-slate-700/80 dark:text-white"
         />
       </div>
 
-      <label className="flex cursor-pointer items-start gap-3 rounded-lg border border-slate-800 bg-[#0b1424] p-3">
+      <label className="flex cursor-pointer items-start gap-3 rounded-lg border border-slate-200 bg-slate-50 p-3 dark:border-slate-800 dark:bg-[#0b1424]">
         <Checkbox
           checked={showInNavigation}
           onCheckedChange={(checked) => setShowInNavigation(checked === true)}
           className="mt-0.5"
         />
         <span className="space-y-0.5">
-          <span className="flex items-center gap-1.5 text-xs font-semibold text-slate-200">
-            <Compass size={13} className="text-emerald-400" /> Cho phép dùng làm đích điều hướng
+          <span className="flex items-center gap-1.5 text-xs font-semibold text-slate-800 dark:text-slate-200">
+            <Compass size={13} className="text-emerald-500 dark:text-emerald-400" /> Cho phép dùng làm đích điều hướng
           </span>
           <span className="block text-[11px] leading-relaxed text-slate-500">
             Screen này sẽ được đánh dấu trong cây để người thiết kế biết có thể navigation tới.
@@ -181,20 +170,20 @@ function ScreenModalForm({
         </span>
       </label>
 
-      <DialogFooter className="pt-3 border-t border-slate-800 flex items-center justify-end gap-2">
+      <DialogFooter className="pt-3 border-t border-slate-200 flex items-center justify-end gap-2 dark:border-slate-800">
         <Button
           type="button"
           variant="ghost"
           onClick={onClose}
           disabled={saving}
-          className="h-8 text-xs text-slate-400 hover:text-white"
+          className="h-8 text-xs text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white"
         >
           Hủy
         </Button>
         <Button
           type="submit"
           disabled={saving}
-          className="h-8 text-xs font-semibold bg-blue-600 hover:bg-blue-500 text-white"
+          className="h-8 text-xs font-semibold bg-primary hover:bg-primary/90 text-white"
         >
           {saving ? 'Đang lưu...' : isEdit ? 'Cập nhật' : 'Tạo màn hình'}
         </Button>

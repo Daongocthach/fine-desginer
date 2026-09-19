@@ -1,14 +1,24 @@
-import { Sun } from 'lucide-react'
+import { Sun, Moon } from 'lucide-react'
 import LoginForm from '../features/auth/components/LoginForm'
 import FineLogo from '../components/common/FineLogo'
+import { useTheme } from '../hooks/use-theme'
 import '../styles/login.css'
 
 export default function LoginPage() {
+  const { resolvedTheme, toggleTheme } = useTheme()
+  const isDark = resolvedTheme === 'dark'
+
   return (
     <div className="login-screen">
       {/* Top right theme toggle */}
-      <button className="login-theme-toggle" type="button" aria-label="Toggle theme">
-        <Sun size={17} strokeWidth={1.75} />
+      <button
+        className="login-theme-toggle"
+        type="button"
+        onClick={toggleTheme}
+        aria-label={isDark ? 'Chuyển sang giao diện sáng' : 'Chuyển sang giao diện tối'}
+        title={isDark ? 'Chuyển sang giao diện sáng' : 'Chuyển sang giao diện tối'}
+      >
+        {isDark ? <Sun size={17} strokeWidth={1.75} /> : <Moon size={17} strokeWidth={1.75} />}
       </button>
 
       {/* Main card area */}

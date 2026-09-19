@@ -2,11 +2,14 @@ import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { ProjectStatus } from '@prisma/client';
 import {
   IsEnum,
+  IsInt,
   IsOptional,
   IsString,
   Matches,
   MaxLength,
   MinLength,
+  Max,
+  Min,
 } from 'class-validator';
 export class CreateProjectDto {
   @ApiProperty({ example: 'Smart Factory Line' })
@@ -40,4 +43,18 @@ export class CreateProjectDto {
   @IsString()
   @MaxLength(2048)
   thumbnailUrl?: string;
+
+  @ApiPropertyOptional({ default: 1920, minimum: 1, maximum: 16384 })
+  @IsOptional()
+  @IsInt()
+  @Min(1)
+  @Max(16384)
+  screenWidth?: number;
+
+  @ApiPropertyOptional({ default: 1080, minimum: 1, maximum: 16384 })
+  @IsOptional()
+  @IsInt()
+  @Min(1)
+  @Max(16384)
+  screenHeight?: number;
 }

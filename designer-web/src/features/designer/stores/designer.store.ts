@@ -173,6 +173,16 @@ export function designerReducer(state: DesignerState, action: DesignerAction): D
       })
     case 'remove-widgets': {
       const ids = new Set(action.ids)
+      let changed = true
+      while (changed) {
+        changed = false
+        for (const widget of state.widgets) {
+          if (widget.parentWidgetId && ids.has(widget.parentWidgetId) && !ids.has(widget.id)) {
+            ids.add(widget.id)
+            changed = true
+          }
+        }
+      }
       return {
         ...withHistory(state, { screen: state.screen, widgets: state.widgets.filter((widget) => !ids.has(widget.id)) }),
         selectedIds: state.selectedIds.filter((id) => !ids.has(id)),
