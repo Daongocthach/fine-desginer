@@ -28,6 +28,7 @@ export interface WidgetComponentProps {
   widget: DesignerWidget
   value?: unknown
   values?: Record<string, unknown>
+  onNavigate?: (screenId: string) => void
 }
 
 export type WidgetComponent = ComponentType<WidgetComponentProps>

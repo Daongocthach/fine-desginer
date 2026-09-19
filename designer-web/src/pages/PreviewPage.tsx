@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { ArrowLeft, Maximize2 } from 'lucide-react'
-import { Link, useParams } from 'react-router-dom'
+import { Link, useNavigate, useParams } from 'react-router-dom'
 import { screensApi } from '@/api/screens.api'
 import { widgetsApi } from '@/api/widgets.api'
 import { tagValuesApi } from '@/api/tag-values.api'
@@ -11,6 +11,7 @@ import type { Screen } from '@/features/screens/screen.types'
 
 export default function PreviewPage() {
   const { screenId } = useParams<{ screenId: string }>()
+  const navigate = useNavigate()
   const [screen, setScreen] = useState<Screen | null>(null)
   const [widgets, setWidgets] = useState<DesignerWidget[]>([])
   const [tagValues, setTagValues] = useState<TagValueSnapshot>({})
@@ -79,7 +80,11 @@ export default function PreviewPage() {
                   zIndex: widget.zIndex,
                 }}
               >
-                <WidgetRenderer widget={widget} values={tagValues} />
+                <WidgetRenderer
+                  widget={widget}
+                  values={tagValues}
+                  onNavigate={(targetScreenId) => navigate(`/preview/${targetScreenId}`)}
+                />
               </div>
             ))}
           </div>

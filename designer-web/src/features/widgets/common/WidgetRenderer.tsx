@@ -11,9 +11,10 @@ interface WidgetRendererProps {
   widget: DesignerWidget
   value?: unknown
   values?: TagValueSnapshot
+  onNavigate?: (screenId: string) => void
 }
 
-export default function WidgetRenderer({ widget, value, values }: WidgetRendererProps) {
+export default function WidgetRenderer({ widget, value, values, onNavigate }: WidgetRendererProps) {
   if (widget.visible === false) return null
   const Component = getWidgetComponent(widget.type)
   if (!Component) {
@@ -26,8 +27,13 @@ export default function WidgetRenderer({ widget, value, values }: WidgetRenderer
   const boundValues = resolveWidgetBindingValues(widget, values)
   const resolvedValue = value ?? resolveWidgetBindingValue(widget, values)
   const content = createElement(
-    Component as ComponentType<{ widget: DesignerWidget; value?: unknown; values?: Record<string, unknown> }>,
-    { widget, value: resolvedValue, values: boundValues },
+    Component as ComponentType<{
+      widget: DesignerWidget
+      value?: unknown
+      values?: Record<string, unknown>
+      onNavigate?: (screenId: string) => void
+    }>,
+    { widget, value: resolvedValue, values: boundValues, onNavigate },
   )
   const config = widget.config
   return createElement(

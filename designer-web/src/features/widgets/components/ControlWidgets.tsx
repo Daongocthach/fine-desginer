@@ -88,17 +88,24 @@ export function SliderWidget({ widget }: WidgetComponentProps) {
   )
 }
 
-export function NavigationButtonWidget({ widget }: WidgetComponentProps) {
+export function NavigationButtonWidget({ widget, onNavigate }: WidgetComponentProps) {
   const config = widget.config
   const popup = widget.type.toUpperCase() === 'POPUP_BUTTON'
+  const targetScreenId = text(config.targetScreenId)
   return (
     <button
       type="button"
-      className="flex h-full w-full items-center justify-center gap-2 rounded-lg border px-3 text-sm font-medium shadow-sm"
-      style={{ color: text(config.textColor, '#334155'), borderColor: text(config.borderColor, '#e2e8f0') }}
+      className="flex h-full w-full items-center justify-center gap-2 rounded-lg border px-3 text-sm font-medium shadow-sm disabled:cursor-default"
+      style={{
+        color: text(config.textColor, '#334155'),
+        borderColor: text(config.borderColor, '#e2e8f0'),
+        background: text(config.background, 'transparent'),
+      }}
+      onClick={() => targetScreenId && onNavigate?.(targetScreenId)}
+      disabled={!targetScreenId || !onNavigate}
     >
       <span>{text(config.text, popup ? 'Open popup' : 'Open screen')}</span>
-      {popup ? <ExternalLink size={15} /> : <ChevronRight size={15} />}
+      {config.showIcon === false ? null : popup ? <ExternalLink size={15} /> : <ChevronRight size={15} />}
     </button>
   )
 }

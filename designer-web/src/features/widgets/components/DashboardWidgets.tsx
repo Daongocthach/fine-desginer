@@ -1,5 +1,6 @@
 import { Activity, BarChart3, Bell, Box, Clock3, Factory, Gauge, Settings, TriangleAlert, Zap } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
+import { DynamicIcon, iconNames, type IconName } from 'lucide-react/dynamic'
 import type { WidgetComponentProps } from '../registry/widget-registry'
 import { widgetNumber as number, widgetText as text } from './widget-values'
 
@@ -15,6 +16,8 @@ const icons: Record<string, LucideIcon> = {
   alert: TriangleAlert,
   energy: Zap,
 }
+
+const iconNameSet = new Set<string>(iconNames)
 
 export function NumericValueWidget({ widget, value }: WidgetComponentProps) {
   const config = widget.config
@@ -92,7 +95,8 @@ export function PanelWidget({ widget }: WidgetComponentProps) {
 
 export function IconWidget({ widget }: WidgetComponentProps) {
   const config = widget.config
-  const Icon = icons[text(config.icon, 'activity')] ?? Activity
+  const requestedIcon = text(config.icon, 'activity')
+  const iconName = (iconNameSet.has(requestedIcon) ? requestedIcon : 'activity') as IconName
   return (
     <div
       className="grid h-full w-full place-items-center"
@@ -102,9 +106,11 @@ export function IconWidget({ widget }: WidgetComponentProps) {
         borderRadius: number(config.radius, 10),
       }}
     >
-      <Icon
+      <DynamicIcon
+        name={iconName}
         size={Math.max(12, number(config.size, Math.min(widget.width, widget.height) * 0.55))}
         strokeWidth={number(config.strokeWidth, 2)}
+        fallback={() => <Activity size={Math.max(12, Math.min(widget.width, widget.height) * 0.55)} />}
       />
     </div>
   )

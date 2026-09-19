@@ -1,5 +1,6 @@
 import { AlignCenter, AlignLeft, AlignRight, ImagePlus, Loader2, PanelRightClose, Trash2 } from 'lucide-react'
-import { useRef, useState, type ReactNode } from 'react'
+import { useMemo, useRef, useState, type ReactNode } from 'react'
+import { DynamicIcon, iconNames, type IconName } from 'lucide-react/dynamic'
 import { resolveApiAssetUrl } from '@/api/http-client'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -32,6 +33,11 @@ export default function WidgetPropertyPanel({
   const imageInputRef = useRef<HTMLInputElement>(null)
   const [uploadingImage, setUploadingImage] = useState(false)
   const [uploadError, setUploadError] = useState('')
+  const [iconSearch, setIconSearch] = useState('')
+  const filteredIconNames = useMemo(() => {
+    const query = iconSearch.trim().toLowerCase()
+    return iconNames.filter((name) => !query || name.includes(query)).slice(0, 72)
+  }, [iconSearch])
 
   async function uploadImage(file?: File) {
     if (!file || !onImageUpload) return
@@ -288,6 +294,73 @@ export default function WidgetPropertyPanel({
                   </SelectContent>
                 </Select>
               </Field>
+            </>
+          )}
+
+          {type === 'ICON' && (
+            <>
+              <Field label="Lucide icon">
+                <Input
+                  value={iconSearch}
+                  onChange={(event) => setIconSearch(event.target.value)}
+                  placeholder="Tìm icon, ví dụ: alarm, motor…"
+                  className="h-8 border-slate-700 bg-[#0b1424] text-xs text-white"
+                />
+              </Field>
+              <div className="grid max-h-48 grid-cols-6 gap-1 overflow-y-auto rounded-md border border-slate-800 bg-[#0b1424] p-1.5">
+                {filteredIconNames.map((name) => {
+                  const active = stringValue(widget.config.icon, 'activity') === name
+                  return (
+                    <button
+                      key={name}
+                      type="button"
+                      title={name}
+                      aria-label={`Chọn icon ${name}`}
+                      aria-pressed={active}
+                      onClick={() => onConfigChange({ icon: name })}
+                      className={`grid aspect-square place-items-center rounded border transition ${
+                        active
+                          ? 'border-blue-500 bg-blue-500/20 text-blue-300'
+                          : 'border-transparent text-slate-400 hover:border-slate-700 hover:bg-slate-800 hover:text-white'
+                      }`}
+                    >
+                      <DynamicIcon name={name as IconName} size={16} />
+                    </button>
+                  )
+                })}
+              </div>
+              <p className="text-[10px] text-slate-500">
+                Đang chọn:{' '}
+                <span className="font-mono text-blue-300">{stringValue(widget.config.icon, 'activity')}</span>
+                {iconSearch && ` · ${filteredIconNames.length} kết quả đầu tiên`}
+              </p>
+              <div className="grid grid-cols-2 gap-2">
+                <ColorField
+                  label="Color"
+                  value={stringValue(widget.config.color, '#2563eb')}
+                  onChange={(color) => onConfigChange({ color })}
+                />
+                <NumberField
+                  label="Size"
+                  value={numberValue(widget.config.size, Math.min(widget.width, widget.height) * 0.55)}
+                  min={12}
+                  onChange={(size) => onConfigChange({ size })}
+                />
+                <NumberField
+                  label="Stroke"
+                  value={numberValue(widget.config.strokeWidth, 2)}
+                  min={0.5}
+                  max={4}
+                  step={0.25}
+                  onChange={(strokeWidth) => onConfigChange({ strokeWidth })}
+                />
+                <NumberField
+                  label="Radius"
+                  value={numberValue(widget.config.radius, 10)}
+                  min={0}
+                  onChange={(radius) => onConfigChange({ radius })}
+                />
+              </div>
             </>
           )}
 
