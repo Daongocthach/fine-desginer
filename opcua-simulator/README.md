@@ -1,0 +1,113 @@
+# FINE Designer — OPC UA Simulator
+
+OPC UA Server giả lập độc lập, phục vụ thử nghiệm kết nối OPC UA cho FINE Designer
+(browse, read, subscribe realtime và write). Package này tách biệt hoàn toàn với
+`designer-web/`, `designer-server/` và `database/`.
+
+> ⚠️ **Chỉ dùng cho local/development.** Server chạy **Anonymous** với
+> **SecurityPolicy None** và **MessageSecurityMode None**: không mã hóa, không
+> xác thực, không bảo vệ lệnh write. **Không** expose ra Internet hay dùng ở
+> production.
+
+## Yêu cầu
+
+- Node.js `>= 22.13.0`. Test và chế độ dev dùng cơ chế
+  [type stripping](https://nodejs.org/api/typescript.html) của Node để chạy
+  trực tiếp file TypeScript; cần Node `>= 23.6` để chạy không cần cờ, hoặc dùng
+  cờ `--experimental-strip-types` (đã cấu hình sẵn trong scripts) trên Node `22.13+`.
+- pnpm.
+
+> Ghi chú: package cố ý **không** dùng `tsx` để chạy runtime, vì loader của `tsx`
+> làm hỏng interop ESM/CJS của `node-opcua` (`@peculiar/webcrypto`). Thay vào đó
+> dùng type stripping gốc của Node.
+
+## Cài đặt
+
+```bash
+pnpm install
+```
+
+## Chạy
+
+Chế độ development (tự reload khi đổi file):
+
+```bash
+pnpm dev
+```
+
+Build sang JavaScript rồi chạy bản build:
+
+```bash
+pnpm build
+pnpm start
+```
+
+Khi khởi động, log sẽ in endpoint, ví dụ:
+
+```
+opc.tcp://localhost:4840/FINE/Simulator
+```
+
+## Cấu hình
+
+Đọc từ biến môi trường (không tự nạp file `.env`; đặt biến qua shell hoặc trình
+quản lý môi trường của bạn). Xem `.env.example`.
+
+| Biến                     | Mặc định                            | Ý nghĩa                                      |
+| ------------------------ | ----------------------------------- | -------------------------------------------- |
+| `OPCUA_HOST`             | `127.0.0.1`                         | Địa chỉ bind. Loopback để chỉ phục vụ local. |
+| `OPCUA_PORT`             | `4840`                              | Cổng TCP OPC UA (1..65535).                  |
+| `OPCUA_RESOURCE_PATH`    | `/FINE/Simulator`                   | Resource path của endpoint.                  |
+| `OPCUA_NAMESPACE_URI`    | `urn:fine-designer:opcua-simulator` | Namespace URI.                               |
+| `SIMULATION_INTERVAL_MS` | `1000`                              | Chu kỳ cập nhật mô phỏng (ms, > 0).          |
+
+Nếu cổng `4840` đang bị một OPC UA server khác chiếm, đổi cổng:
+
+```bash
+OPCUA_PORT=4841 pnpm start
+```
+
+## Address space
+
+Tất cả node nằm dưới object `FineSimulator` (browse từ `Objects`). NodeId dạng
+string, ví dụ `ns=<index>;s=FineSimulator.Temperature` (index namespace được in
+lúc khởi động, thường là `1`).
+
+| NodeId (string)             | Kiểu    | Quyền      | Hành vi                                                 |
+| --------------------------- | ------- | ---------- | ------------------------------------------------------- |
+| `FineSimulator.Temperature` | Double  | Read       | Tiến dần về Setpoint kèm dao động; giới hạn 0–120 °C    |
+| `FineSimulator.Pressure`    | Double  | Read       | Dao động dạng sin 1–6 bar                               |
+| `FineSimulator.FlowRate`    | Double  | Read       | Dao động 0–100 L/min; về 0 khi dừng                     |
+| `FineSimulator.TankLevel`   | Double  | Read       | Dạng tam giác 0–100 %                                   |
+| `FineSimulator.Running`     | Boolean | Read/Write | Bật/dừng mô phỏng                                       |
+| `FineSimulator.Alarm`       | Boolean | Read       | Bật khi Temperature > Setpoint + 10 hoặc TankLevel > 90 |
+| `FineSimulator.Setpoint`    | Double  | Read/Write | Nhiệt độ đặt; chỉ nhận số hữu hạn 0–120                 |
+
+Write không hợp lệ bị từ chối:
+
+- `Setpoint` ngoài 0–120 → `BadOutOfRange`; sai kiểu → `BadTypeMismatch`.
+- `Running` sai kiểu → `BadTypeMismatch`.
+- Node read-only → `BadNotWritable`.
+
+## Kết nối bằng UaExpert
+
+1. Add Server → Custom Discovery → nhập `opc.tcp://localhost:4840/FINE/Simulator`.
+2. Security Settings: chọn **None / None**, Authentication: **Anonymous**.
+3. Connect, rồi mở `Objects > FineSimulator` trong cây address space.
+4. Kéo các variable vào Data Access View để xem giá trị realtime.
+5. Ghi thử: chọn `Setpoint`, nhập giá trị trong 0–120 và Write; quan sát
+   `Temperature` tiến về giá trị mới. Ghi `Running = false` để dừng, `FlowRate`
+   sẽ về 0.
+
+## Test và kiểm tra
+
+```bash
+pnpm type-check   # kiểm tra kiểu
+pnpm lint         # eslint
+pnpm format:check # prettier
+pnpm test         # unit + integration test (node:test)
+pnpm validate     # chạy tất cả bước trên
+```
+
+Integration test tự khởi động server trên cổng ngẫu nhiên (không chiếm 4840) và
+kết nối bằng OPC UA client thật để browse/read/write/subscribe.
