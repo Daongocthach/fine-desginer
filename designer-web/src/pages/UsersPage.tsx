@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type FormEvent, type ReactNode } from 'react'
+import { useMemo, useState, type FormEvent, type ReactNode } from 'react'
 import { Pencil, Plus, Search, Trash2 } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import {
@@ -11,39 +11,34 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog'
-import { usersApi } from '../api/users.api'
 import { useAuth } from '../features/auth/use-auth'
+import { useUserMutations, useUsers } from '../features/users/use-users'
 import DashboardLayout from '../layouts/DashboardLayout'
 import type { CreateUserPayload, User, UserRole, UserStatus } from '../types/user.types'
 
 const roles: UserRole[] = ['ADMIN', 'ENGINEER', 'OPERATOR', 'VIEWER']
 const emptyForm: CreateUserPayload = { displayName: '', email: '', password: '', role: 'VIEWER', status: 'ACTIVE' }
+const emptyUsers: User[] = []
 
 export default function UsersPage() {
   const { t } = useTranslation()
   const { user: currentUser } = useAuth()
-  const [users, setUsers] = useState<User[]>([])
+  const usersQuery = useUsers()
+  const { create, update, remove } = useUserMutations()
+  const users = usersQuery.data ?? emptyUsers
   const [query, setQuery] = useState('')
   const [editing, setEditing] = useState<User | null>(null)
   const [form, setForm] = useState<CreateUserPayload>(emptyForm)
   const [showForm, setShowForm] = useState(false)
-  const [loading, setLoading] = useState(true)
-  const [saving, setSaving] = useState(false)
+  const loading = usersQuery.isLoading
+  const usersError =
+    usersQuery.error instanceof Error ? usersQuery.error.message : usersQuery.error ? 'Không thể tải người dùng.' : ''
+  const saving = create.isPending || update.isPending
   const [error, setError] = useState('')
 
   // Delete user alert dialog state
   const [deletingUser, setDeletingUser] = useState<User | null>(null)
-  const [isDeletingUser, setIsDeletingUser] = useState(false)
-
-  useEffect(() => {
-    usersApi
-      .findAll()
-      .then(setUsers)
-      .catch((requestError) =>
-        setError(requestError instanceof Error ? requestError.message : 'Không thể tải người dùng.'),
-      )
-      .finally(() => setLoading(false))
-  }, [])
+  const isDeletingUser = remove.isPending
 
   const visibleUsers = useMemo(() => {
     const normalized = query.trim().toLowerCase()
@@ -67,37 +62,28 @@ export default function UsersPage() {
 
   async function submit(event: FormEvent) {
     event.preventDefault()
-    setSaving(true)
     setError('')
     try {
       if (editing) {
         const payload = { ...form, password: form.password || undefined }
-        const updated = await usersApi.update(editing.id, payload)
-        setUsers((items) => items.map((item) => (item.id === updated.id ? updated : item)))
+        await update.mutateAsync({ id: editing.id, payload })
       } else {
-        const created = await usersApi.create(form)
-        setUsers((items) => [created, ...items])
+        await create.mutateAsync(form)
       }
       setShowForm(false)
     } catch (requestError) {
       setError(requestError instanceof Error ? requestError.message : 'Không thể lưu người dùng.')
-    } finally {
-      setSaving(false)
     }
   }
 
   async function confirmDeleteUser() {
     if (!deletingUser) return
-    setIsDeletingUser(true)
     setError('')
     try {
-      await usersApi.remove(deletingUser.id)
-      setUsers((items) => items.filter((item) => item.id !== deletingUser.id))
+      await remove.mutateAsync(deletingUser.id)
       setDeletingUser(null)
     } catch (requestError) {
       setError(requestError instanceof Error ? requestError.message : 'Không thể xóa người dùng.')
-    } finally {
-      setIsDeletingUser(false)
     }
   }
 
@@ -112,12 +98,12 @@ export default function UsersPage() {
       }
     >
       <div className="space-y-5">
-        {error && (
+        {(error || usersError) && (
           <p
             role="alert"
             className="rounded-lg border border-rose-200 bg-rose-50 p-3 text-sm text-rose-700 dark:border-rose-800/50 dark:bg-rose-950/50 dark:text-rose-400"
           >
-            {error}
+            {error || usersError}
           </p>
         )}
         <div className="relative max-w-md">
@@ -207,9 +193,7 @@ export default function UsersPage() {
               <h2 className="text-lg font-semibold text-slate-900 dark:text-white">
                 {editing ? t('users.modal.editTitle') : t('users.modal.createTitle')}
               </h2>
-              <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
-                {t('users.modal.subtitle')}
-              </p>
+              <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">{t('users.modal.subtitle')}</p>
             </div>
             <FormField label={t('users.modal.nameLabel')}>
               <input
@@ -279,7 +263,9 @@ export default function UsersPage() {
       <AlertDialog open={Boolean(deletingUser)} onOpenChange={(open) => !open && setDeletingUser(null)}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle className="text-rose-600 dark:text-rose-400">{t('users.deleteModal.title')}</AlertDialogTitle>
+            <AlertDialogTitle className="text-rose-600 dark:text-rose-400">
+              {t('users.deleteModal.title')}
+            </AlertDialogTitle>
             <AlertDialogDescription>
               {t('users.deleteModal.description', {
                 name: deletingUser?.displayName || deletingUser?.email,

@@ -117,8 +117,15 @@ export const vi = {
       screens: 'Màn hình',
       tags: 'Thẻ (Tags)',
       lastUpdated: 'Cập nhật lần cuối',
-      owner: 'Người sở hữu',
+      owner: 'Thành viên',
+      members: 'Thành viên',
       actions: 'Thao tác',
+    },
+    members: {
+      title: 'Thành viên',
+      listTitle: 'Thành viên dự án',
+      owner: 'Chủ sở hữu',
+      more: '+{{count}} thành viên khác',
     },
     actions: {
       openDesigner: 'Mở thiết kế (Designer)',

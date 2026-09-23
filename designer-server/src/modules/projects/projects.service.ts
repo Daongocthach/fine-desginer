@@ -193,8 +193,23 @@ export class ProjectsService {
     return {
       owner: { select: { id: true, displayName: true, email: true } },
       members: {
-        where: { userId: user.id },
-        select: { permission: true },
+        select: {
+          id: true,
+          projectId: true,
+          userId: true,
+          permission: true,
+          createdAt: true,
+          user: {
+            select: {
+              id: true,
+              email: true,
+              displayName: true,
+              role: true,
+              status: true,
+            },
+          },
+        },
+        orderBy: { createdAt: 'asc' },
       },
       gateways: {
         select: {
@@ -228,12 +243,16 @@ export class ProjectsService {
         ),
       0,
     );
+    const userMembership = members.find((m) => m.userId === user.id);
     return {
       ...result,
       tagsCount,
       defaultScreenId: screens[0]?.id ?? null,
       accessPermission:
-        user.role === Role.ADMIN ? 'ADMIN' : (members[0]?.permission ?? 'VIEW'),
+        user.role === Role.ADMIN || user.id === project.ownerId
+          ? 'ADMIN'
+          : (userMembership?.permission ?? 'VIEW'),
+      members,
     };
   }
 

@@ -1,10 +1,9 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useMemo, useState } from 'react'
 import { Cable, RefreshCw, Search, Wifi, WifiOff } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { toast } from '@/components/ui/sonner'
-import { datasourcesApi } from '@/api/datasources.api'
-import type { Datasource } from '@/features/datasources/datasource.types'
+import { useDatasources, useTestDatasourceConnection } from '@/features/datasources/use-datasources'
 import { cn } from '@/lib/utils'
 
 export interface ProjectCommunicationTabProps {
@@ -29,35 +28,20 @@ function getProtocolBadgeStyle(type?: string | null) {
 }
 
 export default function ProjectCommunicationTab({ projectId }: ProjectCommunicationTabProps) {
-  const [datasources, setDatasources] = useState<Datasource[]>([])
-  const [loading, setLoading] = useState(true)
-  const [testingId, setTestingId] = useState<string | null>(null)
+  const datasourcesQuery = useDatasources()
+  const testConnection = useTestDatasourceConnection()
+  const allDatasources = datasourcesQuery.data ?? []
+  const projectDatasources = allDatasources.filter(
+    (item) => item.projectId === projectId || item.gateway?.projectId === projectId,
+  )
+  const datasources = projectDatasources.length > 0 ? projectDatasources : allDatasources
+  const loading = datasourcesQuery.isFetching
+  const testingId = testConnection.variables ?? null
   const [search, setSearch] = useState('')
 
-  const loadDataSources = useCallback(async () => {
-    setLoading(true)
-    try {
-      const list = await datasourcesApi.list()
-      const projectDatasources = list.filter(
-        (item) => item.projectId === projectId || item.gateway?.projectId === projectId,
-      )
-      setDatasources(projectDatasources.length > 0 ? projectDatasources : list)
-    } catch {
-      setDatasources([])
-    } finally {
-      setLoading(false)
-    }
-  }, [projectId])
-
-  useEffect(() => {
-    const timer = window.setTimeout(() => void loadDataSources(), 0)
-    return () => window.clearTimeout(timer)
-  }, [loadDataSources])
-
   const handleTestConnection = async (id: string, name: string) => {
-    setTestingId(id)
     try {
-      const res = await datasourcesApi.testConnection(id)
+      const res = await testConnection.mutateAsync(id)
       if (res.connected) {
         toast.success(`Kết nối tới "${name}" thành công!`)
       } else {
@@ -65,8 +49,6 @@ export default function ProjectCommunicationTab({ projectId }: ProjectCommunicat
       }
     } catch (err) {
       toast.error(err instanceof Error ? err.message : 'Lỗi khi kiểm tra kết nối.')
-    } finally {
-      setTestingId(null)
     }
   }
 
@@ -97,7 +79,7 @@ export default function ProjectCommunicationTab({ projectId }: ProjectCommunicat
           <Button
             size="sm"
             variant="ghost"
-            onClick={() => void loadDataSources()}
+            onClick={() => void datasourcesQuery.refetch()}
             disabled={loading}
             className="h-7 w-7 p-0 text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white"
             title="Làm mới kết nối"

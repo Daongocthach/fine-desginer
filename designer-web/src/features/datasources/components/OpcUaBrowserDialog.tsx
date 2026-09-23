@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
 import { ChevronRight, CircleDot, Folder, RefreshCw, Tag as TagIcon } from 'lucide-react'
-import { datasourcesApi } from '@/api/datasources.api'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import {
@@ -13,6 +12,7 @@ import {
 } from '@/components/ui/dialog'
 import { ScrollArea } from '@/components/ui/scroll-area'
 import type { Datasource, OpcUaBrowseNode } from '../datasource.types'
+import { useBrowseOpcUa } from '../use-datasources'
 
 interface OpcUaBrowserDialogProps {
   datasource: Datasource | null
@@ -37,22 +37,23 @@ function canBrowse(node: OpcUaBrowseNode) {
 export function OpcUaBrowserDialog({ datasource, canCreateTag, onClose, onSelectVariable }: OpcUaBrowserDialogProps) {
   const [locations, setLocations] = useState<BrowseLocation[]>([{ label: 'Root' }])
   const [nodes, setNodes] = useState<OpcUaBrowseNode[]>([])
-  const [loading, setLoading] = useState(false)
+  const browse = useBrowseOpcUa()
+  const loading = browse.isPending
   const [error, setError] = useState('')
 
-  const loadNodes = useCallback(async (target: Datasource, nodeId?: string) => {
-    setLoading(true)
-    setError('')
-    try {
-      const result = await datasourcesApi.browseOpcUa(target.id, nodeId)
-      setNodes(result.nodes)
-    } catch (browseError) {
-      setNodes([])
-      setError(browseError instanceof Error ? browseError.message : 'Không thể duyệt OPC UA nodes.')
-    } finally {
-      setLoading(false)
-    }
-  }, [])
+  const loadNodes = useCallback(
+    async (target: Datasource, nodeId?: string) => {
+      setError('')
+      try {
+        const result = await browse.mutateAsync({ id: target.id, nodeId })
+        setNodes(result.nodes)
+      } catch (browseError) {
+        setNodes([])
+        setError(browseError instanceof Error ? browseError.message : 'Không thể duyệt OPC UA nodes.')
+      }
+    },
+    [browse],
+  )
 
   useEffect(() => {
     if (!datasource) return

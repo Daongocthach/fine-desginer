@@ -1,11 +1,11 @@
-import { useCallback, useEffect, useState, type ReactNode } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { BellRing, Blocks, Braces, Cable, Code2, Database, Layers3, PanelLeftClose, Settings2 } from 'lucide-react'
-import { projectsApi } from '@/api/projects.api'
-import { screensApi } from '@/api/screens.api'
 import type { Project } from '@/features/projects/project.types'
+import { useProject } from '@/features/projects/use-projects'
 import ScreenModal from '@/features/screens/components/ScreenModal'
 import type { Screen, ScreenPayload } from '@/features/screens/screen.types'
+import { useProjectScreens, useScreenMutations } from '@/features/screens/use-screens'
 import type { TagValueSnapshot } from '@/features/designer/binding-values'
 import { cn } from '@/lib/utils'
 
@@ -65,29 +65,20 @@ export default function DesignerProjectSidebar({
   onProjectLoaded,
 }: DesignerProjectSidebarProps) {
   const navigate = useNavigate()
-  const [project, setProject] = useState<Project | null>(null)
-  const [screens, setScreens] = useState<Screen[]>([])
+  const projectQuery = useProject(projectId)
+  const screensQuery = useProjectScreens(projectId)
+  const { create, update } = useScreenMutations()
+  const project = projectQuery.data ?? null
+  const screens = screensQuery.data ?? []
   const [editing, setEditing] = useState<Screen | null>(null)
   const [modalOpen, setModalOpen] = useState(false)
 
-  const load = useCallback(async () => {
-    const [nextProject, nextScreens] = await Promise.all([
-      projectsApi.get(projectId),
-      screensApi.listByProject(projectId),
-    ])
-    setProject(nextProject)
-    onProjectLoaded?.(nextProject)
-    setScreens(nextScreens)
-  }, [onProjectLoaded, projectId])
-
   useEffect(() => {
-    const timer = window.setTimeout(() => void load(), 0)
-    return () => window.clearTimeout(timer)
-  }, [load])
+    if (project) onProjectLoaded?.(project)
+  }, [onProjectLoaded, project])
 
   const saveScreen = async (payload: ScreenPayload, id?: string) => {
-    const saved = id ? await screensApi.update(id, payload) : await screensApi.create(payload)
-    await load()
+    const saved = id ? await update.mutateAsync({ id, payload }) : await create.mutateAsync(payload)
     setModalOpen(false)
     navigate(`/designer/${saved.id}`)
   }
@@ -191,7 +182,9 @@ export default function DesignerProjectSidebar({
             projectId={projectId}
             currentScreenId={screenId}
             screens={screens}
-            onRefresh={load}
+            onRefresh={async () => {
+              await screensQuery.refetch()
+            }}
             onOpenCreateModal={handleOpenCreateModal}
             onOpenEditModal={handleOpenEditModal}
           />
@@ -207,8 +200,7 @@ export default function DesignerProjectSidebar({
           <ProjectSettingsTab
             project={project}
             onSaved={(next) => {
-              setProject(next)
-              void load()
+              onProjectLoaded?.(next)
             }}
           />
         ) : null}

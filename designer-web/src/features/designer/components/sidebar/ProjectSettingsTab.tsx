@@ -4,8 +4,8 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Textarea } from '@/components/ui/textarea'
 import { toast } from '@/components/ui/sonner'
-import { projectsApi } from '@/api/projects.api'
 import type { Project } from '@/features/projects/project.types'
+import { useProjectMutations } from '@/features/projects/use-projects'
 import { cn } from '@/lib/utils'
 
 export interface ProjectSettingsTabProps {
@@ -26,7 +26,8 @@ export default function ProjectSettingsTab({ project, onSaved }: ProjectSettings
   const [description, setDescription] = useState(project.description || '')
   const [width, setWidth] = useState(String(project.screenWidth || 1920))
   const [height, setHeight] = useState(String(project.screenHeight || 1080))
-  const [saving, setSaving] = useState(false)
+  const { update } = useProjectMutations()
+  const saving = update.isPending
 
   if (project !== prevProject) {
     setPrevProject(project)
@@ -55,20 +56,20 @@ export default function ProjectSettingsTab({ project, onSaved }: ProjectSettings
       return
     }
 
-    setSaving(true)
     try {
-      const next = await projectsApi.update(project.id, {
-        name: trimmedName,
-        description: description.trim() || undefined,
-        screenWidth,
-        screenHeight,
+      const next = await update.mutateAsync({
+        id: project.id,
+        payload: {
+          name: trimmedName,
+          description: description.trim() || undefined,
+          screenWidth,
+          screenHeight,
+        },
       })
       onSaved(next)
       toast.success('Đã lưu các thay đổi cài đặt dự án thành công!')
     } catch (err) {
       toast.error(err instanceof Error ? err.message : 'Không thể lưu cài đặt dự án.')
-    } finally {
-      setSaving(false)
     }
   }
 

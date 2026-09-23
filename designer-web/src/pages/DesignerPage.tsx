@@ -1,10 +1,7 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useMemo, useRef, useState } from 'react'
 import { useParams } from 'react-router-dom'
 import { PanelLeftOpen, PanelRightOpen } from 'lucide-react'
 import { toast } from '@/components/ui/sonner'
-import { screensApi, type SaveScreenDesignPayload } from '@/api/screens.api'
-import { widgetsApi } from '@/api/widgets.api'
-import { tagValuesApi } from '@/api/tag-values.api'
 import { cn } from '@/lib/utils'
 import DesignerCanvas from '@/features/designer/components/DesignerCanvas'
 import DesignerHeader from '@/features/designer/components/DesignerHeader'
@@ -15,6 +12,7 @@ import DesignerRightSidebar from '@/features/designer/components/DesignerRightSi
 import WidgetPropertyPanel from '@/features/designer/components/WidgetPropertyPanel'
 import { useDesignerStore, DesignerProvider, parseDesignerJson } from '@/features/designer/stores/designer.store'
 import { useKeyboardShortcuts } from '@/features/designer/hooks/use-keyboard-shortcuts'
+import { useTagValues } from '@/features/designer/hooks/use-tag-values'
 import {
   createWidgetId,
   type DesignerScreen,
@@ -23,29 +21,24 @@ import {
 } from '@/features/designer/designer.types'
 import type { TagValueSnapshot } from '@/features/designer/binding-values'
 import type { Screen } from '@/features/screens/screen.types'
+import { useScreen, useScreenMutations, type SaveScreenDesignPayload } from '@/features/screens/use-screens'
+import { useScreenWidgets } from '@/features/widgets/use-widgets'
 import DesignerLayout from '@/layouts/DesignerLayout'
 
 export default function DesignerPage() {
   const { screenId } = useParams<{ screenId: string }>()
-  const [initial, setInitial] = useState<{ screen: DesignerScreen; widgets: DesignerWidget[] } | null>(null)
-  const [error, setError] = useState('')
+  const screenQuery = useScreen(screenId)
+  const widgetsQuery = useScreenWidgets(screenId)
+  const requestError = screenQuery.error ?? widgetsQuery.error
+  const initial =
+    screenQuery.data && widgetsQuery.data
+      ? { screen: toDesignerScreen(screenQuery.data), widgets: widgetsQuery.data }
+      : null
 
-  useEffect(() => {
-    if (!screenId) return
-    Promise.all([screensApi.get(screenId), widgetsApi.listByScreen(screenId)])
-      .then(([screen, widgets]) => {
-        setError('')
-        setInitial({ screen: toDesignerScreen(screen), widgets })
-      })
-      .catch((requestError) =>
-        setError(requestError instanceof Error ? requestError.message : 'Không thể tải dữ liệu thiết kế.'),
-      )
-  }, [screenId])
-
-  if (error)
+  if (requestError)
     return (
       <main className="grid h-screen place-items-center bg-slate-100 text-rose-600 dark:bg-slate-950 dark:text-rose-300">
-        {error}
+        {requestError instanceof Error ? requestError.message : 'Không thể tải dữ liệu thiết kế.'}
       </main>
     )
   if (!initial || initial.screen.id !== screenId)
@@ -71,39 +64,22 @@ function DesignerWorkspace({ screenId }: { screenId: string }) {
   const [leftSidebarOpen, setLeftSidebarOpen] = useState(true)
   const [rightSidebarOpen, setRightSidebarOpen] = useState(true)
   const [simulatorEnabled, setSimulatorEnabled] = useState(true)
-  const [simulatorStatus, setSimulatorStatus] = useState<'idle' | 'loading' | 'connected' | 'error'>('idle')
-  const [tagValues, setTagValues] = useState<TagValueSnapshot>({})
   const [projectName, setProjectName] = useState('Project')
   const screen = state.screen
   const widgetClipboardRef = useRef<DesignerWidget[]>([])
   const pasteCountRef = useRef(0)
   const selectedWidgetId = state.selectedIds[0] ?? null
   const selectedWidget = state.widgets.find((widget) => widget.id === selectedWidgetId) ?? null
-
-  useEffect(() => {
-    const projectId = screen?.projectId
-    if (!simulatorEnabled || !projectId) return
-
-    let active = true
-    const refresh = async () => {
-      setSimulatorStatus((current) => (current === 'connected' ? current : 'loading'))
-      try {
-        const snapshot = await tagValuesApi.snapshot(projectId, 'simulator')
-        if (!active) return
-        setTagValues(snapshot.values ?? {})
-        setSimulatorStatus('connected')
-      } catch {
-        if (!active) return
-        setSimulatorStatus('error')
-      }
-    }
-    void refresh()
-    const timer = window.setInterval(() => void refresh(), 1000)
-    return () => {
-      active = false
-      window.clearInterval(timer)
-    }
-  }, [screen?.projectId, simulatorEnabled])
+  const tagValuesQuery = useTagValues(screen?.projectId, 'simulator', simulatorEnabled)
+  const tagValues: TagValueSnapshot = simulatorEnabled ? (tagValuesQuery.data?.values ?? {}) : {}
+  const simulatorStatus = !simulatorEnabled
+    ? 'idle'
+    : tagValuesQuery.isError
+      ? 'error'
+      : tagValuesQuery.isFetching && !tagValuesQuery.data
+        ? 'loading'
+        : 'connected'
+  const { saveDesign, uploadImage } = useScreenMutations()
 
   const savePayload = useCallback(
     (nextScreen: DesignerScreen | null, widgets: DesignerWidget[]): SaveScreenDesignPayload => ({
@@ -153,7 +129,7 @@ function DesignerWorkspace({ screenId }: { screenId: string }) {
     async (nextScreen: DesignerScreen | null, widgets: DesignerWidget[]) => {
       actions.markSaving()
       try {
-        const saved = await screensApi.saveDesign(screenId, savePayload(nextScreen, widgets))
+        const saved = await saveDesign.mutateAsync({ id: screenId, payload: savePayload(nextScreen, widgets) })
         actions.load(toDesignerScreen(saved), saved.widgets)
         actions.markSaved()
         toast.success('Đã lưu thiết kế màn hình')
@@ -164,7 +140,7 @@ function DesignerWorkspace({ screenId }: { screenId: string }) {
         throw requestError
       }
     },
-    [actions, savePayload, screenId],
+    [actions, saveDesign, savePayload, screenId],
   )
 
   const jsonValue = useMemo(() => toJson(), [toJson])
@@ -273,10 +249,6 @@ function DesignerWorkspace({ screenId }: { screenId: string }) {
   }, [actions])
 
   const handleToggleSimulator = useCallback(() => {
-    if (simulatorEnabled) {
-      setTagValues({})
-      setSimulatorStatus('idle')
-    }
     setSimulatorEnabled(!simulatorEnabled)
   }, [simulatorEnabled])
 
@@ -426,7 +398,7 @@ function DesignerWorkspace({ screenId }: { screenId: string }) {
                 onConfigChange={(patch) => actions.updateWidgetConfig(selectedWidget.id, patch)}
                 onDelete={() => actions.removeWidgets([selectedWidget.id])}
                 onImageUpload={async (file) => {
-                  const result = await screensApi.uploadImage(screenId, file)
+                  const result = await uploadImage.mutateAsync({ id: screenId, image: file })
                   actions.updateWidgetConfig(selectedWidget.id, { src: result.url })
                   toast.success('Đã tải ảnh lên. Bấm Save để lưu vào thiết kế.')
                   return result.url

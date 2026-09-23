@@ -1,10 +1,10 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useMemo, useState } from 'react'
 import { ChevronDown, ChevronRight, Copy, Database, RefreshCw, Search, Server, Tag as TagIcon, Zap } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { toast } from '@/components/ui/sonner'
-import { tagsApi } from '@/api/tags.api'
 import type { Tag } from '@/features/tags/tag.types'
+import { useProjectTags } from '@/features/tags/use-tags'
 import type { TagValueSnapshot } from '@/features/designer/binding-values'
 import { cn } from '@/lib/utils'
 
@@ -51,28 +51,14 @@ const TYPE_COLORS: Record<string, { bg: string; text: string; border: string }> 
   },
 }
 
+const emptyTags: Tag[] = []
+
 export default function ProjectDataTab({ projectId, tagValues = {} }: ProjectDataTabProps) {
-  const [tags, setTags] = useState<Tag[]>([])
-  const [loading, setLoading] = useState(true)
+  const tagsQuery = useProjectTags(projectId)
+  const tags = tagsQuery.data ?? emptyTags
+  const loading = tagsQuery.isFetching
   const [search, setSearch] = useState('')
   const [collapsedGroups, setCollapsedGroups] = useState<Record<string, boolean>>({})
-
-  const loadTags = useCallback(async () => {
-    setLoading(true)
-    try {
-      const list = await tagsApi.list(projectId)
-      setTags(list)
-    } catch {
-      setTags([])
-    } finally {
-      setLoading(false)
-    }
-  }, [projectId])
-
-  useEffect(() => {
-    const timer = window.setTimeout(() => void loadTags(), 0)
-    return () => window.clearTimeout(timer)
-  }, [loadTags])
 
   // Lọc tags theo từ khóa
   const filteredTags = useMemo(() => {
@@ -140,7 +126,7 @@ export default function ProjectDataTab({ projectId, tagValues = {} }: ProjectDat
           <Button
             size="sm"
             variant="ghost"
-            onClick={() => void loadTags()}
+            onClick={() => void tagsQuery.refetch()}
             disabled={loading}
             className="h-7 w-7 p-0 text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white"
             title="Làm mới tags"

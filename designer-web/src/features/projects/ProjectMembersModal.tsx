@@ -1,8 +1,8 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Crown, Plus, Trash2, UserRound, Users } from 'lucide-react'
-import { projectMembersApi } from '../../api/project-members.api'
-import type { Project, ProjectMember, ProjectMemberCandidate, ProjectPermission } from './project.types'
+import type { Project, ProjectMember, ProjectPermission } from './project.types'
+import { useProjectMemberMutations, useProjectMembers } from './use-project-members'
 
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
@@ -27,74 +27,55 @@ interface ProjectMembersModalProps {
 }
 
 const permissions: ProjectPermission[] = ['VIEW', 'EDIT', 'ADMIN']
+const emptyMembers: ProjectMember[] = []
 
 export default function ProjectMembersModal({ project, onClose, onMemberCountChange }: ProjectMembersModalProps) {
   const { t } = useTranslation()
-  const [members, setMembers] = useState<ProjectMember[]>([])
-  const [candidates, setCandidates] = useState<ProjectMemberCandidate[]>([])
+  const queries = useProjectMembers(project.id)
+  const { create, update, remove } = useProjectMemberMutations(project.id)
+  const members = queries.members.data ?? emptyMembers
+  const candidates = queries.candidates.data ?? []
   const [selectedUserId, setSelectedUserId] = useState('')
+  const effectiveSelectedUserId = candidates.some((candidate) => candidate.id === selectedUserId)
+    ? selectedUserId
+    : (candidates[0]?.id ?? '')
   const [permission, setPermission] = useState<ProjectPermission>('VIEW')
-  const [loading, setLoading] = useState(true)
-  const [saving, setSaving] = useState(false)
+  const loading = queries.members.isLoading || queries.candidates.isLoading
+  const saving = create.isPending
   const [error, setError] = useState('')
+  const queryError = queries.members.error ?? queries.candidates.error
+  const displayError =
+    error || (queryError instanceof Error ? queryError.message : queryError ? 'Không thể tải thành viên dự án.' : '')
 
   // Delete member dialog state
   const [deletingMember, setDeletingMember] = useState<ProjectMember | null>(null)
-  const [isDeletingMember, setIsDeletingMember] = useState(false)
-
-  async function reload() {
-    const [nextMembers, nextCandidates] = await Promise.all([
-      projectMembersApi.list(project.id),
-      projectMembersApi.candidates(project.id),
-    ])
-    setMembers(nextMembers)
-    setCandidates(nextCandidates)
-    setSelectedUserId((current) =>
-      nextCandidates.some((candidate) => candidate.id === current) ? current : (nextCandidates[0]?.id ?? ''),
-    )
-    onMemberCountChange(project.id, nextMembers.length)
-  }
+  const isDeletingMember = remove.isPending
 
   useEffect(() => {
-    Promise.all([projectMembersApi.list(project.id), projectMembersApi.candidates(project.id)])
-      .then(([nextMembers, nextCandidates]) => {
-        setMembers(nextMembers)
-        setCandidates(nextCandidates)
-        setSelectedUserId(nextCandidates[0]?.id ?? '')
-        onMemberCountChange(project.id, nextMembers.length)
-      })
-      .catch((requestError) =>
-        setError(requestError instanceof Error ? requestError.message : 'Không thể tải thành viên dự án.'),
-      )
-      .finally(() => setLoading(false))
-  }, [project.id, onMemberCountChange])
+    if (queries.members.data) onMemberCountChange(project.id, members.length)
+  }, [members.length, onMemberCountChange, project.id, queries.members.data])
 
   async function addMember(event: FormEvent) {
     event.preventDefault()
-    if (!selectedUserId) return
-    setSaving(true)
+    if (!effectiveSelectedUserId) return
     setError('')
     try {
-      await projectMembersApi.create(project.id, {
-        userId: selectedUserId,
+      await create.mutateAsync({
+        userId: effectiveSelectedUserId,
         permission,
       })
       toast.success('Đã thêm thành viên vào dự án!')
-      await reload()
     } catch (requestError) {
       const msg = requestError instanceof Error ? requestError.message : 'Không thể thêm thành viên.'
       setError(msg)
       toast.error(msg)
-    } finally {
-      setSaving(false)
     }
   }
 
   async function changePermission(member: ProjectMember, nextPermission: ProjectPermission) {
     setError('')
     try {
-      const updated = await projectMembersApi.update(project.id, member.id, nextPermission)
-      setMembers((items) => items.map((item) => (item.id === updated.id ? updated : item)))
+      await update.mutateAsync({ memberId: member.id, permission: nextPermission })
       toast.success(`Đã cập nhật quyền cho ${member.user.displayName || member.user.email}!`)
     } catch (requestError) {
       const msg = requestError instanceof Error ? requestError.message : 'Không thể cập nhật quyền.'
@@ -105,19 +86,15 @@ export default function ProjectMembersModal({ project, onClose, onMemberCountCha
 
   async function confirmRemoveMember() {
     if (!deletingMember) return
-    setIsDeletingMember(true)
     setError('')
     try {
-      await projectMembersApi.remove(project.id, deletingMember.id)
+      await remove.mutateAsync(deletingMember.id)
       toast.success(`Đã xóa ${deletingMember.user.displayName || deletingMember.user.email} khỏi dự án!`)
       setDeletingMember(null)
-      await reload()
     } catch (requestError) {
       const msg = requestError instanceof Error ? requestError.message : 'Không thể xóa thành viên.'
       setError(msg)
       toast.error(msg)
-    } finally {
-      setIsDeletingMember(false)
     }
   }
 
@@ -135,9 +112,9 @@ export default function ProjectMembersModal({ project, onClose, onMemberCountCha
             </DialogDescription>
           </DialogHeader>
 
-          {error && (
+          {displayError && (
             <p role="alert" className="rounded-xl border border-rose-800/60 bg-rose-950/40 p-3 text-sm text-rose-300">
-              {error}
+              {displayError}
             </p>
           )}
 
@@ -146,7 +123,7 @@ export default function ProjectMembersModal({ project, onClose, onMemberCountCha
             className="grid gap-3 rounded-xl border border-slate-200 bg-slate-50 p-4 sm:grid-cols-[1fr_140px_auto] items-center dark:border-slate-800 dark:bg-[#09101d]"
           >
             {candidates.length ? (
-              <Select value={selectedUserId} onValueChange={setSelectedUserId} disabled={saving}>
+              <Select value={effectiveSelectedUserId} onValueChange={setSelectedUserId} disabled={saving}>
                 <SelectTrigger className="bg-white border-slate-300 dark:bg-[#070d18] dark:border-slate-700">
                   <SelectValue placeholder={t('projectMembers.selectUserPlaceholder')} />
                 </SelectTrigger>
@@ -189,7 +166,9 @@ export default function ProjectMembersModal({ project, onClose, onMemberCountCha
 
           <div className="overflow-hidden rounded-xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-[#0b1324]">
             {loading ? (
-              <p className="p-5 text-sm text-slate-500 dark:text-slate-400 text-center">{t('projectMembers.loading')}</p>
+              <p className="p-5 text-sm text-slate-500 dark:text-slate-400 text-center">
+                {t('projectMembers.loading')}
+              </p>
             ) : members.length === 0 ? (
               <p className="p-5 text-sm text-slate-500 dark:text-slate-400 text-center">{t('projectMembers.empty')}</p>
             ) : (
@@ -260,7 +239,8 @@ export default function ProjectMembersModal({ project, onClose, onMemberCountCha
           </div>
 
           <p className="text-xs text-slate-500">
-            VIEW: {t('projectMembers.permissions.VIEW')} · EDIT: {t('projectMembers.permissions.EDIT')} · ADMIN: {t('projectMembers.permissions.ADMIN')}.
+            VIEW: {t('projectMembers.permissions.VIEW')} · EDIT: {t('projectMembers.permissions.EDIT')} · ADMIN:{' '}
+            {t('projectMembers.permissions.ADMIN')}.
           </p>
         </DialogContent>
       </Dialog>

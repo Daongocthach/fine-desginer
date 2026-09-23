@@ -117,8 +117,15 @@ export const en = {
       screens: 'Screens',
       tags: 'Tags',
       lastUpdated: 'Last Updated',
-      owner: 'Owner',
+      owner: 'Members',
+      members: 'Members',
       actions: 'Actions',
+    },
+    members: {
+      title: 'Members',
+      listTitle: 'Project Members',
+      owner: 'Project Owner',
+      more: '+{{count}} more members',
     },
     actions: {
       openDesigner: 'Open in Designer',

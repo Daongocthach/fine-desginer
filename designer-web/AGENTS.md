@@ -119,6 +119,9 @@ route → page → layout/component → hook/store → API wrapper → shared ty
 
 - Tất cả request đến backend chính phải đi qua `src/api/http-client.ts` hoặc wrapper trong `src/api/`.
 - Không gọi `fetch` trực tiếp trong page/component nếu endpoint có thể đặt trong API layer.
+- Mọi server state và API call từ React phải đi qua hook TanStack Query riêng theo domain (`useQuery` cho đọc dữ liệu, `useMutation` cho thay đổi dữ liệu). Page/component không import hoặc gọi trực tiếp API wrapper.
+- Đặt hook cạnh feature tương ứng, quản lý query key tập trung, invalidate hoặc cập nhật cache sau mutation. Tách loading/error/cache/refetch và logic gọi API khỏi UI; component chỉ sử dụng dữ liệu và action do hook cung cấp.
+- Không sao chép server state sang local state nếu không cần draft chỉnh sửa riêng. Dùng dữ liệu trong query cache làm source of truth.
 - Giữ prefix `/api` ở base URL; resource wrapper chỉ truyền path của resource.
 - Client gửi bearer access token và `credentials: 'include'` để refresh cookie hoạt động.
 - Access token hiện được giữ trong memory bởi `authStore`; không chuyển token sang `localStorage` hoặc log token.

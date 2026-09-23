@@ -14,8 +14,8 @@ import {
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog'
 import { toast } from '@/components/ui/sonner'
-import { screensApi } from '@/api/screens.api'
 import type { Screen } from '@/features/screens/screen.types'
+import { useScreenMutations } from '@/features/screens/use-screens'
 import { cn } from '@/lib/utils'
 
 export interface ProjectScreensTabProps {
@@ -37,13 +37,14 @@ export default function ProjectScreensTab({
   const navigate = useNavigate()
   const [search, setSearch] = useState('')
   const [pendingStartup, setPendingStartup] = useState<Screen | null>(null)
+  const { update } = useScreenMutations()
 
   const filteredScreens = screens.filter((s) => s.name.toLowerCase().includes(search.trim().toLowerCase()))
 
   const handleSetStartup = async (screen: Screen) => {
     if (screen.isStartup) return
     try {
-      await screensApi.update(screen.id, { isStartup: true })
+      await update.mutateAsync({ id: screen.id, payload: { isStartup: true } })
       await onRefresh()
       toast.success(`“${screen.name}” đã được đặt làm màn hình khởi đầu.`)
       setPendingStartup(null)

@@ -117,8 +117,15 @@ export const zh = {
       screens: '画面',
       tags: '标签',
       lastUpdated: '最后更新',
-      owner: '所有者',
+      owner: '成员',
+      members: '成员',
       actions: '操作',
+    },
+    members: {
+      title: '成员',
+      listTitle: '项目成员',
+      owner: '项目所有者',
+      more: '+{{count}} 位更多成员',
     },
     actions: {
       openDesigner: '打开设计器 (Designer)',

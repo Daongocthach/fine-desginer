@@ -1,9 +1,9 @@
-import { useState, useEffect, useRef, useCallback } from 'react'
+import { useState, useEffect, useRef } from 'react'
 import { Maximize2, Minimize2, RefreshCw, ExternalLink, Layers, AlertCircle, Loader2 } from 'lucide-react'
 import type { Screen } from '../screen.types'
 import type { DesignerWidget } from '@/features/designer/designer.types'
-import { widgetsApi } from '@/api/widgets.api'
 import WidgetRenderer from '@/features/widgets/common/WidgetRenderer'
+import { useScreenWidgets } from '@/features/widgets/use-widgets'
 import { Button } from '@/components/ui/button'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog'
@@ -27,9 +27,10 @@ export default function ScreenPreview({
 }: ScreenPreviewProps) {
   const [currentScale, setCurrentScale] = useState<'fit' | '100' | '75' | '50'>(scaleMode)
   const [isFullscreen, setIsFullscreen] = useState(false)
-  const [widgets, setWidgets] = useState<DesignerWidget[]>([])
-  const [loading, setLoading] = useState(false)
-  const [error, setError] = useState('')
+  const widgetsQuery = useScreenWidgets(screen?.id)
+  const widgets = widgetsQuery.data ?? []
+  const loading = widgetsQuery.isFetching
+  const error = widgetsQuery.error
 
   const containerRef = useRef<HTMLDivElement>(null)
   const [containerSize, setContainerSize] = useState<{ width: number; height: number }>({ width: 0, height: 0 })
@@ -37,56 +38,6 @@ export default function ScreenPreview({
   const screenWidth = screen?.width || 1920
   const screenHeight = screen?.height || 1080
   const screenBg = screen?.background || '#0B1220'
-
-  // Fetch widgets from DB when screen changes
-  const fetchWidgets = useCallback(async (screenId: string) => {
-    setLoading(true)
-    setError('')
-    try {
-      const data = await widgetsApi.listByScreen(screenId)
-      setWidgets(data)
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Không thể tải danh sách widgets.')
-      setWidgets([])
-    } finally {
-      setLoading(false)
-    }
-  }, [])
-
-  useEffect(() => {
-    if (!screen?.id) {
-      const timer = window.setTimeout(() => {
-        setWidgets([])
-      }, 0)
-      return () => window.clearTimeout(timer)
-    }
-
-    let isCurrent = true
-    const timer = window.setTimeout(() => {
-      setLoading(true)
-      setError('')
-
-      widgetsApi
-        .listByScreen(screen.id)
-        .then((data) => {
-          if (isCurrent) setWidgets(data)
-        })
-        .catch((err) => {
-          if (isCurrent) {
-            setError(err instanceof Error ? err.message : 'Không thể tải danh sách widgets.')
-            setWidgets([])
-          }
-        })
-        .finally(() => {
-          if (isCurrent) setLoading(false)
-        })
-    }, 0)
-
-    return () => {
-      isCurrent = false
-      window.clearTimeout(timer)
-    }
-  }, [screen?.id])
 
   // Track container dimensions for dynamic scaling
   useEffect(() => {
@@ -134,9 +85,7 @@ export default function ScreenPreview({
   }
 
   return (
-    <div
-      className={`flex flex-col rounded-xl overflow-hidden border border-border bg-card shadow-sm ${className}`}
-    >
+    <div className={`flex flex-col rounded-xl overflow-hidden border border-border bg-card shadow-sm ${className}`}>
       {/* Top Preview Toolbar */}
       {showControls && (
         <div className="flex items-center justify-between px-3.5 py-2 bg-muted/30 border-b border-border text-xs shrink-0">
@@ -156,7 +105,7 @@ export default function ScreenPreview({
               variant="ghost"
               size="icon"
               className="h-7 w-7 text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white"
-              onClick={() => void fetchWidgets(screen.id)}
+              onClick={() => void widgetsQuery.refetch()}
               disabled={loading}
               title="Làm mới từ DB"
               aria-label="Làm mới từ DB"
@@ -279,12 +228,14 @@ export default function ScreenPreview({
             {error && (
               <div className="absolute inset-0 flex flex-col items-center justify-center text-center p-6 bg-rose-950/20">
                 <AlertCircle size={32} className="text-rose-400 mb-2" />
-                <p className="text-xs font-semibold text-rose-300">{error}</p>
+                <p className="text-xs font-semibold text-rose-300">
+                  {error instanceof Error ? error.message : 'Không thể tải danh sách widgets.'}
+                </p>
                 <Button
                   type="button"
                   size="sm"
                   variant="outline"
-                  onClick={() => void fetchWidgets(screen.id)}
+                  onClick={() => void widgetsQuery.refetch()}
                   className="mt-3 h-7 text-xs border-rose-800 text-rose-200 hover:bg-rose-900/40"
                 >
                   Thử lại

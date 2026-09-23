@@ -1,51 +1,31 @@
-import { useEffect, useState } from 'react'
 import { ArrowLeft, Maximize2 } from 'lucide-react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
-import { screensApi } from '@/api/screens.api'
-import { widgetsApi } from '@/api/widgets.api'
-import { tagValuesApi } from '@/api/tag-values.api'
 import WidgetRenderer from '@/features/widgets/common/WidgetRenderer'
-import type { TagValueSnapshot } from '@/features/designer/binding-values'
-import type { DesignerWidget } from '@/features/designer/designer.types'
-import type { Screen } from '@/features/screens/screen.types'
+import { useTagValues } from '@/features/designer/hooks/use-tag-values'
+import { useScreen } from '@/features/screens/use-screens'
+import { useScreenWidgets } from '@/features/widgets/use-widgets'
 
 export default function PreviewPage() {
   const { screenId } = useParams<{ screenId: string }>()
   const navigate = useNavigate()
-  const [screen, setScreen] = useState<Screen | null>(null)
-  const [widgets, setWidgets] = useState<DesignerWidget[]>([])
-  const [tagValues, setTagValues] = useState<TagValueSnapshot>({})
-  const [error, setError] = useState('')
+  const screenQuery = useScreen(screenId)
+  const widgetsQuery = useScreenWidgets(screenId)
+  const tagValuesQuery = useTagValues(screenQuery.data?.projectId)
+  const screen = screenQuery.data
+  const widgets = widgetsQuery.data ?? []
+  const tagValues = tagValuesQuery.data?.values ?? {}
+  const error = screenQuery.error ?? widgetsQuery.error
 
-  useEffect(() => {
-    if (!screenId) return
-    let active = true
-    let timer: number | undefined
-    Promise.all([screensApi.get(screenId), widgetsApi.listByScreen(screenId)])
-      .then(([nextScreen, nextWidgets]) => {
-        if (!active) return
-        setScreen(nextScreen)
-        setWidgets(nextWidgets)
-        const refresh = () =>
-          tagValuesApi
-            .snapshot(nextScreen.projectId, 'simulator')
-            .then((snapshot) => active && setTagValues(snapshot.values ?? {}))
-            .catch(() => active && setTagValues({}))
-        void refresh()
-        timer = window.setInterval(() => void refresh(), 1000)
-      })
-      .catch((requestError) =>
-        setError(requestError instanceof Error ? requestError.message : 'Không thể tải bản xem trước.'),
-      )
-    return () => {
-      active = false
-      if (timer !== undefined) window.clearInterval(timer)
-    }
-  }, [screenId])
-
-  if (error) return <main className="grid h-screen place-items-center bg-background text-destructive">{error}</main>
+  if (error)
+    return (
+      <main className="grid h-screen place-items-center bg-background text-destructive">
+        {error instanceof Error ? error.message : 'Không thể tải bản xem trước.'}
+      </main>
+    )
   if (!screen)
-    return <main className="grid h-screen place-items-center bg-background text-muted-foreground">Đang tải preview…</main>
+    return (
+      <main className="grid h-screen place-items-center bg-background text-muted-foreground">Đang tải preview…</main>
+    )
 
   return (
     <main className="flex h-screen flex-col overflow-hidden bg-background text-foreground">

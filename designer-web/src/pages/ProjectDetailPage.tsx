@@ -1,16 +1,20 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useNavigate, useParams, Link } from 'react-router-dom'
 import { ArrowLeft, Loader2, AlertCircle } from 'lucide-react'
-import { projectsApi } from '@/api/projects.api'
-import { screensApi } from '@/api/screens.api'
 import { Button } from '@/components/ui/button'
+import { useProject } from '@/features/projects/use-projects'
+import { useProjectScreens, useScreenMutations } from '@/features/screens/use-screens'
 
 export default function ProjectDetailPage() {
   const { t } = useTranslation()
   const { projectId } = useParams<{ projectId: string }>()
   const navigate = useNavigate()
   const [error, setError] = useState('')
+  const started = useRef(false)
+  const projectQuery = useProject(projectId)
+  const screensQuery = useProjectScreens(projectId)
+  const { create } = useScreenMutations()
 
   useEffect(() => {
     if (!projectId) {
@@ -18,53 +22,46 @@ export default function ProjectDetailPage() {
       return
     }
 
-    let active = true
+    if (screensQuery.error || projectQuery.error) return
+    if (!screensQuery.data || !projectQuery.data || started.current) return
 
-    async function routeToDesigner() {
-      try {
-        const screens = await screensApi.listByProject(projectId!)
-        if (!active) return
-
-        if (screens.length > 0) {
-          const startup = screens.find((s) => s.isStartup) ?? screens[0]
-          navigate(`/designer/${startup.id}`, { replace: true })
-          return
-        }
-
-        // If project has no screens yet, create a default 'Main' screen
-        const project = await projectsApi.get(projectId!)
-        if (!active) return
-
-        const newScreen = await screensApi.create({
-          projectId: projectId!,
-          name: 'Main',
-          width: project.screenWidth || 1920,
-          height: project.screenHeight || 1080,
-          isStartup: true,
-        })
-        if (!active) return
-
-        navigate(`/designer/${newScreen.id}`, { replace: true })
-      } catch (err) {
-        if (!active) return
-        setError(err instanceof Error ? err.message : t('projects.openProjectError'))
-      }
+    const screens = screensQuery.data
+    if (screens.length > 0) {
+      started.current = true
+      const startup = screens.find((screen) => screen.isStartup) ?? screens[0]
+      navigate(`/designer/${startup.id}`, { replace: true })
+      return
     }
 
-    void routeToDesigner()
+    started.current = true
+    create
+      .mutateAsync({
+        projectId,
+        name: 'Main',
+        width: projectQuery.data.screenWidth || 1920,
+        height: projectQuery.data.screenHeight || 1080,
+        isStartup: true,
+      })
+      .then((screen) => navigate(`/designer/${screen.id}`, { replace: true }))
+      .catch((requestError) => {
+        started.current = false
+        setError(requestError instanceof Error ? requestError.message : t('projects.openProjectError'))
+      })
+  }, [create, navigate, projectId, projectQuery.data, projectQuery.error, screensQuery.data, screensQuery.error, t])
 
-    return () => {
-      active = false
-    }
-  }, [projectId, navigate, t])
+  const queryError = screensQuery.error ?? projectQuery.error
+  const displayError =
+    error || (queryError instanceof Error ? queryError.message : queryError ? t('projects.openProjectError') : '')
 
-  if (error) {
+  if (displayError) {
     return (
       <main className="grid h-screen place-items-center bg-slate-50 p-6 dark:bg-[#070d18]">
         <div className="max-w-md text-center">
           <AlertCircle size={40} className="mx-auto mb-3 text-rose-500" />
-          <h2 className="text-base font-semibold text-slate-800 dark:text-slate-100">{t('projects.cannotOpenTitle')}</h2>
-          <p className="mt-1 text-xs text-rose-600 dark:text-rose-400">{error}</p>
+          <h2 className="text-base font-semibold text-slate-800 dark:text-slate-100">
+            {t('projects.cannotOpenTitle')}
+          </h2>
+          <p className="mt-1 text-xs text-rose-600 dark:text-rose-400">{displayError}</p>
           <Button asChild size="sm" variant="outline" className="mt-4 gap-2">
             <Link to="/projects">
               <ArrowLeft size={14} /> {t('projects.backToProjects')}

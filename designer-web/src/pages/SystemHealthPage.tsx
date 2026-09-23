@@ -1,38 +1,13 @@
-import { useEffect, useState, useCallback } from 'react'
 import { useTranslation } from 'react-i18next'
 import { CheckCircle2, AlertTriangle, RefreshCw, Server, Database, Clock, Zap } from 'lucide-react'
 import DashboardLayout from '../layouts/DashboardLayout'
-import { healthApi, type HealthCheckResult } from '../api/health.api'
+import { useSystemHealth } from '../features/system/use-health'
 
 export default function SystemHealthPage() {
   const { t } = useTranslation()
-  const [health, setHealth] = useState<HealthCheckResult | null>(null)
-  const [loading, setLoading] = useState(true)
-  const [lastCheckTime, setLastCheckTime] = useState<string>('')
+  const { data: health, dataUpdatedAt, isFetching: loading, refetch: checkHealth } = useSystemHealth()
 
-  const checkHealth = useCallback(async () => {
-    setLoading(true)
-    try {
-      const res = await healthApi.check()
-      setHealth(res)
-      setLastCheckTime(new Date().toLocaleTimeString())
-    } finally {
-      setLoading(false)
-    }
-  }, [])
-
-  useEffect(() => {
-    let isMounted = true
-    healthApi.check().then((res) => {
-      if (!isMounted) return
-      setHealth(res)
-      setLastCheckTime(new Date().toLocaleTimeString())
-      setLoading(false)
-    })
-    return () => {
-      isMounted = false
-    }
-  }, [])
+  const lastCheckTime = dataUpdatedAt ? new Date(dataUpdatedAt).toLocaleTimeString() : ''
 
   const isHealthy = health?.ok !== false
 
@@ -43,7 +18,7 @@ export default function SystemHealthPage() {
       action={
         <button
           type="button"
-          onClick={checkHealth}
+          onClick={() => void checkHealth()}
           disabled={loading}
           className="inline-flex items-center gap-2 px-3.5 py-2 text-xs md:text-sm font-medium text-white bg-primary hover:bg-primary/90 disabled:opacity-50 rounded-lg transition-colors shadow-sm"
         >

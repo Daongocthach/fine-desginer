@@ -1,45 +1,35 @@
+import { QueryClientProvider } from '@tanstack/react-query'
 import { createContext, useEffect, useMemo, useState, type ReactNode } from 'react'
-import { authApi } from '../api/auth.api'
 import { authStore } from '../features/auth/auth.store'
 import type { AuthContextValue, LoginPayload, RegisterPayload } from '../features/auth/auth.types'
+import { useAuthMutations, useSessionRefresh } from '../features/auth/use-auth-api'
 import type { User } from '../types/user.types'
+import { queryClient } from './query-client'
 import { ThemeProvider } from './theme-provider'
 
 export const AuthContext = createContext<AuthContextValue | null>(null)
 
 export function AppProviders({ children }: { children: ReactNode }) {
-  const [user, setUser] = useState<User | null>(authStore.user)
-  const [isLoading, setIsLoading] = useState(!authStore.token)
+  return (
+    <QueryClientProvider client={queryClient}>
+      <AuthProvider>{children}</AuthProvider>
+    </QueryClientProvider>
+  )
+}
+
+function AuthProvider({ children }: { children: ReactNode }) {
+  const [authenticatedUser, setAuthenticatedUser] = useState<User | null>(authStore.user)
+  const session = useSessionRefresh(!authStore.token)
+  const mutations = useAuthMutations()
+  const isLoading = !authStore.token && session.isLoading
+  const user = authenticatedUser ?? session.data?.user ?? null
 
   useEffect(() => {
-    let isMounted = true
-
-    if (!authStore.token) {
-      authApi
-        .refresh()
-        .then((session) => {
-          if (!isMounted) return
-          authStore.setSession(session)
-          setUser(session.user)
-        })
-        .catch(() => {
-          if (!isMounted) return
-          authStore.clearSession()
-          setUser(null)
-        })
-        .finally(() => {
-          if (isMounted) setIsLoading(false)
-        })
-    }
-
     const handleExpiredSession = () => {
-      if (isMounted) setUser(null)
+      setAuthenticatedUser(null)
     }
     window.addEventListener('auth:expired', handleExpiredSession)
-    return () => {
-      isMounted = false
-      window.removeEventListener('auth:expired', handleExpiredSession)
-    }
+    return () => window.removeEventListener('auth:expired', handleExpiredSession)
   }, [])
 
   const value = useMemo<AuthContextValue>(
@@ -48,34 +38,35 @@ export function AppProviders({ children }: { children: ReactNode }) {
       isAuthenticated: Boolean(user && authStore.token),
       isLoading,
       async login(payload: LoginPayload) {
-        const session = await authApi.login(payload)
-        authStore.setSession(session)
-        setUser(session.user)
-        return session.user
+        const nextSession = await mutations.login.mutateAsync(payload)
+        authStore.setSession(nextSession)
+        setAuthenticatedUser(nextSession.user)
+        return nextSession.user
       },
       async register(payload: RegisterPayload) {
-        const session = await authApi.register(payload)
-        authStore.setSession(session)
-        setUser(session.user)
-        return session.user
+        const nextSession = await mutations.register.mutateAsync(payload)
+        authStore.setSession(nextSession)
+        setAuthenticatedUser(nextSession.user)
+        return nextSession.user
       },
       async logout() {
         try {
-          await authApi.logout()
+          await mutations.logout.mutateAsync()
         } finally {
           authStore.clearSession()
-          setUser(null)
+          setAuthenticatedUser(null)
         }
       },
       async updateUser(updates: Pick<User, 'displayName'>) {
-        const next = await authApi.updateProfile(updates)
+        const next = await mutations.updateProfile.mutateAsync(updates)
         authStore.setUser(next)
-        setUser(next)
+        setAuthenticatedUser(next)
         return next
       },
-      changePassword: authApi.changePassword,
+      changePassword: (currentPassword, newPassword) =>
+        mutations.changePassword.mutateAsync({ currentPassword, newPassword }),
     }),
-    [isLoading, user],
+    [isLoading, mutations, user],
   )
 
   return (

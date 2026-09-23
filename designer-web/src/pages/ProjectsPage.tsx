@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
 import {
   Plus,
   Search,
@@ -18,18 +18,14 @@ import {
   RefreshCw,
 } from 'lucide-react'
 import { resolveApiAssetUrl } from '../api/http-client'
-import { projectsApi } from '../api/projects.api'
 import { useAuth } from '../features/auth/use-auth'
 import { useTranslation } from 'react-i18next'
 import ProjectThumbnail from '../features/projects/ProjectThumbnail'
 import ProjectMembersModal from '../features/projects/ProjectMembersModal'
-import {
-  INDUSTRIAL_PRESETS,
-  formatProjectDate,
-  getOwnerInitials,
-  getAvatarColor,
-} from '../features/projects/project-defaults'
+import ProjectMembersAvatarGroup from '../features/projects/ProjectMembersAvatarGroup'
+import { INDUSTRIAL_PRESETS, formatProjectDate } from '../features/projects/project-defaults'
 import type { Project, ProjectPayload, ProjectStatusType } from '../features/projects/project.types'
+import { useProjectMutations, useProjects } from '../features/projects/use-projects'
 import DashboardLayout from '../layouts/DashboardLayout'
 
 // shadcn UI Primitives
@@ -104,15 +100,25 @@ const defaultForm: FormState = {
 
 const MAX_IMAGE_SIZE = 5 * 1024 * 1024
 const ACCEPTED_IMAGE_TYPES = new Set(['image/jpeg', 'image/png', 'image/webp'])
+const emptyProjects: Project[] = []
 
 export default function ProjectsPage() {
   const { t } = useTranslation()
   const { user } = useAuth()
-  const [projects, setProjects] = useState<Project[]>([])
-  const [loading, setLoading] = useState(true)
-  const [refreshing, setRefreshing] = useState(false)
+  const navigate = useNavigate()
+  const projectsQuery = useProjects()
+  const { create, update, uploadThumbnail, remove } = useProjectMutations()
+  const projects = projectsQuery.data ?? emptyProjects
+  const loading = projectsQuery.isLoading
+  const refreshing = projectsQuery.isFetching && !projectsQuery.isLoading
+  const projectsError =
+    projectsQuery.error instanceof Error
+      ? projectsQuery.error.message
+      : projectsQuery.error
+        ? 'Không thể tải danh sách dự án.'
+        : ''
   const [error, setError] = useState('')
-  const [saving, setSaving] = useState(false)
+  const saving = create.isPending || update.isPending || uploadThumbnail.isPending
 
   // Filters, search & view mode
   const [search, setSearch] = useState('')
@@ -137,30 +143,23 @@ export default function ProjectsPage() {
 
   // Confirm delete state
   const [deletingProject, setDeletingProject] = useState<Project | null>(null)
-  const [isDeleting, setIsDeleting] = useState(false)
+  const isDeleting = remove.isPending
 
   const canCreate = user?.role === 'ADMIN' || user?.role === 'ENGINEER'
 
-  const loadProjects = useCallback(async (refresh = false) => {
-    if (refresh) setRefreshing(true)
-    else setLoading(true)
-    setError('')
-    try {
-      setProjects(await projectsApi.list())
-      if (refresh) toast.success('Đã làm mới danh sách dự án.')
-    } catch (requestError) {
-      setError(requestError instanceof Error ? requestError.message : 'Không thể tải danh sách dự án.')
-    } finally {
-      setLoading(false)
-      setRefreshing(false)
-    }
-  }, [])
-
-  // Load projects from the backend.
-  useEffect(() => {
-    const timer = window.setTimeout(() => void loadProjects(), 0)
-    return () => window.clearTimeout(timer)
-  }, [loadProjects])
+  const loadProjects = useCallback(
+    async (refresh = false) => {
+      setError('')
+      try {
+        const result = await projectsQuery.refetch()
+        if (result.error) throw result.error
+        if (refresh) toast.success('Đã làm mới danh sách dự án.')
+      } catch (requestError) {
+        setError(requestError instanceof Error ? requestError.message : 'Không thể tải danh sách dự án.')
+      }
+    },
+    [projectsQuery],
+  )
 
   useEffect(() => {
     return () => {
@@ -221,6 +220,17 @@ export default function ProjectsPage() {
     const start = (safePage - 1) * pageSize
     return filteredProjects.slice(start, start + pageSize)
   }, [filteredProjects, safePage, pageSize])
+
+  function handleRowClick(e: React.MouseEvent, project: Project) {
+    if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey) {
+      return
+    }
+    const target = e.target as HTMLElement | null
+    if (target?.closest('button, a, input, [role="button"], [role="menuitem"]')) {
+      return
+    }
+    navigate(projectEntryPath(project))
+  }
 
   // Handlers for modal
   function openCreateModal() {
@@ -287,7 +297,6 @@ export default function ProjectsPage() {
 
   async function handleSave(event: FormEvent) {
     event.preventDefault()
-    setSaving(true)
     setError('')
 
     const payload: ProjectPayload = editingProject
@@ -308,22 +317,14 @@ export default function ProjectsPage() {
     try {
       let savedProject: Project
       if (editingProject) {
-        savedProject = await projectsApi.update(editingProject.id, payload)
+        savedProject = await update.mutateAsync({ id: editingProject.id, payload })
       } else {
-        savedProject = await projectsApi.create(payload)
+        savedProject = await create.mutateAsync(payload)
         setEditingProject(savedProject)
       }
 
-      setProjects((prev) => {
-        const exists = prev.some((item) => item.id === savedProject.id)
-        return exists
-          ? prev.map((item) => (item.id === savedProject.id ? savedProject : item))
-          : [savedProject, ...prev]
-      })
-
       if (pendingImage) {
-        savedProject = await projectsApi.uploadThumbnail(savedProject.id, pendingImage)
-        setProjects((prev) => prev.map((item) => (item.id === savedProject.id ? savedProject : item)))
+        savedProject = await uploadThumbnail.mutateAsync({ id: savedProject.id, image: pendingImage })
       }
 
       if (editingProject) {
@@ -339,33 +340,25 @@ export default function ProjectsPage() {
       const msg = err instanceof Error ? err.message : 'Không thể lưu dự án.'
       setError(msg)
       toast.error(msg)
-    } finally {
-      setSaving(false)
     }
   }
 
   async function confirmDelete() {
     if (!deletingProject) return
-    setIsDeleting(true)
     try {
-      await projectsApi.remove(deletingProject.id)
-      setProjects((prev) => prev.filter((item) => item.id !== deletingProject.id))
+      await remove.mutateAsync(deletingProject.id)
       toast.success(`Đã xóa dự án "${deletingProject.name}" thành công!`)
       setDeletingProject(null)
     } catch (requestError) {
       const msg = requestError instanceof Error ? requestError.message : 'Không thể xóa dự án.'
       setError(msg)
       toast.error(msg)
-    } finally {
-      setIsDeleting(false)
     }
   }
 
-  const handleMemberCountChange = useCallback((projectId: string, count: number) => {
-    setProjects((items) =>
-      items.map((item) => (item.id === projectId ? { ...item, _count: { ...item._count, members: count } } : item)),
-    )
-  }, [])
+  const handleMemberCountChange = useCallback(() => {
+    void projectsQuery.refetch()
+  }, [projectsQuery])
 
   // Toggle sort order or field
   function handleSort(field: SortField) {
@@ -388,12 +381,12 @@ export default function ProjectsPage() {
     <DashboardLayout breadcrumb={t('projects.breadcrumb')} contentClassName="h-full flex flex-col">
       <div className="flex-1 flex flex-col space-y-5 min-h-0">
         {/* Error notification banner */}
-        {error && (
+        {(error || projectsError) && (
           <div
             role="alert"
             className="flex items-center justify-between rounded-xl border border-rose-800/60 bg-rose-950/40 p-3.5 text-sm text-rose-300 shrink-0"
           >
-            <span>{error}</span>
+            <span>{error || projectsError}</span>
             <Button
               type="button"
               variant="ghost"
@@ -614,8 +607,8 @@ export default function ProjectsPage() {
                       <ArrowUpDown size={12} />
                     </button>
                   </TableHead>
-                  <TableHead className="py-3.5 px-4 font-semibold text-slate-400 min-w-[150px] whitespace-nowrap">
-                    {t('projects.columns.owner')}
+                  <TableHead className="py-3.5 px-4 font-semibold text-slate-400 min-w-[140px] whitespace-nowrap">
+                    {t('projects.columns.members')}
                   </TableHead>
                   <TableHead className="py-3.5 px-4 font-semibold text-right text-slate-400 min-w-[80px] whitespace-nowrap">
                     {t('projects.columns.actions')}
@@ -625,14 +618,21 @@ export default function ProjectsPage() {
               <TableBody>
                 {paginatedProjects.map((project) => {
                   const dateInfo = formatProjectDate(project.updatedAt || project.createdAt)
-                  const ownerName = project.owner?.displayName || project.owner?.email || 'Không xác định'
-                  const initials = getOwnerInitials(ownerName)
-                  const avatarStyle = getAvatarColor(initials)
                   const canManage =
                     user?.role === 'ADMIN' || project.ownerId === user?.id || project.accessPermission === 'ADMIN'
 
                   return (
-                    <TableRow key={project.id} className="hover:bg-slate-50/80 dark:hover:bg-slate-800/30">
+                    <TableRow
+                      key={project.id}
+                      className="cursor-pointer hover:bg-slate-50/80 dark:hover:bg-slate-800/30 transition-colors"
+                      onClick={(e) => handleRowClick(e, project)}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter') {
+                          navigate(projectEntryPath(project))
+                        }
+                      }}
+                      tabIndex={0}
+                    >
                       {/* Name & Thumbnail */}
                       <TableCell className="py-3 px-4">
                         <div className="flex items-center gap-3.5 min-w-[200px]">
@@ -699,22 +699,20 @@ export default function ProjectsPage() {
                         </div>
                       </TableCell>
 
-                      {/* Owner */}
-                      <TableCell className="py-3 px-4 whitespace-nowrap">
-                        <div className="flex items-center gap-2.5">
-                          <div
-                            className={`w-7 h-7 rounded-full flex items-center justify-center text-[11px] font-semibold border ${avatarStyle.bg} ${avatarStyle.text} ${avatarStyle.border}`}
-                          >
-                            {initials}
-                          </div>
-                          <span className="text-xs font-medium text-slate-700 dark:text-slate-300 truncate max-w-[120px]">
-                            {ownerName}
-                          </span>
-                        </div>
+                      {/* Members Avatar Group */}
+                      <TableCell className="py-3 px-4 whitespace-nowrap" onClick={(e) => e.stopPropagation()}>
+                        <ProjectMembersAvatarGroup
+                          project={project}
+                          canManage={canManage}
+                          onManageMembers={setMembersProject}
+                        />
                       </TableCell>
 
                       {/* Actions Dropdown */}
-                      <TableCell className="py-3 px-4 text-right whitespace-nowrap">
+                      <TableCell
+                        className="py-3 px-4 text-right whitespace-nowrap"
+                        onClick={(e) => e.stopPropagation()}
+                      >
                         {canManage && (
                           <DropdownMenu>
                             <DropdownMenuTrigger asChild>
@@ -834,16 +832,20 @@ export default function ProjectsPage() {
             <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-4">
               {paginatedProjects.map((project) => {
                 const dateInfo = formatProjectDate(project.updatedAt || project.createdAt)
-                const ownerName = project.owner?.displayName || project.owner?.email || 'Không xác định'
-                const initials = getOwnerInitials(ownerName)
-                const avatarStyle = getAvatarColor(initials)
                 const canManage =
                   user?.role === 'ADMIN' || project.ownerId === user?.id || project.accessPermission === 'ADMIN'
 
                 return (
                   <Card
                     key={project.id}
-                    className="overflow-hidden hover:border-blue-400 dark:hover:border-slate-700 transition-all flex flex-col group shadow-sm bg-white dark:bg-[#0b1324] border border-slate-200 dark:border-slate-800/80"
+                    className="cursor-pointer overflow-hidden hover:border-blue-400 dark:hover:border-slate-700 transition-all flex flex-col group shadow-sm bg-white dark:bg-[#0b1324] border border-slate-200 dark:border-slate-800/80"
+                    onClick={(e) => handleRowClick(e, project)}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter') {
+                        navigate(projectEntryPath(project))
+                      }
+                    }}
+                    tabIndex={0}
                   >
                     {/* Banner Image */}
                     <Link
@@ -904,22 +906,25 @@ export default function ProjectsPage() {
                         </div>
                       </div>
 
-                      {/* Owner & Last update footer */}
+                      {/* Members & Last update footer */}
                       <div className="mt-4 pt-3 border-t border-slate-200 dark:border-slate-800/80 flex items-center justify-between text-xs text-slate-500 dark:text-slate-400">
-                        <div className="flex items-center gap-2 truncate">
-                          <div
-                            className={`w-6 h-6 rounded-full flex items-center justify-center text-[10px] font-semibold border ${avatarStyle.bg} ${avatarStyle.text} ${avatarStyle.border}`}
-                          >
-                            {initials}
-                          </div>
-                          <span className="truncate text-slate-700 dark:text-slate-300 max-w-[100px]">{ownerName}</span>
+                        <div onClick={(e) => e.stopPropagation()}>
+                          <ProjectMembersAvatarGroup
+                            project={project}
+                            canManage={canManage}
+                            onManageMembers={setMembersProject}
+                            avatarSize="sm"
+                          />
                         </div>
                         <span className="text-[11px] text-slate-500 dark:text-slate-400 shrink-0">{dateInfo.date}</span>
                       </div>
 
                       {/* Action buttons */}
                       {canManage && (
-                        <div className="mt-3 pt-3 border-t border-slate-200 dark:border-slate-800/60 flex items-center justify-end gap-1.5">
+                        <div
+                          className="mt-3 pt-3 border-t border-slate-200 dark:border-slate-800/60 flex items-center justify-end gap-1.5"
+                          onClick={(e) => e.stopPropagation()}
+                        >
                           <Button
                             type="button"
                             variant="ghost"

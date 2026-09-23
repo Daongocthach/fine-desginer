@@ -2,14 +2,15 @@ import { useState, type FormEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 import { ArrowLeft } from 'lucide-react'
 import { Link, Navigate, useNavigate } from 'react-router-dom'
-import { projectsApi } from '../api/projects.api'
 import { useAuth } from '../features/auth/use-auth'
+import { useProjectMutations } from '../features/projects/use-projects'
 import DashboardLayout from '../layouts/DashboardLayout'
 
 export default function NewProjectPage() {
   const { t } = useTranslation()
   const { user } = useAuth()
   const navigate = useNavigate()
+  const { create } = useProjectMutations()
   const [name, setName] = useState('')
   const [description, setDescription] = useState('')
   const [error, setError] = useState('')
@@ -21,7 +22,7 @@ export default function NewProjectPage() {
     setSaving(true)
     setError('')
     try {
-      const project = await projectsApi.create({ name, description })
+      const project = await create.mutateAsync({ name, description })
       if (project.defaultScreenId) {
         navigate(`/designer/${project.defaultScreenId}`, { replace: true })
       } else {

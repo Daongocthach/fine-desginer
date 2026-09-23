@@ -1,6 +1,6 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useMemo } from 'react'
 import { Link2, Plus, Trash2 } from 'lucide-react'
-import { tagsApi } from '@/api/tags.api'
+import { useProjectTags } from '@/features/tags/use-tags'
 import type { DesignerTag, DesignerWidget, WidgetBinding, WidgetBindingType } from '../designer.types'
 import { tagBelongsToProject } from '../binding-values'
 
@@ -15,6 +15,7 @@ export interface DataBindingPanelProps {
 }
 
 const BINDING_TYPES: readonly WidgetBindingType[] = ['READ', 'WRITE', 'TWO_WAY']
+const emptyTags: DesignerTag[] = []
 
 function defaultProperty(type?: string): string {
   switch (type?.toUpperCase()) {
@@ -68,32 +69,11 @@ export default function DataBindingPanel({
   disabled = false,
   className,
 }: DataBindingPanelProps) {
-  const [fetchedTags, setFetchedTags] = useState<DesignerTag[]>([])
-  const [loading, setLoading] = useState(false)
-  const [error, setError] = useState<string | null>(null)
-
-  useEffect(() => {
-    if (providedTags || !projectId) return
-    let cancelled = false
-    const timer = window.setTimeout(() => {
-      setLoading(true)
-      tagsApi
-        .list(projectId)
-        .then((nextTags) => {
-          if (!cancelled) setFetchedTags(nextTags.filter((tag) => tagBelongsToProject(tag, projectId)))
-        })
-        .catch((requestError) => {
-          if (!cancelled) setError(requestError instanceof Error ? requestError.message : 'Không thể tải tag.')
-        })
-        .finally(() => {
-          if (!cancelled) setLoading(false)
-        })
-    }, 0)
-    return () => {
-      cancelled = true
-      window.clearTimeout(timer)
-    }
-  }, [projectId, providedTags])
+  const tagsQuery = useProjectTags(projectId, !providedTags)
+  const fetchedTags = tagsQuery.data ?? emptyTags
+  const loading = tagsQuery.isLoading
+  const error =
+    tagsQuery.error instanceof Error ? tagsQuery.error.message : tagsQuery.error ? 'Không thể tải tag.' : null
 
   const tags = useMemo(
     () => (providedTags ?? fetchedTags).filter((tag) => tagBelongsToProject(tag, projectId)),
