@@ -1,33 +1,51 @@
+import { useTranslation } from 'react-i18next'
 import { Check, ShieldCheck } from 'lucide-react'
 import DashboardLayout from '../layouts/DashboardLayout'
 import type { UserRole } from '../types/user.types'
 
-const roleDefinitions: { role: UserRole; description: string; permissions: string[] }[] = [
-  {
-    role: 'ADMIN',
-    description: 'Quản trị toàn hệ thống.',
-    permissions: ['CRUD người dùng', 'Gán vai trò', 'CRUD mọi dự án', 'Quản trị thành viên dự án'],
-  },
-  {
-    role: 'ENGINEER',
-    description: 'Thiết kế và cấu hình dự án được phân công.',
-    permissions: ['Tạo dự án', 'Chỉnh sửa dự án theo quyền thành viên', 'Thiết kế màn hình và cấu hình dữ liệu'],
-  },
-  {
-    role: 'OPERATOR',
-    description: 'Vận hành các dự án được phân công.',
-    permissions: ['Xem dự án theo quyền thành viên', 'Thao tác runtime theo quyền dự án'],
-  },
-  { role: 'VIEWER', description: 'Chỉ xem nội dung được cấp quyền.', permissions: ['Xem dự án theo quyền thành viên'] },
-]
+const rolesList: UserRole[] = ['ADMIN', 'ENGINEER', 'OPERATOR', 'VIEWER']
 
 export default function RolesPage() {
+  const { t } = useTranslation()
+
+  const roleDefinitions = rolesList.map((role) => {
+    let permissions: string[] = []
+    if (role === 'ADMIN') {
+      permissions = [
+        t('roles.ADMIN.p1'),
+        t('roles.ADMIN.p2'),
+        t('roles.ADMIN.p3'),
+        t('roles.ADMIN.p4'),
+      ]
+    } else if (role === 'ENGINEER') {
+      permissions = [
+        t('roles.ENGINEER.p1'),
+        t('roles.ENGINEER.p2'),
+        t('roles.ENGINEER.p3'),
+      ]
+    } else if (role === 'OPERATOR') {
+      permissions = [
+        t('roles.OPERATOR.p1'),
+        t('roles.OPERATOR.p2'),
+      ]
+    } else if (role === 'VIEWER') {
+      permissions = [
+        t('roles.VIEWER.p1'),
+      ]
+    }
+
+    return {
+      role,
+      description: t(`roles.${role}.desc`),
+      permissions,
+    }
+  })
+
   return (
-    <DashboardLayout title="Vai trò & phân quyền" breadcrumb="Administration > Roles">
+    <DashboardLayout title={t('roles.title')} breadcrumb={t('roles.breadcrumb')}>
       <div className="space-y-5">
         <div className="rounded-xl border border-blue-200 bg-blue-50 p-4 text-sm text-blue-800 dark:border-blue-900/50 dark:bg-blue-950/30 dark:text-blue-200">
-          Vai trò hệ thống là tập cố định trong database. Quản trị viên gán hoặc đổi vai trò tại trang Users; quyền
-          trong từng dự án được quản lý qua thành viên dự án.
+          {t('roles.notice')}
         </div>
         <div className="grid gap-4 md:grid-cols-2">
           {roleDefinitions.map(({ role, description, permissions }) => (

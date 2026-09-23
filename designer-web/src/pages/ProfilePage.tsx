@@ -1,12 +1,13 @@
 import { useState, type FormEvent, type ReactNode } from 'react'
+import { useTranslation } from 'react-i18next'
 import { CheckCircle2, KeyRound, Mail, Save, ShieldCheck, User as UserIcon } from 'lucide-react'
 import { useAuth } from '../features/auth/use-auth'
 import DashboardLayout from '../layouts/DashboardLayout'
 
 export default function ProfilePage() {
+  const { t } = useTranslation()
   const { user, updateUser, changePassword } = useAuth()
   const [displayName, setDisplayName] = useState(user?.displayName ?? '')
-  const [email, setEmail] = useState(user?.email ?? '')
   const [currentPassword, setCurrentPassword] = useState('')
   const [newPassword, setNewPassword] = useState('')
   const [confirmPassword, setConfirmPassword] = useState('')
@@ -23,10 +24,10 @@ export default function ProfilePage() {
     setProfileMessage('')
     setSavingProfile(true)
     try {
-      await updateUser({ displayName: displayName.trim(), email: email.trim() })
-      setProfileMessage('Đã cập nhật hồ sơ.')
+      await updateUser({ displayName: displayName.trim() })
+      setProfileMessage(t('profile.profileSuccess'))
     } catch (error) {
-      setProfileError(error instanceof Error ? error.message : 'Không thể cập nhật hồ sơ.')
+      setProfileError(error instanceof Error ? error.message : t('profile.profileError'))
     } finally {
       setSavingProfile(false)
     }
@@ -37,11 +38,11 @@ export default function ProfilePage() {
     setPasswordError('')
     setPasswordMessage('')
     if (newPassword.length < 8) {
-      setPasswordError('Mật khẩu mới phải có ít nhất 8 ký tự.')
+      setPasswordError(t('profile.passwordMinLength'))
       return
     }
     if (newPassword !== confirmPassword) {
-      setPasswordError('Mật khẩu xác nhận không khớp.')
+      setPasswordError(t('profile.passwordMismatch'))
       return
     }
     setSavingPassword(true)
@@ -50,30 +51,30 @@ export default function ProfilePage() {
       setCurrentPassword('')
       setNewPassword('')
       setConfirmPassword('')
-      setPasswordMessage('Đã đổi mật khẩu.')
+      setPasswordMessage(t('profile.passwordSuccess'))
     } catch (error) {
-      setPasswordError(error instanceof Error ? error.message : 'Không thể đổi mật khẩu.')
+      setPasswordError(error instanceof Error ? error.message : t('profile.passwordError'))
     } finally {
       setSavingPassword(false)
     }
   }
 
   return (
-    <DashboardLayout title="Hồ sơ cá nhân" breadcrumb="Tài khoản > Hồ sơ">
+    <DashboardLayout title={t('profile.title')} breadcrumb={t('profile.breadcrumb')}>
       <div className="mx-auto grid max-w-5xl gap-6 lg:grid-cols-[1fr_0.85fr]">
         <form
           onSubmit={submitProfile}
           className="space-y-5 rounded-2xl border border-slate-200 bg-white p-6 shadow-sm dark:border-slate-800 dark:bg-[#0b1424]"
         >
           <div>
-            <h2 className="text-lg font-semibold text-slate-900 dark:text-white">Thông tin tài khoản</h2>
+            <h2 className="text-lg font-semibold text-slate-900 dark:text-white">{t('profile.accountInfo')}</h2>
             <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
-              Chỉ hiển thị các thông tin được lưu trong hệ thống.
+              {t('profile.accountInfoSubtitle')}
             </p>
           </div>
           {profileMessage && <Notice message={profileMessage} />}
           {profileError && <ErrorNotice message={profileError} />}
-          <Field label="Họ và tên" icon={<UserIcon size={16} />}>
+          <Field label={t('profile.fullName')} icon={<UserIcon size={16} />}>
             <input
               required
               maxLength={100}
@@ -82,26 +83,28 @@ export default function ProfilePage() {
               className={inputClass}
             />
           </Field>
-          <Field label="Email" icon={<Mail size={16} />}>
+          <Field label={t('profile.email')} icon={<Mail size={16} />}>
             <input
-              required
               type="email"
-              maxLength={255}
-              value={email}
-              onChange={(event) => setEmail(event.target.value)}
-              className={inputClass}
+              value={user?.email ?? ''}
+              disabled
+              readOnly
+              className="w-full rounded-lg border border-slate-200 bg-slate-100 px-3 py-2 text-sm text-slate-500 cursor-not-allowed dark:border-slate-800 dark:bg-slate-800/40 dark:text-slate-400 select-none"
             />
+            <span className="mt-1 block text-xs font-normal text-slate-500 dark:text-slate-400">
+              {t('profile.emailImmutable')}
+            </span>
           </Field>
           <div className="rounded-xl border border-slate-200 bg-slate-50 p-4 text-sm dark:border-slate-800 dark:bg-[#070d18]">
             <div className="flex items-center gap-2 text-slate-600 dark:text-slate-400">
               <ShieldCheck size={16} />
-              <span>Vai trò</span>
+              <span>{t('profile.role')}</span>
             </div>
             <strong className="mt-2 block text-blue-600 dark:text-blue-400">{user?.role ?? '—'}</strong>
             <span className="mt-1 block text-xs text-slate-500">Vai trò do quản trị viên phân công.</span>
           </div>
           <button disabled={savingProfile} className={primaryButtonClass}>
-            <Save size={16} /> {savingProfile ? 'Đang lưu...' : 'Lưu thay đổi'}
+            <Save size={16} /> {savingProfile ? t('profile.saving') : t('profile.saveProfile')}
           </button>
         </form>
 
@@ -111,32 +114,32 @@ export default function ProfilePage() {
         >
           <div>
             <h2 className="flex items-center gap-2 text-lg font-semibold text-slate-900 dark:text-white">
-              <KeyRound size={18} /> Đổi mật khẩu
+              <KeyRound size={18} /> {t('profile.changePassword')}
             </h2>
-            <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">Mật khẩu mới phải có ít nhất 8 ký tự.</p>
+            <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">{t('profile.passwordMinLength')}</p>
           </div>
           {passwordMessage && <Notice message={passwordMessage} />}
           {passwordError && <ErrorNotice message={passwordError} />}
           <PasswordField
-            label="Mật khẩu hiện tại"
+            label={t('profile.currentPassword')}
             value={currentPassword}
             onChange={setCurrentPassword}
             autoComplete="current-password"
           />
           <PasswordField
-            label="Mật khẩu mới"
+            label={t('profile.newPassword')}
             value={newPassword}
             onChange={setNewPassword}
             autoComplete="new-password"
           />
           <PasswordField
-            label="Xác nhận mật khẩu mới"
+            label={t('profile.confirmPassword')}
             value={confirmPassword}
             onChange={setConfirmPassword}
             autoComplete="new-password"
           />
           <button disabled={savingPassword} className={primaryButtonClass}>
-            <KeyRound size={16} /> {savingPassword ? 'Đang cập nhật...' : 'Cập nhật mật khẩu'}
+            <KeyRound size={16} /> {savingPassword ? t('profile.saving') : t('profile.submitChangePassword')}
           </button>
         </form>
       </div>

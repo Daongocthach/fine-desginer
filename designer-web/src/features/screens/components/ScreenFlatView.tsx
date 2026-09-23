@@ -1,4 +1,5 @@
 import { useState, useMemo } from 'react'
+import { useTranslation } from 'react-i18next'
 import {
   Search,
   List,
@@ -71,6 +72,7 @@ export default function ScreenFlatView({
   searchTerm,
   hideHeaderControls = false,
 }: ScreenFlatViewProps) {
+  const { t } = useTranslation()
   const [internalSearch, setInternalSearch] = useState('')
   const [internalViewMode, setInternalViewMode] = useState<TableViewMode>('table')
 
@@ -160,13 +162,13 @@ export default function ScreenFlatView({
       {/* Search and Control Bar */}
       <div className="p-3.5 border-b border-slate-200 bg-slate-50/90 backdrop-blur flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 shrink-0 dark:border-slate-800/80 dark:bg-[#0b1324]/90">
         <div className="flex items-center gap-2.5">
-          <h2 className="text-sm font-semibold text-slate-900 dark:text-white tracking-tight">Screens</h2>
+          <h2 className="text-sm font-semibold text-slate-900 dark:text-white tracking-tight">{t('screens.title')}</h2>
           <span className="text-[11px] px-1.5 py-0.5 rounded bg-slate-100 border border-slate-200 text-slate-600 font-mono dark:bg-slate-800 dark:border-slate-700/80 dark:text-slate-400">
             {filteredScreens.length}
           </span>
           {selectedIds.size > 0 && (
             <div className="flex items-center gap-2 pl-3 border-l border-slate-200 dark:border-slate-700/80">
-              <span className="text-xs text-slate-700 dark:text-slate-300 font-medium">{selectedIds.size} đã chọn</span>
+              <span className="text-xs text-slate-700 dark:text-slate-300 font-medium">{t('projects.batch.selected', { count: selectedIds.size })}</span>
               {onBulkDelete && (
                 <Button
                   size="sm"
@@ -177,7 +179,7 @@ export default function ScreenFlatView({
                   }}
                   className="h-7 text-xs bg-rose-950/40 text-rose-300 border-rose-800/60 hover:bg-rose-900/60"
                 >
-                  Xóa ({selectedIds.size})
+                  {t('common.delete')} ({selectedIds.size})
                 </Button>
               )}
             </div>
@@ -194,7 +196,7 @@ export default function ScreenFlatView({
                 className="h-7 gap-1.5 text-xs bg-primary hover:bg-primary/90 text-white font-medium"
               >
                 <Plus size={13} />
-                <span>Thêm màn hình</span>
+                <span>{t('screens.empty.createBtn')}</span>
               </Button>
             </div>
           )
@@ -213,7 +215,7 @@ export default function ScreenFlatView({
                   setInternalSearch(e.target.value)
                   setCurrentPage(1)
                 }}
-                placeholder="Search screens..."
+                placeholder={t('screens.searchPlaceholder')}
                 className="h-8 pl-8 pr-3 text-xs bg-white border-slate-300 hover:border-slate-400 text-slate-900 placeholder:text-slate-400 dark:bg-[#080e1a] dark:border-slate-800 dark:hover:border-slate-700 dark:text-slate-200 dark:placeholder:text-slate-500"
               />
             </div>
@@ -226,8 +228,8 @@ export default function ScreenFlatView({
                 size="icon"
                 onClick={() => setInternalViewMode('table')}
                 className="h-7 w-7 text-xs"
-                title="Table View"
-                aria-label="Table View"
+                title={t('projects.viewTable')}
+                aria-label={t('projects.viewTable')}
               >
                 <List size={14} />
               </Button>
@@ -237,8 +239,8 @@ export default function ScreenFlatView({
                 size="icon"
                 onClick={() => setInternalViewMode('grid')}
                 className="h-7 w-7 text-xs"
-                title="Grid View"
-                aria-label="Grid View"
+                title={t('projects.viewGrid')}
+                aria-label={t('projects.viewGrid')}
               >
                 <LayoutGrid size={14} />
               </Button>
@@ -252,7 +254,7 @@ export default function ScreenFlatView({
                 className="h-7 gap-1.5 text-xs bg-primary hover:bg-primary/90 text-white font-medium shadow-xs"
               >
                 <Plus size={13} />
-                <span>Thêm màn hình</span>
+                <span>{t('screens.empty.createBtn')}</span>
               </Button>
             )}
           </div>
@@ -264,8 +266,8 @@ export default function ScreenFlatView({
         {filteredScreens.length === 0 ? (
           <div className="flex flex-col items-center justify-center p-12 text-slate-500 dark:text-slate-400 text-center">
             <FileText size={36} className="text-slate-400 dark:text-slate-600 mb-3" />
-            <p className="text-sm font-medium text-slate-900 dark:text-slate-300">Không tìm thấy màn hình phù hợp</p>
-            <p className="text-xs text-slate-500 mt-1">Thử đổi từ khóa tìm kiếm hoặc bỏ chọn các bộ lọc.</p>
+            <p className="text-sm font-medium text-slate-900 dark:text-slate-300">{t('screens.empty.title')}</p>
+            <p className="text-xs text-slate-500 mt-1">{t('screens.empty.desc')}</p>
             {onCreateNewScreen && (
               <Button
                 type="button"
@@ -274,7 +276,7 @@ export default function ScreenFlatView({
                 className="mt-4 gap-1.5 text-xs bg-blue-600 hover:bg-blue-500 text-white font-medium shadow-xs"
               >
                 <Plus size={14} />
-                <span>Tạo màn hình mới</span>
+                <span>{t('screens.empty.createBtn')}</span>
               </Button>
             )}
           </div>
@@ -286,11 +288,11 @@ export default function ScreenFlatView({
                   <Checkbox
                     checked={isAllSelected ? true : isSomeSelected ? 'indeterminate' : false}
                     onCheckedChange={toggleSelectAll}
-                    aria-label="Chọn tất cả màn hình"
+                    aria-label={t('screens.selectAllAria')}
                   />
                 </TableHead>
                 <TableHead className="w-20 py-3 px-3 text-slate-500 dark:text-slate-400 font-semibold text-xs">
-                  Preview
+                  {t('screens.columns.preview')}
                 </TableHead>
                 <TableHead className="py-3 px-3 text-slate-500 dark:text-slate-400 font-semibold text-xs">
                   <button
@@ -298,12 +300,12 @@ export default function ScreenFlatView({
                     onClick={() => handleSort('name')}
                     className="inline-flex items-center gap-1 hover:text-slate-900 dark:hover:text-white transition cursor-pointer"
                   >
-                    <span>Name</span>
+                    <span>{t('screens.columns.name')}</span>
                     <ArrowUpDown size={12} />
                   </button>
                 </TableHead>
                 <TableHead className="py-3 px-3 text-slate-500 dark:text-slate-400 font-semibold text-xs">
-                  Resolution
+                  {t('screens.columns.resolution')}
                 </TableHead>
                 <TableHead className="py-3 px-3 text-slate-500 dark:text-slate-400 font-semibold text-xs">
                   <button
@@ -311,12 +313,12 @@ export default function ScreenFlatView({
                     onClick={() => handleSort('updatedAt')}
                     className="inline-flex items-center gap-1 hover:text-slate-900 dark:hover:text-white transition cursor-pointer"
                   >
-                    <span>Last Updated</span>
+                    <span>{t('screens.columns.lastUpdated')}</span>
                     <ArrowUpDown size={12} />
                   </button>
                 </TableHead>
                 <TableHead className="py-3 px-3 text-right text-slate-500 dark:text-slate-400 font-semibold text-xs">
-                  Actions
+                  {t('screens.columns.actions')}
                 </TableHead>
               </TableRow>
             </TableHeader>
@@ -342,7 +344,7 @@ export default function ScreenFlatView({
                         checked={isChecked}
                         onCheckedChange={() => toggleSelectOne(screen.id)}
                         onClick={(e) => e.stopPropagation()}
-                        aria-label={`Chọn màn hình ${screen.name}`}
+                        aria-label={t('screens.selectOneAria', { name: screen.name })}
                       />
                     </TableCell>
 
@@ -363,7 +365,7 @@ export default function ScreenFlatView({
                           {screen.name}
                         </span>
                         <span className="text-[11px] text-slate-500 dark:text-slate-400 block truncate max-w-[200px]">
-                          {screen.description || 'Chưa có mô tả.'}
+                          {screen.description || t('screens.noDescription')}
                         </span>
                       </div>
                     </TableCell>
@@ -392,33 +394,33 @@ export default function ScreenFlatView({
                             variant="ghost"
                             size="icon"
                             className="h-7 w-7 text-slate-400 hover:text-slate-700 dark:hover:text-white"
-                            aria-label="Actions"
+                            aria-label={t('screens.columns.actions')}
                           >
                             <MoreHorizontal size={15} />
                           </Button>
                         </DropdownMenuTrigger>
                         <DropdownMenuContent
                           align="end"
-                          className="w-40 bg-white border-slate-200 text-slate-800 dark:bg-[#0c1628] dark:border-slate-700 dark:text-slate-200 text-xs shadow-md"
+                          className="w-44 bg-white border-slate-200 text-slate-800 dark:bg-[#0c1628] dark:border-slate-700 dark:text-slate-200 text-xs shadow-md"
                         >
                           <DropdownMenuItem
                             onClick={() => onOpenDesigner(screen)}
                             className="cursor-pointer flex items-center gap-2"
                           >
-                            <ExternalLink size={13} /> Mở Designer
+                            <ExternalLink size={13} /> {t('screens.actions.openDesigner')}
                           </DropdownMenuItem>
                           <DropdownMenuItem
                             onClick={() => onEditScreen(screen)}
                             className="cursor-pointer flex items-center gap-2"
                           >
-                            <Pencil size={13} /> Chỉnh sửa
+                            <Pencil size={13} /> {t('screens.actions.edit')}
                           </DropdownMenuItem>
                           {onDuplicateScreen && (
                             <DropdownMenuItem
                               onClick={() => onDuplicateScreen(screen)}
                               className="cursor-pointer flex items-center gap-2"
                             >
-                              <Copy size={13} /> Nhân bản
+                              <Copy size={13} /> {t('screens.actions.duplicate')}
                             </DropdownMenuItem>
                           )}
                           <DropdownMenuSeparator className="bg-slate-200 dark:bg-slate-700/60" />
@@ -426,7 +428,7 @@ export default function ScreenFlatView({
                             onClick={() => onDeleteScreen(screen)}
                             className="cursor-pointer flex items-center gap-2 text-rose-600 hover:text-rose-700 dark:text-rose-400 dark:focus:text-rose-300 dark:focus:bg-rose-950/40"
                           >
-                            <Trash2 size={13} /> Xóa màn hình
+                            <Trash2 size={13} className="text-rose-600 dark:text-rose-400" /> {t('screens.actions.delete')}
                           </DropdownMenuItem>
                         </DropdownMenuContent>
                       </DropdownMenu>
@@ -449,9 +451,9 @@ export default function ScreenFlatView({
                   <Plus size={20} />
                 </div>
                 <span className="text-xs font-semibold text-slate-700 group-hover:text-blue-600 transition dark:text-slate-300 dark:group-hover:text-blue-400">
-                  Tạo màn hình mới
+                  {t('screens.empty.createBtn')}
                 </span>
-                <span className="text-[11px] text-slate-500 mt-0.5">Thêm màn hình mới cho dự án</span>
+                <span className="text-[11px] text-slate-500 mt-0.5">{t('screens.empty.desc')}</span>
               </button>
             )}
             {paginatedScreens.map((screen) => {
@@ -482,12 +484,12 @@ export default function ScreenFlatView({
                   <div className="mt-3">
                     <h3 className="text-sm font-semibold text-slate-900 dark:text-white truncate">{screen.name}</h3>
                     <p className="text-xs text-slate-500 dark:text-slate-400 line-clamp-2 mt-0.5 leading-relaxed">
-                      {screen.description || 'Chưa có mô tả.'}
+                      {screen.description || t('screens.noDescription')}
                     </p>
                   </div>
 
                   <div className="mt-3 pt-2.5 border-t border-slate-100 dark:border-slate-800/80 flex items-center justify-between text-[11px] text-slate-400 dark:text-slate-500">
-                    <span>{screen.type === 'POPUP' ? 'Popup' : 'Screen'}</span>
+                    <span>{screen.type === 'POPUP' ? t('screens.popupType') : t('screens.screenType')}</span>
                     <span>{dateInfo.date}</span>
                   </div>
                 </div>
@@ -500,12 +502,12 @@ export default function ScreenFlatView({
       {/* Pagination Footer */}
       <div className="p-3 border-t border-slate-200 bg-slate-50 flex flex-wrap items-center justify-between gap-3 text-xs text-slate-500 shrink-0 dark:border-slate-800/80 dark:bg-[#070d18] dark:text-slate-400">
         <div>
-          Showing{' '}
+          {t('pagination.showing')}{' '}
           <span className="text-slate-800 dark:text-slate-200 font-semibold">
             {filteredScreens.length === 0 ? 0 : (safePage - 1) * pageSize + 1} -{' '}
             {Math.min(safePage * pageSize, filteredScreens.length)}
           </span>{' '}
-          of <span className="text-slate-800 dark:text-slate-200 font-semibold">{filteredScreens.length}</span> screens
+          {t('pagination.of')} <span className="text-slate-800 dark:text-slate-200 font-semibold">{filteredScreens.length}</span> {t('screens.title').toLowerCase()}
         </div>
 
         <div className="flex items-center gap-3">
@@ -549,7 +551,7 @@ export default function ScreenFlatView({
             </PaginationContent>
           </Pagination>
 
-          <div className="w-[105px]">
+          <div className="w-[115px]">
             <Select
               value={String(pageSize)}
               onValueChange={(val) => {
@@ -558,16 +560,16 @@ export default function ScreenFlatView({
               }}
             >
               <SelectTrigger className="h-8 text-[11px] bg-white border-slate-300 text-slate-800 dark:bg-[#080e1a] dark:border-slate-800 dark:text-slate-200">
-                <SelectValue placeholder="10 / page" />
+                <SelectValue placeholder={t('pagination.rowsPerPage', { count: 10 })} />
               </SelectTrigger>
               <SelectContent
                 align="end"
                 className="bg-white border-slate-200 text-slate-800 dark:bg-[#0c1628] dark:border-slate-700 dark:text-slate-200 text-[11px]"
               >
-                <SelectItem value="5">5 / page</SelectItem>
-                <SelectItem value="10">10 / page</SelectItem>
-                <SelectItem value="20">20 / page</SelectItem>
-                <SelectItem value="50">50 / page</SelectItem>
+                <SelectItem value="5">{t('pagination.rowsPerPage', { count: 5 })}</SelectItem>
+                <SelectItem value="10">{t('pagination.rowsPerPage', { count: 10 })}</SelectItem>
+                <SelectItem value="20">{t('pagination.rowsPerPage', { count: 20 })}</SelectItem>
+                <SelectItem value="50">{t('pagination.rowsPerPage', { count: 50 })}</SelectItem>
               </SelectContent>
             </Select>
           </div>

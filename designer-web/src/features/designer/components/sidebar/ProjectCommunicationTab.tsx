@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { Link } from 'react-router-dom'
-import { Cable, ExternalLink, Plus, RefreshCw, Search, Wifi, WifiOff } from 'lucide-react'
+import { Cable, RefreshCw, Search, Wifi, WifiOff } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { toast } from '@/components/ui/sonner'
@@ -106,12 +105,6 @@ export default function ProjectCommunicationTab({ projectId }: ProjectCommunicat
           >
             <RefreshCw size={13} className={cn(loading && 'animate-spin')} />
           </Button>
-          <Button asChild size="sm" variant="outline" className="h-7 gap-1 px-2 text-xs">
-            <Link to={`/projects/${projectId}/data-sources`}>
-              <Plus size={12} />
-              <span>Thêm</span>
-            </Link>
-          </Button>
         </div>
       </div>
 
@@ -155,14 +148,8 @@ export default function ProjectCommunicationTab({ projectId }: ProjectCommunicat
             </div>
             <h4 className="text-xs font-semibold text-slate-800 dark:text-slate-200">Chưa có Data Source nào</h4>
             <p className="mt-1 text-[11px] text-slate-500 dark:text-slate-400 max-w-[200px]">
-              Thêm kết nối OPC UA, Modbus, MQTT hoặc Database cho dự án.
+              Chưa có kết nối nào được liên kết với dự án.
             </p>
-            <Button asChild size="sm" className="mt-3.5 h-7 gap-1 px-3 text-xs">
-              <Link to={`/projects/${projectId}/data-sources`}>
-                <Plus size={12} />
-                <span>Thêm Data Source</span>
-              </Link>
-            </Button>
           </div>
         ) : filteredDatasources.length === 0 ? (
           /* Không tìm thấy kết quả theo từ khóa */
@@ -245,15 +232,6 @@ export default function ProjectCommunicationTab({ projectId }: ProjectCommunicat
                         <RefreshCw size={9} className={cn(isTesting && 'animate-spin')} />
                         <span>{isTesting ? 'Test...' : 'Test'}</span>
                       </button>
-
-                      <Link
-                        to={`/projects/${projectId}/data-sources`}
-                        className="rounded p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-700 dark:hover:bg-slate-800 dark:hover:text-slate-200"
-                        title="Mở cấu hình"
-                        aria-label="Mở cấu hình Data Source"
-                      >
-                        <ExternalLink size={11} />
-                      </Link>
                     </div>
                   </div>
                 </div>

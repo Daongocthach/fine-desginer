@@ -1,4 +1,5 @@
 import { useMemo } from 'react'
+import { useTranslation } from 'react-i18next'
 import {
   ArrowLeft,
   Eye,
@@ -64,8 +65,9 @@ export default function DesignerHeader({
   simulatorStatus = 'idle',
   onToggleSimulator,
 }: DesignerHeaderProps) {
+  const { t } = useTranslation()
   const navigate = useNavigate()
-  const status = saveStatus(saveState)
+  const status = getSaveStatus(saveState, t)
 
   const zoomLevels = useMemo(() => {
     const defaults = [25, 50, 75, 100, 125, 150, 175, 200]
@@ -84,7 +86,7 @@ export default function DesignerHeader({
           size="icon"
           className="h-8 w-8 text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white"
         >
-          <Link to="/projects" aria-label="Quay lại danh sách dự án">
+          <Link to="/projects" aria-label={t('designerHeader.backToProjects')}>
             <ArrowLeft size={16} />
           </Link>
         </Button>
@@ -100,8 +102,8 @@ export default function DesignerHeader({
                 ? 'text-blue-600 bg-blue-50 hover:bg-blue-100 dark:text-blue-400 dark:bg-blue-600/15 dark:hover:bg-blue-600/25 dark:hover:text-blue-300'
                 : 'text-slate-500 hover:bg-slate-100 hover:text-slate-900 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-slate-200'
             }`}
-            title={leftSidebarOpen ? 'Thu gọn thanh bên trái' : 'Mở thanh bên trái'}
-            aria-label={leftSidebarOpen ? 'Thu gọn thanh bên trái' : 'Mở thanh bên trái'}
+            title={leftSidebarOpen ? t('designerHeader.toggleLeftClose') : t('designerHeader.toggleLeftOpen')}
+            aria-label={leftSidebarOpen ? t('designerHeader.toggleLeftClose') : t('designerHeader.toggleLeftOpen')}
           >
             {leftSidebarOpen ? <PanelLeftClose size={16} /> : <PanelLeftOpen size={16} />}
           </Button>
@@ -120,8 +122,8 @@ export default function DesignerHeader({
             size="icon"
             onClick={() => onToolChange?.('select')}
             className={`h-7 w-7 ${activeTool === 'select' ? 'bg-blue-600 !text-white' : 'text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white'}`}
-            title="Select (V)"
-            aria-label="Select tool"
+            title={t('designerHeader.selectTool')}
+            aria-label={t('designerHeader.selectTool')}
           >
             <MousePointer2 size={14} />
           </Button>
@@ -131,8 +133,8 @@ export default function DesignerHeader({
             size="icon"
             onClick={() => onToolChange?.('pan')}
             className={`h-7 w-7 ${activeTool === 'pan' ? 'bg-blue-600 !text-white' : 'text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white'}`}
-            title="Hand (H)"
-            aria-label="Hand tool"
+            title={t('designerHeader.panTool')}
+            aria-label={t('designerHeader.panTool')}
           >
             <Hand size={14} />
           </Button>
@@ -145,8 +147,8 @@ export default function DesignerHeader({
             onClick={onUndo}
             disabled={!canUndo}
             className="h-7 w-7 text-slate-600 hover:text-slate-900 disabled:opacity-40 dark:text-slate-400 dark:hover:text-white"
-            title="Hoàn tác (Ctrl+Z)"
-            aria-label="Undo"
+            title={t('designerHeader.undo')}
+            aria-label={t('designerHeader.undo')}
           >
             <Undo2 size={14} />
           </Button>
@@ -157,8 +159,8 @@ export default function DesignerHeader({
             onClick={onRedo}
             disabled={!canRedo}
             className="h-7 w-7 text-slate-600 hover:text-slate-900 disabled:opacity-40 dark:text-slate-400 dark:hover:text-white"
-            title="Làm lại (Ctrl+Shift+Z / Ctrl+Y)"
-            aria-label="Redo"
+            title={t('designerHeader.redo')}
+            aria-label={t('designerHeader.redo')}
           >
             <Redo2 size={14} />
           </Button>
@@ -167,8 +169,8 @@ export default function DesignerHeader({
         <Select value={String(zoom)} onValueChange={(value) => onZoomChange?.(Number(value))}>
           <SelectTrigger
             className="h-8 w-[78px] justify-between border-slate-200 bg-white px-2 text-[11px] font-mono text-slate-800 dark:border-slate-700/80 dark:bg-[#0b1424] dark:text-slate-200"
-            title="Thu phóng (Ctrl + / Ctrl - / Ctrl 0)"
-            aria-label="Tỷ lệ thu phóng canvas"
+            title={t('designerHeader.zoomTooltip')}
+            aria-label={t('designerHeader.zoom')}
           >
             <SelectValue placeholder={`${zoom}%`} />
           </SelectTrigger>
@@ -191,11 +193,11 @@ export default function DesignerHeader({
                 ? 'bg-emerald-600 !text-white hover:bg-emerald-500'
                 : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50 dark:border-slate-700/80 dark:bg-[#0b1424] dark:text-slate-300 dark:hover:bg-slate-800'
             }`}
-            title={simulatorEnabled ? 'Tắt dữ liệu mô phỏng' : 'Bật dữ liệu mô phỏng'}
+            title={simulatorEnabled ? t('designerHeader.simulatorOff') : t('designerHeader.simulatorOn')}
             aria-pressed={simulatorEnabled}
           >
             <Radio size={14} className={simulatorEnabled && simulatorStatus === 'loading' ? 'animate-pulse' : ''} />
-            <span className="hidden lg:inline">Simulator</span>
+            <span className="hidden lg:inline">{t('designerHeader.simulator')}</span>
             <span
               className={`h-1.5 w-1.5 rounded-full ${
                 simulatorStatus === 'error'
@@ -224,8 +226,8 @@ export default function DesignerHeader({
                 ? 'text-blue-600 bg-blue-50 hover:bg-blue-100 dark:text-blue-400 dark:bg-blue-600/15 dark:hover:bg-blue-600/25 dark:hover:text-blue-300'
                 : 'text-slate-500 hover:bg-slate-100 hover:text-slate-900 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-slate-200'
             }`}
-            title={rightSidebarOpen ? 'Thu gọn thanh thuộc tính (Ctrl+\\)' : 'Mở thanh thuộc tính (Ctrl+\\)'}
-            aria-label={rightSidebarOpen ? 'Thu gọn thanh thuộc tính' : 'Mở thanh thuộc tính'}
+            title={rightSidebarOpen ? t('designerHeader.toggleRightClose') : t('designerHeader.toggleRightOpen')}
+            aria-label={rightSidebarOpen ? t('designerHeader.toggleRightClose') : t('designerHeader.toggleRightOpen')}
           >
             {rightSidebarOpen ? <PanelRightClose size={16} /> : <PanelRightOpen size={16} />}
           </Button>
@@ -240,26 +242,26 @@ export default function DesignerHeader({
           className="h-8 gap-1.5 border-slate-200 bg-white text-xs text-slate-700 hover:bg-slate-50 dark:border-slate-700/80 dark:bg-[#0b1424] dark:text-slate-200 dark:hover:bg-slate-800"
         >
           <Eye size={14} />
-          <span className="hidden sm:inline">Preview</span>
+          <span className="hidden sm:inline">{t('designerHeader.preview')}</span>
         </Button>
         <Button
           type="button"
           onClick={onSave}
           disabled={!onSave || saveState === 'saving'}
           className="h-8 gap-1.5 bg-primary text-xs !text-white hover:bg-primary/90"
-          title="Lưu thiết kế (Ctrl+S)"
+          title={`${t('designerHeader.save')} (Ctrl+S)`}
         >
           <Save size={14} />
-          <span>{saveState === 'saving' ? 'Saving…' : 'Save'}</span>
+          <span>{saveState === 'saving' ? t('designerHeader.saving') : t('designerHeader.save')}</span>
         </Button>
       </div>
     </header>
   )
 }
 
-function saveStatus(state: DesignerHeaderProps['saveState']) {
-  if (state === 'saving') return { label: 'Đang lưu…', dot: 'bg-blue-400 animate-pulse' }
-  if (state === 'dirty') return { label: 'Chưa lưu', dot: 'bg-amber-400' }
-  if (state === 'error') return { label: 'Lưu thất bại', dot: 'bg-rose-400' }
-  return { label: 'Đã lưu', dot: 'bg-emerald-400' }
+function getSaveStatus(state: DesignerHeaderProps['saveState'], t: (key: string) => string) {
+  if (state === 'saving') return { label: t('designerHeader.saving'), dot: 'bg-blue-400 animate-pulse' }
+  if (state === 'dirty') return { label: t('designerHeader.dirty'), dot: 'bg-amber-400' }
+  if (state === 'error') return { label: t('designerHeader.saveFailed'), dot: 'bg-rose-400' }
+  return { label: t('designerHeader.saved'), dot: 'bg-emerald-400' }
 }

@@ -1,17 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { Link } from 'react-router-dom'
-import {
-  ChevronDown,
-  ChevronRight,
-  Copy,
-  Database,
-  Plus,
-  RefreshCw,
-  Search,
-  Server,
-  Tag as TagIcon,
-  Zap,
-} from 'lucide-react'
+import { ChevronDown, ChevronRight, Copy, Database, RefreshCw, Search, Server, Tag as TagIcon, Zap } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { toast } from '@/components/ui/sonner'
@@ -160,12 +148,6 @@ export default function ProjectDataTab({ projectId, tagValues = {} }: ProjectDat
           >
             <RefreshCw size={13} className={cn(loading && 'animate-spin')} />
           </Button>
-          <Button asChild size="sm" variant="outline" className="h-7 gap-1 px-2 text-xs">
-            <Link to={`/projects/${projectId}/data-sources`}>
-              <Plus size={12} />
-              <span>Thêm</span>
-            </Link>
-          </Button>
         </div>
       </div>
 
@@ -209,14 +191,8 @@ export default function ProjectDataTab({ projectId, tagValues = {} }: ProjectDat
             </div>
             <h4 className="text-xs font-semibold text-slate-800 dark:text-slate-200">Chưa có Tag nào trong dự án</h4>
             <p className="mt-1 text-[11px] text-slate-500 dark:text-slate-400 max-w-[200px]">
-              Tạo tag để liên kết và hiển thị dữ liệu thời gian thực trên màn hình SCADA.
+              Chưa có Tag nào trong dự án.
             </p>
-            <Button asChild size="sm" className="mt-3.5 h-7 gap-1 px-3 text-xs">
-              <Link to={`/projects/${projectId}/data-sources`}>
-                <Plus size={12} />
-                <span>Tạo Tag mới</span>
-              </Link>
-            </Button>
           </div>
         ) : filteredTags.length === 0 ? (
           /* Không tìm thấy tag theo search */

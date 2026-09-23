@@ -1,25 +1,31 @@
+import { useTranslation } from 'react-i18next'
 import { Sun, Moon } from 'lucide-react'
 import LoginForm from '../features/auth/components/LoginForm'
 import FineLogo from '../components/common/FineLogo'
+import LanguageSwitcher from '../components/common/LanguageSwitcher'
 import { useTheme } from '../hooks/use-theme'
 import '../styles/login.css'
 
 export default function LoginPage() {
+  const { t } = useTranslation()
   const { resolvedTheme, toggleTheme } = useTheme()
   const isDark = resolvedTheme === 'dark'
 
   return (
     <div className="login-screen">
-      {/* Top right theme toggle */}
-      <button
-        className="login-theme-toggle"
-        type="button"
-        onClick={toggleTheme}
-        aria-label={isDark ? 'Chuyển sang giao diện sáng' : 'Chuyển sang giao diện tối'}
-        title={isDark ? 'Chuyển sang giao diện sáng' : 'Chuyển sang giao diện tối'}
-      >
-        {isDark ? <Sun size={17} strokeWidth={1.75} /> : <Moon size={17} strokeWidth={1.75} />}
-      </button>
+      {/* Top right controls: Language switcher and theme toggle */}
+      <div className="absolute top-4 right-4 flex items-center gap-2 z-10">
+        <LanguageSwitcher />
+        <button
+          className="login-theme-toggle static"
+          type="button"
+          onClick={toggleTheme}
+          aria-label={isDark ? t('common.themeLight') : t('common.themeDark')}
+          title={isDark ? t('common.themeLight') : t('common.themeDark')}
+        >
+          {isDark ? <Sun size={17} strokeWidth={1.75} /> : <Moon size={17} strokeWidth={1.75} />}
+        </button>
+      </div>
 
       {/* Main card area */}
       <main className="login-main-wrapper">
@@ -42,7 +48,7 @@ export default function LoginPage() {
           </header>
 
           <div className="login-divider">
-            <span>Sign in to your account</span>
+            <span>{t('auth.signInTitle')}</span>
           </div>
 
           <LoginForm />

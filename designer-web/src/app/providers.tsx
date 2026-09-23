@@ -67,7 +67,7 @@ export function AppProviders({ children }: { children: ReactNode }) {
           setUser(null)
         }
       },
-      async updateUser(updates: Pick<User, 'displayName' | 'email'>) {
+      async updateUser(updates: Pick<User, 'displayName'>) {
         const next = await authApi.updateProfile(updates)
         authStore.setUser(next)
         setUser(next)

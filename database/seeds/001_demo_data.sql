@@ -41,7 +41,7 @@ BEGIN
         'Smart Factory Line',
         'Primary SCADA dashboard for Smart Factory Line monitoring and control',
         v_user_id,
-        'ACTIVE'
+        'STOPPED'
     )
     ON CONFLICT (id) DO UPDATE 
     SET name = EXCLUDED.name,

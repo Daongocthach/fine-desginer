@@ -184,9 +184,9 @@ export default function DataBindingPanel({
                 aria-label={`Xóa binding ${index + 1}`}
                 onClick={() => updateBindings(bindings.filter((_, bindingIndex) => bindingIndex !== index))}
                 disabled={disabled}
-                className="rounded p-1 text-slate-400 hover:bg-rose-50 hover:text-rose-600 disabled:opacity-50 dark:hover:bg-rose-500/10 dark:hover:text-rose-300"
+                className="rounded p-1 text-rose-600 hover:bg-rose-50 hover:text-rose-700 disabled:opacity-50 dark:text-rose-400 dark:hover:bg-rose-500/10 dark:hover:text-rose-300"
               >
-                <Trash2 size={13} />
+                <Trash2 size={13} className="text-rose-600 dark:text-rose-400" />
               </button>
             </div>
             <label className="block space-y-1">

@@ -850,7 +850,7 @@ function WidgetContextMenu({
           onClick={() => onAction(action)}
           className={`flex w-full items-center gap-2 rounded px-2.5 py-2 text-left transition hover:bg-slate-100 dark:hover:bg-slate-700/70 ${destructive ? 'text-rose-600 dark:text-rose-400' : ''}`}
         >
-          <Icon size={14} />
+          <Icon size={14} className={destructive ? 'text-rose-600 dark:text-rose-400' : ''} />
           <span className="flex-1">{label}</span>
           {shortcut && <span className="text-[10px] text-slate-400 dark:text-slate-500">{shortcut}</span>}
         </button>

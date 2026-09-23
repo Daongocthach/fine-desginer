@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState, type FormEvent, type ReactNode } from 'react'
 import { Pencil, Plus, Search, Trash2 } from 'lucide-react'
+import { useTranslation } from 'react-i18next'
 import {
   AlertDialog,
   AlertDialogAction,
@@ -19,6 +20,7 @@ const roles: UserRole[] = ['ADMIN', 'ENGINEER', 'OPERATOR', 'VIEWER']
 const emptyForm: CreateUserPayload = { displayName: '', email: '', password: '', role: 'VIEWER', status: 'ACTIVE' }
 
 export default function UsersPage() {
+  const { t } = useTranslation()
   const { user: currentUser } = useAuth()
   const [users, setUsers] = useState<User[]>([])
   const [query, setQuery] = useState('')
@@ -101,11 +103,11 @@ export default function UsersPage() {
 
   return (
     <DashboardLayout
-      title="Quản lý người dùng"
-      breadcrumb="Administration > Users"
+      title={t('users.title')}
+      breadcrumb={t('users.breadcrumb')}
       action={
         <button onClick={openCreate} className={primaryButton}>
-          <Plus size={17} /> Thêm người dùng
+          <Plus size={17} /> {t('users.addBtn')}
         </button>
       }
     >
@@ -123,24 +125,24 @@ export default function UsersPage() {
           <input
             value={query}
             onChange={(event) => setQuery(event.target.value)}
-            placeholder="Tìm theo tên, email hoặc vai trò"
+            placeholder={t('users.searchPlaceholder')}
             className={`${inputClass} pl-10`}
           />
         </div>
         <div className="overflow-hidden rounded-xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-[#0b1424]">
           {loading ? (
-            <p className="p-6 text-sm text-slate-500 dark:text-slate-400">Đang tải...</p>
+            <p className="p-6 text-sm text-slate-500 dark:text-slate-400">{t('users.loading')}</p>
           ) : visibleUsers.length === 0 ? (
-            <p className="p-6 text-sm text-slate-500 dark:text-slate-400">Không có người dùng.</p>
+            <p className="p-6 text-sm text-slate-500 dark:text-slate-400">{t('users.empty')}</p>
           ) : (
             <div className="overflow-x-auto">
               <table className="w-full text-left text-sm">
                 <thead className="border-b border-slate-200 bg-slate-50 text-xs uppercase text-slate-500 dark:border-slate-800 dark:bg-[#0d192c] dark:text-slate-400">
                   <tr>
-                    <th className="px-5 py-3">Người dùng</th>
-                    <th className="px-5 py-3">Vai trò</th>
-                    <th className="px-5 py-3">Trạng thái</th>
-                    <th className="px-5 py-3 text-right">Thao tác</th>
+                    <th className="px-5 py-3">{t('users.columns.user')}</th>
+                    <th className="px-5 py-3">{t('users.columns.role')}</th>
+                    <th className="px-5 py-3">{t('users.columns.status')}</th>
+                    <th className="px-5 py-3 text-right">{t('users.columns.actions')}</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-200 dark:divide-slate-800">
@@ -164,13 +166,13 @@ export default function UsersPage() {
                               : 'text-slate-400 dark:text-slate-500'
                           }
                         >
-                          {user.status === 'ACTIVE' ? 'Hoạt động' : 'Vô hiệu'}
+                          {user.status === 'ACTIVE' ? t('users.active') : t('users.inactive')}
                         </span>
                       </td>
                       <td className="px-5 py-4">
                         <div className="flex justify-end gap-2">
                           <button
-                            aria-label={`Sửa ${user.email}`}
+                            aria-label={t('users.editAria', { email: user.email })}
                             onClick={() => openEdit(user)}
                             className={iconButton}
                           >
@@ -178,7 +180,7 @@ export default function UsersPage() {
                           </button>
                           <button
                             disabled={user.id === currentUser?.id}
-                            aria-label={`Xóa ${user.email}`}
+                            aria-label={t('users.deleteAria', { email: user.email })}
                             onClick={() => setDeletingUser(user)}
                             className={`${iconButton} text-rose-600 dark:text-rose-400 disabled:opacity-30`}
                           >
@@ -203,13 +205,13 @@ export default function UsersPage() {
           >
             <div>
               <h2 className="text-lg font-semibold text-slate-900 dark:text-white">
-                {editing ? 'Cập nhật người dùng' : 'Thêm người dùng'}
+                {editing ? t('users.modal.editTitle') : t('users.modal.createTitle')}
               </h2>
               <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
-                Thông tin này được lưu trực tiếp vào hệ thống.
+                {t('users.modal.subtitle')}
               </p>
             </div>
-            <FormField label="Họ và tên">
+            <FormField label={t('users.modal.nameLabel')}>
               <input
                 required
                 maxLength={100}
@@ -218,7 +220,7 @@ export default function UsersPage() {
                 className={inputClass}
               />
             </FormField>
-            <FormField label="Email">
+            <FormField label={t('users.modal.emailLabel')}>
               <input
                 required
                 type="email"
@@ -227,7 +229,7 @@ export default function UsersPage() {
                 className={inputClass}
               />
             </FormField>
-            <FormField label={editing ? 'Mật khẩu mới (để trống nếu không đổi)' : 'Mật khẩu'}>
+            <FormField label={editing ? t('users.modal.newPasswordLabel') : t('users.modal.passwordLabel')}>
               <input
                 required={!editing}
                 minLength={8}
@@ -239,7 +241,7 @@ export default function UsersPage() {
               />
             </FormField>
             <div className="grid gap-4 sm:grid-cols-2">
-              <FormField label="Vai trò">
+              <FormField label={t('users.modal.roleLabel')}>
                 <select
                   value={form.role}
                   onChange={(event) => setForm({ ...form, role: event.target.value as UserRole })}
@@ -250,23 +252,23 @@ export default function UsersPage() {
                   ))}
                 </select>
               </FormField>
-              <FormField label="Trạng thái">
+              <FormField label={t('users.modal.statusLabel')}>
                 <select
                   value={form.status}
                   onChange={(event) => setForm({ ...form, status: event.target.value as UserStatus })}
                   className={inputClass}
                 >
-                  <option value="ACTIVE">Hoạt động</option>
-                  <option value="INACTIVE">Vô hiệu</option>
+                  <option value="ACTIVE">{t('users.active')}</option>
+                  <option value="INACTIVE">{t('users.inactive')}</option>
                 </select>
               </FormField>
             </div>
             <div className="flex justify-end gap-3 border-t border-slate-200 pt-4 dark:border-slate-800">
               <button type="button" onClick={() => setShowForm(false)} className={secondaryButton}>
-                Hủy
+                {t('common.cancel')}
               </button>
               <button disabled={saving} className={primaryButton}>
-                {saving ? 'Đang lưu...' : 'Lưu'}
+                {saving ? t('users.modal.saving') : editing ? t('users.modal.updateBtn') : t('users.modal.createBtn')}
               </button>
             </div>
           </form>
@@ -277,17 +279,16 @@ export default function UsersPage() {
       <AlertDialog open={Boolean(deletingUser)} onOpenChange={(open) => !open && setDeletingUser(null)}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle className="text-rose-600 dark:text-rose-400">Xác nhận xóa người dùng?</AlertDialogTitle>
+            <AlertDialogTitle className="text-rose-600 dark:text-rose-400">{t('users.deleteModal.title')}</AlertDialogTitle>
             <AlertDialogDescription>
-              Bạn có chắc chắn muốn xóa tài khoản{' '}
-              <strong className="text-slate-900 dark:text-white">
-                {deletingUser?.displayName || deletingUser?.email}
-              </strong>{' '}
-              ({deletingUser?.email}) khỏi hệ thống không? Thao tác này không thể hoàn tác.
+              {t('users.deleteModal.description', {
+                name: deletingUser?.displayName || deletingUser?.email,
+                email: deletingUser?.email,
+              })}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel disabled={isDeletingUser}>Hủy bỏ</AlertDialogCancel>
+            <AlertDialogCancel disabled={isDeletingUser}>{t('common.cancel')}</AlertDialogCancel>
             <AlertDialogAction
               onClick={(e) => {
                 e.preventDefault()
@@ -296,7 +297,7 @@ export default function UsersPage() {
               disabled={isDeletingUser}
               className="bg-rose-600 hover:bg-rose-500 text-white"
             >
-              {isDeletingUser ? 'Đang xóa...' : 'Xóa vĩnh viễn'}
+              {isDeletingUser ? t('users.deleteModal.deleting') : t('users.deleteModal.confirm')}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

@@ -456,7 +456,7 @@ async function main() {
       name: 'Casting Workshop SCADA',
       description:
         'Monitor and control the casting furnace system - Workshop X1',
-      status: ProjectStatus.ACTIVE,
+      status: ProjectStatus.STOPPED,
     },
     create: {
       id: PROJECT_ID,
@@ -464,7 +464,7 @@ async function main() {
       description:
         'Monitor and control the casting furnace system - Workshop X1',
       ownerId: owner.id,
-      status: ProjectStatus.ACTIVE,
+      status: ProjectStatus.STOPPED,
     },
   });
 

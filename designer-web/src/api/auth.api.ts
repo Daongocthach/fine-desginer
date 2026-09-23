@@ -10,7 +10,7 @@ export const authApi = {
   refresh: () => refreshSession(),
   logout: () => httpClient<void>('/auth/logout', { method: 'POST' }, false),
   me: () => httpClient<User>('/auth/me'),
-  updateProfile: (payload: Pick<User, 'displayName' | 'email'>) =>
+  updateProfile: (payload: Pick<User, 'displayName'>) =>
     httpClient<User>('/auth/me', { method: 'PATCH', body: JSON.stringify(payload) }),
   changePassword: (currentPassword: string, newPassword: string) =>
     httpClient<void>('/auth/password', {

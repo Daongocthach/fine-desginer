@@ -55,12 +55,7 @@ export default function LanguageSwitcher({ className, showLabel = false, variant
                 isSelected && 'bg-primary/10 text-primary font-medium',
               )}
             >
-              <div className="flex items-center gap-2">
-                <span className="text-sm leading-none" role="img" aria-label={lang.label}>
-                  {lang.flag}
-                </span>
-                <span>{lang.label}</span>
-              </div>
+              <span>{lang.label}</span>
               {isSelected && <Check size={14} className="text-primary shrink-0" />}
             </DropdownMenuItem>
           )

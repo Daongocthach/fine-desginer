@@ -33,7 +33,7 @@ export class CreateProjectDto {
   @MaxLength(1000)
   description?: string;
 
-  @ApiPropertyOptional({ enum: ProjectStatus, default: ProjectStatus.ACTIVE })
+  @ApiPropertyOptional({ enum: ProjectStatus, default: ProjectStatus.STOPPED })
   @IsOptional()
   @IsEnum(ProjectStatus)
   status?: ProjectStatus;

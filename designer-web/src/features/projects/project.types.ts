@@ -1,6 +1,6 @@
 import type { UserRole, UserStatus } from '../../types/user.types'
 
-export type ProjectStatusType = 'ACTIVE' | 'WARNING' | 'OFFLINE' | 'ARCHIVED'
+export type ProjectStatusType = 'STOPPED' | 'RUNNING'
 export type ProjectPermission = 'VIEW' | 'EDIT' | 'ADMIN'
 
 export interface Project {

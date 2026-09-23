@@ -1,5 +1,6 @@
 import {
   BadRequestException,
+  ConflictException,
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
@@ -239,7 +240,38 @@ export class ScreensService {
     });
   }
   remove(id: string) {
-    return this.prisma.screen.delete({ where: { id } });
+    return this.prisma.$transaction(
+      async (tx) => {
+        const screen = await tx.screen.findUniqueOrThrow({
+          where: { id },
+          select: { projectId: true, isStartup: true },
+        });
+        const screenCount = await tx.screen.count({
+          where: { projectId: screen.projectId },
+        });
+
+        if (screenCount <= 1) {
+          throw new ConflictException(
+            'A project must have at least one screen',
+          );
+        }
+
+        if (screen.isStartup) {
+          const nextStartup = await tx.screen.findFirstOrThrow({
+            where: { projectId: screen.projectId, id: { not: id } },
+            orderBy: { createdAt: 'asc' },
+            select: { id: true },
+          });
+          await tx.screen.update({
+            where: { id: nextStartup.id },
+            data: { isStartup: true },
+          });
+        }
+
+        return tx.screen.delete({ where: { id } });
+      },
+      { isolationLevel: Prisma.TransactionIsolationLevel.Serializable },
+    );
   }
 
   private createData(dto: CreateScreenDto): Prisma.ScreenUncheckedCreateInput {

@@ -152,18 +152,9 @@ export class AuthService {
   }
 
   async updateProfile(user: AuthUser, dto: UpdateProfileDto) {
-    const email = dto.email?.trim().toLowerCase();
-    if (email) {
-      const existing = await this.prisma.user.findFirst({
-        where: { email, id: { not: user.id } },
-        select: { id: true },
-      });
-      if (existing) throw new ConflictException('Email is already registered');
-    }
     return this.prisma.user.update({
       where: { id: user.id },
       data: {
-        email,
         displayName: dto.displayName?.trim(),
       },
       select: publicUserSelect,

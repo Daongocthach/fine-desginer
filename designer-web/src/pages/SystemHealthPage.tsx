@@ -1,9 +1,11 @@
 import { useEffect, useState, useCallback } from 'react'
-import { CheckCircle2, AlertTriangle, RefreshCw, Server, Database, Radio, Clock, Zap } from 'lucide-react'
+import { useTranslation } from 'react-i18next'
+import { CheckCircle2, AlertTriangle, RefreshCw, Server, Database, Clock, Zap } from 'lucide-react'
 import DashboardLayout from '../layouts/DashboardLayout'
 import { healthApi, type HealthCheckResult } from '../api/health.api'
 
 export default function SystemHealthPage() {
+  const { t } = useTranslation()
   const [health, setHealth] = useState<HealthCheckResult | null>(null)
   const [loading, setLoading] = useState(true)
   const [lastCheckTime, setLastCheckTime] = useState<string>('')
@@ -36,8 +38,8 @@ export default function SystemHealthPage() {
 
   return (
     <DashboardLayout
-      title="Sức khỏe hệ thống"
-      breadcrumb="System > System Health"
+      title={t('systemHealth.title')}
+      breadcrumb={t('systemHealth.breadcrumb')}
       action={
         <button
           type="button"
@@ -46,7 +48,7 @@ export default function SystemHealthPage() {
           className="inline-flex items-center gap-2 px-3.5 py-2 text-xs md:text-sm font-medium text-white bg-primary hover:bg-primary/90 disabled:opacity-50 rounded-lg transition-colors shadow-sm"
         >
           <RefreshCw size={14} className={loading ? 'animate-spin' : ''} />
-          <span>{loading ? 'Đang kiểm tra...' : 'Kiểm tra lại'}</span>
+          <span>{loading ? t('systemHealth.refreshing') : t('systemHealth.refresh')}</span>
         </button>
       }
     >
@@ -72,7 +74,7 @@ export default function SystemHealthPage() {
             <div>
               <div className="flex items-center gap-2">
                 <h2 className="text-base font-bold text-slate-900 dark:text-white">
-                  {isHealthy ? 'Hệ thống hoạt động bình thường' : 'Mất kết nối máy chủ'}
+                  {isHealthy ? t('systemHealth.healthy') : t('systemHealth.unhealthy')}
                 </h2>
                 <span className="flex h-2 w-2 relative">
                   <span
@@ -88,7 +90,7 @@ export default function SystemHealthPage() {
                 </span>
               </div>
               <p className="text-xs text-slate-600 dark:text-slate-400 mt-0.5">
-                Dịch vụ {health?.service || 'fine-designer-server'} đang phản hồi qua API Health probe.
+                {t('systemHealth.serviceResponding', { service: health?.service || 'fine-designer-server' })}
               </p>
             </div>
           </div>
@@ -107,8 +109,8 @@ export default function SystemHealthPage() {
           </div>
         </div>
 
-        {/* 3 Thẻ Dịch vụ Cốt lõi */}
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+        {/* Các Thẻ Dịch vụ Cốt lõi */}
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           {/* Card 1: Backend API (Live API Call) */}
           <div className="bg-white border border-slate-200 dark:bg-[#0d1627] dark:border-slate-800 rounded-2xl p-4 flex flex-col justify-between shadow-xs">
             <div>
@@ -182,40 +184,6 @@ export default function SystemHealthPage() {
             </div>
             <div className="mt-3 pt-2.5 border-t border-slate-100 dark:border-slate-800 text-[11px] text-slate-400 dark:text-slate-500">
               Lưu trữ SCADA & Cấu hình HMI
-            </div>
-          </div>
-
-          {/* Card 3: Gateway */}
-          <div className="bg-white border border-slate-200 dark:bg-[#0d1627] dark:border-slate-800 rounded-2xl p-4 flex flex-col justify-between shadow-xs">
-            <div>
-              <div className="flex items-center justify-between mb-3">
-                <div className="flex items-center gap-2">
-                  <div className="p-2 rounded-lg bg-amber-50 text-amber-600 dark:bg-amber-500/10 dark:text-amber-400">
-                    <Radio size={18} />
-                  </div>
-                  <span className="text-sm font-semibold text-slate-900 dark:text-white">SCADA Gateway</span>
-                </div>
-                <span className="px-2 py-0.5 rounded-full text-[11px] font-semibold border bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/60 dark:text-emerald-400 dark:border-emerald-800/60">
-                  Sẵn sàng
-                </span>
-              </div>
-              <div className="space-y-1.5 text-xs text-slate-500 dark:text-slate-400">
-                <div className="flex justify-between">
-                  <span>Giao thức:</span>
-                  <span className="font-mono text-slate-800 dark:text-slate-200">OPC UA / MQTT</span>
-                </div>
-                <div className="flex justify-between">
-                  <span>Tags giám sát:</span>
-                  <span className="font-mono text-slate-800 dark:text-slate-200">1,420 tags</span>
-                </div>
-                <div className="flex justify-between">
-                  <span>Chu kỳ quét:</span>
-                  <span className="font-mono text-slate-800 dark:text-slate-200">1,000 ms</span>
-                </div>
-              </div>
-            </div>
-            <div className="mt-3 pt-2.5 border-t border-slate-100 dark:border-slate-800 text-[11px] text-slate-400 dark:text-slate-500">
-              Thu thập tín hiệu cảm biến PLC
             </div>
           </div>
         </div>

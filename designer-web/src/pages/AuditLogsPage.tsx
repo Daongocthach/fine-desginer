@@ -1,4 +1,5 @@
 import { useState, useMemo } from 'react'
+import { useTranslation } from 'react-i18next'
 import {
   ClipboardList,
   Search,
@@ -25,6 +26,7 @@ import { MOCK_AUDIT_LOGS } from '../features/system/audit-log.mock'
 import type { AuditActionCategory, AuditLogEntry, AuditSeverity } from '../features/system/audit-log.types'
 
 export default function AuditLogsPage() {
+  const { t } = useTranslation()
   const [logs, setLogs] = useState<AuditLogEntry[]>(MOCK_AUDIT_LOGS)
   const [query, setQuery] = useState('')
   const [categoryFilter, setCategoryFilter] = useState<'ALL' | AuditActionCategory>('ALL')
@@ -163,8 +165,8 @@ export default function AuditLogsPage() {
 
   return (
     <DashboardLayout
-      title="Nhật ký kiểm toán (Audit Logs)"
-      breadcrumb="System > Audit Logs"
+      title={t('auditLogs.title')}
+      breadcrumb={t('auditLogs.breadcrumb')}
       action={
         <div className="flex flex-wrap items-center gap-2">
           <button
@@ -173,7 +175,7 @@ export default function AuditLogsPage() {
             className="inline-flex items-center gap-1.5 px-3 py-2 text-xs md:text-sm font-medium text-slate-700 bg-white hover:bg-slate-100 border border-slate-300 rounded-lg transition-colors dark:text-slate-300 dark:bg-slate-800/80 dark:hover:bg-slate-700/80 dark:border-slate-700"
           >
             <Download size={14} />
-            <span>Xuất CSV</span>
+            <span>{t('auditLogs.exportCsv')}</span>
           </button>
           <button
             type="button"
@@ -189,7 +191,7 @@ export default function AuditLogsPage() {
             className="inline-flex items-center gap-1.5 px-3 py-2 text-xs md:text-sm font-medium text-white bg-primary hover:bg-primary/90 rounded-lg transition-colors shadow-sm"
           >
             <RotateCcw size={14} />
-            <span>Tải mới</span>
+            <span>{t('common.refresh')}</span>
           </button>
         </div>
       }
@@ -207,7 +209,7 @@ export default function AuditLogsPage() {
               onClick={() => setExportNotice(null)}
               className="text-emerald-600 hover:text-emerald-800 dark:text-emerald-400 dark:hover:text-emerald-200 text-xs px-2 py-1"
             >
-              Đóng
+              {t('common.close')}
             </button>
           </div>
         )}
@@ -216,7 +218,7 @@ export default function AuditLogsPage() {
         <div className="grid grid-cols-2 md:grid-cols-4 gap-3.5">
           <div className="bg-white border border-slate-200 dark:bg-[#0d1627] dark:border-slate-800 rounded-2xl p-4 flex items-center justify-between shadow-xs">
             <div>
-              <div className="text-xs text-slate-500 dark:text-slate-400 font-medium">Tổng số sự kiện</div>
+              <div className="text-xs text-slate-500 dark:text-slate-400 font-medium">{t('auditLogs.stats.total')}</div>
               <div className="text-2xl font-bold text-slate-900 dark:text-white mt-1">{stats.total}</div>
               <div className="text-[11px] text-slate-400 dark:text-slate-500 mt-0.5">Lưu vết bất biến</div>
             </div>
@@ -227,7 +229,7 @@ export default function AuditLogsPage() {
 
           <div className="bg-white border border-slate-200 dark:bg-[#0d1627] dark:border-slate-800 rounded-2xl p-4 flex items-center justify-between shadow-xs">
             <div>
-              <div className="text-xs text-slate-500 dark:text-slate-400 font-medium">Thao tác Ghi Tag</div>
+              <div className="text-xs text-slate-500 dark:text-slate-400 font-medium">{t('auditLogs.stats.tagOps')}</div>
               <div className="text-2xl font-bold text-amber-600 dark:text-amber-400 mt-1">{stats.tagOps}</div>
               <div className="text-[11px] text-slate-400 dark:text-slate-500 mt-0.5">Lệnh can thiệp PLC</div>
             </div>
@@ -238,7 +240,7 @@ export default function AuditLogsPage() {
 
           <div className="bg-white border border-slate-200 dark:bg-[#0d1627] dark:border-slate-800 rounded-2xl p-4 flex items-center justify-between shadow-xs">
             <div>
-              <div className="text-xs text-slate-500 dark:text-slate-400 font-medium">Xử lý Cảnh báo</div>
+              <div className="text-xs text-slate-500 dark:text-slate-400 font-medium">{t('auditLogs.stats.alarms')}</div>
               <div className="text-2xl font-bold text-cyan-600 dark:text-cyan-400 mt-1">{stats.alarms}</div>
               <div className="text-[11px] text-slate-400 dark:text-slate-500 mt-0.5">Xác nhận / Triệt tiêu</div>
             </div>
@@ -249,7 +251,7 @@ export default function AuditLogsPage() {
 
           <div className="bg-white border border-slate-200 dark:bg-[#0d1627] dark:border-slate-800 rounded-2xl p-4 flex items-center justify-between shadow-xs">
             <div>
-              <div className="text-xs text-slate-500 dark:text-slate-400 font-medium">Biến cố Nghiêm trọng</div>
+              <div className="text-xs text-slate-500 dark:text-slate-400 font-medium">{t('auditLogs.stats.critical')}</div>
               <div className="text-2xl font-bold text-rose-600 dark:text-rose-400 mt-1">{stats.criticals}</div>
               <div className="text-[11px] text-slate-400 dark:text-slate-500 mt-0.5">Cần chú ý kiểm tra</div>
             </div>
@@ -272,7 +274,7 @@ export default function AuditLogsPage() {
                   setQuery(e.target.value)
                   setCurrentPage(1)
                 }}
-                placeholder="Tìm theo người dùng, mã tag, hành động hoặc IP..."
+                placeholder={t('auditLogs.searchPlaceholder')}
                 className="w-full bg-white border border-slate-300 rounded-xl pl-10 pr-3.5 py-2 text-sm text-slate-900 placeholder-slate-400 focus:border-blue-500 focus:ring-1 focus:ring-blue-500 outline-none dark:bg-[#080f1c] dark:border-slate-700/80 dark:text-slate-200 dark:placeholder-slate-500"
               />
               {query && (
@@ -291,7 +293,7 @@ export default function AuditLogsPage() {
               {/* Category Select */}
               <div className="flex items-center gap-1.5 bg-slate-50 border border-slate-300 rounded-xl px-3 py-1.5 text-xs text-slate-700 dark:bg-[#080f1c] dark:border-slate-700/80 dark:text-slate-400">
                 <Filter size={13} className="text-slate-400" />
-                <span className="text-slate-500 dark:text-slate-400">Phân loại:</span>
+                <span className="text-slate-500 dark:text-slate-400">{t('auditLogs.columns.category')}:</span>
                 <select
                   value={categoryFilter}
                   onChange={(e) => {
@@ -301,28 +303,28 @@ export default function AuditLogsPage() {
                   className="bg-transparent text-blue-600 dark:text-blue-400 font-medium outline-none cursor-pointer"
                 >
                   <option value="ALL" className="bg-white text-slate-900 dark:bg-[#0b1424] dark:text-slate-200">
-                    Tất cả phân loại
+                    {t('auditLogs.categories.ALL')}
                   </option>
                   <option
                     value="TAG_OPERATION"
                     className="bg-white text-slate-900 dark:bg-[#0b1424] dark:text-slate-200"
                   >
-                    Thao tác Tag PLC
+                    {t('auditLogs.categories.TAG_OPERATION')}
                   </option>
                   <option value="ALARM" className="bg-white text-slate-900 dark:bg-[#0b1424] dark:text-slate-200">
-                    Báo động / Cảnh báo
+                    {t('auditLogs.categories.ALARM')}
                   </option>
                   <option value="AUTH" className="bg-white text-slate-900 dark:bg-[#0b1424] dark:text-slate-200">
-                    Bảo mật & Đăng nhập
+                    {t('auditLogs.categories.AUTH')}
                   </option>
                   <option value="SYSTEM" className="bg-white text-slate-900 dark:bg-[#0b1424] dark:text-slate-200">
-                    Cấu hình hệ thống
+                    {t('auditLogs.categories.SYSTEM')}
                   </option>
                   <option value="SCREEN" className="bg-white text-slate-900 dark:bg-[#0b1424] dark:text-slate-200">
-                    Màn hình SCADA
+                    {t('auditLogs.categories.SCREEN')}
                   </option>
                   <option value="USER_ROLE" className="bg-white text-slate-900 dark:bg-[#0b1424] dark:text-slate-200">
-                    Phân quyền tài khoản
+                    {t('auditLogs.categories.USER_ROLE')}
                   </option>
                 </select>
               </div>
@@ -330,7 +332,7 @@ export default function AuditLogsPage() {
               {/* Severity Select */}
               <div className="flex items-center gap-1.5 bg-slate-50 border border-slate-300 rounded-xl px-3 py-1.5 text-xs text-slate-700 dark:bg-[#080f1c] dark:border-slate-700/80 dark:text-slate-400">
                 <SlidersHorizontal size={13} className="text-slate-400" />
-                <span className="text-slate-500 dark:text-slate-400">Mức độ:</span>
+                <span className="text-slate-500 dark:text-slate-400">{t('auditLogs.severities.label')}</span>
                 <select
                   value={severityFilter}
                   onChange={(e) => {
@@ -340,19 +342,19 @@ export default function AuditLogsPage() {
                   className="bg-transparent text-blue-600 dark:text-blue-400 font-medium outline-none cursor-pointer"
                 >
                   <option value="ALL" className="bg-white text-slate-900 dark:bg-[#0b1424] dark:text-slate-200">
-                    Tất cả mức độ
+                    {t('auditLogs.severities.ALL')}
                   </option>
                   <option value="INFO" className="bg-white text-slate-900 dark:bg-[#0b1424] dark:text-slate-200">
-                    INFO (Thông tin)
+                    {t('auditLogs.severities.INFO')}
                   </option>
                   <option value="SUCCESS" className="bg-white text-slate-900 dark:bg-[#0b1424] dark:text-slate-200">
-                    SUCCESS (Thành công)
+                    {t('auditLogs.severities.SUCCESS')}
                   </option>
                   <option value="WARNING" className="bg-white text-slate-900 dark:bg-[#0b1424] dark:text-slate-200">
-                    WARNING (Cảnh báo)
+                    {t('auditLogs.severities.WARNING')}
                   </option>
                   <option value="CRITICAL" className="bg-white text-slate-900 dark:bg-[#0b1424] dark:text-slate-200">
-                    CRITICAL (Nghiêm trọng)
+                    {t('auditLogs.severities.CRITICAL')}
                   </option>
                 </select>
               </div>
@@ -363,7 +365,7 @@ export default function AuditLogsPage() {
                   onClick={handleResetFilters}
                   className="px-2.5 py-1.5 text-xs font-medium text-slate-600 hover:text-slate-900 bg-slate-100 hover:bg-slate-200 border border-slate-300 rounded-xl transition-colors dark:text-slate-400 dark:hover:text-white dark:bg-slate-800/60 dark:hover:bg-slate-700/60 dark:border-slate-700"
                 >
-                  Đặt lại
+                  {t('auditLogs.resetFilters')}
                 </button>
               )}
             </div>
@@ -376,13 +378,13 @@ export default function AuditLogsPage() {
             <table className="w-full text-left text-sm">
               <thead className="bg-slate-50 text-[11px] font-bold uppercase tracking-wider text-slate-500 border-b border-slate-200 dark:bg-[#080f1c] dark:text-slate-400 dark:border-slate-800">
                 <tr>
-                  <th className="px-4 py-3.5">Thời gian & Sự kiện</th>
-                  <th className="px-4 py-3.5">Người thao tác</th>
-                  <th className="px-4 py-3.5">Phân loại</th>
-                  <th className="px-4 py-3.5">Tài nguyên tác động</th>
-                  <th className="px-4 py-3.5">Chi tiết thay đổi</th>
-                  <th className="px-4 py-3.5">Mức độ</th>
-                  <th className="px-4 py-3.5 text-right">Chi tiết</th>
+                  <th className="px-4 py-3.5">{t('auditLogs.columns.timeEvent')}</th>
+                  <th className="px-4 py-3.5">{t('auditLogs.columns.operator')}</th>
+                  <th className="px-4 py-3.5">{t('auditLogs.columns.category')}</th>
+                  <th className="px-4 py-3.5">{t('auditLogs.columns.targetResource')}</th>
+                  <th className="px-4 py-3.5">{t('auditLogs.columns.changeDetail')}</th>
+                  <th className="px-4 py-3.5">{t('auditLogs.columns.severity')}</th>
+                  <th className="px-4 py-3.5 text-right">{t('auditLogs.columns.detail')}</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-200 dark:divide-slate-800/80">
@@ -394,17 +396,17 @@ export default function AuditLogsPage() {
                           <ClipboardList size={28} />
                         </div>
                         <p className="text-sm font-semibold text-slate-900 dark:text-white">
-                          Không tìm thấy bản ghi nhật ký phù hợp
+                          {t('auditLogs.empty.title')}
                         </p>
                         <p className="text-xs text-slate-500 mt-1">
-                          Vui lòng kiểm tra lại từ khóa tìm kiếm hoặc điều chỉnh bộ lọc phân loại / mức độ.
+                          {t('auditLogs.empty.desc')}
                         </p>
                         <button
                           type="button"
                           onClick={handleResetFilters}
                           className="mt-3 px-3 py-1.5 text-xs font-medium text-blue-600 hover:text-blue-700 bg-blue-50 border border-blue-200 rounded-lg dark:text-blue-400 dark:hover:text-blue-300 dark:bg-blue-950/40 dark:border-blue-800/40"
                         >
-                          Xóa bộ lọc
+                          {t('auditLogs.empty.clearFilters')}
                         </button>
                       </div>
                     </td>
@@ -497,11 +499,11 @@ export default function AuditLogsPage() {
                         <button
                           type="button"
                           onClick={() => setSelectedEntry(entry)}
-                          aria-label={`Xem chi tiết ${entry.id}`}
+                          aria-label={`${t('auditLogs.viewDetail')} ${entry.id}`}
                           className="p-1.5 text-slate-600 hover:text-slate-900 bg-slate-100 hover:bg-slate-200 border border-slate-300 rounded-lg transition-colors inline-flex items-center gap-1 text-xs dark:text-slate-400 dark:hover:text-white dark:bg-slate-800/60 dark:hover:bg-slate-700/80 dark:border-slate-700/80"
                         >
                           <Eye size={14} />
-                          <span className="hidden sm:inline">Chi tiết</span>
+                          <span className="hidden sm:inline">{t('auditLogs.columns.detail')}</span>
                         </button>
                       </td>
                     </tr>
@@ -514,7 +516,7 @@ export default function AuditLogsPage() {
           {/* Pagination Footer */}
           <div className="bg-slate-50 px-4 py-3.5 border-t border-slate-200 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-slate-600 dark:bg-[#080f1c] dark:border-slate-800 dark:text-slate-400">
             <div className="flex items-center gap-2">
-              <span>Hiển thị</span>
+              <span>{t('auditLogs.showingLabel')}</span>
               <select
                 value={pageSize}
                 onChange={(e) => {
@@ -523,12 +525,12 @@ export default function AuditLogsPage() {
                 }}
                 className="bg-white border border-slate-300 rounded px-2 py-1 text-slate-800 outline-none dark:bg-[#0d1627] dark:border-slate-700/80 dark:text-slate-200"
               >
-                <option value={10}>10 dòng</option>
-                <option value={20}>20 dòng</option>
-                <option value={50}>50 dòng</option>
+                <option value={10}>{t('auditLogs.rowsLabel', { count: 10 })}</option>
+                <option value={20}>{t('auditLogs.rowsLabel', { count: 20 })}</option>
+                <option value={50}>{t('auditLogs.rowsLabel', { count: 50 })}</option>
               </select>
               <span>
-                trên tổng số <strong className="text-slate-900 dark:text-white">{filteredLogs.length}</strong> bản ghi
+                {t('auditLogs.outOfTotal')} <strong className="text-slate-900 dark:text-white">{filteredLogs.length}</strong> {t('auditLogs.recordsLabel')}
               </span>
             </div>
 
@@ -539,10 +541,10 @@ export default function AuditLogsPage() {
                 onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
                 className="px-2.5 py-1.5 bg-white hover:bg-slate-100 disabled:opacity-40 rounded-lg border border-slate-300 text-slate-700 transition-colors dark:bg-slate-800/80 dark:hover:bg-slate-700/80 dark:border-slate-700 dark:text-slate-300"
               >
-                Trước
+                {t('pagination.previous')}
               </button>
               <span>
-                Trang <strong className="text-slate-900 dark:text-white">{currentPage}</strong> / {totalPages}
+                {t('pagination.page')} <strong className="text-slate-900 dark:text-white">{currentPage}</strong> / {totalPages}
               </span>
               <button
                 type="button"
@@ -550,7 +552,7 @@ export default function AuditLogsPage() {
                 onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
                 className="px-2.5 py-1.5 bg-white hover:bg-slate-100 disabled:opacity-40 rounded-lg border border-slate-300 text-slate-700 transition-colors dark:bg-slate-800/80 dark:hover:bg-slate-700/80 dark:border-slate-700 dark:text-slate-300"
               >
-                Tiếp
+                {t('pagination.next')}
               </button>
             </div>
           </div>
@@ -569,7 +571,7 @@ export default function AuditLogsPage() {
                 </div>
                 <div>
                   <h3 className="text-base font-bold text-slate-900 dark:text-white flex items-center gap-2">
-                    <span>Chi tiết Bản ghi Kiểm toán</span>
+                    <span>{t('auditLogs.modal.title')}</span>
                     <span className="font-mono text-xs text-blue-700 bg-blue-50 px-2 py-0.5 rounded border border-blue-200 dark:text-blue-400 dark:bg-blue-950/60 dark:border-blue-800/60">
                       {selectedEntry.id}
                     </span>
@@ -582,6 +584,7 @@ export default function AuditLogsPage() {
               <button
                 type="button"
                 onClick={() => setSelectedEntry(null)}
+                aria-label={t('common.close')}
                 className="p-1.5 text-slate-400 hover:text-slate-700 rounded-lg hover:bg-slate-100 dark:hover:text-white dark:hover:bg-slate-800 transition-colors"
               >
                 <X size={18} />
@@ -593,7 +596,7 @@ export default function AuditLogsPage() {
               {/* Summary Cards */}
               <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
                 <div className="bg-slate-50 p-3 rounded-xl border border-slate-200 dark:bg-[#080f1c] dark:border-slate-800">
-                  <div className="text-slate-500 dark:text-slate-400 mb-1">Người thao tác</div>
+                  <div className="text-slate-500 dark:text-slate-400 mb-1">{t('auditLogs.modal.operator')}</div>
                   <div className="font-semibold text-slate-900 dark:text-white">{selectedEntry.user.displayName}</div>
                   <div className="text-[11px] text-slate-500">
                     {selectedEntry.user.email} ({selectedEntry.user.role})
@@ -601,7 +604,7 @@ export default function AuditLogsPage() {
                 </div>
 
                 <div className="bg-slate-50 p-3 rounded-xl border border-slate-200 dark:bg-[#080f1c] dark:border-slate-800">
-                  <div className="text-slate-500 dark:text-slate-400 mb-1">Địa chỉ IP & Trạm</div>
+                  <div className="text-slate-500 dark:text-slate-400 mb-1">{t('auditLogs.modal.ip')}</div>
                   <div className="font-mono font-semibold text-slate-900 dark:text-white">
                     {selectedEntry.ipAddress}
                   </div>
@@ -611,37 +614,37 @@ export default function AuditLogsPage() {
                 </div>
 
                 <div className="bg-slate-50 p-3 rounded-xl border border-slate-200 dark:bg-[#080f1c] dark:border-slate-800">
-                  <div className="text-slate-500 dark:text-slate-400 mb-1">Mức độ cảnh báo</div>
+                  <div className="text-slate-500 dark:text-slate-400 mb-1">{t('auditLogs.modal.severity')}</div>
                   <div className="pt-0.5">
                     <SeverityBadge severity={selectedEntry.severity} />
                   </div>
-                  <div className="text-[11px] text-slate-500 mt-1 capitalize">Trạng thái: {selectedEntry.status}</div>
+                  <div className="text-[11px] text-slate-500 mt-1 capitalize">{t('table.status')}: {selectedEntry.status}</div>
                 </div>
               </div>
 
               {/* Action and Target */}
               <div className="bg-slate-50 p-4 rounded-xl border border-slate-200 dark:bg-[#080f1c] dark:border-slate-800 space-y-2">
                 <div className="flex items-center justify-between">
-                  <span className="text-slate-500 dark:text-slate-400">Hành động:</span>
+                  <span className="text-slate-500 dark:text-slate-400">{t('auditLogs.modal.category')}:</span>
                   <span className="font-semibold text-slate-900 dark:text-white">
                     {selectedEntry.actionLabel} ({selectedEntry.action})
                   </span>
                 </div>
                 <div className="flex items-center justify-between">
-                  <span className="text-slate-500 dark:text-slate-400">Tài nguyên ảnh hưởng:</span>
+                  <span className="text-slate-500 dark:text-slate-400">{t('auditLogs.modal.resource')}:</span>
                   <span className="font-mono text-blue-600 dark:text-blue-400 font-semibold">
                     {selectedEntry.targetResource}
                   </span>
                 </div>
                 {selectedEntry.details.screenName && (
                   <div className="flex items-center justify-between">
-                    <span className="text-slate-500 dark:text-slate-400">Màn hình SCADA:</span>
+                    <span className="text-slate-500 dark:text-slate-400">{t('auditLogs.categories.SCREEN')}:</span>
                     <span className="text-slate-800 dark:text-slate-200">{selectedEntry.details.screenName}</span>
                   </div>
                 )}
                 {selectedEntry.details.reason && (
                   <div className="flex items-start justify-between gap-4 pt-1 border-t border-slate-200 dark:border-slate-800/60">
-                    <span className="text-slate-500 dark:text-slate-400 shrink-0">Lý do vận hành:</span>
+                    <span className="text-slate-500 dark:text-slate-400 shrink-0">{t('auditLogs.modal.desc')}:</span>
                     <span className="text-slate-700 dark:text-slate-300 text-right">
                       {selectedEntry.details.reason}
                     </span>
@@ -653,12 +656,12 @@ export default function AuditLogsPage() {
               {selectedEntry.details.oldValue !== undefined && selectedEntry.details.newValue !== undefined && (
                 <div className="bg-slate-50 p-4 rounded-xl border border-slate-200 dark:bg-[#080f1c] dark:border-slate-800">
                   <div className="text-slate-600 dark:text-slate-400 font-semibold mb-2 uppercase tracking-wider text-[11px]">
-                    Biến thiên giá trị (Diff Preview)
+                    {t('auditLogs.modal.stateDiff')}
                   </div>
                   <div className="grid grid-cols-2 gap-3 font-mono">
                     <div className="p-2.5 rounded-lg bg-rose-50 border border-rose-200 dark:bg-rose-950/30 dark:border-rose-900/40">
                       <div className="text-rose-600 dark:text-rose-400 text-[10px] uppercase font-sans">
-                        Giá trị trước (Old)
+                        {t('auditLogs.modal.before')}
                       </div>
                       <div className="text-rose-700 dark:text-rose-300 text-sm font-bold mt-0.5">
                         {String(selectedEntry.details.oldValue)}
@@ -666,7 +669,7 @@ export default function AuditLogsPage() {
                     </div>
                     <div className="p-2.5 rounded-lg bg-emerald-50 border border-emerald-200 dark:bg-emerald-950/30 dark:border-emerald-900/40">
                       <div className="text-emerald-600 dark:text-emerald-400 text-[10px] uppercase font-sans">
-                        Giá trị sau (New)
+                        {t('auditLogs.modal.after')}
                       </div>
                       <div className="text-emerald-700 dark:text-emerald-300 text-sm font-bold mt-0.5">
                         {String(selectedEntry.details.newValue)}
@@ -704,7 +707,7 @@ export default function AuditLogsPage() {
                 onClick={() => setSelectedEntry(null)}
                 className="px-4 py-2 text-xs font-medium text-slate-700 bg-white border border-slate-300 hover:bg-slate-100 rounded-lg transition-colors dark:text-slate-300 dark:bg-slate-800 dark:hover:bg-slate-700 dark:border-transparent"
               >
-                Đóng
+                {t('auditLogs.modal.close')}
               </button>
             </div>
           </div>

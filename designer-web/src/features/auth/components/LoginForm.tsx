@@ -1,9 +1,11 @@
 import { useState, type FormEvent } from 'react'
+import { useTranslation } from 'react-i18next'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { Mail, Lock, Eye, EyeOff } from 'lucide-react'
 import { useAuth } from '../use-auth'
 
 export default function LoginForm() {
+  const { t } = useTranslation()
   const { login } = useAuth()
   const navigate = useNavigate()
   const location = useLocation()
@@ -22,7 +24,7 @@ export default function LoginForm() {
       const destination = (location.state as { from?: string } | null)?.from || '/projects'
       navigate(destination, { replace: true })
     } catch (requestError) {
-      setError(requestError instanceof Error ? requestError.message : 'Đăng nhập thất bại')
+      setError(requestError instanceof Error ? requestError.message : t('auth.loginFailed'))
     } finally {
       setIsSubmitting(false)
     }
@@ -31,7 +33,7 @@ export default function LoginForm() {
   return (
     <form className="login-form" onSubmit={handleSubmit}>
       <div className="login-field-group">
-        <label htmlFor="login-email">Email</label>
+        <label htmlFor="login-email">{t('auth.email')}</label>
         <div className="login-input-wrapper">
           <span className="input-icon-left">
             <Mail size={18} strokeWidth={1.8} />
@@ -41,7 +43,7 @@ export default function LoginForm() {
             className="login-input"
             value={email}
             onChange={(e) => setEmail(e.target.value)}
-            placeholder="Enter your email"
+            placeholder={t('auth.enterEmail')}
             type="email"
             autoComplete="email"
             required
@@ -50,7 +52,7 @@ export default function LoginForm() {
       </div>
 
       <div className="login-field-group">
-        <label htmlFor="login-password">Password</label>
+        <label htmlFor="login-password">{t('auth.password')}</label>
         <div className="login-input-wrapper">
           <span className="input-icon-left">
             <Lock size={18} strokeWidth={1.8} />
@@ -60,7 +62,7 @@ export default function LoginForm() {
             className="login-input has-right-icon"
             value={password}
             onChange={(e) => setPassword(e.target.value)}
-            placeholder="Enter your password"
+            placeholder={t('auth.enterPassword')}
             type={showPassword ? 'text' : 'password'}
             autoComplete="current-password"
             required
@@ -69,8 +71,8 @@ export default function LoginForm() {
             type="button"
             className="input-icon-right-btn"
             onClick={() => setShowPassword(!showPassword)}
-            title={showPassword ? 'Hide password' : 'Show password'}
-            aria-label={showPassword ? 'Hide password' : 'Show password'}
+            title={showPassword ? t('auth.hidePassword') : t('auth.showPassword')}
+            aria-label={showPassword ? t('auth.hidePassword') : t('auth.showPassword')}
           >
             {showPassword ? <Eye size={18} strokeWidth={1.8} /> : <EyeOff size={18} strokeWidth={1.8} />}
           </button>
@@ -84,13 +86,13 @@ export default function LoginForm() {
       )}
 
       <button className="login-submit-btn" disabled={isSubmitting} type="submit">
-        {isSubmitting ? 'Signing in...' : 'Sign in'}
+        {isSubmitting ? t('auth.signingIn') : t('auth.signIn')}
       </button>
 
       <div className="login-card-footer">
-        <span>Don't have an account?</span>
+        <span>{t('auth.noAccount')}</span>
         <Link to="/register" className="login-create-link">
-          Create account
+          {t('auth.createAccount')}
         </Link>
       </div>
     </form>

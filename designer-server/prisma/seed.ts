@@ -21,14 +21,14 @@ async function main() {
   const project = await prisma.project.upsert({
     where: { id: '10000000-0000-4000-8000-000000000001' },
     update: {
-      status: ProjectStatus.ACTIVE,
+      status: ProjectStatus.STOPPED,
     },
     create: {
       id: '10000000-0000-4000-8000-000000000001',
       name: 'Smart Factory Line',
       description: 'Sample industrial visualization project',
       ownerId: admin.id,
-      status: ProjectStatus.ACTIVE,
+      status: ProjectStatus.STOPPED,
     },
   });
   await prisma.projectMember.upsert({

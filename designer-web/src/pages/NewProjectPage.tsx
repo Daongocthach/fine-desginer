@@ -1,4 +1,5 @@
 import { useState, type FormEvent } from 'react'
+import { useTranslation } from 'react-i18next'
 import { ArrowLeft } from 'lucide-react'
 import { Link, Navigate, useNavigate } from 'react-router-dom'
 import { projectsApi } from '../api/projects.api'
@@ -6,6 +7,7 @@ import { useAuth } from '../features/auth/use-auth'
 import DashboardLayout from '../layouts/DashboardLayout'
 
 export default function NewProjectPage() {
+  const { t } = useTranslation()
   const { user } = useAuth()
   const navigate = useNavigate()
   const [name, setName] = useState('')
@@ -20,15 +22,19 @@ export default function NewProjectPage() {
     setError('')
     try {
       const project = await projectsApi.create({ name, description })
-      navigate(`/projects/${project.id}`, { replace: true })
+      if (project.defaultScreenId) {
+        navigate(`/designer/${project.defaultScreenId}`, { replace: true })
+      } else {
+        navigate(`/projects/${project.id}`, { replace: true })
+      }
     } catch (requestError) {
-      setError(requestError instanceof Error ? requestError.message : 'Không thể tạo dự án.')
+      setError(requestError instanceof Error ? requestError.message : t('projects.createModal.saveError'))
       setSaving(false)
     }
   }
 
   return (
-    <DashboardLayout title="Tạo dự án" breadcrumb="Projects > New">
+    <DashboardLayout title={t('projects.createModal.title')} breadcrumb="Projects > New">
       <form
         onSubmit={submit}
         className="mx-auto max-w-2xl space-y-5 rounded-2xl border border-slate-200 bg-white p-6 shadow-sm dark:border-slate-800 dark:bg-[#0b1424]"
@@ -42,7 +48,7 @@ export default function NewProjectPage() {
           </p>
         )}
         <label className="block space-y-1.5 text-sm text-slate-700 dark:text-slate-300">
-          <span>Tên dự án</span>
+          <span>{t('projects.createModal.nameLabel')}</span>
           <input
             required
             maxLength={150}
@@ -52,7 +58,7 @@ export default function NewProjectPage() {
           />
         </label>
         <label className="block space-y-1.5 text-sm text-slate-700 dark:text-slate-300">
-          <span>Mô tả</span>
+          <span>{t('projects.createModal.descriptionLabel')}</span>
           <textarea
             rows={5}
             maxLength={1000}
@@ -66,13 +72,13 @@ export default function NewProjectPage() {
             to="/projects"
             className="inline-flex items-center gap-2 rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm text-slate-700 transition hover:bg-slate-50 hover:text-slate-900 dark:border-slate-700 dark:bg-slate-800/70 dark:text-slate-300 dark:hover:bg-slate-700/80 dark:hover:text-white"
           >
-            <ArrowLeft size={16} /> Quay lại
+            <ArrowLeft size={16} /> {t('common.back')}
           </Link>
           <button
             disabled={saving}
             className="rounded-lg bg-primary px-4 py-2 text-sm font-semibold !text-white transition hover:bg-primary/90 disabled:opacity-50"
           >
-            {saving ? 'Đang tạo...' : 'Tạo dự án'}
+            {saving ? t('projects.createModal.saving') : t('projects.createModal.createBtn')}
           </button>
         </div>
       </form>

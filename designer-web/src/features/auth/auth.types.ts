@@ -19,6 +19,6 @@ export interface AuthContextValue {
   login: (payload: LoginPayload) => Promise<User>
   register: (payload: RegisterPayload) => Promise<User>
   logout: () => Promise<void>
-  updateUser: (updates: Pick<User, 'displayName' | 'email'>) => Promise<User>
+  updateUser: (updates: Pick<User, 'displayName'>) => Promise<User>
   changePassword: (currentPassword: string, newPassword: string) => Promise<void>
 }

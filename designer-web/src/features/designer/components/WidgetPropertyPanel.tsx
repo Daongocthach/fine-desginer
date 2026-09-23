@@ -65,12 +65,12 @@ export default function WidgetPropertyPanel({
             type="button"
             variant="ghost"
             size="icon"
-            className="h-7 w-7 text-slate-500 hover:text-rose-600 dark:hover:text-rose-400"
+            className="h-7 w-7 text-rose-600 hover:bg-rose-50 hover:text-rose-700 dark:text-rose-400 dark:hover:bg-rose-950/40 dark:hover:text-rose-300"
             onClick={onDelete}
             aria-label="Xóa widget"
             title="Xóa widget"
           >
-            <Trash2 size={14} />
+            <Trash2 size={14} className="text-rose-600 dark:text-rose-400" />
           </Button>
           {onClose && (
             <Button

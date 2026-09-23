@@ -15,10 +15,12 @@ import {
   Tag,
   UserCog,
   ImagePlus,
+  RefreshCw,
 } from 'lucide-react'
 import { resolveApiAssetUrl } from '../api/http-client'
 import { projectsApi } from '../api/projects.api'
 import { useAuth } from '../features/auth/use-auth'
+import { useTranslation } from 'react-i18next'
 import ProjectThumbnail from '../features/projects/ProjectThumbnail'
 import ProjectMembersModal from '../features/projects/ProjectMembersModal'
 import {
@@ -78,6 +80,9 @@ type SortField = 'updatedAt' | 'name' | 'screens' | 'tags'
 type SortOrder = 'asc' | 'desc'
 
 function projectEntryPath(project: Project) {
+  if (project.defaultScreenId) {
+    return `/designer/${project.defaultScreenId}`
+  }
   return `/projects/${project.id}`
 }
 
@@ -93,7 +98,7 @@ const defaultForm: FormState = {
   name: '',
   code: '',
   description: '',
-  status: 'ACTIVE',
+  status: 'STOPPED',
   thumbnailUrl: INDUSTRIAL_PRESETS[0].thumb,
 }
 
@@ -101,9 +106,11 @@ const MAX_IMAGE_SIZE = 5 * 1024 * 1024
 const ACCEPTED_IMAGE_TYPES = new Set(['image/jpeg', 'image/png', 'image/webp'])
 
 export default function ProjectsPage() {
+  const { t } = useTranslation()
   const { user } = useAuth()
   const [projects, setProjects] = useState<Project[]>([])
   const [loading, setLoading] = useState(true)
+  const [refreshing, setRefreshing] = useState(false)
   const [error, setError] = useState('')
   const [saving, setSaving] = useState(false)
 
@@ -134,16 +141,26 @@ export default function ProjectsPage() {
 
   const canCreate = user?.role === 'ADMIN' || user?.role === 'ENGINEER'
 
+  const loadProjects = useCallback(async (refresh = false) => {
+    if (refresh) setRefreshing(true)
+    else setLoading(true)
+    setError('')
+    try {
+      setProjects(await projectsApi.list())
+      if (refresh) toast.success('Đã làm mới danh sách dự án.')
+    } catch (requestError) {
+      setError(requestError instanceof Error ? requestError.message : 'Không thể tải danh sách dự án.')
+    } finally {
+      setLoading(false)
+      setRefreshing(false)
+    }
+  }, [])
+
   // Load projects from the backend.
   useEffect(() => {
-    projectsApi
-      .list()
-      .then(setProjects)
-      .catch((requestError) =>
-        setError(requestError instanceof Error ? requestError.message : 'Không thể tải danh sách dự án.'),
-      )
-      .finally(() => setLoading(false))
-  }, [])
+    const timer = window.setTimeout(() => void loadProjects(), 0)
+    return () => window.clearTimeout(timer)
+  }, [loadProjects])
 
   useEffect(() => {
     return () => {
@@ -213,7 +230,7 @@ export default function ProjectsPage() {
       name: '',
       code: '',
       description: '',
-      status: 'ACTIVE',
+      status: 'STOPPED',
       thumbnailUrl: preset.thumb,
     })
     setError('')
@@ -228,7 +245,7 @@ export default function ProjectsPage() {
       name: project.name,
       code: project.code || '',
       description: project.description || '',
-      status: (project.status?.toUpperCase() as ProjectStatusType) || 'ACTIVE',
+      status: (project.status?.toUpperCase() as ProjectStatusType) || 'STOPPED',
       thumbnailUrl: project.thumbnailUrl || INDUSTRIAL_PRESETS[0].thumb,
     })
     setError('')
@@ -277,13 +294,14 @@ export default function ProjectsPage() {
       ? {
           name: form.name.trim(),
           description: form.description.trim(),
+          status: form.status,
           thumbnailUrl: form.thumbnailUrl,
         }
       : {
           name: form.name.trim(),
           code: form.code.trim() || undefined,
           description: form.description.trim(),
-          status: 'ACTIVE',
+          status: form.status,
           thumbnailUrl: form.thumbnailUrl,
         }
 
@@ -362,12 +380,12 @@ export default function ProjectsPage() {
   const newProjectButton = canCreate ? (
     <Button type="button" onClick={openCreateModal} className="gap-2 font-semibold shadow-sm">
       <Plus size={18} className="stroke-[2.5]" />
-      <span>New Project</span>
+      <span>{t('projects.newProjectBtn')}</span>
     </Button>
   ) : null
 
   return (
-    <DashboardLayout breadcrumb="Overview > Projects" contentClassName="h-full flex flex-col">
+    <DashboardLayout breadcrumb={t('projects.breadcrumb')} contentClassName="h-full flex flex-col">
       <div className="flex-1 flex flex-col space-y-5 min-h-0">
         {/* Error notification banner */}
         {error && (
@@ -403,7 +421,7 @@ export default function ProjectsPage() {
                 setSearch(e.target.value)
                 setPage(1)
               }}
-              placeholder="Search projects..."
+              placeholder={t('projects.searchPlaceholder')}
               className="pl-10 pr-9 bg-white border-slate-300 text-slate-900 placeholder:text-slate-400 hover:border-slate-400 focus-visible:border-blue-500 dark:bg-[#0b1324] dark:border-slate-800 dark:text-slate-200 dark:placeholder:text-slate-500"
             />
             {search && (
@@ -431,23 +449,17 @@ export default function ProjectsPage() {
                 }}
               >
                 <SelectTrigger className="bg-white text-sm font-medium dark:bg-[#0b1324]">
-                  <SelectValue placeholder="All Status" />
+                  <SelectValue placeholder={t('projects.status.all')} />
                 </SelectTrigger>
                 <SelectContent className="text-sm">
                   <SelectItem value="ALL" className="text-sm">
-                    All Status
+                    {t('projects.status.all')}
                   </SelectItem>
-                  <SelectItem value="ACTIVE" className="text-sm">
-                    Active
+                  <SelectItem value="RUNNING" className="text-sm">
+                    {t('projects.status.running')}
                   </SelectItem>
-                  <SelectItem value="WARNING" className="text-sm">
-                    Warning
-                  </SelectItem>
-                  <SelectItem value="OFFLINE" className="text-sm">
-                    Offline
-                  </SelectItem>
-                  <SelectItem value="ARCHIVED" className="text-sm">
-                    Archived
+                  <SelectItem value="STOPPED" className="text-sm">
+                    {t('projects.status.stopped')}
                   </SelectItem>
                 </SelectContent>
               </Select>
@@ -464,20 +476,20 @@ export default function ProjectsPage() {
                 }}
               >
                 <SelectTrigger className="bg-white text-left text-sm font-medium dark:bg-[#0b1324] [&>span]:text-left">
-                  <SelectValue placeholder="Sắp xếp" />
+                  <SelectValue placeholder={t('projects.sort.label')} />
                 </SelectTrigger>
                 <SelectContent className="text-sm">
                   <SelectItem value="updatedAt-desc" className="text-sm">
-                    Mới cập nhật
+                    {t('projects.sort.updatedDesc')}
                   </SelectItem>
                   <SelectItem value="updatedAt-asc" className="text-sm">
-                    Cũ nhất (Oldest)
+                    {t('projects.sort.updatedAsc')}
                   </SelectItem>
                   <SelectItem value="tags-desc" className="text-sm">
-                    Tags (Nhiều nhất)
+                    {t('projects.sort.tagsDesc')}
                   </SelectItem>
                   <SelectItem value="screens-desc" className="text-sm">
-                    Screens (Nhiều nhất)
+                    {t('projects.sort.screensDesc')}
                   </SelectItem>
                 </SelectContent>
               </Select>
@@ -517,6 +529,18 @@ export default function ProjectsPage() {
               </Button>
             </div>
 
+            <Button
+              type="button"
+              variant="outline"
+              size="icon"
+              onClick={() => void loadProjects(true)}
+              disabled={loading || refreshing}
+              aria-label="Làm mới danh sách dự án"
+              title="Làm mới danh sách dự án"
+            >
+              <RefreshCw size={16} className={refreshing ? 'animate-spin' : undefined} />
+            </Button>
+
             {newProjectButton}
           </div>
         </div>
@@ -525,18 +549,18 @@ export default function ProjectsPage() {
         {loading ? (
           <div className="flex-1 min-h-[300px] rounded-2xl border border-slate-200 bg-white dark:border-slate-800/80 dark:bg-[#0b1324] p-16 flex flex-col items-center justify-center text-slate-500 dark:text-slate-400">
             <div className="inline-block animate-spin rounded-full h-8 w-8 border-b-2 border-blue-500 mb-3" />
-            <p className="text-sm font-medium">Đang tải danh sách dự án...</p>
+            <p className="text-sm font-medium">{t('projects.loading')}</p>
           </div>
         ) : filteredProjects.length === 0 ? (
           <div className="flex-1 min-h-[300px] rounded-2xl border border-dashed border-slate-300 bg-slate-50/60 dark:border-slate-800 dark:bg-[#0b1324]/50 p-16 flex flex-col items-center justify-center text-center text-slate-500 dark:text-slate-400">
             <Folder size={40} className="mx-auto mb-3.5 text-slate-400 dark:text-slate-600" />
-            <h3 className="text-base font-semibold text-slate-800 dark:text-slate-300">Không tìm thấy dự án phù hợp</h3>
+            <h3 className="text-base font-semibold text-slate-800 dark:text-slate-300">{t('projects.empty.title')}</h3>
             <p className="mt-1 text-xs text-slate-500 dark:text-slate-400 max-w-sm mx-auto">
-              Thử thay đổi từ khóa tìm kiếm hoặc bỏ chọn các bộ lọc trạng thái để xem dự án.
+              {t('projects.empty.description')}
             </p>
             {canCreate && (
               <Button type="button" onClick={openCreateModal} className="mt-4 gap-1.5 text-white" size="sm">
-                <Plus size={15} /> Tạo dự án mới
+                <Plus size={15} /> {t('projects.empty.createBtn')}
               </Button>
             )}
           </div>
@@ -552,15 +576,15 @@ export default function ProjectsPage() {
                       onClick={() => handleSort('name')}
                       className="inline-flex items-center gap-1.5 hover:text-slate-900 dark:hover:text-slate-200 transition cursor-pointer"
                     >
-                      <span>Name</span>
+                      <span>{t('projects.columns.name')}</span>
                       <ArrowUpDown size={12} />
                     </button>
                   </TableHead>
                   <TableHead className="py-3.5 px-4 font-semibold text-slate-600 dark:text-slate-400 min-w-[200px] whitespace-nowrap">
-                    Description
+                    {t('projects.columns.description')}
                   </TableHead>
                   <TableHead className="py-3.5 px-4 font-semibold text-slate-600 dark:text-slate-400 min-w-[120px] whitespace-nowrap">
-                    Status
+                    {t('projects.columns.status')}
                   </TableHead>
                   <TableHead className="py-3.5 px-4 font-semibold text-slate-400 min-w-[90px] whitespace-nowrap">
                     <button
@@ -568,7 +592,7 @@ export default function ProjectsPage() {
                       onClick={() => handleSort('screens')}
                       className="inline-flex items-center gap-1.5 hover:text-slate-200 transition cursor-pointer"
                     >
-                      <span>Screens</span>
+                      <span>{t('projects.columns.screens')}</span>
                     </button>
                   </TableHead>
                   <TableHead className="py-3.5 px-4 font-semibold text-slate-400 min-w-[80px] whitespace-nowrap">
@@ -577,7 +601,7 @@ export default function ProjectsPage() {
                       onClick={() => handleSort('tags')}
                       className="inline-flex items-center gap-1.5 hover:text-slate-200 transition cursor-pointer"
                     >
-                      <span>Tags</span>
+                      <span>{t('projects.columns.tags')}</span>
                     </button>
                   </TableHead>
                   <TableHead className="py-3.5 px-4 font-semibold text-slate-400 min-w-[140px] whitespace-nowrap">
@@ -586,15 +610,15 @@ export default function ProjectsPage() {
                       onClick={() => handleSort('updatedAt')}
                       className="inline-flex items-center gap-1.5 hover:text-slate-200 transition cursor-pointer"
                     >
-                      <span>Last Updated</span>
+                      <span>{t('projects.columns.lastUpdated')}</span>
                       <ArrowUpDown size={12} />
                     </button>
                   </TableHead>
                   <TableHead className="py-3.5 px-4 font-semibold text-slate-400 min-w-[150px] whitespace-nowrap">
-                    Owner
+                    {t('projects.columns.owner')}
                   </TableHead>
                   <TableHead className="py-3.5 px-4 font-semibold text-right text-slate-400 min-w-[80px] whitespace-nowrap">
-                    Actions
+                    {t('projects.columns.actions')}
                   </TableHead>
                 </TableRow>
               </TableHeader>
@@ -612,12 +636,14 @@ export default function ProjectsPage() {
                       {/* Name & Thumbnail */}
                       <TableCell className="py-3 px-4">
                         <div className="flex items-center gap-3.5 min-w-[200px]">
-                          <ProjectThumbnail
-                            src={project.thumbnailUrl}
-                            alt={project.name}
-                            presetName={project.name}
-                            className="w-12 h-12 rounded-xl shrink-0"
-                          />
+                          <Link to={projectEntryPath(project)} className="shrink-0 block" title="Mở Designer">
+                            <ProjectThumbnail
+                              src={project.thumbnailUrl}
+                              alt={project.name}
+                              presetName={project.name}
+                              className="w-12 h-12 rounded-xl shrink-0 cursor-pointer hover:opacity-90 transition-opacity"
+                            />
+                          </Link>
                           <div className="min-w-0">
                             <Link
                               to={projectEntryPath(project)}
@@ -696,7 +722,7 @@ export default function ProjectsPage() {
                                 variant="ghost"
                                 size="icon"
                                 className="h-8 w-8 text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white"
-                                aria-label="Actions"
+                                aria-label={t('projects.columns.actions')}
                               >
                                 <MoreHorizontal size={17} />
                               </Button>
@@ -707,22 +733,22 @@ export default function ProjectsPage() {
                                 className="flex items-center gap-2.5 cursor-pointer"
                               >
                                 <UserCog size={14} />
-                                <span>Quản lý thành viên</span>
+                                <span>{t('projects.actions.members')}</span>
                               </DropdownMenuItem>
                               <DropdownMenuItem
                                 onClick={() => openEditModal(project)}
                                 className="flex items-center gap-2.5 cursor-pointer"
                               >
                                 <Pencil size={14} />
-                                <span>Chỉnh sửa</span>
+                                <span>{t('projects.actions.edit')}</span>
                               </DropdownMenuItem>
                               <DropdownMenuSeparator />
                               <DropdownMenuItem
                                 onClick={() => setDeletingProject(project)}
                                 className="flex items-center gap-2.5 text-rose-600 focus:text-rose-700 focus:bg-rose-50 dark:text-rose-400 dark:focus:text-rose-300 dark:focus:bg-rose-950/40 cursor-pointer"
                               >
-                                <Trash2 size={14} />
-                                <span>Xóa dự án</span>
+                                <Trash2 size={14} className="text-rose-600 dark:text-rose-400" />
+                                <span>{t('projects.actions.delete')}</span>
                               </DropdownMenuItem>
                             </DropdownMenuContent>
                           </DropdownMenu>
@@ -739,12 +765,12 @@ export default function ProjectsPage() {
               <div className="shrink-0 border-t border-slate-200 bg-slate-50/90 dark:border-slate-800/80 dark:bg-[#09101d]/80 backdrop-blur px-4 py-3 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-slate-500 dark:text-slate-400">
                 {/* Showing Range */}
                 <div>
-                  Showing{' '}
-                  <span className="text-slate-800 dark:text-slate-200 font-semibold">
-                    {(safePage - 1) * pageSize + 1} - {Math.min(safePage * pageSize, filteredProjects.length)}
-                  </span>{' '}
-                  of <span className="text-slate-800 dark:text-slate-200 font-semibold">{filteredProjects.length}</span>{' '}
-                  projects
+                  {t('pagination.showing', {
+                    from: (safePage - 1) * pageSize + 1,
+                    to: Math.min(safePage * pageSize, filteredProjects.length),
+                    total: filteredProjects.length,
+                    items: t('pagination.projects'),
+                  })}
                 </div>
 
                 {/* Controls */}
@@ -753,7 +779,11 @@ export default function ProjectsPage() {
                   <Pagination className="mx-0 w-auto">
                     <PaginationContent>
                       <PaginationItem>
-                        <PaginationPrevious disabled={safePage <= 1} onClick={() => setPage(safePage - 1)} />
+                        <PaginationPrevious
+                          disabled={safePage <= 1}
+                          onClick={() => setPage(safePage - 1)}
+                          aria-label={t('pagination.goToPrevious')}
+                        />
                       </PaginationItem>
 
                       {Array.from({ length: totalPages }, (_, i) => i + 1).map((num) => (
@@ -765,7 +795,11 @@ export default function ProjectsPage() {
                       ))}
 
                       <PaginationItem>
-                        <PaginationNext disabled={safePage >= totalPages} onClick={() => setPage(safePage + 1)} />
+                        <PaginationNext
+                          disabled={safePage >= totalPages}
+                          onClick={() => setPage(safePage + 1)}
+                          aria-label={t('pagination.goToNext')}
+                        />
                       </PaginationItem>
                     </PaginationContent>
                   </Pagination>
@@ -780,13 +814,13 @@ export default function ProjectsPage() {
                       }}
                     >
                       <SelectTrigger className="h-8 text-xs">
-                        <SelectValue placeholder="20 / page" />
+                        <SelectValue placeholder={t('pagination.perPage', { count: pageSize })} />
                       </SelectTrigger>
                       <SelectContent align="end">
-                        <SelectItem value="10">10 / page</SelectItem>
-                        <SelectItem value="20">20 / page</SelectItem>
-                        <SelectItem value="50">50 / page</SelectItem>
-                        <SelectItem value="100">100 / page</SelectItem>
+                        <SelectItem value="10">{t('pagination.perPage', { count: 10 })}</SelectItem>
+                        <SelectItem value="20">{t('pagination.perPage', { count: 20 })}</SelectItem>
+                        <SelectItem value="50">{t('pagination.perPage', { count: 50 })}</SelectItem>
+                        <SelectItem value="100">{t('pagination.perPage', { count: 100 })}</SelectItem>
                       </SelectContent>
                     </Select>
                   </div>
@@ -812,7 +846,11 @@ export default function ProjectsPage() {
                     className="overflow-hidden hover:border-blue-400 dark:hover:border-slate-700 transition-all flex flex-col group shadow-sm bg-white dark:bg-[#0b1324] border border-slate-200 dark:border-slate-800/80"
                   >
                     {/* Banner Image */}
-                    <div className="relative h-32 w-full overflow-hidden bg-slate-100 dark:bg-slate-900">
+                    <Link
+                      to={projectEntryPath(project)}
+                      className="relative h-32 w-full overflow-hidden bg-slate-100 dark:bg-slate-900 block cursor-pointer group-hover:opacity-95 transition-opacity"
+                      title="Mở Designer"
+                    >
                       <ProjectThumbnail
                         src={project.thumbnailUrl}
                         alt={project.name}
@@ -822,15 +860,15 @@ export default function ProjectsPage() {
                       <div className="absolute inset-0 bg-gradient-to-t from-black/40 via-transparent to-black/20 dark:from-[#0b1324] dark:via-transparent dark:to-black/40" />
 
                       {/* Status badge in top right */}
-                      <div className="absolute top-3 right-3">
+                      <div className="absolute top-3 right-3 pointer-events-none">
                         <StatusBadge status={project.status} />
                       </div>
 
                       {/* Code badge in top left */}
-                      <div className="absolute top-3 left-3 bg-black/60 backdrop-blur-md px-2 py-0.5 rounded text-[10px] font-mono text-white border border-white/10">
+                      <div className="absolute top-3 left-3 bg-black/60 backdrop-blur-md px-2 py-0.5 rounded text-[10px] font-mono text-white border border-white/10 pointer-events-none">
                         {project.code}
                       </div>
-                    </div>
+                    </Link>
 
                     {/* Body Content */}
                     <CardContent className="p-4 flex-1 flex flex-col justify-between">
@@ -851,7 +889,7 @@ export default function ProjectsPage() {
                         <div className="bg-slate-50 border border-slate-200/80 dark:border-transparent dark:bg-[#070d18] rounded-xl p-2">
                           <div className="flex items-center justify-center gap-1.5 text-slate-500 dark:text-slate-400 text-[11px] mb-0.5">
                             <Layers size={13} />
-                            <span>Screens</span>
+                            <span>{t('projects.columns.screens')}</span>
                           </div>
                           <strong className="text-sm text-slate-800 dark:text-slate-200">
                             {project._count?.screens ?? 0}
@@ -860,7 +898,7 @@ export default function ProjectsPage() {
                         <div className="bg-slate-50 border border-slate-200/80 dark:border-transparent dark:bg-[#070d18] rounded-xl p-2">
                           <div className="flex items-center justify-center gap-1.5 text-slate-500 dark:text-slate-400 text-[11px] mb-0.5">
                             <Tag size={13} />
-                            <span>Tags</span>
+                            <span>{t('projects.columns.tags')}</span>
                           </div>
                           <strong className="text-sm text-slate-800 dark:text-slate-200">{project.tagsCount}</strong>
                         </div>
@@ -888,7 +926,7 @@ export default function ProjectsPage() {
                             size="icon"
                             onClick={() => setMembersProject(project)}
                             className="h-8 w-8 text-slate-500 hover:text-slate-900 hover:bg-slate-100 dark:text-slate-400 dark:hover:text-white dark:hover:bg-slate-800"
-                            title="Quản lý thành viên"
+                            title={t('projects.actions.members')}
                             aria-label={`Quản lý thành viên ${project.name}`}
                           >
                             <UserCog size={14} />
@@ -899,7 +937,7 @@ export default function ProjectsPage() {
                             size="icon"
                             onClick={() => openEditModal(project)}
                             className="h-8 w-8 text-slate-500 hover:text-slate-900 hover:bg-slate-100 dark:text-slate-400 dark:hover:text-white dark:hover:bg-slate-800"
-                            title="Sửa dự án"
+                            title={t('projects.actions.edit')}
                           >
                             <Pencil size={14} />
                           </Button>
@@ -909,9 +947,9 @@ export default function ProjectsPage() {
                             size="icon"
                             onClick={() => setDeletingProject(project)}
                             className="h-8 w-8 text-rose-600 hover:text-rose-700 hover:bg-rose-50 dark:text-rose-400 dark:hover:text-rose-300 dark:hover:bg-rose-950/40"
-                            title="Xóa dự án"
+                            title={t('projects.actions.delete')}
                           >
-                            <Trash2 size={14} />
+                            <Trash2 size={14} className="text-rose-600 dark:text-rose-400" />
                           </Button>
                         </div>
                       )}
@@ -925,19 +963,23 @@ export default function ProjectsPage() {
             {filteredProjects.length > 0 && (
               <div className="rounded-2xl border border-slate-200 bg-white dark:border-slate-800/80 dark:bg-[#0b1324] px-4 py-3 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-slate-500 dark:text-slate-400 shadow-xs">
                 <div>
-                  Showing{' '}
-                  <span className="text-slate-800 dark:text-slate-200 font-semibold">
-                    {(safePage - 1) * pageSize + 1} - {Math.min(safePage * pageSize, filteredProjects.length)}
-                  </span>{' '}
-                  of <span className="text-slate-800 dark:text-slate-200 font-semibold">{filteredProjects.length}</span>{' '}
-                  projects
+                  {t('pagination.showing', {
+                    from: (safePage - 1) * pageSize + 1,
+                    to: Math.min(safePage * pageSize, filteredProjects.length),
+                    total: filteredProjects.length,
+                    items: t('pagination.projects'),
+                  })}
                 </div>
 
                 <div className="flex items-center gap-4">
                   <Pagination className="mx-0 w-auto">
                     <PaginationContent>
                       <PaginationItem>
-                        <PaginationPrevious disabled={safePage <= 1} onClick={() => setPage(safePage - 1)} />
+                        <PaginationPrevious
+                          disabled={safePage <= 1}
+                          onClick={() => setPage(safePage - 1)}
+                          aria-label={t('pagination.goToPrevious')}
+                        />
                       </PaginationItem>
                       {Array.from({ length: totalPages }, (_, i) => i + 1).map((num) => (
                         <PaginationItem key={num}>
@@ -947,7 +989,11 @@ export default function ProjectsPage() {
                         </PaginationItem>
                       ))}
                       <PaginationItem>
-                        <PaginationNext disabled={safePage >= totalPages} onClick={() => setPage(safePage + 1)} />
+                        <PaginationNext
+                          disabled={safePage >= totalPages}
+                          onClick={() => setPage(safePage + 1)}
+                          aria-label={t('pagination.goToNext')}
+                        />
                       </PaginationItem>
                     </PaginationContent>
                   </Pagination>
@@ -961,13 +1007,13 @@ export default function ProjectsPage() {
                       }}
                     >
                       <SelectTrigger className="h-8 text-xs">
-                        <SelectValue placeholder="20 / page" />
+                        <SelectValue placeholder={t('pagination.perPage', { count: pageSize })} />
                       </SelectTrigger>
                       <SelectContent align="end">
-                        <SelectItem value="10">10 / page</SelectItem>
-                        <SelectItem value="20">20 / page</SelectItem>
-                        <SelectItem value="50">50 / page</SelectItem>
-                        <SelectItem value="100">100 / page</SelectItem>
+                        <SelectItem value="10">{t('pagination.perPage', { count: 10 })}</SelectItem>
+                        <SelectItem value="20">{t('pagination.perPage', { count: 20 })}</SelectItem>
+                        <SelectItem value="50">{t('pagination.perPage', { count: 50 })}</SelectItem>
+                        <SelectItem value="100">{t('pagination.perPage', { count: 100 })}</SelectItem>
                       </SelectContent>
                     </Select>
                   </div>
@@ -987,22 +1033,26 @@ export default function ProjectsPage() {
       >
         <DialogContent className="max-w-xl">
           <DialogHeader>
-            <DialogTitle>{editingProject ? 'Chỉnh sửa dự án' : 'Tạo dự án mới'}</DialogTitle>
-            <DialogDescription>Nhập thông tin hệ thống giám sát và điều khiển công nghiệp.</DialogDescription>
+            <DialogTitle>
+              {editingProject ? t('projects.createModal.editTitle') : t('projects.createModal.createTitle')}
+            </DialogTitle>
+            <DialogDescription>{t('projects.createModal.subtitle')}</DialogDescription>
           </DialogHeader>
 
           <form onSubmit={handleSave} className="space-y-4">
             {editingProject ? (
               /* Name (Full Width when editing) */
               <div className="space-y-1.5">
-                <label className="text-xs font-semibold text-slate-700 dark:text-slate-300">Tên dự án *</label>
+                <label className="text-xs font-semibold text-slate-700 dark:text-slate-300">
+                  {t('projects.createModal.nameLabel')}
+                </label>
                 <Input
                   required
                   minLength={1}
                   maxLength={150}
                   value={form.name}
                   onChange={(e) => setForm({ ...form, name: e.target.value })}
-                  placeholder="VD: Furnace W1, Power Station..."
+                  placeholder={t('projects.createModal.namePlaceholder')}
                   className="bg-white border-slate-300 dark:bg-[#070d18] dark:border-slate-700 text-slate-900 dark:text-slate-100"
                 />
               </div>
@@ -1010,36 +1060,56 @@ export default function ProjectsPage() {
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 {/* Name */}
                 <div className="space-y-1.5">
-                  <label className="text-xs font-semibold text-slate-700 dark:text-slate-300">Tên dự án *</label>
+                  <label className="text-xs font-semibold text-slate-700 dark:text-slate-300">
+                    {t('projects.createModal.nameLabel')}
+                  </label>
                   <Input
                     required
                     minLength={1}
                     maxLength={150}
                     value={form.name}
                     onChange={(e) => setForm({ ...form, name: e.target.value })}
-                    placeholder="VD: Furnace W1, Power Station..."
+                    placeholder={t('projects.createModal.namePlaceholder')}
                     className="bg-white border-slate-300 dark:bg-[#070d18] dark:border-slate-700 text-slate-900 dark:text-slate-100"
                   />
                 </div>
 
                 {/* Code */}
                 <div className="space-y-1.5">
-                  <label className="text-xs font-semibold text-slate-700 dark:text-slate-300">Mã dự án (Code)</label>
+                  <label className="text-xs font-semibold text-slate-700 dark:text-slate-300">
+                    {t('projects.createModal.codeLabel')}
+                  </label>
                   <Input
                     maxLength={50}
                     value={form.code}
                     onChange={(e) => setForm({ ...form, code: e.target.value })}
-                    placeholder="VD: PRJ-001"
+                    placeholder={t('projects.createModal.codePlaceholder')}
                     className="bg-white border-slate-300 dark:bg-[#070d18] dark:border-slate-700 text-slate-900 dark:text-slate-100 font-mono"
                   />
                 </div>
               </div>
             )}
 
+            <div className="space-y-1.5">
+              <label className="text-xs font-semibold text-slate-700 dark:text-slate-300">{t('table.status')}</label>
+              <Select
+                value={form.status}
+                onValueChange={(status: ProjectStatusType) => setForm((current) => ({ ...current, status }))}
+              >
+                <SelectTrigger>
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="STOPPED">{t('projects.status.stopped')}</SelectItem>
+                  <SelectItem value="RUNNING">{t('projects.status.running')}</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+
             {/* Thumbnail Selector */}
             <div className="space-y-1.5">
               <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300">
-                Hình ảnh thiết bị công nghiệp
+                {t('projects.createModal.imageLabel')}
               </label>
               <div className="grid grid-cols-3 sm:grid-cols-6 gap-2">
                 <button
@@ -1062,14 +1132,14 @@ export default function ProjectsPage() {
                         ? 'border-blue-500 ring-2 ring-blue-500/30'
                         : 'border-slate-300 bg-slate-50 hover:border-blue-500 hover:bg-blue-50/50 dark:border-slate-600 dark:bg-slate-900/60 dark:hover:bg-blue-500/10'
                   }`}
-                  title="Bấm hoặc kéo ảnh vào để tải lên"
-                  aria-label="Bấm hoặc kéo ảnh vào để tải lên"
+                  title={t('projects.createModal.imageUploadTitle')}
+                  aria-label={t('projects.createModal.imageUploadTitle')}
                 >
                   {imagePreviewUrl || form.thumbnailUrl.startsWith('/uploads/') ? (
                     <>
                       <img
                         src={imagePreviewUrl || resolveApiAssetUrl(form.thumbnailUrl)}
-                        alt="Ảnh thiết bị đã chọn"
+                        alt={t('projects.createModal.selectedImageAlt')}
                         className="h-full w-full object-cover"
                       />
                       <span className="absolute inset-0 flex items-center justify-center bg-black/35 opacity-0 transition-opacity hover:opacity-100">
@@ -1106,20 +1176,20 @@ export default function ProjectsPage() {
                   </button>
                 ))}
               </div>
-              <p className="text-[11px] text-slate-500">
-                Bấm dấu cộng hoặc kéo ảnh vào. JPEG, PNG, WebP tối đa 5 MB; ảnh chỉ được tải lên khi bạn bấm Lưu.
-              </p>
+              <p className="text-[11px] text-slate-500">{t('projects.createModal.imageUploadHint')}</p>
             </div>
 
             {/* Description */}
             <div className="space-y-1.5">
-              <label className="text-xs font-semibold text-slate-700 dark:text-slate-300">Mô tả hệ thống</label>
+              <label className="text-xs font-semibold text-slate-700 dark:text-slate-300">
+                {t('projects.createModal.descriptionLabel')}
+              </label>
               <Textarea
                 maxLength={1000}
                 rows={3}
                 value={form.description}
                 onChange={(e) => setForm({ ...form, description: e.target.value })}
-                placeholder="Mô tả chức năng, dây chuyền sản xuất hoặc khu vực lắp đặt..."
+                placeholder={t('projects.createModal.descriptionPlaceholder')}
                 className="resize-none"
               />
             </div>
@@ -1132,10 +1202,14 @@ export default function ProjectsPage() {
 
             <DialogFooter className="gap-2 sm:gap-0">
               <Button type="button" variant="outline" onClick={closeProjectModal} disabled={saving}>
-                Hủy bỏ
+                {t('projects.createModal.cancel')}
               </Button>
               <Button type="submit" disabled={saving}>
-                {saving ? 'Đang lưu...' : editingProject ? 'Cập nhật' : 'Tạo dự án'}
+                {saving
+                  ? t('projects.createModal.saving')
+                  : editingProject
+                    ? t('projects.createModal.submitUpdate')
+                    : t('projects.createModal.submitCreate')}
               </Button>
             </DialogFooter>
           </form>
@@ -1155,15 +1229,13 @@ export default function ProjectsPage() {
       <AlertDialog open={Boolean(deletingProject)} onOpenChange={(open) => !open && setDeletingProject(null)}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Xác nhận xóa dự án?</AlertDialogTitle>
+            <AlertDialogTitle>{t('projects.deleteModal.title')}</AlertDialogTitle>
             <AlertDialogDescription>
-              Hành động này sẽ xóa vĩnh viễn dự án <strong className="text-white">{deletingProject?.name}</strong>{' '}
-              {deletingProject?.code && `(${deletingProject.code})`} cùng toàn bộ màn hình và cấu hình liên quan. Thao
-              tác này không thể hoàn tác.
+              {t('projects.deleteModal.description', { name: deletingProject?.name ?? '' })}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel disabled={isDeleting}>Hủy bỏ</AlertDialogCancel>
+            <AlertDialogCancel disabled={isDeleting}>{t('projects.deleteModal.cancel')}</AlertDialogCancel>
             <AlertDialogAction
               onClick={(e) => {
                 e.preventDefault()
@@ -1172,7 +1244,7 @@ export default function ProjectsPage() {
               disabled={isDeleting}
               className="bg-rose-600 hover:bg-rose-500 text-white"
             >
-              {isDeleting ? 'Đang xóa...' : 'Xóa vĩnh viễn'}
+              {isDeleting ? t('projects.deleteModal.deleting') : t('projects.deleteModal.confirm')}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
@@ -1185,40 +1257,23 @@ export default function ProjectsPage() {
  * Renders status pill badge matching shadcn UI
  */
 function StatusBadge({ status }: { status?: string }) {
+  const { t } = useTranslation()
   const st = (status || '').toUpperCase()
 
-  if (st === 'ACTIVE') {
+  if (st === 'RUNNING') {
     return (
       <Badge variant="active">
         <span className="w-1.5 h-1.5 rounded-full bg-[#10b981]" />
-        <span>Active</span>
+        <span>{t('projects.status.running')}</span>
       </Badge>
     )
   }
 
-  if (st === 'WARNING') {
-    return (
-      <Badge variant="warning">
-        <span className="w-1.5 h-1.5 rounded-full bg-[#f59e0b]" />
-        <span>Warning</span>
-      </Badge>
-    )
-  }
-
-  if (st === 'OFFLINE') {
-    return (
-      <Badge variant="offline">
-        <span className="w-1.5 h-1.5 rounded-full bg-[#f43f5e]" />
-        <span>Offline</span>
-      </Badge>
-    )
-  }
-
-  // ARCHIVED or fallback
+  // STOPPED or fallback
   return (
-    <Badge variant="archived">
+    <Badge variant="offline">
       <span className="w-1.5 h-1.5 rounded-full bg-[#94a3b8]" />
-      <span>Archived</span>
+      <span>{t('projects.status.stopped')}</span>
     </Badge>
   )
 }

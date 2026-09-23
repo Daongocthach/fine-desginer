@@ -43,7 +43,7 @@ Lưu thông tin tài khoản của kỹ sư, quản trị viên và người v�
 | `description` | TEXT | | NULL | Mô tả chi tiết dự án |
 | `thumbnail_url` | VARCHAR(2048) | | NULL | URL hoặc đường dẫn ảnh đại diện của dự án |
 | `owner_id` | UUID | NOT NULL, FK -> `users(id)` | | Khóa ngoại người sở hữu dự án (`ON DELETE RESTRICT`) |
-| `status` | `ProjectStatus` | NOT NULL | `'ACTIVE'` | Trạng thái dự án (`ACTIVE`, `WARNING`, `OFFLINE`, `ARCHIVED`) |
+| `status` | `ProjectStatus` | NOT NULL | `'STOPPED'` | Trạng thái vận hành dự án (`STOPPED`, `RUNNING`) |
 | `screen_width` | INTEGER | NOT NULL, CHECK 1–16384 | `1920` | Chiều rộng chuẩn áp dụng cho mọi màn hình của dự án |
 | `screen_height` | INTEGER | NOT NULL, CHECK 1–16384 | `1080` | Chiều cao chuẩn áp dụng cho mọi màn hình của dự án |
 | `created_at` | TIMESTAMPTZ | NOT NULL | `CURRENT_TIMESTAMP` | Thời điểm khởi tạo dự án |

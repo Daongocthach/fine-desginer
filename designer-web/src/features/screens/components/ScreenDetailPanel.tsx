@@ -94,9 +94,7 @@ function ScreenDetailForm({
   return (
     <div
       className={`flex flex-col h-full overflow-hidden ${
-        embedded
-          ? 'bg-transparent'
-          : 'rounded-2xl border border-border bg-card shadow-sm'
+        embedded ? 'bg-transparent' : 'rounded-2xl border border-border bg-card shadow-sm'
       }`}
     >
       {/* Top Header */}
@@ -203,7 +201,7 @@ function ScreenDetailForm({
           onClick={() => onDeleteScreen(screen)}
           className="h-9 gap-1.5 text-xs bg-rose-50 border-rose-200 text-rose-600 hover:bg-rose-100 hover:text-rose-700 dark:bg-rose-950/20 dark:border-rose-900/40 dark:text-rose-400 dark:hover:bg-rose-950/50 dark:hover:text-rose-300 dark:hover:border-rose-800"
         >
-          <Trash2 size={13} />
+          <Trash2 size={13} className="text-rose-600 dark:text-rose-400" />
           <span>Delete</span>
         </Button>
       </div>

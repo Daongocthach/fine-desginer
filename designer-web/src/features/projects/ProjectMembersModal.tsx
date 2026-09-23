@@ -1,4 +1,5 @@
 import { useEffect, useState, type FormEvent } from 'react'
+import { useTranslation } from 'react-i18next'
 import { Crown, Plus, Trash2, UserRound, Users } from 'lucide-react'
 import { projectMembersApi } from '../../api/project-members.api'
 import type { Project, ProjectMember, ProjectMemberCandidate, ProjectPermission } from './project.types'
@@ -28,6 +29,7 @@ interface ProjectMembersModalProps {
 const permissions: ProjectPermission[] = ['VIEW', 'EDIT', 'ADMIN']
 
 export default function ProjectMembersModal({ project, onClose, onMemberCountChange }: ProjectMembersModalProps) {
+  const { t } = useTranslation()
   const [members, setMembers] = useState<ProjectMember[]>([])
   const [candidates, setCandidates] = useState<ProjectMemberCandidate[]>([])
   const [selectedUserId, setSelectedUserId] = useState('')
@@ -126,7 +128,7 @@ export default function ProjectMembersModal({ project, onClose, onMemberCountCha
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2">
               <Users size={20} className="text-blue-400" />
-              <span>Thành viên dự án</span>
+              <span>{t('projectMembers.title')}</span>
             </DialogTitle>
             <DialogDescription>
               {project.name} {project.code && `· ${project.code}`}
@@ -146,7 +148,7 @@ export default function ProjectMembersModal({ project, onClose, onMemberCountCha
             {candidates.length ? (
               <Select value={selectedUserId} onValueChange={setSelectedUserId} disabled={saving}>
                 <SelectTrigger className="bg-white border-slate-300 dark:bg-[#070d18] dark:border-slate-700">
-                  <SelectValue placeholder="Chọn người dùng" />
+                  <SelectValue placeholder={t('projectMembers.selectUserPlaceholder')} />
                 </SelectTrigger>
                 <SelectContent>
                   {candidates.map((candidate) => (
@@ -158,7 +160,7 @@ export default function ProjectMembersModal({ project, onClose, onMemberCountCha
               </Select>
             ) : (
               <div className="text-xs text-slate-500 py-2 px-3 bg-white rounded-xl border border-slate-200 dark:bg-[#070d18] dark:border-slate-800">
-                Không còn người dùng để thêm
+                {t('projectMembers.noCandidates')}
               </div>
             )}
 
@@ -168,12 +170,12 @@ export default function ProjectMembersModal({ project, onClose, onMemberCountCha
               disabled={saving}
             >
               <SelectTrigger className="bg-white border-slate-300 dark:bg-[#070d18] dark:border-slate-700">
-                <SelectValue placeholder="Quyền hạn" />
+                <SelectValue placeholder={t('projectMembers.permissionPlaceholder')} />
               </SelectTrigger>
               <SelectContent>
                 {permissions.map((item) => (
                   <SelectItem key={item} value={item}>
-                    {item}
+                    {t(`projectMembers.permissions.${item}` as const, { defaultValue: item })}
                   </SelectItem>
                 ))}
               </SelectContent>
@@ -181,15 +183,15 @@ export default function ProjectMembersModal({ project, onClose, onMemberCountCha
 
             <Button type="submit" disabled={!selectedUserId || saving} className="gap-1.5 shrink-0">
               <Plus size={16} />
-              <span>Thêm</span>
+              <span>{t('projectMembers.add')}</span>
             </Button>
           </form>
 
           <div className="overflow-hidden rounded-xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-[#0b1324]">
             {loading ? (
-              <p className="p-5 text-sm text-slate-500 dark:text-slate-400 text-center">Đang tải thành viên...</p>
+              <p className="p-5 text-sm text-slate-500 dark:text-slate-400 text-center">{t('projectMembers.loading')}</p>
             ) : members.length === 0 ? (
-              <p className="p-5 text-sm text-slate-500 dark:text-slate-400 text-center">Chưa có thành viên nào.</p>
+              <p className="p-5 text-sm text-slate-500 dark:text-slate-400 text-center">{t('projectMembers.empty')}</p>
             ) : (
               <div className="divide-y divide-slate-200 dark:divide-slate-800">
                 {members.map((member) => {
@@ -210,7 +212,7 @@ export default function ProjectMembersModal({ project, onClose, onMemberCountCha
                             </strong>
                             {isOwner && (
                               <Badge variant="warning" className="text-[10px] py-0 px-2">
-                                <Crown size={11} className="mr-1 inline" /> OWNER
+                                <Crown size={11} className="mr-1 inline" /> {t('projectMembers.ownerBadge')}
                               </Badge>
                             )}
                           </div>
@@ -220,7 +222,7 @@ export default function ProjectMembersModal({ project, onClose, onMemberCountCha
                         </div>
                       </div>
                       <div className="flex items-center gap-2">
-                        <div className="w-28">
+                        <div className="w-36">
                           <Select
                             disabled={isOwner}
                             value={member.permission}
@@ -232,7 +234,7 @@ export default function ProjectMembersModal({ project, onClose, onMemberCountCha
                             <SelectContent>
                               {permissions.map((item) => (
                                 <SelectItem key={item} value={item}>
-                                  {item}
+                                  {t(`projectMembers.permissions.${item}` as const, { defaultValue: item })}
                                 </SelectItem>
                               ))}
                             </SelectContent>
@@ -244,10 +246,10 @@ export default function ProjectMembersModal({ project, onClose, onMemberCountCha
                           size="icon"
                           disabled={isOwner}
                           onClick={() => setDeletingMember(member)}
-                          aria-label={`Xóa ${member.user.email}`}
-                          className="h-8 w-8 text-rose-400 hover:bg-rose-950/40 hover:text-rose-300 disabled:cursor-not-allowed disabled:opacity-30"
+                          aria-label={t('projectMembers.deleteAria', { email: member.user.email })}
+                          className="h-8 w-8 text-rose-600 hover:bg-rose-50 hover:text-rose-700 dark:text-rose-400 dark:hover:bg-rose-950/40 dark:hover:text-rose-300 disabled:cursor-not-allowed disabled:opacity-30"
                         >
-                          <Trash2 size={16} />
+                          <Trash2 size={16} className="text-rose-600 dark:text-rose-400" />
                         </Button>
                       </div>
                     </div>
@@ -258,7 +260,7 @@ export default function ProjectMembersModal({ project, onClose, onMemberCountCha
           </div>
 
           <p className="text-xs text-slate-500">
-            VIEW: chỉ xem · EDIT: chỉnh sửa nội dung · ADMIN: quản lý dự án và thành viên. Owner luôn giữ quyền ADMIN.
+            VIEW: {t('projectMembers.permissions.VIEW')} · EDIT: {t('projectMembers.permissions.EDIT')} · ADMIN: {t('projectMembers.permissions.ADMIN')}.
           </p>
         </DialogContent>
       </Dialog>
@@ -267,15 +269,15 @@ export default function ProjectMembersModal({ project, onClose, onMemberCountCha
       <AlertDialog open={Boolean(deletingMember)} onOpenChange={(open) => !open && setDeletingMember(null)}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Xóa thành viên khỏi dự án?</AlertDialogTitle>
+            <AlertDialogTitle>{t('projectMembers.deleteModal.title')}</AlertDialogTitle>
             <AlertDialogDescription>
-              Bạn có chắc chắn muốn xóa thành viên{' '}
-              <strong className="text-white">{deletingMember?.user.displayName || deletingMember?.user.email}</strong> (
-              {deletingMember?.user.email}) khỏi dự án này không?
+              {t('projectMembers.deleteModal.description', {
+                name: deletingMember?.user.displayName || deletingMember?.user.email,
+              })}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel disabled={isDeletingMember}>Hủy bỏ</AlertDialogCancel>
+            <AlertDialogCancel disabled={isDeletingMember}>{t('common.cancel')}</AlertDialogCancel>
             <AlertDialogAction
               onClick={(e) => {
                 e.preventDefault()
@@ -284,7 +286,7 @@ export default function ProjectMembersModal({ project, onClose, onMemberCountCha
               disabled={isDeletingMember}
               className="bg-rose-600 hover:bg-rose-500 text-white"
             >
-              {isDeletingMember ? 'Đang xóa...' : 'Xóa thành viên'}
+              {isDeletingMember ? t('projectMembers.deleteModal.deleting') : t('projectMembers.deleteModal.confirm')}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

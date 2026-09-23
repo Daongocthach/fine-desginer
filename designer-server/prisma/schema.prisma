@@ -15,10 +15,8 @@ enum Role {
 }
 
 enum ProjectStatus {
-  ACTIVE
-  WARNING
-  OFFLINE
-  ARCHIVED
+  STOPPED
+  RUNNING
 }
 
 model User {
@@ -77,7 +75,7 @@ model Project {
   description  String?
   thumbnailUrl String?         @map("thumbnail_url") @db.VarChar(2048)
   ownerId      String          @map("owner_id") @db.Uuid
-  status       ProjectStatus   @default(ACTIVE)
+  status       ProjectStatus   @default(STOPPED)
   screenWidth  Int             @default(1920) @map("screen_width")
   screenHeight Int             @default(1080) @map("screen_height")
   owner        User            @relation("ProjectOwner", fields: [ownerId], references: [id], onUpdate: NoAction)

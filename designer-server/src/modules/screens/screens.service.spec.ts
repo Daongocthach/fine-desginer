@@ -79,6 +79,61 @@ describe('ScreensService', () => {
     });
   });
 
+  it('rejects deleting the last screen in a project', async () => {
+    const deleteScreen = jest.fn();
+    const transaction = jest.fn().mockImplementation((callback) =>
+      callback({
+        screen: {
+          findUniqueOrThrow: jest.fn().mockResolvedValue({
+            projectId: 'project-1',
+            isStartup: true,
+          }),
+          count: jest.fn().mockResolvedValue(1),
+          delete: deleteScreen,
+        },
+      }),
+    );
+    const service = new ScreensService({
+      $transaction: transaction,
+    } as unknown as PrismaService);
+
+    await expect(service.remove(screenId)).rejects.toThrow(
+      'A project must have at least one screen',
+    );
+    expect(deleteScreen).not.toHaveBeenCalled();
+  });
+
+  it('promotes another screen before deleting the startup screen', async () => {
+    const replacementId = '50000000-0000-4000-8000-000000000004';
+    const update = jest.fn().mockResolvedValue({ id: replacementId });
+    const deleteScreen = jest.fn().mockResolvedValue({ id: screenId });
+    const transaction = jest.fn().mockImplementation((callback) =>
+      callback({
+        screen: {
+          findUniqueOrThrow: jest.fn().mockResolvedValue({
+            projectId: 'project-1',
+            isStartup: true,
+          }),
+          count: jest.fn().mockResolvedValue(2),
+          findFirstOrThrow: jest.fn().mockResolvedValue({ id: replacementId }),
+          update,
+          delete: deleteScreen,
+        },
+      }),
+    );
+    const service = new ScreensService({
+      $transaction: transaction,
+    } as unknown as PrismaService);
+
+    await service.remove(screenId);
+
+    expect(update).toHaveBeenCalledWith({
+      where: { id: replacementId },
+      data: { isStartup: true },
+    });
+    expect(deleteScreen).toHaveBeenCalledWith({ where: { id: screenId } });
+  });
+
   it('saves the complete design atomically and preserves widget hierarchy', async () => {
     const update = jest.fn().mockResolvedValue({ id: screenId });
     const updateMany = jest.fn().mockResolvedValue({ count: 0 });
