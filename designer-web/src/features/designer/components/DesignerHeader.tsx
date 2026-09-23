@@ -15,6 +15,7 @@ import {
 } from 'lucide-react'
 import { Link, useNavigate } from 'react-router-dom'
 import FineLogo from '@/components/common/FineLogo'
+import LanguageSwitcher from '@/components/common/LanguageSwitcher'
 import { Button } from '@/components/ui/button'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 
@@ -229,6 +230,8 @@ export default function DesignerHeader({
             {rightSidebarOpen ? <PanelRightClose size={16} /> : <PanelRightOpen size={16} />}
           </Button>
         )}
+
+        <LanguageSwitcher />
 
         <Button
           type="button"

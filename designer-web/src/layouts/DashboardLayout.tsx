@@ -16,8 +16,10 @@ import {
   ChevronRight,
 } from 'lucide-react'
 import FineLogo from '../components/common/FineLogo'
+import LanguageSwitcher from '../components/common/LanguageSwitcher'
 import { useAuth } from '../features/auth/use-auth'
 import { useTheme } from '../hooks/use-theme'
+import { useTranslation } from 'react-i18next'
 import { cn } from '@/lib/utils'
 
 interface DashboardLayoutProps {
@@ -39,6 +41,7 @@ export default function DashboardLayout({
   breadcrumb,
   contentClassName,
 }: DashboardLayoutProps) {
+  const { t } = useTranslation()
   const { user, logout } = useAuth()
   const navigate = useNavigate()
   const [isProfileMenuOpen, setIsProfileMenuOpen] = useState(false)
@@ -85,14 +88,17 @@ export default function DashboardLayout({
             Fine <span className="text-[#2575fc]">Designer</span>
           </span>
         </Link>
-        <button
-          type="button"
-          onClick={() => setIsMobileNavOpen(!isMobileNavOpen)}
-          className="p-2 text-muted-foreground hover:text-foreground rounded-lg hover:bg-muted"
-          aria-label="Toggle Navigation"
-        >
-          {isMobileNavOpen ? <X size={20} /> : <Menu size={20} />}
-        </button>
+        <div className="flex items-center gap-1.5">
+          <LanguageSwitcher />
+          <button
+            type="button"
+            onClick={() => setIsMobileNavOpen(!isMobileNavOpen)}
+            className="p-2 text-muted-foreground hover:text-foreground rounded-lg hover:bg-muted"
+            aria-label="Toggle Navigation"
+          >
+            {isMobileNavOpen ? <X size={20} /> : <Menu size={20} />}
+          </button>
+        </div>
       </div>
 
       {/* Sidebar */}
@@ -117,12 +123,12 @@ export default function DashboardLayout({
             {/* OVERVIEW */}
             <div>
               <div className="px-3 mb-2 text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
-                Overview
+                {t('nav.overview')}
               </div>
               <div className="space-y-1">
                 <NavLink to="/projects" onClick={() => setIsMobileNavOpen(false)} className={navItemClasses}>
                   <Folder size={18} />
-                  <span>Projects</span>
+                  <span>{t('nav.projects')}</span>
                 </NavLink>
               </div>
             </div>
@@ -131,16 +137,16 @@ export default function DashboardLayout({
             {user?.role === 'ADMIN' && (
               <div>
                 <div className="px-3 mb-2 text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
-                  Administration
+                  {t('nav.administration')}
                 </div>
                 <div className="space-y-1">
                   <NavLink to="/users" onClick={() => setIsMobileNavOpen(false)} className={navItemClasses}>
                     <Users size={18} />
-                    <span>Users</span>
+                    <span>{t('nav.users')}</span>
                   </NavLink>
                   <NavLink to="/roles" onClick={() => setIsMobileNavOpen(false)} className={navItemClasses}>
                     <ShieldCheck size={18} />
-                    <span>Roles & Permissions</span>
+                    <span>{t('nav.roles')}</span>
                   </NavLink>
                 </div>
               </div>
@@ -149,16 +155,16 @@ export default function DashboardLayout({
             {/* SYSTEM */}
             <div>
               <div className="px-3 mb-2 text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
-                System
+                {t('nav.system')}
               </div>
               <div className="space-y-1">
                 <NavLink to="/system-health" onClick={() => setIsMobileNavOpen(false)} className={navItemClasses}>
                   <Activity size={18} />
-                  <span>System Health</span>
+                  <span>{t('nav.systemHealth')}</span>
                 </NavLink>
                 <NavLink to="/settings" onClick={() => setIsMobileNavOpen(false)} className={navItemClasses}>
                   <Settings size={18} />
-                  <span>Settings</span>
+                  <span>{t('nav.settings')}</span>
                 </NavLink>
               </div>
             </div>
@@ -202,7 +208,7 @@ export default function DashboardLayout({
                 className="flex items-center gap-2.5 px-3.5 py-2 text-popover-foreground hover:bg-muted"
               >
                 <UserIcon size={16} />
-                <span>Hồ sơ cá nhân</span>
+                <span>{t('common.profile')}</span>
               </Link>
               <button
                 type="button"
@@ -210,7 +216,7 @@ export default function DashboardLayout({
                 className="w-full flex items-center gap-2.5 px-3.5 py-2 text-destructive hover:bg-destructive/10 text-left"
               >
                 <LogOut size={16} />
-                <span>Đăng xuất</span>
+                <span>{t('common.logout')}</span>
               </button>
             </div>
           )}
@@ -221,13 +227,15 @@ export default function DashboardLayout({
       <div className="flex-1 flex flex-col min-w-0 md:h-screen md:overflow-hidden">
         {/* Top Bar Header */}
         <header className="h-16 px-6 md:px-8 border-b border-border bg-card/80 backdrop-blur sticky top-0 z-20 flex items-center justify-end gap-3.5 shrink-0">
+          <LanguageSwitcher />
+
           {/* Theme Toggle */}
           <button
             type="button"
             onClick={toggleTheme}
             className="p-2 text-muted-foreground hover:text-foreground hover:bg-muted rounded-lg transition-colors cursor-pointer"
-            title={isDarkMode ? 'Chuyển sang giao diện sáng' : 'Chuyển sang giao diện tối'}
-            aria-label={isDarkMode ? 'Chuyển sang giao diện sáng' : 'Chuyển sang giao diện tối'}
+            title={isDarkMode ? t('common.themeLight') : t('common.themeDark')}
+            aria-label={isDarkMode ? t('common.themeLight') : t('common.themeDark')}
           >
             {isDarkMode ? <Sun size={18} /> : <Moon size={18} />}
           </button>
