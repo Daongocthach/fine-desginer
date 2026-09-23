@@ -10,7 +10,6 @@ import {
   MoreHorizontal,
   Pencil,
   Trash2,
-  ExternalLink,
   X,
   Layers,
   Tag,
@@ -79,7 +78,7 @@ type SortField = 'updatedAt' | 'name' | 'screens' | 'tags'
 type SortOrder = 'asc' | 'desc'
 
 function projectEntryPath(project: Project) {
-  return project.defaultScreenId ? `/designer/${project.defaultScreenId}` : `/projects/${project.id}`
+  return `/projects/${project.id}`
 }
 
 interface FormState {
@@ -690,58 +689,44 @@ export default function ProjectsPage() {
 
                       {/* Actions Dropdown */}
                       <TableCell className="py-3 px-4 text-right whitespace-nowrap">
-                        <DropdownMenu>
-                          <DropdownMenuTrigger asChild>
-                            <Button
-                              variant="ghost"
-                              size="icon"
-                              className="h-8 w-8 text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white"
-                              aria-label="Actions"
-                            >
-                              <MoreHorizontal size={17} />
-                            </Button>
-                          </DropdownMenuTrigger>
-                          <DropdownMenuContent align="end" className="w-44">
-                            {project._count?.screens && project._count.screens > 0 ? (
-                              <DropdownMenuItem asChild>
-                                <Link
-                                  to={projectEntryPath(project)}
-                                  className="flex items-center gap-2.5 w-full cursor-pointer"
-                                >
-                                  <ExternalLink size={14} />
-                                  <span>Mở Designer</span>
-                                </Link>
+                        {canManage && (
+                          <DropdownMenu>
+                            <DropdownMenuTrigger asChild>
+                              <Button
+                                variant="ghost"
+                                size="icon"
+                                className="h-8 w-8 text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white"
+                                aria-label="Actions"
+                              >
+                                <MoreHorizontal size={17} />
+                              </Button>
+                            </DropdownMenuTrigger>
+                            <DropdownMenuContent align="end" className="w-44">
+                              <DropdownMenuItem
+                                onClick={() => setMembersProject(project)}
+                                className="flex items-center gap-2.5 cursor-pointer"
+                              >
+                                <UserCog size={14} />
+                                <span>Quản lý thành viên</span>
                               </DropdownMenuItem>
-                            ) : null}
-
-                            {canManage && (
-                              <>
-                                <DropdownMenuItem
-                                  onClick={() => setMembersProject(project)}
-                                  className="flex items-center gap-2.5 cursor-pointer"
-                                >
-                                  <UserCog size={14} />
-                                  <span>Quản lý thành viên</span>
-                                </DropdownMenuItem>
-                                <DropdownMenuItem
-                                  onClick={() => openEditModal(project)}
-                                  className="flex items-center gap-2.5 cursor-pointer"
-                                >
-                                  <Pencil size={14} />
-                                  <span>Chỉnh sửa</span>
-                                </DropdownMenuItem>
-                                <DropdownMenuSeparator />
-                                <DropdownMenuItem
-                                  onClick={() => setDeletingProject(project)}
-                                  className="flex items-center gap-2.5 text-rose-600 focus:text-rose-700 focus:bg-rose-50 dark:text-rose-400 dark:focus:text-rose-300 dark:focus:bg-rose-950/40 cursor-pointer"
-                                >
-                                  <Trash2 size={14} />
-                                  <span>Xóa dự án</span>
-                                </DropdownMenuItem>
-                              </>
-                            )}
-                          </DropdownMenuContent>
-                        </DropdownMenu>
+                              <DropdownMenuItem
+                                onClick={() => openEditModal(project)}
+                                className="flex items-center gap-2.5 cursor-pointer"
+                              >
+                                <Pencil size={14} />
+                                <span>Chỉnh sửa</span>
+                              </DropdownMenuItem>
+                              <DropdownMenuSeparator />
+                              <DropdownMenuItem
+                                onClick={() => setDeletingProject(project)}
+                                className="flex items-center gap-2.5 text-rose-600 focus:text-rose-700 focus:bg-rose-50 dark:text-rose-400 dark:focus:text-rose-300 dark:focus:bg-rose-950/40 cursor-pointer"
+                              >
+                                <Trash2 size={14} />
+                                <span>Xóa dự án</span>
+                              </DropdownMenuItem>
+                            </DropdownMenuContent>
+                          </DropdownMenu>
+                        )}
                       </TableCell>
                     </TableRow>
                   )

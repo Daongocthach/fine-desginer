@@ -7,14 +7,16 @@ import {
   ParseUUIDPipe,
   Patch,
   Post,
+  Query,
 } from '@nestjs/common';
-import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
+import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { ProjectAccess } from '../../common/decorators/project-access.decorator';
 import { ProjectPermission } from '../../common/enums/project-permission.enum';
 import { AuthUser } from '../../common/interfaces/auth-user.interface';
 import { DatasourcesService } from './datasources.service';
 import { CreateDatasourceDto } from './dto/create-datasource.dto';
+import { BrowseOpcUaDto } from './dto/browse-opc-ua.dto';
 import { UpdateDatasourceDto } from './dto/update-datasource.dto';
 @ApiTags('Datasources')
 @ApiBearerAuth()
@@ -38,6 +40,15 @@ export class DatasourcesController {
   @ProjectAccess(ProjectPermission.VIEW, 'datasource')
   snapshot(@Param('id', ParseUUIDPipe) id: string) {
     return this.service.snapshot(id);
+  }
+  @Get(':id/browse')
+  @ApiOperation({ summary: 'Browse direct children of an OPC UA node' })
+  @ProjectAccess(ProjectPermission.VIEW, 'datasource')
+  browse(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Query() query: BrowseOpcUaDto,
+  ) {
+    return this.service.browse(id, query.nodeId);
   }
   @Get(':id') @ProjectAccess(ProjectPermission.VIEW, 'datasource') findOne(
     @Param('id', ParseUUIDPipe) id: string,

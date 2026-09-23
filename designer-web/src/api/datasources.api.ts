@@ -1,5 +1,10 @@
 import { httpClient } from './http-client'
-import type { Datasource, DatasourcePayload, DatasourceUpdatePayload } from '../features/datasources/datasource.types'
+import type {
+  Datasource,
+  DatasourcePayload,
+  DatasourceUpdatePayload,
+  OpcUaBrowseResult,
+} from '../features/datasources/datasource.types'
 
 export const datasourcesApi = {
   list: () => httpClient<Datasource[]>('/datasources'),
@@ -13,4 +18,8 @@ export const datasourcesApi = {
     httpClient<{ connected: boolean; supported: boolean; message: string }>(`/datasources/${id}/test-connection`, {
       method: 'POST',
     }),
+  browseOpcUa: (id: string, nodeId?: string) => {
+    const query = nodeId ? `?nodeId=${encodeURIComponent(nodeId)}` : ''
+    return httpClient<OpcUaBrowseResult>(`/datasources/${id}/browse${query}`)
+  },
 }

@@ -8,9 +8,13 @@ import { AuthUser } from '../../common/interfaces/auth-user.interface';
 import { PrismaService } from '../../database/prisma.service';
 import { CreateDatasourceDto } from './dto/create-datasource.dto';
 import { UpdateDatasourceDto } from './dto/update-datasource.dto';
+import { OpcUaClientService } from './opc-ua-client.service';
 @Injectable()
 export class DatasourcesService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly opcUaClient: OpcUaClientService,
+  ) {}
   findAll(user: AuthUser) {
     return this.prisma.datasource.findMany({
       where:
@@ -59,10 +63,6 @@ export class DatasourcesService {
     return this.prisma.datasource.delete({ where: { id } });
   }
 
-  /**
-   * Checks a datasource without opening a network connection. Only the local
-   * simulator is supported until PLC drivers are introduced.
-   */
   async testConnection(id: string) {
     const datasource = await this.prisma.datasource.findUnique({
       where: { id },
@@ -71,6 +71,7 @@ export class DatasourcesService {
         name: true,
         type: true,
         status: true,
+        config: true,
         _count: { select: { tags: true } },
       },
     });
@@ -89,6 +90,36 @@ export class DatasourcesService {
         checkedAt,
         message: 'Simulator is ready; no network connection was attempted.',
       };
+    }
+
+    if (this.normalizeType(datasource.type) === 'OPC_UA') {
+      try {
+        const config = this.opcUaClient.parseConfig(datasource.config);
+        await this.opcUaClient.testConnection(config);
+        return {
+          datasourceId: datasource.id,
+          name: datasource.name,
+          type: 'OPC_UA',
+          connected: true,
+          supported: true,
+          status: 'CONNECTED',
+          tagCount: datasource._count.tags,
+          checkedAt,
+          message: `Connected to ${config.endpoint}`,
+        };
+      } catch (error) {
+        return {
+          datasourceId: datasource.id,
+          name: datasource.name,
+          type: 'OPC_UA',
+          connected: false,
+          supported: true,
+          status: 'ERROR',
+          tagCount: datasource._count.tags,
+          checkedAt,
+          message: this.connectionError(error),
+        };
+      }
     }
 
     return {
@@ -117,6 +148,32 @@ export class DatasourcesService {
 
     const timestamp = new Date().toISOString();
     const type = this.normalizeType(datasource.type);
+    if (type === 'OPC_UA') {
+      const config = this.opcUaClient.parseConfig(datasource.config);
+      const readings = await this.opcUaClient.read(
+        config,
+        datasource.tags.map((tag) => tag.address),
+      );
+      return {
+        datasourceId: datasource.id,
+        projectId: datasource.gateway.projectId,
+        type,
+        status: 'LIVE',
+        supported: true,
+        timestamp,
+        values: datasource.tags.map((tag, index) => ({
+          tagId: tag.id,
+          externalId: tag.externalId,
+          name: tag.name,
+          address: tag.address,
+          dataType: tag.dataType,
+          unit: tag.unit,
+          value: readings[index].value,
+          quality: readings[index].quality,
+          timestamp: readings[index].timestamp,
+        })),
+      };
+    }
     if (type !== 'SIMULATOR') {
       return {
         datasourceId: datasource.id,
@@ -151,6 +208,29 @@ export class DatasourcesService {
     };
   }
 
+  async browse(id: string, parentNodeId?: string) {
+    const datasource = await this.prisma.datasource.findUnique({
+      where: { id },
+      select: { id: true, type: true, config: true },
+    });
+    if (!datasource) throw new NotFoundException('Datasource not found');
+    if (this.normalizeType(datasource.type) !== 'OPC_UA') {
+      throw new BadRequestException(
+        'Node browsing is available only for OPC_UA datasources',
+      );
+    }
+
+    const config = this.opcUaClient.parseConfig(datasource.config);
+    const nodeId = parentNodeId ?? 'ns=0;i=85';
+    const nodes = await this.opcUaClient.browse(config, nodeId);
+    return {
+      datasourceId: datasource.id,
+      nodeId,
+      parentNodeId: nodeId,
+      nodes,
+    };
+  }
+
   private async validateGateway(projectId: string, gatewayId?: string) {
     if (!gatewayId) return;
     const gateway = await this.prisma.gateway.findUnique({
@@ -162,6 +242,11 @@ export class DatasourcesService {
 
   private normalizeType(value: string) {
     return value.trim().toUpperCase();
+  }
+
+  private connectionError(error: unknown): string {
+    const message = error instanceof Error ? error.message : String(error);
+    return `OPC UA connection failed: ${message}`;
   }
 
   private simulateValue(

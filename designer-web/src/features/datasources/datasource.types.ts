@@ -32,3 +32,23 @@ export interface DatasourcePayload {
 }
 
 export type DatasourceUpdatePayload = Omit<Partial<DatasourcePayload>, 'projectId'>
+
+export interface OpcUaBrowseNode {
+  nodeId: string
+  browseName: string
+  displayName: string
+  nodeClass: string
+  dataType?: string | null
+  dataTypeNodeId?: string | null
+  accessLevel?: number | null
+  readable?: boolean
+  writable?: boolean
+  hasChildren?: boolean
+}
+
+export interface OpcUaBrowseResult {
+  datasourceId: string
+  nodeId: string
+  parentNodeId: string
+  nodes: OpcUaBrowseNode[]
+}

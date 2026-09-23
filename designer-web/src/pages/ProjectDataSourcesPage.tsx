@@ -3,6 +3,7 @@ import { Link, useParams } from 'react-router-dom'
 import {
   AlertCircle,
   ArrowLeft,
+  Binary,
   Database,
   Edit3,
   Plus,
@@ -19,6 +20,8 @@ import { gatewaysApi } from '../api/gateways.api'
 import { projectsApi } from '../api/projects.api'
 import { tagsApi } from '../api/tags.api'
 import type { Datasource, DatasourcePayload, Gateway } from '../features/datasources/datasource.types'
+import type { OpcUaBrowseNode } from '../features/datasources/datasource.types'
+import { OpcUaBrowserDialog } from '../features/datasources/components/OpcUaBrowserDialog'
 import type { Tag, TagPayload } from '../features/tags/tag.types'
 import { useAuth } from '../features/auth/use-auth'
 import DashboardLayout from '../layouts/DashboardLayout'
@@ -127,6 +130,57 @@ function statusVariant(status?: string | null) {
   return 'secondary' as const
 }
 
+function isOpcUaDatasource(type: string) {
+  return type.toUpperCase().replace(/[\s-]/g, '_') === 'OPC_UA' || type.toUpperCase() === 'OPCUA'
+}
+
+function slugifyExternalId(value: string) {
+  return value
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+    .slice(0, 80)
+}
+
+function mapOpcUaDataType(dataType?: string | null) {
+  const wellKnownNodeIds: Record<string, string> = {
+    'NS=0;I=1': 'BOOLEAN',
+    'NS=0;I=2': 'INTEGER',
+    'NS=0;I=3': 'INTEGER',
+    'NS=0;I=4': 'INTEGER',
+    'NS=0;I=5': 'INTEGER',
+    'NS=0;I=6': 'INTEGER',
+    'NS=0;I=7': 'INTEGER',
+    'NS=0;I=8': 'INTEGER',
+    'NS=0;I=9': 'INTEGER',
+    'NS=0;I=10': 'FLOAT',
+    'NS=0;I=11': 'FLOAT',
+    'NS=0;I=12': 'STRING',
+    'NS=0;I=13': 'DATETIME',
+  }
+  const normalized = (dataType || '').split('(')[0].trim().toUpperCase()
+  if (wellKnownNodeIds[normalized]) return wellKnownNodeIds[normalized]
+  if (normalized === 'BOOLEAN') return 'BOOLEAN'
+  if (normalized === 'STRING' || normalized === 'BYTESTRING' || normalized === 'LOCALIZEDTEXT') return 'STRING'
+  if (normalized === 'DATETIME') return 'DATETIME'
+  if (['FLOAT', 'DOUBLE', 'DECIMAL'].includes(normalized)) return 'FLOAT'
+  if (/^(U?INT(16|32|64)?|BYTE|SBYTE|INTEGER|UINTEGER)$/.test(normalized)) return 'INTEGER'
+  return normalized || 'FLOAT'
+}
+
+function mapOpcUaAccess(node: OpcUaBrowseNode) {
+  if (node.readable && node.writable) return 'READ_WRITE'
+  if (node.writable) return 'WRITE'
+  if (node.readable) return 'READ'
+  const readable = Boolean((node.accessLevel ?? 0) & 1)
+  const writable = Boolean((node.accessLevel ?? 0) & 2)
+  if (readable && writable) return 'READ_WRITE'
+  if (writable) return 'WRITE'
+  return 'READ'
+}
+
 function ErrorBanner({ message, onDismiss, onRetry }: { message: string; onDismiss: () => void; onRetry: () => void }) {
   return (
     <div
@@ -184,6 +238,7 @@ export default function ProjectDataSourcesPage() {
   const [tagForm, setTagForm] = useState<TagForm>(EMPTY_TAG_FORM)
   const [formError, setFormError] = useState('')
   const [deleteTarget, setDeleteTarget] = useState<DeleteTarget | null>(null)
+  const [browsingDatasource, setBrowsingDatasource] = useState<Datasource | null>(null)
 
   const loadData = useCallback(async () => {
     if (!projectId) return
@@ -280,6 +335,33 @@ export default function ProjectDataSourcesPage() {
         : { ...EMPTY_TAG_FORM, datasourceId: datasources[0]?.id ?? '' },
     )
     setTagDialog(tag ? 'edit' : 'create')
+  }
+
+  const createTagFromOpcUaNode = (node: OpcUaBrowseNode, datasource: Datasource) => {
+    const displayName = node.displayName || node.browseName || 'OPC UA tag'
+    const fallbackId = `opcua-${node.nodeId}`
+    setFormError('')
+    setEditingTag(null)
+    setTagForm({
+      ...EMPTY_TAG_FORM,
+      name: displayName,
+      externalId: slugifyExternalId(displayName) || slugifyExternalId(fallbackId),
+      address: node.nodeId,
+      dataType: mapOpcUaDataType(node.dataType || node.dataTypeNodeId),
+      access: mapOpcUaAccess(node),
+      datasourceId: datasource.id,
+      metadata: formatObjectJson({
+        opcUa: {
+          browseName: node.browseName,
+          nodeClass: node.nodeClass,
+          ...(node.dataTypeNodeId ? { dataTypeNodeId: node.dataTypeNodeId } : {}),
+          ...(node.dataType ? { dataType: node.dataType } : {}),
+          ...(node.accessLevel !== null && node.accessLevel !== undefined ? { accessLevel: node.accessLevel } : {}),
+        },
+      }),
+    })
+    setBrowsingDatasource(null)
+    setTagDialog('create')
   }
 
   const handleSaveDatasource = async (event: FormEvent<HTMLFormElement>) => {
@@ -588,6 +670,18 @@ export default function ProjectDataSourcesPage() {
                           >
                             <PlugZap size={14} />
                           </Button>
+                          {isOpcUaDatasource(datasource.type) && (
+                            <Button
+                              type="button"
+                              variant="ghost"
+                              size="icon"
+                              onClick={() => setBrowsingDatasource(datasource)}
+                              aria-label={`Duyệt OPC UA nodes của ${datasource.name}`}
+                              className="h-8 w-8 text-blue-600 hover:bg-blue-50 hover:text-blue-700 dark:text-blue-400 dark:hover:bg-blue-950/40 dark:hover:text-blue-300"
+                            >
+                              <Binary size={14} />
+                            </Button>
+                          )}
                           <Button
                             type="button"
                             variant="ghost"
@@ -920,6 +1014,13 @@ export default function ProjectDataSourcesPage() {
           </form>
         </DialogContent>
       </Dialog>
+
+      <OpcUaBrowserDialog
+        datasource={browsingDatasource}
+        canCreateTag={canManageTags}
+        onClose={() => setBrowsingDatasource(null)}
+        onSelectVariable={createTagFromOpcUaNode}
+      />
 
       <AlertDialog open={deleteTarget !== null} onOpenChange={(open) => !open && setDeleteTarget(null)}>
         <AlertDialogContent>

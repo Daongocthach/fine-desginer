@@ -1,0 +1,290 @@
+import { BadRequestException, Injectable } from '@nestjs/common';
+import {
+  AttributeIds,
+  ClientSession,
+  MessageSecurityMode,
+  NodeClass,
+  OPCUAClient,
+  SecurityPolicy,
+  UserIdentityInfo,
+  UserTokenType,
+  resolveNodeId,
+} from 'node-opcua';
+
+export interface OpcUaConnectionConfig {
+  endpoint: string;
+  securityMode: MessageSecurityMode;
+  securityPolicy: SecurityPolicy;
+  connectionTimeoutMs: number;
+  userIdentity: UserIdentityInfo;
+}
+
+export interface OpcUaReadResult {
+  nodeId: string;
+  value: unknown;
+  quality: string;
+  timestamp: string;
+}
+
+export interface OpcUaBrowseNode {
+  nodeId: string;
+  browseName: string;
+  displayName: string;
+  nodeClass: string;
+  dataType: string | null;
+  dataTypeNodeId: string | null;
+  accessLevel: number | null;
+  readable: boolean;
+  writable: boolean;
+  hasChildren: boolean;
+}
+
+@Injectable()
+export class OpcUaClientService {
+  parseConfig(raw: unknown): OpcUaConnectionConfig {
+    const config = this.objectValue(raw);
+    const endpoint = this.stringValue(config.endpoint ?? config.endpointUrl);
+    if (!endpoint || !endpoint.startsWith('opc.tcp://')) {
+      throw new BadRequestException(
+        'OPC UA datasource config.endpoint must be an opc.tcp:// URL',
+      );
+    }
+
+    const securityMode = this.securityMode(
+      this.stringValue(config.securityMode ?? config.security_mode) ?? 'None',
+    );
+    const securityPolicy = this.securityPolicy(
+      this.stringValue(config.securityPolicy ?? config.security_policy) ??
+        'None',
+    );
+    const configuredTimeout = Number(
+      config.connectionTimeoutMs ?? config.connection_timeout_ms ?? 5000,
+    );
+    const connectionTimeoutMs = Number.isFinite(configuredTimeout)
+      ? Math.min(Math.max(configuredTimeout, 1000), 60_000)
+      : 5000;
+
+    return {
+      endpoint,
+      securityMode,
+      securityPolicy,
+      connectionTimeoutMs,
+      userIdentity: this.userIdentity(config),
+    };
+  }
+
+  async testConnection(config: OpcUaConnectionConfig): Promise<void> {
+    await this.withSession(config, async () => undefined);
+  }
+
+  async read(
+    config: OpcUaConnectionConfig,
+    nodeIds: string[],
+  ): Promise<OpcUaReadResult[]> {
+    if (nodeIds.length === 0) return [];
+
+    return this.withSession(config, async (session) => {
+      const dataValues = await session.read(
+        nodeIds.map((nodeId) => ({ nodeId, attributeId: AttributeIds.Value })),
+      );
+
+      return dataValues.map((dataValue, index) => ({
+        nodeId: nodeIds[index],
+        value: this.serializableValue(dataValue.value?.value),
+        quality: dataValue.statusCode.name,
+        timestamp: (
+          dataValue.sourceTimestamp ??
+          dataValue.serverTimestamp ??
+          new Date()
+        ).toISOString(),
+      }));
+    });
+  }
+
+  async browse(
+    config: OpcUaConnectionConfig,
+    parentNodeId = 'ns=0;i=85',
+  ): Promise<OpcUaBrowseNode[]> {
+    try {
+      resolveNodeId(parentNodeId);
+    } catch {
+      throw new BadRequestException(`Invalid OPC UA NodeId: ${parentNodeId}`);
+    }
+    return this.withSession(config, async (session) => {
+      let result = await session.browse(parentNodeId);
+      const references = [...(result.references ?? [])];
+
+      while (result.continuationPoint?.length && references.length < 500) {
+        result = await session.browseNext(result.continuationPoint, false);
+        references.push(...(result.references ?? []));
+      }
+      if (result.continuationPoint?.length) {
+        await session.browseNext(result.continuationPoint, true);
+      }
+
+      const nodes = references.slice(0, 500);
+      const variableIndexes = nodes
+        .map((reference, index) =>
+          reference.nodeClass === NodeClass.Variable ? index : -1,
+        )
+        .filter((index) => index >= 0);
+      const attributes = variableIndexes.length
+        ? await session.read(
+            variableIndexes.flatMap((index) => [
+              {
+                nodeId: nodes[index].nodeId,
+                attributeId: AttributeIds.DataType,
+              },
+              {
+                nodeId: nodes[index].nodeId,
+                attributeId: AttributeIds.UserAccessLevel,
+              },
+            ]),
+          )
+        : [];
+      const variableAttributes = new Map<
+        number,
+        { dataTypeNodeId: string | null; accessLevel: number | null }
+      >();
+      variableIndexes.forEach((nodeIndex, attributeIndex) => {
+        const dataType = attributes[attributeIndex * 2];
+        const access = attributes[attributeIndex * 2 + 1];
+        variableAttributes.set(nodeIndex, {
+          dataTypeNodeId: dataType?.statusCode.isGood()
+            ? String(dataType.value?.value)
+            : null,
+          accessLevel:
+            access?.statusCode.isGood() &&
+            typeof access.value?.value === 'number'
+              ? access.value.value
+              : null,
+        });
+      });
+
+      return nodes.map((reference, index) => {
+        const variable = variableAttributes.get(index);
+        const accessLevel = variable?.accessLevel ?? null;
+        return {
+          nodeId: reference.nodeId.toString(),
+          browseName: reference.browseName.toString(),
+          displayName:
+            reference.displayName.text ?? reference.browseName.name ?? '',
+          nodeClass:
+            NodeClass[reference.nodeClass] ?? String(reference.nodeClass),
+          dataType: variable?.dataTypeNodeId ?? null,
+          dataTypeNodeId: variable?.dataTypeNodeId ?? null,
+          accessLevel,
+          readable: accessLevel !== null && (accessLevel & 1) === 1,
+          writable: accessLevel !== null && (accessLevel & 2) === 2,
+          hasChildren:
+            reference.nodeClass === NodeClass.Object ||
+            reference.nodeClass === NodeClass.View,
+        };
+      });
+    });
+  }
+
+  private async withSession<T>(
+    config: OpcUaConnectionConfig,
+    operation: (session: ClientSession) => Promise<T>,
+  ): Promise<T> {
+    const client = OPCUAClient.create({
+      connectionStrategy: { initialDelay: 250, maxRetry: 1 },
+      transportTimeout: config.connectionTimeoutMs,
+      endpointMustExist: false,
+      securityMode: config.securityMode,
+      securityPolicy: config.securityPolicy,
+    });
+    let session: ClientSession | undefined;
+
+    try {
+      await client.connect(config.endpoint);
+      session = await client.createSession(config.userIdentity);
+      return await operation(session);
+    } finally {
+      if (session) await session.close().catch(() => undefined);
+      await client.disconnect().catch(() => undefined);
+    }
+  }
+
+  private userIdentity(config: Record<string, unknown>): UserIdentityInfo {
+    const authentication = this.objectValue(config.authentication);
+    const type = (
+      this.stringValue(authentication.type ?? config.authenticationType) ??
+      'anonymous'
+    ).toLowerCase();
+
+    if (type === 'anonymous') return { type: UserTokenType.Anonymous };
+    if (type !== 'username') {
+      throw new BadRequestException(
+        'OPC UA authentication.type must be anonymous or username',
+      );
+    }
+
+    const userName = this.stringValue(
+      authentication.username ?? authentication.userName ?? config.username,
+    );
+    const password = this.stringValue(
+      authentication.password ?? config.password,
+    );
+    if (!userName || password === undefined) {
+      throw new BadRequestException(
+        'OPC UA username authentication requires username and password',
+      );
+    }
+    return { type: UserTokenType.UserName, userName, password };
+  }
+
+  private securityMode(value: string): MessageSecurityMode {
+    const key = value.replace(/[_\s-]/g, '').toLowerCase();
+    if (key === 'none') return MessageSecurityMode.None;
+    if (key === 'sign') return MessageSecurityMode.Sign;
+    if (key === 'signandencrypt') return MessageSecurityMode.SignAndEncrypt;
+    throw new BadRequestException(`Unsupported OPC UA security mode: ${value}`);
+  }
+
+  private securityPolicy(value: string): SecurityPolicy {
+    const policy = Object.values(SecurityPolicy).find(
+      (candidate) =>
+        candidate.toLowerCase() === value.toLowerCase() ||
+        candidate.split('#').pop()?.toLowerCase() === value.toLowerCase(),
+    );
+    if (!policy) {
+      throw new BadRequestException(
+        `Unsupported OPC UA security policy: ${value}`,
+      );
+    }
+    return policy;
+  }
+
+  private serializableValue(value: unknown): unknown {
+    if (typeof value === 'bigint') return value.toString();
+    if (Buffer.isBuffer(value)) return value.toString('base64');
+    if (ArrayBuffer.isView(value)) return Array.from(value as Uint8Array);
+    if (Array.isArray(value))
+      return value.map((item) => this.serializableValue(item));
+    if (value instanceof Date) return value.toISOString();
+    if (value && typeof value === 'object') {
+      if ('toJSON' in value && typeof value.toJSON === 'function') {
+        return value.toJSON();
+      }
+      return Object.fromEntries(
+        Object.entries(value).map(([key, item]) => [
+          key,
+          this.serializableValue(item),
+        ]),
+      );
+    }
+    return value;
+  }
+
+  private objectValue(value: unknown): Record<string, unknown> {
+    return value && typeof value === 'object' && !Array.isArray(value)
+      ? (value as Record<string, unknown>)
+      : {};
+  }
+
+  private stringValue(value: unknown): string | undefined {
+    return typeof value === 'string' ? value.trim() : undefined;
+  }
+}
