@@ -1,15 +1,6 @@
 import { useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import {
-  ChevronDown,
-  ChevronRight,
-  Folder,
-  Layers3,
-  Monitor,
-  Plus,
-  RefreshCw,
-  Search,
-} from 'lucide-react'
+import { ChevronDown, ChevronRight, Folder, Layers3, Monitor, Plus, RefreshCw, Search } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import type { Screen } from '@/features/screens/screen.types'
@@ -157,9 +148,7 @@ export default function ProjectScreensTab({
       {/* Tree Hierarchy Content: Level 1 (Screen) & Level 2 (Popup) */}
       <div className="min-h-0 flex-1 overflow-y-auto px-3 py-3 font-sans">
         {filteredScreens.length === 0 ? (
-          <div className="py-8 text-center text-xs text-slate-400">
-            Không tìm thấy màn hình phù hợp với "{search}"
-          </div>
+          <div className="py-8 text-center text-xs text-slate-400">Không tìm thấy màn hình phù hợp với "{search}"</div>
         ) : (
           <div className="space-y-3">
             {filteredScreens.map((screen) => {
@@ -198,14 +187,9 @@ export default function ProjectScreensTab({
                     >
                       <Monitor
                         size={16}
-                        className={cn(
-                          'shrink-0',
-                          isActive ? 'text-blue-600 dark:text-sky-400' : 'text-[#0284c7]',
-                        )}
+                        className={cn('shrink-0', isActive ? 'text-blue-600 dark:text-sky-400' : 'text-[#0284c7]')}
                       />
-                      <span className="truncate text-xs tracking-tight">
-                        {screen.name}
-                      </span>
+                      <span className="truncate text-xs tracking-tight">{screen.name}</span>
                     </div>
                   </div>
 

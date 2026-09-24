@@ -1,6 +1,6 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { BellRing, Blocks, Cable, Code2, Database, Layers3, PanelLeftClose, Settings2 } from 'lucide-react'
+import { BellRing, Blocks, Bot, Cable, Code2, Database, Layers3, PanelLeftClose, Settings2 } from 'lucide-react'
 import type { Project } from '@/features/projects/project.types'
 import { useProject } from '@/features/projects/use-projects'
 import ScreenModal from '@/features/screens/components/ScreenModal'
@@ -16,7 +16,8 @@ import ProjectCodeTab from './sidebar/ProjectCodeTab'
 import ProjectAlarmsTab from './sidebar/ProjectAlarmsTab'
 import ProjectSettingsTab from './sidebar/ProjectSettingsTab'
 
-export type ProjectSidebarTab = 'components' | 'screens' | 'communication' | 'data' | 'code' | 'alarms' | 'settings'
+export type ProjectSidebarTab =
+  'components' | 'agent' | 'screens' | 'communication' | 'data' | 'code' | 'alarms' | 'settings'
 
 interface TabDef {
   id: ProjectSidebarTab
@@ -34,6 +35,13 @@ const MAIN_TABS: readonly TabDef[] = [
   { id: 'alarms', label: 'Cảnh báo / Alarm & History', shortLabel: 'Alarms', icon: BellRing },
 ] as const
 
+const AGENT_TAB: TabDef = {
+  id: 'agent',
+  label: 'AI Design Assistant',
+  shortLabel: 'Agent',
+  icon: Bot,
+}
+
 const SETTINGS_TAB: TabDef = {
   id: 'settings',
   label: 'Cài đặt dự án',
@@ -48,6 +56,7 @@ export interface DesignerProjectSidebarProps {
   onTabChange: (tab: ProjectSidebarTab) => void
   onClose: () => void
   designerPanel: ReactNode
+  agentPanel: ReactNode
   tagValues?: TagValueSnapshot
   onProjectLoaded?: (project: Project) => void
 }
@@ -59,6 +68,7 @@ export default function DesignerProjectSidebar({
   onTabChange,
   onClose,
   designerPanel,
+  agentPanel,
   tagValues,
   onProjectLoaded,
 }: DesignerProjectSidebarProps) {
@@ -155,6 +165,30 @@ export default function DesignerProjectSidebar({
             )
           })()}
 
+          {(() => {
+            const Icon = AGENT_TAB.icon
+            const isActive = tab === AGENT_TAB.id
+            return (
+              <button
+                type="button"
+                onClick={() => onTabChange(AGENT_TAB.id)}
+                title={AGENT_TAB.label}
+                aria-label={AGENT_TAB.label}
+                className={cn(
+                  'relative flex w-full cursor-pointer flex-col items-center justify-center gap-1 rounded-xl px-1 py-2 transition-all',
+                  isActive
+                    ? 'bg-blue-600 font-semibold text-white shadow-xs'
+                    : 'text-slate-500 hover:bg-slate-200/70 hover:text-slate-900 dark:text-slate-400 dark:hover:bg-slate-800/80 dark:hover:text-white',
+                )}
+              >
+                <Icon size={17} className="shrink-0" />
+                <span className="w-full px-0.5 text-center text-[9.5px] font-medium leading-tight tracking-tight break-words [word-break:break-word] hyphens-auto">
+                  {AGENT_TAB.shortLabel}
+                </span>
+              </button>
+            )
+          })()}
+
           {/* Collapse Button */}
           <button
             type="button"
@@ -175,6 +209,8 @@ export default function DesignerProjectSidebar({
       <div className="min-h-0 min-w-0 flex-1 overflow-hidden">
         {tab === 'components' ? (
           designerPanel
+        ) : tab === 'agent' ? (
+          agentPanel
         ) : tab === 'screens' ? (
           <ProjectScreensTab
             projectId={projectId}

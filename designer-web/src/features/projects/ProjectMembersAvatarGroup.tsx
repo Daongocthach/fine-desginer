@@ -173,7 +173,10 @@ export default function ProjectMembersAvatarGroup({
                     title={t('projects.members.owner', 'Chủ sở hữu')}
                     className="absolute top-0 left-1/2 -translate-x-1/2 z-10 flex items-center justify-center pointer-events-none"
                   >
-                    <Crown size={12} className="fill-amber-400 text-amber-500 drop-shadow-[0_1px_2px_rgba(0,0,0,0.45)]" />
+                    <Crown
+                      size={12}
+                      className="fill-amber-400 text-amber-500 drop-shadow-[0_1px_2px_rgba(0,0,0,0.45)]"
+                    />
                   </span>
                 )}
               </div>

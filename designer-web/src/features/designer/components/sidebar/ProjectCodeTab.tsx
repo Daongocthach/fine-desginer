@@ -1,14 +1,5 @@
 import { useMemo, useState } from 'react'
-import {
-  ChevronDown,
-  ChevronRight,
-  Code2,
-  FileCode,
-  FileCode2,
-  FileText,
-  Globe,
-  Search,
-} from 'lucide-react'
+import { ChevronDown, ChevronRight, Code2, FileCode, FileCode2, FileText, Globe, Search } from 'lucide-react'
 import { Input } from '@/components/ui/input'
 import { cn } from '@/lib/utils'
 

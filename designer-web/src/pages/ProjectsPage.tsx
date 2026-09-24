@@ -1279,12 +1279,7 @@ export default function ProjectsPage() {
       </Dialog>
 
       {/* Project Members Dialog */}
-      {membersProject && (
-        <ProjectMembersModal
-          project={membersProject}
-          onClose={() => setMembersProject(null)}
-        />
-      )}
+      {membersProject && <ProjectMembersModal project={membersProject} onClose={() => setMembersProject(null)} />}
 
       {/* Delete Confirmation Alert Dialog (shadcn UI) */}
       <AlertDialog open={Boolean(deletingProject)} onOpenChange={(open) => !open && setDeletingProject(null)}>

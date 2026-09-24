@@ -1,9 +1,10 @@
-import { useCallback, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { unstable_usePrompt, useBeforeUnload, useParams } from 'react-router-dom'
 import { PanelLeftOpen, PanelRightOpen } from 'lucide-react'
 import { toast } from '@/components/ui/sonner'
 import { cn } from '@/lib/utils'
 import DesignerCanvas from '@/features/designer/components/DesignerCanvas'
+import DesignerAgentPanel from '@/features/designer/components/DesignerAgentPanel'
 import DesignerHeader from '@/features/designer/components/DesignerHeader'
 import DesignerSidebar from '@/features/designer/components/DesignerSidebar'
 import DesignerProjectSidebar, { type ProjectSidebarTab } from '@/features/designer/components/DesignerProjectSidebar'
@@ -80,6 +81,7 @@ function DesignerWorkspace({ screenId }: { screenId: string }) {
         ? 'loading'
         : 'connected'
   const { saveDesign, uploadImage } = useScreenMutations()
+  const { mutateAsync: saveDesignAsync } = saveDesign
 
   const savePayload = useCallback(
     (nextScreen: DesignerScreen | null, widgets: DesignerWidget[]): SaveScreenDesignPayload => ({
@@ -137,23 +139,94 @@ function DesignerWorkspace({ screenId }: { screenId: string }) {
     [],
   )
 
+  const latestDocumentRef = useRef({
+    screen: state.screen,
+    widgets: state.widgets,
+    revision: state.documentRevision,
+  })
+  const autosaveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const saveInFlightRef = useRef(false)
+  const queuedSaveRef = useRef(false)
+  const saveErrorNotifiedRef = useRef(false)
+  const mountedRef = useRef(true)
+
+  useEffect(() => {
+    latestDocumentRef.current = {
+      screen: state.screen,
+      widgets: state.widgets,
+      revision: state.documentRevision,
+    }
+  }, [state.documentRevision, state.screen, state.widgets])
+
+  useEffect(() => {
+    mountedRef.current = true
+    return () => {
+      mountedRef.current = false
+      if (autosaveTimerRef.current) clearTimeout(autosaveTimerRef.current)
+    }
+  }, [])
+
   const persist = useCallback(
-    async (nextScreen: DesignerScreen | null, widgets: DesignerWidget[], revision = state.documentRevision) => {
-      const savedRevision = revision
-      actions.markSaving(savedRevision)
+    async function persistDocument(nextScreen: DesignerScreen | null, widgets: DesignerWidget[], revision: number) {
+      if (saveInFlightRef.current) {
+        queuedSaveRef.current = true
+        return
+      }
+
+      saveInFlightRef.current = true
+      actions.markSaving(revision)
       try {
-        await saveDesign.mutateAsync({ id: screenId, payload: savePayload(nextScreen, widgets) })
-        actions.markSaved(savedRevision)
-        toast.success('Đã xuất bản thiết kế màn hình')
+        await saveDesignAsync({ id: screenId, payload: savePayload(nextScreen, widgets) })
+        if (!mountedRef.current) return
+        actions.markSaved(revision)
+        saveErrorNotifiedRef.current = false
       } catch (requestError) {
-        const message = requestError instanceof Error ? requestError.message : 'Không thể xuất bản thiết kế.'
-        actions.markSaveError(savedRevision, message)
-        toast.error(message)
-        throw requestError
+        if (!mountedRef.current) return
+        const message = requestError instanceof Error ? requestError.message : 'Không thể tự động lưu thiết kế.'
+        actions.markSaveError(revision, message)
+        if (!saveErrorNotifiedRef.current) {
+          toast.error(`${message} Hệ thống sẽ tự động thử lại.`)
+          saveErrorNotifiedRef.current = true
+        }
+      } finally {
+        saveInFlightRef.current = false
+        if (mountedRef.current && queuedSaveRef.current) {
+          queuedSaveRef.current = false
+          const latest = latestDocumentRef.current
+          if (latest.revision !== revision) {
+            void persistDocument(latest.screen, latest.widgets, latest.revision)
+          }
+        }
       }
     },
-    [actions, saveDesign, savePayload, screenId, state.documentRevision],
+    [actions, saveDesignAsync, savePayload, screenId],
   )
+
+  const flushAutosave = useCallback(() => {
+    if (autosaveTimerRef.current) {
+      clearTimeout(autosaveTimerRef.current)
+      autosaveTimerRef.current = null
+    }
+    const latest = latestDocumentRef.current
+    void persist(latest.screen, latest.widgets, latest.revision)
+  }, [persist])
+
+  useEffect(() => {
+    if (state.saveState !== 'dirty' && state.saveState !== 'error') return
+
+    const delay = state.saveState === 'error' ? 5_000 : 800
+    autosaveTimerRef.current = setTimeout(() => {
+      autosaveTimerRef.current = null
+      flushAutosave()
+    }, delay)
+
+    return () => {
+      if (autosaveTimerRef.current) {
+        clearTimeout(autosaveTimerRef.current)
+        autosaveTimerRef.current = null
+      }
+    }
+  }, [flushAutosave, state.documentRevision, state.saveState])
 
   const hasUnsavedChanges = state.saveState === 'dirty' || state.saveState === 'error' || state.saveState === 'saving'
 
@@ -168,7 +241,7 @@ function DesignerWorkspace({ screenId }: { screenId: string }) {
   )
   unstable_usePrompt({
     when: hasUnsavedChanges,
-    message: 'Thiết kế có thay đổi chưa xuất bản. Bạn có chắc muốn rời khỏi trang?',
+    message: 'Thiết kế vẫn đang được tự động lưu. Bạn có chắc muốn rời khỏi trang?',
   })
 
   function updateScreen(key: string, value: string | number | boolean) {
@@ -300,7 +373,7 @@ function DesignerWorkspace({ screenId }: { screenId: string }) {
   useKeyboardShortcuts({
     onUndo: actions.undo,
     onRedo: actions.redo,
-    onSave: () => void persist(state.screen, state.widgets),
+    onSave: flushAutosave,
     onZoomIn: handleZoomIn,
     onZoomOut: handleZoomOut,
     onZoomReset: handleZoomReset,
@@ -325,17 +398,12 @@ function DesignerWorkspace({ screenId }: { screenId: string }) {
           zoom={Math.round(state.zoom * 100)}
           onZoomChange={(value) => actions.setZoom(value / 100)}
           saveState={state.saveState}
-          onSave={() => void persist(state.screen, state.widgets)}
           onUndo={actions.undo}
           onRedo={actions.redo}
           canUndo={state.past.length > 0}
           canRedo={state.future.length > 0}
           activeTool={activeTool}
           onToolChange={setActiveTool}
-          leftSidebarOpen={leftSidebarOpen}
-          rightSidebarOpen={rightSidebarOpen}
-          onToggleLeftSidebar={() => setLeftSidebarOpen((prev) => !prev)}
-          onToggleRightSidebar={() => setRightSidebarOpen((prev) => !prev)}
           simulatorEnabled={simulatorEnabled}
           simulatorStatus={simulatorStatus}
           onToggleSimulator={handleToggleSimulator}
@@ -354,6 +422,9 @@ function DesignerWorkspace({ screenId }: { screenId: string }) {
             onProjectLoaded={handleProjectLoaded}
             designerPanel={
               <DesignerSidebar className="w-full border-r-0" hideModeTabs selectedWidgetId={selectedWidgetId} />
+            }
+            agentPanel={
+              <DesignerAgentPanel screenId={screenId} screenName={screen.name} widgetCount={state.widgets.length} />
             }
           />
         )}
@@ -400,7 +471,7 @@ function DesignerWorkspace({ screenId }: { screenId: string }) {
                 onImageUpload={async (file) => {
                   const result = await uploadImage.mutateAsync({ id: screenId, image: file })
                   actions.updateWidgetConfig(selectedWidget.id, { src: result.url })
-                  toast.success('Đã tải ảnh lên. Bấm Save để lưu vào thiết kế.')
+                  toast.success('Đã tải ảnh lên. Thiết kế sẽ tự động lưu.')
                   return result.url
                 }}
               />

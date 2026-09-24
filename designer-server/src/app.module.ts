@@ -9,6 +9,7 @@ import { PrismaModule } from './database/prisma.module';
 import { HealthController } from './health.controller';
 import { AuthModule } from './modules/auth/auth.module';
 import { DatasourcesModule } from './modules/datasources/datasources.module';
+import { DesignerAgentModule } from './modules/designer-agent/designer-agent.module';
 import { GatewaysModule } from './modules/gateways/gateways.module';
 import { ProjectMembersModule } from './modules/project-members/project-members.module';
 import { ProjectsModule } from './modules/projects/projects.module';
@@ -29,6 +30,7 @@ import { WidgetsModule } from './modules/widgets/widgets.module';
     ProjectMembersModule,
     GatewaysModule,
     DatasourcesModule,
+    DesignerAgentModule,
     TagsModule,
     ScreensModule,
     WidgetDefinitionsModule,

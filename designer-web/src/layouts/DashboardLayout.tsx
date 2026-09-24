@@ -312,9 +312,7 @@ export default function DashboardLayout({
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel disabled={isLoggingOut}>
-              {t('auth.logoutModal.cancel')}
-            </AlertDialogCancel>
+            <AlertDialogCancel disabled={isLoggingOut}>{t('auth.logoutModal.cancel')}</AlertDialogCancel>
             <AlertDialogAction
               disabled={isLoggingOut}
               onClick={(e) => {

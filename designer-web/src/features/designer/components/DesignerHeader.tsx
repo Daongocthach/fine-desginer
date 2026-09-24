@@ -1,23 +1,22 @@
 import { useTranslation } from 'react-i18next'
 import {
   ArrowLeft,
+  Cloud,
+  CloudOff,
   Eye,
   Hand,
+  LoaderCircle,
   Moon,
   MousePointer2,
-  PanelLeftClose,
-  PanelLeftOpen,
-  PanelRightClose,
-  PanelRightOpen,
   Radio,
   Redo2,
   Sun,
   Undo2,
-  Upload,
 } from 'lucide-react'
 import { Link, useNavigate } from 'react-router-dom'
 import FineLogo from '@/components/common/FineLogo'
 import LanguageSwitcher from '@/components/common/LanguageSwitcher'
+import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { useTheme } from '@/hooks/use-theme'
 
@@ -28,17 +27,12 @@ interface DesignerHeaderProps {
   onZoomChange?: (zoom: number) => void
   screenId?: string
   saveState?: 'idle' | 'dirty' | 'saving' | 'saved' | 'error' | string
-  onSave?: () => void
   onUndo?: () => void
   onRedo?: () => void
   canUndo?: boolean
   canRedo?: boolean
   activeTool?: 'select' | 'pan'
   onToolChange?: (tool: 'select' | 'pan') => void
-  leftSidebarOpen?: boolean
-  rightSidebarOpen?: boolean
-  onToggleLeftSidebar?: () => void
-  onToggleRightSidebar?: () => void
   simulatorEnabled?: boolean
   simulatorStatus?: 'idle' | 'loading' | 'connected' | 'error'
   onToggleSimulator?: () => void
@@ -49,17 +43,12 @@ export default function DesignerHeader({
   screenName = 'Untitled screen',
   screenId,
   saveState = 'idle',
-  onSave,
   onUndo,
   onRedo,
   canUndo = false,
   canRedo = false,
   activeTool = 'select',
   onToolChange,
-  leftSidebarOpen = true,
-  rightSidebarOpen = true,
-  onToggleLeftSidebar,
-  onToggleRightSidebar,
   simulatorEnabled = false,
   simulatorStatus = 'idle',
   onToggleSimulator,
@@ -68,6 +57,15 @@ export default function DesignerHeader({
   const navigate = useNavigate()
   const { resolvedTheme, toggleTheme } = useTheme()
   const isDarkMode = resolvedTheme === 'dark'
+  const isAutosaving = saveState === 'dirty' || saveState === 'saving'
+  const saveStatusLabel =
+    saveState === 'error'
+      ? t('designerHeader.saveFailed')
+      : isAutosaving
+        ? t('designerHeader.saving')
+        : t('designerHeader.saved')
+  const saveStatusVariant = saveState === 'error' ? 'destructive' : isAutosaving ? 'info' : 'active'
+  const SaveStatusIcon = saveState === 'error' ? CloudOff : isAutosaving ? LoaderCircle : Cloud
 
   return (
     <header className="z-30 flex h-14 shrink-0 select-none items-center justify-between gap-4 border-b border-slate-200 bg-white px-4 text-slate-800 shadow-xs dark:border-slate-800/90 dark:bg-[#080e1a] dark:text-slate-100">
@@ -83,23 +81,6 @@ export default function DesignerHeader({
           </Link>
         </Button>
         <FineLogo size={23} />
-        {onToggleLeftSidebar && (
-          <Button
-            type="button"
-            variant="ghost"
-            size="icon"
-            onClick={onToggleLeftSidebar}
-            className={`h-8 w-8 transition ${
-              leftSidebarOpen
-                ? 'text-blue-600 bg-blue-50 hover:bg-blue-100 dark:text-blue-400 dark:bg-blue-600/15 dark:hover:bg-blue-600/25 dark:hover:text-blue-300'
-                : 'text-slate-500 hover:bg-slate-100 hover:text-slate-900 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-slate-200'
-            }`}
-            title={leftSidebarOpen ? t('designerHeader.toggleLeftClose') : t('designerHeader.toggleLeftOpen')}
-            aria-label={leftSidebarOpen ? t('designerHeader.toggleLeftClose') : t('designerHeader.toggleLeftOpen')}
-          >
-            {leftSidebarOpen ? <PanelLeftClose size={16} /> : <PanelLeftOpen size={16} />}
-          </Button>
-        )}
         <div className="min-w-0 border-l border-slate-200 pl-3 dark:border-slate-700">
           <p className="truncate text-sm font-semibold text-slate-900 dark:text-slate-100">{screenName}</p>
           <p className="text-[10px] text-slate-500">{projectName || 'Designer'}</p>
@@ -158,24 +139,6 @@ export default function DesignerHeader({
           </Button>
         </div>
 
-        {onToggleRightSidebar && (
-          <Button
-            type="button"
-            variant="ghost"
-            size="icon"
-            onClick={onToggleRightSidebar}
-            className={`h-8 w-8 transition ${
-              rightSidebarOpen
-                ? 'text-blue-600 bg-blue-50 hover:bg-blue-100 dark:text-blue-400 dark:bg-blue-600/15 dark:hover:bg-blue-600/25 dark:hover:text-blue-300'
-                : 'text-slate-500 hover:bg-slate-100 hover:text-slate-900 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-slate-200'
-            }`}
-            title={rightSidebarOpen ? t('designerHeader.toggleRightClose') : t('designerHeader.toggleRightOpen')}
-            aria-label={rightSidebarOpen ? t('designerHeader.toggleRightClose') : t('designerHeader.toggleRightOpen')}
-          >
-            {rightSidebarOpen ? <PanelRightClose size={16} /> : <PanelRightOpen size={16} />}
-          </Button>
-        )}
-
         <LanguageSwitcher />
 
         <Button
@@ -227,16 +190,17 @@ export default function DesignerHeader({
           <span className="hidden sm:inline">{t('designerHeader.preview')}</span>
         </Button>
 
-        <Button
-          type="button"
-          onClick={onSave}
-          disabled={!onSave || saveState === 'saving'}
-          className="h-8 gap-1.5 bg-primary text-xs !text-white hover:bg-primary/90"
-          title={`${t('designerHeader.publish')} (Ctrl+S)`}
+        <Badge
+          variant={saveStatusVariant}
+          size="md"
+          className="h-8 px-2.5"
+          role="status"
+          aria-live="polite"
+          title={saveStatusLabel}
         >
-          <Upload size={14} />
-          <span>{saveState === 'saving' ? t('designerHeader.publishing') : t('designerHeader.publish')}</span>
-        </Button>
+          <SaveStatusIcon size={14} className={saveState === 'saving' ? 'animate-spin' : undefined} />
+          <span className="hidden sm:inline">{saveStatusLabel}</span>
+        </Badge>
       </div>
     </header>
   )
