@@ -11,12 +11,25 @@ import { ProjectAccess } from '../../common/decorators/project-access.decorator'
 import { ProjectPermission } from '../../common/enums/project-permission.enum';
 import { DesignerAgentService } from './designer-agent.service';
 import { ValidateAgentDesignDto } from './dto/validate-agent-design.dto';
+import { ChatAgentDto } from './dto/chat-agent.dto';
 
 @ApiTags('Designer Agent')
 @ApiBearerAuth()
 @Controller('designer-agent/screens')
 export class DesignerAgentController {
   constructor(private readonly service: DesignerAgentService) {}
+
+  @Get(':id/settings')
+  @ProjectAccess(ProjectPermission.VIEW, 'screen')
+  settings(@Param('id', ParseUUIDPipe) id: string) {
+    return this.service.settings(id);
+  }
+
+  @Post(':id/chat')
+  @ProjectAccess(ProjectPermission.EDIT, 'screen')
+  chat(@Param('id', ParseUUIDPipe) id: string, @Body() dto: ChatAgentDto) {
+    return this.service.chat(id, dto);
+  }
 
   @Get(':id/context')
   @ProjectAccess(ProjectPermission.VIEW, 'screen')

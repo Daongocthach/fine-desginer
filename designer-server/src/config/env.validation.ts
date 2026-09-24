@@ -1,4 +1,20 @@
 export function validateEnvironment(config: Record<string, unknown>) {
+  const aiUrl = new URL(
+    String(config.AI_BASE_URL ?? 'http://127.0.0.1:20128/v1'),
+  );
+  if (
+    !['http:', 'https:'].includes(aiUrl.protocol) ||
+    aiUrl.username ||
+    aiUrl.password ||
+    aiUrl.search ||
+    aiUrl.hash
+  )
+    throw new Error(
+      'AI_BASE_URL must be an HTTP(S) URL without credentials, query or fragment',
+    );
+  const aiTimeout = Number(config.AI_TIMEOUT_MS ?? 120000);
+  if (!Number.isInteger(aiTimeout) || aiTimeout < 1000 || aiTimeout > 300000)
+    throw new Error('AI_TIMEOUT_MS must be between 1000 and 300000');
   const required = ['DATABASE_URL', 'JWT_SECRET'];
   for (const key of required) {
     if (!config[key])
@@ -8,10 +24,7 @@ export function validateEnvironment(config: Record<string, unknown>) {
   if (jwtSecret.length < 32) {
     throw new Error('JWT_SECRET must contain at least 32 characters');
   }
-  if (
-    config.NODE_ENV === 'production' &&
-    jwtSecret.includes('replace-with')
-  ) {
+  if (config.NODE_ENV === 'production' && jwtSecret.includes('replace-with')) {
     throw new Error('JWT_SECRET must be replaced before production');
   }
   const port = Number(config.PORT ?? 3000);
@@ -22,9 +35,7 @@ export function validateEnvironment(config: Record<string, unknown>) {
   if (!Number.isInteger(refreshTokenTtlDays) || refreshTokenTtlDays < 1) {
     throw new Error('REFRESH_TOKEN_TTL_DAYS must be a positive integer');
   }
-  const corsOrigins = String(
-    config.CORS_ORIGINS ?? 'http://localhost:5173',
-  );
+  const corsOrigins = String(config.CORS_ORIGINS ?? 'http://localhost:5173');
   const opcUaAllowedHosts = String(
     config.OPC_UA_ALLOWED_HOSTS ??
       (config.NODE_ENV === 'production' ? '' : 'localhost,127.0.0.1,::1'),
@@ -40,6 +51,8 @@ export function validateEnvironment(config: Record<string, unknown>) {
   }
   return {
     ...config,
+    AI_BASE_URL: aiUrl.toString().replace(/\/$/, ''),
+    AI_TIMEOUT_MS: aiTimeout,
     PORT: port,
     JWT_EXPIRES_IN: config.JWT_EXPIRES_IN ?? '15m',
     REFRESH_TOKEN_TTL_DAYS: refreshTokenTtlDays,

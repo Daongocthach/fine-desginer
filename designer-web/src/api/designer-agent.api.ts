@@ -1,5 +1,38 @@
 import { httpClient } from './http-client'
 import type { DesignerScreen, DesignerWidget, WidgetConfig } from '@/features/designer/designer.types'
+import type { SaveScreenDesignPayload } from './screens.api'
+
+export interface AgentSkill {
+  id: string
+  name: string
+  description: string
+  instructions: string
+  enabled: boolean
+}
+export interface AgentSettings {
+  connected: boolean
+  message: string
+  defaultModel: string
+  models: { id: string; vision: boolean }[]
+  defaultSkills: AgentSkill[]
+}
+export interface AgentChatInput {
+  prompt: string
+  model?: string
+  revision: number
+  draft: SaveScreenDesignPayload
+  skills: AgentSkill[]
+  history?: { role: 'user' | 'assistant'; content: string }[]
+  images?: string[]
+}
+export interface AgentProposal {
+  valid: boolean
+  warnings: string[]
+  model: string
+  revision: number
+  appliedSkills: string[]
+  normalizedProposal: { assistantMessage: string; design: SaveScreenDesignPayload }
+}
 
 export interface AgentWidgetDefinition {
   type: string
@@ -33,4 +66,10 @@ export interface DesignerAgentContext {
 
 export const designerAgentApi = {
   getContext: (screenId: string) => httpClient<DesignerAgentContext>(`/designer-agent/screens/${screenId}/context`),
+  settings: (screenId: string) => httpClient<AgentSettings>(`/designer-agent/screens/${screenId}/settings`),
+  chat: (screenId: string, input: AgentChatInput) =>
+    httpClient<AgentProposal>(`/designer-agent/screens/${screenId}/chat`, {
+      method: 'POST',
+      body: JSON.stringify(input),
+    }),
 }

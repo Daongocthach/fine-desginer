@@ -1,0 +1,91 @@
+import type { AgentSkill } from '@/api/designer-agent.api'
+import type { SaveScreenDesignPayload } from '@/api/screens.api'
+import type { DesignerScreen, DesignerWidget } from './designer.types'
+
+export function agentSkills(value: unknown, defaults: AgentSkill[]): AgentSkill[] {
+  if (!Array.isArray(value)) return defaults
+  return value
+    .filter(
+      (item): item is AgentSkill =>
+        !!item &&
+        typeof item === 'object' &&
+        typeof item.id === 'string' &&
+        typeof item.name === 'string' &&
+        typeof item.description === 'string' &&
+        typeof item.instructions === 'string' &&
+        typeof item.enabled === 'boolean',
+    )
+    .slice(0, 20)
+}
+
+export function agentDraft(screen: DesignerScreen, widgets: DesignerWidget[]): SaveScreenDesignPayload {
+  return {
+    screen: {
+      name: screen.name,
+      description: screen.description ?? undefined,
+      background: screen.background ?? undefined,
+      width: screen.width,
+      height: screen.height,
+      config: screen.config,
+    },
+    widgets: widgets.map((widget) => ({
+      id: widget.id,
+      type: widget.type,
+      name: widget.name || widget.type,
+      parentWidgetId: widget.parentWidgetId,
+      position: {
+        x: widget.x,
+        y: widget.y,
+        width: widget.width,
+        height: widget.height,
+        rotation: widget.rotation,
+        zIndex: widget.zIndex,
+      },
+      visible: widget.visible,
+      locked: widget.locked,
+      config: widget.config,
+      bindings: (widget.bindings ?? [])
+        .filter((binding) => binding.tagId && binding.property)
+        .map((binding) => ({
+          id: binding.id,
+          tagId: binding.tagId!,
+          property: binding.property!,
+          bindingType: binding.bindingType,
+          config: binding.config ?? binding.transform,
+          expression: binding.expression,
+        })),
+      actions: (widget.actions ?? [])
+        .filter((action) => action.event && (action.action || action.type))
+        .map((action) => ({
+          id: action.id,
+          event: action.event!,
+          action: action.action ?? action.type!,
+          target: action.target ?? undefined,
+          config: action.config,
+        })),
+    })),
+  }
+}
+
+export async function agentImage(file: File): Promise<string> {
+  if (!['image/png', 'image/jpeg', 'image/webp'].includes(file.type))
+    throw new Error('Chỉ hỗ trợ ảnh PNG, JPEG hoặc WebP.')
+  if (file.size > 10 * 1024 * 1024) throw new Error('Ảnh không được vượt quá 10 MB.')
+  const bitmap = await createImageBitmap(file)
+  try {
+    const scale = Math.min(1, 1200 / Math.max(bitmap.width, bitmap.height))
+    const canvas = document.createElement('canvas')
+    canvas.width = Math.max(1, Math.round(bitmap.width * scale))
+    canvas.height = Math.max(1, Math.round(bitmap.height * scale))
+    const context = canvas.getContext('2d')
+    if (!context) throw new Error('Không xử lý được ảnh.')
+    context.fillStyle = '#ffffff'
+    context.fillRect(0, 0, canvas.width, canvas.height)
+    context.drawImage(bitmap, 0, 0, canvas.width, canvas.height)
+    const data = canvas.toDataURL('image/jpeg', 0.7)
+    if (data.length > 450000) throw new Error('Ảnh có quá nhiều chi tiết. Hãy chọn ảnh nhỏ hơn.')
+    return data
+  } finally {
+    bitmap.close()
+  }
+}

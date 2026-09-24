@@ -1,6 +1,7 @@
 import { Type } from 'class-transformer';
 import {
   IsString,
+  IsDefined,
   MaxLength,
   MinLength,
   ValidateNested,
@@ -13,6 +14,7 @@ export class ValidateAgentDesignDto {
   @MaxLength(2000)
   assistantMessage: string;
 
+  @IsDefined()
   @ValidateNested()
   @Type(() => SaveScreenDesignDto)
   design: SaveScreenDesignDto;

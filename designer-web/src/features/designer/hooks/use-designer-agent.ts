@@ -1,8 +1,22 @@
-import { useQuery } from '@tanstack/react-query'
-import { designerAgentApi } from '@/api/designer-agent.api'
+import { useMutation, useQuery } from '@tanstack/react-query'
+import { designerAgentApi, type AgentChatInput } from '@/api/designer-agent.api'
 
 export const designerAgentKeys = {
   context: (screenId: string) => ['designer-agent', 'context', screenId] as const,
+  settings: (screenId: string) => ['designer-agent', 'settings', screenId] as const,
+}
+
+export function useAgentSettings(screenId: string) {
+  return useQuery({
+    queryKey: designerAgentKeys.settings(screenId),
+    queryFn: () => designerAgentApi.settings(screenId),
+    staleTime: 30000,
+    retry: false,
+  })
+}
+
+export function useAgentChat(screenId: string) {
+  return useMutation({ mutationFn: (input: AgentChatInput) => designerAgentApi.chat(screenId, input), retry: false })
 }
 
 export function useDesignerAgentContext(screenId?: string) {
