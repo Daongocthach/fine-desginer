@@ -233,7 +233,7 @@ export default function ProjectCodeTab() {
                         return (
                           <div
                             key={file.id}
-                            onClick={() => copyScript(file)}
+                            onClick={() => setSelectedFileId(file.id)}
                             className={cn(
                               'group flex cursor-pointer items-center justify-between rounded-lg border py-2 px-2.5 transition-all shadow-2xs',
                               isSelected

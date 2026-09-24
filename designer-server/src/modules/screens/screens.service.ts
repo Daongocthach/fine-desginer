@@ -279,7 +279,7 @@ export class ScreensService {
       ...dto,
       name: dto.name.trim(),
       description: dto.description?.trim() || null,
-      background: dto.background?.trim() || null,
+      background: dto.background?.trim() || '#ffffff',
       config: (dto.config ?? {}) as Prisma.InputJsonValue,
     };
   }

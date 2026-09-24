@@ -56,6 +56,7 @@ export interface DesignerSidebarProps {
 function getDragPayload(item: DesignerPaletteItem) {
   return JSON.stringify({
     type: item.type,
+    label: item.label,
     defaultSize: item.defaultSize,
     defaultConfig: item.defaultConfig,
   })

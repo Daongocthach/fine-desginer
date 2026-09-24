@@ -69,6 +69,7 @@ function ScreenModalForm({
 }) {
   const isEdit = Boolean(screenToEdit?.id)
   const [name, setName] = useState(screenToEdit?.name ?? '')
+  const [background, setBackground] = useState(screenToEdit?.background || '#ffffff')
 
   const [description, setDescription] = useState(screenToEdit?.description || '')
   const [showInNavigation, setShowInNavigation] = useState(
@@ -91,6 +92,7 @@ function ScreenModalForm({
       projectId,
       name: name.trim(),
       description: description.trim() || undefined,
+      background: background.trim() || '#ffffff',
       type: screenToEdit?.type || 'PAGE',
       width: screenWidth,
       height: screenHeight,
@@ -154,6 +156,26 @@ function ScreenModalForm({
         />
       </div>
 
+      {/* Background Color */}
+      <div className="space-y-1.5">
+        <label className="text-xs font-semibold text-slate-700 dark:text-slate-300">Màu nền</label>
+        <div className="flex items-center gap-2">
+          <input
+            type="color"
+            value={toHexColor(background, '#ffffff')}
+            onChange={(e) => setBackground(e.target.value)}
+            className="h-8 w-9 cursor-pointer rounded border border-slate-300 bg-white p-1 dark:border-slate-700 dark:bg-[#0b1424]"
+            aria-label="Chọn màu nền màn hình"
+          />
+          <Input
+            value={background}
+            onChange={(e) => setBackground(e.target.value)}
+            placeholder="#ffffff"
+            className="h-8 flex-1 text-xs font-mono bg-white border-slate-300 text-slate-900 dark:bg-[#0b1424] dark:border-slate-700/80 dark:text-white"
+          />
+        </div>
+      </div>
+
       <label className="flex cursor-pointer items-start gap-3 rounded-lg border border-slate-200 bg-slate-50 p-3 dark:border-slate-800 dark:bg-[#0b1424]">
         <Checkbox
           checked={showInNavigation}
@@ -190,4 +212,16 @@ function ScreenModalForm({
       </DialogFooter>
     </form>
   )
+}
+
+function toHexColor(color?: string, fallback = '#ffffff'): string {
+  if (!color) return fallback
+  const trimmed = color.trim()
+  if (/^#[0-9a-fA-F]{6}$/.test(trimmed)) {
+    return trimmed.toLowerCase()
+  }
+  if (/^#[0-9a-fA-F]{3}$/.test(trimmed)) {
+    return `#${trimmed[1]}${trimmed[1]}${trimmed[2]}${trimmed[2]}${trimmed[3]}${trimmed[3]}`.toLowerCase()
+  }
+  return fallback
 }

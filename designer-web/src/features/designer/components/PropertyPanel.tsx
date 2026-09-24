@@ -6,7 +6,7 @@ import { Textarea } from '@/components/ui/textarea'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { toast } from '@/components/ui/sonner'
 
-function toHexColor(color?: string, fallback = '#0b1220'): string {
+function toHexColor(color?: string, fallback = '#ffffff'): string {
   if (!color) return fallback
   const trimmed = color.trim()
   if (/^#[0-9a-fA-F]{6}$/.test(trimmed)) {
@@ -35,7 +35,7 @@ interface PropertyPanelProps {
 export default function PropertyPanel({
   screenName = '001 - Overview',
   description = 'Main dashboard for boiler system monitoring and control.',
-  backgroundColor = '#0B1220',
+  backgroundColor = '#ffffff',
   showGrid = true,
   gridSize = 10,
   gridColor = '#1F2937',
@@ -131,7 +131,7 @@ export default function PropertyPanel({
             <div className="flex items-center gap-2">
               <input
                 type="color"
-                value={toHexColor(backgroundColor, '#0b1220')}
+                value={toHexColor(backgroundColor, '#ffffff')}
                 onChange={(e) => {
                   handleField('backgroundColor', e.target.value)
                 }}
@@ -144,7 +144,7 @@ export default function PropertyPanel({
                   handleField('backgroundColor', e.target.value)
                 }}
                 className="h-8 flex-1 border-slate-200 bg-white font-mono text-xs text-slate-900 dark:border-slate-700/80 dark:bg-[#0b1424] dark:text-white"
-                placeholder="#0B1220"
+                placeholder="#ffffff"
                 aria-label="Mã màu nền"
               />
             </div>

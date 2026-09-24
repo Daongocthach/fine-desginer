@@ -1,7 +1,6 @@
 import { useMemo, useState } from 'react'
 import { Database, RefreshCw } from 'lucide-react'
 import { Button } from '@/components/ui/button'
-import { toast } from '@/components/ui/sonner'
 import type { Tag } from '@/features/tags/tag.types'
 import { useProjectTags } from '@/features/tags/use-tags'
 import type { TagValueSnapshot } from '@/features/designer/binding-values'
@@ -85,8 +84,6 @@ export default function ProjectDataTab({ projectId }: ProjectDataTabProps) {
 
   const handleSelectRow = (tag: TableTagItem) => {
     setSelectedTagId(tag.id)
-    void navigator.clipboard.writeText(tag.name)
-    toast.success(`Đã chọn và sao chép tag: "${tag.name}"`)
   }
 
   return (

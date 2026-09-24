@@ -336,19 +336,6 @@ function DesignerWorkspace({ screenId }: { screenId: string }) {
                 selectedWidgetId={selectedWidgetId}
                 documentDirty={state.saveState === 'dirty' || state.saveState === 'error'}
                 savingJson={state.saveState === 'saving'}
-                onWidgetClick={(item) => {
-                  actions.addWidget({
-                    screenId,
-                    type: item.type === 'circle' ? 'ELLIPSE' : item.type,
-                    name: item.label,
-                    x: 40,
-                    y: 40,
-                    width: item.defaultSize?.width,
-                    height: item.defaultSize?.height,
-                    zIndex: state.widgets.length,
-                    config: item.defaultConfig,
-                  })
-                }}
                 onJsonSave={async ({ text }) => {
                   const document = parseDesignerJson(text)
                   await persist(document.screen ? { ...document.screen, id: screenId } : state.screen, document.widgets)
@@ -409,7 +396,7 @@ function DesignerWorkspace({ screenId }: { screenId: string }) {
                 embedded
                 screenName={screen?.name}
                 description={screen?.description ?? ''}
-                backgroundColor={screen?.background ?? '#0B1220'}
+                backgroundColor={screen?.background || '#ffffff'}
                 showGrid={showGrid}
                 gridSize={state.gridSize}
                 gridColor={gridColor}

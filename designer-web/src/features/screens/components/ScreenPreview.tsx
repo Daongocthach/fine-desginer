@@ -37,7 +37,7 @@ export default function ScreenPreview({
 
   const screenWidth = screen?.width || 1920
   const screenHeight = screen?.height || 1080
-  const screenBg = screen?.background || '#0B1220'
+  const screenBg = screen?.background || '#ffffff'
 
   // Track container dimensions for dynamic scaling
   useEffect(() => {

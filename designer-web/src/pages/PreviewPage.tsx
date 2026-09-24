@@ -45,7 +45,7 @@ export default function PreviewPage() {
         <div className="flex min-h-full min-w-full items-center justify-center">
           <div
             className="relative shrink-0 overflow-hidden border border-border shadow-2xl"
-            style={{ width: screen.width, height: screen.height, backgroundColor: screen.background ?? '#0B1220' }}
+            style={{ width: screen.width, height: screen.height, backgroundColor: screen.background || '#ffffff' }}
           >
             {widgets.map((widget) => (
               <div

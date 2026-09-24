@@ -9,8 +9,7 @@ import {
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
-import { toast } from '@/components/ui/sonner'
-import { useDatasources, useTestDatasourceConnection } from '@/features/datasources/use-datasources'
+import { useDatasources } from '@/features/datasources/use-datasources'
 import { cn } from '@/lib/utils'
 
 export interface ProjectCommunicationTabProps {
@@ -160,7 +159,6 @@ const DEFAULT_PROTOCOL_GROUPS: CommProtocolGroup[] = [
 
 export default function ProjectCommunicationTab({ projectId }: ProjectCommunicationTabProps) {
   const datasourcesQuery = useDatasources()
-  const testConnection = useTestDatasourceConnection()
   const allDatasources = datasourcesQuery.data ?? []
   const projectDatasources = allDatasources.filter(
     (item) => item.projectId === projectId || item.gateway?.projectId === projectId,
@@ -242,29 +240,6 @@ export default function ProjectCommunicationTab({ projectId }: ProjectCommunicat
   const totalClients = useMemo(() => {
     return protocolGroups.reduce((acc, g) => acc + g.items.length, 0)
   }, [protocolGroups])
-
-  const handleTestConnection = async (item: CommChildItem, groupName: string) => {
-    if (item.datasourceId) {
-      try {
-        const res = await testConnection.mutateAsync(item.datasourceId)
-        if (res.connected) {
-          toast.success(`Kết nối tới "${item.name}" thành công!`)
-        } else {
-          toast.error(`Kết nối "${item.name}": ${res.message || 'Không thể phản hồi.'}`)
-        }
-      } catch (err) {
-        toast.error(err instanceof Error ? err.message : 'Lỗi khi kiểm tra kết nối.')
-      }
-      return
-    }
-
-    // Mock response
-    if (item.status === 'ONLINE') {
-      toast.success(`[${groupName}] "${item.name}" (${item.endpoint || ''}) đang hoạt động! Ping: 14ms`)
-    } else {
-      toast.error(`[${groupName}] Không thể kết nối tới "${item.name}" (${item.endpoint || 'Offline'})`)
-    }
-  }
 
   return (
     <div className="flex h-full flex-col bg-white dark:bg-[#080e1a]">
@@ -357,10 +332,7 @@ export default function ProjectCommunicationTab({ projectId }: ProjectCommunicat
                         return (
                           <div
                             key={item.id}
-                            onClick={() => {
-                              setSelectedItemId(item.id)
-                              void handleTestConnection(item, group.name)
-                            }}
+                            onClick={() => setSelectedItemId(item.id)}
                             className={cn(
                               'group relative flex cursor-pointer items-center justify-between gap-2.5 rounded-lg py-1.5 px-2 transition-all',
                               isSelected

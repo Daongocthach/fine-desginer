@@ -59,6 +59,7 @@ export class ProjectsService {
             width: created.screenWidth,
             height: created.screenHeight,
             isStartup: true,
+            background: '#ffffff',
             config: { showInNavigation: true },
           },
         });

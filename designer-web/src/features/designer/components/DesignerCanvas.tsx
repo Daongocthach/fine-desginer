@@ -2,19 +2,41 @@ import {
   useCallback,
   useEffect,
   useLayoutEffect,
+  useMemo,
   useRef,
   useState,
   type DragEvent,
   type MouseEvent as ReactMouseEvent,
   type PointerEvent as ReactPointerEvent,
 } from 'react'
-import { BringToFront, Copy, Eye, EyeOff, Grid3X3, Lock, Minus, Plus, SendToBack, Trash2, Unlock } from 'lucide-react'
+import {
+  BringToFront,
+  Copy,
+  Eye,
+  EyeOff,
+  Grid3X3,
+  Lock,
+  Magnet,
+  Minus,
+  Plus,
+  SendToBack,
+  Trash2,
+  Unlock,
+} from 'lucide-react'
 import { createPortal } from 'react-dom'
 import { Button } from '@/components/ui/button'
 import WidgetRenderer from '@/features/widgets/common/WidgetRenderer'
 import type { TagValueSnapshot } from '../binding-values'
 import { useDesignerStore } from '../stores/designer.store'
+import {
+  calculateDistanceGuides,
+  calculateSmartResize,
+  calculateSmartSnap,
+  type AlignmentGuide,
+  type DistanceGuide,
+} from '../utils/smart-guides'
 import { DESIGNER_WIDGET_MIME } from './designer-sidebar.constants'
+import SmartGuidesOverlay from './SmartGuidesOverlay'
 
 interface DesignerCanvasProps {
   showGrid?: boolean
@@ -111,6 +133,11 @@ export default function DesignerCanvas({
   const [spacePressed, setSpacePressed] = useState(false)
   const [isPanning, setIsPanning] = useState(false)
   const [marquee, setMarquee] = useState<MarqueeState | null>(null)
+  const [smartGuidesEnabled, setSmartGuidesEnabled] = useState(true)
+  const [activeAlignmentGuides, setActiveAlignmentGuides] = useState<AlignmentGuide[]>([])
+  const [activeDistanceGuides, setActiveDistanceGuides] = useState<DistanceGuide[]>([])
+  const [altPressed, setAltPressed] = useState(false)
+  const [hoveredWidgetId, setHoveredWidgetId] = useState<string | null>(null)
   const screen = state.screen
   const screenId = screen?.id
   const isPanMode = activeTool === 'pan' || spacePressed
@@ -150,20 +177,56 @@ export default function DesignerCanvas({
       target instanceof HTMLTextAreaElement ||
       (target instanceof HTMLElement && target.isContentEditable)
     const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Alt') setAltPressed(true)
       if (event.code !== 'Space' || isEditable(event.target)) return
       event.preventDefault()
       setSpacePressed(true)
     }
     const handleKeyUp = (event: KeyboardEvent) => {
+      if (event.key === 'Alt') setAltPressed(false)
       if (event.code === 'Space') setSpacePressed(false)
+    }
+    const handleBlur = () => {
+      setAltPressed(false)
+      setSpacePressed(false)
     }
     window.addEventListener('keydown', handleKeyDown)
     window.addEventListener('keyup', handleKeyUp)
+    window.addEventListener('blur', handleBlur)
     return () => {
       window.removeEventListener('keydown', handleKeyDown)
       window.removeEventListener('keyup', handleKeyUp)
+      window.removeEventListener('blur', handleBlur)
     }
   }, [])
+
+  const altDistanceGuides = useMemo(() => {
+    if (!smartGuidesEnabled || !altPressed || interaction || state.selectedIds.length !== 1 || !screen) {
+      return []
+    }
+    const selectedWidget = state.widgets.find((widget) => widget.id === state.selectedIds[0])
+    if (!selectedWidget) return []
+
+    if (hoveredWidgetId && hoveredWidgetId !== selectedWidget.id) {
+      const target = state.widgets.find((widget) => widget.id === hoveredWidgetId)
+      if (target) {
+        return calculateDistanceGuides({
+          subject: selectedWidget,
+          targets: [target],
+          canvasWidth: screen.width,
+          canvasHeight: screen.height,
+        })
+      }
+    }
+
+    const otherWidgets = state.widgets.filter((widget) => widget.id !== selectedWidget.id && widget.visible !== false)
+    return calculateDistanceGuides({
+      subject: selectedWidget,
+      targets: otherWidgets,
+      canvasWidth: screen.width,
+      canvasHeight: screen.height,
+    })
+  }, [altPressed, hoveredWidgetId, interaction, screen, smartGuidesEnabled, state.selectedIds, state.widgets])
 
   useEffect(() => {
     const handleDeleteShortcut = (event: KeyboardEvent) => {
@@ -188,12 +251,67 @@ export default function DesignerCanvas({
       if (!current) return
       const dx = (event.clientX - current.startClientX) / state.zoom
       const dy = (event.clientY - current.startClientY) / state.zoom
-      const snap = (value: number) =>
-        state.snapToGrid ? Math.round(value / state.gridSize) * state.gridSize : Math.round(value)
-      let next =
-        current.kind === 'move'
-          ? { ...current, x: snap(current.startX + dx), y: snap(current.startY + dy) }
-          : resizeFromHandle(current, dx, dy, snap)
+
+      let next: Interaction
+      if (current.kind === 'move') {
+        const rawX = current.startX + dx
+        const rawY = current.startY + dy
+        if (smartGuidesEnabled && screen) {
+          const affectedIdSet = new Set(current.affected.map((item) => item.id))
+          const targetWidgets = state.widgets.filter((item) => !affectedIdSet.has(item.id) && item.visible !== false)
+          const snapResult = calculateSmartSnap({
+            dragged: { x: rawX, y: rawY, width: current.width, height: current.height },
+            targets: targetWidgets,
+            canvasWidth: screen.width,
+            canvasHeight: screen.height,
+            snapToGrid: state.snapToGrid,
+            gridSize: state.gridSize,
+          })
+          next = { ...current, x: snapResult.x, y: snapResult.y }
+          setActiveAlignmentGuides(snapResult.alignmentGuides)
+          setActiveDistanceGuides(snapResult.distanceGuides)
+        } else {
+          const snap = (value: number) =>
+            state.snapToGrid ? Math.round(value / state.gridSize) * state.gridSize : Math.round(value)
+          next = { ...current, x: snap(rawX), y: snap(rawY) }
+          setActiveAlignmentGuides([])
+          setActiveDistanceGuides([])
+        }
+      } else {
+        if (smartGuidesEnabled && screen) {
+          const otherWidgets = state.widgets.filter((item) => item.id !== current.id && item.visible !== false)
+          const resizeResult = calculateSmartResize({
+            handle: current.resizeHandle ?? 'se',
+            startX: current.startX,
+            startY: current.startY,
+            startWidth: current.startWidth,
+            startHeight: current.startHeight,
+            dx,
+            dy,
+            targets: otherWidgets,
+            canvasWidth: screen.width,
+            canvasHeight: screen.height,
+            snapToGrid: state.snapToGrid,
+            gridSize: state.gridSize,
+          })
+          next = {
+            ...current,
+            x: resizeResult.x,
+            y: resizeResult.y,
+            width: resizeResult.width,
+            height: resizeResult.height,
+          }
+          setActiveAlignmentGuides(resizeResult.alignmentGuides)
+          setActiveDistanceGuides([])
+        } else {
+          const snap = (value: number) =>
+            state.snapToGrid ? Math.round(value / state.gridSize) * state.gridSize : Math.round(value)
+          next = resizeFromHandle(current, dx, dy, snap)
+          setActiveAlignmentGuides([])
+          setActiveDistanceGuides([])
+        }
+      }
+
       if (current.kind === 'resize') {
         const resized = state.widgets.find((widget) => widget.id === current.id)
         const parent = resized?.parentWidgetId
@@ -270,6 +388,8 @@ export default function DesignerCanvas({
         actions.updateWidget(current.id, { x: current.x, y: current.y, width: current.width, height: current.height })
       interactionRef.current = null
       setInteraction(null)
+      setActiveAlignmentGuides([])
+      setActiveDistanceGuides([])
     }
     window.addEventListener('pointermove', handleMove)
     window.addEventListener('pointerup', handleUp)
@@ -277,7 +397,7 @@ export default function DesignerCanvas({
       window.removeEventListener('pointermove', handleMove)
       window.removeEventListener('pointerup', handleUp)
     }
-  }, [actions, state.gridSize, state.snapToGrid, state.widgets, state.zoom])
+  }, [actions, screen, smartGuidesEnabled, state.gridSize, state.snapToGrid, state.widgets, state.zoom])
 
   useEffect(() => {
     if (!marquee) return
@@ -506,6 +626,8 @@ export default function DesignerCanvas({
     try {
       const payload = JSON.parse(raw) as {
         type?: string
+        label?: string
+        name?: string
         defaultSize?: { width?: number; height?: number }
         defaultConfig?: Record<string, unknown>
       }
@@ -513,10 +635,28 @@ export default function DesignerCanvas({
       const rect = canvasRef.current.getBoundingClientRect()
       const width = payload.defaultSize?.width ?? 120
       const height = payload.defaultSize?.height ?? 80
-      const snap = (value: number) =>
-        state.snapToGrid ? Math.round(value / state.gridSize) * state.gridSize : Math.round(value)
-      const x = snap((event.clientX - rect.left) / state.zoom - width / 2)
-      const y = snap((event.clientY - rect.top) / state.zoom - height / 2)
+      const rawX = (event.clientX - rect.left) / state.zoom - width / 2
+      const rawY = (event.clientY - rect.top) / state.zoom - height / 2
+
+      let x: number
+      let y: number
+      if (smartGuidesEnabled) {
+        const snapResult = calculateSmartSnap({
+          dragged: { x: rawX, y: rawY, width, height },
+          targets: state.widgets.filter((w) => w.visible !== false),
+          canvasWidth: screen.width,
+          canvasHeight: screen.height,
+          snapToGrid: state.snapToGrid,
+          gridSize: state.gridSize,
+        })
+        x = snapResult.x
+        y = snapResult.y
+      } else {
+        const snap = (value: number) =>
+          state.snapToGrid ? Math.round(value / state.gridSize) * state.gridSize : Math.round(value)
+        x = snap(rawX)
+        y = snap(rawY)
+      }
       const parent = [...state.widgets]
         .reverse()
         .find(
@@ -530,7 +670,7 @@ export default function DesignerCanvas({
       actions.addWidget({
         screenId: screen.id,
         type: payload.type === 'circle' ? 'ELLIPSE' : payload.type,
-        name: payload.type,
+        name: payload.label || payload.name || payload.type,
         parentWidgetId: parent?.id ?? null,
         x,
         y,
@@ -594,7 +734,7 @@ export default function DesignerCanvas({
                   height: screen.height,
                   transform: `scale(${state.zoom})`,
                   transformOrigin: 'top left',
-                  backgroundColor: screen.background || '#0B1220',
+                  backgroundColor: screen.background || '#ffffff',
                   backgroundImage: showGrid
                     ? `linear-gradient(to right, ${gridColor}26 1px, transparent 1px), linear-gradient(to bottom, ${gridColor}26 1px, transparent 1px)`
                     : 'none',
@@ -614,6 +754,8 @@ export default function DesignerCanvas({
                       onPointerDown={(event) => beginInteraction(event, widget, 'move')}
                       onContextMenu={(event) => openContextMenu(event, widget.id)}
                       onDoubleClick={(event) => beginInlineEdit(event, widget)}
+                      onPointerEnter={() => setHoveredWidgetId(widget.id)}
+                      onPointerLeave={() => setHoveredWidgetId((prev) => (prev === widget.id ? null : prev))}
                       onClick={(event) => event.stopPropagation()}
                       style={{
                         position: 'absolute',
@@ -670,12 +812,12 @@ export default function DesignerCanvas({
                     </div>
                   )
                 })}
-                {interaction?.kind === 'move' && (
-                  <DistanceGuides
-                    x={interaction.x}
-                    y={interaction.y}
-                    width={interaction.width}
-                    height={interaction.height}
+                {screen && smartGuidesEnabled && (
+                  <SmartGuidesOverlay
+                    canvasWidth={screen.width}
+                    canvasHeight={screen.height}
+                    alignmentGuides={activeAlignmentGuides}
+                    distanceGuides={activeDistanceGuides.length > 0 ? activeDistanceGuides : altDistanceGuides}
                   />
                 )}
                 {marquee && (
@@ -707,9 +849,26 @@ export default function DesignerCanvas({
       </div>
 
       <footer className="flex h-9 shrink-0 items-center justify-between border-t border-slate-200 bg-white px-4 text-[11px] text-slate-600 dark:border-slate-800 dark:bg-[#080e1a] dark:text-slate-400">
-        <span>
-          {screen ? `${screen.width} × ${screen.height}` : '—'} · Grid {state.gridSize}px
-        </span>
+        <div className="flex items-center gap-3">
+          <span>
+            {screen ? `${screen.width} × ${screen.height}` : '—'} · Grid {state.gridSize}px
+          </span>
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            onClick={() => setSmartGuidesEnabled((prev) => !prev)}
+            className={`h-6 gap-1 px-2 text-[11px] font-medium transition ${
+              smartGuidesEnabled
+                ? 'bg-rose-50 text-rose-600 hover:bg-rose-100 dark:bg-rose-950/40 dark:text-rose-400 dark:hover:bg-rose-900/50'
+                : 'text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white'
+            }`}
+            title="Bật/Tắt Căn chỉnh thông minh & Khoảng cách (Figma Smart Guides)"
+          >
+            <Magnet size={12} className={smartGuidesEnabled ? 'text-rose-500' : ''} />
+            <span>Smart Guides {smartGuidesEnabled ? 'ON' : 'OFF'}</span>
+          </Button>
+        </div>
         <div className="flex items-center gap-1">
           <Button
             type="button"
@@ -779,34 +938,6 @@ function resizeFromHandle(
   }
 
   return { ...interaction, x, y, width, height }
-}
-
-function DistanceGuides({ x, y, width, height }: { x: number; y: number; width: number; height: number }) {
-  const horizontalLeft = Math.min(0, x)
-  const horizontalWidth = Math.abs(x)
-  const verticalTop = Math.min(0, y)
-  const verticalHeight = Math.abs(y)
-  const guideClass = 'pointer-events-none absolute z-[99999] bg-cyan-400'
-  const labelClass =
-    'absolute rounded bg-cyan-500 px-1.5 py-0.5 font-mono text-[10px] font-semibold leading-none text-white shadow'
-
-  return (
-    <div className="pointer-events-none absolute inset-0 z-[99999]" aria-hidden="true">
-      <div
-        className={`${guideClass} h-px`}
-        style={{ left: horizontalLeft, top: y + height / 2, width: horizontalWidth }}
-      >
-        <span
-          className={`${labelClass} left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2`}
-        >{`${Math.round(x)} px`}</span>
-      </div>
-      <div className={`${guideClass} w-px`} style={{ left: x + width / 2, top: verticalTop, height: verticalHeight }}>
-        <span
-          className={`${labelClass} left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 whitespace-nowrap`}
-        >{`${Math.round(y)} px`}</span>
-      </div>
-    </div>
-  )
 }
 
 function WidgetContextMenu({
