@@ -23,6 +23,7 @@ erDiagram
         varchar thumbnail_url
         uuid owner_id FK
         ProjectStatus status
+        timestamptz published_at
         int screen_width
         int screen_height
         timestamptz created_at
@@ -184,3 +185,24 @@ erDiagram
    - `widget_bindings` liên kết thuộc tính của Widget (ví dụ: giá trị kim đồng hồ `value`, màu sắc `color`) với Tag dữ liệu PLC.
    - Nếu Widget bị xóa: **`CASCADE`** xóa các binding và action của widget đó.
    - Nếu Tag bị xóa: **`CASCADE`** xóa các binding tham chiếu đến Tag đó để đảm bảo không còn liên kết rác mồ côi (orphaned bindings).
+
+### Shared project code
+
+```mermaid
+erDiagram
+    PROJECTS ||--o{ PROJECT_CODE_ASSETS : owns
+    PROJECT_CODE_ASSETS {
+        uuid id PK
+        uuid project_id FK
+        varchar kind
+        varchar name
+        text source
+        int revision
+        timestamptz created_at
+        timestamptz updated_at
+    }
+```
+
+Widget `config.htmlAssetId` / `config.scriptAssetId` references are validated JSON
+links, not relational FK columns. Triggers enforce matching project/kind and block
+asset deletion while widgets reference it. Project deletion cascades to code assets.

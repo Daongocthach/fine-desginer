@@ -115,3 +115,19 @@ JOIN widgets w ON w.id = wa.widget_id;
 ## 5. Lưu ý kiến trúc cho các giai đoạn tiếp theo (Roadmap)
 - **Alarm Engine**: Sẽ bổ sung bảng `alarm_definitions`, `alarm_events`, `alarm_acknowledgements`.
 - **Historian / Trend Engine**: Khuyến nghị dùng TimescaleDB extension hoặc phân vùng bảng (Table Partitioning by time) cho `tag_history` khi lưu trữ chuỗi thời gian hàng triệu mẫu/giây.
+
+## Migration 007: project code
+
+Apply `007_project_code_assets.sql` after 006 for standalone SQL installations.
+Backend installations use Prisma migration `20260924000000_project_code_assets`
+with `pnpm prisma:deploy` from `designer-server`, after verifying the target database.
+Use only the migration mechanism appropriate to the installation, not both.
+This creates reusable HTML/script assets and registers the HTML widget. No seed is needed.
+
+Validation:
+```sql
+SELECT type FROM widget_definitions WHERE type = 'HTML';
+SELECT project_id, kind, name, revision FROM project_code_assets;
+SELECT tgname FROM pg_trigger
+WHERE tgname IN ('widgets_validate_code', 'project_code_restrict_delete');
+```

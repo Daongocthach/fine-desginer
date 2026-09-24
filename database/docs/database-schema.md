@@ -44,12 +44,15 @@ Lưu thông tin tài khoản của kỹ sư, quản trị viên và người v�
 | `thumbnail_url` | VARCHAR(2048) | | NULL | URL hoặc đường dẫn ảnh đại diện của dự án |
 | `owner_id` | UUID | NOT NULL, FK -> `users(id)` | | Khóa ngoại người sở hữu dự án (`ON DELETE RESTRICT`) |
 | `status` | `ProjectStatus` | NOT NULL | `'STOPPED'` | Trạng thái vận hành dự án (`STOPPED`, `RUNNING`) |
+| `published_at` | TIMESTAMPTZ | | NULL | Thời điểm xuất bản gần nhất; NULL nghĩa là dự án chưa xuất bản |
 | `screen_width` | INTEGER | NOT NULL, CHECK 1–16384 | `1920` | Chiều rộng chuẩn áp dụng cho mọi màn hình của dự án |
 | `screen_height` | INTEGER | NOT NULL, CHECK 1–16384 | `1080` | Chiều cao chuẩn áp dụng cho mọi màn hình của dự án |
 | `created_at` | TIMESTAMPTZ | NOT NULL | `CURRENT_TIMESTAMP` | Thời điểm khởi tạo dự án |
 | `updated_at` | TIMESTAMPTZ | NOT NULL | `CURRENT_TIMESTAMP` | Thời điểm cập nhật dự án gần nhất |
 
 Số lượng màn hình và tags không được lưu lặp trên `projects`: chúng được tổng hợp từ quan hệ `screens` và chuỗi `gateways → datasources → tags` khi truy vấn API.
+
+Khi screen, widget, binding, action hoặc project code thay đổi, database trigger tự đặt `published_at` về `NULL`; người dùng phải xuất bản lại trước khi runtime có thể tiếp tục hiển thị thiết kế mới.
 
 > **Quy tắc xóa (ON DELETE RESTRICT)**: Khi một tài khoản người dùng bị xóa, nếu người đó vẫn đang sở hữu dự án thì PostgreSQL sẽ chặn lệnh xóa để bảo vệ dự án SCADA không bị mất mát dữ liệu vô ý. Quản trị viên cần chuyển quyền sở hữu dự án sang người khác trước khi xóa tài khoản.
 
@@ -112,9 +115,9 @@ Từng biến số/điểm dữ liệu cần giám sát hoặc điều khiển t
 | :--- | :--- | :--- | :--- | :--- |
 | `id` | UUID | PK | `gen_random_uuid()` | Khóa chính của Tag |
 | `datasource_id` | UUID | NOT NULL, FK -> `datasources(id)` | | Thuộc nguồn dữ liệu nào (`ON DELETE CASCADE`) |
-| `external_id` | VARCHAR(255) | NOT NULL | | Tag ID / Variable NodeID định danh từ Gateway |
+| `external_id` | VARCHAR(512) | NOT NULL | | Tag ID / OPC UA Variable NodeID định danh từ Gateway |
 | `name` | VARCHAR(200) | NOT NULL | | Tên gợi nhớ của Tag (Ví dụ: "MotorSpeed", "MotorRunning") |
-| `address` | VARCHAR(255) | NOT NULL | | Địa chỉ ô nhớ vật lý/logic (Ví dụ: `DB1.DBD2`, `%MW100`) |
+| `address` | VARCHAR(512) | NOT NULL | | Địa chỉ ô nhớ vật lý/logic hoặc OPC UA NodeID (Ví dụ: `ns=2;s=Machine.Temperature`) |
 | `data_type` | VARCHAR(50) | NOT NULL | | Kiểu dữ liệu công nghiệp (`BOOL`, `INT`, `FLOAT`, `DOUBLE`, `STRING`) |
 | `access` | VARCHAR(50) | NOT NULL, CHECK in ('READ', 'WRITE', 'READ_WRITE') | | Quyền truy cập biến: chỉ đọc, chỉ ghi, hoặc đọc/ghi |
 | `unit` | VARCHAR(50) | | NULL | Đơn vị đo lường (Ví dụ: `RPM`, `°C`, `bar`, `pcs`) |
@@ -257,3 +260,18 @@ Quy định hành vi khi người dùng tương tác trên Widget (Click, Nhấn
    - `idx_widgets_config_gin` trên `widgets USING gin (config)`
    - `idx_tags_config_gin` trên `tags USING gin (config)`
    Cho phép truy vấn các trường cấu hình lồng nhau cực nhanh mà không cần quét toàn bộ bảng.
+
+### Project code assets (migration 007)
+
+`project_code_assets` stores reusable HTML/CSS and JavaScript modules per project.
+Columns: UUID `id`, UUID `project_id` (project FK, delete cascade), `kind`
+(`HTML` or `SCRIPT`), `name` (varchar 150), `source` (text), `revision`
+(integer, starts at 1), `created_at` and `updated_at` (timestamptz).
+The unique index `(project_id, name)` prevents duplicate names and supports project listing.
+Prisma maintains `updated_at` on API updates. Revision comparisons reject stale edits.
+
+Widgets store `htmlAssetId`, `scriptAssetId`, `scriptFunction`, and `scriptEvent`
+in `config`. API validation and the `widgets_validate_code` trigger enforce project/kind
+ownership. These JSON references are not foreign-key columns. A delete trigger rejects
+removing referenced assets; project deletion still cascades. No existing data needs
+backfilling. The migration also registers the `HTML` widget catalog entry.

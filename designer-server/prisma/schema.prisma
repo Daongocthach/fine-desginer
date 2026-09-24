@@ -69,21 +69,23 @@ model RefreshToken {
 }
 
 model Project {
-  id           String          @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  code         String          @unique @default(dbgenerated("('PRJ-'::text || lpad((nextval('project_code_seq'::regclass))::text, 6, '0'::text))")) @db.VarChar(50)
-  name         String          @db.VarChar(200)
+  id           String             @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  code         String             @unique @default(dbgenerated("('PRJ-'::text || lpad((nextval('project_code_seq'::regclass))::text, 6, '0'::text))")) @db.VarChar(50)
+  name         String             @db.VarChar(200)
   description  String?
-  thumbnailUrl String?         @map("thumbnail_url") @db.VarChar(2048)
-  ownerId      String          @map("owner_id") @db.Uuid
-  status       ProjectStatus   @default(STOPPED)
-  screenWidth  Int             @default(1920) @map("screen_width")
-  screenHeight Int             @default(1080) @map("screen_height")
-  owner        User            @relation("ProjectOwner", fields: [ownerId], references: [id], onUpdate: NoAction)
+  thumbnailUrl String?            @map("thumbnail_url") @db.VarChar(2048)
+  ownerId      String             @map("owner_id") @db.Uuid
+  status       ProjectStatus      @default(STOPPED)
+  publishedAt  DateTime?          @map("published_at") @db.Timestamptz(6)
+  screenWidth  Int                @default(1920) @map("screen_width")
+  screenHeight Int                @default(1080) @map("screen_height")
+  owner        User               @relation("ProjectOwner", fields: [ownerId], references: [id], onUpdate: NoAction)
   members      ProjectMember[]
   gateways     Gateway[]
   screens      Screen[]
-  createdAt    DateTime        @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt    DateTime        @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+  codeAssets   ProjectCodeAsset[]
+  createdAt    DateTime           @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt    DateTime           @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
 
   @@index([name], map: "idx_projects_name")
   @@index([ownerId], map: "idx_projects_owner_id")
@@ -147,9 +149,9 @@ model Datasource {
 model Tag {
   id           String          @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   datasourceId String          @map("datasource_id") @db.Uuid
-  externalId   String          @map("external_id") @db.VarChar(255)
+  externalId   String          @map("external_id") @db.VarChar(512)
   name         String          @db.VarChar(200)
-  address      String          @db.VarChar(255)
+  address      String          @db.VarChar(512)
   dataType     String          @map("data_type") @db.VarChar(50)
   access       String          @default("READ") @db.VarChar(50)
   unit         String?         @db.VarChar(50)
@@ -272,4 +274,19 @@ model WidgetAction {
 
   @@index([widgetId], map: "idx_widget_actions_widget_id")
   @@map("widget_actions")
+}
+
+model ProjectCodeAsset {
+  id        String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  projectId String   @map("project_id") @db.Uuid
+  kind      String   @db.VarChar(10)
+  name      String   @db.VarChar(150)
+  source    String
+  revision  Int      @default(1)
+  project   Project  @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  @@unique([projectId, name])
+  @@map("project_code_assets")
 }
