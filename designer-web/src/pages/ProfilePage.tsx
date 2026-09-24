@@ -1,6 +1,9 @@
 import { useState, type FormEvent, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { CheckCircle2, KeyRound, Mail, Save, ShieldCheck, User as UserIcon } from 'lucide-react'
+import { Button } from '@/components/ui/button'
+import { Input } from '@/components/ui/input'
+import { Label } from '@/components/ui/label'
 import { useAuth } from '../features/auth/use-auth'
 import DashboardLayout from '../layouts/DashboardLayout'
 
@@ -68,28 +71,25 @@ export default function ProfilePage() {
         >
           <div>
             <h2 className="text-lg font-semibold text-slate-900 dark:text-white">{t('profile.accountInfo')}</h2>
-            <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
-              {t('profile.accountInfoSubtitle')}
-            </p>
+            <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">{t('profile.accountInfoSubtitle')}</p>
           </div>
           {profileMessage && <Notice message={profileMessage} />}
           {profileError && <ErrorNotice message={profileError} />}
           <Field label={t('profile.fullName')} icon={<UserIcon size={16} />}>
-            <input
+            <Input
               required
               maxLength={100}
               value={displayName}
               onChange={(event) => setDisplayName(event.target.value)}
-              className={inputClass}
             />
           </Field>
           <Field label={t('profile.email')} icon={<Mail size={16} />}>
-            <input
+            <Input
               type="email"
               value={user?.email ?? ''}
               disabled
               readOnly
-              className="w-full rounded-lg border border-slate-200 bg-slate-100 px-3 py-2 text-sm text-slate-500 cursor-not-allowed dark:border-slate-800 dark:bg-slate-800/40 dark:text-slate-400 select-none"
+              className="cursor-not-allowed select-none opacity-70"
             />
             <span className="mt-1 block text-xs font-normal text-slate-500 dark:text-slate-400">
               {t('profile.emailImmutable')}
@@ -103,9 +103,9 @@ export default function ProfilePage() {
             <strong className="mt-2 block text-blue-600 dark:text-blue-400">{user?.role ?? '—'}</strong>
             <span className="mt-1 block text-xs text-slate-500">Vai trò do quản trị viên phân công.</span>
           </div>
-          <button disabled={savingProfile} className={primaryButtonClass}>
+          <Button disabled={savingProfile}>
             <Save size={16} /> {savingProfile ? t('profile.saving') : t('profile.saveProfile')}
-          </button>
+          </Button>
         </form>
 
         <form
@@ -138,29 +138,24 @@ export default function ProfilePage() {
             onChange={setConfirmPassword}
             autoComplete="new-password"
           />
-          <button disabled={savingPassword} className={primaryButtonClass}>
+          <Button disabled={savingPassword}>
             <KeyRound size={16} /> {savingPassword ? t('profile.saving') : t('profile.submitChangePassword')}
-          </button>
+          </Button>
         </form>
       </div>
     </DashboardLayout>
   )
 }
 
-const inputClass =
-  'w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 placeholder:text-slate-400 outline-none transition focus:border-blue-500 dark:border-slate-800 dark:bg-[#070d18] dark:text-slate-200'
-const primaryButtonClass =
-  'inline-flex items-center gap-2 rounded-lg bg-primary px-4 py-2 text-sm font-semibold !text-white transition hover:bg-primary/90 disabled:opacity-50'
-
 function Field({ label, icon, children }: { label: string; icon: ReactNode; children: ReactNode }) {
   return (
-    <label className="block space-y-1.5 text-sm font-medium text-slate-700 dark:text-slate-300">
-      <span className="flex items-center gap-2">
+    <div className="space-y-1.5">
+      <Label className="flex items-center gap-2">
         {icon}
         {label}
-      </span>
+      </Label>
       {children}
-    </label>
+    </div>
   )
 }
 
@@ -176,18 +171,17 @@ function PasswordField({
   autoComplete: string
 }) {
   return (
-    <label className="block space-y-1.5 text-sm font-medium text-slate-700 dark:text-slate-300">
-      <span>{label}</span>
-      <input
+    <div className="space-y-1.5">
+      <Label>{label}</Label>
+      <Input
         required
         type="password"
         maxLength={72}
         value={value}
         onChange={(event) => onChange(event.target.value)}
         autoComplete={autoComplete}
-        className={inputClass}
       />
-    </label>
+    </div>
   )
 }
 

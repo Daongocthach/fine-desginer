@@ -33,6 +33,7 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Textarea } from '@/components/ui/textarea'
 import { Badge } from '@/components/ui/badge'
+import { Label } from '@/components/ui/label'
 import { Card, CardContent } from '@/components/ui/card'
 import { Table, TableHeader, TableBody, TableHead, TableRow, TableCell } from '@/components/ui/table'
 import {
@@ -1048,9 +1049,7 @@ export default function ProjectsPage() {
             {editingProject ? (
               /* Name (Full Width when editing) */
               <div className="space-y-1.5">
-                <label className="text-xs font-semibold text-slate-700 dark:text-slate-300">
-                  {t('projects.createModal.nameLabel')}
-                </label>
+                <Label required>{t('projects.createModal.nameLabel')}</Label>
                 <Input
                   required
                   minLength={1}
@@ -1058,16 +1057,13 @@ export default function ProjectsPage() {
                   value={form.name}
                   onChange={(e) => setForm({ ...form, name: e.target.value })}
                   placeholder={t('projects.createModal.namePlaceholder')}
-                  className="bg-white border-slate-300 dark:bg-[#070d18] dark:border-slate-700 text-slate-900 dark:text-slate-100"
                 />
               </div>
             ) : (
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 {/* Name */}
                 <div className="space-y-1.5">
-                  <label className="text-xs font-semibold text-slate-700 dark:text-slate-300">
-                    {t('projects.createModal.nameLabel')}
-                  </label>
+                  <Label required>{t('projects.createModal.nameLabel')}</Label>
                   <Input
                     required
                     minLength={1}
@@ -1075,28 +1071,25 @@ export default function ProjectsPage() {
                     value={form.name}
                     onChange={(e) => setForm({ ...form, name: e.target.value })}
                     placeholder={t('projects.createModal.namePlaceholder')}
-                    className="bg-white border-slate-300 dark:bg-[#070d18] dark:border-slate-700 text-slate-900 dark:text-slate-100"
                   />
                 </div>
 
                 {/* Code */}
                 <div className="space-y-1.5">
-                  <label className="text-xs font-semibold text-slate-700 dark:text-slate-300">
-                    {t('projects.createModal.codeLabel')}
-                  </label>
+                  <Label>{t('projects.createModal.codeLabel')}</Label>
                   <Input
                     maxLength={50}
                     value={form.code}
                     onChange={(e) => setForm({ ...form, code: e.target.value })}
                     placeholder={t('projects.createModal.codePlaceholder')}
-                    className="bg-white border-slate-300 dark:bg-[#070d18] dark:border-slate-700 text-slate-900 dark:text-slate-100 font-mono"
+                    className="font-mono"
                   />
                 </div>
               </div>
             )}
 
             <div className="space-y-1.5">
-              <label className="text-xs font-semibold text-slate-700 dark:text-slate-300">{t('table.status')}</label>
+              <Label>{t('table.status')}</Label>
               <Select
                 value={form.status}
                 onValueChange={(status: ProjectStatusType) => setForm((current) => ({ ...current, status }))}
@@ -1113,9 +1106,7 @@ export default function ProjectsPage() {
 
             {/* Thumbnail Selector */}
             <div className="space-y-1.5">
-              <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300">
-                {t('projects.createModal.imageLabel')}
-              </label>
+              <Label>{t('projects.createModal.imageLabel')}</Label>
               <div className="grid grid-cols-3 sm:grid-cols-6 gap-2">
                 <button
                   type="button"
@@ -1130,7 +1121,7 @@ export default function ProjectsPage() {
                     event.preventDefault()
                     selectImage(event.dataTransfer.files[0])
                   }}
-                  className={`relative flex aspect-square cursor-pointer items-center justify-center overflow-hidden rounded-xl border-2 border-dashed transition-all ${
+                  className={`relative flex aspect-square cursor-pointer items-center justify-center overflow-hidden rounded-md border-2 border-dashed transition-all ${
                     isDraggingImage
                       ? 'border-blue-500 bg-blue-50 dark:bg-blue-500/15'
                       : pendingImage
@@ -1170,7 +1161,7 @@ export default function ProjectsPage() {
                     key={preset.id}
                     type="button"
                     onClick={() => selectPreset(preset.thumb)}
-                    className={`relative rounded-xl overflow-hidden aspect-square border-2 transition-all group cursor-pointer ${
+                    className={`relative rounded-md overflow-hidden aspect-square border-2 transition-all group cursor-pointer ${
                       form.thumbnailUrl === preset.thumb
                         ? 'border-blue-500 ring-2 ring-blue-500/30 scale-105'
                         : 'border-slate-200 hover:border-slate-400 dark:border-slate-800 dark:hover:border-slate-600 opacity-80 hover:opacity-100'
@@ -1186,9 +1177,7 @@ export default function ProjectsPage() {
 
             {/* Description */}
             <div className="space-y-1.5">
-              <label className="text-xs font-semibold text-slate-700 dark:text-slate-300">
-                {t('projects.createModal.descriptionLabel')}
-              </label>
+              <Label>{t('projects.createModal.descriptionLabel')}</Label>
               <Textarea
                 maxLength={1000}
                 rows={3}

@@ -22,6 +22,9 @@ import {
   UserCheck,
 } from 'lucide-react'
 import DashboardLayout from '../layouts/DashboardLayout'
+import { Button } from '@/components/ui/button'
+import { Input } from '@/components/ui/input'
+import { Badge } from '@/components/ui/badge'
 import { MOCK_AUDIT_LOGS } from '../features/system/audit-log.mock'
 import type { AuditActionCategory, AuditLogEntry, AuditSeverity } from '../features/system/audit-log.types'
 
@@ -169,48 +172,38 @@ export default function AuditLogsPage() {
       breadcrumb={t('auditLogs.breadcrumb')}
       action={
         <div className="flex flex-wrap items-center gap-2">
-          <button
-            type="button"
-            onClick={handleExportCsv}
-            className="inline-flex items-center gap-1.5 px-3 py-2 text-xs md:text-sm font-medium text-slate-700 bg-white hover:bg-slate-100 border border-slate-300 rounded-lg transition-colors dark:text-slate-300 dark:bg-slate-800/80 dark:hover:bg-slate-700/80 dark:border-slate-700"
-          >
+          <Button type="button" variant="outline" size="sm" onClick={handleExportCsv}>
             <Download size={14} />
             <span>{t('auditLogs.exportCsv')}</span>
-          </button>
-          <button
-            type="button"
-            onClick={handleExportJson}
-            className="inline-flex items-center gap-1.5 px-3 py-2 text-xs md:text-sm font-medium text-slate-700 bg-white hover:bg-slate-100 border border-slate-300 rounded-lg transition-colors dark:text-slate-300 dark:bg-slate-800/80 dark:hover:bg-slate-700/80 dark:border-slate-700"
-          >
+          </Button>
+          <Button type="button" variant="outline" size="sm" onClick={handleExportJson}>
             <Download size={14} />
             <span>Xuất JSON</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => setLogs([...MOCK_AUDIT_LOGS])}
-            className="inline-flex items-center gap-1.5 px-3 py-2 text-xs md:text-sm font-medium text-white bg-primary hover:bg-primary/90 rounded-lg transition-colors shadow-sm"
-          >
+          </Button>
+          <Button type="button" size="sm" onClick={() => setLogs([...MOCK_AUDIT_LOGS])}>
             <RotateCcw size={14} />
             <span>{t('common.refresh')}</span>
-          </button>
+          </Button>
         </div>
       }
     >
       <div className="space-y-5">
         {/* Notice Banner */}
         {exportNotice && (
-          <div className="flex items-center justify-between p-3.5 bg-emerald-50 border border-emerald-200 rounded-xl text-emerald-800 text-sm dark:bg-emerald-950/60 dark:border-emerald-800/70 dark:text-emerald-300">
+          <div className="flex items-center justify-between p-3.5 bg-emerald-50 border border-emerald-200 rounded-md text-emerald-800 text-sm dark:bg-emerald-950/60 dark:border-emerald-800/70 dark:text-emerald-300">
             <div className="flex items-center gap-2.5">
               <CheckCircle2 size={18} className="text-emerald-600 dark:text-emerald-400 shrink-0" />
               <span>{exportNotice}</span>
             </div>
-            <button
+            <Button
+              variant="ghost"
+              size="sm"
               type="button"
               onClick={() => setExportNotice(null)}
-              className="text-emerald-600 hover:text-emerald-800 dark:text-emerald-400 dark:hover:text-emerald-200 text-xs px-2 py-1"
+              className="text-emerald-600 hover:text-emerald-800 dark:text-emerald-400 dark:hover:text-emerald-200 text-xs h-7 px-2"
             >
               {t('common.close')}
-            </button>
+            </Button>
           </div>
         )}
 
@@ -229,7 +222,9 @@ export default function AuditLogsPage() {
 
           <div className="bg-white border border-slate-200 dark:bg-[#0d1627] dark:border-slate-800 rounded-2xl p-4 flex items-center justify-between shadow-xs">
             <div>
-              <div className="text-xs text-slate-500 dark:text-slate-400 font-medium">{t('auditLogs.stats.tagOps')}</div>
+              <div className="text-xs text-slate-500 dark:text-slate-400 font-medium">
+                {t('auditLogs.stats.tagOps')}
+              </div>
               <div className="text-2xl font-bold text-amber-600 dark:text-amber-400 mt-1">{stats.tagOps}</div>
               <div className="text-[11px] text-slate-400 dark:text-slate-500 mt-0.5">Lệnh can thiệp PLC</div>
             </div>
@@ -240,7 +235,9 @@ export default function AuditLogsPage() {
 
           <div className="bg-white border border-slate-200 dark:bg-[#0d1627] dark:border-slate-800 rounded-2xl p-4 flex items-center justify-between shadow-xs">
             <div>
-              <div className="text-xs text-slate-500 dark:text-slate-400 font-medium">{t('auditLogs.stats.alarms')}</div>
+              <div className="text-xs text-slate-500 dark:text-slate-400 font-medium">
+                {t('auditLogs.stats.alarms')}
+              </div>
               <div className="text-2xl font-bold text-cyan-600 dark:text-cyan-400 mt-1">{stats.alarms}</div>
               <div className="text-[11px] text-slate-400 dark:text-slate-500 mt-0.5">Xác nhận / Triệt tiêu</div>
             </div>
@@ -251,7 +248,9 @@ export default function AuditLogsPage() {
 
           <div className="bg-white border border-slate-200 dark:bg-[#0d1627] dark:border-slate-800 rounded-2xl p-4 flex items-center justify-between shadow-xs">
             <div>
-              <div className="text-xs text-slate-500 dark:text-slate-400 font-medium">{t('auditLogs.stats.critical')}</div>
+              <div className="text-xs text-slate-500 dark:text-slate-400 font-medium">
+                {t('auditLogs.stats.critical')}
+              </div>
               <div className="text-2xl font-bold text-rose-600 dark:text-rose-400 mt-1">{stats.criticals}</div>
               <div className="text-[11px] text-slate-400 dark:text-slate-500 mt-0.5">Cần chú ý kiểm tra</div>
             </div>
@@ -262,12 +261,12 @@ export default function AuditLogsPage() {
         </div>
 
         {/* Search & Filter Bar */}
-        <div className="bg-white border border-slate-200 dark:bg-[#0d1627] dark:border-slate-800 rounded-2xl p-4 space-y-3 shadow-xs">
+        <div className="bg-white border border-slate-200 dark:bg-[#0d1627] dark:border-slate-800 rounded-xl p-4 space-y-3 shadow-xs">
           <div className="flex flex-col md:flex-row gap-3 items-center justify-between">
             {/* Search Input */}
             <div className="relative w-full md:max-w-md">
-              <Search size={16} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" />
-              <input
+              <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground z-10" />
+              <Input
                 type="text"
                 value={query}
                 onChange={(e) => {
@@ -275,13 +274,13 @@ export default function AuditLogsPage() {
                   setCurrentPage(1)
                 }}
                 placeholder={t('auditLogs.searchPlaceholder')}
-                className="w-full bg-white border border-slate-300 rounded-xl pl-10 pr-3.5 py-2 text-sm text-slate-900 placeholder-slate-400 focus:border-blue-500 focus:ring-1 focus:ring-blue-500 outline-none dark:bg-[#080f1c] dark:border-slate-700/80 dark:text-slate-200 dark:placeholder-slate-500"
+                className="pl-9 pr-9"
               />
               {query && (
                 <button
                   type="button"
                   onClick={() => setQuery('')}
-                  className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200"
+                  className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground z-10"
                 >
                   <X size={14} />
                 </button>
@@ -291,82 +290,75 @@ export default function AuditLogsPage() {
             {/* Filter controls */}
             <div className="flex flex-wrap items-center gap-2.5 w-full md:w-auto justify-start md:justify-end">
               {/* Category Select */}
-              <div className="flex items-center gap-1.5 bg-slate-50 border border-slate-300 rounded-xl px-3 py-1.5 text-xs text-slate-700 dark:bg-[#080f1c] dark:border-slate-700/80 dark:text-slate-400">
-                <Filter size={13} className="text-slate-400" />
-                <span className="text-slate-500 dark:text-slate-400">{t('auditLogs.columns.category')}:</span>
+              <div className="flex items-center gap-1.5 bg-background/90 border border-input rounded-md px-3 py-1.5 text-xs text-foreground shadow-xs">
+                <Filter size={13} className="text-muted-foreground" />
+                <span className="text-muted-foreground">{t('auditLogs.columns.category')}:</span>
                 <select
                   value={categoryFilter}
                   onChange={(e) => {
                     setCategoryFilter(e.target.value as 'ALL' | AuditActionCategory)
                     setCurrentPage(1)
                   }}
-                  className="bg-transparent text-blue-600 dark:text-blue-400 font-medium outline-none cursor-pointer"
+                  className="bg-transparent text-primary font-medium outline-none cursor-pointer"
                 >
-                  <option value="ALL" className="bg-white text-slate-900 dark:bg-[#0b1424] dark:text-slate-200">
+                  <option value="ALL" className="bg-popover text-popover-foreground">
                     {t('auditLogs.categories.ALL')}
                   </option>
-                  <option
-                    value="TAG_OPERATION"
-                    className="bg-white text-slate-900 dark:bg-[#0b1424] dark:text-slate-200"
-                  >
+                  <option value="TAG_OPERATION" className="bg-popover text-popover-foreground">
                     {t('auditLogs.categories.TAG_OPERATION')}
                   </option>
-                  <option value="ALARM" className="bg-white text-slate-900 dark:bg-[#0b1424] dark:text-slate-200">
+                  <option value="ALARM" className="bg-popover text-popover-foreground">
                     {t('auditLogs.categories.ALARM')}
                   </option>
-                  <option value="AUTH" className="bg-white text-slate-900 dark:bg-[#0b1424] dark:text-slate-200">
+                  <option value="AUTH" className="bg-popover text-popover-foreground">
                     {t('auditLogs.categories.AUTH')}
                   </option>
-                  <option value="SYSTEM" className="bg-white text-slate-900 dark:bg-[#0b1424] dark:text-slate-200">
+                  <option value="SYSTEM" className="bg-popover text-popover-foreground">
                     {t('auditLogs.categories.SYSTEM')}
                   </option>
-                  <option value="SCREEN" className="bg-white text-slate-900 dark:bg-[#0b1424] dark:text-slate-200">
+                  <option value="SCREEN" className="bg-popover text-popover-foreground">
                     {t('auditLogs.categories.SCREEN')}
                   </option>
-                  <option value="USER_ROLE" className="bg-white text-slate-900 dark:bg-[#0b1424] dark:text-slate-200">
+                  <option value="USER_ROLE" className="bg-popover text-popover-foreground">
                     {t('auditLogs.categories.USER_ROLE')}
                   </option>
                 </select>
               </div>
 
               {/* Severity Select */}
-              <div className="flex items-center gap-1.5 bg-slate-50 border border-slate-300 rounded-xl px-3 py-1.5 text-xs text-slate-700 dark:bg-[#080f1c] dark:border-slate-700/80 dark:text-slate-400">
-                <SlidersHorizontal size={13} className="text-slate-400" />
-                <span className="text-slate-500 dark:text-slate-400">{t('auditLogs.severities.label')}</span>
+              <div className="flex items-center gap-1.5 bg-background/90 border border-input rounded-md px-3 py-1.5 text-xs text-foreground shadow-xs">
+                <SlidersHorizontal size={13} className="text-muted-foreground" />
+                <span className="text-muted-foreground">{t('auditLogs.severities.label')}</span>
                 <select
                   value={severityFilter}
                   onChange={(e) => {
                     setSeverityFilter(e.target.value as 'ALL' | AuditSeverity)
                     setCurrentPage(1)
                   }}
-                  className="bg-transparent text-blue-600 dark:text-blue-400 font-medium outline-none cursor-pointer"
+                  className="bg-transparent text-primary font-medium outline-none cursor-pointer"
                 >
-                  <option value="ALL" className="bg-white text-slate-900 dark:bg-[#0b1424] dark:text-slate-200">
+                  <option value="ALL" className="bg-popover text-popover-foreground">
                     {t('auditLogs.severities.ALL')}
                   </option>
-                  <option value="INFO" className="bg-white text-slate-900 dark:bg-[#0b1424] dark:text-slate-200">
+                  <option value="INFO" className="bg-popover text-popover-foreground">
                     {t('auditLogs.severities.INFO')}
                   </option>
-                  <option value="SUCCESS" className="bg-white text-slate-900 dark:bg-[#0b1424] dark:text-slate-200">
+                  <option value="SUCCESS" className="bg-popover text-popover-foreground">
                     {t('auditLogs.severities.SUCCESS')}
                   </option>
-                  <option value="WARNING" className="bg-white text-slate-900 dark:bg-[#0b1424] dark:text-slate-200">
+                  <option value="WARNING" className="bg-popover text-popover-foreground">
                     {t('auditLogs.severities.WARNING')}
                   </option>
-                  <option value="CRITICAL" className="bg-white text-slate-900 dark:bg-[#0b1424] dark:text-slate-200">
+                  <option value="CRITICAL" className="bg-popover text-popover-foreground">
                     {t('auditLogs.severities.CRITICAL')}
                   </option>
                 </select>
               </div>
 
               {(query || categoryFilter !== 'ALL' || severityFilter !== 'ALL') && (
-                <button
-                  type="button"
-                  onClick={handleResetFilters}
-                  className="px-2.5 py-1.5 text-xs font-medium text-slate-600 hover:text-slate-900 bg-slate-100 hover:bg-slate-200 border border-slate-300 rounded-xl transition-colors dark:text-slate-400 dark:hover:text-white dark:bg-slate-800/60 dark:hover:bg-slate-700/60 dark:border-slate-700"
-                >
+                <Button type="button" variant="secondary" size="xs" onClick={handleResetFilters}>
                   {t('auditLogs.resetFilters')}
-                </button>
+                </Button>
               )}
             </div>
           </div>
@@ -398,9 +390,7 @@ export default function AuditLogsPage() {
                         <p className="text-sm font-semibold text-slate-900 dark:text-white">
                           {t('auditLogs.empty.title')}
                         </p>
-                        <p className="text-xs text-slate-500 mt-1">
-                          {t('auditLogs.empty.desc')}
-                        </p>
+                        <p className="text-xs text-slate-500 mt-1">{t('auditLogs.empty.desc')}</p>
                         <button
                           type="button"
                           onClick={handleResetFilters}
@@ -496,15 +486,17 @@ export default function AuditLogsPage() {
 
                       {/* Inspect Action */}
                       <td className="px-4 py-3.5 text-right whitespace-nowrap">
-                        <button
+                        <Button
+                          variant="outline"
+                          size="xs"
                           type="button"
                           onClick={() => setSelectedEntry(entry)}
                           aria-label={`${t('auditLogs.viewDetail')} ${entry.id}`}
-                          className="p-1.5 text-slate-600 hover:text-slate-900 bg-slate-100 hover:bg-slate-200 border border-slate-300 rounded-lg transition-colors inline-flex items-center gap-1 text-xs dark:text-slate-400 dark:hover:text-white dark:bg-slate-800/60 dark:hover:bg-slate-700/80 dark:border-slate-700/80"
+                          className="gap-1.5"
                         >
-                          <Eye size={14} />
+                          <Eye size={13} />
                           <span className="hidden sm:inline">{t('auditLogs.columns.detail')}</span>
-                        </button>
+                        </Button>
                       </td>
                     </tr>
                   ))
@@ -523,37 +515,42 @@ export default function AuditLogsPage() {
                   setPageSize(Number(e.target.value))
                   setCurrentPage(1)
                 }}
-                className="bg-white border border-slate-300 rounded px-2 py-1 text-slate-800 outline-none dark:bg-[#0d1627] dark:border-slate-700/80 dark:text-slate-200"
+                className="bg-background border border-input rounded-md px-2 py-1 text-foreground outline-none shadow-xs text-xs"
               >
                 <option value={10}>{t('auditLogs.rowsLabel', { count: 10 })}</option>
                 <option value={20}>{t('auditLogs.rowsLabel', { count: 20 })}</option>
                 <option value={50}>{t('auditLogs.rowsLabel', { count: 50 })}</option>
               </select>
               <span>
-                {t('auditLogs.outOfTotal')} <strong className="text-slate-900 dark:text-white">{filteredLogs.length}</strong> {t('auditLogs.recordsLabel')}
+                {t('auditLogs.outOfTotal')}{' '}
+                <strong className="text-slate-900 dark:text-white">{filteredLogs.length}</strong>{' '}
+                {t('auditLogs.recordsLabel')}
               </span>
             </div>
 
             <div className="flex items-center gap-2">
-              <button
+              <Button
                 type="button"
+                variant="outline"
+                size="xs"
                 disabled={currentPage <= 1}
                 onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
-                className="px-2.5 py-1.5 bg-white hover:bg-slate-100 disabled:opacity-40 rounded-lg border border-slate-300 text-slate-700 transition-colors dark:bg-slate-800/80 dark:hover:bg-slate-700/80 dark:border-slate-700 dark:text-slate-300"
               >
                 {t('pagination.previous')}
-              </button>
+              </Button>
               <span>
-                {t('pagination.page')} <strong className="text-slate-900 dark:text-white">{currentPage}</strong> / {totalPages}
+                {t('pagination.page')} <strong className="text-slate-900 dark:text-white">{currentPage}</strong> /{' '}
+                {totalPages}
               </span>
-              <button
+              <Button
                 type="button"
+                variant="outline"
+                size="xs"
                 disabled={currentPage >= totalPages}
                 onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
-                className="px-2.5 py-1.5 bg-white hover:bg-slate-100 disabled:opacity-40 rounded-lg border border-slate-300 text-slate-700 transition-colors dark:bg-slate-800/80 dark:hover:bg-slate-700/80 dark:border-slate-700 dark:text-slate-300"
               >
                 {t('pagination.next')}
-              </button>
+              </Button>
             </div>
           </div>
         </div>
@@ -581,14 +578,15 @@ export default function AuditLogsPage() {
                   </p>
                 </div>
               </div>
-              <button
+              <Button
+                variant="ghost"
+                size="icon-sm"
                 type="button"
                 onClick={() => setSelectedEntry(null)}
                 aria-label={t('common.close')}
-                className="p-1.5 text-slate-400 hover:text-slate-700 rounded-lg hover:bg-slate-100 dark:hover:text-white dark:hover:bg-slate-800 transition-colors"
               >
-                <X size={18} />
-              </button>
+                <X size={16} />
+              </Button>
             </div>
 
             {/* Modal Body */}
@@ -618,7 +616,9 @@ export default function AuditLogsPage() {
                   <div className="pt-0.5">
                     <SeverityBadge severity={selectedEntry.severity} />
                   </div>
-                  <div className="text-[11px] text-slate-500 mt-1 capitalize">{t('table.status')}: {selectedEntry.status}</div>
+                  <div className="text-[11px] text-slate-500 mt-1 capitalize">
+                    {t('table.status')}: {selectedEntry.status}
+                  </div>
                 </div>
               </div>
 
@@ -702,13 +702,9 @@ export default function AuditLogsPage() {
 
             {/* Modal Footer */}
             <div className="px-6 py-3.5 border-t border-slate-200 bg-slate-50 flex items-center justify-end dark:border-slate-800 dark:bg-[#080f1c]">
-              <button
-                type="button"
-                onClick={() => setSelectedEntry(null)}
-                className="px-4 py-2 text-xs font-medium text-slate-700 bg-white border border-slate-300 hover:bg-slate-100 rounded-lg transition-colors dark:text-slate-300 dark:bg-slate-800 dark:hover:bg-slate-700 dark:border-transparent"
-              >
+              <Button type="button" variant="outline" size="sm" onClick={() => setSelectedEntry(null)}>
                 {t('auditLogs.modal.close')}
-              </button>
+              </Button>
             </div>
           </div>
         </div>
@@ -763,28 +759,28 @@ function SeverityBadge({ severity }: { severity: AuditSeverity }) {
   switch (severity) {
     case 'CRITICAL':
       return (
-        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-rose-50 text-rose-700 border border-rose-200 dark:bg-rose-950/80 dark:text-rose-400 dark:border-rose-800/70">
+        <Badge variant="destructive">
           <AlertOctagon size={11} /> CRITICAL
-        </span>
+        </Badge>
       )
     case 'WARNING':
       return (
-        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-amber-50 text-amber-700 border border-amber-200 dark:bg-amber-950/80 dark:text-amber-400 dark:border-amber-800/70">
+        <Badge variant="warning">
           <AlertTriangle size={11} /> WARNING
-        </span>
+        </Badge>
       )
     case 'SUCCESS':
       return (
-        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200 dark:bg-emerald-950/80 dark:text-emerald-400 dark:border-emerald-800/70">
+        <Badge variant="active">
           <CheckCircle2 size={11} /> SUCCESS
-        </span>
+        </Badge>
       )
     case 'INFO':
     default:
       return (
-        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-blue-50 text-blue-700 border border-blue-200 dark:bg-blue-950/80 dark:text-blue-400 dark:border-blue-800/70">
+        <Badge variant="info">
           <Info size={11} /> INFO
-        </span>
+        </Badge>
       )
   }
 }

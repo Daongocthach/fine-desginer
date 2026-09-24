@@ -11,27 +11,13 @@ export default function RolesPage() {
   const roleDefinitions = rolesList.map((role) => {
     let permissions: string[] = []
     if (role === 'ADMIN') {
-      permissions = [
-        t('roles.ADMIN.p1'),
-        t('roles.ADMIN.p2'),
-        t('roles.ADMIN.p3'),
-        t('roles.ADMIN.p4'),
-      ]
+      permissions = [t('roles.ADMIN.p1'), t('roles.ADMIN.p2'), t('roles.ADMIN.p3'), t('roles.ADMIN.p4')]
     } else if (role === 'ENGINEER') {
-      permissions = [
-        t('roles.ENGINEER.p1'),
-        t('roles.ENGINEER.p2'),
-        t('roles.ENGINEER.p3'),
-      ]
+      permissions = [t('roles.ENGINEER.p1'), t('roles.ENGINEER.p2'), t('roles.ENGINEER.p3')]
     } else if (role === 'OPERATOR') {
-      permissions = [
-        t('roles.OPERATOR.p1'),
-        t('roles.OPERATOR.p2'),
-      ]
+      permissions = [t('roles.OPERATOR.p1'), t('roles.OPERATOR.p2')]
     } else if (role === 'VIEWER') {
-      permissions = [
-        t('roles.VIEWER.p1'),
-      ]
+      permissions = [t('roles.VIEWER.p1')]
     }
 
     return {

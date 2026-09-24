@@ -168,7 +168,9 @@ export default function ScreenFlatView({
           </span>
           {selectedIds.size > 0 && (
             <div className="flex items-center gap-2 pl-3 border-l border-slate-200 dark:border-slate-700/80">
-              <span className="text-xs text-slate-700 dark:text-slate-300 font-medium">{t('projects.batch.selected', { count: selectedIds.size })}</span>
+              <span className="text-xs text-slate-700 dark:text-slate-300 font-medium">
+                {t('projects.batch.selected', { count: selectedIds.size })}
+              </span>
               {onBulkDelete && (
                 <Button
                   size="sm"
@@ -428,7 +430,8 @@ export default function ScreenFlatView({
                             onClick={() => onDeleteScreen(screen)}
                             className="cursor-pointer flex items-center gap-2 text-rose-600 hover:text-rose-700 dark:text-rose-400 dark:focus:text-rose-300 dark:focus:bg-rose-950/40"
                           >
-                            <Trash2 size={13} className="text-rose-600 dark:text-rose-400" /> {t('screens.actions.delete')}
+                            <Trash2 size={13} className="text-rose-600 dark:text-rose-400" />{' '}
+                            {t('screens.actions.delete')}
                           </DropdownMenuItem>
                         </DropdownMenuContent>
                       </DropdownMenu>
@@ -507,7 +510,9 @@ export default function ScreenFlatView({
             {filteredScreens.length === 0 ? 0 : (safePage - 1) * pageSize + 1} -{' '}
             {Math.min(safePage * pageSize, filteredScreens.length)}
           </span>{' '}
-          {t('pagination.of')} <span className="text-slate-800 dark:text-slate-200 font-semibold">{filteredScreens.length}</span> {t('screens.title').toLowerCase()}
+          {t('pagination.of')}{' '}
+          <span className="text-slate-800 dark:text-slate-200 font-semibold">{filteredScreens.length}</span>{' '}
+          {t('screens.title').toLowerCase()}
         </div>
 
         <div className="flex items-center gap-3">

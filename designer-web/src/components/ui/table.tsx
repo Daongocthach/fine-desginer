@@ -14,36 +14,21 @@ Table.displayName = 'Table'
 
 const TableHeader = React.forwardRef<HTMLTableSectionElement, React.HTMLAttributes<HTMLTableSectionElement>>(
   ({ className, ...props }, ref) => (
-    <thead
-      ref={ref}
-      className={cn('[&_tr]:border-b [&_tr]:border-border', className)}
-      {...props}
-    />
+    <thead ref={ref} className={cn('[&_tr]:border-b [&_tr]:border-border', className)} {...props} />
   ),
 )
 TableHeader.displayName = 'TableHeader'
 
 const TableBody = React.forwardRef<HTMLTableSectionElement, React.HTMLAttributes<HTMLTableSectionElement>>(
   ({ className, ...props }, ref) => (
-    <tbody
-      ref={ref}
-      className={cn('[&_tr:last-child]:border-0 divide-y divide-border', className)}
-      {...props}
-    />
+    <tbody ref={ref} className={cn('[&_tr:last-child]:border-0 divide-y divide-border', className)} {...props} />
   ),
 )
 TableBody.displayName = 'TableBody'
 
 const TableFooter = React.forwardRef<HTMLTableSectionElement, React.HTMLAttributes<HTMLTableSectionElement>>(
   ({ className, ...props }, ref) => (
-    <tfoot
-      ref={ref}
-      className={cn(
-        'border-t border-border bg-muted/50 font-medium',
-        className,
-      )}
-      {...props}
-    />
+    <tfoot ref={ref} className={cn('border-t border-border bg-muted/50 font-medium', className)} {...props} />
   ),
 )
 TableFooter.displayName = 'TableFooter'
@@ -52,10 +37,7 @@ const TableRow = React.forwardRef<HTMLTableRowElement, React.HTMLAttributes<HTML
   ({ className, ...props }, ref) => (
     <tr
       ref={ref}
-      className={cn(
-        'border-b border-border transition-colors hover:bg-muted/50 group',
-        className,
-      )}
+      className={cn('border-b border-border transition-colors hover:bg-muted/50 group', className)}
       {...props}
     />
   ),
@@ -80,10 +62,7 @@ const TableCell = React.forwardRef<HTMLTableCellElement, React.TdHTMLAttributes<
   ({ className, ...props }, ref) => (
     <td
       ref={ref}
-      className={cn(
-        'p-4 align-middle text-xs text-foreground [&:has([role=checkbox])]:pr-0',
-        className,
-      )}
+      className={cn('p-4 align-middle text-xs text-foreground [&:has([role=checkbox])]:pr-0', className)}
       {...props}
     />
   ),

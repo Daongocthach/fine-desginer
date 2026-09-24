@@ -143,7 +143,8 @@ export const vi = {
       codeLabel: 'Mã dự án (Code)',
       codePlaceholder: 'VD: PRJ-001',
       imageLabel: 'Hình ảnh thiết bị công nghiệp',
-      imageUploadHint: 'Bấm dấu cộng hoặc kéo ảnh vào. JPEG, PNG, WebP tối đa 5 MB; ảnh chỉ được tải lên khi bạn bấm Lưu.',
+      imageUploadHint:
+        'Bấm dấu cộng hoặc kéo ảnh vào. JPEG, PNG, WebP tối đa 5 MB; ảnh chỉ được tải lên khi bạn bấm Lưu.',
       imageUploadTitle: 'Bấm hoặc kéo ảnh vào để tải lên',
       selectedImageAlt: 'Ảnh thiết bị đã chọn',
       descriptionLabel: 'Mô tả hệ thống',
@@ -155,7 +156,8 @@ export const vi = {
     },
     deleteModal: {
       title: 'Xóa dự án',
-      description: 'Bạn có chắc chắn muốn xóa dự án "{{name}}"? Toàn bộ màn hình, widget, tag và cấu hình liên quan sẽ bị xóa vĩnh viễn và không thể khôi phục.',
+      description:
+        'Bạn có chắc chắn muốn xóa dự án "{{name}}"? Toàn bộ màn hình, widget, tag và cấu hình liên quan sẽ bị xóa vĩnh viễn và không thể khôi phục.',
       confirm: 'Xóa dự án',
       deleting: 'Đang xóa...',
       cancel: 'Hủy',
@@ -204,7 +206,8 @@ export const vi = {
     },
     deleteModal: {
       title: 'Xác nhận xóa tài khoản?',
-      description: 'Bạn sắp xóa người dùng {{name}} ({{email}}). Hành động này không thể hoàn tác và toàn bộ quyền hạn liên quan sẽ bị thu hồi.',
+      description:
+        'Bạn sắp xóa người dùng {{name}} ({{email}}). Hành động này không thể hoàn tác và toàn bộ quyền hạn liên quan sẽ bị thu hồi.',
       confirm: 'Xóa người dùng',
       deleting: 'Đang xóa...',
       cancel: 'Hủy',
@@ -218,7 +221,8 @@ export const vi = {
   roles: {
     title: 'Vai trò & phân quyền',
     breadcrumb: 'Quản trị > Vai trò',
-    notice: 'Vai trò hệ thống là tập cố định trong database. Quản trị viên gán hoặc đổi vai trò tại trang Users; quyền trong từng dự án được quản lý qua thành viên dự án.',
+    notice:
+      'Vai trò hệ thống là tập cố định trong database. Quản trị viên gán hoặc đổi vai trò tại trang Users; quyền trong từng dự án được quản lý qua thành viên dự án.',
     ADMIN: {
       desc: 'Quản trị toàn hệ thống.',
       p1: 'CRUD người dùng',
@@ -320,7 +324,8 @@ export const vi = {
     },
     deleteModal: {
       title: 'Xóa thành viên?',
-      description: 'Bạn có chắc chắn muốn xóa {{name}} khỏi dự án này? Người dùng sẽ không còn quyền truy cập vào dự án.',
+      description:
+        'Bạn có chắc chắn muốn xóa {{name}} khỏi dự án này? Người dùng sẽ không còn quyền truy cập vào dự án.',
       confirm: 'Xóa khỏi dự án',
       deleting: 'Đang xóa...',
       cancel: 'Hủy',

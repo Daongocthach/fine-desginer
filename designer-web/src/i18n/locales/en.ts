@@ -143,7 +143,8 @@ export const en = {
       codeLabel: 'Project Code',
       codePlaceholder: 'e.g. PRJ-001',
       imageLabel: 'Industrial Equipment Image',
-      imageUploadHint: 'Click + or drag an image here. JPEG, PNG, WebP up to 5 MB; image is uploaded when you click Save.',
+      imageUploadHint:
+        'Click + or drag an image here. JPEG, PNG, WebP up to 5 MB; image is uploaded when you click Save.',
       imageUploadTitle: 'Click or drag image to upload',
       selectedImageAlt: 'Selected equipment image',
       descriptionLabel: 'System Description',
@@ -155,7 +156,8 @@ export const en = {
     },
     deleteModal: {
       title: 'Delete Project',
-      description: 'Are you sure you want to delete project "{{name}}"? All associated screens, widgets, tags, and configurations will be permanently removed and cannot be recovered.',
+      description:
+        'Are you sure you want to delete project "{{name}}"? All associated screens, widgets, tags, and configurations will be permanently removed and cannot be recovered.',
       confirm: 'Delete Project',
       deleting: 'Deleting...',
       cancel: 'Cancel',
@@ -204,7 +206,8 @@ export const en = {
     },
     deleteModal: {
       title: 'Confirm Delete Account?',
-      description: 'You are about to delete user {{name}} ({{email}}). This action cannot be undone and all associated permissions will be revoked.',
+      description:
+        'You are about to delete user {{name}} ({{email}}). This action cannot be undone and all associated permissions will be revoked.',
       confirm: 'Delete User',
       deleting: 'Deleting...',
       cancel: 'Cancel',
@@ -218,7 +221,8 @@ export const en = {
   roles: {
     title: 'Roles & Permissions',
     breadcrumb: 'Administration > Roles',
-    notice: 'System roles are fixed sets in the database. Administrators assign or change roles on the Users page; project-specific permissions are managed via project members.',
+    notice:
+      'System roles are fixed sets in the database. Administrators assign or change roles on the Users page; project-specific permissions are managed via project members.',
     ADMIN: {
       desc: 'Full system administration.',
       p1: 'CRUD users',
@@ -320,7 +324,8 @@ export const en = {
     },
     deleteModal: {
       title: 'Remove member?',
-      description: 'Are you sure you want to remove {{name}} from this project? The user will lose access to the project.',
+      description:
+        'Are you sure you want to remove {{name}} from this project? The user will lose access to the project.',
       confirm: 'Remove from project',
       deleting: 'Removing...',
       cancel: 'Cancel',

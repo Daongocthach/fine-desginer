@@ -11,6 +11,10 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog'
+import { Button } from '@/components/ui/button'
+import { Input } from '@/components/ui/input'
+import { Badge } from '@/components/ui/badge'
+import { Label } from '@/components/ui/label'
 import { useAuth } from '../features/auth/use-auth'
 import { useUserMutations, useUsers } from '../features/users/use-users'
 import DashboardLayout from '../layouts/DashboardLayout'
@@ -92,9 +96,9 @@ export default function UsersPage() {
       title={t('users.title')}
       breadcrumb={t('users.breadcrumb')}
       action={
-        <button onClick={openCreate} className={primaryButton}>
-          <Plus size={17} /> {t('users.addBtn')}
-        </button>
+        <Button onClick={openCreate} size="sm">
+          <Plus size={16} /> {t('users.addBtn')}
+        </Button>
       }
     >
       <div className="space-y-5">
@@ -107,12 +111,12 @@ export default function UsersPage() {
           </p>
         )}
         <div className="relative max-w-md">
-          <Search size={17} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
-          <input
+          <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground z-10" />
+          <Input
             value={query}
             onChange={(event) => setQuery(event.target.value)}
             placeholder={t('users.searchPlaceholder')}
-            className={`${inputClass} pl-10`}
+            className="pl-9"
           />
         </div>
         <div className="overflow-hidden rounded-xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-[#0b1424]">
@@ -157,21 +161,24 @@ export default function UsersPage() {
                       </td>
                       <td className="px-5 py-4">
                         <div className="flex justify-end gap-2">
-                          <button
+                          <Button
+                            variant="outline"
+                            size="icon-sm"
                             aria-label={t('users.editAria', { email: user.email })}
                             onClick={() => openEdit(user)}
-                            className={iconButton}
                           >
-                            <Pencil size={16} />
-                          </button>
-                          <button
+                            <Pencil size={14} />
+                          </Button>
+                          <Button
+                            variant="outline"
+                            size="icon-sm"
                             disabled={user.id === currentUser?.id}
                             aria-label={t('users.deleteAria', { email: user.email })}
                             onClick={() => setDeletingUser(user)}
-                            className={`${iconButton} text-rose-600 dark:text-rose-400 disabled:opacity-30`}
+                            className="text-rose-600 hover:text-rose-700 hover:bg-rose-50 dark:text-rose-400 dark:hover:bg-rose-950/40"
                           >
-                            <Trash2 size={16} />
-                          </button>
+                            <Trash2 size={14} />
+                          </Button>
                         </div>
                       </td>
                     </tr>
@@ -195,33 +202,33 @@ export default function UsersPage() {
               </h2>
               <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">{t('users.modal.subtitle')}</p>
             </div>
-            <FormField label={t('users.modal.nameLabel')}>
-              <input
+            <FormField label={t('users.modal.nameLabel')} required>
+              <Input
                 required
                 maxLength={100}
                 value={form.displayName}
                 onChange={(event) => setForm({ ...form, displayName: event.target.value })}
-                className={inputClass}
               />
             </FormField>
-            <FormField label={t('users.modal.emailLabel')}>
-              <input
+            <FormField label={t('users.modal.emailLabel')} required>
+              <Input
                 required
                 type="email"
                 value={form.email}
                 onChange={(event) => setForm({ ...form, email: event.target.value })}
-                className={inputClass}
               />
             </FormField>
-            <FormField label={editing ? t('users.modal.newPasswordLabel') : t('users.modal.passwordLabel')}>
-              <input
+            <FormField
+              label={editing ? t('users.modal.newPasswordLabel') : t('users.modal.passwordLabel')}
+              required={!editing}
+            >
+              <Input
                 required={!editing}
                 minLength={8}
                 maxLength={72}
                 type="password"
                 value={form.password}
                 onChange={(event) => setForm({ ...form, password: event.target.value })}
-                className={inputClass}
               />
             </FormField>
             <div className="grid gap-4 sm:grid-cols-2">
@@ -229,7 +236,7 @@ export default function UsersPage() {
                 <select
                   value={form.role}
                   onChange={(event) => setForm({ ...form, role: event.target.value as UserRole })}
-                  className={inputClass}
+                  className="flex h-9 w-full rounded-md border border-input bg-background/90 px-3 py-1.5 text-sm text-foreground shadow-xs transition-all duration-150 hover:border-slate-400 focus:outline-none focus:border-primary focus:ring-2 focus:ring-primary/20 dark:bg-slate-900/40 dark:hover:border-slate-600 cursor-pointer"
                 >
                   {roles.map((role) => (
                     <option key={role}>{role}</option>
@@ -240,7 +247,7 @@ export default function UsersPage() {
                 <select
                   value={form.status}
                   onChange={(event) => setForm({ ...form, status: event.target.value as UserStatus })}
-                  className={inputClass}
+                  className="flex h-9 w-full rounded-md border border-input bg-background/90 px-3 py-1.5 text-sm text-foreground shadow-xs transition-all duration-150 hover:border-slate-400 focus:outline-none focus:border-primary focus:ring-2 focus:ring-primary/20 dark:bg-slate-900/40 dark:hover:border-slate-600 cursor-pointer"
                 >
                   <option value="ACTIVE">{t('users.active')}</option>
                   <option value="INACTIVE">{t('users.inactive')}</option>
@@ -248,12 +255,12 @@ export default function UsersPage() {
               </FormField>
             </div>
             <div className="flex justify-end gap-3 border-t border-slate-200 pt-4 dark:border-slate-800">
-              <button type="button" onClick={() => setShowForm(false)} className={secondaryButton}>
+              <Button type="button" variant="outline" onClick={() => setShowForm(false)}>
                 {t('common.cancel')}
-              </button>
-              <button disabled={saving} className={primaryButton}>
+              </Button>
+              <Button disabled={saving}>
                 {saving ? t('users.modal.saving') : editing ? t('users.modal.updateBtn') : t('users.modal.createBtn')}
-              </button>
+              </Button>
             </div>
           </form>
         </div>
@@ -292,27 +299,17 @@ export default function UsersPage() {
   )
 }
 
-const inputClass =
-  'w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 outline-none focus:border-blue-500 dark:border-slate-800 dark:bg-[#070d18] dark:text-slate-200'
-const primaryButton =
-  'inline-flex items-center justify-center gap-2 rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-white hover:bg-primary/90 disabled:opacity-50 transition-colors'
-const secondaryButton =
-  'rounded-lg border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-100 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800'
-const iconButton =
-  'rounded-lg border border-slate-300 p-2 text-slate-600 hover:bg-slate-100 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800 disabled:cursor-not-allowed'
-
-function FormField({ label, children }: { label: string; children: ReactNode }) {
+function FormField({ label, required, children }: { label: string; required?: boolean; children: ReactNode }) {
   return (
-    <label className="block space-y-1.5 text-sm font-medium text-slate-700 dark:text-slate-300">
-      <span>{label}</span>
+    <div className="space-y-1.5">
+      <Label required={required}>{label}</Label>
       {children}
-    </label>
+    </div>
   )
 }
+
 function RoleBadge({ role }: { role: UserRole }) {
-  return (
-    <span className="inline-flex rounded-full border border-blue-200 bg-blue-50 px-2.5 py-1 text-xs font-semibold text-blue-700 dark:border-blue-800/60 dark:bg-blue-950/50 dark:text-blue-300">
-      {role}
-    </span>
-  )
+  const variant =
+    role === 'ADMIN' ? 'default' : role === 'ENGINEER' ? 'info' : role === 'OPERATOR' ? 'warning' : 'secondary'
+  return <Badge variant={variant}>{role}</Badge>
 }

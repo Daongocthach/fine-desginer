@@ -140,7 +140,7 @@ const NumberInput = React.forwardRef<HTMLInputElement, NumberInputProps>(
     return (
       <div
         className={cn(
-          'group relative flex h-8 w-full items-center rounded-lg border border-slate-200 bg-white text-slate-900 text-xs transition-colors focus-within:border-blue-500 focus-within:ring-1 focus-within:ring-blue-500 dark:border-slate-700/80 dark:bg-[#0b1424] dark:text-white',
+          'group relative flex h-8 w-full items-center rounded-md border border-input bg-background/90 text-foreground text-xs shadow-xs transition-all duration-150 hover:border-slate-400 focus-within:border-primary focus-within:ring-2 focus-within:ring-primary/20 dark:bg-slate-900/40 dark:hover:border-slate-600',
           disabled && 'opacity-50 cursor-not-allowed',
           className,
         )}
@@ -155,13 +155,13 @@ const NumberInput = React.forwardRef<HTMLInputElement, NumberInputProps>(
           min={min}
           max={max}
           step={step}
-          className="h-full w-full min-w-0 bg-transparent px-2.5 py-1 font-mono text-xs text-slate-900 placeholder:text-slate-400 focus:outline-none dark:text-white dark:placeholder:text-slate-500 [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
+          className="h-full w-full min-w-0 bg-transparent px-2.5 py-1 font-mono text-xs text-foreground placeholder:text-muted-foreground/70 focus:outline-none [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
           {...props}
         />
 
-        {unit && <span className="mr-1 shrink-0 select-none text-[10px] text-slate-500 dark:text-slate-400 font-mono">{unit}</span>}
+        {unit && <span className="mr-1 shrink-0 select-none text-[10px] text-muted-foreground font-mono">{unit}</span>}
 
-        <div className="flex h-full w-5 shrink-0 flex-col border-l border-slate-200 dark:border-slate-700/70 overflow-hidden rounded-r-lg">
+        <div className="flex h-full w-5 shrink-0 flex-col border-l border-input overflow-hidden rounded-r-md">
           <button
             type="button"
             tabIndex={-1}

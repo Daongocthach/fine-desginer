@@ -28,6 +28,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog'
+import { Button } from '@/components/ui/button'
 import DashboardLayout from '../layouts/DashboardLayout'
 import { storage } from '../utils/storage'
 
@@ -212,37 +213,24 @@ export default function SettingsPage() {
       breadcrumb="System > Settings"
       action={
         <div className="flex flex-wrap items-center gap-2">
-          <button
-            type="button"
-            onClick={() => setShowResetDialog(true)}
-            className="inline-flex items-center gap-1.5 px-3 py-2 text-xs md:text-sm font-medium text-foreground bg-secondary hover:bg-secondary/80 border border-border rounded-lg transition-colors"
-          >
-            <RotateCcw size={15} />
+          <Button type="button" variant="outline" size="sm" onClick={() => setShowResetDialog(true)}>
+            <RotateCcw size={14} />
             <span>Mặc định</span>
-          </button>
-          <button
-            type="button"
-            onClick={handleExportJson}
-            className="inline-flex items-center gap-1.5 px-3 py-2 text-xs md:text-sm font-medium text-foreground bg-secondary hover:bg-secondary/80 border border-border rounded-lg transition-colors"
-          >
-            <Download size={15} />
+          </Button>
+          <Button type="button" variant="outline" size="sm" onClick={handleExportJson}>
+            <Download size={14} />
             <span>Xuất JSON</span>
-          </button>
-          <button
-            type="button"
-            onClick={handleSave}
-            disabled={saving}
-            className="inline-flex items-center gap-2 px-4 py-2 text-xs md:text-sm font-medium text-white bg-primary hover:bg-primary/90 disabled:opacity-50 rounded-lg transition-colors shadow-sm"
-          >
-            {saving ? <RefreshCw size={15} className="animate-spin" /> : <Save size={15} />}
+          </Button>
+          <Button type="button" size="sm" onClick={handleSave} disabled={saving}>
+            {saving ? <RefreshCw size={14} className="animate-spin" /> : <Save size={14} />}
             <span>{saving ? 'Đang lưu...' : 'Lưu cấu hình'}</span>
-          </button>
+          </Button>
         </div>
       }
     >
       {/* Feedback Banners */}
       {statusMessage && (
-        <div className="mb-6 flex items-center justify-between gap-3 p-3.5 bg-emerald-500/10 border border-emerald-500/30 rounded-xl text-emerald-700 dark:text-emerald-300 text-sm">
+        <div className="mb-6 flex items-center justify-between gap-3 p-3.5 bg-emerald-500/10 border border-emerald-500/30 rounded-md text-emerald-700 dark:text-emerald-300 text-sm">
           <div className="flex items-center gap-2.5">
             <CheckCircle2 size={18} className="text-emerald-500 shrink-0" />
             <span>{statusMessage}</span>
@@ -250,7 +238,7 @@ export default function SettingsPage() {
           <button
             type="button"
             onClick={() => setStatusMessage(null)}
-            className="text-emerald-600 dark:text-emerald-400 hover:opacity-80 text-xs px-2 py-1 rounded"
+            className="text-emerald-600 dark:text-emerald-400 hover:opacity-80 text-xs px-2 py-1 rounded-md"
           >
             Đóng
           </button>
@@ -258,7 +246,7 @@ export default function SettingsPage() {
       )}
 
       {errorMessage && (
-        <div className="mb-6 flex items-center gap-2.5 p-3.5 bg-destructive/10 border border-destructive/30 rounded-xl text-destructive text-sm">
+        <div className="mb-6 flex items-center gap-2.5 p-3.5 bg-destructive/10 border border-destructive/30 rounded-md text-destructive text-sm">
           <AlertTriangle size={18} className="text-destructive shrink-0" />
           <span>{errorMessage}</span>
         </div>
@@ -267,7 +255,7 @@ export default function SettingsPage() {
       {/* Main Settings Grid */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
         {/* Left Tabs Column */}
-        <aside className="lg:col-span-4 bg-card border border-border rounded-2xl p-2.5 space-y-1">
+        <aside className="lg:col-span-4 bg-card border border-border rounded-xl p-2.5 space-y-1">
           <div className="px-3 py-2 text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
             Danh mục cấu hình
           </div>
@@ -279,15 +267,17 @@ export default function SettingsPage() {
                 key={tab.id}
                 type="button"
                 onClick={() => setActiveTab(tab.id)}
-                className={`w-full flex items-start gap-3 p-3 rounded-xl text-left transition-colors cursor-pointer ${
+                className={`w-full flex items-start gap-3 p-3 rounded-md text-left transition-all duration-150 cursor-pointer ${
                   isActive
                     ? 'bg-primary/15 border border-primary/40 text-foreground'
                     : 'text-muted-foreground hover:text-foreground hover:bg-muted border border-transparent'
                 }`}
               >
                 <div
-                  className={`p-2 rounded-lg shrink-0 ${
-                    isActive ? 'bg-primary text-primary-foreground shadow-md shadow-primary/20' : 'bg-muted text-muted-foreground'
+                  className={`p-2 rounded-md shrink-0 transition-colors ${
+                    isActive
+                      ? 'bg-primary text-primary-foreground shadow-xs shadow-primary/20'
+                      : 'bg-muted text-muted-foreground'
                   }`}
                 >
                   <Icon size={18} />
@@ -408,7 +398,7 @@ export default function SettingsPage() {
                     <button
                       type="button"
                       onClick={() => setTheme('light')}
-                      className={`flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl border text-xs md:text-sm font-medium transition cursor-pointer ${
+                      className={`flex items-center justify-center gap-2 py-2.5 px-3 rounded-md border text-xs md:text-sm font-medium transition-all duration-150 active:scale-[0.98] cursor-pointer shadow-xs ${
                         currentTheme === 'light'
                           ? 'border-primary bg-primary/10 text-primary font-semibold'
                           : 'border-border bg-card text-foreground hover:bg-muted'
@@ -420,7 +410,7 @@ export default function SettingsPage() {
                     <button
                       type="button"
                       onClick={() => setTheme('dark')}
-                      className={`flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl border text-xs md:text-sm font-medium transition cursor-pointer ${
+                      className={`flex items-center justify-center gap-2 py-2.5 px-3 rounded-md border text-xs md:text-sm font-medium transition-all duration-150 active:scale-[0.98] cursor-pointer shadow-xs ${
                         currentTheme === 'dark'
                           ? 'border-primary bg-primary/10 text-primary font-semibold'
                           : 'border-border bg-card text-foreground hover:bg-muted'
@@ -432,7 +422,7 @@ export default function SettingsPage() {
                     <button
                       type="button"
                       onClick={() => setTheme('system')}
-                      className={`flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl border text-xs md:text-sm font-medium transition cursor-pointer ${
+                      className={`flex items-center justify-center gap-2 py-2.5 px-3 rounded-md border text-xs md:text-sm font-medium transition-all duration-150 active:scale-[0.98] cursor-pointer shadow-xs ${
                         currentTheme === 'system'
                           ? 'border-primary bg-primary/10 text-primary font-semibold'
                           : 'border-border bg-card text-foreground hover:bg-muted'
@@ -815,15 +805,17 @@ export default function SettingsPage() {
                         Dùng để gửi thông báo biến cố kỹ thuật tới kỹ sư trưởng và đội bảo trì.
                       </p>
                     </div>
-                    <button
+                    <Button
                       type="button"
+                      variant="outline"
+                      size="sm"
                       onClick={handleTestSmtp}
                       disabled={testEmailSending || !settings.smtpEnabled}
-                      className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-primary hover:text-primary-foreground bg-primary/10 hover:bg-primary border border-primary/30 rounded-lg transition-colors disabled:opacity-40"
+                      className="gap-1.5 text-primary"
                     >
                       {testEmailSending ? <RefreshCw size={13} className="animate-spin" /> : <Mail size={13} />}
                       <span>{testEmailSending ? 'Đang gửi test...' : 'Gửi thử Email'}</span>
-                    </button>
+                    </Button>
                   </div>
 
                   <ToggleRow
@@ -933,15 +925,16 @@ export default function SettingsPage() {
                       Khởi tạo ngay lập tức một gói sao lưu gồm Schema, Screens, Widgets và Gateway configuration.
                     </div>
                   </div>
-                  <button
+                  <Button
                     type="button"
+                    size="sm"
                     onClick={handleTriggerBackup}
                     disabled={backupTriggering}
-                    className="inline-flex items-center gap-2 px-4 py-2 text-xs font-medium text-white bg-primary hover:bg-primary/90 disabled:opacity-50 rounded-lg transition-colors shrink-0"
+                    className="shrink-0"
                   >
                     {backupTriggering ? <RefreshCw size={14} className="animate-spin" /> : <HardDrive size={14} />}
                     <span>{backupTriggering ? 'Đang tạo sao lưu...' : 'Tạo bản sao lưu ngay'}</span>
-                  </button>
+                  </Button>
                 </div>
 
                 <div className="pt-4 border-t border-border">

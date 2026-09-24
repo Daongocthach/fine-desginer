@@ -2,6 +2,10 @@ import { useState, type FormEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 import { ArrowLeft } from 'lucide-react'
 import { Link, Navigate, useNavigate } from 'react-router-dom'
+import { Button } from '@/components/ui/button'
+import { Input } from '@/components/ui/input'
+import { Textarea } from '@/components/ui/textarea'
+import { Label } from '@/components/ui/label'
 import { useAuth } from '../features/auth/use-auth'
 import { useProjectMutations } from '../features/projects/use-projects'
 import DashboardLayout from '../layouts/DashboardLayout'
@@ -48,39 +52,29 @@ export default function NewProjectPage() {
             {error}
           </p>
         )}
-        <label className="block space-y-1.5 text-sm text-slate-700 dark:text-slate-300">
-          <span>{t('projects.createModal.nameLabel')}</span>
-          <input
-            required
-            maxLength={150}
-            value={name}
-            onChange={(event) => setName(event.target.value)}
-            className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-slate-900 outline-none transition focus:border-blue-500 dark:border-slate-800 dark:bg-[#070d18] dark:text-slate-200"
-          />
-        </label>
-        <label className="block space-y-1.5 text-sm text-slate-700 dark:text-slate-300">
-          <span>{t('projects.createModal.descriptionLabel')}</span>
-          <textarea
-            rows={5}
+        <div className="space-y-1.5">
+          <Label required>{t('projects.createModal.nameLabel')}</Label>
+          <Input required maxLength={150} value={name} onChange={(event) => setName(event.target.value)} />
+        </div>
+        <div className="space-y-1.5">
+          <Label>{t('projects.createModal.descriptionLabel')}</Label>
+          <Textarea
+            rows={4}
             maxLength={1000}
             value={description}
             onChange={(event) => setDescription(event.target.value)}
-            className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-slate-900 outline-none transition focus:border-blue-500 dark:border-slate-800 dark:bg-[#070d18] dark:text-slate-200"
+            className="resize-none"
           />
-        </label>
+        </div>
         <div className="flex justify-between border-t border-slate-200 pt-4 dark:border-slate-800">
-          <Link
-            to="/projects"
-            className="inline-flex items-center gap-2 rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm text-slate-700 transition hover:bg-slate-50 hover:text-slate-900 dark:border-slate-700 dark:bg-slate-800/70 dark:text-slate-300 dark:hover:bg-slate-700/80 dark:hover:text-white"
-          >
-            <ArrowLeft size={16} /> {t('common.back')}
-          </Link>
-          <button
-            disabled={saving}
-            className="rounded-lg bg-primary px-4 py-2 text-sm font-semibold !text-white transition hover:bg-primary/90 disabled:opacity-50"
-          >
+          <Button asChild variant="outline">
+            <Link to="/projects">
+              <ArrowLeft size={16} /> {t('common.back')}
+            </Link>
+          </Button>
+          <Button disabled={saving}>
             {saving ? t('projects.createModal.saving') : t('projects.createModal.createBtn')}
-          </button>
+          </Button>
         </div>
       </form>
     </DashboardLayout>

@@ -85,8 +85,9 @@ route → page → layout/component → hook/store → API wrapper → shared ty
 
 ## Components, UI và styling
 
-- **Ưu tiên shadcn/ui và Tailwind CSS**: Khi dựng giao diện mới hoặc refactor/sửa đổi UI hiện có, luôn ưu tiên sử dụng các component của **shadcn/ui** và utility classes của **Tailwind CSS**.
-- **Tái sử dụng UI primitives**: Sử dụng và mở rộng các component trong `src/components/ui/` (được xây dựng theo quy chuẩn shadcn/ui, Radix primitives, CVA, `cn()`). Khi cần UI primitive mới (Dialog, Dropdown, Table, Card, Tabs, Select, v.v.), hãy khởi tạo/bổ sung component theo chuẩn shadcn/ui (đã cấu hình qua `components.json`).
+- **Quy chuẩn Design System (`STYLE_GUIDE.md`)**: Toàn bộ UI tuân thủ hướng dẫn chi tiết tại `STYLE_GUIDE.md`. Mọi nút bấm, trường nhập liệu, nhãn và thẻ trạng thái đều dùng chuẩn **`rounded-md`** và kích thước mặc định **`md`** (`h-9` / 36px) để đảm bảo đồng bộ, hiện đại và sắc sảo (modern & wow).
+- **Ưu tiên shadcn/ui và Tailwind CSS**: Khi dựng giao diện mới hoặc refactor/sửa đổi UI hiện có, luôn ưu tiên sử dụng các component của **shadcn/ui** và utility classes của **Tailwind CSS**. Tuyệt đối không viết thẻ `<button>` trần với inline class rời rạc mà luôn sử dụng `<Button>` từ `@/components/ui/button`.
+- **Tái sử dụng UI primitives**: Sử dụng và mở rộng các component trong `src/components/ui/` (`Button`, `Badge`, `Chip`, `Input`, `Label`, `Textarea`, `Select`, `NumberInput`, `Card`, `Dialog`, v.v.). Khi cần UI primitive mới, hãy khởi tạo/bổ sung component theo chuẩn shadcn/ui (đã cấu hình qua `components.json`).
 - **Styling với Tailwind CSS**:
   - Sử dụng Tailwind CSS classes kết hợp design tokens/CSS variables đã định nghĩa trong `src/styles/globals.css` (như `bg-background`, `text-foreground`, `bg-primary`, `border-border`, `text-muted-foreground`, `ring-ring`, v.v.).
   - Hạn chế tối đa viết CSS thủ công trong file `.css` hoặc inline style, trừ trường hợp canvas/animation SCADA đặc thù.
@@ -94,7 +95,6 @@ route → page → layout/component → hook/store → API wrapper → shared ty
 - Dùng semantic HTML. Control tương tác phải có keyboard behavior và accessible name phù hợp.
 - Icon-only button cần nội dung, `aria-label` hoặc label liên kết.
 - Lỗi động nên có semantics phù hợp như `role="alert"` khi cần thông báo ngay.
-- Hiện chưa có i18n và UI có cả tiếng Việt lẫn tiếng Anh. Giữ ngôn ngữ nhất quán với màn hình đang sửa; không tự ý dịch toàn bộ ứng dụng trong thay đổi cục bộ.
 - Tái sử dụng class/pattern hiện có; tránh inline style cho giá trị tĩnh và không reformat CSS không liên quan.
 - Khi sửa layout, kiểm tra các breakpoint hiện có ở `900px` và `600px` nếu màn hình bị ảnh hưởng.
 

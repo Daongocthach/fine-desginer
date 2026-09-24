@@ -1,5 +1,6 @@
 import { useTranslation } from 'react-i18next'
 import { CheckCircle2, AlertTriangle, RefreshCw, Server, Database, Clock, Zap } from 'lucide-react'
+import { Button } from '@/components/ui/button'
 import DashboardLayout from '../layouts/DashboardLayout'
 import { useSystemHealth } from '../features/system/use-health'
 
@@ -16,15 +17,10 @@ export default function SystemHealthPage() {
       title={t('systemHealth.title')}
       breadcrumb={t('systemHealth.breadcrumb')}
       action={
-        <button
-          type="button"
-          onClick={() => void checkHealth()}
-          disabled={loading}
-          className="inline-flex items-center gap-2 px-3.5 py-2 text-xs md:text-sm font-medium text-white bg-primary hover:bg-primary/90 disabled:opacity-50 rounded-lg transition-colors shadow-sm"
-        >
+        <Button type="button" size="sm" onClick={() => void checkHealth()} disabled={loading}>
           <RefreshCw size={14} className={loading ? 'animate-spin' : ''} />
           <span>{loading ? t('systemHealth.refreshing') : t('systemHealth.refresh')}</span>
-        </button>
+        </Button>
       }
     >
       <div className="max-w-4xl space-y-5">
