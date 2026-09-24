@@ -9,6 +9,7 @@ import {
   type MouseEvent as ReactMouseEvent,
   type PointerEvent as ReactPointerEvent,
 } from 'react'
+import { useTranslation } from 'react-i18next'
 import {
   BringToFront,
   Copy,
@@ -42,7 +43,6 @@ interface DesignerCanvasProps {
   showGrid?: boolean
   gridColor?: string
   onWidgetSelect?: (widgetId: string) => void
-  activeTool?: 'select' | 'pan'
   tagValues?: TagValueSnapshot
 }
 
@@ -71,13 +71,6 @@ const isContainerType = (type?: string) => {
   return t === 'GROUP' || t === 'FRAME' || t === 'PANEL' || t === 'CONTAINER'
 }
 
-interface MarqueeState {
-  startX: number
-  startY: number
-  x: number
-  y: number
-}
-
 interface ContextMenuState {
   widgetId: string
   x: number
@@ -90,6 +83,7 @@ interface PanState {
   startY: number
   scrollLeft: number
   scrollTop: number
+  hasMoved: boolean
 }
 
 interface ZoomAnchor {
@@ -123,7 +117,6 @@ export default function DesignerCanvas({
   showGrid = true,
   gridColor = '#334155',
   onWidgetSelect,
-  activeTool = 'select',
   tagValues = {},
 }: DesignerCanvasProps) {
   const { state, actions } = useDesignerStore()
@@ -135,9 +128,7 @@ export default function DesignerCanvas({
   const [interaction, setInteraction] = useState<Interaction | null>(null)
   const [contextMenu, setContextMenu] = useState<ContextMenuState | null>(null)
   const [editingWidgetId, setEditingWidgetId] = useState<string | null>(null)
-  const [spacePressed, setSpacePressed] = useState(false)
   const [isPanning, setIsPanning] = useState(false)
-  const [marquee, setMarquee] = useState<MarqueeState | null>(null)
   const [smartGuidesEnabled, setSmartGuidesEnabled] = useState(true)
   const [activeAlignmentGuides, setActiveAlignmentGuides] = useState<AlignmentGuide[]>([])
   const [activeDistanceGuides, setActiveDistanceGuides] = useState<DistanceGuide[]>([])
@@ -145,7 +136,6 @@ export default function DesignerCanvas({
   const [hoveredWidgetId, setHoveredWidgetId] = useState<string | null>(null)
   const screen = state.screen
   const screenId = screen?.id
-  const isPanMode = activeTool === 'pan' || spacePressed
 
   useLayoutEffect(() => {
     const scrollport = scrollportRef.current
@@ -177,24 +167,13 @@ export default function DesignerCanvas({
   }, [state.zoom])
 
   useEffect(() => {
-    const isEditable = (target: EventTarget | null) =>
-      target instanceof HTMLInputElement ||
-      target instanceof HTMLTextAreaElement ||
-      (target instanceof HTMLElement && target.isContentEditable)
     const handleKeyDown = (event: KeyboardEvent) => {
       if (event.key === 'Alt') setAltPressed(true)
-      if (event.code !== 'Space' || isEditable(event.target)) return
-      event.preventDefault()
-      setSpacePressed(true)
     }
     const handleKeyUp = (event: KeyboardEvent) => {
       if (event.key === 'Alt') setAltPressed(false)
-      if (event.code === 'Space') setSpacePressed(false)
     }
-    const handleBlur = () => {
-      setAltPressed(false)
-      setSpacePressed(false)
-    }
+    const handleBlur = () => setAltPressed(false)
     window.addEventListener('keydown', handleKeyDown)
     window.addEventListener('keyup', handleKeyUp)
     window.addEventListener('blur', handleBlur)
@@ -240,7 +219,7 @@ export default function DesignerCanvas({
         target instanceof HTMLInputElement ||
         target instanceof HTMLTextAreaElement ||
         (target instanceof HTMLElement && target.isContentEditable)
-      if (isEditable || editingWidgetId || activeTool !== 'select') return
+      if (isEditable || editingWidgetId) return
       if ((event.key === 'Delete' || event.key === 'Backspace') && state.selectedIds.length > 0) {
         event.preventDefault()
         actions.removeWidgets(state.selectedIds)
@@ -248,7 +227,7 @@ export default function DesignerCanvas({
     }
     window.addEventListener('keydown', handleDeleteShortcut)
     return () => window.removeEventListener('keydown', handleDeleteShortcut)
-  }, [actions, activeTool, editingWidgetId, state.selectedIds])
+  }, [actions, editingWidgetId, state.selectedIds])
 
   useEffect(() => {
     const handleMove = (event: PointerEvent) => {
@@ -409,8 +388,7 @@ export default function DesignerCanvas({
           }
         }
         actions.replaceWidgets(movedWidgets)
-      }
-      else
+      } else
         actions.updateWidget(current.id, { x: current.x, y: current.y, width: current.width, height: current.height })
       interactionRef.current = null
       setInteraction(null)
@@ -424,46 +402,6 @@ export default function DesignerCanvas({
       window.removeEventListener('pointerup', handleUp)
     }
   }, [actions, screen, smartGuidesEnabled, state.gridSize, state.snapToGrid, state.widgets, state.zoom])
-
-  useEffect(() => {
-    if (!marquee) return
-    const move = (event: PointerEvent) => {
-      const rect = canvasRef.current?.getBoundingClientRect()
-      if (!rect) return
-      setMarquee((current) =>
-        current
-          ? { ...current, x: (event.clientX - rect.left) / state.zoom, y: (event.clientY - rect.top) / state.zoom }
-          : null,
-      )
-    }
-    const up = () => {
-      setMarquee((current) => {
-        if (!current) return null
-        const left = Math.min(current.startX, current.x),
-          top = Math.min(current.startY, current.y)
-        const right = Math.max(current.startX, current.x),
-          bottom = Math.max(current.startY, current.y)
-        actions.select(
-          state.widgets
-            .filter(
-              (widget) =>
-                widget.x < right &&
-                widget.x + widget.width > left &&
-                widget.y < bottom &&
-                widget.y + widget.height > top,
-            )
-            .map((widget) => widget.id),
-        )
-        return null
-      })
-    }
-    window.addEventListener('pointermove', move)
-    window.addEventListener('pointerup', up)
-    return () => {
-      window.removeEventListener('pointermove', move)
-      window.removeEventListener('pointerup', up)
-    }
-  }, [actions, marquee, state.widgets, state.zoom])
 
   useEffect(() => {
     if (!contextMenu) return
@@ -483,7 +421,6 @@ export default function DesignerCanvas({
     kind: Interaction['kind'],
     resizeHandle?: ResizeHandle,
   ) {
-    if (isPanMode) return
     if (event.button !== 0) return
     event.preventDefault()
     event.stopPropagation()
@@ -539,7 +476,7 @@ export default function DesignerCanvas({
   }
 
   function beginPan(event: ReactPointerEvent<HTMLDivElement>) {
-    if (!isPanMode || event.button !== 0) return
+    if (event.button !== 0) return
     const scrollport = scrollportRef.current
     if (!scrollport) return
     event.preventDefault()
@@ -550,23 +487,35 @@ export default function DesignerCanvas({
       startY: event.clientY,
       scrollLeft: scrollport.scrollLeft,
       scrollTop: scrollport.scrollTop,
+      hasMoved: false,
     }
-    setIsPanning(true)
   }
 
   function movePan(event: ReactPointerEvent<HTMLDivElement>) {
     const pan = panRef.current
     const scrollport = scrollportRef.current
     if (!pan || !scrollport || pan.pointerId !== event.pointerId) return
-    scrollport.scrollLeft = pan.scrollLeft - (event.clientX - pan.startX)
-    scrollport.scrollTop = pan.scrollTop - (event.clientY - pan.startY)
+
+    const dx = event.clientX - pan.startX
+    const dy = event.clientY - pan.startY
+    if (!pan.hasMoved && Math.hypot(dx, dy) < 4) return
+    if (!pan.hasMoved) {
+      pan.hasMoved = true
+      setIsPanning(true)
+    }
+    scrollport.scrollLeft = pan.scrollLeft - dx
+    scrollport.scrollTop = pan.scrollTop - dy
   }
 
   function endPan(event: ReactPointerEvent<HTMLDivElement>) {
-    if (panRef.current?.pointerId !== event.pointerId) return
+    const pan = panRef.current
+    if (!pan || pan.pointerId !== event.pointerId) return
+    if (!pan.hasMoved) actions.clearSelection()
     panRef.current = null
     setIsPanning(false)
-    scrollportRef.current?.releasePointerCapture(event.pointerId)
+    if (scrollportRef.current?.hasPointerCapture(event.pointerId)) {
+      scrollportRef.current.releasePointerCapture(event.pointerId)
+    }
   }
 
   const handleViewportWheel = useCallback(
@@ -690,8 +639,11 @@ export default function DesignerCanvas({
         .find(
           (widget) =>
             isContainerType(widget.type) &&
-            ((x >= widget.x && y >= widget.y && x + width <= widget.x + widget.width && y + height <= widget.y + widget.height) ||
-             (cx >= widget.x && cx <= widget.x + widget.width && cy >= widget.y && cy <= widget.y + widget.height)),
+            ((x >= widget.x &&
+              y >= widget.y &&
+              x + width <= widget.x + widget.width &&
+              y + height <= widget.y + widget.height) ||
+              (cx >= widget.x && cx <= widget.x + widget.width && cy >= widget.y && cy <= widget.y + widget.height)),
         )
       actions.addWidget({
         screenId: screen.id,
@@ -715,8 +667,7 @@ export default function DesignerCanvas({
     <section className="flex min-w-0 flex-1 flex-col overflow-hidden bg-slate-200/70 dark:bg-[#050912]">
       <div
         ref={scrollportRef}
-        className={`flex-1 overflow-auto ${isPanMode ? (isPanning ? 'cursor-grabbing' : 'cursor-grab') : 'cursor-default'}`}
-        onClick={() => !isPanMode && actions.clearSelection()}
+        className={`flex-1 touch-none overflow-auto ${isPanning ? 'cursor-grabbing' : 'cursor-grab'}`}
         onPointerDown={beginPan}
         onPointerMove={movePan}
         onPointerUp={endPan}
@@ -747,14 +698,6 @@ export default function DesignerCanvas({
                   event.dataTransfer.dropEffect = 'copy'
                 }}
                 onDrop={handleDrop}
-                onPointerDown={(event) => {
-                  if (activeTool !== 'select' || event.button !== 0 || event.target !== event.currentTarget) return
-                  const rect = event.currentTarget.getBoundingClientRect()
-                  const x = (event.clientX - rect.left) / state.zoom,
-                    y = (event.clientY - rect.top) / state.zoom
-                  actions.clearSelection()
-                  setMarquee({ startX: x, startY: y, x, y })
-                }}
                 style={{
                   width: screen.width,
                   height: screen.height,
@@ -791,8 +734,7 @@ export default function DesignerCanvas({
                         height: interaction?.id === widget.id ? interaction.height : widget.height,
                         transform: `rotate(${widget.rotation}deg)`,
                         zIndex: widget.zIndex,
-                        cursor: isPanMode ? 'inherit' : widget.locked ? 'not-allowed' : 'move',
-                        pointerEvents: isPanMode ? 'none' : 'auto',
+                        cursor: widget.locked ? 'not-allowed' : 'move',
                       }}
                       className={
                         selected
@@ -821,7 +763,7 @@ export default function DesignerCanvas({
                           }}
                         />
                       ) : (
-                        <WidgetRenderer widget={widget} values={tagValues} />
+                        <WidgetRenderer widget={widget} values={tagValues} projectId={state.screen?.projectId} />
                       )}
                       {selected &&
                         !widget.locked &&
@@ -844,18 +786,6 @@ export default function DesignerCanvas({
                     canvasHeight={screen.height}
                     alignmentGuides={activeAlignmentGuides}
                     distanceGuides={activeDistanceGuides.length > 0 ? activeDistanceGuides : altDistanceGuides}
-                  />
-                )}
-                {marquee && (
-                  <div
-                    className="pointer-events-none absolute border border-blue-500 bg-blue-500/15"
-                    style={{
-                      left: Math.min(marquee.startX, marquee.x),
-                      top: Math.min(marquee.startY, marquee.y),
-                      width: Math.abs(marquee.x - marquee.startX),
-                      height: Math.abs(marquee.y - marquee.startY),
-                      zIndex: 100000,
-                    }}
                   />
                 )}
                 {state.widgets.length === 0 && (
@@ -977,17 +907,28 @@ function WidgetContextMenu({
   widget?: { locked?: boolean; visible?: boolean }
   onAction: (action: 'duplicate' | 'front' | 'back' | 'lock' | 'visible' | 'delete') => void
 }) {
+  const { t } = useTranslation()
   const items = [
-    { action: 'duplicate' as const, label: 'Duplicate', shortcut: '⌘D', icon: Copy },
-    { action: 'front' as const, label: 'Bring to front', icon: BringToFront },
-    { action: 'back' as const, label: 'Send to back', icon: SendToBack },
-    { action: 'lock' as const, label: widget?.locked ? 'Unlock' : 'Lock', icon: widget?.locked ? Unlock : Lock },
+    { action: 'duplicate' as const, label: t('designer.canvas.duplicate', 'Nhân bản'), shortcut: '⌘D', icon: Copy },
+    { action: 'front' as const, label: t('designer.canvas.bringToFront', 'Đưa lên đầu'), icon: BringToFront },
+    { action: 'back' as const, label: t('designer.canvas.sendToBack', 'Đưa về sau'), icon: SendToBack },
+    {
+      action: 'lock' as const,
+      label: widget?.locked ? t('designer.canvas.unlock', 'Mở khóa') : t('designer.canvas.lock', 'Khóa'),
+      icon: widget?.locked ? Unlock : Lock,
+    },
     {
       action: 'visible' as const,
-      label: widget?.visible === false ? 'Show' : 'Hide',
+      label: widget?.visible === false ? t('designer.canvas.show', 'Hiện') : t('designer.canvas.hide', 'Ẩn'),
       icon: widget?.visible === false ? Eye : EyeOff,
     },
-    { action: 'delete' as const, label: 'Delete', shortcut: '⌫', icon: Trash2, destructive: true },
+    {
+      action: 'delete' as const,
+      label: t('designer.canvas.delete', 'Xóa'),
+      shortcut: '⌫',
+      icon: Trash2,
+      destructive: true,
+    },
   ]
   const left = Math.min(x, window.innerWidth - 210)
   const top = Math.min(y, window.innerHeight - 250)

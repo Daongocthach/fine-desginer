@@ -1,18 +1,5 @@
 import { useTranslation } from 'react-i18next'
-import {
-  ArrowLeft,
-  Cloud,
-  CloudOff,
-  Eye,
-  Hand,
-  LoaderCircle,
-  Moon,
-  MousePointer2,
-  Radio,
-  Redo2,
-  Sun,
-  Undo2,
-} from 'lucide-react'
+import { ArrowLeft, Cloud, CloudOff, Eye, LoaderCircle, Moon, Radio, Redo2, Sun, Undo2 } from 'lucide-react'
 import { Link, useNavigate } from 'react-router-dom'
 import FineLogo from '@/components/common/FineLogo'
 import LanguageSwitcher from '@/components/common/LanguageSwitcher'
@@ -31,8 +18,6 @@ interface DesignerHeaderProps {
   onRedo?: () => void
   canUndo?: boolean
   canRedo?: boolean
-  activeTool?: 'select' | 'pan'
-  onToolChange?: (tool: 'select' | 'pan') => void
   simulatorEnabled?: boolean
   simulatorStatus?: 'idle' | 'loading' | 'connected' | 'error'
   onToggleSimulator?: () => void
@@ -47,8 +32,6 @@ export default function DesignerHeader({
   onRedo,
   canUndo = false,
   canRedo = false,
-  activeTool = 'select',
-  onToolChange,
   simulatorEnabled = false,
   simulatorStatus = 'idle',
   onToggleSimulator,
@@ -88,30 +71,6 @@ export default function DesignerHeader({
       </div>
 
       <div className="flex shrink-0 items-center gap-2">
-        <div className="flex items-center rounded-lg border border-slate-200 bg-slate-100 p-0.5 dark:border-slate-700/80 dark:bg-[#0b1424]">
-          <Button
-            type="button"
-            variant={activeTool === 'select' ? 'default' : 'ghost'}
-            size="icon"
-            onClick={() => onToolChange?.('select')}
-            className={`h-7 w-7 ${activeTool === 'select' ? 'bg-blue-600 !text-white' : 'text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white'}`}
-            title={t('designerHeader.selectTool')}
-            aria-label={t('designerHeader.selectTool')}
-          >
-            <MousePointer2 size={14} />
-          </Button>
-          <Button
-            type="button"
-            variant={activeTool === 'pan' ? 'default' : 'ghost'}
-            size="icon"
-            onClick={() => onToolChange?.('pan')}
-            className={`h-7 w-7 ${activeTool === 'pan' ? 'bg-blue-600 !text-white' : 'text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white'}`}
-            title={t('designerHeader.panTool')}
-            aria-label={t('designerHeader.panTool')}
-          >
-            <Hand size={14} />
-          </Button>
-        </div>
         <div className="flex items-center rounded-lg border border-slate-200 bg-slate-100 p-0.5 dark:border-slate-700/80 dark:bg-[#0b1424]">
           <Button
             type="button"

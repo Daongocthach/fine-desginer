@@ -120,9 +120,9 @@ export default function DataBindingPanel({
       <div className="flex items-center justify-between">
         <div>
           <div className="flex items-center gap-1.5 font-semibold text-slate-800 dark:text-slate-200">
-            <Link2 size={14} className="text-blue-600 dark:text-blue-400" /> Data Binding
+            <Link2 size={14} className="text-blue-600 dark:text-blue-400" /> Liên kết biến
           </div>
-          <p className="mt-1 text-[11px] text-slate-500">Gắn property của widget với tag trong project.</p>
+          <p className="mt-1 text-[11px] text-slate-500">Gắn thuộc tính tiện ích với biến trong dự án.</p>
         </div>
         <button
           type="button"
@@ -130,11 +130,11 @@ export default function DataBindingPanel({
           disabled={disabled || loading || tags.length === 0}
           className="inline-flex items-center gap-1 rounded border border-blue-500/50 bg-blue-50 px-2 py-1 text-[11px] text-blue-600 hover:bg-blue-100 disabled:cursor-not-allowed disabled:opacity-50 dark:border-blue-500/50 dark:bg-transparent dark:text-blue-300 dark:hover:bg-blue-500/10"
         >
-          <Plus size={13} /> Thêm
+          <Plus size={13} /> Thêm liên kết
         </button>
       </div>
 
-      {loading && <p className="text-[11px] text-slate-500">Đang tải tag…</p>}
+      {loading && <p className="text-[11px] text-slate-500">Đang tải danh sách biến…</p>}
       {error && (
         <p
           role="alert"
@@ -145,7 +145,7 @@ export default function DataBindingPanel({
       )}
       {!loading && tags.length === 0 && (
         <p className="rounded border border-dashed border-slate-300 p-3 text-[11px] text-slate-500 dark:border-slate-700">
-          Project chưa có tag khả dụng.
+          Dự án chưa có biến khả dụng.
         </p>
       )}
 
@@ -157,11 +157,11 @@ export default function DataBindingPanel({
           >
             <div className="flex items-center justify-between gap-2">
               <span className="text-[10px] font-semibold uppercase tracking-wide text-slate-500">
-                Binding {index + 1}
+                Liên kết {index + 1}
               </span>
               <button
                 type="button"
-                aria-label={`Xóa binding ${index + 1}`}
+                aria-label={`Xóa liên kết ${index + 1}`}
                 onClick={() => updateBindings(bindings.filter((_, bindingIndex) => bindingIndex !== index))}
                 disabled={disabled}
                 className="rounded p-1 text-rose-600 hover:bg-rose-50 hover:text-rose-700 disabled:opacity-50 dark:text-rose-400 dark:hover:bg-rose-500/10 dark:hover:text-rose-300"
@@ -170,14 +170,14 @@ export default function DataBindingPanel({
               </button>
             </div>
             <label className="block space-y-1">
-              <span className="text-[10px] text-slate-500">Tag</span>
+              <span className="text-[10px] text-slate-500">Biến</span>
               <select
                 value={binding.tagId ?? ''}
                 onChange={(event) => updateBinding(index, { tagId: event.target.value })}
                 disabled={disabled}
                 className="h-8 w-full rounded border border-slate-200 bg-white px-2 text-xs text-slate-800 outline-none focus:border-blue-500 dark:border-slate-700 dark:bg-[#080e1a] dark:text-slate-200"
               >
-                <option value="">Chọn tag…</option>
+                <option value="">Chọn biến…</option>
                 {tags.map((tag) => (
                   <option key={tag.id} value={tag.id}>
                     {tagLabel(tag)}
@@ -187,7 +187,7 @@ export default function DataBindingPanel({
             </label>
             <div className="grid grid-cols-2 gap-2">
               <label className="block space-y-1">
-                <span className="text-[10px] text-slate-500">Property</span>
+                <span className="text-[10px] text-slate-500">Thuộc tính</span>
                 <select
                   value={binding.property ?? ''}
                   onChange={(event) => updateBinding(index, { property: event.target.value })}
@@ -205,7 +205,7 @@ export default function DataBindingPanel({
                 </select>
               </label>
               <label className="block space-y-1">
-                <span className="text-[10px] text-slate-500">Mode</span>
+                <span className="text-[10px] text-slate-500">Chế độ</span>
                 <select
                   value={binding.bindingType ?? 'READ'}
                   onChange={(event) => updateBinding(index, { bindingType: event.target.value as WidgetBindingType })}

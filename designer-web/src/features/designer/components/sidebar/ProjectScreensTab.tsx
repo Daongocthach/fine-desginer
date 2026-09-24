@@ -195,9 +195,10 @@ export default function ProjectScreensTab({
 
                   {/* Level 2: Popups with Tree Line, Folder Icon, Name and Dimensions */}
                   {!isCollapsed && (
-                    <div className="relative mt-1 ml-3.5 pl-4 border-l-2 border-slate-200/90 dark:border-slate-800 space-y-1">
-                      {popups.map((popup) => {
+                    <div className="relative mt-1 ml-3.5 pl-4 space-y-1">
+                      {popups.map((popup, popupIndex) => {
                         const isPopupSelected = selectedPopupId === popup.id
+                        const isLast = popupIndex === popups.length - 1
 
                         return (
                           <div
@@ -210,8 +211,20 @@ export default function ProjectScreensTab({
                                 : 'text-slate-700 hover:bg-slate-100/60 dark:text-slate-300 dark:hover:bg-slate-850/50',
                             )}
                           >
+                            {/* Vertical Line Connector (upper half) */}
+                            <span
+                              className={cn(
+                                'pointer-events-none absolute -left-[17px] w-0.5 bg-slate-200/90 dark:bg-slate-800',
+                                popupIndex === 0 ? 'top-0 h-1/2' : '-top-1 h-[calc(50%+4px)]',
+                              )}
+                            />
+                            {/* Vertical Line Connector (lower half - ends at dot on last item) */}
+                            {!isLast && (
+                              <span className="pointer-events-none absolute -left-[17px] top-1/2 h-1/2 w-0.5 bg-slate-200/90 dark:bg-slate-800" />
+                            )}
+
                             {/* Horizontal Branch Connector with Circular Dot */}
-                            <span className="absolute -left-[17px] top-1/2 -translate-y-1/2 flex items-center">
+                            <span className="pointer-events-none absolute -left-[17px] top-1/2 -translate-y-1/2 flex items-center">
                               <span className="h-px w-2.5 bg-slate-300 dark:bg-slate-700" />
                               <span className="h-2 w-2 rounded-full border border-white shadow-2xs bg-blue-500 ring-1 ring-blue-400/40 dark:border-[#080e1a]" />
                             </span>

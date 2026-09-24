@@ -1,4 +1,5 @@
 import {
+  Code2,
   Activity,
   BarChart3,
   Bell,
@@ -46,6 +47,14 @@ export interface DesignerPaletteItem {
 }
 
 export const DEFAULT_PALETTE: readonly DesignerPaletteItem[] = [
+  {
+    type: 'HTML',
+    label: 'HTML',
+    category: 'Basic',
+    icon: Code2,
+    defaultSize: { width: 320, height: 180 },
+    defaultConfig: {},
+  },
   {
     type: 'TEXT',
     label: 'Text',

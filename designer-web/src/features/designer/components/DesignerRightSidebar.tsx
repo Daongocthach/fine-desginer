@@ -1,4 +1,5 @@
 import { useState, type ReactNode } from 'react'
+import { useTranslation } from 'react-i18next'
 import { Layers3, PanelRightClose, SlidersHorizontal } from 'lucide-react'
 import DesignerLayersPanel from './DesignerLayersPanel'
 
@@ -11,6 +12,7 @@ export default function DesignerRightSidebar({
   onClose: () => void
   projectName?: string
 }) {
+  const { t } = useTranslation()
   const [tab, setTab] = useState<'design' | 'layers'>('design')
   return (
     <aside className="flex h-full w-72 flex-col border-l border-slate-200 bg-white dark:border-slate-800 dark:bg-[#080e1a]">
@@ -21,7 +23,7 @@ export default function DesignerRightSidebar({
           className={`flex h-full flex-1 items-center justify-center gap-1.5 border-b-2 text-xs font-semibold ${tab === 'design' ? 'border-blue-600 text-blue-600' : 'border-transparent text-slate-400'}`}
         >
           <SlidersHorizontal size={13} />
-          Design
+          {t('designer.rightSidebar.design', 'Thiết kế')}
         </button>
         <button
           type="button"
@@ -29,9 +31,15 @@ export default function DesignerRightSidebar({
           className={`flex h-full flex-1 items-center justify-center gap-1.5 border-b-2 text-xs font-semibold ${tab === 'layers' ? 'border-blue-600 text-blue-600' : 'border-transparent text-slate-400'}`}
         >
           <Layers3 size={13} />
-          Layers
+          {t('designer.rightSidebar.layers', 'Lớp')}
         </button>
-        <button type="button" onClick={onClose} className="p-2 text-slate-400" aria-label="Đóng sidebar">
+        <button
+          type="button"
+          onClick={onClose}
+          className="p-2 text-slate-400 hover:text-slate-700 dark:hover:text-slate-200"
+          aria-label={t('designer.rightSidebar.close', 'Đóng thanh thuộc tính')}
+          title={t('designer.rightSidebar.close', 'Đóng thanh thuộc tính')}
+        >
           <PanelRightClose size={15} />
         </button>
       </div>

@@ -3,6 +3,7 @@
  * identifiers; lower-case aliases are retained for old local JSON documents.
  */
 export type WidgetType =
+  | 'HTML'
   | 'TEXT'
   | 'BUTTON'
   | 'IMAGE'

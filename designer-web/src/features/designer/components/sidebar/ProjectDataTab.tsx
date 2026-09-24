@@ -63,7 +63,7 @@ export default function ProjectDataTab({ projectId }: ProjectDataTabProps) {
       <div className="flex h-12 shrink-0 items-center justify-between border-b border-slate-200/80 bg-slate-50/50 px-3.5 dark:border-slate-800/80 dark:bg-[#09101d]/60">
         <div className="flex items-center gap-2">
           <Database size={15} className="text-blue-600 dark:text-blue-400" />
-          <span className="text-xs font-semibold text-slate-900 dark:text-white">Quản lý Tag</span>
+          <span className="text-xs font-semibold text-slate-900 dark:text-white">Quản lý biến</span>
           <span className="rounded-full bg-slate-200/80 px-2 py-0.5 text-[10px] font-medium text-slate-700 dark:bg-slate-800 dark:text-slate-300">
             {allTags.length}
           </span>
@@ -75,8 +75,8 @@ export default function ProjectDataTab({ projectId }: ProjectDataTabProps) {
             onClick={() => void tagsQuery.refetch()}
             disabled={loading}
             className="h-7 w-7 p-0 text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white"
-            title="Làm mới tags"
-            aria-label="Làm mới tags"
+            title="Làm mới biến"
+            aria-label="Làm mới biến"
           >
             <RefreshCw size={13} className={cn(loading && 'animate-spin')} />
           </Button>
@@ -87,7 +87,7 @@ export default function ProjectDataTab({ projectId }: ProjectDataTabProps) {
       <div className="shrink-0 border-b border-slate-100 p-3 dark:border-slate-800/80">
         <div className="flex items-center gap-3">
           <label htmlFor="tag-search-input" className="text-xs font-medium text-slate-600 dark:text-slate-400 shrink-0">
-            Search
+            Tìm kiếm
           </label>
           <div className="relative flex-1">
             <input
@@ -95,6 +95,7 @@ export default function ProjectDataTab({ projectId }: ProjectDataTabProps) {
               type="text"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
+              placeholder="Tìm theo tên hoặc kiểu biến…"
               className="h-7.5 w-full rounded border border-slate-300/80 bg-white px-2 pr-7 text-xs text-slate-900 outline-none transition focus:border-cyan-600 focus:ring-1 focus:ring-cyan-600 dark:border-slate-700 dark:bg-[#0c1629] dark:text-slate-100"
             />
             {search && (
@@ -114,8 +115,8 @@ export default function ProjectDataTab({ projectId }: ProjectDataTabProps) {
       {/* Table Header: NAME and TYPE with Teal accent line */}
       <div className="shrink-0 border-b-2 border-[#00838f] bg-white px-3 py-2 dark:border-[#00838f] dark:bg-[#080e1a]">
         <div className="flex items-center justify-between text-[11px] font-bold tracking-wider text-slate-700 dark:text-slate-300 uppercase">
-          <span>NAME</span>
-          <span>TYPE</span>
+          <span>TÊN BIẾN</span>
+          <span>KIỂU</span>
         </div>
       </div>
 
@@ -123,11 +124,11 @@ export default function ProjectDataTab({ projectId }: ProjectDataTabProps) {
       <div className="min-h-0 flex-1 overflow-y-auto font-sans select-none">
         {tagsQuery.isError ? (
           <div className="py-12 px-4 text-center text-xs text-rose-600" role="alert">
-            {tagsQuery.error instanceof Error ? tagsQuery.error.message : 'Không thể tải danh sách tag.'}
+            {tagsQuery.error instanceof Error ? tagsQuery.error.message : 'Không thể tải danh sách biến.'}
           </div>
         ) : filteredTags.length === 0 ? (
           <div className="py-12 text-center text-xs text-slate-400">
-            {search ? `Không tìm thấy tag phù hợp với "${search}"` : 'Project chưa có tag.'}
+            {search ? `Không tìm thấy biến phù hợp với "${search}"` : 'Dự án chưa có biến nào.'}
           </div>
         ) : (
           <div className="divide-y divide-slate-100 dark:divide-slate-800/70">

@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { useTranslation } from 'react-i18next'
 import { Folder, Check, PanelRightClose } from 'lucide-react'
 import { Input } from '@/components/ui/input'
 import { NumberInput } from '@/components/ui/number-input'
@@ -45,6 +46,7 @@ export default function PropertyPanel({
   onClose,
   embedded = false,
 }: PropertyPanelProps) {
+  const { t } = useTranslation()
   const [activeTab, setActiveTab] = useState<'design' | 'binding' | 'actions' | 'states'>('design')
   const [fillMode, setFillMode] = useState('Fit')
   const [isResponsive, setIsResponsive] = useState(enableResponsive)
@@ -61,10 +63,10 @@ export default function PropertyPanel({
         <div className="flex items-center border-b border-slate-200 bg-slate-50 shrink-0 px-1 dark:border-slate-800/80 dark:bg-[#09101d]">
           {(
             [
-              { id: 'design', label: 'Design' },
-              { id: 'binding', label: 'Binding' },
-              { id: 'actions', label: 'Actions' },
-              { id: 'states', label: 'States' },
+              { id: 'design', label: t('designer.properties.design', 'Thiết kế') },
+              { id: 'binding', label: t('designer.properties.binding', 'Liên kết biến') },
+              { id: 'actions', label: t('designer.properties.actions', 'Hành động') },
+              { id: 'states', label: t('designer.properties.states', 'Trạng thái') },
             ] as const
           ).map((tab) => (
             <button
@@ -84,8 +86,8 @@ export default function PropertyPanel({
             <button
               type="button"
               onClick={onClose}
-              title="Đóng thanh thuộc tính"
-              aria-label="Đóng thanh thuộc tính"
+              title={t('designer.properties.close', 'Đóng thanh thuộc tính')}
+              aria-label={t('designer.properties.close', 'Đóng thanh thuộc tính')}
               className="flex h-7 w-7 shrink-0 items-center justify-center rounded text-slate-500 transition hover:bg-slate-100 hover:text-slate-900 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-slate-200"
             >
               <PanelRightClose size={15} aria-hidden="true" />
@@ -98,11 +100,15 @@ export default function PropertyPanel({
         /* 2. DESIGN PROPERTIES TAB */
         <div className="flex-1 overflow-y-auto p-4 space-y-4">
           {/* Header Title */}
-          <div className="font-bold text-sm text-slate-900 dark:text-white tracking-tight">Screen</div>
+          <div className="font-bold text-sm text-slate-900 dark:text-white tracking-tight">
+            {t('designer.properties.screen', 'Màn hình')}
+          </div>
 
           {/* Screen Name */}
           <div className="space-y-1.5">
-            <label className="text-xs font-semibold text-slate-700 dark:text-slate-300">Screen Name</label>
+            <label className="text-xs font-semibold text-slate-700 dark:text-slate-300">
+              {t('designer.properties.screenName', 'Tên màn hình')}
+            </label>
             <Input
               value={screenName}
               onChange={(e) => {
@@ -114,7 +120,9 @@ export default function PropertyPanel({
 
           {/* Description */}
           <div className="space-y-1.5">
-            <label className="text-xs font-semibold text-slate-700 dark:text-slate-300">Description</label>
+            <label className="text-xs font-semibold text-slate-700 dark:text-slate-300">
+              {t('designer.properties.description', 'Mô tả')}
+            </label>
             <Textarea
               value={description}
               onChange={(e) => {
@@ -127,7 +135,9 @@ export default function PropertyPanel({
 
           {/* Background */}
           <div className="space-y-1.5">
-            <label className="text-xs font-semibold text-slate-700 dark:text-slate-300">Background</label>
+            <label className="text-xs font-semibold text-slate-700 dark:text-slate-300">
+              {t('designer.properties.background', 'Màu nền')}
+            </label>
             <div className="flex items-center gap-2">
               <input
                 type="color"
@@ -152,20 +162,26 @@ export default function PropertyPanel({
 
           {/* Background Image */}
           <div className="space-y-1.5">
-            <label className="text-xs font-semibold text-slate-700 dark:text-slate-300">Background Image</label>
+            <label className="text-xs font-semibold text-slate-700 dark:text-slate-300">
+              {t('designer.properties.backgroundImage', 'Ảnh nền')}
+            </label>
             <button
               type="button"
-              onClick={() => toast.info('Chọn ảnh nền từ máy tính hoặc thư viện')}
+              onClick={() =>
+                toast.info(t('designer.properties.chooseImageHint', 'Chọn ảnh nền từ máy tính hoặc thư viện'))
+              }
               className="w-full h-8 px-3 rounded border border-slate-200 bg-white hover:bg-slate-50 flex items-center gap-2 text-xs text-slate-600 hover:text-slate-900 transition dark:border-slate-700/80 dark:bg-[#0b1424] dark:text-slate-400 dark:hover:bg-slate-800/60 dark:hover:text-slate-200"
             >
               <Folder size={14} className="text-slate-500 dark:text-slate-400" />
-              <span>Choose image...</span>
+              <span>{t('designer.properties.chooseImage', 'Chọn ảnh nền...')}</span>
             </button>
           </div>
 
           {/* Fill Mode */}
           <div className="space-y-1.5">
-            <label className="text-xs font-semibold text-slate-700 dark:text-slate-300">Fill Mode</label>
+            <label className="text-xs font-semibold text-slate-700 dark:text-slate-300">
+              {t('designer.properties.fillMode', 'Chế độ vừa khung')}
+            </label>
             <Select
               value={fillMode}
               onValueChange={(val) => {
@@ -177,21 +193,25 @@ export default function PropertyPanel({
                 <SelectValue />
               </SelectTrigger>
               <SelectContent className="text-xs">
-                <SelectItem value="Fit">Fit</SelectItem>
-                <SelectItem value="Cover">Cover</SelectItem>
-                <SelectItem value="Stretch">Stretch</SelectItem>
-                <SelectItem value="Center">Center</SelectItem>
+                <SelectItem value="Fit">{t('designer.properties.fillFit', 'Vừa vặn (Fit)')}</SelectItem>
+                <SelectItem value="Cover">{t('designer.properties.fillCover', 'Bao phủ (Cover)')}</SelectItem>
+                <SelectItem value="Stretch">{t('designer.properties.fillStretch', 'Kéo giãn (Stretch)')}</SelectItem>
+                <SelectItem value="Center">{t('designer.properties.fillCenter', 'Căn giữa (Center)')}</SelectItem>
               </SelectContent>
             </Select>
           </div>
 
           {/* GRID SETTINGS */}
           <div className="pt-3 border-t border-slate-200 dark:border-slate-800/80 space-y-3">
-            <div className="font-bold text-xs text-slate-900 dark:text-white tracking-tight">Grid Settings</div>
+            <div className="font-bold text-xs text-slate-900 dark:text-white tracking-tight">
+              {t('designer.properties.gridSettings', 'Cài đặt lưới')}
+            </div>
 
             {/* Show Grid Switch */}
             <div className="flex items-center justify-between">
-              <span className="text-xs text-slate-700 dark:text-slate-300">Show Grid</span>
+              <span className="text-xs text-slate-700 dark:text-slate-300">
+                {t('designer.properties.showGrid', 'Hiện lưới')}
+              </span>
               <button
                 type="button"
                 onClick={() => {
@@ -211,7 +231,9 @@ export default function PropertyPanel({
 
             {/* Grid Size */}
             <div className="flex items-center justify-between gap-2">
-              <span className="text-xs text-slate-700 dark:text-slate-300">Grid Size</span>
+              <span className="text-xs text-slate-700 dark:text-slate-300">
+                {t('designer.properties.gridSize', 'Kích thước lưới')}
+              </span>
               <div className="w-24">
                 <NumberInput
                   value={gridSize}
@@ -229,7 +251,9 @@ export default function PropertyPanel({
 
             {/* Grid Color */}
             <div className="flex items-center justify-between gap-2">
-              <span className="text-xs text-slate-700 dark:text-slate-300">Grid Color</span>
+              <span className="text-xs text-slate-700 dark:text-slate-300">
+                {t('designer.properties.gridColor', 'Màu lưới')}
+              </span>
               <div className="flex items-center gap-2">
                 <input
                   type="color"
@@ -253,7 +277,9 @@ export default function PropertyPanel({
 
             {/* Snap to Grid Switch */}
             <div className="flex items-center justify-between">
-              <span className="text-xs text-slate-700 dark:text-slate-300">Snap to Grid</span>
+              <span className="text-xs text-slate-700 dark:text-slate-300">
+                {t('designer.properties.snapToGrid', 'Bám dính lưới')}
+              </span>
               <button
                 type="button"
                 onClick={() => {
@@ -274,11 +300,15 @@ export default function PropertyPanel({
 
           {/* RESPONSIVE */}
           <div className="pt-3 border-t border-slate-200 dark:border-slate-800/80 space-y-3">
-            <div className="font-bold text-xs text-slate-900 dark:text-white tracking-tight">Responsive</div>
+            <div className="font-bold text-xs text-slate-900 dark:text-white tracking-tight">
+              {t('designer.properties.responsive', 'Co giãn phản hồi')}
+            </div>
 
             {/* Enable Responsive Switch */}
             <div className="flex items-center justify-between">
-              <span className="text-xs text-slate-700 dark:text-slate-300">Enable Responsive</span>
+              <span className="text-xs text-slate-700 dark:text-slate-300">
+                {t('designer.properties.enableResponsive', 'Bật co giãn')}
+              </span>
               <button
                 type="button"
                 onClick={() => {
@@ -300,13 +330,17 @@ export default function PropertyPanel({
 
             {/* Base Resolution */}
             <div className="flex items-center justify-between gap-2 text-xs">
-              <span className="text-slate-700 dark:text-slate-300">Base Resolution</span>
+              <span className="text-slate-700 dark:text-slate-300">
+                {t('designer.properties.baseResolution', 'Độ phân giải gốc')}
+              </span>
               <span className="text-slate-500 dark:text-slate-400 font-mono">1920 × 1080</span>
             </div>
 
             {/* Scale Mode */}
             <div className="space-y-1.5">
-              <label className="text-xs font-semibold text-slate-700 dark:text-slate-300">Scale Mode</label>
+              <label className="text-xs font-semibold text-slate-700 dark:text-slate-300">
+                {t('designer.properties.scaleMode', 'Chế độ co giãn')}
+              </label>
               <Select
                 value={scaleMode}
                 onValueChange={(val) => {
@@ -318,9 +352,15 @@ export default function PropertyPanel({
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent className="text-xs">
-                  <SelectItem value="Fit to screen">Fit to screen</SelectItem>
-                  <SelectItem value="Scale width">Scale width</SelectItem>
-                  <SelectItem value="Scale height">Scale height</SelectItem>
+                  <SelectItem value="Fit to screen">
+                    {t('designer.properties.scaleFit', 'Vừa màn hình (Fit to screen)')}
+                  </SelectItem>
+                  <SelectItem value="Scale width">
+                    {t('designer.properties.scaleWidth', 'Theo chiều rộng (Scale width)')}
+                  </SelectItem>
+                  <SelectItem value="Scale height">
+                    {t('designer.properties.scaleHeight', 'Theo chiều cao (Scale height)')}
+                  </SelectItem>
                 </SelectContent>
               </Select>
             </div>
@@ -329,30 +369,57 @@ export default function PropertyPanel({
       ) : activeTab === 'binding' ? (
         /* Binding Tab */
         <div className="p-4 text-xs text-slate-600 dark:text-slate-400 space-y-3">
-          <div className="font-bold text-sm text-slate-900 dark:text-white">Tag Data Binding</div>
-          <p>Liên kết các thuộc tính màn hình và biến trạng thái toàn cục với PLC/OPC Tags.</p>
+          <div className="font-bold text-sm text-slate-900 dark:text-white">
+            {t('designer.properties.bindingTitle', 'Liên kết biến dữ liệu')}
+          </div>
+          <p>
+            {t(
+              'designer.properties.bindingDesc',
+              'Liên kết các thuộc tính màn hình và biến trạng thái toàn cục với PLC/OPC Tags.',
+            )}
+          </p>
           <div className="p-3 rounded-lg bg-slate-50 border border-slate-200 space-y-1 dark:bg-[#0b1424] dark:border-slate-800">
-            <span className="font-semibold text-slate-800 dark:text-slate-200">Global Tags</span>
-            <p className="text-[11px] text-slate-500">Chưa có liên kết tag nào cho màn hình này.</p>
+            <span className="font-semibold text-slate-800 dark:text-slate-200">
+              {t('designer.properties.globalTags', 'Biến toàn cục')}
+            </span>
+            <p className="text-[11px] text-slate-500">
+              {t('designer.properties.noTagsBound', 'Chưa có liên kết biến nào cho màn hình này.')}
+            </p>
           </div>
         </div>
       ) : activeTab === 'actions' ? (
         /* Actions Tab */
         <div className="p-4 text-xs text-slate-600 dark:text-slate-400 space-y-3">
-          <div className="font-bold text-sm text-slate-900 dark:text-white">Screen Events & Actions</div>
-          <p>Cấu hình kịch bản khi mở màn hình (onLoad), thoát (onUnload), hoặc bấm phím tắt.</p>
+          <div className="font-bold text-sm text-slate-900 dark:text-white">
+            {t('designer.properties.actionsTitle', 'Sự kiện & Hành động màn hình')}
+          </div>
+          <p>
+            {t(
+              'designer.properties.actionsDesc',
+              'Cấu hình kịch bản khi mở màn hình (onLoad), thoát (onUnload), hoặc bấm phím tắt.',
+            )}
+          </p>
           <div className="p-3 rounded-lg bg-slate-50 border border-slate-200 space-y-1 dark:bg-[#0b1424] dark:border-slate-800">
             <span className="font-semibold text-slate-800 dark:text-slate-200">onScreenLoad</span>
-            <p className="text-[11px] text-slate-500">Kích hoạt làm mới dữ liệu chu kỳ 500ms.</p>
+            <p className="text-[11px] text-slate-500">
+              {t('designer.properties.onScreenLoadHint', 'Kích hoạt làm mới dữ liệu chu kỳ 500ms.')}
+            </p>
           </div>
         </div>
       ) : (
         /* States Tab */
         <div className="p-4 text-xs text-slate-600 dark:text-slate-400 space-y-3">
-          <div className="font-bold text-sm text-slate-900 dark:text-white">Screen Visual States</div>
-          <p>Quản lý các trạng thái hiển thị (Default, High Alarm Mode, Night Theme).</p>
+          <div className="font-bold text-sm text-slate-900 dark:text-white">
+            {t('designer.properties.statesTitle', 'Trạng thái hiển thị màn hình')}
+          </div>
+          <p>
+            {t(
+              'designer.properties.statesDesc',
+              'Quản lý các trạng thái hiển thị (Mặc định, Chế độ cảnh báo, Giao diện tối).',
+            )}
+          </p>
           <div className="p-2.5 rounded bg-blue-50/70 border border-blue-200 flex items-center justify-between text-slate-900 font-medium dark:bg-[#0b1424] dark:border-blue-500/50 dark:text-white">
-            <span>Normal Operation</span>
+            <span>{t('designer.properties.normalOperation', 'Hoạt động bình thường')}</span>
             <Check size={14} className="text-blue-600 dark:text-blue-400" />
           </div>
         </div>

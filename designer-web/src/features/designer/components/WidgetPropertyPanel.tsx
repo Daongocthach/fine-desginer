@@ -1,3 +1,4 @@
+import WidgetCodePanel from '@/features/project-code/WidgetCodePanel'
 import { AlignCenter, AlignLeft, AlignRight, ImagePlus, Loader2, PanelRightClose, Trash2 } from 'lucide-react'
 import { useMemo, useRef, useState, type ReactNode } from 'react'
 import { DynamicIcon, iconNames, type IconName } from 'lucide-react/dynamic'
@@ -16,6 +17,7 @@ interface WidgetPropertyPanelProps {
   onDelete: () => void
   onImageUpload?: (file: File) => Promise<string>
   projectId?: string
+  onOpenCode?: (id?: string) => void
   onClose?: () => void
 }
 
@@ -27,6 +29,7 @@ export default function WidgetPropertyPanel({
   onImageUpload,
   projectId,
   onClose,
+  onOpenCode,
 }: WidgetPropertyPanelProps) {
   const type = widget.type.toUpperCase()
   const textTypes = ['TEXT', 'BUTTON', 'PUSH_BUTTON', 'NAVIGATION_BUTTON', 'POPUP_BUTTON']
@@ -89,6 +92,7 @@ export default function WidgetPropertyPanel({
       </div>
 
       <div className="flex-1 space-y-5 overflow-y-auto p-4">
+        <WidgetCodePanel projectId={projectId} widget={widget} onChange={onConfigChange} onOpenCode={onOpenCode} />
         <Section title="Component">
           <Field label="Name">
             <Input

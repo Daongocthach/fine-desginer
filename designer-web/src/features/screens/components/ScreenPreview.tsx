@@ -195,7 +195,7 @@ export default function ScreenPreview({
                     pointerEvents: 'none',
                   }}
                 >
-                  <WidgetRenderer widget={widget} />
+                  <WidgetRenderer widget={widget} projectId={screen.projectId} />
                 </div>
               )
             })}
@@ -370,7 +370,7 @@ function FullscreenCanvas({
                   zIndex: widget.zIndex,
                 }}
               >
-                <WidgetRenderer widget={widget} />
+                <WidgetRenderer widget={widget} projectId={screen.projectId} />
               </div>
             )
           })}

@@ -1,5 +1,6 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { useNavigate } from 'react-router-dom'
+import { useTranslation } from 'react-i18next'
 import { BellRing, Blocks, Bot, Cable, Code2, Database, Layers3, PanelLeftClose, Settings2 } from 'lucide-react'
 import type { Project } from '@/features/projects/project.types'
 import { useProject } from '@/features/projects/use-projects'
@@ -17,39 +18,87 @@ import ProjectAlarmsTab from './sidebar/ProjectAlarmsTab'
 import ProjectSettingsTab from './sidebar/ProjectSettingsTab'
 
 export type ProjectSidebarTab =
-  'components' | 'agent' | 'screens' | 'communication' | 'data' | 'code' | 'alarms' | 'settings'
+  'widgets' | 'components' | 'screens' | 'communication' | 'tags' | 'data' | 'code' | 'alarms' | 'agent' | 'settings'
 
 interface TabDef {
   id: ProjectSidebarTab
-  label: string
-  shortLabel: string
+  labelKey: string
+  shortLabelKey: string
+  defaultLabel: string
+  defaultShortLabel: string
   icon: typeof Blocks
 }
 
-const MAIN_TABS: readonly TabDef[] = [
-  { id: 'components', label: 'Component Library', shortLabel: 'Components', icon: Blocks },
-  { id: 'screens', label: 'Màn hình / Screens', shortLabel: 'Screens', icon: Layers3 },
-  { id: 'communication', label: 'Communication / Data Sources', shortLabel: 'Communication', icon: Cable },
-  { id: 'data', label: 'Data Manager / Tags', shortLabel: 'Data', icon: Database },
-  { id: 'code', label: 'Scripts & Logic', shortLabel: 'Code', icon: Code2 },
-  { id: 'alarms', label: 'Cảnh báo / Alarm & History', shortLabel: 'Alarms', icon: BellRing },
+const TABS: readonly TabDef[] = [
+  {
+    id: 'widgets',
+    labelKey: 'designer.sidebar.widgetsLabel',
+    shortLabelKey: 'designer.sidebar.widgets',
+    defaultLabel: 'Widget Library',
+    defaultShortLabel: 'Widgets',
+    icon: Blocks,
+  },
+  {
+    id: 'screens',
+    labelKey: 'designer.sidebar.screensLabel',
+    shortLabelKey: 'designer.sidebar.screens',
+    defaultLabel: 'Screens',
+    defaultShortLabel: 'Screens',
+    icon: Layers3,
+  },
+  {
+    id: 'communication',
+    labelKey: 'designer.sidebar.communicationLabel',
+    shortLabelKey: 'designer.sidebar.communication',
+    defaultLabel: 'Communication / Data Sources',
+    defaultShortLabel: 'Communication',
+    icon: Cable,
+  },
+  {
+    id: 'tags',
+    labelKey: 'designer.sidebar.tagsLabel',
+    shortLabelKey: 'designer.sidebar.tags',
+    defaultLabel: 'Data Manager / Tags',
+    defaultShortLabel: 'Tags',
+    icon: Database,
+  },
+  {
+    id: 'code',
+    labelKey: 'designer.sidebar.codeLabel',
+    shortLabelKey: 'designer.sidebar.code',
+    defaultLabel: 'Scripts & Logic',
+    defaultShortLabel: 'Code',
+    icon: Code2,
+  },
+  {
+    id: 'alarms',
+    labelKey: 'designer.sidebar.alarmsLabel',
+    shortLabelKey: 'designer.sidebar.alarms',
+    defaultLabel: 'Alarms & History',
+    defaultShortLabel: 'Alarms',
+    icon: BellRing,
+  },
+  {
+    id: 'agent',
+    labelKey: 'designer.sidebar.agentLabel',
+    shortLabelKey: 'designer.sidebar.agent',
+    defaultLabel: 'AI Design Assistant',
+    defaultShortLabel: 'Agent',
+    icon: Bot,
+  },
+  {
+    id: 'settings',
+    labelKey: 'designer.sidebar.settingsLabel',
+    shortLabelKey: 'designer.sidebar.settings',
+    defaultLabel: 'Project Settings',
+    defaultShortLabel: 'Settings',
+    icon: Settings2,
+  },
 ] as const
 
-const AGENT_TAB: TabDef = {
-  id: 'agent',
-  label: 'AI Design Assistant',
-  shortLabel: 'Agent',
-  icon: Bot,
-}
-
-const SETTINGS_TAB: TabDef = {
-  id: 'settings',
-  label: 'Cài đặt dự án',
-  shortLabel: 'Settings',
-  icon: Settings2,
-}
-
 export interface DesignerProjectSidebarProps {
+  openCodeAssetId?: string
+  onCloseCodeAsset?: () => void
   projectId: string
   screenId: string
   tab: ProjectSidebarTab
@@ -63,6 +112,8 @@ export interface DesignerProjectSidebarProps {
 
 export default function DesignerProjectSidebar({
   projectId,
+  openCodeAssetId,
+  onCloseCodeAsset,
   screenId,
   tab,
   onTabChange,
@@ -72,6 +123,7 @@ export default function DesignerProjectSidebar({
   tagValues,
   onProjectLoaded,
 }: DesignerProjectSidebarProps) {
+  const { t } = useTranslation()
   const navigate = useNavigate()
   const projectQuery = useProject(projectId)
   const screensQuery = useProjectScreens(projectId)
@@ -110,16 +162,22 @@ export default function DesignerProjectSidebar({
       >
         {/* Main Tools Group */}
         <div className="flex w-full flex-col items-center gap-1">
-          {MAIN_TABS.map((item) => {
+          {TABS.map((item) => {
             const Icon = item.icon
-            const isActive = tab === item.id
+            const isActive =
+              tab === item.id ||
+              (item.id === 'widgets' && tab === 'components') ||
+              (item.id === 'tags' && tab === 'data')
+            const label = t(item.labelKey, item.defaultLabel)
+            const shortLabel = t(item.shortLabelKey, item.defaultShortLabel)
+
             return (
               <button
                 key={item.id}
                 type="button"
                 onClick={() => onTabChange(item.id)}
-                title={item.label}
-                aria-label={item.label}
+                title={label}
+                aria-label={label}
                 className={cn(
                   'relative flex w-full flex-col items-center justify-center rounded-xl py-2 px-1 transition-all gap-1 cursor-pointer',
                   isActive
@@ -129,77 +187,28 @@ export default function DesignerProjectSidebar({
               >
                 <Icon size={17} className="shrink-0" />
                 <span className="w-full text-center text-[9.5px] font-medium leading-tight tracking-tight break-words [word-break:break-word] hyphens-auto px-0.5">
-                  {item.shortLabel}
+                  {shortLabel}
                 </span>
               </button>
             )
           })}
         </div>
 
-        {/* Bottom Actions: Settings & Collapse */}
-        <div className="flex w-full flex-col items-center gap-1 pt-1">
+        {/* Bottom Actions: Collapse */}
+        <div className="mt-auto flex w-full flex-col items-center gap-1 pt-1">
           <div className="my-1 h-px w-8 bg-slate-200/80 dark:bg-slate-800/80" />
-
-          {/* Settings Tab Button */}
-          {(() => {
-            const Icon = SETTINGS_TAB.icon
-            const isActive = tab === SETTINGS_TAB.id
-            return (
-              <button
-                type="button"
-                onClick={() => onTabChange(SETTINGS_TAB.id)}
-                title={SETTINGS_TAB.label}
-                aria-label={SETTINGS_TAB.label}
-                className={cn(
-                  'relative flex w-full flex-col items-center justify-center rounded-xl py-2 px-1 transition-all gap-1 cursor-pointer',
-                  isActive
-                    ? 'bg-blue-600 text-white shadow-xs font-semibold'
-                    : 'text-slate-500 hover:bg-slate-200/70 hover:text-slate-900 dark:text-slate-400 dark:hover:bg-slate-800/80 dark:hover:text-white',
-                )}
-              >
-                <Icon size={17} className="shrink-0" />
-                <span className="w-full text-center text-[9.5px] font-medium leading-tight tracking-tight break-words [word-break:break-word] hyphens-auto px-0.5">
-                  {SETTINGS_TAB.shortLabel}
-                </span>
-              </button>
-            )
-          })()}
-
-          {(() => {
-            const Icon = AGENT_TAB.icon
-            const isActive = tab === AGENT_TAB.id
-            return (
-              <button
-                type="button"
-                onClick={() => onTabChange(AGENT_TAB.id)}
-                title={AGENT_TAB.label}
-                aria-label={AGENT_TAB.label}
-                className={cn(
-                  'relative flex w-full cursor-pointer flex-col items-center justify-center gap-1 rounded-xl px-1 py-2 transition-all',
-                  isActive
-                    ? 'bg-blue-600 font-semibold text-white shadow-xs'
-                    : 'text-slate-500 hover:bg-slate-200/70 hover:text-slate-900 dark:text-slate-400 dark:hover:bg-slate-800/80 dark:hover:text-white',
-                )}
-              >
-                <Icon size={17} className="shrink-0" />
-                <span className="w-full px-0.5 text-center text-[9.5px] font-medium leading-tight tracking-tight break-words [word-break:break-word] hyphens-auto">
-                  {AGENT_TAB.shortLabel}
-                </span>
-              </button>
-            )
-          })()}
 
           {/* Collapse Button */}
           <button
             type="button"
             onClick={onClose}
-            className="flex w-full flex-col items-center justify-center rounded-xl py-2 px-1 text-slate-400 transition-colors hover:bg-slate-200/70 hover:text-slate-700 dark:hover:bg-slate-800 dark:hover:text-slate-200 gap-1 cursor-pointer"
-            aria-label="Thu gọn thanh bên trái"
-            title="Thu gọn thanh bên trái"
+            className="flex w-full cursor-pointer flex-col items-center justify-center gap-1 rounded-xl px-1 py-2 text-slate-400 transition-colors hover:bg-slate-200/70 hover:text-slate-700 dark:hover:bg-slate-800 dark:hover:text-slate-200"
+            aria-label={t('designer.sidebar.collapseSidebar', 'Thu gọn thanh bên trái')}
+            title={t('designer.sidebar.collapseSidebar', 'Thu gọn thanh bên trái')}
           >
             <PanelLeftClose size={17} className="shrink-0" />
-            <span className="w-full text-center text-[9.5px] font-medium leading-tight tracking-tight break-words [word-break:break-word] px-0.5">
-              Thu gọn
+            <span className="w-full px-0.5 text-center text-[9.5px] font-medium leading-tight tracking-tight break-words [word-break:break-word]">
+              {t('designer.sidebar.collapse', 'Thu gọn')}
             </span>
           </button>
         </div>
@@ -207,7 +216,7 @@ export default function DesignerProjectSidebar({
 
       {/* Tab Content Panel */}
       <div className="min-h-0 min-w-0 flex-1 overflow-hidden">
-        {tab === 'components' ? (
+        {tab === 'widgets' || tab === 'components' ? (
           designerPanel
         ) : tab === 'agent' ? (
           agentPanel
@@ -224,10 +233,10 @@ export default function DesignerProjectSidebar({
           />
         ) : tab === 'communication' ? (
           <ProjectCommunicationTab projectId={projectId} />
-        ) : tab === 'data' ? (
+        ) : tab === 'tags' || tab === 'data' ? (
           <ProjectDataTab projectId={projectId} tagValues={tagValues} />
         ) : tab === 'code' ? (
-          <ProjectCodeTab />
+          <ProjectCodeTab projectId={projectId} openAssetId={openCodeAssetId} onCloseAsset={onCloseCodeAsset} />
         ) : tab === 'alarms' ? (
           <ProjectAlarmsTab />
         ) : tab === 'settings' && project ? (

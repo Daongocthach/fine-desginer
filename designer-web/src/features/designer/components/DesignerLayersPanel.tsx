@@ -11,11 +11,7 @@ type DropEdge = 'before' | 'after' | 'inside'
 function isContainerWidget(widget: DesignerWidget): boolean {
   const type = (widget.type || '').toUpperCase()
   return (
-    type === 'GROUP' ||
-    type === 'FRAME' ||
-    type === 'PANEL' ||
-    type === 'CONTAINER' ||
-    Boolean(widget.config?.layer)
+    type === 'GROUP' || type === 'FRAME' || type === 'PANEL' || type === 'CONTAINER' || Boolean(widget.config?.layer)
   )
 }
 
@@ -35,10 +31,7 @@ export default function DesignerLayersPanel({ projectName }: { projectName?: str
   const [draggedId, setDraggedId] = useState<string | null>(null)
   const [dropTarget, setDropTarget] = useState<{ id: string; edge: DropEdge } | null>(null)
 
-  const roots = useMemo(
-    () => sortLayers(state.widgets.filter((widget) => !widget.parentWidgetId)),
-    [state.widgets],
-  )
+  const roots = useMemo(() => sortLayers(state.widgets.filter((widget) => !widget.parentWidgetId)), [state.widgets])
 
   const toggleCollapsed = (id: string) => {
     setCollapsed((current) => {
@@ -329,7 +322,7 @@ export default function DesignerLayersPanel({ projectName }: { projectName?: str
                   <span className="h-1.5 w-1.5 rounded-full border border-slate-300 bg-slate-200 dark:border-slate-700 dark:bg-slate-800" />
                 </span>
                 <span className="text-[11px] italic text-slate-400 dark:text-slate-500 pl-0.5">
-                  Chưa có widget con (kéo thả vào đây)
+                  Chưa có tiện ích con (kéo thả vào đây)
                 </span>
               </div>
             ) : (
@@ -346,11 +339,11 @@ export default function DesignerLayersPanel({ projectName }: { projectName?: str
       {/* Header Panel */}
       <div
         className="flex h-12 shrink-0 items-center justify-between border-b border-slate-200/80 bg-slate-50/50 px-3.5 dark:border-slate-800/80 dark:bg-[#09101d]/60"
-        title={projectName ? `Layers - ${projectName}` : 'Layers'}
+        title={projectName ? `Lớp - ${projectName}` : 'Lớp'}
       >
         <div className="flex items-center gap-2">
           <Layers3 size={15} className="text-blue-600 dark:text-blue-400" />
-          <span className="text-xs font-semibold text-slate-900 dark:text-white">Layer</span>
+          <span className="text-xs font-semibold text-slate-900 dark:text-white">Lớp</span>
           <span className="rounded-full bg-slate-200/80 px-2 py-0.5 text-[10px] font-medium text-slate-700 dark:bg-slate-800 dark:text-slate-300">
             {state.widgets.length}
           </span>
@@ -362,7 +355,7 @@ export default function DesignerLayersPanel({ projectName }: { projectName?: str
             onClick={createLayer}
             disabled={state.selectedIds.length === 0}
             className="h-7 gap-1 border-slate-200/90 px-2 text-xs text-slate-700 hover:border-blue-500 hover:text-blue-600 dark:border-slate-800 dark:text-slate-300 dark:hover:border-blue-400 dark:hover:text-blue-300 disabled:opacity-40"
-            title="Tạo nhóm layer từ vùng chọn"
+            title="Tạo nhóm lớp từ vùng chọn"
           >
             <FolderPlus size={13} />
             <span>Tạo nhóm</span>
@@ -377,7 +370,7 @@ export default function DesignerLayersPanel({ projectName }: { projectName?: str
           <Input
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            placeholder="Tìm kiếm layer..."
+            placeholder="Tìm kiếm lớp..."
             className="h-8 border-slate-200/90 bg-white pl-8 pr-7 text-xs text-slate-900 placeholder:text-slate-400 focus-visible:border-blue-500 focus-visible:ring-1 focus-visible:ring-blue-500 dark:border-slate-800 dark:bg-[#0c1629] dark:text-slate-100 dark:placeholder:text-slate-500"
           />
           {search && (
@@ -397,7 +390,7 @@ export default function DesignerLayersPanel({ projectName }: { projectName?: str
       <div className="min-h-0 flex-1 overflow-y-auto px-3 py-3 font-sans">
         {filteredRoots.length === 0 ? (
           <div className="py-8 text-center text-xs text-slate-400">
-            {search ? `Không tìm thấy layer phù hợp với "${search}"` : 'Chưa có layer nào trên màn hình'}
+            {search ? `Không tìm thấy lớp phù hợp với "${search}"` : 'Chưa có lớp nào trên màn hình'}
           </div>
         ) : (
           <div className="space-y-1.5">{filteredRoots.map((widget) => renderWidgetNode(widget, 0))}</div>

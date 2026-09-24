@@ -1,4 +1,5 @@
-import { useMemo, useState, type DragEvent } from 'react'
+import { useCallback, useMemo, useState, type DragEvent } from 'react'
+import { useTranslation } from 'react-i18next'
 import {
   Activity,
   Bell,
@@ -26,7 +27,7 @@ import { Blocks, DEFAULT_PALETTE, DESIGNER_WIDGET_MIME } from './designer-sideba
 import type { DesignerPaletteItem } from './designer-sidebar.constants'
 export type { DesignerPaletteItem } from './designer-sidebar.constants'
 
-export type DesignerSidebarMode = 'components' | 'json'
+export type DesignerSidebarMode = 'widgets' | 'components' | 'json'
 
 export interface DesignerSidebarProps {
   /** The last successfully persisted JSON document. */
@@ -338,7 +339,7 @@ export default function DesignerSidebar({
   onWidgetClick,
   validateJson,
   activeMode,
-  defaultMode = 'components',
+  defaultMode = 'widgets',
   onModeChange,
   disabled = false,
   savingJson = false,
@@ -348,24 +349,56 @@ export default function DesignerSidebar({
   onClose,
   hideModeTabs = false,
 }: DesignerSidebarProps) {
+  const { t } = useTranslation()
   const [internalMode, setInternalMode] = useState<DesignerSidebarMode>(defaultMode)
   const [search, setSearch] = useState('')
   const [collapsedCategories, setCollapsedCategories] = useState<Set<string>>(new Set())
   const mode = activeMode ?? internalMode
 
+  const getCategoryLabel = useCallback(
+    (category: string) => {
+      const catKey = category.toLowerCase()
+      switch (catKey) {
+        case 'basic':
+          return t('designer.palette.categoryBasic', 'Cơ bản')
+        case 'layout':
+          return t('designer.palette.categoryLayout', 'Bố cục')
+        case 'controls':
+          return t('designer.palette.categoryControls', 'Điều khiển')
+        case 'display':
+          return t('designer.palette.categoryDisplay', 'Hiển thị')
+        case 'data':
+          return t('designer.palette.categoryData', 'Dữ liệu')
+        case 'industrial':
+          return t('designer.palette.categoryIndustrial', 'Công nghiệp')
+        default:
+          return category
+      }
+    },
+    [t],
+  )
+
+  const getWidgetLabel = (item: DesignerPaletteItem) => {
+    return t(`designer.palette.items.${item.type}`, item.label)
+  }
+
   const groupedItems = useMemo(() => {
     const query = search.trim().toLowerCase()
     const filtered = paletteItems.filter((item) => {
       if (!query) return true
-      return `${item.label} ${item.type} ${item.category ?? ''} ${item.description ?? ''}`.toLowerCase().includes(query)
+      const translatedLabel = t(`designer.palette.items.${item.type}`, item.label)
+      const translatedCat = getCategoryLabel(item.category || '')
+      return `${item.label} ${translatedLabel} ${item.type} ${item.category ?? ''} ${translatedCat} ${item.description ?? ''}`
+        .toLowerCase()
+        .includes(query)
     })
 
     return filtered.reduce<Record<string, DesignerPaletteItem[]>>((groups, item) => {
-      const category = item.category || 'Components'
+      const category = item.category || 'Widgets'
       ;(groups[category] ||= []).push(item)
       return groups
     }, {})
-  }, [paletteItems, search])
+  }, [getCategoryLabel, paletteItems, search, t])
 
   const setMode = (nextMode: DesignerSidebarMode) => {
     setInternalMode(nextMode)
@@ -405,24 +438,24 @@ export default function DesignerSidebar({
           <button
             type="button"
             role="tab"
-            aria-selected={mode === 'components'}
-            onClick={() => setMode('components')}
+            aria-selected={mode === 'widgets' || mode === 'components'}
+            onClick={() => setMode('widgets')}
             className={cn(
               'flex flex-1 items-center justify-center gap-1.5 border-b-2 py-2.5 font-semibold transition',
-              mode === 'components'
+              mode === 'widgets' || mode === 'components'
                 ? 'border-blue-600 bg-blue-50 text-blue-600 dark:border-blue-500 dark:bg-blue-600/15 dark:text-blue-300'
                 : 'border-transparent text-slate-600 hover:bg-slate-100 hover:text-slate-900 dark:text-slate-300 dark:hover:bg-slate-800/40 dark:hover:text-white',
             )}
           >
             <Blocks size={14} aria-hidden="true" />
-            Components
+            {t('designer.sidebar.widgets', 'Widgets')}
           </button>
           {onClose && (
             <button
               type="button"
               onClick={onClose}
-              title="Đóng thanh bên trái"
-              aria-label="Đóng thanh bên trái"
+              title={t('designer.sidebar.collapseSidebar', 'Đóng thanh bên trái')}
+              aria-label={t('designer.sidebar.collapseSidebar', 'Đóng thanh bên trái')}
               className="flex h-7 w-7 shrink-0 items-center justify-center rounded text-slate-500 transition hover:bg-slate-100 hover:text-slate-900 dark:text-slate-300 dark:hover:bg-slate-800 dark:hover:text-white"
             >
               <PanelLeftClose size={15} aria-hidden="true" />
@@ -431,12 +464,14 @@ export default function DesignerSidebar({
         </div>
       )}
 
-      {mode === 'components' || !jsonValue || !onJsonSave ? (
+      {mode === 'widgets' || mode === 'components' || !jsonValue || !onJsonSave ? (
         <div className="flex min-h-0 flex-1 flex-col">
           <div className="shrink-0 border-b border-slate-200 bg-slate-50 dark:border-slate-800 dark:bg-[#09101d]">
             <div className="flex h-8 items-center gap-2 border-b border-slate-200 px-2 dark:border-slate-800">
               <Blocks size={15} className="text-sky-500" aria-hidden="true" />
-              <p className="font-semibold text-slate-800 dark:text-slate-100">Widget List</p>
+              <p className="font-semibold text-slate-800 dark:text-slate-100">
+                {t('designer.sidebar.widgetList', 'Widget List')}
+              </p>
             </div>
 
             <div className="relative p-1">
@@ -448,8 +483,8 @@ export default function DesignerSidebar({
               <Input
                 value={search}
                 onChange={(event) => setSearch(event.target.value)}
-                placeholder="Find Widgets"
-                aria-label="Tìm widget"
+                placeholder={t('designer.sidebar.findWidgets', 'Find Widgets')}
+                aria-label={t('designer.sidebar.findWidgets', 'Tìm widget')}
                 disabled={disabled}
                 className="h-7 rounded-sm border-slate-300 bg-white pr-7 pl-7 text-xs text-slate-900 placeholder:text-slate-400 focus-visible:border-sky-500 focus-visible:ring-1 focus-visible:ring-sky-500 dark:border-slate-700 dark:bg-[#0c1629] dark:text-slate-100"
               />
@@ -457,7 +492,7 @@ export default function DesignerSidebar({
                 <button
                   type="button"
                   onClick={() => setSearch('')}
-                  aria-label="Xoá tìm kiếm"
+                  aria-label={t('designer.sidebar.clearSearch', 'Xoá tìm kiếm')}
                   className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700 dark:hover:text-slate-200"
                 >
                   <X size={13} aria-hidden="true" />
@@ -469,14 +504,16 @@ export default function DesignerSidebar({
           <div className="min-h-0 flex-1 overflow-y-auto py-1">
             {Object.keys(groupedItems).length === 0 ? (
               <div className="rounded-xl border border-dashed border-slate-200/90 p-6 text-center text-xs dark:border-slate-800">
-                <p className="text-slate-500 dark:text-slate-400">Không tìm thấy component phù hợp.</p>
+                <p className="text-slate-500 dark:text-slate-400">
+                  {t('designer.sidebar.noWidgetFound', 'Không tìm thấy widget phù hợp.')}
+                </p>
                 {search && (
                   <button
                     type="button"
                     onClick={() => setSearch('')}
                     className="mt-2 text-[11px] font-medium text-blue-600 hover:underline dark:text-blue-400"
                   >
-                    Xoá bộ lọc
+                    {t('designer.sidebar.clearFilter', 'Xoá bộ lọc')}
                   </button>
                 )}
               </div>
@@ -493,31 +530,40 @@ export default function DesignerSidebar({
                       >
                         {collapsed ? <ChevronRight size={12} /> : <ChevronDown size={12} />}
                         <Blocks size={15} className="text-slate-500 dark:text-slate-400" />
-                        <span className="min-w-0 flex-1 truncate">{category}</span>
+                        <span className="min-w-0 flex-1 truncate">{getCategoryLabel(category)}</span>
                       </button>
 
                       {!collapsed && (
                         <div role="group">
-                          {items.map((item) => (
-                            <button
-                              key={item.type}
-                              type="button"
-                              role="treeitem"
-                              draggable={!disabled}
-                              disabled={disabled}
-                              onDragStart={(event) => handleDragStart(event, item)}
-                              onClick={() => onWidgetClick?.(item)}
-                              title={item.description || `Kéo ${item.label} vào canvas`}
-                              className="group flex h-7 w-full cursor-grab items-center gap-1.5 px-6 text-left transition hover:bg-sky-50 active:cursor-grabbing disabled:cursor-not-allowed disabled:opacity-50 dark:hover:bg-sky-950/40"
-                            >
-                              <span className="flex h-5 w-5 shrink-0 items-center justify-center overflow-hidden text-slate-600 dark:text-slate-300">
-                                <WidgetVisualPreview item={item} />
-                              </span>
-                              <span className="min-w-0 flex-1 truncate text-[11px] text-slate-700 group-hover:text-sky-700 dark:text-slate-200 dark:group-hover:text-sky-300">
-                                {item.label}
-                              </span>
-                            </button>
-                          ))}
+                          {items.map((item) => {
+                            const localizedLabel = getWidgetLabel(item)
+                            const localizedItem = { ...item, label: localizedLabel }
+                            return (
+                              <button
+                                key={item.type}
+                                type="button"
+                                role="treeitem"
+                                draggable={!disabled}
+                                disabled={disabled}
+                                onDragStart={(event) => handleDragStart(event, localizedItem)}
+                                onClick={() => onWidgetClick?.(localizedItem)}
+                                title={
+                                  item.description ||
+                                  t('designer.sidebar.dragWidgetHint', 'Kéo {{label}} vào canvas', {
+                                    label: localizedLabel,
+                                  })
+                                }
+                                className="group flex h-7 w-full cursor-grab items-center gap-1.5 px-6 text-left transition hover:bg-sky-50 active:cursor-grabbing disabled:cursor-not-allowed disabled:opacity-50 dark:hover:bg-sky-950/40"
+                              >
+                                <span className="flex h-5 w-5 shrink-0 items-center justify-center overflow-hidden text-slate-600 dark:text-slate-300">
+                                  <WidgetVisualPreview item={item} />
+                                </span>
+                                <span className="min-w-0 flex-1 truncate text-[11px] text-slate-700 group-hover:text-sky-700 dark:text-slate-200 dark:group-hover:text-sky-300">
+                                  {localizedLabel}
+                                </span>
+                              </button>
+                            )
+                          })}
                         </div>
                       )}
                     </section>

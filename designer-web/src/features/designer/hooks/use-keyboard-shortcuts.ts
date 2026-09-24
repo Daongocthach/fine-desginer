@@ -7,8 +7,6 @@ export interface KeyboardShortcutHandlers {
   onZoomIn?: () => void
   onZoomOut?: () => void
   onZoomReset?: () => void
-  onToolSelect?: () => void
-  onToolPan?: () => void
   onDuplicate?: () => void
   onCopy?: () => void
   onPaste?: () => void
@@ -128,25 +126,13 @@ export function useKeyboardShortcuts(handlers: KeyboardShortcutHandlers) {
         return
       }
 
-      // 7. TOOL SWITCHING:
-      if (!modifier && !event.shiftKey && !event.altKey) {
-        if (key === 'v') {
-          handlers.onToolSelect?.()
-          return
-        }
-        if (key === 'h') {
-          handlers.onToolPan?.()
-          return
-        }
-      }
-
-      // 8. ESCAPE: Clear selection
+      // 7. ESCAPE: Clear selection
       if (event.key === 'Escape') {
         handlers.onClearSelection?.()
         return
       }
 
-      // 9. NUDGE: Arrow keys
+      // 8. NUDGE: Arrow keys
       if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(event.key)) {
         event.preventDefault()
         const step = event.shiftKey ? 10 : 1

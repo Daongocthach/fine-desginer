@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { unstable_usePrompt, useBeforeUnload, useParams } from 'react-router-dom'
+import { useTranslation } from 'react-i18next'
 import { PanelLeftOpen, PanelRightOpen } from 'lucide-react'
 import { toast } from '@/components/ui/sonner'
 import { cn } from '@/lib/utils'
@@ -57,11 +58,12 @@ export default function DesignerPage() {
 }
 
 function DesignerWorkspace({ screenId }: { screenId: string }) {
+  const { t } = useTranslation()
   const { state, actions } = useDesignerStore()
+  const [openCodeAssetId, setOpenCodeAssetId] = useState<string>()
   const [showGrid, setShowGrid] = useState(true)
   const [gridColor, setGridColor] = useState('#334155')
-  const [sidebarMode, setSidebarMode] = useState<ProjectSidebarTab>('components')
-  const [activeTool, setActiveTool] = useState<'select' | 'pan'>('select')
+  const [sidebarMode, setSidebarMode] = useState<ProjectSidebarTab>('widgets')
   const [leftSidebarOpen, setLeftSidebarOpen] = useState(true)
   const [rightSidebarOpen, setRightSidebarOpen] = useState(true)
   const [simulatorEnabled, setSimulatorEnabled] = useState(true)
@@ -377,8 +379,6 @@ function DesignerWorkspace({ screenId }: { screenId: string }) {
     onZoomIn: handleZoomIn,
     onZoomOut: handleZoomOut,
     onZoomReset: handleZoomReset,
-    onToolSelect: () => setActiveTool('select'),
-    onToolPan: () => setActiveTool('pan'),
     onDuplicate: handleDuplicate,
     onCopy: handleCopy,
     onPaste: handlePaste,
@@ -402,8 +402,6 @@ function DesignerWorkspace({ screenId }: { screenId: string }) {
           onRedo={actions.redo}
           canUndo={state.past.length > 0}
           canRedo={state.future.length > 0}
-          activeTool={activeTool}
-          onToolChange={setActiveTool}
           simulatorEnabled={simulatorEnabled}
           simulatorStatus={simulatorStatus}
           onToggleSimulator={handleToggleSimulator}
@@ -415,6 +413,8 @@ function DesignerWorkspace({ screenId }: { screenId: string }) {
           <DesignerProjectSidebar
             projectId={screen.projectId}
             screenId={screenId}
+            openCodeAssetId={openCodeAssetId}
+            onCloseCodeAsset={() => setOpenCodeAssetId(undefined)}
             tab={sidebarMode}
             onTabChange={setSidebarMode}
             onClose={() => setLeftSidebarOpen(false)}
@@ -434,22 +434,22 @@ function DesignerWorkspace({ screenId }: { screenId: string }) {
         <button
           type="button"
           onClick={() => setLeftSidebarOpen(true)}
-          title="Mở thanh bên trái"
-          aria-label="Mở thanh bên trái"
+          title={t('designer.sidebar.expandSidebar', 'Mở thanh bên trái')}
+          aria-label={t('designer.sidebar.expandSidebar', 'Mở thanh bên trái')}
           className="absolute left-0 top-3 z-30 flex h-9 w-7 items-center justify-center rounded-r-md border border-l-0 border-slate-300 bg-white/95 text-slate-600 shadow-md backdrop-blur transition-all hover:w-8 hover:bg-slate-100 hover:text-slate-900 dark:border-slate-700/80 dark:bg-[#080e1a]/95 dark:text-slate-400 dark:hover:bg-[#112344] dark:hover:text-white"
         >
           <PanelLeftOpen size={16} />
         </button>
       )}
 
-      <DesignerCanvas showGrid={showGrid} gridColor={gridColor} activeTool={activeTool} tagValues={tagValues} />
+      <DesignerCanvas showGrid={showGrid} gridColor={gridColor} tagValues={tagValues} />
 
       {!rightSidebarOpen && (
         <button
           type="button"
           onClick={() => setRightSidebarOpen(true)}
-          title="Mở thanh thuộc tính"
-          aria-label="Mở thanh thuộc tính"
+          title={t('designerHeader.toggleRightOpen', 'Mở thanh thuộc tính')}
+          aria-label={t('designerHeader.toggleRightOpen', 'Mở thanh thuộc tính')}
           className="absolute right-0 top-3 z-30 flex h-9 w-7 items-center justify-center rounded-l-md border border-r-0 border-slate-300 bg-white/95 text-slate-600 shadow-md backdrop-blur transition-all hover:w-8 hover:bg-slate-100 hover:text-slate-900 dark:border-slate-700/80 dark:bg-[#080e1a]/95 dark:text-slate-400 dark:hover:bg-[#112344] dark:hover:text-white"
         >
           <PanelRightOpen size={16} />
@@ -463,6 +463,11 @@ function DesignerWorkspace({ screenId }: { screenId: string }) {
           designPanel={
             selectedWidget ? (
               <WidgetPropertyPanel
+                onOpenCode={(id) => {
+                  setOpenCodeAssetId(id)
+                  setSidebarMode('code')
+                  setLeftSidebarOpen(true)
+                }}
                 widget={selectedWidget}
                 projectId={screen?.projectId}
                 onChange={(patch) => actions.updateWidget(selectedWidget.id, patch)}
