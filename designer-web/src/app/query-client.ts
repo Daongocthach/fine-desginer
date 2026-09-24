@@ -9,3 +9,8 @@ export const queryClient = new QueryClient({
     },
   },
 })
+
+export async function clearSessionQueryCache() {
+  await queryClient.cancelQueries()
+  queryClient.clear()
+}

@@ -1,3 +1,4 @@
+import { useEffect, useState } from 'react'
 import { ArrowLeft, Maximize2 } from 'lucide-react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import WidgetRenderer from '@/features/widgets/common/WidgetRenderer'
@@ -10,11 +11,24 @@ export default function PreviewPage() {
   const navigate = useNavigate()
   const screenQuery = useScreen(screenId)
   const widgetsQuery = useScreenWidgets(screenId)
-  const tagValuesQuery = useTagValues(screenQuery.data?.projectId)
+  const tagValuesQuery = useTagValues(screenQuery.data?.projectId, 'live')
   const screen = screenQuery.data
   const widgets = widgetsQuery.data ?? []
   const tagValues = tagValuesQuery.data?.values ?? {}
   const error = screenQuery.error ?? widgetsQuery.error
+  const runtimeError = tagValuesQuery.error
+  const partialErrors = tagValuesQuery.data?.errors ?? []
+  const readings = Object.values(tagValues)
+  const [runtimeNow, setRuntimeNow] = useState(() => Date.now())
+
+  useEffect(() => {
+    const timer = window.setInterval(() => setRuntimeNow(Date.now()), 1_000)
+    return () => window.clearInterval(timer)
+  }, [])
+
+  const hasBadQuality = readings.some((reading) => !reading.quality.toUpperCase().startsWith('GOOD'))
+  const hasStaleValues = readings.some((reading) => runtimeNow - Date.parse(reading.timestamp) > 5_000)
+  const runtimeDegraded = Boolean(runtimeError || partialErrors.length || hasBadQuality || hasStaleValues)
 
   if (error)
     return (
@@ -37,6 +51,38 @@ export default function PreviewPage() {
           <strong className="block truncate text-sm text-foreground">{screen.name}</strong>
           <span className="text-[11px] text-muted-foreground">Bản thiết kế đã lưu</span>
         </div>
+        <span
+          className={
+            runtimeDegraded
+              ? 'rounded-md bg-destructive/10 px-2 py-1 text-xs text-destructive'
+              : tagValuesQuery.isFetching || readings.length === 0
+                ? 'rounded-md bg-muted px-2 py-1 text-xs text-muted-foreground'
+                : 'rounded-md bg-emerald-500/10 px-2 py-1 text-xs text-emerald-700 dark:text-emerald-300'
+          }
+          title={
+            runtimeError instanceof Error
+              ? runtimeError.message
+              : partialErrors.length
+                ? partialErrors.map((item) => item.message).join('\n')
+                : hasBadQuality
+                  ? 'Một hoặc nhiều tag có quality không tốt.'
+                  : hasStaleValues
+                    ? 'Dữ liệu đã quá 5 giây chưa được cập nhật.'
+                    : undefined
+          }
+        >
+          {runtimeDegraded
+            ? hasStaleValues
+              ? 'Dữ liệu cũ'
+              : hasBadQuality
+                ? 'Quality không tốt'
+                : 'Dữ liệu gián đoạn'
+            : tagValuesQuery.isFetching
+              ? 'Đang kết nối…'
+              : readings.length
+                ? 'Dữ liệu live'
+                : 'Chưa có dữ liệu live'}
+        </span>
         <button type="button" aria-label="Toàn màn hình" className="rounded p-1.5 hover:bg-muted">
           <Maximize2 size={17} />
         </button>

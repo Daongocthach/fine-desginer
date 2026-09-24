@@ -5,10 +5,9 @@ import { authStore } from './auth.store'
 export function useSessionRefresh(enabled: boolean) {
   return useQuery({
     queryKey: ['auth', 'session'],
-    queryFn: async () => {
+    queryFn: async ({ signal }) => {
       try {
-        const session = await authApi.refresh()
-        authStore.setSession(session)
+        const session = await authApi.refresh(signal)
         return session
       } catch (error) {
         authStore.clearSession()

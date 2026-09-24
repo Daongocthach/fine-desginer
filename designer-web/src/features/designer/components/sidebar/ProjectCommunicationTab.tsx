@@ -1,15 +1,8 @@
 import { useMemo, useState } from 'react'
-import {
-  Activity,
-  Cable,
-  ChevronDown,
-  ChevronRight,
-  RefreshCw,
-  Search,
-} from 'lucide-react'
+import { Activity, Cable, ChevronDown, ChevronRight, RefreshCw, Search } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
-import { useDatasources } from '@/features/datasources/use-datasources'
+import { useProjectDatasources } from '@/features/datasources/use-datasources'
 import { cn } from '@/lib/utils'
 
 export interface ProjectCommunicationTabProps {
@@ -35,138 +28,18 @@ interface CommProtocolGroup {
 }
 
 const DEFAULT_PROTOCOL_GROUPS: CommProtocolGroup[] = [
-  {
-    id: 'opc-ua',
-    name: 'OPC UA',
-    protocol: 'OPC UA',
-    icon: Activity,
-    colorClass: 'text-blue-600 dark:text-blue-400',
-    items: [
-      {
-        id: 'opc-internal-a',
-        name: 'internal-a',
-        status: 'ONLINE',
-        endpoint: 'opc.tcp://192.168.1.10:4840',
-        isMock: true,
-      },
-      {
-        id: 'opc-internal-b',
-        name: 'internal-b',
-        status: 'ONLINE',
-        endpoint: 'opc.tcp://192.168.1.11:4840',
-        isMock: true,
-      },
-      {
-        id: 'opc-internal-c',
-        name: 'internal-c',
-        status: 'OFFLINE',
-        endpoint: 'opc.tcp://192.168.1.12:4840',
-        isMock: true,
-      },
-    ],
-  },
-  {
-    id: 'modbus',
-    name: 'Modbus',
-    protocol: 'Modbus',
-    icon: Activity,
-    colorClass: 'text-blue-600 dark:text-blue-400',
-    items: [
-      {
-        id: 'modbus-internal-a',
-        name: 'internal-a',
-        status: 'ONLINE',
-        endpoint: '192.168.1.20:502',
-        isMock: true,
-      },
-      {
-        id: 'modbus-internal-b',
-        name: 'internal-b',
-        status: 'ONLINE',
-        endpoint: '192.168.1.21:502',
-        isMock: true,
-      },
-      {
-        id: 'modbus-internal-c',
-        name: 'internal-c',
-        status: 'ONLINE',
-        endpoint: '192.168.1.22:502',
-        isMock: true,
-      },
-    ],
-  },
-  {
-    id: 'tcp-ip',
-    name: 'TCP/IP',
-    protocol: 'TCP/IP',
-    icon: Activity,
-    colorClass: 'text-blue-600 dark:text-blue-400',
-    items: [
-      {
-        id: 'tcp-internal-a',
-        name: 'internal-a',
-        status: 'ONLINE',
-        endpoint: 'tcp://192.168.1.30:8000',
-        isMock: true,
-      },
-      {
-        id: 'tcp-internal-b',
-        name: 'internal-b',
-        status: 'ONLINE',
-        endpoint: 'tcp://192.168.1.31:9000',
-        isMock: true,
-      },
-      {
-        id: 'tcp-internal-c',
-        name: 'internal-c',
-        status: 'OFFLINE',
-        endpoint: 'tcp://192.168.1.32:9100',
-        isMock: true,
-      },
-    ],
-  },
-  {
-    id: 'mqtt',
-    name: 'MQTT',
-    protocol: 'MQTT',
-    icon: Activity,
-    colorClass: 'text-blue-600 dark:text-blue-400',
-    items: [
-      {
-        id: 'mqtt-internal-a',
-        name: 'internal-a',
-        status: 'ONLINE',
-        endpoint: 'mqtt://broker.scada.local:1883',
-        isMock: true,
-      },
-      {
-        id: 'mqtt-internal-b',
-        name: 'internal-b',
-        status: 'ONLINE',
-        endpoint: 'mqtt://192.168.1.41:1883',
-        isMock: true,
-      },
-      {
-        id: 'mqtt-internal-c',
-        name: 'internal-c',
-        status: 'ONLINE',
-        endpoint: 'mqtts://cloud.fine.io:8883',
-        isMock: true,
-      },
-    ],
-  },
+  { id: 'opc-ua', name: 'OPC UA', protocol: 'OPC UA', icon: Activity, colorClass: 'text-blue-600', items: [] },
+  { id: 'modbus', name: 'Modbus', protocol: 'Modbus', icon: Activity, colorClass: 'text-blue-600', items: [] },
+  { id: 'tcp-ip', name: 'TCP/IP', protocol: 'TCP/IP', icon: Activity, colorClass: 'text-blue-600', items: [] },
+  { id: 'mqtt', name: 'MQTT', protocol: 'MQTT', icon: Activity, colorClass: 'text-blue-600', items: [] },
 ]
 
 export default function ProjectCommunicationTab({ projectId }: ProjectCommunicationTabProps) {
-  const datasourcesQuery = useDatasources()
-  const allDatasources = datasourcesQuery.data ?? []
-  const projectDatasources = allDatasources.filter(
-    (item) => item.projectId === projectId || item.gateway?.projectId === projectId,
-  )
-  const actualDatasources = projectDatasources.length > 0 ? projectDatasources : allDatasources
+  const datasourcesQuery = useProjectDatasources(projectId)
+  const projectDatasources = useMemo(() => datasourcesQuery.data ?? [], [datasourcesQuery.data])
   const loading = datasourcesQuery.isFetching
   const [search, setSearch] = useState('')
-  const [selectedItemId, setSelectedItemId] = useState<string | null>('opc-internal-a')
+  const [selectedItemId, setSelectedItemId] = useState<string | null>(null)
   const [collapsedGroups, setCollapsedGroups] = useState<Record<string, boolean>>({})
 
   const toggleGroup = (groupId: string) => {
@@ -176,10 +49,9 @@ export default function ProjectCommunicationTab({ projectId }: ProjectCommunicat
     }))
   }
 
-  // Merge real data sources into groups if available
   const protocolGroups = useMemo(() => {
     return DEFAULT_PROTOCOL_GROUPS.map((group) => {
-      const matchedDatasources = actualDatasources.filter((ds) => {
+      const matchedDatasources = projectDatasources.filter((ds) => {
         const type = (ds.type || '').toUpperCase()
         if (group.id === 'opc-ua') return type.includes('OPC')
         if (group.id === 'modbus') return type.includes('MODBUS')
@@ -191,9 +63,7 @@ export default function ProjectCommunicationTab({ projectId }: ProjectCommunicat
       const realItems: CommChildItem[] = matchedDatasources.map((ds) => {
         const cfg = ds.config as Record<string, unknown> | null | undefined
         const host =
-          (cfg?.host as string | undefined) ||
-          (cfg?.endpoint as string | undefined) ||
-          (cfg?.url as string | undefined)
+          (cfg?.host as string | undefined) || (cfg?.endpoint as string | undefined) || (cfg?.url as string | undefined)
         const port = cfg?.port ? String(cfg.port) : ''
         const endpoint = host ? (port ? `${host}:${port}` : host) : undefined
 
@@ -209,10 +79,10 @@ export default function ProjectCommunicationTab({ projectId }: ProjectCommunicat
 
       return {
         ...group,
-        items: [...group.items, ...realItems],
+        items: realItems,
       }
-    })
-  }, [actualDatasources])
+    }).filter((group) => group.items.length > 0)
+  }, [projectDatasources])
 
   // Filter by search query
   const filteredGroups = useMemo(() => {
@@ -223,9 +93,7 @@ export default function ProjectCommunicationTab({ projectId }: ProjectCommunicat
       .map((group) => {
         const matchGroup = group.name.toLowerCase().includes(q)
         const filteredItems = group.items.filter(
-          (item) =>
-            item.name.toLowerCase().includes(q) ||
-            (item.endpoint && item.endpoint.toLowerCase().includes(q)),
+          (item) => item.name.toLowerCase().includes(q) || (item.endpoint && item.endpoint.toLowerCase().includes(q)),
         )
 
         if (matchGroup) return group
@@ -292,9 +160,13 @@ export default function ProjectCommunicationTab({ projectId }: ProjectCommunicat
 
       {/* Tree Hierarchy Content */}
       <div className="min-h-0 flex-1 overflow-y-auto px-3 py-3 font-sans">
-        {filteredGroups.length === 0 ? (
+        {datasourcesQuery.isError ? (
+          <div className="py-8 text-center text-xs text-rose-600" role="alert">
+            {datasourcesQuery.error instanceof Error ? datasourcesQuery.error.message : 'Không thể tải datasource.'}
+          </div>
+        ) : filteredGroups.length === 0 ? (
           <div className="py-8 text-center text-xs text-slate-400">
-            Không tìm thấy kết nối phù hợp với "{search}"
+            {search ? `Không tìm thấy kết nối phù hợp với "${search}"` : 'Project chưa có datasource.'}
           </div>
         ) : (
           <div className="space-y-4">

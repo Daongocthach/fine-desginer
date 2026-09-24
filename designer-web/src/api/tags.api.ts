@@ -2,9 +2,8 @@ import { httpClient } from './http-client'
 import type { Tag, TagPayload, TagUpdatePayload } from '@/features/tags/tag.types'
 
 export const tagsApi = {
-  /** The server filters by project when supported; the UI also filters nested project metadata. */
   list: (projectId?: string) =>
-    httpClient<Tag[]>(projectId ? `/tags?projectId=${encodeURIComponent(projectId)}` : '/tags'),
+    httpClient<Tag[]>(projectId ? `/projects/${encodeURIComponent(projectId)}/tags` : '/tags'),
   get: (id: string) => httpClient<Tag>(`/tags/${id}`),
   create: (payload: TagPayload) => httpClient<Tag>('/tags', { method: 'POST', body: JSON.stringify(payload) }),
   update: (id: string, payload: TagUpdatePayload) =>

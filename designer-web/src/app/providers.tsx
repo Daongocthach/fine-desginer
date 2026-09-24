@@ -1,10 +1,10 @@
 import { QueryClientProvider } from '@tanstack/react-query'
-import { createContext, useEffect, useMemo, useState, type ReactNode } from 'react'
+import { createContext, useCallback, useEffect, useMemo, useState, type ReactNode } from 'react'
 import { authStore } from '../features/auth/auth.store'
 import type { AuthContextValue, LoginPayload, RegisterPayload } from '../features/auth/auth.types'
 import { useAuthMutations, useSessionRefresh } from '../features/auth/use-auth-api'
 import type { User } from '../types/user.types'
-import { queryClient } from './query-client'
+import { clearSessionQueryCache, queryClient } from './query-client'
 import { ThemeProvider } from './theme-provider'
 
 export const AuthContext = createContext<AuthContextValue | null>(null)
@@ -19,18 +19,27 @@ export function AppProviders({ children }: { children: ReactNode }) {
 
 function AuthProvider({ children }: { children: ReactNode }) {
   const [authenticatedUser, setAuthenticatedUser] = useState<User | null>(authStore.user)
-  const session = useSessionRefresh(!authStore.token)
+  const [isAuthTransitioning, setIsAuthTransitioning] = useState(false)
+  const [shouldRestoreSession, setShouldRestoreSession] = useState(!authStore.token)
+  const session = useSessionRefresh(shouldRestoreSession && !authStore.token && !isAuthTransitioning)
   const mutations = useAuthMutations()
-  const isLoading = !authStore.token && session.isLoading
-  const user = authenticatedUser ?? session.data?.user ?? null
+  const isLoading = isAuthTransitioning || (!authStore.token && session.isLoading)
+  const user = authenticatedUser ?? (authStore.token ? (session.data?.user ?? null) : null)
+
+  const clearLocalSession = useCallback(async () => {
+    authStore.clearSession()
+    setAuthenticatedUser(null)
+    await clearSessionQueryCache()
+  }, [])
 
   useEffect(() => {
     const handleExpiredSession = () => {
-      setAuthenticatedUser(null)
+      setShouldRestoreSession(false)
+      void clearLocalSession()
     }
     window.addEventListener('auth:expired', handleExpiredSession)
     return () => window.removeEventListener('auth:expired', handleExpiredSession)
-  }, [])
+  }, [clearLocalSession])
 
   const value = useMemo<AuthContextValue>(
     () => ({
@@ -38,23 +47,52 @@ function AuthProvider({ children }: { children: ReactNode }) {
       isAuthenticated: Boolean(user && authStore.token),
       isLoading,
       async login(payload: LoginPayload) {
-        const nextSession = await mutations.login.mutateAsync(payload)
-        authStore.setSession(nextSession)
-        setAuthenticatedUser(nextSession.user)
-        return nextSession.user
+        setIsAuthTransitioning(true)
+        setShouldRestoreSession(false)
+        const transitionVersion = authStore.beginSessionTransition()
+        setAuthenticatedUser(null)
+        try {
+          await clearSessionQueryCache()
+          const nextSession = await mutations.login.mutateAsync(payload)
+          if (!authStore.isCurrentVersion(transitionVersion)) {
+            throw new DOMException('Lần đăng nhập đã bị thay thế', 'AbortError')
+          }
+          authStore.setSession(nextSession)
+          setAuthenticatedUser(nextSession.user)
+          return nextSession.user
+        } finally {
+          setIsAuthTransitioning(false)
+        }
       },
       async register(payload: RegisterPayload) {
-        const nextSession = await mutations.register.mutateAsync(payload)
-        authStore.setSession(nextSession)
-        setAuthenticatedUser(nextSession.user)
-        return nextSession.user
+        setIsAuthTransitioning(true)
+        setShouldRestoreSession(false)
+        const transitionVersion = authStore.beginSessionTransition()
+        setAuthenticatedUser(null)
+        try {
+          await clearSessionQueryCache()
+          const nextSession = await mutations.register.mutateAsync(payload)
+          if (!authStore.isCurrentVersion(transitionVersion)) {
+            throw new DOMException('Lần đăng ký đã bị thay thế', 'AbortError')
+          }
+          authStore.setSession(nextSession)
+          setAuthenticatedUser(nextSession.user)
+          return nextSession.user
+        } finally {
+          setIsAuthTransitioning(false)
+        }
       },
       async logout() {
+        setIsAuthTransitioning(true)
+        setShouldRestoreSession(false)
+        authStore.beginSessionTransition()
+        setAuthenticatedUser(null)
         try {
+          await clearSessionQueryCache()
           await mutations.logout.mutateAsync()
         } finally {
-          authStore.clearSession()
-          setAuthenticatedUser(null)
+          await clearLocalSession()
+          setIsAuthTransitioning(false)
         }
       },
       async updateUser(updates: Pick<User, 'displayName'>) {
@@ -66,7 +104,7 @@ function AuthProvider({ children }: { children: ReactNode }) {
       changePassword: (currentPassword, newPassword) =>
         mutations.changePassword.mutateAsync({ currentPassword, newPassword }),
     }),
-    [isLoading, mutations, user],
+    [clearLocalSession, isLoading, mutations, user],
   )
 
   return (

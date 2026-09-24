@@ -7,7 +7,7 @@ export const authApi = {
     httpClient<AuthResponse>('/auth/login', { method: 'POST', body: JSON.stringify(payload) }),
   register: (payload: RegisterPayload) =>
     httpClient<AuthResponse>('/auth/register', { method: 'POST', body: JSON.stringify(payload) }),
-  refresh: () => refreshSession(),
+  refresh: (signal?: AbortSignal) => refreshSession(signal),
   logout: () => httpClient<void>('/auth/logout', { method: 'POST' }, false),
   me: () => httpClient<User>('/auth/me'),
   updateProfile: (payload: Pick<User, 'displayName'>) =>

@@ -16,24 +16,7 @@ interface TableTagItem {
   name: string
   type: string
   address?: string
-  isMock?: boolean
 }
-
-// Exact tags from the reference image
-const MOCK_IMAGE_TAGS: TableTagItem[] = [
-  { id: 't-1', name: 'Systemzeit', type: 'int', isMock: true },
-  { id: 't-2', name: 'SBool', type: 'bool', isMock: true },
-  { id: 't-3', name: 'SInt', type: 'int', isMock: true },
-  { id: 't-4', name: 'SFloat', type: 'float', isMock: true },
-  { id: 't-5', name: 'SString', type: 'string', isMock: true },
-  { id: 't-6', name: 'variable1', type: 'int', isMock: true },
-  { id: 't-7', name: 'Custom.Bonus.Date1', type: 'string', isMock: true },
-  { id: 't-8', name: 'Custom.Bonus.TotalBonus1', type: 'int', isMock: true },
-  { id: 't-9', name: 'Custom.Bonus.Date2', type: 'string', isMock: true },
-  { id: 't-10', name: 'Custom.Bonus.TotalBonus2', type: 'int', isMock: true },
-  { id: 't-11', name: 'Custom.Bonus.Date3', type: 'string', isMock: true },
-  { id: 't-12', name: 'Custom.Bonus.TotalBonus3', type: 'int', isMock: true },
-]
 
 function normalizeDataType(rawType?: string | null): string {
   const t = (rawType || '').toLowerCase()
@@ -52,27 +35,15 @@ export default function ProjectDataTab({ projectId }: ProjectDataTabProps) {
   const projectTags = tagsQuery.data ?? EMPTY_TAGS
   const loading = tagsQuery.isFetching
   const [search, setSearch] = useState('')
-  // Default selected tag to match the highlighted row in the image
-  const [selectedTagId, setSelectedTagId] = useState<string>('t-7')
+  const [selectedTagId, setSelectedTagId] = useState<string | null>(null)
 
-  // Combine project tags with mock tags (fallback or append)
   const allTags = useMemo<TableTagItem[]>(() => {
-    if (projectTags.length === 0) {
-      return MOCK_IMAGE_TAGS
-    }
-
-    const realItems: TableTagItem[] = projectTags.map((pt: Tag) => ({
+    return projectTags.map((pt: Tag) => ({
       id: pt.id,
       name: pt.name,
       type: normalizeDataType(pt.dataType),
       address: pt.address ?? undefined,
-      isMock: false,
     }))
-
-    // Keep unique by name, giving real project tags priority
-    const names = new Set(realItems.map((r) => r.name))
-    const remainingMocks = MOCK_IMAGE_TAGS.filter((m) => !names.has(m.name))
-    return [...realItems, ...remainingMocks]
   }, [projectTags])
 
   // Filter tags according to search query
@@ -150,9 +121,13 @@ export default function ProjectDataTab({ projectId }: ProjectDataTabProps) {
 
       {/* Table Rows List */}
       <div className="min-h-0 flex-1 overflow-y-auto font-sans select-none">
-        {filteredTags.length === 0 ? (
+        {tagsQuery.isError ? (
+          <div className="py-12 px-4 text-center text-xs text-rose-600" role="alert">
+            {tagsQuery.error instanceof Error ? tagsQuery.error.message : 'Không thể tải danh sách tag.'}
+          </div>
+        ) : filteredTags.length === 0 ? (
           <div className="py-12 text-center text-xs text-slate-400">
-            Không tìm thấy tag phù hợp với "{search}"
+            {search ? `Không tìm thấy tag phù hợp với "${search}"` : 'Project chưa có tag.'}
           </div>
         ) : (
           <div className="divide-y divide-slate-100 dark:divide-slate-800/70">
@@ -173,7 +148,12 @@ export default function ProjectDataTab({ projectId }: ProjectDataTabProps) {
                   <span className="truncate pr-4" title={tag.name}>
                     {tag.name}
                   </span>
-                  <span className={cn('shrink-0 text-right', isSelected ? 'text-slate-800 dark:text-sky-200' : 'text-slate-500 dark:text-slate-400')}>
+                  <span
+                    className={cn(
+                      'shrink-0 text-right',
+                      isSelected ? 'text-slate-800 dark:text-sky-200' : 'text-slate-500 dark:text-slate-400',
+                    )}
+                  >
                     {tag.type}
                   </span>
                 </div>

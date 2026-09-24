@@ -4,10 +4,22 @@ import type { DesignerWidget } from '../features/designer/designer.types'
 import type { WidgetBindingType, WidgetConfig } from '../features/designer/designer.types'
 
 export interface SaveScreenBindingPayload {
+  id?: string
   tagId: string
   property: string
   bindingType?: WidgetBindingType
   transform?: WidgetConfig
+  config?: WidgetConfig
+  expression?: string
+}
+
+export interface SaveScreenActionPayload {
+  id?: string
+  event: string
+  action?: string
+  type?: string
+  target?: string
+  config?: WidgetConfig
 }
 
 export interface SaveScreenDesignPayload {
@@ -29,6 +41,7 @@ export interface SaveScreenDesignPayload {
     locked?: boolean
     config?: Record<string, unknown>
     bindings?: SaveScreenBindingPayload[]
+    actions?: SaveScreenActionPayload[]
   }>
 }
 

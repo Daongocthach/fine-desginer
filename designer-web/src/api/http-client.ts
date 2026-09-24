@@ -4,6 +4,21 @@ import { authStore } from '../features/auth/auth.store'
 const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:3000/api'
 let refreshSessionPromise: Promise<AuthResponse> | null = null
 
+function createCancelledSessionError() {
+  return new DOMException('Yêu cầu thuộc phiên đăng nhập cũ đã bị hủy', 'AbortError')
+}
+
+function waitForRefresh(promise: Promise<AuthResponse>, signal?: AbortSignal) {
+  if (!signal) return promise
+  if (signal.aborted) return Promise.reject(signal.reason ?? createCancelledSessionError())
+
+  return new Promise<AuthResponse>((resolve, reject) => {
+    const handleAbort = () => reject(signal.reason ?? createCancelledSessionError())
+    signal.addEventListener('abort', handleAbort, { once: true })
+    promise.then(resolve, reject).finally(() => signal.removeEventListener('abort', handleAbort))
+  })
+}
+
 async function request(path: string, options: RequestInit) {
   const token = authStore.token
   const headers = new Headers(options.headers)
@@ -27,8 +42,9 @@ export function resolveApiAssetUrl(path?: string | null): string | undefined {
   return new URL(path, new URL(API_URL, window.location.origin).origin).toString()
 }
 
-export async function refreshSession(): Promise<AuthResponse> {
+export async function refreshSession(signal?: AbortSignal): Promise<AuthResponse> {
   if (!refreshSessionPromise) {
+    const sessionVersion = authStore.version
     refreshSessionPromise = (async () => {
       const response = await fetch(`${API_URL}/auth/refresh`, {
         method: 'POST',
@@ -49,13 +65,14 @@ export async function refreshSession(): Promise<AuthResponse> {
         throw new Error(message)
       }
       const session = (await response.json()) as AuthResponse
+      if (!authStore.isCurrentVersion(sessionVersion)) throw createCancelledSessionError()
       authStore.setSession(session)
       return session
     })().finally(() => {
       refreshSessionPromise = null
     })
   }
-  return refreshSessionPromise
+  return waitForRefresh(refreshSessionPromise, signal)
 }
 
 export async function httpClient<T = unknown>(
@@ -63,16 +80,25 @@ export async function httpClient<T = unknown>(
   options: RequestInit = {},
   allowRefresh = true,
 ): Promise<T> {
+  let requestVersion = authStore.version
+  const hadSession = Boolean(authStore.token)
   let response = await request(path, options)
 
   if (response.status === 401 && allowRefresh && !path.startsWith('/auth/')) {
     try {
       const session = await refreshSession()
-      if (session) response = await request(path, options)
+      if (session) {
+        requestVersion = authStore.version
+        response = await request(path, options)
+      }
     } catch {
       authStore.clearSession()
       window.dispatchEvent(new Event('auth:expired'))
     }
+  }
+
+  if (hadSession && !authStore.isCurrentVersion(requestVersion)) {
+    throw createCancelledSessionError()
   }
 
   if (!response.ok) {

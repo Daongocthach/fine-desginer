@@ -8,6 +8,7 @@ import type {
 
 export const datasourcesApi = {
   list: () => httpClient<Datasource[]>('/datasources'),
+  listByProject: (projectId: string) => httpClient<Datasource[]>(`/projects/${projectId}/datasources`),
   get: (id: string) => httpClient<Datasource>(`/datasources/${id}`),
   create: (payload: DatasourcePayload) =>
     httpClient<Datasource>('/datasources', { method: 'POST', body: JSON.stringify(payload) }),

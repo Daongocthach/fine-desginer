@@ -1,5 +1,5 @@
 import { useCallback, useMemo, useRef, useState } from 'react'
-import { useParams } from 'react-router-dom'
+import { unstable_usePrompt, useBeforeUnload, useParams } from 'react-router-dom'
 import { PanelLeftOpen, PanelRightOpen } from 'lucide-react'
 import { toast } from '@/components/ui/sonner'
 import { cn } from '@/lib/utils'
@@ -118,7 +118,19 @@ function DesignerWorkspace({ screenId }: { screenId: string }) {
             tagId: binding.tagId as string,
             property: binding.property as string,
             bindingType: binding.bindingType ?? 'READ',
-            transform: binding.transform ?? binding.config ?? {},
+            config: binding.config ?? binding.transform ?? {},
+            expression:
+              binding.expression ??
+              (typeof binding.config?.expression === 'string' ? binding.config.expression : undefined),
+          })),
+        actions: (widget.actions ?? [])
+          .filter((action) => Boolean(action.event && (action.action || action.type)))
+          .map((action) => ({
+            id: action.id,
+            event: action.event as string,
+            action: (action.action ?? action.type) as string,
+            target: action.target ?? undefined,
+            config: action.config ?? {},
           })),
       })),
     }),
@@ -126,24 +138,39 @@ function DesignerWorkspace({ screenId }: { screenId: string }) {
   )
 
   const persist = useCallback(
-    async (nextScreen: DesignerScreen | null, widgets: DesignerWidget[]) => {
-      actions.markSaving()
+    async (nextScreen: DesignerScreen | null, widgets: DesignerWidget[], revision = state.documentRevision) => {
+      const savedRevision = revision
+      actions.markSaving(savedRevision)
       try {
-        const saved = await saveDesign.mutateAsync({ id: screenId, payload: savePayload(nextScreen, widgets) })
-        actions.load(toDesignerScreen(saved), saved.widgets)
-        actions.markSaved()
+        await saveDesign.mutateAsync({ id: screenId, payload: savePayload(nextScreen, widgets) })
+        actions.markSaved(savedRevision)
         toast.success('Đã lưu thiết kế màn hình')
       } catch (requestError) {
         const message = requestError instanceof Error ? requestError.message : 'Không thể lưu thiết kế.'
-        actions.markSaveError(message)
+        actions.markSaveError(savedRevision, message)
         toast.error(message)
         throw requestError
       }
     },
-    [actions, saveDesign, savePayload, screenId],
+    [actions, saveDesign, savePayload, screenId, state.documentRevision],
   )
 
   const jsonValue = useMemo(() => toJson(), [toJson])
+  const hasUnsavedChanges = state.saveState === 'dirty' || state.saveState === 'error' || state.saveState === 'saving'
+
+  useBeforeUnload(
+    useCallback(
+      (event) => {
+        if (!hasUnsavedChanges) return
+        event.preventDefault()
+      },
+      [hasUnsavedChanges],
+    ),
+  )
+  unstable_usePrompt({
+    when: hasUnsavedChanges,
+    message: 'Thiết kế có thay đổi chưa lưu. Bạn có chắc muốn rời khỏi trang?',
+  })
 
   function updateScreen(key: string, value: string | number | boolean) {
     if (!screen) return
@@ -338,7 +365,10 @@ function DesignerWorkspace({ screenId }: { screenId: string }) {
                 savingJson={state.saveState === 'saving'}
                 onJsonSave={async ({ text }) => {
                   const document = parseDesignerJson(text)
-                  await persist(document.screen ? { ...document.screen, id: screenId } : state.screen, document.widgets)
+                  const nextScreen = document.screen ? { ...document.screen, id: screenId } : state.screen
+                  const nextRevision = state.documentRevision + 1
+                  actions.replaceDocument(nextScreen, document.widgets)
+                  await persist(nextScreen, document.widgets, nextRevision)
                 }}
               />
             }

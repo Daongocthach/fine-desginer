@@ -1,7 +1,13 @@
 import type { DesignerWidget, WidgetBinding, WidgetConfig } from './designer.types'
 
-/** A snapshot is keyed by tag id. Values can be numbers, booleans or strings. */
-export type TagValueSnapshot = Record<string, unknown>
+export interface TagValueState {
+  value: unknown
+  quality: string
+  timestamp: string
+  datasourceId: string
+}
+
+export type TagValueSnapshot = Record<string, TagValueState>
 
 function asConfig(binding: WidgetBinding): WidgetConfig {
   return binding.transform ?? binding.config ?? {}
@@ -30,7 +36,7 @@ export function resolveWidgetBindingValues(widget: DesignerWidget, snapshot: Tag
   return (widget.bindings ?? []).reduce<WidgetConfig>((values, binding) => {
     if (!binding.property || !binding.tagId || binding.bindingType === 'WRITE' || !(binding.tagId in snapshot))
       return values
-    values[binding.property] = applyTransform(snapshot[binding.tagId], binding)
+    values[binding.property] = applyTransform(snapshot[binding.tagId].value, binding)
     return values
   }, {})
 }

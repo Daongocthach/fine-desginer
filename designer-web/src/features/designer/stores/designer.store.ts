@@ -2,6 +2,7 @@ import {
   createContext,
   createElement,
   useContext,
+  useCallback,
   useMemo,
   useReducer,
   type Dispatch,
@@ -29,10 +30,13 @@ export interface DesignerState extends DesignerSnapshot {
   error: string | null
   past: DesignerSnapshot[]
   future: DesignerSnapshot[]
+  /** Increments only when persisted document content changes. */
+  documentRevision: number
 }
 
 export type DesignerAction =
   | { type: 'load'; screen: DesignerScreen | null; widgets: DesignerWidget[] }
+  | { type: 'replace-document'; screen: DesignerScreen | null; widgets: DesignerWidget[] }
   | { type: 'set-screen'; screen: DesignerScreen | null }
   | { type: 'replace-widgets'; widgets: DesignerWidget[] }
   | { type: 'add-widget'; widget: WidgetCreateInput }
@@ -45,14 +49,15 @@ export type DesignerAction =
   | { type: 'set-zoom'; zoom: number }
   | { type: 'set-pan'; pan: { x: number; y: number } }
   | { type: 'set-grid'; gridSize?: number; snapToGrid?: boolean }
-  | { type: 'save-start' }
-  | { type: 'save-success' }
-  | { type: 'save-error'; message: string }
+  | { type: 'save-start'; revision: number }
+  | { type: 'save-success'; revision: number }
+  | { type: 'save-error'; revision: number; message: string }
   | { type: 'undo' }
   | { type: 'redo' }
 
 export interface DesignerActions {
   load: (screen: DesignerScreen | null, widgets: DesignerWidget[]) => void
+  replaceDocument: (screen: DesignerScreen | null, widgets: DesignerWidget[]) => void
   setScreen: (screen: DesignerScreen | null) => void
   replaceWidgets: (widgets: DesignerWidget[]) => void
   addWidget: (widget: WidgetCreateInput) => void
@@ -65,9 +70,9 @@ export interface DesignerActions {
   setZoom: (zoom: number) => void
   setPan: (pan: { x: number; y: number }) => void
   setGrid: (gridSize?: number, snapToGrid?: boolean) => void
-  markSaving: () => void
-  markSaved: () => void
-  markSaveError: (message: string) => void
+  markSaving: (revision: number) => void
+  markSaved: (revision: number) => void
+  markSaveError: (revision: number, message: string) => void
   undo: () => void
   redo: () => void
 }
@@ -92,6 +97,7 @@ export function createInitialDesignerState(snapshot: Partial<DesignerSnapshot> =
     error: null,
     past: [],
     future: [],
+    documentRevision: 0,
   }
 }
 
@@ -121,7 +127,22 @@ function withHistory(state: DesignerState, next: DesignerSnapshot): DesignerStat
     future: [],
     saveState: 'dirty',
     error: null,
+    documentRevision: state.documentRevision + 1,
   }
+}
+
+function shallowEqualRecord(left: Record<string, unknown>, right: Record<string, unknown>): boolean {
+  const leftKeys = Object.keys(left)
+  const rightKeys = Object.keys(right)
+  return leftKeys.length === rightKeys.length && leftKeys.every((key) => Object.is(left[key], right[key]))
+}
+
+function shallowEqualScreen(left: DesignerScreen | null, right: DesignerScreen | null): boolean {
+  if (left === right) return true
+  if (!left || !right) return false
+  const leftRecord = left as unknown as Record<string, unknown>
+  const rightRecord = right as unknown as Record<string, unknown>
+  return shallowEqualRecord(leftRecord, rightRecord)
 }
 
 function clampZoom(value: number): number {
@@ -136,7 +157,10 @@ export function designerReducer(state: DesignerState, action: DesignerAction): D
         zoom: state.zoom,
         pan: state.pan,
       }
+    case 'replace-document':
+      return withHistory(state, { screen: action.screen, widgets: action.widgets.map(normalizeWidget) })
     case 'set-screen':
+      if (shallowEqualScreen(state.screen, action.screen)) return state
       return withHistory(state, { screen: action.screen, widgets: state.widgets })
     case 'replace-widgets':
       return withHistory(state, { screen: state.screen, widgets: action.widgets.map(normalizeWidget) })
@@ -155,24 +179,33 @@ export function designerReducer(state: DesignerState, action: DesignerAction): D
         selectedIds: widgets.map((widget) => widget.id),
       }
     }
-    case 'update-widget':
+    case 'update-widget': {
+      const current = state.widgets.find((widget) => widget.id === action.id)
+      if (!current) return state
+      const updated = normalizeWidget({ ...current, ...action.patch, config: action.patch.config ?? current.config })
+      const changed = Object.keys(action.patch).some((key) => {
+        const field = key as keyof DesignerWidget
+        return !Object.is(current[field], updated[field])
+      })
+      if (!changed) return state
       return withHistory(state, {
         screen: state.screen,
-        widgets: state.widgets.map((widget) =>
-          widget.id === action.id
-            ? normalizeWidget({ ...widget, ...action.patch, config: action.patch.config ?? widget.config })
-            : widget,
-        ),
+        widgets: state.widgets.map((widget) => (widget.id === action.id ? updated : widget)),
       })
-    case 'update-widget-config':
+    }
+    case 'update-widget-config': {
+      const current = state.widgets.find((widget) => widget.id === action.id)
+      if (!current) return state
+      const nextConfig = { ...current.config, ...action.patch }
+      if (shallowEqualRecord(current.config, nextConfig)) return state
       return withHistory(state, {
         screen: state.screen,
-        widgets: state.widgets.map((widget) =>
-          widget.id === action.id ? { ...widget, config: { ...widget.config, ...action.patch } } : widget,
-        ),
+        widgets: state.widgets.map((widget) => (widget.id === action.id ? { ...widget, config: nextConfig } : widget)),
       })
+    }
     case 'remove-widgets': {
       const ids = new Set(action.ids)
+      if (!state.widgets.some((widget) => ids.has(widget.id))) return state
       let changed = true
       while (changed) {
         changed = false
@@ -207,9 +240,13 @@ export function designerReducer(state: DesignerState, action: DesignerAction): D
     case 'save-start':
       return { ...state, saveState: 'saving', error: null }
     case 'save-success':
-      return { ...state, saveState: 'saved', error: null }
+      return state.documentRevision === action.revision
+        ? { ...state, saveState: 'saved', error: null }
+        : { ...state, saveState: 'dirty', error: null }
     case 'save-error':
-      return { ...state, saveState: 'error', error: action.message }
+      return state.documentRevision === action.revision
+        ? { ...state, saveState: 'error', error: action.message }
+        : state
     case 'undo': {
       const previous = state.past.at(-1)
       if (!previous) return state
@@ -220,6 +257,7 @@ export function designerReducer(state: DesignerState, action: DesignerAction): D
         future: [cloneSnapshot(snapshotOf(state)), ...state.future].slice(0, 100),
         selectedIds: [],
         saveState: 'dirty',
+        documentRevision: state.documentRevision + 1,
       }
     }
     case 'redo': {
@@ -232,6 +270,7 @@ export function designerReducer(state: DesignerState, action: DesignerAction): D
         future: state.future.slice(1),
         selectedIds: [],
         saveState: 'dirty',
+        documentRevision: state.documentRevision + 1,
       }
     }
     default:
@@ -246,6 +285,7 @@ export function DesignerProvider({ children, initial }: PropsWithChildren<{ init
   const actions = useMemo<DesignerActions>(
     () => ({
       load: (screen, widgets) => dispatch({ type: 'load', screen, widgets }),
+      replaceDocument: (screen, widgets) => dispatch({ type: 'replace-document', screen, widgets }),
       setScreen: (screen) => dispatch({ type: 'set-screen', screen }),
       replaceWidgets: (widgets) => dispatch({ type: 'replace-widgets', widgets }),
       addWidget: (widget) => dispatch({ type: 'add-widget', widget }),
@@ -258,13 +298,18 @@ export function DesignerProvider({ children, initial }: PropsWithChildren<{ init
       setZoom: (zoom) => dispatch({ type: 'set-zoom', zoom }),
       setPan: (pan) => dispatch({ type: 'set-pan', pan }),
       setGrid: (gridSize, snapToGrid) => dispatch({ type: 'set-grid', gridSize, snapToGrid }),
-      markSaving: () => dispatch({ type: 'save-start' }),
-      markSaved: () => dispatch({ type: 'save-success' }),
-      markSaveError: (message) => dispatch({ type: 'save-error', message }),
+      markSaving: (revision) => dispatch({ type: 'save-start', revision }),
+      markSaved: (revision) => dispatch({ type: 'save-success', revision }),
+      markSaveError: (revision, message) => dispatch({ type: 'save-error', revision, message }),
       undo: () => dispatch({ type: 'undo' }),
       redo: () => dispatch({ type: 'redo' }),
     }),
     [],
+  )
+
+  const toJson = useCallback(
+    () => JSON.stringify({ version: 1, screen: state.screen, widgets: state.widgets }, null, 2),
+    [state.screen, state.widgets],
   )
 
   const value = useMemo<DesignerStoreValue>(
@@ -272,9 +317,9 @@ export function DesignerProvider({ children, initial }: PropsWithChildren<{ init
       state,
       dispatch,
       actions,
-      toJson: () => JSON.stringify({ version: 1, screen: state.screen, widgets: state.widgets }, null, 2),
+      toJson,
     }),
-    [actions, state],
+    [actions, state, toJson],
   )
 
   return createElement(DesignerContext.Provider, { value }, children)

@@ -103,7 +103,11 @@ export interface WidgetAction {
   id?: string
   widgetId?: string
   event?: string
+  /** Persisted API field. */
+  action?: string
+  /** Designer JSON alias accepted by the API. */
   type?: string
+  target?: string | null
   config?: WidgetConfig
   [key: string]: unknown
 }
