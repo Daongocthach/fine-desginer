@@ -21,6 +21,16 @@ import { useAuth } from '../features/auth/use-auth'
 import { useTheme } from '../hooks/use-theme'
 import { useTranslation } from 'react-i18next'
 import { cn } from '@/lib/utils'
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from '@/components/ui/alert-dialog'
 
 interface DashboardLayoutProps {
   title?: string
@@ -46,6 +56,8 @@ export default function DashboardLayout({
   const navigate = useNavigate()
   const [isProfileMenuOpen, setIsProfileMenuOpen] = useState(false)
   const [isMobileNavOpen, setIsMobileNavOpen] = useState(false)
+  const [showLogoutAlert, setShowLogoutAlert] = useState(false)
+  const [isLoggingOut, setIsLoggingOut] = useState(false)
   const { resolvedTheme, toggleTheme } = useTheme()
   const isDarkMode = resolvedTheme === 'dark'
   const profileMenuRef = useRef<HTMLDivElement>(null)
@@ -61,12 +73,21 @@ export default function DashboardLayout({
     return () => document.removeEventListener('mousedown', handleClickOutside)
   }, [])
 
-  const handleLogout = async () => {
+  const handleLogoutClick = () => {
+    setIsProfileMenuOpen(false)
+    setShowLogoutAlert(true)
+  }
+
+  const confirmLogout = async () => {
     try {
+      setIsLoggingOut(true)
       await logout()
       navigate('/login')
     } catch {
       navigate('/login')
+    } finally {
+      setIsLoggingOut(false)
+      setShowLogoutAlert(false)
     }
   }
 
@@ -212,8 +233,8 @@ export default function DashboardLayout({
               </Link>
               <button
                 type="button"
-                onClick={handleLogout}
-                className="w-full flex items-center gap-2.5 px-3.5 py-2 text-destructive hover:bg-destructive/10 text-left"
+                onClick={handleLogoutClick}
+                className="w-full flex items-center gap-2.5 px-3.5 py-2 text-destructive hover:bg-destructive/10 text-left cursor-pointer"
               >
                 <LogOut size={16} />
                 <span>{t('common.logout')}</span>
@@ -275,6 +296,38 @@ export default function DashboardLayout({
           {children}
         </main>
       </div>
+
+      {/* Logout Confirmation Alert Dialog */}
+      <AlertDialog open={showLogoutAlert} onOpenChange={setShowLogoutAlert}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <div className="flex items-center gap-2.5 mb-1">
+              <span className="p-2 rounded-xl flex items-center justify-center shrink-0 bg-rose-100 text-rose-600 dark:bg-rose-950/60 dark:text-rose-400">
+                <LogOut size={20} />
+              </span>
+              <AlertDialogTitle>{t('auth.logoutModal.title')}</AlertDialogTitle>
+            </div>
+            <AlertDialogDescription className="text-slate-600 dark:text-slate-400">
+              {t('auth.logoutModal.description')}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={isLoggingOut}>
+              {t('auth.logoutModal.cancel')}
+            </AlertDialogCancel>
+            <AlertDialogAction
+              disabled={isLoggingOut}
+              onClick={(e) => {
+                e.preventDefault()
+                void confirmLogout()
+              }}
+              className="bg-rose-600 hover:bg-rose-700 text-white focus:ring-rose-600"
+            >
+              {isLoggingOut ? t('common.loading') : t('auth.logoutModal.confirm')}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   )
 }

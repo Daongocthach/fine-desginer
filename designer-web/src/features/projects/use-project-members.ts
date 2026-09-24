@@ -25,6 +25,7 @@ export function useProjectMemberMutations(projectId: string) {
     await Promise.all([
       queryClient.invalidateQueries({ queryKey: memberKeys.members(projectId) }),
       queryClient.invalidateQueries({ queryKey: memberKeys.candidates(projectId) }),
+      queryClient.invalidateQueries({ queryKey: ['projects'] }),
     ])
   }
   const create = useMutation({

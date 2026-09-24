@@ -59,6 +59,12 @@ export const zh = {
     registerFailed: '注册失败',
     newAccount: '新账号',
     registerAccount: '注册账号',
+    logoutModal: {
+      title: '退出登录',
+      description: '您确定要退出系统吗？您当前的会话将会结束。',
+      confirm: '退出登录',
+      cancel: '取消',
+    },
   },
   pagination: {
     showing: '显示 {{from}} - {{to}} / 共 {{total}} 条{{items}}',
@@ -132,6 +138,8 @@ export const zh = {
       viewDetail: '查看项目详情',
       edit: '编辑信息',
       members: '管理成员',
+      start: '启动项目',
+      stop: '停止项目',
       delete: '删除项目',
     },
     createModal: {
@@ -151,6 +159,18 @@ export const zh = {
       submitCreate: '创建项目',
       submitUpdate: '更新',
       saving: '保存中...',
+      cancel: '取消',
+    },
+    startModal: {
+      title: '启动项目',
+      description: '您确定要启动项目“{{name}}”吗？系统将激活实时数据采集与监控。',
+      confirm: '启动项目',
+      cancel: '取消',
+    },
+    stopModal: {
+      title: '停止项目',
+      description: '警告：您确定要停止项目“{{name}}”吗？该项目的实时数据采集与监控将被暂停。',
+      confirm: '停止项目',
       cancel: '取消',
     },
     deleteModal: {

@@ -59,6 +59,12 @@ export const en = {
     registerFailed: 'Registration failed',
     newAccount: 'New Account',
     registerAccount: 'Create Account',
+    logoutModal: {
+      title: 'Sign Out',
+      description: 'Are you sure you want to sign out of the system? Your current session will end.',
+      confirm: 'Sign Out',
+      cancel: 'Cancel',
+    },
   },
   pagination: {
     showing: 'Showing {{from}} - {{to}} of {{total}} {{items}}',
@@ -132,6 +138,8 @@ export const en = {
       viewDetail: 'View Project Details',
       edit: 'Edit Info',
       members: 'Manage Members',
+      start: 'Start Project',
+      stop: 'Stop Project',
       delete: 'Delete Project',
     },
     createModal: {
@@ -152,6 +160,20 @@ export const en = {
       submitCreate: 'Create Project',
       submitUpdate: 'Update',
       saving: 'Saving...',
+      cancel: 'Cancel',
+    },
+    startModal: {
+      title: 'Start Project',
+      description:
+        'Are you sure you want to start project "{{name}}"? Real-time data collection and supervisory monitoring will be activated.',
+      confirm: 'Start Project',
+      cancel: 'Cancel',
+    },
+    stopModal: {
+      title: 'Stop Project',
+      description:
+        'Warning: Are you sure you want to stop project "{{name}}"? Real-time data collection and supervisory monitoring for this project will be paused.',
+      confirm: 'Stop Project',
       cancel: 'Cancel',
     },
     deleteModal: {

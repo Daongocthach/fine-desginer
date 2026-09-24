@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from 'react'
+import { useMemo } from 'react'
 import { Crown, UserCog, Users } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import type { Project } from './project.types'
@@ -28,25 +28,6 @@ export default function ProjectMembersAvatarGroup({
   avatarSize = 'md',
 }: ProjectMembersAvatarGroupProps) {
   const { t } = useTranslation()
-  const [isOpen, setIsOpen] = useState(false)
-  const closeTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
-
-  const handleMouseEnter = () => {
-    if (closeTimerRef.current) {
-      clearTimeout(closeTimerRef.current)
-      closeTimerRef.current = null
-    }
-    setIsOpen(true)
-  }
-
-  const handleMouseLeave = () => {
-    if (closeTimerRef.current) {
-      clearTimeout(closeTimerRef.current)
-    }
-    closeTimerRef.current = setTimeout(() => {
-      setIsOpen(false)
-    }, 180)
-  }
 
   const membersList = useMemo(() => {
     const list: Array<{
@@ -105,39 +86,26 @@ export default function ProjectMembersAvatarGroup({
   const sizeClasses =
     avatarSize === 'sm'
       ? {
-          wrapper: 'h-6 w-6 text-[9px] border',
-          crown: '-top-1 -right-0.5 h-3 w-3',
-          crownIcon: 7,
-          overflow: 'h-6 w-6 text-[9px] border',
+          wrapper: 'h-7 w-7 text-[10px] border-2',
+          crown: '-top-1.5 left-1/2 -translate-x-1/2',
+          crownIcon: 11,
+          overflow: 'h-7 w-7 text-[10px] border-2',
         }
       : {
-          wrapper: 'h-7 w-7 text-[10px] border-2',
-          crown: '-top-1.5 -right-1 h-3.5 w-3.5',
-          crownIcon: 8,
-          overflow: 'h-7 w-7 text-[10px] border-2',
+          wrapper: 'h-8 w-8 text-xs border-2',
+          crown: '-top-2 left-1/2 -translate-x-1/2',
+          crownIcon: 13,
+          overflow: 'h-8 w-8 text-xs border-2',
         }
 
   return (
-    <DropdownMenu open={isOpen} onOpenChange={setIsOpen}>
+    <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <div
-          role="button"
-          tabIndex={0}
+        <button
+          type="button"
           aria-label={t('projects.members.title', 'Thành viên')}
-          className="inline-flex items-center -space-x-1.5 py-0.5 cursor-pointer outline-none transition-opacity hover:opacity-90 focus-visible:ring-2 focus-visible:ring-blue-500 rounded-full"
-          onMouseEnter={handleMouseEnter}
-          onMouseLeave={handleMouseLeave}
-          onClick={(e) => {
-            e.stopPropagation()
-            setIsOpen((prev) => !prev)
-          }}
-          onKeyDown={(e) => {
-            if (e.key === 'Enter' || e.key === ' ') {
-              e.preventDefault()
-              e.stopPropagation()
-              setIsOpen((prev) => !prev)
-            }
-          }}
+          className="inline-flex items-center -space-x-2 pt-1.5 pb-0.5 cursor-pointer outline-none transition-opacity hover:opacity-90 focus-visible:ring-2 focus-visible:ring-blue-500 rounded-full"
+          onClick={(e) => e.stopPropagation()}
         >
           {visibleMembers.map((member) => (
             <div key={member.id} className="relative inline-block transition-transform hover:z-20 hover:scale-105">
@@ -150,9 +118,12 @@ export default function ProjectMembersAvatarGroup({
               {member.isOwner && (
                 <span
                   title={t('projects.members.owner', 'Chủ sở hữu')}
-                  className={`absolute ${sizeClasses.crown} z-10 flex items-center justify-center rounded-full bg-amber-400 text-amber-950 shadow-xs ring-1 ring-white dark:ring-[#0b1324]`}
+                  className={`absolute ${sizeClasses.crown} z-10 flex items-center justify-center pointer-events-none`}
                 >
-                  <Crown size={sizeClasses.crownIcon} className="fill-amber-950 stroke-[2.5]" />
+                  <Crown
+                    size={sizeClasses.crownIcon}
+                    className="fill-amber-400 text-amber-500 drop-shadow-[0_1px_2px_rgba(0,0,0,0.45)]"
+                  />
                 </span>
               )}
             </div>
@@ -166,15 +137,13 @@ export default function ProjectMembersAvatarGroup({
               +{overflowCount}
             </div>
           )}
-        </div>
+        </button>
       </DropdownMenuTrigger>
 
       <DropdownMenuContent
         align="start"
         sideOffset={6}
         className="w-64 p-2 shadow-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#0f172a] rounded-xl z-50"
-        onMouseEnter={handleMouseEnter}
-        onMouseLeave={handleMouseLeave}
         onClick={(e) => e.stopPropagation()}
       >
         <div className="px-2 py-1.5 flex items-center justify-between border-b border-slate-100 dark:border-slate-800/80 mb-1">
@@ -193,18 +162,18 @@ export default function ProjectMembersAvatarGroup({
               key={m.id}
               className="flex items-center gap-2.5 px-2 py-1.5 rounded-lg hover:bg-slate-50 dark:hover:bg-slate-800/60 transition-colors"
             >
-              <div className="relative shrink-0">
+              <div className="relative shrink-0 pt-1.5">
                 <div
-                  className={`flex h-7 w-7 items-center justify-center rounded-full text-[10px] font-semibold ${m.avatarStyle.bg} ${m.avatarStyle.text}`}
+                  className={`flex h-8 w-8 items-center justify-center rounded-full text-xs font-semibold ${m.avatarStyle.bg} ${m.avatarStyle.text}`}
                 >
                   {m.initials}
                 </div>
                 {m.isOwner && (
                   <span
                     title={t('projects.members.owner', 'Chủ sở hữu')}
-                    className="absolute -top-1 -right-0.5 z-10 flex h-3.5 w-3.5 items-center justify-center rounded-full bg-amber-400 text-amber-950 shadow-xs ring-1 ring-white dark:ring-[#0f172a]"
+                    className="absolute top-0 left-1/2 -translate-x-1/2 z-10 flex items-center justify-center pointer-events-none"
                   >
-                    <Crown size={8} className="fill-amber-950 stroke-[2.5]" />
+                    <Crown size={12} className="fill-amber-400 text-amber-500 drop-shadow-[0_1px_2px_rgba(0,0,0,0.45)]" />
                   </span>
                 )}
               </div>
@@ -229,8 +198,8 @@ export default function ProjectMembersAvatarGroup({
           <>
             <DropdownMenuSeparator className="my-1" />
             <DropdownMenuItem
-              onClick={() => {
-                setIsOpen(false)
+              onClick={(e) => {
+                e.stopPropagation()
                 onManageMembers(project)
               }}
               className="flex items-center gap-2 text-xs font-medium text-blue-600 dark:text-blue-400 cursor-pointer focus:text-blue-700 focus:bg-blue-50 dark:focus:bg-blue-950/40 rounded-lg px-2 py-1.5"

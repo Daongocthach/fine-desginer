@@ -59,6 +59,12 @@ export const vi = {
     registerFailed: 'Đăng ký thất bại',
     newAccount: 'Tài khoản mới',
     registerAccount: 'Đăng ký tài khoản',
+    logoutModal: {
+      title: 'Đăng xuất tài khoản',
+      description: 'Bạn có chắc chắn muốn đăng xuất khỏi hệ thống? Phiên làm việc hiện tại của bạn sẽ kết thúc.',
+      confirm: 'Đăng xuất',
+      cancel: 'Hủy',
+    },
   },
   pagination: {
     showing: 'Hiển thị {{from}} - {{to}} trên {{total}} {{items}}',
@@ -132,6 +138,8 @@ export const vi = {
       viewDetail: 'Xem chi tiết dự án',
       edit: 'Chỉnh sửa thông tin',
       members: 'Quản lý thành viên',
+      start: 'Bắt đầu dự án',
+      stop: 'Dừng dự án',
       delete: 'Xóa dự án',
     },
     createModal: {
@@ -153,6 +161,20 @@ export const vi = {
       submitUpdate: 'Cập nhật',
       saving: 'Đang lưu...',
       cancel: 'Hủy bỏ',
+    },
+    startModal: {
+      title: 'Bắt đầu dự án',
+      description:
+        'Bạn có chắc chắn muốn khởi động dự án "{{name}}"? Hệ thống sẽ kích hoạt kết nối thu thập dữ liệu và giám sát thời gian thực.',
+      confirm: 'Bắt đầu',
+      cancel: 'Hủy',
+    },
+    stopModal: {
+      title: 'Dừng dự án',
+      description:
+        'Cảnh báo: Bạn có chắc chắn muốn dừng dự án "{{name}}"? Quá trình thu thập dữ liệu và giám sát thời gian thực của dự án này sẽ bị tạm ngưng.',
+      confirm: 'Dừng dự án',
+      cancel: 'Hủy',
     },
     deleteModal: {
       title: 'Xóa dự án',

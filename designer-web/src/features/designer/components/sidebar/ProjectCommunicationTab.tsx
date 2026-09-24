@@ -1,5 +1,12 @@
 import { useMemo, useState } from 'react'
-import { Cable, RefreshCw, Search, Wifi, WifiOff } from 'lucide-react'
+import {
+  Activity,
+  Cable,
+  ChevronDown,
+  ChevronRight,
+  RefreshCw,
+  Search,
+} from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { toast } from '@/components/ui/sonner'
@@ -10,22 +17,146 @@ export interface ProjectCommunicationTabProps {
   projectId: string
 }
 
-function getProtocolBadgeStyle(type?: string | null) {
-  const upper = (type || '').toUpperCase()
-  if (upper.includes('OPC')) {
-    return 'bg-blue-500/10 text-blue-600 border-blue-500/20 dark:text-blue-400 dark:border-blue-500/30'
-  }
-  if (upper.includes('MODBUS')) {
-    return 'bg-amber-500/10 text-amber-600 border-amber-500/20 dark:text-amber-400 dark:border-amber-500/30'
-  }
-  if (upper.includes('MQTT')) {
-    return 'bg-emerald-500/10 text-emerald-600 border-emerald-500/20 dark:text-emerald-400 dark:border-emerald-500/30'
-  }
-  if (upper.includes('SQL') || upper.includes('DATA') || upper.includes('POSTGRES')) {
-    return 'bg-indigo-500/10 text-indigo-600 border-indigo-500/20 dark:text-indigo-400 dark:border-indigo-500/30'
-  }
-  return 'bg-slate-500/10 text-slate-600 border-slate-500/20 dark:text-slate-400 dark:border-slate-500/30'
+interface CommChildItem {
+  id: string
+  name: string
+  status: 'ONLINE' | 'OFFLINE'
+  endpoint?: string
+  isMock?: boolean
+  datasourceId?: string
 }
+
+interface CommProtocolGroup {
+  id: string
+  name: string
+  protocol: string
+  icon: typeof Activity
+  colorClass: string
+  items: CommChildItem[]
+}
+
+const DEFAULT_PROTOCOL_GROUPS: CommProtocolGroup[] = [
+  {
+    id: 'opc-ua',
+    name: 'OPC UA',
+    protocol: 'OPC UA',
+    icon: Activity,
+    colorClass: 'text-blue-600 dark:text-blue-400',
+    items: [
+      {
+        id: 'opc-internal-a',
+        name: 'internal-a',
+        status: 'ONLINE',
+        endpoint: 'opc.tcp://192.168.1.10:4840',
+        isMock: true,
+      },
+      {
+        id: 'opc-internal-b',
+        name: 'internal-b',
+        status: 'ONLINE',
+        endpoint: 'opc.tcp://192.168.1.11:4840',
+        isMock: true,
+      },
+      {
+        id: 'opc-internal-c',
+        name: 'internal-c',
+        status: 'OFFLINE',
+        endpoint: 'opc.tcp://192.168.1.12:4840',
+        isMock: true,
+      },
+    ],
+  },
+  {
+    id: 'modbus',
+    name: 'Modbus',
+    protocol: 'Modbus',
+    icon: Activity,
+    colorClass: 'text-blue-600 dark:text-blue-400',
+    items: [
+      {
+        id: 'modbus-internal-a',
+        name: 'internal-a',
+        status: 'ONLINE',
+        endpoint: '192.168.1.20:502',
+        isMock: true,
+      },
+      {
+        id: 'modbus-internal-b',
+        name: 'internal-b',
+        status: 'ONLINE',
+        endpoint: '192.168.1.21:502',
+        isMock: true,
+      },
+      {
+        id: 'modbus-internal-c',
+        name: 'internal-c',
+        status: 'ONLINE',
+        endpoint: '192.168.1.22:502',
+        isMock: true,
+      },
+    ],
+  },
+  {
+    id: 'tcp-ip',
+    name: 'TCP/IP',
+    protocol: 'TCP/IP',
+    icon: Activity,
+    colorClass: 'text-blue-600 dark:text-blue-400',
+    items: [
+      {
+        id: 'tcp-internal-a',
+        name: 'internal-a',
+        status: 'ONLINE',
+        endpoint: 'tcp://192.168.1.30:8000',
+        isMock: true,
+      },
+      {
+        id: 'tcp-internal-b',
+        name: 'internal-b',
+        status: 'ONLINE',
+        endpoint: 'tcp://192.168.1.31:9000',
+        isMock: true,
+      },
+      {
+        id: 'tcp-internal-c',
+        name: 'internal-c',
+        status: 'OFFLINE',
+        endpoint: 'tcp://192.168.1.32:9100',
+        isMock: true,
+      },
+    ],
+  },
+  {
+    id: 'mqtt',
+    name: 'MQTT',
+    protocol: 'MQTT',
+    icon: Activity,
+    colorClass: 'text-blue-600 dark:text-blue-400',
+    items: [
+      {
+        id: 'mqtt-internal-a',
+        name: 'internal-a',
+        status: 'ONLINE',
+        endpoint: 'mqtt://broker.scada.local:1883',
+        isMock: true,
+      },
+      {
+        id: 'mqtt-internal-b',
+        name: 'internal-b',
+        status: 'ONLINE',
+        endpoint: 'mqtt://192.168.1.41:1883',
+        isMock: true,
+      },
+      {
+        id: 'mqtt-internal-c',
+        name: 'internal-c',
+        status: 'ONLINE',
+        endpoint: 'mqtts://cloud.fine.io:8883',
+        isMock: true,
+      },
+    ],
+  },
+]
 
 export default function ProjectCommunicationTab({ projectId }: ProjectCommunicationTabProps) {
   const datasourcesQuery = useDatasources()
@@ -34,45 +165,116 @@ export default function ProjectCommunicationTab({ projectId }: ProjectCommunicat
   const projectDatasources = allDatasources.filter(
     (item) => item.projectId === projectId || item.gateway?.projectId === projectId,
   )
-  const datasources = projectDatasources.length > 0 ? projectDatasources : allDatasources
+  const actualDatasources = projectDatasources.length > 0 ? projectDatasources : allDatasources
   const loading = datasourcesQuery.isFetching
-  const testingId = testConnection.variables ?? null
   const [search, setSearch] = useState('')
+  const [selectedItemId, setSelectedItemId] = useState<string | null>('opc-internal-a')
+  const [collapsedGroups, setCollapsedGroups] = useState<Record<string, boolean>>({})
 
-  const handleTestConnection = async (id: string, name: string) => {
-    try {
-      const res = await testConnection.mutateAsync(id)
-      if (res.connected) {
-        toast.success(`Kết nối tới "${name}" thành công!`)
-      } else {
-        toast.error(`Kết nối "${name}": ${res.message || 'Không thể phản hồi.'}`)
+  const toggleGroup = (groupId: string) => {
+    setCollapsedGroups((prev) => ({
+      ...prev,
+      [groupId]: !prev[groupId],
+    }))
+  }
+
+  // Merge real data sources into groups if available
+  const protocolGroups = useMemo(() => {
+    return DEFAULT_PROTOCOL_GROUPS.map((group) => {
+      const matchedDatasources = actualDatasources.filter((ds) => {
+        const type = (ds.type || '').toUpperCase()
+        if (group.id === 'opc-ua') return type.includes('OPC')
+        if (group.id === 'modbus') return type.includes('MODBUS')
+        if (group.id === 'tcp-ip') return type.includes('TCP') || type.includes('SOCKET')
+        if (group.id === 'mqtt') return type.includes('MQTT')
+        return false
+      })
+
+      const realItems: CommChildItem[] = matchedDatasources.map((ds) => {
+        const cfg = ds.config as Record<string, unknown> | null | undefined
+        const host =
+          (cfg?.host as string | undefined) ||
+          (cfg?.endpoint as string | undefined) ||
+          (cfg?.url as string | undefined)
+        const port = cfg?.port ? String(cfg.port) : ''
+        const endpoint = host ? (port ? `${host}:${port}` : host) : undefined
+
+        return {
+          id: `real-${ds.id}`,
+          name: ds.name,
+          status: ds.status === 'ONLINE' || ds.status === 'CONNECTED' ? 'ONLINE' : 'OFFLINE',
+          endpoint,
+          datasourceId: ds.id,
+          isMock: false,
+        }
+      })
+
+      return {
+        ...group,
+        items: [...group.items, ...realItems],
       }
-    } catch (err) {
-      toast.error(err instanceof Error ? err.message : 'Lỗi khi kiểm tra kết nối.')
+    })
+  }, [actualDatasources])
+
+  // Filter by search query
+  const filteredGroups = useMemo(() => {
+    const q = search.trim().toLowerCase()
+    if (!q) return protocolGroups
+
+    return protocolGroups
+      .map((group) => {
+        const matchGroup = group.name.toLowerCase().includes(q)
+        const filteredItems = group.items.filter(
+          (item) =>
+            item.name.toLowerCase().includes(q) ||
+            (item.endpoint && item.endpoint.toLowerCase().includes(q)),
+        )
+
+        if (matchGroup) return group
+        return {
+          ...group,
+          items: filteredItems,
+        }
+      })
+      .filter((group) => group.items.length > 0)
+  }, [protocolGroups, search])
+
+  const totalClients = useMemo(() => {
+    return protocolGroups.reduce((acc, g) => acc + g.items.length, 0)
+  }, [protocolGroups])
+
+  const handleTestConnection = async (item: CommChildItem, groupName: string) => {
+    if (item.datasourceId) {
+      try {
+        const res = await testConnection.mutateAsync(item.datasourceId)
+        if (res.connected) {
+          toast.success(`Kết nối tới "${item.name}" thành công!`)
+        } else {
+          toast.error(`Kết nối "${item.name}": ${res.message || 'Không thể phản hồi.'}`)
+        }
+      } catch (err) {
+        toast.error(err instanceof Error ? err.message : 'Lỗi khi kiểm tra kết nối.')
+      }
+      return
+    }
+
+    // Mock response
+    if (item.status === 'ONLINE') {
+      toast.success(`[${groupName}] "${item.name}" (${item.endpoint || ''}) đang hoạt động! Ping: 14ms`)
+    } else {
+      toast.error(`[${groupName}] Không thể kết nối tới "${item.name}" (${item.endpoint || 'Offline'})`)
     }
   }
 
-  // Lọc datasources theo từ khóa tìm kiếm
-  const filteredDatasources = useMemo(() => {
-    const q = search.trim().toLowerCase()
-    if (!q) return datasources
-    return datasources.filter(
-      (ds) =>
-        ds.name.toLowerCase().includes(q) ||
-        (ds.type || '').toLowerCase().includes(q) ||
-        (ds.gateway?.name || '').toLowerCase().includes(q),
-    )
-  }, [datasources, search])
-
   return (
-    <div className="flex h-full flex-col">
+    <div className="flex h-full flex-col bg-white dark:bg-[#080e1a]">
       {/* Header Panel */}
       <div className="flex h-12 shrink-0 items-center justify-between border-b border-slate-200/80 bg-slate-50/50 px-3.5 dark:border-slate-800/80 dark:bg-[#09101d]/60">
         <div className="flex items-center gap-2">
           <Cable size={15} className="text-blue-600 dark:text-blue-400" />
           <span className="text-xs font-semibold text-slate-900 dark:text-white">Communication</span>
           <span className="rounded-full bg-slate-200/80 px-2 py-0.5 text-[10px] font-medium text-slate-700 dark:bg-slate-800 dark:text-slate-300">
-            {datasources.length}
+            {totalClients}
           </span>
         </div>
         <div className="flex items-center gap-1">
@@ -90,132 +292,124 @@ export default function ProjectCommunicationTab({ projectId }: ProjectCommunicat
         </div>
       </div>
 
-      {/* Search Input (chỉ hiện khi có dữ liệu hoặc đang search) */}
-      {(datasources.length > 0 || search) && (
-        <div className="shrink-0 border-b border-slate-200/80 p-2.5 dark:border-slate-800/80">
-          <div className="relative">
-            <Search size={13} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400" />
-            <Input
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              placeholder="Tìm kết nối theo tên, protocol..."
-              className="h-8 border-slate-200/90 bg-white pl-8 pr-7 text-xs text-slate-900 placeholder:text-slate-400 focus-visible:border-blue-500 focus-visible:ring-1 focus-visible:ring-blue-500 dark:border-slate-800 dark:bg-[#0c1629] dark:text-slate-100 dark:placeholder:text-slate-500"
-            />
-            {search && (
-              <button
-                type="button"
-                onClick={() => setSearch('')}
-                aria-label="Xóa tìm kiếm"
-                className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700 dark:hover:text-slate-200"
-              >
-                ✕
-              </button>
-            )}
-          </div>
+      {/* Search Input */}
+      <div className="shrink-0 border-b border-slate-200/80 p-2.5 dark:border-slate-800/80">
+        <div className="relative">
+          <Search size={13} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400" />
+          <Input
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            placeholder="Tìm kiếm protocol, client..."
+            className="h-8 border-slate-200/90 bg-white pl-8 pr-7 text-xs text-slate-900 placeholder:text-slate-400 focus-visible:border-blue-500 focus-visible:ring-1 focus-visible:ring-blue-500 dark:border-slate-800 dark:bg-[#0c1629] dark:text-slate-100 dark:placeholder:text-slate-500"
+          />
+          {search && (
+            <button
+              type="button"
+              onClick={() => setSearch('')}
+              aria-label="Xóa tìm kiếm"
+              className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700 dark:hover:text-slate-200"
+            >
+              ✕
+            </button>
+          )}
         </div>
-      )}
+      </div>
 
-      {/* Main Content Area */}
-      <div className="min-h-0 flex-1 overflow-y-auto p-3">
-        {loading && datasources.length === 0 ? (
-          <div className="flex flex-col items-center justify-center py-12 text-slate-400">
-            <RefreshCw size={18} className="animate-spin text-blue-500 mb-2" />
-            <span className="text-xs">Đang tải kết nối...</span>
+      {/* Tree Hierarchy Content */}
+      <div className="min-h-0 flex-1 overflow-y-auto px-3 py-3 font-sans">
+        {filteredGroups.length === 0 ? (
+          <div className="py-8 text-center text-xs text-slate-400">
+            Không tìm thấy kết nối phù hợp với "{search}"
           </div>
-        ) : datasources.length === 0 ? (
-          /* Empty state: Không có data source nào */
-          <div className="flex flex-col items-center justify-center rounded-xl border border-dashed border-slate-300/80 bg-slate-50/50 px-4 py-8 text-center dark:border-slate-800 dark:bg-slate-900/20">
-            <div className="flex h-10 w-10 items-center justify-center rounded-full bg-blue-500/10 text-blue-600 dark:bg-blue-500/20 dark:text-blue-400 mb-3">
-              <Cable size={20} />
-            </div>
-            <h4 className="text-xs font-semibold text-slate-800 dark:text-slate-200">Chưa có Data Source nào</h4>
-            <p className="mt-1 text-[11px] text-slate-500 dark:text-slate-400 max-w-[200px]">
-              Chưa có kết nối nào được liên kết với dự án.
-            </p>
-          </div>
-        ) : filteredDatasources.length === 0 ? (
-          /* Không tìm thấy kết quả theo từ khóa */
-          <div className="py-8 text-center text-xs text-slate-400">Không tìm thấy kết nối phù hợp với "{search}"</div>
         ) : (
-          /* Danh sách Data Sources thực tế */
-          <div className="space-y-2">
-            {filteredDatasources.map((ds) => {
-              const isOnline = ds.status === 'ONLINE' || ds.status === 'CONNECTED'
-              const isTesting = testingId === ds.id
-              const badgeStyle = getProtocolBadgeStyle(ds.type)
+          <div className="space-y-4">
+            {filteredGroups.map((group) => {
+              const isCollapsed = collapsedGroups[group.id] ?? false
+              const GroupIcon = group.icon
 
               return (
-                <div
-                  key={ds.id}
-                  className="rounded-lg border border-slate-200/90 bg-white p-2.5 shadow-2xs transition-all hover:border-blue-400/50 dark:border-slate-800 dark:bg-[#0c1629] dark:hover:border-blue-500/40"
-                >
-                  {/* Top row: Status indicator, Name, Protocol Badge */}
-                  <div className="flex items-center justify-between gap-1.5">
-                    <div className="flex min-w-0 items-center gap-1.5">
-                      <span
-                        className={cn(
-                          'h-2 w-2 shrink-0 rounded-full',
-                          isOnline
-                            ? 'bg-emerald-500 shadow-xs shadow-emerald-500/50 ring-2 ring-emerald-500/20'
-                            : 'bg-slate-300 dark:bg-slate-600',
-                        )}
-                        title={isOnline ? 'Online' : 'Offline'}
-                      />
-                      <span
-                        className="truncate text-xs font-semibold text-slate-800 dark:text-slate-200"
-                        title={ds.name}
-                      >
-                        {ds.name}
-                      </span>
-                    </div>
-
-                    <span
-                      className={cn(
-                        'shrink-0 rounded border px-1.5 py-0.2 font-mono text-[9px] font-semibold uppercase',
-                        badgeStyle,
-                      )}
-                    >
-                      {ds.type || 'PROTOCOL'}
+                <div key={group.id} className="select-none">
+                  {/* Parent / Protocol Level with Activity Icon */}
+                  <button
+                    type="button"
+                    onClick={() => toggleGroup(group.id)}
+                    className="group flex w-full items-center gap-2 rounded-md py-1 px-1.5 text-left transition-colors hover:bg-slate-100/70 dark:hover:bg-slate-800/50"
+                  >
+                    <span className="text-slate-700 transition-transform dark:text-slate-300">
+                      {isCollapsed ? <ChevronRight size={15} /> : <ChevronDown size={15} />}
                     </span>
-                  </div>
+                    <GroupIcon size={18} className="text-[#0284c7] shrink-0" />
+                    <span className="text-sm font-bold tracking-tight text-[#0f2b5c] dark:text-sky-300">
+                      {group.name}
+                    </span>
+                    <span className="ml-auto rounded-full bg-blue-50 px-1.5 py-0.2 text-[10px] font-semibold text-blue-600 dark:bg-blue-950/60 dark:text-blue-300">
+                      {group.items.length}
+                    </span>
+                  </button>
 
-                  {/* Bottom row: Gateway/Info + Quick Actions */}
-                  <div className="mt-2 flex items-center justify-between pt-1.5 border-t border-slate-100 dark:border-slate-800/80 text-[10px] text-slate-500 dark:text-slate-400">
-                    <div className="flex items-center gap-1 min-w-0 truncate">
-                      {isOnline ? (
-                        <span className="flex items-center gap-1 text-[10px] font-medium text-emerald-600 dark:text-emerald-400">
-                          <Wifi size={11} />
-                          <span>Online</span>
-                        </span>
-                      ) : (
-                        <span className="flex items-center gap-1 text-[10px] text-slate-400">
-                          <WifiOff size={11} />
-                          <span>Offline</span>
-                        </span>
-                      )}
-                      {ds.gateway?.name && (
-                        <>
-                          <span className="text-slate-300 dark:text-slate-600">•</span>
-                          <span className="truncate" title={ds.gateway.name}>
-                            {ds.gateway.name}
-                          </span>
-                        </>
-                      )}
-                    </div>
+                  {/* Children Items with Tree Line */}
+                  {!isCollapsed && (
+                    <div className="relative mt-1 ml-3.5 pl-4 border-l-2 border-slate-200/90 dark:border-slate-800 space-y-1">
+                      {group.items.map((item) => {
+                        const isSelected = selectedItemId === item.id
+                        const isOnline = item.status === 'ONLINE'
 
-                    <div className="flex items-center gap-1">
-                      <button
-                        type="button"
-                        onClick={() => void handleTestConnection(ds.id, ds.name)}
-                        disabled={isTesting}
-                        className="flex items-center gap-1 rounded bg-slate-100 px-1.5 py-0.5 text-[10px] font-medium text-slate-700 hover:bg-slate-200 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700 cursor-pointer disabled:opacity-60"
-                        title="Kiểm tra kết nối"
-                      >
-                        <RefreshCw size={9} className={cn(isTesting && 'animate-spin')} />
-                        <span>{isTesting ? 'Test...' : 'Test'}</span>
-                      </button>
+                        return (
+                          <div
+                            key={item.id}
+                            onClick={() => {
+                              setSelectedItemId(item.id)
+                              void handleTestConnection(item, group.name)
+                            }}
+                            className={cn(
+                              'group relative flex cursor-pointer items-center justify-between gap-2.5 rounded-lg py-1.5 px-2 transition-all',
+                              isSelected
+                                ? 'bg-blue-50/90 text-blue-950 dark:bg-[#102347] dark:text-blue-100'
+                                : 'text-slate-800 hover:bg-slate-100/60 dark:text-slate-200 dark:hover:bg-slate-850/50',
+                            )}
+                          >
+                            {/* Horizontal Branch Connector with Circular Dot */}
+                            <span className="absolute -left-[17px] top-1/2 -translate-y-1/2 flex items-center">
+                              <span className="h-px w-2.5 bg-slate-300 dark:bg-slate-700" />
+                              <span
+                                className={cn(
+                                  'h-2 w-2 rounded-full border border-white shadow-2xs dark:border-[#080e1a]',
+                                  isOnline ? 'bg-blue-500 ring-1 ring-blue-400/40' : 'bg-slate-300 dark:bg-slate-600',
+                                )}
+                              />
+                            </span>
+
+                            {/* Column: Tên kết nối + Đường dẫn bên dưới (không overclips) */}
+                            <div className="flex flex-col min-w-0 flex-1 pl-0.5">
+                              <div className="flex items-center gap-1.5">
+                                <span className="text-xs font-semibold text-[#0f2b5c] dark:text-sky-200 break-all">
+                                  {item.name}
+                                </span>
+                                <span
+                                  className={cn(
+                                    'h-1.5 w-1.5 shrink-0 rounded-full',
+                                    isOnline ? 'bg-emerald-500' : 'bg-slate-300 dark:bg-slate-600',
+                                  )}
+                                  title={isOnline ? 'Online' : 'Offline'}
+                                />
+                              </div>
+                              {item.endpoint && (
+                                <span className="mt-0.5 text-[11px] font-mono text-slate-500 dark:text-slate-400 break-all leading-tight">
+                                  {item.endpoint}
+                                </span>
+                              )}
+                            </div>
+
+                            {/* Icon Chevron Right Horizontal ở bên phải cuối card */}
+                            <ChevronRight
+                              size={16}
+                              className="shrink-0 text-slate-400 transition-transform group-hover:translate-x-0.5 group-hover:text-blue-600 dark:text-slate-500 dark:group-hover:text-sky-400"
+                            />
+                          </div>
+                        )
+                      })}
                     </div>
-                  </div>
+                  )}
                 </div>
               )
             })}

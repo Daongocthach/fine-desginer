@@ -16,6 +16,9 @@ import {
   UserCog,
   ImagePlus,
   RefreshCw,
+  Play,
+  Square,
+  AlertTriangle,
 } from 'lucide-react'
 import { resolveApiAssetUrl } from '../api/http-client'
 import { useAuth } from '../features/auth/use-auth'
@@ -145,6 +148,10 @@ export default function ProjectsPage() {
   // Confirm delete state
   const [deletingProject, setDeletingProject] = useState<Project | null>(null)
   const isDeleting = remove.isPending
+
+  // Confirm start/stop state
+  const [statusTargetProject, setStatusTargetProject] = useState<Project | null>(null)
+  const isUpdatingStatus = update.isPending
 
   const canCreate = user?.role === 'ADMIN' || user?.role === 'ENGINEER'
 
@@ -357,9 +364,27 @@ export default function ProjectsPage() {
     }
   }
 
-  const handleMemberCountChange = useCallback(() => {
-    void projectsQuery.refetch()
-  }, [projectsQuery])
+  async function handleToggleProjectStatus() {
+    if (!statusTargetProject) return
+    const nextStatus: ProjectStatusType = statusTargetProject.status === 'RUNNING' ? 'STOPPED' : 'RUNNING'
+    setError('')
+    try {
+      await update.mutateAsync({
+        id: statusTargetProject.id,
+        payload: { status: nextStatus },
+      })
+      toast.success(
+        nextStatus === 'RUNNING'
+          ? `Đã khởi động dự án "${statusTargetProject.name}" thành công!`
+          : `Đã dừng dự án "${statusTargetProject.name}" thành công!`,
+      )
+      setStatusTargetProject(null)
+    } catch (requestError) {
+      const msg = requestError instanceof Error ? requestError.message : 'Không thể thay đổi trạng thái dự án.'
+      setError(msg)
+      toast.error(msg)
+    }
+  }
 
   // Toggle sort order or field
   function handleSort(field: SortField) {
@@ -742,6 +767,24 @@ export default function ProjectsPage() {
                                 <span>{t('projects.actions.edit')}</span>
                               </DropdownMenuItem>
                               <DropdownMenuSeparator />
+                              {project.status === 'RUNNING' ? (
+                                <DropdownMenuItem
+                                  onClick={() => setStatusTargetProject(project)}
+                                  className="flex items-center gap-2.5 text-amber-600 focus:text-amber-700 focus:bg-amber-50 dark:text-amber-400 dark:focus:text-amber-300 dark:focus:bg-amber-950/40 cursor-pointer"
+                                >
+                                  <Square size={14} className="fill-current" />
+                                  <span>{t('projects.actions.stop')}</span>
+                                </DropdownMenuItem>
+                              ) : (
+                                <DropdownMenuItem
+                                  onClick={() => setStatusTargetProject(project)}
+                                  className="flex items-center gap-2.5 text-emerald-600 focus:text-emerald-700 focus:bg-emerald-50 dark:text-emerald-400 dark:focus:text-emerald-300 dark:focus:bg-emerald-950/40 cursor-pointer"
+                                >
+                                  <Play size={14} className="fill-current" />
+                                  <span>{t('projects.actions.start')}</span>
+                                </DropdownMenuItem>
+                              )}
+                              <DropdownMenuSeparator />
                               <DropdownMenuItem
                                 onClick={() => setDeletingProject(project)}
                                 className="flex items-center gap-2.5 text-rose-600 focus:text-rose-700 focus:bg-rose-50 dark:text-rose-400 dark:focus:text-rose-300 dark:focus:bg-rose-950/40 cursor-pointer"
@@ -947,6 +990,31 @@ export default function ProjectsPage() {
                           >
                             <Pencil size={14} />
                           </Button>
+                          {project.status === 'RUNNING' ? (
+                            <Button
+                              type="button"
+                              variant="ghost"
+                              size="icon"
+                              onClick={() => setStatusTargetProject(project)}
+                              className="h-8 w-8 text-amber-600 hover:text-amber-700 hover:bg-amber-50 dark:text-amber-400 dark:hover:text-amber-300 dark:hover:bg-amber-950/40"
+                              title={t('projects.actions.stop')}
+                              aria-label={`Dừng dự án ${project.name}`}
+                            >
+                              <Square size={14} className="fill-current" />
+                            </Button>
+                          ) : (
+                            <Button
+                              type="button"
+                              variant="ghost"
+                              size="icon"
+                              onClick={() => setStatusTargetProject(project)}
+                              className="h-8 w-8 text-emerald-600 hover:text-emerald-700 hover:bg-emerald-50 dark:text-emerald-400 dark:hover:text-emerald-300 dark:hover:bg-emerald-950/40"
+                              title={t('projects.actions.start')}
+                              aria-label={`Bắt đầu dự án ${project.name}`}
+                            >
+                              <Play size={14} className="fill-current" />
+                            </Button>
+                          )}
                           <Button
                             type="button"
                             variant="ghost"
@@ -1215,7 +1283,6 @@ export default function ProjectsPage() {
         <ProjectMembersModal
           project={membersProject}
           onClose={() => setMembersProject(null)}
-          onMemberCountChange={handleMemberCountChange}
         />
       )}
 
@@ -1239,6 +1306,64 @@ export default function ProjectsPage() {
               className="bg-rose-600 hover:bg-rose-500 text-white"
             >
               {isDeleting ? t('projects.deleteModal.deleting') : t('projects.deleteModal.confirm')}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
+      {/* Start / Stop Project Confirmation Dialog (shadcn UI) */}
+      <AlertDialog open={Boolean(statusTargetProject)} onOpenChange={(open) => !open && setStatusTargetProject(null)}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <div className="flex items-center gap-2.5 mb-1">
+              <span
+                className={`p-2 rounded-xl flex items-center justify-center shrink-0 ${
+                  statusTargetProject?.status === 'RUNNING'
+                    ? 'bg-amber-100 text-amber-600 dark:bg-amber-950/60 dark:text-amber-400'
+                    : 'bg-emerald-100 text-emerald-600 dark:bg-emerald-950/60 dark:text-emerald-400'
+                }`}
+              >
+                {statusTargetProject?.status === 'RUNNING' ? (
+                  <AlertTriangle size={20} />
+                ) : (
+                  <Play size={20} className="fill-current" />
+                )}
+              </span>
+              <AlertDialogTitle>
+                {statusTargetProject?.status === 'RUNNING'
+                  ? t('projects.stopModal.title')
+                  : t('projects.startModal.title')}
+              </AlertDialogTitle>
+            </div>
+            <AlertDialogDescription className="text-slate-600 dark:text-slate-400">
+              {statusTargetProject?.status === 'RUNNING'
+                ? t('projects.stopModal.description', { name: statusTargetProject?.name ?? '' })
+                : t('projects.startModal.description', { name: statusTargetProject?.name ?? '' })}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={isUpdatingStatus}>
+              {statusTargetProject?.status === 'RUNNING'
+                ? t('projects.stopModal.cancel')
+                : t('projects.startModal.cancel')}
+            </AlertDialogCancel>
+            <AlertDialogAction
+              disabled={isUpdatingStatus}
+              onClick={(e) => {
+                e.preventDefault()
+                void handleToggleProjectStatus()
+              }}
+              className={
+                statusTargetProject?.status === 'RUNNING'
+                  ? 'bg-amber-600 hover:bg-amber-700 text-white focus:ring-amber-600'
+                  : 'bg-emerald-600 hover:bg-emerald-700 text-white focus:ring-emerald-600'
+              }
+            >
+              {isUpdatingStatus
+                ? t('projects.createModal.saving')
+                : statusTargetProject?.status === 'RUNNING'
+                  ? t('projects.stopModal.confirm')
+                  : t('projects.startModal.confirm')}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

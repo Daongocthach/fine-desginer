@@ -1,7 +1,8 @@
-import { useEffect, useState, type FormEvent } from 'react'
+import { useState, type FormEvent } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Crown, Plus, Trash2, UserRound, Users } from 'lucide-react'
+import { Crown, Plus, Trash2, Users } from 'lucide-react'
 import type { Project, ProjectMember, ProjectPermission } from './project.types'
+import { getAvatarColor, getOwnerInitials } from './project-defaults'
 import { useProjectMemberMutations, useProjectMembers } from './use-project-members'
 
 import { Button } from '@/components/ui/button'
@@ -23,13 +24,12 @@ import { toast } from '@/components/ui/sonner'
 interface ProjectMembersModalProps {
   project: Project
   onClose: () => void
-  onMemberCountChange: (projectId: string, count: number) => void
 }
 
 const permissions: ProjectPermission[] = ['VIEW', 'EDIT', 'ADMIN']
 const emptyMembers: ProjectMember[] = []
 
-export default function ProjectMembersModal({ project, onClose, onMemberCountChange }: ProjectMembersModalProps) {
+export default function ProjectMembersModal({ project, onClose }: ProjectMembersModalProps) {
   const { t } = useTranslation()
   const queries = useProjectMembers(project.id)
   const { create, update, remove } = useProjectMemberMutations(project.id)
@@ -50,10 +50,6 @@ export default function ProjectMembersModal({ project, onClose, onMemberCountCha
   // Delete member dialog state
   const [deletingMember, setDeletingMember] = useState<ProjectMember | null>(null)
   const isDeletingMember = remove.isPending
-
-  useEffect(() => {
-    if (queries.members.data) onMemberCountChange(project.id, members.length)
-  }, [members.length, onMemberCountChange, project.id, queries.members.data])
 
   async function addMember(event: FormEvent) {
     event.preventDefault()
@@ -175,15 +171,30 @@ export default function ProjectMembersModal({ project, onClose, onMemberCountCha
               <div className="divide-y divide-slate-200 dark:divide-slate-800">
                 {members.map((member) => {
                   const isOwner = member.userId === project.ownerId
+                  const name = member.user.displayName || member.user.email || 'Thành viên'
+                  const initials = getOwnerInitials(name)
+                  const avatarStyle = getAvatarColor(initials)
                   return (
                     <div
                       key={member.id}
                       className="flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between hover:bg-slate-50 dark:hover:bg-slate-800/30 transition-colors"
                     >
                       <div className="flex min-w-0 items-center gap-3">
-                        <span className="rounded-full bg-blue-100 text-blue-600 dark:bg-blue-950/70 dark:text-blue-400 p-2 shrink-0">
-                          <UserRound size={17} />
-                        </span>
+                        <div className="relative shrink-0 pt-1.5">
+                          <div
+                            className={`flex h-9 w-9 items-center justify-center rounded-full text-xs font-semibold ${avatarStyle.bg} ${avatarStyle.text}`}
+                          >
+                            {initials}
+                          </div>
+                          {isOwner && (
+                            <span
+                              title={t('projectMembers.ownerBadge')}
+                              className="absolute top-0 left-1/2 -translate-x-1/2 z-10 flex items-center justify-center pointer-events-none"
+                            >
+                              <Crown size={13} className="fill-amber-400 text-amber-500 drop-shadow-[0_1px_2px_rgba(0,0,0,0.45)]" />
+                            </span>
+                          )}
+                        </div>
                         <div className="min-w-0">
                           <div className="flex items-center gap-2">
                             <strong className="truncate text-sm text-slate-900 dark:text-white">
