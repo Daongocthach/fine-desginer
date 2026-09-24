@@ -50,6 +50,22 @@ export class ProjectsController {
   ) {
     return this.service.update(id, dto, user);
   }
+  @Post(':id/publish')
+  @ProjectAccess(ProjectPermission.ADMIN, 'project')
+  publish(
+    @Param('id', ParseUUIDPipe) id: string,
+    @CurrentUser() user: AuthUser,
+  ) {
+    return this.service.publish(id, user);
+  }
+  @Post(':id/unpublish')
+  @ProjectAccess(ProjectPermission.ADMIN, 'project')
+  unpublish(
+    @Param('id', ParseUUIDPipe) id: string,
+    @CurrentUser() user: AuthUser,
+  ) {
+    return this.service.unpublish(id, user);
+  }
   @Post(':id/thumbnail')
   @ProjectAccess(ProjectPermission.ADMIN, 'project')
   @ApiConsumes('multipart/form-data')

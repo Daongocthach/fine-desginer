@@ -216,7 +216,7 @@ export class DatasourcesService {
     };
   }
 
-  async browse(id: string, parentNodeId?: string) {
+  async browse(id: string, parentNodeId?: string, recursive = false) {
     const datasource = await this.prisma.datasource.findUnique({
       where: { id },
       select: { id: true, type: true, config: true },
@@ -230,12 +230,14 @@ export class DatasourcesService {
 
     const config = this.opcUaClient.parseConfig(datasource.config);
     const nodeId = parentNodeId ?? 'ns=0;i=85';
-    const nodes = await this.opcUaClient.browse(config, nodeId);
+    const result = await this.opcUaClient.browse(config, nodeId, recursive);
     return {
       datasourceId: datasource.id,
       nodeId,
       parentNodeId: nodeId,
-      nodes,
+      recursive,
+      truncated: result.truncated,
+      nodes: result.nodes,
     };
   }
 

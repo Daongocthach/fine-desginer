@@ -14,6 +14,7 @@ import { ProjectAccess } from '../../common/decorators/project-access.decorator'
 import { ProjectPermission } from '../../common/enums/project-permission.enum';
 import { AuthUser } from '../../common/interfaces/auth-user.interface';
 import { CreateTagDto } from './dto/create-tag.dto';
+import { CreateTagsDto } from './dto/create-tags.dto';
 import { UpdateTagDto } from './dto/update-tag.dto';
 import { TagsService } from './tags.service';
 @ApiTags('Tags')
@@ -24,10 +25,15 @@ export class TagsController {
   @Get() findAll(@CurrentUser() user: AuthUser) {
     return this.service.findAll(user);
   }
-  @Post() @ProjectAccess(ProjectPermission.EDIT, 'tag') create(
-    @Body() dto: CreateTagDto,
-  ) {
+  @Post()
+  @ProjectAccess(ProjectPermission.EDIT, 'tag')
+  create(@Body() dto: CreateTagDto) {
     return this.service.create(dto);
+  }
+  @Post('bulk')
+  @ProjectAccess(ProjectPermission.EDIT, 'tag')
+  createBulk(@Body() dto: CreateTagsDto) {
+    return this.service.createBulk(dto);
   }
   @Get(':id') @ProjectAccess(ProjectPermission.VIEW, 'tag') findOne(
     @Param('id', ParseUUIDPipe) id: string,

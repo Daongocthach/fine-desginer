@@ -19,8 +19,11 @@ export const datasourcesApi = {
     httpClient<{ connected: boolean; supported: boolean; message: string }>(`/datasources/${id}/test-connection`, {
       method: 'POST',
     }),
-  browseOpcUa: (id: string, nodeId?: string) => {
-    const query = nodeId ? `?nodeId=${encodeURIComponent(nodeId)}` : ''
-    return httpClient<OpcUaBrowseResult>(`/datasources/${id}/browse${query}`)
+  browseOpcUa: (id: string, options: { nodeId?: string; recursive?: boolean } = {}) => {
+    const query = new URLSearchParams()
+    if (options.nodeId) query.set('nodeId', options.nodeId)
+    if (options.recursive) query.set('recursive', 'true')
+    const suffix = query.size > 0 ? `?${query.toString()}` : ''
+    return httpClient<OpcUaBrowseResult>(`/datasources/${id}/browse${suffix}`)
   },
 }

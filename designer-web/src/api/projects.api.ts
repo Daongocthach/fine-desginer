@@ -8,6 +8,8 @@ export const projectsApi = {
     httpClient<Project>('/projects', { method: 'POST', body: JSON.stringify(payload) }),
   update: (id: string, payload: Partial<ProjectPayload>) =>
     httpClient<Project>(`/projects/${id}`, { method: 'PATCH', body: JSON.stringify(payload) }),
+  publish: (id: string) => httpClient<Project>(`/projects/${id}/publish`, { method: 'POST' }),
+  unpublish: (id: string) => httpClient<Project>(`/projects/${id}/unpublish`, { method: 'POST' }),
   uploadThumbnail: (id: string, image: File) => {
     const body = new FormData()
     body.append('image', image)

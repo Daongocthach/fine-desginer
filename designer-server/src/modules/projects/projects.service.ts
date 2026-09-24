@@ -135,6 +135,31 @@ export class ProjectsService {
     }
   }
 
+  async publish(id: string, user: AuthUser) {
+    const startupScreen = await this.prisma.screen.findFirst({
+      where: { projectId: id, isStartup: true },
+      select: { id: true },
+    });
+    if (!startupScreen) {
+      throw new BadRequestException(
+        'Project must have a startup screen before publishing',
+      );
+    }
+    await this.prisma.project.update({
+      where: { id },
+      data: { publishedAt: new Date() },
+    });
+    return this.findOne(id, user);
+  }
+
+  async unpublish(id: string, user: AuthUser) {
+    await this.prisma.project.update({
+      where: { id },
+      data: { publishedAt: null },
+    });
+    return this.findOne(id, user);
+  }
+
   async updateThumbnail(
     id: string,
     image: Express.Multer.File | undefined,

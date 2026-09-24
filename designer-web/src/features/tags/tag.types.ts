@@ -21,12 +21,18 @@ export interface TagPayload {
   projectId: string
   datasourceId: string
   externalId: string
-  name: string
+  name?: string
   address: string
   dataType: string
   access?: string
   unit?: string
   metadata?: Record<string, unknown>
+}
+
+export interface TagBulkPayload {
+  projectId: string
+  datasourceId: string
+  tags: Array<Omit<TagPayload, 'projectId' | 'datasourceId'>>
 }
 
 export type TagUpdatePayload = Omit<Partial<TagPayload>, 'projectId'>

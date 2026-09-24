@@ -44,11 +44,14 @@ export interface OpcUaBrowseNode {
   readable?: boolean
   writable?: boolean
   hasChildren?: boolean
+  path?: string[]
 }
 
 export interface OpcUaBrowseResult {
   datasourceId: string
   nodeId: string
   parentNodeId: string
+  recursive: boolean
+  truncated: boolean
   nodes: OpcUaBrowseNode[]
 }

@@ -10,6 +10,7 @@ import {
   UserIdentityInfo,
   UserTokenType,
   resolveNodeId,
+  type ReferenceDescription,
 } from 'node-opcua';
 
 export interface OpcUaConnectionConfig {
@@ -38,6 +39,12 @@ export interface OpcUaBrowseNode {
   readable: boolean;
   writable: boolean;
   hasChildren: boolean;
+  path: string[];
+}
+
+export interface OpcUaBrowseResult {
+  nodes: OpcUaBrowseNode[];
+  truncated: boolean;
 }
 
 @Injectable()
@@ -108,27 +115,76 @@ export class OpcUaClientService {
   async browse(
     config: OpcUaConnectionConfig,
     parentNodeId = 'ns=0;i=85',
-  ): Promise<OpcUaBrowseNode[]> {
+    recursive = false,
+  ): Promise<OpcUaBrowseResult> {
     try {
       resolveNodeId(parentNodeId);
     } catch {
       throw new BadRequestException(`Invalid OPC UA NodeId: ${parentNodeId}`);
     }
+
+    const maxNodes = 500;
+    const maxDepth = 20;
     return this.withSession(config, async (session) => {
-      let result = await session.browse(parentNodeId);
-      const references = [...(result.references ?? [])];
+      const collected: Array<{
+        reference: ReferenceDescription;
+        path: string[];
+      }> = [];
+      const seenNodes = new Set<string>();
+      const seenParents = new Set<string>([parentNodeId]);
+      const queue: Array<{ nodeId: string; path: string[]; depth: number }> = [
+        { nodeId: parentNodeId, path: [], depth: 0 },
+      ];
+      let truncated = false;
 
-      while (result.continuationPoint?.length && references.length < 500) {
-        result = await session.browseNext(result.continuationPoint, false);
-        references.push(...(result.references ?? []));
-      }
-      if (result.continuationPoint?.length) {
-        await session.browseNext(result.continuationPoint, true);
+      while (queue.length > 0 && collected.length < maxNodes) {
+        const current = queue.shift()!;
+        let result = await session.browse(current.nodeId);
+
+        while (true) {
+          for (const reference of result.references ?? []) {
+            const nodeId = reference.nodeId.toString();
+            if (seenNodes.has(nodeId)) continue;
+            if (collected.length >= maxNodes) {
+              truncated = true;
+              break;
+            }
+
+            seenNodes.add(nodeId);
+            const label =
+              reference.displayName.text ?? reference.browseName.name ?? nodeId;
+            const path = [...current.path, label];
+            collected.push({ reference, path });
+
+            const browseable =
+              reference.nodeClass === NodeClass.Object ||
+              reference.nodeClass === NodeClass.View;
+            if (recursive && browseable && !seenParents.has(nodeId)) {
+              if (current.depth + 1 < maxDepth) {
+                seenParents.add(nodeId);
+                queue.push({ nodeId, path, depth: current.depth + 1 });
+              } else {
+                truncated = true;
+              }
+            }
+          }
+
+          if (!result.continuationPoint?.length) break;
+          if (collected.length >= maxNodes) {
+            await session.browseNext(result.continuationPoint, true);
+            truncated = true;
+            break;
+          }
+          result = await session.browseNext(result.continuationPoint, false);
+        }
+
+        if (!recursive) break;
       }
 
-      const nodes = references.slice(0, 500);
-      const variableIndexes = nodes
-        .map((reference, index) =>
+      if (queue.length > 0) truncated = true;
+
+      const variableIndexes = collected
+        .map(({ reference }, index) =>
           reference.nodeClass === NodeClass.Variable ? index : -1,
         )
         .filter((index) => index >= 0);
@@ -136,11 +192,11 @@ export class OpcUaClientService {
         ? await session.read(
             variableIndexes.flatMap((index) => [
               {
-                nodeId: nodes[index].nodeId,
+                nodeId: collected[index].reference.nodeId,
                 attributeId: AttributeIds.DataType,
               },
               {
-                nodeId: nodes[index].nodeId,
+                nodeId: collected[index].reference.nodeId,
                 attributeId: AttributeIds.UserAccessLevel,
               },
             ]),
@@ -165,27 +221,62 @@ export class OpcUaClientService {
         });
       });
 
-      return nodes.map((reference, index) => {
-        const variable = variableAttributes.get(index);
-        const accessLevel = variable?.accessLevel ?? null;
-        return {
-          nodeId: reference.nodeId.toString(),
-          browseName: reference.browseName.toString(),
-          displayName:
-            reference.displayName.text ?? reference.browseName.name ?? '',
-          nodeClass:
-            NodeClass[reference.nodeClass] ?? String(reference.nodeClass),
-          dataType: variable?.dataTypeNodeId ?? null,
-          dataTypeNodeId: variable?.dataTypeNodeId ?? null,
-          accessLevel,
-          readable: accessLevel !== null && (accessLevel & 1) === 1,
-          writable: accessLevel !== null && (accessLevel & 2) === 2,
-          hasChildren:
-            reference.nodeClass === NodeClass.Object ||
-            reference.nodeClass === NodeClass.View,
-        };
-      });
+      return {
+        truncated,
+        nodes: collected.map(({ reference, path }, index) => {
+          const variable = variableAttributes.get(index);
+          const accessLevel = variable?.accessLevel ?? null;
+          return {
+            nodeId: reference.nodeId.toString(),
+            browseName: reference.browseName.toString(),
+            displayName:
+              reference.displayName.text ?? reference.browseName.name ?? '',
+            nodeClass:
+              NodeClass[reference.nodeClass] ?? String(reference.nodeClass),
+            dataType: this.dataTypeName(variable?.dataTypeNodeId),
+            dataTypeNodeId: variable?.dataTypeNodeId ?? null,
+            accessLevel,
+            readable: accessLevel !== null && (accessLevel & 1) === 1,
+            writable: accessLevel !== null && (accessLevel & 2) === 2,
+            hasChildren:
+              reference.nodeClass === NodeClass.Object ||
+              reference.nodeClass === NodeClass.View,
+            path,
+          };
+        }),
+      };
     });
+  }
+
+  private dataTypeName(nodeId?: string | null): string | null {
+    if (!nodeId) return null;
+    const match = /^ns=0;i=(\d+)$/.exec(nodeId);
+    if (!match) return 'CUSTOM';
+    const standardTypes: Record<number, string> = {
+      1: 'BOOLEAN',
+      2: 'SBYTE',
+      3: 'BYTE',
+      4: 'INT16',
+      5: 'UINT16',
+      6: 'INT32',
+      7: 'UINT32',
+      8: 'INT64',
+      9: 'UINT64',
+      10: 'FLOAT',
+      11: 'DOUBLE',
+      12: 'STRING',
+      13: 'DATETIME',
+      14: 'GUID',
+      15: 'BYTESTRING',
+      17: 'NODEID',
+      19: 'STATUSCODE',
+      20: 'QUALIFIEDNAME',
+      21: 'LOCALIZEDTEXT',
+      22: 'EXTENSIONOBJECT',
+      23: 'DATAVALUE',
+      24: 'VARIANT',
+    };
+    return standardTypes[Number(match[1])] ?? nodeId;
   }
 
   private async withSession<T>(
@@ -235,7 +326,12 @@ export class OpcUaClientService {
     const allowedHosts = this.config
       .get<string>('OPC_UA_ALLOWED_HOSTS', 'localhost,127.0.0.1,::1')
       .split(',')
-      .map((host) => host.trim().replace(/^\[|\]$/g, '').toLowerCase())
+      .map((host) =>
+        host
+          .trim()
+          .replace(/^\[|\]$/g, '')
+          .toLowerCase(),
+      )
       .filter(Boolean);
     if (!allowedHosts.includes(hostname)) {
       throw new BadRequestException('OPC UA endpoint host is not allowed');

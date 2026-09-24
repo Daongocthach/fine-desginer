@@ -107,6 +107,8 @@ export default function PreviewPage() {
                 }}
               >
                 <WidgetRenderer
+                  projectId={screen.projectId}
+                  runtime
                   widget={widget}
                   values={tagValues}
                   onNavigate={(targetScreenId) => navigate(`/preview/${targetScreenId}`)}

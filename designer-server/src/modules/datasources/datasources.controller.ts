@@ -42,13 +42,15 @@ export class DatasourcesController {
     return this.service.snapshot(id);
   }
   @Get(':id/browse')
-  @ApiOperation({ summary: 'Browse direct children of an OPC UA node' })
+  @ApiOperation({
+    summary: 'Browse direct children or all descendants of an OPC UA node',
+  })
   @ProjectAccess(ProjectPermission.VIEW, 'datasource')
   browse(
     @Param('id', ParseUUIDPipe) id: string,
     @Query() query: BrowseOpcUaDto,
   ) {
-    return this.service.browse(id, query.nodeId);
+    return this.service.browse(id, query.nodeId, query.recursive);
   }
   @Get(':id') @ProjectAccess(ProjectPermission.VIEW, 'datasource') findOne(
     @Param('id', ParseUUIDPipe) id: string,

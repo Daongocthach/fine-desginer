@@ -11,6 +11,7 @@ export interface Project {
   thumbnailUrl: string | null
   ownerId: string
   status: ProjectStatusType
+  publishedAt: string | null
   screenWidth: number
   screenHeight: number
   createdAt: string

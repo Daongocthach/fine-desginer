@@ -226,10 +226,14 @@ describe('DatasourcesService', () => {
         readable: true,
         writable: true,
         hasChildren: false,
+        path: ['Temperature'],
       },
     ];
     jest.spyOn(opcUaClient, 'parseConfig').mockReturnValue(config as never);
-    jest.spyOn(opcUaClient, 'browse').mockResolvedValue(nodes);
+    jest.spyOn(opcUaClient, 'browse').mockResolvedValue({
+      nodes,
+      truncated: false,
+    });
     const service = new DatasourcesService(
       {
         datasource: {
@@ -249,9 +253,15 @@ describe('DatasourcesService', () => {
       datasourceId,
       nodeId: 'ns=2;s=Devices',
       parentNodeId: 'ns=2;s=Devices',
+      recursive: false,
+      truncated: false,
       nodes,
     });
-    expect(opcUaClient.browse).toHaveBeenCalledWith(config, 'ns=2;s=Devices');
+    expect(opcUaClient.browse).toHaveBeenCalledWith(
+      config,
+      'ns=2;s=Devices',
+      false,
+    );
   });
 
   it('rejects node browsing for non-OPC UA datasources', async () => {

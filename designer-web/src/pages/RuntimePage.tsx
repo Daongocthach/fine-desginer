@@ -1,0 +1,164 @@
+import { useEffect, useState } from 'react'
+import { ExternalLink, Maximize2 } from 'lucide-react'
+import { Link, useNavigate, useParams } from 'react-router-dom'
+import { Button } from '@/components/ui/button'
+import { useTagValues } from '@/features/designer/hooks/use-tag-values'
+import { useProject } from '@/features/projects/use-projects'
+import { useScreen } from '@/features/screens/use-screens'
+import WidgetRenderer from '@/features/widgets/common/WidgetRenderer'
+import { useScreenWidgets } from '@/features/widgets/use-widgets'
+
+export default function RuntimePage() {
+  const { projectId, screenId } = useParams<{ projectId: string; screenId?: string }>()
+  const navigate = useNavigate()
+  const projectQuery = useProject(projectId)
+  const { refetch: refetchProject } = projectQuery
+  const project = projectQuery.data
+  const activeScreenId = screenId || project?.defaultScreenId || undefined
+  const screenQuery = useScreen(activeScreenId)
+  const widgetsQuery = useScreenWidgets(activeScreenId)
+  const liveEnabled = Boolean(project?.publishedAt && project.status === 'RUNNING')
+  const tagValuesQuery = useTagValues(projectId, 'live', liveEnabled)
+  const screen = screenQuery.data
+  const widgets = widgetsQuery.data ?? []
+  const tagValues = tagValuesQuery.data?.values ?? {}
+  const readings = Object.values(tagValues)
+  const partialErrors = tagValuesQuery.data?.errors ?? []
+  const [runtimeNow, setRuntimeNow] = useState(() => Date.now())
+
+  useEffect(() => {
+    const timer = window.setInterval(() => setRuntimeNow(Date.now()), 1_000)
+    return () => window.clearInterval(timer)
+  }, [])
+
+  useEffect(() => {
+    const timer = window.setInterval(() => void refetchProject(), 2_000)
+    return () => window.clearInterval(timer)
+  }, [refetchProject])
+
+  const hasBadQuality = readings.some((reading) => !reading.quality.toUpperCase().startsWith('GOOD'))
+  const hasStaleValues = readings.some((reading) => runtimeNow - Date.parse(reading.timestamp) > 5_000)
+  const runtimeDegraded = Boolean(tagValuesQuery.error || partialErrors.length || hasBadQuality || hasStaleValues)
+  const loadError = projectQuery.error ?? screenQuery.error ?? widgetsQuery.error
+
+  if (loadError) {
+    return (
+      <main className="grid h-screen place-items-center bg-background p-6 text-center text-destructive">
+        {loadError instanceof Error ? loadError.message : 'Không thể tải chế độ xuất bản.'}
+      </main>
+    )
+  }
+  if (!project) {
+    return (
+      <main className="grid h-screen place-items-center bg-background text-muted-foreground">
+        Đang tải bản xuất bản…
+      </main>
+    )
+  }
+  if (!project.publishedAt) {
+    return (
+      <main className="grid h-screen place-items-center bg-background p-6">
+        <section className="max-w-md rounded-md border bg-card p-6 text-center shadow-sm">
+          <h1 className="text-lg font-semibold">Dự án chưa được xuất bản</h1>
+          <p className="mt-2 text-sm text-muted-foreground">
+            Xuất bản dự án từ danh sách dự án trước khi mở chế độ runtime.
+          </p>
+          <Button asChild className="mt-5">
+            <Link to="/projects">Quay lại dự án</Link>
+          </Button>
+        </section>
+      </main>
+    )
+  }
+  if (screen && screen.projectId !== project.id) {
+    return (
+      <main className="grid h-screen place-items-center bg-background p-6 text-center text-destructive">
+        Màn hình không thuộc dự án đã xuất bản.
+      </main>
+    )
+  }
+  if (!activeScreenId || !screen) {
+    return (
+      <main className="grid h-screen place-items-center bg-background text-muted-foreground">
+        Đang tải màn hình khởi động…
+      </main>
+    )
+  }
+
+  const runtimeStatus =
+    project.status !== 'RUNNING'
+      ? 'Đã dừng'
+      : runtimeDegraded
+        ? 'Dữ liệu gián đoạn'
+        : tagValuesQuery.isFetching
+          ? 'Đang kết nối…'
+          : readings.length
+            ? 'Dữ liệu live'
+            : 'Chưa có dữ liệu'
+
+  return (
+    <main className="flex h-screen flex-col overflow-hidden bg-background text-foreground">
+      <header className="flex h-12 shrink-0 items-center gap-3 border-b bg-card px-4">
+        <div className="min-w-0 flex-1">
+          <strong className="block truncate text-sm">
+            {project.name} · {screen.name}
+          </strong>
+          <span className="text-[11px] text-muted-foreground">
+            Bản đã xuất bản lúc {new Date(project.publishedAt).toLocaleString('vi-VN')}
+          </span>
+        </div>
+        <span
+          className={`rounded-md px-2 py-1 text-xs ${project.status !== 'RUNNING' ? 'bg-muted text-muted-foreground' : runtimeDegraded ? 'bg-destructive/10 text-destructive' : 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-300'}`}
+        >
+          {runtimeStatus}
+        </span>
+        <Button asChild type="button" variant="ghost" size="icon" aria-label="Mở Designer" title="Mở Designer">
+          <Link to={`/designer/${screen.id}`}>
+            <ExternalLink size={17} />
+          </Link>
+        </Button>
+        <Button
+          type="button"
+          variant="ghost"
+          size="icon"
+          aria-label="Toàn màn hình"
+          title="Toàn màn hình"
+          onClick={() => void document.documentElement.requestFullscreen?.()}
+        >
+          <Maximize2 size={17} />
+        </Button>
+      </header>
+      <section className="flex-1 overflow-auto p-6">
+        <div className="flex min-h-full min-w-full items-center justify-center">
+          <div
+            className="relative shrink-0 overflow-hidden border shadow-2xl"
+            style={{ width: screen.width, height: screen.height, backgroundColor: screen.background || '#ffffff' }}
+          >
+            {widgets.map((widget) => (
+              <div
+                key={widget.id}
+                style={{
+                  position: 'absolute',
+                  left: widget.x,
+                  top: widget.y,
+                  width: widget.width,
+                  height: widget.height,
+                  transform: `rotate(${widget.rotation}deg)`,
+                  zIndex: widget.zIndex,
+                }}
+              >
+                <WidgetRenderer
+                  projectId={screen.projectId}
+                  runtime
+                  widget={widget}
+                  values={tagValues}
+                  onNavigate={(targetScreenId) => navigate(`/runtime/${project.id}/${targetScreenId}`)}
+                />
+              </div>
+            ))}
+          </div>
+        </div>
+      </section>
+    </main>
+  )
+}

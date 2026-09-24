@@ -1,3 +1,4 @@
+import { Transform } from 'class-transformer';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import {
   IsObject,
@@ -12,21 +13,31 @@ export class CreateTagDto {
   @ApiProperty({ format: 'uuid' }) @IsUUID() projectId: string;
   @ApiProperty({ format: 'uuid' }) @IsUUID() datasourceId: string;
   @ApiProperty({ example: 'line-speed' })
+  @Transform(({ value }) => (typeof value === 'string' ? value.trim() : value))
   @IsString()
   @MinLength(1)
-  @MaxLength(255)
+  @MaxLength(512)
   externalId: string;
-  @ApiProperty()
+  @ApiPropertyOptional({
+    description:
+      'Tag name. When omitted, metadata.displayName, metadata.browseName, or externalId is used.',
+  })
+  @Transform(({ value }) =>
+    typeof value === 'string' && value.trim() === '' ? undefined : value,
+  )
+  @IsOptional()
   @IsString()
   @MinLength(1)
   @MaxLength(150)
-  name: string;
+  name?: string;
   @ApiProperty()
+  @Transform(({ value }) => (typeof value === 'string' ? value.trim() : value))
   @IsString()
   @MinLength(1)
-  @MaxLength(500)
+  @MaxLength(512)
   address: string;
   @ApiProperty({ example: 'FLOAT' })
+  @Transform(({ value }) => (typeof value === 'string' ? value.trim() : value))
   @IsString()
   @MinLength(1)
   @MaxLength(50)

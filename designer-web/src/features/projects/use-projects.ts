@@ -34,6 +34,20 @@ export function useProjectMutations() {
       void refresh()
     },
   })
+  const publish = useMutation({
+    mutationFn: projectsApi.publish,
+    onSuccess: (project) => {
+      queryClient.setQueryData(projectKeys.detail(project.id), project)
+      void refresh()
+    },
+  })
+  const unpublish = useMutation({
+    mutationFn: projectsApi.unpublish,
+    onSuccess: (project) => {
+      queryClient.setQueryData(projectKeys.detail(project.id), project)
+      void refresh()
+    },
+  })
   const uploadThumbnail = useMutation({
     mutationFn: ({ id, image }: { id: string; image: File }) => projectsApi.uploadThumbnail(id, image),
     onSuccess: (project) => {
@@ -43,5 +57,5 @@ export function useProjectMutations() {
   })
   const remove = useMutation({ mutationFn: projectsApi.remove, onSuccess: refresh })
 
-  return { create, update, uploadThumbnail, remove }
+  return { create, update, publish, unpublish, uploadThumbnail, remove }
 }

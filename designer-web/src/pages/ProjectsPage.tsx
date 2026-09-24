@@ -19,6 +19,8 @@ import {
   Play,
   Square,
   AlertTriangle,
+  Eye,
+  Upload,
 } from 'lucide-react'
 import { resolveApiAssetUrl } from '../api/http-client'
 import { useAuth } from '../features/auth/use-auth'
@@ -111,7 +113,7 @@ export default function ProjectsPage() {
   const { user } = useAuth()
   const navigate = useNavigate()
   const projectsQuery = useProjects()
-  const { create, update, uploadThumbnail, remove } = useProjectMutations()
+  const { create, update, publish, unpublish, uploadThumbnail, remove } = useProjectMutations()
   const projects = projectsQuery.data ?? emptyProjects
   const loading = projectsQuery.isLoading
   const refreshing = projectsQuery.isFetching && !projectsQuery.isLoading
@@ -152,6 +154,8 @@ export default function ProjectsPage() {
   // Confirm start/stop state
   const [statusTargetProject, setStatusTargetProject] = useState<Project | null>(null)
   const isUpdatingStatus = update.isPending
+  const [publicationTargetProject, setPublicationTargetProject] = useState<Project | null>(null)
+  const isUpdatingPublication = publish.isPending || unpublish.isPending
 
   const canCreate = user?.role === 'ADMIN' || user?.role === 'ENGINEER'
 
@@ -381,6 +385,26 @@ export default function ProjectsPage() {
       setStatusTargetProject(null)
     } catch (requestError) {
       const msg = requestError instanceof Error ? requestError.message : 'Không thể thay đổi trạng thái dự án.'
+      setError(msg)
+      toast.error(msg)
+    }
+  }
+
+  async function handleTogglePublication() {
+    if (!publicationTargetProject) return
+    const wasPublished = Boolean(publicationTargetProject.publishedAt)
+    setError('')
+    try {
+      if (wasPublished) {
+        await unpublish.mutateAsync(publicationTargetProject.id)
+        toast.success(`Đã gỡ xuất bản dự án "${publicationTargetProject.name}".`)
+      } else {
+        await publish.mutateAsync(publicationTargetProject.id)
+        toast.success(`Đã xuất bản dự án "${publicationTargetProject.name}".`)
+      }
+      setPublicationTargetProject(null)
+    } catch (requestError) {
+      const msg = requestError instanceof Error ? requestError.message : 'Không thể thay đổi trạng thái xuất bản.'
       setError(msg)
       toast.error(msg)
     }
@@ -696,7 +720,10 @@ export default function ProjectsPage() {
 
                       {/* Status */}
                       <TableCell className="py-3 px-4 whitespace-nowrap">
-                        <StatusBadge status={project.status} />
+                        <div className="flex flex-wrap gap-1.5">
+                          <StatusBadge status={project.status} />
+                          <PublicationBadge publishedAt={project.publishedAt} />
+                        </div>
                       </TableCell>
 
                       {/* Screens */}
@@ -784,6 +811,22 @@ export default function ProjectsPage() {
                                   <span>{t('projects.actions.start')}</span>
                                 </DropdownMenuItem>
                               )}
+                              <DropdownMenuSeparator />
+                              {project.publishedAt && (
+                                <DropdownMenuItem asChild className="flex cursor-pointer items-center gap-2.5">
+                                  <Link to={`/runtime/${project.id}`}>
+                                    <Eye size={14} />
+                                    <span>Mở bản xuất bản</span>
+                                  </Link>
+                                </DropdownMenuItem>
+                              )}
+                              <DropdownMenuItem
+                                onClick={() => setPublicationTargetProject(project)}
+                                className="flex items-center gap-2.5 cursor-pointer"
+                              >
+                                <Upload size={14} />
+                                <span>{project.publishedAt ? 'Gỡ xuất bản' : 'Xuất bản'}</span>
+                              </DropdownMenuItem>
                               <DropdownMenuSeparator />
                               <DropdownMenuItem
                                 onClick={() => setDeletingProject(project)}
@@ -906,8 +949,9 @@ export default function ProjectsPage() {
                       <div className="absolute inset-0 bg-gradient-to-t from-black/40 via-transparent to-black/20 dark:from-[#0b1324] dark:via-transparent dark:to-black/40" />
 
                       {/* Status badge in top right */}
-                      <div className="absolute top-3 right-3 pointer-events-none">
+                      <div className="absolute top-3 right-3 flex flex-col items-end gap-1 pointer-events-none">
                         <StatusBadge status={project.status} />
+                        <PublicationBadge publishedAt={project.publishedAt} />
                       </div>
 
                       {/* Code badge in top left */}
@@ -1015,6 +1059,31 @@ export default function ProjectsPage() {
                               <Play size={14} className="fill-current" />
                             </Button>
                           )}
+                          {project.publishedAt && (
+                            <Button
+                              asChild
+                              type="button"
+                              variant="ghost"
+                              size="icon"
+                              className="h-8 w-8 text-blue-600 hover:bg-blue-50 hover:text-blue-700 dark:text-blue-400 dark:hover:bg-blue-950/40"
+                              title="Mở bản xuất bản"
+                            >
+                              <Link to={`/runtime/${project.id}`} aria-label={`Mở bản xuất bản ${project.name}`}>
+                                <Eye size={14} />
+                              </Link>
+                            </Button>
+                          )}
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="icon"
+                            onClick={() => setPublicationTargetProject(project)}
+                            className="h-8 w-8 text-blue-600 hover:bg-blue-50 hover:text-blue-700 dark:text-blue-400 dark:hover:bg-blue-950/40"
+                            title={project.publishedAt ? 'Gỡ xuất bản' : 'Xuất bản'}
+                            aria-label={`${project.publishedAt ? 'Gỡ xuất bản' : 'Xuất bản'} ${project.name}`}
+                          >
+                            <Upload size={14} />
+                          </Button>
                           <Button
                             type="button"
                             variant="ghost"
@@ -1363,6 +1432,46 @@ export default function ProjectsPage() {
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
+
+      {/* Publish / Unpublish Project Confirmation Dialog */}
+      <AlertDialog
+        open={Boolean(publicationTargetProject)}
+        onOpenChange={(open) => !open && setPublicationTargetProject(null)}
+      >
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <div className="mb-1 flex items-center gap-2.5">
+              <span className="flex shrink-0 items-center justify-center rounded-md bg-blue-100 p-2 text-blue-600 dark:bg-blue-950/60 dark:text-blue-400">
+                <Upload size={20} />
+              </span>
+              <AlertDialogTitle>
+                {publicationTargetProject?.publishedAt ? 'Gỡ xuất bản dự án' : 'Xuất bản dự án'}
+              </AlertDialogTitle>
+            </div>
+            <AlertDialogDescription>
+              {publicationTargetProject?.publishedAt
+                ? `Runtime của “${publicationTargetProject.name}” sẽ không còn truy cập được.`
+                : `Tạo runtime cho “${publicationTargetProject?.name ?? ''}”. Dữ liệu OPC UA chỉ được cập nhật khi dự án đang chạy.`}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={isUpdatingPublication}>Hủy</AlertDialogCancel>
+            <AlertDialogAction
+              disabled={isUpdatingPublication}
+              onClick={(event) => {
+                event.preventDefault()
+                void handleTogglePublication()
+              }}
+            >
+              {isUpdatingPublication
+                ? 'Đang xử lý…'
+                : publicationTargetProject?.publishedAt
+                  ? 'Gỡ xuất bản'
+                  : 'Xuất bản'}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </DashboardLayout>
   )
 }
@@ -1370,6 +1479,18 @@ export default function ProjectsPage() {
 /**
  * Renders status pill badge matching shadcn UI
  */
+function PublicationBadge({ publishedAt }: { publishedAt?: string | null }) {
+  return publishedAt ? (
+    <Badge variant="outline" className="border-blue-500/40 bg-blue-500/10 text-blue-700 dark:text-blue-300">
+      Đã xuất bản
+    </Badge>
+  ) : (
+    <Badge variant="outline" className="text-muted-foreground">
+      Bản nháp
+    </Badge>
+  )
+}
+
 function StatusBadge({ status }: { status?: string }) {
   const { t } = useTranslation()
   const st = (status || '').toUpperCase()

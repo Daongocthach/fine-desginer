@@ -10,6 +10,7 @@ const newProjectPage = lazy(() => import('../pages/NewProjectPage'))
 const notFoundPage = lazy(() => import('../pages/NotFoundPage'))
 const placeholderPage = lazy(() => import('../pages/PlaceholderPage'))
 const previewPage = lazy(() => import('../pages/PreviewPage'))
+const runtimePage = lazy(() => import('../pages/RuntimePage'))
 const profilePage = lazy(() => import('../pages/ProfilePage'))
 const projectDetailPage = lazy(() => import('../pages/ProjectDetailPage'))
 const projectsPage = lazy(() => import('../pages/ProjectsPage'))
@@ -66,6 +67,8 @@ export const router = createBrowserRouter([
           { path: '/profile', element: withRouteFallback(createElement(profilePage)) },
           { path: '/designer/:screenId', element: withRouteFallback(createElement(designerPage)) },
           { path: '/preview/:screenId', element: withRouteFallback(createElement(previewPage)) },
+          { path: '/runtime/:projectId', element: withRouteFallback(createElement(runtimePage)) },
+          { path: '/runtime/:projectId/:screenId', element: withRouteFallback(createElement(runtimePage)) },
         ],
       },
       { path: '*', element: withRouteFallback(createElement(notFoundPage)) },
