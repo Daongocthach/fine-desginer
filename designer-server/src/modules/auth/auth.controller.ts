@@ -1,6 +1,7 @@
 import {
   Body,
   Controller,
+  ForbiddenException,
   Get,
   Header,
   HttpCode,
@@ -40,8 +41,9 @@ export class AuthController {
     @Req() request: Request,
     @Res({ passthrough: true }) response: Response,
   ) {
+    this.assertTrustedOrigin(request);
     const result = await this.authService.register(dto, this.metadata(request));
-    this.setRefreshCookie(request, response, result.refreshToken);
+    this.setRefreshCookie(response, result.refreshToken);
     const { refreshToken: _, ...body } = result;
     return body;
   }
@@ -56,8 +58,9 @@ export class AuthController {
     @Req() request: Request,
     @Res({ passthrough: true }) response: Response,
   ) {
+    this.assertTrustedOrigin(request);
     const result = await this.authService.login(dto, this.metadata(request));
-    this.setRefreshCookie(request, response, result.refreshToken);
+    this.setRefreshCookie(response, result.refreshToken);
     const { refreshToken: _, ...body } = result;
     return body;
   }
@@ -73,16 +76,17 @@ export class AuthController {
     @Req() request: Request,
     @Res({ passthrough: true }) response: Response,
   ) {
+    this.assertTrustedOrigin(request);
     const refreshToken = request.cookies?.[this.cookieName()] as
       string | undefined;
     if (!refreshToken) throw new UnauthorizedException('Missing refresh token');
     try {
       const result = await this.authService.refresh(refreshToken);
-      this.setRefreshCookie(request, response, result.refreshToken);
+      this.setRefreshCookie(response, result.refreshToken);
       const { refreshToken: _, ...body } = result;
       return body;
     } catch (error) {
-      this.clearRefreshCookie(request, response);
+      this.clearRefreshCookie(response);
       throw error;
     }
   }
@@ -96,10 +100,11 @@ export class AuthController {
     @Req() request: Request,
     @Res({ passthrough: true }) response: Response,
   ) {
+    this.assertTrustedOrigin(request);
     const refreshToken = request.cookies?.[this.cookieName()] as
       string | undefined;
     await this.authService.logout(refreshToken);
-    this.clearRefreshCookie(request, response);
+    this.clearRefreshCookie(response);
   }
 
   @Get('me')
@@ -138,28 +143,15 @@ export class AuthController {
     return this.config.get<string>('REFRESH_COOKIE_NAME', 'fine_refresh_token');
   }
 
-  private cookieOptions(request?: Request): CookieOptions {
+  private cookieOptions(): CookieOptions {
     const isProduction = this.config.get<string>('NODE_ENV') === 'production';
-    const origin = request?.get('origin');
-    const isCloudflareTunnel = Boolean(
-      origin && /^https:\/\/[a-z0-9-]+\.trycloudflare\.com$/i.test(origin),
-    );
-
     const configuredSameSite = this.config
-      .get<string>('COOKIE_SAME_SITE', '')
+      .get<string>('COOKIE_SAME_SITE', 'lax')
       .toLowerCase();
-
-    let sameSite: 'strict' | 'lax' | 'none' = 'lax';
-    if (
-      configuredSameSite === 'none' ||
-      configuredSameSite === 'strict' ||
-      configuredSameSite === 'lax'
-    ) {
-      sameSite = configuredSameSite;
-    } else if (isCloudflareTunnel) {
-      sameSite = 'none';
-    }
-
+    const sameSite: 'strict' | 'lax' | 'none' =
+      configuredSameSite === 'none' || configuredSameSite === 'strict'
+        ? configuredSameSite
+        : 'lax';
     const secure =
       this.config.get<string>('COOKIE_SECURE') !== undefined
         ? this.config.get<string>('COOKIE_SECURE') === 'true'
@@ -179,16 +171,26 @@ export class AuthController {
     };
   }
 
-  private setRefreshCookie(
-    request: Request,
-    response: Response,
-    token: string,
-  ) {
-    response.cookie(this.cookieName(), token, this.cookieOptions(request));
+  private assertTrustedOrigin(request: Request): void {
+    const origin = request.get('origin');
+    if (!origin) return;
+
+    const allowedOrigins = this.config
+      .get<string>('CORS_ORIGINS', 'http://localhost:5173')
+      .split(',')
+      .map((value) => value.trim())
+      .filter((value) => value && value !== '*');
+    if (!allowedOrigins.includes(origin)) {
+      throw new ForbiddenException('Untrusted request origin');
+    }
   }
 
-  private clearRefreshCookie(request: Request, response: Response) {
-    const { maxAge: _, ...options } = this.cookieOptions(request);
+  private setRefreshCookie(response: Response, token: string) {
+    response.cookie(this.cookieName(), token, this.cookieOptions());
+  }
+
+  private clearRefreshCookie(response: Response) {
+    const { maxAge: _, ...options } = this.cookieOptions();
     response.clearCookie(this.cookieName(), options);
   }
 }

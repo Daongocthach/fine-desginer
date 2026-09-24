@@ -2,7 +2,6 @@ import { useMemo, useState, type DragEvent } from 'react'
 import {
   Activity,
   Bell,
-  Braces,
   ChartSpline,
   ChevronDown,
   ChevronRight,
@@ -31,9 +30,9 @@ export type DesignerSidebarMode = 'components' | 'json'
 
 export interface DesignerSidebarProps {
   /** The last successfully persisted JSON document. */
-  jsonValue: string
+  jsonValue?: string
   /** Called by the JSON panel only after explicit Save & apply. */
-  onJsonSave: JsonEditorPanelProps['onSave']
+  onJsonSave?: JsonEditorPanelProps['onSave']
   /** Override the built-in palette while keeping the same drag payload contract. */
   paletteItems?: readonly DesignerPaletteItem[]
   /** Called after the standard drag payload has been written to dataTransfer. */
@@ -418,21 +417,6 @@ export default function DesignerSidebar({
             <Blocks size={14} aria-hidden="true" />
             Components
           </button>
-          <button
-            type="button"
-            role="tab"
-            aria-selected={mode === 'json'}
-            onClick={() => setMode('json')}
-            className={cn(
-              'flex flex-1 items-center justify-center gap-1.5 border-b-2 py-2.5 font-semibold transition',
-              mode === 'json'
-                ? 'border-blue-600 bg-blue-50 text-blue-600 dark:border-blue-500 dark:bg-blue-600/15 dark:text-blue-300'
-                : 'border-transparent text-slate-600 hover:bg-slate-100 hover:text-slate-900 dark:text-slate-300 dark:hover:bg-slate-800/40 dark:hover:text-white',
-            )}
-          >
-            <Braces size={14} aria-hidden="true" />
-            JSON
-          </button>
           {onClose && (
             <button
               type="button"
@@ -447,7 +431,7 @@ export default function DesignerSidebar({
         </div>
       )}
 
-      {mode === 'components' ? (
+      {mode === 'components' || !jsonValue || !onJsonSave ? (
         <div className="flex min-h-0 flex-1 flex-col">
           <div className="shrink-0 border-b border-slate-200 bg-slate-50 dark:border-slate-800 dark:bg-[#09101d]">
             <div className="flex h-8 items-center gap-2 border-b border-slate-200 px-2 dark:border-slate-800">

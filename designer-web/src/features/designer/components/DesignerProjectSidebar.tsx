@@ -1,6 +1,6 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { BellRing, Blocks, Braces, Cable, Code2, Database, Layers3, PanelLeftClose, Settings2 } from 'lucide-react'
+import { BellRing, Blocks, Cable, Code2, Database, Layers3, PanelLeftClose, Settings2 } from 'lucide-react'
 import type { Project } from '@/features/projects/project.types'
 import { useProject } from '@/features/projects/use-projects'
 import ScreenModal from '@/features/screens/components/ScreenModal'
@@ -16,8 +16,7 @@ import ProjectCodeTab from './sidebar/ProjectCodeTab'
 import ProjectAlarmsTab from './sidebar/ProjectAlarmsTab'
 import ProjectSettingsTab from './sidebar/ProjectSettingsTab'
 
-export type ProjectSidebarTab =
-  'components' | 'json' | 'screens' | 'communication' | 'data' | 'code' | 'alarms' | 'settings'
+export type ProjectSidebarTab = 'components' | 'screens' | 'communication' | 'data' | 'code' | 'alarms' | 'settings'
 
 interface TabDef {
   id: ProjectSidebarTab
@@ -28,7 +27,6 @@ interface TabDef {
 
 const MAIN_TABS: readonly TabDef[] = [
   { id: 'components', label: 'Component Library', shortLabel: 'Components', icon: Blocks },
-  { id: 'json', label: 'Screen JSON', shortLabel: 'JSON', icon: Braces },
   { id: 'screens', label: 'Màn hình / Screens', shortLabel: 'Screens', icon: Layers3 },
   { id: 'communication', label: 'Communication / Data Sources', shortLabel: 'Communication', icon: Cable },
   { id: 'data', label: 'Data Manager / Tags', shortLabel: 'Data', icon: Database },
@@ -175,7 +173,7 @@ export default function DesignerProjectSidebar({
 
       {/* Tab Content Panel */}
       <div className="min-h-0 min-w-0 flex-1 overflow-hidden">
-        {tab === 'components' || tab === 'json' ? (
+        {tab === 'components' ? (
           designerPanel
         ) : tab === 'screens' ? (
           <ProjectScreensTab

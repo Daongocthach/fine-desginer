@@ -1,16 +1,16 @@
-import { useCallback, useMemo, useRef, useState } from 'react'
+import { useCallback, useRef, useState } from 'react'
 import { unstable_usePrompt, useBeforeUnload, useParams } from 'react-router-dom'
 import { PanelLeftOpen, PanelRightOpen } from 'lucide-react'
 import { toast } from '@/components/ui/sonner'
 import { cn } from '@/lib/utils'
 import DesignerCanvas from '@/features/designer/components/DesignerCanvas'
 import DesignerHeader from '@/features/designer/components/DesignerHeader'
-import DesignerSidebar, { type DesignerSidebarMode } from '@/features/designer/components/DesignerSidebar'
+import DesignerSidebar from '@/features/designer/components/DesignerSidebar'
 import DesignerProjectSidebar, { type ProjectSidebarTab } from '@/features/designer/components/DesignerProjectSidebar'
 import PropertyPanel from '@/features/designer/components/PropertyPanel'
 import DesignerRightSidebar from '@/features/designer/components/DesignerRightSidebar'
 import WidgetPropertyPanel from '@/features/designer/components/WidgetPropertyPanel'
-import { useDesignerStore, DesignerProvider, parseDesignerJson } from '@/features/designer/stores/designer.store'
+import { useDesignerStore, DesignerProvider } from '@/features/designer/stores/designer.store'
 import { useKeyboardShortcuts } from '@/features/designer/hooks/use-keyboard-shortcuts'
 import { useTagValues } from '@/features/designer/hooks/use-tag-values'
 import {
@@ -56,7 +56,7 @@ export default function DesignerPage() {
 }
 
 function DesignerWorkspace({ screenId }: { screenId: string }) {
-  const { state, actions, toJson } = useDesignerStore()
+  const { state, actions } = useDesignerStore()
   const [showGrid, setShowGrid] = useState(true)
   const [gridColor, setGridColor] = useState('#334155')
   const [sidebarMode, setSidebarMode] = useState<ProjectSidebarTab>('components')
@@ -144,9 +144,9 @@ function DesignerWorkspace({ screenId }: { screenId: string }) {
       try {
         await saveDesign.mutateAsync({ id: screenId, payload: savePayload(nextScreen, widgets) })
         actions.markSaved(savedRevision)
-        toast.success('Đã lưu thiết kế màn hình')
+        toast.success('Đã xuất bản thiết kế màn hình')
       } catch (requestError) {
-        const message = requestError instanceof Error ? requestError.message : 'Không thể lưu thiết kế.'
+        const message = requestError instanceof Error ? requestError.message : 'Không thể xuất bản thiết kế.'
         actions.markSaveError(savedRevision, message)
         toast.error(message)
         throw requestError
@@ -155,7 +155,6 @@ function DesignerWorkspace({ screenId }: { screenId: string }) {
     [actions, saveDesign, savePayload, screenId, state.documentRevision],
   )
 
-  const jsonValue = useMemo(() => toJson(), [toJson])
   const hasUnsavedChanges = state.saveState === 'dirty' || state.saveState === 'error' || state.saveState === 'saving'
 
   useBeforeUnload(
@@ -169,7 +168,7 @@ function DesignerWorkspace({ screenId }: { screenId: string }) {
   )
   unstable_usePrompt({
     when: hasUnsavedChanges,
-    message: 'Thiết kế có thay đổi chưa lưu. Bạn có chắc muốn rời khỏi trang?',
+    message: 'Thiết kế có thay đổi chưa xuất bản. Bạn có chắc muốn rời khỏi trang?',
   })
 
   function updateScreen(key: string, value: string | number | boolean) {
@@ -354,23 +353,7 @@ function DesignerWorkspace({ screenId }: { screenId: string }) {
             tagValues={tagValues}
             onProjectLoaded={handleProjectLoaded}
             designerPanel={
-              <DesignerSidebar
-                className="w-full border-r-0"
-                hideModeTabs
-                jsonValue={jsonValue}
-                activeMode={sidebarMode as DesignerSidebarMode}
-                onModeChange={setSidebarMode}
-                selectedWidgetId={selectedWidgetId}
-                documentDirty={state.saveState === 'dirty' || state.saveState === 'error'}
-                savingJson={state.saveState === 'saving'}
-                onJsonSave={async ({ text }) => {
-                  const document = parseDesignerJson(text)
-                  const nextScreen = document.screen ? { ...document.screen, id: screenId } : state.screen
-                  const nextRevision = state.documentRevision + 1
-                  actions.replaceDocument(nextScreen, document.widgets)
-                  await persist(nextScreen, document.widgets, nextRevision)
-                }}
-              />
+              <DesignerSidebar className="w-full border-r-0" hideModeTabs selectedWidgetId={selectedWidgetId} />
             }
           />
         )}

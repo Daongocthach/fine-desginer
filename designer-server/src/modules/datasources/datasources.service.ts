@@ -5,6 +5,7 @@ import {
 } from '@nestjs/common';
 import { Prisma, Role } from '@prisma/client';
 import { AuthUser } from '../../common/interfaces/auth-user.interface';
+import { redactDatasourceConfig } from '../../common/security/datasource-config';
 import { PrismaService } from '../../database/prisma.service';
 import { CreateDatasourceDto } from './dto/create-datasource.dto';
 import { UpdateDatasourceDto } from './dto/update-datasource.dto';
@@ -15,8 +16,8 @@ export class DatasourcesService {
     private readonly prisma: PrismaService,
     private readonly opcUaClient: OpcUaClientService,
   ) {}
-  findAll(user: AuthUser) {
-    return this.prisma.datasource.findMany({
+  async findAll(user: AuthUser) {
+    const datasources = await this.prisma.datasource.findMany({
       where:
         user.role === Role.ADMIN
           ? {}
@@ -24,11 +25,12 @@ export class DatasourcesService {
               gateway: { project: { members: { some: { userId: user.id } } } },
             },
     });
+    return datasources.map((datasource) => this.toResponse(datasource));
   }
   async create(dto: CreateDatasourceDto) {
     await this.validateGateway(dto.projectId, dto.gatewayId);
     const { projectId: _, ...data } = dto;
-    return this.prisma.datasource.create({
+    const created = await this.prisma.datasource.create({
       data: {
         ...data,
         name: dto.name.trim(),
@@ -37,9 +39,13 @@ export class DatasourcesService {
         config: (dto.config ?? {}) as Prisma.InputJsonValue,
       },
     });
+    return this.toResponse(created);
   }
-  findOne(id: string) {
-    return this.prisma.datasource.findUniqueOrThrow({ where: { id } });
+  async findOne(id: string) {
+    const datasource = await this.prisma.datasource.findUniqueOrThrow({
+      where: { id },
+    });
+    return this.toResponse(datasource);
   }
   async update(id: string, dto: UpdateDatasourceDto) {
     const current = await this.prisma.datasource.findUniqueOrThrow({
@@ -48,7 +54,7 @@ export class DatasourcesService {
     });
     if (dto.gatewayId)
       await this.validateGateway(current.gateway.projectId, dto.gatewayId);
-    return this.prisma.datasource.update({
+    const updated = await this.prisma.datasource.update({
       where: { id },
       data: {
         ...dto,
@@ -58,9 +64,11 @@ export class DatasourcesService {
         config: dto.config as Prisma.InputJsonValue | undefined,
       },
     });
+    return this.toResponse(updated);
   }
-  remove(id: string) {
-    return this.prisma.datasource.delete({ where: { id } });
+  async remove(id: string) {
+    const deleted = await this.prisma.datasource.delete({ where: { id } });
+    return this.toResponse(deleted);
   }
 
   async testConnection(id: string) {
@@ -107,7 +115,7 @@ export class DatasourcesService {
           checkedAt,
           message: `Connected to ${config.endpoint}`,
         };
-      } catch (error) {
+      } catch {
         return {
           datasourceId: datasource.id,
           name: datasource.name,
@@ -117,7 +125,7 @@ export class DatasourcesService {
           status: 'ERROR',
           tagCount: datasource._count.tags,
           checkedAt,
-          message: this.connectionError(error),
+          message: this.connectionError(),
         };
       }
     }
@@ -231,6 +239,13 @@ export class DatasourcesService {
     };
   }
 
+  private toResponse<T extends { config: Prisma.JsonValue }>(datasource: T) {
+    return {
+      ...datasource,
+      config: redactDatasourceConfig(datasource.config),
+    };
+  }
+
   private async validateGateway(projectId: string, gatewayId?: string) {
     if (!gatewayId) return;
     const gateway = await this.prisma.gateway.findUnique({
@@ -244,9 +259,8 @@ export class DatasourcesService {
     return value.trim().toUpperCase();
   }
 
-  private connectionError(error: unknown): string {
-    const message = error instanceof Error ? error.message : String(error);
-    return `OPC UA connection failed: ${message}`;
+  private connectionError(): string {
+    return 'OPC UA connection failed';
   }
 
   private simulateValue(

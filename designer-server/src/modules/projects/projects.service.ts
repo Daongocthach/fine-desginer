@@ -5,6 +5,7 @@ import {
 } from '@nestjs/common';
 import { Prisma, Role } from '@prisma/client';
 import { AuthUser } from '../../common/interfaces/auth-user.interface';
+import { redactDatasourceConfig } from '../../common/security/datasource-config';
 import { PrismaService } from '../../database/prisma.service';
 import { CreateProjectDto } from './dto/create-project.dto';
 import { UpdateProjectDto } from './dto/update-project.dto';
@@ -23,7 +24,7 @@ export class ProjectsService {
         user.role === Role.ADMIN
           ? {}
           : { members: { some: { userId: user.id } } },
-      include: this.projectInclude(user),
+      include: this.projectInclude(),
       orderBy: { updatedAt: 'desc' },
     });
     return projects.map((project) => this.toResponse(project, user));
@@ -75,7 +76,7 @@ export class ProjectsService {
   async findOne(id: string, user: AuthUser) {
     const project = await this.prisma.project.findUniqueOrThrow({
       where: { id },
-      include: this.projectInclude(user),
+      include: this.projectInclude(),
     });
     return this.toResponse(project, user);
   }
@@ -171,10 +172,14 @@ export class ProjectsService {
     return this.prisma.gateway.findMany({ where: { projectId: id } });
   }
 
-  datasources(id: string) {
-    return this.prisma.datasource.findMany({
+  async datasources(id: string) {
+    const datasources = await this.prisma.datasource.findMany({
       where: { gateway: { projectId: id } },
     });
+    return datasources.map((datasource) => ({
+      ...datasource,
+      config: redactDatasourceConfig(datasource.config),
+    }));
   }
 
   tags(id: string) {
@@ -190,7 +195,7 @@ export class ProjectsService {
     });
   }
 
-  private projectInclude(user: AuthUser) {
+  private projectInclude() {
     return {
       owner: { select: { id: true, displayName: true, email: true } },
       members: {

@@ -2,6 +2,7 @@ import { createElement, lazy, Suspense, type ReactNode } from 'react'
 import { createBrowserRouter, Navigate } from 'react-router-dom'
 import ProtectedRoute from '../features/auth/components/ProtectedRoute'
 import AdminRoute from '../features/auth/components/AdminRoute'
+import RouteErrorPage from '../pages/RouteErrorPage'
 
 const designerPage = lazy(() => import('../pages/DesignerPage'))
 const loginPage = lazy(() => import('../pages/LoginPage'))
@@ -33,33 +34,41 @@ function withRouteFallback(element: ReactNode) {
 }
 
 export const router = createBrowserRouter([
-  { path: '/', element: <Navigate to="/projects" replace /> },
-  { path: '/login', element: withRouteFallback(createElement(loginPage)) },
-  { path: '/register', element: withRouteFallback(createElement(registerPage)) },
   {
-    element: <ProtectedRoute />,
+    errorElement: <RouteErrorPage />,
     children: [
-      { path: '/dashboard', element: <Navigate to="/projects" replace /> },
-      { path: '/projects', element: withRouteFallback(createElement(projectsPage)) },
-      { path: '/projects/new', element: withRouteFallback(createElement(newProjectPage)) },
-      { path: '/projects/:projectId', element: withRouteFallback(createElement(projectDetailPage)) },
-      { path: '/projects/:projectId/screens', element: withRouteFallback(createElement(screenManagerPage)) },
-      { path: '/projects/:projectId/data-sources', element: <Navigate to="/projects" replace /> },
+      { path: '/', element: <Navigate to="/projects" replace /> },
+      { path: '/login', element: withRouteFallback(createElement(loginPage)) },
+      { path: '/register', element: withRouteFallback(createElement(registerPage)) },
       {
-        element: <AdminRoute />,
+        element: <ProtectedRoute />,
         children: [
-          { path: '/users', element: withRouteFallback(createElement(usersPage)) },
-          { path: '/roles', element: withRouteFallback(createElement(rolesPage)) },
+          { path: '/dashboard', element: <Navigate to="/projects" replace /> },
+          { path: '/projects', element: withRouteFallback(createElement(projectsPage)) },
+          { path: '/projects/new', element: withRouteFallback(createElement(newProjectPage)) },
+          { path: '/projects/:projectId', element: withRouteFallback(createElement(projectDetailPage)) },
+          { path: '/projects/:projectId/screens', element: withRouteFallback(createElement(screenManagerPage)) },
+          { path: '/projects/:projectId/data-sources', element: <Navigate to="/projects" replace /> },
+          {
+            element: <AdminRoute />,
+            children: [
+              { path: '/users', element: withRouteFallback(createElement(usersPage)) },
+              { path: '/roles', element: withRouteFallback(createElement(rolesPage)) },
+            ],
+          },
+          { path: '/api-docs', element: withRouteFallback(createElement(placeholderPage, { pageKey: 'api-docs' })) },
+          { path: '/system-health', element: withRouteFallback(createElement(systemHealthPage)) },
+          {
+            path: '/audit-logs',
+            element: withRouteFallback(createElement(placeholderPage, { pageKey: 'audit-logs' })),
+          },
+          { path: '/settings', element: withRouteFallback(createElement(placeholderPage, { pageKey: 'settings' })) },
+          { path: '/profile', element: withRouteFallback(createElement(profilePage)) },
+          { path: '/designer/:screenId', element: withRouteFallback(createElement(designerPage)) },
+          { path: '/preview/:screenId', element: withRouteFallback(createElement(previewPage)) },
         ],
       },
-      { path: '/api-docs', element: withRouteFallback(createElement(placeholderPage, { pageKey: 'api-docs' })) },
-      { path: '/system-health', element: withRouteFallback(createElement(systemHealthPage)) },
-      { path: '/audit-logs', element: withRouteFallback(createElement(placeholderPage, { pageKey: 'audit-logs' })) },
-      { path: '/settings', element: withRouteFallback(createElement(placeholderPage, { pageKey: 'settings' })) },
-      { path: '/profile', element: withRouteFallback(createElement(profilePage)) },
-      { path: '/designer/:screenId', element: withRouteFallback(createElement(designerPage)) },
-      { path: '/preview/:screenId', element: withRouteFallback(createElement(previewPage)) },
+      { path: '*', element: withRouteFallback(createElement(notFoundPage)) },
     ],
   },
-  { path: '*', element: withRouteFallback(createElement(notFoundPage)) },
 ])

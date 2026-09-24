@@ -25,6 +25,13 @@ export function validateEnvironment(config: Record<string, unknown>) {
   const corsOrigins = String(
     config.CORS_ORIGINS ?? 'http://localhost:5173',
   );
+  const opcUaAllowedHosts = String(
+    config.OPC_UA_ALLOWED_HOSTS ??
+      (config.NODE_ENV === 'production' ? '' : 'localhost,127.0.0.1,::1'),
+  );
+  if (config.NODE_ENV === 'production' && !opcUaAllowedHosts.trim()) {
+    throw new Error('OPC_UA_ALLOWED_HOSTS is required in production');
+  }
   if (
     config.NODE_ENV === 'production' &&
     corsOrigins.split(',').some((origin) => origin.trim() === '*')
@@ -38,5 +45,6 @@ export function validateEnvironment(config: Record<string, unknown>) {
     REFRESH_TOKEN_TTL_DAYS: refreshTokenTtlDays,
     REFRESH_COOKIE_NAME: config.REFRESH_COOKIE_NAME ?? 'fine_refresh_token',
     CORS_ORIGINS: corsOrigins,
+    OPC_UA_ALLOWED_HOSTS: opcUaAllowedHosts,
   };
 }

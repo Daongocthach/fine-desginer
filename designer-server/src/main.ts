@@ -33,16 +33,8 @@ async function bootstrap() {
     .map((origin) => origin.trim())
     .filter(Boolean);
 
-  const isOriginAllowed = (origin: string): boolean => {
-    if (allowedOrigins.includes('*')) return true;
-    if (allowedOrigins.includes(origin)) return true;
-    // Allow Cloudflare Tunnel temporary domains (*.trycloudflare.com)
-    if (/^https:\/\/[a-z0-9-]+\.trycloudflare\.com$/i.test(origin)) return true;
-    // Allow local development origins (localhost, 127.0.0.1)
-    if (/^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/i.test(origin))
-      return true;
-    return false;
-  };
+  const isOriginAllowed = (origin: string): boolean =>
+    allowedOrigins.includes('*') || allowedOrigins.includes(origin);
 
   app.enableCors({
     origin: (

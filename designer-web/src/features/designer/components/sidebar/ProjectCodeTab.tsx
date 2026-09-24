@@ -1,19 +1,15 @@
 import { useMemo, useState } from 'react'
 import {
-  Check,
   ChevronDown,
   ChevronRight,
   Code2,
-  Copy,
   FileCode,
   FileCode2,
   FileText,
   Globe,
   Search,
 } from 'lucide-react'
-import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
-import { toast } from '@/components/ui/sonner'
 import { cn } from '@/lib/utils'
 
 interface CodeFileItem {
@@ -113,22 +109,12 @@ export default function ProjectCodeTab() {
   const [search, setSearch] = useState('')
   const [collapsedGroups, setCollapsedGroups] = useState<Record<string, boolean>>({})
   const [selectedFileId, setSelectedFileId] = useState<string>('script-internal-a')
-  const [copiedId, setCopiedId] = useState<string | null>(null)
 
   const toggleGroup = (groupId: string) => {
     setCollapsedGroups((prev) => ({
       ...prev,
       [groupId]: !prev[groupId],
     }))
-  }
-
-  const copyScript = (file: CodeFileItem, e?: React.MouseEvent) => {
-    e?.stopPropagation()
-    setSelectedFileId(file.id)
-    void navigator.clipboard.writeText(file.code)
-    setCopiedId(file.id)
-    toast.success(`Đã sao chép mã nguồn: "${file.name}"!`)
-    setTimeout(() => setCopiedId(null), 2000)
   }
 
   // Filter groups and files based on search
@@ -223,43 +209,45 @@ export default function ProjectCodeTab() {
                     </span>
                   </button>
 
-                  {/* Children Items - Show Script Name Only */}
+                  {/* Children Items with Tree Line */}
                   {!isCollapsed && (
-                    <div className="mt-1.5 space-y-1 pl-2">
+                    <div className="relative mt-1 ml-3.5 pl-4 border-l-2 border-slate-200/90 dark:border-slate-800 space-y-1">
                       {group.files.map((file) => {
                         const isSelected = selectedFileId === file.id
-                        const isCopied = copiedId === file.id
 
                         return (
                           <div
                             key={file.id}
                             onClick={() => setSelectedFileId(file.id)}
                             className={cn(
-                              'group flex cursor-pointer items-center justify-between rounded-lg border py-2 px-2.5 transition-all shadow-2xs',
+                              'group relative flex cursor-pointer items-center justify-between gap-2.5 rounded-lg py-1.5 px-2 transition-all',
                               isSelected
-                                ? 'border-blue-500/50 bg-blue-50/60 ring-1 ring-blue-500/20 dark:border-blue-500/50 dark:bg-[#102347]/50'
-                                : 'border-slate-200/80 bg-white hover:border-slate-300 hover:bg-slate-50/80 dark:border-slate-800 dark:bg-[#0c1629] dark:hover:border-slate-700 dark:hover:bg-slate-800/60',
+                                ? 'bg-blue-50/90 text-blue-950 dark:bg-[#102347] dark:text-blue-100'
+                                : 'text-slate-800 hover:bg-slate-100/60 dark:text-slate-200 dark:hover:bg-slate-850/50',
                             )}
                           >
-                            {/* File Name Only */}
-                            <div className="flex items-center gap-2 min-w-0 flex-1">
-                              <FileCode size={15} className="text-slate-400 group-hover:text-blue-600 dark:text-slate-500 dark:group-hover:text-sky-400 shrink-0" />
-                              <span className="truncate font-mono text-xs font-semibold text-[#0f2b5c] dark:text-sky-200">
+                            {/* Horizontal Branch Connector with Circular Dot */}
+                            <span className="absolute -left-[17px] top-1/2 -translate-y-1/2 flex items-center">
+                              <span className="h-px w-2.5 bg-slate-300 dark:bg-slate-700" />
+                              <span className="h-2 w-2 rounded-full border border-white shadow-2xs dark:border-[#080e1a] bg-blue-500 ring-1 ring-blue-400/40" />
+                            </span>
+
+                            {/* Script File Name (không overclips, xuống dòng) */}
+                            <div className="flex items-center gap-2 min-w-0 flex-1 pl-0.5">
+                              <FileCode
+                                size={15}
+                                className="shrink-0 text-slate-400 group-hover:text-blue-600 dark:text-slate-500 dark:group-hover:text-sky-400"
+                              />
+                              <span className="break-all font-mono text-xs font-semibold text-[#0f2b5c] dark:text-sky-200 leading-tight">
                                 {file.name}
                               </span>
                             </div>
 
-                            {/* Copy button */}
-                            <Button
-                              size="sm"
-                              variant="ghost"
-                              onClick={(e) => copyScript(file, e)}
-                              className="h-6 w-6 p-0 text-slate-400 hover:text-slate-900 dark:text-slate-500 dark:hover:text-white shrink-0"
-                              title="Sao chép mã"
-                              aria-label="Sao chép mã"
-                            >
-                              {isCopied ? <Check size={12} className="text-emerald-500" /> : <Copy size={12} />}
-                            </Button>
+                            {/* Icon Chevron Right Horizontal ở bên phải cuối card */}
+                            <ChevronRight
+                              size={16}
+                              className="shrink-0 text-slate-400 transition-transform group-hover:translate-x-0.5 group-hover:text-blue-600 dark:text-slate-500 dark:group-hover:text-sky-400"
+                            />
                           </div>
                         )
                       })}

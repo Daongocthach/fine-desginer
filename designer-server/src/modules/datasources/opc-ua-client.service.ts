@@ -1,4 +1,5 @@
 import { BadRequestException, Injectable } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 import {
   AttributeIds,
   ClientSession,
@@ -41,14 +42,17 @@ export interface OpcUaBrowseNode {
 
 @Injectable()
 export class OpcUaClientService {
+  constructor(private readonly config: ConfigService) {}
+
   parseConfig(raw: unknown): OpcUaConnectionConfig {
     const config = this.objectValue(raw);
     const endpoint = this.stringValue(config.endpoint ?? config.endpointUrl);
-    if (!endpoint || !endpoint.startsWith('opc.tcp://')) {
+    if (!endpoint) {
       throw new BadRequestException(
         'OPC UA datasource config.endpoint must be an opc.tcp:// URL',
       );
     }
+    this.assertEndpointAllowed(endpoint);
 
     const securityMode = this.securityMode(
       this.stringValue(config.securityMode ?? config.security_mode) ?? 'None',
@@ -204,6 +208,37 @@ export class OpcUaClientService {
     } finally {
       if (session) await session.close().catch(() => undefined);
       await client.disconnect().catch(() => undefined);
+    }
+  }
+
+  private assertEndpointAllowed(endpoint: string): void {
+    let parsed: URL;
+    try {
+      parsed = new URL(endpoint);
+    } catch {
+      throw new BadRequestException(
+        'OPC UA datasource config.endpoint must be a valid URL',
+      );
+    }
+    if (parsed.protocol !== 'opc.tcp:' || !parsed.hostname) {
+      throw new BadRequestException(
+        'OPC UA datasource config.endpoint must be an opc.tcp:// URL',
+      );
+    }
+    if (parsed.username || parsed.password) {
+      throw new BadRequestException(
+        'OPC UA credentials must not be embedded in the endpoint URL',
+      );
+    }
+
+    const hostname = parsed.hostname.replace(/^\[|\]$/g, '').toLowerCase();
+    const allowedHosts = this.config
+      .get<string>('OPC_UA_ALLOWED_HOSTS', 'localhost,127.0.0.1,::1')
+      .split(',')
+      .map((host) => host.trim().replace(/^\[|\]$/g, '').toLowerCase())
+      .filter(Boolean);
+    if (!allowedHosts.includes(hostname)) {
+      throw new BadRequestException('OPC UA endpoint host is not allowed');
     }
   }
 

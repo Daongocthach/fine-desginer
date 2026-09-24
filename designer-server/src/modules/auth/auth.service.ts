@@ -169,10 +169,22 @@ export class AuthService {
     if (!(await bcrypt.compare(dto.currentPassword, account.passwordHash))) {
       throw new UnauthorizedException('Current password is incorrect');
     }
-    await this.prisma.user.update({
-      where: { id: user.id },
-      data: { passwordHash: await bcrypt.hash(dto.newPassword, 12) },
-    });
+    const now = new Date();
+    const passwordHash = await bcrypt.hash(dto.newPassword, 12);
+    await this.prisma.$transaction([
+      this.prisma.user.update({
+        where: { id: user.id },
+        data: { passwordHash },
+      }),
+      this.prisma.authSession.updateMany({
+        where: { userId: user.id, revokedAt: null },
+        data: { revokedAt: now },
+      }),
+      this.prisma.refreshToken.updateMany({
+        where: { session: { userId: user.id }, revokedAt: null },
+        data: { revokedAt: now },
+      }),
+    ]);
   }
 
   private async issueSession(

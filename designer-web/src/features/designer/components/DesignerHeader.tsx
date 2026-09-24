@@ -1,24 +1,25 @@
-import { useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
 import {
   ArrowLeft,
   Eye,
   Hand,
+  Moon,
   MousePointer2,
   PanelLeftClose,
   PanelLeftOpen,
   PanelRightClose,
   PanelRightOpen,
-  Redo2,
   Radio,
-  Save,
+  Redo2,
+  Sun,
   Undo2,
+  Upload,
 } from 'lucide-react'
 import { Link, useNavigate } from 'react-router-dom'
 import FineLogo from '@/components/common/FineLogo'
 import LanguageSwitcher from '@/components/common/LanguageSwitcher'
 import { Button } from '@/components/ui/button'
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
+import { useTheme } from '@/hooks/use-theme'
 
 interface DesignerHeaderProps {
   projectName?: string
@@ -46,8 +47,6 @@ interface DesignerHeaderProps {
 export default function DesignerHeader({
   projectName,
   screenName = 'Untitled screen',
-  zoom = 100,
-  onZoomChange,
   screenId,
   saveState = 'idle',
   onSave,
@@ -67,15 +66,8 @@ export default function DesignerHeader({
 }: DesignerHeaderProps) {
   const { t } = useTranslation()
   const navigate = useNavigate()
-  const status = getSaveStatus(saveState, t)
-
-  const zoomLevels = useMemo(() => {
-    const defaults = [25, 50, 75, 100, 125, 150, 175, 200]
-    if (!defaults.includes(zoom)) {
-      return [...defaults, zoom].sort((a, b) => a - b)
-    }
-    return defaults
-  }, [zoom])
+  const { resolvedTheme, toggleTheme } = useTheme()
+  const isDarkMode = resolvedTheme === 'dark'
 
   return (
     <header className="z-30 flex h-14 shrink-0 select-none items-center justify-between gap-4 border-b border-slate-200 bg-white px-4 text-slate-800 shadow-xs dark:border-slate-800/90 dark:bg-[#080e1a] dark:text-slate-100">
@@ -166,22 +158,37 @@ export default function DesignerHeader({
           </Button>
         </div>
 
-        <Select value={String(zoom)} onValueChange={(value) => onZoomChange?.(Number(value))}>
-          <SelectTrigger
-            className="h-8 w-[78px] justify-between border-slate-200 bg-white px-2 text-[11px] font-mono text-slate-800 dark:border-slate-700/80 dark:bg-[#0b1424] dark:text-slate-200"
-            title={t('designerHeader.zoomTooltip')}
-            aria-label={t('designerHeader.zoom')}
+        {onToggleRightSidebar && (
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon"
+            onClick={onToggleRightSidebar}
+            className={`h-8 w-8 transition ${
+              rightSidebarOpen
+                ? 'text-blue-600 bg-blue-50 hover:bg-blue-100 dark:text-blue-400 dark:bg-blue-600/15 dark:hover:bg-blue-600/25 dark:hover:text-blue-300'
+                : 'text-slate-500 hover:bg-slate-100 hover:text-slate-900 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-slate-200'
+            }`}
+            title={rightSidebarOpen ? t('designerHeader.toggleRightClose') : t('designerHeader.toggleRightOpen')}
+            aria-label={rightSidebarOpen ? t('designerHeader.toggleRightClose') : t('designerHeader.toggleRightOpen')}
           >
-            <SelectValue placeholder={`${zoom}%`} />
-          </SelectTrigger>
-          <SelectContent className="min-w-[78px] text-[11px]">
-            {zoomLevels.map((value) => (
-              <SelectItem key={value} value={String(value)} className="text-[11px]">
-                {value}%
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
+            {rightSidebarOpen ? <PanelRightClose size={16} /> : <PanelRightOpen size={16} />}
+          </Button>
+        )}
+
+        <LanguageSwitcher />
+
+        <Button
+          type="button"
+          variant="ghost"
+          size="icon"
+          onClick={toggleTheme}
+          className="h-8 w-8 text-slate-500 hover:bg-slate-100 hover:text-slate-900 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-slate-200"
+          title={isDarkMode ? t('common.themeLight') : t('common.themeDark')}
+          aria-label={isDarkMode ? t('common.themeLight') : t('common.themeDark')}
+        >
+          {isDarkMode ? <Sun size={16} /> : <Moon size={16} />}
+        </Button>
 
         {onToggleSimulator && (
           <Button
@@ -210,31 +217,6 @@ export default function DesignerHeader({
           </Button>
         )}
 
-        <div className="hidden items-center gap-1.5 px-2 text-xs text-slate-500 dark:text-slate-400 sm:flex">
-          <span className={`h-2 w-2 rounded-full ${status.dot}`} />
-          <span>{status.label}</span>
-        </div>
-
-        {onToggleRightSidebar && (
-          <Button
-            type="button"
-            variant="ghost"
-            size="icon"
-            onClick={onToggleRightSidebar}
-            className={`h-8 w-8 transition ${
-              rightSidebarOpen
-                ? 'text-blue-600 bg-blue-50 hover:bg-blue-100 dark:text-blue-400 dark:bg-blue-600/15 dark:hover:bg-blue-600/25 dark:hover:text-blue-300'
-                : 'text-slate-500 hover:bg-slate-100 hover:text-slate-900 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-slate-200'
-            }`}
-            title={rightSidebarOpen ? t('designerHeader.toggleRightClose') : t('designerHeader.toggleRightOpen')}
-            aria-label={rightSidebarOpen ? t('designerHeader.toggleRightClose') : t('designerHeader.toggleRightOpen')}
-          >
-            {rightSidebarOpen ? <PanelRightClose size={16} /> : <PanelRightOpen size={16} />}
-          </Button>
-        )}
-
-        <LanguageSwitcher />
-
         <Button
           type="button"
           variant="outline"
@@ -244,24 +226,18 @@ export default function DesignerHeader({
           <Eye size={14} />
           <span className="hidden sm:inline">{t('designerHeader.preview')}</span>
         </Button>
+
         <Button
           type="button"
           onClick={onSave}
           disabled={!onSave || saveState === 'saving'}
           className="h-8 gap-1.5 bg-primary text-xs !text-white hover:bg-primary/90"
-          title={`${t('designerHeader.save')} (Ctrl+S)`}
+          title={`${t('designerHeader.publish')} (Ctrl+S)`}
         >
-          <Save size={14} />
-          <span>{saveState === 'saving' ? t('designerHeader.saving') : t('designerHeader.save')}</span>
+          <Upload size={14} />
+          <span>{saveState === 'saving' ? t('designerHeader.publishing') : t('designerHeader.publish')}</span>
         </Button>
       </div>
     </header>
   )
-}
-
-function getSaveStatus(state: DesignerHeaderProps['saveState'], t: (key: string) => string) {
-  if (state === 'saving') return { label: t('designerHeader.saving'), dot: 'bg-blue-400 animate-pulse' }
-  if (state === 'dirty') return { label: t('designerHeader.dirty'), dot: 'bg-amber-400' }
-  if (state === 'error') return { label: t('designerHeader.saveFailed'), dot: 'bg-rose-400' }
-  return { label: t('designerHeader.saved'), dot: 'bg-emerald-400' }
 }

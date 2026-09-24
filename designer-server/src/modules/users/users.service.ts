@@ -73,8 +73,24 @@ export class UsersService {
       role: dto.role,
       status: dto.status,
     };
-    if (dto.password) data.passwordHash = await bcrypt.hash(dto.password, 12);
-    return this.prisma.user.update({ where: { id }, data, select });
+    if (!dto.password) {
+      return this.prisma.user.update({ where: { id }, data, select });
+    }
+
+    data.passwordHash = await bcrypt.hash(dto.password, 12);
+    const now = new Date();
+    const [updated] = await this.prisma.$transaction([
+      this.prisma.user.update({ where: { id }, data, select }),
+      this.prisma.authSession.updateMany({
+        where: { userId: id, revokedAt: null },
+        data: { revokedAt: now },
+      }),
+      this.prisma.refreshToken.updateMany({
+        where: { session: { userId: id }, revokedAt: null },
+        data: { revokedAt: now },
+      }),
+    ]);
+    return updated;
   }
   async remove(id: string, user: AuthUser) {
     if (id === user.id) {
