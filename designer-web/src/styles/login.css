@@ -463,6 +463,12 @@ html:not(.dark) .login-submit-btn:hover {
   background: #1d4ed8;
 }
 
+html:not(.dark) .login-error-alert {
+  background: rgba(239, 68, 68, 0.08);
+  border-color: rgba(239, 68, 68, 0.25);
+  color: #b91c1c;
+}
+
 html:not(.dark) .login-card-footer {
   border-top-color: #e2e8f0;
   color: #64748b;
