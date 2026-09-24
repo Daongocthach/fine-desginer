@@ -224,7 +224,7 @@ export default function UsersPage() {
             >
               <Input
                 required={!editing}
-                minLength={8}
+                minLength={3}
                 maxLength={72}
                 type="password"
                 value={form.password}

@@ -5,9 +5,12 @@ import { authStore } from './auth.store'
 export function useSessionRefresh(enabled: boolean) {
   return useQuery({
     queryKey: ['auth', 'session'],
-    queryFn: async ({ signal }) => {
+    queryFn: async () => {
       try {
-        const session = await authApi.refresh(signal)
+        // Session restoration rotates the refresh token on the server. It must
+        // survive React StrictMode's development-only mount/unmount cycle;
+        // aborting the first observer can otherwise invalidate the rotation.
+        const session = await authApi.refresh()
         return session
       } catch (error) {
         authStore.clearSession()

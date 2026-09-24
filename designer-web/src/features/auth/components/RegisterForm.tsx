@@ -1,79 +1,162 @@
-import { UserPlus } from 'lucide-react'
 import { useState, type FormEvent } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
+import { useTranslation } from 'react-i18next'
+import { Link, useLocation, useNavigate } from 'react-router-dom'
+import { User, Mail, Lock, Eye, EyeOff } from 'lucide-react'
 import { useAuth } from '../use-auth'
 
 export default function RegisterForm() {
+  const { t } = useTranslation()
   const { register } = useAuth()
   const navigate = useNavigate()
+  const location = useLocation()
   const [displayName, setDisplayName] = useState('')
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
+  const [confirmPassword, setConfirmPassword] = useState('')
+  const [showPassword, setShowPassword] = useState(false)
+  const [showConfirmPassword, setShowConfirmPassword] = useState(false)
   const [error, setError] = useState('')
   const [isSubmitting, setIsSubmitting] = useState(false)
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     setError('')
+
+    if (password !== confirmPassword) {
+      setError(t('auth.passwordsDoNotMatch'))
+      return
+    }
+
     setIsSubmitting(true)
     try {
       await register({ displayName, email, password })
-      navigate('/profile', { replace: true })
+      const destination = (location.state as { from?: string } | null)?.from || '/projects'
+      navigate(destination, { replace: true })
     } catch (requestError) {
-      setError(requestError instanceof Error ? requestError.message : 'Đăng ký thất bại')
+      setError(requestError instanceof Error ? requestError.message : t('auth.registerFailed'))
     } finally {
       setIsSubmitting(false)
     }
   }
 
   return (
-    <form className="form-stack" onSubmit={handleSubmit}>
-      <label>
-        Họ tên
-        <input
-          className="field field-dark"
-          value={displayName}
-          onChange={(event) => setDisplayName(event.target.value)}
-          maxLength={100}
-          placeholder="Nguyễn Văn A"
-          required
-        />
-      </label>
-      <label>
-        Email
-        <input
-          className="field field-dark"
-          value={email}
-          onChange={(event) => setEmail(event.target.value)}
-          placeholder="name@example.com"
-          type="email"
-          required
-        />
-      </label>
-      <label>
-        Mật khẩu
-        <input
-          className="field field-dark"
-          value={password}
-          onChange={(event) => setPassword(event.target.value)}
-          minLength={8}
-          maxLength={72}
-          type="password"
-          placeholder="Tối thiểu 8 ký tự"
-          required
-        />
-      </label>
+    <form className="login-form" onSubmit={handleSubmit}>
+      <div className="login-field-group">
+        <label htmlFor="register-displayName">{t('auth.fullName')}</label>
+        <div className="login-input-wrapper">
+          <span className="input-icon-left">
+            <User size={18} strokeWidth={1.8} />
+          </span>
+          <input
+            id="register-displayName"
+            className="login-input"
+            value={displayName}
+            onChange={(e) => setDisplayName(e.target.value)}
+            placeholder={t('auth.enterFullName')}
+            type="text"
+            autoComplete="name"
+            maxLength={100}
+            required
+          />
+        </div>
+      </div>
+
+      <div className="login-field-group">
+        <label htmlFor="register-email">{t('auth.email')}</label>
+        <div className="login-input-wrapper">
+          <span className="input-icon-left">
+            <Mail size={18} strokeWidth={1.8} />
+          </span>
+          <input
+            id="register-email"
+            className="login-input"
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+            placeholder={t('auth.enterEmail')}
+            type="email"
+            autoComplete="email"
+            maxLength={100}
+            required
+          />
+        </div>
+      </div>
+
+      <div className="login-field-group">
+        <label htmlFor="register-password">{t('auth.password')}</label>
+        <div className="login-input-wrapper">
+          <span className="input-icon-left">
+            <Lock size={18} strokeWidth={1.8} />
+          </span>
+          <input
+            id="register-password"
+            className="login-input has-right-icon"
+            value={password}
+            onChange={(e) => setPassword(e.target.value)}
+            placeholder={t('auth.enterPassword')}
+            type={showPassword ? 'text' : 'password'}
+            autoComplete="new-password"
+            minLength={3}
+            maxLength={72}
+            required
+          />
+          <button
+            type="button"
+            className="input-icon-right-btn"
+            onClick={() => setShowPassword(!showPassword)}
+            title={showPassword ? t('auth.hidePassword') : t('auth.showPassword')}
+            aria-label={showPassword ? t('auth.hidePassword') : t('auth.showPassword')}
+          >
+            {showPassword ? <Eye size={18} strokeWidth={1.8} /> : <EyeOff size={18} strokeWidth={1.8} />}
+          </button>
+        </div>
+      </div>
+
+      <div className="login-field-group">
+        <label htmlFor="register-confirm-password">{t('auth.confirmPassword')}</label>
+        <div className="login-input-wrapper">
+          <span className="input-icon-left">
+            <Lock size={18} strokeWidth={1.8} />
+          </span>
+          <input
+            id="register-confirm-password"
+            className="login-input has-right-icon"
+            value={confirmPassword}
+            onChange={(e) => setConfirmPassword(e.target.value)}
+            placeholder={t('auth.enterConfirmPassword')}
+            type={showConfirmPassword ? 'text' : 'password'}
+            autoComplete="new-password"
+            minLength={3}
+            maxLength={72}
+            required
+          />
+          <button
+            type="button"
+            className="input-icon-right-btn"
+            onClick={() => setShowConfirmPassword(!showConfirmPassword)}
+            title={showConfirmPassword ? t('auth.hidePassword') : t('auth.showPassword')}
+            aria-label={showConfirmPassword ? t('auth.hidePassword') : t('auth.showPassword')}
+          >
+            {showConfirmPassword ? <Eye size={18} strokeWidth={1.8} /> : <EyeOff size={18} strokeWidth={1.8} />}
+          </button>
+        </div>
+      </div>
+
       {error && (
-        <p className="form-error" role="alert">
+        <p className="login-error-alert" role="alert">
           {error}
         </p>
       )}
-      <button className="button button-accent button-full" disabled={isSubmitting} type="submit">
-        <UserPlus size={18} /> {isSubmitting ? 'Đang tạo tài khoản...' : 'Tạo tài khoản'}
+
+      <button className="login-submit-btn" disabled={isSubmitting} type="submit">
+        {isSubmitting ? t('auth.creatingAccount') : t('auth.createAccount')}
       </button>
-      <p className="auth-switch">
-        Đã có tài khoản? <Link to="/login">Đăng nhập</Link>
-      </p>
+
+      <div className="login-card-footer">
+        <span>{t('auth.hasAccount')}</span>
+        <Link to="/login" className="login-create-link">
+          {t('auth.signIn')}
+        </Link>
+      </div>
     </form>
   )
 }

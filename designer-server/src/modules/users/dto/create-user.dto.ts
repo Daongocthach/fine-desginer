@@ -15,9 +15,9 @@ export class CreateUserDto {
   @IsEmail()
   email: string;
 
-  @ApiProperty({ minLength: 8 })
+  @ApiProperty({ minLength: 3 })
   @IsString()
-  @MinLength(8)
+  @MinLength(3)
   @MaxLength(72)
   password: string;
 

@@ -160,7 +160,7 @@ export default function DesignerHeader({
             onClick={onToggleSimulator}
             className={`h-8 gap-1.5 text-xs ${
               simulatorEnabled
-                ? 'bg-emerald-600 !text-white hover:bg-emerald-500'
+                ? 'bg-primary !text-white hover:bg-primary/90 shadow-xs'
                 : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50 dark:border-slate-700/80 dark:bg-[#0b1424] dark:text-slate-300 dark:hover:bg-slate-800'
             }`}
             title={simulatorEnabled ? t('designerHeader.simulatorOff') : t('designerHeader.simulatorOn')}

@@ -1,7 +1,10 @@
 import type { AuthResponse } from '../features/auth/auth.types'
 import { authStore } from '../features/auth/auth.store'
 
-const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:3000/api'
+// Keep browser requests same-origin in development so the HttpOnly refresh
+// cookie is not tied to a particular localhost/IP hostname. Vite proxies this
+// path to the NestJS server; deployments should route /api the same way.
+const API_URL = import.meta.env.DEV ? '/api' : import.meta.env.VITE_API_URL || '/api'
 let refreshSessionPromise: Promise<AuthResponse> | null = null
 
 function createCancelledSessionError() {

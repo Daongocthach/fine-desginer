@@ -1,10 +1,12 @@
 import type { User } from '../../types/user.types'
 
 export interface LoginPayload {
-  email: string
+  username: string
   password: string
 }
-export interface RegisterPayload extends LoginPayload {
+export interface RegisterPayload {
+  email: string
+  password: string
   displayName: string
 }
 export interface AuthResponse {

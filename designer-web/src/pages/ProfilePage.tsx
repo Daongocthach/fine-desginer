@@ -40,7 +40,7 @@ export default function ProfilePage() {
     event.preventDefault()
     setPasswordError('')
     setPasswordMessage('')
-    if (newPassword.length < 8) {
+    if (newPassword.length < 3) {
       setPasswordError(t('profile.passwordMinLength'))
       return
     }

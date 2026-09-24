@@ -57,14 +57,14 @@ export class AuthService {
 
   async login(dto: LoginDto, metadata: SessionMetadata) {
     const user = await this.prisma.user.findUnique({
-      where: { email: dto.email.trim().toLowerCase() },
+      where: { username: dto.username.trim().toLowerCase() },
     });
     if (
       !user ||
       user.status !== 'ACTIVE' ||
       !(await bcrypt.compare(dto.password, user.passwordHash))
     ) {
-      throw new UnauthorizedException('Invalid email or password');
+      throw new UnauthorizedException('Invalid username or password');
     }
     const { passwordHash: _, ...safeUser } = user;
     return this.issueSession(safeUser, metadata);
