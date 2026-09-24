@@ -3,6 +3,7 @@ import { Sun, Moon } from 'lucide-react'
 import LoginForm from '../features/auth/components/LoginForm'
 import FineLogo from '../components/common/FineLogo'
 import LanguageSwitcher from '../components/common/LanguageSwitcher'
+import { Button } from '@/components/ui/button'
 import { useTheme } from '../hooks/use-theme'
 import '../styles/login.css'
 
@@ -14,17 +15,18 @@ export default function LoginPage() {
   return (
     <div className="login-screen">
       {/* Top right controls: Language switcher and theme toggle */}
-      <div className="absolute top-4 right-4 flex items-center gap-2 z-10">
-        <LanguageSwitcher />
-        <button
-          className="login-theme-toggle static"
-          type="button"
+      <div className="absolute top-4 right-4 sm:top-5 sm:right-6 flex items-center gap-2 z-10">
+        <LanguageSwitcher className="h-9 px-2.5 rounded-md" />
+        <Button
+          variant="ghost"
+          size="icon"
           onClick={toggleTheme}
           aria-label={isDark ? t('common.themeLight') : t('common.themeDark')}
           title={isDark ? t('common.themeLight') : t('common.themeDark')}
+          className="h-9 w-9 rounded-md text-muted-foreground hover:text-foreground hover:bg-muted/80"
         >
-          {isDark ? <Sun size={17} strokeWidth={1.75} /> : <Moon size={17} strokeWidth={1.75} />}
-        </button>
+          {isDark ? <Sun size={18} strokeWidth={1.75} /> : <Moon size={18} strokeWidth={1.75} />}
+        </Button>
       </div>
 
       {/* Main card area */}

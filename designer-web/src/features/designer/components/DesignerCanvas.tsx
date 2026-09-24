@@ -66,6 +66,11 @@ interface Interaction {
 
 type ResizeHandle = 'n' | 'ne' | 'e' | 'se' | 's' | 'sw' | 'w' | 'nw'
 
+const isContainerType = (type?: string) => {
+  const t = (type || '').toUpperCase()
+  return t === 'GROUP' || t === 'FRAME' || t === 'PANEL' || t === 'CONTAINER'
+}
+
 interface MarqueeState {
   startX: number
   startY: number
@@ -325,7 +330,7 @@ export default function DesignerCanvas({
           next.width = right - next.x
           next.height = bottom - next.y
         }
-        if (resized?.type.toUpperCase() === 'GROUP') {
+        if (resized && isContainerType(resized.type)) {
           const children = state.widgets.filter((widget) => widget.parentWidgetId === resized.id)
           if (children.length > 0) {
             const resizedRight = next.x + next.width
@@ -378,12 +383,33 @@ export default function DesignerCanvas({
     const handleUp = () => {
       const current = interactionRef.current
       if (!current) return
-      if (current.kind === 'move')
-        actions.replaceWidgets(
-          state.widgets.map((widget) =>
-            current.positions[widget.id] ? { ...widget, ...current.positions[widget.id] } : widget,
-          ),
+      if (current.kind === 'move') {
+        const movedWidgets = state.widgets.map((widget) =>
+          current.positions[widget.id] ? { ...widget, ...current.positions[widget.id] } : widget,
         )
+        const primary = movedWidgets.find((w) => w.id === current.id)
+        if (primary && !isContainerType(primary.type)) {
+          const cx = primary.x + primary.width / 2
+          const cy = primary.y + primary.height / 2
+          const targetParent = [...movedWidgets]
+            .reverse()
+            .find(
+              (w) =>
+                w.id !== primary.id &&
+                isContainerType(w.type) &&
+                cx >= w.x &&
+                cx <= w.x + w.width &&
+                cy >= w.y &&
+                cy <= w.y + w.height,
+            )
+          if (targetParent && primary.parentWidgetId !== targetParent.id) {
+            primary.parentWidgetId = targetParent.id
+          } else if (!targetParent && primary.parentWidgetId) {
+            primary.parentWidgetId = null
+          }
+        }
+        actions.replaceWidgets(movedWidgets)
+      }
       else
         actions.updateWidget(current.id, { x: current.x, y: current.y, width: current.width, height: current.height })
       interactionRef.current = null
@@ -465,7 +491,7 @@ export default function DesignerCanvas({
     onWidgetSelect?.(widget.id)
     if (widget.locked) return
     const descendantIds = new Set<string>()
-    if (widget.type.toUpperCase() === 'GROUP') {
+    if (isContainerType(widget.type)) {
       let changed = true
       while (changed) {
         changed = false
@@ -657,15 +683,15 @@ export default function DesignerCanvas({
         x = snap(rawX)
         y = snap(rawY)
       }
+      const cx = x + width / 2
+      const cy = y + height / 2
       const parent = [...state.widgets]
         .reverse()
         .find(
           (widget) =>
-            widget.type.toUpperCase() === 'GROUP' &&
-            x >= widget.x &&
-            y >= widget.y &&
-            x + width <= widget.x + widget.width &&
-            y + height <= widget.y + widget.height,
+            isContainerType(widget.type) &&
+            ((x >= widget.x && y >= widget.y && x + width <= widget.x + widget.width && y + height <= widget.y + widget.height) ||
+             (cx >= widget.x && cx <= widget.x + widget.width && cy >= widget.y && cy <= widget.y + widget.height)),
         )
       actions.addWidget({
         screenId: screen.id,

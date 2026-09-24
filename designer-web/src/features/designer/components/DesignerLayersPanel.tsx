@@ -6,7 +6,27 @@ import { cn } from '@/lib/utils'
 import { createWidgetId, type DesignerWidget } from '../designer.types'
 import { useDesignerStore } from '../stores/designer.store'
 
-type DropEdge = 'before' | 'after'
+type DropEdge = 'before' | 'after' | 'inside'
+
+function isContainerWidget(widget: DesignerWidget): boolean {
+  const type = (widget.type || '').toUpperCase()
+  return (
+    type === 'GROUP' ||
+    type === 'FRAME' ||
+    type === 'PANEL' ||
+    type === 'CONTAINER' ||
+    Boolean(widget.config?.layer)
+  )
+}
+
+function isDescendantOf(checkId: string, ancestorId: string, widgets: DesignerWidget[]): boolean {
+  let current = widgets.find((w) => w.id === checkId)
+  while (current?.parentWidgetId) {
+    if (current.parentWidgetId === ancestorId) return true
+    current = widgets.find((w) => w.id === current?.parentWidgetId)
+  }
+  return false
+}
 
 export default function DesignerLayersPanel({ projectName }: { projectName?: string } = {}) {
   const { state, actions } = useDesignerStore()
@@ -15,7 +35,10 @@ export default function DesignerLayersPanel({ projectName }: { projectName?: str
   const [draggedId, setDraggedId] = useState<string | null>(null)
   const [dropTarget, setDropTarget] = useState<{ id: string; edge: DropEdge } | null>(null)
 
-  const roots = useMemo(() => sortLayers(state.widgets.filter((widget) => !widget.parentWidgetId)), [state.widgets])
+  const roots = useMemo(
+    () => sortLayers(state.widgets.filter((widget) => !widget.parentWidgetId)),
+    [state.widgets],
+  )
 
   const toggleCollapsed = (id: string) => {
     setCollapsed((current) => {
@@ -27,7 +50,7 @@ export default function DesignerLayersPanel({ projectName }: { projectName?: str
   }
 
   const createLayer = () => {
-    const selected = state.widgets.filter((widget) => state.selectedIds.includes(widget.id) && !widget.parentWidgetId)
+    const selected = state.widgets.filter((widget) => state.selectedIds.includes(widget.id))
     if (selected.length === 0 || !state.screen) return
     const padding = 16
     const left = Math.max(0, Math.min(...selected.map((widget) => widget.x)) - padding)
@@ -38,18 +61,19 @@ export default function DesignerLayersPanel({ projectName }: { projectName?: str
       Math.max(...selected.map((widget) => widget.y + widget.height)) + padding,
     )
     const id = createWidgetId()
+    const maxZ = Math.max(...state.widgets.map((w) => w.zIndex), 0)
     const layer: DesignerWidget = {
       id,
       screenId: state.screen.id,
       type: 'GROUP',
-      name: `Layer ${state.widgets.filter((item) => item.type.toUpperCase() === 'GROUP').length + 1}`,
+      name: `Group Frame ${state.widgets.filter((item) => isContainerWidget(item)).length + 1}`,
       parentWidgetId: null,
       x: left,
       y: top,
       width: right - left,
       height: bottom - top,
       rotation: 0,
-      zIndex: Math.min(...selected.map((widget) => widget.zIndex), 0),
+      zIndex: maxZ + 1,
       visible: true,
       locked: false,
       config: { fill: 'transparent', stroke: '#3b82f6', radius: 4, layer: true },
@@ -63,27 +87,60 @@ export default function DesignerLayersPanel({ projectName }: { projectName?: str
       layer,
     ])
     actions.select([id])
+    // Auto expand the new group
+    setCollapsed((prev) => {
+      const next = new Set(prev)
+      next.delete(id)
+      return next
+    })
   }
 
   const reorderLayer = (targetId: string, edge: DropEdge) => {
     if (!draggedId || draggedId === targetId) return
     const dragged = state.widgets.find((widget) => widget.id === draggedId)
     const target = state.widgets.find((widget) => widget.id === targetId)
-    if (!dragged || !target || dragged.parentWidgetId !== target.parentWidgetId) return
+    if (!dragged || !target) return
 
+    // Prevent cycle if dragging a container into its own descendant
+    if (isDescendantOf(targetId, draggedId, state.widgets)) return
+
+    if (edge === 'inside') {
+      // Reparent into target container
+      const updatedWidgets = state.widgets.map((w) =>
+        w.id === dragged.id ? { ...w, parentWidgetId: target.id, zIndex: 0 } : w,
+      )
+      actions.replaceWidgets(updatedWidgets)
+      // Auto expand the target container so the dropped child is visible
+      setCollapsed((prev) => {
+        const next = new Set(prev)
+        next.delete(target.id)
+        return next
+      })
+      return
+    }
+
+    // Edge is 'before' or 'after'
+    const newParentId = target.parentWidgetId ?? null
     const siblings = sortLayers(
-      state.widgets.filter((widget) => (widget.parentWidgetId ?? null) === (target.parentWidgetId ?? null)),
+      state.widgets.filter((w) => (w.parentWidgetId ?? null) === newParentId && w.id !== dragged.id),
     )
-    const reordered = siblings.filter((widget) => widget.id !== dragged.id)
-    const targetIndex = reordered.findIndex((widget) => widget.id === target.id)
-    reordered.splice(targetIndex + (edge === 'after' ? 1 : 0), 0, dragged)
-    const highestZIndex = Math.max(...siblings.map((widget) => widget.zIndex), siblings.length - 1)
-    const zIndexById = new Map(reordered.map((widget, index) => [widget.id, highestZIndex - index]))
+    const targetIndex = siblings.findIndex((w) => w.id === target.id)
+    const insertIndex = targetIndex + (edge === 'after' ? 1 : 0)
+    siblings.splice(insertIndex, 0, { ...dragged, parentWidgetId: newParentId })
+
+    const highestZIndex = Math.max(...siblings.map((w) => w.zIndex), siblings.length - 1)
+    const zIndexMap = new Map(siblings.map((w, index) => [w.id, highestZIndex - index]))
 
     actions.replaceWidgets(
-      state.widgets.map((widget) =>
-        zIndexById.has(widget.id) ? { ...widget, zIndex: zIndexById.get(widget.id) as number } : widget,
-      ),
+      state.widgets.map((w) => {
+        if (w.id === dragged.id) {
+          return { ...w, parentWidgetId: newParentId, zIndex: zIndexMap.get(w.id) ?? w.zIndex }
+        }
+        if (zIndexMap.has(w.id)) {
+          return { ...w, zIndex: zIndexMap.get(w.id) as number }
+        }
+        return w
+      }),
     )
   }
 
@@ -92,7 +149,7 @@ export default function DesignerLayersPanel({ projectName }: { projectName?: str
     setDropTarget(null)
   }
 
-  // Filter roots and their children based on search
+  // Filter roots and their children based on search query
   const filteredRoots = useMemo(() => {
     const q = search.trim().toLowerCase()
     if (!q) return roots
@@ -108,23 +165,38 @@ export default function DesignerLayersPanel({ projectName }: { projectName?: str
 
   const renderWidgetNode = (widget: DesignerWidget, depth = 0) => {
     const children = sortLayers(state.widgets.filter((item) => item.parentWidgetId === widget.id))
+    const isContainer = isContainerWidget(widget)
     const hasChildren = children.length > 0
     const isCollapsed = search ? false : collapsed.has(widget.id)
     const isSelected = state.selectedIds.includes(widget.id)
     const isDragging = draggedId === widget.id
-    const canDrop = draggedId
-      ? state.widgets.find((item) => item.id === draggedId)?.parentWidgetId === widget.parentWidgetId
-      : false
+    const isRoot = depth === 0
 
     const handleDragOver = (event: DragEvent<HTMLDivElement>) => {
-      if (!canDrop || draggedId === widget.id) return
+      if (!draggedId || draggedId === widget.id) return
+      if (isDescendantOf(widget.id, draggedId, state.widgets)) return
+
       event.preventDefault()
       event.dataTransfer.dropEffect = 'move'
       const rect = event.currentTarget.getBoundingClientRect()
-      setDropTarget({ id: widget.id, edge: event.clientY < rect.top + rect.height / 2 ? 'before' : 'after' })
-    }
+      const relativeY = event.clientY - rect.top
+      const height = rect.height
 
-    const isRoot = depth === 0
+      if (isContainer) {
+        if (relativeY < height * 0.25) {
+          setDropTarget({ id: widget.id, edge: 'before' })
+        } else if (relativeY > height * 0.75) {
+          setDropTarget({ id: widget.id, edge: 'after' })
+        } else {
+          setDropTarget({ id: widget.id, edge: 'inside' })
+        }
+      } else {
+        setDropTarget({
+          id: widget.id,
+          edge: relativeY < height * 0.5 ? 'before' : 'after',
+        })
+      }
+    }
 
     return (
       <div key={widget.id} className="select-none">
@@ -159,9 +231,12 @@ export default function DesignerLayersPanel({ projectName }: { projectName?: str
             dropTarget?.id === widget.id &&
               dropTarget.edge === 'after' &&
               'after:absolute after:inset-x-1 after:bottom-0 after:h-0.5 after:bg-blue-500',
+            dropTarget?.id === widget.id &&
+              dropTarget.edge === 'inside' &&
+              'ring-2 ring-blue-500 bg-blue-50/70 dark:bg-blue-900/40',
           )}
         >
-          {/* Connector for Level >= 1 */}
+          {/* Connector line for Level >= 1 */}
           {!isRoot && (
             <span className="absolute -left-[17px] top-1/2 -translate-y-1/2 flex items-center pointer-events-none">
               <span className="h-px w-2.5 bg-slate-300 dark:bg-slate-700" />
@@ -169,8 +244,8 @@ export default function DesignerLayersPanel({ projectName }: { projectName?: str
             </span>
           )}
 
-          {/* Left: Chevron toggle if has children, or spacer */}
-          {hasChildren ? (
+          {/* Left: Chevron toggle for containers or widgets with children */}
+          {hasChildren || isContainer ? (
             <button
               type="button"
               onClick={(e) => {
@@ -186,17 +261,17 @@ export default function DesignerLayersPanel({ projectName }: { projectName?: str
             <span className="w-5 shrink-0" />
           ) : null}
 
-          {/* Item Name Content: Chỉ hiển thị tên, KHÔNG có icon */}
+          {/* Item Name: Chỉ hiển thị tên, KHÔNG có icon gì hết */}
           <div
             onClick={(e) => {
               actions.select([widget.id], e.shiftKey || e.ctrlKey || e.metaKey)
             }}
-            className={cn('flex items-center min-w-0 flex-1', !isRoot && !hasChildren && 'pl-0.5')}
+            className={cn('flex items-center min-w-0 flex-1', !isRoot && !hasChildren && !isContainer && 'pl-0.5')}
           >
             <span
               className={cn(
                 'truncate text-xs',
-                isRoot ? 'tracking-tight' : 'font-medium text-[#0f2b5c] dark:text-sky-200',
+                isRoot ? 'tracking-tight font-medium' : 'font-medium text-[#0f2b5c] dark:text-sky-200',
               )}
             >
               {widget.name || widget.type}
@@ -245,9 +320,21 @@ export default function DesignerLayersPanel({ projectName }: { projectName?: str
         </div>
 
         {/* Children Branch with Tree Line */}
-        {!isCollapsed && hasChildren && (
+        {!isCollapsed && (hasChildren || isContainer) && (
           <div className="relative mt-1 ml-3.5 pl-4 border-l-2 border-slate-200/90 dark:border-slate-800 space-y-1">
-            {children.map((child) => renderWidgetNode(child, depth + 1))}
+            {children.length === 0 ? (
+              <div className="relative flex items-center py-1 select-none">
+                <span className="absolute -left-[17px] top-1/2 -translate-y-1/2 flex items-center pointer-events-none">
+                  <span className="h-px w-2.5 bg-slate-300 dark:bg-slate-700" />
+                  <span className="h-1.5 w-1.5 rounded-full border border-slate-300 bg-slate-200 dark:border-slate-700 dark:bg-slate-800" />
+                </span>
+                <span className="text-[11px] italic text-slate-400 dark:text-slate-500 pl-0.5">
+                  Chưa có widget con (kéo thả vào đây)
+                </span>
+              </div>
+            ) : (
+              children.map((child) => renderWidgetNode(child, depth + 1))
+            )}
           </div>
         )}
       </div>
