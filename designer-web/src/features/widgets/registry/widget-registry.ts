@@ -1,3 +1,4 @@
+import HtmlWidget from '../components/HtmlWidget'
 import type { ComponentType } from 'react'
 import type { DesignerWidget } from '@/features/designer/designer.types'
 import ButtonWidget from '../components/ButtonWidget'
@@ -35,6 +36,7 @@ export type WidgetComponent = ComponentType<WidgetComponentProps>
 
 /** Registry is keyed by the server catalog type. Unknown custom types use the fallback. */
 export const widgetRegistry: Record<string, WidgetComponent> = {
+  HTML: HtmlWidget,
   TEXT: TextWidget,
   text: TextWidget,
   BUTTON: ButtonWidget,

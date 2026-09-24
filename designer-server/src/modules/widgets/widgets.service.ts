@@ -1,3 +1,4 @@
+import { validateWidgetCode } from '../../common/validation/widget-code';
 import {
   BadRequestException,
   Injectable,
@@ -43,6 +44,7 @@ export class WidgetsService {
     const definition = await this.requireActiveDefinition(type);
     await this.assertValidParent(dto.screenId, dto.parentWidgetId);
 
+    await this.validateCode(dto.screenId, dto.config ?? {});
     return this.prisma.widget.create({
       data: {
         screenId: dto.screenId,
@@ -100,6 +102,10 @@ export class WidgetsService {
       } as Prisma.InputJsonValue;
     }
 
+    await this.validateCode(current.screenId, {
+      ...this.jsonObject(current.config),
+      ...(dto.config ?? {}),
+    });
     return this.prisma.widget.update({
       where: { id },
       data,
@@ -109,6 +115,24 @@ export class WidgetsService {
 
   remove(id: string) {
     return this.prisma.widget.delete({ where: { id } });
+  }
+
+  private async validateCode(
+    screenId: string,
+    config: Record<string, unknown>,
+  ) {
+    if (
+      !config.htmlAssetId &&
+      !config.scriptAssetId &&
+      config.scriptEvent === undefined &&
+      config.scriptFunction === undefined
+    )
+      return;
+    const screen = await this.prisma.screen.findUniqueOrThrow({
+      where: { id: screenId },
+      select: { projectId: true },
+    });
+    await validateWidgetCode(this.prisma, screen.projectId, config);
   }
 
   private async requireActiveDefinition(type: string) {

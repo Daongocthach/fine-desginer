@@ -1,3 +1,4 @@
+import { validateWidgetCode } from '../../common/validation/widget-code';
 import {
   BadRequestException,
   ConflictException,
@@ -115,6 +116,7 @@ export class ScreensService {
         definitions.map((definition) => [definition.type, definition]),
       );
       for (const widget of widgets) {
+        await validateWidgetCode(tx, current.projectId, widget.config ?? {});
         if (!definitionsByType.has(widget.type)) {
           throw new NotFoundException(
             `Active widget definition not found: ${widget.type}`,

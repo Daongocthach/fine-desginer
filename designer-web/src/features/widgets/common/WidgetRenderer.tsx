@@ -1,3 +1,4 @@
+import LinkedCodeWidget from '@/features/project-code/LinkedCodeWidget'
 import { createElement, type ComponentType } from 'react'
 import type { DesignerWidget } from '@/features/designer/designer.types'
 import {
@@ -9,15 +10,18 @@ import { getWidgetComponent } from '../registry/widget-registry'
 
 interface WidgetRendererProps {
   widget: DesignerWidget
+  projectId?: string
+  runtime?: boolean
   value?: unknown
   values?: TagValueSnapshot
   onNavigate?: (screenId: string) => void
 }
 
-export default function WidgetRenderer({ widget, value, values, onNavigate }: WidgetRendererProps) {
+export default function WidgetRenderer({ widget, value, values, onNavigate, projectId, runtime }: WidgetRendererProps) {
   if (widget.visible === false) return null
   const Component = getWidgetComponent(widget.type)
-  if (!Component) {
+  const linked = widget.type.toUpperCase() === 'HTML' || widget.config.htmlAssetId || widget.config.scriptAssetId
+  if (!Component && !linked) {
     return (
       <div className="flex h-full w-full items-center justify-center rounded border border-dashed border-amber-500/60 bg-amber-500/10 p-2 text-center text-xs text-amber-200">
         Unsupported widget: {widget.type}
@@ -26,14 +30,35 @@ export default function WidgetRenderer({ widget, value, values, onNavigate }: Wi
   }
   const boundValues = resolveWidgetBindingValues(widget, values)
   const resolvedValue = value ?? resolveWidgetBindingValue(widget, values)
-  const content = createElement(
-    Component as ComponentType<{
-      widget: DesignerWidget
-      value?: unknown
-      values?: Record<string, unknown>
-      onNavigate?: (screenId: string) => void
-    }>,
-    { widget, value: resolvedValue, values: boundValues, onNavigate },
+  const renderContent = (text?: string) =>
+    Component
+      ? createElement(
+          Component as ComponentType<{
+            widget: DesignerWidget
+            value?: unknown
+            values?: Record<string, unknown>
+            onNavigate?: (screenId: string) => void
+          }>,
+          {
+            widget: text === undefined ? widget : { ...widget, config: { ...widget.config, text, label: text } },
+            value: text ?? resolvedValue,
+            values: text === undefined ? boundValues : { ...boundValues, text },
+            onNavigate,
+          },
+        )
+      : null
+  const content = linked ? (
+    <LinkedCodeWidget
+      widget={widget}
+      projectId={projectId}
+      runtime={runtime}
+      values={boundValues}
+      onNavigate={onNavigate}
+    >
+      {renderContent}
+    </LinkedCodeWidget>
+  ) : (
+    renderContent()
   )
   const config = widget.config
   return createElement(

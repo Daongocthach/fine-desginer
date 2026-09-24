@@ -1,0 +1,39 @@
+import { BadRequestException } from '@nestjs/common';
+import { PrismaService } from '../../database/prisma.service';
+import { validateWidgetCode } from './widget-code';
+
+const id = '10000000-0000-4000-8000-000000000001';
+describe('widget code references', () => {
+  const findFirst = jest.fn();
+  const db = { projectCodeAsset: { findFirst } } as unknown as PrismaService;
+  beforeEach(() => jest.resetAllMocks());
+  it('allows unlinking without querying assets', async () => {
+    await validateWidgetCode(db, 'project', {
+      htmlAssetId: null,
+      scriptAssetId: null,
+    });
+    expect(findFirst).not.toHaveBeenCalled();
+  });
+  it('restricts linked HTML to the same project and kind', async () => {
+    findFirst.mockResolvedValue({ id });
+    await validateWidgetCode(db, 'project', { htmlAssetId: id });
+    expect(findFirst).toHaveBeenCalledWith({
+      where: { id, projectId: 'project', kind: 'HTML' },
+    });
+  });
+  it('rejects missing, foreign-project or wrong-kind assets', async () => {
+    findFirst.mockResolvedValue(null);
+    await expect(
+      validateWidgetCode(db, 'project', { scriptAssetId: id }),
+    ).rejects.toThrow(BadRequestException);
+  });
+  it.each([
+    { htmlAssetId: 'invalid' },
+    { scriptEvent: 'onTimer' },
+    { scriptFunction: 'x();' },
+  ])('rejects malformed configuration %j', async (config) => {
+    await expect(validateWidgetCode(db, 'project', config)).rejects.toThrow(
+      BadRequestException,
+    );
+  });
+});
