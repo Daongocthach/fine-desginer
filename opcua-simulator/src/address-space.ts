@@ -54,7 +54,7 @@ export function createServer(config: SimulatorConfig): OPCUAServer {
 }
 
 /**
- * Xây address space: namespace riêng, object FineSimulator và 7 variable.
+ * Xây address space: namespace riêng, object FineSimulator và các variable trực tiếp/lồng nhau.
  * Các variable read-only bind getter; Running và Setpoint có thêm setter validate.
  * Trả về namespace index để tiện tham chiếu/log.
  */
@@ -81,11 +81,13 @@ export function buildAddressSpace(
     name: string,
     unit: string,
     read: () => number,
+    component: UAObject = rootObject,
+    id = name,
   ): void => {
     namespace.addVariable({
-      componentOf: rootObject,
+      componentOf: component,
       browseName: name,
-      nodeId: nodeIdString(name),
+      nodeId: nodeIdString(id),
       dataType: DataType.Double,
       description: `${name} (${unit})`,
       minimumSamplingInterval: config.simulationIntervalMs,
@@ -97,11 +99,16 @@ export function buildAddressSpace(
     });
   };
 
-  const addReadOnlyBoolean = (name: string, read: () => boolean): void => {
+  const addReadOnlyBoolean = (
+    name: string,
+    read: () => boolean,
+    component: UAObject = rootObject,
+    id = name,
+  ): void => {
     namespace.addVariable({
-      componentOf: rootObject,
+      componentOf: component,
       browseName: name,
-      nodeId: nodeIdString(name),
+      nodeId: nodeIdString(id),
       dataType: DataType.Boolean,
       description: name,
       minimumSamplingInterval: config.simulationIntervalMs,
@@ -173,6 +180,51 @@ export function buildAddressSpace(
       },
     },
   });
+
+  // Nested objects exercise recursive browsing/import in FINE Designer.
+  const processArea = namespace.addObject({
+    componentOf: rootObject,
+    browseName: 'ProcessArea',
+    nodeId: nodeIdString('ProcessArea'),
+  });
+  const tank = namespace.addObject({
+    componentOf: processArea,
+    browseName: 'Tank',
+    nodeId: nodeIdString('ProcessArea.Tank'),
+  });
+  const motor = namespace.addObject({
+    componentOf: processArea,
+    browseName: 'Motor',
+    nodeId: nodeIdString('ProcessArea.Motor'),
+  });
+
+  addReadOnlyDouble(
+    'Level',
+    '%',
+    () => simulation.snapshot().tankLevel,
+    tank,
+    'ProcessArea.Tank.Level',
+  );
+  addReadOnlyDouble(
+    'Temperature',
+    '°C',
+    () => simulation.snapshot().temperature,
+    tank,
+    'ProcessArea.Tank.Temperature',
+  );
+  addReadOnlyDouble(
+    'Speed',
+    'rpm',
+    () => simulation.snapshot().flowRate * 10,
+    motor,
+    'ProcessArea.Motor.Speed',
+  );
+  addReadOnlyBoolean(
+    'Running',
+    () => simulation.getRunning(),
+    motor,
+    'ProcessArea.Motor.Running',
+  );
 
   return namespace.index;
 }

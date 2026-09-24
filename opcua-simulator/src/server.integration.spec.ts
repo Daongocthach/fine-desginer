@@ -77,6 +77,20 @@ describe('OPC UA server integration', () => {
     }
   });
 
+  it('browse được Variable trong các Object lồng nhau', async () => {
+    const area = await session.browse(nodeId('ProcessArea'));
+    const areaNames =
+      area.references?.map((reference) => reference.browseName.name) ?? [];
+    assert.ok(areaNames.includes('Tank'));
+    assert.ok(areaNames.includes('Motor'));
+
+    const tank = await session.browse(nodeId('ProcessArea.Tank'));
+    const tankNames =
+      tank.references?.map((reference) => reference.browseName.name) ?? [];
+    assert.ok(tankNames.includes('Level'));
+    assert.ok(tankNames.includes('Temperature'));
+  });
+
   it('read được đủ bảy node', async () => {
     for (const name of [
       'Temperature',
