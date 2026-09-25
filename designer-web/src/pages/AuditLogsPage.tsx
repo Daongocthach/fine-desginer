@@ -209,63 +209,60 @@ export default function AuditLogsPage() {
 
         {/* Quick Summary Cards */}
         <div className="grid grid-cols-2 md:grid-cols-4 gap-3.5">
-          <div className="bg-white border border-slate-200 dark:bg-[#0d1627] dark:border-slate-800 rounded-2xl p-4 flex items-center justify-between shadow-xs">
+          <div className="bg-card border border-border rounded-xl p-4 flex items-center justify-between shadow-xs">
             <div>
-              <div className="text-xs text-slate-500 dark:text-slate-400 font-medium">{t('auditLogs.stats.total')}</div>
-              <div className="text-2xl font-bold text-slate-900 dark:text-white mt-1">{stats.total}</div>
-              <div className="text-[11px] text-slate-400 dark:text-slate-500 mt-0.5">Lưu vết bất biến</div>
+              <div className="text-xs text-muted-foreground font-medium">{t('auditLogs.stats.total')}</div>
+              <div className="text-2xl font-bold text-foreground mt-1">{stats.total}</div>
+              <div className="text-[11px] text-muted-foreground mt-0.5">Lưu vết bất biến</div>
             </div>
-            <div className="p-3 rounded-xl bg-blue-50 border border-blue-200 text-blue-600 dark:bg-blue-500/10 dark:border-blue-500/20 dark:text-blue-400">
+            <div className="p-3 rounded-lg bg-blue-500/10 border border-blue-500/20 text-blue-600 dark:text-blue-400">
               <ClipboardList size={20} />
             </div>
           </div>
 
-          <div className="bg-white border border-slate-200 dark:bg-[#0d1627] dark:border-slate-800 rounded-2xl p-4 flex items-center justify-between shadow-xs">
+          <div className="bg-card border border-border rounded-xl p-4 flex items-center justify-between shadow-xs">
             <div>
-              <div className="text-xs text-slate-500 dark:text-slate-400 font-medium">
-                {t('auditLogs.stats.tagOps')}
-              </div>
+              <div className="text-xs text-muted-foreground font-medium">{t('auditLogs.stats.tagOps')}</div>
               <div className="text-2xl font-bold text-amber-600 dark:text-amber-400 mt-1">{stats.tagOps}</div>
-              <div className="text-[11px] text-slate-400 dark:text-slate-500 mt-0.5">Lệnh can thiệp PLC</div>
+              <div className="text-[11px] text-muted-foreground mt-0.5">Lệnh can thiệp PLC</div>
             </div>
-            <div className="p-3 rounded-xl bg-amber-50 border border-amber-200 text-amber-600 dark:bg-amber-500/10 dark:border-amber-500/20 dark:text-amber-400">
+            <div className="p-3 rounded-lg bg-amber-500/10 border border-amber-500/20 text-amber-600 dark:text-amber-400">
               <Tag size={20} />
             </div>
           </div>
 
-          <div className="bg-white border border-slate-200 dark:bg-[#0d1627] dark:border-slate-800 rounded-2xl p-4 flex items-center justify-between shadow-xs">
+          <div className="bg-card border border-border rounded-xl p-4 flex items-center justify-between shadow-xs">
             <div>
-              <div className="text-xs text-slate-500 dark:text-slate-400 font-medium">
-                {t('auditLogs.stats.alarms')}
-              </div>
+              <div className="text-xs text-muted-foreground font-medium">{t('auditLogs.stats.alarms')}</div>
               <div className="text-2xl font-bold text-cyan-600 dark:text-cyan-400 mt-1">{stats.alarms}</div>
-              <div className="text-[11px] text-slate-400 dark:text-slate-500 mt-0.5">Xác nhận / Triệt tiêu</div>
+              <div className="text-[11px] text-muted-foreground mt-0.5">Xác nhận / Triệt tiêu</div>
             </div>
-            <div className="p-3 rounded-xl bg-cyan-50 border border-cyan-200 text-cyan-600 dark:bg-cyan-500/10 dark:border-cyan-500/20 dark:text-cyan-400">
+            <div className="p-3 rounded-lg bg-cyan-500/10 border border-cyan-500/20 text-cyan-600 dark:text-cyan-400">
               <Bell size={20} />
             </div>
           </div>
 
-          <div className="bg-white border border-slate-200 dark:bg-[#0d1627] dark:border-slate-800 rounded-2xl p-4 flex items-center justify-between shadow-xs">
+          <div className="bg-card border border-border rounded-xl p-4 flex items-center justify-between shadow-xs">
             <div>
-              <div className="text-xs text-slate-500 dark:text-slate-400 font-medium">
-                {t('auditLogs.stats.critical')}
-              </div>
+              <div className="text-xs text-muted-foreground font-medium">{t('auditLogs.stats.critical')}</div>
               <div className="text-2xl font-bold text-rose-600 dark:text-rose-400 mt-1">{stats.criticals}</div>
-              <div className="text-[11px] text-slate-400 dark:text-slate-500 mt-0.5">Cần chú ý kiểm tra</div>
+              <div className="text-[11px] text-muted-foreground mt-0.5">Cần chú ý kiểm tra</div>
             </div>
-            <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-600 dark:bg-rose-500/10 dark:border-rose-500/20 dark:text-rose-400">
+            <div className="p-3 rounded-lg bg-rose-500/10 border border-rose-500/20 text-rose-600 dark:text-rose-400">
               <AlertOctagon size={20} />
             </div>
           </div>
         </div>
 
         {/* Search & Filter Bar */}
-        <div className="bg-white border border-slate-200 dark:bg-[#0d1627] dark:border-slate-800 rounded-xl p-4 space-y-3 shadow-xs">
+        <div className="bg-card border border-border rounded-xl p-4 space-y-3 shadow-xs">
           <div className="flex flex-col md:flex-row gap-3 items-center justify-between">
             {/* Search Input */}
             <div className="relative w-full md:max-w-md">
-              <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground z-10" />
+              <Search
+                size={16}
+                className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground z-10 pointer-events-none"
+              />
               <Input
                 type="text"
                 value={query}
@@ -277,13 +274,16 @@ export default function AuditLogsPage() {
                 className="pl-9 pr-9"
               />
               {query && (
-                <button
+                <Button
                   type="button"
+                  variant="ghost"
+                  size="icon-xs"
                   onClick={() => setQuery('')}
-                  className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground z-10"
+                  aria-label="Xoá tìm kiếm"
+                  className="absolute right-2 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground z-10"
                 >
                   <X size={14} />
-                </button>
+                </Button>
               )}
             </div>
 
@@ -391,13 +391,15 @@ export default function AuditLogsPage() {
                           {t('auditLogs.empty.title')}
                         </p>
                         <p className="text-xs text-slate-500 mt-1">{t('auditLogs.empty.desc')}</p>
-                        <button
+                        <Button
                           type="button"
+                          variant="outline"
+                          size="sm"
                           onClick={handleResetFilters}
-                          className="mt-3 px-3 py-1.5 text-xs font-medium text-blue-600 hover:text-blue-700 bg-blue-50 border border-blue-200 rounded-lg dark:text-blue-400 dark:hover:text-blue-300 dark:bg-blue-950/40 dark:border-blue-800/40"
+                          className="mt-3 text-primary"
                         >
                           {t('auditLogs.empty.clearFilters')}
-                        </button>
+                        </Button>
                       </div>
                     </td>
                   </tr>
@@ -685,14 +687,16 @@ export default function AuditLogsPage() {
                   <span className="text-slate-600 dark:text-slate-400 font-semibold uppercase tracking-wider text-[11px]">
                     Dữ liệu thô (JSON Payload & Trace Metadata)
                   </span>
-                  <button
+                  <Button
                     type="button"
+                    variant="ghost"
+                    size="xs"
                     onClick={handleCopyJson}
-                    className="inline-flex items-center gap-1 text-[11px] text-blue-600 hover:text-blue-700 dark:text-blue-400 dark:hover:text-blue-300 transition-colors"
+                    className="gap-1 text-primary h-6 px-2 text-[11px]"
                   >
                     {copied ? <Check size={12} className="text-emerald-500" /> : <Copy size={12} />}
                     <span>{copied ? 'Đã sao chép' : 'Sao chép JSON'}</span>
-                  </button>
+                  </Button>
                 </div>
                 <pre className="bg-slate-50 p-3.5 rounded-xl border border-slate-200 text-[11px] text-slate-800 font-mono overflow-x-auto max-h-48 leading-relaxed dark:bg-[#050a14] dark:border-slate-800 dark:text-slate-300">
                   {JSON.stringify(selectedEntry, null, 2)}

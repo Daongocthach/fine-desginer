@@ -10,6 +10,8 @@ import {
   ArrowLeft,
   Construction,
 } from 'lucide-react'
+import { Button } from '@/components/ui/button'
+import { Badge } from '@/components/ui/badge'
 import DashboardLayout from '../layouts/DashboardLayout'
 
 interface PlaceholderPageProps {
@@ -86,30 +88,26 @@ export default function PlaceholderPage({ pageKey }: PlaceholderPageProps) {
       eyebrow={`${config.section} > ${config.title}`}
       breadcrumb={`${config.section} > ${config.title}`}
       action={
-        <Link
-          to="/projects"
-          className="inline-flex items-center gap-2 px-3.5 py-2 text-sm font-medium text-foreground bg-secondary hover:bg-secondary/80 border border-border rounded-lg transition-colors"
-        >
-          <ArrowLeft size={16} /> Quay lại Projects
-        </Link>
+        <Button asChild variant="outline" size="sm">
+          <Link to="/projects">
+            <ArrowLeft size={16} /> Quay lại Projects
+          </Link>
+        </Button>
       }
     >
-      <div className="flex flex-col items-center justify-center min-h-[460px] p-8 text-center bg-card border border-border rounded-2xl shadow-sm">
-        <div className="w-16 h-16 rounded-2xl bg-blue-500/10 border border-blue-500/20 text-blue-600 dark:text-blue-400 flex items-center justify-center mb-5 shadow-lg shadow-blue-500/5">
+      <div className="flex flex-col items-center justify-center min-h-[460px] p-8 text-center bg-card border border-border rounded-xl shadow-xs">
+        <div className="w-16 h-16 rounded-xl bg-primary/10 border border-primary/20 text-primary flex items-center justify-center mb-5 shadow-sm">
           <PageIcon size={32} />
         </div>
-        <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full text-xs font-semibold bg-blue-50 dark:bg-blue-950/70 text-blue-600 dark:text-blue-400 border border-blue-200 dark:border-blue-800/50 mb-3">
+        <Badge variant="info" className="gap-1.5 py-1 px-3 mb-3">
           <Construction size={13} />
           <span>Tính năng đang phát triển / Under Construction</span>
-        </div>
+        </Badge>
         <h2 className="text-2xl font-bold text-foreground mb-2">{config.title}</h2>
         <p className="max-w-md text-sm text-muted-foreground leading-relaxed mb-6">{config.description}</p>
-        <Link
-          to="/projects"
-          className="inline-flex items-center gap-2 px-5 py-2.5 text-sm font-medium text-white bg-primary hover:bg-primary/90 rounded-lg transition-colors shadow-lg shadow-primary/20"
-        >
-          Xem danh sách Projects
-        </Link>
+        <Button asChild size="default">
+          <Link to="/projects">Xem danh sách Projects</Link>
+        </Button>
       </div>
     </DashboardLayout>
   )

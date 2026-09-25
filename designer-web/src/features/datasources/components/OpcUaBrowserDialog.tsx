@@ -146,7 +146,6 @@ export function OpcUaBrowserDialog({ datasource, projectId, canCreateTag, onClos
   const loadAllVariables = async () => {
     if (!datasource) return
     const nodeId = locations.at(-1)?.nodeId
-    if (!nodeId) return
     const requestId = ++requestIdRef.current
     setError('')
     setSelectedVariable(null)
@@ -249,18 +248,16 @@ export function OpcUaBrowserDialog({ datasource, projectId, canCreateTag, onClos
               ? `Đã tìm thấy ${nodes.length} Variable trong Object và các Object con.`
               : 'Mở một Object để xem trực tiếp hoặc lấy toàn bộ Variable bên trong.'}
           </p>
-          {currentNodeId && (
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              onClick={() => void loadAllVariables()}
-              disabled={loading}
-              className="gap-1.5"
-            >
-              <CheckSquare2 size={14} /> Lấy tất cả Variable
-            </Button>
-          )}
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={() => void loadAllVariables()}
+            disabled={loading}
+            className="gap-1.5"
+          >
+            <CheckSquare2 size={14} /> Lấy tất cả Variable
+          </Button>
         </div>
 
         {truncated && (

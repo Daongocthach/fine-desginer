@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react'
 import { ArrowLeft, Maximize2 } from 'lucide-react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
+import { Button } from '@/components/ui/button'
+import { Badge } from '@/components/ui/badge'
 import WidgetRenderer from '@/features/widgets/common/WidgetRenderer'
 import { useTagValues } from '@/features/designer/hooks/use-tag-values'
 import { useScreen } from '@/features/screens/use-screens'
@@ -44,20 +46,22 @@ export default function PreviewPage() {
   return (
     <main className="flex h-screen flex-col overflow-hidden bg-background text-foreground">
       <header className="flex h-12 shrink-0 items-center gap-3 border-b border-border bg-card px-4 text-card-foreground">
-        <Link to={`/designer/${screen.id}`} aria-label="Quay lại Designer" className="rounded p-1.5 hover:bg-muted">
-          <ArrowLeft size={18} />
-        </Link>
+        <Button asChild variant="ghost" size="icon" aria-label="Quay lại Designer" title="Quay lại Designer">
+          <Link to={`/designer/${screen.id}`}>
+            <ArrowLeft size={18} />
+          </Link>
+        </Button>
         <div className="min-w-0 flex-1">
           <strong className="block truncate text-sm text-foreground">{screen.name}</strong>
           <span className="text-[11px] text-muted-foreground">Bản thiết kế đã lưu</span>
         </div>
-        <span
-          className={
+        <Badge
+          variant={
             runtimeDegraded
-              ? 'rounded-md bg-destructive/10 px-2 py-1 text-xs text-destructive'
+              ? 'destructive'
               : tagValuesQuery.isFetching || readings.length === 0
-                ? 'rounded-md bg-muted px-2 py-1 text-xs text-muted-foreground'
-                : 'rounded-md bg-emerald-500/10 px-2 py-1 text-xs text-emerald-700 dark:text-emerald-300'
+                ? 'secondary'
+                : 'active'
           }
           title={
             runtimeError instanceof Error
@@ -82,10 +86,17 @@ export default function PreviewPage() {
               : readings.length
                 ? 'Dữ liệu live'
                 : 'Chưa có dữ liệu live'}
-        </span>
-        <button type="button" aria-label="Toàn màn hình" className="rounded p-1.5 hover:bg-muted">
+        </Badge>
+        <Button
+          type="button"
+          variant="ghost"
+          size="icon"
+          aria-label="Toàn màn hình"
+          title="Toàn màn hình"
+          onClick={() => void document.documentElement.requestFullscreen?.()}
+        >
           <Maximize2 size={17} />
-        </button>
+        </Button>
       </header>
       <section className="flex-1 overflow-auto p-6">
         <div className="flex min-h-full min-w-full items-center justify-center">

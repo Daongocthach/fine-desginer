@@ -199,6 +199,10 @@ export class OpcUaClientService {
                 nodeId: collected[index].reference.nodeId,
                 attributeId: AttributeIds.UserAccessLevel,
               },
+              {
+                nodeId: collected[index].reference.nodeId,
+                attributeId: AttributeIds.AccessLevel,
+              },
             ]),
           )
         : [];
@@ -207,17 +211,23 @@ export class OpcUaClientService {
         { dataTypeNodeId: string | null; accessLevel: number | null }
       >();
       variableIndexes.forEach((nodeIndex, attributeIndex) => {
-        const dataType = attributes[attributeIndex * 2];
-        const access = attributes[attributeIndex * 2 + 1];
+        const dataType = attributes[attributeIndex * 3];
+        const userAccess = attributes[attributeIndex * 3 + 1];
+        const access = attributes[attributeIndex * 3 + 2];
+        const userAccessLevel =
+          userAccess?.statusCode.isGood() &&
+          typeof userAccess.value?.value === 'number'
+            ? userAccess.value.value
+            : null;
+        const accessLevel =
+          access?.statusCode.isGood() && typeof access.value?.value === 'number'
+            ? access.value.value
+            : null;
         variableAttributes.set(nodeIndex, {
           dataTypeNodeId: dataType?.statusCode.isGood()
             ? String(dataType.value?.value)
             : null,
-          accessLevel:
-            access?.statusCode.isGood() &&
-            typeof access.value?.value === 'number'
-              ? access.value.value
-              : null,
+          accessLevel: userAccessLevel ?? accessLevel,
         });
       });
 

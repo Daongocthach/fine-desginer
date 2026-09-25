@@ -11,6 +11,7 @@ import {
 } from '@/components/ui/dialog'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
+import { Label } from '@/components/ui/label'
 import { Textarea } from '@/components/ui/textarea'
 import { Checkbox } from '@/components/ui/checkbox'
 
@@ -132,61 +133,60 @@ function ScreenModalForm({
 
       {/* Screen Name */}
       <div className="space-y-1.5">
-        <label className="text-xs font-semibold text-slate-700 dark:text-slate-300">
-          Tên màn hình <span className="text-rose-500 dark:text-rose-400">*</span>
-        </label>
+        <Label variant="small" required>
+          Tên màn hình
+        </Label>
         <Input
           value={name}
           onChange={(e) => setName(e.target.value)}
           placeholder="Ví dụ: 005 - Giám sát động cơ"
-          className="h-9 text-xs bg-white border-slate-300 text-slate-900 dark:bg-[#0b1424] dark:border-slate-700/80 dark:text-white"
           required
         />
       </div>
 
       {/* Description */}
       <div className="space-y-1.5">
-        <label className="text-xs font-semibold text-slate-700 dark:text-slate-300">Mô tả</label>
+        <Label variant="small">Mô tả</Label>
         <Textarea
           value={description}
           onChange={(e) => setDescription(e.target.value)}
           placeholder="Mô tả chức năng màn hình..."
           rows={2}
-          className="text-xs bg-white border-slate-300 text-slate-900 resize-none dark:bg-[#0b1424] dark:border-slate-700/80 dark:text-white"
+          className="text-xs resize-none"
         />
       </div>
 
       {/* Background Color */}
       <div className="space-y-1.5">
-        <label className="text-xs font-semibold text-slate-700 dark:text-slate-300">Màu nền</label>
+        <Label variant="small">Màu nền</Label>
         <div className="flex items-center gap-2">
           <input
             type="color"
             value={toHexColor(background, '#ffffff')}
             onChange={(e) => setBackground(e.target.value)}
-            className="h-8 w-9 cursor-pointer rounded border border-slate-300 bg-white p-1 dark:border-slate-700 dark:bg-[#0b1424]"
+            className="h-8 w-9 cursor-pointer rounded-md border border-input bg-background p-1"
             aria-label="Chọn màu nền màn hình"
           />
           <Input
             value={background}
             onChange={(e) => setBackground(e.target.value)}
             placeholder="#ffffff"
-            className="h-8 flex-1 text-xs font-mono bg-white border-slate-300 text-slate-900 dark:bg-[#0b1424] dark:border-slate-700/80 dark:text-white"
+            className="h-8 flex-1 text-xs font-mono"
           />
         </div>
       </div>
 
-      <label className="flex cursor-pointer items-start gap-3 rounded-lg border border-slate-200 bg-slate-50 p-3 dark:border-slate-800 dark:bg-[#0b1424]">
+      <label className="flex cursor-pointer items-start gap-3 rounded-md border border-border bg-card p-3">
         <Checkbox
           checked={showInNavigation}
           onCheckedChange={(checked) => setShowInNavigation(checked === true)}
           className="mt-0.5"
         />
         <span className="space-y-0.5">
-          <span className="flex items-center gap-1.5 text-xs font-semibold text-slate-800 dark:text-slate-200">
+          <span className="flex items-center gap-1.5 text-xs font-semibold text-foreground">
             <Compass size={13} className="text-emerald-500 dark:text-emerald-400" /> Cho phép dùng làm đích điều hướng
           </span>
-          <span className="block text-[11px] leading-relaxed text-slate-500">
+          <span className="block text-[11px] leading-relaxed text-muted-foreground">
             Screen này sẽ được đánh dấu trong cây để người thiết kế biết có thể navigation tới.
           </span>
         </span>

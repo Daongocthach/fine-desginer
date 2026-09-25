@@ -1,16 +1,46 @@
 import { Link } from 'react-router-dom'
+import { FileQuestion, ArrowLeft } from 'lucide-react'
+import { Button } from '@/components/ui/button'
+import { Card, CardContent } from '@/components/ui/card'
 
 export default function NotFoundPage() {
   return (
-    <main className="auth-page">
-      <section className="login-card">
-        <p className="accent-text">404</p>
-        <h1>Không tìm thấy trang</h1>
-        <p className="helper-text centered">Đường dẫn này chưa tồn tại.</p>
-        <Link className="button button-accent button-full" to="/projects">
-          Về danh sách dự án
-        </Link>
-      </section>
+    <main className="relative grid min-h-screen place-items-center overflow-hidden bg-background px-4 py-12 text-foreground sm:px-6">
+      <div
+        aria-hidden="true"
+        className="absolute left-1/2 top-0 h-80 w-80 -translate-x-1/2 -translate-y-1/2 rounded-full bg-primary/10 blur-3xl"
+      />
+      <div
+        aria-hidden="true"
+        className="absolute bottom-0 right-0 h-72 w-72 translate-x-1/3 translate-y-1/3 rounded-full bg-primary/5 blur-3xl"
+      />
+
+      <Card className="relative w-full max-w-md overflow-hidden rounded-xl border-border/80 p-6 text-center shadow-xl shadow-slate-950/5 dark:shadow-black/20">
+        <CardContent className="p-0">
+          <div className="mx-auto mb-5 grid size-16 place-items-center rounded-xl border border-primary/20 bg-primary/10 text-primary shadow-xs">
+            <FileQuestion aria-hidden="true" className="size-8" strokeWidth={1.8} />
+          </div>
+
+          <div className="mb-2 flex items-center justify-center gap-2 text-xs font-semibold uppercase tracking-[0.18em] text-primary">
+            <span className="h-px w-6 bg-primary/40" />
+            Lỗi 404
+            <span className="h-px w-6 bg-primary/40" />
+          </div>
+
+          <h1 className="text-2xl font-bold tracking-tight">Không tìm thấy trang</h1>
+          <p className="mx-auto mt-2 max-w-sm text-sm text-muted-foreground leading-relaxed">
+            Đường dẫn bạn yêu cầu không tồn tại hoặc đã được di chuyển.
+          </p>
+
+          <div className="mt-6 flex justify-center">
+            <Button asChild size="default" className="gap-2">
+              <Link to="/projects">
+                <ArrowLeft size={16} /> Về danh sách dự án
+              </Link>
+            </Button>
+          </div>
+        </CardContent>
+      </Card>
     </main>
   )
 }

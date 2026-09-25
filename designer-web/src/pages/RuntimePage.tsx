@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { ExternalLink, Maximize2 } from 'lucide-react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { Button } from '@/components/ui/button'
+import { Badge } from '@/components/ui/badge'
 import { useTagValues } from '@/features/designer/hooks/use-tag-values'
 import { useProject } from '@/features/projects/use-projects'
 import { useScreen } from '@/features/screens/use-screens'
@@ -107,11 +108,9 @@ export default function RuntimePage() {
             Bản đã xuất bản lúc {new Date(project.publishedAt).toLocaleString('vi-VN')}
           </span>
         </div>
-        <span
-          className={`rounded-md px-2 py-1 text-xs ${project.status !== 'RUNNING' ? 'bg-muted text-muted-foreground' : runtimeDegraded ? 'bg-destructive/10 text-destructive' : 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-300'}`}
-        >
+        <Badge variant={project.status !== 'RUNNING' ? 'offline' : runtimeDegraded ? 'destructive' : 'active'}>
           {runtimeStatus}
-        </span>
+        </Badge>
         <Button asChild type="button" variant="ghost" size="icon" aria-label="Mở Designer" title="Mở Designer">
           <Link to={`/designer/${screen.id}`}>
             <ExternalLink size={17} />

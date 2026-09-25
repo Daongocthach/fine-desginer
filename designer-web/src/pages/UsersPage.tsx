@@ -15,6 +15,8 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Badge } from '@/components/ui/badge'
 import { Label } from '@/components/ui/label'
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
+import { cn } from '@/lib/utils'
 import { useAuth } from '../features/auth/use-auth'
 import { useUserMutations, useUsers } from '../features/users/use-users'
 import DashboardLayout from '../layouts/DashboardLayout'
@@ -149,15 +151,15 @@ export default function UsersPage() {
                         <RoleBadge role={user.role} />
                       </td>
                       <td className="px-5 py-4">
-                        <span
-                          className={
-                            user.status === 'ACTIVE'
-                              ? 'font-medium text-emerald-600 dark:text-emerald-400'
-                              : 'text-slate-400 dark:text-slate-500'
-                          }
-                        >
-                          {user.status === 'ACTIVE' ? t('users.active') : t('users.inactive')}
-                        </span>
+                        <Badge variant={user.status === 'ACTIVE' ? 'active' : 'offline'}>
+                          <span
+                            className={cn(
+                              'w-1.5 h-1.5 rounded-full',
+                              user.status === 'ACTIVE' ? 'bg-[#10b981]' : 'bg-[#94a3b8]',
+                            )}
+                          />
+                          <span>{user.status === 'ACTIVE' ? t('users.active') : t('users.inactive')}</span>
+                        </Badge>
                       </td>
                       <td className="px-5 py-4">
                         <div className="flex justify-end gap-2">
@@ -194,13 +196,13 @@ export default function UsersPage() {
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-xs">
           <form
             onSubmit={submit}
-            className="w-full max-w-lg space-y-4 rounded-2xl border border-slate-200 bg-white p-6 shadow-2xl dark:border-slate-700 dark:bg-[#0d1627]"
+            className="w-full max-w-lg space-y-4 rounded-xl border border-border bg-card text-card-foreground p-6 shadow-2xl"
           >
             <div>
-              <h2 className="text-lg font-semibold text-slate-900 dark:text-white">
+              <h2 className="text-lg font-semibold text-foreground">
                 {editing ? t('users.modal.editTitle') : t('users.modal.createTitle')}
               </h2>
-              <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">{t('users.modal.subtitle')}</p>
+              <p className="mt-1 text-sm text-muted-foreground">{t('users.modal.subtitle')}</p>
             </div>
             <FormField label={t('users.modal.nameLabel')} required>
               <Input
@@ -233,28 +235,32 @@ export default function UsersPage() {
             </FormField>
             <div className="grid gap-4 sm:grid-cols-2">
               <FormField label={t('users.modal.roleLabel')}>
-                <select
-                  value={form.role}
-                  onChange={(event) => setForm({ ...form, role: event.target.value as UserRole })}
-                  className="flex h-9 w-full rounded-md border border-input bg-background/90 px-3 py-1.5 text-sm text-foreground shadow-xs transition-all duration-150 hover:border-slate-400 focus:outline-none focus:border-primary focus:ring-2 focus:ring-primary/20 dark:bg-slate-900/40 dark:hover:border-slate-600 cursor-pointer"
-                >
-                  {roles.map((role) => (
-                    <option key={role}>{role}</option>
-                  ))}
-                </select>
+                <Select value={form.role} onValueChange={(val) => setForm({ ...form, role: val as UserRole })}>
+                  <SelectTrigger>
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {roles.map((role) => (
+                      <SelectItem key={role} value={role}>
+                        {role}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
               </FormField>
               <FormField label={t('users.modal.statusLabel')}>
-                <select
-                  value={form.status}
-                  onChange={(event) => setForm({ ...form, status: event.target.value as UserStatus })}
-                  className="flex h-9 w-full rounded-md border border-input bg-background/90 px-3 py-1.5 text-sm text-foreground shadow-xs transition-all duration-150 hover:border-slate-400 focus:outline-none focus:border-primary focus:ring-2 focus:ring-primary/20 dark:bg-slate-900/40 dark:hover:border-slate-600 cursor-pointer"
-                >
-                  <option value="ACTIVE">{t('users.active')}</option>
-                  <option value="INACTIVE">{t('users.inactive')}</option>
-                </select>
+                <Select value={form.status} onValueChange={(val) => setForm({ ...form, status: val as UserStatus })}>
+                  <SelectTrigger>
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="ACTIVE">{t('users.active')}</SelectItem>
+                    <SelectItem value="INACTIVE">{t('users.inactive')}</SelectItem>
+                  </SelectContent>
+                </Select>
               </FormField>
             </div>
-            <div className="flex justify-end gap-3 border-t border-slate-200 pt-4 dark:border-slate-800">
+            <div className="flex justify-end gap-3 border-t border-border pt-4">
               <Button type="button" variant="outline" onClick={() => setShowForm(false)}>
                 {t('common.cancel')}
               </Button>

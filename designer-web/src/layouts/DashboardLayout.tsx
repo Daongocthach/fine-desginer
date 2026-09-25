@@ -21,6 +21,7 @@ import { useAuth } from '../features/auth/use-auth'
 import { useTheme } from '../hooks/use-theme'
 import { useTranslation } from 'react-i18next'
 import { cn } from '@/lib/utils'
+import { Button } from '@/components/ui/button'
 import {
   AlertDialog,
   AlertDialogAction,
@@ -111,14 +112,15 @@ export default function DashboardLayout({
         </Link>
         <div className="flex items-center gap-1.5">
           <LanguageSwitcher />
-          <button
+          <Button
             type="button"
+            variant="ghost"
+            size="icon-sm"
             onClick={() => setIsMobileNavOpen(!isMobileNavOpen)}
-            className="p-2 text-muted-foreground hover:text-foreground rounded-lg hover:bg-muted"
             aria-label="Toggle Navigation"
           >
             {isMobileNavOpen ? <X size={20} /> : <Menu size={20} />}
-          </button>
+          </Button>
         </div>
       </div>
 
@@ -197,7 +199,7 @@ export default function DashboardLayout({
           <button
             type="button"
             onClick={() => setIsProfileMenuOpen(!isProfileMenuOpen)}
-            className="w-full flex items-center justify-between p-2 rounded-xl hover:bg-muted transition-colors text-left"
+            className="w-full flex items-center justify-between p-2 rounded-md hover:bg-muted transition-colors text-left"
           >
             <div className="flex items-center gap-3">
               <div className="w-9 h-9 rounded-full bg-blue-600 border border-blue-700/50 dark:border-blue-500/50 text-white flex items-center justify-center font-semibold text-xs tracking-wider shadow-sm">
@@ -222,7 +224,7 @@ export default function DashboardLayout({
 
           {/* Profile Dropdown */}
           {isProfileMenuOpen && (
-            <div className="absolute bottom-16 left-3 right-3 bg-popover border border-border rounded-xl shadow-xl py-1.5 z-50 text-sm">
+            <div className="absolute bottom-16 left-3 right-3 bg-popover border border-border rounded-md shadow-xl py-1 z-50 text-sm">
               <Link
                 to="/profile"
                 onClick={() => setIsProfileMenuOpen(false)}
@@ -251,15 +253,16 @@ export default function DashboardLayout({
           <LanguageSwitcher />
 
           {/* Theme Toggle */}
-          <button
+          <Button
             type="button"
+            variant="ghost"
+            size="icon"
             onClick={toggleTheme}
-            className="p-2 text-muted-foreground hover:text-foreground hover:bg-muted rounded-lg transition-colors cursor-pointer"
             title={isDarkMode ? t('common.themeLight') : t('common.themeDark')}
             aria-label={isDarkMode ? t('common.themeLight') : t('common.themeDark')}
           >
             {isDarkMode ? <Sun size={18} /> : <Moon size={18} />}
-          </button>
+          </Button>
         </header>
 
         {/* Page Content Body */}
@@ -302,7 +305,7 @@ export default function DashboardLayout({
         <AlertDialogContent>
           <AlertDialogHeader>
             <div className="flex items-center gap-2.5 mb-1">
-              <span className="p-2 rounded-xl flex items-center justify-center shrink-0 bg-rose-100 text-rose-600 dark:bg-rose-950/60 dark:text-rose-400">
+              <span className="p-2 rounded-md flex items-center justify-center shrink-0 bg-rose-100 text-rose-600 dark:bg-rose-950/60 dark:text-rose-400">
                 <LogOut size={20} />
               </span>
               <AlertDialogTitle>{t('auth.logoutModal.title')}</AlertDialogTitle>

@@ -1,6 +1,8 @@
 import { useMemo, useState } from 'react'
-import { Database, RefreshCw } from 'lucide-react'
+import { Database, RefreshCw, X } from 'lucide-react'
 import { Button } from '@/components/ui/button'
+import { Input } from '@/components/ui/input'
+import { Label } from '@/components/ui/label'
 import type { Tag } from '@/features/tags/tag.types'
 import { useProjectTags } from '@/features/tags/use-tags'
 import type { TagValueSnapshot } from '@/features/designer/binding-values'
@@ -83,30 +85,32 @@ export default function ProjectDataTab({ projectId }: ProjectDataTabProps) {
         </div>
       </div>
 
-      {/* Search Bar - Exactly matching the image layout: Search [   ✕] */}
+      {/* Search Bar */}
       <div className="shrink-0 border-b border-slate-100 p-3 dark:border-slate-800/80">
-        <div className="flex items-center gap-3">
-          <label htmlFor="tag-search-input" className="text-xs font-medium text-slate-600 dark:text-slate-400 shrink-0">
+        <div className="flex items-center gap-2.5">
+          <Label htmlFor="tag-search-input" variant="small" className="shrink-0">
             Tìm kiếm
-          </label>
+          </Label>
           <div className="relative flex-1">
-            <input
+            <Input
               id="tag-search-input"
               type="text"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Tìm theo tên hoặc kiểu biến…"
-              className="h-7.5 w-full rounded border border-slate-300/80 bg-white px-2 pr-7 text-xs text-slate-900 outline-none transition focus:border-cyan-600 focus:ring-1 focus:ring-cyan-600 dark:border-slate-700 dark:bg-[#0c1629] dark:text-slate-100"
+              className="h-8 pr-7 text-xs"
             />
             {search && (
-              <button
+              <Button
                 type="button"
+                variant="ghost"
+                size="icon-xs"
                 onClick={() => setSearch('')}
                 aria-label="Xoá tìm kiếm"
-                className="absolute right-2 top-1/2 -translate-y-1/2 text-xs text-slate-400 hover:text-slate-700 dark:hover:text-slate-200"
+                className="absolute right-1 top-1/2 -translate-y-1/2 h-6 w-6 text-slate-400 hover:text-slate-700 dark:hover:text-slate-200"
               >
-                ✕
-              </button>
+                <X size={12} />
+              </Button>
             )}
           </div>
         </div>

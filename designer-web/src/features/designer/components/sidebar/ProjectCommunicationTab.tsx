@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react'
 import type { FormEvent } from 'react'
 import { useTranslation } from 'react-i18next'
-import { ChevronDown, ChevronRight, Plus, RefreshCw, Search } from 'lucide-react'
+import { ChevronDown, ChevronRight, Plus, RefreshCw, Search, X } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import {
   Dialog,
@@ -304,14 +304,16 @@ export default function ProjectCommunicationTab({ projectId }: ProjectCommunicat
             className="h-8 border-slate-200/90 bg-white pl-8 pr-7 text-xs text-slate-900 placeholder:text-slate-400 focus-visible:border-blue-500 focus-visible:ring-1 focus-visible:ring-blue-500/20 dark:border-slate-700/60 dark:bg-[#0f192a] dark:text-slate-100 dark:placeholder:text-slate-500 dark:focus-visible:border-sky-500/70 dark:focus-visible:ring-sky-500/15"
           />
           {search && (
-            <button
+            <Button
               type="button"
+              variant="ghost"
+              size="icon-xs"
               onClick={() => setSearch('')}
               aria-label="Xóa tìm kiếm"
-              className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700 dark:hover:text-slate-200"
+              className="absolute right-1.5 top-1/2 -translate-y-1/2 h-6 w-6 text-slate-400 hover:text-slate-700 dark:hover:text-slate-200"
             >
-              ✕
-            </button>
+              <X size={12} />
+            </Button>
           )}
         </div>
       </div>
