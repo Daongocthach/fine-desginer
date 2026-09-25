@@ -14,3 +14,17 @@ export default function ImageWidget({ widget }: WidgetComponentProps) {
     />
   )
 }
+
+export function ImageChangerWidget({ widget, value }: WidgetComponentProps) {
+  const config = widget.config
+  const states = Array.isArray(config.states) ? config.states : []
+  const current = String(value ?? config.value ?? '')
+  const match = states.find(
+    (state) => state && typeof state === 'object' && String((state as Record<string, unknown>).value) === current,
+  ) as Record<string, unknown> | undefined
+  const resolvedWidget = {
+    ...widget,
+    config: { ...config, src: match?.src ?? config.src, alt: match?.alt ?? config.alt },
+  }
+  return <ImageWidget widget={resolvedWidget} value={value} />
+}

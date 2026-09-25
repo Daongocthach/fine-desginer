@@ -20,6 +20,26 @@ export function AlarmListWidget({ widget }: WidgetComponentProps) {
   )
 }
 
+export function AlarmInfoWidget({ widget }: WidgetComponentProps) {
+  const config = widget.config
+  const severity = text(config.severity, 'High')
+  return (
+    <div className="flex h-full w-full gap-3 rounded-xl border border-rose-200 bg-rose-50 p-4 text-rose-950 dark:border-rose-900 dark:bg-rose-950/40 dark:text-rose-100">
+      <TriangleAlert className="mt-0.5 shrink-0 text-rose-600 dark:text-rose-400" size={22} />
+      <div className="min-w-0">
+        <div className="flex items-center gap-2">
+          <strong className="truncate">{text(config.title, 'Active alarm')}</strong>
+          <span className="rounded-full bg-rose-600 px-2 py-0.5 text-[10px] font-bold text-white">{severity}</span>
+        </div>
+        <p className="mt-1 text-sm">{text(config.message, 'Alarm details')}</p>
+        <p className="mt-2 text-xs opacity-70">
+          {text(config.source, 'Source')} · {text(config.time, new Date().toLocaleTimeString())}
+        </p>
+      </div>
+    </div>
+  )
+}
+
 export function TagTableWidget({ widget }: WidgetComponentProps) {
   const rows = rowsFrom(widget.config.rows, [
     { machine: 'Loader', status: 'Running', value: '12.6 s' },

@@ -4,25 +4,33 @@ import type { DesignerWidget } from '@/features/designer/designer.types'
 import ButtonWidget from '../components/ButtonWidget'
 import ChartWidget from '../components/ChartWidget'
 import GaugeWidget from '../components/GaugeWidget'
-import ImageWidget from '../components/ImageWidget'
+import ImageWidget, { ImageChangerWidget } from '../components/ImageWidget'
 import IndicatorWidget from '../components/IndicatorWidget'
 import ShapeWidget from '../components/ShapeWidget'
 import TextWidget from '../components/TextWidget'
 import {
   DateTimeWidget,
+  DurationDisplayWidget,
   IconWidget,
+  LinearGaugeWidget,
   NumericValueWidget,
   PanelWidget,
   ProgressBarWidget,
+  QualityDisplayWidget,
 } from '../components/DashboardWidgets'
 import {
+  CheckboxWidget,
   NavigationButtonWidget,
   NumericInputWidget,
+  RadioGroupWidget,
+  RockerButtonWidget,
+  SelectWidget,
   SliderWidget,
   SwitchWidget,
+  TextInputWidget,
   ToggleButtonWidget,
 } from '../components/ControlWidgets'
-import { AlarmListWidget, RealtimeTrendWidget, TagTableWidget } from '../components/DataWidgets'
+import { AlarmInfoWidget, AlarmListWidget, RealtimeTrendWidget, TagTableWidget } from '../components/DataWidgets'
 import { IndustrialWidget, PipeWidget, TankWidget } from '../components/IndustrialWidgets'
 
 export interface WidgetComponentProps {
@@ -42,6 +50,7 @@ export const widgetRegistry: Record<string, WidgetComponent> = {
   BUTTON: ButtonWidget,
   button: ButtonWidget,
   IMAGE: ImageWidget,
+  IMAGE_CHANGER: ImageChangerWidget,
   image: ImageWidget,
   RECTANGLE: ShapeWidget,
   rectangle: ShapeWidget,
@@ -63,15 +72,24 @@ export const widgetRegistry: Record<string, WidgetComponent> = {
   GROUP: PanelWidget,
   PROGRESS_BAR: ProgressBarWidget,
   DATETIME: DateTimeWidget,
+  DURATION_DISPLAY: DurationDisplayWidget,
+  LINEAR_GAUGE: LinearGaugeWidget,
+  QUALITY_DISPLAY: QualityDisplayWidget,
   PUSH_BUTTON: ButtonWidget,
   TOGGLE_BUTTON: ToggleButtonWidget,
   SWITCH: SwitchWidget,
   NUMERIC_INPUT: NumericInputWidget,
+  TEXT_INPUT: TextInputWidget,
+  SELECT: SelectWidget,
+  RADIO_GROUP: RadioGroupWidget,
+  CHECKBOX: CheckboxWidget,
+  ROCKER_BUTTON: RockerButtonWidget,
   SLIDER: SliderWidget,
   NAVIGATION_BUTTON: NavigationButtonWidget,
   POPUP_BUTTON: NavigationButtonWidget,
   REALTIME_TREND: RealtimeTrendWidget,
   ALARM_LIST: AlarmListWidget,
+  ALARM_INFO: AlarmInfoWidget,
   TAG_TABLE: TagTableWidget,
   MOTOR: IndustrialWidget,
   PUMP: IndustrialWidget,

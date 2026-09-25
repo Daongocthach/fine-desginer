@@ -199,3 +199,72 @@ export function DateTimeWidget({ widget }: WidgetComponentProps) {
     </div>
   )
 }
+
+export function DurationDisplayWidget({ widget, value }: WidgetComponentProps) {
+  const seconds = Math.max(0, typeof value === 'number' ? value : number(widget.config.value, 0))
+  const days = Math.floor(seconds / 86400)
+  const hours = Math.floor((seconds % 86400) / 3600)
+  const minutes = Math.floor((seconds % 3600) / 60)
+  const remainingSeconds = Math.floor(seconds % 60)
+  const formatted = [
+    days ? `${days}d` : '',
+    `${hours.toString().padStart(2, '0')}:${minutes.toString().padStart(2, '0')}:${remainingSeconds.toString().padStart(2, '0')}`,
+  ]
+    .filter(Boolean)
+    .join(' ')
+  return (
+    <div className="flex h-full w-full items-center justify-center font-mono text-sm font-semibold text-slate-800 dark:text-slate-100">
+      {formatted}
+    </div>
+  )
+}
+
+export function LinearGaugeWidget({ widget, value }: WidgetComponentProps) {
+  const config = widget.config
+  const min = number(config.min, 0)
+  const max = number(config.max, 100)
+  const current = typeof value === 'number' ? value : number(config.value, min)
+  const percentage = Math.max(0, Math.min(100, ((current - min) / Math.max(1, max - min)) * 100))
+  return (
+    <div className="flex h-full w-full flex-col justify-center gap-2 px-2 text-xs text-slate-600 dark:text-slate-300">
+      <div className="flex justify-between">
+        <span>{text(config.label, 'Value')}</span>
+        <strong className="font-mono">
+          {current}
+          {text(config.unit)}
+        </strong>
+      </div>
+      <div className="relative h-4 overflow-hidden rounded-md bg-slate-200 dark:bg-slate-700">
+        <div className="h-full" style={{ width: `${percentage}%`, background: text(config.color, '#2563eb') }} />
+      </div>
+      <div className="flex justify-between font-mono text-[10px]">
+        <span>{min}</span>
+        <span>{max}</span>
+      </div>
+    </div>
+  )
+}
+
+export function QualityDisplayWidget({ widget, value }: WidgetComponentProps) {
+  const config = widget.config
+  const actual = typeof value === 'number' ? value : number(config.value, 0)
+  const target = number(config.target, 0)
+  const tolerance = Math.max(0, number(config.tolerance, 5))
+  const deviation = actual - target
+  const good = Math.abs(deviation) <= tolerance
+  return (
+    <div
+      className={`flex h-full w-full items-center justify-between rounded-md border px-3 ${good ? 'border-emerald-300 bg-emerald-50 text-emerald-800 dark:border-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-300' : 'border-amber-300 bg-amber-50 text-amber-800 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-300'}`}
+    >
+      <div>
+        <p className="text-xs opacity-75">{text(config.label, 'Quality')}</p>
+        <p className="text-sm font-semibold">{good ? 'Within tolerance' : 'Out of tolerance'}</p>
+      </div>
+      <strong className="font-mono text-lg">
+        {deviation > 0 ? '+' : ''}
+        {deviation.toFixed(number(config.decimals, 1))}
+        {text(config.unit)}
+      </strong>
+    </div>
+  )
+}

@@ -1,6 +1,101 @@
-import { ChevronRight, ExternalLink } from 'lucide-react'
+import { ChevronDown, ChevronRight, ExternalLink, Minus, Plus } from 'lucide-react'
 import type { WidgetComponentProps } from '../registry/widget-registry'
 import { widgetNumber as number, widgetText as text } from './widget-values'
+
+function optionList(value: unknown): Array<{ label: string; value: string }> {
+  if (!Array.isArray(value)) return []
+  return value.flatMap((option) => {
+    if (typeof option === 'string' || typeof option === 'number') {
+      const normalized = String(option)
+      return [{ label: normalized, value: normalized }]
+    }
+    if (!option || typeof option !== 'object') return []
+    const record = option as Record<string, unknown>
+    const normalizedValue = String(record.value ?? record.label ?? '')
+    return normalizedValue ? [{ label: text(record.label, normalizedValue), value: normalizedValue }] : []
+  })
+}
+
+export function TextInputWidget({ widget, value }: WidgetComponentProps) {
+  const config = widget.config
+  return (
+    <label className="flex h-full w-full flex-col justify-center gap-1 text-xs text-slate-600 dark:text-slate-300">
+      {config.label ? <span className="truncate">{text(config.label)}</span> : null}
+      <input
+        readOnly
+        value={String(value ?? config.value ?? '')}
+        placeholder={text(config.placeholder, 'Enter value')}
+        className="h-full min-h-9 w-full rounded-md border border-slate-300 bg-white px-3 text-sm text-slate-900 outline-hidden dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
+      />
+    </label>
+  )
+}
+
+export function SelectWidget({ widget, value }: WidgetComponentProps) {
+  const config = widget.config
+  const options = optionList(config.options)
+  const selected = String(value ?? config.value ?? options[0]?.value ?? '')
+  const selectedLabel = options.find((option) => option.value === selected)?.label ?? selected
+  return (
+    <div className="flex h-full w-full items-center justify-between rounded-md border border-slate-300 bg-white px-3 text-sm text-slate-900 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100">
+      <span className="truncate">{selectedLabel || text(config.placeholder, 'Select')}</span>
+      <ChevronDown size={16} className="shrink-0 text-slate-400" />
+    </div>
+  )
+}
+
+export function RadioGroupWidget({ widget, value }: WidgetComponentProps) {
+  const config = widget.config
+  const options = optionList(config.options)
+  const selected = String(value ?? config.value ?? options[0]?.value ?? '')
+  return (
+    <div className="flex h-full w-full flex-wrap items-center gap-x-4 gap-y-2 text-sm text-slate-700 dark:text-slate-200">
+      {options.map((option) => (
+        <span key={option.value} className="flex items-center gap-1.5">
+          <span
+            className={`grid h-4 w-4 place-items-center rounded-full border ${selected === option.value ? 'border-blue-600' : 'border-slate-400'}`}
+          >
+            {selected === option.value ? <span className="h-2 w-2 rounded-full bg-blue-600" /> : null}
+          </span>
+          {option.label}
+        </span>
+      ))}
+    </div>
+  )
+}
+
+export function CheckboxWidget({ widget, value }: WidgetComponentProps) {
+  const checked = value === true || widget.config.value === true
+  return (
+    <div className="flex h-full w-full items-center gap-2 text-sm text-slate-700 dark:text-slate-200">
+      <span
+        className={`grid h-5 w-5 place-items-center rounded border ${checked ? 'border-blue-600 bg-blue-600 text-white' : 'border-slate-400 bg-white dark:bg-slate-900'}`}
+      >
+        {checked ? '✓' : null}
+      </span>
+      <span className="truncate">{text(widget.config.label, 'Checkbox')}</span>
+    </div>
+  )
+}
+
+export function RockerButtonWidget({ widget, value }: WidgetComponentProps) {
+  const config = widget.config
+  const current = typeof value === 'number' ? value : number(config.value, 0)
+  return (
+    <div className="grid h-full w-full grid-cols-[2.5rem_1fr_2.5rem] overflow-hidden rounded-md border border-slate-300 bg-white text-slate-800 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100">
+      <span className="grid place-items-center border-r border-slate-200 dark:border-slate-700">
+        <Minus size={16} />
+      </span>
+      <span className="grid place-items-center font-mono font-semibold">
+        {current}
+        {text(config.unit)}
+      </span>
+      <span className="grid place-items-center border-l border-slate-200 dark:border-slate-700">
+        <Plus size={16} />
+      </span>
+    </div>
+  )
+}
 
 export function SwitchWidget({ widget }: WidgetComponentProps) {
   const config = widget.config
