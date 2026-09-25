@@ -19,7 +19,7 @@ export interface Project {
   tagsCount: number
   defaultScreenId: string | null
   accessPermission: ProjectPermission
-  owner?: { id: string; displayName: string | null; email: string }
+  owner?: { id: string; displayName: string | null; username: string }
   members?: ProjectMember[]
   _count: { members: number; gateways: number; screens: number; tags?: number }
 }
@@ -36,7 +36,7 @@ export interface ProjectPayload {
 
 export interface ProjectMemberUser {
   id: string
-  email: string
+  username: string
   displayName: string | null
   role: UserRole
   status: UserStatus

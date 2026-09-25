@@ -12,7 +12,7 @@ const memberInclude = {
   user: {
     select: {
       id: true,
-      email: true,
+      username: true,
       displayName: true,
       role: true,
       status: true,
@@ -32,20 +32,21 @@ export class ProjectMembersService {
     });
   }
 
-  findCandidates(projectId: string) {
+  findCandidates(projectId: string, username: string) {
     return this.prisma.user.findMany({
       where: {
+        username,
         status: 'ACTIVE',
         memberships: { none: { projectId } },
       },
       select: {
         id: true,
-        email: true,
+        username: true,
         displayName: true,
         role: true,
         status: true,
       },
-      orderBy: [{ displayName: 'asc' }, { email: 'asc' }],
+      take: 1,
     });
   }
 

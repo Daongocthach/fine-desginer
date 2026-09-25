@@ -7,11 +7,14 @@ import {
   ParseUUIDPipe,
   Patch,
   Post,
+  Query,
 } from '@nestjs/common';
+
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { ProjectAccess } from '../../common/decorators/project-access.decorator';
 import { ProjectPermission } from '../../common/enums/project-permission.enum';
 import { CreateProjectMemberDto } from './dto/create-project-member.dto';
+import { FindProjectMemberCandidatesDto } from './dto/find-project-member-candidates.dto';
 import { UpdateProjectMemberDto } from './dto/update-project-member.dto';
 import { ProjectMembersService } from './project-members.service';
 
@@ -29,8 +32,11 @@ export class ProjectMembersController {
 
   @Get('candidates')
   @ProjectAccess(ProjectPermission.ADMIN, 'project')
-  candidates(@Param('projectId', ParseUUIDPipe) projectId: string) {
-    return this.service.findCandidates(projectId);
+  candidates(
+    @Param('projectId', ParseUUIDPipe) projectId: string,
+    @Query() query: FindProjectMemberCandidatesDto,
+  ) {
+    return this.service.findCandidates(projectId, query.username);
   }
 
   @Post()

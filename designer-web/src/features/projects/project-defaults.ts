@@ -49,7 +49,7 @@ export const DEMO_PROJECTS: Array<
     createdAt: '2026-09-01T08:00:00.000Z',
     updatedAt: '2026-09-17T10:24:00.000Z',
     tagsCount: 245,
-    owner: { id: 'u-1', displayName: 'Tran Ninh', email: 'tran.ninh@finepro.com' },
+    owner: { id: 'u-1', displayName: 'Tran Ninh', username: 'tran.ninh' },
     _count: { screens: 12, gateways: 3, members: 4, tags: 245 },
   },
   {
@@ -63,7 +63,7 @@ export const DEMO_PROJECTS: Array<
     createdAt: '2026-09-02T09:30:00.000Z',
     updatedAt: '2026-09-16T16:15:00.000Z',
     tagsCount: 198,
-    owner: { id: 'u-2', displayName: 'Nguyen A', email: 'nguyen.a@finepro.com' },
+    owner: { id: 'u-2', displayName: 'Nguyen A', username: 'nguyen.a' },
     _count: { screens: 10, gateways: 2, members: 3, tags: 198 },
   },
   {
@@ -77,7 +77,7 @@ export const DEMO_PROJECTS: Array<
     createdAt: '2026-08-25T11:00:00.000Z',
     updatedAt: '2026-09-15T09:20:00.000Z',
     tagsCount: 176,
-    owner: { id: 'u-3', displayName: 'Nguyen B', email: 'nguyen.b@finepro.com' },
+    owner: { id: 'u-3', displayName: 'Nguyen B', username: 'nguyen.b' },
     _count: { screens: 8, gateways: 4, members: 5, tags: 176 },
   },
   {
@@ -91,7 +91,7 @@ export const DEMO_PROJECTS: Array<
     createdAt: '2026-08-20T14:15:00.000Z',
     updatedAt: '2026-09-14T14:30:00.000Z',
     tagsCount: 120,
-    owner: { id: 'u-1', displayName: 'Tran Ninh', email: 'tran.ninh@finepro.com' },
+    owner: { id: 'u-1', displayName: 'Tran Ninh', username: 'tran.ninh' },
     _count: { screens: 6, gateways: 2, members: 3, tags: 120 },
   },
   {
@@ -105,7 +105,7 @@ export const DEMO_PROJECTS: Array<
     createdAt: '2026-08-15T10:00:00.000Z',
     updatedAt: '2026-09-13T11:12:00.000Z',
     tagsCount: 98,
-    owner: { id: 'u-4', displayName: 'Le Minh', email: 'le.minh@finepro.com' },
+    owner: { id: 'u-4', displayName: 'Le Minh', username: 'le.minh' },
     _count: { screens: 5, gateways: 1, members: 2, tags: 98 },
   },
   {
@@ -119,7 +119,7 @@ export const DEMO_PROJECTS: Array<
     createdAt: '2026-08-10T08:45:00.000Z',
     updatedAt: '2026-09-12T15:45:00.000Z',
     tagsCount: 132,
-    owner: { id: 'u-5', displayName: 'Nguyen T', email: 'nguyen.t@finepro.com' },
+    owner: { id: 'u-5', displayName: 'Nguyen T', username: 'nguyen.t' },
     _count: { screens: 7, gateways: 3, members: 4, tags: 132 },
   },
   {
@@ -133,7 +133,7 @@ export const DEMO_PROJECTS: Array<
     createdAt: '2026-08-05T07:20:00.000Z',
     updatedAt: '2026-09-10T08:25:00.000Z',
     tagsCount: 167,
-    owner: { id: 'u-2', displayName: 'Nguyen A', email: 'nguyen.a@finepro.com' },
+    owner: { id: 'u-2', displayName: 'Nguyen A', username: 'nguyen.a' },
     _count: { screens: 9, gateways: 5, members: 6, tags: 167 },
   },
   {
@@ -147,7 +147,7 @@ export const DEMO_PROJECTS: Array<
     createdAt: '2026-07-28T16:00:00.000Z',
     updatedAt: '2026-09-08T17:10:00.000Z',
     tagsCount: 76,
-    owner: { id: 'u-1', displayName: 'Tran Ninh', email: 'tran.ninh@finepro.com' },
+    owner: { id: 'u-1', displayName: 'Tran Ninh', username: 'tran.ninh' },
     _count: { screens: 4, gateways: 1, members: 2, tags: 76 },
   },
   {
@@ -161,7 +161,7 @@ export const DEMO_PROJECTS: Array<
     createdAt: '2026-07-20T10:00:00.000Z',
     updatedAt: '2026-09-05T14:20:00.000Z',
     tagsCount: 210,
-    owner: { id: 'u-2', displayName: 'Nguyen A', email: 'nguyen.a@finepro.com' },
+    owner: { id: 'u-2', displayName: 'Nguyen A', username: 'nguyen.a' },
     _count: { screens: 8, gateways: 2, members: 3, tags: 210 },
   },
   {
@@ -175,7 +175,7 @@ export const DEMO_PROJECTS: Array<
     createdAt: '2026-07-15T09:00:00.000Z',
     updatedAt: '2026-09-03T11:40:00.000Z',
     tagsCount: 145,
-    owner: { id: 'u-3', displayName: 'Nguyen B', email: 'nguyen.b@finepro.com' },
+    owner: { id: 'u-3', displayName: 'Nguyen B', username: 'nguyen.b' },
     _count: { screens: 6, gateways: 3, members: 4, tags: 145 },
   },
   {
@@ -189,7 +189,7 @@ export const DEMO_PROJECTS: Array<
     createdAt: '2026-07-10T13:00:00.000Z',
     updatedAt: '2026-08-30T10:15:00.000Z',
     tagsCount: 180,
-    owner: { id: 'u-4', displayName: 'Le Minh', email: 'le.minh@finepro.com' },
+    owner: { id: 'u-4', displayName: 'Le Minh', username: 'le.minh' },
     _count: { screens: 11, gateways: 4, members: 5, tags: 180 },
   },
   {
@@ -203,7 +203,7 @@ export const DEMO_PROJECTS: Array<
     createdAt: '2026-06-25T11:30:00.000Z',
     updatedAt: '2026-08-28T09:00:00.000Z',
     tagsCount: 88,
-    owner: { id: 'u-5', displayName: 'Nguyen T', email: 'nguyen.t@finepro.com' },
+    owner: { id: 'u-5', displayName: 'Nguyen T', username: 'nguyen.t' },
     _count: { screens: 5, gateways: 2, members: 2, tags: 88 },
   },
 ]

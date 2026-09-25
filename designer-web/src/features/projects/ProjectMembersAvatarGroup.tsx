@@ -33,7 +33,7 @@ export default function ProjectMembersAvatarGroup({
     const list: Array<{
       id: string
       name: string
-      email: string
+      username: string
       initials: string
       avatarStyle: { bg: string; text: string; border: string }
       isOwner: boolean
@@ -41,19 +41,19 @@ export default function ProjectMembersAvatarGroup({
     }> = []
 
     const ownerId = project.ownerId
-    const ownerName = project.owner?.displayName || project.owner?.email || 'Chủ dự án'
+    const ownerName = project.owner?.displayName || project.owner?.username || 'Chủ dự án'
     let hasOwner = false
 
     if (project.members && project.members.length > 0) {
       for (const m of project.members) {
         const isOwner = m.userId === ownerId || m.user?.id === ownerId
         if (isOwner) hasOwner = true
-        const name = m.user?.displayName || m.user?.email || 'Thành viên'
+        const name = m.user?.displayName || m.user?.username || 'Thành viên'
         const initials = getOwnerInitials(name)
         list.push({
           id: m.id || m.userId,
           name,
-          email: m.user?.email || '',
+          username: m.user?.username ? `@${m.user.username}` : '',
           initials,
           avatarStyle: getAvatarColor(initials),
           isOwner,
@@ -67,7 +67,7 @@ export default function ProjectMembersAvatarGroup({
       list.unshift({
         id: `owner-${ownerId}`,
         name: ownerName,
-        email: project.owner.email || '',
+        username: project.owner.username ? `@${project.owner.username}` : '',
         initials,
         avatarStyle: getAvatarColor(initials),
         isOwner: true,
@@ -191,7 +191,9 @@ export default function ProjectMembersAvatarGroup({
                     </span>
                   )}
                 </div>
-                {m.email && <div className="text-[11px] text-slate-500 dark:text-slate-400 truncate">{m.email}</div>}
+                {m.username && (
+                  <div className="text-[11px] text-slate-500 dark:text-slate-400 truncate">{m.username}</div>
+                )}
               </div>
             </div>
           ))}

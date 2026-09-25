@@ -4,17 +4,19 @@ import type { ProjectPermission } from './project.types'
 
 const memberKeys = {
   members: (projectId: string) => ['projects', projectId, 'members'] as const,
-  candidates: (projectId: string) => ['projects', projectId, 'member-candidates'] as const,
+  candidates: (projectId: string, username?: string) =>
+    ['projects', projectId, 'member-candidates', ...(username ? [username] : [])] as const,
 }
 
-export function useProjectMembers(projectId: string) {
+export function useProjectMembers(projectId: string, username: string) {
   const members = useQuery({
     queryKey: memberKeys.members(projectId),
     queryFn: () => projectMembersApi.list(projectId),
   })
   const candidates = useQuery({
-    queryKey: memberKeys.candidates(projectId),
-    queryFn: () => projectMembersApi.candidates(projectId),
+    queryKey: memberKeys.candidates(projectId, username),
+    queryFn: () => projectMembersApi.candidates(projectId, username),
+    enabled: Boolean(username),
   })
   return { members, candidates }
 }
