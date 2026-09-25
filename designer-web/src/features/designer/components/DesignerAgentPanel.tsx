@@ -4,7 +4,12 @@ import { ArrowUp, Bot, ImagePlus, Paperclip, Settings, Sparkles, X } from 'lucid
 import { Button } from '@/components/ui/button'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Textarea } from '@/components/ui/textarea'
-import { useAgentChat, useAgentSettings, useDesignerAgentContext } from '@/features/designer/hooks/use-designer-agent'
+import {
+  useAgentChat,
+  useAgentSettings,
+  useApplyAgentProposal,
+  useDesignerAgentContext,
+} from '@/features/designer/hooks/use-designer-agent'
 import { useDesignerStore } from '../stores/designer.store'
 import { useProject } from '@/features/projects/use-projects'
 import { agentDraft, agentImage, agentSkills } from '../agent-document'
@@ -38,6 +43,7 @@ export default function DesignerAgentPanel({ screenId, screenName, widgetCount =
   const { state, actions } = useDesignerStore()
   const settingsQuery = useAgentSettings(screenId)
   const chat = useAgentChat(screenId)
+  const applyProposalMutation = useApplyAgentProposal(screenId)
   const project = useProject(state.screen?.projectId)
   const canEdit = !!project.data && project.data.accessPermission !== 'VIEW'
   const [settingsOpen, setSettingsOpen] = useState(false)
@@ -46,7 +52,8 @@ export default function DesignerAgentPanel({ screenId, screenName, widgetCount =
   const [error, setError] = useState('')
   const skills = agentSkills(state.screen?.config?.agentSkills, settingsQuery.data?.defaultSkills ?? [])
   const model = typeof state.screen?.config?.agentModel === 'string' ? state.screen.config.agentModel : ''
-  const busy = preparing || chat.isPending
+  const documentReady = state.saveState === 'idle' || state.saveState === 'saved'
+  const busy = preparing || chat.isPending || applyProposalMutation.isPending
   const inFlight = useRef(false)
   function setModel(value: string) {
     if (state.screen)
@@ -105,7 +112,8 @@ export default function DesignerAgentPanel({ screenId, screenName, widgetCount =
 
   const sendMessage = async () => {
     const content = prompt.trim()
-    if ((!content && attachments.length === 0) || inFlight.current || !state.screen || !canEdit) return
+    if ((!content && attachments.length === 0) || inFlight.current || !state.screen || !canEdit || !documentReady)
+      return
     inFlight.current = true
     setPreparing(true)
     setError('')
@@ -124,6 +132,7 @@ export default function DesignerAgentPanel({ screenId, screenName, widgetCount =
         prompt: content || 'Thiết kế giao diện theo ảnh tham chiếu.',
         model: model || undefined,
         revision,
+        baseVersion: state.serverVersion,
         draft: agentDraft(state.screen, state.widgets),
         skills,
         images,
@@ -154,21 +163,41 @@ export default function DesignerAgentPanel({ screenId, screenName, widgetCount =
     }
   }
 
-  function applyProposal() {
-    if (!proposal || !state.screen || proposal.revision !== state.documentRevision || !canEdit) return
-    const design = proposal.normalizedProposal.design
-    actions.replaceDocument(
-      { ...state.screen, ...design.screen, config: state.screen.config },
-      design.widgets.map((widget) =>
-        normalizeWidget({
-          ...widget,
-          screenId,
-          bindings: widget.bindings?.map((binding) => ({ ...binding })),
-          actions: widget.actions?.map((action) => ({ ...action })),
-        }),
-      ),
+  async function applyProposal() {
+    if (
+      !proposal ||
+      !state.screen ||
+      proposal.revision !== state.documentRevision ||
+      proposal.baseVersion !== state.serverVersion ||
+      !canEdit ||
+      !documentReady
     )
-    setProposal(undefined)
+      return
+    setError('')
+    actions.setDocumentLocked(true)
+    try {
+      const saved = await applyProposalMutation.mutateAsync({
+        baseVersion: proposal.baseVersion,
+        operations: proposal.operations,
+      })
+      const design = proposal.normalizedProposal.design
+      actions.replaceSavedDocument(
+        { ...state.screen, ...design.screen, config: state.screen.config, designVersion: saved.designVersion },
+        design.widgets.map((widget) =>
+          normalizeWidget({
+            ...widget,
+            screenId,
+            bindings: widget.bindings?.map((binding) => ({ ...binding })),
+            actions: widget.actions?.map((action) => ({ ...action })),
+          }),
+        ),
+        saved.designVersion,
+      )
+      setProposal(undefined)
+    } catch (requestError) {
+      actions.setDocumentLocked(false)
+      setError(requestError instanceof Error ? requestError.message : 'Không áp dụng được đề xuất AI.')
+    }
   }
 
   const handleKeyDown = (event: KeyboardEvent<HTMLTextAreaElement>) => {
@@ -408,7 +437,11 @@ export default function DesignerAgentPanel({ screenId, screenName, widgetCount =
               size="icon-xs"
               className="ml-auto"
               disabled={
-                busy || !canEdit || !settingsQuery.data?.connected || (!prompt.trim() && attachments.length === 0)
+                busy ||
+                !canEdit ||
+                !documentReady ||
+                !settingsQuery.data?.connected ||
+                (!prompt.trim() && attachments.length === 0)
               }
               onClick={() => void sendMessage()}
               aria-label={t('designer.agent.sendMessage', 'Gửi yêu cầu')}
@@ -445,9 +478,14 @@ export default function DesignerAgentPanel({ screenId, screenName, widgetCount =
         <AgentProposalDialog
           proposal={proposal}
           screen={state.screen}
-          widgets={state.widgets}
-          stale={proposal.revision !== state.documentRevision || !canEdit}
-          onApply={applyProposal}
+          stale={
+            proposal.revision !== state.documentRevision ||
+            proposal.baseVersion !== state.serverVersion ||
+            !documentReady ||
+            !canEdit
+          }
+          applying={applyProposalMutation.isPending}
+          onApply={() => void applyProposal()}
           onClose={() => setProposal(undefined)}
         />
       )}

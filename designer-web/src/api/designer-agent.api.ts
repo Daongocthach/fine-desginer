@@ -1,6 +1,6 @@
 import { httpClient } from './http-client'
 import type { DesignerScreen, DesignerWidget, WidgetConfig } from '@/features/designer/designer.types'
-import type { SaveScreenDesignPayload } from './screens.api'
+import type { SaveScreenDesignPayload, SavedScreenDesign } from './screens.api'
 
 export interface AgentSkill {
   id: string
@@ -20,20 +20,38 @@ export interface AgentChatInput {
   prompt: string
   model?: string
   revision: number
+  baseVersion: number
   draft: SaveScreenDesignPayload
   skills: AgentSkill[]
   history?: { role: 'user' | 'assistant'; content: string }[]
   images?: string[]
 }
+export type AgentDesignOperation =
+  | { type: 'ADD_WIDGET'; widget: SaveScreenDesignPayload['widgets'][number] }
+  | {
+      type: 'UPDATE_WIDGET'
+      widgetId: string
+      widget: SaveScreenDesignPayload['widgets'][number]
+    }
+  | { type: 'REMOVE_WIDGET'; widgetId: string }
+  | { type: 'UPDATE_SCREEN'; screen: NonNullable<SaveScreenDesignPayload['screen']> }
+
 export interface AgentProposal {
   kind: 'proposal'
   valid: boolean
   warnings: string[]
   model: string
   revision: number
+  baseVersion: number
+  operations: AgentDesignOperation[]
   appliedSkills: string[]
   normalizedProposal: { assistantMessage: string; design: SaveScreenDesignPayload }
 }
+export interface ApplyAgentProposalInput {
+  baseVersion: number
+  operations: AgentDesignOperation[]
+}
+
 export interface AgentMessageResponse {
   kind: 'message'
   message: string
@@ -77,6 +95,11 @@ export const designerAgentApi = {
   settings: (screenId: string) => httpClient<AgentSettings>(`/designer-agent/screens/${screenId}/settings`),
   chat: (screenId: string, input: AgentChatInput) =>
     httpClient<AgentChatResponse>(`/designer-agent/screens/${screenId}/chat`, {
+      method: 'POST',
+      body: JSON.stringify(input),
+    }),
+  apply: (screenId: string, input: ApplyAgentProposalInput) =>
+    httpClient<SavedScreenDesign>(`/designer-agent/screens/${screenId}/apply`, {
       method: 'POST',
       body: JSON.stringify(input),
     }),

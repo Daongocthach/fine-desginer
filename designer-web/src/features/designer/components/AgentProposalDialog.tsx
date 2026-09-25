@@ -2,20 +2,20 @@ import type { AgentProposal } from '@/api/designer-agent.api'
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Button } from '@/components/ui/button'
 import WidgetRenderer from '@/features/widgets/common/WidgetRenderer'
-import { normalizeWidget, type DesignerScreen, type DesignerWidget } from '../designer.types'
+import { normalizeWidget, type DesignerScreen } from '../designer.types'
 
 export default function AgentProposalDialog({
   proposal,
   screen,
-  widgets,
   stale,
+  applying,
   onApply,
   onClose,
 }: {
   proposal: AgentProposal
   screen: DesignerScreen
-  widgets: DesignerWidget[]
   stale: boolean
+  applying: boolean
   onApply: () => void
   onClose: () => void
 }) {
@@ -27,8 +27,10 @@ export default function AgentProposalDialog({
       actions: widget.actions?.map((action) => ({ ...action })),
     }),
   )
-  const removed = widgets.filter((widget) => !next.some((item) => item.id === widget.id)).length
-  const added = next.filter((widget) => !widgets.some((item) => item.id === widget.id)).length
+  const added = proposal.operations.filter((operation) => operation.type === 'ADD_WIDGET').length
+  const updated = proposal.operations.filter((operation) => operation.type === 'UPDATE_WIDGET').length
+  const removed = proposal.operations.filter((operation) => operation.type === 'REMOVE_WIDGET').length
+  const screenUpdated = proposal.operations.some((operation) => operation.type === 'UPDATE_SCREEN')
   return (
     <Dialog
       open
@@ -42,7 +44,8 @@ export default function AgentProposalDialog({
           <DialogDescription>{proposal.normalizedProposal.assistantMessage}</DialogDescription>
         </DialogHeader>
         <p className="text-sm">
-          {next.length} widget · Thêm {added} · Xóa {removed} · Model: {proposal.model}
+          {proposal.operations.length} thao tác · Thêm {added} · Sửa {updated} · Xóa {removed}
+          {screenUpdated ? ' · Cập nhật màn hình' : ''} · Model: {proposal.model}
         </p>
         <div className="min-h-40 flex-1 overflow-auto rounded-md border border-border bg-muted p-3">
           <div
@@ -85,14 +88,15 @@ export default function AgentProposalDialog({
           </p>
         )}
         <p className="text-xs text-muted-foreground">
-          Áp dụng sẽ thay thế thiết kế hiện tại và tự động lưu. Có thể Undo trong Designer.
+          Các thao tác đã được backend kiểm tra và chỉ được áp dụng nếu phiên bản thiết kế còn khớp. Có thể Undo trong
+          Designer.
         </p>
         <div className="flex justify-end gap-2">
           <Button variant="outline" onClick={onClose}>
             Đóng
           </Button>
-          <Button disabled={stale} onClick={onApply}>
-            Áp dụng vào canvas
+          <Button disabled={stale || applying || proposal.operations.length === 0} onClick={onApply}>
+            {applying ? 'Đang áp dụng…' : `Áp dụng ${proposal.operations.length} thao tác`}
           </Button>
         </div>
       </DialogContent>

@@ -1,5 +1,8 @@
 import { useMutation, useQuery } from '@tanstack/react-query'
-import { designerAgentApi, type AgentChatInput } from '@/api/designer-agent.api'
+import { useQueryClient } from '@tanstack/react-query'
+import { designerAgentApi, type AgentChatInput, type ApplyAgentProposalInput } from '@/api/designer-agent.api'
+import { screenKeys } from '@/features/screens/use-screens'
+import { widgetKeys } from '@/features/widgets/use-widgets'
 
 export const designerAgentKeys = {
   context: (screenId: string) => ['designer-agent', 'context', screenId] as const,
@@ -17,6 +20,19 @@ export function useAgentSettings(screenId: string) {
 
 export function useAgentChat(screenId: string) {
   return useMutation({ mutationFn: (input: AgentChatInput) => designerAgentApi.chat(screenId, input), retry: false })
+}
+
+export function useApplyAgentProposal(screenId: string) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (input: ApplyAgentProposalInput) => designerAgentApi.apply(screenId, input),
+    retry: false,
+    onSuccess: (screen) => {
+      queryClient.setQueryData(screenKeys.detail(screen.id), screen)
+      queryClient.setQueryData(widgetKeys.screen(screen.id), screen.widgets)
+      void queryClient.invalidateQueries({ queryKey: designerAgentKeys.context(screenId) })
+    },
+  })
 }
 
 export function useDesignerAgentContext(screenId?: string) {

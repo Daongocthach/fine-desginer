@@ -11,6 +11,7 @@ import { ProjectAccess } from '../../common/decorators/project-access.decorator'
 import { ProjectPermission } from '../../common/enums/project-permission.enum';
 import { DesignerAgentService } from './designer-agent.service';
 import { ValidateAgentDesignDto } from './dto/validate-agent-design.dto';
+import { ApplyAgentProposalDto } from './dto/agent-design-operation.dto';
 import { ChatAgentDto } from './dto/chat-agent.dto';
 
 @ApiTags('Designer Agent')
@@ -43,6 +44,15 @@ export class DesignerAgentController {
     @Param('id', ParseUUIDPipe) id: string,
     @Body() proposal: ValidateAgentDesignDto,
   ) {
-    return this.service.validate(id, proposal);
+    return this.service.validateProposal(id, proposal);
+  }
+
+  @Post(':id/apply')
+  @ProjectAccess(ProjectPermission.EDIT, 'screen')
+  apply(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() proposal: ApplyAgentProposalDto,
+  ) {
+    return this.service.apply(id, proposal);
   }
 }

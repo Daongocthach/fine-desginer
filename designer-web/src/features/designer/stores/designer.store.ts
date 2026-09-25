@@ -27,6 +27,8 @@ export interface DesignerState extends DesignerSnapshot {
   gridSize: number
   snapToGrid: boolean
   saveState: DesignerSaveState
+  serverVersion: number
+  documentLocked: boolean
   error: string | null
   past: DesignerSnapshot[]
   future: DesignerSnapshot[]
@@ -37,6 +39,12 @@ export interface DesignerState extends DesignerSnapshot {
 export type DesignerAction =
   | { type: 'load'; screen: DesignerScreen | null; widgets: DesignerWidget[] }
   | { type: 'replace-document'; screen: DesignerScreen | null; widgets: DesignerWidget[] }
+  | {
+      type: 'replace-saved-document'
+      screen: DesignerScreen | null
+      widgets: DesignerWidget[]
+      serverVersion: number
+    }
   | { type: 'set-screen'; screen: DesignerScreen | null }
   | { type: 'replace-widgets'; widgets: DesignerWidget[] }
   | { type: 'add-widget'; widget: WidgetCreateInput }
@@ -49,8 +57,9 @@ export type DesignerAction =
   | { type: 'set-zoom'; zoom: number }
   | { type: 'set-pan'; pan: { x: number; y: number } }
   | { type: 'set-grid'; gridSize?: number; snapToGrid?: boolean }
+  | { type: 'set-document-locked'; locked: boolean }
   | { type: 'save-start'; revision: number }
-  | { type: 'save-success'; revision: number }
+  | { type: 'save-success'; revision: number; serverVersion: number }
   | { type: 'save-error'; revision: number; message: string }
   | { type: 'undo' }
   | { type: 'redo' }
@@ -58,6 +67,7 @@ export type DesignerAction =
 export interface DesignerActions {
   load: (screen: DesignerScreen | null, widgets: DesignerWidget[]) => void
   replaceDocument: (screen: DesignerScreen | null, widgets: DesignerWidget[]) => void
+  replaceSavedDocument: (screen: DesignerScreen | null, widgets: DesignerWidget[], serverVersion: number) => void
   setScreen: (screen: DesignerScreen | null) => void
   replaceWidgets: (widgets: DesignerWidget[]) => void
   addWidget: (widget: WidgetCreateInput) => void
@@ -70,8 +80,9 @@ export interface DesignerActions {
   setZoom: (zoom: number) => void
   setPan: (pan: { x: number; y: number }) => void
   setGrid: (gridSize?: number, snapToGrid?: boolean) => void
+  setDocumentLocked: (locked: boolean) => void
   markSaving: (revision: number) => void
-  markSaved: (revision: number) => void
+  markSaved: (revision: number, serverVersion: number) => void
   markSaveError: (revision: number, message: string) => void
   undo: () => void
   redo: () => void
@@ -94,6 +105,8 @@ export function createInitialDesignerState(snapshot: Partial<DesignerSnapshot> =
     gridSize: 10,
     snapToGrid: true,
     saveState: 'idle',
+    serverVersion: snapshot.screen?.designVersion ?? 1,
+    documentLocked: false,
     error: null,
     past: [],
     future: [],
@@ -149,7 +162,21 @@ function clampZoom(value: number): number {
   return Math.min(4, Math.max(0.1, Number.isFinite(value) ? value : 1))
 }
 
+const LOCKED_DOCUMENT_ACTIONS = new Set<DesignerAction['type']>([
+  'replace-document',
+  'set-screen',
+  'replace-widgets',
+  'add-widget',
+  'add-widgets',
+  'update-widget',
+  'update-widget-config',
+  'remove-widgets',
+  'undo',
+  'redo',
+])
+
 export function designerReducer(state: DesignerState, action: DesignerAction): DesignerState {
+  if (state.documentLocked && LOCKED_DOCUMENT_ACTIONS.has(action.type)) return state
   switch (action.type) {
     case 'load':
       return {
@@ -159,6 +186,13 @@ export function designerReducer(state: DesignerState, action: DesignerAction): D
       }
     case 'replace-document':
       return withHistory(state, { screen: action.screen, widgets: action.widgets.map(normalizeWidget) })
+    case 'replace-saved-document':
+      return {
+        ...withHistory(state, { screen: action.screen, widgets: action.widgets.map(normalizeWidget) }),
+        saveState: 'saved',
+        serverVersion: action.serverVersion,
+        documentLocked: false,
+      }
     case 'set-screen':
       if (shallowEqualScreen(state.screen, action.screen)) return state
       return withHistory(state, { screen: action.screen, widgets: state.widgets })
@@ -237,12 +271,14 @@ export function designerReducer(state: DesignerState, action: DesignerAction): D
         gridSize: action.gridSize === undefined ? state.gridSize : Math.max(1, action.gridSize),
         snapToGrid: action.snapToGrid === undefined ? state.snapToGrid : action.snapToGrid,
       }
+    case 'set-document-locked':
+      return { ...state, documentLocked: action.locked }
     case 'save-start':
       return { ...state, saveState: 'saving', error: null }
     case 'save-success':
       return state.documentRevision === action.revision
-        ? { ...state, saveState: 'saved', error: null }
-        : { ...state, saveState: 'dirty', error: null }
+        ? { ...state, saveState: 'saved', serverVersion: action.serverVersion, error: null }
+        : { ...state, saveState: 'dirty', serverVersion: action.serverVersion, error: null }
     case 'save-error':
       return state.documentRevision === action.revision
         ? { ...state, saveState: 'error', error: action.message }
@@ -286,6 +322,8 @@ export function DesignerProvider({ children, initial }: PropsWithChildren<{ init
     () => ({
       load: (screen, widgets) => dispatch({ type: 'load', screen, widgets }),
       replaceDocument: (screen, widgets) => dispatch({ type: 'replace-document', screen, widgets }),
+      replaceSavedDocument: (screen, widgets, serverVersion) =>
+        dispatch({ type: 'replace-saved-document', screen, widgets, serverVersion }),
       setScreen: (screen) => dispatch({ type: 'set-screen', screen }),
       replaceWidgets: (widgets) => dispatch({ type: 'replace-widgets', widgets }),
       addWidget: (widget) => dispatch({ type: 'add-widget', widget }),
@@ -298,8 +336,9 @@ export function DesignerProvider({ children, initial }: PropsWithChildren<{ init
       setZoom: (zoom) => dispatch({ type: 'set-zoom', zoom }),
       setPan: (pan) => dispatch({ type: 'set-pan', pan }),
       setGrid: (gridSize, snapToGrid) => dispatch({ type: 'set-grid', gridSize, snapToGrid }),
+      setDocumentLocked: (locked) => dispatch({ type: 'set-document-locked', locked }),
       markSaving: (revision) => dispatch({ type: 'save-start', revision }),
-      markSaved: (revision) => dispatch({ type: 'save-success', revision }),
+      markSaved: (revision, serverVersion) => dispatch({ type: 'save-success', revision, serverVersion }),
       markSaveError: (revision, message) => dispatch({ type: 'save-error', revision, message }),
       undo: () => dispatch({ type: 'undo' }),
       redo: () => dispatch({ type: 'redo' }),

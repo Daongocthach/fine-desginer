@@ -34,6 +34,11 @@ export class ChatAgentDto {
   @IsString() @MinLength(1) @MaxLength(8000) prompt: string;
   @IsOptional() @IsString() @MaxLength(200) model?: string;
   @IsInt() @Min(0) @Max(Number.MAX_SAFE_INTEGER) revision: number;
+  @IsOptional()
+  @IsInt()
+  @Min(1)
+  @Max(Number.MAX_SAFE_INTEGER)
+  baseVersion?: number;
   @IsDefined()
   @ValidateNested()
   @Type(() => SaveScreenDesignDto)
