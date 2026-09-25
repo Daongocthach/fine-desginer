@@ -246,7 +246,6 @@ export const zh = {
   roles: {
     title: '角色与权限',
     breadcrumb: '系统管理 > 角色',
-    notice: '在矩阵中选择单元格，为每个角色授予或撤销权限。项目级访问权限仍通过项目成员单独管理。',
     addRole: '添加角色',
     addPermission: '添加权限',
     loading: '正在加载权限矩阵...',
@@ -256,7 +255,6 @@ export const zh = {
     roleCreated: '角色已创建。',
     permissionCreated: '权限已创建。',
     permissionCount: '{{permissions}} 个权限 / {{roles}} 个角色',
-    system: '系统',
     toggleAria: '为角色 {{role}} 设置 {{permission}}',
     saving: '保存中...',
     create: '创建',

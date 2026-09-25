@@ -251,8 +251,6 @@ export const en = {
   roles: {
     title: 'Roles & Permissions',
     breadcrumb: 'Administration > Roles',
-    notice:
-      'Select cells in the matrix to grant or revoke permissions for each role. Project-level access is still managed separately through project members.',
     addRole: 'Add role',
     addPermission: 'Add permission',
     loading: 'Loading permission matrix...',
@@ -262,7 +260,6 @@ export const en = {
     roleCreated: 'Role created.',
     permissionCreated: 'Permission created.',
     permissionCount: '{{permissions}} permissions / {{roles}} roles',
-    system: 'System',
     toggleAria: '{{permission}} for role {{role}}',
     saving: 'Saving...',
     create: 'Create',

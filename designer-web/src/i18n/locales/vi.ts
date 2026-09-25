@@ -251,8 +251,6 @@ export const vi = {
   roles: {
     title: 'Vai trò & phân quyền',
     breadcrumb: 'Quản trị > Vai trò',
-    notice:
-      'Chọn ô trong ma trận để cấp hoặc thu hồi quyền cho từng vai trò. Quyền trong từng dự án vẫn được quản lý riêng qua thành viên dự án.',
     addRole: 'Thêm vai trò',
     addPermission: 'Thêm quyền',
     loading: 'Đang tải ma trận phân quyền...',
@@ -262,7 +260,6 @@ export const vi = {
     roleCreated: 'Đã tạo vai trò.',
     permissionCreated: 'Đã tạo permission.',
     permissionCount: '{{permissions}} permissions / {{roles}} roles',
-    system: 'Hệ thống',
     toggleAria: '{{permission}} cho vai trò {{role}}',
     saving: 'Đang lưu...',
     create: 'Tạo mới',

@@ -1,7 +1,6 @@
 import { useState, type FormEvent, type ReactNode } from 'react'
-import { KeyRound, Plus, ShieldCheck } from 'lucide-react'
+import { KeyRound, Plus } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
-import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
 import {
@@ -89,11 +88,6 @@ export default function RolesPage() {
       }
     >
       <div className="space-y-4">
-        <div className="flex items-start gap-3 rounded-md border border-blue-200 bg-blue-50 p-4 text-sm text-blue-800 dark:border-blue-900/50 dark:bg-blue-950/30 dark:text-blue-200">
-          <ShieldCheck className="mt-0.5 size-4 shrink-0" />
-          <span>{t('roles.notice')}</span>
-        </div>
-
         {(error || requestError) && (
           <p
             role="alert"
@@ -120,16 +114,8 @@ export default function RolesPage() {
                     })}
                   </TableHead>
                   {matrix.roles.map((role) => (
-                    <TableHead key={role.id} className="min-w-36 border-l border-border text-center normal-case">
-                      <div className="flex flex-col items-center gap-1 py-2">
-                        <span className="text-xs font-semibold text-foreground">{role.name}</span>
-                        <span className="font-mono text-[10px] text-muted-foreground">{role.code}</span>
-                        {role.isSystem && (
-                          <Badge variant="secondary" size="sm">
-                            {t('roles.system')}
-                          </Badge>
-                        )}
-                      </div>
+                    <TableHead key={role.id} className="min-w-32 border-l border-border text-center normal-case">
+                      <span className="text-xs font-semibold text-foreground">{role.name}</span>
                     </TableHead>
                   ))}
                 </TableRow>
@@ -138,19 +124,8 @@ export default function RolesPage() {
                 {matrix.permissions.map((permission, index) => (
                   <TableRow key={permission.id}>
                     <TableCell className="text-center text-muted-foreground">{index + 1}</TableCell>
-                    <TableCell className="sticky left-0 z-10 border-r border-border bg-card group-hover:bg-muted">
-                      <div className="space-y-0.5">
-                        <div className="flex flex-wrap items-center gap-2">
-                          <span className="font-medium text-foreground">{permission.name}</span>
-                          <Badge variant="outline" size="sm">
-                            {permission.group}
-                          </Badge>
-                        </div>
-                        <p className="font-mono text-[11px] text-muted-foreground">{permission.code}</p>
-                        {permission.description && (
-                          <p className="max-w-lg text-[11px] text-muted-foreground">{permission.description}</p>
-                        )}
-                      </div>
+                    <TableCell className="sticky left-0 z-10 border-r border-border bg-card font-medium text-foreground group-hover:bg-muted">
+                      {permission.name}
                     </TableCell>
                     {matrix.roles.map((role) => {
                       const checked = role.permissionIds.includes(permission.id)
