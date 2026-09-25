@@ -1,4 +1,8 @@
-import { BadRequestException, Injectable } from '@nestjs/common';
+import {
+  BadGatewayException,
+  BadRequestException,
+  Injectable,
+} from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import {
   AttributeIds,
@@ -306,6 +310,12 @@ export class OpcUaClientService {
       await client.connect(config.endpoint);
       session = await client.createSession(config.userIdentity);
       return await operation(session);
+    } catch (error) {
+      if (error instanceof BadRequestException) throw error;
+      throw new BadGatewayException(
+        'OPC UA server is unavailable or rejected the request',
+        { cause: error },
+      );
     } finally {
       if (session) await session.close().catch(() => undefined);
       await client.disconnect().catch(() => undefined);

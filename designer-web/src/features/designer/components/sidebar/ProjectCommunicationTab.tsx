@@ -61,6 +61,22 @@ const CONNECTION_DEFAULTS: Record<CommProtocolGroup['protocol'], { name: string;
   MQTT: { name: 'MQTT Broker', endpoint: 'mqtt://localhost:1883' },
 }
 
+function normalizeConnectionName(value: string) {
+  return value.normalize('NFKC').trim().toLowerCase()
+}
+
+function normalizeOpcUaEndpoint(value: string) {
+  const endpoint = value.trim()
+  try {
+    const parsed = new URL(endpoint)
+    if (parsed.protocol.toLowerCase() !== 'opc.tcp:') return endpoint
+    const pathname = parsed.pathname === '/' ? '' : parsed.pathname.replace(/\/+$/, '')
+    return `opc.tcp://${parsed.host.toLowerCase()}${pathname}${parsed.search}${parsed.hash}`
+  } catch {
+    return endpoint.replace(/\/+$/, '')
+  }
+}
+
 export default function ProjectCommunicationTab({ projectId }: ProjectCommunicationTabProps) {
   const { t } = useTranslation()
   const datasourcesQuery = useProjectDatasources(projectId)
@@ -77,6 +93,21 @@ export default function ProjectCommunicationTab({ projectId }: ProjectCommunicat
   const [browserModalOpen, setBrowserModalOpen] = useState(false)
   const [activeItem, setActiveItem] = useState<CommChildItem | null>(null)
   const createDatasource = useCreateProjectDatasource()
+  const duplicateConnectionName = useMemo(() => {
+    const nameKey = normalizeConnectionName(connectionName)
+    return Boolean(
+      nameKey && projectDatasources.some((datasource) => normalizeConnectionName(datasource.name) === nameKey),
+    )
+  }, [connectionName, projectDatasources])
+  const duplicateOpcUaEndpoint = useMemo(() => {
+    if (selectedProtocol !== 'OPC_UA' || !endpoint.trim()) return false
+    const endpointKey = normalizeOpcUaEndpoint(endpoint)
+    return projectDatasources.some((datasource) => {
+      if (datasource.type.toUpperCase() !== 'OPC_UA') return false
+      const configuredEndpoint = datasource.config?.endpoint ?? datasource.config?.endpointUrl
+      return typeof configuredEndpoint === 'string' && normalizeOpcUaEndpoint(configuredEndpoint) === endpointKey
+    })
+  }, [endpoint, projectDatasources, selectedProtocol])
 
   const openCreateConnection = (protocol: CommProtocolGroup['protocol']) => {
     const defaults = CONNECTION_DEFAULTS[protocol]
@@ -91,6 +122,14 @@ export default function ProjectCommunicationTab({ projectId }: ProjectCommunicat
     const name = connectionName.trim()
     const targetEndpoint = endpoint.trim()
     if (!name || !targetEndpoint.includes('://')) return
+    if (duplicateConnectionName) {
+      toast.error('Tên kết nối đã tồn tại trong project.')
+      return
+    }
+    if (duplicateOpcUaEndpoint) {
+      toast.error('Đường dẫn OPC UA đã tồn tại trong project.')
+      return
+    }
 
     try {
       const result = await createDatasource.mutateAsync({
@@ -223,7 +262,7 @@ export default function ProjectCommunicationTab({ projectId }: ProjectCommunicat
       </div>
 
       <Dialog open={createOpen} onOpenChange={setCreateOpen}>
-        <DialogContent className="max-w-md rounded-md dark:border-slate-700/60 dark:bg-[#0b1321] dark:shadow-black/60">
+        <DialogContent className="max-h-[90dvh] overflow-y-auto max-w-md rounded-xl dark:border-slate-700/60 dark:bg-[#0b1321] dark:shadow-black/60">
           <form onSubmit={createConnection}>
             <DialogHeader className="dark:border-slate-700/50">
               <DialogTitle>
@@ -259,8 +298,14 @@ export default function ProjectCommunicationTab({ projectId }: ProjectCommunicat
                   placeholder="OPC UA Simulator"
                   required
                   maxLength={150}
+                  aria-invalid={duplicateConnectionName}
                   className="dark:border-slate-700/70 dark:bg-[#0f192a] dark:focus-visible:border-sky-500/70 dark:focus-visible:ring-sky-500/15"
                 />
+                {duplicateConnectionName && (
+                  <p className="text-xs text-destructive" role="alert">
+                    Tên kết nối đã tồn tại trong project.
+                  </p>
+                )}
               </div>
               <div className="space-y-2">
                 <Label htmlFor="connection-endpoint">Endpoint</Label>
@@ -271,13 +316,20 @@ export default function ProjectCommunicationTab({ projectId }: ProjectCommunicat
                   placeholder={CONNECTION_DEFAULTS[selectedProtocol].endpoint}
                   required
                   pattern="[a-zA-Z][a-zA-Z0-9+.-]*://.+"
+                  aria-invalid={duplicateOpcUaEndpoint}
                   className="font-mono dark:border-slate-700/70 dark:bg-[#0f192a] dark:focus-visible:border-sky-500/70 dark:focus-visible:ring-sky-500/15"
                 />
-                <p className="text-xs text-muted-foreground">
-                  {selectedProtocol === 'OPC_UA'
-                    ? 'OPC UA local dùng Anonymous, Security None.'
-                    : 'Nhập địa chỉ server theo giao thức đã chọn.'}
-                </p>
+                {duplicateOpcUaEndpoint ? (
+                  <p className="text-xs text-destructive" role="alert">
+                    Đường dẫn OPC UA đã tồn tại trong project.
+                  </p>
+                ) : (
+                  <p className="text-xs text-muted-foreground">
+                    {selectedProtocol === 'OPC_UA'
+                      ? 'OPC UA local dùng Anonymous, Security None.'
+                      : 'Nhập địa chỉ server theo giao thức đã chọn.'}
+                  </p>
+                )}
               </div>
             </div>
 
@@ -285,7 +337,10 @@ export default function ProjectCommunicationTab({ projectId }: ProjectCommunicat
               <Button type="button" variant="outline" onClick={() => setCreateOpen(false)}>
                 Hủy
               </Button>
-              <Button type="submit" disabled={createDatasource.isPending}>
+              <Button
+                type="submit"
+                disabled={createDatasource.isPending || duplicateConnectionName || duplicateOpcUaEndpoint}
+              >
                 {createDatasource.isPending ? 'Đang kết nối...' : 'Tạo kết nối'}
               </Button>
             </DialogFooter>
@@ -319,7 +374,7 @@ export default function ProjectCommunicationTab({ projectId }: ProjectCommunicat
       </div>
 
       {/* Tree Hierarchy Content */}
-      <div className="min-h-0 flex-1 overflow-y-auto px-3 py-3 font-sans">
+      <div className="min-h-0 flex-1 overflow-y-auto px-3 pt-3 pb-8 sm:pb-10 font-sans [padding-bottom:max(2rem,env(safe-area-inset-bottom,0px)+1rem)]">
         {datasourcesQuery.isError ? (
           <div className="py-8 text-center text-xs text-rose-600 dark:text-rose-400" role="alert">
             {datasourcesQuery.error instanceof Error ? datasourcesQuery.error.message : 'Không thể tải datasource.'}
@@ -341,16 +396,16 @@ export default function ProjectCommunicationTab({ projectId }: ProjectCommunicat
                       type="button"
                       variant="ghost"
                       onClick={() => toggleGroup(group.id)}
-                      className="h-8 min-w-0 flex-1 justify-start gap-2 px-1.5 hover:bg-transparent dark:hover:bg-transparent"
+                      className="h-auto min-h-8 min-w-0 flex-1 justify-start gap-2 px-1.5 py-1 text-left whitespace-normal hover:bg-transparent dark:hover:bg-transparent"
                     >
-                      <span className="text-slate-700 transition-transform dark:text-slate-300">
+                      <span className="shrink-0 text-slate-700 transition-transform dark:text-slate-300">
                         {isCollapsed ? <ChevronRight size={15} /> : <ChevronDown size={15} />}
                       </span>
-                      <span className="text-sm font-bold tracking-tight text-[#0f2b5c] dark:text-sky-300">
+                      <span className="min-w-0 flex-1 break-words [overflow-wrap:anywhere] text-sm font-bold tracking-tight text-[#0f2b5c] dark:text-sky-300">
                         {group.name}
                       </span>
                     </Button>
-                    <span className="ml-auto rounded-full bg-blue-50 px-1.5 py-0.2 text-[10px] font-semibold text-blue-600 dark:bg-blue-950/60 dark:text-blue-300">
+                    <span className="ml-auto shrink-0 rounded-full bg-blue-50 px-1.5 py-0.2 text-[10px] font-semibold text-blue-600 dark:bg-blue-950/60 dark:text-blue-300">
                       {group.items.length}
                     </span>
                     {canManageConnections && (
@@ -359,7 +414,7 @@ export default function ProjectCommunicationTab({ projectId }: ProjectCommunicat
                         size="icon-xs"
                         variant="ghost"
                         onClick={() => openCreateConnection(group.protocol)}
-                        className="mx-1 text-slate-500 hover:text-blue-600 dark:text-slate-400 dark:hover:bg-sky-500/10 dark:hover:text-sky-300"
+                        className="mx-1 shrink-0 text-slate-500 hover:text-blue-600 dark:text-slate-400 dark:hover:bg-sky-500/10 dark:hover:text-sky-300"
                         title={`Thêm kết nối ${group.name}`}
                         aria-label={`Thêm kết nối ${group.name}`}
                       >
@@ -377,8 +432,10 @@ export default function ProjectCommunicationTab({ projectId }: ProjectCommunicat
                         const isLast = itemIndex === group.items.length - 1
 
                         return (
-                          <div
+                          <Button
                             key={item.id}
+                            type="button"
+                            variant="ghost"
                             onClick={() => {
                               setSelectedItemId(item.id)
                               if (group.protocol !== 'OPC_UA') {
@@ -389,62 +446,54 @@ export default function ProjectCommunicationTab({ projectId }: ProjectCommunicat
                               setBrowserModalOpen(true)
                             }}
                             className={cn(
-                              'group relative flex cursor-pointer items-center justify-between gap-2.5 rounded-lg py-1.5 px-2 transition-all',
+                              'group relative h-auto w-full items-start justify-start gap-2.5 rounded-none bg-transparent px-2 py-1.5 text-left shadow-none whitespace-normal hover:bg-transparent focus-visible:ring-0 dark:bg-transparent dark:hover:bg-transparent',
                               isSelected
-                                ? 'bg-blue-50/90 text-blue-950 dark:bg-sky-500/10 dark:text-sky-100 dark:ring-1 dark:ring-inset dark:ring-sky-500/20'
-                                : 'text-slate-800 hover:bg-slate-100/60 dark:text-slate-200 dark:hover:bg-slate-800/45',
+                                ? 'text-blue-700 dark:text-sky-300'
+                                : 'text-slate-800 hover:text-blue-700 dark:text-slate-200 dark:hover:text-sky-300',
                             )}
                           >
                             {/* Vertical Line Connector (upper half) */}
                             <span
                               className={cn(
                                 'pointer-events-none absolute -left-[17px] w-0.5 bg-slate-200/90 dark:bg-slate-800',
-                                itemIndex === 0 ? 'top-0 h-1/2' : '-top-1 h-[calc(50%+4px)]',
+                                itemIndex === 0 ? 'top-0 h-3.5' : '-top-1 h-[18px]',
                               )}
                             />
                             {/* Vertical Line Connector (lower half - ends at dot on last item) */}
                             {!isLast && (
-                              <span className="pointer-events-none absolute -left-[17px] top-1/2 h-1/2 w-0.5 bg-slate-200/90 dark:bg-slate-800" />
+                              <span className="pointer-events-none absolute -left-[17px] top-3.5 -bottom-1 w-0.5 bg-slate-200/90 dark:bg-slate-800" />
                             )}
 
                             {/* Horizontal Branch Connector with Circular Dot */}
-                            <span className="pointer-events-none absolute -left-[17px] top-1/2 -translate-y-1/2 flex items-center">
+                            <span className="pointer-events-none absolute -left-[17px] top-3.5 -translate-y-1/2 flex items-center">
                               <span className="h-px w-2.5 bg-slate-300 dark:bg-slate-700" />
                               <span
                                 className={cn(
                                   'h-2 w-2 rounded-full border border-white shadow-2xs dark:border-[#080e1a]',
-                                  isOnline ? 'bg-blue-500 ring-1 ring-blue-400/40' : 'bg-slate-300 dark:bg-slate-600',
+                                  isOnline
+                                    ? 'bg-emerald-500 ring-2 ring-emerald-400/40'
+                                    : 'bg-slate-300 dark:bg-slate-600',
                                 )}
+                                title={isOnline ? 'Online' : 'Offline'}
                               />
                             </span>
 
-                            {/* Column: Tên kết nối + Đường dẫn bên dưới (không overclips) */}
-                            <div className="flex flex-col min-w-0 flex-1 pl-0.5">
-                              <div className="flex items-center gap-1.5">
-                                <span className="text-xs font-semibold text-[#0f2b5c] dark:text-sky-200 break-all">
-                                  {item.name}
-                                </span>
-                                <span
-                                  className={cn(
-                                    'h-1.5 w-1.5 shrink-0 rounded-full',
-                                    isOnline ? 'bg-emerald-500' : 'bg-slate-300 dark:bg-slate-600',
-                                  )}
-                                  title={isOnline ? 'Online' : 'Offline'}
-                                />
-                              </div>
+                            <span className="flex min-w-0 flex-1 flex-col pl-0.5">
+                              <span className="min-w-0 flex-1 whitespace-normal break-words [overflow-wrap:anywhere] text-xs font-semibold text-[#0f2b5c] dark:text-sky-200">
+                                {item.name}
+                              </span>
                               {item.endpoint && (
-                                <span className="mt-0.5 text-[11px] font-mono text-slate-500 dark:text-slate-400 break-all leading-tight">
+                                <span className="mt-0.5 block min-w-0 w-full whitespace-normal break-all font-mono text-[11px] leading-tight text-slate-500 dark:text-slate-400">
                                   {item.endpoint}
                                 </span>
                               )}
-                            </div>
+                            </span>
 
-                            {/* Icon Chevron Right Horizontal ở bên phải cuối card */}
                             <ChevronRight
                               size={16}
-                              className="shrink-0 text-slate-400 transition-transform group-hover:translate-x-0.5 group-hover:text-blue-600 dark:text-slate-500 dark:group-hover:text-sky-400"
+                              className="mt-0.5 shrink-0 text-slate-400 transition-transform group-hover:translate-x-0.5 group-hover:text-blue-600 dark:text-slate-500 dark:group-hover:text-sky-400"
                             />
-                          </div>
+                          </Button>
                         )
                       })}
                     </div>

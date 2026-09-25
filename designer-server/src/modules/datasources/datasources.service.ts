@@ -1,5 +1,6 @@
 import {
   BadRequestException,
+  ConflictException,
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
@@ -32,14 +33,19 @@ export class DatasourcesService {
   }
   async create(dto: CreateDatasourceDto) {
     await this.validateGateway(dto.projectId, dto.gatewayId);
+    const name = dto.name.trim();
+    const type = this.normalizeType(dto.type);
+    const config = dto.config ?? {};
+    await this.assertConnectionUnique(dto.projectId, name, type, config);
+
     const { projectId: _, ...data } = dto;
     const created = await this.prisma.datasource.create({
       data: {
         ...data,
-        name: dto.name.trim(),
+        name,
         externalId: dto.externalId.trim(),
-        type: this.normalizeType(dto.type),
-        config: (dto.config ?? {}) as Prisma.InputJsonValue,
+        type,
+        config: config as Prisma.InputJsonValue,
       },
     });
     return this.toResponse(created);
@@ -57,19 +63,31 @@ export class DatasourcesService {
     });
     if (dto.gatewayId)
       await this.validateGateway(current.gateway.projectId, dto.gatewayId);
+
+    const name = dto.name?.trim() ?? current.name;
+    const type = dto.type ? this.normalizeType(dto.type) : current.type;
+    const config = dto.config
+      ? mergeDatasourceConfig(current.config, dto.config)
+      : current.config;
+    await this.assertConnectionUnique(
+      current.gateway.projectId,
+      name,
+      type,
+      config,
+      id,
+    );
+
     const updated = await this.prisma.datasource.update({
       where: { id },
       data: {
         ...dto,
-        name: dto.name?.trim(),
+        name: dto.name === undefined ? undefined : name,
         externalId: dto.externalId?.trim(),
-        type: dto.type ? this.normalizeType(dto.type) : undefined,
-        config: dto.config
-          ? (mergeDatasourceConfig(
-              current.config,
-              dto.config,
-            ) as Prisma.InputJsonValue)
-          : undefined,
+        type: dto.type === undefined ? undefined : type,
+        config:
+          dto.config === undefined
+            ? undefined
+            : (config as Prisma.InputJsonValue),
       },
     });
     return this.toResponse(updated);
@@ -263,6 +281,70 @@ export class DatasourcesService {
     });
     if (!gateway || gateway.projectId !== projectId)
       throw new BadRequestException('Gateway must belong to the same project');
+  }
+
+  private async assertConnectionUnique(
+    projectId: string,
+    name: string,
+    type: string,
+    config: unknown,
+    excludeId?: string,
+  ): Promise<void> {
+    const existingConnections = await this.prisma.datasource.findMany({
+      where: {
+        gateway: { projectId },
+        id: excludeId ? { not: excludeId } : undefined,
+      },
+      select: { name: true, type: true, config: true },
+    });
+
+    const nameKey = this.normalizeConnectionName(name);
+    if (
+      existingConnections.some(
+        (connection) =>
+          this.normalizeConnectionName(connection.name) === nameKey,
+      )
+    ) {
+      throw new ConflictException(
+        'Connection name already exists in this project',
+      );
+    }
+
+    if (this.normalizeType(type) !== 'OPC_UA') return;
+    const endpointKey = this.normalizeOpcUaEndpoint(config);
+    if (!endpointKey) return;
+
+    const duplicateEndpoint = existingConnections.some(
+      (connection) =>
+        this.normalizeType(connection.type) === 'OPC_UA' &&
+        this.normalizeOpcUaEndpoint(connection.config) === endpointKey,
+    );
+    if (duplicateEndpoint) {
+      throw new ConflictException(
+        'OPC UA endpoint already exists in this project',
+      );
+    }
+  }
+
+  private normalizeConnectionName(value: string): string {
+    return value.normalize('NFKC').trim().toLowerCase();
+  }
+
+  private normalizeOpcUaEndpoint(configValue: unknown): string | null {
+    const config = this.jsonObject(configValue);
+    const endpointValue = config.endpoint ?? config.endpointUrl;
+    if (typeof endpointValue !== 'string' || !endpointValue.trim()) return null;
+
+    const endpoint = endpointValue.trim();
+    try {
+      const parsed = new URL(endpoint);
+      if (parsed.protocol.toLowerCase() !== 'opc.tcp:') return endpoint;
+      const pathname =
+        parsed.pathname === '/' ? '' : parsed.pathname.replace(/\/+$/, '');
+      return `opc.tcp://${parsed.host.toLowerCase()}${pathname}${parsed.search}${parsed.hash}`;
+    } catch {
+      return endpoint.replace(/\/+$/, '');
+    }
   }
 
   private normalizeType(value: string) {
