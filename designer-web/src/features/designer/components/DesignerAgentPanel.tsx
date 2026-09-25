@@ -111,6 +111,13 @@ export default function DesignerAgentPanel({ screenId, screenName, widgetCount =
     setError('')
     const revision = state.documentRevision
     const imageNames = attachments.map((attachment) => attachment.file.name)
+    const userMessage: ChatMessage = {
+      id: crypto.randomUUID(),
+      role: 'user',
+      content: content || 'Thiết kế từ ảnh',
+      imageNames,
+    }
+    setMessages((current) => [...current, userMessage])
     try {
       const images = await Promise.all(attachments.map((attachment) => agentImage(attachment.file)))
       const result = await chat.mutateAsync({
@@ -124,21 +131,22 @@ export default function DesignerAgentPanel({ screenId, screenName, widgetCount =
           .slice(-12)
           .map((message) => ({ role: message.role, content: message.content.slice(0, 8000) })),
       })
-      setMessages((current) => [
-        ...current,
-        { id: crypto.randomUUID(), role: 'user', content: content || 'Thiết kế từ ảnh', imageNames },
-        {
-          id: crypto.randomUUID(),
-          role: 'assistant',
-          content: result.normalizedProposal.assistantMessage,
-          proposal: result,
-        },
-      ])
-      setProposal(result)
+      const assistantMessage: ChatMessage =
+        result.kind === 'message'
+          ? { id: crypto.randomUUID(), role: 'assistant', content: result.message }
+          : {
+              id: crypto.randomUUID(),
+              role: 'assistant',
+              content: result.normalizedProposal.assistantMessage,
+              proposal: result,
+            }
+      setMessages((current) => [...current, assistantMessage])
+      if (result.kind === 'proposal') setProposal(result)
       attachments.forEach((attachment) => URL.revokeObjectURL(attachment.previewUrl))
       setAttachments([])
       setPrompt('')
     } catch (error) {
+      setMessages((current) => current.filter((message) => message.id !== userMessage.id))
       setError(error instanceof Error ? error.message : 'Không gửi được yêu cầu AI.')
     } finally {
       inFlight.current = false
@@ -300,7 +308,7 @@ export default function DesignerAgentPanel({ screenId, screenName, widgetCount =
 
       {busy && (
         <p role="status" className="px-3 py-2 text-xs text-muted-foreground">
-          AI đang thiết kế… Có thể mất tối đa vài phút.
+          AI đang phản hồi…
         </p>
       )}
       {(error || settingsQuery.error) && (

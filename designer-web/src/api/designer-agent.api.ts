@@ -26,6 +26,7 @@ export interface AgentChatInput {
   images?: string[]
 }
 export interface AgentProposal {
+  kind: 'proposal'
   valid: boolean
   warnings: string[]
   model: string
@@ -33,6 +34,13 @@ export interface AgentProposal {
   appliedSkills: string[]
   normalizedProposal: { assistantMessage: string; design: SaveScreenDesignPayload }
 }
+export interface AgentMessageResponse {
+  kind: 'message'
+  message: string
+  revision: number
+  model?: string
+}
+export type AgentChatResponse = AgentProposal | AgentMessageResponse
 
 export interface AgentWidgetDefinition {
   type: string
@@ -68,7 +76,7 @@ export const designerAgentApi = {
   getContext: (screenId: string) => httpClient<DesignerAgentContext>(`/designer-agent/screens/${screenId}/context`),
   settings: (screenId: string) => httpClient<AgentSettings>(`/designer-agent/screens/${screenId}/settings`),
   chat: (screenId: string, input: AgentChatInput) =>
-    httpClient<AgentProposal>(`/designer-agent/screens/${screenId}/chat`, {
+    httpClient<AgentChatResponse>(`/designer-agent/screens/${screenId}/chat`, {
       method: 'POST',
       body: JSON.stringify(input),
     }),

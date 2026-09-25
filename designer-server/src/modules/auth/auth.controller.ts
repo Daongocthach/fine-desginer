@@ -173,7 +173,9 @@ export class AuthController {
 
   private assertTrustedOrigin(request: Request): void {
     const origin = request.get('origin');
-    if (!origin) return;
+    if (!origin) {
+      throw new ForbiddenException('Missing request origin');
+    }
 
     const allowedOrigins = this.config
       .get<string>('CORS_ORIGINS', 'http://localhost:5173')

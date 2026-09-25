@@ -35,6 +35,24 @@ export function validateEnvironment(config: Record<string, unknown>) {
   if (!Number.isInteger(refreshTokenTtlDays) || refreshTokenTtlDays < 1) {
     throw new Error('REFRESH_TOKEN_TTL_DAYS must be a positive integer');
   }
+  const cookieSameSite = String(config.COOKIE_SAME_SITE ?? 'lax').toLowerCase();
+  if (!['strict', 'lax', 'none'].includes(cookieSameSite)) {
+    throw new Error('COOKIE_SAME_SITE must be strict, lax, or none');
+  }
+  const cookieSecure = String(
+    config.COOKIE_SECURE ?? (config.NODE_ENV === 'production'),
+  ).toLowerCase();
+  if (!['true', 'false'].includes(cookieSecure)) {
+    throw new Error('COOKIE_SECURE must be true or false');
+  }
+  if (
+    (config.NODE_ENV === 'production' || cookieSameSite === 'none') &&
+    cookieSecure !== 'true'
+  ) {
+    throw new Error(
+      'COOKIE_SECURE must be true in production and with SameSite=None',
+    );
+  }
   const corsOrigins = String(config.CORS_ORIGINS ?? 'http://localhost:5173');
   const opcUaAllowedHosts = String(
     config.OPC_UA_ALLOWED_HOSTS ??
@@ -57,6 +75,8 @@ export function validateEnvironment(config: Record<string, unknown>) {
     JWT_EXPIRES_IN: config.JWT_EXPIRES_IN ?? '15m',
     REFRESH_TOKEN_TTL_DAYS: refreshTokenTtlDays,
     REFRESH_COOKIE_NAME: config.REFRESH_COOKIE_NAME ?? 'fine_refresh_token',
+    COOKIE_SAME_SITE: cookieSameSite,
+    COOKIE_SECURE: cookieSecure,
     CORS_ORIGINS: corsOrigins,
     OPC_UA_ALLOWED_HOSTS: opcUaAllowedHosts,
   };

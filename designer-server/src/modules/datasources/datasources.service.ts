@@ -5,7 +5,10 @@ import {
 } from '@nestjs/common';
 import { Prisma, Role } from '@prisma/client';
 import { AuthUser } from '../../common/interfaces/auth-user.interface';
-import { redactDatasourceConfig } from '../../common/security/datasource-config';
+import {
+  mergeDatasourceConfig,
+  redactDatasourceConfig,
+} from '../../common/security/datasource-config';
 import { PrismaService } from '../../database/prisma.service';
 import { CreateDatasourceDto } from './dto/create-datasource.dto';
 import { UpdateDatasourceDto } from './dto/update-datasource.dto';
@@ -61,7 +64,12 @@ export class DatasourcesService {
         name: dto.name?.trim(),
         externalId: dto.externalId?.trim(),
         type: dto.type ? this.normalizeType(dto.type) : undefined,
-        config: dto.config as Prisma.InputJsonValue | undefined,
+        config: dto.config
+          ? (mergeDatasourceConfig(
+              current.config,
+              dto.config,
+            ) as Prisma.InputJsonValue)
+          : undefined,
       },
     });
     return this.toResponse(updated);

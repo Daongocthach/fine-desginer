@@ -125,6 +125,7 @@ export class AgentGatewayService {
     model: string | undefined,
     messages: unknown[],
     hasImages: boolean,
+    options: { maxTokens?: number } = {},
   ) {
     const models = await this.models();
     const selected =
@@ -140,7 +141,7 @@ export class AgentGatewayService {
       model: selected,
       messages,
       stream: false,
-      max_tokens: 16000,
+      max_tokens: options.maxTokens ?? 16000,
       response_format: { type: 'json_object' },
     })) as {
       choices?: { message?: { content?: unknown }; finish_reason?: string }[];
@@ -152,7 +153,7 @@ export class AgentGatewayService {
       );
     const content = choice?.message?.content;
     if (typeof content !== 'string' || !content.trim())
-      throw new BadGatewayException('Model không trả đề xuất thiết kế.');
+      throw new BadGatewayException('Model không trả nội dung.');
     return { content, model: selected };
   }
 }

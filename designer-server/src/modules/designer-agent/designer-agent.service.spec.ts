@@ -19,6 +19,10 @@ describe('Designer agent', () => {
     defaultHeight: 40,
     defaultConfig: { fontSize: 16 },
   };
+  const designIntent = {
+    model: 'test',
+    content: JSON.stringify({ intent: 'design' }),
+  };
   const prisma = {
     screen: { findUnique: jest.fn() },
     widgetDefinition: { findMany: jest.fn() },
@@ -62,13 +66,23 @@ describe('Designer agent', () => {
     prisma.tag.findMany.mockResolvedValue([]);
     prisma.tag.count.mockResolvedValue(0);
     prisma.projectCodeAsset.findMany.mockResolvedValue([]);
-    gateway.complete.mockResolvedValue({
-      model: 'test',
-      content: JSON.stringify({
-        assistantMessage: 'Title added',
-        design: { widgets: [widget] },
-      }),
-    });
+    gateway.complete.mockImplementation(
+      (_model: string | undefined, messages: unknown[]) =>
+        Promise.resolve(
+          JSON.stringify(messages).includes('Classify one user request')
+            ? {
+                model: 'test',
+                content: JSON.stringify({ intent: 'design' }),
+              }
+            : {
+                model: 'test',
+                content: JSON.stringify({
+                  assistantMessage: 'Title added',
+                  design: { widgets: [widget] },
+                }),
+              },
+        ),
+    );
     service = new DesignerAgentService(
       prisma as unknown as PrismaService,
       gateway as unknown as AgentGatewayService,
@@ -76,18 +90,20 @@ describe('Designer agent', () => {
   });
   it('returns a normalized proposal, current draft and enabled skills without persisting', async () => {
     const result = await service.chat(id, input);
+    expect(result.kind).toBe('proposal');
+    if (result.kind !== 'proposal') throw new Error('Expected proposal');
     expect(result.revision).toBe(4);
     expect(result.normalizedProposal.design.widgets[0].position).toMatchObject({
       width: 180,
       height: 40,
     });
-    const messages = JSON.stringify(gateway.complete.mock.calls[0][1]);
+    const messages = JSON.stringify(gateway.complete.mock.calls[1][1]);
     expect(messages).toContain('Blue titles');
     expect(messages).not.toContain('SECRET_DISABLED_SKILL');
     expect(result.appliedSkills).toEqual(['Use blue']);
   });
   it('rejects invalid JSON and releases the request lock', async () => {
-    gateway.complete.mockResolvedValueOnce({
+    gateway.complete.mockResolvedValueOnce(designIntent).mockResolvedValueOnce({
       model: 'test',
       content: 'invalid',
     });
@@ -101,7 +117,7 @@ describe('Designer agent', () => {
     { assistantMessage: 'x', design: null },
     { assistantMessage: 'x', design: { widgets: 'bad' } },
   ])('rejects malformed AI schema %j', async (raw) => {
-    gateway.complete.mockResolvedValueOnce({
+    gateway.complete.mockResolvedValueOnce(designIntent).mockResolvedValueOnce({
       model: 'test',
       content: JSON.stringify(raw),
     });
@@ -140,7 +156,7 @@ describe('Designer agent', () => {
     ).rejects.toThrow(BadRequestException);
   });
   it('protects screen settings from model output', async () => {
-    gateway.complete.mockResolvedValueOnce({
+    gateway.complete.mockResolvedValueOnce(designIntent).mockResolvedValueOnce({
       model: 'test',
       content: JSON.stringify({
         assistantMessage: 'x',
@@ -155,6 +171,8 @@ describe('Designer agent', () => {
       }),
     });
     const result = await service.chat(id, input);
+    expect(result.kind).toBe('proposal');
+    if (result.kind !== 'proposal') throw new Error('Expected proposal');
     expect(result.normalizedProposal.design.screen).toEqual({
       name: undefined,
       description: undefined,
@@ -163,15 +181,15 @@ describe('Designer agent', () => {
   });
   it('prevents overlapping model requests for one screen', async () => {
     let resolve: (value: { model: string; content: string }) => void;
-    gateway.complete.mockImplementationOnce(
+    gateway.complete.mockResolvedValueOnce(designIntent).mockImplementationOnce(
       () =>
         new Promise((done) => {
           resolve = done;
         }),
     );
     const pending = service.chat(id, input);
-    await expect(service.chat(id, input)).rejects.toThrow(ConflictException);
     await new Promise((done) => setImmediate(done));
+    await expect(service.chat(id, input)).rejects.toThrow(ConflictException);
     resolve!({
       model: 'test',
       content: JSON.stringify({
