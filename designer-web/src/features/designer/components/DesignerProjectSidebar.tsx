@@ -154,10 +154,10 @@ export default function DesignerProjectSidebar({
   }
 
   return (
-    <aside className="flex h-full w-[384px] shrink-0 border-r border-slate-200/80 bg-white text-xs text-slate-800 shadow-xs dark:border-slate-800/80 dark:bg-[#080e1a] dark:text-slate-200">
+    <aside className="flex h-full w-full max-w-[384px] shrink-0 border-r border-slate-200/80 bg-white text-xs text-slate-800 shadow-xs dark:border-slate-800/80 dark:bg-[#080e1a] dark:text-slate-200">
       {/* Navigation Rail */}
       <nav
-        className="flex w-[76px] shrink-0 flex-col items-center justify-between border-r border-slate-200/80 bg-slate-50/75 py-2.5 px-1 dark:border-slate-800/80 dark:bg-[#070d18] overflow-y-auto scrollbar-none"
+        className="flex w-[76px] shrink-0 flex-col items-center justify-between border-r border-slate-200/80 bg-slate-50/75 pt-2.5 pb-6 sm:pb-8 px-1 dark:border-slate-800/80 dark:bg-[#070d18] overflow-y-auto scrollbar-none [padding-bottom:max(1.5rem,env(safe-area-inset-bottom,0px)+0.75rem)]"
         aria-label="Project sidebar tabs"
       >
         {/* Main Tools Group */}

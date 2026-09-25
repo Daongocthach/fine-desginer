@@ -11,7 +11,7 @@ import {
   Info,
   ShieldCheck,
   User as UserIcon,
-  Mail,
+  AtSign,
   Cpu,
   Layers,
   Sparkles,
@@ -97,7 +97,7 @@ export default function SettingsPage() {
       eyebrow="Hệ thống > Cài đặt"
       breadcrumb="Hệ thống > Cài đặt"
     >
-      <div className="mx-auto max-w-5xl space-y-6">
+      <div className="mx-auto max-w-5xl space-y-6 pb-12 sm:pb-16">
         {/* 1. GIAO DIỆN (THEME / APPEARANCE) */}
         <Card className="rounded-xl border border-border bg-card">
           <CardHeader className="pb-4">
@@ -295,13 +295,13 @@ export default function SettingsPage() {
                 <div className="space-y-1">
                   <div className="flex items-center gap-2">
                     <span className="font-semibold text-sm text-foreground">
-                      {user?.displayName || user?.email?.split('@')[0] || 'Người dùng'}
+                      {user?.displayName || user?.username || 'Người dùng'}
                     </span>
                     <Badge variant="active">{user ? getRoleLabel(t, user.role) : getRoleLabel(t, 'VIEWER')}</Badge>
                   </div>
                   <div className="flex items-center gap-2 text-xs text-muted-foreground">
-                    <Mail size={12} />
-                    <span>{user?.email || 'N/A'}</span>
+                    <AtSign size={12} />
+                    <span>{user?.username || 'N/A'}</span>
                     <span className="text-border">•</span>
                     <span>{user?.status === 'ACTIVE' ? 'Đang hoạt động' : 'Tài khoản'}</span>
                   </div>

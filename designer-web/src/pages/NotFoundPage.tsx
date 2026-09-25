@@ -5,7 +5,7 @@ import { Card, CardContent } from '@/components/ui/card'
 
 export default function NotFoundPage() {
   return (
-    <main className="relative grid min-h-screen place-items-center overflow-hidden bg-background px-4 py-12 text-foreground sm:px-6">
+    <main className="relative grid min-h-screen min-h-dvh place-items-center overflow-hidden bg-background px-4 py-12 text-foreground sm:px-6 pt-[max(3rem,calc(3rem+env(safe-area-inset-top,0px)))] pb-[max(3rem,calc(3rem+env(safe-area-inset-bottom,0px)))]">
       <div
         aria-hidden="true"
         className="absolute left-1/2 top-0 h-80 w-80 -translate-x-1/2 -translate-y-1/2 rounded-full bg-primary/10 blur-3xl"

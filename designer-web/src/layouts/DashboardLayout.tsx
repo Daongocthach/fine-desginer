@@ -102,9 +102,9 @@ export default function DashboardLayout({
     )
 
   return (
-    <div className="min-h-screen bg-background text-foreground flex flex-col md:flex-row antialiased transition-colors">
+    <div className="h-screen h-[100dvh] max-h-[100dvh] bg-background text-foreground flex flex-col md:flex-row antialiased transition-colors overflow-hidden">
       {/* Mobile Header Bar */}
-      <div className="md:hidden flex items-center justify-between px-4 py-3 bg-card border-b border-border sticky top-0 z-40">
+      <div className="md:hidden flex items-center justify-between px-4 py-3 bg-card border-b border-border sticky top-0 z-40 shrink-0">
         <Link to="/projects" className="flex items-center gap-2">
           <FineLogo size={24} />
           <span className="text-base font-bold text-foreground tracking-tight">
@@ -113,6 +113,16 @@ export default function DashboardLayout({
         </Link>
         <div className="flex items-center gap-1.5">
           <LanguageSwitcher />
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon-sm"
+            onClick={toggleTheme}
+            title={isDarkMode ? t('common.themeLight') : t('common.themeDark')}
+            aria-label={isDarkMode ? t('common.themeLight') : t('common.themeDark')}
+          >
+            {isDarkMode ? <Sun size={18} /> : <Moon size={18} />}
+          </Button>
           <Button
             type="button"
             variant="ghost"
@@ -127,7 +137,7 @@ export default function DashboardLayout({
 
       {/* Sidebar */}
       <aside
-        className={`fixed md:sticky top-0 left-0 h-screen w-64 bg-card border-r border-border flex flex-col justify-between z-30 transition-transform duration-200 md:translate-x-0 ${
+        className={`fixed md:sticky top-0 left-0 h-screen h-[100dvh] max-h-[100dvh] md:h-full w-64 bg-card border-r border-border flex flex-col justify-between z-30 transition-transform duration-200 md:translate-x-0 ${
           isMobileNavOpen ? 'translate-x-0' : '-translate-x-full'
         }`}
       >
@@ -254,9 +264,9 @@ export default function DashboardLayout({
       </aside>
 
       {/* Main Content Area */}
-      <div className="flex-1 flex flex-col min-w-0 md:h-screen md:overflow-hidden">
+      <div className="flex-1 flex flex-col min-w-0 min-h-0 overflow-hidden">
         {/* Top Bar Header */}
-        <header className="h-16 px-6 md:px-8 border-b border-border bg-card/80 backdrop-blur sticky top-0 z-20 flex items-center justify-end gap-3.5 shrink-0">
+        <header className="hidden md:flex h-16 px-6 md:px-8 border-b border-border bg-card/80 backdrop-blur sticky top-0 z-20 items-center justify-end gap-3.5 shrink-0">
           <LanguageSwitcher />
 
           {/* Theme Toggle */}
@@ -273,7 +283,12 @@ export default function DashboardLayout({
         </header>
 
         {/* Page Content Body */}
-        <main className={cn('flex-1 p-6 md:p-8 overflow-y-auto flex flex-col min-h-0', contentClassName)}>
+        <main
+          className={cn(
+            'flex-1 p-4 sm:p-6 md:p-8 pb-8 sm:pb-10 [padding-bottom:max(2.5rem,calc(1.5rem+env(safe-area-inset-bottom,0px)))] overflow-y-auto flex flex-col min-h-0',
+            contentClassName,
+          )}
+        >
           {/* If page has title or eyebrow, render header */}
           {title && (
             <div className="mb-6">

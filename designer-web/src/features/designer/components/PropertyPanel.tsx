@@ -57,7 +57,7 @@ export default function PropertyPanel({
   }
 
   return (
-    <aside className="w-72 bg-white border-l border-slate-200 text-slate-800 shadow-xs dark:bg-[#080e1a] dark:border-slate-800/80 dark:text-slate-200 flex flex-col h-full select-none shrink-0 z-20 text-xs">
+    <aside className="w-full bg-white border-l border-slate-200 text-slate-800 shadow-xs dark:bg-[#080e1a] dark:border-slate-800/80 dark:text-slate-200 flex flex-col h-full select-none shrink-0 z-20 text-xs">
       {/* 1. TOP 4 TABS: Design | Binding | Actions | States */}
       {!embedded && (
         <div className="flex items-center border-b border-slate-200 bg-slate-50 shrink-0 px-1 dark:border-slate-800/80 dark:bg-[#09101d]">
@@ -98,7 +98,7 @@ export default function PropertyPanel({
 
       {activeTab === 'design' ? (
         /* 2. DESIGN PROPERTIES TAB */
-        <div className="flex-1 overflow-y-auto p-4 space-y-4">
+        <div className="min-h-0 flex-1 overflow-y-auto p-4 space-y-4 pb-8 sm:pb-10 [padding-bottom:max(2rem,calc(1rem+env(safe-area-inset-bottom,0px)))]">
           {/* Header Title */}
           <div className="font-bold text-sm text-slate-900 dark:text-white tracking-tight">
             {t('designer.properties.screen', 'Màn hình')}
@@ -368,7 +368,7 @@ export default function PropertyPanel({
         </div>
       ) : activeTab === 'binding' ? (
         /* Binding Tab */
-        <div className="p-4 text-xs text-slate-600 dark:text-slate-400 space-y-3">
+        <div className="min-h-0 flex-1 overflow-y-auto p-4 pb-8 sm:pb-10 [padding-bottom:max(2rem,calc(1rem+env(safe-area-inset-bottom,0px)))] text-xs text-slate-600 dark:text-slate-400 space-y-3">
           <div className="font-bold text-sm text-slate-900 dark:text-white">
             {t('designer.properties.bindingTitle', 'Liên kết biến dữ liệu')}
           </div>
@@ -389,7 +389,7 @@ export default function PropertyPanel({
         </div>
       ) : activeTab === 'actions' ? (
         /* Actions Tab */
-        <div className="p-4 text-xs text-slate-600 dark:text-slate-400 space-y-3">
+        <div className="min-h-0 flex-1 overflow-y-auto p-4 pb-8 sm:pb-10 [padding-bottom:max(2rem,calc(1rem+env(safe-area-inset-bottom,0px)))] text-xs text-slate-600 dark:text-slate-400 space-y-3">
           <div className="font-bold text-sm text-slate-900 dark:text-white">
             {t('designer.properties.actionsTitle', 'Sự kiện & Hành động màn hình')}
           </div>
@@ -408,7 +408,7 @@ export default function PropertyPanel({
         </div>
       ) : (
         /* States Tab */
-        <div className="p-4 text-xs text-slate-600 dark:text-slate-400 space-y-3">
+        <div className="min-h-0 flex-1 overflow-y-auto p-4 pb-8 sm:pb-10 [padding-bottom:max(2rem,calc(1rem+env(safe-area-inset-bottom,0px)))] text-xs text-slate-600 dark:text-slate-400 space-y-3">
           <div className="font-bold text-sm text-slate-900 dark:text-white">
             {t('designer.properties.statesTitle', 'Trạng thái hiển thị màn hình')}
           </div>

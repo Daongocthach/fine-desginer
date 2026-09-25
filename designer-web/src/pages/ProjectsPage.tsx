@@ -470,7 +470,7 @@ export default function ProjectsPage() {
   ) : null
 
   return (
-    <DashboardLayout breadcrumb={t('projects.breadcrumb')} contentClassName="h-full flex flex-col">
+    <DashboardLayout breadcrumb={t('projects.breadcrumb')}>
       <div className="flex-1 flex flex-col space-y-5 min-h-0">
         {/* Error notification banner */}
         {(error || projectsError) && (
@@ -652,7 +652,7 @@ export default function ProjectsPage() {
         ) : viewMode === 'table' ? (
           /* TABLE VIEW - FULL MÀN HÌNH (STRETCHES FULL AVAILABLE HEIGHT & WIDTH) */
           <div className="flex-1 min-h-0 flex flex-col rounded-2xl border border-slate-200 bg-white dark:border-slate-800/80 dark:bg-[#0b1324] overflow-hidden shadow-sm">
-            <Table wrapperClassName="flex-1 overflow-auto min-h-[350px]" className="w-full min-w-[1050px] text-left">
+            <Table wrapperClassName="flex-1 overflow-auto min-h-[220px]" className="w-full min-w-[1050px] text-left">
               <TableHeader className="sticky top-0 z-10 bg-slate-50 border-b border-slate-200 dark:bg-[#09101d] dark:border-slate-800/90 backdrop-blur shadow-xs">
                 <TableRow className="border-b border-slate-200 dark:border-slate-800/90 hover:bg-transparent">
                   <TableHead className="py-3.5 px-4 font-semibold text-slate-600 dark:text-slate-400 min-w-[240px] whitespace-nowrap">
@@ -1189,7 +1189,7 @@ export default function ProjectsPage() {
 
             {/* Pagination for Grid View */}
             {filteredProjects.length > 0 && (
-              <div className="rounded-2xl border border-slate-200 bg-white dark:border-slate-800/80 dark:bg-[#0b1324] px-4 py-3 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-slate-500 dark:text-slate-400 shadow-xs">
+              <div className="rounded-2xl border border-slate-200 bg-white dark:border-slate-800/80 dark:bg-[#0b1324] px-4 py-3 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-slate-500 dark:text-slate-400 shadow-xs shrink-0">
                 <div>
                   {t('pagination.showing', {
                     from: (safePage - 1) * pageSize + 1,

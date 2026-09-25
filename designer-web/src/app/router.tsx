@@ -24,7 +24,7 @@ function withRouteFallback(element: ReactNode) {
   return (
     <Suspense
       fallback={
-        <main className="grid min-h-screen place-items-center bg-background text-sm text-muted-foreground">
+        <main className="grid min-h-screen min-h-dvh place-items-center bg-background text-sm text-muted-foreground">
           Đang tải màn hình…
         </main>
       }

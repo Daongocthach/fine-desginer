@@ -39,13 +39,13 @@ export default function DesignerPage() {
 
   if (requestError)
     return (
-      <main className="grid h-screen place-items-center bg-slate-100 text-rose-600 dark:bg-slate-950 dark:text-rose-300">
+      <main className="grid h-full w-full place-items-center bg-slate-100 text-rose-600 dark:bg-slate-950 dark:text-rose-300">
         {requestError instanceof Error ? requestError.message : 'Không thể tải dữ liệu thiết kế.'}
       </main>
     )
   if (!initial || initial.screen.id !== screenId)
     return (
-      <main className="grid h-screen place-items-center bg-slate-100 text-slate-600 dark:bg-slate-950 dark:text-slate-400">
+      <main className="grid h-full w-full place-items-center bg-slate-100 text-slate-600 dark:bg-slate-950 dark:text-slate-400">
         Đang tải Designer…
       </main>
     )

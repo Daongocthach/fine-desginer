@@ -30,7 +30,7 @@ export default function ProjectCodeTab({
     onCloseAsset?.()
   }
   return (
-    <div className="flex h-full flex-col gap-3 overflow-y-auto bg-background p-3 text-foreground">
+    <div className="flex h-full min-h-0 flex-col gap-3 overflow-y-auto bg-background p-3 pb-8 sm:pb-10 [padding-bottom:max(2rem,calc(1rem+env(safe-area-inset-bottom,0px)))] text-foreground">
       <h3 className="flex items-center gap-2 font-semibold">
         <Code2 size={16} /> Quản lý mã
       </h3>

@@ -93,6 +93,13 @@ interface ZoomAnchor {
   canvasY: number
 }
 
+interface PinchState {
+  initialDistance: number
+  initialZoom: number
+  lastMidX: number
+  lastMidY: number
+}
+
 const CANVAS_HORIZONTAL_GUTTER = 384
 const CANVAS_VERTICAL_GUTTER = 192
 const MIN_WIDGET_SIZE = 20
@@ -125,6 +132,11 @@ export default function DesignerCanvas({
   const interactionRef = useRef<Interaction | null>(null)
   const panRef = useRef<PanState | null>(null)
   const zoomAnchorRef = useRef<ZoomAnchor | null>(null)
+  const pinchRef = useRef<PinchState | null>(null)
+  const zoomRef = useRef(state.zoom)
+  useEffect(() => {
+    zoomRef.current = state.zoom
+  }, [state.zoom])
   const [interaction, setInteraction] = useState<Interaction | null>(null)
   const [contextMenu, setContextMenu] = useState<ContextMenuState | null>(null)
   const [editingWidgetId, setEditingWidgetId] = useState<string | null>(null)
@@ -421,6 +433,7 @@ export default function DesignerCanvas({
     kind: Interaction['kind'],
     resizeHandle?: ResizeHandle,
   ) {
+    if (pinchRef.current) return
     if (event.button !== 0) return
     event.preventDefault()
     event.stopPropagation()
@@ -476,6 +489,7 @@ export default function DesignerCanvas({
   }
 
   function beginPan(event: ReactPointerEvent<HTMLDivElement>) {
+    if (pinchRef.current) return
     if (event.button !== 0) return
     const scrollport = scrollportRef.current
     if (!scrollport) return
@@ -492,6 +506,7 @@ export default function DesignerCanvas({
   }
 
   function movePan(event: ReactPointerEvent<HTMLDivElement>) {
+    if (pinchRef.current) return
     const pan = panRef.current
     const scrollport = scrollportRef.current
     if (!pan || !scrollport || pan.pointerId !== event.pointerId) return
@@ -509,7 +524,12 @@ export default function DesignerCanvas({
 
   function endPan(event: ReactPointerEvent<HTMLDivElement>) {
     const pan = panRef.current
-    if (!pan || pan.pointerId !== event.pointerId) return
+    if (!pan || pan.pointerId !== event.pointerId) {
+      if (scrollportRef.current?.hasPointerCapture(event.pointerId)) {
+        scrollportRef.current.releasePointerCapture(event.pointerId)
+      }
+      return
+    }
     if (!pan.hasMoved) actions.clearSelection()
     panRef.current = null
     setIsPanning(false)
@@ -551,6 +571,125 @@ export default function DesignerCanvas({
     scrollport.addEventListener('wheel', handleViewportWheel, { passive: false })
     return () => scrollport.removeEventListener('wheel', handleViewportWheel)
   }, [handleViewportWheel])
+
+  // Multi-touch gestures: Pinch-to-zoom & two-finger pan for tablet/mobile touchscreens
+  useEffect(() => {
+    const scrollport = scrollportRef.current
+    if (!scrollport) return
+
+    const handleTouchStart = (event: TouchEvent) => {
+      if (event.touches.length >= 2) {
+        // Cancel single-finger pan and release pointer capture if active
+        const pan = panRef.current
+        if (pan && scrollport.hasPointerCapture(pan.pointerId)) {
+          scrollport.releasePointerCapture(pan.pointerId)
+        }
+        panRef.current = null
+        setIsPanning(false)
+
+        // Cancel widget move/resize interaction
+        if (interactionRef.current) {
+          interactionRef.current = null
+          setInteraction(null)
+        }
+
+        const t1 = event.touches[0]
+        const t2 = event.touches[1]
+        const dist = Math.hypot(t2.clientX - t1.clientX, t2.clientY - t1.clientY)
+        const midX = (t1.clientX + t2.clientX) / 2
+        const midY = (t1.clientY + t2.clientY) / 2
+
+        pinchRef.current = {
+          initialDistance: dist,
+          initialZoom: zoomRef.current,
+          lastMidX: midX,
+          lastMidY: midY,
+        }
+      }
+    }
+
+    const handleTouchMove = (event: TouchEvent) => {
+      if (event.touches.length >= 2) {
+        event.preventDefault() // Prevent browser default whole-page zoom or pull-down
+
+        const t1 = event.touches[0]
+        const t2 = event.touches[1]
+        const currentDist = Math.hypot(t2.clientX - t1.clientX, t2.clientY - t1.clientY)
+        const midX = (t1.clientX + t2.clientX) / 2
+        const midY = (t1.clientY + t2.clientY) / 2
+
+        const canvas = canvasRef.current
+        if (!canvas) return
+
+        if (!pinchRef.current) {
+          pinchRef.current = {
+            initialDistance: currentDist,
+            initialZoom: zoomRef.current,
+            lastMidX: midX,
+            lastMidY: midY,
+          }
+          return
+        }
+
+        const pinch = pinchRef.current
+
+        // 1. Two-finger translation (pan canvas while pinching)
+        const dx = midX - pinch.lastMidX
+        const dy = midY - pinch.lastMidY
+        if (dx !== 0 || dy !== 0) {
+          scrollport.scrollLeft -= dx
+          scrollport.scrollTop -= dy
+          pinch.lastMidX = midX
+          pinch.lastMidY = midY
+        }
+
+        // 2. Pinch zoom (scale canvas centered at midpoint)
+        if (pinch.initialDistance > 0) {
+          const scale = currentDist / pinch.initialDistance
+          const nextZoom = Math.min(4, Math.max(0.1, pinch.initialZoom * scale))
+
+          if (Math.abs(nextZoom - zoomRef.current) > 0.002) {
+            const canvasRect = canvas.getBoundingClientRect()
+            zoomAnchorRef.current = {
+              clientX: midX,
+              clientY: midY,
+              canvasX: (midX - canvasRect.left) / zoomRef.current,
+              canvasY: (midY - canvasRect.top) / zoomRef.current,
+            }
+            actions.setZoom(nextZoom)
+          }
+        }
+      }
+    }
+
+    const handleTouchEnd = (event: TouchEvent) => {
+      if (event.touches.length < 2) {
+        pinchRef.current = null
+      }
+    }
+
+    const handleGesture = (event: Event) => {
+      event.preventDefault()
+    }
+
+    scrollport.addEventListener('touchstart', handleTouchStart, { passive: true })
+    scrollport.addEventListener('touchmove', handleTouchMove, { passive: false })
+    scrollport.addEventListener('touchend', handleTouchEnd, { passive: true })
+    scrollport.addEventListener('touchcancel', handleTouchEnd, { passive: true })
+    scrollport.addEventListener('gesturestart', handleGesture, { passive: false })
+    scrollport.addEventListener('gesturechange', handleGesture, { passive: false })
+    scrollport.addEventListener('gestureend', handleGesture, { passive: false })
+
+    return () => {
+      scrollport.removeEventListener('touchstart', handleTouchStart)
+      scrollport.removeEventListener('touchmove', handleTouchMove)
+      scrollport.removeEventListener('touchend', handleTouchEnd)
+      scrollport.removeEventListener('touchcancel', handleTouchEnd)
+      scrollport.removeEventListener('gesturestart', handleGesture)
+      scrollport.removeEventListener('gesturechange', handleGesture)
+      scrollport.removeEventListener('gestureend', handleGesture)
+    }
+  }, [actions])
 
   function openContextMenu(event: ReactMouseEvent, widgetId: string) {
     event.preventDefault()
@@ -667,7 +806,7 @@ export default function DesignerCanvas({
     <section className="flex min-w-0 flex-1 flex-col overflow-hidden bg-slate-200/70 dark:bg-[#050912]">
       <div
         ref={scrollportRef}
-        className={`flex-1 touch-none overflow-auto ${isPanning ? 'cursor-grabbing' : 'cursor-grab'}`}
+        className={`flex-1 min-h-0 touch-none overflow-auto ${isPanning ? 'cursor-grabbing' : 'cursor-grab'}`}
         onPointerDown={beginPan}
         onPointerMove={movePan}
         onPointerUp={endPan}
@@ -804,7 +943,7 @@ export default function DesignerCanvas({
         </div>
       </div>
 
-      <footer className="flex h-9 shrink-0 items-center justify-between border-t border-slate-200 bg-white px-4 text-[11px] text-slate-600 dark:border-slate-800 dark:bg-[#080e1a] dark:text-slate-400">
+      <footer className="flex h-[calc(2.25rem+env(safe-area-inset-bottom,0px))] shrink-0 items-center justify-between border-t border-slate-200 bg-white px-4 pb-[env(safe-area-inset-bottom,0px)] text-[11px] text-slate-600 dark:border-slate-800 dark:bg-[#080e1a] dark:text-slate-400">
         <div className="flex items-center gap-3">
           <span>
             {screen ? `${screen.width} × ${screen.height}` : '—'} · Grid {state.gridSize}px

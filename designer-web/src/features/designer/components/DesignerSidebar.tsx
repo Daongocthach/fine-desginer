@@ -501,7 +501,7 @@ export default function DesignerSidebar({
             </div>
           </div>
 
-          <div className="min-h-0 flex-1 overflow-y-auto py-1">
+          <div className="min-h-0 flex-1 overflow-y-auto py-1 pb-8 sm:pb-10 [padding-bottom:max(2rem,calc(1rem+env(safe-area-inset-bottom,0px)))]">
             {Object.keys(groupedItems).length === 0 ? (
               <div className="rounded-xl border border-dashed border-slate-200/90 p-6 text-center text-xs dark:border-slate-800">
                 <p className="text-slate-500 dark:text-slate-400">

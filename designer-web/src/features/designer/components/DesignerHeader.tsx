@@ -51,7 +51,7 @@ export default function DesignerHeader({
   const SaveStatusIcon = saveState === 'error' ? CloudOff : isAutosaving ? LoaderCircle : Cloud
 
   return (
-    <header className="z-30 flex h-14 shrink-0 select-none items-center justify-between gap-4 border-b border-slate-200 bg-white px-4 text-slate-800 shadow-xs dark:border-slate-800/90 dark:bg-[#080e1a] dark:text-slate-100">
+    <header className="z-30 flex h-[calc(3.5rem+env(safe-area-inset-top,0px))] shrink-0 select-none items-center justify-between gap-4 border-b border-slate-200 bg-white px-4 pt-[env(safe-area-inset-top,0px)] text-slate-800 shadow-xs dark:border-slate-800/90 dark:bg-[#080e1a] dark:text-slate-100">
       <div className="flex min-w-0 items-center gap-3">
         <Button
           asChild

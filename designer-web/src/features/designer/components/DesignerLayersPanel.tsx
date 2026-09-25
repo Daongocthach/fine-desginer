@@ -387,7 +387,7 @@ export default function DesignerLayersPanel({ projectName }: { projectName?: str
       </div>
 
       {/* Tree Hierarchy Content */}
-      <div className="min-h-0 flex-1 overflow-y-auto px-3 py-3 font-sans">
+      <div className="min-h-0 flex-1 overflow-y-auto px-3 pt-3 pb-8 sm:pb-10 font-sans [padding-bottom:max(2rem,calc(1rem+env(safe-area-inset-bottom,0px)))]">
         {filteredRoots.length === 0 ? (
           <div className="py-8 text-center text-xs text-slate-400">
             {search ? `Không tìm thấy lớp phù hợp với "${search}"` : 'Chưa có lớp nào trên màn hình'}

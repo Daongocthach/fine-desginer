@@ -100,8 +100,8 @@ export default function RuntimePage() {
             : 'Chưa có dữ liệu'
 
   return (
-    <main className="flex h-screen flex-col overflow-hidden bg-background text-foreground">
-      <header className="flex h-12 shrink-0 items-center gap-3 border-b bg-card px-4">
+    <main className="flex h-screen h-dvh flex-col overflow-hidden bg-background text-foreground">
+      <header className="flex h-[calc(3rem+env(safe-area-inset-top,0px))] shrink-0 items-center gap-3 border-b bg-card px-4 pt-[env(safe-area-inset-top,0px)]">
         <div className="min-w-0 flex-1">
           <strong className="block truncate text-sm">
             {project.name} · {screen.name}
@@ -131,7 +131,7 @@ export default function RuntimePage() {
           <Maximize2 size={17} />
         </Button>
       </header>
-      <section className="flex-1 overflow-auto p-6">
+      <section className="flex-1 overflow-auto p-6 pb-[max(1.5rem,calc(1.5rem+env(safe-area-inset-bottom,0px)))]">
         <div className="flex min-h-full min-w-full items-center justify-center">
           <div
             className="relative shrink-0 overflow-hidden border shadow-2xl"

@@ -55,7 +55,7 @@ export default function ProjectDetailPage() {
 
   if (displayError) {
     return (
-      <main className="grid h-screen place-items-center bg-slate-50 p-6 dark:bg-[#070d18]">
+      <main className="grid h-screen h-dvh place-items-center bg-slate-50 p-6 dark:bg-[#070d18]">
         <div className="max-w-md text-center">
           <AlertCircle size={40} className="mx-auto mb-3 text-rose-500" />
           <h2 className="text-base font-semibold text-slate-800 dark:text-slate-100">
@@ -73,7 +73,7 @@ export default function ProjectDetailPage() {
   }
 
   return (
-    <main className="grid h-screen place-items-center bg-slate-50 dark:bg-[#070d18]">
+    <main className="grid h-screen h-dvh place-items-center bg-slate-50 dark:bg-[#070d18]">
       <div className="flex flex-col items-center gap-3 text-slate-500 dark:text-slate-400">
         <Loader2 size={32} className="animate-spin text-blue-500" />
         <p className="text-xs font-medium">{t('projects.openingDesigner')}</p>

@@ -44,8 +44,8 @@ export default function PreviewPage() {
     )
 
   return (
-    <main className="flex h-screen flex-col overflow-hidden bg-background text-foreground">
-      <header className="flex h-12 shrink-0 items-center gap-3 border-b border-border bg-card px-4 text-card-foreground">
+    <main className="flex h-screen h-dvh flex-col overflow-hidden bg-background text-foreground">
+      <header className="flex h-[calc(3rem+env(safe-area-inset-top,0px))] shrink-0 items-center gap-3 border-b border-border bg-card px-4 pt-[env(safe-area-inset-top,0px)] text-card-foreground">
         <Button asChild variant="ghost" size="icon" aria-label="Quay lại Designer" title="Quay lại Designer">
           <Link to={`/designer/${screen.id}`}>
             <ArrowLeft size={18} />
@@ -98,7 +98,7 @@ export default function PreviewPage() {
           <Maximize2 size={17} />
         </Button>
       </header>
-      <section className="flex-1 overflow-auto p-6">
+      <section className="flex-1 overflow-auto p-6 pb-[max(1.5rem,calc(1.5rem+env(safe-area-inset-bottom,0px)))]">
         <div className="flex min-h-full min-w-full items-center justify-center">
           <div
             className="relative shrink-0 overflow-hidden border border-border shadow-2xl"

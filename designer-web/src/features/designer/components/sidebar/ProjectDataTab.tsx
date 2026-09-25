@@ -125,7 +125,7 @@ export default function ProjectDataTab({ projectId }: ProjectDataTabProps) {
       </div>
 
       {/* Table Rows List */}
-      <div className="min-h-0 flex-1 overflow-y-auto font-sans select-none">
+      <div className="min-h-0 flex-1 overflow-y-auto pb-8 sm:pb-10 font-sans select-none [padding-bottom:max(2rem,env(safe-area-inset-bottom,0px)+1rem)]">
         {tagsQuery.isError ? (
           <div className="py-12 px-4 text-center text-xs text-rose-600 dark:text-rose-400" role="alert">
             {tagsQuery.error instanceof Error ? tagsQuery.error.message : 'Không thể tải danh sách biến.'}

@@ -103,7 +103,7 @@ export default function ProjectSettingsTab({ project, onSaved }: ProjectSettings
       </div>
 
       {/* Main Content - Only Editable Fields */}
-      <div className="min-h-0 flex-1 space-y-4 overflow-y-auto p-3.5">
+      <div className="min-h-0 flex-1 space-y-4 overflow-y-auto p-3.5 pb-8 sm:pb-10 [padding-bottom:max(2rem,calc(1rem+env(safe-area-inset-bottom,0px)))]">
         {/* Section 1: Editable Project Info */}
         <div className="space-y-3 rounded-xl border border-slate-200/80 bg-slate-50/40 p-3 dark:border-slate-800/80 dark:bg-[#0c1527]/40">
           <div className="flex items-center gap-1.5 text-xs font-semibold text-slate-800 dark:text-slate-200">

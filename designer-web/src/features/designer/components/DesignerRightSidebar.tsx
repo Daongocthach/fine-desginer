@@ -15,7 +15,7 @@ export default function DesignerRightSidebar({
   const { t } = useTranslation()
   const [tab, setTab] = useState<'design' | 'layers'>('design')
   return (
-    <aside className="flex h-full w-72 flex-col border-l border-slate-200 bg-white dark:border-slate-800 dark:bg-[#080e1a]">
+    <aside className="flex h-full w-full max-w-72 flex-col border-l border-slate-200 bg-white dark:border-slate-800 dark:bg-[#080e1a]">
       <div className="flex h-11 shrink-0 items-center border-b bg-slate-50 px-1 dark:border-slate-800 dark:bg-[#09101d]">
         <button
           type="button"

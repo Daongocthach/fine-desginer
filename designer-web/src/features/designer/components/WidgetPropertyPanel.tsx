@@ -57,7 +57,7 @@ export default function WidgetPropertyPanel({
   }
 
   return (
-    <aside className="z-20 flex h-full w-72 shrink-0 select-none flex-col border-l border-slate-200 bg-white text-xs text-slate-800 shadow-xs dark:border-slate-800/80 dark:bg-[#080e1a] dark:text-slate-200">
+    <aside className="z-20 flex h-full w-full shrink-0 select-none flex-col border-slate-200 bg-white text-xs text-slate-800 shadow-xs dark:border-slate-800/80 dark:bg-[#080e1a] dark:text-slate-200">
       <div className="flex items-center justify-between border-b border-slate-200 bg-slate-50 px-4 py-3 dark:border-slate-800/80 dark:bg-[#09101d]">
         <div className="min-w-0">
           <p className="truncate text-sm font-semibold text-slate-900 dark:text-white">{widget.name || type}</p>
@@ -91,7 +91,7 @@ export default function WidgetPropertyPanel({
         </div>
       </div>
 
-      <div className="flex-1 space-y-5 overflow-y-auto p-4">
+      <div className="min-h-0 flex-1 space-y-5 overflow-y-auto p-4 pb-8 sm:pb-10 [padding-bottom:max(2rem,calc(1rem+env(safe-area-inset-bottom,0px)))]">
         <WidgetCodePanel projectId={projectId} widget={widget} onChange={onConfigChange} onOpenCode={onOpenCode} />
         <Section title="Component">
           <Field label="Name">
