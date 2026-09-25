@@ -68,6 +68,14 @@ psql -d fine_designer -f database/migrations/006_set_all_projects_stopped.sql
 psql -d fine_designer -f database/seeds/001_demo_data.sql
 ```
 
+Tài khoản demo local:
+
+- `admin` / `Admin@123` — toàn quyền hệ thống.
+- `engineer` / `Engineer@123` — chủ project mẫu, được quản lý và mở Designer.
+- `operator` / `Operator@123` — thành viên VIEW, chỉ mở runtime khi project đã xuất bản.
+
+Project mẫu được đặt trạng thái `RUNNING` và `published_at` sau khi toàn bộ thiết kế được seed.
+
 ---
 
 ## 4. Kiểm tra và xác thực (Validation)

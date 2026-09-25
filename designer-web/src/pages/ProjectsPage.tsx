@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import {
   Plus,
@@ -20,6 +20,7 @@ import {
   Square,
   AlertTriangle,
   Eye,
+  ExternalLink,
   Upload,
 } from 'lucide-react'
 import { resolveApiAssetUrl } from '../api/http-client'
@@ -34,6 +35,7 @@ import { useProjectMutations, useProjects } from '../features/projects/use-proje
 import DashboardLayout from '../layouts/DashboardLayout'
 
 // shadcn UI Primitives
+import { cn } from '@/lib/utils'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Textarea } from '@/components/ui/textarea'
@@ -86,6 +88,45 @@ function projectEntryPath(project: Project) {
     return `/designer/${project.defaultScreenId}`
   }
   return `/projects/${project.id}`
+}
+
+function ProjectDesignerLink({
+  project,
+  enabled,
+  className,
+  title,
+  children,
+}: {
+  project: Project
+  enabled: boolean
+  className?: string
+  title?: string
+  children: ReactNode
+}) {
+  if (!enabled) return <span className={className}>{children}</span>
+  return (
+    <Link to={projectEntryPath(project)} className={className} title={title}>
+      {children}
+    </Link>
+  )
+}
+
+function OperatorRuntimeLink({ project }: { project: Project }) {
+  const label = project.publishedAt ? `Mở bản xuất bản ${project.name}` : `${project.name} chưa được xuất bản`
+  if (!project.publishedAt) {
+    return (
+      <Button type="button" variant="ghost" size="icon" disabled aria-label={label} title={label}>
+        <ExternalLink size={15} />
+      </Button>
+    )
+  }
+  return (
+    <Button asChild type="button" variant="ghost" size="icon" title={label}>
+      <Link to={`/runtime/${project.id}`} target="_blank" rel="noreferrer" aria-label={label}>
+        <ExternalLink size={15} />
+      </Link>
+    </Button>
+  )
 }
 
 interface FormState {
@@ -157,7 +198,8 @@ export default function ProjectsPage() {
   const [publicationTargetProject, setPublicationTargetProject] = useState<Project | null>(null)
   const isUpdatingPublication = publish.isPending || unpublish.isPending
 
-  const canCreate = user?.permissions?.includes('projects.create') ?? false
+  const canCreate = user?.role === 'ADMIN' || Boolean(user?.permissions?.includes('projects.create'))
+  const canOpenDesigner = user?.role === 'ADMIN' || Boolean(user?.permissions?.includes('designer.access'))
 
   const loadProjects = useCallback(
     async (refresh = false) => {
@@ -234,7 +276,7 @@ export default function ProjectsPage() {
   }, [filteredProjects, safePage, pageSize])
 
   function handleRowClick(e: React.MouseEvent, project: Project) {
-    if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey) {
+    if (!canOpenDesigner || e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey) {
       return
     }
     const target = e.target as HTMLElement | null
@@ -668,39 +710,56 @@ export default function ProjectsPage() {
               <TableBody>
                 {paginatedProjects.map((project) => {
                   const dateInfo = formatProjectDate(project.updatedAt || project.createdAt)
+                  const isOperator = user?.role === 'OPERATOR'
                   const canManage =
-                    user?.role === 'ADMIN' || project.ownerId === user?.id || project.accessPermission === 'ADMIN'
+                    user?.role === 'ADMIN' ||
+                    (user?.role === 'ENGINEER' && (project.ownerId === user.id || project.accessPermission === 'ADMIN'))
 
                   return (
                     <TableRow
                       key={project.id}
-                      className="cursor-pointer hover:bg-slate-50/80 dark:hover:bg-slate-800/30 transition-colors"
+                      className={cn(
+                        'transition-colors hover:bg-slate-50/80 dark:hover:bg-slate-800/30',
+                        canOpenDesigner && 'cursor-pointer',
+                      )}
                       onClick={(e) => handleRowClick(e, project)}
                       onKeyDown={(e) => {
-                        if (e.key === 'Enter') {
+                        if (canOpenDesigner && e.key === 'Enter') {
                           navigate(projectEntryPath(project))
                         }
                       }}
-                      tabIndex={0}
+                      tabIndex={canOpenDesigner ? 0 : undefined}
                     >
                       {/* Name & Thumbnail */}
                       <TableCell className="py-3 px-4">
                         <div className="flex items-center gap-3.5 min-w-[200px]">
-                          <Link to={projectEntryPath(project)} className="shrink-0 block" title="Mở Designer">
+                          <ProjectDesignerLink
+                            project={project}
+                            enabled={canOpenDesigner}
+                            className="shrink-0 block"
+                            title="Mở Designer"
+                          >
                             <ProjectThumbnail
                               src={project.thumbnailUrl}
                               alt={project.name}
                               presetName={project.name}
-                              className="w-12 h-12 rounded-xl shrink-0 cursor-pointer hover:opacity-90 transition-opacity"
+                              className={cn(
+                                'w-12 h-12 rounded-xl shrink-0 transition-opacity',
+                                canOpenDesigner && 'cursor-pointer hover:opacity-90',
+                              )}
                             />
-                          </Link>
+                          </ProjectDesignerLink>
                           <div className="min-w-0">
-                            <Link
-                              to={projectEntryPath(project)}
-                              className="text-sm font-semibold text-slate-900 hover:text-blue-600 dark:text-white dark:hover:text-blue-400 transition-colors block truncate max-w-[160px]"
+                            <ProjectDesignerLink
+                              project={project}
+                              enabled={canOpenDesigner}
+                              className={cn(
+                                'text-sm font-semibold text-slate-900 dark:text-white transition-colors block truncate max-w-[160px]',
+                                canOpenDesigner && 'hover:text-blue-600 dark:hover:text-blue-400',
+                              )}
                             >
                               {project.name}
-                            </Link>
+                            </ProjectDesignerLink>
                             <span className="text-[11px] text-slate-500 dark:text-slate-400 font-mono block mt-0.5 tracking-wide">
                               {project.code}
                             </span>
@@ -728,13 +787,17 @@ export default function ProjectsPage() {
 
                       {/* Screens */}
                       <TableCell className="py-3 px-4 whitespace-nowrap">
-                        <Link
-                          to={projectEntryPath(project)}
-                          className="text-xs font-semibold text-slate-700 hover:text-blue-600 dark:text-slate-300 dark:hover:text-blue-400 transition-colors inline-flex items-center gap-1"
+                        <ProjectDesignerLink
+                          project={project}
+                          enabled={canOpenDesigner}
+                          className={cn(
+                            'text-xs font-semibold text-slate-700 dark:text-slate-300 transition-colors inline-flex items-center gap-1',
+                            canOpenDesigner && 'hover:text-blue-600 dark:hover:text-blue-400',
+                          )}
                           title="Xem chi tiết màn hình"
                         >
                           <span>{project._count?.screens ?? 0}</span>
-                        </Link>
+                        </ProjectDesignerLink>
                       </TableCell>
 
                       {/* Tags */}
@@ -766,7 +829,9 @@ export default function ProjectsPage() {
                         className="py-3 px-4 text-right whitespace-nowrap"
                         onClick={(e) => e.stopPropagation()}
                       >
-                        {canManage && (
+                        {isOperator ? (
+                          <OperatorRuntimeLink project={project} />
+                        ) : canManage ? (
                           <DropdownMenu>
                             <DropdownMenuTrigger asChild>
                               <Button
@@ -837,7 +902,7 @@ export default function ProjectsPage() {
                               </DropdownMenuItem>
                             </DropdownMenuContent>
                           </DropdownMenu>
-                        )}
+                        ) : null}
                       </TableCell>
                     </TableRow>
                   )
@@ -919,25 +984,34 @@ export default function ProjectsPage() {
             <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-4">
               {paginatedProjects.map((project) => {
                 const dateInfo = formatProjectDate(project.updatedAt || project.createdAt)
+                const isOperator = user?.role === 'OPERATOR'
                 const canManage =
-                  user?.role === 'ADMIN' || project.ownerId === user?.id || project.accessPermission === 'ADMIN'
+                  user?.role === 'ADMIN' ||
+                  (user?.role === 'ENGINEER' && (project.ownerId === user.id || project.accessPermission === 'ADMIN'))
 
                 return (
                   <Card
                     key={project.id}
-                    className="cursor-pointer overflow-hidden hover:border-blue-400 dark:hover:border-slate-700 transition-all flex flex-col group shadow-sm bg-white dark:bg-[#0b1324] border border-slate-200 dark:border-slate-800/80"
+                    className={cn(
+                      'overflow-hidden hover:border-blue-400 dark:hover:border-slate-700 transition-all flex flex-col group shadow-sm bg-white dark:bg-[#0b1324] border border-slate-200 dark:border-slate-800/80',
+                      canOpenDesigner && 'cursor-pointer',
+                    )}
                     onClick={(e) => handleRowClick(e, project)}
                     onKeyDown={(e) => {
-                      if (e.key === 'Enter') {
+                      if (canOpenDesigner && e.key === 'Enter') {
                         navigate(projectEntryPath(project))
                       }
                     }}
-                    tabIndex={0}
+                    tabIndex={canOpenDesigner ? 0 : undefined}
                   >
                     {/* Banner Image */}
-                    <Link
-                      to={projectEntryPath(project)}
-                      className="relative h-32 w-full overflow-hidden bg-slate-100 dark:bg-slate-900 block cursor-pointer group-hover:opacity-95 transition-opacity"
+                    <ProjectDesignerLink
+                      project={project}
+                      enabled={canOpenDesigner}
+                      className={cn(
+                        'relative h-32 w-full overflow-hidden bg-slate-100 dark:bg-slate-900 block group-hover:opacity-95 transition-opacity',
+                        canOpenDesigner && 'cursor-pointer',
+                      )}
                       title="Mở Designer"
                     >
                       <ProjectThumbnail
@@ -958,17 +1032,21 @@ export default function ProjectsPage() {
                       <div className="absolute top-3 left-3 bg-black/60 backdrop-blur-md px-2 py-0.5 rounded text-[10px] font-mono text-white border border-white/10 pointer-events-none">
                         {project.code}
                       </div>
-                    </Link>
+                    </ProjectDesignerLink>
 
                     {/* Body Content */}
                     <CardContent className="p-4 flex-1 flex flex-col justify-between">
                       <div>
-                        <Link
-                          to={projectEntryPath(project)}
-                          className="text-base font-bold text-slate-900 hover:text-blue-600 dark:text-white dark:hover:text-blue-400 transition-colors truncate block"
+                        <ProjectDesignerLink
+                          project={project}
+                          enabled={canOpenDesigner}
+                          className={cn(
+                            'text-base font-bold text-slate-900 dark:text-white transition-colors truncate block',
+                            canOpenDesigner && 'hover:text-blue-600 dark:hover:text-blue-400',
+                          )}
                         >
                           {project.name}
-                        </Link>
+                        </ProjectDesignerLink>
                         <p className="mt-1 text-xs text-slate-600 dark:text-slate-400 line-clamp-2 min-h-8">
                           {project.description || 'Không có mô tả.'}
                         </p>
@@ -1008,7 +1086,14 @@ export default function ProjectsPage() {
                       </div>
 
                       {/* Action buttons */}
-                      {canManage && (
+                      {isOperator ? (
+                        <div
+                          className="mt-3 pt-3 border-t border-slate-200 dark:border-slate-800/60 flex items-center justify-end"
+                          onClick={(e) => e.stopPropagation()}
+                        >
+                          <OperatorRuntimeLink project={project} />
+                        </div>
+                      ) : canManage ? (
                         <div
                           className="mt-3 pt-3 border-t border-slate-200 dark:border-slate-800/60 flex items-center justify-end gap-1.5"
                           onClick={(e) => e.stopPropagation()}
@@ -1095,7 +1180,7 @@ export default function ProjectsPage() {
                             <Trash2 size={14} className="text-rose-600 dark:text-rose-400" />
                           </Button>
                         </div>
-                      )}
+                      ) : null}
                     </CardContent>
                   </Card>
                 )

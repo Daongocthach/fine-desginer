@@ -50,8 +50,18 @@ export const router = createBrowserRouter([
             element: <AdminRoute permissions={['projects.create']} />,
             children: [{ path: '/projects/new', element: withRouteFallback(createElement(newProjectPage)) }],
           },
-          { path: '/projects/:projectId', element: withRouteFallback(createElement(projectDetailPage)) },
-          { path: '/projects/:projectId/screens', element: withRouteFallback(createElement(screenManagerPage)) },
+          {
+            element: <AdminRoute permissions={['designer.access']} />,
+            children: [
+              { path: '/projects/:projectId', element: withRouteFallback(createElement(projectDetailPage)) },
+              {
+                path: '/projects/:projectId/screens',
+                element: withRouteFallback(createElement(screenManagerPage)),
+              },
+              { path: '/designer/:screenId', element: withRouteFallback(createElement(designerPage)) },
+              { path: '/preview/:screenId', element: withRouteFallback(createElement(previewPage)) },
+            ],
+          },
           { path: '/projects/:projectId/data-sources', element: <Navigate to="/projects" replace /> },
           {
             element: <AdminRoute permissions={['users.manage']} />,
@@ -69,8 +79,6 @@ export const router = createBrowserRouter([
           },
           { path: '/settings', element: withRouteFallback(createElement(placeholderPage, { pageKey: 'settings' })) },
           { path: '/profile', element: withRouteFallback(createElement(profilePage)) },
-          { path: '/designer/:screenId', element: withRouteFallback(createElement(designerPage)) },
-          { path: '/preview/:screenId', element: withRouteFallback(createElement(previewPage)) },
           { path: '/runtime/:projectId', element: withRouteFallback(createElement(runtimePage)) },
           { path: '/runtime/:projectId/:screenId', element: withRouteFallback(createElement(runtimePage)) },
         ],

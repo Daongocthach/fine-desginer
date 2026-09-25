@@ -3,6 +3,7 @@ import { ExternalLink, Maximize2 } from 'lucide-react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
+import { useAuth } from '@/features/auth/use-auth'
 import { useTagValues } from '@/features/designer/hooks/use-tag-values'
 import { useProject } from '@/features/projects/use-projects'
 import { useScreen } from '@/features/screens/use-screens'
@@ -10,6 +11,7 @@ import WidgetRenderer from '@/features/widgets/common/WidgetRenderer'
 import { useScreenWidgets } from '@/features/widgets/use-widgets'
 
 export default function RuntimePage() {
+  const { user } = useAuth()
   const { projectId, screenId } = useParams<{ projectId: string; screenId?: string }>()
   const navigate = useNavigate()
   const projectQuery = useProject(projectId)
@@ -111,11 +113,13 @@ export default function RuntimePage() {
         <Badge variant={project.status !== 'RUNNING' ? 'offline' : runtimeDegraded ? 'destructive' : 'active'}>
           {runtimeStatus}
         </Badge>
-        <Button asChild type="button" variant="ghost" size="icon" aria-label="Mở Designer" title="Mở Designer">
-          <Link to={`/designer/${screen.id}`}>
-            <ExternalLink size={17} />
-          </Link>
-        </Button>
+        {(user?.role === 'ADMIN' || user?.permissions?.includes('designer.access')) && (
+          <Button asChild type="button" variant="ghost" size="icon" aria-label="Mở Designer" title="Mở Designer">
+            <Link to={`/designer/${screen.id}`}>
+              <ExternalLink size={17} />
+            </Link>
+          </Button>
+        )}
         <Button
           type="button"
           variant="ghost"

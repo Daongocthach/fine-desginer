@@ -37,4 +37,10 @@ Open Swagger at http://localhost:3000/api/docs and health at http://localhost:30
 - `POST /api/auth/logout` revokes the current session immediately.
 - Set `NODE_ENV=production` and serve over HTTPS to enable `Secure` refresh cookies.
 
-Seed login: `admin@finepro.com` / `Admin@123`. Change this password outside local development.
+Demo seed logins (local development only):
+
+- Administrator: `admin` / `Admin@123`
+- Engineer: `engineer` / `Engineer@123`
+- Operator: `operator` / `Operator@123`
+
+The seeded Engineer owns the published `Smart Factory Line` project; the Operator is a VIEW member. Change these passwords outside local development.

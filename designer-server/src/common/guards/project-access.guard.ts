@@ -43,9 +43,11 @@ export class ProjectAccessGuard implements CanActivate {
       where: { projectId_userId: { projectId, userId: request.user.id } },
       select: { permission: true },
     });
+    const effectivePermission =
+      request.user.role === Role.OPERATOR ? 'VIEW' : membership?.permission;
     if (
-      !membership ||
-      !this.allows(membership.permission, metadata.permission)
+      !effectivePermission ||
+      !this.allows(effectivePermission, metadata.permission)
     ) {
       throw new ForbiddenException('Insufficient project permission');
     }

@@ -43,7 +43,9 @@ Hệ thống dùng ma trận RBAC động. `roles.code` là mã ổn định đ�
 | `permissions` | `id` UUID PK, `code` VARCHAR(100), `name` VARCHAR(150), `description`, `group`, `is_system`, timestamps | `code` UNIQUE theo dạng `module.action`; `group` phục vụ nhóm hiển thị |
 | `role_permissions` | `role_id`, `permission_id`, `created_at` | PK ghép; cả hai FK `ON DELETE CASCADE`; có index theo `permission_id` |
 
-Migration backfill tạo bốn role `ADMIN`, `ENGINEER`, `OPERATOR`, `VIEWER`, chuyển giá trị enum hiện hữu của `users.role` sang `VARCHAR(50)`, seed permission nền tảng rồi mới thêm foreign key. Quyền `roles.manage` của role `ADMIN` được API bảo vệ khỏi bị thu hồi để tránh tự khóa màn quản trị.
+Migration backfill tạo bốn role `ADMIN`, `ENGINEER`, `OPERATOR`, `VIEWER`, chuyển giá trị enum hiện hữu của `users.role` sang `VARCHAR(50)`, seed permission nền tảng rồi mới thêm foreign key. `ADMIN` luôn có toàn quyền, tự động nhận permission mới và không thể bị thu hồi permission qua API.
+
+`ENGINEER` có `projects.create` và `designer.access`; danh sách và thao tác project vẫn bị giới hạn bởi ownership/membership. `OPERATOR` không có quyền Designer và effective project permission luôn bị giới hạn tối đa `VIEW`, kể cả khi dữ liệu membership bị cấu hình cao hơn. Trên danh sách project, Operator chỉ mở được runtime của project đã xuất bản.
 
 Quyền RBAC toàn hệ thống không thay thế `project_members.permission`: người dùng vẫn phải có quyền thành viên phù hợp khi truy cập tài nguyên trong từng project.
 

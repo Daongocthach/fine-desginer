@@ -154,7 +154,7 @@ export default function RolesPage() {
                     </TableCell>
                     {matrix.roles.map((role) => {
                       const checked = role.permissionIds.includes(permission.id)
-                      const protectedCell = role.code === 'ADMIN' && permission.code === 'roles.manage'
+                      const protectedCell = role.code === 'ADMIN'
                       return (
                         <TableCell key={role.id} className="border-l border-border text-center">
                           <Checkbox

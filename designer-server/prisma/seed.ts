@@ -2,12 +2,19 @@ import { PrismaClient, ProjectStatus, Role } from '@prisma/client';
 import * as bcrypt from 'bcrypt';
 const prisma = new PrismaClient();
 async function main() {
-  const adminPasswordHash = await bcrypt.hash('Admin@123', 12);
+  const [adminPasswordHash, engineerPasswordHash, operatorPasswordHash] =
+    await Promise.all([
+      bcrypt.hash('Admin@123', 12),
+      bcrypt.hash('Engineer@123', 12),
+      bcrypt.hash('Operator@123', 12),
+    ]);
   const admin = await prisma.user.upsert({
     where: { email: 'admin@finepro.com' },
     update: {
+      username: 'admin',
       displayName: 'FINE Administrator',
       role: Role.ADMIN,
+      status: 'ACTIVE',
       passwordHash: adminPasswordHash,
     },
     create: {
@@ -18,23 +25,80 @@ async function main() {
       passwordHash: adminPasswordHash,
     },
   });
+  const engineer = await prisma.user.upsert({
+    where: { email: 'engineer@finepro.com' },
+    update: {
+      username: 'engineer',
+      displayName: 'FINE Engineer',
+      role: Role.ENGINEER,
+      status: 'ACTIVE',
+      passwordHash: engineerPasswordHash,
+    },
+    create: {
+      username: 'engineer',
+      email: 'engineer@finepro.com',
+      displayName: 'FINE Engineer',
+      role: Role.ENGINEER,
+      passwordHash: engineerPasswordHash,
+    },
+  });
+  const operator = await prisma.user.upsert({
+    where: { email: 'operator@finepro.com' },
+    update: {
+      username: 'operator',
+      displayName: 'FINE Operator',
+      role: Role.OPERATOR,
+      status: 'ACTIVE',
+      passwordHash: operatorPasswordHash,
+    },
+    create: {
+      username: 'operator',
+      email: 'operator@finepro.com',
+      displayName: 'FINE Operator',
+      role: Role.OPERATOR,
+      passwordHash: operatorPasswordHash,
+    },
+  });
   const project = await prisma.project.upsert({
     where: { id: '10000000-0000-4000-8000-000000000001' },
     update: {
-      status: ProjectStatus.STOPPED,
+      ownerId: engineer.id,
+      status: ProjectStatus.RUNNING,
     },
     create: {
       id: '10000000-0000-4000-8000-000000000001',
       name: 'Smart Factory Line',
       description: 'Sample industrial visualization project',
-      ownerId: admin.id,
-      status: ProjectStatus.STOPPED,
+      ownerId: engineer.id,
+      status: ProjectStatus.RUNNING,
     },
   });
   await prisma.projectMember.upsert({
     where: { projectId_userId: { projectId: project.id, userId: admin.id } },
     update: { permission: 'ADMIN' },
     create: { projectId: project.id, userId: admin.id, permission: 'ADMIN' },
+  });
+  await prisma.projectMember.upsert({
+    where: {
+      projectId_userId: { projectId: project.id, userId: engineer.id },
+    },
+    update: { permission: 'ADMIN' },
+    create: {
+      projectId: project.id,
+      userId: engineer.id,
+      permission: 'ADMIN',
+    },
+  });
+  await prisma.projectMember.upsert({
+    where: {
+      projectId_userId: { projectId: project.id, userId: operator.id },
+    },
+    update: { permission: 'VIEW' },
+    create: {
+      projectId: project.id,
+      userId: operator.id,
+      permission: 'VIEW',
+    },
   });
   const screens = [
     {
@@ -179,10 +243,6 @@ async function main() {
       config: {},
     },
   });
-  console.log(
-    `Seeded admin ${admin.email}, project ${project.name}, and ${screens.length} screens`,
-  );
-
   const widgets = [
     // --- Screen 1: 001 - Tổng quan dây chuyền (1920x1080) ---
     {
@@ -207,7 +267,12 @@ async function main() {
       width: 650,
       height: 40,
       zIndex: 1,
-      config: { text: 'FINE SCADA · DÂY CHUYỀN SẢN XUẤT THÔNG MINH #1', fontSize: 20, color: '#38bdf8', align: 'left' },
+      config: {
+        text: 'FINE SCADA · DÂY CHUYỀN SẢN XUẤT THÔNG MINH #1',
+        fontSize: 20,
+        color: '#38bdf8',
+        align: 'left',
+      },
     },
     {
       id: '60000000-0000-4000-8000-000000000003',
@@ -219,7 +284,11 @@ async function main() {
       width: 240,
       height: 34,
       zIndex: 1,
-      config: { label: 'HỆ THỐNG HOẠT ĐỘNG', state: 'running', colorOn: '#22c55e' },
+      config: {
+        label: 'HỆ THỐNG HOẠT ĐỘNG',
+        state: 'running',
+        colorOn: '#22c55e',
+      },
     },
     {
       id: '60000000-0000-4000-8000-000000000004',
@@ -255,7 +324,12 @@ async function main() {
       width: 200,
       height: 24,
       zIndex: 1,
-      config: { text: 'TỐC ĐỘ DÂY CHUYỀN', fontSize: 13, color: '#94a3b8', align: 'left' },
+      config: {
+        text: 'TỐC ĐỘ DÂY CHUYỀN',
+        fontSize: 13,
+        color: '#94a3b8',
+        align: 'left',
+      },
     },
     {
       id: '60000000-0000-4000-8000-000000000007',
@@ -291,7 +365,12 @@ async function main() {
       width: 200,
       height: 24,
       zIndex: 1,
-      config: { text: 'SẢN LƯỢNG CA', fontSize: 13, color: '#94a3b8', align: 'left' },
+      config: {
+        text: 'SẢN LƯỢNG CA',
+        fontSize: 13,
+        color: '#94a3b8',
+        align: 'left',
+      },
     },
     {
       id: '60000000-0000-4000-8000-000000000010',
@@ -327,7 +406,12 @@ async function main() {
       width: 200,
       height: 24,
       zIndex: 1,
-      config: { text: 'HIỆU SUẤT OEE', fontSize: 13, color: '#94a3b8', align: 'left' },
+      config: {
+        text: 'HIỆU SUẤT OEE',
+        fontSize: 13,
+        color: '#94a3b8',
+        align: 'left',
+      },
     },
     {
       id: '60000000-0000-4000-8000-000000000013',
@@ -363,7 +447,12 @@ async function main() {
       width: 200,
       height: 24,
       zIndex: 1,
-      config: { text: 'NHIỆT ĐỘ KHU VỰC', fontSize: 13, color: '#94a3b8', align: 'left' },
+      config: {
+        text: 'NHIỆT ĐỘ KHU VỰC',
+        fontSize: 13,
+        color: '#94a3b8',
+        align: 'left',
+      },
     },
     {
       id: '60000000-0000-4000-8000-000000000016',
@@ -483,7 +572,13 @@ async function main() {
       width: 240,
       height: 240,
       zIndex: 2,
-      config: { title: 'Áp suất ống (bar)', min: 0, max: 10, value: 6.2, unit: 'bar' },
+      config: {
+        title: 'Áp suất ống (bar)',
+        min: 0,
+        max: 10,
+        value: 6.2,
+        unit: 'bar',
+      },
     },
     {
       id: '60000000-0000-4000-8000-000000000026',
@@ -495,7 +590,13 @@ async function main() {
       width: 240,
       height: 240,
       zIndex: 2,
-      config: { title: 'Tần số biến tần (Hz)', min: 0, max: 60, value: 50.0, unit: 'Hz' },
+      config: {
+        title: 'Tần số biến tần (Hz)',
+        min: 0,
+        max: 60,
+        value: 50.0,
+        unit: 'Hz',
+      },
     },
     {
       id: '60000000-0000-4000-8000-000000000027',
@@ -519,7 +620,12 @@ async function main() {
       width: 350,
       height: 24,
       zIndex: 1,
-      config: { text: 'BIỂU ĐỒ XU HƯỚNG VẬN HÀNH THỜI GIAN THỰC', fontSize: 13, color: '#94a3b8', align: 'left' },
+      config: {
+        text: 'BIỂU ĐỒ XU HƯỚNG VẬN HÀNH THỜI GIAN THỰC',
+        fontSize: 13,
+        color: '#94a3b8',
+        align: 'left',
+      },
     },
     {
       id: '60000000-0000-4000-8000-000000000029',
@@ -581,7 +687,12 @@ async function main() {
       width: 750,
       height: 40,
       zIndex: 1,
-      config: { text: 'QUY TRÌNH SẢN XUẤT · LÒ NHIỆT VÀ HỆ THỐNG BỒN CHỨA', fontSize: 20, color: '#f97316', align: 'left' },
+      config: {
+        text: 'QUY TRÌNH SẢN XUẤT · LÒ NHIỆT VÀ HỆ THỐNG BỒN CHỨA',
+        fontSize: 20,
+        color: '#f97316',
+        align: 'left',
+      },
     },
     {
       id: '60000000-0000-4000-8000-000000000042',
@@ -593,7 +704,11 @@ async function main() {
       width: 220,
       height: 34,
       zIndex: 1,
-      config: { label: 'LÒ ĐANG GIA NHIỆT', state: 'running', colorOn: '#f97316' },
+      config: {
+        label: 'LÒ ĐANG GIA NHIỆT',
+        state: 'running',
+        colorOn: '#f97316',
+      },
     },
     {
       id: '60000000-0000-4000-8000-000000000043',
@@ -617,7 +732,11 @@ async function main() {
       width: 220,
       height: 220,
       zIndex: 2,
-      config: { label: 'FURNACE W1 (LÒ NUNG)', state: 'running', running: true },
+      config: {
+        label: 'FURNACE W1 (LÒ NUNG)',
+        state: 'running',
+        running: true,
+      },
     },
     {
       id: '60000000-0000-4000-8000-000000000045',
@@ -629,7 +748,13 @@ async function main() {
       width: 220,
       height: 180,
       zIndex: 2,
-      config: { title: 'Nhiệt độ lò nung', min: 0, max: 1200, value: 850, unit: '°C' },
+      config: {
+        title: 'Nhiệt độ lò nung',
+        min: 0,
+        max: 1200,
+        value: 850,
+        unit: '°C',
+      },
     },
     {
       id: '60000000-0000-4000-8000-000000000046',
@@ -809,7 +934,12 @@ async function main() {
       width: 250,
       height: 24,
       zIndex: 1,
-      config: { text: 'ÁP SUẤT BUỒNG NUNG', fontSize: 13, color: '#94a3b8', align: 'left' },
+      config: {
+        text: 'ÁP SUẤT BUỒNG NUNG',
+        fontSize: 13,
+        color: '#94a3b8',
+        align: 'left',
+      },
     },
     {
       id: '60000000-0000-4000-8000-000000000061',
@@ -845,7 +975,12 @@ async function main() {
       width: 250,
       height: 24,
       zIndex: 1,
-      config: { text: 'LƯU LƯỢNG DÒNG CHẢY', fontSize: 13, color: '#94a3b8', align: 'left' },
+      config: {
+        text: 'LƯU LƯỢNG DÒNG CHẢY',
+        fontSize: 13,
+        color: '#94a3b8',
+        align: 'left',
+      },
     },
     {
       id: '60000000-0000-4000-8000-000000000064',
@@ -881,7 +1016,12 @@ async function main() {
       width: 250,
       height: 24,
       zIndex: 1,
-      config: { text: 'CÔNG SUẤT ĐỐT LÒ', fontSize: 13, color: '#94a3b8', align: 'left' },
+      config: {
+        text: 'CÔNG SUẤT ĐỐT LÒ',
+        fontSize: 13,
+        color: '#94a3b8',
+        align: 'left',
+      },
     },
     {
       id: '60000000-0000-4000-8000-000000000067',
@@ -931,7 +1071,12 @@ async function main() {
       width: 550,
       height: 36,
       zIndex: 1,
-      config: { text: 'HỆ THỐNG QUẢN LÝ CẢNH BÁO (ALARM CENTER)', fontSize: 18, color: '#f43f5e', align: 'left' },
+      config: {
+        text: 'HỆ THỐNG QUẢN LÝ CẢNH BÁO (ALARM CENTER)',
+        fontSize: 18,
+        color: '#f43f5e',
+        align: 'left',
+      },
     },
     {
       id: '60000000-0000-4000-8000-000000000082',
@@ -943,7 +1088,11 @@ async function main() {
       width: 220,
       height: 30,
       zIndex: 1,
-      config: { label: '2 CẢNH BÁO ĐANG KÍCH HOẠT', state: 'on', colorOn: '#ef4444' },
+      config: {
+        label: '2 CẢNH BÁO ĐANG KÍCH HOẠT',
+        state: 'on',
+        colorOn: '#ef4444',
+      },
     },
     {
       id: '60000000-0000-4000-8000-000000000083',
@@ -991,7 +1140,12 @@ async function main() {
       width: 320,
       height: 26,
       zIndex: 1,
-      config: { text: 'THỐNG KÊ CẢNH BÁO', fontSize: 15, color: '#cbd5e1', align: 'left' },
+      config: {
+        text: 'THỐNG KÊ CẢNH BÁO',
+        fontSize: 15,
+        color: '#cbd5e1',
+        align: 'left',
+      },
     },
     {
       id: '60000000-0000-4000-8000-000000000087',
@@ -1003,7 +1157,11 @@ async function main() {
       width: 310,
       height: 32,
       zIndex: 1,
-      config: { label: 'Nghiêm trọng (Critical): 1', colorOn: '#ef4444', state: 'on' },
+      config: {
+        label: 'Nghiêm trọng (Critical): 1',
+        colorOn: '#ef4444',
+        state: 'on',
+      },
     },
     {
       id: '60000000-0000-4000-8000-000000000088',
@@ -1015,7 +1173,11 @@ async function main() {
       width: 310,
       height: 32,
       zIndex: 1,
-      config: { label: 'Cảnh báo (Warning): 1', colorOn: '#f59e0b', state: 'on' },
+      config: {
+        label: 'Cảnh báo (Warning): 1',
+        colorOn: '#f59e0b',
+        state: 'on',
+      },
     },
     {
       id: '60000000-0000-4000-8000-000000000089',
@@ -1027,7 +1189,11 @@ async function main() {
       width: 310,
       height: 32,
       zIndex: 1,
-      config: { label: 'Thông tin (Info): 0', colorOff: '#64748b', state: 'off' },
+      config: {
+        label: 'Thông tin (Info): 0',
+        colorOff: '#64748b',
+        state: 'off',
+      },
     },
     {
       id: '60000000-0000-4000-8000-000000000090',
@@ -1065,7 +1231,12 @@ async function main() {
       width: 460,
       height: 30,
       zIndex: 1,
-      config: { text: 'POPUP: CHI TIẾT ĐỘNG CƠ CHÍNH M-101', fontSize: 16, color: '#38bdf8', align: 'left' },
+      config: {
+        text: 'POPUP: CHI TIẾT ĐỘNG CƠ CHÍNH M-101',
+        fontSize: 16,
+        color: '#38bdf8',
+        align: 'left',
+      },
     },
     {
       id: '60000000-0000-4000-8000-000000000102',
@@ -1101,7 +1272,13 @@ async function main() {
       width: 220,
       height: 210,
       zIndex: 2,
-      config: { title: 'Tốc độ (RPM)', min: 0, max: 3000, value: 1485, unit: 'RPM' },
+      config: {
+        title: 'Tốc độ (RPM)',
+        min: 0,
+        max: 3000,
+        value: 1485,
+        unit: 'RPM',
+      },
     },
     {
       id: '60000000-0000-4000-8000-000000000105',
@@ -1125,7 +1302,12 @@ async function main() {
       width: 200,
       height: 22,
       zIndex: 1,
-      config: { text: 'THÔNG SỐ VẬN HÀNH', fontSize: 13, color: '#94a3b8', align: 'left' },
+      config: {
+        text: 'THÔNG SỐ VẬN HÀNH',
+        fontSize: 13,
+        color: '#94a3b8',
+        align: 'left',
+      },
     },
     {
       id: '60000000-0000-4000-8000-000000000107',
@@ -1218,7 +1400,13 @@ async function main() {
       create: widget,
     });
   }
-  console.log(`Seeded ${widgets.length} standard widgets across demo screens`);
+  await prisma.project.update({
+    where: { id: project.id },
+    data: { publishedAt: new Date(), status: ProjectStatus.RUNNING },
+  });
+  console.log(
+    `Seeded demo accounts ${admin.username}, ${engineer.username}, ${operator.username}; published project ${project.name} with ${widgets.length} widgets`,
+  );
 }
 main()
   .catch((error) => {

@@ -34,12 +34,16 @@ export class AccessControlService {
         orderBy: [{ group: 'asc' }, { name: 'asc' }],
       }),
     ]);
+    const allPermissionIds = permissions.map((permission) => permission.id);
 
     return {
       roles: roles.map(({ _count, rolePermissions, ...role }) => ({
         ...role,
         userCount: _count.users,
-        permissionIds: rolePermissions.map((item) => item.permissionId),
+        permissionIds:
+          role.code === 'ADMIN'
+            ? allPermissionIds
+            : rolePermissions.map((item) => item.permissionId),
       })),
       permissions,
     };
@@ -81,13 +85,29 @@ export class AccessControlService {
 
   async createPermission(dto: CreatePermissionDto) {
     try {
-      return await this.prisma.permission.create({
-        data: {
-          code: dto.code.trim(),
-          name: dto.name.trim(),
-          group: dto.group?.trim() || 'General',
-          description: dto.description?.trim() || null,
-        },
+      return await this.prisma.$transaction(async (tx) => {
+        const permission = await tx.permission.create({
+          data: {
+            code: dto.code.trim(),
+            name: dto.name.trim(),
+            group: dto.group?.trim() || 'General',
+            description: dto.description?.trim() || null,
+          },
+        });
+        const administrator = await tx.accessRole.findUnique({
+          where: { code: 'ADMIN' },
+          select: { id: true },
+        });
+        if (!administrator) {
+          throw new NotFoundException('Administrator role not found');
+        }
+        await tx.rolePermission.create({
+          data: {
+            roleId: administrator.id,
+            permissionId: permission.id,
+          },
+        });
+        return permission;
       });
     } catch (error) {
       this.throwConflictOnDuplicate(error, 'Permission code already exists');
@@ -106,13 +126,9 @@ export class AccessControlService {
     ]);
     if (!role) throw new NotFoundException('Role not found');
     if (!permission) throw new NotFoundException('Permission not found');
-    if (
-      !enabled &&
-      role.code === 'ADMIN' &&
-      permission.code === 'roles.manage'
-    ) {
+    if (!enabled && role.code === 'ADMIN') {
       throw new ConflictException(
-        'roles.manage cannot be removed from the administrator role',
+        'Permissions cannot be removed from the administrator role',
       );
     }
 

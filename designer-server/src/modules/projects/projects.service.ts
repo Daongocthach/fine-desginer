@@ -282,7 +282,9 @@ export class ProjectsService {
       accessPermission:
         user.role === Role.ADMIN || user.id === project.ownerId
           ? 'ADMIN'
-          : (userMembership?.permission ?? 'VIEW'),
+          : user.role === Role.OPERATOR
+            ? 'VIEW'
+            : (userMembership?.permission ?? 'VIEW'),
       members,
     };
   }

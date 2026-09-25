@@ -6,7 +6,9 @@
 
 DO $$
 DECLARE
-    v_user_id UUID;
+    v_admin_id UUID;
+    v_engineer_id UUID;
+    v_operator_id UUID;
     v_project_id UUID;
     v_gateway_id UUID;
     v_datasource_id UUID;
@@ -20,19 +22,60 @@ DECLARE
     v_widget_gauge_id UUID;
     v_widget_text_id UUID;
 BEGIN
-    -- 1. Create Demo User
-    INSERT INTO users (id, username, email, password_hash, display_name, status)
+    -- 1. Create Demo Users for system roles
+    INSERT INTO users (id, username, email, password_hash, display_name, role, status)
     VALUES (
         'a0000000-0000-0000-0000-000000000001',
         'admin',
         'admin@finepro.com',
-        '$2b$10$EpRnTzVlqHNP0.fUbXUwSOyuiXe/QLSUG6x8ekEY5k74ZTeWuT8.C', -- bcrypt hash for demo 'admin123'
-        'System Administrator',
+        '$2b$12$2Fs6Qd8p5xlT..0QG2CDtuYt05DqoXzTLjjOfkwIIvaA2b3FKT2Dq',
+        'FINE Administrator',
+        'ADMIN',
         'ACTIVE'
     )
-    ON CONFLICT (email) DO UPDATE 
-    SET display_name = EXCLUDED.display_name
-    RETURNING id INTO v_user_id;
+    ON CONFLICT (email) DO UPDATE SET
+        username = EXCLUDED.username,
+        password_hash = EXCLUDED.password_hash,
+        display_name = EXCLUDED.display_name,
+        role = EXCLUDED.role,
+        status = EXCLUDED.status
+    RETURNING id INTO v_admin_id;
+
+    INSERT INTO users (id, username, email, password_hash, display_name, role, status)
+    VALUES (
+        'a0000000-0000-0000-0000-000000000002',
+        'engineer',
+        'engineer@finepro.com',
+        '$2b$12$XB/jauvuw7PFZ602ql5vp.VlUiKpA/DrHFQw7TQByYc0CJbjWrrWy',
+        'FINE Engineer',
+        'ENGINEER',
+        'ACTIVE'
+    )
+    ON CONFLICT (email) DO UPDATE SET
+        username = EXCLUDED.username,
+        password_hash = EXCLUDED.password_hash,
+        display_name = EXCLUDED.display_name,
+        role = EXCLUDED.role,
+        status = EXCLUDED.status
+    RETURNING id INTO v_engineer_id;
+
+    INSERT INTO users (id, username, email, password_hash, display_name, role, status)
+    VALUES (
+        'a0000000-0000-0000-0000-000000000003',
+        'operator',
+        'operator@finepro.com',
+        '$2b$12$xba/T./WoxEW4aTxhXrhHO2OibiBlT34Q.HOpvIcuWsc6QlvQfGHq',
+        'FINE Operator',
+        'OPERATOR',
+        'ACTIVE'
+    )
+    ON CONFLICT (email) DO UPDATE SET
+        username = EXCLUDED.username,
+        password_hash = EXCLUDED.password_hash,
+        display_name = EXCLUDED.display_name,
+        role = EXCLUDED.role,
+        status = EXCLUDED.status
+    RETURNING id INTO v_operator_id;
 
     -- 2. Create Demo Project
     INSERT INTO projects (id, name, description, owner_id, status)
@@ -40,22 +83,23 @@ BEGIN
         'b0000000-0000-0000-0000-000000000001',
         'Smart Factory Line',
         'Primary SCADA dashboard for Smart Factory Line monitoring and control',
-        v_user_id,
-        'STOPPED'
+        v_engineer_id,
+        'RUNNING'
     )
     ON CONFLICT (id) DO UPDATE 
     SET name = EXCLUDED.name,
+        owner_id = EXCLUDED.owner_id,
         status = EXCLUDED.status
     RETURNING id INTO v_project_id;
 
-    -- 3. Add Project Member (Owner as ADMIN)
+    -- 3. Add role-specific project memberships
     INSERT INTO project_members (project_id, user_id, permission)
-    VALUES (
-        v_project_id,
-        v_user_id,
-        'ADMIN'
-    )
-    ON CONFLICT (project_id, user_id) DO NOTHING;
+    VALUES
+        (v_project_id, v_admin_id, 'ADMIN'),
+        (v_project_id, v_engineer_id, 'ADMIN'),
+        (v_project_id, v_operator_id, 'VIEW')
+    ON CONFLICT (project_id, user_id) DO UPDATE
+    SET permission = EXCLUDED.permission;
 
     -- 4. Create Gateway
     INSERT INTO gateways (id, project_id, name, base_url, status, config)
@@ -299,5 +343,11 @@ BEGIN
         v_tag_motor_running_id::text,
         '{"value_strategy": "toggle"}'::jsonb
     );
+
+    -- Publication must be set after all design mutations because publication triggers invalidate it.
+    UPDATE projects
+    SET published_at = CURRENT_TIMESTAMP,
+        status = 'RUNNING'
+    WHERE id = v_project_id;
 
 END $$;
