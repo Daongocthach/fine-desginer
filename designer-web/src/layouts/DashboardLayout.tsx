@@ -20,6 +20,7 @@ import LanguageSwitcher from '../components/common/LanguageSwitcher'
 import { useAuth } from '../features/auth/use-auth'
 import { useTheme } from '../hooks/use-theme'
 import { useTranslation } from 'react-i18next'
+import { getRoleLabel } from '@/utils/role-label'
 import { cn } from '@/lib/utils'
 import { Button } from '@/components/ui/button'
 import {
@@ -220,7 +221,9 @@ export default function DashboardLayout({
                 <span className="text-sm font-semibold text-foreground leading-tight">
                   {user?.displayName || 'Tran Ninh'}
                 </span>
-                <span className="text-xs text-muted-foreground leading-tight">{user?.role || 'User'}</span>
+                <span className="text-xs text-muted-foreground leading-tight">
+                  {user ? getRoleLabel(t, user.role) : 'User'}
+                </span>
               </div>
             </div>
             <ChevronsUpDown size={16} className="text-muted-foreground" />

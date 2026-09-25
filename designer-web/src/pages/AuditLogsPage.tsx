@@ -21,6 +21,7 @@ import {
   Monitor,
   UserCheck,
 } from 'lucide-react'
+import { getRoleLabel } from '@/utils/role-label'
 import DashboardLayout from '../layouts/DashboardLayout'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -434,7 +435,7 @@ export default function AuditLogsPage() {
                               {entry.user.displayName}
                             </div>
                             <div className="text-[11px] text-slate-500 truncate max-w-[140px]">
-                              {entry.user.role} • {entry.ipAddress}
+                              {getRoleLabel(t, entry.user.role)} • {entry.ipAddress}
                             </div>
                           </div>
                         </div>
@@ -599,7 +600,7 @@ export default function AuditLogsPage() {
                   <div className="text-slate-500 dark:text-slate-400 mb-1">{t('auditLogs.modal.operator')}</div>
                   <div className="font-semibold text-slate-900 dark:text-white">{selectedEntry.user.displayName}</div>
                   <div className="text-[11px] text-slate-500">
-                    {selectedEntry.user.email} ({selectedEntry.user.role})
+                    {selectedEntry.user.email} ({getRoleLabel(t, selectedEntry.user.role)})
                   </div>
                 </div>
 

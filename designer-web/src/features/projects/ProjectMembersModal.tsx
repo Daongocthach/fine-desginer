@@ -5,6 +5,7 @@ import type { Project, ProjectMember, ProjectPermission } from './project.types'
 import { getAvatarColor, getOwnerInitials } from './project-defaults'
 import { useProjectMemberMutations, useProjectMembers } from './use-project-members'
 
+import { getRoleLabel } from '@/utils/role-label'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog'
@@ -213,7 +214,7 @@ export default function ProjectMembersModal({ project, onClose }: ProjectMembers
                             )}
                           </div>
                           <p className="truncate text-xs text-slate-500">
-                            {member.user.email} · {member.user.role}
+                            {member.user.email} · {getRoleLabel(t, member.user.role)}
                           </p>
                         </div>
                       </div>

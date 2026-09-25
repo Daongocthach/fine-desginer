@@ -20,6 +20,7 @@ import { useTheme, type Theme } from '../hooks/use-theme'
 import { useAuth } from '../features/auth/use-auth'
 import { SUPPORTED_LANGUAGES, type SupportedLanguage } from '../i18n/config'
 import DashboardLayout from '../layouts/DashboardLayout'
+import { getRoleLabel } from '@/utils/role-label'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
@@ -296,7 +297,7 @@ export default function SettingsPage() {
                     <span className="font-semibold text-sm text-foreground">
                       {user?.displayName || user?.email?.split('@')[0] || 'Người dùng'}
                     </span>
-                    <Badge variant="active">{user?.role || 'VIEWER'}</Badge>
+                    <Badge variant="active">{user ? getRoleLabel(t, user.role) : getRoleLabel(t, 'VIEWER')}</Badge>
                   </div>
                   <div className="flex items-center gap-2 text-xs text-muted-foreground">
                     <Mail size={12} />

@@ -18,6 +18,7 @@ import { Label } from '@/components/ui/label'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { cn } from '@/lib/utils'
 import { useAccessRoles } from '@/features/access-control/use-access-control'
+import { getRoleLabel } from '@/utils/role-label'
 import { useAuth } from '../features/auth/use-auth'
 import { useUserMutations, useUsers } from '../features/users/use-users'
 import DashboardLayout from '../layouts/DashboardLayout'
@@ -244,7 +245,7 @@ export default function UsersPage() {
                   <SelectContent>
                     {roles.map((role) => (
                       <SelectItem key={role.id} value={role.code}>
-                        {role.name} ({role.code})
+                        {getRoleLabel(t, role.code, role.name)}
                       </SelectItem>
                     ))}
                   </SelectContent>
@@ -317,7 +318,8 @@ function FormField({ label, required, children }: { label: string; required?: bo
 }
 
 function RoleBadge({ role }: { role: UserRole }) {
+  const { t } = useTranslation()
   const variant =
     role === 'ADMIN' ? 'default' : role === 'ENGINEER' ? 'info' : role === 'OPERATOR' ? 'warning' : 'secondary'
-  return <Badge variant={variant}>{role}</Badge>
+  return <Badge variant={variant}>{getRoleLabel(t, role)}</Badge>
 }

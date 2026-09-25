@@ -246,14 +246,18 @@ export const zh = {
   roles: {
     title: '角色与权限',
     breadcrumb: '系统管理 > 角色',
+    names: {
+      ADMIN: '管理员',
+      ENGINEER: '工程师',
+      OPERATOR: '操作员',
+      VIEWER: '访客',
+    },
     addRole: '添加角色',
-    addPermission: '添加权限',
     loading: '正在加载权限矩阵...',
-    empty: '暂无权限，请添加第一个权限。',
+    empty: '尚未配置权限。',
     loadError: '无法加载权限矩阵。',
     saveError: '无法保存权限变更。',
     roleCreated: '角色已创建。',
-    permissionCreated: '权限已创建。',
     permissionCount: '{{permissions}} 个权限 / {{roles}} 个角色',
     toggleAria: '为角色 {{role}} 设置 {{permission}}',
     saving: '保存中...',
@@ -261,16 +265,11 @@ export const zh = {
     fields: {
       code: '代码',
       name: '显示名称',
-      group: '分组',
       description: '描述',
     },
     roleDialog: {
       title: '添加角色',
       description: '新角色默认没有权限，创建后请在矩阵中选择权限。',
-    },
-    permissionDialog: {
-      title: '添加权限',
-      description: '权限代码使用 module.action 格式，例如 reports.export。',
     },
   },
   auditLogs: {

@@ -251,14 +251,18 @@ export const en = {
   roles: {
     title: 'Roles & Permissions',
     breadcrumb: 'Administration > Roles',
+    names: {
+      ADMIN: 'Administrator',
+      ENGINEER: 'Engineer',
+      OPERATOR: 'Operator',
+      VIEWER: 'Guest',
+    },
     addRole: 'Add role',
-    addPermission: 'Add permission',
     loading: 'Loading permission matrix...',
-    empty: 'No permissions yet. Add the first permission.',
+    empty: 'No permissions have been configured.',
     loadError: 'Failed to load the permission matrix.',
     saveError: 'Failed to save the permission change.',
     roleCreated: 'Role created.',
-    permissionCreated: 'Permission created.',
     permissionCount: '{{permissions}} permissions / {{roles}} roles',
     toggleAria: '{{permission}} for role {{role}}',
     saving: 'Saving...',
@@ -266,16 +270,11 @@ export const en = {
     fields: {
       code: 'Code',
       name: 'Display name',
-      group: 'Group',
       description: 'Description',
     },
     roleDialog: {
       title: 'Add role',
       description: 'A new role starts without permissions. Select its permissions in the matrix after creation.',
-    },
-    permissionDialog: {
-      title: 'Add permission',
-      description: 'Use module.action notation for permission codes, for example reports.export.',
     },
   },
   auditLogs: {

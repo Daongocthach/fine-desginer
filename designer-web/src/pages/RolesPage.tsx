@@ -1,5 +1,5 @@
 import { useState, type FormEvent, type ReactNode } from 'react'
-import { KeyRound, Plus } from 'lucide-react'
+import { Plus } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
@@ -17,19 +17,17 @@ import { toast } from '@/components/ui/sonner'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { Textarea } from '@/components/ui/textarea'
 import { useAccessControlMatrix, useAccessControlMutations } from '@/features/access-control/use-access-control'
+import { getRoleLabel } from '@/utils/role-label'
 import DashboardLayout from '../layouts/DashboardLayout'
 
 const emptyRole = { code: '', name: '', description: '' }
-const emptyPermission = { code: '', name: '', group: '', description: '' }
 
 export default function RolesPage() {
   const { t } = useTranslation()
   const matrixQuery = useAccessControlMatrix()
-  const { createRole, createPermission, setRolePermission } = useAccessControlMutations()
+  const { createRole, setRolePermission } = useAccessControlMutations()
   const [roleOpen, setRoleOpen] = useState(false)
-  const [permissionOpen, setPermissionOpen] = useState(false)
   const [roleForm, setRoleForm] = useState(emptyRole)
-  const [permissionForm, setPermissionForm] = useState(emptyPermission)
   const [error, setError] = useState('')
   const matrix = matrixQuery.data
   const requestError =
@@ -43,19 +41,6 @@ export default function RolesPage() {
       toast.success(t('roles.roleCreated'))
       setRoleForm(emptyRole)
       setRoleOpen(false)
-    } catch (requestError) {
-      setError(requestError instanceof Error ? requestError.message : t('roles.saveError'))
-    }
-  }
-
-  async function submitPermission(event: FormEvent) {
-    event.preventDefault()
-    setError('')
-    try {
-      await createPermission.mutateAsync(permissionForm)
-      toast.success(t('roles.permissionCreated'))
-      setPermissionForm(emptyPermission)
-      setPermissionOpen(false)
     } catch (requestError) {
       setError(requestError instanceof Error ? requestError.message : t('roles.saveError'))
     }
@@ -77,14 +62,9 @@ export default function RolesPage() {
       title={t('roles.title')}
       breadcrumb={t('roles.breadcrumb')}
       action={
-        <div className="flex flex-wrap gap-2">
-          <Button variant="outline" size="sm" onClick={() => setPermissionOpen(true)}>
-            <KeyRound size={15} /> {t('roles.addPermission')}
-          </Button>
-          <Button size="sm" onClick={() => setRoleOpen(true)}>
-            <Plus size={15} /> {t('roles.addRole')}
-          </Button>
-        </div>
+        <Button size="sm" onClick={() => setRoleOpen(true)}>
+          <Plus size={15} /> {t('roles.addRole')}
+        </Button>
       }
     >
       <div className="space-y-4">
@@ -115,7 +95,9 @@ export default function RolesPage() {
                   </TableHead>
                   {matrix.roles.map((role) => (
                     <TableHead key={role.id} className="min-w-32 border-l border-border text-center normal-case">
-                      <span className="text-xs font-semibold text-foreground">{role.name}</span>
+                      <span className="text-xs font-semibold text-foreground">
+                        {getRoleLabel(t, role.code, role.name)}
+                      </span>
                     </TableHead>
                   ))}
                 </TableRow>
@@ -135,7 +117,10 @@ export default function RolesPage() {
                           <Checkbox
                             checked={checked}
                             disabled={setRolePermission.isPending || protectedCell}
-                            aria-label={t('roles.toggleAria', { permission: permission.name, role: role.name })}
+                            aria-label={t('roles.toggleAria', {
+                              permission: permission.name,
+                              role: getRoleLabel(t, role.code, role.name),
+                            })}
                             onCheckedChange={(next) => {
                               if (typeof next === 'boolean') {
                                 void togglePermission(role.id, permission.id, next)
@@ -204,71 +189,6 @@ export default function RolesPage() {
               </Button>
               <Button disabled={createRole.isPending}>
                 {createRole.isPending ? t('roles.saving') : t('roles.create')}
-              </Button>
-            </DialogFooter>
-          </form>
-        </DialogContent>
-      </Dialog>
-
-      <Dialog
-        open={permissionOpen}
-        onOpenChange={(open) => {
-          setPermissionOpen(open)
-          setError('')
-        }}
-      >
-        <DialogContent className="rounded-md">
-          <form onSubmit={submitPermission} className="space-y-4">
-            <DialogHeader>
-              <DialogTitle>{t('roles.permissionDialog.title')}</DialogTitle>
-              <DialogDescription>{t('roles.permissionDialog.description')}</DialogDescription>
-            </DialogHeader>
-            <FormField label={t('roles.fields.code')} required>
-              <Input
-                required
-                maxLength={100}
-                pattern="[a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*)+"
-                placeholder="reports.export"
-                value={permissionForm.code}
-                onChange={(event) =>
-                  setPermissionForm({ ...permissionForm, code: event.target.value.toLowerCase().replace(/\s+/g, '.') })
-                }
-              />
-            </FormField>
-            <FormField label={t('roles.fields.name')} required>
-              <Input
-                required
-                maxLength={150}
-                value={permissionForm.name}
-                onChange={(event) => setPermissionForm({ ...permissionForm, name: event.target.value })}
-              />
-            </FormField>
-            <FormField label={t('roles.fields.group')}>
-              <Input
-                maxLength={100}
-                placeholder="General"
-                value={permissionForm.group}
-                onChange={(event) => setPermissionForm({ ...permissionForm, group: event.target.value })}
-              />
-            </FormField>
-            <FormField label={t('roles.fields.description')}>
-              <Textarea
-                maxLength={500}
-                value={permissionForm.description}
-                onChange={(event) => setPermissionForm({ ...permissionForm, description: event.target.value })}
-              />
-            </FormField>
-            {permissionOpen && error && (
-              <p role="alert" className="text-sm text-destructive">
-                {error}
-              </p>
-            )}
-            <DialogFooter>
-              <Button type="button" variant="outline" onClick={() => setPermissionOpen(false)}>
-                {t('common.cancel')}
-              </Button>
-              <Button disabled={createPermission.isPending}>
-                {createPermission.isPending ? t('roles.saving') : t('roles.create')}
               </Button>
             </DialogFooter>
           </form>

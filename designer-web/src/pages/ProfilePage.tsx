@@ -1,6 +1,7 @@
 import { useState, type FormEvent, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { CheckCircle2, KeyRound, Mail, Save, ShieldCheck, User as UserIcon } from 'lucide-react'
+import { getRoleLabel } from '@/utils/role-label'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
@@ -100,7 +101,9 @@ export default function ProfilePage() {
               <ShieldCheck size={16} />
               <span>{t('profile.role')}</span>
             </div>
-            <strong className="mt-2 block text-blue-600 dark:text-blue-400">{user?.role ?? '—'}</strong>
+            <strong className="mt-2 block text-blue-600 dark:text-blue-400">
+              {user ? getRoleLabel(t, user.role) : '—'}
+            </strong>
             <span className="mt-1 block text-xs text-slate-500">Vai trò do quản trị viên phân công.</span>
           </div>
           <Button disabled={savingProfile}>
