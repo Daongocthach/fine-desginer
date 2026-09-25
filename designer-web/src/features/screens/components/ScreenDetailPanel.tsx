@@ -6,7 +6,7 @@ import ScreenPreview from './ScreenPreview'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Textarea } from '@/components/ui/textarea'
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
+import { Select, SelectContent, SelectGroup, SelectItem, SelectLabel, SelectSeparator, SelectTrigger, SelectValue } from '@/components/ui/select'
 
 interface ScreenDetailPanelProps {
   screen: Screen | null
@@ -70,17 +70,23 @@ function ScreenDetailForm({
   embedded?: boolean
 }) {
   const [name, setName] = useState(screen.name)
+  const initialOpt = RESOLUTION_OPTIONS.find((opt) => opt.width === screen.width && opt.height === screen.height)
   const [resolutionName, setResolutionName] = useState(
-    screen.config?.resolutionName || `${screen.width} x ${screen.height} (Full HD)`,
+    screen.config?.resolutionName || initialOpt?.label || `${screen.width} × ${screen.height}`,
   )
   const [description, setDescription] = useState(screen.description || '')
 
   const handleFieldChange = async (key: string, value: string) => {
     if (!onSaveQuickUpdate) return
+    const matchedResolution =
+      key === 'resolutionName' ? RESOLUTION_OPTIONS.find((opt) => opt.label === value) : undefined
+
     const updated: Screen = {
       ...screen,
       name: key === 'name' ? value : name,
       description: key === 'description' ? value : description,
+      width: matchedResolution ? matchedResolution.width : screen.width,
+      height: matchedResolution ? matchedResolution.height : screen.height,
       config: {
         ...screen.config,
         resolutionName: key === 'resolutionName' ? value : resolutionName,
@@ -148,11 +154,38 @@ function ScreenDetailForm({
                 <SelectValue />
               </SelectTrigger>
               <SelectContent className="bg-white border-slate-200 text-slate-850 dark:bg-[#0c1628] dark:border-slate-700 text-[11px]">
-                {RESOLUTION_OPTIONS.map((opt) => (
-                  <SelectItem key={opt.label} value={opt.label}>
-                    {opt.label}
-                  </SelectItem>
-                ))}
+                <SelectGroup>
+                  <SelectLabel className="text-[10px] uppercase tracking-wider text-slate-400 font-bold px-2 py-1">
+                    Desktop / HMI
+                  </SelectLabel>
+                  {RESOLUTION_OPTIONS.filter((opt) => opt.category === 'desktop').map((opt) => (
+                    <SelectItem key={opt.label} value={opt.label}>
+                      {opt.label}
+                    </SelectItem>
+                  ))}
+                </SelectGroup>
+                <SelectSeparator className="my-1 bg-slate-100 dark:bg-slate-800" />
+                <SelectGroup>
+                  <SelectLabel className="text-[10px] uppercase tracking-wider text-slate-400 font-bold px-2 py-1">
+                    Tablet
+                  </SelectLabel>
+                  {RESOLUTION_OPTIONS.filter((opt) => opt.category === 'tablet').map((opt) => (
+                    <SelectItem key={opt.label} value={opt.label}>
+                      {opt.label}
+                    </SelectItem>
+                  ))}
+                </SelectGroup>
+                <SelectSeparator className="my-1 bg-slate-100 dark:bg-slate-800" />
+                <SelectGroup>
+                  <SelectLabel className="text-[10px] uppercase tracking-wider text-slate-400 font-bold px-2 py-1">
+                    Mobile
+                  </SelectLabel>
+                  {RESOLUTION_OPTIONS.filter((opt) => opt.category === 'mobile').map((opt) => (
+                    <SelectItem key={opt.label} value={opt.label}>
+                      {opt.label}
+                    </SelectItem>
+                  ))}
+                </SelectGroup>
               </SelectContent>
             </Select>
           </div>

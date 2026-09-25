@@ -16,12 +16,16 @@ import {
   Eye,
   EyeOff,
   Grid3X3,
+  Hand,
   Lock,
   Magnet,
+  MousePointer2,
   Minus,
   Plus,
+  Redo2,
   SendToBack,
   Trash2,
+  Undo2,
   Unlock,
 } from 'lucide-react'
 import { createPortal } from 'react-dom'
@@ -84,6 +88,21 @@ interface PanState {
   scrollLeft: number
   scrollTop: number
   hasMoved: boolean
+  clearSelectionOnClick: boolean
+}
+
+type CanvasTool = 'pointer' | 'hand'
+
+interface MarqueeState {
+  pointerId: number
+  startX: number
+  startY: number
+  x: number
+  y: number
+  width: number
+  height: number
+  initialSelection: string[]
+  additive: boolean
 }
 
 interface ZoomAnchor {
@@ -122,15 +141,17 @@ const RESIZE_HANDLES: Array<{
 
 export default function DesignerCanvas({
   showGrid = true,
-  gridColor = '#334155',
+  gridColor = '#94a3b8',
   onWidgetSelect,
   tagValues = {},
 }: DesignerCanvasProps) {
+  const { t } = useTranslation()
   const { state, actions } = useDesignerStore()
   const canvasRef = useRef<HTMLDivElement>(null)
   const scrollportRef = useRef<HTMLDivElement>(null)
   const interactionRef = useRef<Interaction | null>(null)
   const panRef = useRef<PanState | null>(null)
+  const marqueeRef = useRef<MarqueeState | null>(null)
   const zoomAnchorRef = useRef<ZoomAnchor | null>(null)
   const pinchRef = useRef<PinchState | null>(null)
   const zoomRef = useRef(state.zoom)
@@ -141,6 +162,9 @@ export default function DesignerCanvas({
   const [contextMenu, setContextMenu] = useState<ContextMenuState | null>(null)
   const [editingWidgetId, setEditingWidgetId] = useState<string | null>(null)
   const [isPanning, setIsPanning] = useState(false)
+  const [tool, setTool] = useState<CanvasTool>('pointer')
+  const [spacePressed, setSpacePressed] = useState(false)
+  const [marquee, setMarquee] = useState<MarqueeState | null>(null)
   const [smartGuidesEnabled, setSmartGuidesEnabled] = useState(true)
   const [activeAlignmentGuides, setActiveAlignmentGuides] = useState<AlignmentGuide[]>([])
   const [activeDistanceGuides, setActiveDistanceGuides] = useState<DistanceGuide[]>([])
@@ -148,6 +172,14 @@ export default function DesignerCanvas({
   const [hoveredWidgetId, setHoveredWidgetId] = useState<string | null>(null)
   const screen = state.screen
   const screenId = screen?.id
+
+  const effectiveGridColor = useMemo(() => {
+    const c = (gridColor || '#94a3b8').trim()
+    if (/^#[0-9a-fA-F]{6}$/.test(c)) {
+      return `${c}26`
+    }
+    return c
+  }, [gridColor])
 
   useLayoutEffect(() => {
     const scrollport = scrollportRef.current
@@ -181,11 +213,29 @@ export default function DesignerCanvas({
   useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent) => {
       if (event.key === 'Alt') setAltPressed(true)
+      const target = event.target
+      const editable =
+        target instanceof HTMLInputElement ||
+        target instanceof HTMLTextAreaElement ||
+        (target instanceof HTMLElement && target.isContentEditable)
+      if (editable) return
+      if (event.code === 'Space') {
+        event.preventDefault()
+        setSpacePressed(true)
+      } else if (event.key.toLowerCase() === 'v') {
+        setTool('pointer')
+      } else if (event.key.toLowerCase() === 'h') {
+        setTool('hand')
+      }
     }
     const handleKeyUp = (event: KeyboardEvent) => {
       if (event.key === 'Alt') setAltPressed(false)
+      if (event.code === 'Space') setSpacePressed(false)
     }
-    const handleBlur = () => setAltPressed(false)
+    const handleBlur = () => {
+      setAltPressed(false)
+      setSpacePressed(false)
+    }
     window.addEventListener('keydown', handleKeyDown)
     window.addEventListener('keyup', handleKeyUp)
     window.addEventListener('blur', handleBlur)
@@ -488,7 +538,110 @@ export default function DesignerCanvas({
     setInteraction(next)
   }
 
-  function beginPan(event: ReactPointerEvent<HTMLDivElement>) {
+  const handActive = tool === 'hand' || spacePressed
+
+  function canvasPoint(event: ReactPointerEvent) {
+    const rect = canvasRef.current?.getBoundingClientRect()
+    if (!rect) return null
+    return {
+      x: Math.max(0, Math.min(screen?.width ?? 0, (event.clientX - rect.left) / state.zoom)),
+      y: Math.max(0, Math.min(screen?.height ?? 0, (event.clientY - rect.top) / state.zoom)),
+    }
+  }
+
+  function beginMarquee(event: ReactPointerEvent<HTMLDivElement>) {
+    if (event.button !== 0 || !screen) return
+    const point = canvasPoint(event)
+    if (!point) return
+    event.preventDefault()
+    event.currentTarget.setPointerCapture(event.pointerId)
+    const next: MarqueeState = {
+      pointerId: event.pointerId,
+      startX: point.x,
+      startY: point.y,
+      x: point.x,
+      y: point.y,
+      width: 0,
+      height: 0,
+      initialSelection: state.selectedIds,
+      additive: event.shiftKey,
+    }
+    marqueeRef.current = next
+    setMarquee(next)
+    if (!event.shiftKey) actions.clearSelection()
+  }
+
+  function moveMarquee(event: ReactPointerEvent<HTMLDivElement>) {
+    const current = marqueeRef.current
+    if (!current || current.pointerId !== event.pointerId) return
+    const point = canvasPoint(event)
+    if (!point) return
+    const next = {
+      ...current,
+      x: Math.min(current.startX, point.x),
+      y: Math.min(current.startY, point.y),
+      width: Math.abs(point.x - current.startX),
+      height: Math.abs(point.y - current.startY),
+    }
+    marqueeRef.current = next
+    setMarquee(next)
+  }
+
+  function endMarquee(event: ReactPointerEvent<HTMLDivElement>) {
+    const current = marqueeRef.current
+    if (!current || current.pointerId !== event.pointerId) return
+    const hitIds = state.widgets
+      .filter(
+        (widget) =>
+          widget.visible !== false &&
+          widget.x < current.x + current.width &&
+          widget.x + widget.width > current.x &&
+          widget.y < current.y + current.height &&
+          widget.y + widget.height > current.y,
+      )
+      .map((widget) => widget.id)
+    if (current.width < 3 && current.height < 3) {
+      if (!current.additive) actions.clearSelection()
+    } else if (current.additive) {
+      const next = new Set(current.initialSelection)
+      hitIds.forEach((id) => (next.has(id) ? next.delete(id) : next.add(id)))
+      actions.select([...next])
+    } else {
+      actions.select(hitIds)
+    }
+    marqueeRef.current = null
+    setMarquee(null)
+    if (event.currentTarget.hasPointerCapture(event.pointerId))
+      event.currentTarget.releasePointerCapture(event.pointerId)
+  }
+
+  function handleViewportPointerDown(event: ReactPointerEvent<HTMLDivElement>) {
+    if (handActive) beginPan(event)
+    else beginMarquee(event)
+  }
+
+  function handleViewportPointerMove(event: ReactPointerEvent<HTMLDivElement>) {
+    if (panRef.current) movePan(event)
+    else moveMarquee(event)
+  }
+
+  function handleViewportPointerUp(event: ReactPointerEvent<HTMLDivElement>) {
+    if (panRef.current) endPan(event)
+    else endMarquee(event)
+  }
+
+  function handleWidgetPointerDown(event: ReactPointerEvent<HTMLDivElement>, widget: (typeof state.widgets)[number]) {
+    if (handActive) {
+      event.stopPropagation()
+      actions.select([widget.id], event.shiftKey)
+      onWidgetSelect?.(widget.id)
+      beginPan(event, false)
+      return
+    }
+    beginInteraction(event, widget, 'move')
+  }
+
+  function beginPan(event: ReactPointerEvent<HTMLDivElement>, clearSelectionOnClick = true) {
     if (pinchRef.current) return
     if (event.button !== 0) return
     const scrollport = scrollportRef.current
@@ -502,6 +655,7 @@ export default function DesignerCanvas({
       scrollLeft: scrollport.scrollLeft,
       scrollTop: scrollport.scrollTop,
       hasMoved: false,
+      clearSelectionOnClick,
     }
   }
 
@@ -530,7 +684,7 @@ export default function DesignerCanvas({
       }
       return
     }
-    if (!pan.hasMoved) actions.clearSelection()
+    if (!pan.hasMoved && pan.clearSelectionOnClick) actions.clearSelection()
     panRef.current = null
     setIsPanning(false)
     if (scrollportRef.current?.hasPointerCapture(event.pointerId)) {
@@ -803,14 +957,66 @@ export default function DesignerCanvas({
   }
 
   return (
-    <section className="flex min-w-0 flex-1 flex-col overflow-hidden bg-slate-200/70 dark:bg-[#050912]">
+    <section className="relative flex min-w-0 flex-1 flex-col overflow-hidden bg-slate-200/70 dark:bg-[#050912]">
+      <div
+        className="absolute bottom-12 left-1/2 z-40 flex -translate-x-1/2 gap-1 rounded-xl border border-slate-200 bg-white/95 p-1.5 shadow-lg backdrop-blur dark:border-slate-700 dark:bg-slate-900/95"
+        onPointerDown={(event) => event.stopPropagation()}
+      >
+        <Button
+          type="button"
+          size="icon"
+          variant={tool === 'pointer' ? 'default' : 'ghost'}
+          className="h-8 w-8"
+          aria-label="Pointer tool"
+          title="Pointer — chọn và kéo vùng chọn (V)"
+          onClick={() => setTool('pointer')}
+        >
+          <MousePointer2 size={15} />
+        </Button>
+        <Button
+          type="button"
+          size="icon"
+          variant={tool === 'hand' ? 'default' : 'ghost'}
+          className="h-8 w-8"
+          aria-label="Hand tool"
+          title="Hand — nắm và kéo canvas (H)"
+          onClick={() => setTool('hand')}
+        >
+          <Hand size={15} />
+        </Button>
+        <div className="mx-0.5 w-px self-stretch bg-slate-200 dark:bg-slate-700" aria-hidden="true" />
+        <Button
+          type="button"
+          size="icon"
+          variant="ghost"
+          className="h-8 w-8"
+          onClick={actions.undo}
+          disabled={state.past.length === 0}
+          aria-label={t('designerHeader.undo')}
+          title={`${t('designerHeader.undo')} (⌘Z)`}
+        >
+          <Undo2 size={15} />
+        </Button>
+        <Button
+          type="button"
+          size="icon"
+          variant="ghost"
+          className="h-8 w-8"
+          onClick={actions.redo}
+          disabled={state.future.length === 0}
+          aria-label={t('designerHeader.redo')}
+          title={`${t('designerHeader.redo')} (⇧⌘Z)`}
+        >
+          <Redo2 size={15} />
+        </Button>
+      </div>
       <div
         ref={scrollportRef}
-        className={`flex-1 min-h-0 touch-none overflow-auto ${isPanning ? 'cursor-grabbing' : 'cursor-grab'}`}
-        onPointerDown={beginPan}
-        onPointerMove={movePan}
-        onPointerUp={endPan}
-        onPointerCancel={endPan}
+        className={`relative flex-1 min-h-0 touch-none overflow-auto ${handActive ? (isPanning ? 'cursor-grabbing' : 'cursor-grab') : 'cursor-default'}`}
+        onPointerDown={handleViewportPointerDown}
+        onPointerMove={handleViewportPointerMove}
+        onPointerUp={handleViewportPointerUp}
+        onPointerCancel={handleViewportPointerUp}
       >
         <div
           style={
@@ -844,7 +1050,7 @@ export default function DesignerCanvas({
                   transformOrigin: 'top left',
                   backgroundColor: screen.background || '#ffffff',
                   backgroundImage: showGrid
-                    ? `linear-gradient(to right, ${gridColor}26 1px, transparent 1px), linear-gradient(to bottom, ${gridColor}26 1px, transparent 1px)`
+                    ? `linear-gradient(to right, ${effectiveGridColor} 1px, transparent 1px), linear-gradient(to bottom, ${effectiveGridColor} 1px, transparent 1px)`
                     : 'none',
                   backgroundSize: `${state.gridSize}px ${state.gridSize}px`,
                 }}
@@ -859,7 +1065,7 @@ export default function DesignerCanvas({
                   return (
                     <div
                       key={widget.id}
-                      onPointerDown={(event) => beginInteraction(event, widget, 'move')}
+                      onPointerDown={(event) => handleWidgetPointerDown(event, widget)}
                       onContextMenu={(event) => openContextMenu(event, widget.id)}
                       onDoubleClick={(event) => beginInlineEdit(event, widget)}
                       onPointerEnter={() => setHoveredWidgetId(widget.id)}
@@ -873,7 +1079,7 @@ export default function DesignerCanvas({
                         height: interaction?.id === widget.id ? interaction.height : widget.height,
                         transform: `rotate(${widget.rotation}deg)`,
                         zIndex: widget.zIndex,
-                        cursor: widget.locked ? 'not-allowed' : 'move',
+                        cursor: handActive ? (isPanning ? 'grabbing' : 'grab') : widget.locked ? 'not-allowed' : 'move',
                       }}
                       className={
                         selected
@@ -905,6 +1111,7 @@ export default function DesignerCanvas({
                         <WidgetRenderer widget={widget} values={tagValues} projectId={state.screen?.projectId} />
                       )}
                       {selected &&
+                        !handActive &&
                         !widget.locked &&
                         RESIZE_HANDLES.map((handle) => (
                           <button
@@ -925,6 +1132,12 @@ export default function DesignerCanvas({
                     canvasHeight={screen.height}
                     alignmentGuides={activeAlignmentGuides}
                     distanceGuides={activeDistanceGuides.length > 0 ? activeDistanceGuides : altDistanceGuides}
+                  />
+                )}
+                {marquee && (
+                  <div
+                    className="pointer-events-none absolute z-[9999] border border-blue-500 bg-blue-500/15"
+                    style={{ left: marquee.x, top: marquee.y, width: marquee.width, height: marquee.height }}
                   />
                 )}
                 {state.widgets.length === 0 && (

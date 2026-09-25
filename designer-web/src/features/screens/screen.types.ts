@@ -26,6 +26,7 @@ export interface Screen {
   isStartup: boolean
   background?: string | null
   config?: ScreenConfig
+  designVersion: number
   createdAt: string
   updatedAt: string
 }

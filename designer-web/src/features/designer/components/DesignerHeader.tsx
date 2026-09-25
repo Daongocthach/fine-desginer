@@ -1,5 +1,5 @@
 import { useTranslation } from 'react-i18next'
-import { ArrowLeft, Cloud, CloudOff, Eye, LoaderCircle, Moon, Radio, Redo2, Sun, Undo2 } from 'lucide-react'
+import { ArrowLeft, Cloud, CloudOff, Eye, LoaderCircle, Moon, Radio, Sun } from 'lucide-react'
 import { Link, useNavigate } from 'react-router-dom'
 import FineLogo from '@/components/common/FineLogo'
 import LanguageSwitcher from '@/components/common/LanguageSwitcher'
@@ -14,13 +14,13 @@ interface DesignerHeaderProps {
   onZoomChange?: (zoom: number) => void
   screenId?: string
   saveState?: 'idle' | 'dirty' | 'saving' | 'saved' | 'error' | string
-  onUndo?: () => void
-  onRedo?: () => void
-  canUndo?: boolean
-  canRedo?: boolean
   simulatorEnabled?: boolean
   simulatorStatus?: 'idle' | 'loading' | 'connected' | 'error'
   onToggleSimulator?: () => void
+  projectStatus?: 'STOPPED' | 'RUNNING'
+  projectStatusPending?: boolean
+  canControlProject?: boolean
+  onToggleProject?: () => void
 }
 
 export default function DesignerHeader({
@@ -28,13 +28,13 @@ export default function DesignerHeader({
   screenName = 'Untitled screen',
   screenId,
   saveState = 'idle',
-  onUndo,
-  onRedo,
-  canUndo = false,
-  canRedo = false,
   simulatorEnabled = false,
   simulatorStatus = 'idle',
   onToggleSimulator,
+  projectStatus,
+  projectStatusPending = false,
+  canControlProject = false,
+  onToggleProject,
 }: DesignerHeaderProps) {
   const { t } = useTranslation()
   const navigate = useNavigate()
@@ -65,40 +65,72 @@ export default function DesignerHeader({
         </Button>
         <FineLogo size={23} />
         <div className="min-w-0 border-l border-slate-200 pl-3 dark:border-slate-700">
-          <p className="truncate text-sm font-semibold text-slate-900 dark:text-slate-100">{screenName}</p>
-          <p className="text-[10px] text-slate-500">{projectName || 'Designer'}</p>
+          <p className="truncate text-sm font-semibold text-slate-900 dark:text-slate-100">{projectName}</p>
+          <p className="truncate text-[10px] text-slate-500">{screenName}</p>
         </div>
       </div>
 
       <div className="flex shrink-0 items-center gap-2">
-        <div className="flex items-center rounded-lg border border-slate-200 bg-slate-100 p-0.5 dark:border-slate-700/80 dark:bg-[#0b1424]">
-          <Button
-            type="button"
-            variant="ghost"
-            size="icon"
-            onClick={onUndo}
-            disabled={!canUndo}
-            className="h-7 w-7 text-slate-600 hover:text-slate-900 disabled:opacity-40 dark:text-slate-400 dark:hover:text-white"
-            title={t('designerHeader.undo')}
-            aria-label={t('designerHeader.undo')}
-          >
-            <Undo2 size={14} />
-          </Button>
-          <Button
-            type="button"
-            variant="ghost"
-            size="icon"
-            onClick={onRedo}
-            disabled={!canRedo}
-            className="h-7 w-7 text-slate-600 hover:text-slate-900 disabled:opacity-40 dark:text-slate-400 dark:hover:text-white"
-            title={t('designerHeader.redo')}
-            aria-label={t('designerHeader.redo')}
-          >
-            <Redo2 size={14} />
-          </Button>
-        </div>
-
         <LanguageSwitcher />
+
+        {projectStatus && (
+          <div
+            className={`group relative flex h-9 items-center overflow-hidden rounded-full border p-1 shadow-sm transition-all duration-300 ${
+              projectStatus === 'RUNNING'
+                ? 'border-emerald-400/40 bg-emerald-50/90 shadow-emerald-500/15 dark:border-emerald-400/25 dark:bg-emerald-950/35 dark:shadow-emerald-400/10'
+                : 'border-slate-200 bg-slate-100/90 dark:border-slate-700 dark:bg-slate-900/90'
+            }`}
+          >
+            {projectStatus === 'RUNNING' && (
+              <span className="pointer-events-none absolute inset-0 bg-linear-to-r from-transparent via-emerald-300/15 to-transparent opacity-0 transition-opacity duration-300 group-hover:opacity-100" />
+            )}
+            <div className="relative flex items-center gap-2 pl-2 pr-2.5">
+              <span className="relative flex h-2.5 w-2.5 items-center justify-center">
+                {projectStatus === 'RUNNING' && (
+                  <span className="absolute h-full w-full animate-ping rounded-full bg-emerald-400 opacity-50 motion-reduce:animate-none" />
+                )}
+                <span
+                  className={`relative h-2 w-2 rounded-full ring-2 ring-white dark:ring-slate-900 ${
+                    projectStatus === 'RUNNING'
+                      ? 'bg-emerald-500 shadow-[0_0_8px_rgba(16,185,129,0.9)]'
+                      : 'bg-slate-400'
+                  }`}
+                />
+              </span>
+              <span
+                className={`text-[10px] font-bold tracking-[0.12em] ${
+                  projectStatus === 'RUNNING'
+                    ? 'text-emerald-700 dark:text-emerald-300'
+                    : 'text-slate-500 dark:text-slate-400'
+                }`}
+              >
+                {projectStatus === 'RUNNING'
+                  ? t('designerHeader.projectRunning')
+                  : t('designerHeader.projectStoppedStatus')}
+              </span>
+            </div>
+            {onToggleProject && (
+              <Button
+                type="button"
+                variant={projectStatus === 'RUNNING' ? 'destructive' : 'default'}
+                size="sm"
+                disabled={projectStatusPending || !canControlProject}
+                onClick={onToggleProject}
+                className={`relative h-7 rounded-full gap-1.5 px-3 text-[11px] font-bold tracking-wide shadow-md transition-all duration-200 hover:-translate-y-px active:translate-y-0 ${
+                  projectStatus === 'RUNNING'
+                    ? 'border-rose-400/40 bg-linear-to-b from-rose-500 to-rose-600 shadow-rose-500/25 hover:from-rose-400 hover:to-rose-600'
+                    : 'border-emerald-400/40 bg-linear-to-b from-emerald-500 to-emerald-600 shadow-emerald-500/30 hover:from-emerald-400 hover:to-emerald-600'
+                }`}
+                title={!canControlProject ? t('designerHeader.adminRequired') : undefined}
+              >
+                {projectStatusPending ? <LoaderCircle size={14} className="animate-spin" /> : null}
+                <span>
+                  {projectStatus === 'RUNNING' ? t('designerHeader.stopProject') : t('designerHeader.startProject')}
+                </span>
+              </Button>
+            )}
+          </div>
+        )}
 
         <Button
           type="button"

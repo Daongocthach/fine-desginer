@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from 'react'
-import { Compass } from 'lucide-react'
+import { Compass, Monitor } from 'lucide-react'
 import type { Screen, ScreenPayload } from '../screen.types'
+import { RESOLUTION_OPTIONS } from '../screen-defaults'
 import {
   Dialog,
   DialogContent,
@@ -14,6 +15,7 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Textarea } from '@/components/ui/textarea'
 import { Checkbox } from '@/components/ui/checkbox'
+import { Select, SelectContent, SelectGroup, SelectItem, SelectLabel, SelectSeparator, SelectTrigger, SelectValue } from '@/components/ui/select'
 
 interface ScreenModalProps {
   open: boolean
@@ -69,8 +71,19 @@ function ScreenModalForm({
   screenHeight: number
 }) {
   const isEdit = Boolean(screenToEdit?.id)
+  const initialWidth = screenToEdit?.width ?? screenWidth
+  const initialHeight = screenToEdit?.height ?? screenHeight
+  const initialMatchedOpt = RESOLUTION_OPTIONS.find((opt) => opt.width === initialWidth && opt.height === initialHeight)
+  const defaultResName =
+    screenToEdit?.config?.resolutionName ||
+    initialMatchedOpt?.label ||
+    `${initialWidth} × ${initialHeight}`
+
   const [name, setName] = useState(screenToEdit?.name ?? '')
   const [background, setBackground] = useState(screenToEdit?.background || '#ffffff')
+  const [resolutionName, setResolutionName] = useState(defaultResName)
+  const [width, setWidth] = useState(initialWidth)
+  const [height, setHeight] = useState(initialHeight)
 
   const [description, setDescription] = useState(screenToEdit?.description || '')
   const [showInNavigation, setShowInNavigation] = useState(
@@ -78,6 +91,15 @@ function ScreenModalForm({
   )
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
+
+  const handleResolutionChange = (val: string) => {
+    setResolutionName(val)
+    const matched = RESOLUTION_OPTIONS.find((opt) => opt.label === val)
+    if (matched) {
+      setWidth(matched.width)
+      setHeight(matched.height)
+    }
+  }
 
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault()
@@ -95,11 +117,12 @@ function ScreenModalForm({
       description: description.trim() || undefined,
       background: background.trim() || '#ffffff',
       type: screenToEdit?.type || 'PAGE',
-      width: screenWidth,
-      height: screenHeight,
+      width,
+      height,
       isStartup: screenToEdit?.isStartup ?? false,
       config: {
         ...(screenToEdit?.config || {}),
+        resolutionName,
         showInNavigation,
       },
     }
@@ -142,6 +165,53 @@ function ScreenModalForm({
           placeholder="Ví dụ: 005 - Giám sát động cơ"
           required
         />
+      </div>
+
+      {/* Resolution */}
+      <div className="space-y-1.5">
+        <Label variant="small" className="flex items-center gap-1.5">
+          <Monitor size={14} className="text-slate-400" />
+          <span>Độ phân giải (Resolution)</span>
+        </Label>
+        <Select value={resolutionName} onValueChange={handleResolutionChange}>
+          <SelectTrigger className="h-9 text-xs bg-white border-slate-300 text-slate-800 dark:bg-[#080e1a] dark:border-slate-800 dark:text-slate-200">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent className="bg-white border-slate-200 text-slate-850 dark:bg-[#0c1628] dark:border-slate-700 text-xs">
+            <SelectGroup>
+              <SelectLabel className="text-[10px] uppercase tracking-wider text-slate-400 font-bold px-2 py-1">
+                Desktop / HMI
+              </SelectLabel>
+              {RESOLUTION_OPTIONS.filter((opt) => opt.category === 'desktop').map((opt) => (
+                <SelectItem key={opt.label} value={opt.label}>
+                  {opt.label}
+                </SelectItem>
+              ))}
+            </SelectGroup>
+            <SelectSeparator className="my-1 bg-slate-100 dark:bg-slate-800" />
+            <SelectGroup>
+              <SelectLabel className="text-[10px] uppercase tracking-wider text-slate-400 font-bold px-2 py-1">
+                Tablet
+              </SelectLabel>
+              {RESOLUTION_OPTIONS.filter((opt) => opt.category === 'tablet').map((opt) => (
+                <SelectItem key={opt.label} value={opt.label}>
+                  {opt.label}
+                </SelectItem>
+              ))}
+            </SelectGroup>
+            <SelectSeparator className="my-1 bg-slate-100 dark:bg-slate-800" />
+            <SelectGroup>
+              <SelectLabel className="text-[10px] uppercase tracking-wider text-slate-400 font-bold px-2 py-1">
+                Mobile
+              </SelectLabel>
+              {RESOLUTION_OPTIONS.filter((opt) => opt.category === 'mobile').map((opt) => (
+                <SelectItem key={opt.label} value={opt.label}>
+                  {opt.label}
+                </SelectItem>
+              ))}
+            </SelectGroup>
+          </SelectContent>
+        </Select>
       </div>
 
       {/* Description */}

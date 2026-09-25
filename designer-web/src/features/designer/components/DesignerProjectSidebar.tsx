@@ -108,6 +108,7 @@ export interface DesignerProjectSidebarProps {
   agentPanel: ReactNode
   tagValues?: TagValueSnapshot
   onProjectLoaded?: (project: Project) => void
+  onProjectSettingsSaved?: (project: Project) => void
 }
 
 export default function DesignerProjectSidebar({
@@ -122,6 +123,7 @@ export default function DesignerProjectSidebar({
   agentPanel,
   tagValues,
   onProjectLoaded,
+  onProjectSettingsSaved,
 }: DesignerProjectSidebarProps) {
   const { t } = useTranslation()
   const navigate = useNavigate()
@@ -244,6 +246,7 @@ export default function DesignerProjectSidebar({
             project={project}
             onSaved={(next) => {
               onProjectLoaded?.(next)
+              onProjectSettingsSaved?.(next)
             }}
           />
         ) : null}

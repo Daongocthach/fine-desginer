@@ -1,12 +1,13 @@
-import { ChevronDown, ChevronRight, Eye, EyeOff, FolderPlus, Layers3, Lock, Search, Unlock } from 'lucide-react'
+import { ChevronDown, ChevronRight, Eye, EyeOff, Lock, Search, Unlock } from 'lucide-react'
 import { useMemo, useState, type DragEvent } from 'react'
-import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { cn } from '@/lib/utils'
-import { createWidgetId, type DesignerWidget } from '../designer.types'
+import type { DesignerWidget } from '../designer.types'
 import { useDesignerStore } from '../stores/designer.store'
 
 type DropEdge = 'before' | 'after' | 'inside'
+
+const SCREEN_ROOT_ID = '__screen-root__'
 
 function isContainerWidget(widget: DesignerWidget): boolean {
   const type = (widget.type || '').toUpperCase()
@@ -24,7 +25,7 @@ function isDescendantOf(checkId: string, ancestorId: string, widgets: DesignerWi
   return false
 }
 
-export default function DesignerLayersPanel({ projectName }: { projectName?: string } = {}) {
+export default function DesignerLayersPanel() {
   const { state, actions } = useDesignerStore()
   const [search, setSearch] = useState('')
   const [collapsed, setCollapsed] = useState<Set<string>>(new Set())
@@ -38,52 +39,6 @@ export default function DesignerLayersPanel({ projectName }: { projectName?: str
       const next = new Set(current)
       if (next.has(id)) next.delete(id)
       else next.add(id)
-      return next
-    })
-  }
-
-  const createLayer = () => {
-    const selected = state.widgets.filter((widget) => state.selectedIds.includes(widget.id))
-    if (selected.length === 0 || !state.screen) return
-    const padding = 16
-    const left = Math.max(0, Math.min(...selected.map((widget) => widget.x)) - padding)
-    const top = Math.max(0, Math.min(...selected.map((widget) => widget.y)) - padding)
-    const right = Math.min(state.screen.width, Math.max(...selected.map((widget) => widget.x + widget.width)) + padding)
-    const bottom = Math.min(
-      state.screen.height,
-      Math.max(...selected.map((widget) => widget.y + widget.height)) + padding,
-    )
-    const id = createWidgetId()
-    const maxZ = Math.max(...state.widgets.map((w) => w.zIndex), 0)
-    const layer: DesignerWidget = {
-      id,
-      screenId: state.screen.id,
-      type: 'GROUP',
-      name: `Group Frame ${state.widgets.filter((item) => isContainerWidget(item)).length + 1}`,
-      parentWidgetId: null,
-      x: left,
-      y: top,
-      width: right - left,
-      height: bottom - top,
-      rotation: 0,
-      zIndex: maxZ + 1,
-      visible: true,
-      locked: false,
-      config: { fill: 'transparent', stroke: '#3b82f6', radius: 4, layer: true },
-      bindings: [],
-      actions: [],
-    }
-    actions.replaceWidgets([
-      ...state.widgets.map((widget) =>
-        selected.some((item) => item.id === widget.id) ? { ...widget, parentWidgetId: id } : widget,
-      ),
-      layer,
-    ])
-    actions.select([id])
-    // Auto expand the new group
-    setCollapsed((prev) => {
-      const next = new Set(prev)
-      next.delete(id)
       return next
     })
   }
@@ -334,35 +289,10 @@ export default function DesignerLayersPanel({ projectName }: { projectName?: str
     )
   }
 
+  const isScreenRootCollapsed = search ? false : collapsed.has(SCREEN_ROOT_ID)
+
   return (
     <div className="flex h-full flex-col bg-white dark:bg-[#080e1a]">
-      {/* Header Panel */}
-      <div
-        className="flex h-12 shrink-0 items-center justify-between border-b border-slate-200/80 bg-slate-50/50 px-3.5 dark:border-slate-800/80 dark:bg-[#09101d]/60"
-        title={projectName ? `Lớp - ${projectName}` : 'Lớp'}
-      >
-        <div className="flex items-center gap-2">
-          <Layers3 size={15} className="text-blue-600 dark:text-blue-400" />
-          <span className="text-xs font-semibold text-slate-900 dark:text-white">Lớp</span>
-          <span className="rounded-full bg-slate-200/80 px-2 py-0.5 text-[10px] font-medium text-slate-700 dark:bg-slate-800 dark:text-slate-300">
-            {state.widgets.length}
-          </span>
-        </div>
-        <div className="flex items-center gap-1">
-          <Button
-            size="sm"
-            variant="outline"
-            onClick={createLayer}
-            disabled={state.selectedIds.length === 0}
-            className="h-7 gap-1 border-slate-200/90 px-2 text-xs text-slate-700 hover:border-blue-500 hover:text-blue-600 dark:border-slate-800 dark:text-slate-300 dark:hover:border-blue-400 dark:hover:text-blue-300 disabled:opacity-40"
-            title="Tạo nhóm lớp từ vùng chọn"
-          >
-            <FolderPlus size={13} />
-            <span>Tạo nhóm</span>
-          </Button>
-        </div>
-      </div>
-
       {/* Search Input */}
       <div className="shrink-0 border-b border-slate-200/80 p-2.5 dark:border-slate-800/80">
         <div className="relative">
@@ -388,13 +318,47 @@ export default function DesignerLayersPanel({ projectName }: { projectName?: str
 
       {/* Tree Hierarchy Content */}
       <div className="min-h-0 flex-1 overflow-y-auto px-3 pt-3 pb-8 sm:pb-10 font-sans [padding-bottom:max(2rem,calc(1rem+env(safe-area-inset-bottom,0px)))]">
-        {filteredRoots.length === 0 ? (
-          <div className="py-8 text-center text-xs text-slate-400">
-            {search ? `Không tìm thấy lớp phù hợp với "${search}"` : 'Chưa có lớp nào trên màn hình'}
+        <div className="space-y-1.5">
+          <div className="select-none">
+            <div className="flex w-full items-center gap-1.5 rounded-md bg-slate-100/80 px-2 py-2 text-slate-900 dark:bg-[#10203a] dark:text-slate-100">
+              <button
+                type="button"
+                onClick={() => toggleCollapsed(SCREEN_ROOT_ID)}
+                className="shrink-0 rounded-sm p-0.5 text-slate-500 transition-colors hover:bg-slate-200 hover:text-slate-900 dark:text-slate-400 dark:hover:bg-slate-700 dark:hover:text-white"
+                aria-label={isScreenRootCollapsed ? 'Mở rộng màn hình' : 'Thu gọn màn hình'}
+                title={isScreenRootCollapsed ? 'Mở rộng màn hình' : 'Thu gọn màn hình'}
+              >
+                {isScreenRootCollapsed ? <ChevronRight size={14} /> : <ChevronDown size={14} />}
+              </button>
+              <button
+                type="button"
+                onClick={actions.clearSelection}
+                className="min-w-0 flex-1 truncate text-left text-xs font-semibold tracking-tight"
+                title={state.screen?.name || 'Màn hình'}
+              >
+                {state.screen?.name || 'Màn hình'}
+              </button>
+              <span
+                className="min-w-6 shrink-0 rounded-full bg-white/90 px-1.5 py-0.5 text-center text-[10px] font-semibold tabular-nums text-slate-600 shadow-xs dark:bg-slate-800 dark:text-slate-300"
+                title={`${state.widgets.length} widget`}
+              >
+                {state.widgets.length}
+              </span>
+            </div>
+
+            {!isScreenRootCollapsed && (
+              <div className="relative mt-1.5 ml-3.5 space-y-1 border-l-2 border-slate-200/90 pl-4 dark:border-slate-800">
+                {filteredRoots.length === 0 ? (
+                  <div className="py-6 pr-2 text-center text-xs text-slate-400">
+                    {search ? `Không tìm thấy lớp phù hợp với "${search}"` : 'Chưa có widget nào trên màn hình'}
+                  </div>
+                ) : (
+                  filteredRoots.map((widget) => renderWidgetNode(widget, 1))
+                )}
+              </div>
+            )}
           </div>
-        ) : (
-          <div className="space-y-1.5">{filteredRoots.map((widget) => renderWidgetNode(widget, 0))}</div>
-        )}
+        </div>
       </div>
     </div>
   )

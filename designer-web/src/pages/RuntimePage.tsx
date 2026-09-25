@@ -21,7 +21,7 @@ export default function RuntimePage() {
   const screenQuery = useScreen(activeScreenId)
   const widgetsQuery = useScreenWidgets(activeScreenId)
   const liveEnabled = Boolean(project?.publishedAt && project.status === 'RUNNING')
-  const tagValuesQuery = useTagValues(projectId, 'live', liveEnabled)
+  const tagValuesQuery = useTagValues(projectId, 'live', liveEnabled, 'runtime')
   const screen = screenQuery.data
   const widgets = widgetsQuery.data ?? []
   const tagValues = tagValuesQuery.data?.values ?? {}

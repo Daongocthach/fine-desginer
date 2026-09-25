@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { screensApi, type SaveScreenDesignPayload } from '@/api/screens.api'
+import { widgetKeys } from '@/features/widgets/use-widgets'
 import type { ScreenPayload } from './screen.types'
 
 export type { SaveScreenDesignPayload }
@@ -47,6 +48,7 @@ export function useScreenMutations() {
       screensApi.saveDesign(id, payload),
     onSuccess: (screen) => {
       queryClient.setQueryData(screenKeys.detail(screen.id), screen)
+      queryClient.setQueryData(widgetKeys.screen(screen.id), screen.widgets)
       void refresh(screen.projectId)
     },
   })

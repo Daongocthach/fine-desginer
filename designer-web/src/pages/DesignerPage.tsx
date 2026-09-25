@@ -23,8 +23,11 @@ import {
 } from '@/features/designer/designer.types'
 import type { TagValueSnapshot } from '@/features/designer/binding-values'
 import type { Screen } from '@/features/screens/screen.types'
+import { RESOLUTION_OPTIONS } from '@/features/screens/screen-defaults'
 import { useScreen, useScreenMutations, type SaveScreenDesignPayload } from '@/features/screens/use-screens'
 import { useScreenWidgets } from '@/features/widgets/use-widgets'
+import type { Project } from '@/features/projects/project.types'
+import { useProject, useProjectMutations } from '@/features/projects/use-projects'
 import DesignerLayout from '@/layouts/DesignerLayout'
 
 export default function DesignerPage() {
@@ -62,28 +65,45 @@ function DesignerWorkspace({ screenId }: { screenId: string }) {
   const { state, actions } = useDesignerStore()
   const [openCodeAssetId, setOpenCodeAssetId] = useState<string>()
   const [showGrid, setShowGrid] = useState(true)
-  const [gridColor, setGridColor] = useState('#334155')
+  const [gridColor, setGridColor] = useState('#94a3b8')
   const [sidebarMode, setSidebarMode] = useState<ProjectSidebarTab>('widgets')
   const [leftSidebarOpen, setLeftSidebarOpen] = useState(true)
   const [rightSidebarOpen, setRightSidebarOpen] = useState(true)
-  const [simulatorEnabled, setSimulatorEnabled] = useState(true)
-  const [projectName, setProjectName] = useState('Project')
+  const [simulatorEnabled, setSimulatorEnabled] = useState(false)
+  const [projectName, setProjectName] = useState<string>()
   const screen = state.screen
+  const projectQuery = useProject(screen?.projectId)
+  const project = projectQuery.data
+  const { refetch: refetchProject } = projectQuery
+  const { update: updateProject } = useProjectMutations()
+  const projectRunning = project?.status === 'RUNNING'
+  const simulatorActive = simulatorEnabled && !projectRunning
   const widgetClipboardRef = useRef<DesignerWidget[]>([])
   const pasteCountRef = useRef(0)
   const selectedWidgetId = state.selectedIds[0] ?? null
   const selectedWidget = state.widgets.find((widget) => widget.id === selectedWidgetId) ?? null
-  const tagValuesQuery = useTagValues(screen?.projectId, 'simulator', simulatorEnabled)
-  const tagValues: TagValueSnapshot = simulatorEnabled ? (tagValuesQuery.data?.values ?? {}) : {}
-  const simulatorStatus = !simulatorEnabled
+  const tagValuesQuery = useTagValues(
+    screen?.projectId,
+    'live',
+    simulatorActive && project?.status === 'STOPPED',
+    'designer',
+  )
+  const tagValues: TagValueSnapshot = simulatorActive ? (tagValuesQuery.data?.values ?? {}) : {}
+  const simulatorStatus = !simulatorActive
     ? 'idle'
-    : tagValuesQuery.isError
+    : tagValuesQuery.isError || Boolean(tagValuesQuery.data?.errors.length)
       ? 'error'
       : tagValuesQuery.isFetching && !tagValuesQuery.data
         ? 'loading'
         : 'connected'
   const { saveDesign, uploadImage } = useScreenMutations()
   const { mutateAsync: saveDesignAsync } = saveDesign
+
+  useEffect(() => {
+    if (!screen?.projectId) return
+    const timer = window.setInterval(() => void refetchProject(), 2_000)
+    return () => window.clearInterval(timer)
+  }, [refetchProject, screen?.projectId])
 
   const savePayload = useCallback(
     (nextScreen: DesignerScreen | null, widgets: DesignerWidget[]): SaveScreenDesignPayload => ({
@@ -146,6 +166,7 @@ function DesignerWorkspace({ screenId }: { screenId: string }) {
     widgets: state.widgets,
     revision: state.documentRevision,
   })
+  const serverVersionRef = useRef(state.serverVersion)
   const autosaveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
   const saveInFlightRef = useRef(false)
   const queuedSaveRef = useRef(false)
@@ -159,6 +180,10 @@ function DesignerWorkspace({ screenId }: { screenId: string }) {
       revision: state.documentRevision,
     }
   }, [state.documentRevision, state.screen, state.widgets])
+
+  useEffect(() => {
+    serverVersionRef.current = state.serverVersion
+  }, [state.serverVersion])
 
   useEffect(() => {
     mountedRef.current = true
@@ -178,9 +203,16 @@ function DesignerWorkspace({ screenId }: { screenId: string }) {
       saveInFlightRef.current = true
       actions.markSaving(revision)
       try {
-        await saveDesignAsync({ id: screenId, payload: savePayload(nextScreen, widgets) })
+        const saved = await saveDesignAsync({
+          id: screenId,
+          payload: {
+            ...savePayload(nextScreen, widgets),
+            expectedVersion: serverVersionRef.current,
+          },
+        })
         if (!mountedRef.current) return
-        actions.markSaved(revision)
+        serverVersionRef.current = saved.designVersion
+        actions.markSaved(revision, saved.designVersion)
         saveErrorNotifiedRef.current = false
       } catch (requestError) {
         if (!mountedRef.current) return
@@ -251,6 +283,25 @@ function DesignerWorkspace({ screenId }: { screenId: string }) {
     if (key === 'screenName') actions.setScreen({ ...screen, name: String(value) })
     if (key === 'description') actions.setScreen({ ...screen, description: String(value) })
     if (key === 'backgroundColor') actions.setScreen({ ...screen, background: String(value) })
+    if (key === 'resolution') {
+      const matched = RESOLUTION_OPTIONS.find((opt) => opt.label === String(value))
+      if (matched) {
+        actions.setScreen({
+          ...screen,
+          width: matched.width,
+          height: matched.height,
+          config: { ...(screen.config || {}), resolutionName: matched.label },
+        })
+      }
+    }
+    if (key === 'width') {
+      const nextW = Math.max(320, Number(value) || 320)
+      actions.setScreen({ ...screen, width: nextW })
+    }
+    if (key === 'height') {
+      const nextH = Math.max(240, Number(value) || 240)
+      actions.setScreen({ ...screen, height: nextH })
+    }
     if (key === 'gridSize') actions.setGrid(Number(value), undefined)
     if (key === 'snapToGrid') actions.setGrid(undefined, Boolean(value))
     if (key === 'showGrid') setShowGrid(Boolean(value))
@@ -350,12 +401,38 @@ function DesignerWorkspace({ screenId }: { screenId: string }) {
   }, [actions])
 
   const handleToggleSimulator = useCallback(() => {
-    setSimulatorEnabled(!simulatorEnabled)
-  }, [simulatorEnabled])
+    if (projectRunning) {
+      setSimulatorEnabled(false)
+      toast.warning(t('designerHeader.stopProjectForSimulator'))
+      return
+    }
+    setSimulatorEnabled((enabled) => !enabled)
+  }, [projectRunning, t])
+
+  const handleToggleProject = useCallback(async () => {
+    if (!project) return
+    const nextStatus = project.status === 'RUNNING' ? 'STOPPED' : 'RUNNING'
+    if (nextStatus === 'RUNNING') setSimulatorEnabled(false)
+    try {
+      await updateProject.mutateAsync({ id: project.id, payload: { status: nextStatus } })
+      toast.success(nextStatus === 'RUNNING' ? t('designerHeader.projectStarted') : t('designerHeader.projectStopped'))
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : t('common.error'))
+    }
+  }, [project, t, updateProject])
 
   const handleProjectLoaded = useCallback((project: { name: string }) => {
     setProjectName(project.name)
   }, [])
+
+  const handleProjectSettingsSaved = useCallback(
+    (project: Project) => {
+      setProjectName(project.name)
+      if (!screen || (screen.width === project.screenWidth && screen.height === project.screenHeight)) return
+      actions.setScreen({ ...screen, width: project.screenWidth, height: project.screenHeight })
+    },
+    [actions, screen],
+  )
 
   const handleNudge = useCallback(
     (dx: number, dy: number) => {
@@ -393,16 +470,17 @@ function DesignerWorkspace({ screenId }: { screenId: string }) {
     <DesignerLayout
       header={
         <DesignerHeader
+          projectName={project?.name ?? projectName}
+          projectStatus={project?.status}
+          projectStatusPending={updateProject.isPending}
+          canControlProject={project?.accessPermission === 'ADMIN'}
+          onToggleProject={handleToggleProject}
           screenName={screen?.name}
           screenId={screenId}
           zoom={Math.round(state.zoom * 100)}
           onZoomChange={(value) => actions.setZoom(value / 100)}
           saveState={state.saveState}
-          onUndo={actions.undo}
-          onRedo={actions.redo}
-          canUndo={state.past.length > 0}
-          canRedo={state.future.length > 0}
-          simulatorEnabled={simulatorEnabled}
+          simulatorEnabled={simulatorActive}
           simulatorStatus={simulatorStatus}
           onToggleSimulator={handleToggleSimulator}
         />
@@ -420,6 +498,7 @@ function DesignerWorkspace({ screenId }: { screenId: string }) {
             onClose={() => setLeftSidebarOpen(false)}
             tagValues={tagValues}
             onProjectLoaded={handleProjectLoaded}
+            onProjectSettingsSaved={handleProjectSettingsSaved}
             designerPanel={
               <DesignerSidebar className="w-full border-r-0" hideModeTabs selectedWidgetId={selectedWidgetId} />
             }
@@ -459,7 +538,6 @@ function DesignerWorkspace({ screenId }: { screenId: string }) {
       <div className={cn('h-full shrink-0 z-20', !rightSidebarOpen && 'hidden')}>
         <DesignerRightSidebar
           onClose={() => setRightSidebarOpen(false)}
-          projectName={projectName}
           designPanel={
             selectedWidget ? (
               <WidgetPropertyPanel
@@ -486,6 +564,8 @@ function DesignerWorkspace({ screenId }: { screenId: string }) {
                 screenName={screen?.name}
                 description={screen?.description ?? ''}
                 backgroundColor={screen?.background || '#ffffff'}
+                screenWidth={screen?.width}
+                screenHeight={screen?.height}
                 showGrid={showGrid}
                 gridSize={state.gridSize}
                 gridColor={gridColor}
@@ -512,5 +592,6 @@ function toDesignerScreen(screen: Screen): DesignerScreen {
     height: screen.height,
     background: screen.background,
     config: screen.config as Record<string, unknown> | undefined,
+    designVersion: screen.designVersion,
   }
 }

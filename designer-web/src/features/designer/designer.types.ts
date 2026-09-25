@@ -164,6 +164,7 @@ export interface DesignerScreen {
   height: number
   background?: string | null
   config?: Record<string, unknown>
+  designVersion?: number
 }
 
 export interface WidgetCreateInput {

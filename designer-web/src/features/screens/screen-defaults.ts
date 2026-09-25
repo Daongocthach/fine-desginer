@@ -1,11 +1,27 @@
-export const RESOLUTION_OPTIONS = [
-  { label: '1920 x 1080 (Full HD)', width: 1920, height: 1080 },
-  { label: '1366 x 768 (HD+)', width: 1366, height: 768 },
-  { label: '1280 x 720 (HD)', width: 1280, height: 720 },
-  { label: '2560 x 1440 (2K QHD)', width: 2560, height: 1440 },
-  { label: '3840 x 2160 (4K UHD)', width: 3840, height: 2160 },
-  { label: '1024 x 768 (XGA)', width: 1024, height: 768 },
-  { label: '800 x 600 (SVGA)', width: 800, height: 600 },
+export interface ResolutionOption {
+  label: string
+  width: number
+  height: number
+  category?: 'desktop' | 'tablet' | 'mobile'
+}
+
+export const RESOLUTION_OPTIONS: ResolutionOption[] = [
+  // Desktop / Monitor
+  { label: '1920 × 1080 (Full HD)', width: 1920, height: 1080, category: 'desktop' },
+  { label: '1366 × 768 (HD+)', width: 1366, height: 768, category: 'desktop' },
+  { label: '1280 × 720 (HD)', width: 1280, height: 720, category: 'desktop' },
+  { label: '2560 × 1440 (2K QHD)', width: 2560, height: 1440, category: 'desktop' },
+  { label: '3840 × 2160 (4K UHD)', width: 3840, height: 2160, category: 'desktop' },
+
+  // Tablet
+  { label: '1024 × 768 (Tablet Landscape)', width: 1024, height: 768, category: 'tablet' },
+  { label: '768 × 1024 (Tablet Portrait)', width: 768, height: 1024, category: 'tablet' },
+  { label: '1280 × 800 (Tablet 10")', width: 1280, height: 800, category: 'tablet' },
+
+  // Mobile
+  { label: '390 × 844 (Mobile iPhone)', width: 390, height: 844, category: 'mobile' },
+  { label: '412 × 915 (Mobile Android)', width: 412, height: 915, category: 'mobile' },
+  { label: '844 × 390 (Mobile Landscape)', width: 844, height: 390, category: 'mobile' },
 ]
 
 export function formatScreenDate(dateString?: string): { date: string; time: string } {

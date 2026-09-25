@@ -2,15 +2,12 @@ import { useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Layers3, PanelRightClose, SlidersHorizontal } from 'lucide-react'
 import DesignerLayersPanel from './DesignerLayersPanel'
-
 export default function DesignerRightSidebar({
   designPanel,
   onClose,
-  projectName,
 }: {
   designPanel: ReactNode
   onClose: () => void
-  projectName?: string
 }) {
   const { t } = useTranslation()
   const [tab, setTab] = useState<'design' | 'layers'>('design')
@@ -43,9 +40,7 @@ export default function DesignerRightSidebar({
           <PanelRightClose size={15} />
         </button>
       </div>
-      <div className="min-h-0 flex-1 overflow-hidden">
-        {tab === 'design' ? designPanel : <DesignerLayersPanel projectName={projectName} />}
-      </div>
+      <div className="min-h-0 flex-1 overflow-hidden">{tab === 'design' ? designPanel : <DesignerLayersPanel />}</div>
     </aside>
   )
 }

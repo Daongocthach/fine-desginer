@@ -1,11 +1,21 @@
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Folder, Check, PanelRightClose } from 'lucide-react'
+import { Folder, Check, PanelRightClose, Monitor, Tablet, Smartphone } from 'lucide-react'
 import { Input } from '@/components/ui/input'
 import { NumberInput } from '@/components/ui/number-input'
 import { Textarea } from '@/components/ui/textarea'
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
+import {
+  Select,
+  SelectContent,
+  SelectGroup,
+  SelectItem,
+  SelectLabel,
+  SelectSeparator,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select'
 import { toast } from '@/components/ui/sonner'
+import { RESOLUTION_OPTIONS } from '@/features/screens/screen-defaults'
 
 function toHexColor(color?: string, fallback = '#ffffff'): string {
   if (!color) return fallback
@@ -23,11 +33,12 @@ interface PropertyPanelProps {
   screenName?: string
   description?: string
   backgroundColor?: string
+  screenWidth?: number
+  screenHeight?: number
   showGrid?: boolean
   gridSize?: number
   gridColor?: string
   snapToGrid?: boolean
-  enableResponsive?: boolean
   onScreenChange?: (key: string, value: string | number | boolean) => void
   onClose?: () => void
   embedded?: boolean
@@ -37,11 +48,12 @@ export default function PropertyPanel({
   screenName = '001 - Overview',
   description = 'Main dashboard for boiler system monitoring and control.',
   backgroundColor = '#ffffff',
+  screenWidth = 1920,
+  screenHeight = 1080,
   showGrid = true,
   gridSize = 10,
-  gridColor = '#1F2937',
+  gridColor = '#94a3b8',
   snapToGrid = true,
-  enableResponsive = false,
   onScreenChange,
   onClose,
   embedded = false,
@@ -49,8 +61,6 @@ export default function PropertyPanel({
   const { t } = useTranslation()
   const [activeTab, setActiveTab] = useState<'design' | 'binding' | 'actions' | 'states'>('design')
   const [fillMode, setFillMode] = useState('Fit')
-  const [isResponsive, setIsResponsive] = useState(enableResponsive)
-  const [scaleMode, setScaleMode] = useState('Fit to screen')
 
   const handleField = (key: string, val: string | number | boolean) => {
     onScreenChange?.(key, val)
@@ -257,7 +267,7 @@ export default function PropertyPanel({
               <div className="flex items-center gap-2">
                 <input
                   type="color"
-                  value={toHexColor(gridColor, '#1f2937')}
+                  value={toHexColor(gridColor, '#94a3b8')}
                   onChange={(e) => {
                     handleField('gridColor', e.target.value)
                   }}
@@ -298,71 +308,107 @@ export default function PropertyPanel({
             </div>
           </div>
 
-          {/* RESPONSIVE */}
+          {/* CANVAS RESOLUTION */}
           <div className="pt-3 border-t border-slate-200 dark:border-slate-800/80 space-y-3">
-            <div className="font-bold text-xs text-slate-900 dark:text-white tracking-tight">
-              {t('designer.properties.responsive', 'Co giãn phản hồi')}
-            </div>
-
-            {/* Enable Responsive Switch */}
             <div className="flex items-center justify-between">
-              <span className="text-xs text-slate-700 dark:text-slate-300">
-                {t('designer.properties.enableResponsive', 'Bật co giãn')}
+              <span className="font-bold text-xs text-slate-900 dark:text-white tracking-tight flex items-center gap-1.5">
+                <Monitor size={14} className="text-slate-400" />
+                <span>{t('designer.properties.resolution', 'Độ phân giải')}</span>
               </span>
-              <button
-                type="button"
-                onClick={() => {
-                  const next = !isResponsive
-                  setIsResponsive(next)
-                  handleField('enableResponsive', next)
-                }}
-                className={`w-9 h-5 rounded-full transition-colors relative p-0.5 ${
-                  isResponsive ? 'bg-blue-600' : 'bg-slate-300 dark:bg-slate-700'
-                }`}
-              >
-                <span
-                  className={`w-4 h-4 rounded-full bg-white block transition-transform ${
-                    isResponsive ? 'translate-x-4' : 'translate-x-0'
-                  }`}
-                />
-              </button>
+              <span className="text-[11px] font-mono text-slate-500 dark:text-slate-400">
+                {screenWidth} × {screenHeight}
+              </span>
             </div>
 
-            {/* Base Resolution */}
-            <div className="flex items-center justify-between gap-2 text-xs">
-              <span className="text-slate-700 dark:text-slate-300">
-                {t('designer.properties.baseResolution', 'Độ phân giải gốc')}
-              </span>
-              <span className="text-slate-500 dark:text-slate-400 font-mono">1920 × 1080</span>
-            </div>
-
-            {/* Scale Mode */}
-            <div className="space-y-1.5">
-              <label className="text-xs font-semibold text-slate-700 dark:text-slate-300">
-                {t('designer.properties.scaleMode', 'Chế độ co giãn')}
-              </label>
+            {/* Preset Selector */}
+            <div className="space-y-1">
               <Select
-                value={scaleMode}
+                value={
+                  RESOLUTION_OPTIONS.find((opt) => opt.width === screenWidth && opt.height === screenHeight)?.label ??
+                  'custom'
+                }
                 onValueChange={(val) => {
-                  setScaleMode(val)
-                  handleField('scaleMode', val)
+                  if (val === 'custom') return
+                  const matched = RESOLUTION_OPTIONS.find((opt) => opt.label === val)
+                  if (matched) {
+                    handleField('resolution', matched.label)
+                  }
                 }}
               >
                 <SelectTrigger className="h-8 text-xs bg-white border-slate-200 text-slate-900 dark:bg-[#0b1424] dark:border-slate-700/80 dark:text-white">
-                  <SelectValue />
+                  <SelectValue placeholder="Tùy chỉnh (Custom)" />
                 </SelectTrigger>
                 <SelectContent className="text-xs">
-                  <SelectItem value="Fit to screen">
-                    {t('designer.properties.scaleFit', 'Vừa màn hình (Fit to screen)')}
-                  </SelectItem>
-                  <SelectItem value="Scale width">
-                    {t('designer.properties.scaleWidth', 'Theo chiều rộng (Scale width)')}
-                  </SelectItem>
-                  <SelectItem value="Scale height">
-                    {t('designer.properties.scaleHeight', 'Theo chiều cao (Scale height)')}
+                  <SelectGroup>
+                    <SelectLabel className="text-[10px] uppercase tracking-wider text-slate-400 font-bold px-2 py-1 flex items-center gap-1.5">
+                      <Monitor size={12} /> Desktop / HMI
+                    </SelectLabel>
+                    {RESOLUTION_OPTIONS.filter((opt) => opt.category === 'desktop').map((opt) => (
+                      <SelectItem key={opt.label} value={opt.label}>
+                        {opt.label}
+                      </SelectItem>
+                    ))}
+                  </SelectGroup>
+                  <SelectSeparator className="my-1 bg-slate-100 dark:bg-slate-800" />
+                  <SelectGroup>
+                    <SelectLabel className="text-[10px] uppercase tracking-wider text-slate-400 font-bold px-2 py-1 flex items-center gap-1.5">
+                      <Tablet size={12} /> Tablet
+                    </SelectLabel>
+                    {RESOLUTION_OPTIONS.filter((opt) => opt.category === 'tablet').map((opt) => (
+                      <SelectItem key={opt.label} value={opt.label}>
+                        {opt.label}
+                      </SelectItem>
+                    ))}
+                  </SelectGroup>
+                  <SelectSeparator className="my-1 bg-slate-100 dark:bg-slate-800" />
+                  <SelectGroup>
+                    <SelectLabel className="text-[10px] uppercase tracking-wider text-slate-400 font-bold px-2 py-1 flex items-center gap-1.5">
+                      <Smartphone size={12} /> Mobile
+                    </SelectLabel>
+                    {RESOLUTION_OPTIONS.filter((opt) => opt.category === 'mobile').map((opt) => (
+                      <SelectItem key={opt.label} value={opt.label}>
+                        {opt.label}
+                      </SelectItem>
+                    ))}
+                  </SelectGroup>
+                  <SelectSeparator className="my-1 bg-slate-100 dark:bg-slate-800" />
+                  <SelectItem value="custom" disabled>
+                    Tùy chỉnh (Custom)
                   </SelectItem>
                 </SelectContent>
               </Select>
+            </div>
+
+            {/* Custom Width & Height Inputs */}
+            <div className="grid grid-cols-2 gap-2">
+              <div className="space-y-1">
+                <span className="text-[11px] text-slate-500 dark:text-slate-400">Rộng (W)</span>
+                <NumberInput
+                  value={screenWidth}
+                  min={320}
+                  max={7680}
+                  step={10}
+                  unit="px"
+                  onValueChange={(val) => {
+                    handleField('width', val)
+                  }}
+                  className="h-7 text-xs font-mono"
+                />
+              </div>
+              <div className="space-y-1">
+                <span className="text-[11px] text-slate-500 dark:text-slate-400">Cao (H)</span>
+                <NumberInput
+                  value={screenHeight}
+                  min={240}
+                  max={4320}
+                  step={10}
+                  unit="px"
+                  onValueChange={(val) => {
+                    handleField('height', val)
+                  }}
+                  className="h-7 text-xs font-mono"
+                />
+              </div>
             </div>
           </div>
         </div>
@@ -372,13 +418,13 @@ export default function PropertyPanel({
           <div className="font-bold text-sm text-slate-900 dark:text-white">
             {t('designer.properties.bindingTitle', 'Liên kết biến dữ liệu')}
           </div>
-          <p>
+          <p className="text-[11px]">
             {t(
               'designer.properties.bindingDesc',
               'Liên kết các thuộc tính màn hình và biến trạng thái toàn cục với PLC/OPC Tags.',
             )}
           </p>
-          <div className="p-3 rounded-lg bg-slate-50 border border-slate-200 space-y-1 dark:bg-[#0b1424] dark:border-slate-800">
+          <div className="p-3 rounded-md bg-slate-50 border border-slate-200 space-y-1 dark:bg-[#0b1424] dark:border-slate-800">
             <span className="font-semibold text-slate-800 dark:text-slate-200">
               {t('designer.properties.globalTags', 'Biến toàn cục')}
             </span>

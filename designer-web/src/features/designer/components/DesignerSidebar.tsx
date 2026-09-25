@@ -416,7 +416,7 @@ export default function DesignerSidebar({
 
   const handleDragStart = (event: DragEvent<HTMLButtonElement>, item: DesignerPaletteItem) => {
     event.dataTransfer.setData(DESIGNER_WIDGET_MIME, getDragPayload(item))
-    // Keep application/json for compatibility with the existing WidgetLibrary/canvas drop handler.
+    // Keep application/json for compatibility with the canvas drop handler.
     event.dataTransfer.setData('application/json', getDragPayload(item))
     event.dataTransfer.effectAllowed = 'copy'
     onWidgetDragStart?.(event, item)

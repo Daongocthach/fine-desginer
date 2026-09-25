@@ -173,7 +173,7 @@ export default function ScreenPreview({
               transformOrigin: 'top left',
               backgroundColor: screenBg,
               backgroundImage:
-                'linear-gradient(to right, #1e293b26 1px, transparent 1px), linear-gradient(to bottom, #1e293b26 1px, transparent 1px)',
+                'linear-gradient(to right, #94a3b826 1px, transparent 1px), linear-gradient(to bottom, #94a3b826 1px, transparent 1px)',
               backgroundSize: '20px 20px',
             }}
             className="absolute left-0 top-0 overflow-hidden rounded-md border border-slate-800 shadow-2xl"
@@ -350,7 +350,7 @@ function FullscreenCanvas({
             transformOrigin: 'top left',
             backgroundColor: screenBg,
             backgroundImage:
-              'linear-gradient(to right, #1e293b26 1px, transparent 1px), linear-gradient(to bottom, #1e293b26 1px, transparent 1px)',
+              'linear-gradient(to right, #94a3b826 1px, transparent 1px), linear-gradient(to bottom, #94a3b826 1px, transparent 1px)',
             backgroundSize: '20px 20px',
           }}
           className="absolute left-0 top-0 overflow-hidden rounded-lg border border-slate-700 shadow-2xl"
