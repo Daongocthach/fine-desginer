@@ -1,6 +1,6 @@
 import { useState, type FormEvent, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
-import { CheckCircle2, KeyRound, Mail, Save, ShieldCheck, User as UserIcon } from 'lucide-react'
+import { AtSign, CheckCircle2, KeyRound, Save, ShieldCheck, User as UserIcon } from 'lucide-react'
 import { getRoleLabel } from '@/utils/role-label'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -84,16 +84,17 @@ export default function ProfilePage() {
               onChange={(event) => setDisplayName(event.target.value)}
             />
           </Field>
-          <Field label={t('profile.email')} icon={<Mail size={16} />}>
+          <Field label={t('profile.username')} icon={<AtSign size={16} />}>
             <Input
-              type="email"
-              value={user?.email ?? ''}
+              type="text"
+              value={user?.username ?? ''}
+              autoComplete="username"
               disabled
               readOnly
               className="cursor-not-allowed select-none opacity-70"
             />
             <span className="mt-1 block text-xs font-normal text-slate-500 dark:text-slate-400">
-              {t('profile.emailImmutable')}
+              {t('profile.usernameImmutable')}
             </span>
           </Field>
           <div className="rounded-xl border border-slate-200 bg-slate-50 p-4 text-sm dark:border-slate-800 dark:bg-[#070d18]">

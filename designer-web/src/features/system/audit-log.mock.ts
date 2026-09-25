@@ -8,7 +8,7 @@ export const MOCK_AUDIT_LOGS: AuditLogEntry[] = [
     user: {
       id: 'usr-1',
       displayName: 'Trần Ninh',
-      email: 'tran.ninh@fine.vn',
+      username: 'tran.ninh',
       role: 'ADMIN',
       avatarInitials: 'TN',
     },
@@ -36,7 +36,7 @@ export const MOCK_AUDIT_LOGS: AuditLogEntry[] = [
     user: {
       id: 'usr-2',
       displayName: 'Lê Văn Quang',
-      email: 'quang.le@fine.vn',
+      username: 'quang.le',
       role: 'ENGINEER',
       avatarInitials: 'LQ',
     },
@@ -63,7 +63,7 @@ export const MOCK_AUDIT_LOGS: AuditLogEntry[] = [
     user: {
       id: 'usr-3',
       displayName: 'Nguyễn Hữu Nam',
-      email: 'nam.nguyen@fine.vn',
+      username: 'nam.nguyen',
       role: 'OPERATOR',
       avatarInitials: 'NN',
     },
@@ -91,7 +91,7 @@ export const MOCK_AUDIT_LOGS: AuditLogEntry[] = [
     user: {
       id: 'usr-1',
       displayName: 'Trần Ninh',
-      email: 'tran.ninh@fine.vn',
+      username: 'tran.ninh',
       role: 'ADMIN',
       avatarInitials: 'TN',
     },
@@ -118,7 +118,7 @@ export const MOCK_AUDIT_LOGS: AuditLogEntry[] = [
     user: {
       id: 'usr-4',
       displayName: 'Phạm Hồng Ánh',
-      email: 'anh.pham@fine.vn',
+      username: 'anh.pham',
       role: 'OPERATOR',
       avatarInitials: 'PA',
     },
@@ -143,7 +143,7 @@ export const MOCK_AUDIT_LOGS: AuditLogEntry[] = [
     user: {
       id: 'usr-2',
       displayName: 'Lê Văn Quang',
-      email: 'quang.le@fine.vn',
+      username: 'quang.le',
       role: 'ENGINEER',
       avatarInitials: 'LQ',
     },
@@ -170,7 +170,7 @@ export const MOCK_AUDIT_LOGS: AuditLogEntry[] = [
     user: {
       id: 'usr-5',
       displayName: 'Hệ thống tự động',
-      email: 'system.daemon@fine.vn',
+      username: 'system.daemon',
       role: 'SYSTEM',
       avatarInitials: 'SYS',
     },
@@ -197,7 +197,7 @@ export const MOCK_AUDIT_LOGS: AuditLogEntry[] = [
     user: {
       id: 'usr-unknown',
       displayName: 'Khách không xác thực',
-      email: 'admin_test@fine.vn',
+      username: 'admin_test',
       role: 'UNKNOWN',
       avatarInitials: '??',
     },
@@ -222,14 +222,14 @@ export const MOCK_AUDIT_LOGS: AuditLogEntry[] = [
     user: {
       id: 'usr-1',
       displayName: 'Trần Ninh',
-      email: 'tran.ninh@fine.vn',
+      username: 'tran.ninh',
       role: 'ADMIN',
       avatarInitials: 'TN',
     },
     category: 'USER_ROLE',
     action: 'ROLE_PERMISSION_UPDATE',
     actionLabel: 'Cập nhật Quyền Tài khoản',
-    targetResource: 'USER: quang.le@fine.vn',
+    targetResource: 'USER: quang.le',
     details: {
       description: 'Nâng cấp quyền tài khoản kỹ sư từ Vận hành viên lên Kỹ sư Tự động hóa.',
       oldValue: 'OPERATOR',
@@ -248,7 +248,7 @@ export const MOCK_AUDIT_LOGS: AuditLogEntry[] = [
     user: {
       id: 'usr-3',
       displayName: 'Nguyễn Hữu Nam',
-      email: 'nam.nguyen@fine.vn',
+      username: 'nam.nguyen',
       role: 'OPERATOR',
       avatarInitials: 'NN',
     },
@@ -275,7 +275,7 @@ export const MOCK_AUDIT_LOGS: AuditLogEntry[] = [
     user: {
       id: 'usr-2',
       displayName: 'Lê Văn Quang',
-      email: 'quang.le@fine.vn',
+      username: 'quang.le',
       role: 'ENGINEER',
       avatarInitials: 'LQ',
     },
@@ -301,7 +301,7 @@ export const MOCK_AUDIT_LOGS: AuditLogEntry[] = [
     user: {
       id: 'usr-1',
       displayName: 'Trần Ninh',
-      email: 'tran.ninh@fine.vn',
+      username: 'tran.ninh',
       role: 'ADMIN',
       avatarInitials: 'TN',
     },
@@ -327,7 +327,7 @@ export const MOCK_AUDIT_LOGS: AuditLogEntry[] = [
     user: {
       id: 'usr-4',
       displayName: 'Phạm Hồng Ánh',
-      email: 'anh.pham@fine.vn',
+      username: 'anh.pham',
       role: 'OPERATOR',
       avatarInitials: 'PA',
     },
@@ -354,7 +354,7 @@ export const MOCK_AUDIT_LOGS: AuditLogEntry[] = [
     user: {
       id: 'usr-2',
       displayName: 'Lê Văn Quang',
-      email: 'quang.le@fine.vn',
+      username: 'quang.le',
       role: 'ENGINEER',
       avatarInitials: 'LQ',
     },
@@ -380,7 +380,7 @@ export const MOCK_AUDIT_LOGS: AuditLogEntry[] = [
     user: {
       id: 'usr-3',
       displayName: 'Nguyễn Hữu Nam',
-      email: 'nam.nguyen@fine.vn',
+      username: 'nam.nguyen',
       role: 'OPERATOR',
       avatarInitials: 'NN',
     },
@@ -404,7 +404,7 @@ export const MOCK_AUDIT_LOGS: AuditLogEntry[] = [
     user: {
       id: 'usr-1',
       displayName: 'Trần Ninh',
-      email: 'tran.ninh@fine.vn',
+      username: 'tran.ninh',
       role: 'ADMIN',
       avatarInitials: 'TN',
     },
@@ -413,7 +413,7 @@ export const MOCK_AUDIT_LOGS: AuditLogEntry[] = [
     actionLabel: 'Cấu hình Dự án SCADA',
     targetResource: 'PROJECT: Nhà máy Bia FINE - Trạm 01',
     details: {
-      description: 'Kích hoạt còi báo âm thanh trình duyệt và bổ sung email khẩn cấp cho đội bảo trì.',
+      description: 'Kích hoạt còi báo âm thanh trình duyệt và bổ sung liên hệ khẩn cấp cho đội bảo trì.',
       oldValue: 'soundAlarm: false',
       newValue: 'soundAlarm: true',
       reason: 'Tuân thủ quy chuẩn phòng điều hành trung tâm mới',

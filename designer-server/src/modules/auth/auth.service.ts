@@ -17,7 +17,7 @@ import { UpdateProfileDto } from './dto/update-profile.dto';
 
 const publicUserSelect = {
   id: true,
-  email: true,
+  username: true,
   displayName: true,
   role: true,
   createdAt: true,
@@ -50,14 +50,13 @@ export class AuthService {
   ) {}
 
   async register(dto: RegisterDto, metadata: SessionMetadata) {
-    const email = dto.email.trim().toLowerCase();
-    if (await this.prisma.user.findUnique({ where: { email } })) {
-      throw new ConflictException('Email is already registered');
+    const username = dto.username.trim().toLowerCase();
+    if (await this.prisma.user.findUnique({ where: { username } })) {
+      throw new ConflictException('Username is already registered');
     }
     const user = await this.prisma.user.create({
       data: {
-        email,
-        username: `${email.slice(0, 80)}-${randomUUID().slice(0, 8)}`,
+        username,
         displayName: dto.displayName.trim(),
         passwordHash: await bcrypt.hash(dto.password, 12),
       },
@@ -214,7 +213,12 @@ export class AuthService {
   }
 
   private async issueSession(
-    user: { id: string; email: string; role: string; permissions: string[] },
+    user: {
+      id: string;
+      username: string;
+      role: string;
+      permissions: string[];
+    },
     metadata: SessionMetadata,
   ) {
     const refreshToken = this.generateRefreshToken();
@@ -248,13 +252,13 @@ export class AuthService {
   }
 
   private issueAccessToken(
-    user: { id: string; email: string; role: string },
+    user: { id: string; username: string; role: string },
     sessionId: string,
   ) {
     return this.jwt.signAsync(
       {
         sub: user.id,
-        email: user.email,
+        username: user.username,
         role: user.role,
         sid: sessionId,
         jti: randomUUID(),

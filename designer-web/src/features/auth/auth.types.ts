@@ -5,7 +5,7 @@ export interface LoginPayload {
   password: string
 }
 export interface RegisterPayload {
-  email: string
+  username: string
   password: string
   displayName: string
 }

@@ -24,7 +24,13 @@ import { useUserMutations, useUsers } from '../features/users/use-users'
 import DashboardLayout from '../layouts/DashboardLayout'
 import type { CreateUserPayload, User, UserRole, UserStatus } from '../types/user.types'
 
-const emptyForm: CreateUserPayload = { displayName: '', email: '', password: '', role: 'VIEWER', status: 'ACTIVE' }
+const emptyForm: CreateUserPayload = {
+  displayName: '',
+  username: '',
+  password: '',
+  role: 'VIEWER',
+  status: 'ACTIVE',
+}
 const emptyUsers: User[] = []
 
 export default function UsersPage() {
@@ -52,7 +58,9 @@ export default function UsersPage() {
   const visibleUsers = useMemo(() => {
     const normalized = query.trim().toLowerCase()
     if (!normalized) return users
-    return users.filter((user) => `${user.displayName} ${user.email} ${user.role}`.toLowerCase().includes(normalized))
+    return users.filter((user) =>
+      `${user.displayName} ${user.username} ${user.role}`.toLowerCase().includes(normalized),
+    )
   }, [query, users])
 
   function openCreate() {
@@ -64,7 +72,13 @@ export default function UsersPage() {
 
   function openEdit(user: User) {
     setEditing(user)
-    setForm({ displayName: user.displayName, email: user.email, password: '', role: user.role, status: user.status })
+    setForm({
+      displayName: user.displayName,
+      username: user.username,
+      password: '',
+      role: user.role,
+      status: user.status,
+    })
     setError('')
     setShowForm(true)
   }
@@ -148,7 +162,7 @@ export default function UsersPage() {
                     >
                       <td className="px-5 py-4">
                         <strong className="block text-slate-900 dark:text-white">{user.displayName}</strong>
-                        <span className="text-xs text-slate-500">{user.email}</span>
+                        <span className="text-xs text-slate-500">{user.username}</span>
                       </td>
                       <td className="px-5 py-4">
                         <RoleBadge role={user.role} />
@@ -169,7 +183,7 @@ export default function UsersPage() {
                           <Button
                             variant="outline"
                             size="icon-sm"
-                            aria-label={t('users.editAria', { email: user.email })}
+                            aria-label={t('users.editAria', { username: user.username })}
                             onClick={() => openEdit(user)}
                           >
                             <Pencil size={14} />
@@ -178,7 +192,7 @@ export default function UsersPage() {
                             variant="outline"
                             size="icon-sm"
                             disabled={user.id === currentUser?.id}
-                            aria-label={t('users.deleteAria', { email: user.email })}
+                            aria-label={t('users.deleteAria', { username: user.username })}
                             onClick={() => setDeletingUser(user)}
                             className="text-rose-600 hover:text-rose-700 hover:bg-rose-50 dark:text-rose-400 dark:hover:bg-rose-950/40"
                           >
@@ -215,12 +229,14 @@ export default function UsersPage() {
                 onChange={(event) => setForm({ ...form, displayName: event.target.value })}
               />
             </FormField>
-            <FormField label={t('users.modal.emailLabel')} required>
+            <FormField label={t('users.modal.usernameLabel')} required>
               <Input
                 required
-                type="email"
-                value={form.email}
-                onChange={(event) => setForm({ ...form, email: event.target.value })}
+                type="text"
+                autoComplete="username"
+                maxLength={100}
+                value={form.username}
+                onChange={(event) => setForm({ ...form, username: event.target.value })}
               />
             </FormField>
             <FormField
@@ -284,8 +300,8 @@ export default function UsersPage() {
             </AlertDialogTitle>
             <AlertDialogDescription>
               {t('users.deleteModal.description', {
-                name: deletingUser?.displayName || deletingUser?.email,
-                email: deletingUser?.email,
+                name: deletingUser?.displayName || deletingUser?.username,
+                username: deletingUser?.username,
               })}
             </AlertDialogDescription>
           </AlertDialogHeader>

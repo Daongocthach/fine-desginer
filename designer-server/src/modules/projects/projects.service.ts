@@ -222,7 +222,7 @@ export class ProjectsService {
 
   private projectInclude() {
     return {
-      owner: { select: { id: true, displayName: true, email: true } },
+      owner: { select: { id: true, displayName: true, username: true } },
       members: {
         select: {
           id: true,
@@ -233,7 +233,7 @@ export class ProjectsService {
           user: {
             select: {
               id: true,
-              email: true,
+              username: true,
               displayName: true,
               role: true,
               status: true,

@@ -6,7 +6,7 @@ import { PrismaService } from '../../database/prisma.service';
 
 interface JwtPayload {
   sub: string;
-  email: string;
+  username: string;
   role: string;
   sid: string;
 }
@@ -40,7 +40,7 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
         user: {
           select: {
             id: true,
-            email: true,
+            username: true,
             role: true,
             accessRole: {
               select: {

@@ -11,4 +11,4 @@ ALTER TABLE "users" ADD COLUMN IF NOT EXISTS "role" "Role" NOT NULL DEFAULT 'VIE
 ALTER TABLE "gateways" ADD COLUMN IF NOT EXISTS "description" TEXT;
 ALTER TABLE "screens" ADD COLUMN IF NOT EXISTS "description" TEXT;
 ALTER TABLE "tags" ALTER COLUMN "access" SET DEFAULT 'READ';
-UPDATE "users" SET "role" = 'ADMIN' WHERE "email" = 'admin@finepro.com';
+UPDATE "users" SET "role" = 'ADMIN' WHERE "username" = 'admin';

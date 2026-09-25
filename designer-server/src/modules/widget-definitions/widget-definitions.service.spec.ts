@@ -13,7 +13,7 @@ describe('WidgetDefinitionsService', () => {
     await service.findAll(
       {
         id: '10000000-0000-4000-8000-000000000001',
-        email: 'engineer@example.com',
+        username: 'engineer',
         role: Role.ENGINEER,
         sessionId: 'session-id',
       },
@@ -35,7 +35,7 @@ describe('WidgetDefinitionsService', () => {
     await service.findAll(
       {
         id: '10000000-0000-4000-8000-000000000001',
-        email: 'admin@example.com',
+        username: 'admin',
         role: Role.ADMIN,
         permissions: ['widgets.manage_catalog'],
         sessionId: 'session-id',

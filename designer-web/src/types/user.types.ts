@@ -3,7 +3,7 @@ export type UserStatus = 'ACTIVE' | 'INACTIVE'
 
 export interface User {
   id: string
-  email: string
+  username: string
   displayName: string
   role: UserRole
   permissions?: string[]
@@ -13,7 +13,7 @@ export interface User {
 }
 
 export interface CreateUserPayload {
-  email: string
+  username: string
   password: string
   displayName: string
   role: UserRole
@@ -21,7 +21,7 @@ export interface CreateUserPayload {
 }
 
 export interface UpdateUserPayload {
-  email?: string
+  username?: string
   password?: string
   displayName?: string
   role?: UserRole

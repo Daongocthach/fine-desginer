@@ -15,7 +15,7 @@ export default function RegisterPage() {
   return (
     <div className="login-screen">
       {/* Top right controls: Language switcher and theme toggle */}
-      <div className="absolute top-4 right-4 sm:top-5 sm:right-6 flex items-center gap-2 z-10">
+      <div className="absolute top-[max(1rem,calc(0.75rem+env(safe-area-inset-top,0px)))] right-4 sm:top-5 sm:right-6 flex items-center gap-2 z-10">
         <LanguageSwitcher className="h-9 px-2.5 rounded-md" />
         <Button
           variant="ghost"

@@ -9,7 +9,7 @@ async function main() {
       bcrypt.hash('Operator@123', 12),
     ]);
   const admin = await prisma.user.upsert({
-    where: { email: 'admin@finepro.com' },
+    where: { username: 'admin' },
     update: {
       username: 'admin',
       displayName: 'FINE Administrator',
@@ -19,14 +19,13 @@ async function main() {
     },
     create: {
       username: 'admin',
-      email: 'admin@finepro.com',
       displayName: 'FINE Administrator',
       role: Role.ADMIN,
       passwordHash: adminPasswordHash,
     },
   });
   const engineer = await prisma.user.upsert({
-    where: { email: 'engineer@finepro.com' },
+    where: { username: 'engineer' },
     update: {
       username: 'engineer',
       displayName: 'FINE Engineer',
@@ -36,14 +35,13 @@ async function main() {
     },
     create: {
       username: 'engineer',
-      email: 'engineer@finepro.com',
       displayName: 'FINE Engineer',
       role: Role.ENGINEER,
       passwordHash: engineerPasswordHash,
     },
   });
   const operator = await prisma.user.upsert({
-    where: { email: 'operator@finepro.com' },
+    where: { username: 'operator' },
     update: {
       username: 'operator',
       displayName: 'FINE Operator',
@@ -53,7 +51,6 @@ async function main() {
     },
     create: {
       username: 'operator',
-      email: 'operator@finepro.com',
       displayName: 'FINE Operator',
       role: Role.OPERATOR,
       passwordHash: operatorPasswordHash,

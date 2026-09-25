@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
-import { User, Mail, Lock, Eye, EyeOff } from 'lucide-react'
+import { User, Lock, Eye, EyeOff } from 'lucide-react'
 import { useAuth } from '../use-auth'
 
 export default function RegisterForm() {
@@ -10,7 +10,7 @@ export default function RegisterForm() {
   const navigate = useNavigate()
   const location = useLocation()
   const [displayName, setDisplayName] = useState('')
-  const [email, setEmail] = useState('')
+  const [username, setUsername] = useState('')
   const [password, setPassword] = useState('')
   const [confirmPassword, setConfirmPassword] = useState('')
   const [showPassword, setShowPassword] = useState(false)
@@ -29,7 +29,7 @@ export default function RegisterForm() {
 
     setIsSubmitting(true)
     try {
-      await register({ displayName, email, password })
+      await register({ displayName, username, password })
       const destination = (location.state as { from?: string } | null)?.from || '/projects'
       navigate(destination, { replace: true })
     } catch (requestError) {
@@ -62,19 +62,19 @@ export default function RegisterForm() {
       </div>
 
       <div className="login-field-group">
-        <label htmlFor="register-email">{t('auth.email')}</label>
+        <label htmlFor="register-username">{t('auth.username')}</label>
         <div className="login-input-wrapper">
           <span className="input-icon-left">
-            <Mail size={18} strokeWidth={1.8} />
+            <User size={18} strokeWidth={1.8} />
           </span>
           <input
-            id="register-email"
+            id="register-username"
             className="login-input"
-            value={email}
-            onChange={(e) => setEmail(e.target.value)}
-            placeholder={t('auth.enterEmail')}
-            type="email"
-            autoComplete="email"
+            value={username}
+            onChange={(e) => setUsername(e.target.value)}
+            placeholder={t('auth.enterUsername')}
+            type="text"
+            autoComplete="username"
             maxLength={100}
             required
           />

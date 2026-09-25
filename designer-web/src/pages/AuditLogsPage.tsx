@@ -49,7 +49,7 @@ export default function AuditLogsPage() {
         const q = query.toLowerCase()
         const matchQuery =
           entry.user.displayName.toLowerCase().includes(q) ||
-          entry.user.email.toLowerCase().includes(q) ||
+          entry.user.username.toLowerCase().includes(q) ||
           entry.actionLabel.toLowerCase().includes(q) ||
           entry.action.toLowerCase().includes(q) ||
           entry.targetResource.toLowerCase().includes(q) ||
@@ -104,7 +104,7 @@ export default function AuditLogsPage() {
       'Mã Sự Kiện',
       'Thời Gian',
       'Người Dùng',
-      'Email',
+      'Username',
       'Vai Trò',
       'Phân Loại',
       'Hành Động',
@@ -119,7 +119,7 @@ export default function AuditLogsPage() {
       l.id,
       l.timestamp,
       `"${l.user.displayName}"`,
-      l.user.email,
+      l.user.username,
       l.user.role,
       l.category,
       `"${l.actionLabel}"`,
@@ -600,7 +600,7 @@ export default function AuditLogsPage() {
                   <div className="text-slate-500 dark:text-slate-400 mb-1">{t('auditLogs.modal.operator')}</div>
                   <div className="font-semibold text-slate-900 dark:text-white">{selectedEntry.user.displayName}</div>
                   <div className="text-[11px] text-slate-500">
-                    {selectedEntry.user.email} ({getRoleLabel(t, selectedEntry.user.role)})
+                    {selectedEntry.user.username} ({getRoleLabel(t, selectedEntry.user.role)})
                   </div>
                 </div>
 

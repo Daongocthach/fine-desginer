@@ -6,7 +6,6 @@ import {
 } from '@nestjs/common';
 import { Prisma, Role } from '@prisma/client';
 import * as bcrypt from 'bcrypt';
-import { randomUUID } from 'crypto';
 import { PrismaService } from '../../database/prisma.service';
 import { CreateUserDto } from './dto/create-user.dto';
 import { UpdateUserDto } from './dto/update-user.dto';
@@ -14,7 +13,7 @@ import { AuthUser } from '../../common/interfaces/auth-user.interface';
 
 const select = {
   id: true,
-  email: true,
+  username: true,
   displayName: true,
   role: true,
   status: true,
@@ -36,15 +35,14 @@ export class UsersService {
     return this.prisma.user.findUniqueOrThrow({ where: { id }, select });
   }
   async create(dto: CreateUserDto, actor: AuthUser) {
-    const email = dto.email.trim().toLowerCase();
+    const username = dto.username.trim().toLowerCase();
     await this.ensureRoleAssignable(dto.role, actor);
-    if (await this.prisma.user.findUnique({ where: { email } })) {
-      throw new ConflictException('Email is already registered');
+    if (await this.prisma.user.findUnique({ where: { username } })) {
+      throw new ConflictException('Username is already registered');
     }
     return this.prisma.user.create({
       data: {
-        email,
-        username: `${email.slice(0, 80)}-${randomUUID().slice(0, 8)}`,
+        username,
         displayName: dto.displayName.trim(),
         role: dto.role,
         status: dto.status,
@@ -61,13 +59,15 @@ export class UsersService {
       );
     }
     if (dto.role) await this.ensureRoleAssignable(dto.role, actor);
-    const email = dto.email?.trim().toLowerCase();
-    if (email) {
+    const username = dto.username?.trim().toLowerCase();
+    if (username) {
       const existing = await this.prisma.user.findFirst({
-        where: { email, id: { not: id } },
+        where: { username, id: { not: id } },
         select: { id: true },
       });
-      if (existing) throw new ConflictException('Email is already registered');
+      if (existing) {
+        throw new ConflictException('Username is already registered');
+      }
     }
     if (
       current.role === Role.ADMIN &&
@@ -76,7 +76,7 @@ export class UsersService {
       await this.ensureAnotherActiveAdmin(id);
     }
     const data: Prisma.UserUpdateInput = {
-      email,
+      username,
       displayName: dto.displayName?.trim(),
       accessRole: dto.role ? { connect: { code: dto.role } } : undefined,
       status: dto.status,

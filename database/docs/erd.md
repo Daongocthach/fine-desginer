@@ -7,7 +7,6 @@ erDiagram
     USERS {
         uuid id PK
         varchar username UK
-        varchar email UK
         text password_hash
         varchar display_name
         varchar role FK

@@ -31,7 +31,7 @@ describe('ProjectAccessGuard', () => {
         getRequest: () => ({
           user: {
             id: 'user-id',
-            email: 'engineer@example.com',
+        username: 'engineer',
             role: Role.ENGINEER,
             sessionId: 'session-id',
           },

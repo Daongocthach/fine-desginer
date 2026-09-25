@@ -7,7 +7,7 @@ export type AuditStatus = 'SUCCESS' | 'FAILURE' | 'PENDING'
 export interface AuditUser {
   id: string
   displayName: string
-  email: string
+  username: string
   role: string
   avatarInitials: string
 }

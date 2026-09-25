@@ -23,17 +23,16 @@ DECLARE
     v_widget_text_id UUID;
 BEGIN
     -- 1. Create Demo Users for system roles
-    INSERT INTO users (id, username, email, password_hash, display_name, role, status)
+    INSERT INTO users (id, username, password_hash, display_name, role, status)
     VALUES (
         'a0000000-0000-0000-0000-000000000001',
         'admin',
-        'admin@finepro.com',
         '$2b$12$2Fs6Qd8p5xlT..0QG2CDtuYt05DqoXzTLjjOfkwIIvaA2b3FKT2Dq',
         'FINE Administrator',
         'ADMIN',
         'ACTIVE'
     )
-    ON CONFLICT (email) DO UPDATE SET
+    ON CONFLICT (username) DO UPDATE SET
         username = EXCLUDED.username,
         password_hash = EXCLUDED.password_hash,
         display_name = EXCLUDED.display_name,
@@ -41,17 +40,16 @@ BEGIN
         status = EXCLUDED.status
     RETURNING id INTO v_admin_id;
 
-    INSERT INTO users (id, username, email, password_hash, display_name, role, status)
+    INSERT INTO users (id, username, password_hash, display_name, role, status)
     VALUES (
         'a0000000-0000-0000-0000-000000000002',
         'engineer',
-        'engineer@finepro.com',
         '$2b$12$XB/jauvuw7PFZ602ql5vp.VlUiKpA/DrHFQw7TQByYc0CJbjWrrWy',
         'FINE Engineer',
         'ENGINEER',
         'ACTIVE'
     )
-    ON CONFLICT (email) DO UPDATE SET
+    ON CONFLICT (username) DO UPDATE SET
         username = EXCLUDED.username,
         password_hash = EXCLUDED.password_hash,
         display_name = EXCLUDED.display_name,
@@ -59,17 +57,16 @@ BEGIN
         status = EXCLUDED.status
     RETURNING id INTO v_engineer_id;
 
-    INSERT INTO users (id, username, email, password_hash, display_name, role, status)
+    INSERT INTO users (id, username, password_hash, display_name, role, status)
     VALUES (
         'a0000000-0000-0000-0000-000000000003',
         'operator',
-        'operator@finepro.com',
         '$2b$12$xba/T./WoxEW4aTxhXrhHO2OibiBlT34Q.HOpvIcuWsc6QlvQfGHq',
         'FINE Operator',
         'OPERATOR',
         'ACTIVE'
     )
-    ON CONFLICT (email) DO UPDATE SET
+    ON CONFLICT (username) DO UPDATE SET
         username = EXCLUDED.username,
         password_hash = EXCLUDED.password_hash,
         display_name = EXCLUDED.display_name,

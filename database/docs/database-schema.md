@@ -22,8 +22,7 @@ Lưu thông tin tài khoản của kỹ sư, quản trị viên và người v�
 | Tên cột | Kiểu dữ liệu | Ràng buộc | Mặc định | Ý nghĩa |
 | :--- | :--- | :--- | :--- | :--- |
 | `id` | UUID | PK | `gen_random_uuid()` | Khóa chính duy nhất của người dùng |
-| `username` | VARCHAR(100) | NOT NULL, UNIQUE | | Tên đăng nhập của tài khoản |
-| `email` | VARCHAR(255) | NOT NULL, UNIQUE | | Địa chỉ thư điện tử xác thực |
+| `username` | VARCHAR(100) | NOT NULL, UNIQUE | | Tên đăng nhập và định danh duy nhất của tài khoản |
 | `password_hash` | TEXT | NOT NULL | | Mật khẩu đã được mã hóa an toàn (bcrypt/argon2) |
 | `display_name` | VARCHAR(150) | | NULL | Tên hiển thị người dùng (họ và tên) |
 | `role` | VARCHAR(50) | NOT NULL, FK -> `roles(code)` | `'VIEWER'` | Mã vai trò động của người dùng (`ON DELETE RESTRICT`, `ON UPDATE CASCADE`) |
