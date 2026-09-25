@@ -157,7 +157,7 @@ export default function ProjectsPage() {
   const [publicationTargetProject, setPublicationTargetProject] = useState<Project | null>(null)
   const isUpdatingPublication = publish.isPending || unpublish.isPending
 
-  const canCreate = user?.role === 'ADMIN' || user?.role === 'ENGINEER'
+  const canCreate = user?.permissions?.includes('projects.create') ?? false
 
   const loadProjects = useCallback(
     async (refresh = false) => {

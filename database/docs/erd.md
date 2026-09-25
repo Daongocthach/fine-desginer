@@ -10,9 +10,37 @@ erDiagram
         varchar email UK
         text password_hash
         varchar display_name
+        varchar role FK
         varchar status
         timestamptz created_at
         timestamptz updated_at
+    }
+
+    ROLES {
+        uuid id PK
+        varchar code UK
+        varchar name
+        text description
+        boolean is_system
+        timestamptz created_at
+        timestamptz updated_at
+    }
+
+    PERMISSIONS {
+        uuid id PK
+        varchar code UK
+        varchar name
+        text description
+        varchar group
+        boolean is_system
+        timestamptz created_at
+        timestamptz updated_at
+    }
+
+    ROLE_PERMISSIONS {
+        uuid role_id PK,FK
+        uuid permission_id PK,FK
+        timestamptz created_at
     }
 
     PROJECTS {
@@ -145,6 +173,9 @@ erDiagram
         timestamptz updated_at
     }
 
+    ROLES ||--o{ USERS : "assigned (RESTRICT)"
+    ROLES ||--o{ ROLE_PERMISSIONS : "grants (CASCADE)"
+    PERMISSIONS ||--o{ ROLE_PERMISSIONS : "included (CASCADE)"
     USERS ||--o{ PROJECTS : "owns (RESTRICT)"
     USERS ||--o{ PROJECT_MEMBERS : "joins (CASCADE)"
     PROJECTS ||--o{ PROJECT_MEMBERS : "has (CASCADE)"

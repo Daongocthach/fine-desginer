@@ -20,7 +20,9 @@ describe('AuthService login', () => {
     ).rejects.toThrow(
       new UnauthorizedException('Invalid username or password'),
     );
-    expect(findUnique).toHaveBeenCalledWith({ where: { username: 'admin' } });
+    expect(findUnique).toHaveBeenCalledWith(
+      expect.objectContaining({ where: { username: 'admin' } }),
+    );
   });
 });
 

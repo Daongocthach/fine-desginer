@@ -14,10 +14,9 @@ import { FileInterceptor } from '@nestjs/platform-express';
 import { ApiBearerAuth, ApiBody, ApiConsumes, ApiTags } from '@nestjs/swagger';
 import { memoryStorage } from 'multer';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
+import { Permissions } from '../../common/decorators/permissions.decorator';
 import { ProjectAccess } from '../../common/decorators/project-access.decorator';
-import { Roles } from '../../common/decorators/roles.decorator';
 import { ProjectPermission } from '../../common/enums/project-permission.enum';
-import { Role } from '../../common/enums/role.enum';
 import { AuthUser } from '../../common/interfaces/auth-user.interface';
 import { CreateProjectDto } from './dto/create-project.dto';
 import { UpdateProjectDto } from './dto/update-project.dto';
@@ -31,10 +30,9 @@ export class ProjectsController {
   @Get() findAll(@CurrentUser() user: AuthUser) {
     return this.service.findAll(user);
   }
-  @Post() @Roles(Role.ADMIN, Role.ENGINEER) create(
-    @Body() dto: CreateProjectDto,
-    @CurrentUser() user: AuthUser,
-  ) {
+  @Post()
+  @Permissions('projects.create')
+  create(@Body() dto: CreateProjectDto, @CurrentUser() user: AuthUser) {
     return this.service.create(dto, user);
   }
   @Get(':id') @ProjectAccess(ProjectPermission.VIEW, 'project') findOne(

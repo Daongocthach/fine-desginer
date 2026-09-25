@@ -9,25 +9,24 @@ import {
   Post,
 } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
-import { Roles } from '../../common/decorators/roles.decorator';
+import { Permissions } from '../../common/decorators/permissions.decorator';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { AuthUser } from '../../common/interfaces/auth-user.interface';
-import { Role } from '../../common/enums/role.enum';
 import { CreateUserDto } from './dto/create-user.dto';
 import { UpdateUserDto } from './dto/update-user.dto';
 import { UsersService } from './users.service';
 
 @ApiTags('Users')
 @ApiBearerAuth()
-@Roles(Role.ADMIN)
+@Permissions('users.manage')
 @Controller('users')
 export class UsersController {
   constructor(private readonly service: UsersService) {}
   @Get() findAll() {
     return this.service.findAll();
   }
-  @Post() create(@Body() dto: CreateUserDto) {
-    return this.service.create(dto);
+  @Post() create(@Body() dto: CreateUserDto, @CurrentUser() user: AuthUser) {
+    return this.service.create(dto, user);
   }
   @Get(':id') findOne(@Param('id', ParseUUIDPipe) id: string) {
     return this.service.findOne(id);
@@ -35,8 +34,9 @@ export class UsersController {
   @Patch(':id') update(
     @Param('id', ParseUUIDPipe) id: string,
     @Body() dto: UpdateUserDto,
+    @CurrentUser() user: AuthUser,
   ) {
-    return this.service.update(id, dto);
+    return this.service.update(id, dto, user);
   }
   @Delete(':id') remove(
     @Param('id', ParseUUIDPipe) id: string,

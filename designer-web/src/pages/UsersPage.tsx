@@ -17,12 +17,12 @@ import { Badge } from '@/components/ui/badge'
 import { Label } from '@/components/ui/label'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { cn } from '@/lib/utils'
+import { useAccessRoles } from '@/features/access-control/use-access-control'
 import { useAuth } from '../features/auth/use-auth'
 import { useUserMutations, useUsers } from '../features/users/use-users'
 import DashboardLayout from '../layouts/DashboardLayout'
 import type { CreateUserPayload, User, UserRole, UserStatus } from '../types/user.types'
 
-const roles: UserRole[] = ['ADMIN', 'ENGINEER', 'OPERATOR', 'VIEWER']
 const emptyForm: CreateUserPayload = { displayName: '', email: '', password: '', role: 'VIEWER', status: 'ACTIVE' }
 const emptyUsers: User[] = []
 
@@ -30,6 +30,8 @@ export default function UsersPage() {
   const { t } = useTranslation()
   const { user: currentUser } = useAuth()
   const usersQuery = useUsers()
+  const rolesQuery = useAccessRoles()
+  const roles = rolesQuery.data ?? []
   const { create, update, remove } = useUserMutations()
   const users = usersQuery.data ?? emptyUsers
   const [query, setQuery] = useState('')
@@ -241,8 +243,8 @@ export default function UsersPage() {
                   </SelectTrigger>
                   <SelectContent>
                     {roles.map((role) => (
-                      <SelectItem key={role} value={role}>
-                        {role}
+                      <SelectItem key={role.id} value={role.code}>
+                        {role.name} ({role.code})
                       </SelectItem>
                     ))}
                   </SelectContent>

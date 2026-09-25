@@ -1,14 +1,13 @@
 import { Injectable, UnauthorizedException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { PassportStrategy } from '@nestjs/passport';
-import { Role } from '@prisma/client';
 import { ExtractJwt, Strategy } from 'passport-jwt';
 import { PrismaService } from '../../database/prisma.service';
 
 interface JwtPayload {
   sub: string;
   email: string;
-  role: Role;
+  role: string;
   sid: string;
 }
 
@@ -38,10 +37,31 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
       },
       select: {
         id: true,
-        user: { select: { id: true, email: true, role: true } },
+        user: {
+          select: {
+            id: true,
+            email: true,
+            role: true,
+            accessRole: {
+              select: {
+                rolePermissions: {
+                  select: { permission: { select: { code: true } } },
+                },
+              },
+            },
+          },
+        },
       },
     });
     if (!session) throw new UnauthorizedException('Session expired or revoked');
-    return { ...session.user, sessionId: session.id };
+
+    const { accessRole, ...user } = session.user;
+    return {
+      ...user,
+      permissions: accessRole.rolePermissions.map(
+        (item) => item.permission.code,
+      ),
+      sessionId: session.id,
+    };
   }
 }

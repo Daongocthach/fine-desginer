@@ -1,4 +1,4 @@
-export type UserRole = 'ADMIN' | 'ENGINEER' | 'OPERATOR' | 'VIEWER'
+export type UserRole = string
 export type UserStatus = 'ACTIVE' | 'INACTIVE'
 
 export interface User {
@@ -6,6 +6,7 @@ export interface User {
   email: string
   displayName: string
   role: UserRole
+  permissions?: string[]
   status: UserStatus
   createdAt: string
   updatedAt: string

@@ -26,9 +26,26 @@ Lưu thông tin tài khoản của kỹ sư, quản trị viên và người v�
 | `email` | VARCHAR(255) | NOT NULL, UNIQUE | | Địa chỉ thư điện tử xác thực |
 | `password_hash` | TEXT | NOT NULL | | Mật khẩu đã được mã hóa an toàn (bcrypt/argon2) |
 | `display_name` | VARCHAR(150) | | NULL | Tên hiển thị người dùng (họ và tên) |
+| `role` | VARCHAR(50) | NOT NULL, FK -> `roles(code)` | `'VIEWER'` | Mã vai trò động của người dùng (`ON DELETE RESTRICT`, `ON UPDATE CASCADE`) |
 | `status` | VARCHAR(50) | NOT NULL | `'ACTIVE'` | Trạng thái tài khoản (`ACTIVE`, `INACTIVE`, `SUSPENDED`) |
 | `created_at` | TIMESTAMPTZ | NOT NULL | `CURRENT_TIMESTAMP` | Thời điểm tạo tài khoản |
 | `updated_at` | TIMESTAMPTZ | NOT NULL | `CURRENT_TIMESTAMP` | Thời điểm cập nhật tài khoản gần nhất |
+
+---
+
+### 2.1a. Các bảng RBAC `roles`, `permissions`, `role_permissions`
+
+Hệ thống dùng ma trận RBAC động. `roles.code` là mã ổn định được gán vào `users.role`; `permissions.code` là contract dùng trong authorization guard; `role_permissions` là bảng nối nhiều-nhiều.
+
+| Bảng | Cột chính | Ràng buộc và ý nghĩa |
+| :--- | :--- | :--- |
+| `roles` | `id` UUID PK, `code` VARCHAR(50), `name` VARCHAR(100), `description`, `is_system`, timestamps | `code` UNIQUE; role hệ thống được đánh dấu để UI nhận biết |
+| `permissions` | `id` UUID PK, `code` VARCHAR(100), `name` VARCHAR(150), `description`, `group`, `is_system`, timestamps | `code` UNIQUE theo dạng `module.action`; `group` phục vụ nhóm hiển thị |
+| `role_permissions` | `role_id`, `permission_id`, `created_at` | PK ghép; cả hai FK `ON DELETE CASCADE`; có index theo `permission_id` |
+
+Migration backfill tạo bốn role `ADMIN`, `ENGINEER`, `OPERATOR`, `VIEWER`, chuyển giá trị enum hiện hữu của `users.role` sang `VARCHAR(50)`, seed permission nền tảng rồi mới thêm foreign key. Quyền `roles.manage` của role `ADMIN` được API bảo vệ khỏi bị thu hồi để tránh tự khóa màn quản trị.
+
+Quyền RBAC toàn hệ thống không thay thế `project_members.permission`: người dùng vẫn phải có quyền thành viên phù hợp khi truy cập tài nguyên trong từng project.
 
 ---
 

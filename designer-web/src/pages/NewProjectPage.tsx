@@ -1,25 +1,22 @@
 import { useState, type FormEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 import { ArrowLeft } from 'lucide-react'
-import { Link, Navigate, useNavigate } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Textarea } from '@/components/ui/textarea'
 import { Label } from '@/components/ui/label'
-import { useAuth } from '../features/auth/use-auth'
 import { useProjectMutations } from '../features/projects/use-projects'
 import DashboardLayout from '../layouts/DashboardLayout'
 
 export default function NewProjectPage() {
   const { t } = useTranslation()
-  const { user } = useAuth()
   const navigate = useNavigate()
   const { create } = useProjectMutations()
   const [name, setName] = useState('')
   const [description, setDescription] = useState('')
   const [error, setError] = useState('')
   const [saving, setSaving] = useState(false)
-  if (user?.role !== 'ADMIN' && user?.role !== 'ENGINEER') return <Navigate to="/projects" replace />
 
   async function submit(event: FormEvent) {
     event.preventDefault()

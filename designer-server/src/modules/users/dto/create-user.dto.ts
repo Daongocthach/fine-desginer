@@ -1,13 +1,12 @@
 import { ApiProperty } from '@nestjs/swagger';
-import { Role } from '@prisma/client';
 import {
   IsEmail,
-  IsEnum,
-  IsString,
-  MaxLength,
-  MinLength,
   IsIn,
   IsOptional,
+  IsString,
+  Matches,
+  MaxLength,
+  MinLength,
 } from 'class-validator';
 
 export class CreateUserDto {
@@ -26,9 +25,11 @@ export class CreateUserDto {
   @MaxLength(100)
   displayName: string;
 
-  @ApiProperty({ enum: Role })
-  @IsEnum(Role)
-  role: Role;
+  @ApiProperty({ example: 'OPERATOR' })
+  @IsString()
+  @Matches(/^[A-Z][A-Z0-9_]*$/)
+  @MaxLength(50)
+  role: string;
 
   @ApiProperty({ required: false, enum: ['ACTIVE', 'INACTIVE'] })
   @IsOptional()

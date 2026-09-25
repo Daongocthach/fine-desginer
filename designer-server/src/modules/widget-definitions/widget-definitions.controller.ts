@@ -9,9 +9,8 @@ import {
   Query,
 } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
+import { Permissions } from '../../common/decorators/permissions.decorator';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
-import { Roles } from '../../common/decorators/roles.decorator';
-import { Role } from '../../common/enums/role.enum';
 import { AuthUser } from '../../common/interfaces/auth-user.interface';
 import { CreateWidgetDefinitionDto } from './dto/create-widget-definition.dto';
 import { ListWidgetDefinitionsQueryDto } from './dto/list-widget-definitions-query.dto';
@@ -38,19 +37,19 @@ export class WidgetDefinitionsController {
   }
 
   @Post()
-  @Roles(Role.ADMIN)
+  @Permissions('widgets.manage_catalog')
   create(@Body() dto: CreateWidgetDefinitionDto) {
     return this.service.create(dto);
   }
 
   @Patch(':type')
-  @Roles(Role.ADMIN)
+  @Permissions('widgets.manage_catalog')
   update(@Param('type') type: string, @Body() dto: UpdateWidgetDefinitionDto) {
     return this.service.update(type, dto);
   }
 
   @Delete(':type')
-  @Roles(Role.ADMIN)
+  @Permissions('widgets.manage_catalog')
   remove(@Param('type') type: string) {
     return this.service.remove(type);
   }

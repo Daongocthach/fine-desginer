@@ -252,28 +252,33 @@ export const en = {
     title: 'Roles & Permissions',
     breadcrumb: 'Administration > Roles',
     notice:
-      'System roles are fixed sets in the database. Administrators assign or change roles on the Users page; project-specific permissions are managed via project members.',
-    ADMIN: {
-      desc: 'Full system administration.',
-      p1: 'CRUD users',
-      p2: 'Assign roles',
-      p3: 'CRUD all projects',
-      p4: 'Manage project members',
+      'Select cells in the matrix to grant or revoke permissions for each role. Project-level access is still managed separately through project members.',
+    addRole: 'Add role',
+    addPermission: 'Add permission',
+    loading: 'Loading permission matrix...',
+    empty: 'No permissions yet. Add the first permission.',
+    loadError: 'Failed to load the permission matrix.',
+    saveError: 'Failed to save the permission change.',
+    roleCreated: 'Role created.',
+    permissionCreated: 'Permission created.',
+    permissionCount: '{{permissions}} permissions / {{roles}} roles',
+    system: 'System',
+    toggleAria: '{{permission}} for role {{role}}',
+    saving: 'Saving...',
+    create: 'Create',
+    fields: {
+      code: 'Code',
+      name: 'Display name',
+      group: 'Group',
+      description: 'Description',
     },
-    ENGINEER: {
-      desc: 'Design and configure assigned projects.',
-      p1: 'Create projects',
-      p2: 'Edit projects per member permissions',
-      p3: 'Design screens and configure data',
+    roleDialog: {
+      title: 'Add role',
+      description: 'A new role starts without permissions. Select its permissions in the matrix after creation.',
     },
-    OPERATOR: {
-      desc: 'Operate assigned projects.',
-      p1: 'View projects per member permissions',
-      p2: 'Runtime operations per project rights',
-    },
-    VIEWER: {
-      desc: 'View authorized content only.',
-      p1: 'View projects per member permissions',
+    permissionDialog: {
+      title: 'Add permission',
+      description: 'Use module.action notation for permission codes, for example reports.export.',
     },
   },
   auditLogs: {

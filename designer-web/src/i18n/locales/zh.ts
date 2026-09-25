@@ -246,28 +246,33 @@ export const zh = {
   roles: {
     title: '角色与权限',
     breadcrumb: '系统管理 > 角色',
-    notice: '系统角色在数据库中为固定集合。管理员在“用户”页面分配或更改角色；项目内的权限通过项目成员进行管理。',
-    ADMIN: {
-      desc: '全系统管理权限。',
-      p1: 'CRUD 用户',
-      p2: '分配角色',
-      p3: 'CRUD 所有项目',
-      p4: '管理项目成员',
+    notice: '在矩阵中选择单元格，为每个角色授予或撤销权限。项目级访问权限仍通过项目成员单独管理。',
+    addRole: '添加角色',
+    addPermission: '添加权限',
+    loading: '正在加载权限矩阵...',
+    empty: '暂无权限，请添加第一个权限。',
+    loadError: '无法加载权限矩阵。',
+    saveError: '无法保存权限变更。',
+    roleCreated: '角色已创建。',
+    permissionCreated: '权限已创建。',
+    permissionCount: '{{permissions}} 个权限 / {{roles}} 个角色',
+    system: '系统',
+    toggleAria: '为角色 {{role}} 设置 {{permission}}',
+    saving: '保存中...',
+    create: '创建',
+    fields: {
+      code: '代码',
+      name: '显示名称',
+      group: '分组',
+      description: '描述',
     },
-    ENGINEER: {
-      desc: '设计和配置分配的项目。',
-      p1: '创建项目',
-      p2: '按成员权限编辑项目',
-      p3: '设计画面并配置数据',
+    roleDialog: {
+      title: '添加角色',
+      description: '新角色默认没有权限，创建后请在矩阵中选择权限。',
     },
-    OPERATOR: {
-      desc: '操作运行分配的项目。',
-      p1: '按成员权限查看项目',
-      p2: '按项目权限进行运行时操作',
-    },
-    VIEWER: {
-      desc: '仅查看已授权的内容。',
-      p1: '按成员权限查看项目',
+    permissionDialog: {
+      title: '添加权限',
+      description: '权限代码使用 module.action 格式，例如 reports.export。',
     },
   },
   auditLogs: {

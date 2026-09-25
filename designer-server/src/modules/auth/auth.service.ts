@@ -23,7 +23,18 @@ const publicUserSelect = {
   createdAt: true,
   updatedAt: true,
   status: true,
+  accessRole: {
+    select: {
+      rolePermissions: {
+        select: { permission: { select: { code: true } } },
+      },
+    },
+  },
 } satisfies Prisma.UserSelect;
+
+type SelectedPublicUser = Prisma.UserGetPayload<{
+  select: typeof publicUserSelect;
+}>;
 
 export interface SessionMetadata {
   userAgent?: string;
@@ -52,12 +63,13 @@ export class AuthService {
       },
       select: publicUserSelect,
     });
-    return this.issueSession(user, metadata);
+    return this.issueSession(this.serializeUser(user), metadata);
   }
 
   async login(dto: LoginDto, metadata: SessionMetadata) {
     const user = await this.prisma.user.findUnique({
       where: { username: dto.username.trim().toLowerCase() },
+      select: { ...publicUserSelect, passwordHash: true },
     });
     if (
       !user ||
@@ -66,15 +78,17 @@ export class AuthService {
     ) {
       throw new UnauthorizedException('Invalid username or password');
     }
-    const { passwordHash: _, ...safeUser } = user;
-    return this.issueSession(safeUser, metadata);
+    const { passwordHash: _, ...selectedUser } = user;
+    return this.issueSession(this.serializeUser(selectedUser), metadata);
   }
 
   async refresh(rawRefreshToken: string) {
     const tokenHash = this.hashToken(rawRefreshToken);
     const storedToken = await this.prisma.refreshToken.findUnique({
       where: { tokenHash },
-      include: { session: { include: { user: true } } },
+      include: {
+        session: { include: { user: { select: publicUserSelect } } },
+      },
     });
 
     if (!storedToken) {
@@ -126,7 +140,7 @@ export class AuthService {
       throw error;
     }
 
-    const { passwordHash: _, ...safeUser } = storedToken.session.user;
+    const safeUser = this.serializeUser(storedToken.session.user);
     return {
       accessToken: await this.issueAccessToken(safeUser, storedToken.sessionId),
       refreshToken: nextRefreshToken,
@@ -144,21 +158,23 @@ export class AuthService {
     if (storedToken) await this.revokeSession(storedToken.sessionId);
   }
 
-  me(user: AuthUser) {
-    return this.prisma.user.findUniqueOrThrow({
+  async me(user: AuthUser) {
+    const account = await this.prisma.user.findUniqueOrThrow({
       where: { id: user.id },
       select: publicUserSelect,
     });
+    return this.serializeUser(account);
   }
 
   async updateProfile(user: AuthUser, dto: UpdateProfileDto) {
-    return this.prisma.user.update({
+    const account = await this.prisma.user.update({
       where: { id: user.id },
       data: {
         displayName: dto.displayName?.trim(),
       },
       select: publicUserSelect,
     });
+    return this.serializeUser(account);
   }
 
   async changePassword(user: AuthUser, dto: ChangePasswordDto) {
@@ -187,8 +203,18 @@ export class AuthService {
     ]);
   }
 
+  private serializeUser(user: SelectedPublicUser) {
+    const { accessRole, ...publicUser } = user;
+    return {
+      ...publicUser,
+      permissions: accessRole.rolePermissions.map(
+        (item) => item.permission.code,
+      ),
+    };
+  }
+
   private async issueSession(
-    user: { id: string; email: string; role: string },
+    user: { id: string; email: string; role: string; permissions: string[] },
     metadata: SessionMetadata,
   ) {
     const refreshToken = this.generateRefreshToken();

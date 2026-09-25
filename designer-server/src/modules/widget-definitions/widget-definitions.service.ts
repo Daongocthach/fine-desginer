@@ -3,7 +3,7 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import { Prisma, Role } from '@prisma/client';
+import { Prisma } from '@prisma/client';
 import { AuthUser } from '../../common/interfaces/auth-user.interface';
 import { PrismaService } from '../../database/prisma.service';
 import { CreateWidgetDefinitionDto } from './dto/create-widget-definition.dto';
@@ -19,7 +19,10 @@ export class WidgetDefinitionsService {
       where: {
         category: query.category,
         isActive:
-          user.role === Role.ADMIN && query.includeInactive ? undefined : true,
+          user.permissions?.includes('widgets.manage_catalog') &&
+          query.includeInactive
+            ? undefined
+            : true,
       },
       orderBy: [{ category: 'asc' }, { sortOrder: 'asc' }, { name: 'asc' }],
     });
@@ -29,7 +32,11 @@ export class WidgetDefinitionsService {
     const definition = await this.prisma.widgetDefinition.findUnique({
       where: { type: this.normalizeType(type) },
     });
-    if (!definition || (!definition.isActive && user.role !== Role.ADMIN)) {
+    if (
+      !definition ||
+      (!definition.isActive &&
+        !user.permissions?.includes('widgets.manage_catalog'))
+    ) {
       throw new NotFoundException('Widget definition not found');
     }
     return definition;

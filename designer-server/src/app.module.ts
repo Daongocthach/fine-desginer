@@ -2,11 +2,13 @@ import { Module } from '@nestjs/common';
 import { APP_GUARD } from '@nestjs/core';
 import { ConfigModule } from '@nestjs/config';
 import { JwtAuthGuard } from './common/guards/jwt-auth.guard';
+import { PermissionsGuard } from './common/guards/permissions.guard';
 import { ProjectAccessGuard } from './common/guards/project-access.guard';
 import { RolesGuard } from './common/guards/roles.guard';
 import { validateEnvironment } from './config/env.validation';
 import { PrismaModule } from './database/prisma.module';
 import { HealthController } from './health.controller';
+import { AccessControlModule } from './modules/access-control/access-control.module';
 import { AuthModule } from './modules/auth/auth.module';
 import { DatasourcesModule } from './modules/datasources/datasources.module';
 import { DesignerAgentModule } from './modules/designer-agent/designer-agent.module';
@@ -25,6 +27,7 @@ import { WidgetsModule } from './modules/widgets/widgets.module';
     ConfigModule.forRoot({ isGlobal: true, validate: validateEnvironment }),
     PrismaModule,
     AuthModule,
+    AccessControlModule,
     UsersModule,
     ProjectsModule,
     ProjectMembersModule,
@@ -42,6 +45,7 @@ import { WidgetsModule } from './modules/widgets/widgets.module';
   providers: [
     { provide: APP_GUARD, useClass: JwtAuthGuard },
     { provide: APP_GUARD, useClass: RolesGuard },
+    { provide: APP_GUARD, useClass: PermissionsGuard },
     { provide: APP_GUARD, useClass: ProjectAccessGuard },
   ],
 })

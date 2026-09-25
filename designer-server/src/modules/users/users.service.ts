@@ -2,6 +2,7 @@ import {
   ConflictException,
   ForbiddenException,
   Injectable,
+  NotFoundException,
 } from '@nestjs/common';
 import { Prisma, Role } from '@prisma/client';
 import * as bcrypt from 'bcrypt';
@@ -34,8 +35,9 @@ export class UsersService {
   findOne(id: string) {
     return this.prisma.user.findUniqueOrThrow({ where: { id }, select });
   }
-  async create(dto: CreateUserDto) {
+  async create(dto: CreateUserDto, actor: AuthUser) {
     const email = dto.email.trim().toLowerCase();
+    await this.ensureRoleAssignable(dto.role, actor);
     if (await this.prisma.user.findUnique({ where: { email } })) {
       throw new ConflictException('Email is already registered');
     }
@@ -51,8 +53,14 @@ export class UsersService {
       select,
     });
   }
-  async update(id: string, dto: UpdateUserDto) {
+  async update(id: string, dto: UpdateUserDto, actor: AuthUser) {
     const current = await this.prisma.user.findUniqueOrThrow({ where: { id } });
+    if (actor.role !== Role.ADMIN && current.role === Role.ADMIN) {
+      throw new ForbiddenException(
+        'Only administrators can modify an administrator',
+      );
+    }
+    if (dto.role) await this.ensureRoleAssignable(dto.role, actor);
     const email = dto.email?.trim().toLowerCase();
     if (email) {
       const existing = await this.prisma.user.findFirst({
@@ -70,7 +78,7 @@ export class UsersService {
     const data: Prisma.UserUpdateInput = {
       email,
       displayName: dto.displayName?.trim(),
-      role: dto.role,
+      accessRole: dto.role ? { connect: { code: dto.role } } : undefined,
       status: dto.status,
     };
     if (!dto.password) {
@@ -101,6 +109,29 @@ export class UsersService {
       await this.ensureAnotherActiveAdmin(id);
     }
     return this.prisma.user.delete({ where: { id }, select });
+  }
+
+  private async ensureRoleAssignable(code: string, actor: AuthUser) {
+    const role = await this.prisma.accessRole.findUnique({
+      where: { code },
+      select: {
+        rolePermissions: {
+          select: { permission: { select: { code: true } } },
+        },
+      },
+    });
+    if (!role) throw new NotFoundException('Role not found');
+    if (actor.role === Role.ADMIN) return;
+
+    const actorPermissions = new Set(actor.permissions ?? []);
+    const exceedsActor = role.rolePermissions.some(
+      (item) => !actorPermissions.has(item.permission.code),
+    );
+    if (exceedsActor) {
+      throw new ForbiddenException(
+        'You cannot assign a role with permissions you do not have',
+      );
+    }
   }
 
   private async ensureAnotherActiveAdmin(excludedId: string) {

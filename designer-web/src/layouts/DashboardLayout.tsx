@@ -157,20 +157,24 @@ export default function DashboardLayout({
             </div>
 
             {/* ADMINISTRATION */}
-            {user?.role === 'ADMIN' && (
+            {(user?.permissions?.includes('users.manage') || user?.permissions?.includes('roles.manage')) && (
               <div>
                 <div className="px-3 mb-2 text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
                   {t('nav.administration')}
                 </div>
                 <div className="space-y-1">
-                  <NavLink to="/users" onClick={() => setIsMobileNavOpen(false)} className={navItemClasses}>
-                    <Users size={18} />
-                    <span>{t('nav.users')}</span>
-                  </NavLink>
-                  <NavLink to="/roles" onClick={() => setIsMobileNavOpen(false)} className={navItemClasses}>
-                    <ShieldCheck size={18} />
-                    <span>{t('nav.roles')}</span>
-                  </NavLink>
+                  {user?.permissions?.includes('users.manage') && (
+                    <NavLink to="/users" onClick={() => setIsMobileNavOpen(false)} className={navItemClasses}>
+                      <Users size={18} />
+                      <span>{t('nav.users')}</span>
+                    </NavLink>
+                  )}
+                  {user?.permissions?.includes('roles.manage') && (
+                    <NavLink to="/roles" onClick={() => setIsMobileNavOpen(false)} className={navItemClasses}>
+                      <ShieldCheck size={18} />
+                      <span>{t('nav.roles')}</span>
+                    </NavLink>
+                  )}
                 </div>
               </div>
             )}

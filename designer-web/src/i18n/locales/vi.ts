@@ -252,28 +252,33 @@ export const vi = {
     title: 'Vai trò & phân quyền',
     breadcrumb: 'Quản trị > Vai trò',
     notice:
-      'Vai trò hệ thống là tập cố định trong database. Quản trị viên gán hoặc đổi vai trò tại trang Users; quyền trong từng dự án được quản lý qua thành viên dự án.',
-    ADMIN: {
-      desc: 'Quản trị toàn hệ thống.',
-      p1: 'CRUD người dùng',
-      p2: 'Gán vai trò',
-      p3: 'CRUD mọi dự án',
-      p4: 'Quản trị thành viên dự án',
+      'Chọn ô trong ma trận để cấp hoặc thu hồi quyền cho từng vai trò. Quyền trong từng dự án vẫn được quản lý riêng qua thành viên dự án.',
+    addRole: 'Thêm vai trò',
+    addPermission: 'Thêm quyền',
+    loading: 'Đang tải ma trận phân quyền...',
+    empty: 'Chưa có permission. Hãy thêm permission đầu tiên.',
+    loadError: 'Không thể tải ma trận phân quyền.',
+    saveError: 'Không thể lưu thay đổi phân quyền.',
+    roleCreated: 'Đã tạo vai trò.',
+    permissionCreated: 'Đã tạo permission.',
+    permissionCount: '{{permissions}} permissions / {{roles}} roles',
+    system: 'Hệ thống',
+    toggleAria: '{{permission}} cho vai trò {{role}}',
+    saving: 'Đang lưu...',
+    create: 'Tạo mới',
+    fields: {
+      code: 'Mã',
+      name: 'Tên hiển thị',
+      group: 'Nhóm',
+      description: 'Mô tả',
     },
-    ENGINEER: {
-      desc: 'Thiết kế và cấu hình dự án được phân công.',
-      p1: 'Tạo dự án',
-      p2: 'Chỉnh sửa dự án theo quyền thành viên',
-      p3: 'Thiết kế màn hình và cấu hình dữ liệu',
+    roleDialog: {
+      title: 'Thêm vai trò',
+      description: 'Vai trò mới chưa có quyền; hãy chọn quyền trong ma trận sau khi tạo.',
     },
-    OPERATOR: {
-      desc: 'Vận hành các dự án được phân công.',
-      p1: 'Xem dự án theo quyền thành viên',
-      p2: 'Thao tác runtime theo quyền dự án',
-    },
-    VIEWER: {
-      desc: 'Chỉ xem nội dung được cấp quyền.',
-      p1: 'Xem dự án theo quyền thành viên',
+    permissionDialog: {
+      title: 'Thêm permission',
+      description: 'Mã permission dùng dạng module.action, ví dụ reports.export.',
     },
   },
   auditLogs: {

@@ -1,7 +1,12 @@
 import { Navigate, Outlet } from 'react-router-dom'
 import { useAuth } from '../use-auth'
 
-export default function AdminRoute() {
+interface AdminRouteProps {
+  permissions: string[]
+}
+
+export default function AdminRoute({ permissions }: AdminRouteProps) {
   const { user } = useAuth()
-  return user?.role === 'ADMIN' ? <Outlet /> : <Navigate to="/projects" replace />
+  const allowed = permissions.some((permission) => user?.permissions?.includes(permission))
+  return allowed ? <Outlet /> : <Navigate to="/projects" replace />
 }

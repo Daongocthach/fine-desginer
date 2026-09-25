@@ -46,16 +46,20 @@ export const router = createBrowserRouter([
         children: [
           { path: '/dashboard', element: <Navigate to="/projects" replace /> },
           { path: '/projects', element: withRouteFallback(createElement(projectsPage)) },
-          { path: '/projects/new', element: withRouteFallback(createElement(newProjectPage)) },
+          {
+            element: <AdminRoute permissions={['projects.create']} />,
+            children: [{ path: '/projects/new', element: withRouteFallback(createElement(newProjectPage)) }],
+          },
           { path: '/projects/:projectId', element: withRouteFallback(createElement(projectDetailPage)) },
           { path: '/projects/:projectId/screens', element: withRouteFallback(createElement(screenManagerPage)) },
           { path: '/projects/:projectId/data-sources', element: <Navigate to="/projects" replace /> },
           {
-            element: <AdminRoute />,
-            children: [
-              { path: '/users', element: withRouteFallback(createElement(usersPage)) },
-              { path: '/roles', element: withRouteFallback(createElement(rolesPage)) },
-            ],
+            element: <AdminRoute permissions={['users.manage']} />,
+            children: [{ path: '/users', element: withRouteFallback(createElement(usersPage)) }],
+          },
+          {
+            element: <AdminRoute permissions={['roles.manage']} />,
+            children: [{ path: '/roles', element: withRouteFallback(createElement(rolesPage)) }],
           },
           { path: '/api-docs', element: withRouteFallback(createElement(placeholderPage, { pageKey: 'api-docs' })) },
           { path: '/system-health', element: withRouteFallback(createElement(systemHealthPage)) },
