@@ -5,5 +5,6 @@ import { ScreenImagesService } from './screen-images.service';
 @Module({
   controllers: [ScreensController],
   providers: [ScreensService, ScreenImagesService],
+  exports: [ScreensService],
 })
 export class ScreensModule {}

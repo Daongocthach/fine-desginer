@@ -161,6 +161,7 @@ Các trang màn hình tổng quan, trang chi tiết hoặc cửa sổ popup đi�
 | `is_startup` | BOOLEAN | NOT NULL | `false` | Đánh dấu màn hình khởi động mặc định khi mở dự án |
 | `background` | VARCHAR(100) | | NULL | Màu nền (mã hex `#1E1E24`) hoặc URL ảnh nền |
 | `config` | JSONB | NOT NULL | `'{}'::jsonb` | Tùy chọn lưới: grid_size, snap_to_grid, refresh_rate_ms,... |
+| `design_version` | INTEGER | NOT NULL, CHECK > 0 | `1` | Phiên bản document, tăng sau mỗi lần sửa/lưu để kiểm soát optimistic concurrency và proposal AI |
 | `created_at` | TIMESTAMPTZ | NOT NULL | `CURRENT_TIMESTAMP` | Thời điểm tạo màn hình |
 | `updated_at` | TIMESTAMPTZ | NOT NULL | `CURRENT_TIMESTAMP` | Thời điểm cập nhật màn hình |
 

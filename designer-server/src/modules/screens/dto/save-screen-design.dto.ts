@@ -179,6 +179,12 @@ export class ScreenDesignWidgetDto {
 
 export class SaveScreenDesignDto {
   @IsOptional()
+  @IsInt()
+  @Min(1)
+  @Max(Number.MAX_SAFE_INTEGER)
+  expectedVersion?: number;
+
+  @IsOptional()
   @ValidateNested()
   @Type(() => ScreenDesignMetadataDto)
   screen?: ScreenDesignMetadataDto;

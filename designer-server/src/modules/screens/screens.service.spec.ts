@@ -136,7 +136,7 @@ describe('ScreensService', () => {
 
   it('saves the complete design atomically and preserves widget hierarchy', async () => {
     const update = jest.fn().mockResolvedValue({ id: screenId });
-    const updateMany = jest.fn().mockResolvedValue({ count: 0 });
+    const updateMany = jest.fn().mockResolvedValue({ count: 1 });
     const deleteMany = jest.fn().mockResolvedValue({ count: 2 });
     const createMany = jest.fn().mockResolvedValue({ count: 2 });
     const widgetUpdate = jest.fn().mockResolvedValue({});
@@ -147,7 +147,9 @@ describe('ScreensService', () => {
     const transaction = jest.fn().mockImplementation((callback) =>
       callback({
         screen: {
-          findUnique: jest.fn().mockResolvedValue({ projectId: 'project-1' }),
+          findUnique: jest
+            .fn()
+            .mockResolvedValue({ projectId: 'project-1', designVersion: 1 }),
           findUniqueOrThrow,
           update,
           updateMany,
@@ -249,7 +251,10 @@ describe('ScreensService', () => {
     const transaction = jest.fn().mockImplementation((callback) =>
       callback({
         screen: {
-          findUnique: jest.fn().mockResolvedValue({ projectId: 'project-1' }),
+          findUnique: jest
+            .fn()
+            .mockResolvedValue({ projectId: 'project-1', designVersion: 1 }),
+          updateMany: jest.fn().mockResolvedValue({ count: 1 }),
           findUniqueOrThrow: jest.fn().mockResolvedValue({ id: screenId }),
         },
         widgetDefinition: {
@@ -367,7 +372,10 @@ describe('ScreensService', () => {
     const transaction = jest.fn().mockImplementation((callback) =>
       callback({
         screen: {
-          findUnique: jest.fn().mockResolvedValue({ projectId: 'project-1' }),
+          findUnique: jest
+            .fn()
+            .mockResolvedValue({ projectId: 'project-1', designVersion: 1 }),
+          updateMany: jest.fn().mockResolvedValue({ count: 1 }),
         },
         widgetDefinition: {
           findMany: jest.fn().mockResolvedValue([

@@ -23,6 +23,7 @@ export interface SaveScreenActionPayload {
 }
 
 export interface SaveScreenDesignPayload {
+  expectedVersion?: number
   screen?: Partial<ScreenPayload>
   widgets: Array<{
     id?: string

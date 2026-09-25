@@ -112,6 +112,7 @@ erDiagram
         boolean is_startup
         varchar background
         jsonb config
+        integer design_version
         timestamptz created_at
         timestamptz updated_at
     }

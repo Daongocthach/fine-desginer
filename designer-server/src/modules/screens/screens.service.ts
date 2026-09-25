@@ -83,7 +83,13 @@ export class ScreensService {
           data: { isStartup: false },
         });
       }
-      return tx.screen.update({ where: { id }, data: this.updateData(dto) });
+      return tx.screen.update({
+        where: { id },
+        data: {
+          ...this.updateData(dto),
+          designVersion: { increment: 1 },
+        },
+      });
     });
   }
 
@@ -102,9 +108,20 @@ export class ScreensService {
     return this.prisma.$transaction(async (tx) => {
       const current = await tx.screen.findUnique({
         where: { id },
-        select: { projectId: true },
+        select: { projectId: true, designVersion: true },
       });
       if (!current) throw new NotFoundException('Screen not found');
+
+      const expectedVersion = dto.expectedVersion ?? current.designVersion;
+      const claimed = await tx.screen.updateMany({
+        where: { id, designVersion: expectedVersion },
+        data: { designVersion: { increment: 1 } },
+      });
+      if (claimed.count !== 1) {
+        throw new ConflictException(
+          'Thiết kế đã được cập nhật ở phiên khác. Hãy tải lại màn hình trước khi lưu.',
+        );
+      }
 
       const definitions = await tx.widgetDefinition.findMany({
         where: {
