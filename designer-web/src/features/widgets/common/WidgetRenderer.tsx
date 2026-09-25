@@ -1,6 +1,7 @@
 import LinkedCodeWidget from '@/features/project-code/LinkedCodeWidget'
-import { createElement, type ComponentType } from 'react'
+import { createElement, type ComponentType, type KeyboardEvent } from 'react'
 import type { DesignerWidget } from '@/features/designer/designer.types'
+import { findClickNavigationAction } from '@/features/designer/widget-actions'
 import {
   resolveWidgetBindingValue,
   resolveWidgetBindingValues,
@@ -30,6 +31,14 @@ export default function WidgetRenderer({ widget, value, values, onNavigate, proj
   }
   const boundValues = resolveWidgetBindingValues(widget, values)
   const resolvedValue = value ?? resolveWidgetBindingValue(widget, values)
+  const navigationAction = findClickNavigationAction(widget.actions)
+  const navigationTarget = navigationAction?.target?.trim()
+  const navigationEnabled = Boolean(runtime && navigationTarget && onNavigate)
+  const legacyNavigationWidget = ['NAVIGATION_BUTTON', 'POPUP_BUTTON'].includes(widget.type.toUpperCase())
+  const componentOnNavigate = navigationEnabled && legacyNavigationWidget ? () => undefined : onNavigate
+  const executeClickNavigation = () => {
+    if (navigationEnabled && navigationTarget) onNavigate?.(navigationTarget)
+  }
   const renderContent = (text?: string) =>
     Component
       ? createElement(
@@ -43,7 +52,7 @@ export default function WidgetRenderer({ widget, value, values, onNavigate, proj
             widget: text === undefined ? widget : { ...widget, config: { ...widget.config, text, label: text } },
             value: text ?? resolvedValue,
             values: text === undefined ? boundValues : { ...boundValues, text },
-            onNavigate,
+            onNavigate: componentOnNavigate,
           },
         )
       : null
@@ -64,7 +73,20 @@ export default function WidgetRenderer({ widget, value, values, onNavigate, proj
   return createElement(
     'div',
     {
-      className: 'h-full w-full',
+      className: navigationEnabled
+        ? 'h-full w-full cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-500'
+        : 'h-full w-full',
+      role: navigationEnabled ? 'button' : undefined,
+      tabIndex: navigationEnabled ? 0 : undefined,
+      'aria-label': navigationEnabled ? `${widget.name || widget.type}: chuyển màn hình` : undefined,
+      onClickCapture: navigationEnabled ? executeClickNavigation : undefined,
+      onKeyDown: navigationEnabled
+        ? (event: KeyboardEvent<HTMLDivElement>) => {
+            if (event.target !== event.currentTarget || (event.key !== 'Enter' && event.key !== ' ')) return
+            event.preventDefault()
+            executeClickNavigation()
+          }
+        : undefined,
       style: {
         background: typeof config.background === 'string' ? config.background : undefined,
         borderColor: typeof config.borderColor === 'string' ? config.borderColor : undefined,

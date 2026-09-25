@@ -9,6 +9,7 @@ import { NumberInput } from '@/components/ui/number-input'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import type { DesignerWidget, WidgetConfig, WidgetPatch } from '../designer.types'
 import DataBindingPanel from './DataBindingPanel'
+import WidgetActionsPanel from './WidgetActionsPanel'
 
 interface WidgetPropertyPanelProps {
   widget: DesignerWidget
@@ -753,6 +754,8 @@ export default function WidgetPropertyPanel({
             </p>
           )}
         </Section>
+
+        <WidgetActionsPanel projectId={projectId} widget={widget} onChange={(actions) => onChange({ actions })} />
 
         <DataBindingPanel projectId={projectId} widget={widget} onChange={(bindings) => onChange({ bindings })} />
       </div>

@@ -1,5 +1,7 @@
 import { useMemo } from 'react'
 import { Link2, Plus, Trash2 } from 'lucide-react'
+import { Badge } from '@/components/ui/badge'
+import { Button } from '@/components/ui/button'
 import { useProjectTags } from '@/features/tags/use-tags'
 import type { DesignerTag, DesignerWidget, WidgetBinding, WidgetBindingType } from '../designer.types'
 import { tagBelongsToProject } from '../binding-values'
@@ -14,7 +16,6 @@ export interface DataBindingPanelProps {
   className?: string
 }
 
-const BINDING_TYPES: readonly WidgetBindingType[] = ['READ', 'WRITE', 'TWO_WAY']
 const emptyTags: DesignerTag[] = []
 
 function defaultProperty(type?: string): string {
@@ -23,14 +24,28 @@ function defaultProperty(type?: string): string {
       return 'text'
     case 'BUTTON':
     case 'PUSH_BUTTON':
+    case 'NAVIGATION_BUTTON':
+    case 'POPUP_BUTTON':
       return 'disabled'
     case 'INDICATOR':
     case 'LED':
+    case 'GAUGE':
+    case 'TANK':
+    case 'PROGRESS_BAR':
+    case 'SLIDER':
+    case 'NUMERIC_VALUE':
+    case 'NUMERIC_INPUT':
       return 'value'
     case 'IMAGE':
       return 'src'
     case 'CHART':
+    case 'REALTIME_TREND':
       return 'series'
+    case 'PUMP':
+    case 'MOTOR':
+    case 'VALVE':
+    case 'FAN':
+      return 'state'
     default:
       return 'value'
   }
@@ -48,17 +63,34 @@ function propertyOptions(widget: DesignerWidget): string[] {
     TEXT: ['text', 'color', 'visible'],
     BUTTON: ['text', 'disabled', 'visible'],
     PUSH_BUTTON: ['text', 'disabled', 'visible'],
-    INDICATOR: ['value', 'state', 'visible'],
-    LED: ['value', 'color', 'visible'],
+    NAVIGATION_BUTTON: ['text', 'disabled', 'visible'],
+    POPUP_BUTTON: ['text', 'disabled', 'visible'],
+    INDICATOR: ['value', 'state', 'color', 'visible'],
+    LED: ['value', 'color', 'state', 'visible'],
     GAUGE: ['value', 'color', 'visible'],
+    TANK: ['value', 'color', 'visible'],
+    PROGRESS_BAR: ['value', 'color', 'visible'],
+    SLIDER: ['value', 'disabled', 'visible'],
+    NUMERIC_VALUE: ['value', 'color', 'visible'],
+    NUMERIC_INPUT: ['value', 'disabled', 'visible'],
+    SWITCH: ['value', 'state', 'disabled', 'visible'],
+    TOGGLE_BUTTON: ['value', 'state', 'disabled', 'visible'],
+    PUMP: ['state', 'value', 'color', 'visible'],
+    MOTOR: ['state', 'value', 'color', 'visible'],
+    VALVE: ['state', 'value', 'color', 'visible'],
+    FAN: ['state', 'value', 'color', 'visible'],
     CHART: ['series', 'visible'],
+    REALTIME_TREND: ['series', 'visible'],
     IMAGE: ['src', 'opacity', 'visible'],
   }
   return byType[widget.type.toUpperCase()] ?? ['value', 'visible']
 }
 
 function tagLabel(tag: DesignerTag): string {
-  return `${tag.name}${tag.address ? ` · ${tag.address}` : ''}`
+  const meta: string[] = []
+  if (tag.dataType) meta.push(tag.dataType)
+  if (tag.address) meta.push(tag.address)
+  return meta.length > 0 ? `${tag.name} (${meta.join(' · ')})` : tag.name
 }
 
 export default function DataBindingPanel({
@@ -82,9 +114,9 @@ export default function DataBindingPanel({
 
   if (!widget) {
     return (
-      <div className={className || 'binding-info'}>
-        <strong>Liên kết dữ liệu</strong>
-        <p>Chọn một widget để cấu hình tag.</p>
+      <div className={className || 'space-y-1 text-xs text-muted-foreground'}>
+        <span className="font-semibold text-foreground">Liên kết biến</span>
+        <p className="text-[11px]">Chọn một widget để cấu hình tag.</p>
       </div>
     )
   }
@@ -103,12 +135,14 @@ export default function DataBindingPanel({
   const addBinding = () => {
     const firstTag = tags[0]
     if (!firstTag) return
+    const usedProperties = new Set(bindings.map((b) => b.property))
+    const nextProp = availableProperties.find((p) => !usedProperties.has(p)) ?? defaultProperty(widget.type)
     updateBindings([
       ...bindings,
       {
         widgetId: widget.id,
         tagId: firstTag.id,
-        property: defaultProperty(widget.type),
+        property: nextProp,
         bindingType: 'READ',
         transform: {},
       },
@@ -116,83 +150,75 @@ export default function DataBindingPanel({
   }
 
   return (
-    <section className={className || 'space-y-3'} aria-label="Widget data binding">
+    <section className={className || 'space-y-2.5'} aria-label="Widget data binding">
+      {/* Header */}
       <div className="flex items-center justify-between">
-        <div>
-          <div className="flex items-center gap-1.5 font-semibold text-slate-800 dark:text-slate-200">
-            <Link2 size={14} className="text-blue-600 dark:text-blue-400" /> Liên kết biến
-          </div>
-          <p className="mt-1 text-[11px] text-slate-500">Gắn thuộc tính tiện ích với biến trong dự án.</p>
+        <div className="flex items-center gap-1.5 text-xs font-semibold text-slate-800 dark:text-slate-200">
+          <Link2 size={13} className="text-primary" />
+          <span>Liên kết biến</span>
+          {bindings.length > 0 && (
+            <Badge variant="secondary" size="sm" className="h-4.5 px-1.5 text-[10px] font-mono">
+              {bindings.length}
+            </Badge>
+          )}
         </div>
-        <button
+        <Button
           type="button"
+          variant="outline"
+          size="xs"
           onClick={addBinding}
           disabled={disabled || loading || tags.length === 0}
-          className="inline-flex items-center gap-1 rounded border border-blue-500/50 bg-blue-50 px-2 py-1 text-[11px] text-blue-600 hover:bg-blue-100 disabled:cursor-not-allowed disabled:opacity-50 dark:border-blue-500/50 dark:bg-transparent dark:text-blue-300 dark:hover:bg-blue-500/10"
+          className="h-6 gap-1 px-2 text-[11px]"
         >
-          <Plus size={13} /> Thêm liên kết
-        </button>
+          <Plus size={11} /> Thêm
+        </Button>
       </div>
 
-      {loading && <p className="text-[11px] text-slate-500">Đang tải danh sách biến…</p>}
+      {loading && <p className="text-[11px] text-muted-foreground animate-pulse">Đang tải danh sách biến…</p>}
       {error && (
         <p
           role="alert"
-          className="rounded border border-rose-200 bg-rose-50 p-2 text-[11px] text-rose-800 dark:border-rose-500/30 dark:bg-rose-500/10 dark:text-rose-300"
+          className="rounded-md border border-rose-200 bg-rose-50 p-2 text-[11px] text-rose-800 dark:border-rose-500/30 dark:bg-rose-500/10 dark:text-rose-300"
         >
           {error}
         </p>
       )}
       {!loading && tags.length === 0 && (
-        <p className="rounded border border-dashed border-slate-300 p-3 text-[11px] text-slate-500 dark:border-slate-700">
+        <p className="rounded-md border border-dashed border-border/80 p-2.5 text-center text-[11px] text-muted-foreground">
           Dự án chưa có biến khả dụng.
         </p>
       )}
 
-      <div className="space-y-2">
-        {bindings.map((binding, index) => (
-          <div
-            key={binding.id ?? `${binding.tagId}-${binding.property}-${index}`}
-            className="space-y-2 rounded border border-slate-200 bg-slate-50 p-2 dark:border-slate-800 dark:bg-[#0b1424]"
-          >
-            <div className="flex items-center justify-between gap-2">
-              <span className="text-[10px] font-semibold uppercase tracking-wide text-slate-500">
-                Liên kết {index + 1}
-              </span>
-              <button
-                type="button"
-                aria-label={`Xóa liên kết ${index + 1}`}
-                onClick={() => updateBindings(bindings.filter((_, bindingIndex) => bindingIndex !== index))}
-                disabled={disabled}
-                className="rounded p-1 text-rose-600 hover:bg-rose-50 hover:text-rose-700 disabled:opacity-50 dark:text-rose-400 dark:hover:bg-rose-500/10 dark:hover:text-rose-300"
-              >
-                <Trash2 size={13} className="text-rose-600 dark:text-rose-400" />
-              </button>
-            </div>
-            <label className="block space-y-1">
-              <span className="text-[10px] text-slate-500">Biến</span>
-              <select
-                value={binding.tagId ?? ''}
-                onChange={(event) => updateBinding(index, { tagId: event.target.value })}
-                disabled={disabled}
-                className="h-8 w-full rounded border border-slate-200 bg-white px-2 text-xs text-slate-800 outline-none focus:border-blue-500 dark:border-slate-700 dark:bg-[#080e1a] dark:text-slate-200"
-              >
-                <option value="">Chọn biến…</option>
-                {tags.map((tag) => (
-                  <option key={tag.id} value={tag.id}>
-                    {tagLabel(tag)}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <div className="grid grid-cols-2 gap-2">
-              <label className="block space-y-1">
-                <span className="text-[10px] text-slate-500">Thuộc tính</span>
+      {/* Empty State */}
+      {!loading && tags.length > 0 && bindings.length === 0 && (
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          onClick={addBinding}
+          disabled={disabled || loading}
+          className="w-full h-8 border-dashed border-border/80 text-muted-foreground hover:text-primary hover:border-primary/50 hover:bg-primary/5 gap-1.5 text-xs font-normal"
+        >
+          <Plus size={12} /> Thêm liên kết biến
+        </Button>
+      )}
+
+      {/* Bindings List */}
+      {bindings.length > 0 && (
+        <div className="space-y-1.5">
+          {bindings.map((binding, index) => (
+            <div
+              key={binding.id ?? `${binding.tagId}-${binding.property}-${index}`}
+              className="rounded-md border border-border/70 bg-slate-50/70 p-2 dark:border-slate-800/80 dark:bg-slate-900/50 space-y-1.5 transition-colors hover:border-slate-300 dark:hover:border-slate-700"
+            >
+              {/* Row 1: Thuộc tính + Chế độ + Nút xóa */}
+              <div className="flex items-center gap-1.5">
                 <select
                   value={binding.property ?? ''}
                   onChange={(event) => updateBinding(index, { property: event.target.value })}
                   disabled={disabled}
-                  className="h-8 w-full rounded border border-slate-200 bg-white px-2 text-xs text-slate-800 outline-none focus:border-blue-500 dark:border-slate-700 dark:bg-[#080e1a] dark:text-slate-200"
+                  title="Thuộc tính liên kết"
+                  className="h-7 flex-1 min-w-0 rounded-md border border-input bg-background px-2 text-xs font-medium text-foreground outline-none focus:border-primary focus:ring-1 focus:ring-primary/20 dark:bg-slate-900/60 transition-colors"
                 >
                   {!availableProperties.includes(binding.property ?? '') && binding.property && (
                     <option value={binding.property}>{binding.property}</option>
@@ -203,28 +229,51 @@ export default function DataBindingPanel({
                     </option>
                   ))}
                 </select>
-              </label>
-              <label className="block space-y-1">
-                <span className="text-[10px] text-slate-500">Chế độ</span>
+
                 <select
                   value={binding.bindingType ?? 'READ'}
                   onChange={(event) => updateBinding(index, { bindingType: event.target.value as WidgetBindingType })}
                   disabled={disabled}
-                  className="h-8 w-full rounded border border-slate-200 bg-white px-2 text-xs text-slate-800 outline-none focus:border-blue-500 dark:border-slate-700 dark:bg-[#080e1a] dark:text-slate-200"
+                  title="Chế độ liên kết"
+                  className="h-7 w-[82px] shrink-0 rounded-md border border-input bg-background px-1.5 text-[11px] font-medium text-foreground outline-none focus:border-primary focus:ring-1 focus:ring-primary/20 dark:bg-slate-900/60 transition-colors"
                 >
-                  {BINDING_TYPES.map((type) => (
-                    <option key={type} value={type}>
-                      {type}
-                    </option>
-                  ))}
+                  <option value="READ">↓ Đọc</option>
+                  <option value="WRITE">↑ Ghi</option>
+                  <option value="TWO_WAY">⇄ 2 chiều</option>
                 </select>
-              </label>
+
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon-xs"
+                  aria-label={`Xóa liên kết ${index + 1}`}
+                  title="Xóa liên kết"
+                  onClick={() => updateBindings(bindings.filter((_, bindingIndex) => bindingIndex !== index))}
+                  disabled={disabled}
+                  className="h-7 w-7 shrink-0 text-muted-foreground hover:bg-rose-50 hover:text-destructive dark:hover:bg-rose-950/40"
+                >
+                  <Trash2 size={13} />
+                </Button>
+              </div>
+
+              {/* Row 2: Chọn Biến / Tag */}
+              <select
+                value={binding.tagId ?? ''}
+                onChange={(event) => updateBinding(index, { tagId: event.target.value })}
+                disabled={disabled}
+                title="Chọn biến (Tag)"
+                className="h-7 w-full rounded-md border border-input bg-background px-2 text-xs font-mono text-foreground outline-none focus:border-primary focus:ring-1 focus:ring-primary/20 dark:bg-slate-900/60 transition-colors truncate"
+              >
+                <option value="">Chọn biến (Tag)…</option>
+                {tags.map((tag) => (
+                  <option key={tag.id} value={tag.id}>
+                    {tagLabel(tag)}
+                  </option>
+                ))}
+              </select>
             </div>
-          </div>
-        ))}
-      </div>
-      {bindings.length > 0 && (
-        <p className="text-[10px] text-slate-500">Binding chỉ được ghi vào server khi bạn lưu thiết kế.</p>
+          ))}
+        </div>
       )}
     </section>
   )
