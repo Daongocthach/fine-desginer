@@ -1,20 +1,13 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { Check, ChevronDown, ChevronRight, CircleDot, Folder, RefreshCw, Tag as TagIcon } from 'lucide-react'
-import { Badge } from '@/components/ui/badge'
+import { Check, ChevronDown, ChevronRight, CircleDot, Folder, FolderOpen, RefreshCw, X } from 'lucide-react'
 import { Button } from '@/components/ui/button'
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from '@/components/ui/dialog'
+import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { ScrollArea } from '@/components/ui/scroll-area'
 import { toast } from '@/components/ui/sonner'
 import { useCreateTag } from '@/features/tags/use-tags'
+import { cn } from '@/lib/utils'
 import type { Datasource, OpcUaBrowseNode } from '../datasource.types'
 import { useBrowseOpcUa } from '../use-datasources'
 
@@ -27,6 +20,17 @@ interface OpcUaBrowserDialogProps {
 
 const ROOT_NODE_KEY = '__objects_root__'
 
+const ROOT_OBJECTS_NODE: OpcUaBrowseNode = {
+  nodeId: 'i=85',
+  browseName: '0:Objects',
+  displayName: 'Objects',
+  nodeClass: 'Folder',
+  dataType: null,
+  hasChildren: true,
+  readable: true,
+  writable: false,
+}
+
 function isVariable(node: OpcUaBrowseNode) {
   return node.nodeClass.toUpperCase() === 'VARIABLE'
 }
@@ -36,12 +40,43 @@ function isImportableVariable(node: OpcUaBrowseNode) {
 }
 
 function canBrowse(node: OpcUaBrowseNode) {
-  return node.hasChildren ?? ['OBJECT', 'VIEW'].includes(node.nodeClass.toUpperCase())
+  return node.hasChildren ?? ['OBJECT', 'VIEW', 'FOLDER'].includes(node.nodeClass.toUpperCase())
 }
 
 function responseName(node: OpcUaBrowseNode) {
   const value = node.displayName.trim() || node.browseName.replace(/^\d+:/, '').trim() || node.nodeId
   return value.slice(0, 150)
+}
+
+function parseBrowseName(node?: OpcUaBrowseNode | null) {
+  if (!node) return { node: '<Node>', namespace: '<Namespace>' }
+  const raw = node.browseName || ''
+  const match = /^(\d+):(.*)$/.exec(raw)
+  if (match) {
+    return { namespace: match[1], node: match[2] }
+  }
+  return { namespace: '0', node: raw || node.displayName || '<Node>' }
+}
+
+function parseIdentifier(node?: OpcUaBrowseNode | null) {
+  if (!node) return { node: '<Node>', namespace: '<Namespace>' }
+  const raw = node.nodeId || ''
+  const nsMatch = /ns=(\d+);(.*)$/.exec(raw)
+  if (nsMatch) {
+    return { namespace: nsMatch[1], node: nsMatch[2] }
+  }
+  return { namespace: '0', node: raw || '<Node>' }
+}
+
+function getNodeTypeLabel(node?: OpcUaBrowseNode | null) {
+  if (!node) return '<Type>'
+  const cls = (node.nodeClass || '').toUpperCase()
+  if (cls === 'VARIABLE') return 'Variable'
+  if (cls === 'OBJECT') return 'Object'
+  if (cls === 'METHOD') return 'Method'
+  if (cls === 'VIEW') return 'View'
+  if (cls === 'FOLDER') return 'FolderType'
+  return node.nodeClass || 'Object'
 }
 
 function accessFor(node: OpcUaBrowseNode) {
@@ -72,7 +107,8 @@ export function OpcUaBrowserDialog({ datasource, projectId, canCreateTag, onClos
   const [childrenByParent, setChildrenByParent] = useState<Record<string, OpcUaBrowseNode[]>>({})
   const [expandedNodeIds, setExpandedNodeIds] = useState<string[]>([])
   const [loadingNodeIds, setLoadingNodeIds] = useState<string[]>([])
-  const [createTarget, setCreateTarget] = useState<OpcUaBrowseNode | null>(null)
+  const [selectedNode, setSelectedNode] = useState<OpcUaBrowseNode | null>(ROOT_OBJECTS_NODE)
+  const [objectsExpanded, setObjectsExpanded] = useState(true)
   const [createdNodeIds, setCreatedNodeIds] = useState<string[]>([])
   const [tagName, setTagName] = useState('')
   const [truncated, setTruncated] = useState(false)
@@ -117,7 +153,8 @@ export function OpcUaBrowserDialog({ datasource, projectId, canCreateTag, onClos
       setChildrenByParent({})
       setExpandedNodeIds([])
       setLoadingNodeIds([])
-      setCreateTarget(null)
+      setSelectedNode(ROOT_OBJECTS_NODE)
+      setObjectsExpanded(true)
       setCreatedNodeIds([])
       setTagName('')
       setTruncated(false)
@@ -151,165 +188,129 @@ export function OpcUaBrowserDialog({ datasource, projectId, canCreateTag, onClos
     setChildrenByParent({})
     setExpandedNodeIds([])
     setLoadingNodeIds([])
+    setSelectedNode(ROOT_OBJECTS_NODE)
+    setObjectsExpanded(true)
     setTruncated(false)
     setError('')
     void loadChildren(datasource, undefined, session)
   }
 
-  const openCreateTag = (node: OpcUaBrowseNode) => {
-    if (!canCreateTag || !isImportableVariable(node) || createTag.isPending) return
-    setCreateTarget(node)
-    setTagName(responseName(node))
-  }
-
-  const closeCreateTag = () => {
-    if (createTag.isPending) return
-    setCreateTarget(null)
-    setTagName('')
-  }
-
   const submitTag = async () => {
-    if (!datasource || !createTarget) return
-    const resolvedName = tagName.trim() || responseName(createTarget)
+    if (!datasource || !selectedNode) return
+    const resolvedName = tagName.trim() || responseName(selectedNode)
 
     try {
       await createTag.mutateAsync({
         projectId,
         datasourceId: datasource.id,
-        ...tagFromNode(createTarget, resolvedName),
+        ...tagFromNode(selectedNode, resolvedName),
       })
-      setCreatedNodeIds((current) => [...new Set([...current, createTarget.nodeId])])
+      setCreatedNodeIds((current) => [...new Set([...current, selectedNode.nodeId])])
       toast.success(`Đã tạo tag “${resolvedName}”.`)
-      setCreateTarget(null)
-      setTagName('')
     } catch (createError) {
       toast.error(createError instanceof Error ? createError.message : 'Không thể tạo tag OPC UA.')
     }
   }
 
-  const renderTreeNodes = (nodes: OpcUaBrowseNode[], depth = 0) =>
+  const browseNameInfo = parseBrowseName(selectedNode)
+  const identifierInfo = parseIdentifier(selectedNode)
+
+  const renderTreeNodes = (nodes: OpcUaBrowseNode[], depth = 1) =>
     nodes.map((node) => {
-      const variable = isVariable(node)
       const browseable = canBrowse(node)
       const expanded = expandedNodeIds.includes(node.nodeId)
       const loadingChildren = loadingNodeIds.includes(node.nodeId)
       const childrenLoaded = Object.prototype.hasOwnProperty.call(childrenByParent, node.nodeId)
       const children = childrenByParent[node.nodeId] ?? []
       const created = createdNodeIds.includes(node.nodeId)
-      const creatingThisNode = createTarget?.nodeId === node.nodeId
+      const isSelected = selectedNode?.nodeId === node.nodeId
 
+      if (browseable) {
+        return (
+          <div key={node.nodeId}>
+            <div
+              role="treeitem"
+              aria-level={depth + 1}
+              aria-expanded={expanded}
+              onClick={() => setSelectedNode(node)}
+              className={cn(
+                'group flex h-8 items-center gap-1.5 rounded-md px-2 text-xs hover:bg-muted/50 cursor-pointer select-none transition-colors',
+                isSelected && 'bg-primary/10 text-primary font-semibold',
+              )}
+              style={{ paddingLeft: `${8 + depth * 16}px` }}
+            >
+              <button
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation()
+                  toggleNode(node)
+                }}
+                className="flex h-5 w-5 shrink-0 items-center justify-center text-muted-foreground hover:text-foreground"
+              >
+                {loadingChildren ? (
+                  <RefreshCw size={12} className="animate-spin" />
+                ) : expanded ? (
+                  <ChevronDown size={14} />
+                ) : (
+                  <ChevronRight size={14} />
+                )}
+              </button>
+
+              <span className="flex h-5 w-5 shrink-0 items-center justify-center text-amber-500">
+                {expanded ? <FolderOpen size={15} /> : <Folder size={15} />}
+              </span>
+
+              <span className="min-w-0 flex-1 truncate font-medium text-foreground">{responseName(node)}</span>
+            </div>
+
+            {expanded && (
+              <div role="group">
+                {loadingChildren ? null : children.length > 0 ? (
+                  renderTreeNodes(children, depth + 1)
+                ) : childrenLoaded ? (
+                  <div
+                    className="py-1 text-[11px] text-muted-foreground"
+                    style={{ paddingLeft: `${8 + (depth + 1) * 16 + 24}px` }}
+                  >
+                    (Trống)
+                  </div>
+                ) : null}
+              </div>
+            )}
+          </div>
+        )
+      }
+
+      // Variable node
       return (
         <div key={node.nodeId}>
           <div
             role="treeitem"
             aria-level={depth + 1}
-            aria-expanded={browseable ? expanded : undefined}
-            className="group flex min-h-11 items-center gap-2 border-b border-border/60 pr-2 text-sm last:border-b-0 hover:bg-muted/25"
-            style={{ paddingLeft: `${8 + depth * 20}px` }}
-          >
-            {browseable ? (
-              <Button
-                type="button"
-                variant="ghost"
-                size="icon-xs"
-                onClick={() => toggleNode(node)}
-                disabled={loadingChildren}
-                className="h-7 w-7 shrink-0 rounded-md text-muted-foreground hover:text-foreground focus-visible:ring-1"
-                aria-label={expanded ? `Thu gọn ${responseName(node)}` : `Mở ${responseName(node)}`}
-              >
-                {loadingChildren ? (
-                  <RefreshCw size={14} className="animate-spin" />
-                ) : expanded ? (
-                  <ChevronDown size={15} />
-                ) : (
-                  <ChevronRight size={15} />
-                )}
-              </Button>
-            ) : (
-              <span className="h-7 w-7 shrink-0" aria-hidden="true" />
+            onClick={() => {
+              setSelectedNode(node)
+              setTagName(responseName(node))
+            }}
+            className={cn(
+              'group flex h-8 items-center gap-1.5 rounded-md px-2 text-xs hover:bg-muted/40 cursor-pointer select-none transition-colors',
+              isSelected && 'bg-primary/10 text-primary font-semibold',
             )}
-
-            <span className="flex h-7 w-7 shrink-0 items-center justify-center text-muted-foreground">
-              {variable ? <CircleDot size={15} /> : <Folder size={15} />}
+            style={{ paddingLeft: `${8 + depth * 16 + 24}px` }}
+          >
+            <span className="flex h-5 w-5 shrink-0 items-center justify-center text-sky-500">
+              <CircleDot size={13} />
             </span>
 
-            {browseable ? (
-              <Button
-                type="button"
-                variant="ghost"
-                onClick={() => toggleNode(node)}
-                disabled={loadingChildren}
-                className="h-auto min-w-0 flex-1 justify-start rounded-none bg-transparent p-0 text-left hover:bg-transparent focus-visible:ring-0"
-              >
-                <span className="min-w-0 flex-1">
-                  <span className="flex flex-wrap items-center gap-1.5">
-                    <span className="truncate font-medium">{responseName(node)}</span>
-                    <Badge variant="secondary" className="h-5 text-[10px] font-medium">
-                      {node.nodeClass}
-                    </Badge>
-                  </span>
-                  <span className="block truncate font-mono text-[10px] text-muted-foreground" title={node.nodeId}>
-                    {node.nodeId}
-                  </span>
-                </span>
-              </Button>
-            ) : (
-              <span className="min-w-0 flex-1">
-                <span className="flex flex-wrap items-center gap-1.5">
-                  <span className="truncate font-medium">{responseName(node)}</span>
-                  {(node.dataType || node.dataTypeNodeId) && (
-                    <Badge variant="outline" className="h-5 font-mono text-[10px] font-normal">
-                      {node.dataType || node.dataTypeNodeId}
-                    </Badge>
-                  )}
-                  <span className="text-[10px] uppercase text-muted-foreground">{accessFor(node)}</span>
-                </span>
-                <span className="block truncate font-mono text-[10px] text-muted-foreground" title={node.nodeId}>
-                  {node.nodeId}
-                </span>
+            <span className="min-w-0 flex-1 truncate text-foreground font-medium" title={responseName(node)}>
+              {responseName(node)}
+            </span>
+
+            {created && (
+              <span className="flex items-center gap-1 text-[11px] font-medium text-emerald-600 dark:text-emerald-400 shrink-0 ml-auto pr-1">
+                <Check size={12} />
               </span>
             )}
-
-            {variable && (
-              <Button
-                type="button"
-                size="sm"
-                variant={created ? 'secondary' : 'default'}
-                onClick={() => openCreateTag(node)}
-                disabled={
-                  !canCreateTag || !isImportableVariable(node) || createTag.isPending || creatingThisNode || created
-                }
-                title={
-                  created
-                    ? 'Tag đã được tạo trong phiên duyệt này'
-                    : !isImportableVariable(node)
-                      ? 'Variable không có quyền đọc hoặc ghi'
-                      : canCreateTag
-                        ? 'Tạo tag từ Variable này'
-                        : 'Bạn không có quyền tạo tag'
-                }
-                className="h-7 shrink-0 gap-1.5 px-2.5 text-xs"
-              >
-                {created ? <Check size={13} /> : <TagIcon size={13} />}
-                {created ? 'Đã tạo' : 'Tạo'}
-              </Button>
-            )}
           </div>
-
-          {expanded && (
-            <div role="group">
-              {loadingChildren ? null : children.length > 0 ? (
-                renderTreeNodes(children, depth + 1)
-              ) : childrenLoaded ? (
-                <div
-                  className="border-b border-border/60 py-2 text-xs text-muted-foreground"
-                  style={{ paddingLeft: `${44 + depth * 20}px` }}
-                >
-                  Không có node con.
-                </div>
-              ) : null}
-            </div>
-          )}
         </div>
       )
     })
@@ -318,136 +319,244 @@ export function OpcUaBrowserDialog({ datasource, projectId, canCreateTag, onClos
   const rootLoading = loadingNodeIds.includes(ROOT_NODE_KEY)
 
   return (
-    <>
-      <Dialog open={datasource !== null} onOpenChange={(open) => !open && !createTarget && onClose()}>
-        <DialogContent className="flex max-h-[88vh] max-w-4xl flex-col gap-3 overflow-hidden rounded-md focus:outline-none">
-          <DialogHeader>
-            <DialogTitle>Duyệt dữ liệu OPC UA</DialogTitle>
-            <DialogDescription>
-              {datasource
-                ? `Chọn từng Object để mở dữ liệu từ “${datasource.name}”.`
-                : 'Chọn datasource để duyệt dữ liệu.'}
-            </DialogDescription>
-          </DialogHeader>
+    <Dialog open={datasource !== null} onOpenChange={(open) => !open && onClose()}>
+      <DialogContent
+        aria-describedby={undefined}
+        className="flex h-[620px] max-h-[92vh] w-[940px] max-w-[96vw] flex-col gap-0 overflow-hidden rounded-xl p-0 focus:outline-none border-border shadow-2xl"
+      >
+        {/* Title Bar */}
+        <div className="flex h-10 shrink-0 items-center justify-between border-b border-border bg-slate-900 px-4 text-white select-none">
+          <DialogTitle className="text-sm font-semibold tracking-wide text-white">IO Handler Browser</DialogTitle>
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="Đóng"
+            className="flex h-7 w-7 items-center justify-center rounded text-slate-300 hover:bg-white/10 hover:text-white transition-colors"
+          >
+            <X size={16} />
+          </button>
+        </div>
 
-          <div className="flex items-center justify-between gap-3">
-            <div className="flex min-w-0 items-center gap-2 text-xs text-muted-foreground">
-              <Folder size={14} className="shrink-0" />
-              <span className="truncate font-medium text-foreground">Objects</span>
-              <span>· Click Object để mở từng cấp</span>
+        {/* Toolbar Bar */}
+        <div className="flex h-14 shrink-0 items-center justify-between border-b border-border bg-muted/30 px-4">
+          <div className="flex items-center gap-3">
+            <div className="flex flex-col">
+              <span className="text-[10px] text-muted-foreground leading-none mb-1">IO Handler</span>
+              <div className="flex h-7 items-center gap-1.5 rounded-md border border-input bg-background px-2.5 text-xs text-foreground shadow-2xs">
+                <span className="font-medium">{datasource?.name || 'OPC UA'}</span>
+              </div>
             </div>
+
             <Button
               type="button"
               variant="outline"
-              size="sm"
+              size="icon-xs"
               onClick={refreshTree}
               disabled={!datasource || rootLoading}
-              className="h-8 shrink-0 gap-1.5"
+              title="Làm mới"
+              aria-label="Làm mới"
+              className="mt-3.5 h-7 w-7"
             >
-              <RefreshCw size={14} className={rootLoading ? 'animate-spin' : ''} /> Làm mới
+              <RefreshCw size={13} className={rootLoading ? 'animate-spin' : ''} />
             </Button>
+
+            <div className="ml-2 flex flex-col mt-1">
+              <span className="text-xs font-semibold text-foreground">WebIQ OPC-UA Extension</span>
+              <span className="text-[11px] text-muted-foreground truncate max-w-sm">
+                Provides access to OPC-UA variables and methods
+              </span>
+            </div>
           </div>
 
-          {truncated && (
-            <div
-              role="alert"
-              className="rounded-md border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-xs text-amber-800 dark:text-amber-300"
-            >
-              Một cấp dữ liệu đã đạt giới hạn an toàn. Hãy mở từng Object con để xem tiếp.
+          <div className="flex items-center gap-2">
+            <span className="text-xs text-muted-foreground font-medium">Connectivity Status</span>
+            <div className="flex items-center gap-1.5">
+              <span className="text-xs font-semibold text-foreground">connected</span>
+              <span className="h-2.5 w-2.5 rounded-full bg-emerald-500 shadow-xs shadow-emerald-500/50" />
             </div>
-          )}
+          </div>
+        </div>
 
-          {error && (
-            <div
-              role="alert"
-              className="rounded-md border border-destructive/30 bg-destructive/10 px-3 py-2 text-xs text-destructive"
-            >
-              {error}
-            </div>
-          )}
-
-          <ScrollArea className="min-h-72 flex-1 rounded-md border border-border/70">
-            {rootLoading && rootNodes.length === 0 ? (
-              <div className="flex min-h-72 items-center justify-center gap-2 text-sm text-muted-foreground">
-                <RefreshCw size={16} className="animate-spin" /> Đang tải dữ liệu…
-              </div>
-            ) : rootNodes.length === 0 ? (
-              <div className="flex min-h-72 items-center justify-center text-sm text-muted-foreground">
-                {error ? 'Không thể tải danh sách node.' : 'Objects không có node con.'}
-              </div>
-            ) : (
-              <div role="tree" aria-label="Cây dữ liệu OPC UA" className="min-w-0">
-                {renderTreeNodes(rootNodes)}
+        {/* Main Two-Column Layout */}
+        <div className="flex min-h-0 flex-1 divide-x divide-border bg-background">
+          {/* Left Column: Tree */}
+          <div className="min-h-0 w-[58%] flex flex-col">
+            {truncated && (
+              <div
+                role="alert"
+                className="m-2 rounded-md border border-amber-500/30 bg-amber-500/10 px-3 py-1.5 text-xs text-amber-800 dark:text-amber-300"
+              >
+                Một cấp dữ liệu đã đạt giới hạn an toàn. Hãy mở từng Object con để xem tiếp.
               </div>
             )}
-          </ScrollArea>
 
-          <DialogFooter>
-            <Button type="button" variant="secondary" onClick={onClose} disabled={createTag.isPending}>
-              Đóng
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
-
-      <Dialog open={createTarget !== null} onOpenChange={(open) => !open && closeCreateTag()}>
-        <DialogContent
-          className="z-[70] max-w-md rounded-md focus:outline-none"
-          showCloseButton={!createTag.isPending}
-          onOpenAutoFocus={(event) => event.preventDefault()}
-        >
-          <form
-            onSubmit={(event) => {
-              event.preventDefault()
-              void submitTag()
-            }}
-          >
-            <DialogHeader>
-              <DialogTitle>Tạo tag OPC UA</DialogTitle>
-              <DialogDescription>
-                Nhập tên dễ nhận biết cho Variable {createTarget ? `“${responseName(createTarget)}”` : ''}.
-              </DialogDescription>
-            </DialogHeader>
-
-            <div className="space-y-3 py-5">
-              <div className="space-y-1.5">
-                <Label htmlFor="opc-ua-tag-name">Tên tag</Label>
-                <Input
-                  id="opc-ua-tag-name"
-                  value={tagName}
-                  onChange={(event) => setTagName(event.target.value)}
-                  maxLength={150}
-                  required
-                  autoFocus
-                  disabled={createTag.isPending}
-                  className="focus-visible:border-primary focus-visible:ring-primary/20"
-                />
+            {error && (
+              <div
+                role="alert"
+                className="m-2 rounded-md border border-destructive/30 bg-destructive/10 px-3 py-1.5 text-xs text-destructive"
+              >
+                {error}
               </div>
-              {createTarget && (
-                <div className="rounded-md bg-muted/50 px-3 py-2">
-                  <p className="truncate text-xs font-medium">{createTarget.dataType || 'CUSTOM'}</p>
-                  <p
-                    className="mt-0.5 truncate font-mono text-[10px] text-muted-foreground"
-                    title={createTarget.nodeId}
+            )}
+
+            <ScrollArea className="min-h-0 flex-1 p-2">
+              <div role="tree" aria-label="Cây dữ liệu OPC UA" className="space-y-0.5">
+                {/* Outermost Root Node: Objects */}
+                <div>
+                  <div
+                    role="treeitem"
+                    aria-expanded={objectsExpanded}
+                    onClick={() => setSelectedNode(ROOT_OBJECTS_NODE)}
+                    className={cn(
+                      'group flex h-8 items-center gap-1.5 rounded-md px-2 text-xs hover:bg-muted/50 cursor-pointer select-none transition-colors',
+                      selectedNode?.nodeId === ROOT_OBJECTS_NODE.nodeId && 'bg-primary/10 text-primary font-semibold',
+                    )}
                   >
-                    {createTarget.nodeId}
-                  </p>
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation()
+                        setObjectsExpanded(!objectsExpanded)
+                      }}
+                      className="flex h-5 w-5 shrink-0 items-center justify-center text-muted-foreground hover:text-foreground"
+                    >
+                      {rootLoading && rootNodes.length === 0 ? (
+                        <RefreshCw size={12} className="animate-spin" />
+                      ) : objectsExpanded ? (
+                        <ChevronDown size={14} />
+                      ) : (
+                        <ChevronRight size={14} />
+                      )}
+                    </button>
+
+                    <span className="flex h-5 w-5 shrink-0 items-center justify-center text-amber-500">
+                      {objectsExpanded ? <FolderOpen size={15} /> : <Folder size={15} />}
+                    </span>
+
+                    <span className="min-w-0 flex-1 truncate font-medium text-foreground">Objects</span>
+                  </div>
+
+                  {/* Children under Objects */}
+                  {objectsExpanded && (
+                    <div role="group">
+                      {rootLoading && rootNodes.length === 0 ? (
+                        <div className="py-2 text-[11px] text-muted-foreground flex items-center gap-2 pl-9">
+                          <RefreshCw size={12} className="animate-spin" /> Đang tải danh sách…
+                        </div>
+                      ) : rootNodes.length === 0 ? (
+                        <div className="py-2 text-[11px] text-muted-foreground pl-9">
+                          {error ? 'Không thể tải danh sách.' : '(Không có node con)'}
+                        </div>
+                      ) : (
+                        renderTreeNodes(rootNodes, 1)
+                      )}
+                    </div>
+                  )}
                 </div>
-              )}
+              </div>
+            </ScrollArea>
+          </div>
+
+          {/* Right Column: Properties Panel */}
+          <div className="min-h-0 flex-1 overflow-y-auto p-5 space-y-4 bg-muted/15">
+            {/* Display Name */}
+            <div>
+              <div className="text-xs font-semibold text-muted-foreground mb-1">Display Name</div>
+              <div className="text-xs font-medium text-foreground pb-1.5 truncate">
+                {selectedNode ? selectedNode.displayName || selectedNode.browseName : '<Display Name>'}
+              </div>
+              <div className="h-px w-full bg-sky-400/60 dark:bg-sky-500/50" />
             </div>
 
-            <DialogFooter>
-              <Button type="button" variant="outline" onClick={closeCreateTag} disabled={createTag.isPending}>
-                Hủy
-              </Button>
-              <Button type="submit" disabled={createTag.isPending || !tagName.trim()} className="gap-1.5">
-                <TagIcon size={14} />
-                {createTag.isPending ? 'Đang tạo…' : 'Tạo tag'}
-              </Button>
-            </DialogFooter>
-          </form>
-        </DialogContent>
-      </Dialog>
-    </>
+            {/* Type */}
+            <div>
+              <div className="text-xs font-semibold text-muted-foreground mb-1">Type</div>
+              <div className="text-xs font-medium text-foreground pb-1.5">{getNodeTypeLabel(selectedNode)}</div>
+              <div className="h-px w-full bg-sky-400/60 dark:bg-sky-500/50" />
+            </div>
+
+            {/* Browse Name */}
+            <div>
+              <div className="text-xs font-semibold text-muted-foreground mb-1.5">Browse Name</div>
+              <div className="grid grid-cols-[90px_1fr] gap-y-1 text-xs">
+                <span className="text-muted-foreground">Node</span>
+                <span className="font-mono text-foreground truncate">{browseNameInfo.node}</span>
+                <span className="text-muted-foreground">Namespace</span>
+                <span className="font-mono text-foreground">{browseNameInfo.namespace}</span>
+              </div>
+              <div className="mt-2 h-px w-full bg-sky-400/60 dark:bg-sky-500/50" />
+            </div>
+
+            {/* Data Type */}
+            <div>
+              <div className="text-xs font-semibold text-muted-foreground mb-1.5">Data Type</div>
+              <div className="grid grid-cols-[90px_1fr] gap-y-1 text-xs">
+                <span className="text-muted-foreground">Type</span>
+                <span className="font-mono text-foreground">{selectedNode?.dataType || '<None>'}</span>
+                <span className="text-muted-foreground">Extended Type</span>
+                <span className="font-mono text-foreground">{'<None>'}</span>
+              </div>
+              <div className="mt-2 h-px w-full bg-sky-400/60 dark:bg-sky-500/50" />
+            </div>
+
+            {/* Identifier */}
+            <div>
+              <div className="text-xs font-semibold text-muted-foreground mb-1.5">Identifier</div>
+              <div className="grid grid-cols-[90px_1fr] gap-y-1 text-xs">
+                <span className="text-muted-foreground">Node</span>
+                <span className="font-mono text-foreground break-all">{identifierInfo.node}</span>
+                <span className="text-muted-foreground">Namespace</span>
+                <span className="font-mono text-foreground">{identifierInfo.namespace}</span>
+              </div>
+            </div>
+
+            {/* Tag Creation Action */}
+            {selectedNode && isImportableVariable(selectedNode) && canCreateTag && (
+              <div className="pt-2">
+                {createdNodeIds.includes(selectedNode.nodeId) ? (
+                  <div className="flex items-center gap-1.5 rounded-md bg-emerald-500/10 border border-emerald-500/30 px-3 py-2 text-xs text-emerald-600 dark:text-emerald-400 font-medium">
+                    <Check size={14} /> Đã liên kết biến này thành tag dự án
+                  </div>
+                ) : (
+                  <div className="rounded-md border border-border bg-card p-3 space-y-2 shadow-2xs">
+                    <span className="text-xs font-semibold text-foreground">Tạo tag dự án</span>
+                    <div className="space-y-1.5">
+                      <Label htmlFor="right-tag-name" className="text-[11px] text-muted-foreground">
+                        Tên tag
+                      </Label>
+                      <div className="flex gap-2">
+                        <Input
+                          id="right-tag-name"
+                          value={tagName}
+                          onChange={(e) => setTagName(e.target.value)}
+                          placeholder="Nhập tên tag..."
+                          className="h-8 text-xs flex-1 font-mono"
+                        />
+                        <Button
+                          type="button"
+                          size="sm"
+                          onClick={submitTag}
+                          disabled={createTag.isPending || !tagName.trim()}
+                          className="h-8 px-3 text-xs shrink-0"
+                        >
+                          {createTag.isPending ? 'Đang tạo…' : 'Tạo tag'}
+                        </Button>
+                      </div>
+                    </div>
+                  </div>
+                )}
+              </div>
+            )}
+          </div>
+        </div>
+
+        {/* Footer Bar */}
+        <div className="flex h-12 shrink-0 items-center justify-end border-t border-border bg-muted/20 px-4">
+          <Button type="button" variant="outline" size="sm" onClick={onClose} className="h-8 px-4 text-xs font-medium">
+            Close
+          </Button>
+        </div>
+      </DialogContent>
+    </Dialog>
   )
 }

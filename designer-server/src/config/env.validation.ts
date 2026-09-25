@@ -40,7 +40,7 @@ export function validateEnvironment(config: Record<string, unknown>) {
     throw new Error('COOKIE_SAME_SITE must be strict, lax, or none');
   }
   const cookieSecure = String(
-    config.COOKIE_SECURE ?? (config.NODE_ENV === 'production'),
+    config.COOKIE_SECURE ?? config.NODE_ENV === 'production',
   ).toLowerCase();
   if (!['true', 'false'].includes(cookieSecure)) {
     throw new Error('COOKIE_SECURE must be true or false');
@@ -58,6 +58,32 @@ export function validateEnvironment(config: Record<string, unknown>) {
     config.OPC_UA_ALLOWED_HOSTS ??
       (config.NODE_ENV === 'production' ? '' : 'localhost,127.0.0.1,::1'),
   );
+  const opcUaSimulatorEnabled = String(
+    config.OPC_UA_SIMULATOR_ENABLED ??
+      (config.NODE_ENV === 'production' ? 'false' : 'true'),
+  ).toLowerCase();
+  if (!['true', 'false'].includes(opcUaSimulatorEnabled)) {
+    throw new Error('OPC_UA_SIMULATOR_ENABLED must be true or false');
+  }
+  const opcUaSimulatorPort = Number(config.OPC_UA_SIMULATOR_PORT ?? 4840);
+  if (
+    !Number.isInteger(opcUaSimulatorPort) ||
+    opcUaSimulatorPort < 1 ||
+    opcUaSimulatorPort > 65535 ||
+    opcUaSimulatorPort === port
+  ) {
+    throw new Error(
+      'OPC_UA_SIMULATOR_PORT must be a valid port different from PORT',
+    );
+  }
+  const opcUaSimulatorResourcePath = String(
+    config.OPC_UA_SIMULATOR_RESOURCE_PATH ?? '/UA/FineSimulator',
+  );
+  if (!/^\/[A-Za-z0-9/_-]+$/.test(opcUaSimulatorResourcePath)) {
+    throw new Error(
+      'OPC_UA_SIMULATOR_RESOURCE_PATH must be an absolute OPC UA path',
+    );
+  }
   if (config.NODE_ENV === 'production' && !opcUaAllowedHosts.trim()) {
     throw new Error('OPC_UA_ALLOWED_HOSTS is required in production');
   }
@@ -79,5 +105,9 @@ export function validateEnvironment(config: Record<string, unknown>) {
     COOKIE_SECURE: cookieSecure,
     CORS_ORIGINS: corsOrigins,
     OPC_UA_ALLOWED_HOSTS: opcUaAllowedHosts,
+    OPC_UA_SIMULATOR_ENABLED: opcUaSimulatorEnabled === 'true',
+    OPC_UA_SIMULATOR_HOST: config.OPC_UA_SIMULATOR_HOST ?? '127.0.0.1',
+    OPC_UA_SIMULATOR_PORT: opcUaSimulatorPort,
+    OPC_UA_SIMULATOR_RESOURCE_PATH: opcUaSimulatorResourcePath,
   };
 }

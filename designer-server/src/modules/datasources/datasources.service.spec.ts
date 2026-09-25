@@ -12,6 +12,80 @@ describe('DatasourcesService', () => {
     browse: jest.fn(),
   } as unknown as OpcUaClientService;
 
+  beforeEach(() => {
+    jest.clearAllMocks();
+  });
+
+  it('rejects a duplicate connection name in the same project', async () => {
+    const service = new DatasourcesService(
+      {
+        gateway: {
+          findUnique: jest.fn().mockResolvedValue({
+            id: '20000000-0000-4000-8000-000000000001',
+            projectId: '10000000-0000-4000-8000-000000000001',
+          }),
+        },
+        datasource: {
+          findMany: jest.fn().mockResolvedValue([
+            {
+              name: 'Line 1',
+              type: 'OPC_UA',
+              config: { endpoint: 'opc.tcp://localhost:4840' },
+            },
+          ]),
+          create: jest.fn(),
+        },
+      } as unknown as PrismaService,
+      opcUaClient,
+    );
+
+    await expect(
+      service.create({
+        projectId: '10000000-0000-4000-8000-000000000001',
+        gatewayId: '20000000-0000-4000-8000-000000000001',
+        externalId: 'line-2',
+        name: '  LINE 1  ',
+        type: 'OPC_UA',
+        config: { endpoint: 'opc.tcp://localhost:4841' },
+      }),
+    ).rejects.toThrow('Connection name already exists in this project');
+  });
+
+  it('rejects a duplicate endpoint across communication protocols', async () => {
+    const service = new DatasourcesService(
+      {
+        gateway: {
+          findUnique: jest.fn().mockResolvedValue({
+            id: '20000000-0000-4000-8000-000000000001',
+            projectId: '10000000-0000-4000-8000-000000000001',
+          }),
+        },
+        datasource: {
+          findMany: jest.fn().mockResolvedValue([
+            {
+              name: 'Broker 1',
+              type: 'MQTT',
+              config: { endpoint: 'mqtt://LOCALHOST:1883/' },
+            },
+          ]),
+          create: jest.fn(),
+        },
+      } as unknown as PrismaService,
+      opcUaClient,
+    );
+
+    await expect(
+      service.create({
+        projectId: '10000000-0000-4000-8000-000000000001',
+        gatewayId: '20000000-0000-4000-8000-000000000001',
+        externalId: 'broker-2',
+        name: 'Broker 2',
+        type: 'MQTT',
+        config: { endpoint: 'mqtt://localhost:1883' },
+      }),
+    ).rejects.toThrow('Connection endpoint already exists in this project');
+  });
+
   it('reports a simulator as ready without attempting a network connection', async () => {
     const findUnique = jest.fn().mockResolvedValue({
       id: datasourceId,
@@ -103,6 +177,30 @@ describe('DatasourcesService', () => {
       }),
     );
     expect(opcUaClient.testConnection).toHaveBeenCalledWith(config);
+  });
+
+  it('blocks a Designer OPC UA connection while the project is running', async () => {
+    const service = new DatasourcesService(
+      {
+        datasource: {
+          findUnique: jest.fn().mockResolvedValue({
+            id: datasourceId,
+            name: 'OPC UA simulator',
+            type: 'OPC_UA',
+            status: 'ACTIVE',
+            config: { endpoint: 'opc.tcp://localhost:4840' },
+            gateway: { project: { status: 'RUNNING' } },
+            _count: { tags: 2 },
+          }),
+        },
+      } as unknown as PrismaService,
+      opcUaClient,
+    );
+
+    await expect(service.testConnection(datasourceId)).rejects.toThrow(
+      'Stop the project before connecting to OPC UA from Designer',
+    );
+    expect(opcUaClient.testConnection).not.toHaveBeenCalled();
   });
 
   it('returns typed simulated values for all datasource tags', async () => {
@@ -210,6 +308,94 @@ describe('DatasourcesService', () => {
         ],
       }),
     );
+  });
+
+  it('shares one OPC UA read between concurrent snapshot requests', async () => {
+    jest.spyOn(opcUaClient, 'parseConfig').mockReturnValue({} as never);
+    let resolveRead: (value: Array<Record<string, unknown>>) => void = () =>
+      undefined;
+    jest.spyOn(opcUaClient, 'read').mockImplementation(
+      () =>
+        new Promise((resolve) => {
+          resolveRead = resolve as typeof resolveRead;
+        }) as never,
+    );
+    const findUnique = jest.fn().mockResolvedValue({
+      id: datasourceId,
+      gateway: { projectId: '10000000-0000-4000-8000-000000000001' },
+      type: 'OPC_UA',
+      config: { endpoint: 'opc.tcp://localhost:4840' },
+      tags: [
+        {
+          id: '40000000-0000-4000-8000-000000000001',
+          externalId: 'temperature',
+          name: 'Temperature',
+          address: 'ns=2;s=Temperature',
+          dataType: 'DOUBLE',
+          unit: '°C',
+          config: {},
+        },
+      ],
+    });
+    const service = new DatasourcesService(
+      { datasource: { findUnique } } as unknown as PrismaService,
+      opcUaClient,
+    );
+
+    const first = service.snapshot(datasourceId);
+    const second = service.snapshot(datasourceId);
+    await Promise.resolve();
+    resolveRead([
+      {
+        nodeId: 'ns=2;s=Temperature',
+        value: 42.5,
+        quality: 'Good',
+        timestamp: '2026-09-22T00:00:00.000Z',
+      },
+    ]);
+
+    await expect(Promise.all([first, second])).resolves.toHaveLength(2);
+    expect(findUnique).toHaveBeenCalledTimes(1);
+    expect(opcUaClient.read).toHaveBeenCalledTimes(1);
+  });
+
+  it('serves repeated snapshots from the short-lived cache', async () => {
+    jest.spyOn(opcUaClient, 'parseConfig').mockReturnValue({} as never);
+    jest.spyOn(opcUaClient, 'read').mockResolvedValue([
+      {
+        nodeId: 'ns=2;s=Temperature',
+        value: 42.5,
+        quality: 'Good',
+        timestamp: '2026-09-22T00:00:00.000Z',
+      },
+    ]);
+    const findUnique = jest.fn().mockResolvedValue({
+      id: datasourceId,
+      gateway: { projectId: '10000000-0000-4000-8000-000000000001' },
+      type: 'OPC_UA',
+      config: { endpoint: 'opc.tcp://localhost:4840' },
+      tags: [
+        {
+          id: '40000000-0000-4000-8000-000000000001',
+          externalId: 'temperature',
+          name: 'Temperature',
+          address: 'ns=2;s=Temperature',
+          dataType: 'DOUBLE',
+          unit: '°C',
+          config: {},
+        },
+      ],
+    });
+    const service = new DatasourcesService(
+      { datasource: { findUnique } } as unknown as PrismaService,
+      opcUaClient,
+    );
+
+    await service.snapshot(datasourceId);
+    await service.snapshot(datasourceId);
+
+    expect(findUnique).toHaveBeenCalledTimes(1);
+    expect(opcUaClient.read).toHaveBeenCalledTimes(1);
   });
 
   it('browses OPC UA nodes from the requested parent', async () => {

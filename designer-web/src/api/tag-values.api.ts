@@ -3,6 +3,7 @@ import type { TagValueSnapshot, TagValueState } from '@/features/designer/bindin
 import type { Datasource } from '@/features/datasources/datasource.types'
 
 export type TagValueMode = 'simulator' | 'live'
+export type TagValueConsumer = 'designer' | 'runtime'
 
 export interface TagValueSnapshotResponse {
   values: TagValueSnapshot
@@ -32,14 +33,17 @@ const matchesMode = (datasource: Datasource, mode: TagValueMode) => {
  */
 export const tagValuesApi = {
   listProjectDatasources: (projectId: string) => httpClient<Datasource[]>(`/projects/${projectId}/datasources`),
-  snapshot: async (datasources: Datasource[], mode: TagValueMode): Promise<TagValueSnapshotResponse> => {
+  snapshot: async (
+    datasources: Datasource[],
+    mode: TagValueMode,
+    consumer: TagValueConsumer = 'designer',
+  ): Promise<TagValueSnapshotResponse> => {
     const selected = datasources.filter((datasource) => matchesMode(datasource, mode))
     const results = await Promise.allSettled(
       selected.map((datasource) =>
-        httpClient<DatasourceSnapshotResponse>(`/datasources/${datasource.id}/snapshot`).then((snapshot) => ({
-          datasource,
-          snapshot,
-        })),
+        httpClient<DatasourceSnapshotResponse>(`/datasources/${datasource.id}/snapshot?consumer=${consumer}`).then(
+          (snapshot) => ({ datasource, snapshot }),
+        ),
       ),
     )
     const values: TagValueSnapshot = {}

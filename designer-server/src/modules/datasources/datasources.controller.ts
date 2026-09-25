@@ -38,8 +38,11 @@ export class DatasourcesController {
   }
   @Get(':id/snapshot')
   @ProjectAccess(ProjectPermission.VIEW, 'datasource')
-  snapshot(@Param('id', ParseUUIDPipe) id: string) {
-    return this.service.snapshot(id);
+  snapshot(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Query('consumer') consumer?: string,
+  ) {
+    return this.service.snapshot(id, consumer);
   }
   @Get(':id/browse')
   @ApiOperation({

@@ -1,7 +1,17 @@
 import { useMemo, useState } from 'react'
 import type { FormEvent } from 'react'
 import { useTranslation } from 'react-i18next'
-import { ChevronDown, ChevronRight, Plus, RefreshCw, Search, X } from 'lucide-react'
+import { ChevronDown, ChevronRight, GripVertical, Pencil, Plus, RefreshCw, Search, Trash2, X } from 'lucide-react'
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from '@/components/ui/alert-dialog'
 import { Button } from '@/components/ui/button'
 import {
   Dialog,
@@ -11,12 +21,20 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog'
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { toast } from '@/components/ui/sonner'
 import { OpcUaBrowserDialog } from '@/features/datasources/components/OpcUaBrowserDialog'
-import { useCreateProjectDatasource, useProjectDatasources } from '@/features/datasources/use-datasources'
+import {
+  useCreateProjectDatasource,
+  useDatasourceConnectionStatuses,
+  useDeleteProjectDatasource,
+  useProjectDatasources,
+  useUpdateProjectDatasource,
+} from '@/features/datasources/use-datasources'
+import type { Datasource } from '@/features/datasources/datasource.types'
 import { useProject } from '@/features/projects/use-projects'
 import { cn } from '@/lib/utils'
 
@@ -27,7 +45,7 @@ export interface ProjectCommunicationTabProps {
 interface CommChildItem {
   id: string
   name: string
-  status: 'ONLINE' | 'OFFLINE'
+  status: 'CONNECTED' | 'DISCONNECTED' | 'UNKNOWN'
   endpoint?: string
   isMock?: boolean
   datasourceId?: string
@@ -65,15 +83,14 @@ function normalizeConnectionName(value: string) {
   return value.normalize('NFKC').trim().toLowerCase()
 }
 
-function normalizeOpcUaEndpoint(value: string) {
+function normalizeConnectionEndpoint(value: string) {
   const endpoint = value.trim()
   try {
     const parsed = new URL(endpoint)
-    if (parsed.protocol.toLowerCase() !== 'opc.tcp:') return endpoint
     const pathname = parsed.pathname === '/' ? '' : parsed.pathname.replace(/\/+$/, '')
-    return `opc.tcp://${parsed.host.toLowerCase()}${pathname}${parsed.search}${parsed.hash}`
+    return `${parsed.protocol.toLowerCase()}//${parsed.host.toLowerCase()}${pathname}${parsed.search}${parsed.hash}`
   } catch {
-    return endpoint.replace(/\/+$/, '')
+    return endpoint.replace(/\/+$/, '').toLowerCase()
   }
 }
 
@@ -82,9 +99,13 @@ export default function ProjectCommunicationTab({ projectId }: ProjectCommunicat
   const datasourcesQuery = useProjectDatasources(projectId)
   const projectQuery = useProject(projectId)
   const projectDatasources = useMemo(() => datasourcesQuery.data ?? [], [datasourcesQuery.data])
-  const loading = datasourcesQuery.isFetching
+  const datasourceIds = useMemo(() => projectDatasources.map((datasource) => datasource.id), [projectDatasources])
+  const connectionStatusesQuery = useDatasourceConnectionStatuses(datasourceIds)
+  const loading = datasourcesQuery.isFetching || connectionStatusesQuery.isFetching
   const [search, setSearch] = useState('')
   const [createOpen, setCreateOpen] = useState(false)
+  const [editingDatasource, setEditingDatasource] = useState<Datasource | null>(null)
+  const [deletingDatasource, setDeletingDatasource] = useState<Datasource | null>(null)
   const [selectedProtocol, setSelectedProtocol] = useState<CommProtocolGroup['protocol']>('OPC_UA')
   const [connectionName, setConnectionName] = useState('OPC UA Simulator')
   const [endpoint, setEndpoint] = useState('opc.tcp://localhost:4840/FINE/Simulator')
@@ -93,27 +114,43 @@ export default function ProjectCommunicationTab({ projectId }: ProjectCommunicat
   const [browserModalOpen, setBrowserModalOpen] = useState(false)
   const [activeItem, setActiveItem] = useState<CommChildItem | null>(null)
   const createDatasource = useCreateProjectDatasource()
+  const updateDatasource = useUpdateProjectDatasource()
+  const deleteDatasource = useDeleteProjectDatasource()
   const duplicateConnectionName = useMemo(() => {
     const nameKey = normalizeConnectionName(connectionName)
     return Boolean(
-      nameKey && projectDatasources.some((datasource) => normalizeConnectionName(datasource.name) === nameKey),
+      nameKey &&
+      projectDatasources.some(
+        (datasource) => datasource.id !== editingDatasource?.id && normalizeConnectionName(datasource.name) === nameKey,
+      ),
     )
-  }, [connectionName, projectDatasources])
-  const duplicateOpcUaEndpoint = useMemo(() => {
-    if (selectedProtocol !== 'OPC_UA' || !endpoint.trim()) return false
-    const endpointKey = normalizeOpcUaEndpoint(endpoint)
+  }, [connectionName, editingDatasource?.id, projectDatasources])
+  const duplicateEndpoint = useMemo(() => {
+    if (!endpoint.trim()) return false
+    const endpointKey = normalizeConnectionEndpoint(endpoint)
     return projectDatasources.some((datasource) => {
-      if (datasource.type.toUpperCase() !== 'OPC_UA') return false
-      const configuredEndpoint = datasource.config?.endpoint ?? datasource.config?.endpointUrl
-      return typeof configuredEndpoint === 'string' && normalizeOpcUaEndpoint(configuredEndpoint) === endpointKey
+      if (datasource.id === editingDatasource?.id) return false
+      const configuredEndpoint = datasource.config?.endpoint ?? datasource.config?.endpointUrl ?? datasource.config?.url
+      return typeof configuredEndpoint === 'string' && normalizeConnectionEndpoint(configuredEndpoint) === endpointKey
     })
-  }, [endpoint, projectDatasources, selectedProtocol])
+  }, [editingDatasource?.id, endpoint, projectDatasources])
 
   const openCreateConnection = (protocol: CommProtocolGroup['protocol']) => {
     const defaults = CONNECTION_DEFAULTS[protocol]
     setSelectedProtocol(protocol)
     setConnectionName(defaults.name)
     setEndpoint(defaults.endpoint)
+    setEditingDatasource(null)
+    setCreateOpen(true)
+  }
+
+  const openEditConnection = (datasource: Datasource) => {
+    const protocol = datasource.type.toUpperCase() as CommProtocolGroup['protocol']
+    const configuredEndpoint = datasource.config?.endpoint ?? datasource.config?.endpointUrl ?? datasource.config?.url
+    setSelectedProtocol(protocol)
+    setConnectionName(datasource.name)
+    setEndpoint(typeof configuredEndpoint === 'string' ? configuredEndpoint : '')
+    setEditingDatasource(datasource)
     setCreateOpen(true)
   }
 
@@ -126,12 +163,23 @@ export default function ProjectCommunicationTab({ projectId }: ProjectCommunicat
       toast.error('Tên kết nối đã tồn tại trong project.')
       return
     }
-    if (duplicateOpcUaEndpoint) {
-      toast.error('Đường dẫn OPC UA đã tồn tại trong project.')
+    if (duplicateEndpoint) {
+      toast.error('Đường dẫn kết nối đã tồn tại trong project.')
       return
     }
 
     try {
+      if (editingDatasource) {
+        await updateDatasource.mutateAsync({
+          projectId,
+          id: editingDatasource.id,
+          datasource: { name, config: { endpoint: targetEndpoint } },
+        })
+        setCreateOpen(false)
+        setEditingDatasource(null)
+        toast.success('Đã cập nhật kết nối')
+        return
+      }
       const result = await createDatasource.mutateAsync({
         projectId,
         datasource: {
@@ -159,7 +207,22 @@ export default function ProjectCommunicationTab({ projectId }: ProjectCommunicat
         toast.warning('Đã tạo kết nối nhưng server chưa phản hồi')
       }
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : 'Không thể tạo kết nối OPC UA')
+      toast.error(error instanceof Error ? error.message : 'Không thể lưu kết nối')
+    }
+  }
+
+  const removeConnection = async () => {
+    if (!deletingDatasource) return
+    try {
+      await deleteDatasource.mutateAsync({ projectId, id: deletingDatasource.id })
+      if (activeItem?.datasourceId === deletingDatasource.id) {
+        setBrowserModalOpen(false)
+        setActiveItem(null)
+      }
+      setDeletingDatasource(null)
+      toast.success('Đã xóa kết nối')
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : 'Không thể xóa kết nối')
     }
   }
 
@@ -183,6 +246,7 @@ export default function ProjectCommunicationTab({ projectId }: ProjectCommunicat
 
       const realItems: CommChildItem[] = matchedDatasources.map((ds) => {
         const cfg = ds.config as Record<string, unknown> | null | undefined
+        const connectionStatus = connectionStatusesQuery.data?.[ds.id]
         const host =
           (cfg?.host as string | undefined) || (cfg?.endpoint as string | undefined) || (cfg?.url as string | undefined)
         const port = cfg?.port ? String(cfg.port) : ''
@@ -191,7 +255,12 @@ export default function ProjectCommunicationTab({ projectId }: ProjectCommunicat
         return {
           id: `real-${ds.id}`,
           name: ds.name,
-          status: ds.status === 'ONLINE' || ds.status === 'CONNECTED' ? 'ONLINE' : 'OFFLINE',
+          status:
+            !connectionStatus || !connectionStatus.supported
+              ? 'UNKNOWN'
+              : connectionStatus.connected
+                ? 'CONNECTED'
+                : 'DISCONNECTED',
           endpoint,
           datasourceId: ds.id,
           isMock: false,
@@ -203,9 +272,7 @@ export default function ProjectCommunicationTab({ projectId }: ProjectCommunicat
         items: realItems,
       }
     })
-  }, [projectDatasources])
-
-  // Filter by search query
+  }, [connectionStatusesQuery.data, projectDatasources])
   const filteredGroups = useMemo(() => {
     const q = search.trim().toLowerCase()
     if (!q) return protocolGroups
@@ -250,7 +317,7 @@ export default function ProjectCommunicationTab({ projectId }: ProjectCommunicat
           <Button
             size="sm"
             variant="ghost"
-            onClick={() => void datasourcesQuery.refetch()}
+            onClick={() => void Promise.all([datasourcesQuery.refetch(), connectionStatusesQuery.refetch()])}
             disabled={loading}
             className="h-7 w-7 p-0 text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white"
             title="Làm mới kết nối"
@@ -261,14 +328,25 @@ export default function ProjectCommunicationTab({ projectId }: ProjectCommunicat
         </div>
       </div>
 
-      <Dialog open={createOpen} onOpenChange={setCreateOpen}>
+      <Dialog
+        open={createOpen}
+        onOpenChange={(open) => {
+          setCreateOpen(open)
+          if (!open) setEditingDatasource(null)
+        }}
+      >
         <DialogContent className="max-h-[90dvh] overflow-y-auto max-w-md rounded-xl dark:border-slate-700/60 dark:bg-[#0b1321] dark:shadow-black/60">
           <form onSubmit={createConnection}>
             <DialogHeader className="dark:border-slate-700/50">
               <DialogTitle>
-                Thêm kết nối {DEFAULT_PROTOCOL_GROUPS.find((g) => g.protocol === selectedProtocol)?.name}
+                {editingDatasource ? 'Sửa' : 'Thêm'} kết nối{' '}
+                {DEFAULT_PROTOCOL_GROUPS.find((g) => g.protocol === selectedProtocol)?.name}
               </DialogTitle>
-              <DialogDescription>Tạo datasource mới cho project hiện tại.</DialogDescription>
+              <DialogDescription>
+                {editingDatasource
+                  ? 'Cập nhật tên hoặc đường dẫn kết nối.'
+                  : 'Tạo datasource mới cho project hiện tại.'}
+              </DialogDescription>
             </DialogHeader>
 
             <div className="space-y-4 py-5">
@@ -316,12 +394,12 @@ export default function ProjectCommunicationTab({ projectId }: ProjectCommunicat
                   placeholder={CONNECTION_DEFAULTS[selectedProtocol].endpoint}
                   required
                   pattern="[a-zA-Z][a-zA-Z0-9+.-]*://.+"
-                  aria-invalid={duplicateOpcUaEndpoint}
+                  aria-invalid={duplicateEndpoint}
                   className="font-mono dark:border-slate-700/70 dark:bg-[#0f192a] dark:focus-visible:border-sky-500/70 dark:focus-visible:ring-sky-500/15"
                 />
-                {duplicateOpcUaEndpoint ? (
+                {duplicateEndpoint ? (
                   <p className="text-xs text-destructive" role="alert">
-                    Đường dẫn OPC UA đã tồn tại trong project.
+                    Đường dẫn kết nối đã tồn tại trong project.
                   </p>
                 ) : (
                   <p className="text-xs text-muted-foreground">
@@ -334,19 +412,60 @@ export default function ProjectCommunicationTab({ projectId }: ProjectCommunicat
             </div>
 
             <DialogFooter className="dark:border-slate-700/50">
-              <Button type="button" variant="outline" onClick={() => setCreateOpen(false)}>
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => {
+                  setCreateOpen(false)
+                  setEditingDatasource(null)
+                }}
+              >
                 Hủy
               </Button>
               <Button
                 type="submit"
-                disabled={createDatasource.isPending || duplicateConnectionName || duplicateOpcUaEndpoint}
+                disabled={
+                  createDatasource.isPending ||
+                  updateDatasource.isPending ||
+                  duplicateConnectionName ||
+                  duplicateEndpoint
+                }
               >
-                {createDatasource.isPending ? 'Đang kết nối...' : 'Tạo kết nối'}
+                {createDatasource.isPending || updateDatasource.isPending
+                  ? 'Đang lưu...'
+                  : editingDatasource
+                    ? 'Lưu thay đổi'
+                    : 'Tạo kết nối'}
               </Button>
             </DialogFooter>
           </form>
         </DialogContent>
       </Dialog>
+
+      <AlertDialog open={Boolean(deletingDatasource)} onOpenChange={(open) => !open && setDeletingDatasource(null)}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle className="text-destructive">Xóa kết nối?</AlertDialogTitle>
+            <AlertDialogDescription>
+              Kết nối “{deletingDatasource?.name}” và các tag thuộc kết nối này sẽ bị xóa. Thao tác này không thể hoàn
+              tác.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={deleteDatasource.isPending}>Hủy</AlertDialogCancel>
+            <AlertDialogAction
+              disabled={deleteDatasource.isPending}
+              onClick={(event) => {
+                event.preventDefault()
+                void removeConnection()
+              }}
+              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+            >
+              {deleteDatasource.isPending ? 'Đang xóa...' : 'Xóa kết nối'}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
 
       {/* Search Input */}
       <div className="shrink-0 border-b border-slate-200/80 p-2.5 dark:border-slate-700/50 dark:bg-[#0b1220]">
@@ -428,25 +547,20 @@ export default function ProjectCommunicationTab({ projectId }: ProjectCommunicat
                     <div className="relative mt-1 ml-3.5 pl-4 space-y-1">
                       {group.items.map((item, itemIndex) => {
                         const isSelected = selectedItemId === item.id
-                        const isOnline = item.status === 'ONLINE'
+                        const statusLabel =
+                          item.status === 'CONNECTED'
+                            ? 'Đã kết nối'
+                            : item.status === 'DISCONNECTED'
+                              ? 'Mất kết nối'
+                              : 'Chưa xác định trạng thái'
                         const isLast = itemIndex === group.items.length - 1
+                        const datasource = projectDatasources.find((candidate) => candidate.id === item.datasourceId)
 
                         return (
-                          <Button
+                          <div
                             key={item.id}
-                            type="button"
-                            variant="ghost"
-                            onClick={() => {
-                              setSelectedItemId(item.id)
-                              if (group.protocol !== 'OPC_UA') {
-                                toast.info(`Duyệt dữ liệu ${group.name} chưa được hỗ trợ.`)
-                                return
-                              }
-                              setActiveItem(item)
-                              setBrowserModalOpen(true)
-                            }}
                             className={cn(
-                              'group relative h-auto w-full items-start justify-start gap-2.5 rounded-none bg-transparent px-2 py-1.5 text-left shadow-none whitespace-normal hover:bg-transparent focus-visible:ring-0 dark:bg-transparent dark:hover:bg-transparent',
+                              'group relative flex w-full items-start bg-transparent',
                               isSelected
                                 ? 'text-blue-700 dark:text-sky-300'
                                 : 'text-slate-800 hover:text-blue-700 dark:text-slate-200 dark:hover:text-sky-300',
@@ -467,33 +581,93 @@ export default function ProjectCommunicationTab({ projectId }: ProjectCommunicat
                             {/* Horizontal Branch Connector with Circular Dot */}
                             <span className="pointer-events-none absolute -left-[17px] top-3.5 -translate-y-1/2 flex items-center">
                               <span className="h-px w-2.5 bg-slate-300 dark:bg-slate-700" />
-                              <span
-                                className={cn(
-                                  'h-2 w-2 rounded-full border border-white shadow-2xs dark:border-[#080e1a]',
-                                  isOnline
-                                    ? 'bg-emerald-500 ring-2 ring-emerald-400/40'
-                                    : 'bg-slate-300 dark:bg-slate-600',
-                                )}
-                                title={isOnline ? 'Online' : 'Offline'}
-                              />
+                              <span className="h-2 w-2 rounded-full border border-white bg-blue-500 shadow-2xs ring-1 ring-blue-400/40 dark:border-[#080e1a]" />
                             </span>
 
-                            <span className="flex min-w-0 flex-1 flex-col pl-0.5">
-                              <span className="min-w-0 flex-1 whitespace-normal break-words [overflow-wrap:anywhere] text-xs font-semibold text-[#0f2b5c] dark:text-sky-200">
-                                {item.name}
+                            <Button
+                              type="button"
+                              variant="ghost"
+                              onClick={() => {
+                                setSelectedItemId(item.id)
+                                if (group.protocol !== 'OPC_UA') {
+                                  toast.info(`Duyệt dữ liệu ${group.name} chưa được hỗ trợ.`)
+                                  return
+                                }
+                                setActiveItem(item)
+                                setBrowserModalOpen(true)
+                              }}
+                              className="h-auto min-w-0 flex-1 items-start justify-start gap-2.5 rounded-none bg-transparent px-2 py-1.5 text-left shadow-none whitespace-normal hover:bg-transparent focus-visible:ring-0 dark:bg-transparent dark:hover:bg-transparent"
+                            >
+                              <span className="flex min-w-0 flex-1 flex-col pl-0.5">
+                                <span className="min-w-0 flex-1 whitespace-normal break-words [overflow-wrap:anywhere] text-xs font-semibold text-[#0f2b5c] dark:text-sky-200">
+                                  {item.name}
+                                </span>
+                                {item.endpoint && (
+                                  <span className="mt-0.5 block min-w-0 w-full whitespace-normal break-all font-mono text-[11px] leading-tight text-slate-500 dark:text-slate-400">
+                                    {item.endpoint}
+                                  </span>
+                                )}
                               </span>
-                              {item.endpoint && (
-                                <span className="mt-0.5 block min-w-0 w-full whitespace-normal break-all font-mono text-[11px] leading-tight text-slate-500 dark:text-slate-400">
-                                  {item.endpoint}
+
+                              {!canManageConnections && (
+                                <span
+                                  className="relative mt-0.5 shrink-0"
+                                  title={statusLabel}
+                                  aria-label={`${item.name}: ${statusLabel}`}
+                                >
+                                  <ChevronRight
+                                    size={16}
+                                    className="text-slate-400 transition-transform group-hover:translate-x-0.5 group-hover:text-blue-600 dark:text-slate-500 dark:group-hover:text-sky-400"
+                                  />
+                                  <span
+                                    className={cn(
+                                      'absolute -right-0.5 -top-0.5 h-2 w-2 rounded-full border border-white shadow-sm dark:border-[#080e1a]',
+                                      item.status === 'CONNECTED' && 'bg-emerald-500',
+                                      item.status === 'DISCONNECTED' && 'bg-rose-500',
+                                      item.status === 'UNKNOWN' && 'bg-slate-300 dark:bg-slate-600',
+                                    )}
+                                  />
                                 </span>
                               )}
-                            </span>
-
-                            <ChevronRight
-                              size={16}
-                              className="mt-0.5 shrink-0 text-slate-400 transition-transform group-hover:translate-x-0.5 group-hover:text-blue-600 dark:text-slate-500 dark:group-hover:text-sky-400"
-                            />
-                          </Button>
+                            </Button>
+                            {canManageConnections && datasource && (
+                              <DropdownMenu>
+                                <DropdownMenuTrigger asChild>
+                                  <Button
+                                    type="button"
+                                    size="icon-xs"
+                                    variant="ghost"
+                                    className="relative mt-1 mr-1 shrink-0 text-slate-500 hover:text-blue-600 dark:text-slate-400 dark:hover:bg-sky-500/10 dark:hover:text-sky-300"
+                                    title={`Tùy chọn ${item.name} · ${statusLabel}`}
+                                    aria-label={`Tùy chọn ${item.name} · ${statusLabel}`}
+                                  >
+                                    <GripVertical size={14} />
+                                    <span
+                                      className={cn(
+                                        'absolute right-0 top-0 h-2 w-2 rounded-full border border-white shadow-sm dark:border-[#080e1a]',
+                                        item.status === 'CONNECTED' && 'bg-emerald-500',
+                                        item.status === 'DISCONNECTED' && 'bg-rose-500',
+                                        item.status === 'UNKNOWN' && 'bg-slate-300 dark:bg-slate-600',
+                                      )}
+                                    />
+                                  </Button>
+                                </DropdownMenuTrigger>
+                                <DropdownMenuContent align="end" className="w-36">
+                                  <DropdownMenuItem onSelect={() => openEditConnection(datasource)}>
+                                    <Pencil />
+                                    Sửa kết nối
+                                  </DropdownMenuItem>
+                                  <DropdownMenuItem
+                                    onSelect={() => setDeletingDatasource(datasource)}
+                                    className="text-destructive focus:text-destructive"
+                                  >
+                                    <Trash2 />
+                                    Xóa kết nối
+                                  </DropdownMenuItem>
+                                </DropdownMenuContent>
+                              </DropdownMenu>
+                            )}
+                          </div>
                         )
                       })}
                     </div>

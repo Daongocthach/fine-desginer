@@ -29,6 +29,24 @@ For future schema changes in development, create a migration with
 
 Open Swagger at http://localhost:3000/api/docs and health at http://localhost:3000/api/health.
 
+## OPC UA simulator
+
+Development starts a real anonymous OPC UA server by default at
+`opc.tcp://127.0.0.1:4840/UA/FineSimulator`. Configure it with the
+`OPC_UA_SIMULATOR_*` environment variables or disable it with
+`OPC_UA_SIMULATOR_ENABLED=false`. Production keeps it disabled unless enabled
+explicitly.
+
+The `FineSimulator` object exposes these nodes:
+
+- `ns=1;s=Temperature`, `Pressure`, `Speed`, and `Flow`: changing Double values.
+- `ns=1;s=Running` and `Alarm`: changing Boolean values.
+- `ns=1;s=Counter`: increasing UInt32 value.
+- `ns=1;s=Setpoint`: writable Double value from 0 to 100.
+
+Create an `OPC_UA` datasource with the endpoint above, then use Browse to import
+the nodes. Standard OPC UA clients can read and subscribe to the same endpoint.
+
 ## Authentication
 
 - Access tokens expire after 15 minutes by default and are sent with `Authorization: Bearer <token>`.

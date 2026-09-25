@@ -16,6 +16,19 @@ import { UpdateDatasourceDto } from './dto/update-datasource.dto';
 import { OpcUaClientService } from './opc-ua-client.service';
 @Injectable()
 export class DatasourcesService {
+  private readonly snapshotTtlMs = 900;
+  private readonly snapshotCache = new Map<
+    string,
+    {
+      expiresAt: number;
+      value: Awaited<ReturnType<DatasourcesService['loadSnapshot']>>;
+    }
+  >();
+  private readonly snapshotRequests = new Map<
+    string,
+    ReturnType<DatasourcesService['loadSnapshot']>
+  >();
+
   constructor(
     private readonly prisma: PrismaService,
     private readonly opcUaClient: OpcUaClientService,
@@ -36,7 +49,7 @@ export class DatasourcesService {
     const name = dto.name.trim();
     const type = this.normalizeType(dto.type);
     const config = dto.config ?? {};
-    await this.assertConnectionUnique(dto.projectId, name, type, config);
+    await this.assertConnectionUnique(dto.projectId, name, config);
 
     const { projectId: _, ...data } = dto;
     const created = await this.prisma.datasource.create({
@@ -72,7 +85,6 @@ export class DatasourcesService {
     await this.assertConnectionUnique(
       current.gateway.projectId,
       name,
-      type,
       config,
       id,
     );
@@ -90,10 +102,12 @@ export class DatasourcesService {
             : (config as Prisma.InputJsonValue),
       },
     });
+    this.invalidateSnapshot(id);
     return this.toResponse(updated);
   }
   async remove(id: string) {
     const deleted = await this.prisma.datasource.delete({ where: { id } });
+    this.invalidateSnapshot(id);
     return this.toResponse(deleted);
   }
 
@@ -106,6 +120,7 @@ export class DatasourcesService {
         type: true,
         status: true,
         config: true,
+        gateway: { select: { project: { select: { status: true } } } },
         _count: { select: { tags: true } },
       },
     });
@@ -127,6 +142,7 @@ export class DatasourcesService {
     }
 
     if (this.normalizeType(datasource.type) === 'OPC_UA') {
+      this.assertDesignerConnectionAllowed(datasource.gateway?.project?.status);
       try {
         const config = this.opcUaClient.parseConfig(datasource.config);
         await this.opcUaClient.testConnection(config);
@@ -170,11 +186,41 @@ export class DatasourcesService {
     };
   }
 
-  async snapshot(id: string) {
+  async snapshot(id: string, consumer = 'designer') {
+    if (consumer !== 'designer' && consumer !== 'runtime') {
+      throw new BadRequestException('consumer must be designer or runtime');
+    }
+    const cacheKey = `${consumer}:${id}`;
+    const cached = this.snapshotCache.get(cacheKey);
+    if (cached && cached.expiresAt > Date.now()) return cached.value;
+
+    const pending = this.snapshotRequests.get(cacheKey);
+    if (pending) return pending;
+
+    const request = this.loadSnapshot(id, consumer);
+    this.snapshotRequests.set(cacheKey, request);
+    try {
+      const value = await request;
+      this.snapshotCache.set(cacheKey, {
+        expiresAt: Date.now() + this.snapshotTtlMs,
+        value,
+      });
+      return value;
+    } finally {
+      this.snapshotRequests.delete(cacheKey);
+    }
+  }
+
+  private async loadSnapshot(id: string, consumer: string) {
     const datasource = await this.prisma.datasource.findUnique({
       where: { id },
       include: {
-        gateway: { select: { projectId: true } },
+        gateway: {
+          select: {
+            projectId: true,
+            project: { select: { status: true } },
+          },
+        },
         tags: { orderBy: { name: 'asc' } },
       },
     });
@@ -183,6 +229,14 @@ export class DatasourcesService {
     const timestamp = new Date().toISOString();
     const type = this.normalizeType(datasource.type);
     if (type === 'OPC_UA') {
+      const projectStatus = datasource.gateway.project?.status;
+      if (consumer === 'designer') {
+        this.assertDesignerConnectionAllowed(projectStatus);
+      } else if (projectStatus && projectStatus !== 'RUNNING') {
+        throw new ConflictException(
+          'Project must be running before the runtime can connect to OPC UA',
+        );
+      }
       const config = this.opcUaClient.parseConfig(datasource.config);
       const readings = await this.opcUaClient.read(
         config,
@@ -242,10 +296,22 @@ export class DatasourcesService {
     };
   }
 
+  private invalidateSnapshot(id: string) {
+    this.snapshotCache.delete(`designer:${id}`);
+    this.snapshotCache.delete(`runtime:${id}`);
+    this.snapshotRequests.delete(`designer:${id}`);
+    this.snapshotRequests.delete(`runtime:${id}`);
+  }
+
   async browse(id: string, parentNodeId?: string, recursive = false) {
     const datasource = await this.prisma.datasource.findUnique({
       where: { id },
-      select: { id: true, type: true, config: true },
+      select: {
+        id: true,
+        type: true,
+        config: true,
+        gateway: { select: { project: { select: { status: true } } } },
+      },
     });
     if (!datasource) throw new NotFoundException('Datasource not found');
     if (this.normalizeType(datasource.type) !== 'OPC_UA') {
@@ -253,6 +319,7 @@ export class DatasourcesService {
         'Node browsing is available only for OPC_UA datasources',
       );
     }
+    this.assertDesignerConnectionAllowed(datasource.gateway?.project?.status);
 
     const config = this.opcUaClient.parseConfig(datasource.config);
     const nodeId = parentNodeId ?? 'ns=0;i=85';
@@ -265,6 +332,14 @@ export class DatasourcesService {
       truncated: result.truncated,
       nodes: result.nodes,
     };
+  }
+
+  private assertDesignerConnectionAllowed(projectStatus?: string) {
+    if (projectStatus === 'RUNNING') {
+      throw new ConflictException(
+        'Stop the project before connecting to OPC UA from Designer',
+      );
+    }
   }
 
   private toResponse<T extends { config: Prisma.JsonValue }>(datasource: T) {
@@ -286,7 +361,6 @@ export class DatasourcesService {
   private async assertConnectionUnique(
     projectId: string,
     name: string,
-    type: string,
     config: unknown,
     excludeId?: string,
   ): Promise<void> {
@@ -310,18 +384,16 @@ export class DatasourcesService {
       );
     }
 
-    if (this.normalizeType(type) !== 'OPC_UA') return;
-    const endpointKey = this.normalizeOpcUaEndpoint(config);
+    const endpointKey = this.normalizeConnectionEndpoint(config);
     if (!endpointKey) return;
 
     const duplicateEndpoint = existingConnections.some(
       (connection) =>
-        this.normalizeType(connection.type) === 'OPC_UA' &&
-        this.normalizeOpcUaEndpoint(connection.config) === endpointKey,
+        this.normalizeConnectionEndpoint(connection.config) === endpointKey,
     );
     if (duplicateEndpoint) {
       throw new ConflictException(
-        'OPC UA endpoint already exists in this project',
+        'Connection endpoint already exists in this project',
       );
     }
   }
@@ -330,20 +402,19 @@ export class DatasourcesService {
     return value.normalize('NFKC').trim().toLowerCase();
   }
 
-  private normalizeOpcUaEndpoint(configValue: unknown): string | null {
+  private normalizeConnectionEndpoint(configValue: unknown): string | null {
     const config = this.jsonObject(configValue);
-    const endpointValue = config.endpoint ?? config.endpointUrl;
+    const endpointValue = config.endpoint ?? config.endpointUrl ?? config.url;
     if (typeof endpointValue !== 'string' || !endpointValue.trim()) return null;
 
     const endpoint = endpointValue.trim();
     try {
       const parsed = new URL(endpoint);
-      if (parsed.protocol.toLowerCase() !== 'opc.tcp:') return endpoint;
       const pathname =
         parsed.pathname === '/' ? '' : parsed.pathname.replace(/\/+$/, '');
-      return `opc.tcp://${parsed.host.toLowerCase()}${pathname}${parsed.search}${parsed.hash}`;
+      return `${parsed.protocol.toLowerCase()}//${parsed.host.toLowerCase()}${pathname}${parsed.search}${parsed.hash}`;
     } catch {
-      return endpoint.replace(/\/+$/, '');
+      return endpoint.replace(/\/+$/, '').toLowerCase();
     }
   }
 
