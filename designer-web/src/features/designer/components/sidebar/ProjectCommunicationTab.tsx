@@ -319,7 +319,7 @@ export default function ProjectCommunicationTab({ projectId }: ProjectCommunicat
       {/* Tree Hierarchy Content */}
       <div className="min-h-0 flex-1 overflow-y-auto px-3 py-3 font-sans">
         {datasourcesQuery.isError ? (
-          <div className="py-8 text-center text-xs text-rose-600" role="alert">
+          <div className="py-8 text-center text-xs text-rose-600 dark:text-rose-400" role="alert">
             {datasourcesQuery.error instanceof Error ? datasourcesQuery.error.message : 'Không thể tải datasource.'}
           </div>
         ) : filteredGroups.length === 0 ? (

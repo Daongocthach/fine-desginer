@@ -42,14 +42,24 @@ export default function ProjectCodeTab({
       />
       {query.isPending && <p role="status">Đang tải mã…</p>}
       {query.error && (
-        <div role="alert">
+        <div
+          role="alert"
+          className="rounded-md border border-rose-200 bg-rose-50 p-2.5 text-xs text-rose-800 dark:border-rose-500/30 dark:bg-rose-500/10 dark:text-rose-300"
+        >
           <p>{query.error.message}</p>
-          <Button variant="outline" onClick={() => void query.refetch()}>
+          <Button variant="outline" size="xs" className="mt-2" onClick={() => void query.refetch()}>
             Thử lại
           </Button>
         </div>
       )}
-      {openAssetId && query.data && !requested && <p role="alert">Không tìm thấy mã liên kết.</p>}
+      {openAssetId && query.data && !requested && (
+        <p
+          role="alert"
+          className="rounded-md border border-rose-200 bg-rose-50 p-2 text-xs text-rose-800 dark:border-rose-500/30 dark:bg-rose-500/10 dark:text-rose-300"
+        >
+          Không tìm thấy mã liên kết.
+        </p>
+      )}
       {(['HTML', 'SCRIPT'] as const).map((kind) => (
         <section key={kind} className="space-y-2">
           <div className="flex items-center justify-between">

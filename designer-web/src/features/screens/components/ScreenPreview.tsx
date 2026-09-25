@@ -226,9 +226,9 @@ export default function ScreenPreview({
 
             {/* Error Message inside Canvas */}
             {error && (
-              <div className="absolute inset-0 flex flex-col items-center justify-center text-center p-6 bg-rose-950/20">
-                <AlertCircle size={32} className="text-rose-400 mb-2" />
-                <p className="text-xs font-semibold text-rose-300">
+              <div className="absolute inset-0 flex flex-col items-center justify-center text-center p-6 bg-rose-50/90 dark:bg-rose-950/20">
+                <AlertCircle size={32} className="text-rose-600 dark:text-rose-400 mb-2" />
+                <p className="text-xs font-semibold text-rose-800 dark:text-rose-300">
                   {error instanceof Error ? error.message : 'Không thể tải danh sách widgets.'}
                 </p>
                 <Button
@@ -236,7 +236,7 @@ export default function ScreenPreview({
                   size="sm"
                   variant="outline"
                   onClick={() => void widgetsQuery.refetch()}
-                  className="mt-3 h-7 text-xs border-rose-800 text-rose-200 hover:bg-rose-900/40"
+                  className="mt-3 h-7 text-xs border-rose-200 text-rose-700 hover:bg-rose-100 dark:border-rose-800 dark:text-rose-200 dark:hover:bg-rose-900/40"
                 >
                   Thử lại
                 </Button>

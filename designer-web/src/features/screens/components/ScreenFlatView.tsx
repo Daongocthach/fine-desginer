@@ -179,7 +179,7 @@ export default function ScreenFlatView({
                     onBulkDelete(Array.from(selectedIds))
                     setSelectedIds(new Set())
                   }}
-                  className="h-7 text-xs bg-rose-950/40 text-rose-300 border-rose-800/60 hover:bg-rose-900/60"
+                  className="h-7 text-xs bg-rose-50 text-rose-700 border-rose-200 hover:bg-rose-100 hover:text-rose-800 dark:bg-rose-950/40 dark:text-rose-300 dark:border-rose-800/60 dark:hover:bg-rose-900/60"
                 >
                   {t('common.delete')} ({selectedIds.size})
                 </Button>

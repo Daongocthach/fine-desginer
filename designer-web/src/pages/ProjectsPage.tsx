@@ -434,7 +434,7 @@ export default function ProjectsPage() {
         {(error || projectsError) && (
           <div
             role="alert"
-            className="flex items-center justify-between rounded-xl border border-rose-800/60 bg-rose-950/40 p-3.5 text-sm text-rose-300 shrink-0"
+            className="flex items-center justify-between rounded-xl border border-rose-200 bg-rose-50 p-3.5 text-sm text-rose-800 shrink-0 dark:border-rose-800/60 dark:bg-rose-950/40 dark:text-rose-300"
           >
             <span>{error || projectsError}</span>
             <Button
@@ -442,7 +442,7 @@ export default function ProjectsPage() {
               variant="ghost"
               size="icon"
               onClick={() => setError('')}
-              className="h-6 w-6 text-rose-400 hover:text-white"
+              className="h-6 w-6 text-rose-600 hover:text-rose-900 hover:bg-rose-100 dark:text-rose-400 dark:hover:text-white dark:hover:bg-rose-900/40"
             >
               <X size={16} />
             </Button>
@@ -1326,7 +1326,7 @@ export default function ProjectsPage() {
             </div>
 
             {error && (
-              <p role="alert" className="text-xs text-rose-400">
+              <p role="alert" className="text-xs text-rose-600 dark:text-rose-400">
                 {error}
               </p>
             )}

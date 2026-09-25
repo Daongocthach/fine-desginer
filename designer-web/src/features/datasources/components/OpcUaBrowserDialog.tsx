@@ -191,14 +191,15 @@ export function OpcUaBrowserDialog({ datasource, projectId, canCreateTag, onClos
 
   const submitTag = async () => {
     if (!datasource || !selectedVariable) return
-    const name = tagName.trim() || responseName(selectedVariable)
+    const requestedName = tagName.trim()
+    const resolvedName = requestedName || responseName(selectedVariable)
     try {
       await createTag.mutateAsync({
         projectId,
         datasourceId: datasource.id,
-        ...tagFromNode(selectedVariable, name),
+        ...tagFromNode(selectedVariable, requestedName || undefined),
       })
-      toast.success(`Đã tạo tag “${name}”.`)
+      toast.success(`Đã tạo tag “${resolvedName}”.`)
       setSelectedVariable(null)
       setTagName('')
     } catch (createError) {
@@ -263,7 +264,10 @@ export function OpcUaBrowserDialog({ datasource, projectId, canCreateTag, onClos
         </div>
 
         {truncated && (
-          <div role="alert" className="rounded-md border border-amber-500/30 bg-amber-500/10 p-3 text-sm">
+          <div
+            role="alert"
+            className="rounded-md border border-amber-500/30 bg-amber-500/10 p-3 text-sm text-amber-800 dark:text-amber-300"
+          >
             Kết quả đã đạt giới hạn an toàn 500 node hoặc 20 cấp. Hãy mở Object con để lấy phần còn lại.
           </div>
         )}

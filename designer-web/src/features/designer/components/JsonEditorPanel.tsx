@@ -225,7 +225,7 @@ export default function JsonEditorPanel({
           <div
             id="screen-json-error"
             role="alert"
-            className="flex gap-2 rounded-md border border-rose-500/30 bg-rose-500/10 p-2 text-[11px] leading-4 text-rose-300"
+            className="flex gap-2 rounded-md border border-rose-200 bg-rose-50 p-2 text-[11px] leading-4 text-rose-700 dark:border-rose-500/30 dark:bg-rose-500/10 dark:text-rose-300"
           >
             <AlertCircle size={14} className="mt-0.5 shrink-0" aria-hidden="true" />
             <span>{error}</span>
@@ -235,7 +235,7 @@ export default function JsonEditorPanel({
         {!error && isDirty && validation.parseError && (
           <div
             role="alert"
-            className="flex gap-2 rounded-md border border-rose-500/30 bg-rose-500/10 p-2 text-[11px] leading-4 text-rose-300"
+            className="flex gap-2 rounded-md border border-rose-200 bg-rose-50 p-2 text-[11px] leading-4 text-rose-700 dark:border-rose-500/30 dark:bg-rose-500/10 dark:text-rose-300"
           >
             <AlertCircle size={14} className="mt-0.5 shrink-0" aria-hidden="true" />
             <span>{validation.parseError}</span>
@@ -243,11 +243,13 @@ export default function JsonEditorPanel({
         )}
 
         {!error && !validation.parseError && validation.errors.length > 0 && (
-          <p className="text-[11px] text-amber-300">JSON có lỗi cấu trúc. Hãy kiểm tra trước khi lưu.</p>
+          <p className="text-[11px] text-amber-700 dark:text-amber-300">
+            JSON có lỗi cấu trúc. Hãy kiểm tra trước khi lưu.
+          </p>
         )}
 
         {saveMessage && (
-          <p className="flex items-center gap-1.5 text-[11px] text-emerald-300" role="status">
+          <p className="flex items-center gap-1.5 text-[11px] text-emerald-700 dark:text-emerald-300" role="status">
             <Check size={13} aria-hidden="true" />
             {saveMessage}
           </p>

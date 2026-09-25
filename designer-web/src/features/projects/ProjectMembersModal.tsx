@@ -109,7 +109,10 @@ export default function ProjectMembersModal({ project, onClose }: ProjectMembers
           </DialogHeader>
 
           {displayError && (
-            <p role="alert" className="rounded-xl border border-rose-800/60 bg-rose-950/40 p-3 text-sm text-rose-300">
+            <p
+              role="alert"
+              className="rounded-xl border border-rose-200 bg-rose-50 p-3 text-sm text-rose-800 dark:border-rose-800/60 dark:bg-rose-950/40 dark:text-rose-300"
+            >
               {displayError}
             </p>
           )}
