@@ -308,7 +308,7 @@ export default function ProjectLocalizationPanel({
               </Badge>
             </div>
             <p className="text-[11px] text-muted-foreground">
-              {visibleGroups.length}/{groups.length} mục văn bản · Tự động lưu bản dịch khi nhập liệu
+              {visibleGroups.length}/{groups.length} đối tượng · Tự động lưu bản dịch khi nhập liệu
             </p>
           </div>
         </div>
@@ -519,7 +519,7 @@ export default function ProjectLocalizationPanel({
       </div>
 
       {/* Container Bảng Dịch thuật */}
-      <div className="flex min-h-0 flex-1 flex-col overflow-hidden p-6">
+      <div className="flex min-h-0 flex-1 flex-col overflow-hidden p-4">
         <div className="relative flex min-h-0 flex-1 overflow-auto rounded-lg border border-slate-200 bg-white shadow-xs dark:border-slate-800 dark:bg-[#090f1d]">
           <table className="w-max min-w-full table-fixed border-separate border-spacing-0 text-sm">
             <colgroup>
@@ -533,15 +533,15 @@ export default function ProjectLocalizationPanel({
             <thead>
               <tr className="hover:bg-transparent">
                 {/* Cột 1: Thông tin Widget/Thuộc tính (Sticky left-0) */}
-                <th className="sticky left-0 top-0 z-30 h-11 w-[240px] min-w-[240px] max-w-[240px] border-b border-r border-slate-200 bg-slate-100/95 px-4 text-left text-[11px] font-semibold uppercase tracking-wider text-slate-600 backdrop-blur select-none dark:border-slate-800 dark:bg-slate-900/95 dark:text-slate-300">
-                  Mục dịch
+                <th className="sticky left-0 top-0 z-30 h-10 w-[240px] min-w-[240px] max-w-[240px] border-b border-r border-slate-200 bg-slate-100/95 px-3.5 text-left text-[11px] font-semibold uppercase tracking-wider text-slate-600 backdrop-blur select-none dark:border-slate-800 dark:bg-slate-900/95 dark:text-slate-300">
+                  Đối tượng
                 </th>
 
                 {/* Các cột ngôn ngữ: Tiêu đề ngắn gọn, có nút Đặt gốc và Xóa */}
                 {languages.map((language) => (
                   <th
                     key={language.locale}
-                    className="sticky top-0 z-20 h-11 w-[300px] min-w-[300px] max-w-[300px] border-b border-r border-slate-200 bg-slate-100/95 px-3.5 text-left backdrop-blur select-none dark:border-slate-800 dark:bg-slate-900/95"
+                    className="sticky top-0 z-20 h-10 w-[300px] min-w-[300px] max-w-[300px] border-b border-r border-slate-200 bg-slate-100/95 px-3 text-left backdrop-blur select-none dark:border-slate-800 dark:bg-slate-900/95"
                   >
                     <div className="flex items-center justify-between gap-1.5">
                       <div className="flex items-center gap-1.5 truncate">
@@ -597,19 +597,19 @@ export default function ProjectLocalizationPanel({
               {renderedGroups.map((group) => (
                 <tr key={group.key} className="group transition-colors hover:bg-slate-50/80 dark:hover:bg-slate-900/40">
                   {/* Cột 1: Thông tin Widget/Thuộc tính (Sticky left-0) */}
-                  <td className="sticky left-0 z-10 w-[240px] min-w-[240px] max-w-[240px] align-top border-b border-r border-slate-200 bg-white/95 px-3.5 py-2.5 backdrop-blur group-hover:bg-slate-50/95 dark:border-slate-800 dark:bg-[#090f1d]/95 dark:group-hover:bg-slate-900/95">
+                  <td className="sticky left-0 z-10 w-[240px] min-w-[240px] max-w-[240px] align-top border-b border-r border-slate-200 bg-white/95 px-3 py-1.5 backdrop-blur group-hover:bg-slate-50/95 dark:border-slate-800 dark:bg-[#090f1d]/95 dark:group-hover:bg-slate-900/95">
                     <p
                       className="break-words text-xs font-semibold text-slate-900 dark:text-slate-100"
                       title={group.widget.name}
                     >
                       {group.widget.name}
                     </p>
-                    <div className="mt-1 flex flex-wrap items-center gap-1.5 text-[11px] text-muted-foreground">
+                    <div className="mt-0.5 flex flex-wrap items-center gap-1 text-[10px] text-muted-foreground">
                       <span className="truncate max-w-[130px]" title={group.screen.name}>
                         {group.screen.name}
                       </span>
                       <span>·</span>
-                      <span className="inline-flex shrink-0 items-center rounded bg-slate-100 px-1.5 py-0.5 text-[10px] font-medium text-slate-700 dark:bg-slate-800 dark:text-slate-300">
+                      <span className="inline-flex shrink-0 items-center rounded bg-slate-100 px-1.5 py-0.5 text-[9px] font-medium text-slate-700 dark:bg-slate-800 dark:text-slate-300">
                         {propertyLabel(group.property)}
                       </span>
                     </div>
@@ -625,12 +625,12 @@ export default function ProjectLocalizationPanel({
                     return (
                       <td
                         key={language.locale}
-                        className="w-[300px] min-w-[300px] max-w-[300px] align-top border-b border-r border-slate-100 px-2.5 py-2 dark:border-slate-800/70"
+                        className="w-[300px] min-w-[300px] max-w-[300px] align-top border-b border-r border-slate-100 px-2 py-1.5 dark:border-slate-800/70"
                       >
                         {language.isDefault ? (
                           /* Ô ngôn ngữ gốc: Hiển thị dạng khối tham chiếu rõ ràng, xuống dòng tự nhiên */
                           <div
-                            className="min-h-[58px] w-full select-text whitespace-pre-wrap break-words rounded-md border border-slate-200/90 bg-slate-50/90 px-3 py-2 text-xs leading-relaxed text-slate-800 shadow-2xs dark:border-slate-800 dark:bg-slate-900/60 dark:text-slate-200"
+                            className="min-h-[36px] w-full select-text whitespace-pre-wrap break-words rounded-md border border-slate-200/90 bg-slate-50/90 px-2.5 py-1.5 text-xs leading-snug text-slate-800 shadow-2xs dark:border-slate-800 dark:bg-slate-900/60 dark:text-slate-200"
                             title={value || group.sourceValue}
                           >
                             {value || group.sourceValue || (
@@ -645,9 +645,9 @@ export default function ProjectLocalizationPanel({
                               disabled={!canEdit}
                               aria-label={`${group.widget.name} ${propertyLabel(group.property)} ${language.displayName}`}
                               placeholder="Nhập bản dịch…"
-                              rows={2}
-                              className={`min-h-[58px] w-full resize-y rounded-md border border-slate-200 bg-white px-3 py-2 text-xs leading-relaxed text-slate-900 shadow-2xs transition-colors placeholder:text-muted-foreground/45 hover:border-slate-300 focus-visible:border-primary focus-visible:ring-2 focus-visible:ring-primary/20 dark:border-slate-800 dark:bg-slate-950 dark:text-slate-100 dark:hover:border-slate-700 ${
-                                saving ? 'pr-8' : ''
+                              rows={1}
+                              className={`min-h-[36px] w-full resize-y rounded-md border border-slate-200 bg-white px-2.5 py-1.5 text-xs leading-snug text-slate-900 shadow-2xs transition-colors placeholder:text-muted-foreground/45 hover:border-slate-300 focus-visible:border-primary focus-visible:ring-2 focus-visible:ring-primary/20 dark:border-slate-800 dark:bg-slate-950 dark:text-slate-100 dark:hover:border-slate-700 ${
+                                saving ? 'pr-7' : ''
                               }`}
                               onChange={(event) => setDrafts((current) => ({ ...current, [key]: event.target.value }))}
                               onBlur={(event) => void saveCell(group, language, event.target.value)}
@@ -658,8 +658,8 @@ export default function ProjectLocalizationPanel({
                               }}
                             />
                             {saving && (
-                              <span className="pointer-events-none absolute right-2.5 top-2.5">
-                                <Loader2 size={13} className="animate-spin text-primary" />
+                              <span className="pointer-events-none absolute right-2 top-2">
+                                <Loader2 size={12} className="animate-spin text-primary" />
                               </span>
                             )}
                           </div>
