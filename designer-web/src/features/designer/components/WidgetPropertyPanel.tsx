@@ -1,12 +1,15 @@
 import WidgetCodePanel from '@/features/project-code/WidgetCodePanel'
 import { AlignCenter, AlignLeft, AlignRight, ImagePlus, Loader2, PanelRightClose, Trash2 } from 'lucide-react'
 import { useMemo, useRef, useState, type ReactNode } from 'react'
+import { useTranslation } from 'react-i18next'
 import { DynamicIcon, iconNames, type IconName } from 'lucide-react/dynamic'
 import { resolveApiAssetUrl } from '@/api/http-client'
 import { Button } from '@/components/ui/button'
+import { Badge } from '@/components/ui/badge'
 import { Input } from '@/components/ui/input'
 import { NumberInput } from '@/components/ui/number-input'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
+import { useProjectTranslations } from '@/features/projects/use-project-localization'
 import type { DesignerWidget, WidgetConfig, WidgetPatch } from '../designer.types'
 import DataBindingPanel from './DataBindingPanel'
 import WidgetActionsPanel from './WidgetActionsPanel'
@@ -32,11 +35,25 @@ export default function WidgetPropertyPanel({
   onClose,
   onOpenCode,
 }: WidgetPropertyPanelProps) {
+  const { t } = useTranslation()
   const type = widget.type.toUpperCase()
   const textTypes = ['TEXT', 'BUTTON', 'PUSH_BUTTON', 'NAVIGATION_BUTTON', 'POPUP_BUTTON']
   const imageInputRef = useRef<HTMLInputElement>(null)
   const [uploadingImage, setUploadingImage] = useState(false)
   const [uploadError, setUploadError] = useState('')
+  const translationsQuery = useProjectTranslations(projectId)
+  const widgetTranslations = useMemo(
+    () =>
+      (translationsQuery.data ?? [])
+        .filter((translation) => translation.widgetId === widget.id)
+        .sort(
+          (left, right) =>
+            Number(right.language.isDefault) - Number(left.language.isDefault) ||
+            left.language.displayName.localeCompare(right.language.displayName) ||
+            left.property.localeCompare(right.property),
+        ),
+    [translationsQuery.data, widget.id],
+  )
   const [iconSearch, setIconSearch] = useState('')
   const filteredIconNames = useMemo(() => {
     const query = iconSearch.trim().toLowerCase()
@@ -50,7 +67,9 @@ export default function WidgetPropertyPanel({
     try {
       await onImageUpload(file)
     } catch (error) {
-      setUploadError(error instanceof Error ? error.message : 'Không thể tải ảnh lên.')
+      setUploadError(
+        error instanceof Error ? error.message : t('designer.properties.uploadImageFailed', 'Không thể tải ảnh lên.'),
+      )
     } finally {
       setUploadingImage(false)
       if (imageInputRef.current) imageInputRef.current.value = ''
@@ -61,7 +80,9 @@ export default function WidgetPropertyPanel({
     <aside className="z-20 flex h-full w-full shrink-0 select-none flex-col border-slate-200 bg-white text-xs text-slate-800 shadow-xs dark:border-slate-800/80 dark:bg-[#080e1a] dark:text-slate-200">
       <div className="flex items-center justify-between border-b border-slate-200 bg-slate-50 px-4 py-3 dark:border-slate-800/80 dark:bg-[#09101d]">
         <div className="min-w-0">
-          <p className="truncate text-sm font-semibold text-slate-900 dark:text-white">{widget.name || type}</p>
+          <p className="truncate text-sm font-semibold text-slate-900 dark:text-white">
+            {widget.name || t(`designer.palette.items.${type}`, type)}
+          </p>
           <p className="font-mono text-[10px] text-blue-600 dark:text-blue-400">{type}</p>
         </div>
         <div className="flex items-center gap-1">
@@ -71,8 +92,8 @@ export default function WidgetPropertyPanel({
             size="icon"
             className="h-7 w-7 text-rose-600 hover:bg-rose-50 hover:text-rose-700 dark:text-rose-400 dark:hover:bg-rose-950/40 dark:hover:text-rose-300"
             onClick={onDelete}
-            aria-label="Xóa widget"
-            title="Xóa widget"
+            aria-label={t('designer.properties.deleteWidget', 'Xóa widget')}
+            title={t('designer.properties.deleteWidget', 'Xóa widget')}
           >
             <Trash2 size={14} className="text-rose-600 dark:text-rose-400" />
           </Button>
@@ -83,8 +104,8 @@ export default function WidgetPropertyPanel({
               size="icon"
               className="h-7 w-7 text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-200"
               onClick={onClose}
-              aria-label="Đóng thanh thuộc tính"
-              title="Đóng thanh thuộc tính"
+              aria-label={t('designer.properties.close', 'Đóng thanh thuộc tính')}
+              title={t('designer.properties.close', 'Đóng thanh thuộc tính')}
             >
               <PanelRightClose size={15} />
             </Button>
@@ -93,70 +114,92 @@ export default function WidgetPropertyPanel({
       </div>
 
       <div className="min-h-0 flex-1 space-y-5 overflow-y-auto p-4 pb-8 sm:pb-10 [padding-bottom:max(2rem,calc(1rem+env(safe-area-inset-bottom,0px)))]">
-        <Section title="Component">
-          <Field label="Name">
+        <Section title={t('designer.properties.component', 'Thành phần')}>
+          <Field label={t('designer.properties.name', 'Tên')}>
             <Input
               value={widget.name ?? ''}
               disabled
-              title="Tên component không thể thay đổi"
+              title={t('designer.properties.nameDisabledTooltip', 'Tên component không thể thay đổi')}
               className="h-9 cursor-not-allowed rounded-md border-slate-200 bg-slate-100 text-xs text-slate-500 opacity-100 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-400"
             />
           </Field>
           <div className="grid grid-cols-2 gap-2">
-            <NumberField label="X" value={widget.x} unit="px" onChange={(x) => onChange({ x })} />
-            <NumberField label="Y" value={widget.y} unit="px" onChange={(y) => onChange({ y })} />
             <NumberField
-              label="Width"
+              label={t('designer.properties.positionX', 'X')}
+              value={widget.x}
+              unit="px"
+              onChange={(x) => onChange({ x })}
+            />
+            <NumberField
+              label={t('designer.properties.positionY', 'Y')}
+              value={widget.y}
+              unit="px"
+              onChange={(y) => onChange({ y })}
+            />
+            <NumberField
+              label={t('designer.properties.width', 'Chiều rộng')}
               value={widget.width}
               min={1}
               unit="px"
               onChange={(width) => onChange({ width })}
             />
             <NumberField
-              label="Height"
+              label={t('designer.properties.height', 'Chiều cao')}
               value={widget.height}
               min={1}
               unit="px"
               onChange={(height) => onChange({ height })}
             />
             <NumberField
-              label="Rotation"
+              label={t('designer.properties.rotation', 'Góc xoay')}
               value={widget.rotation}
               unit="°"
               onChange={(rotation) => onChange({ rotation })}
             />
-            <NumberField label="Layer" value={widget.zIndex} onChange={(zIndex) => onChange({ zIndex })} />
+            <NumberField
+              label={t('designer.properties.layer', 'Lớp (Layer)')}
+              value={widget.zIndex}
+              onChange={(zIndex) => onChange({ zIndex })}
+            />
           </div>
-          <Toggle label="Visible" value={widget.visible !== false} onChange={(visible) => onChange({ visible })} />
-          <Toggle label="Locked" value={widget.locked === true} onChange={(locked) => onChange({ locked })} />
+          <Toggle
+            label={t('designer.properties.visible', 'Hiển thị')}
+            value={widget.visible !== false}
+            onChange={(visible) => onChange({ visible })}
+          />
+          <Toggle
+            label={t('designer.properties.locked', 'Khóa')}
+            value={widget.locked === true}
+            onChange={(locked) => onChange({ locked })}
+          />
         </Section>
 
-        <Section title="Appearance">
+        <Section title={t('designer.properties.appearance', 'Giao diện')}>
           <ColorField
-            label="Background"
+            label={t('designer.properties.background', 'Màu nền')}
             value={stringValue(widget.config.background, '#ffffff')}
             onChange={(background) => onConfigChange({ background })}
           />
           <div className="grid grid-cols-2 gap-2">
             <ColorField
-              label="Border"
+              label={t('designer.properties.border', 'Màu viền')}
               value={stringValue(widget.config.borderColor, '#dbe3ef')}
               onChange={(borderColor) => onConfigChange({ borderColor })}
             />
             <NumberField
-              label="Border width"
+              label={t('designer.properties.borderWidth', 'Độ dày viền')}
               value={numberValue(widget.config.borderWidth, 0)}
               min={0}
               onChange={(borderWidth) => onConfigChange({ borderWidth })}
             />
             <NumberField
-              label="Corner radius"
+              label={t('designer.properties.cornerRadius', 'Bo góc')}
               value={numberValue(widget.config.radius, 0)}
               min={0}
               onChange={(radius) => onConfigChange({ radius })}
             />
             <NumberField
-              label="Opacity"
+              label={t('designer.properties.opacity', 'Độ mờ đục')}
               value={numberValue(widget.config.opacity, 1)}
               min={0}
               max={1}
@@ -166,9 +209,15 @@ export default function WidgetPropertyPanel({
           </div>
         </Section>
 
-        <Section title="Content & style">
+        <Section title={t('designer.properties.contentAndStyle', 'Nội dung & Kiểu dáng')}>
           {textTypes.includes(type) && (
-            <Field label={type === 'TEXT' ? 'Text' : 'Button text'}>
+            <Field
+              label={
+                type === 'TEXT'
+                  ? t('designer.properties.text', 'Văn bản')
+                  : t('designer.properties.buttonText', 'Chữ nút bấm')
+              }
+            >
               <Input
                 value={stringValue(widget.config.text)}
                 onChange={(event) => onConfigChange({ text: event.target.value })}
@@ -180,22 +229,22 @@ export default function WidgetPropertyPanel({
           {type === 'TEXT' && (
             <>
               <NumberField
-                label="Font size"
+                label={t('designer.properties.fontSize', 'Cỡ chữ')}
                 value={numberValue(widget.config.fontSize, 16)}
                 min={1}
                 onChange={(fontSize) => onConfigChange({ fontSize })}
               />
               <ColorField
-                label="Text color"
+                label={t('designer.properties.textColor', 'Màu chữ')}
                 value={stringValue(widget.config.color, '#f8fafc')}
                 onChange={(color) => onConfigChange({ color })}
               />
-              <Field label="Text alignment">
+              <Field label={t('designer.properties.textAlign', 'Căn lề chữ')}>
                 <div className="grid grid-cols-3 overflow-hidden rounded-md border border-slate-200 bg-slate-50 dark:border-slate-700 dark:bg-[#0b1424]">
                   {[
-                    { value: 'left', label: 'Căn trái', icon: AlignLeft },
-                    { value: 'center', label: 'Căn giữa', icon: AlignCenter },
-                    { value: 'right', label: 'Căn phải', icon: AlignRight },
+                    { value: 'left', label: t('designer.properties.alignLeft', 'Căn trái'), icon: AlignLeft },
+                    { value: 'center', label: t('designer.properties.alignCenter', 'Căn giữa'), icon: AlignCenter },
+                    { value: 'right', label: t('designer.properties.alignRight', 'Căn phải'), icon: AlignRight },
                   ].map(({ value, label, icon: Icon }) => {
                     const active = stringValue(widget.config.align, 'center') === value
                     return (
@@ -219,7 +268,7 @@ export default function WidgetPropertyPanel({
 
           {(type === 'BUTTON' || type === 'PUSH_BUTTON') && (
             <>
-              <Field label="Variant">
+              <Field label={t('designer.properties.variant', 'Biến thể')}>
                 <Select
                   value={stringValue(widget.config.variant, 'primary')}
                   onValueChange={(variant) => onConfigChange({ variant })}
@@ -228,18 +277,22 @@ export default function WidgetPropertyPanel({
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="primary">Primary</SelectItem>
-                    <SelectItem value="secondary">Secondary</SelectItem>
+                    <SelectItem value="primary">
+                      {t('designer.properties.variantPrimary', 'Chính (Primary)')}
+                    </SelectItem>
+                    <SelectItem value="secondary">
+                      {t('designer.properties.variantSecondary', 'Phụ (Secondary)')}
+                    </SelectItem>
                   </SelectContent>
                 </Select>
               </Field>
               <Toggle
-                label="Disabled"
+                label={t('designer.properties.disabled', 'Vô hiệu hóa')}
                 value={widget.config.disabled === true}
                 onChange={(disabled) => onConfigChange({ disabled })}
               />
               <ColorField
-                label="Text color"
+                label={t('designer.properties.textColor', 'Màu chữ')}
                 value={stringValue(widget.config.textColor, '#ffffff')}
                 onChange={(textColor) => onConfigChange({ textColor })}
               />
@@ -251,7 +304,7 @@ export default function WidgetPropertyPanel({
               {typeof widget.config.src === 'string' && widget.config.src && (
                 <img
                   src={resolveApiAssetUrl(widget.config.src)}
-                  alt="Widget preview"
+                  alt={t('designer.properties.imagePreviewAlt', 'Xem trước hình ảnh')}
                   className="h-28 w-full rounded border border-slate-700 bg-slate-950 object-contain"
                 />
               )}
@@ -270,21 +323,23 @@ export default function WidgetPropertyPanel({
                 onClick={() => imageInputRef.current?.click()}
               >
                 {uploadingImage ? <Loader2 size={14} className="animate-spin" /> : <ImagePlus size={14} />}
-                {uploadingImage ? 'Đang tải ảnh…' : 'Tải ảnh từ máy'}
+                {uploadingImage
+                  ? t('designer.properties.uploadingImage', 'Đang tải ảnh…')
+                  : t('designer.properties.uploadImageFromDevice', 'Tải ảnh từ máy')}
               </Button>
               {uploadError && (
                 <p role="alert" className="text-[11px] text-rose-600 dark:text-rose-400">
                   {uploadError}
                 </p>
               )}
-              <Field label="Image URL">
+              <Field label={t('designer.properties.imageUrl', 'Đường dẫn ảnh')}>
                 <Input
                   value={stringValue(widget.config.src)}
                   onChange={(event) => onConfigChange({ src: event.target.value })}
                   className="h-8 border-slate-200 bg-white text-xs text-slate-900 dark:border-slate-700 dark:bg-[#0b1424] dark:text-white"
                 />
               </Field>
-              <Field label="Object fit">
+              <Field label={t('designer.properties.objectFit', 'Kiểu hiển thị ảnh')}>
                 <Select
                   value={stringValue(widget.config.objectFit, 'contain')}
                   onValueChange={(objectFit) => onConfigChange({ objectFit })}
@@ -293,9 +348,11 @@ export default function WidgetPropertyPanel({
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="contain">Contain</SelectItem>
-                    <SelectItem value="cover">Cover</SelectItem>
-                    <SelectItem value="fill">Fill</SelectItem>
+                    <SelectItem value="contain">
+                      {t('designer.properties.fitContain', 'Vừa khung (Contain)')}
+                    </SelectItem>
+                    <SelectItem value="cover">{t('designer.properties.fitCover', 'Bao phủ (Cover)')}</SelectItem>
+                    <SelectItem value="fill">{t('designer.properties.fitFill', 'Kéo dãn (Fill)')}</SelectItem>
                   </SelectContent>
                 </Select>
               </Field>
@@ -304,11 +361,11 @@ export default function WidgetPropertyPanel({
 
           {type === 'ICON' && (
             <>
-              <Field label="Lucide icon">
+              <Field label={t('designer.properties.lucideIcon', 'Biểu tượng Lucide')}>
                 <Input
                   value={iconSearch}
                   onChange={(event) => setIconSearch(event.target.value)}
-                  placeholder="Tìm icon, ví dụ: alarm, motor…"
+                  placeholder={t('designer.properties.searchIconsPlaceholder', 'Tìm icon, ví dụ: alarm, motor…')}
                   className="h-8 border-slate-200 bg-white text-xs text-slate-900 dark:border-slate-700 dark:bg-[#0b1424] dark:text-white"
                 />
               </Field>
@@ -320,7 +377,7 @@ export default function WidgetPropertyPanel({
                       key={name}
                       type="button"
                       title={name}
-                      aria-label={`Chọn icon ${name}`}
+                      aria-label={t('designer.properties.selectIcon', 'Chọn biểu tượng {{name}}', { name })}
                       aria-pressed={active}
                       onClick={() => onConfigChange({ icon: name })}
                       className={`grid aspect-square place-items-center rounded border transition ${
@@ -335,26 +392,27 @@ export default function WidgetPropertyPanel({
                 })}
               </div>
               <p className="text-[10px] text-slate-500 dark:text-slate-400">
-                Đang chọn:{' '}
+                {t('designer.properties.currentlySelected', 'Đang chọn:')}{' '}
                 <span className="font-mono text-blue-600 dark:text-blue-300">
                   {stringValue(widget.config.icon, 'activity')}
                 </span>
-                {iconSearch && ` · ${filteredIconNames.length} kết quả đầu tiên`}
+                {iconSearch &&
+                  ` · ${t('designer.properties.firstResults', '{{count}} kết quả đầu tiên', { count: filteredIconNames.length })}`}
               </p>
               <div className="grid grid-cols-2 gap-2">
                 <ColorField
-                  label="Color"
+                  label={t('designer.properties.color', 'Màu sắc')}
                   value={stringValue(widget.config.color, '#2563eb')}
                   onChange={(color) => onConfigChange({ color })}
                 />
                 <NumberField
-                  label="Size"
+                  label={t('designer.properties.size', 'Kích cỡ')}
                   value={numberValue(widget.config.size, Math.min(widget.width, widget.height) * 0.55)}
                   min={12}
                   onChange={(size) => onConfigChange({ size })}
                 />
                 <NumberField
-                  label="Stroke"
+                  label={t('designer.properties.strokeWidth', 'Độ dày nét')}
                   value={numberValue(widget.config.strokeWidth, 2)}
                   min={0.5}
                   max={4}
@@ -362,7 +420,7 @@ export default function WidgetPropertyPanel({
                   onChange={(strokeWidth) => onConfigChange({ strokeWidth })}
                 />
                 <NumberField
-                  label="Radius"
+                  label={t('designer.properties.cornerRadius', 'Bo góc')}
                   value={numberValue(widget.config.radius, 10)}
                   min={0}
                   onChange={(radius) => onConfigChange({ radius })}
@@ -375,18 +433,18 @@ export default function WidgetPropertyPanel({
             <>
               {type !== 'LINE' && (
                 <ColorField
-                  label="Fill"
+                  label={t('designer.properties.fill', 'Màu tô (Fill)')}
                   value={stringValue(widget.config.fill, '#1e293b')}
                   onChange={(fill) => onConfigChange({ fill })}
                 />
               )}
               <ColorField
-                label="Stroke"
+                label={t('designer.properties.strokeColor', 'Màu viền (Stroke)')}
                 value={stringValue(widget.config.stroke, '#64748b')}
                 onChange={(stroke) => onConfigChange({ stroke })}
               />
               <NumberField
-                label="Stroke width"
+                label={t('designer.properties.strokeWidth', 'Độ dày viền')}
                 value={numberValue(widget.config.strokeWidth, 1)}
                 min={1}
                 onChange={(strokeWidth) => onConfigChange({ strokeWidth })}
@@ -396,7 +454,7 @@ export default function WidgetPropertyPanel({
 
           {(type === 'INDICATOR' || type === 'LED') && (
             <>
-              <Field label="Label">
+              <Field label={t('designer.properties.label', 'Nhãn')}>
                 <Input
                   value={stringValue(widget.config.label)}
                   onChange={(event) => onConfigChange({ label: event.target.value })}
@@ -404,17 +462,17 @@ export default function WidgetPropertyPanel({
                 />
               </Field>
               <Toggle
-                label="Active"
+                label={t('designer.properties.active', 'Kích hoạt')}
                 value={widget.config.state === 'on'}
                 onChange={(active) => onConfigChange({ state: active ? 'on' : 'off' })}
               />
               <ColorField
-                label="On color"
+                label={t('designer.properties.onColor', 'Màu bật (On)')}
                 value={stringValue(widget.config.colorOn, '#22c55e')}
                 onChange={(colorOn) => onConfigChange({ colorOn })}
               />
               <ColorField
-                label="Off color"
+                label={t('designer.properties.offColor', 'Màu tắt (Off)')}
                 value={stringValue(widget.config.colorOff, '#475569')}
                 onChange={(colorOff) => onConfigChange({ colorOff })}
               />
@@ -424,23 +482,23 @@ export default function WidgetPropertyPanel({
           {type === 'GAUGE' && (
             <>
               <NumberField
-                label="Value"
+                label={t('designer.properties.value', 'Giá trị')}
                 value={numberValue(widget.config.value, 0)}
                 onChange={(value) => onConfigChange({ value })}
               />
               <div className="grid grid-cols-2 gap-2">
                 <NumberField
-                  label="Min"
+                  label={t('designer.properties.min', 'Tối thiểu (Min)')}
                   value={numberValue(widget.config.min, 0)}
                   onChange={(min) => onConfigChange({ min })}
                 />
                 <NumberField
-                  label="Max"
+                  label={t('designer.properties.max', 'Tối đa (Max)')}
                   value={numberValue(widget.config.max, 100)}
                   onChange={(max) => onConfigChange({ max })}
                 />
               </div>
-              <Field label="Unit">
+              <Field label={t('designer.properties.unit', 'Đơn vị')}>
                 <Input
                   value={stringValue(widget.config.unit)}
                   onChange={(event) => onConfigChange({ unit: event.target.value })}
@@ -448,17 +506,17 @@ export default function WidgetPropertyPanel({
                 />
               </Field>
               <ColorField
-                label="Value bar"
+                label={t('designer.properties.valueBar', 'Thanh giá trị')}
                 value={stringValue(widget.config.color, '#60a5fa')}
                 onChange={(color) => onConfigChange({ color })}
               />
               <ColorField
-                label="Track"
+                label={t('designer.properties.trackColor', 'Màu rãnh')}
                 value={stringValue(widget.config.trackColor, '#334155')}
                 onChange={(trackColor) => onConfigChange({ trackColor })}
               />
               <ColorField
-                label="Text color"
+                label={t('designer.properties.textColor', 'Màu chữ')}
                 value={stringValue(widget.config.textColor, '#e2e8f0')}
                 onChange={(textColor) => onConfigChange({ textColor })}
               />
@@ -468,12 +526,12 @@ export default function WidgetPropertyPanel({
           {type === 'CHART' && (
             <>
               <ColorField
-                label="Line color"
+                label={t('designer.properties.lineColor', 'Màu đường vẽ')}
                 value={stringValue(widget.config.color, '#38bdf8')}
                 onChange={(color) => onConfigChange({ color })}
               />
               <ColorField
-                label="Grid color"
+                label={t('designer.properties.gridColor', 'Màu lưới')}
                 value={stringValue(widget.config.gridColor, '#334155')}
                 onChange={(gridColor) => onConfigChange({ gridColor })}
               />
@@ -482,7 +540,7 @@ export default function WidgetPropertyPanel({
 
           {type === 'NUMERIC_VALUE' && (
             <>
-              <Field label="Label">
+              <Field label={t('designer.properties.label', 'Nhãn')}>
                 <Input
                   value={stringValue(widget.config.label)}
                   onChange={(event) => onConfigChange({ label: event.target.value })}
@@ -490,18 +548,18 @@ export default function WidgetPropertyPanel({
                 />
               </Field>
               <NumberField
-                label="Value"
+                label={t('designer.properties.value', 'Giá trị')}
                 value={numberValue(widget.config.value, 0)}
                 onChange={(value) => onConfigChange({ value })}
               />
-              <Field label="Unit">
+              <Field label={t('designer.properties.unit', 'Đơn vị')}>
                 <Input
                   value={stringValue(widget.config.unit)}
                   onChange={(event) => onConfigChange({ unit: event.target.value })}
                   className="h-8 border-slate-200 bg-white text-xs text-slate-900 dark:border-slate-700 dark:bg-[#0b1424] dark:text-white"
                 />
               </Field>
-              <Field label="Trend">
+              <Field label={t('designer.properties.trend', 'Xu hướng')}>
                 <Input
                   value={stringValue(widget.config.trend)}
                   onChange={(event) => onConfigChange({ trend: event.target.value })}
@@ -510,27 +568,27 @@ export default function WidgetPropertyPanel({
                 />
               </Field>
               <ColorField
-                label="Icon color"
+                label={t('designer.properties.iconColor', 'Màu biểu tượng')}
                 value={stringValue(widget.config.iconColor, '#2563eb')}
                 onChange={(iconColor) => onConfigChange({ iconColor })}
               />
               <ColorField
-                label="Icon background"
+                label={t('designer.properties.iconBackground', 'Nền biểu tượng')}
                 value={stringValue(widget.config.iconBackground, '#eff6ff')}
                 onChange={(iconBackground) => onConfigChange({ iconBackground })}
               />
               <ColorField
-                label="Value color"
+                label={t('designer.properties.valueColor', 'Màu giá trị')}
                 value={stringValue(widget.config.textColor, '#0f172a')}
                 onChange={(textColor) => onConfigChange({ textColor })}
               />
               <ColorField
-                label="Label color"
+                label={t('designer.properties.labelColor', 'Màu nhãn')}
                 value={stringValue(widget.config.labelColor, '#64748b')}
                 onChange={(labelColor) => onConfigChange({ labelColor })}
               />
               <ColorField
-                label="Trend color"
+                label={t('designer.properties.trendColor', 'Màu xu hướng')}
                 value={stringValue(widget.config.trendColor, '#059669')}
                 onChange={(trendColor) => onConfigChange({ trendColor })}
               />
@@ -539,7 +597,7 @@ export default function WidgetPropertyPanel({
 
           {(type === 'PANEL' || type === 'GROUP') && (
             <>
-              <Field label="Title">
+              <Field label={t('designer.properties.title', 'Tiêu đề')}>
                 <Input
                   value={stringValue(widget.config.title)}
                   onChange={(event) => onConfigChange({ title: event.target.value })}
@@ -547,23 +605,23 @@ export default function WidgetPropertyPanel({
                 />
               </Field>
               <ColorField
-                label="Background"
+                label={t('designer.properties.background', 'Màu nền')}
                 value={stringValue(widget.config.background, '#ffffff')}
                 onChange={(background) => onConfigChange({ background })}
               />
               <ColorField
-                label="Border"
+                label={t('designer.properties.border', 'Màu viền')}
                 value={stringValue(widget.config.borderColor, '#dbe3ef')}
                 onChange={(borderColor) => onConfigChange({ borderColor })}
               />
               <NumberField
-                label="Corner radius"
+                label={t('designer.properties.cornerRadius', 'Bo góc')}
                 value={numberValue(widget.config.radius, 12)}
                 min={0}
                 onChange={(radius) => onConfigChange({ radius })}
               />
               <Toggle
-                label="Shadow"
+                label={t('designer.properties.shadow', 'Đổ bóng')}
                 value={widget.config.shadow !== false}
                 onChange={(shadow) => onConfigChange({ shadow })}
               />
@@ -572,7 +630,7 @@ export default function WidgetPropertyPanel({
 
           {['PROGRESS_BAR', 'TANK', 'SLIDER', 'NUMERIC_INPUT'].includes(type) && (
             <>
-              <Field label="Label">
+              <Field label={t('designer.properties.label', 'Nhãn')}>
                 <Input
                   value={stringValue(widget.config.label)}
                   onChange={(event) => onConfigChange({ label: event.target.value })}
@@ -580,23 +638,23 @@ export default function WidgetPropertyPanel({
                 />
               </Field>
               <NumberField
-                label="Value"
+                label={t('designer.properties.value', 'Giá trị')}
                 value={numberValue(widget.config.value, 0)}
                 onChange={(value) => onConfigChange({ value })}
               />
               <div className="grid grid-cols-2 gap-2">
                 <NumberField
-                  label="Min"
+                  label={t('designer.properties.min', 'Tối thiểu (Min)')}
                   value={numberValue(widget.config.min, 0)}
                   onChange={(min) => onConfigChange({ min })}
                 />
                 <NumberField
-                  label="Max"
+                  label={t('designer.properties.max', 'Tối đa (Max)')}
                   value={numberValue(widget.config.max, 100)}
                   onChange={(max) => onConfigChange({ max })}
                 />
               </div>
-              <Field label="Unit">
+              <Field label={t('designer.properties.unit', 'Đơn vị')}>
                 <Input
                   value={stringValue(widget.config.unit)}
                   onChange={(event) => onConfigChange({ unit: event.target.value })}
@@ -606,12 +664,12 @@ export default function WidgetPropertyPanel({
               {type === 'PROGRESS_BAR' && (
                 <>
                   <ColorField
-                    label="Bar color"
+                    label={t('designer.properties.barColor', 'Màu thanh tiến trình')}
                     value={stringValue(widget.config.color, '#2563eb')}
                     onChange={(color) => onConfigChange({ color })}
                   />
                   <ColorField
-                    label="Track color"
+                    label={t('designer.properties.trackColor', 'Màu rãnh')}
                     value={stringValue(widget.config.trackColor, '#e2e8f0')}
                     onChange={(trackColor) => onConfigChange({ trackColor })}
                   />
@@ -622,7 +680,7 @@ export default function WidgetPropertyPanel({
 
           {['ALARM_LIST', 'TAG_TABLE', 'REALTIME_TREND'].includes(type) && (
             <>
-              <Field label="Title">
+              <Field label={t('designer.properties.title', 'Tiêu đề')}>
                 <Input
                   value={stringValue(widget.config.title)}
                   onChange={(event) => onConfigChange({ title: event.target.value })}
@@ -630,12 +688,12 @@ export default function WidgetPropertyPanel({
                 />
               </Field>
               <ColorField
-                label="Title color"
+                label={t('designer.properties.titleColor', 'Màu tiêu đề')}
                 value={stringValue(widget.config.titleColor, '#0f172a')}
                 onChange={(titleColor) => onConfigChange({ titleColor })}
               />
               <ColorField
-                label="Header / grid"
+                label={t('designer.properties.headerOrGrid', 'Tiêu đề / Lưới')}
                 value={stringValue(
                   type === 'REALTIME_TREND' ? widget.config.gridColor : widget.config.headerBackground,
                   '#e2e8f0',
@@ -645,13 +703,13 @@ export default function WidgetPropertyPanel({
                 }
               />
               <ColorField
-                label="Content color"
+                label={t('designer.properties.contentColor', 'Màu nội dung')}
                 value={stringValue(widget.config.textColor, '#334155')}
                 onChange={(textColor) => onConfigChange({ textColor })}
               />
               {type === 'ALARM_LIST' && (
                 <ColorField
-                  label="Alarm icon"
+                  label={t('designer.properties.alarmIcon', 'Biểu tượng cảnh báo')}
                   value={stringValue(widget.config.iconColor, '#f59e0b')}
                   onChange={(iconColor) => onConfigChange({ iconColor })}
                 />
@@ -662,22 +720,22 @@ export default function WidgetPropertyPanel({
           {['MOTOR', 'PUMP', 'VALVE', 'CONVEYOR', 'FAN', 'SENSOR', 'HEATER', 'CIRCUIT_BREAKER'].includes(type) && (
             <>
               <ColorField
-                label="Running color"
+                label={t('designer.properties.runningColor', 'Màu đang chạy')}
                 value={stringValue(widget.config.runningColor, '#10b981')}
                 onChange={(runningColor) => onConfigChange({ runningColor })}
               />
               <ColorField
-                label="Stopped color"
+                label={t('designer.properties.stoppedColor', 'Màu dừng')}
                 value={stringValue(widget.config.stoppedColor, '#64748b')}
                 onChange={(stoppedColor) => onConfigChange({ stoppedColor })}
               />
               <ColorField
-                label="Alarm color"
+                label={t('designer.properties.alarmColor', 'Màu cảnh báo')}
                 value={stringValue(widget.config.alarmColor, '#ef4444')}
                 onChange={(alarmColor) => onConfigChange({ alarmColor })}
               />
               <ColorField
-                label="Badge background"
+                label={t('designer.properties.badgeBackground', 'Nền huy hiệu')}
                 value={stringValue(widget.config.badgeBackground, '#f1f5f9')}
                 onChange={(badgeBackground) => onConfigChange({ badgeBackground })}
               />
@@ -687,17 +745,17 @@ export default function WidgetPropertyPanel({
           {type === 'TANK' && (
             <>
               <ColorField
-                label="Liquid color"
+                label={t('designer.properties.liquidColor', 'Màu chất lỏng')}
                 value={stringValue(widget.config.fillColor, '#38bdf8')}
                 onChange={(fillColor) => onConfigChange({ fillColor })}
               />
               <ColorField
-                label="Empty color"
+                label={t('designer.properties.emptyColor', 'Màu khoảng trống')}
                 value={stringValue(widget.config.emptyColor, '#f1f5f9')}
                 onChange={(emptyColor) => onConfigChange({ emptyColor })}
               />
               <ColorField
-                label="Tank border"
+                label={t('designer.properties.tankBorder', 'Viền bồn chứa')}
                 value={stringValue(widget.config.tankBorderColor, '#94a3b8')}
                 onChange={(tankBorderColor) => onConfigChange({ tankBorderColor })}
               />
@@ -707,17 +765,17 @@ export default function WidgetPropertyPanel({
           {type === 'PIPE' && (
             <>
               <ColorField
-                label="Pipe color"
+                label={t('designer.properties.pipeColor', 'Màu ống')}
                 value={stringValue(widget.config.color, '#94a3b8')}
                 onChange={(color) => onConfigChange({ color })}
               />
               <ColorField
-                label="Flow color"
+                label={t('designer.properties.flowColor', 'Màu dòng chảy')}
                 value={stringValue(widget.config.flowColor, '#38bdf8')}
                 onChange={(flowColor) => onConfigChange({ flowColor })}
               />
               <ColorField
-                label="Flow highlight"
+                label={t('designer.properties.flowHighlight', 'Điểm sáng dòng chảy')}
                 value={stringValue(widget.config.flowHighlightColor, '#bae6fd')}
                 onChange={(flowHighlightColor) => onConfigChange({ flowHighlightColor })}
               />
@@ -750,7 +808,7 @@ export default function WidgetPropertyPanel({
             'REALTIME_TREND',
           ].includes(type) && (
             <p className="rounded border border-dashed border-slate-700 p-3 text-[11px] text-slate-500">
-              Thuộc tính riêng của widget này có thể chỉnh trong JSON.
+              {t('designer.properties.customJsonHint', 'Thuộc tính riêng của widget này có thể chỉnh trong JSON.')}
             </p>
           )}
         </Section>
@@ -760,9 +818,69 @@ export default function WidgetPropertyPanel({
         <DataBindingPanel projectId={projectId} widget={widget} onChange={(bindings) => onChange({ bindings })} />
 
         <WidgetCodePanel projectId={projectId} widget={widget} onChange={onConfigChange} onOpenCode={onOpenCode} />
+
+        <Section title={t('designer.properties.translations', 'Bản dịch')}>
+          {translationsQuery.isLoading ? (
+            <div className="flex items-center gap-2 text-muted-foreground">
+              <Loader2 size={13} className="animate-spin" />
+              <span>{t('common.loading', 'Đang tải…')}</span>
+            </div>
+          ) : translationsQuery.error ? (
+            <p className="text-xs text-destructive">
+              {t('designer.properties.loadTranslationsError', 'Không thể tải bản dịch.')}
+            </p>
+          ) : widgetTranslations.length ? (
+            <div className="divide-y divide-slate-200 overflow-hidden rounded-md border border-slate-200 dark:divide-slate-800 dark:border-slate-800">
+              {widgetTranslations.map((translation) => (
+                <div key={translation.id} className="flex items-start gap-3 px-2.5 py-2">
+                  <div className="w-24 min-w-0 shrink-0">
+                    <div className="flex items-center gap-1">
+                      <span className="truncate font-medium" title={translation.language.displayName}>
+                        {translation.language.displayName}
+                      </span>
+                      {translation.language.isDefault && (
+                        <Badge variant="outline" size="sm" className="h-4 px-1 text-[8px] text-primary">
+                          {t('designer.properties.defaultLanguage', 'Gốc')}
+                        </Badge>
+                      )}
+                    </div>
+                    <p className="truncate text-[9px] text-muted-foreground" title={translation.property}>
+                      {translationPropertyLabel(translation.property, t)}
+                    </p>
+                  </div>
+                  <p
+                    className="min-w-0 flex-1 break-words text-right text-xs text-foreground"
+                    title={translation.value}
+                  >
+                    {translation.value}
+                  </p>
+                </div>
+              ))}
+            </div>
+          ) : (
+            <p className="text-xs text-muted-foreground">
+              {t('designer.properties.noTranslationsForWidget', 'Chưa có bản dịch cho tiện ích này.')}
+            </p>
+          )}
+        </Section>
       </div>
     </aside>
   )
+}
+
+function translationPropertyLabel(property: string, t: (key: string, fallback: string) => string) {
+  const prop = property.split('.').at(-1) ?? ''
+  const keyMap: Record<string, [string, string]> = {
+    text: ['designer.properties.transPropText', 'Nội dung'],
+    label: ['designer.properties.transPropLabel', 'Nhãn'],
+    title: ['designer.properties.transPropTitle', 'Tiêu đề'],
+    placeholder: ['designer.properties.transPropPlaceholder', 'Gợi ý'],
+    description: ['designer.properties.transPropDescription', 'Mô tả'],
+    tooltip: ['designer.properties.transPropTooltip', 'Chú thích'],
+    unit: ['designer.properties.transPropUnit', 'Đơn vị'],
+  }
+  const entry = keyMap[prop]
+  return entry ? t(entry[0], entry[1]) : property
 }
 
 function Section({ title, children }: { title: string; children: ReactNode }) {

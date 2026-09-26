@@ -1,4 +1,5 @@
 import { useMemo } from 'react'
+import { useTranslation } from 'react-i18next'
 import { Link2, Plus, Trash2 } from 'lucide-react'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -101,11 +102,16 @@ export default function DataBindingPanel({
   disabled = false,
   className,
 }: DataBindingPanelProps) {
+  const { t } = useTranslation()
   const tagsQuery = useProjectTags(projectId, !providedTags)
   const fetchedTags = tagsQuery.data ?? emptyTags
   const loading = tagsQuery.isLoading
   const error =
-    tagsQuery.error instanceof Error ? tagsQuery.error.message : tagsQuery.error ? 'Không thể tải tag.' : null
+    tagsQuery.error instanceof Error
+      ? tagsQuery.error.message
+      : tagsQuery.error
+        ? t('designer.properties.loadTagsError', 'Không thể tải tag.')
+        : null
 
   const tags = useMemo(
     () => (providedTags ?? fetchedTags).filter((tag) => tagBelongsToProject(tag, projectId)),
@@ -115,8 +121,10 @@ export default function DataBindingPanel({
   if (!widget) {
     return (
       <div className={className || 'space-y-1 text-xs text-muted-foreground'}>
-        <span className="font-semibold text-foreground">Liên kết biến</span>
-        <p className="text-[11px]">Chọn một widget để cấu hình tag.</p>
+        <span className="font-semibold text-foreground">{t('designer.properties.binding', 'Liên kết biến')}</span>
+        <p className="text-[11px]">
+          {t('designer.properties.selectWidgetForTags', 'Chọn một widget để cấu hình tag.')}
+        </p>
       </div>
     )
   }
@@ -150,12 +158,12 @@ export default function DataBindingPanel({
   }
 
   return (
-    <section className={className || 'space-y-2.5'} aria-label="Widget data binding">
+    <section className={className || 'space-y-2.5'} aria-label={t('designer.properties.binding', 'Liên kết biến')}>
       {/* Header */}
       <div className="flex items-center justify-between">
         <div className="flex items-center gap-1.5 text-xs font-semibold text-slate-800 dark:text-slate-200">
           <Link2 size={13} className="text-primary" />
-          <span>Liên kết biến</span>
+          <span>{t('designer.properties.binding', 'Liên kết biến')}</span>
           {bindings.length > 0 && (
             <Badge variant="secondary" size="sm" className="h-4.5 px-1.5 text-[10px] font-mono">
               {bindings.length}
@@ -170,11 +178,15 @@ export default function DataBindingPanel({
           disabled={disabled || loading || tags.length === 0}
           className="h-6 gap-1 px-2 text-[11px]"
         >
-          <Plus size={11} /> Thêm
+          <Plus size={11} /> {t('common.add', 'Thêm')}
         </Button>
       </div>
 
-      {loading && <p className="text-[11px] text-muted-foreground animate-pulse">Đang tải danh sách biến…</p>}
+      {loading && (
+        <p className="text-[11px] text-muted-foreground animate-pulse">
+          {t('designer.properties.loadingTags', 'Đang tải danh sách biến…')}
+        </p>
+      )}
       {error && (
         <p
           role="alert"
@@ -185,7 +197,7 @@ export default function DataBindingPanel({
       )}
       {!loading && tags.length === 0 && (
         <p className="rounded-md border border-dashed border-border/80 p-2.5 text-center text-[11px] text-muted-foreground">
-          Dự án chưa có biến khả dụng.
+          {t('designer.properties.noAvailableTags', 'Dự án chưa có biến khả dụng.')}
         </p>
       )}
 
@@ -199,7 +211,7 @@ export default function DataBindingPanel({
           disabled={disabled || loading}
           className="w-full h-8 border-dashed border-border/80 text-muted-foreground hover:text-primary hover:border-primary/50 hover:bg-primary/5 gap-1.5 text-xs font-normal"
         >
-          <Plus size={12} /> Thêm liên kết biến
+          <Plus size={12} /> {t('designer.properties.addBinding', 'Thêm liên kết biến')}
         </Button>
       )}
 
@@ -217,7 +229,7 @@ export default function DataBindingPanel({
                   value={binding.property ?? ''}
                   onChange={(event) => updateBinding(index, { property: event.target.value })}
                   disabled={disabled}
-                  title="Thuộc tính liên kết"
+                  title={t('designer.properties.bindingProperty', 'Thuộc tính liên kết')}
                   className="h-7 flex-1 min-w-0 rounded-md border border-input bg-background px-2 text-xs font-medium text-foreground outline-none focus:border-primary focus:ring-1 focus:ring-primary/20 dark:bg-slate-900/60 transition-colors"
                 >
                   {!availableProperties.includes(binding.property ?? '') && binding.property && (
@@ -234,20 +246,22 @@ export default function DataBindingPanel({
                   value={binding.bindingType ?? 'READ'}
                   onChange={(event) => updateBinding(index, { bindingType: event.target.value as WidgetBindingType })}
                   disabled={disabled}
-                  title="Chế độ liên kết"
+                  title={t('designer.properties.bindingMode', 'Chế độ liên kết')}
                   className="h-7 w-[82px] shrink-0 rounded-md border border-input bg-background px-1.5 text-[11px] font-medium text-foreground outline-none focus:border-primary focus:ring-1 focus:ring-primary/20 dark:bg-slate-900/60 transition-colors"
                 >
-                  <option value="READ">↓ Đọc</option>
-                  <option value="WRITE">↑ Ghi</option>
-                  <option value="TWO_WAY">⇄ 2 chiều</option>
+                  <option value="READ">{t('designer.properties.bindingRead', '↓ Đọc')}</option>
+                  <option value="WRITE">{t('designer.properties.bindingWrite', '↑ Ghi')}</option>
+                  <option value="TWO_WAY">{t('designer.properties.bindingTwoWay', '⇄ 2 chiều')}</option>
                 </select>
 
                 <Button
                   type="button"
                   variant="ghost"
                   size="icon-xs"
-                  aria-label={`Xóa liên kết ${index + 1}`}
-                  title="Xóa liên kết"
+                  aria-label={t('designer.properties.deleteBindingIndex', 'Xóa liên kết {{index}}', {
+                    index: index + 1,
+                  })}
+                  title={t('designer.properties.deleteBinding', 'Xóa liên kết')}
                   onClick={() => updateBindings(bindings.filter((_, bindingIndex) => bindingIndex !== index))}
                   disabled={disabled}
                   className="h-7 w-7 shrink-0 text-muted-foreground hover:bg-rose-50 hover:text-destructive dark:hover:bg-rose-950/40"
@@ -261,10 +275,10 @@ export default function DataBindingPanel({
                 value={binding.tagId ?? ''}
                 onChange={(event) => updateBinding(index, { tagId: event.target.value })}
                 disabled={disabled}
-                title="Chọn biến (Tag)"
+                title={t('designer.properties.selectTagTitle', 'Chọn biến (Tag)')}
                 className="h-7 w-full rounded-md border border-input bg-background px-2 text-xs font-mono text-foreground outline-none focus:border-primary focus:ring-1 focus:ring-primary/20 dark:bg-slate-900/60 transition-colors truncate"
               >
-                <option value="">Chọn biến (Tag)…</option>
+                <option value="">{t('designer.properties.selectTagPlaceholder', 'Chọn biến (Tag)…')}</option>
                 {tags.map((tag) => (
                   <option key={tag.id} value={tag.id}>
                     {tagLabel(tag)}

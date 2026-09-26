@@ -156,7 +156,7 @@ export default function PropertyPanel({
                   handleField('backgroundColor', e.target.value)
                 }}
                 className="h-8 w-9 cursor-pointer rounded border border-slate-200 bg-white p-1 dark:border-slate-700 dark:bg-[#0b1424]"
-                aria-label="Chọn màu nền"
+                aria-label={t('designer.properties.background', 'Màu nền')}
               />
               <Input
                 value={backgroundColor}
@@ -165,7 +165,7 @@ export default function PropertyPanel({
                 }}
                 className="h-8 flex-1 border-slate-200 bg-white font-mono text-xs text-slate-900 dark:border-slate-700/80 dark:bg-[#0b1424] dark:text-white"
                 placeholder="#ffffff"
-                aria-label="Mã màu nền"
+                aria-label={t('designer.properties.background', 'Màu nền')}
               />
             </div>
           </div>
@@ -272,7 +272,7 @@ export default function PropertyPanel({
                     handleField('gridColor', e.target.value)
                   }}
                   className="h-7 w-8 cursor-pointer rounded border border-slate-200 bg-white p-0.5 dark:border-slate-700 dark:bg-[#0b1424]"
-                  aria-label="Chọn màu lưới"
+                  aria-label={t('designer.properties.gridColor', 'Màu lưới')}
                 />
                 <Input
                   value={gridColor}
@@ -280,7 +280,7 @@ export default function PropertyPanel({
                     handleField('gridColor', e.target.value)
                   }}
                   className="h-7 w-20 text-xs bg-white border-slate-200 font-mono text-slate-900 px-1.5 dark:bg-[#0b1424] dark:border-slate-700 dark:text-white"
-                  aria-label="Mã màu lưới"
+                  aria-label={t('designer.properties.gridColor', 'Màu lưới')}
                 />
               </div>
             </div>
@@ -336,7 +336,7 @@ export default function PropertyPanel({
                 }}
               >
                 <SelectTrigger className="h-8 text-xs bg-white border-slate-200 text-slate-900 dark:bg-[#0b1424] dark:border-slate-700/80 dark:text-white">
-                  <SelectValue placeholder="Tùy chỉnh (Custom)" />
+                  <SelectValue placeholder={t('designer.properties.customResolution', 'Tùy chỉnh (Custom)')} />
                 </SelectTrigger>
                 <SelectContent className="text-xs">
                   <SelectGroup>
@@ -373,7 +373,7 @@ export default function PropertyPanel({
                   </SelectGroup>
                   <SelectSeparator className="my-1 bg-slate-100 dark:bg-slate-800" />
                   <SelectItem value="custom" disabled>
-                    Tùy chỉnh (Custom)
+                    {t('designer.properties.customResolution', 'Tùy chỉnh (Custom)')}
                   </SelectItem>
                 </SelectContent>
               </Select>
@@ -382,7 +382,9 @@ export default function PropertyPanel({
             {/* Custom Width & Height Inputs */}
             <div className="grid grid-cols-2 gap-2">
               <div className="space-y-1">
-                <span className="text-[11px] text-slate-500 dark:text-slate-400">Rộng (W)</span>
+                <span className="text-[11px] text-slate-500 dark:text-slate-400">
+                  {t('designer.properties.width', 'Chiều rộng')} (W)
+                </span>
                 <NumberInput
                   value={screenWidth}
                   min={320}
@@ -396,7 +398,9 @@ export default function PropertyPanel({
                 />
               </div>
               <div className="space-y-1">
-                <span className="text-[11px] text-slate-500 dark:text-slate-400">Cao (H)</span>
+                <span className="text-[11px] text-slate-500 dark:text-slate-400">
+                  {t('designer.properties.height', 'Chiều cao')} (H)
+                </span>
                 <NumberInput
                   value={screenHeight}
                   min={240}

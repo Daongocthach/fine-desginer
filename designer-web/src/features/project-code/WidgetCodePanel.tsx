@@ -1,3 +1,4 @@
+import { useTranslation } from 'react-i18next'
 import { Button } from '@/components/ui/button'
 import { Label } from '@/components/ui/label'
 import { Input } from '@/components/ui/input'
@@ -17,13 +18,14 @@ export default function WidgetCodePanel({
   onChange: (patch: WidgetConfig) => void
   onOpenCode?: (id?: string) => void
 }) {
+  const { t } = useTranslation()
   const query = useProjectCode(projectId)
   const config = widget.config
   const script = query.data?.find((item) => item.id === config.scriptAssetId)
   const functionName = typeof config.scriptFunction === 'string' ? config.scriptFunction : ''
   return (
     <section className="space-y-3 rounded-md border border-border p-3">
-      <h3 className="font-semibold">HTML & Script</h3>
+      <h3 className="font-semibold">{t('designer.properties.htmlAndScript', 'HTML & Script')}</h3>
       {query.error && (
         <p role="alert" className="text-destructive">
           {query.error.message}
@@ -35,7 +37,11 @@ export default function WidgetCodePanel({
         const missing = !!id && !!query.data && !query.data.some((item) => item.id === id && item.kind === kind)
         return (
           <div className="space-y-1.5" key={kind}>
-            <Label htmlFor={`widget-${field}`}>{kind === 'HTML' ? 'Mẫu HTML' : 'Script'}</Label>
+            <Label htmlFor={`widget-${field}`}>
+              {kind === 'HTML'
+                ? t('designer.properties.htmlTemplate', 'Mẫu HTML')
+                : t('designer.properties.script', 'Script')}
+            </Label>
             <Select
               value={id || '__none'}
               disabled={!query.data}
@@ -47,11 +53,13 @@ export default function WidgetCodePanel({
               }
             >
               <SelectTrigger id={`widget-${field}`}>
-                <SelectValue placeholder="Chọn code" />
+                <SelectValue placeholder={t('designer.properties.selectCodePlaceholder', 'Chọn code')} />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value="__none">Không liên kết</SelectItem>
-                {missing && <SelectItem value={id}>Code không tồn tại</SelectItem>}
+                <SelectItem value="__none">{t('designer.properties.notLinked', 'Không liên kết')}</SelectItem>
+                {missing && (
+                  <SelectItem value={id}>{t('designer.properties.codeNotFound', 'Code không tồn tại')}</SelectItem>
+                )}
                 {query.data
                   ?.filter((item) => item.kind === kind)
                   .map((item) => (
@@ -63,18 +71,20 @@ export default function WidgetCodePanel({
             </Select>
             {missing && (
               <p role="alert" className="text-destructive">
-                Liên kết bị thiếu. Chọn lại code.
+                {t('designer.properties.codeMissingError', 'Liên kết bị thiếu. Chọn lại code.')}
               </p>
             )}
             <Button variant="link" disabled={!onOpenCode} onClick={() => onOpenCode?.(id || undefined)}>
-              {id ? 'Mở code liên kết' : 'Mở Quản lý code'}
+              {id
+                ? t('designer.properties.openLinkedCode', 'Mở code liên kết')
+                : t('designer.properties.openCodeManager', 'Mở Quản lý code')}
             </Button>
           </div>
         )
       })}
       {script && (
         <>
-          <Label htmlFor="widget-script-function">Hàm thực thi</Label>
+          <Label htmlFor="widget-script-function">{t('designer.properties.executionFunction', 'Hàm thực thi')}</Label>
           <Input
             id="widget-script-function"
             list="widget-script-functions"
@@ -87,7 +97,7 @@ export default function WidgetCodePanel({
               <option key={name} value={name} />
             ))}
           </datalist>
-          <Label htmlFor="widget-script-event">Sự kiện</Label>
+          <Label htmlFor="widget-script-event">{t('designer.properties.event', 'Sự kiện')}</Label>
           <Select
             value={typeof config.scriptEvent === 'string' ? config.scriptEvent : 'onClick'}
             onValueChange={(value) => onChange({ scriptEvent: value })}
@@ -104,7 +114,10 @@ export default function WidgetCodePanel({
             </SelectContent>
           </Select>
           <p className="text-muted-foreground">
-            Script chạy trong preview. onChange chạy khi giá trị binding hoặc input thay đổi.
+            {t(
+              'designer.properties.scriptHint',
+              'Script chạy trong preview. onChange chạy khi giá trị binding hoặc input thay đổi.',
+            )}
           </p>
         </>
       )}
