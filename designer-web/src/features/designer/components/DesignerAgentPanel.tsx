@@ -13,8 +13,8 @@ import {
 import { useDesignerStore } from '../stores/designer.store'
 import { useProject } from '@/features/projects/use-projects'
 import { agentDraft, agentImage, agentSkills } from '../agent-document'
-import { normalizeWidget } from '../designer.types'
 import type { AgentProposal } from '@/api/designer-agent.api'
+import type { SavedScreenDesign } from '@/api/screens.api'
 import AgentSettingsDialog from './AgentSettingsDialog'
 import AgentProposalDialog from './AgentProposalDialog'
 import { cn } from '@/lib/utils'
@@ -52,6 +52,7 @@ export interface DesignerAgentPanelProps {
   screenId: string
   screenName?: string
   widgetCount?: number
+  onApplied: (saved: SavedScreenDesign) => void
 }
 
 function isAbortError(error: unknown) {
@@ -60,7 +61,12 @@ function isAbortError(error: unknown) {
     : error instanceof Error && error.name === 'AbortError'
 }
 
-export default function DesignerAgentPanel({ screenId, screenName, widgetCount = 0 }: DesignerAgentPanelProps) {
+export default function DesignerAgentPanel({
+  screenId,
+  screenName,
+  widgetCount = 0,
+  onApplied,
+}: DesignerAgentPanelProps) {
   const { t } = useTranslation()
   const { state, actions } = useDesignerStore()
   const settingsQuery = useAgentSettings(screenId)
@@ -316,15 +322,7 @@ export default function DesignerAgentPanel({ screenId, screenName, widgetCount =
   }
 
   async function applyProposal() {
-    if (
-      !proposal ||
-      !state.screen ||
-      proposal.revision !== state.documentRevision ||
-      proposal.baseVersion !== state.serverVersion ||
-      !canEdit ||
-      !documentReady
-    )
-      return
+    if (!proposal || !state.screen || !canEdit || !documentReady) return
     setError('')
     actions.setDocumentLocked(true)
     try {
@@ -332,19 +330,7 @@ export default function DesignerAgentPanel({ screenId, screenName, widgetCount =
         baseVersion: proposal.baseVersion,
         operations: proposal.operations,
       })
-      const design = proposal.normalizedProposal.design
-      actions.replaceSavedDocument(
-        { ...state.screen, ...design.screen, config: state.screen.config, designVersion: saved.designVersion },
-        design.widgets.map((widget) =>
-          normalizeWidget({
-            ...widget,
-            screenId,
-            bindings: widget.bindings?.map((binding) => ({ ...binding })),
-            actions: widget.actions?.map((action) => ({ ...action })),
-          }),
-        ),
-        saved.designVersion,
-      )
+      onApplied(saved)
       setProposal(undefined)
     } catch (requestError) {
       actions.setDocumentLocked(false)
@@ -707,12 +693,6 @@ export default function DesignerAgentPanel({ screenId, screenName, widgetCount =
         <AgentProposalDialog
           proposal={proposal}
           screen={state.screen}
-          stale={
-            proposal.revision !== state.documentRevision ||
-            proposal.baseVersion !== state.serverVersion ||
-            !documentReady ||
-            !canEdit
-          }
           applying={applyProposalMutation.isPending}
           onApply={() => void applyProposal()}
           onClose={() => setProposal(undefined)}

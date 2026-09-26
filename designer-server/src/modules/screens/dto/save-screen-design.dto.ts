@@ -185,6 +185,7 @@ export class SaveScreenDesignDto {
   @MaxLength(35)
   editingLocale?: string;
 
+  /** Retained for backwards compatibility; saves use last-write-wins. */
   @IsOptional()
   @IsInt()
   @Min(1)

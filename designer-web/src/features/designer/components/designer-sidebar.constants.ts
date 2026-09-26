@@ -20,6 +20,7 @@ import {
   Image as ImageIcon,
   ImageDown,
   Lightbulb,
+  Languages,
   Minus,
   MousePointerClick,
   ListFilter,
@@ -251,6 +252,14 @@ export const DEFAULT_PALETTE: readonly DesignerPaletteItem[] = [
     icon: Blocks,
     defaultSize: { width: 170, height: 48 },
     defaultConfig: { text: 'Overview' },
+  },
+  {
+    type: 'LANGUAGE_SELECTOR',
+    label: 'Language Selector',
+    category: 'Controls',
+    icon: Languages,
+    defaultSize: { width: 52, height: 52 },
+    defaultConfig: { color: '#2563eb', iconSize: 22 },
   },
 
   {

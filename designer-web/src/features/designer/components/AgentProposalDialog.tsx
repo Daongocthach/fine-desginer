@@ -7,14 +7,12 @@ import { normalizeWidget, type DesignerScreen } from '../designer.types'
 export default function AgentProposalDialog({
   proposal,
   screen,
-  stale,
   applying,
   onApply,
   onClose,
 }: {
   proposal: AgentProposal
   screen: DesignerScreen
-  stale: boolean
   applying: boolean
   onApply: () => void
   onClose: () => void
@@ -82,20 +80,15 @@ export default function AgentProposalDialog({
             ))}
           </ul>
         )}
-        {stale && (
-          <p role="alert" className="text-sm text-destructive">
-            Canvas đã thay đổi từ lúc gửi yêu cầu. Gửi lại yêu cầu để tránh ghi đè thay đổi mới.
-          </p>
-        )}
         <p className="text-xs text-muted-foreground">
-          Các thao tác đã được backend kiểm tra và chỉ được áp dụng nếu phiên bản thiết kế còn khớp. Có thể Undo trong
-          Designer.
+          Các thao tác đã được backend kiểm tra và áp dụng lên trạng thái mới nhất. Nếu nhiều người cùng sửa, lần lưu
+          hoàn tất sau sẽ ghi đè các thay đổi trùng nhau. Có thể Undo trong Designer.
         </p>
         <div className="flex justify-end gap-2">
           <Button variant="outline" onClick={onClose}>
             Đóng
           </Button>
-          <Button disabled={stale || applying || proposal.operations.length === 0} onClick={onApply}>
+          <Button disabled={applying || proposal.operations.length === 0} onClick={onApply}>
             {applying ? 'Đang áp dụng…' : `Áp dụng ${proposal.operations.length} thao tác`}
           </Button>
         </div>

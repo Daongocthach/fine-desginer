@@ -5,9 +5,9 @@ import FineLogo from '@/components/common/FineLogo'
 import LanguageSwitcher from '@/components/common/LanguageSwitcher'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
-import type { ProjectLanguage } from '@/features/projects/project-localization.types'
 import { useTheme } from '@/hooks/use-theme'
+import type { ProjectPresenceUser } from '@/api/project-presence.api'
+import DesignerPresenceAvatarGroup from './DesignerPresenceAvatarGroup'
 
 interface DesignerHeaderProps {
   projectName?: string
@@ -23,10 +23,7 @@ interface DesignerHeaderProps {
   projectStatusPending?: boolean
   canControlProject?: boolean
   onToggleProject?: () => void
-  projectLanguages?: ProjectLanguage[]
-  editingLocale?: string
-  localeSwitchPending?: boolean
-  onEditingLocaleChange?: (locale: string) => void
+  onlineUsers?: ProjectPresenceUser[]
 }
 
 export default function DesignerHeader({
@@ -41,10 +38,7 @@ export default function DesignerHeader({
   projectStatusPending = false,
   canControlProject = false,
   onToggleProject,
-  projectLanguages = [],
-  editingLocale,
-  localeSwitchPending = false,
-  onEditingLocaleChange,
+  onlineUsers = [],
 }: DesignerHeaderProps) {
   const { t } = useTranslation()
   const navigate = useNavigate()
@@ -81,24 +75,20 @@ export default function DesignerHeader({
       </div>
 
       <div className="flex shrink-0 items-center gap-2">
-        {editingLocale && projectLanguages.length > 0 && (
-          <div className="flex items-center gap-2">
-            <span className="text-[10px] font-medium text-muted-foreground">Đang chỉnh sửa</span>
-            <Select value={editingLocale} onValueChange={onEditingLocaleChange} disabled={localeSwitchPending}>
-              <SelectTrigger className="h-8 w-36 text-xs" aria-label="Locale đang chỉnh sửa">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                {projectLanguages.map((language) => (
-                  <SelectItem key={language.locale} value={language.locale}>
-                    {language.displayName} ({language.locale}){language.isDefault ? ' · mặc định' : ''}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
-        )}
+        <DesignerPresenceAvatarGroup users={onlineUsers} />
         <LanguageSwitcher />
+
+        <Button
+          type="button"
+          variant="ghost"
+          size="icon"
+          onClick={toggleTheme}
+          className="h-8 w-8 text-slate-500 hover:bg-slate-100 hover:text-slate-900 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-slate-200"
+          title={isDarkMode ? t('common.themeLight') : t('common.themeDark')}
+          aria-label={isDarkMode ? t('common.themeLight') : t('common.themeDark')}
+        >
+          {isDarkMode ? <Sun size={16} /> : <Moon size={16} />}
+        </Button>
 
         {projectStatus && (
           <div
@@ -158,18 +148,6 @@ export default function DesignerHeader({
             )}
           </div>
         )}
-
-        <Button
-          type="button"
-          variant="ghost"
-          size="icon"
-          onClick={toggleTheme}
-          className="h-8 w-8 text-slate-500 hover:bg-slate-100 hover:text-slate-900 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-slate-200"
-          title={isDarkMode ? t('common.themeLight') : t('common.themeDark')}
-          aria-label={isDarkMode ? t('common.themeLight') : t('common.themeDark')}
-        >
-          {isDarkMode ? <Sun size={16} /> : <Moon size={16} />}
-        </Button>
 
         {onToggleSimulator && (
           <Button

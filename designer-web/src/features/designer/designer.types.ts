@@ -38,6 +38,7 @@ export type WidgetType =
   | 'FAN'
   | 'TANK'
   | 'ALARM_INFO'
+  | 'LANGUAGE_SELECTOR'
   | 'text'
   | 'button'
   | 'image'

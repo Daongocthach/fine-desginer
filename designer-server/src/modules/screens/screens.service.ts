@@ -106,7 +106,11 @@ export class ScreensService {
    * is the complete list of widgets after save. Existing widget IDs are kept
    * when supplied, while new widgets receive server-generated UUIDs.
    */
-  async saveDesign(id: string, dto: SaveScreenDesignDto) {
+  async saveDesign(
+    id: string,
+    dto: SaveScreenDesignDto,
+    options: { expectedVersion?: number } = {},
+  ) {
     const widgets = this.prepareDesignWidgets(dto.widgets);
     const bindings = this.prepareDesignBindings(widgets);
     const actions = this.prepareDesignActions(widgets);
@@ -116,7 +120,6 @@ export class ScreensService {
         where: { id },
         select: {
           projectId: true,
-          designVersion: true,
           project: {
             select: {
               languages: {
@@ -147,6 +150,23 @@ export class ScreensService {
         );
       }
       const editingDefault = editingLocale === defaultLanguage.locale;
+      // Serialize direct writers on the screen row. AI apply may supply an
+      // internal revision claim so it can transparently rebase and retry;
+      // client-provided expectedVersion is intentionally ignored.
+      // designVersion remains monotonic for client synchronization.
+      if (options.expectedVersion === undefined) {
+        await tx.screen.update({
+          where: { id },
+          data: { designVersion: { increment: 1 } },
+        });
+      } else {
+        const claimed = await tx.screen.updateMany({
+          where: { id, designVersion: options.expectedVersion },
+          data: { designVersion: { increment: 1 } },
+        });
+        if (claimed.count !== 1) return null;
+      }
+
       const previousWidgets = await tx.widget.findMany({
         where: { screenId: id },
         select: { id: true, type: true, config: true, translations: true },
@@ -154,17 +174,6 @@ export class ScreensService {
       const previousById = new Map(
         previousWidgets.map((widget) => [widget.id, widget]),
       );
-
-      const expectedVersion = dto.expectedVersion ?? current.designVersion;
-      const claimed = await tx.screen.updateMany({
-        where: { id, designVersion: expectedVersion },
-        data: { designVersion: { increment: 1 } },
-      });
-      if (claimed.count !== 1) {
-        throw new ConflictException(
-          'Thiết kế đã được cập nhật ở phiên khác. Hãy tải lại màn hình trước khi lưu.',
-        );
-      }
 
       const definitions = await tx.widgetDefinition.findMany({
         where: {

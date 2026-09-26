@@ -8,7 +8,7 @@ import { cn } from '@/lib/utils'
 import DesignerCanvas from '@/features/designer/components/DesignerCanvas'
 import DesignerAgentPanel from '@/features/designer/components/DesignerAgentPanel'
 import DesignerHeader from '@/features/designer/components/DesignerHeader'
-import DesignerSidebar from '@/features/designer/components/DesignerSidebar'
+import DesignerSidebar, { type PalettePointerDrop } from '@/features/designer/components/DesignerSidebar'
 import DesignerProjectSidebar, { type ProjectSidebarTab } from '@/features/designer/components/DesignerProjectSidebar'
 import PropertyPanel from '@/features/designer/components/PropertyPanel'
 import DesignerRightSidebar from '@/features/designer/components/DesignerRightSidebar'
@@ -18,11 +18,13 @@ import { useKeyboardShortcuts } from '@/features/designer/hooks/use-keyboard-sho
 import { useTagValues } from '@/features/designer/hooks/use-tag-values'
 import {
   createWidgetId,
+  normalizeWidget,
   type DesignerScreen,
   type DesignerWidget,
   type WidgetCreateInput,
 } from '@/features/designer/designer.types'
 import type { TagValueSnapshot } from '@/features/designer/binding-values'
+import type { SavedScreenDesign } from '@/api/screens.api'
 import type { Screen } from '@/features/screens/screen.types'
 import { RESOLUTION_OPTIONS } from '@/features/screens/screen-defaults'
 import { useScreen, useScreenMutations, type SaveScreenDesignPayload } from '@/features/screens/use-screens'
@@ -36,6 +38,8 @@ import {
 } from '@/features/projects/use-project-localization'
 import { localizeWidgets, prepareWidgetsForLocaleSave } from '@/utils/project-localization'
 import DesignerLayout from '@/layouts/DesignerLayout'
+import { useProjectPresence } from '@/features/designer/hooks/use-project-presence'
+import { useAuth } from '@/features/auth/use-auth'
 
 export default function DesignerPage() {
   const { screenId } = useParams<{ screenId: string }>()
@@ -69,6 +73,7 @@ export default function DesignerPage() {
 
 function DesignerWorkspace({ screenId }: { screenId: string }) {
   const { t } = useTranslation()
+  const { user: currentUser } = useAuth()
   const queryClient = useQueryClient()
   const { state, actions } = useDesignerStore()
   const [openCodeAssetId, setOpenCodeAssetId] = useState<string>()
@@ -79,8 +84,11 @@ function DesignerWorkspace({ screenId }: { screenId: string }) {
   const [rightSidebarOpen, setRightSidebarOpen] = useState(true)
   const [simulatorEnabled, setSimulatorEnabled] = useState(false)
   const [projectName, setProjectName] = useState<string>()
+  const [palettePointerDrop, setPalettePointerDrop] = useState<PalettePointerDrop | null>(null)
+  const palettePointerDropIdRef = useRef(0)
   const screen = state.screen
   const projectId = screen?.projectId
+  const onlineUsers = useProjectPresence(projectId, currentUser)
   const projectQuery = useProject(projectId)
   const canonicalWidgetsQuery = useScreenWidgets(screenId)
   const languagesQuery = useProjectLanguages(projectId)
@@ -221,13 +229,29 @@ function DesignerWorkspace({ screenId }: { screenId: string }) {
     [defaultLocale],
   )
 
+  const handleAgentApplied = useCallback(
+    (saved: SavedScreenDesign) => {
+      const widgets = saved.widgets.map((widget) =>
+        normalizeWidget({
+          ...widget,
+          screenId,
+          bindings: widget.bindings?.map((binding) => ({ ...binding })),
+          actions: widget.actions?.map((action) => ({ ...action })),
+        }),
+      )
+      setEditingLocale(defaultLocale)
+      localeBaselineRef.current = { locale: defaultLocale, widgets }
+      actions.replaceSavedDocument(toDesignerScreen(saved), widgets, saved.designVersion)
+    },
+    [actions, defaultLocale, screenId],
+  )
+
   const latestDocumentRef = useRef({
     screen: state.screen,
     widgets: state.widgets,
     revision: state.documentRevision,
     locale: editingLocale,
   })
-  const serverVersionRef = useRef(state.serverVersion)
   const autosaveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
   const saveInFlightRef = useRef(false)
   const queuedSaveRef = useRef(false)
@@ -242,10 +266,6 @@ function DesignerWorkspace({ screenId }: { screenId: string }) {
       locale: editingLocale,
     }
   }, [editingLocale, state.documentRevision, state.screen, state.widgets])
-
-  useEffect(() => {
-    serverVersionRef.current = state.serverVersion
-  }, [state.serverVersion])
 
   useEffect(() => {
     mountedRef.current = true
@@ -272,13 +292,9 @@ function DesignerWorkspace({ screenId }: { screenId: string }) {
       try {
         const saved = await saveDesignAsync({
           id: screenId,
-          payload: {
-            ...savePayload(nextScreen, widgets, locale),
-            expectedVersion: serverVersionRef.current,
-          },
+          payload: savePayload(nextScreen, widgets, locale),
         })
         if (!mountedRef.current) return
-        serverVersionRef.current = saved.designVersion
         localeBaselineRef.current = { locale, widgets }
         actions.markSaved(revision, saved.designVersion)
         if (projectId) {
@@ -579,6 +595,7 @@ function DesignerWorkspace({ screenId }: { screenId: string }) {
     <DesignerLayout
       header={
         <DesignerHeader
+          onlineUsers={onlineUsers}
           projectName={project?.name ?? projectName}
           projectStatus={project?.status}
           projectStatusPending={updateProject.isPending}
@@ -592,10 +609,6 @@ function DesignerWorkspace({ screenId }: { screenId: string }) {
           simulatorEnabled={simulatorActive}
           simulatorStatus={simulatorStatus}
           onToggleSimulator={handleToggleSimulator}
-          projectLanguages={languages}
-          editingLocale={editingLocale}
-          localeSwitchPending={localeSwitchPending || hasUnsavedChanges}
-          onEditingLocaleChange={(locale) => void handleEditingLocaleChange(locale)}
         />
       }
     >
@@ -614,10 +627,23 @@ function DesignerWorkspace({ screenId }: { screenId: string }) {
             onProjectSettingsSaved={handleProjectSettingsSaved}
             localizationWriteDisabled={hasUnsavedChanges}
             designerPanel={
-              <DesignerSidebar className="w-full border-r-0" hideModeTabs selectedWidgetId={selectedWidgetId} />
+              <DesignerSidebar
+                className="w-full border-r-0"
+                hideModeTabs
+                selectedWidgetId={selectedWidgetId}
+                onWidgetPointerDrop={(item, point) => {
+                  palettePointerDropIdRef.current += 1
+                  setPalettePointerDrop({ id: palettePointerDropIdRef.current, item, ...point })
+                }}
+              />
             }
             agentPanel={
-              <DesignerAgentPanel screenId={screenId} screenName={screen.name} widgetCount={state.widgets.length} />
+              <DesignerAgentPanel
+                screenId={screenId}
+                screenName={screen.name}
+                widgetCount={state.widgets.length}
+                onApplied={handleAgentApplied}
+              />
             }
           />
         )}
@@ -635,7 +661,17 @@ function DesignerWorkspace({ screenId }: { screenId: string }) {
         </button>
       )}
 
-      <DesignerCanvas showGrid={showGrid} gridColor={gridColor} tagValues={tagValues} locale={editingLocale} />
+      <DesignerCanvas
+        showGrid={showGrid}
+        gridColor={gridColor}
+        runtime={simulatorActive}
+        tagValues={tagValues}
+        locale={editingLocale}
+        projectLanguages={languages}
+        localeSwitchPending={localeSwitchPending || hasUnsavedChanges}
+        onLocaleChange={(locale) => void handleEditingLocaleChange(locale)}
+        palettePointerDrop={palettePointerDrop}
+      />
 
       {!rightSidebarOpen && (
         <button
@@ -668,7 +704,7 @@ function DesignerWorkspace({ screenId }: { screenId: string }) {
                 onImageUpload={async (file) => {
                   const result = await uploadImage.mutateAsync({ id: screenId, image: file })
                   actions.updateWidgetConfig(selectedWidget.id, { src: result.url })
-                  toast.success('Đã tải ảnh lên. Thiết kế sẽ tự động lưu.')
+                  toast.success(t('designer.properties.imageUploadSuccess', 'Đã tải ảnh lên. Thiết kế sẽ tự động lưu.'))
                   return result.url
                 }}
               />

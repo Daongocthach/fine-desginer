@@ -29,6 +29,7 @@ import {
 
 const PLAN_APPROVAL_TTL_MS = 30 * 60 * 1000;
 const MAX_APPROVED_PLANS_PER_SCREEN = 20;
+const MAX_APPLY_REBASE_ATTEMPTS = 5;
 
 @Injectable()
 export class DesignerAgentService {
@@ -104,14 +105,6 @@ export class DesignerAgentService {
 
       this.consumePlanApproval(screenId, dto.approvedPlanId);
       const context = await this.getContext(screenId);
-      if (
-        dto.baseVersion !== undefined &&
-        dto.baseVersion !== context.screen.designVersion
-      ) {
-        throw new ConflictException(
-          'Thiết kế đã thay đổi. Hãy tải lại màn hình trước khi gửi yêu cầu AI.',
-        );
-      }
       if (context.screen.widgets.length > 1000)
         throw new BadRequestException('Tối đa 1000 widget.');
       const skills = dto.skills.filter((skill) => skill.enabled);
@@ -480,24 +473,31 @@ export class DesignerAgentService {
       throw new BadRequestException('Proposal must contain an operation');
     if (!this.screens)
       throw new ConflictException('Screen design service is unavailable');
-    const context = await this.getContext(screenId);
-    if (context.screen.designVersion !== dto.baseVersion) {
-      throw new ConflictException(
-        'Đề xuất đã cũ vì thiết kế được cập nhật ở phiên khác. Hãy tạo lại đề xuất.',
+
+    // Rebase stale operations transparently until this request claims the
+    // current revision. Users never need to regenerate a proposal solely
+    // because another editor saved while they were reviewing it.
+    for (let attempt = 0; attempt < MAX_APPLY_REBASE_ATTEMPTS; attempt += 1) {
+      const context = await this.getContext(screenId);
+      const candidate = this.applyOperations(
+        this.documentFromContext(context),
+        dto.operations,
       );
+      const checked = await this.validate(screenId, {
+        assistantMessage: 'Đề xuất đã được kiểm tra.',
+        design: candidate,
+      });
+      const saved = await this.screens.saveDesign(
+        screenId,
+        checked.normalizedProposal.design,
+        { expectedVersion: context.screen.designVersion },
+      );
+      if (saved) return saved;
     }
-    const candidate = this.applyOperations(
-      this.documentFromContext(context),
-      dto.operations,
+
+    throw new ConflictException(
+      'Màn hình đang được lưu liên tục. Hãy bấm Áp dụng lại; không cần tạo lại đề xuất AI.',
     );
-    const checked = await this.validate(screenId, {
-      assistantMessage: 'Đề xuất đã được kiểm tra.',
-      design: candidate,
-    });
-    return this.screens.saveDesign(screenId, {
-      ...checked.normalizedProposal.design,
-      expectedVersion: dto.baseVersion,
-    });
   }
 
   async validate(screenId: string, proposal: ValidateAgentDesignDto) {

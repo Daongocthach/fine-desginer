@@ -39,6 +39,25 @@ async function request(path: string, options: RequestInit) {
   })
 }
 
+export async function httpStream(path: string, options: RequestInit = {}): Promise<Response> {
+  let response = await request(path, options)
+  if (response.status === 401 && !path.startsWith('/auth/')) {
+    try {
+      await refreshSession(options.signal)
+      response = await request(path, options)
+    } catch {
+      authStore.clearSession()
+      window.dispatchEvent(new Event('auth:expired'))
+    }
+  }
+
+  if (!response.ok) {
+    const error = await response.json().catch(() => ({ message: 'Không thể kết nối máy chủ' }))
+    throw new Error(typeof error?.message === 'string' ? error.message : 'Không thể kết nối máy chủ')
+  }
+  return response
+}
+
 export function resolveApiAssetUrl(path?: string | null): string | undefined {
   if (!path) return undefined
   if (/^(https?:|blob:|data:)/i.test(path)) return path

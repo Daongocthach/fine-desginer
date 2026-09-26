@@ -1,4 +1,6 @@
-import { useEffect, useState, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog'
+import { toast } from '@/components/ui/sonner'
 import { useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import {
@@ -166,6 +168,17 @@ export default function DesignerProjectSidebar({
   const screens = screensQuery.data ?? []
   const [editing, setEditing] = useState<Screen | null>(null)
   const [modalOpen, setModalOpen] = useState(false)
+  const [localizationOpen, setLocalizationOpen] = useState(false)
+  const [dataManagerOpen, setDataManagerOpen] = useState(false)
+  const localizationCloseGuardRef = useRef(true)
+
+  const setLocalizationDialogOpen = (open: boolean) => {
+    if (!open && !localizationCloseGuardRef.current) {
+      toast.info('Đợi bản dịch tự động lưu trước khi đóng.')
+      return
+    }
+    setLocalizationOpen(open)
+  }
 
   useEffect(() => {
     if (project) onProjectLoaded?.(project)
@@ -204,9 +217,12 @@ export default function DesignerProjectSidebar({
           {TABS.map((item) => {
             const Icon = item.icon
             const isActive =
-              tab === item.id ||
-              (item.id === 'widgets' && tab === 'components') ||
-              (item.id === 'tags' && tab === 'data')
+              (item.id === 'languages' && localizationOpen) ||
+              (item.id === 'tags' && dataManagerOpen) ||
+              (item.id !== 'languages' &&
+                (tab === item.id ||
+                  (item.id === 'widgets' && tab === 'components') ||
+                  (item.id === 'tags' && tab === 'data')))
             const label = t(item.labelKey, item.defaultLabel)
             const shortLabel = t(item.shortLabelKey, item.defaultShortLabel)
 
@@ -214,7 +230,11 @@ export default function DesignerProjectSidebar({
               <button
                 key={item.id}
                 type="button"
-                onClick={() => onTabChange(item.id)}
+                onClick={() => {
+                  if (item.id === 'languages') setLocalizationDialogOpen(true)
+                  else if (item.id === 'tags') setDataManagerOpen(true)
+                  else onTabChange(item.id)
+                }}
                 title={label}
                 aria-label={label}
                 className={cn(
@@ -281,10 +301,7 @@ export default function DesignerProjectSidebar({
           ) : tab === 'alarms' ? (
             <ProjectAlarmsTab />
           ) : tab === 'languages' ? (
-            <ProjectLocalizationPanel
-              projectId={projectId}
-              canEdit={project?.accessPermission !== 'VIEW' && !localizationWriteDisabled}
-            />
+            designerPanel
           ) : tab === 'settings' && project ? (
             <ProjectSettingsTab
               project={project}
@@ -306,6 +323,35 @@ export default function DesignerProjectSidebar({
         screenWidth={project?.screenWidth ?? 1920}
         screenHeight={project?.screenHeight ?? 1080}
       />
+      <Dialog open={localizationOpen} onOpenChange={setLocalizationDialogOpen}>
+        <DialogContent
+          showCloseButton={false}
+          className="flex flex-col h-[min(820px,calc(100dvh-32px))] w-[min(1280px,calc(100vw-32px))] max-w-none gap-0 overflow-hidden rounded-md border border-border bg-card p-0 shadow-2xl"
+        >
+          <DialogTitle className="sr-only">Quản lý ngôn ngữ dự án</DialogTitle>
+          <DialogDescription className="sr-only">
+            Cấu hình ngôn ngữ và chỉnh sửa bảng bản dịch cho các widget trong dự án.
+          </DialogDescription>
+          <ProjectLocalizationPanel
+            projectId={projectId}
+            canEdit={project?.accessPermission !== 'VIEW' && !localizationWriteDisabled}
+            closeGuardRef={localizationCloseGuardRef}
+            onClose={() => setLocalizationDialogOpen(false)}
+          />
+        </DialogContent>
+      </Dialog>
+      <Dialog open={dataManagerOpen} onOpenChange={setDataManagerOpen}>
+        <DialogContent
+          showCloseButton
+          className="flex h-[min(760px,calc(100dvh-32px))] w-[min(1180px,calc(100vw-32px))] max-w-none flex-col gap-0 overflow-hidden rounded-md border border-border bg-card p-0 shadow-2xl"
+        >
+          <DialogTitle className="sr-only">Quản lý biến</DialogTitle>
+          <DialogDescription className="sr-only">
+            Danh sách biến của dự án và thông tin chi tiết của biến đang chọn.
+          </DialogDescription>
+          <ProjectDataTab projectId={projectId} tagValues={tagValues} />
+        </DialogContent>
+      </Dialog>
     </aside>
   )
 }

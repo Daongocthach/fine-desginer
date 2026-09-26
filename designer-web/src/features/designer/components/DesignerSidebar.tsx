@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useState, type DragEvent } from 'react'
+import { useCallback, useMemo, useRef, useState, type DragEvent, type PointerEvent as ReactPointerEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 import {
   Activity,
@@ -29,6 +29,21 @@ export type { DesignerPaletteItem } from './designer-sidebar.constants'
 
 export type DesignerSidebarMode = 'widgets' | 'components' | 'json'
 
+export interface PalettePointerDrop {
+  id: number
+  item: DesignerPaletteItem
+  clientX: number
+  clientY: number
+}
+
+interface PalettePointerInteraction {
+  pointerId: number
+  item: DesignerPaletteItem
+  startClientX: number
+  startClientY: number
+  dragging: boolean
+}
+
 export interface DesignerSidebarProps {
   /** The last successfully persisted JSON document. */
   jsonValue?: string
@@ -40,6 +55,8 @@ export interface DesignerSidebarProps {
   onWidgetDragStart?: (event: DragEvent<HTMLButtonElement>, item: DesignerPaletteItem) => void
   /** Optional shortcut for inserting a component without dragging. */
   onWidgetClick?: (item: DesignerPaletteItem) => void
+  /** Receives a completed touch or pen drag so the canvas can insert the widget. */
+  onWidgetPointerDrop?: (item: DesignerPaletteItem, point: { clientX: number; clientY: number }) => void
   validateJson?: JsonEditorPanelProps['validate']
   activeMode?: DesignerSidebarMode
   defaultMode?: DesignerSidebarMode
@@ -337,6 +354,7 @@ export default function DesignerSidebar({
   paletteItems = DEFAULT_PALETTE,
   onWidgetDragStart,
   onWidgetClick,
+  onWidgetPointerDrop,
   validateJson,
   activeMode,
   defaultMode = 'widgets',
@@ -353,6 +371,8 @@ export default function DesignerSidebar({
   const [internalMode, setInternalMode] = useState<DesignerSidebarMode>(defaultMode)
   const [search, setSearch] = useState('')
   const [collapsedCategories, setCollapsedCategories] = useState<Set<string>>(new Set())
+  const pointerInteractionRef = useRef<PalettePointerInteraction | null>(null)
+  const suppressNextClickRef = useRef(false)
   const mode = activeMode ?? internalMode
 
   const getCategoryLabel = useCallback(
@@ -420,6 +440,59 @@ export default function DesignerSidebar({
     event.dataTransfer.setData('application/json', getDragPayload(item))
     event.dataTransfer.effectAllowed = 'copy'
     onWidgetDragStart?.(event, item)
+  }
+
+  const handlePointerDown = (event: ReactPointerEvent<HTMLButtonElement>, item: DesignerPaletteItem) => {
+    if (
+      disabled ||
+      !event.isPrimary ||
+      event.button !== 0 ||
+      pointerInteractionRef.current ||
+      (event.pointerType !== 'touch' && event.pointerType !== 'pen')
+    )
+      return
+    event.currentTarget.setPointerCapture(event.pointerId)
+    pointerInteractionRef.current = {
+      pointerId: event.pointerId,
+      item,
+      startClientX: event.clientX,
+      startClientY: event.clientY,
+      dragging: false,
+    }
+  }
+
+  const handlePointerMove = (event: ReactPointerEvent<HTMLButtonElement>) => {
+    const interaction = pointerInteractionRef.current
+    if (!interaction || interaction.pointerId !== event.pointerId) return
+    if (
+      !interaction.dragging &&
+      Math.hypot(event.clientX - interaction.startClientX, event.clientY - interaction.startClientY) >= 8
+    ) {
+      interaction.dragging = true
+    }
+    if (interaction.dragging) event.preventDefault()
+  }
+
+  const finishPointerInteraction = (event: ReactPointerEvent<HTMLButtonElement>, cancelled = false) => {
+    const interaction = pointerInteractionRef.current
+    if (!interaction || interaction.pointerId !== event.pointerId) return
+    pointerInteractionRef.current = null
+    if (event.currentTarget.hasPointerCapture(event.pointerId)) {
+      event.currentTarget.releasePointerCapture(event.pointerId)
+    }
+    if (!cancelled && interaction.dragging) {
+      event.preventDefault()
+      suppressNextClickRef.current = true
+      onWidgetPointerDrop?.(interaction.item, { clientX: event.clientX, clientY: event.clientY })
+    }
+  }
+
+  const handleWidgetClick = (item: DesignerPaletteItem) => {
+    if (suppressNextClickRef.current) {
+      suppressNextClickRef.current = false
+      return
+    }
+    onWidgetClick?.(item)
   }
 
   return (
@@ -546,14 +619,18 @@ export default function DesignerSidebar({
                                 draggable={!disabled}
                                 disabled={disabled}
                                 onDragStart={(event) => handleDragStart(event, localizedItem)}
-                                onClick={() => onWidgetClick?.(localizedItem)}
+                                onPointerDown={(event) => handlePointerDown(event, localizedItem)}
+                                onPointerMove={handlePointerMove}
+                                onPointerUp={(event) => finishPointerInteraction(event)}
+                                onPointerCancel={(event) => finishPointerInteraction(event, true)}
+                                onClick={() => handleWidgetClick(localizedItem)}
                                 title={
                                   item.description ||
                                   t('designer.sidebar.dragWidgetHint', 'Kéo {{label}} vào canvas', {
                                     label: localizedLabel,
                                   })
                                 }
-                                className="group flex h-7 w-full cursor-grab items-center gap-1.5 px-6 text-left transition hover:bg-sky-50 active:cursor-grabbing disabled:cursor-not-allowed disabled:opacity-50 dark:hover:bg-sky-950/40"
+                                className="group flex h-7 w-full touch-pan-y cursor-grab items-center gap-1.5 px-6 text-left transition hover:bg-sky-50 active:cursor-grabbing disabled:cursor-not-allowed disabled:opacity-50 dark:hover:bg-sky-950/40"
                               >
                                 <span className="flex h-5 w-5 shrink-0 items-center justify-center overflow-hidden text-slate-600 dark:text-slate-300">
                                   <WidgetVisualPreview item={item} />

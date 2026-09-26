@@ -136,7 +136,6 @@ describe('ScreensService', () => {
 
   it('saves the complete design atomically and preserves widget hierarchy', async () => {
     const update = jest.fn().mockResolvedValue({ id: screenId });
-    const updateMany = jest.fn().mockResolvedValue({ count: 1 });
     const deleteMany = jest.fn().mockResolvedValue({ count: 2 });
     const createMany = jest.fn().mockResolvedValue({ count: 2 });
     const widgetUpdate = jest.fn().mockResolvedValue({});
@@ -158,7 +157,6 @@ describe('ScreensService', () => {
             }),
           findUniqueOrThrow,
           update,
-          updateMany,
         },
         widgetDefinition: {
           findMany: jest.fn().mockResolvedValue([
@@ -188,6 +186,7 @@ describe('ScreensService', () => {
     } as unknown as PrismaService);
 
     await service.saveDesign(screenId, {
+      expectedVersion: 999,
       screen: { name: '  Main screen  ' },
       // Child intentionally appears before parent to verify order-independent
       // parent handling.
@@ -209,6 +208,10 @@ describe('ScreensService', () => {
     });
 
     expect(transaction).toHaveBeenCalledTimes(1);
+    expect(update).toHaveBeenCalledWith({
+      where: { id: screenId },
+      data: { designVersion: { increment: 1 } },
+    });
     expect(update).toHaveBeenCalledWith({
       where: { id: screenId },
       data: expect.objectContaining({ name: 'Main screen' }),
@@ -276,7 +279,7 @@ describe('ScreensService', () => {
                 languages: [{ locale: 'vi', isDefault: true }],
               },
             }),
-          updateMany: jest.fn().mockResolvedValue({ count: 1 }),
+          update: jest.fn().mockResolvedValue({ id: screenId }),
           findUniqueOrThrow: jest.fn().mockResolvedValue({ id: screenId }),
         },
         widgetDefinition: {
@@ -404,7 +407,7 @@ describe('ScreensService', () => {
                 languages: [{ locale: 'vi', isDefault: true }],
               },
             }),
-          updateMany: jest.fn().mockResolvedValue({ count: 1 }),
+          update: jest.fn().mockResolvedValue({ id: screenId }),
         },
         widget: { findMany: jest.fn().mockResolvedValue([]) },
         widgetDefinition: {
@@ -467,7 +470,7 @@ describe('ScreensService localization', () => {
               ],
             },
           }),
-          updateMany: jest.fn().mockResolvedValue({ count: 1 }),
+          update: jest.fn().mockResolvedValue({ id: screenId }),
           findUniqueOrThrow: jest.fn().mockResolvedValue({ id: screenId }),
         },
         widgetDefinition: {

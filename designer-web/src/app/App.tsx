@@ -9,7 +9,7 @@ function AppContent() {
   return (
     <>
       <RouterProvider router={router} />
-      <Toaster richColors position="top-right" theme={resolvedTheme} />
+      <Toaster richColors closeButton position="top-right" theme={resolvedTheme} />
     </>
   )
 }

@@ -12,11 +12,13 @@ import {
 import { useTranslation } from 'react-i18next'
 import {
   BringToFront,
+  Check,
   Copy,
   Eye,
   EyeOff,
   Grid3X3,
   Hand,
+  Languages,
   Lock,
   Magnet,
   MousePointer2,
@@ -30,7 +32,16 @@ import {
 } from 'lucide-react'
 import { createPortal } from 'react-dom'
 import { Button } from '@/components/ui/button'
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu'
+import { cn } from '@/lib/utils'
 import WidgetRenderer from '@/features/widgets/common/WidgetRenderer'
+import type { ProjectLanguage } from '@/features/projects/project-localization.types'
 import type { TagValueSnapshot } from '../binding-values'
 import { useDesignerStore } from '../stores/designer.store'
 import {
@@ -41,18 +52,34 @@ import {
   type DistanceGuide,
 } from '../utils/smart-guides'
 import { DESIGNER_WIDGET_MIME } from './designer-sidebar.constants'
+import type { PalettePointerDrop } from './DesignerSidebar'
 import SmartGuidesOverlay from './SmartGuidesOverlay'
+
+interface WidgetDropPayload {
+  type?: string
+  label?: string
+  name?: string
+  defaultSize?: { width?: number; height?: number }
+  defaultConfig?: Record<string, unknown>
+}
 
 interface DesignerCanvasProps {
   showGrid?: boolean
   gridColor?: string
+  runtime?: boolean
   locale?: string
+  projectLanguages?: ProjectLanguage[]
+  localeSwitchPending?: boolean
+  onLocaleChange?: (locale: string) => void
   onWidgetSelect?: (widgetId: string) => void
+  palettePointerDrop?: PalettePointerDrop | null
   tagValues?: TagValueSnapshot
 }
 
 interface Interaction {
   id: string
+  pointerId: number
+  captureTarget: Element
   kind: 'move' | 'resize'
   resizeHandle?: ResizeHandle
   startClientX: number
@@ -143,8 +170,13 @@ const RESIZE_HANDLES: Array<{
 export default function DesignerCanvas({
   showGrid = true,
   gridColor = '#94a3b8',
+  runtime = false,
   locale,
+  projectLanguages,
+  localeSwitchPending = false,
+  onLocaleChange,
   onWidgetSelect,
+  palettePointerDrop,
   tagValues = {},
 }: DesignerCanvasProps) {
   const { t } = useTranslation()
@@ -156,6 +188,7 @@ export default function DesignerCanvas({
   const marqueeRef = useRef<MarqueeState | null>(null)
   const zoomAnchorRef = useRef<ZoomAnchor | null>(null)
   const pinchRef = useRef<PinchState | null>(null)
+  const processedPaletteDropRef = useRef<number | null>(null)
   const zoomRef = useRef(state.zoom)
   useEffect(() => {
     zoomRef.current = state.zoom
@@ -296,7 +329,7 @@ export default function DesignerCanvas({
   useEffect(() => {
     const handleMove = (event: PointerEvent) => {
       const current = interactionRef.current
-      if (!current) return
+      if (!current || current.pointerId !== event.pointerId) return
       const dx = (event.clientX - current.startClientX) / state.zoom
       const dy = (event.clientY - current.startClientY) / state.zoom
 
@@ -423,9 +456,18 @@ export default function DesignerCanvas({
       interactionRef.current = next
       setInteraction(next)
     }
-    const handleUp = () => {
+    const clearInteraction = (current: Interaction) => {
+      if (current.captureTarget.hasPointerCapture(current.pointerId)) {
+        current.captureTarget.releasePointerCapture(current.pointerId)
+      }
+      interactionRef.current = null
+      setInteraction(null)
+      setActiveAlignmentGuides([])
+      setActiveDistanceGuides([])
+    }
+    const handleUp = (event: PointerEvent) => {
       const current = interactionRef.current
-      if (!current) return
+      if (!current || current.pointerId !== event.pointerId) return
       if (current.kind === 'move') {
         const movedWidgets = state.widgets.map((widget) =>
           current.positions[widget.id] ? { ...widget, ...current.positions[widget.id] } : widget,
@@ -454,16 +496,20 @@ export default function DesignerCanvas({
         actions.replaceWidgets(movedWidgets)
       } else
         actions.updateWidget(current.id, { x: current.x, y: current.y, width: current.width, height: current.height })
-      interactionRef.current = null
-      setInteraction(null)
-      setActiveAlignmentGuides([])
-      setActiveDistanceGuides([])
+      clearInteraction(current)
+    }
+    const handleCancel = (event: PointerEvent) => {
+      const current = interactionRef.current
+      if (!current || current.pointerId !== event.pointerId) return
+      clearInteraction(current)
     }
     window.addEventListener('pointermove', handleMove)
     window.addEventListener('pointerup', handleUp)
+    window.addEventListener('pointercancel', handleCancel)
     return () => {
       window.removeEventListener('pointermove', handleMove)
       window.removeEventListener('pointerup', handleUp)
+      window.removeEventListener('pointercancel', handleCancel)
     }
   }, [actions, screen, smartGuidesEnabled, state.gridSize, state.snapToGrid, state.widgets, state.zoom])
 
@@ -492,6 +538,7 @@ export default function DesignerCanvas({
     actions.select([widget.id], event.shiftKey)
     onWidgetSelect?.(widget.id)
     if (widget.locked) return
+    event.currentTarget.setPointerCapture(event.pointerId)
     const descendantIds = new Set<string>()
     if (isContainerType(widget.type)) {
       let changed = true
@@ -521,6 +568,8 @@ export default function DesignerCanvas({
         : [widget]
     const next: Interaction = {
       id: widget.id,
+      pointerId: event.pointerId,
+      captureTarget: event.currentTarget,
       kind,
       resizeHandle,
       startClientX: event.clientX,
@@ -744,9 +793,15 @@ export default function DesignerCanvas({
         setIsPanning(false)
 
         // Cancel widget move/resize interaction
-        if (interactionRef.current) {
+        const interaction = interactionRef.current
+        if (interaction) {
+          if (interaction.captureTarget.hasPointerCapture(interaction.pointerId)) {
+            interaction.captureTarget.releasePointerCapture(interaction.pointerId)
+          }
           interactionRef.current = null
           setInteraction(null)
+          setActiveAlignmentGuides([])
+          setActiveDistanceGuides([])
         }
 
         const t1 = event.touches[0]
@@ -889,31 +944,24 @@ export default function DesignerCanvas({
     setContextMenu(null)
   }
 
-  function handleDrop(event: DragEvent<HTMLDivElement>) {
-    event.preventDefault()
-    const raw = event.dataTransfer.getData(DESIGNER_WIDGET_MIME) || event.dataTransfer.getData('application/json')
-    if (!raw || !screen || !canvasRef.current) return
-    try {
-      const payload = JSON.parse(raw) as {
-        type?: string
-        label?: string
-        name?: string
-        defaultSize?: { width?: number; height?: number }
-        defaultConfig?: Record<string, unknown>
-      }
-      if (!payload.type) return
-      const rect = canvasRef.current.getBoundingClientRect()
+  const insertPaletteWidget = useCallback(
+    (payload: WidgetDropPayload, clientX: number, clientY: number) => {
+      const canvas = canvasRef.current
+      if (!payload.type || !screen || !canvas) return
+      const rect = canvas.getBoundingClientRect()
+      if (clientX < rect.left || clientX > rect.right || clientY < rect.top || clientY > rect.bottom) return
+
       const width = payload.defaultSize?.width ?? 120
       const height = payload.defaultSize?.height ?? 80
-      const rawX = (event.clientX - rect.left) / state.zoom - width / 2
-      const rawY = (event.clientY - rect.top) / state.zoom - height / 2
+      const rawX = (clientX - rect.left) / state.zoom - width / 2
+      const rawY = (clientY - rect.top) / state.zoom - height / 2
 
       let x: number
       let y: number
       if (smartGuidesEnabled) {
         const snapResult = calculateSmartSnap({
           dragged: { x: rawX, y: rawY, width, height },
-          targets: state.widgets.filter((w) => w.visible !== false),
+          targets: state.widgets.filter((widget) => widget.visible !== false),
           canvasWidth: screen.width,
           canvasHeight: screen.height,
           snapToGrid: state.snapToGrid,
@@ -953,6 +1001,22 @@ export default function DesignerCanvas({
         config: payload.defaultConfig ?? defaultConfig(payload.type),
       })
       onWidgetSelect?.('')
+    },
+    [actions, onWidgetSelect, screen, smartGuidesEnabled, state.gridSize, state.snapToGrid, state.widgets, state.zoom],
+  )
+
+  useEffect(() => {
+    if (!palettePointerDrop || processedPaletteDropRef.current === palettePointerDrop.id) return
+    processedPaletteDropRef.current = palettePointerDrop.id
+    insertPaletteWidget(palettePointerDrop.item, palettePointerDrop.clientX, palettePointerDrop.clientY)
+  }, [insertPaletteWidget, palettePointerDrop])
+
+  function handleDrop(event: DragEvent<HTMLDivElement>) {
+    event.preventDefault()
+    const raw = event.dataTransfer.getData(DESIGNER_WIDGET_MIME) || event.dataTransfer.getData('application/json')
+    if (!raw) return
+    try {
+      insertPaletteWidget(JSON.parse(raw) as WidgetDropPayload, event.clientX, event.clientY)
     } catch {
       // Ignore unrelated drag payloads.
     }
@@ -961,7 +1025,7 @@ export default function DesignerCanvas({
   return (
     <section className="relative flex min-w-0 flex-1 flex-col overflow-hidden bg-slate-200/70 dark:bg-[#050912]">
       <div
-        className="absolute bottom-12 left-1/2 z-40 flex -translate-x-1/2 gap-1 rounded-xl border border-slate-200 bg-white/95 p-1.5 shadow-lg backdrop-blur dark:border-slate-700 dark:bg-slate-900/95"
+        className="absolute bottom-12 left-1/2 z-40 flex -translate-x-1/2 items-center gap-1 rounded-xl border border-slate-200 bg-white/95 p-1.5 shadow-lg backdrop-blur dark:border-slate-700 dark:bg-slate-900/95"
         onPointerDown={(event) => event.stopPropagation()}
       >
         <Button
@@ -1011,6 +1075,51 @@ export default function DesignerCanvas({
         >
           <Redo2 size={15} />
         </Button>
+
+        {locale && projectLanguages && projectLanguages.length > 0 && (
+          <>
+            <div className="mx-0.5 w-px self-stretch bg-slate-200 dark:bg-slate-700" aria-hidden="true" />
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button
+                  type="button"
+                  size="icon"
+                  variant="ghost"
+                  className="h-8 w-8 text-slate-700 hover:text-slate-900 dark:text-slate-300 dark:hover:text-white"
+                  disabled={localeSwitchPending}
+                  title={`Ngôn ngữ thiết kế: ${projectLanguages.find((l) => l.locale === locale)?.displayName ?? locale}`}
+                  aria-label="Đổi ngôn ngữ thiết kế"
+                >
+                  <Languages size={15} />
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="center" side="top" className="min-w-[170px] p-1 shadow-lg">
+                <DropdownMenuLabel className="px-2 py-1 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
+                  Ngôn ngữ thiết kế
+                </DropdownMenuLabel>
+                {projectLanguages.map((language) => {
+                  const isSelected = language.locale === locale
+                  return (
+                    <DropdownMenuItem
+                      key={language.locale}
+                      onClick={() => onLocaleChange?.(language.locale)}
+                      className={cn(
+                        'flex cursor-pointer items-center justify-between gap-2 rounded-md px-2.5 py-1.5 text-xs',
+                        isSelected && 'bg-primary/10 font-medium text-primary',
+                      )}
+                    >
+                      <div className="flex items-center gap-1.5 truncate">
+                        <span className="truncate">{language.displayName}</span>
+                        {language.isDefault && <span className="text-[10px] text-muted-foreground">(Gốc)</span>}
+                      </div>
+                      {isSelected && <Check size={13} className="shrink-0 text-primary" />}
+                    </DropdownMenuItem>
+                  )
+                })}
+              </DropdownMenuContent>
+            </DropdownMenu>
+          </>
+        )}
       </div>
       <div
         ref={scrollportRef}
@@ -1114,7 +1223,10 @@ export default function DesignerCanvas({
                           widget={widget}
                           values={tagValues}
                           projectId={state.screen?.projectId}
+                          runtime={runtime}
                           locale={locale}
+                          projectLanguages={projectLanguages}
+                          onLocaleChange={onLocaleChange}
                         />
                       )}
                       {selected &&
