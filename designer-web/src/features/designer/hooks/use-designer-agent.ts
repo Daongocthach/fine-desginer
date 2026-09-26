@@ -1,5 +1,4 @@
-import { useMutation, useQuery } from '@tanstack/react-query'
-import { useQueryClient } from '@tanstack/react-query'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { designerAgentApi, type AgentChatInput, type ApplyAgentProposalInput } from '@/api/designer-agent.api'
 import { screenKeys } from '@/features/screens/use-screens'
 import { widgetKeys } from '@/features/widgets/use-widgets'
@@ -19,7 +18,19 @@ export function useAgentSettings(screenId: string) {
 }
 
 export function useAgentChat(screenId: string) {
-  return useMutation({ mutationFn: (input: AgentChatInput) => designerAgentApi.chat(screenId, input), retry: false })
+  return useMutation({
+    mutationFn: ({ input, signal }: { input: AgentChatInput; signal?: AbortSignal }) =>
+      designerAgentApi.chat(screenId, input, signal),
+    retry: false,
+  })
+}
+
+export function useCancelAgentChat(screenId: string) {
+  return useMutation({
+    mutationFn: ({ requestId, signal }: { requestId: string; signal?: AbortSignal }) =>
+      designerAgentApi.cancelChat(screenId, requestId, signal),
+    retry: false,
+  })
 }
 
 export function useApplyAgentProposal(screenId: string) {

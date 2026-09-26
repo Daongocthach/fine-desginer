@@ -17,6 +17,9 @@ export interface AgentSettings {
   defaultSkills: AgentSkill[]
 }
 export interface AgentChatInput {
+  requestId: string
+  mode: 'discuss' | 'design'
+  approvedPlanId?: string
   prompt: string
   model?: string
   revision: number
@@ -55,6 +58,8 @@ export interface ApplyAgentProposalInput {
 export interface AgentMessageResponse {
   kind: 'message'
   message: string
+  readyToDesign: boolean
+  planId?: string
   revision: number
   model?: string
 }
@@ -93,10 +98,16 @@ export interface DesignerAgentContext {
 export const designerAgentApi = {
   getContext: (screenId: string) => httpClient<DesignerAgentContext>(`/designer-agent/screens/${screenId}/context`),
   settings: (screenId: string) => httpClient<AgentSettings>(`/designer-agent/screens/${screenId}/settings`),
-  chat: (screenId: string, input: AgentChatInput) =>
+  chat: (screenId: string, input: AgentChatInput, signal?: AbortSignal) =>
     httpClient<AgentChatResponse>(`/designer-agent/screens/${screenId}/chat`, {
       method: 'POST',
       body: JSON.stringify(input),
+      signal,
+    }),
+  cancelChat: (screenId: string, requestId: string, signal?: AbortSignal) =>
+    httpClient<{ cancelled: boolean }>(`/designer-agent/screens/${screenId}/chat/${requestId}/cancel`, {
+      method: 'POST',
+      signal,
     }),
   apply: (screenId: string, input: ApplyAgentProposalInput) =>
     httpClient<SavedScreenDesign>(`/designer-agent/screens/${screenId}/apply`, {

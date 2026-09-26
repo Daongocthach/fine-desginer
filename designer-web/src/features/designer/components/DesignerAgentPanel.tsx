@@ -1,13 +1,13 @@
-import { useEffect, useRef, useState, type ChangeEvent, type DragEvent, type KeyboardEvent } from 'react'
+import { useCallback, useEffect, useRef, useState, type ChangeEvent, type DragEvent, type KeyboardEvent } from 'react'
 import { useTranslation } from 'react-i18next'
-import { ArrowUp, Bot, ImagePlus, Paperclip, Settings, Sparkles, X } from 'lucide-react'
+import { ArrowUp, Bot, Clock3, ImagePlus, Paperclip, Settings, Sparkles, Square, X, Zap } from 'lucide-react'
 import { Button } from '@/components/ui/button'
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Textarea } from '@/components/ui/textarea'
 import {
   useAgentChat,
   useAgentSettings,
   useApplyAgentProposal,
+  useCancelAgentChat,
   useDesignerAgentContext,
 } from '@/features/designer/hooks/use-designer-agent'
 import { useDesignerStore } from '../stores/designer.store'
@@ -24,12 +24,28 @@ interface Attachment {
   previewUrl: string
 }
 
+type MessageStatus = 'queued' | 'running' | 'cancelled' | 'failed'
+
 interface ChatMessage {
   id: string
   role: 'user' | 'assistant'
   content: string
   imageNames?: string[]
   proposal?: AgentProposal
+  readyToDesign?: boolean
+  designPrompt?: string
+  designFiles?: File[]
+  planId?: string
+  status?: MessageStatus
+}
+
+interface AgentTask {
+  id: string
+  mode: 'discuss' | 'design'
+  approvedPlanId?: string
+  content: string
+  files: File[]
+  imageNames: string[]
 }
 
 export interface DesignerAgentPanelProps {
@@ -38,11 +54,18 @@ export interface DesignerAgentPanelProps {
   widgetCount?: number
 }
 
+function isAbortError(error: unknown) {
+  return error instanceof DOMException
+    ? error.name === 'AbortError'
+    : error instanceof Error && error.name === 'AbortError'
+}
+
 export default function DesignerAgentPanel({ screenId, screenName, widgetCount = 0 }: DesignerAgentPanelProps) {
   const { t } = useTranslation()
   const { state, actions } = useDesignerStore()
   const settingsQuery = useAgentSettings(screenId)
   const chat = useAgentChat(screenId)
+  const { mutate: cancelChatRequest, mutateAsync: cancelChatRequestAsync } = useCancelAgentChat(screenId)
   const applyProposalMutation = useApplyAgentProposal(screenId)
   const project = useProject(state.screen?.projectId)
   const canEdit = !!project.data && project.data.accessPermission !== 'VIEW'
@@ -53,41 +76,62 @@ export default function DesignerAgentPanel({ screenId, screenName, widgetCount =
   const skills = agentSkills(state.screen?.config?.agentSkills, settingsQuery.data?.defaultSkills ?? [])
   const model = typeof state.screen?.config?.agentModel === 'string' ? state.screen.config.agentModel : ''
   const documentReady = state.saveState === 'idle' || state.saveState === 'saved'
-  const busy = preparing || chat.isPending || applyProposalMutation.isPending
-  const inFlight = useRef(false)
-  function setModel(value: string) {
-    if (state.screen)
-      actions.setScreen({
-        ...state.screen,
-        config: { ...state.screen.config, agentModel: value === '__auto' ? '' : value },
-      })
-  }
+  const isApplying = applyProposalMutation.isPending
   const [prompt, setPrompt] = useState('')
   const [attachments, setAttachments] = useState<Attachment[]>([])
   const [messages, setMessages] = useState<ChatMessage[]>([])
+  const [queue, setQueue] = useState<AgentTask[]>([])
+  const [activeTask, setActiveTask] = useState<AgentTask>()
+  const [cancelling, setCancelling] = useState(false)
   const [dragging, setDragging] = useState(false)
   const fileInputRef = useRef<HTMLInputElement>(null)
+  const textareaRef = useRef<HTMLTextAreaElement>(null)
   const scrollRef = useRef<HTMLDivElement>(null)
   const attachmentsRef = useRef<Attachment[]>([])
+  const messagesRef = useRef<ChatMessage[]>([])
+  const activeControllerRef = useRef<AbortController | undefined>(undefined)
+  const activeTaskRef = useRef<AgentTask | undefined>(undefined)
+  const cancelPromiseRef = useRef<Promise<unknown> | undefined>(undefined)
+  const cancelChatRequestRef = useRef(cancelChatRequest)
   const contextQuery = useDesignerAgentContext(screenId)
 
   useEffect(() => {
     scrollRef.current?.scrollTo({ top: scrollRef.current.scrollHeight, behavior: 'smooth' })
-  }, [messages])
+  }, [messages, activeTask, queue.length])
 
   useEffect(() => {
     attachmentsRef.current = attachments
   }, [attachments])
 
+  useEffect(() => {
+    messagesRef.current = messages
+  }, [messages])
+
+  useEffect(() => {
+    const textarea = textareaRef.current
+    if (!textarea) return
+    textarea.style.height = 'auto'
+    textarea.style.height = `${Math.min(textarea.scrollHeight, 120)}px`
+  }, [prompt])
+
+  useEffect(() => {
+    cancelChatRequestRef.current = cancelChatRequest
+  }, [cancelChatRequest])
+
   useEffect(
     () => () => {
       attachmentsRef.current.forEach((attachment) => URL.revokeObjectURL(attachment.previewUrl))
+      const task = activeTaskRef.current
+      if (task) {
+        activeControllerRef.current?.abort()
+        cancelChatRequestRef.current({ requestId: task.id, signal: AbortSignal.timeout(5000) })
+      }
     },
     [],
   )
 
   const addFiles = (files: FileList | File[]) => {
-    if (busy) return
+    if (isApplying) return
     const images = Array.from(files).filter((file) => file.type.startsWith('image/'))
     if (images.length === 0) return
 
@@ -110,57 +154,165 @@ export default function DesignerAgentPanel({ screenId, screenName, widgetCount =
     })
   }
 
-  const sendMessage = async () => {
-    const content = prompt.trim()
-    if ((!content && attachments.length === 0) || inFlight.current || !state.screen || !canEdit || !documentReady)
-      return
-    inFlight.current = true
-    setPreparing(true)
-    setError('')
-    const revision = state.documentRevision
-    const imageNames = attachments.map((attachment) => attachment.file.name)
-    const userMessage: ChatMessage = {
-      id: crypto.randomUUID(),
-      role: 'user',
-      content: content || 'Thiết kế từ ảnh',
-      imageNames,
-    }
-    setMessages((current) => [...current, userMessage])
-    try {
-      const images = await Promise.all(attachments.map((attachment) => agentImage(attachment.file)))
-      const result = await chat.mutateAsync({
-        prompt: content || 'Thiết kế giao diện theo ảnh tham chiếu.',
-        model: model || undefined,
-        revision,
-        baseVersion: state.serverVersion,
-        draft: agentDraft(state.screen, state.widgets),
-        skills,
-        images,
-        history: messages
+  const enqueueTask = useCallback(
+    (mode: AgentTask['mode'], content: string, files: File[] = [], priority = false, approvedPlanId?: string) => {
+      const task: AgentTask = {
+        id: crypto.randomUUID(),
+        mode,
+        approvedPlanId,
+        content,
+        files,
+        imageNames: files.map((file) => file.name),
+      }
+      const userMessage: ChatMessage = {
+        id: task.id,
+        role: 'user',
+        content,
+        imageNames: task.imageNames,
+        status: 'queued',
+      }
+      setMessages((current) => [...current, userMessage])
+      setQueue((current) => (priority ? [task, ...current] : [...current, task]))
+    },
+    [],
+  )
+
+  const cancelActiveTask = useCallback(() => {
+    const task = activeTaskRef.current
+    if (!task || cancelling) return
+    setCancelling(true)
+    setMessages((current) =>
+      current.map((message) => (message.id === task.id ? { ...message, status: 'cancelled' } : message)),
+    )
+    const cancellation = cancelChatRequestAsync({
+      requestId: task.id,
+      signal: AbortSignal.timeout(5000),
+    }).catch(() => undefined)
+    cancelPromiseRef.current = cancellation
+    activeControllerRef.current?.abort()
+  }, [cancelChatRequestAsync, cancelling])
+
+  const runTask = useCallback(
+    async (task: AgentTask) => {
+      if (!state.screen) return
+      const controller = new AbortController()
+      activeControllerRef.current = controller
+      activeTaskRef.current = task
+      setActiveTask(task)
+      setPreparing(true)
+      setError('')
+      setMessages((current) =>
+        current.map((message) => (message.id === task.id ? { ...message, status: 'running' } : message)),
+      )
+      try {
+        const images = await Promise.all(task.files.map((file) => agentImage(file)))
+        controller.signal.throwIfAborted()
+        const history = messagesRef.current
+          .filter((message) => !message.status && message.id !== task.id)
           .slice(-12)
-          .map((message) => ({ role: message.role, content: message.content.slice(0, 8000) })),
-      })
-      const assistantMessage: ChatMessage =
-        result.kind === 'message'
-          ? { id: crypto.randomUUID(), role: 'assistant', content: result.message }
-          : {
-              id: crypto.randomUUID(),
-              role: 'assistant',
-              content: result.normalizedProposal.assistantMessage,
-              proposal: result,
-            }
-      setMessages((current) => [...current, assistantMessage])
-      if (result.kind === 'proposal') setProposal(result)
-      attachments.forEach((attachment) => URL.revokeObjectURL(attachment.previewUrl))
-      setAttachments([])
-      setPrompt('')
-    } catch (error) {
-      setMessages((current) => current.filter((message) => message.id !== userMessage.id))
-      setError(error instanceof Error ? error.message : 'Không gửi được yêu cầu AI.')
-    } finally {
-      inFlight.current = false
-      setPreparing(false)
-    }
+          .map((message) => ({ role: message.role, content: message.content.slice(0, 8000) }))
+        const result = await chat.mutateAsync({
+          signal: controller.signal,
+          input: {
+            requestId: task.id,
+            mode: task.mode,
+            approvedPlanId: task.approvedPlanId,
+            prompt: task.content,
+            model: model || undefined,
+            revision: state.documentRevision,
+            baseVersion: state.serverVersion,
+            draft: agentDraft(state.screen, state.widgets),
+            skills,
+            images,
+            history,
+          },
+        })
+        controller.signal.throwIfAborted()
+        const assistantMessage: ChatMessage =
+          result.kind === 'message'
+            ? {
+                id: crypto.randomUUID(),
+                role: 'assistant',
+                content: result.message,
+                readyToDesign: result.readyToDesign,
+                designPrompt: result.readyToDesign ? task.content : undefined,
+                designFiles: result.readyToDesign ? task.files : undefined,
+                planId: result.planId,
+              }
+            : {
+                id: crypto.randomUUID(),
+                role: 'assistant',
+                content: result.normalizedProposal.assistantMessage,
+                proposal: result,
+              }
+        setMessages((current) => [
+          ...current.map((message) => (message.id === task.id ? { ...message, status: undefined } : message)),
+          assistantMessage,
+        ])
+        if (result.kind === 'proposal') setProposal(result)
+      } catch (requestError) {
+        if (!isAbortError(requestError)) {
+          setMessages((current) =>
+            current.map((message) => (message.id === task.id ? { ...message, status: 'failed' } : message)),
+          )
+          setError(requestError instanceof Error ? requestError.message : 'Không gửi được yêu cầu AI.')
+        }
+      } finally {
+        if (cancelPromiseRef.current) await cancelPromiseRef.current
+        if (activeTaskRef.current?.id === task.id) {
+          activeTaskRef.current = undefined
+          activeControllerRef.current = undefined
+          cancelPromiseRef.current = undefined
+          setActiveTask(undefined)
+          setPreparing(false)
+          setCancelling(false)
+        }
+      }
+    },
+    [chat, model, skills, state.documentRevision, state.screen, state.serverVersion, state.widgets],
+  )
+
+  useEffect(() => {
+    if (activeTask || queue.length === 0 || !state.screen || !canEdit || !documentReady || isApplying) return
+    const [next] = queue
+    const timer = window.setTimeout(() => {
+      if (activeTaskRef.current) return
+      setQueue((current) => current.filter((task) => task.id !== next.id))
+      void runTask(next)
+    }, 0)
+    return () => window.clearTimeout(timer)
+  }, [activeTask, canEdit, documentReady, isApplying, queue, runTask, state.screen])
+
+  const submitComposer = (interrupt = false) => {
+    const content = prompt.trim()
+    if ((!content && attachments.length === 0) || !state.screen || !canEdit || !documentReady || isApplying) return
+    const taskContent = content || 'Thiết kế giao diện theo ảnh tham chiếu.'
+    const files = attachments.map((attachment) => attachment.file)
+    enqueueTask('discuss', taskContent, files, interrupt)
+    attachments.forEach((attachment) => URL.revokeObjectURL(attachment.previewUrl))
+    setAttachments([])
+    setPrompt('')
+    if (interrupt && activeTaskRef.current) cancelActiveTask()
+  }
+
+  const startDesign = (designPrompt: string, planId: string, files: File[] = []) => {
+    enqueueTask(
+      'design',
+      `Bắt đầu thiết kế theo kế hoạch đã thống nhất.\nYêu cầu gốc: ${designPrompt}`,
+      files,
+      false,
+      planId,
+    )
+    setMessages((current) =>
+      current.map((message) => (message.planId === planId ? { ...message, readyToDesign: false } : message)),
+    )
+  }
+
+  const removeQueuedTask = (taskId: string) => {
+    setQueue((current) => current.filter((task) => task.id !== taskId))
+    setMessages((current) =>
+      current.map((message) => (message.id === taskId ? { ...message, status: 'cancelled' } : message)),
+    )
   }
 
   async function applyProposal() {
@@ -203,7 +355,7 @@ export default function DesignerAgentPanel({ screenId, screenName, widgetCount =
   const handleKeyDown = (event: KeyboardEvent<HTMLTextAreaElement>) => {
     if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing) {
       event.preventDefault()
-      void sendMessage()
+      submitComposer(false)
     }
   }
 
@@ -212,6 +364,13 @@ export default function DesignerAgentPanel({ screenId, screenName, widgetCount =
     setDragging(false)
     addFiles(event.dataTransfer.files)
   }
+
+  const composerReady =
+    canEdit &&
+    documentReady &&
+    !isApplying &&
+    !!settingsQuery.data?.connected &&
+    (!!prompt.trim() || attachments.length > 0)
 
   return (
     <section
@@ -267,11 +426,8 @@ export default function DesignerAgentPanel({ screenId, screenName, widgetCount =
             <h3 className="text-sm font-semibold">
               {t('designer.agent.howCanIHelp', 'Tôi có thể hỗ trợ gì cho bạn?')}
             </h3>
-            <p className="mt-1 max-w-56 text-[11px] leading-5 text-slate-500 dark:text-slate-400">
-              {t(
-                'designer.agent.helpDescription',
-                'Yêu cầu Trợ lý tạo màn hình, sắp xếp tiện ích hoặc dùng ảnh tham khảo để thiết kế.',
-              )}
+            <p className="mt-1 max-w-72 text-[11px] leading-5 text-slate-500 dark:text-slate-400">
+              AI sẽ thảo luận kế hoạch và bố cục cơ bản với bạn trước khi tạo đề xuất thiết kế.
             </p>
             {contextQuery.data && (
               <p className="mt-1 text-[10px] text-slate-400">
@@ -306,28 +462,84 @@ export default function DesignerAgentPanel({ screenId, screenName, widgetCount =
               <div key={message.id} className={cn('flex gap-2', message.role === 'user' && 'justify-end')}>
                 {message.role === 'assistant' && (
                   <div className="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-md bg-blue-600 text-white">
-                    <Sparkles size={12} />
+                    <Sparkles size={12} aria-hidden="true" />
                   </div>
                 )}
                 <div
                   className={cn(
-                    'max-w-[85%] rounded-md px-2.5 py-2 text-[11px] leading-5',
+                    'max-w-[90%] rounded-md px-2.5 py-2 text-[11px] leading-5',
                     message.role === 'user'
                       ? 'bg-blue-600 text-white'
                       : 'border border-slate-200 bg-slate-50 text-slate-700 dark:border-slate-800 dark:bg-slate-900/70 dark:text-slate-200',
+                    message.status === 'cancelled' && 'opacity-55',
+                    message.status === 'failed' && 'ring-1 ring-rose-400',
                   )}
                 >
                   {message.content && <p className="whitespace-pre-wrap">{message.content}</p>}
+                  {message.imageNames?.map((name) => (
+                    <p key={name} className="mt-1 flex items-center gap-1 text-[10px] opacity-80">
+                      <ImagePlus size={11} aria-hidden="true" /> {name}
+                    </p>
+                  ))}
+                  {message.status && (
+                    <div className="mt-1.5 flex items-center justify-end gap-1 text-[9px] opacity-80">
+                      {message.status === 'queued' && <Clock3 size={10} aria-hidden="true" />}
+                      <span>
+                        {message.status === 'queued'
+                          ? 'Đang chờ'
+                          : message.status === 'running'
+                            ? 'Đang xử lý'
+                            : message.status === 'cancelled'
+                              ? 'Đã dừng'
+                              : 'Gửi thất bại'}
+                      </span>
+                      {message.status === 'queued' && (
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="icon-xs"
+                          className="h-5 w-5 text-current hover:bg-white/15 hover:text-current"
+                          onClick={() => removeQueuedTask(message.id)}
+                          aria-label="Xóa tin khỏi hàng đợi"
+                          title="Xóa khỏi hàng đợi"
+                        >
+                          <X size={10} />
+                        </Button>
+                      )}
+                    </div>
+                  )}
+                  {message.readyToDesign && message.designPrompt && message.planId && (
+                    <div className="mt-2 flex flex-wrap gap-1.5 border-t border-slate-200 pt-2 dark:border-slate-700">
+                      <Button
+                        size="sm"
+                        className="h-7 text-[10px]"
+                        onClick={() => startDesign(message.designPrompt!, message.planId!, message.designFiles)}
+                      >
+                        <Sparkles size={12} /> Bắt đầu thiết kế
+                      </Button>
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        className="h-7 text-[10px]"
+                        onClick={() => {
+                          setPrompt('Điều chỉnh kế hoạch: ')
+                          textareaRef.current?.focus()
+                        }}
+                      >
+                        Điều chỉnh kế hoạch
+                      </Button>
+                    </div>
+                  )}
                   {message.proposal && (
-                    <Button variant="outline" size="sm" className="mt-2" onClick={() => setProposal(message.proposal)}>
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      className="mt-2 h-7 text-[10px]"
+                      onClick={() => setProposal(message.proposal)}
+                    >
                       Xem đề xuất
                     </Button>
                   )}
-                  {message.imageNames?.map((name) => (
-                    <p key={name} className="mt-1 flex items-center gap-1 text-[10px] opacity-80">
-                      <ImagePlus size={11} /> {name}
-                    </p>
-                  ))}
                 </div>
               </div>
             ))}
@@ -335,10 +547,31 @@ export default function DesignerAgentPanel({ screenId, screenName, widgetCount =
         )}
       </div>
 
-      {busy && (
-        <p role="status" className="px-3 py-2 text-xs text-muted-foreground">
-          AI đang phản hồi…
-        </p>
+      {(activeTask || queue.length > 0) && (
+        <div className="flex items-center gap-2 border-t border-slate-200/70 px-3 py-2 text-[10px] text-muted-foreground dark:border-slate-800/70">
+          <span role="status" className="min-w-0 flex-1 truncate">
+            {activeTask
+              ? cancelling
+                ? 'Đang dừng tác vụ…'
+                : preparing
+                  ? 'AI đang phản hồi…'
+                  : 'Đang chuẩn bị…'
+              : 'Đang chờ xử lý…'}
+          </span>
+          {queue.length > 0 && <span className="rounded-md bg-muted px-1.5 py-0.5">Hàng đợi: {queue.length}</span>}
+          {activeTask && (
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              className="h-7 gap-1 px-2 text-[10px] text-destructive hover:text-destructive"
+              onClick={cancelActiveTask}
+              disabled={cancelling}
+            >
+              <Square size={10} fill="currentColor" /> Dừng
+            </Button>
+          )}
+        </div>
       )}
       {(error || settingsQuery.error) && (
         <p role="alert" className="px-3 py-2 text-xs text-destructive">
@@ -363,7 +596,7 @@ export default function DesignerAgentPanel({ screenId, screenName, widgetCount =
                     size="icon-xs"
                     className="absolute -right-1.5 -top-1.5 h-5 w-5 opacity-0 shadow-sm group-hover:opacity-100"
                     onClick={() => removeAttachment(index)}
-                    aria-label={`Remove ${attachment.file.name}`}
+                    aria-label={`Xóa ${attachment.file.name}`}
                   >
                     <X size={11} />
                   </Button>
@@ -373,14 +606,17 @@ export default function DesignerAgentPanel({ screenId, screenName, widgetCount =
           )}
 
           <Textarea
-            disabled={busy || !canEdit}
+            ref={textareaRef}
+            disabled={!canEdit || isApplying}
             maxLength={8000}
             value={prompt}
             onChange={(event) => setPrompt(event.target.value)}
             onKeyDown={handleKeyDown}
-            placeholder={t('designer.agent.placeholder', 'Hỏi Trợ lý thiết kế…')}
+            placeholder={
+              activeTask ? 'Nhập tiếp để thêm vào hàng đợi…' : t('designer.agent.placeholder', 'Hỏi Trợ lý thiết kế…')
+            }
             aria-label={t('designer.agent.inputLabel', 'Nhắn tin cho Trợ lý')}
-            className="min-h-20 resize-none rounded-none border-0 bg-transparent px-3 py-2 text-xs shadow-none focus-visible:ring-0"
+            className="min-h-14 max-h-[120px] resize-none rounded-none border-0 bg-transparent px-3 py-2 text-xs shadow-none focus-visible:ring-0"
           />
 
           <div className="flex items-center gap-1.5 px-2 pb-2">
@@ -397,7 +633,7 @@ export default function DesignerAgentPanel({ screenId, screenName, widgetCount =
               variant="ghost"
               size="icon-xs"
               onClick={() => fileInputRef.current?.click()}
-              disabled={busy || !canEdit || attachments.length >= 3}
+              disabled={isApplying || !canEdit || attachments.length >= 3}
               aria-label={t('designer.agent.uploadImages', 'Tải ảnh lên')}
               title={t('designer.agent.uploadImages', 'Tải ảnh lên')}
             >
@@ -406,53 +642,46 @@ export default function DesignerAgentPanel({ screenId, screenName, widgetCount =
 
             <Button
               variant="ghost"
-              size="icon"
-              aria-label="Settings Agent"
-              title="Settings · Quản lý skill"
-              disabled={busy || !settingsQuery.data}
+              size="sm"
+              className="min-w-0 max-w-36 px-2 text-[10px] font-normal text-muted-foreground"
+              aria-label="Mở cấu hình Trợ lý thiết kế AI"
+              title={model ? `Model: ${model}` : 'Model tự động · Cấu hình AI'}
+              disabled={isApplying || !settingsQuery.data}
               onClick={() => setSettingsOpen(true)}
             >
-              <Settings size={16} />
+              <Settings size={14} className="shrink-0" />
+              <span className="truncate">{model ? model.split('/').at(-1) : 'AI Settings'}</span>
             </Button>
 
-            <Select value={model || '__auto'} onValueChange={setModel} disabled={busy || !canEdit}>
-              <SelectTrigger className="h-7 w-auto min-w-24 border-0 bg-transparent px-2 text-[10px] shadow-none focus:ring-0">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="__auto">Auto</SelectItem>
-                {model && !settingsQuery.data?.models.some((item) => item.id === model) && (
-                  <SelectItem value={model}>{model}</SelectItem>
-                )}
-                {(settingsQuery.data?.models ?? []).map((item) => (
-                  <SelectItem key={item.id} value={item.id} className="text-xs">
-                    {item.id}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-
+            {activeTask && (
+              <Button
+                type="button"
+                variant="outline"
+                size="icon-xs"
+                className="ml-auto text-amber-600 hover:text-amber-700"
+                disabled={!composerReady || cancelling}
+                onClick={() => submitComposer(true)}
+                aria-label="Dừng tác vụ hiện tại và gửi ngay"
+                title="Dừng tác vụ hiện tại và gửi ngay"
+              >
+                <Zap size={14} />
+              </Button>
+            )}
             <Button
               type="button"
               size="icon-xs"
-              className="ml-auto"
-              disabled={
-                busy ||
-                !canEdit ||
-                !documentReady ||
-                !settingsQuery.data?.connected ||
-                (!prompt.trim() && attachments.length === 0)
-              }
-              onClick={() => void sendMessage()}
-              aria-label={t('designer.agent.sendMessage', 'Gửi yêu cầu')}
-              title={t('designer.agent.sendMessage', 'Gửi yêu cầu')}
+              className={cn(!activeTask && 'ml-auto')}
+              disabled={!composerReady}
+              onClick={() => submitComposer(false)}
+              aria-label={activeTask ? 'Thêm yêu cầu vào hàng đợi' : t('designer.agent.sendMessage', 'Gửi yêu cầu')}
+              title={activeTask ? 'Thêm vào hàng đợi' : t('designer.agent.sendMessage', 'Gửi yêu cầu')}
             >
               <ArrowUp size={14} />
             </Button>
           </div>
         </div>
         <p className="mt-1.5 text-center text-[9px] text-slate-400">
-          {t('designer.agent.shortcutHint', 'Nhấn Enter để gửi · Shift+Enter để xuống dòng')}
+          {activeTask ? 'Enter để xếp hàng · Nút tia chớp để gửi ngay' : 'Enter để gửi · Shift+Enter để xuống dòng'}
         </p>
       </div>
 

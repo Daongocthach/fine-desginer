@@ -4,18 +4,15 @@ import type { DesignerScreen, DesignerWidget } from './designer.types'
 
 export function agentSkills(value: unknown, defaults: AgentSkill[]): AgentSkill[] {
   if (!Array.isArray(value)) return defaults
-  return value
-    .filter(
-      (item): item is AgentSkill =>
-        !!item &&
-        typeof item === 'object' &&
-        typeof item.id === 'string' &&
-        typeof item.name === 'string' &&
-        typeof item.description === 'string' &&
-        typeof item.instructions === 'string' &&
-        typeof item.enabled === 'boolean',
-    )
-    .slice(0, 20)
+  const savedState = new Map(
+    value
+      .filter(
+        (item): item is Pick<AgentSkill, 'id' | 'enabled'> =>
+          !!item && typeof item === 'object' && typeof item.id === 'string' && typeof item.enabled === 'boolean',
+      )
+      .map((item) => [item.id, item.enabled]),
+  )
+  return defaults.map((skill) => ({ ...skill, enabled: savedState.get(skill.id) ?? skill.enabled }))
 }
 
 export function agentDraft(screen: DesignerScreen, widgets: DesignerWidget[]): SaveScreenDesignPayload {
