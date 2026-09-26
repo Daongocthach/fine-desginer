@@ -1,20 +1,27 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { ExternalLink, Maximize2 } from 'lucide-react'
-import { Link, useNavigate, useParams } from 'react-router-dom'
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { useAuth } from '@/features/auth/use-auth'
+import { useProjectLanguages, useProjectTranslations } from '@/features/projects/use-project-localization'
 import { useTagValues } from '@/features/designer/hooks/use-tag-values'
 import { useProject } from '@/features/projects/use-projects'
 import { useScreen } from '@/features/screens/use-screens'
 import WidgetRenderer from '@/features/widgets/common/WidgetRenderer'
 import { useScreenWidgets } from '@/features/widgets/use-widgets'
+import { localizeWidgets, localeStorageKey, resolveConfiguredLocale } from '@/utils/project-localization'
+import { storage } from '@/utils/storage'
 
 export default function RuntimePage() {
   const { user } = useAuth()
   const { projectId, screenId } = useParams<{ projectId: string; screenId?: string }>()
   const navigate = useNavigate()
+  const [searchParams, setSearchParams] = useSearchParams()
   const projectQuery = useProject(projectId)
+  const languagesQuery = useProjectLanguages(projectId)
+  const translationsQuery = useProjectTranslations(projectId)
   const { refetch: refetchProject } = projectQuery
   const project = projectQuery.data
   const activeScreenId = screenId || project?.defaultScreenId || undefined
@@ -23,7 +30,22 @@ export default function RuntimePage() {
   const liveEnabled = Boolean(project?.publishedAt && project.status === 'RUNNING')
   const tagValuesQuery = useTagValues(projectId, 'live', liveEnabled, 'runtime')
   const screen = screenQuery.data
-  const widgets = widgetsQuery.data ?? []
+  const canonicalWidgets = useMemo(() => widgetsQuery.data ?? [], [widgetsQuery.data])
+  const languages = useMemo(() => languagesQuery.data ?? [], [languagesQuery.data])
+  const translations = useMemo(() => translationsQuery.data ?? [], [translationsQuery.data])
+  const defaultLocale = languages.find((language) => language.isDefault)?.locale ?? languages[0]?.locale
+  const runtimeLocale = resolveConfiguredLocale(languages, [
+    searchParams.get('lang'),
+    projectId ? storage.get(localeStorageKey(projectId)) : null,
+    ...(typeof navigator === 'undefined' ? [] : navigator.languages),
+  ])
+  const widgets = useMemo(
+    () =>
+      runtimeLocale && defaultLocale
+        ? localizeWidgets(canonicalWidgets, translations, runtimeLocale, defaultLocale)
+        : canonicalWidgets,
+    [canonicalWidgets, defaultLocale, runtimeLocale, translations],
+  )
   const tagValues = tagValuesQuery.data?.values ?? {}
   const readings = Object.values(tagValues)
   const partialErrors = tagValuesQuery.data?.errors ?? []
@@ -42,7 +64,8 @@ export default function RuntimePage() {
   const hasBadQuality = readings.some((reading) => !reading.quality.toUpperCase().startsWith('GOOD'))
   const hasStaleValues = readings.some((reading) => runtimeNow - Date.parse(reading.timestamp) > 5_000)
   const runtimeDegraded = Boolean(tagValuesQuery.error || partialErrors.length || hasBadQuality || hasStaleValues)
-  const loadError = projectQuery.error ?? screenQuery.error ?? widgetsQuery.error
+  const loadError =
+    projectQuery.error ?? screenQuery.error ?? widgetsQuery.error ?? languagesQuery.error ?? translationsQuery.error
 
   if (loadError) {
     return (
@@ -107,9 +130,31 @@ export default function RuntimePage() {
             {project.name} · {screen.name}
           </strong>
           <span className="text-[11px] text-muted-foreground">
-            Bản đã xuất bản lúc {new Date(project.publishedAt).toLocaleString('vi-VN')}
+            Bản đã xuất bản lúc {new Date(project.publishedAt).toLocaleString(runtimeLocale)}
           </span>
         </div>
+        {runtimeLocale && languages.length > 0 && (
+          <Select
+            value={runtimeLocale}
+            onValueChange={(locale) => {
+              if (projectId) storage.set(localeStorageKey(projectId), locale)
+              const next = new URLSearchParams(searchParams)
+              next.set('lang', locale)
+              setSearchParams(next)
+            }}
+          >
+            <SelectTrigger className="h-9 w-40 text-xs" aria-label="Ngôn ngữ runtime">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {languages.map((language) => (
+                <SelectItem key={language.locale} value={language.locale}>
+                  {language.displayName} ({language.locale})
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        )}
         <Badge variant={project.status !== 'RUNNING' ? 'offline' : runtimeDegraded ? 'destructive' : 'active'}>
           {runtimeStatus}
         </Badge>
@@ -153,9 +198,14 @@ export default function RuntimePage() {
                 <WidgetRenderer
                   projectId={screen.projectId}
                   runtime
+                  locale={runtimeLocale}
                   widget={widget}
                   values={tagValues}
-                  onNavigate={(targetScreenId) => navigate(`/runtime/${project.id}/${targetScreenId}`)}
+                  onNavigate={(targetScreenId) =>
+                    navigate(
+                      `/runtime/${project.id}/${targetScreenId}${runtimeLocale ? `?lang=${encodeURIComponent(runtimeLocale)}` : ''}`,
+                    )
+                  }
                 />
               </div>
             ))}

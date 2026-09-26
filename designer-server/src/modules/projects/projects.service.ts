@@ -45,6 +45,14 @@ export class ProjectsService {
             ownerId: user.id,
           },
         });
+        await tx.projectLanguage.create({
+          data: {
+            projectId: created.id,
+            locale: 'vi',
+            displayName: 'Tiếng Việt',
+            isDefault: true,
+          },
+        });
         await tx.projectMember.create({
           data: {
             projectId: created.id,

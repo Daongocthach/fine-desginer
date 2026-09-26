@@ -57,6 +57,29 @@ erDiagram
         timestamptz updated_at
     }
 
+    PROJECT_LANGUAGES {
+        uuid id PK
+        uuid project_id FK
+        varchar locale
+        varchar display_name
+        boolean is_default
+        timestamptz created_at
+        timestamptz updated_at
+    }
+
+    WIDGET_TRANSLATIONS {
+        uuid id PK
+        uuid project_id FK
+        uuid widget_id FK
+        varchar property
+        varchar locale FK
+        text value
+        TranslationStatus status
+        text source_value
+        timestamptz created_at
+        timestamptz updated_at
+    }
+
     PROJECT_MEMBERS {
         uuid id PK
         uuid project_id FK
@@ -179,6 +202,8 @@ erDiagram
     USERS ||--o{ PROJECTS : "owns (RESTRICT)"
     USERS ||--o{ PROJECT_MEMBERS : "joins (CASCADE)"
     PROJECTS ||--o{ PROJECT_MEMBERS : "has (CASCADE)"
+    PROJECTS ||--o{ PROJECT_LANGUAGES : "configures (CASCADE)"
+    PROJECT_LANGUAGES ||--o{ WIDGET_TRANSLATIONS : "localizes (CASCADE)"
 
     PROJECTS ||--o{ GATEWAYS : "has (CASCADE)"
     GATEWAYS ||--o{ DATASOURCES : "contains (CASCADE)"
@@ -193,6 +218,7 @@ erDiagram
     TAGS ||--o{ WIDGET_BINDINGS : "binds (CASCADE)"
 
     WIDGETS ||--o{ WIDGET_ACTIONS : "has (CASCADE)"
+    WIDGETS ||--o{ WIDGET_TRANSLATIONS : "translated by (CASCADE)"
 ```
 
 ## Giải thích quan hệ và tính toàn vẹn (Integrity & Cascade Strategy)
@@ -216,6 +242,11 @@ erDiagram
    - `widget_bindings` liên kết thuộc tính của Widget (ví dụ: giá trị kim đồng hồ `value`, màu sắc `color`) với Tag dữ liệu PLC.
    - Nếu Widget bị xóa: **`CASCADE`** xóa các binding và action của widget đó.
    - Nếu Tag bị xóa: **`CASCADE`** xóa các binding tham chiếu đến Tag đó để đảm bảo không còn liên kết rác mồ côi (orphaned bindings).
+
+7. **PROJECTS ↔ PROJECT_LANGUAGES ↔ WIDGET_TRANSLATIONS**:
+   - Mỗi project có các locale duy nhất và tối đa một locale mặc định; project hiện có được backfill `vi`.
+   - `widget_translations` tham chiếu đồng thời widget và locale thuộc đúng project; trigger kiểm tra chuỗi widget → screen → project ở mọi insert/update. `source_value` cùng `status` hỗ trợ phát hiện stale và bảo vệ bản dịch `MANUAL` khỏi AI overwrite mặc định.
+   - Xóa project, language hoặc widget sẽ **`CASCADE`** dọn bản dịch liên quan.
 
 ### Shared project code
 

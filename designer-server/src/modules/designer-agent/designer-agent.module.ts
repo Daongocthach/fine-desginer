@@ -8,6 +8,6 @@ import { AgentGatewayService } from './agent-gateway.service';
   imports: [ScreensModule],
   controllers: [DesignerAgentController],
   providers: [DesignerAgentService, AgentGatewayService],
-  exports: [DesignerAgentService],
+  exports: [DesignerAgentService, AgentGatewayService],
 })
 export class DesignerAgentModule {}

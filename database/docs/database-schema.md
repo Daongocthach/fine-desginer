@@ -74,6 +74,39 @@ Khi screen, widget, binding, action hoặc project code thay đổi, database tr
 
 > **Quy tắc xóa (ON DELETE RESTRICT)**: Khi một tài khoản người dùng bị xóa, nếu người đó vẫn đang sở hữu dự án thì PostgreSQL sẽ chặn lệnh xóa để bảo vệ dự án SCADA không bị mất mát dữ liệu vô ý. Quản trị viên cần chuyển quyền sở hữu dự án sang người khác trước khi xóa tài khoản.
 
+#### 2.2.1. Bảng `project_languages` (Ngôn ngữ dự án)
+
+Mỗi project có ít nhất một locale; migration 014 backfill `vi` (`Tiếng Việt`) làm mặc định cho mọi project hiện có, và backend tạo cùng bản ghi trong transaction tạo project mới.
+
+| Tên cột | Kiểu dữ liệu | Ràng buộc | Mặc định | Ý nghĩa |
+| :--- | :--- | :--- | :--- | :--- |
+| `id` | UUID | PK | `gen_random_uuid()` | Khóa chính |
+| `project_id` | UUID | NOT NULL, FK -> `projects(id)` | | Project sở hữu (`ON DELETE CASCADE`) |
+| `locale` | VARCHAR(35) | NOT NULL | | Mã locale BCP 47 |
+| `display_name` | VARCHAR(100) | NOT NULL | | Tên ngôn ngữ hiển thị |
+| `is_default` | BOOLEAN | NOT NULL | `false` | Locale nguồn/mặc định của project |
+| `created_at` | TIMESTAMPTZ | NOT NULL | `CURRENT_TIMESTAMP` | Thời điểm tạo |
+| `updated_at` | TIMESTAMPTZ | NOT NULL | `CURRENT_TIMESTAMP` | Thời điểm cập nhật |
+
+`UNIQUE (project_id, locale)` chống locale trùng; partial unique index trên `project_id WHERE is_default = true` đảm bảo tối đa một ngôn ngữ mặc định.
+
+#### 2.2.2. Bảng `widget_translations` (Bản dịch thuộc tính widget)
+
+| Tên cột | Kiểu dữ liệu | Ràng buộc | Mặc định | Ý nghĩa |
+| :--- | :--- | :--- | :--- | :--- |
+| `id` | UUID | PK | `gen_random_uuid()` | Khóa chính |
+| `project_id` | UUID | NOT NULL, FK ghép | | Project của locale |
+| `widget_id` | UUID | NOT NULL, FK -> `widgets(id)` | | Widget được dịch (`ON DELETE CASCADE`) |
+| `property` | VARCHAR(500) | NOT NULL | | Đường dẫn config như `text`, `items.0.label` |
+| `locale` | VARCHAR(35) | NOT NULL, FK ghép | | Tham chiếu `(project_id, locale)` của `project_languages` |
+| `value` | TEXT | NOT NULL | | Giá trị đã dịch |
+| `status` | `TranslationStatus` | NOT NULL | `MANUAL` | `SOURCE`, `AI`, `MANUAL` hoặc `STALE` |
+| `source_value` | TEXT | NOT NULL | | Snapshot nguồn dùng phát hiện bản dịch stale |
+| `created_at` | TIMESTAMPTZ | NOT NULL | `CURRENT_TIMESTAMP` | Thời điểm tạo |
+| `updated_at` | TIMESTAMPTZ | NOT NULL | `CURRENT_TIMESTAMP` | Thời điểm cập nhật |
+
+`UNIQUE (widget_id, property, locale)` đảm bảo một giá trị cho mỗi thuộc tính/locale. Trigger `widget_translations_validate_project` chặn `project_id` không khớp chuỗi widget → screen → project. Xóa widget, project hoặc project language sẽ cascade bản dịch liên quan.
+
 ---
 
 ### 2.3. Bảng `project_members` (Thành viên tham gia dự án)
@@ -256,6 +289,9 @@ Quy định hành vi khi người dùng tương tác trên Widget (Click, Nhấn
    - `idx_projects_owner_id` trên `projects(owner_id)`
    - `idx_project_members_project_id` trên `project_members(project_id)`
    - `idx_project_members_user_id` trên `project_members(user_id)`
+   - `idx_project_languages_project_id` trên `project_languages(project_id)`
+   - `idx_widget_translations_project_locale` trên `widget_translations(project_id, locale)`
+   - `idx_widget_translations_widget_id` trên `widget_translations(widget_id)`
    - `idx_gateways_project_id` trên `gateways(project_id)`
    - `idx_datasources_gateway_id` trên `datasources(gateway_id)`
    - `idx_tags_datasource_id` ON `tags(datasource_id)`

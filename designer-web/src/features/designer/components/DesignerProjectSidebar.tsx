@@ -1,8 +1,20 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
-import { BellRing, Blocks, Bot, Cable, Code2, Database, Layers3, PanelLeftClose, Settings2 } from 'lucide-react'
+import {
+  BellRing,
+  Blocks,
+  Bot,
+  Cable,
+  Code2,
+  Database,
+  Languages,
+  Layers3,
+  PanelLeftClose,
+  Settings2,
+} from 'lucide-react'
 import type { Project } from '@/features/projects/project.types'
+import ProjectLocalizationPanel from '@/features/projects/components/ProjectLocalizationPanel'
 import { useProject } from '@/features/projects/use-projects'
 import ScreenModal from '@/features/screens/components/ScreenModal'
 import type { Screen, ScreenPayload } from '@/features/screens/screen.types'
@@ -18,7 +30,17 @@ import ProjectAlarmsTab from './sidebar/ProjectAlarmsTab'
 import ProjectSettingsTab from './sidebar/ProjectSettingsTab'
 
 export type ProjectSidebarTab =
-  'widgets' | 'components' | 'screens' | 'communication' | 'tags' | 'data' | 'code' | 'alarms' | 'agent' | 'settings'
+  | 'widgets'
+  | 'components'
+  | 'screens'
+  | 'communication'
+  | 'tags'
+  | 'data'
+  | 'code'
+  | 'alarms'
+  | 'agent'
+  | 'languages'
+  | 'settings'
 
 interface TabDef {
   id: ProjectSidebarTab
@@ -87,6 +109,14 @@ const TABS: readonly TabDef[] = [
     icon: Bot,
   },
   {
+    id: 'languages',
+    labelKey: 'designer.sidebar.languagesLabel',
+    shortLabelKey: 'designer.sidebar.languages',
+    defaultLabel: 'Project Languages & Translations',
+    defaultShortLabel: 'Ngôn ngữ',
+    icon: Languages,
+  },
+  {
     id: 'settings',
     labelKey: 'designer.sidebar.settingsLabel',
     shortLabelKey: 'designer.sidebar.settings',
@@ -109,6 +139,7 @@ export interface DesignerProjectSidebarProps {
   tagValues?: TagValueSnapshot
   onProjectLoaded?: (project: Project) => void
   onProjectSettingsSaved?: (project: Project) => void
+  localizationWriteDisabled?: boolean
 }
 
 export default function DesignerProjectSidebar({
@@ -124,6 +155,7 @@ export default function DesignerProjectSidebar({
   tagValues,
   onProjectLoaded,
   onProjectSettingsSaved,
+  localizationWriteDisabled = false,
 }: DesignerProjectSidebarProps) {
   const { t } = useTranslation()
   const navigate = useNavigate()
@@ -156,7 +188,12 @@ export default function DesignerProjectSidebar({
   }
 
   return (
-    <aside className="flex h-full w-full max-w-[384px] shrink-0 border-r border-slate-200/80 bg-white text-xs text-slate-800 shadow-xs dark:border-slate-800/80 dark:bg-[#080e1a] dark:text-slate-200">
+    <aside
+      className={cn(
+        'flex h-full w-full shrink-0 border-r border-slate-200/80 bg-white text-xs text-slate-800 shadow-xs dark:border-slate-800/80 dark:bg-[#080e1a] dark:text-slate-200',
+        tab === 'agent' ? 'max-w-[480px]' : 'max-w-[384px]',
+      )}
+    >
       {/* Navigation Rail */}
       <nav
         className="flex w-[76px] shrink-0 flex-col items-center justify-between border-r border-slate-200/80 bg-slate-50/75 pt-2.5 pb-6 sm:pb-8 px-1 dark:border-slate-800/80 dark:bg-[#070d18] overflow-y-auto scrollbar-none [padding-bottom:max(1.5rem,env(safe-area-inset-bottom,0px)+0.75rem)]"
@@ -218,38 +255,45 @@ export default function DesignerProjectSidebar({
 
       {/* Tab Content Panel */}
       <div className="min-h-0 min-w-0 flex-1 overflow-hidden">
-        {tab === 'widgets' || tab === 'components' ? (
-          designerPanel
-        ) : tab === 'agent' ? (
-          agentPanel
-        ) : tab === 'screens' ? (
-          <ProjectScreensTab
-            projectId={projectId}
-            currentScreenId={screenId}
-            screens={screens}
-            onRefresh={async () => {
-              await screensQuery.refetch()
-            }}
-            onOpenCreateModal={handleOpenCreateModal}
-            onOpenEditModal={handleOpenEditModal}
-          />
-        ) : tab === 'communication' ? (
-          <ProjectCommunicationTab projectId={projectId} />
-        ) : tab === 'tags' || tab === 'data' ? (
-          <ProjectDataTab projectId={projectId} tagValues={tagValues} />
-        ) : tab === 'code' ? (
-          <ProjectCodeTab projectId={projectId} openAssetId={openCodeAssetId} onCloseAsset={onCloseCodeAsset} />
-        ) : tab === 'alarms' ? (
-          <ProjectAlarmsTab />
-        ) : tab === 'settings' && project ? (
-          <ProjectSettingsTab
-            project={project}
-            onSaved={(next) => {
-              onProjectLoaded?.(next)
-              onProjectSettingsSaved?.(next)
-            }}
-          />
-        ) : null}
+        <div className={cn('h-full', tab !== 'agent' && 'hidden')} aria-hidden={tab !== 'agent'}>
+          {agentPanel}
+        </div>
+        {tab !== 'agent' &&
+          (tab === 'widgets' || tab === 'components' ? (
+            designerPanel
+          ) : tab === 'screens' ? (
+            <ProjectScreensTab
+              projectId={projectId}
+              currentScreenId={screenId}
+              screens={screens}
+              onRefresh={async () => {
+                await screensQuery.refetch()
+              }}
+              onOpenCreateModal={handleOpenCreateModal}
+              onOpenEditModal={handleOpenEditModal}
+            />
+          ) : tab === 'communication' ? (
+            <ProjectCommunicationTab projectId={projectId} />
+          ) : tab === 'tags' || tab === 'data' ? (
+            <ProjectDataTab projectId={projectId} tagValues={tagValues} />
+          ) : tab === 'code' ? (
+            <ProjectCodeTab projectId={projectId} openAssetId={openCodeAssetId} onCloseAsset={onCloseCodeAsset} />
+          ) : tab === 'alarms' ? (
+            <ProjectAlarmsTab />
+          ) : tab === 'languages' ? (
+            <ProjectLocalizationPanel
+              projectId={projectId}
+              canEdit={project?.accessPermission !== 'VIEW' && !localizationWriteDisabled}
+            />
+          ) : tab === 'settings' && project ? (
+            <ProjectSettingsTab
+              project={project}
+              onSaved={(next) => {
+                onProjectLoaded?.(next)
+                onProjectSettingsSaved?.(next)
+              }}
+            />
+          ) : null)}
       </div>
 
       {/* Screen Edit/Create Modal */}

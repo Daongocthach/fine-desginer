@@ -5,6 +5,8 @@ import FineLogo from '@/components/common/FineLogo'
 import LanguageSwitcher from '@/components/common/LanguageSwitcher'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
+import type { ProjectLanguage } from '@/features/projects/project-localization.types'
 import { useTheme } from '@/hooks/use-theme'
 
 interface DesignerHeaderProps {
@@ -21,6 +23,10 @@ interface DesignerHeaderProps {
   projectStatusPending?: boolean
   canControlProject?: boolean
   onToggleProject?: () => void
+  projectLanguages?: ProjectLanguage[]
+  editingLocale?: string
+  localeSwitchPending?: boolean
+  onEditingLocaleChange?: (locale: string) => void
 }
 
 export default function DesignerHeader({
@@ -35,6 +41,10 @@ export default function DesignerHeader({
   projectStatusPending = false,
   canControlProject = false,
   onToggleProject,
+  projectLanguages = [],
+  editingLocale,
+  localeSwitchPending = false,
+  onEditingLocaleChange,
 }: DesignerHeaderProps) {
   const { t } = useTranslation()
   const navigate = useNavigate()
@@ -71,6 +81,23 @@ export default function DesignerHeader({
       </div>
 
       <div className="flex shrink-0 items-center gap-2">
+        {editingLocale && projectLanguages.length > 0 && (
+          <div className="flex items-center gap-2">
+            <span className="text-[10px] font-medium text-muted-foreground">Đang chỉnh sửa</span>
+            <Select value={editingLocale} onValueChange={onEditingLocaleChange} disabled={localeSwitchPending}>
+              <SelectTrigger className="h-8 w-36 text-xs" aria-label="Locale đang chỉnh sửa">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {projectLanguages.map((language) => (
+                  <SelectItem key={language.locale} value={language.locale}>
+                    {language.displayName} ({language.locale}){language.isDefault ? ' · mặc định' : ''}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+        )}
         <LanguageSwitcher />
 
         {projectStatus && (

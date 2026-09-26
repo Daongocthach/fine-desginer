@@ -1,0 +1,64 @@
+import {
+  Body,
+  Controller,
+  Get,
+  Param,
+  ParseUUIDPipe,
+  Post,
+  Put,
+} from '@nestjs/common';
+import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
+import { ProjectAccess } from '../../common/decorators/project-access.decorator';
+import { ProjectPermission } from '../../common/enums/project-permission.enum';
+import {
+  AiTranslateDto,
+  BulkUpsertTranslationsDto,
+  PutProjectLanguagesDto,
+} from './dto/project-localization.dto';
+import { ProjectLocalizationService } from './project-localization.service';
+
+@ApiTags('Project localization')
+@ApiBearerAuth()
+@Controller('projects/:projectId')
+export class ProjectLocalizationController {
+  constructor(private readonly service: ProjectLocalizationService) {}
+
+  @Get('languages')
+  @ProjectAccess(ProjectPermission.VIEW, 'project')
+  languages(@Param('projectId', ParseUUIDPipe) projectId: string) {
+    return this.service.getLanguages(projectId);
+  }
+
+  @Put('languages')
+  @ProjectAccess(ProjectPermission.EDIT, 'project')
+  putLanguages(
+    @Param('projectId', ParseUUIDPipe) projectId: string,
+    @Body() dto: PutProjectLanguagesDto,
+  ) {
+    return this.service.putLanguages(projectId, dto);
+  }
+
+  @Get('translations')
+  @ProjectAccess(ProjectPermission.VIEW, 'project')
+  translations(@Param('projectId', ParseUUIDPipe) projectId: string) {
+    return this.service.getTranslations(projectId);
+  }
+
+  @Put('translations')
+  @ProjectAccess(ProjectPermission.EDIT, 'project')
+  bulkUpsert(
+    @Param('projectId', ParseUUIDPipe) projectId: string,
+    @Body() dto: BulkUpsertTranslationsDto,
+  ) {
+    return this.service.bulkUpsert(projectId, dto);
+  }
+
+  @Post('translations/ai')
+  @ProjectAccess(ProjectPermission.EDIT, 'project')
+  aiTranslate(
+    @Param('projectId', ParseUUIDPipe) projectId: string,
+    @Body() dto: AiTranslateDto,
+  ) {
+    return this.service.aiTranslate(projectId, dto);
+  }
+}

@@ -149,7 +149,13 @@ describe('ScreensService', () => {
         screen: {
           findUnique: jest
             .fn()
-            .mockResolvedValue({ projectId: 'project-1', designVersion: 1 }),
+            .mockResolvedValue({
+              projectId: 'project-1',
+              designVersion: 1,
+              project: {
+                languages: [{ locale: 'vi', isDefault: true }],
+              },
+            }),
           findUniqueOrThrow,
           update,
           updateMany,
@@ -164,7 +170,17 @@ describe('ScreensService', () => {
             },
           ]),
         },
-        widget: { deleteMany, createMany, update: widgetUpdate },
+        widget: {
+          findMany: jest.fn().mockResolvedValue([]),
+          deleteMany,
+          createMany,
+          update: widgetUpdate,
+        },
+        widgetTranslation: {
+          createMany: jest.fn(),
+          updateMany: jest.fn(),
+          upsert: jest.fn(),
+        },
       }),
     );
     const service = new ScreensService({
@@ -253,7 +269,13 @@ describe('ScreensService', () => {
         screen: {
           findUnique: jest
             .fn()
-            .mockResolvedValue({ projectId: 'project-1', designVersion: 1 }),
+            .mockResolvedValue({
+              projectId: 'project-1',
+              designVersion: 1,
+              project: {
+                languages: [{ locale: 'vi', isDefault: true }],
+              },
+            }),
           updateMany: jest.fn().mockResolvedValue({ count: 1 }),
           findUniqueOrThrow: jest.fn().mockResolvedValue({ id: screenId }),
         },
@@ -276,6 +298,7 @@ describe('ScreensService', () => {
           ]),
         },
         widget: {
+          findMany: jest.fn().mockResolvedValue([]),
           deleteMany: jest.fn().mockResolvedValue({ count: 0 }),
           createMany: jest.fn().mockResolvedValue({ count: 1 }),
           update: jest.fn().mockResolvedValue({}),
@@ -374,9 +397,16 @@ describe('ScreensService', () => {
         screen: {
           findUnique: jest
             .fn()
-            .mockResolvedValue({ projectId: 'project-1', designVersion: 1 }),
+            .mockResolvedValue({
+              projectId: 'project-1',
+              designVersion: 1,
+              project: {
+                languages: [{ locale: 'vi', isDefault: true }],
+              },
+            }),
           updateMany: jest.fn().mockResolvedValue({ count: 1 }),
         },
+        widget: { findMany: jest.fn().mockResolvedValue([]) },
         widgetDefinition: {
           findMany: jest.fn().mockResolvedValue([
             {
@@ -414,5 +444,109 @@ describe('ScreensService', () => {
       }),
     ).rejects.toThrow('Widget binding tag must belong to the same project');
     expect(deleteMany).not.toHaveBeenCalled();
+  });
+});
+
+describe('ScreensService localization', () => {
+  it('restores translations across replacement and marks generated values stale when source changes', async () => {
+    const translationId = '90000000-0000-4000-8000-000000000001';
+    const restore = jest.fn().mockResolvedValue({ count: 1 });
+    const markStale = jest.fn().mockResolvedValue({ count: 1 });
+    const prune = jest.fn().mockResolvedValue({ count: 1 });
+    const upsert = jest.fn().mockResolvedValue({});
+    const transaction = jest.fn().mockImplementation((callback) =>
+      callback({
+        screen: {
+          findUnique: jest.fn().mockResolvedValue({
+            projectId: 'project-1',
+            designVersion: 1,
+            project: {
+              languages: [
+                { locale: 'vi', isDefault: true },
+                { locale: 'en', isDefault: false },
+              ],
+            },
+          }),
+          updateMany: jest.fn().mockResolvedValue({ count: 1 }),
+          findUniqueOrThrow: jest.fn().mockResolvedValue({ id: screenId }),
+        },
+        widgetDefinition: {
+          findMany: jest.fn().mockResolvedValue([
+            {
+              type: 'TEXT',
+              defaultWidth: 160,
+              defaultHeight: 40,
+              defaultConfig: {},
+            },
+          ]),
+        },
+        widget: {
+          findMany: jest.fn().mockResolvedValue([
+            {
+              id: parentId,
+              config: { text: 'Cũ {{value}}' },
+              translations: [
+                {
+                  id: translationId,
+                  projectId: 'project-1',
+                  widgetId: parentId,
+                  property: 'text',
+                  locale: 'en',
+                  value: 'Old {{value}}',
+                  status: 'AI',
+                  sourceValue: 'Cũ {{value}}',
+                  createdAt: new Date('2026-01-01'),
+                  updatedAt: new Date('2026-01-01'),
+                },
+              ],
+            },
+          ]),
+          deleteMany: jest.fn().mockResolvedValue({ count: 1 }),
+          createMany: jest.fn().mockResolvedValue({ count: 1 }),
+          update: jest.fn(),
+        },
+        widgetTranslation: {
+          createMany: restore,
+          deleteMany: prune,
+          updateMany: markStale,
+          upsert,
+        },
+      }),
+    );
+    const service = new ScreensService({
+      $transaction: transaction,
+    } as unknown as PrismaService);
+
+    await service.saveDesign(screenId, {
+      editingLocale: 'vi',
+      widgets: [
+        {
+          id: parentId,
+          name: 'Text',
+          type: 'TEXT',
+          config: { text: 'Mới {{value}}' },
+        },
+      ],
+    });
+
+    expect(restore).toHaveBeenCalledWith({
+      data: [expect.objectContaining({ id: translationId, locale: 'en' })],
+    });
+    expect(markStale).toHaveBeenCalledWith(
+      expect.objectContaining({ data: { status: 'STALE' } }),
+    );
+    expect(prune).toHaveBeenCalledWith({
+      where: { widgetId: parentId, property: { notIn: ['text'] } },
+    });
+    expect(upsert).toHaveBeenCalledWith(
+      expect.objectContaining({
+        create: expect.objectContaining({
+          locale: 'vi',
+          value: 'Mới {{value}}',
+          sourceValue: 'Mới {{value}}',
+          status: 'SOURCE',
+        }),
+      }),
+    );
   });
 });

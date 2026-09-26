@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useQueryClient } from '@tanstack/react-query'
 import { unstable_usePrompt, useBeforeUnload, useParams } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { PanelLeftOpen, PanelRightOpen } from 'lucide-react'
@@ -28,6 +29,12 @@ import { useScreen, useScreenMutations, type SaveScreenDesignPayload } from '@/f
 import { useScreenWidgets } from '@/features/widgets/use-widgets'
 import type { Project } from '@/features/projects/project.types'
 import { useProject, useProjectMutations } from '@/features/projects/use-projects'
+import {
+  projectLocalizationKeys,
+  useProjectLanguages,
+  useProjectTranslations,
+} from '@/features/projects/use-project-localization'
+import { localizeWidgets, prepareWidgetsForLocaleSave } from '@/utils/project-localization'
 import DesignerLayout from '@/layouts/DesignerLayout'
 
 export default function DesignerPage() {
@@ -62,6 +69,7 @@ export default function DesignerPage() {
 
 function DesignerWorkspace({ screenId }: { screenId: string }) {
   const { t } = useTranslation()
+  const queryClient = useQueryClient()
   const { state, actions } = useDesignerStore()
   const [openCodeAssetId, setOpenCodeAssetId] = useState<string>()
   const [showGrid, setShowGrid] = useState(true)
@@ -72,7 +80,23 @@ function DesignerWorkspace({ screenId }: { screenId: string }) {
   const [simulatorEnabled, setSimulatorEnabled] = useState(false)
   const [projectName, setProjectName] = useState<string>()
   const screen = state.screen
-  const projectQuery = useProject(screen?.projectId)
+  const projectId = screen?.projectId
+  const projectQuery = useProject(projectId)
+  const canonicalWidgetsQuery = useScreenWidgets(screenId)
+  const languagesQuery = useProjectLanguages(projectId)
+  const translationsQuery = useProjectTranslations(projectId)
+  const languages = useMemo(() => languagesQuery.data ?? [], [languagesQuery.data])
+  const defaultLocale = languages.find((language) => language.isDefault)?.locale
+  const [selectedEditingLocale, setEditingLocale] = useState<string>()
+  const editingLocale = languages.some((language) => language.locale === selectedEditingLocale)
+    ? selectedEditingLocale
+    : defaultLocale
+  const [localeSwitchPending, setLocaleSwitchPending] = useState(false)
+  const localeBaselineRef = useRef<{ locale?: string; widgets: DesignerWidget[] }>({
+    locale: editingLocale,
+    widgets: state.widgets,
+  })
+  const previousDefaultLocaleRef = useRef<string | undefined>(undefined)
   const project = projectQuery.data
   const { refetch: refetchProject } = projectQuery
   const { update: updateProject } = useProjectMutations()
@@ -100,71 +124,108 @@ function DesignerWorkspace({ screenId }: { screenId: string }) {
   const { mutateAsync: saveDesignAsync } = saveDesign
 
   useEffect(() => {
+    const previousDefault = previousDefaultLocaleRef.current
+    previousDefaultLocaleRef.current = defaultLocale
+    if (!previousDefault || !defaultLocale || previousDefault === defaultLocale) return
+    void canonicalWidgetsQuery.refetch().then((result) => {
+      if (!result.data) return
+      setEditingLocale(defaultLocale)
+      localeBaselineRef.current = { locale: defaultLocale, widgets: result.data }
+      actions.load(state.screen ? { ...state.screen, designVersion: state.serverVersion } : null, result.data)
+    })
+  }, [actions, canonicalWidgetsQuery, defaultLocale, state.screen, state.serverVersion])
+
+  useEffect(() => {
+    if (!selectedEditingLocale || !defaultLocale) return
+    if (languages.some((language) => language.locale === selectedEditingLocale)) return
+    void canonicalWidgetsQuery.refetch().then((result) => {
+      if (!result.data) return
+      setEditingLocale(defaultLocale)
+      localeBaselineRef.current = { locale: defaultLocale, widgets: result.data }
+      actions.load(state.screen ? { ...state.screen, designVersion: state.serverVersion } : null, result.data)
+    })
+  }, [
+    actions,
+    canonicalWidgetsQuery,
+    defaultLocale,
+    languages,
+    selectedEditingLocale,
+    state.screen,
+    state.serverVersion,
+  ])
+
+  useEffect(() => {
     if (!screen?.projectId) return
     const timer = window.setInterval(() => void refetchProject(), 2_000)
     return () => window.clearInterval(timer)
   }, [refetchProject, screen?.projectId])
 
   const savePayload = useCallback(
-    (nextScreen: DesignerScreen | null, widgets: DesignerWidget[]): SaveScreenDesignPayload => ({
-      screen: nextScreen
-        ? {
-            name: nextScreen.name,
-            description: nextScreen.description ?? undefined,
-            type: nextScreen.type,
-            width: nextScreen.width,
-            height: nextScreen.height,
-            isStartup: nextScreen.isStartup,
-            background: nextScreen.background ?? undefined,
-            config: nextScreen.config,
-          }
-        : undefined,
-      widgets: widgets.map((widget) => ({
-        id: widget.id,
-        name: widget.name || widget.type,
-        type: widget.type.toUpperCase(),
-        parentWidgetId: widget.parentWidgetId,
-        position: {
-          x: widget.x,
-          y: widget.y,
-          width: widget.width,
-          height: widget.height,
-          rotation: widget.rotation,
-          zIndex: widget.zIndex,
-        },
-        visible: widget.visible,
-        locked: widget.locked,
-        config: widget.config,
-        bindings: (widget.bindings ?? [])
-          .filter((binding) => Boolean(binding.tagId && binding.property))
-          .map((binding) => ({
-            id: binding.id,
-            tagId: binding.tagId as string,
-            property: binding.property as string,
-            bindingType: binding.bindingType ?? 'READ',
-            config: binding.config ?? binding.transform ?? {},
-            expression:
-              binding.expression ??
-              (typeof binding.config?.expression === 'string' ? binding.config.expression : undefined),
-          })),
-        actions: (widget.actions ?? [])
-          .filter((action) => Boolean(action.event && (action.action || action.type)))
-          .map((action) => ({
-            id: action.id,
-            event: action.event as string,
-            action: (action.action ?? action.type) as string,
-            target: action.target ?? undefined,
-            config: action.config ?? {},
-          })),
-      })),
-    }),
-    [],
+    (nextScreen: DesignerScreen | null, widgets: DesignerWidget[], locale?: string): SaveScreenDesignPayload => {
+      const baseline = localeBaselineRef.current.locale === locale ? localeBaselineRef.current.widgets : []
+      const widgetsForSave = prepareWidgetsForLocaleSave(widgets, baseline, locale, defaultLocale)
+      return {
+        editingLocale: locale,
+        screen: nextScreen
+          ? {
+              name: nextScreen.name,
+              description: nextScreen.description ?? undefined,
+              type: nextScreen.type,
+              width: nextScreen.width,
+              height: nextScreen.height,
+              isStartup: nextScreen.isStartup,
+              background: nextScreen.background ?? undefined,
+              config: nextScreen.config,
+            }
+          : undefined,
+        widgets: widgetsForSave.map((widget) => ({
+          id: widget.id,
+          name: widget.name || widget.type,
+          type: widget.type.toUpperCase(),
+          parentWidgetId: widget.parentWidgetId,
+          position: {
+            x: widget.x,
+            y: widget.y,
+            width: widget.width,
+            height: widget.height,
+            rotation: widget.rotation,
+            zIndex: widget.zIndex,
+          },
+          visible: widget.visible,
+          locked: widget.locked,
+          config: widget.config,
+          bindings: (widget.bindings ?? [])
+            .filter((binding) => Boolean(binding.tagId && binding.property))
+            .map((binding) => ({
+              id: binding.id,
+              tagId: binding.tagId as string,
+              property: binding.property as string,
+              bindingType: binding.bindingType ?? 'READ',
+              config: binding.config ?? binding.transform ?? {},
+              expression:
+                binding.expression ??
+                (typeof binding.config?.expression === 'string' ? binding.config.expression : undefined),
+            })),
+          actions: (widget.actions ?? [])
+            .filter((action) => Boolean(action.event && (action.action || action.type)))
+            .map((action) => ({
+              id: action.id,
+              event: action.event as string,
+              action: (action.action ?? action.type) as string,
+              target: action.target ?? undefined,
+              config: action.config ?? {},
+            })),
+        })),
+      }
+    },
+    [defaultLocale],
   )
 
   const latestDocumentRef = useRef({
     screen: state.screen,
     widgets: state.widgets,
     revision: state.documentRevision,
+    locale: editingLocale,
   })
   const serverVersionRef = useRef(state.serverVersion)
   const autosaveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
@@ -178,8 +239,9 @@ function DesignerWorkspace({ screenId }: { screenId: string }) {
       screen: state.screen,
       widgets: state.widgets,
       revision: state.documentRevision,
+      locale: editingLocale,
     }
-  }, [state.documentRevision, state.screen, state.widgets])
+  }, [editingLocale, state.documentRevision, state.screen, state.widgets])
 
   useEffect(() => {
     serverVersionRef.current = state.serverVersion
@@ -194,7 +256,12 @@ function DesignerWorkspace({ screenId }: { screenId: string }) {
   }, [])
 
   const persist = useCallback(
-    async function persistDocument(nextScreen: DesignerScreen | null, widgets: DesignerWidget[], revision: number) {
+    async function persistDocument(
+      nextScreen: DesignerScreen | null,
+      widgets: DesignerWidget[],
+      revision: number,
+      locale?: string,
+    ) {
       if (saveInFlightRef.current) {
         queuedSaveRef.current = true
         return
@@ -206,13 +273,17 @@ function DesignerWorkspace({ screenId }: { screenId: string }) {
         const saved = await saveDesignAsync({
           id: screenId,
           payload: {
-            ...savePayload(nextScreen, widgets),
+            ...savePayload(nextScreen, widgets, locale),
             expectedVersion: serverVersionRef.current,
           },
         })
         if (!mountedRef.current) return
         serverVersionRef.current = saved.designVersion
+        localeBaselineRef.current = { locale, widgets }
         actions.markSaved(revision, saved.designVersion)
+        if (projectId) {
+          void queryClient.invalidateQueries({ queryKey: projectLocalizationKeys.translations(projectId) })
+        }
         saveErrorNotifiedRef.current = false
       } catch (requestError) {
         if (!mountedRef.current) return
@@ -228,12 +299,12 @@ function DesignerWorkspace({ screenId }: { screenId: string }) {
           queuedSaveRef.current = false
           const latest = latestDocumentRef.current
           if (latest.revision !== revision) {
-            void persistDocument(latest.screen, latest.widgets, latest.revision)
+            void persistDocument(latest.screen, latest.widgets, latest.revision, latest.locale)
           }
         }
       }
     },
-    [actions, saveDesignAsync, savePayload, screenId],
+    [actions, projectId, queryClient, saveDesignAsync, savePayload, screenId],
   )
 
   const flushAutosave = useCallback(() => {
@@ -242,7 +313,7 @@ function DesignerWorkspace({ screenId }: { screenId: string }) {
       autosaveTimerRef.current = null
     }
     const latest = latestDocumentRef.current
-    void persist(latest.screen, latest.widgets, latest.revision)
+    void persist(latest.screen, latest.widgets, latest.revision, latest.locale)
   }, [persist])
 
   useEffect(() => {
@@ -263,6 +334,44 @@ function DesignerWorkspace({ screenId }: { screenId: string }) {
   }, [flushAutosave, state.documentRevision, state.saveState])
 
   const hasUnsavedChanges = state.saveState === 'dirty' || state.saveState === 'error' || state.saveState === 'saving'
+
+  const handleEditingLocaleChange = useCallback(
+    async (locale: string) => {
+      if (!defaultLocale || locale === editingLocale || hasUnsavedChanges) return
+      setLocaleSwitchPending(true)
+      try {
+        const [widgetsResult, translationsResult] = await Promise.all([
+          canonicalWidgetsQuery.refetch(),
+          translationsQuery.refetch(),
+        ])
+        if (!widgetsResult.data || translationsResult.error)
+          throw translationsResult.error ?? new Error('Không thể tải locale.')
+        const localizedWidgets = localizeWidgets(
+          widgetsResult.data,
+          translationsResult.data ?? [],
+          locale,
+          defaultLocale,
+        )
+        setEditingLocale(locale)
+        localeBaselineRef.current = { locale, widgets: localizedWidgets }
+        actions.load(state.screen ? { ...state.screen, designVersion: state.serverVersion } : null, localizedWidgets)
+      } catch (error) {
+        toast.error(error instanceof Error ? error.message : 'Không thể chuyển locale đang chỉnh sửa.')
+      } finally {
+        setLocaleSwitchPending(false)
+      }
+    },
+    [
+      actions,
+      canonicalWidgetsQuery,
+      defaultLocale,
+      editingLocale,
+      hasUnsavedChanges,
+      state.screen,
+      state.serverVersion,
+      translationsQuery,
+    ],
+  )
 
   useBeforeUnload(
     useCallback(
@@ -483,6 +592,10 @@ function DesignerWorkspace({ screenId }: { screenId: string }) {
           simulatorEnabled={simulatorActive}
           simulatorStatus={simulatorStatus}
           onToggleSimulator={handleToggleSimulator}
+          projectLanguages={languages}
+          editingLocale={editingLocale}
+          localeSwitchPending={localeSwitchPending || hasUnsavedChanges}
+          onEditingLocaleChange={(locale) => void handleEditingLocaleChange(locale)}
         />
       }
     >
@@ -499,6 +612,7 @@ function DesignerWorkspace({ screenId }: { screenId: string }) {
             tagValues={tagValues}
             onProjectLoaded={handleProjectLoaded}
             onProjectSettingsSaved={handleProjectSettingsSaved}
+            localizationWriteDisabled={hasUnsavedChanges}
             designerPanel={
               <DesignerSidebar className="w-full border-r-0" hideModeTabs selectedWidgetId={selectedWidgetId} />
             }
@@ -521,7 +635,7 @@ function DesignerWorkspace({ screenId }: { screenId: string }) {
         </button>
       )}
 
-      <DesignerCanvas showGrid={showGrid} gridColor={gridColor} tagValues={tagValues} />
+      <DesignerCanvas showGrid={showGrid} gridColor={gridColor} tagValues={tagValues} locale={editingLocale} />
 
       {!rightSidebarOpen && (
         <button

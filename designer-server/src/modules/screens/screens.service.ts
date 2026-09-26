@@ -5,8 +5,14 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import { Prisma, Role } from '@prisma/client';
+import { Prisma, Role, TranslationStatus } from '@prisma/client';
 import { randomUUID } from 'node:crypto';
+import {
+  extractTranslatableValues,
+  getStringAtPath,
+  normalizeLocale,
+  setValueAtPath,
+} from '../../common/localization/widget-localization';
 import { AuthUser } from '../../common/interfaces/auth-user.interface';
 import { PrismaService } from '../../database/prisma.service';
 import { CreateScreenDto } from './dto/create-screen.dto';
@@ -108,9 +114,46 @@ export class ScreensService {
     return this.prisma.$transaction(async (tx) => {
       const current = await tx.screen.findUnique({
         where: { id },
-        select: { projectId: true, designVersion: true },
+        select: {
+          projectId: true,
+          designVersion: true,
+          project: {
+            select: {
+              languages: {
+                select: { locale: true, isDefault: true },
+              },
+            },
+          },
+        },
       });
       if (!current) throw new NotFoundException('Screen not found');
+
+      const defaultLanguage = current.project.languages.find(
+        (language) => language.isDefault,
+      );
+      if (!defaultLanguage) {
+        throw new ConflictException('Project does not have a default language');
+      }
+      const editingLocale = normalizeLocale(
+        dto.editingLocale ?? defaultLanguage.locale,
+      );
+      if (
+        !current.project.languages.some(
+          (language) => language.locale === editingLocale,
+        )
+      ) {
+        throw new BadRequestException(
+          `Language is not configured for project: ${editingLocale}`,
+        );
+      }
+      const editingDefault = editingLocale === defaultLanguage.locale;
+      const previousWidgets = await tx.widget.findMany({
+        where: { screenId: id },
+        select: { id: true, type: true, config: true, translations: true },
+      });
+      const previousById = new Map(
+        previousWidgets.map((widget) => [widget.id, widget]),
+      );
 
       const expectedVersion = dto.expectedVersion ?? current.designVersion;
       const claimed = await tx.screen.updateMany({
@@ -173,16 +216,58 @@ export class ScreensService {
         await this.updateDesignScreen(tx, id, dto.screen);
       }
 
-      // Delete first so removed widgets and dependent rows cannot survive a
-      // JSON save. Supplied bindings/actions are recreated below atomically.
+      const persistedConfigByWidget = new Map<
+        string,
+        Record<string, unknown>
+      >();
+      const submittedLocalizedByWidget = new Map(
+        widgets.map((widget) => [
+          widget.id,
+          extractTranslatableValues(widget.config ?? {}),
+        ]),
+      );
+      for (const widget of widgets) {
+        const definition = definitionsByType.get(widget.type);
+        if (!definition) {
+          throw new NotFoundException(
+            `Active widget definition not found: ${widget.type}`,
+          );
+        }
+        const previous = previousById.get(widget.id);
+        const previousConfig = this.jsonObject(previous?.config ?? {});
+        const canonicalBase = {
+          ...this.jsonObject(definition.defaultConfig),
+          ...(!editingDefault && previous?.type === widget.type
+            ? previousConfig
+            : {}),
+        };
+        const persistedConfig = structuredClone({
+          ...canonicalBase,
+          ...(widget.config ?? {}),
+        });
+        if (!editingDefault) {
+          for (const localized of submittedLocalizedByWidget.get(widget.id) ??
+            []) {
+            const sourceValue = getStringAtPath(
+              canonicalBase,
+              localized.property,
+            );
+            if (sourceValue !== undefined) {
+              setValueAtPath(persistedConfig, localized.property, sourceValue);
+            }
+          }
+        }
+        persistedConfigByWidget.set(widget.id, persistedConfig);
+      }
+
+      // Widget rows are replaced as one document. Translation rows are copied
+      // before the cascade and restored for every surviving widget ID below.
       await tx.widget.deleteMany({ where: { screenId: id } });
       if (widgets.length > 0) {
         await tx.widget.createMany({
           data: widgets.map((widget) => {
             const definition = definitionsByType.get(widget.type);
             if (!definition) {
-              // The loop above guarantees this branch is unreachable, but it
-              // keeps the data mapping type-safe if the query changes later.
               throw new NotFoundException(
                 `Active widget definition not found: ${widget.type}`,
               );
@@ -201,13 +286,33 @@ export class ScreensService {
               zIndex: widget.position?.zIndex ?? 0,
               visible: widget.visible ?? true,
               locked: widget.locked ?? false,
-              config: {
-                ...this.jsonObject(definition.defaultConfig),
-                ...(widget.config ?? {}),
-              } as Prisma.InputJsonValue,
+              config: persistedConfigByWidget.get(
+                widget.id,
+              ) as Prisma.InputJsonValue,
             };
           }),
         });
+
+        const survivingIds = new Set(widgets.map((widget) => widget.id));
+        const translationsToRestore = previousWidgets.flatMap((widget) =>
+          survivingIds.has(widget.id) ? widget.translations : [],
+        );
+        if (translationsToRestore.length > 0) {
+          await tx.widgetTranslation.createMany({
+            data: translationsToRestore.map((translation) => ({
+              id: translation.id,
+              projectId: translation.projectId,
+              widgetId: translation.widgetId,
+              property: translation.property,
+              locale: translation.locale,
+              value: translation.value,
+              status: translation.status,
+              sourceValue: translation.sourceValue,
+              createdAt: translation.createdAt,
+              updatedAt: translation.updatedAt,
+            })),
+          });
+        }
 
         // Insert all rows without parents first. This avoids depending on
         // payload order when a child appears before its parent in the JSON.
@@ -244,6 +349,95 @@ export class ScreensService {
               config: action.config as Prisma.InputJsonValue,
             })),
           });
+        }
+
+        for (const widget of widgets) {
+          const config = persistedConfigByWidget.get(widget.id) ?? {};
+          if (
+            editingDefault &&
+            (previousById.get(widget.id)?.translations.length ?? 0) > 0
+          ) {
+            const validProperties = extractTranslatableValues(config).map(
+              (item) => item.property,
+            );
+            await tx.widgetTranslation.deleteMany({
+              where: {
+                widgetId: widget.id,
+                ...(validProperties.length > 0
+                  ? { property: { notIn: validProperties } }
+                  : {}),
+              },
+            });
+          }
+          const values = editingDefault
+            ? extractTranslatableValues(config)
+            : (submittedLocalizedByWidget.get(widget.id) ?? []);
+          for (const localized of values) {
+            const sourceValue = getStringAtPath(config, localized.property);
+            if (sourceValue === undefined) continue;
+            if (!editingDefault) {
+              const previousTranslation = previousById
+                .get(widget.id)
+                ?.translations.find(
+                  (translation) =>
+                    translation.locale === editingLocale &&
+                    translation.property === localized.property,
+                );
+              if (
+                previousTranslation?.value === localized.value ||
+                (!previousTranslation && localized.value === sourceValue)
+              ) {
+                continue;
+              }
+            }
+            if (editingDefault) {
+              const previousSource = getStringAtPath(
+                previousById.get(widget.id)?.config,
+                localized.property,
+              );
+              if (
+                previousSource !== undefined &&
+                previousSource !== sourceValue
+              ) {
+                await tx.widgetTranslation.updateMany({
+                  where: {
+                    widgetId: widget.id,
+                    property: localized.property,
+                    locale: { not: defaultLanguage.locale },
+                    status: { not: TranslationStatus.MANUAL },
+                  },
+                  data: { status: TranslationStatus.STALE },
+                });
+              }
+            }
+            await tx.widgetTranslation.upsert({
+              where: {
+                widgetId_property_locale: {
+                  widgetId: widget.id,
+                  property: localized.property,
+                  locale: editingLocale,
+                },
+              },
+              create: {
+                projectId: current.projectId,
+                widgetId: widget.id,
+                property: localized.property,
+                locale: editingLocale,
+                value: editingDefault ? sourceValue : localized.value,
+                sourceValue,
+                status: editingDefault
+                  ? TranslationStatus.SOURCE
+                  : TranslationStatus.MANUAL,
+              },
+              update: {
+                value: editingDefault ? sourceValue : localized.value,
+                sourceValue,
+                status: editingDefault
+                  ? TranslationStatus.SOURCE
+                  : TranslationStatus.MANUAL,
+              },
+            });
+          }
         }
       }
 

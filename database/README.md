@@ -16,6 +16,7 @@ database/
 │   ├── 003_add_widget_catalog_and_properties.sql # Catalog và properties Widget
 │   ├── 012_add_advanced_widget_catalog.sql # Widget controls/display/alarm nâng cao
 │   ├── 013_add_screen_design_version.sql # Optimistic concurrency cho document màn hình
+│   ├── 014_add_project_localization.sql # Locale project và bản dịch thuộc tính Widget
 │   ├── 004_add_project_screen_size.sql    # Kích thước màn hình chuẩn theo Project
 │   ├── 005_simplify_project_status.sql    # Trạng thái Project RUNNING/STOPPED
 │   └── 006_set_all_projects_stopped.sql   # Đặt trạng thái hiện tại về STOPPED
@@ -29,19 +30,21 @@ database/
 
 ---
 
-## 2. Các bảng trong hệ thống (11 Tables)
+## 2. Các bảng trong hệ thống (13 bảng nghiệp vụ chính)
 
 1. `users`: Người dùng, kỹ sư, quản trị viên hệ thống.
 2. `projects`: Dự án SCADA/HMI đại diện cho dây chuyền, nhà máy.
 3. `project_members`: Quản lý phân quyền thành viên dự án (`VIEW`, `EDIT`, `ADMIN`).
-4. `gateways`: Cổng dịch vụ Gateway kết nối ngoài (FINE Designer V1 không cắm trực tiếp PLC mà kết nối qua Gateway URL).
-5. `datasources`: Thiết bị/nguồn cấp dữ liệu được quản lý qua Gateway (OPC-UA, Modbus, Siemens S7,...).
-6. `tags`: Danh mục biến truyền thông, địa chỉ ô nhớ và kiểu dữ liệu từ PLC.
-7. `screens`: Màn hình giao diện HMI (`PAGE` hoặc `POPUP`), hỗ trợ ràng buộc duy nhất 1 màn hình `is_startup`.
-8. `widget_definitions`: Catalog loại Widget, category, kích thước và properties mặc định.
-9. `widgets`: Các instance đồ họa đặt trên màn hình (LED, Gauge, Text, Tank, Button,...).
-10. `widget_bindings`: Liên kết thuộc tính của Widget với Tag dữ liệu thời gian thực.
-11. `widget_actions`: Định nghĩa sự kiện tương tác (click, change) và hành động (write_tag, navigate_screen, popup).
+4. `project_languages`: Danh sách locale và ngôn ngữ nguồn/mặc định của project.
+5. `widget_translations`: Bản dịch theo widget/property/locale cùng trạng thái và snapshot nguồn.
+6. `gateways`: Cổng dịch vụ Gateway kết nối ngoài (FINE Designer V1 không cắm trực tiếp PLC mà kết nối qua Gateway URL).
+7. `datasources`: Thiết bị/nguồn cấp dữ liệu được quản lý qua Gateway (OPC-UA, Modbus, Siemens S7,...).
+8. `tags`: Danh mục biến truyền thông, địa chỉ ô nhớ và kiểu dữ liệu từ PLC.
+9. `screens`: Màn hình giao diện HMI (`PAGE` hoặc `POPUP`), hỗ trợ ràng buộc duy nhất 1 màn hình `is_startup`.
+10. `widget_definitions`: Catalog loại Widget, category, kích thước và properties mặc định.
+11. `widgets`: Các instance đồ họa đặt trên màn hình (LED, Gauge, Text, Tank, Button,...).
+12. `widget_bindings`: Liên kết thuộc tính của Widget với Tag dữ liệu thời gian thực.
+13. `widget_actions`: Định nghĩa sự kiện tương tác (click, change) và hành động (write_tag, navigate_screen, popup).
 
 ---
 
@@ -63,6 +66,14 @@ psql -d fine_designer -f database/migrations/003_add_widget_catalog_and_properti
 psql -d fine_designer -f database/migrations/004_add_project_screen_size.sql
 psql -d fine_designer -f database/migrations/005_simplify_project_status.sql
 psql -d fine_designer -f database/migrations/006_set_all_projects_stopped.sql
+psql -d fine_designer -f database/migrations/007_project_code_assets.sql
+psql -d fine_designer -f database/migrations/008_add_project_publication_and_opcua_node_ids.sql
+psql -d fine_designer -f database/migrations/009_add_role_permissions.sql
+psql -d fine_designer -f database/migrations/010_refine_system_role_permissions.sql
+psql -d fine_designer -f database/migrations/011_remove_user_email.sql
+psql -d fine_designer -f database/migrations/012_add_advanced_widget_catalog.sql
+psql -d fine_designer -f database/migrations/013_add_screen_design_version.sql
+psql -d fine_designer -f database/migrations/014_add_project_localization.sql
 ```
 
 ### Bước 3: Chạy Seed (Nạp dữ liệu mẫu)

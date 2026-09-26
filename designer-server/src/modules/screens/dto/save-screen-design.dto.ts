@@ -8,6 +8,7 @@ import {
   IsOptional,
   IsString,
   IsUUID,
+  Matches,
   Max,
   MaxLength,
   Min,
@@ -178,6 +179,12 @@ export class ScreenDesignWidgetDto {
 }
 
 export class SaveScreenDesignDto {
+  @IsOptional()
+  @IsString()
+  @Matches(/^[A-Za-z]{2,3}(?:-[A-Za-z0-9]{2,8})*$/)
+  @MaxLength(35)
+  editingLocale?: string;
+
   @IsOptional()
   @IsInt()
   @Min(1)

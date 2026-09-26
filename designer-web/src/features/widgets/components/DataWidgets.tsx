@@ -1,5 +1,6 @@
 import { TriangleAlert } from 'lucide-react'
 import type { WidgetComponentProps } from '../registry/widget-registry'
+import { useWidgetLocale } from '../widget-locale'
 import { widgetText as text } from './widget-values'
 
 type Row = Record<string, unknown>
@@ -21,6 +22,7 @@ export function AlarmListWidget({ widget }: WidgetComponentProps) {
 }
 
 export function AlarmInfoWidget({ widget }: WidgetComponentProps) {
+  const locale = useWidgetLocale()
   const config = widget.config
   const severity = text(config.severity, 'High')
   return (
@@ -33,7 +35,7 @@ export function AlarmInfoWidget({ widget }: WidgetComponentProps) {
         </div>
         <p className="mt-1 text-sm">{text(config.message, 'Alarm details')}</p>
         <p className="mt-2 text-xs opacity-70">
-          {text(config.source, 'Source')} · {text(config.time, new Date().toLocaleTimeString())}
+          {text(config.source, 'Source')} · {text(config.time, new Date().toLocaleTimeString(locale))}
         </p>
       </div>
     </div>

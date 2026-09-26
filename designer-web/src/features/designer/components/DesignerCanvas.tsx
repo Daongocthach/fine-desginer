@@ -46,6 +46,7 @@ import SmartGuidesOverlay from './SmartGuidesOverlay'
 interface DesignerCanvasProps {
   showGrid?: boolean
   gridColor?: string
+  locale?: string
   onWidgetSelect?: (widgetId: string) => void
   tagValues?: TagValueSnapshot
 }
@@ -142,6 +143,7 @@ const RESIZE_HANDLES: Array<{
 export default function DesignerCanvas({
   showGrid = true,
   gridColor = '#94a3b8',
+  locale,
   onWidgetSelect,
   tagValues = {},
 }: DesignerCanvasProps) {
@@ -1108,7 +1110,12 @@ export default function DesignerCanvas({
                           }}
                         />
                       ) : (
-                        <WidgetRenderer widget={widget} values={tagValues} projectId={state.screen?.projectId} />
+                        <WidgetRenderer
+                          widget={widget}
+                          values={tagValues}
+                          projectId={state.screen?.projectId}
+                          locale={locale}
+                        />
                       )}
                       {selected &&
                         !handActive &&

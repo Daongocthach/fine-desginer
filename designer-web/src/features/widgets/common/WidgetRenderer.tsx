@@ -1,4 +1,5 @@
 import LinkedCodeWidget from '@/features/project-code/LinkedCodeWidget'
+import { WidgetLocaleContext } from '@/features/widgets/widget-locale'
 import { createElement, type ComponentType, type KeyboardEvent } from 'react'
 import type { DesignerWidget } from '@/features/designer/designer.types'
 import { findClickNavigationAction } from '@/features/designer/widget-actions'
@@ -13,12 +14,21 @@ interface WidgetRendererProps {
   widget: DesignerWidget
   projectId?: string
   runtime?: boolean
+  locale?: string
   value?: unknown
   values?: TagValueSnapshot
   onNavigate?: (screenId: string) => void
 }
 
-export default function WidgetRenderer({ widget, value, values, onNavigate, projectId, runtime }: WidgetRendererProps) {
+export default function WidgetRenderer({
+  widget,
+  value,
+  values,
+  onNavigate,
+  projectId,
+  runtime,
+  locale,
+}: WidgetRendererProps) {
   if (widget.visible === false) return null
   const Component = getWidgetComponent(widget.type)
   const linked = widget.type.toUpperCase() === 'HTML' || widget.config.htmlAssetId || widget.config.scriptAssetId
@@ -97,6 +107,6 @@ export default function WidgetRenderer({ widget, value, values, onNavigate, proj
         overflow: 'hidden',
       },
     },
-    content,
+    createElement(WidgetLocaleContext.Provider, { value: locale }, content),
   )
 }
