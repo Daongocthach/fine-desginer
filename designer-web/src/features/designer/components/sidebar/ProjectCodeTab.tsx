@@ -1,11 +1,12 @@
-import { useState } from 'react'
+import { useState, lazy, Suspense } from 'react'
 import { Code2, FileCode2, Plus } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { useProject } from '@/features/projects/use-projects'
 import { useProjectCode } from '@/features/project-code/use-project-code'
-import CodeEditorDialog from '@/features/project-code/CodeEditorDialog'
 import type { CodeAsset } from '@/features/project-code/code.types'
+
+const CodeEditorDialog = lazy(() => import('@/features/project-code/CodeEditorDialog'))
 
 export default function ProjectCodeTab({
   projectId,
@@ -101,14 +102,16 @@ export default function ProjectCodeTab({
         </section>
       ))}
       {(asset || newKind) && (
-        <CodeEditorDialog
-          key={asset?.id ?? newKind}
-          projectId={projectId}
-          asset={asset}
-          kind={asset?.kind ?? newKind!}
-          onClose={close}
-          canEdit={canEdit}
-        />
+        <Suspense fallback={null}>
+          <CodeEditorDialog
+            key={asset?.id ?? newKind}
+            projectId={projectId}
+            asset={asset}
+            kind={asset?.kind ?? newKind!}
+            onClose={close}
+            canEdit={canEdit}
+          />
+        </Suspense>
       )}
     </div>
   )
