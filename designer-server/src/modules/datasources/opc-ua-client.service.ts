@@ -353,7 +353,7 @@ export class OpcUaClientService {
           .toLowerCase(),
       )
       .filter(Boolean);
-    if (!allowedHosts.includes(hostname)) {
+    if (!allowedHosts.includes('*') && !allowedHosts.includes(hostname)) {
       throw new BadRequestException('OPC UA endpoint host is not allowed');
     }
   }
