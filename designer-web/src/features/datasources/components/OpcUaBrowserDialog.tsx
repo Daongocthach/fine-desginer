@@ -1,5 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
+import type { TFunction } from 'i18next'
+import { useTranslation } from 'react-i18next'
 import { Check, ChevronDown, ChevronRight, CircleDot, Folder, FolderOpen, RefreshCw, X } from 'lucide-react'
+import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
@@ -68,14 +71,14 @@ function parseIdentifier(node?: OpcUaBrowseNode | null) {
   return { namespace: '0', node: raw || '<Node>' }
 }
 
-function getNodeTypeLabel(node?: OpcUaBrowseNode | null) {
-  if (!node) return '<Type>'
+function getNodeTypeLabel(node: OpcUaBrowseNode | null | undefined, t: TFunction) {
+  if (!node) return t('ioBrowser.noneType', '<Type>')
   const cls = (node.nodeClass || '').toUpperCase()
-  if (cls === 'VARIABLE') return 'Variable'
-  if (cls === 'OBJECT') return 'Object'
-  if (cls === 'METHOD') return 'Method'
-  if (cls === 'VIEW') return 'View'
-  if (cls === 'FOLDER') return 'FolderType'
+  if (cls === 'VARIABLE') return t('ioBrowser.nodeTypeVariable', 'Variable')
+  if (cls === 'OBJECT') return t('ioBrowser.nodeTypeObject', 'Object')
+  if (cls === 'METHOD') return t('ioBrowser.nodeTypeMethod', 'Method')
+  if (cls === 'VIEW') return t('ioBrowser.nodeTypeView', 'View')
+  if (cls === 'FOLDER') return t('ioBrowser.nodeTypeFolder', 'FolderType')
   return node.nodeClass || 'Object'
 }
 
@@ -104,6 +107,7 @@ function tagFromNode(node: OpcUaBrowseNode, name: string) {
 }
 
 export function OpcUaBrowserDialog({ datasource, projectId, canCreateTag, onClose }: OpcUaBrowserDialogProps) {
+  const { t } = useTranslation()
   const [childrenByParent, setChildrenByParent] = useState<Record<string, OpcUaBrowseNode[]>>({})
   const [expandedNodeIds, setExpandedNodeIds] = useState<string[]>([])
   const [loadingNodeIds, setLoadingNodeIds] = useState<string[]>([])
@@ -131,14 +135,18 @@ export function OpcUaBrowserDialog({ datasource, projectId, canCreateTag, onClos
         setTruncated((current) => current || result.truncated)
       } catch (browseError) {
         if (session !== treeSessionRef.current || activeDatasourceIdRef.current !== target.id) return
-        setError(browseError instanceof Error ? browseError.message : 'Không thể duyệt OPC UA nodes.')
+        setError(
+          browseError instanceof Error
+            ? browseError.message
+            : t('ioBrowser.cannotBrowse', 'Không thể duyệt OPC UA nodes.'),
+        )
       } finally {
         if (session === treeSessionRef.current) {
           setLoadingNodeIds((current) => current.filter((nodeId) => nodeId !== parentKey))
         }
       }
     },
-    [browseNodes],
+    [browseNodes, t],
   )
 
   useEffect(() => {
@@ -206,9 +214,13 @@ export function OpcUaBrowserDialog({ datasource, projectId, canCreateTag, onClos
         ...tagFromNode(selectedNode, resolvedName),
       })
       setCreatedNodeIds((current) => [...new Set([...current, selectedNode.nodeId])])
-      toast.success(`Đã tạo tag “${resolvedName}”.`)
+      toast.success(t('ioBrowser.tagCreated', 'Đã tạo tag “{{name}}”.', { name: resolvedName }))
     } catch (createError) {
-      toast.error(createError instanceof Error ? createError.message : 'Không thể tạo tag OPC UA.')
+      toast.error(
+        createError instanceof Error
+          ? createError.message
+          : t('ioBrowser.tagCreateFailed', 'Không thể tạo tag OPC UA.'),
+      )
     }
   }
 
@@ -272,7 +284,7 @@ export function OpcUaBrowserDialog({ datasource, projectId, canCreateTag, onClos
                     className="py-1 text-[11px] text-muted-foreground"
                     style={{ paddingLeft: `${8 + (depth + 1) * 16 + 24}px` }}
                   >
-                    (Trống)
+                    {t('ioBrowser.emptyFolder', '(Trống)')}
                   </div>
                 ) : null}
               </div>
@@ -322,16 +334,19 @@ export function OpcUaBrowserDialog({ datasource, projectId, canCreateTag, onClos
     <Dialog open={datasource !== null} onOpenChange={(open) => !open && onClose()}>
       <DialogContent
         aria-describedby={undefined}
-        className="flex h-[620px] max-h-[92vh] w-[940px] max-w-[96vw] flex-col gap-0 overflow-hidden rounded-xl p-0 focus:outline-none border-border shadow-2xl"
+        showCloseButton={false}
+        className="flex h-[620px] max-h-[92vh] w-[980px] max-w-[96vw] flex-col gap-0 overflow-hidden rounded-xl p-0 focus:outline-none border-0 shadow-2xl"
       >
         {/* Title Bar */}
-        <div className="flex h-10 shrink-0 items-center justify-between border-b border-border bg-slate-900 px-4 text-white select-none">
-          <DialogTitle className="text-sm font-semibold tracking-wide text-white">IO Handler Browser</DialogTitle>
+        <div className="flex h-10 shrink-0 items-center justify-between border-b border-border bg-slate-100 dark:bg-slate-850 px-4 text-foreground select-none">
+          <DialogTitle className="text-sm font-semibold tracking-wide text-foreground">
+            {t('ioBrowser.title', 'IO Handler Browser')}
+          </DialogTitle>
           <button
             type="button"
             onClick={onClose}
-            aria-label="Đóng"
-            className="flex h-7 w-7 items-center justify-center rounded text-slate-300 hover:bg-white/10 hover:text-white transition-colors"
+            aria-label={t('ioBrowser.closeAria', 'Đóng')}
+            className="flex h-7 w-7 items-center justify-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground transition-colors"
           >
             <X size={16} />
           </button>
@@ -341,9 +356,15 @@ export function OpcUaBrowserDialog({ datasource, projectId, canCreateTag, onClos
         <div className="flex h-14 shrink-0 items-center justify-between border-b border-border bg-muted/30 px-4">
           <div className="flex items-center gap-3">
             <div className="flex flex-col">
-              <span className="text-[10px] text-muted-foreground leading-none mb-1">IO Handler</span>
-              <div className="flex h-7 items-center gap-1.5 rounded-md border border-input bg-background px-2.5 text-xs text-foreground shadow-2xs">
-                <span className="font-medium">{datasource?.name || 'OPC UA'}</span>
+              <span className="text-[10px] text-muted-foreground leading-none mb-1">
+                {t('ioBrowser.ioHandler', 'IO Handler')}
+              </span>
+              <div
+                title={datasource?.name || 'OPC UA'}
+                className="flex h-7 w-72 items-center justify-between rounded-md border border-input bg-background px-2.5 text-xs text-foreground shadow-2xs"
+              >
+                <span className="font-medium truncate">{datasource?.name || 'OPC UA'}</span>
+                <ChevronDown size={13} className="text-muted-foreground shrink-0 ml-1.5" />
               </div>
             </div>
 
@@ -353,27 +374,19 @@ export function OpcUaBrowserDialog({ datasource, projectId, canCreateTag, onClos
               size="icon-xs"
               onClick={refreshTree}
               disabled={!datasource || rootLoading}
-              title="Làm mới"
-              aria-label="Làm mới"
+              title={t('ioBrowser.refresh', 'Làm mới')}
+              aria-label={t('ioBrowser.refresh', 'Làm mới')}
               className="mt-3.5 h-7 w-7"
             >
               <RefreshCw size={13} className={rootLoading ? 'animate-spin' : ''} />
             </Button>
-
-            <div className="ml-2 flex flex-col mt-1">
-              <span className="text-xs font-semibold text-foreground">WebIQ OPC-UA Extension</span>
-              <span className="text-[11px] text-muted-foreground truncate max-w-sm">
-                Provides access to OPC-UA variables and methods
-              </span>
-            </div>
           </div>
 
-          <div className="flex items-center gap-2">
-            <span className="text-xs text-muted-foreground font-medium">Connectivity Status</span>
-            <div className="flex items-center gap-1.5">
-              <span className="text-xs font-semibold text-foreground">connected</span>
-              <span className="h-2.5 w-2.5 rounded-full bg-emerald-500 shadow-xs shadow-emerald-500/50" />
-            </div>
+          <div className="flex items-center">
+            <Badge variant="active" shape="pill" className="gap-1.5 font-medium lowercase">
+              <span className="h-1.5 w-1.5 rounded-full bg-emerald-500 shadow-xs shadow-emerald-500/50" />
+              {t('ioBrowser.connected', 'connected')}
+            </Badge>
           </div>
         </div>
 
@@ -386,7 +399,10 @@ export function OpcUaBrowserDialog({ datasource, projectId, canCreateTag, onClos
                 role="alert"
                 className="m-2 rounded-md border border-amber-500/30 bg-amber-500/10 px-3 py-1.5 text-xs text-amber-800 dark:text-amber-300"
               >
-                Một cấp dữ liệu đã đạt giới hạn an toàn. Hãy mở từng Object con để xem tiếp.
+                {t(
+                  'ioBrowser.truncatedWarning',
+                  'Một cấp dữ liệu đã đạt giới hạn an toàn. Hãy mở từng Object con để xem tiếp.',
+                )}
               </div>
             )}
 
@@ -400,7 +416,7 @@ export function OpcUaBrowserDialog({ datasource, projectId, canCreateTag, onClos
             )}
 
             <ScrollArea className="min-h-0 flex-1 p-2">
-              <div role="tree" aria-label="Cây dữ liệu OPC UA" className="space-y-0.5">
+              <div role="tree" aria-label={t('ioBrowser.treeAria', 'Cây dữ liệu OPC UA')} className="space-y-0.5">
                 {/* Outermost Root Node: Objects */}
                 <div>
                   <div
@@ -433,7 +449,9 @@ export function OpcUaBrowserDialog({ datasource, projectId, canCreateTag, onClos
                       {objectsExpanded ? <FolderOpen size={15} /> : <Folder size={15} />}
                     </span>
 
-                    <span className="min-w-0 flex-1 truncate font-medium text-foreground">Objects</span>
+                    <span className="min-w-0 flex-1 truncate font-medium text-foreground">
+                      {t('ioBrowser.objectsRoot', 'Objects')}
+                    </span>
                   </div>
 
                   {/* Children under Objects */}
@@ -441,11 +459,14 @@ export function OpcUaBrowserDialog({ datasource, projectId, canCreateTag, onClos
                     <div role="group">
                       {rootLoading && rootNodes.length === 0 ? (
                         <div className="py-2 text-[11px] text-muted-foreground flex items-center gap-2 pl-9">
-                          <RefreshCw size={12} className="animate-spin" /> Đang tải danh sách…
+                          <RefreshCw size={12} className="animate-spin" />{' '}
+                          {t('ioBrowser.loadingList', 'Đang tải danh sách…')}
                         </div>
                       ) : rootNodes.length === 0 ? (
                         <div className="py-2 text-[11px] text-muted-foreground pl-9">
-                          {error ? 'Không thể tải danh sách.' : '(Không có node con)'}
+                          {error
+                            ? t('ioBrowser.loadListError', 'Không thể tải danh sách.')
+                            : t('ioBrowser.noChildNodes', '(Không có node con)')}
                         </div>
                       ) : (
                         renderTreeNodes(rootNodes, 1)
@@ -461,27 +482,33 @@ export function OpcUaBrowserDialog({ datasource, projectId, canCreateTag, onClos
           <div className="min-h-0 flex-1 overflow-y-auto p-5 space-y-4 bg-muted/15">
             {/* Display Name */}
             <div>
-              <div className="text-xs font-semibold text-muted-foreground mb-1">Display Name</div>
+              <div className="text-xs font-semibold text-muted-foreground mb-1">
+                {t('ioBrowser.displayName', 'Display Name')}
+              </div>
               <div className="text-xs font-medium text-foreground pb-1.5 truncate">
-                {selectedNode ? selectedNode.displayName || selectedNode.browseName : '<Display Name>'}
+                {selectedNode
+                  ? selectedNode.displayName || selectedNode.browseName
+                  : t('ioBrowser.noneDisplayName', '<Display Name>')}
               </div>
               <div className="h-px w-full bg-sky-400/60 dark:bg-sky-500/50" />
             </div>
 
             {/* Type */}
             <div>
-              <div className="text-xs font-semibold text-muted-foreground mb-1">Type</div>
-              <div className="text-xs font-medium text-foreground pb-1.5">{getNodeTypeLabel(selectedNode)}</div>
+              <div className="text-xs font-semibold text-muted-foreground mb-1">{t('ioBrowser.type', 'Type')}</div>
+              <div className="text-xs font-medium text-foreground pb-1.5">{getNodeTypeLabel(selectedNode, t)}</div>
               <div className="h-px w-full bg-sky-400/60 dark:bg-sky-500/50" />
             </div>
 
             {/* Browse Name */}
             <div>
-              <div className="text-xs font-semibold text-muted-foreground mb-1.5">Browse Name</div>
+              <div className="text-xs font-semibold text-muted-foreground mb-1.5">
+                {t('ioBrowser.browseName', 'Browse Name')}
+              </div>
               <div className="grid grid-cols-[90px_1fr] gap-y-1 text-xs">
-                <span className="text-muted-foreground">Node</span>
+                <span className="text-muted-foreground">{t('ioBrowser.node', 'Node')}</span>
                 <span className="font-mono text-foreground truncate">{browseNameInfo.node}</span>
-                <span className="text-muted-foreground">Namespace</span>
+                <span className="text-muted-foreground">{t('ioBrowser.namespace', 'Namespace')}</span>
                 <span className="font-mono text-foreground">{browseNameInfo.namespace}</span>
               </div>
               <div className="mt-2 h-px w-full bg-sky-400/60 dark:bg-sky-500/50" />
@@ -489,23 +516,29 @@ export function OpcUaBrowserDialog({ datasource, projectId, canCreateTag, onClos
 
             {/* Data Type */}
             <div>
-              <div className="text-xs font-semibold text-muted-foreground mb-1.5">Data Type</div>
+              <div className="text-xs font-semibold text-muted-foreground mb-1.5">
+                {t('ioBrowser.dataType', 'Data Type')}
+              </div>
               <div className="grid grid-cols-[90px_1fr] gap-y-1 text-xs">
-                <span className="text-muted-foreground">Type</span>
-                <span className="font-mono text-foreground">{selectedNode?.dataType || '<None>'}</span>
-                <span className="text-muted-foreground">Extended Type</span>
-                <span className="font-mono text-foreground">{'<None>'}</span>
+                <span className="text-muted-foreground">{t('ioBrowser.type', 'Type')}</span>
+                <span className="font-mono text-foreground">
+                  {selectedNode?.dataType || t('ioBrowser.none', '<None>')}
+                </span>
+                <span className="text-muted-foreground">{t('ioBrowser.extendedType', 'Extended Type')}</span>
+                <span className="font-mono text-foreground">{t('ioBrowser.none', '<None>')}</span>
               </div>
               <div className="mt-2 h-px w-full bg-sky-400/60 dark:bg-sky-500/50" />
             </div>
 
             {/* Identifier */}
             <div>
-              <div className="text-xs font-semibold text-muted-foreground mb-1.5">Identifier</div>
+              <div className="text-xs font-semibold text-muted-foreground mb-1.5">
+                {t('ioBrowser.identifier', 'Identifier')}
+              </div>
               <div className="grid grid-cols-[90px_1fr] gap-y-1 text-xs">
-                <span className="text-muted-foreground">Node</span>
+                <span className="text-muted-foreground">{t('ioBrowser.node', 'Node')}</span>
                 <span className="font-mono text-foreground break-all">{identifierInfo.node}</span>
-                <span className="text-muted-foreground">Namespace</span>
+                <span className="text-muted-foreground">{t('ioBrowser.namespace', 'Namespace')}</span>
                 <span className="font-mono text-foreground">{identifierInfo.namespace}</span>
               </div>
             </div>
@@ -515,21 +548,23 @@ export function OpcUaBrowserDialog({ datasource, projectId, canCreateTag, onClos
               <div className="pt-2">
                 {createdNodeIds.includes(selectedNode.nodeId) ? (
                   <div className="flex items-center gap-1.5 rounded-md bg-emerald-500/10 border border-emerald-500/30 px-3 py-2 text-xs text-emerald-600 dark:text-emerald-400 font-medium">
-                    <Check size={14} /> Đã liên kết biến này thành tag dự án
+                    <Check size={14} /> {t('ioBrowser.linkedTagSuccess', 'Đã liên kết biến này thành tag dự án')}
                   </div>
                 ) : (
                   <div className="rounded-md border border-border bg-card p-3 space-y-2 shadow-2xs">
-                    <span className="text-xs font-semibold text-foreground">Tạo tag dự án</span>
+                    <span className="text-xs font-semibold text-foreground">
+                      {t('ioBrowser.createProjectTag', 'Tạo tag dự án')}
+                    </span>
                     <div className="space-y-1.5">
                       <Label htmlFor="right-tag-name" className="text-[11px] text-muted-foreground">
-                        Tên tag
+                        {t('ioBrowser.tagName', 'Tên tag')}
                       </Label>
                       <div className="flex gap-2">
                         <Input
                           id="right-tag-name"
                           value={tagName}
                           onChange={(e) => setTagName(e.target.value)}
-                          placeholder="Nhập tên tag..."
+                          placeholder={t('ioBrowser.tagNamePlaceholder', 'Nhập tên tag...')}
                           className="h-8 text-xs flex-1 font-mono"
                         />
                         <Button
@@ -539,7 +574,9 @@ export function OpcUaBrowserDialog({ datasource, projectId, canCreateTag, onClos
                           disabled={createTag.isPending || !tagName.trim()}
                           className="h-8 px-3 text-xs shrink-0"
                         >
-                          {createTag.isPending ? 'Đang tạo…' : 'Tạo tag'}
+                          {createTag.isPending
+                            ? t('ioBrowser.creatingTag', 'Đang tạo…')
+                            : t('ioBrowser.createTagBtn', 'Tạo tag')}
                         </Button>
                       </div>
                     </div>
@@ -548,13 +585,6 @@ export function OpcUaBrowserDialog({ datasource, projectId, canCreateTag, onClos
               </div>
             )}
           </div>
-        </div>
-
-        {/* Footer Bar */}
-        <div className="flex h-12 shrink-0 items-center justify-end border-t border-border bg-muted/20 px-4">
-          <Button type="button" variant="outline" size="sm" onClick={onClose} className="h-8 px-4 text-xs font-medium">
-            Close
-          </Button>
         </div>
       </DialogContent>
     </Dialog>
