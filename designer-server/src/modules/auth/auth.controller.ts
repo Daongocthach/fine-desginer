@@ -181,8 +181,8 @@ export class AuthController {
       .get<string>('CORS_ORIGINS', 'http://localhost:5173')
       .split(',')
       .map((value) => value.trim())
-      .filter((value) => value && value !== '*');
-    if (!allowedOrigins.includes(origin)) {
+      .filter(Boolean);
+    if (!allowedOrigins.includes('*') && !allowedOrigins.includes(origin)) {
       throw new ForbiddenException('Untrusted request origin');
     }
   }

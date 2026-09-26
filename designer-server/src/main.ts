@@ -55,6 +55,7 @@ async function bootstrap() {
       'X-Requested-With',
       'Accept',
       'Origin',
+      'X-Presence-Client-ID',
     ],
   });
   app.use(
