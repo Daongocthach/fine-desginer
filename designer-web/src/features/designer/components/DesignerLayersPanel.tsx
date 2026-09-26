@@ -13,7 +13,12 @@ const SCREEN_ROOT_ID = '__screen-root__'
 function isContainerWidget(widget: DesignerWidget): boolean {
   const type = (widget.type || '').toUpperCase()
   return (
-    type === 'GROUP' || type === 'FRAME' || type === 'PANEL' || type === 'CONTAINER' || Boolean(widget.config?.layer)
+    type === 'GROUP' ||
+    type === 'FRAME' ||
+    type === 'PANEL' ||
+    type === 'CONTAINER' ||
+    type === 'POPUP' ||
+    Boolean(widget.config?.layer)
   )
 }
 

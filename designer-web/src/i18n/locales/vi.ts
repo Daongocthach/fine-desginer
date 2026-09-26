@@ -610,6 +610,7 @@ export const vi = {
       show: 'Hiện',
       hide: 'Ẩn',
       delete: 'Xóa',
+      fitToWindow: 'Vừa với màn hình',
     },
     properties: {
       design: 'Thiết kế',

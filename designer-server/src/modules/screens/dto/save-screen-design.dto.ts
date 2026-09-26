@@ -33,7 +33,7 @@ export class ScreenDesignMetadataDto {
 
   @IsOptional()
   @IsString()
-  @IsIn(['PAGE', 'POPUP'])
+  @IsIn(['PAGE'])
   type?: string;
 
   @IsOptional()

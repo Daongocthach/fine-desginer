@@ -22,6 +22,7 @@ import {
   type DesignerScreen,
   type DesignerWidget,
   type WidgetCreateInput,
+  type WidgetPatch,
 } from '@/features/designer/designer.types'
 import type { TagValueSnapshot } from '@/features/designer/binding-values'
 import type { SavedScreenDesign } from '@/api/screens.api'
@@ -697,8 +698,14 @@ function DesignerWorkspace({ screenId }: { screenId: string }) {
                   setLeftSidebarOpen(true)
                 }}
                 widget={selectedWidget}
+                widgets={state.widgets}
                 projectId={screen?.projectId}
-                onChange={(patch) => actions.updateWidget(selectedWidget.id, patch)}
+                onChange={(patch) =>
+                  actions.updateWidget(
+                    selectedWidget.id,
+                    constrainPopupPatch(selectedWidget, state.widgets, screen, patch),
+                  )
+                }
                 onConfigChange={(patch) => actions.updateWidgetConfig(selectedWidget.id, patch)}
                 onDelete={() => actions.removeWidgets([selectedWidget.id])}
                 onImageUpload={async (file) => {
@@ -728,6 +735,32 @@ function DesignerWorkspace({ screenId }: { screenId: string }) {
       </div>
     </DesignerLayout>
   )
+}
+
+function constrainPopupPatch(
+  widget: DesignerWidget,
+  widgets: DesignerWidget[],
+  screen: DesignerScreen | null | undefined,
+  patch: WidgetPatch,
+): WidgetPatch {
+  if (widget.type.toUpperCase() !== 'POPUP' || !screen) return patch
+  const geometryKeys: Array<keyof WidgetPatch> = ['x', 'y', 'width', 'height', 'rotation', 'parentWidgetId']
+  if (!geometryKeys.some((key) => key in patch)) return patch
+  const parentId = patch.parentWidgetId === undefined ? widget.parentWidgetId : patch.parentWidgetId
+  const parent = parentId ? widgets.find((item) => item.id === parentId) : undefined
+  const owner = parent
+    ? {
+        x: Math.max(0, parent.x),
+        y: Math.max(0, parent.y),
+        width: Math.max(0, Math.min(screen.width, parent.x + parent.width) - Math.max(0, parent.x)),
+        height: Math.max(0, Math.min(screen.height, parent.y + parent.height) - Math.max(0, parent.y)),
+      }
+    : { x: 0, y: 0, width: screen.width, height: screen.height }
+  const width = Math.min(Math.max(20, patch.width ?? widget.width), owner.width)
+  const height = Math.min(Math.max(20, patch.height ?? widget.height), owner.height)
+  const x = Math.max(owner.x, Math.min(patch.x ?? widget.x, owner.x + owner.width - width))
+  const y = Math.max(owner.y, Math.min(patch.y ?? widget.y, owner.y + owner.height - height))
+  return { ...patch, x, y, width, height, rotation: 0 }
 }
 
 function toDesignerScreen(screen: Screen): DesignerScreen {

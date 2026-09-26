@@ -76,6 +76,7 @@ function getDragPayload(item: DesignerPaletteItem) {
     label: item.label,
     defaultSize: item.defaultSize,
     defaultConfig: item.defaultConfig,
+    defaultVisible: item.defaultVisible,
   })
 }
 

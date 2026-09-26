@@ -610,6 +610,7 @@ export const en = {
       show: 'Show',
       hide: 'Hide',
       delete: 'Delete',
+      fitToWindow: 'Fit to window',
     },
     properties: {
       design: 'Design',

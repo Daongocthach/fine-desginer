@@ -3,7 +3,13 @@ import { WidgetLocaleContext } from '@/features/widgets/widget-locale'
 import { createElement, type ComponentType, type KeyboardEvent } from 'react'
 import type { DesignerWidget } from '@/features/designer/designer.types'
 import type { ProjectLanguage } from '@/features/projects/project-localization.types'
-import { findClickNavigationAction } from '@/features/designer/widget-actions'
+import {
+  findClickScreenAction,
+  getWidgetActionName,
+  WIDGET_ACTION_CLOSE_POPUP,
+  WIDGET_ACTION_NAVIGATE_SCREEN,
+  WIDGET_ACTION_OPEN_POPUP,
+} from '@/features/designer/widget-actions'
 import {
   resolveWidgetBindingValue,
   resolveWidgetBindingValues,
@@ -21,6 +27,8 @@ interface WidgetRendererProps {
   value?: unknown
   values?: TagValueSnapshot
   onNavigate?: (screenId: string) => void
+  onOpenPopup?: (screenId: string) => void
+  onClosePopup?: () => void
 }
 
 export default function WidgetRenderer({
@@ -28,6 +36,8 @@ export default function WidgetRenderer({
   value,
   values,
   onNavigate,
+  onOpenPopup,
+  onClosePopup,
   projectId,
   runtime,
   locale,
@@ -46,13 +56,24 @@ export default function WidgetRenderer({
   }
   const boundValues = resolveWidgetBindingValues(widget, values)
   const resolvedValue = value ?? resolveWidgetBindingValue(widget, values)
-  const navigationAction = findClickNavigationAction(widget.actions)
-  const navigationTarget = navigationAction?.target?.trim()
-  const navigationEnabled = Boolean(runtime && navigationTarget && onNavigate)
+  const clickAction = findClickScreenAction(widget.actions)
+  const actionName = getWidgetActionName(clickAction)
+  const actionTarget = clickAction?.target?.trim()
+  const actionEnabled = Boolean(
+    runtime &&
+    widget.config.disabled !== true &&
+    ((actionName === WIDGET_ACTION_NAVIGATE_SCREEN && actionTarget && onNavigate) ||
+      (actionName === WIDGET_ACTION_OPEN_POPUP && actionTarget && onOpenPopup) ||
+      (actionName === WIDGET_ACTION_CLOSE_POPUP && onClosePopup)),
+  )
+  const popupButton = widget.type.toUpperCase() === 'POPUP_BUTTON'
   const legacyNavigationWidget = ['NAVIGATION_BUTTON', 'POPUP_BUTTON'].includes(widget.type.toUpperCase())
-  const componentOnNavigate = navigationEnabled && legacyNavigationWidget ? () => undefined : onNavigate
-  const executeClickNavigation = () => {
-    if (navigationEnabled && navigationTarget) onNavigate?.(navigationTarget)
+  const componentOnNavigate =
+    actionEnabled && legacyNavigationWidget ? () => undefined : popupButton ? onOpenPopup : onNavigate
+  const executeClickAction = () => {
+    if (actionName === WIDGET_ACTION_NAVIGATE_SCREEN && actionTarget) onNavigate?.(actionTarget)
+    if (actionName === WIDGET_ACTION_OPEN_POPUP && actionTarget) onOpenPopup?.(actionTarget)
+    if (actionName === WIDGET_ACTION_CLOSE_POPUP) onClosePopup?.()
   }
   const renderContent = (text?: string) =>
     Component
@@ -66,6 +87,7 @@ export default function WidgetRenderer({
             projectLanguages?: ProjectLanguage[]
             onLocaleChange?: (locale: string) => void
             onNavigate?: (screenId: string) => void
+            onClosePopup?: () => void
           }>,
           {
             widget: text === undefined ? widget : { ...widget, config: { ...widget.config, text, label: text } },
@@ -76,6 +98,7 @@ export default function WidgetRenderer({
             projectLanguages,
             onLocaleChange,
             onNavigate: componentOnNavigate,
+            onClosePopup,
           },
         )
       : null
@@ -96,18 +119,18 @@ export default function WidgetRenderer({
   return createElement(
     'div',
     {
-      className: navigationEnabled
+      className: actionEnabled
         ? 'h-full w-full cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-500'
         : 'h-full w-full',
-      role: navigationEnabled ? 'button' : undefined,
-      tabIndex: navigationEnabled ? 0 : undefined,
-      'aria-label': navigationEnabled ? `${widget.name || widget.type}: chuyển màn hình` : undefined,
-      onClickCapture: navigationEnabled ? executeClickNavigation : undefined,
-      onKeyDown: navigationEnabled
+      role: actionEnabled ? 'button' : undefined,
+      tabIndex: actionEnabled ? 0 : undefined,
+      'aria-label': actionEnabled ? `${widget.name || widget.type}: thực hiện hành động` : undefined,
+      onClickCapture: actionEnabled ? executeClickAction : undefined,
+      onKeyDown: actionEnabled
         ? (event: KeyboardEvent<HTMLDivElement>) => {
             if (event.target !== event.currentTarget || (event.key !== 'Enter' && event.key !== ' ')) return
             event.preventDefault()
-            executeClickNavigation()
+            executeClickAction()
           }
         : undefined,
       style: {

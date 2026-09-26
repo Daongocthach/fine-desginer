@@ -52,6 +52,7 @@ export class ScreensService {
         where: { id: dto.projectId },
         select: { screenWidth: true, screenHeight: true },
       });
+      const type = 'PAGE';
       if (dto.isStartup) {
         await tx.screen.updateMany({
           where: { projectId: dto.projectId, isStartup: true },
@@ -61,6 +62,8 @@ export class ScreensService {
       return tx.screen.create({
         data: {
           ...this.createData(dto),
+          type,
+          isStartup: dto.isStartup,
           width: project.screenWidth,
           height: project.screenHeight,
         },
@@ -75,11 +78,17 @@ export class ScreensService {
   }
   async update(id: string, dto: UpdateScreenDto) {
     return this.prisma.$transaction(async (tx) => {
+      const current = await tx.screen.findUniqueOrThrow({
+        where: { id },
+        select: {
+          projectId: true,
+          type: true,
+          isStartup: true,
+          project: { select: { screenWidth: true, screenHeight: true } },
+        },
+      });
+      const type = 'PAGE';
       if (dto.isStartup) {
-        const current = await tx.screen.findUniqueOrThrow({
-          where: { id },
-          select: { projectId: true },
-        });
         await tx.screen.updateMany({
           where: {
             projectId: current.projectId,
@@ -93,6 +102,9 @@ export class ScreensService {
         where: { id },
         data: {
           ...this.updateData(dto),
+          type,
+          width: current.project.screenWidth,
+          height: current.project.screenHeight,
           designVersion: { increment: 1 },
         },
       });
@@ -120,6 +132,8 @@ export class ScreensService {
         where: { id },
         select: {
           projectId: true,
+          width: true,
+          height: true,
           project: {
             select: {
               languages: {
@@ -130,6 +144,7 @@ export class ScreensService {
         },
       });
       if (!current) throw new NotFoundException('Screen not found');
+      this.assertPopupWidgetBounds(widgets, current.width, current.height);
 
       const defaultLanguage = current.project.languages.find(
         (language) => language.isDefault,
@@ -293,7 +308,7 @@ export class ScreensService {
               height: widget.position?.height ?? definition.defaultHeight,
               rotation: widget.position?.rotation ?? 0,
               zIndex: widget.position?.zIndex ?? 0,
-              visible: widget.visible ?? true,
+              visible: widget.visible ?? widget.type !== 'POPUP',
               locked: widget.locked ?? false,
               config: persistedConfigByWidget.get(
                 widget.id,
@@ -528,12 +543,17 @@ export class ScreensService {
     id: string,
     dto: ScreenDesignMetadataDto,
   ) {
-    const { width: _width, height: _height, ...screenData } = dto;
+    const current = await tx.screen.findUniqueOrThrow({
+      where: { id },
+      select: {
+        projectId: true,
+        type: true,
+        isStartup: true,
+        project: { select: { screenWidth: true, screenHeight: true } },
+      },
+    });
+    const type = 'PAGE';
     if (dto.isStartup) {
-      const current = await tx.screen.findUniqueOrThrow({
-        where: { id },
-        select: { projectId: true },
-      });
       await tx.screen.updateMany({
         where: {
           projectId: current.projectId,
@@ -544,6 +564,7 @@ export class ScreensService {
       });
     }
 
+    const { width: _width, height: _height, ...screenData } = dto;
     return tx.screen.update({
       where: { id },
       data: {
@@ -553,7 +574,9 @@ export class ScreensService {
           dto.description === undefined
             ? undefined
             : dto.description.trim() || null,
-        type: dto.type?.trim().toUpperCase(),
+        type,
+        width: current.project.screenWidth,
+        height: current.project.screenHeight,
         background:
           dto.background === undefined
             ? undefined
@@ -720,6 +743,61 @@ export class ScreensService {
         }
         visited.add(current);
         current = parentById.get(current);
+      }
+    }
+  }
+
+  private assertPopupWidgetBounds(
+    widgets: Array<ScreenDesignWidgetDto & { id: string }>,
+    screenWidth: number,
+    screenHeight: number,
+  ) {
+    const widgetsById = new Map(widgets.map((widget) => [widget.id, widget]));
+    for (const widget of widgets) {
+      if (widget.type !== 'POPUP') continue;
+      const position = widget.position;
+      const parent = widget.parentWidgetId
+        ? widgetsById.get(widget.parentWidgetId)
+        : undefined;
+      const ownerPosition = parent?.position;
+      const owner = parent
+        ? {
+            x: ownerPosition?.x ?? 0,
+            y: ownerPosition?.y ?? 0,
+            width: ownerPosition?.width ?? 100,
+            height: ownerPosition?.height ?? 100,
+          }
+        : { x: 0, y: 0, width: screenWidth, height: screenHeight };
+      const parentOwner = parent
+        ? {
+            x: Math.max(0, owner.x),
+            y: Math.max(0, owner.y),
+            width: Math.max(
+              0,
+              Math.min(screenWidth, owner.x + owner.width) -
+                Math.max(0, owner.x),
+            ),
+            height: Math.max(
+              0,
+              Math.min(screenHeight, owner.y + owner.height) -
+                Math.max(0, owner.y),
+            ),
+          }
+        : owner;
+      const x = position?.x ?? 0;
+      const y = position?.y ?? 0;
+      const width = position?.width ?? 600;
+      const height = position?.height ?? 400;
+      if (
+        (position?.rotation ?? 0) !== 0 ||
+        x < parentOwner.x ||
+        y < parentOwner.y ||
+        x + width > parentOwner.x + parentOwner.width ||
+        y + height > parentOwner.y + parentOwner.height
+      ) {
+        throw new BadRequestException(
+          'Popup widget must stay inside its parent component or screen and cannot be rotated',
+        );
       }
     }
   }

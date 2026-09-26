@@ -9,7 +9,8 @@ import { useProjectLanguages, useProjectTranslations } from '@/features/projects
 import { useTagValues } from '@/features/designer/hooks/use-tag-values'
 import { useProject } from '@/features/projects/use-projects'
 import { useScreen } from '@/features/screens/use-screens'
-import WidgetRenderer from '@/features/widgets/common/WidgetRenderer'
+import RuntimePopupDialog from '@/features/screens/components/RuntimePopupDialog'
+import RuntimeWidgetCanvas from '@/features/widgets/common/RuntimeWidgetCanvas'
 import { useScreenWidgets } from '@/features/widgets/use-widgets'
 import { localizeWidgets, localeStorageKey, resolveConfiguredLocale } from '@/utils/project-localization'
 import { storage } from '@/utils/storage'
@@ -50,6 +51,37 @@ export default function RuntimePage() {
   const readings = Object.values(tagValues)
   const partialErrors = tagValuesQuery.data?.errors ?? []
   const [runtimeNow, setRuntimeNow] = useState(() => Date.now())
+  const popupOwnerId = `${projectId ?? ''}:${activeScreenId ?? ''}`
+  const [popupState, setPopupState] = useState<{ ownerId: string; ids: string[] }>({
+    ownerId: popupOwnerId,
+    ids: [],
+  })
+  const popupStack = popupState.ownerId === popupOwnerId ? popupState.ids : []
+  const activePopupId = popupStack.at(-1)
+  const activePopupIsWidget = widgets.some(
+    (widget) => widget.id === activePopupId && widget.type.toUpperCase() === 'POPUP',
+  )
+
+  const openPopup = (popupTargetId: string) => {
+    setPopupState((current) => {
+      const ids = current.ownerId === popupOwnerId ? current.ids : []
+      return ids.includes(popupTargetId) || ids.length >= 8
+        ? { ownerId: popupOwnerId, ids }
+        : { ownerId: popupOwnerId, ids: [...ids, popupTargetId] }
+    })
+  }
+  const closePopup = () =>
+    setPopupState((current) => ({
+      ownerId: popupOwnerId,
+      ids: (current.ownerId === popupOwnerId ? current.ids : []).slice(0, -1),
+    }))
+  const navigateToScreen = (targetScreenId: string) => {
+    setPopupState({ ownerId: popupOwnerId, ids: [] })
+    if (!project) return
+    navigate(
+      `/runtime/${project.id}/${targetScreenId}${runtimeLocale ? `?lang=${encodeURIComponent(runtimeLocale)}` : ''}`,
+    )
+  }
 
   useEffect(() => {
     const timer = window.setInterval(() => setRuntimeNow(Date.now()), 1_000)
@@ -182,43 +214,47 @@ export default function RuntimePage() {
             className="relative shrink-0 overflow-hidden border shadow-2xl"
             style={{ width: screen.width, height: screen.height, backgroundColor: screen.background || '#ffffff' }}
           >
-            {widgets.map((widget) => (
-              <div
-                key={widget.id}
-                style={{
-                  position: 'absolute',
-                  left: widget.x,
-                  top: widget.y,
-                  width: widget.width,
-                  height: widget.height,
-                  transform: `rotate(${widget.rotation}deg)`,
-                  zIndex: widget.zIndex,
-                }}
-              >
-                <WidgetRenderer
-                  projectId={screen.projectId}
-                  runtime
-                  locale={runtimeLocale}
-                  projectLanguages={languages}
-                  onLocaleChange={(locale) => {
-                    if (projectId) storage.set(localeStorageKey(projectId), locale)
-                    const next = new URLSearchParams(searchParams)
-                    next.set('lang', locale)
-                    setSearchParams(next)
-                  }}
-                  widget={widget}
-                  values={tagValues}
-                  onNavigate={(targetScreenId) =>
-                    navigate(
-                      `/runtime/${project.id}/${targetScreenId}${runtimeLocale ? `?lang=${encodeURIComponent(runtimeLocale)}` : ''}`,
-                    )
-                  }
-                />
-              </div>
-            ))}
+            <RuntimeWidgetCanvas
+              widgets={widgets}
+              width={screen.width}
+              height={screen.height}
+              projectId={screen.projectId}
+              locale={runtimeLocale}
+              projectLanguages={languages}
+              values={tagValues}
+              popupStack={popupStack}
+              onLocaleChange={(locale) => {
+                if (projectId) storage.set(localeStorageKey(projectId), locale)
+                const next = new URLSearchParams(searchParams)
+                next.set('lang', locale)
+                setSearchParams(next)
+              }}
+              onNavigate={navigateToScreen}
+              onOpenPopup={openPopup}
+              onClosePopup={closePopup}
+            />
           </div>
         </div>
       </section>
+      {!activePopupIsWidget && (
+        <RuntimePopupDialog
+          popupScreenId={activePopupId}
+          projectId={project.id}
+          locale={runtimeLocale}
+          languages={languages}
+          translations={translations}
+          values={tagValues}
+          onLocaleChange={(locale) => {
+            if (projectId) storage.set(localeStorageKey(projectId), locale)
+            const next = new URLSearchParams(searchParams)
+            next.set('lang', locale)
+            setSearchParams(next)
+          }}
+          onNavigate={navigateToScreen}
+          onOpenPopup={openPopup}
+          onClose={closePopup}
+        />
+      )}
     </main>
   )
 }

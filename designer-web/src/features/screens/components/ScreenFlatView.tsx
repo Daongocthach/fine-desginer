@@ -492,7 +492,7 @@ export default function ScreenFlatView({
                   </div>
 
                   <div className="mt-3 pt-2.5 border-t border-slate-100 dark:border-slate-800/80 flex items-center justify-between text-[11px] text-slate-400 dark:text-slate-500">
-                    <span>{screen.type === 'POPUP' ? t('screens.popupType') : t('screens.screenType')}</span>
+                    <span>{t('screens.screenType')}</span>
                     <span>{dateInfo.date}</span>
                   </div>
                 </div>

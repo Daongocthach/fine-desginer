@@ -21,6 +21,7 @@ import {
   Languages,
   Lock,
   Magnet,
+  Maximize2,
   MousePointer2,
   Minus,
   Plus,
@@ -43,6 +44,7 @@ import { cn } from '@/lib/utils'
 import WidgetRenderer from '@/features/widgets/common/WidgetRenderer'
 import type { ProjectLanguage } from '@/features/projects/project-localization.types'
 import type { TagValueSnapshot } from '../binding-values'
+import type { DesignerWidget } from '../designer.types'
 import { useDesignerStore } from '../stores/designer.store'
 import {
   calculateDistanceGuides,
@@ -61,6 +63,7 @@ interface WidgetDropPayload {
   name?: string
   defaultSize?: { width?: number; height?: number }
   defaultConfig?: Record<string, unknown>
+  defaultVisible?: boolean
 }
 
 interface DesignerCanvasProps {
@@ -100,7 +103,32 @@ type ResizeHandle = 'n' | 'ne' | 'e' | 'se' | 's' | 'sw' | 'w' | 'nw'
 
 const isContainerType = (type?: string) => {
   const t = (type || '').toUpperCase()
-  return t === 'GROUP' || t === 'FRAME' || t === 'PANEL' || t === 'CONTAINER'
+  return t === 'GROUP' || t === 'FRAME' || t === 'PANEL' || t === 'CONTAINER' || t === 'POPUP'
+}
+
+function findPopupOwnerId(widget: DesignerWidget, widgets: DesignerWidget[]): string | null {
+  let current: DesignerWidget | undefined = widget
+  const visited = new Set<string>()
+  while (current && !visited.has(current.id)) {
+    visited.add(current.id)
+    if (current.type.toUpperCase() === 'POPUP') return current.id
+    current = current.parentWidgetId ? widgets.find((item) => item.id === current?.parentWidgetId) : undefined
+  }
+  return null
+}
+
+function clampToOwner(
+  rect: { x: number; y: number; width: number; height: number },
+  owner: { x: number; y: number; width: number; height: number },
+) {
+  const width = Math.min(Math.max(MIN_WIDGET_SIZE, rect.width), owner.width)
+  const height = Math.min(Math.max(MIN_WIDGET_SIZE, rect.height), owner.height)
+  return {
+    x: Math.max(owner.x, Math.min(rect.x, owner.x + owner.width - width)),
+    y: Math.max(owner.y, Math.min(rect.y, owner.y + owner.height - height)),
+    width,
+    height,
+  }
 }
 
 interface ContextMenuState {
@@ -207,6 +235,19 @@ export default function DesignerCanvas({
   const [hoveredWidgetId, setHoveredWidgetId] = useState<string | null>(null)
   const screen = state.screen
   const screenId = screen?.id
+  const focusedPopupId = useMemo(() => {
+    for (const selectedId of state.selectedIds) {
+      const selected = state.widgets.find((widget) => widget.id === selectedId)
+      if (!selected) continue
+      const popupId = findPopupOwnerId(selected, state.widgets)
+      if (popupId) return popupId
+    }
+    return null
+  }, [state.selectedIds, state.widgets])
+  const focusedPopup = focusedPopupId ? state.widgets.find((widget) => widget.id === focusedPopupId) : undefined
+  const focusedPopupOwner = focusedPopup?.parentWidgetId
+    ? state.widgets.find((widget) => widget.id === focusedPopup.parentWidgetId)
+    : undefined
 
   const effectiveGridColor = useMemo(() => {
     const c = (gridColor || '#94a3b8').trim()
@@ -245,6 +286,56 @@ export default function DesignerCanvas({
     zoomAnchorRef.current = null
   }, [state.zoom])
 
+  const shouldCenterRef = useRef(false)
+
+  const centerCanvas = useCallback(() => {
+    const scrollport = scrollportRef.current
+    const canvas = canvasRef.current
+    if (!scrollport || !canvas) return
+
+    const viewportRect = scrollport.getBoundingClientRect()
+    const canvasRect = canvas.getBoundingClientRect()
+    scrollport.scrollLeft += canvasRect.left - viewportRect.left + canvasRect.width / 2 - scrollport.clientWidth / 2
+    scrollport.scrollTop += canvasRect.top - viewportRect.top + canvasRect.height / 2 - scrollport.clientHeight / 2
+  }, [])
+
+  const handleFitToWindow = useCallback(() => {
+    const scrollport = scrollportRef.current
+    if (!scrollport || !screen?.width || !screen?.height) return
+
+    const PADDING = 48
+    const availableWidth = Math.max(100, scrollport.clientWidth - PADDING)
+    const availableHeight = Math.max(100, scrollport.clientHeight - PADDING)
+    const fitZoom = Math.min(availableWidth / screen.width, availableHeight / screen.height)
+    const targetZoom = Math.min(4, Math.max(0.1, Math.round(fitZoom * 100) / 100))
+
+    zoomAnchorRef.current = null
+    shouldCenterRef.current = true
+    actions.setZoom(targetZoom)
+
+    if (targetZoom === state.zoom) {
+      centerCanvas()
+      window.requestAnimationFrame(() => {
+        centerCanvas()
+      })
+    }
+  }, [actions, centerCanvas, screen, state.zoom])
+
+  const fitToWindowRef = useRef(handleFitToWindow)
+  useEffect(() => {
+    fitToWindowRef.current = handleFitToWindow
+  }, [handleFitToWindow])
+
+  useLayoutEffect(() => {
+    if (!shouldCenterRef.current) return
+    shouldCenterRef.current = false
+    centerCanvas()
+    const frame = window.requestAnimationFrame(() => {
+      centerCanvas()
+    })
+    return () => window.cancelAnimationFrame(frame)
+  }, [centerCanvas, state.zoom])
+
   useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent) => {
       if (event.key === 'Alt') setAltPressed(true)
@@ -261,6 +352,9 @@ export default function DesignerCanvas({
         setTool('pointer')
       } else if (event.key.toLowerCase() === 'h') {
         setTool('hand')
+      } else if (event.shiftKey && (event.key === '!' || event.key === '1' || event.code === 'Digit1')) {
+        event.preventDefault()
+        fitToWindowRef.current()
       }
     }
     const handleKeyUp = (event: KeyboardEvent) => {
@@ -421,6 +515,10 @@ export default function DesignerCanvas({
             next.height = Math.max(resizedBottom, childBottom) - next.y
           }
         }
+        if (resized?.type.toUpperCase() === 'POPUP' && screen) {
+          const owner = parent ?? { x: 0, y: 0, width: screen.width, height: screen.height }
+          next = { ...next, ...clampToOwner(next, owner) }
+        }
       }
       if (current.kind === 'move') {
         const primary = state.widgets.find((widget) => widget.id === current.id)
@@ -433,6 +531,11 @@ export default function DesignerCanvas({
             x: Math.max(parent.x, Math.min(next.x, parent.x + parent.width - current.width)),
             y: Math.max(parent.y, Math.min(next.y, parent.y + parent.height - current.height)),
           }
+        }
+        if (primary?.type.toUpperCase() === 'POPUP' && screen) {
+          const owner = parent ?? { x: 0, y: 0, width: screen.width, height: screen.height }
+          const clamped = clampToOwner({ x: next.x, y: next.y, width: current.width, height: current.height }, owner)
+          next = { ...next, x: clamped.x, y: clamped.y }
         }
         let appliedDx = next.x - current.startX
         let appliedDy = next.y - current.startY
@@ -951,8 +1054,8 @@ export default function DesignerCanvas({
       const rect = canvas.getBoundingClientRect()
       if (clientX < rect.left || clientX > rect.right || clientY < rect.top || clientY > rect.bottom) return
 
-      const width = payload.defaultSize?.width ?? 120
-      const height = payload.defaultSize?.height ?? 80
+      let width = payload.defaultSize?.width ?? 120
+      let height = payload.defaultSize?.height ?? 80
       const rawX = (clientX - rect.left) / state.zoom - width / 2
       const rawY = (clientY - rect.top) / state.zoom - height / 2
 
@@ -988,6 +1091,14 @@ export default function DesignerCanvas({
               y + height <= widget.y + widget.height) ||
               (cx >= widget.x && cx <= widget.x + widget.width && cy >= widget.y && cy <= widget.y + widget.height)),
         )
+      if (payload.type.toUpperCase() === 'POPUP') {
+        const owner = parent ?? { x: 0, y: 0, width: screen.width, height: screen.height }
+        const clamped = clampToOwner({ x, y, width, height }, owner)
+        x = clamped.x
+        y = clamped.y
+        width = clamped.width
+        height = clamped.height
+      }
       actions.addWidget({
         screenId: screen.id,
         type: payload.type === 'circle' ? 'ELLIPSE' : payload.type,
@@ -998,6 +1109,8 @@ export default function DesignerCanvas({
         width,
         height,
         zIndex: state.widgets.length,
+        visible: payload.defaultVisible ?? true,
+        rotation: 0,
         config: payload.defaultConfig ?? defaultConfig(payload.type),
       })
       onWidgetSelect?.('')
@@ -1167,12 +1280,33 @@ export default function DesignerCanvas({
                 }}
                 className="absolute left-0 top-0 overflow-hidden border border-slate-300 shadow-2xl dark:border-slate-700"
               >
+                {focusedPopup && (
+                  <div
+                    aria-hidden="true"
+                    className="absolute"
+                    style={{
+                      left: focusedPopupOwner?.x ?? 0,
+                      top: focusedPopupOwner?.y ?? 0,
+                      width: focusedPopupOwner?.width ?? screen.width,
+                      height: focusedPopupOwner?.height ?? screen.height,
+                      zIndex: 10000,
+                      background:
+                        typeof focusedPopup.config.backdropColor === 'string'
+                          ? focusedPopup.config.backdropColor
+                          : 'rgba(15, 23, 42, 0.55)',
+                    }}
+                  />
+                )}
                 {state.widgets.map((widget) => {
+                  const popupOwnerId = findPopupOwnerId(widget, state.widgets)
+                  if (popupOwnerId && popupOwnerId !== focusedPopupId) return null
                   const live =
                     interaction?.kind === 'resize' && interaction.id === widget.id
                       ? { x: interaction.x, y: interaction.y }
                       : interaction?.positions[widget.id]
                   const selected = state.selectedIds.includes(widget.id)
+                  const popupWidget = widget.type.toUpperCase() === 'POPUP'
+                  const focusedPopupLayer = popupOwnerId === focusedPopupId
                   return (
                     <div
                       key={widget.id}
@@ -1188,8 +1322,8 @@ export default function DesignerCanvas({
                         top: live?.y ?? widget.y,
                         width: interaction?.id === widget.id ? interaction.width : widget.width,
                         height: interaction?.id === widget.id ? interaction.height : widget.height,
-                        transform: `rotate(${widget.rotation}deg)`,
-                        zIndex: widget.zIndex,
+                        transform: `rotate(${popupWidget ? 0 : widget.rotation}deg)`,
+                        zIndex: focusedPopupLayer ? 10001 + (popupWidget ? 0 : widget.zIndex + 1) : widget.zIndex,
                         cursor: handActive ? (isPanning ? 'grabbing' : 'grab') : widget.locked ? 'not-allowed' : 'move',
                       }}
                       className={
@@ -1220,7 +1354,7 @@ export default function DesignerCanvas({
                         />
                       ) : (
                         <WidgetRenderer
-                          widget={widget}
+                          widget={popupWidget ? { ...widget, visible: true } : widget}
                           values={tagValues}
                           projectId={state.screen?.projectId}
                           runtime={runtime}
@@ -1294,6 +1428,18 @@ export default function DesignerCanvas({
           >
             <Magnet size={12} className={smartGuidesEnabled ? 'text-rose-500' : ''} />
             <span>Smart Guides {smartGuidesEnabled ? 'ON' : 'OFF'}</span>
+          </Button>
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            onClick={handleFitToWindow}
+            disabled={!screen}
+            className="h-6 gap-1 px-2 text-[11px] font-medium text-slate-500 transition hover:bg-slate-100 hover:text-slate-900 disabled:pointer-events-none disabled:opacity-50 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-white"
+            title={t('designer.canvas.fitToWindow', 'Fit to window')}
+          >
+            <Maximize2 size={12} />
+            <span>{t('designer.canvas.fitToWindow', 'Fit to window')}</span>
           </Button>
         </div>
         <div className="flex items-center gap-1">

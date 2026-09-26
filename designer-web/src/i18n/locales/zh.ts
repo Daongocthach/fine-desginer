@@ -604,6 +604,7 @@ export const zh = {
       show: '显示',
       hide: '隐藏',
       delete: '删除',
+      fitToWindow: '适应窗口',
     },
     properties: {
       design: '设计',

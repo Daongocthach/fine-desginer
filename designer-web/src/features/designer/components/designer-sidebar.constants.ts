@@ -27,6 +27,7 @@ import {
   ListChecks,
   MoveHorizontal,
   PanelTop,
+  PanelsTopLeft,
   RadioTower,
   RotateCw,
   SlidersHorizontal,
@@ -52,6 +53,7 @@ export interface DesignerPaletteItem {
   icon?: LucideIcon
   defaultSize?: { width: number; height: number }
   defaultConfig?: Record<string, unknown>
+  defaultVisible?: boolean
 }
 
 export const DEFAULT_PALETTE: readonly DesignerPaletteItem[] = [
@@ -137,6 +139,24 @@ export const DEFAULT_PALETTE: readonly DesignerPaletteItem[] = [
     defaultConfig: { background: '#ffffff', borderColor: '#dbe3ef', radius: 12, shadow: true },
   },
   {
+    type: 'POPUP',
+    label: 'Popup',
+    description: 'Container ẩn mặc định, hiện với lớp nền tối khi được mở',
+    category: 'Layout',
+    icon: PanelsTopLeft,
+    defaultSize: { width: 600, height: 400 },
+    defaultVisible: false,
+    defaultConfig: {
+      title: 'Popup',
+      background: '#ffffff',
+      borderColor: '#dbe3ef',
+      borderWidth: 1,
+      radius: 8,
+      backdropColor: 'rgba(15, 23, 42, 0.55)',
+      closeOnBackdrop: true,
+    },
+  },
+  {
     type: 'GROUP',
     label: 'Group Frame',
     category: 'Layout',
@@ -152,6 +172,15 @@ export const DEFAULT_PALETTE: readonly DesignerPaletteItem[] = [
     icon: MousePointerClick,
     defaultSize: { width: 150, height: 48 },
     defaultConfig: { text: 'Button', variant: 'primary' },
+  },
+  {
+    type: 'POPUP_BUTTON',
+    label: 'Popup Button',
+    description: 'Nút chuyên dùng để mở popup widget',
+    category: 'Controls',
+    icon: PanelsTopLeft,
+    defaultSize: { width: 170, height: 48 },
+    defaultConfig: { text: 'Open Popup', variant: 'primary' },
   },
   {
     type: 'PUSH_BUTTON',

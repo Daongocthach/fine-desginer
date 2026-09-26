@@ -53,7 +53,12 @@ describe('ScreensService', () => {
   it('updates a startup screen and excludes it when clearing the old startup', async () => {
     const id = screenId;
     const projectId = '10000000-0000-4000-8000-000000000001';
-    const findUniqueOrThrow = jest.fn().mockResolvedValue({ projectId });
+    const findUniqueOrThrow = jest.fn().mockResolvedValue({
+      projectId,
+      type: 'PAGE',
+      isStartup: false,
+      project: { screenWidth: 1920, screenHeight: 1080 },
+    });
     const updateMany = jest.fn().mockResolvedValue({ count: 1 });
     const update = jest
       .fn()
@@ -141,6 +146,10 @@ describe('ScreensService', () => {
     const widgetUpdate = jest.fn().mockResolvedValue({});
     const findUniqueOrThrow = jest.fn().mockResolvedValue({
       id: screenId,
+      projectId: 'project-1',
+      type: 'PAGE',
+      isStartup: false,
+      project: { screenWidth: 1920, screenHeight: 1080 },
       widgets: [],
     });
     const transaction = jest.fn().mockImplementation((callback) =>

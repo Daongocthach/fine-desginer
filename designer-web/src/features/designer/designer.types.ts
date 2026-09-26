@@ -159,7 +159,7 @@ export interface DesignerScreen {
   projectId?: string
   name?: string
   description?: string | null
-  type?: string
+  type?: 'PAGE'
   isStartup?: boolean
   width: number
   height: number

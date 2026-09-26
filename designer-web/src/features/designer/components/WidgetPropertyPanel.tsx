@@ -16,6 +16,7 @@ import WidgetActionsPanel from './WidgetActionsPanel'
 
 interface WidgetPropertyPanelProps {
   widget: DesignerWidget
+  widgets: DesignerWidget[]
   onChange: (patch: WidgetPatch) => void
   onConfigChange: (patch: WidgetConfig) => void
   onDelete: () => void
@@ -27,6 +28,7 @@ interface WidgetPropertyPanelProps {
 
 export default function WidgetPropertyPanel({
   widget,
+  widgets,
   onChange,
   onConfigChange,
   onDelete,
@@ -207,6 +209,28 @@ export default function WidgetPropertyPanel({
               onChange={(opacity) => onConfigChange({ opacity: Math.max(0, Math.min(1, opacity)) })}
             />
           </div>
+          {type === 'POPUP' && (
+            <>
+              <Field label="Tiêu đề popup">
+                <Input
+                  value={stringValue(widget.config.title, 'Popup')}
+                  onChange={(event) => onConfigChange({ title: event.target.value })}
+                />
+              </Field>
+              <Field label="Màu lớp nền tối">
+                <Input
+                  value={stringValue(widget.config.backdropColor, 'rgba(15, 23, 42, 0.55)')}
+                  onChange={(event) => onConfigChange({ backdropColor: event.target.value })}
+                  className="font-mono text-xs"
+                />
+              </Field>
+              <Toggle
+                label="Nhấp nền tối để đóng"
+                value={widget.config.closeOnBackdrop !== false}
+                onChange={(closeOnBackdrop) => onConfigChange({ closeOnBackdrop })}
+              />
+            </>
+          )}
         </Section>
 
         <Section title={t('designer.properties.contentAndStyle', 'Nội dung & Kiểu dáng')}>
@@ -813,7 +837,12 @@ export default function WidgetPropertyPanel({
           )}
         </Section>
 
-        <WidgetActionsPanel projectId={projectId} widget={widget} onChange={(actions) => onChange({ actions })} />
+        <WidgetActionsPanel
+          projectId={projectId}
+          widget={widget}
+          widgets={widgets}
+          onChange={(actions) => onChange({ actions })}
+        />
 
         <DataBindingPanel projectId={projectId} widget={widget} onChange={(bindings) => onChange({ bindings })} />
 

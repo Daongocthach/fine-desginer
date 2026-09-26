@@ -33,6 +33,7 @@ import {
 import { AlarmInfoWidget, AlarmListWidget, RealtimeTrendWidget, TagTableWidget } from '../components/DataWidgets'
 import { IndustrialWidget, PipeWidget, TankWidget } from '../components/IndustrialWidgets'
 import LanguageSelectorWidget from '../components/LanguageSelectorWidget'
+import PopupWidget from '../components/PopupWidget'
 import type { ProjectLanguage } from '@/features/projects/project-localization.types'
 
 export interface WidgetComponentProps {
@@ -44,6 +45,7 @@ export interface WidgetComponentProps {
   projectLanguages?: ProjectLanguage[]
   onLocaleChange?: (locale: string) => void
   onNavigate?: (screenId: string) => void
+  onClosePopup?: () => void
 }
 
 export type WidgetComponent = ComponentType<WidgetComponentProps>
@@ -74,6 +76,7 @@ export const widgetRegistry: Record<string, WidgetComponent> = {
   chart: ChartWidget,
   NUMERIC_VALUE: NumericValueWidget,
   ICON: IconWidget,
+  POPUP: PopupWidget,
   PANEL: PanelWidget,
   GROUP: PanelWidget,
   PROGRESS_BAR: ProgressBarWidget,

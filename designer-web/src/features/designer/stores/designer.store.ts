@@ -98,7 +98,7 @@ export interface DesignerStoreValue {
 export function createInitialDesignerState(snapshot: Partial<DesignerSnapshot> = {}): DesignerState {
   return {
     screen: snapshot.screen ?? null,
-    widgets: (snapshot.widgets ?? []).map(normalizeWidget),
+    widgets: normalizeAndConstrainWidgets(snapshot.widgets ?? [], snapshot.screen ?? null),
     selectedIds: [],
     zoom: 1,
     pan: { x: 0, y: 0 },
@@ -158,6 +158,41 @@ function shallowEqualScreen(left: DesignerScreen | null, right: DesignerScreen |
   return shallowEqualRecord(leftRecord, rightRecord)
 }
 
+function normalizeAndConstrainWidgets(
+  widgets: Array<DesignerWidget | WidgetCreateInput>,
+  screen: DesignerScreen | null,
+): DesignerWidget[] {
+  const normalized = widgets.map(normalizeWidget)
+  return normalized.map((widget) => constrainPopupWidget(widget, normalized, screen))
+}
+
+function constrainPopupWidget(
+  widget: DesignerWidget,
+  widgets: DesignerWidget[],
+  screen: DesignerScreen | null,
+): DesignerWidget {
+  if (widget.type.toUpperCase() !== 'POPUP' || !screen) return widget
+  const parent = widget.parentWidgetId ? widgets.find((item) => item.id === widget.parentWidgetId) : undefined
+  const owner = parent
+    ? {
+        x: Math.max(0, parent.x),
+        y: Math.max(0, parent.y),
+        width: Math.max(0, Math.min(screen.width, parent.x + parent.width) - Math.max(0, parent.x)),
+        height: Math.max(0, Math.min(screen.height, parent.y + parent.height) - Math.max(0, parent.y)),
+      }
+    : { x: 0, y: 0, width: screen.width, height: screen.height }
+  const width = Math.min(Math.max(20, widget.width), owner.width)
+  const height = Math.min(Math.max(20, widget.height), owner.height)
+  return {
+    ...widget,
+    x: Math.max(owner.x, Math.min(widget.x, owner.x + owner.width - width)),
+    y: Math.max(owner.y, Math.min(widget.y, owner.y + owner.height - height)),
+    width,
+    height,
+    rotation: 0,
+  }
+}
+
 function clampZoom(value: number): number {
   return Math.min(4, Math.max(0.1, Number.isFinite(value) ? value : 1))
 }
@@ -185,28 +220,43 @@ export function designerReducer(state: DesignerState, action: DesignerAction): D
         pan: state.pan,
       }
     case 'replace-document':
-      return withHistory(state, { screen: action.screen, widgets: action.widgets.map(normalizeWidget) })
+      return withHistory(state, {
+        screen: action.screen,
+        widgets: normalizeAndConstrainWidgets(action.widgets, action.screen),
+      })
     case 'replace-saved-document':
       return {
-        ...withHistory(state, { screen: action.screen, widgets: action.widgets.map(normalizeWidget) }),
+        ...withHistory(state, {
+          screen: action.screen,
+          widgets: normalizeAndConstrainWidgets(action.widgets, action.screen),
+        }),
         saveState: 'saved',
         serverVersion: action.serverVersion,
         documentLocked: false,
       }
     case 'set-screen':
       if (shallowEqualScreen(state.screen, action.screen)) return state
-      return withHistory(state, { screen: action.screen, widgets: state.widgets })
+      return withHistory(state, {
+        screen: action.screen,
+        widgets: normalizeAndConstrainWidgets(state.widgets, action.screen),
+      })
     case 'replace-widgets':
-      return withHistory(state, { screen: state.screen, widgets: action.widgets.map(normalizeWidget) })
+      return withHistory(state, {
+        screen: state.screen,
+        widgets: normalizeAndConstrainWidgets(action.widgets, state.screen),
+      })
     case 'add-widget': {
-      const widget = normalizeWidget(action.widget)
+      const normalized = normalizeWidget(action.widget)
+      const widget = constrainPopupWidget(normalized, [...state.widgets, normalized], state.screen)
       return {
         ...withHistory(state, { screen: state.screen, widgets: [...state.widgets, widget] }),
         selectedIds: [widget.id],
       }
     }
     case 'add-widgets': {
-      const widgets = action.widgets.map(normalizeWidget)
+      const normalized = action.widgets.map(normalizeWidget)
+      const allWidgets = [...state.widgets, ...normalized]
+      const widgets = normalized.map((widget) => constrainPopupWidget(widget, allWidgets, state.screen))
       if (widgets.length === 0) return state
       return {
         ...withHistory(state, { screen: state.screen, widgets: [...state.widgets, ...widgets] }),
@@ -216,7 +266,12 @@ export function designerReducer(state: DesignerState, action: DesignerAction): D
     case 'update-widget': {
       const current = state.widgets.find((widget) => widget.id === action.id)
       if (!current) return state
-      const updated = normalizeWidget({ ...current, ...action.patch, config: action.patch.config ?? current.config })
+      const normalized = normalizeWidget({ ...current, ...action.patch, config: action.patch.config ?? current.config })
+      const updated = constrainPopupWidget(
+        normalized,
+        state.widgets.map((widget) => (widget.id === action.id ? normalized : widget)),
+        state.screen,
+      )
       const changed = Object.keys(action.patch).some((key) => {
         const field = key as keyof DesignerWidget
         return !Object.is(current[field], updated[field])
