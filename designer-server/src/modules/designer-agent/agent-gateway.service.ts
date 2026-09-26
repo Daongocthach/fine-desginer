@@ -1,7 +1,10 @@
 import {
   BadGatewayException,
   BadRequestException,
+  GatewayTimeoutException,
+  HttpException,
   Injectable,
+  RequestTimeoutException,
   ServiceUnavailableException,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
@@ -11,6 +14,8 @@ export interface GatewayModel {
   id: string;
   vision: boolean;
 }
+
+const MAX_RESPONSE_BYTES = 4_000_000;
 
 @Injectable()
 export class AgentGatewayService {
@@ -62,9 +67,12 @@ export class AgentGatewayService {
         signal,
         redirect: 'error',
       });
-    } catch {
-      throw new ServiceUnavailableException(
-        'Không kết nối được 9Router hoặc yêu cầu đã hết thời gian. Kiểm tra 9Router và AI_BASE_URL trên máy chủ.',
+    } catch (error) {
+      throw this.transportException(
+        error,
+        externalSignal,
+        timeoutSignal,
+        false,
       );
     }
     if (!response.ok) {
@@ -77,15 +85,70 @@ export class AgentGatewayService {
             : `9Router trả lỗi ${response.status}. Kiểm tra provider/model trong dashboard.`;
       throw new BadGatewayException(message);
     }
-    const raw = await response.text();
-    if (raw.length > 4_000_000)
-      throw new BadGatewayException(
-        'Phản hồi AI quá lớn. Hãy yêu cầu thay đổi nhỏ hơn.',
-      );
+
+    let raw: string;
+    try {
+      raw = await this.readResponseBody(response);
+    } catch (error) {
+      throw this.transportException(error, externalSignal, timeoutSignal, true);
+    }
     try {
       return JSON.parse(raw) as unknown;
     } catch {
       throw new BadGatewayException('9Router trả dữ liệu không hợp lệ.');
+    }
+  }
+
+  private transportException(
+    error: unknown,
+    externalSignal: AbortSignal | undefined,
+    timeoutSignal: AbortSignal,
+    responseStarted: boolean,
+  ): HttpException {
+    if (error instanceof HttpException) return error;
+    if (externalSignal?.aborted)
+      return new RequestTimeoutException('Yêu cầu AI đã bị hủy.');
+    if (timeoutSignal.aborted)
+      return new GatewayTimeoutException(
+        '9Router phản hồi quá thời gian. Fine Designer vẫn hoạt động; hãy kiểm tra dịch vụ AI rồi thử lại.',
+      );
+    if (responseStarted)
+      return new BadGatewayException(
+        'Mất kết nối 9Router trong lúc nhận phản hồi. Hãy thử lại sau.',
+      );
+    return new ServiceUnavailableException(
+      'Không kết nối được 9Router. Fine Designer vẫn hoạt động; hãy kiểm tra 9Router và AI_BASE_URL trên máy chủ.',
+    );
+  }
+
+  private async readResponseBody(response: Response): Promise<string> {
+    const contentLength = Number(response.headers.get('content-length'));
+    if (Number.isFinite(contentLength) && contentLength > MAX_RESPONSE_BYTES)
+      throw new BadGatewayException(
+        'Phản hồi AI quá lớn. Hãy yêu cầu thay đổi nhỏ hơn.',
+      );
+
+    if (!response.body) return '';
+    const reader = response.body.getReader();
+    const decoder = new TextDecoder();
+    let bytes = 0;
+    let raw = '';
+    try {
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        bytes += value.byteLength;
+        if (bytes > MAX_RESPONSE_BYTES) {
+          await reader.cancel().catch(() => undefined);
+          throw new BadGatewayException(
+            'Phản hồi AI quá lớn. Hãy yêu cầu thay đổi nhỏ hơn.',
+          );
+        }
+        raw += decoder.decode(value, { stream: true });
+      }
+      return raw + decoder.decode();
+    } finally {
+      reader.releaseLock();
     }
   }
 
@@ -95,12 +158,15 @@ export class AgentGatewayService {
     };
     if (!Array.isArray(body?.data))
       throw new BadGatewayException('Danh sách model không hợp lệ.');
-    return body.data
+    const models = body.data
       .filter((model) => typeof model?.id === 'string')
       .map((model) => ({
         id: model.id as string,
         vision: model.capabilities?.vision === true,
       }));
+    if (!models.length)
+      throw new BadGatewayException('9Router không có model khả dụng.');
+    return models;
   }
 
   async status() {
