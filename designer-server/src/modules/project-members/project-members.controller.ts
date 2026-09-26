@@ -3,11 +3,13 @@ import {
   Controller,
   Delete,
   Get,
+  Headers,
   Param,
   ParseUUIDPipe,
   Patch,
   Post,
   Query,
+  Sse,
 } from '@nestjs/common';
 
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
@@ -17,12 +19,36 @@ import { CreateProjectMemberDto } from './dto/create-project-member.dto';
 import { FindProjectMemberCandidatesDto } from './dto/find-project-member-candidates.dto';
 import { UpdateProjectMemberDto } from './dto/update-project-member.dto';
 import { ProjectMembersService } from './project-members.service';
+import { ProjectPresenceService } from './project-presence.service';
+import { CurrentUser } from '../../common/decorators/current-user.decorator';
+import { AuthUser } from '../../common/interfaces/auth-user.interface';
 
 @ApiTags('Project Members')
 @ApiBearerAuth()
 @Controller('projects/:projectId/members')
 export class ProjectMembersController {
-  constructor(private readonly service: ProjectMembersService) {}
+  constructor(
+    private readonly service: ProjectMembersService,
+    private readonly presence: ProjectPresenceService,
+  ) {}
+
+  @Sse('presence')
+  @ProjectAccess(ProjectPermission.VIEW, 'project')
+  streamPresence(
+    @Param('projectId', ParseUUIDPipe) projectId: string,
+    @CurrentUser() user: AuthUser,
+    @Headers('x-presence-client-id') clientId?: string,
+  ) {
+    const normalizedClientId =
+      typeof clientId === 'string' && /^[a-zA-Z0-9-]{1,128}$/.test(clientId)
+        ? clientId
+        : user.sessionId;
+    return this.presence.connect(
+      projectId,
+      user.id,
+      `${user.id}:${normalizedClientId}`,
+    );
+  }
 
   @Get()
   @ProjectAccess(ProjectPermission.VIEW, 'project')
