@@ -89,7 +89,7 @@ export async function httpClient<T = unknown>(
 
   if (response.status === 401 && allowRefresh && !path.startsWith('/auth/')) {
     try {
-      const session = await refreshSession()
+      const session = await refreshSession(options.signal)
       if (session) {
         requestVersion = authStore.version
         response = await request(path, options)
