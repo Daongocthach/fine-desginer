@@ -19,8 +19,8 @@ export class TagsService {
           ? {}
           : {
               datasource: {
-                gateway: {
-                  project: { members: { some: { userId: user.id } } },
+                projectLinks: {
+                  some: { project: { members: { some: { userId: user.id } } } },
                 },
               },
             },
@@ -56,11 +56,11 @@ export class TagsService {
   async update(id: string, dto: UpdateTagDto) {
     const current = await this.prisma.tag.findUniqueOrThrow({
       where: { id },
-      include: { datasource: { include: { gateway: true } } },
+      include: { datasource: { include: { projectLinks: true } } },
     });
-    if (dto.datasourceId)
+    if (dto.datasourceId && current.datasource.projectLinks[0])
       await this.validateDatasource(
-        current.datasource.gateway.projectId,
+        current.datasource.projectLinks[0].projectId,
         dto.datasourceId,
       );
     const { metadata, ...data } = dto;
@@ -122,11 +122,9 @@ export class TagsService {
   private async validateDatasource(projectId: string, id: string) {
     const row = await this.prisma.datasource.findUnique({
       where: { id },
-      include: { gateway: true },
+      include: { projectLinks: true },
     });
-    if (!row || row.gateway.projectId !== projectId)
-      throw new BadRequestException(
-        'Datasource must belong to the same project',
-      );
+    if (!row || !row.projectLinks.some((link) => link.projectId === projectId))
+      throw new BadRequestException('Datasource must be linked to the project');
   }
 }

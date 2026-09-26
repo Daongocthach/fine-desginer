@@ -102,6 +102,22 @@ export class ProjectsController {
   datasources(@Param('id', ParseUUIDPipe) id: string) {
     return this.service.datasources(id);
   }
+  @Post(':id/datasources/:datasourceId')
+  @ProjectAccess(ProjectPermission.ADMIN, 'project')
+  attachDatasource(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Param('datasourceId', ParseUUIDPipe) datasourceId: string,
+  ) {
+    return this.service.attachDatasource(id, datasourceId);
+  }
+  @Delete(':id/datasources/:datasourceId')
+  @ProjectAccess(ProjectPermission.ADMIN, 'project')
+  detachDatasource(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Param('datasourceId', ParseUUIDPipe) datasourceId: string,
+  ) {
+    return this.service.detachDatasource(id, datasourceId);
+  }
   @Get(':id/tags') @ProjectAccess(ProjectPermission.VIEW, 'project') tags(
     @Param('id', ParseUUIDPipe) id: string,
   ) {

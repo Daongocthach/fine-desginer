@@ -39,7 +39,7 @@ database/
 4. `project_languages`: Danh sách locale và ngôn ngữ nguồn/mặc định của project.
 5. `widget_translations`: Bản dịch theo widget/property/locale cùng trạng thái và snapshot nguồn.
 6. `gateways`: Cổng dịch vụ Gateway kết nối ngoài (FINE Designer V1 không cắm trực tiếp PLC mà kết nối qua Gateway URL).
-7. `datasources`: Thiết bị/nguồn cấp dữ liệu được quản lý qua Gateway (OPC-UA, Modbus, Siemens S7,...).
+7. `datasources`: Thư viện kết nối dùng chung được quản lý qua Gateway (OPC-UA, Modbus, Siemens S7,...); `project_datasources` gắn một kết nối cho nhiều project.
 8. `tags`: Danh mục biến truyền thông, địa chỉ ô nhớ và kiểu dữ liệu từ PLC.
 9. `screens`: Màn hình giao diện HMI (`PAGE` hoặc `POPUP`), hỗ trợ ràng buộc duy nhất 1 màn hình `is_startup`.
 10. `widget_definitions`: Catalog loại Widget, category, kích thước và properties mặc định.

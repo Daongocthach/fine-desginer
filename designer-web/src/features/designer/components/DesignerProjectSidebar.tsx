@@ -295,7 +295,11 @@ export default function DesignerProjectSidebar({
           ) : tab === 'communication' ? (
             <ProjectCommunicationTab projectId={projectId} />
           ) : tab === 'tags' || tab === 'data' ? (
-            <ProjectDataTab projectId={projectId} tagValues={tagValues} />
+            <ProjectDataTab
+              projectId={projectId}
+              tagValues={tagValues}
+              canEdit={Boolean(project && project.accessPermission !== 'VIEW')}
+            />
           ) : tab === 'code' ? (
             <ProjectCodeTab projectId={projectId} openAssetId={openCodeAssetId} onCloseAsset={onCloseCodeAsset} />
           ) : tab === 'alarms' ? (
@@ -349,7 +353,11 @@ export default function DesignerProjectSidebar({
           <DialogDescription className="sr-only">
             Danh sách biến của dự án và thông tin chi tiết của biến đang chọn.
           </DialogDescription>
-          <ProjectDataTab projectId={projectId} tagValues={tagValues} />
+          <ProjectDataTab
+            projectId={projectId}
+            tagValues={tagValues}
+            canEdit={Boolean(project && project.accessPermission !== 'VIEW')}
+          />
         </DialogContent>
       </Dialog>
     </aside>

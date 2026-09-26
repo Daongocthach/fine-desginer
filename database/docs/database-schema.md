@@ -68,7 +68,7 @@ Quyền RBAC toàn hệ thống không thay thế `project_members.permission`: 
 | `created_at` | TIMESTAMPTZ | NOT NULL | `CURRENT_TIMESTAMP` | Thời điểm khởi tạo dự án |
 | `updated_at` | TIMESTAMPTZ | NOT NULL | `CURRENT_TIMESTAMP` | Thời điểm cập nhật dự án gần nhất |
 
-Số lượng màn hình và tags không được lưu lặp trên `projects`: chúng được tổng hợp từ quan hệ `screens` và chuỗi `gateways → datasources → tags` khi truy vấn API.
+Số lượng màn hình và tags không được lưu lặp trên `projects`: chúng được tổng hợp từ `screens` và quan hệ dùng chung `project_datasources → datasources → tags` khi truy vấn API.
 
 Khi screen, widget, binding, action hoặc project code thay đổi, database trigger tự đặt `published_at` về `NULL`; người dùng phải xuất bản lại trước khi runtime có thể tiếp tục hiển thị thiết kế mới.
 
@@ -147,6 +147,16 @@ FINE Designer V1 không kết nối trực tiếp đến phần cứng PLC mà g
 | :--- | :--- | :--- | :--- | :--- |
 | `id` | UUID | PK | `gen_random_uuid()` | Khóa chính của Datasource |
 | `gateway_id` | UUID | NOT NULL, FK -> `gateways(id)` | | Khóa ngoại thuộc Gateway nào (`ON DELETE CASCADE`) |
+
+Datasource là cấu hình kết nối dùng chung. Một datasource có thể được nhiều project sử dụng thông qua bảng nối `project_datasources`; tags được browse/import một lần và dùng chung theo datasource.
+
+### 2.5.1. Bảng `project_datasources`
+
+| Cột | Kiểu | Ràng buộc | Mô tả |
+|---|---|---|---|
+| `project_id` | UUID | PK, FK → `projects(id)` | Project sử dụng kết nối |
+| `datasource_id` | UUID | PK, FK → `datasources(id)` | Kết nối dùng chung |
+| `created_at` | TIMESTAMPTZ | NOT NULL | Thời điểm gắn kết nối |
 | `external_id` | VARCHAR(255) | NOT NULL | | Mã ID nguồn dữ liệu trả về từ Gateway bên ngoài |
 | `name` | VARCHAR(200) | NOT NULL | | Tên gọi thiết bị hiển thị (Ví dụ: "PLC_Line_01") |
 | `type` | VARCHAR(50) | NOT NULL | | Giao thức/loại driver (OPC_UA, MODBUS_TCP, S7, ETHERNET_IP,...) |

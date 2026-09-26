@@ -1,7 +1,18 @@
 import { useMemo, useState } from 'react'
 import type { FormEvent } from 'react'
 import { useTranslation } from 'react-i18next'
-import { ChevronDown, ChevronRight, GripVertical, Pencil, Plus, RefreshCw, Search, Trash2, X } from 'lucide-react'
+import {
+  ChevronDown,
+  ChevronRight,
+  GripVertical,
+  Link2,
+  Pencil,
+  Plus,
+  RefreshCw,
+  Search,
+  Trash2,
+  X,
+} from 'lucide-react'
 import {
   AlertDialog,
   AlertDialogAction,
@@ -29,6 +40,8 @@ import { toast } from '@/components/ui/sonner'
 import { OpcUaBrowserDialog } from '@/features/datasources/components/OpcUaBrowserDialog'
 import {
   useCreateProjectDatasource,
+  useAttachProjectDatasource,
+  useDatasourceLibrary,
   useDatasourceConnectionStatuses,
   useDeleteProjectDatasource,
   useProjectDatasources,
@@ -104,6 +117,7 @@ export default function ProjectCommunicationTab({ projectId }: ProjectCommunicat
   const loading = datasourcesQuery.isFetching || connectionStatusesQuery.isFetching
   const [search, setSearch] = useState('')
   const [createOpen, setCreateOpen] = useState(false)
+  const [reuseOpen, setReuseOpen] = useState(false)
   const [editingDatasource, setEditingDatasource] = useState<Datasource | null>(null)
   const [deletingDatasource, setDeletingDatasource] = useState<Datasource | null>(null)
   const [selectedProtocol, setSelectedProtocol] = useState<CommProtocolGroup['protocol']>('OPC_UA')
@@ -114,6 +128,8 @@ export default function ProjectCommunicationTab({ projectId }: ProjectCommunicat
   const [browserModalOpen, setBrowserModalOpen] = useState(false)
   const [activeItem, setActiveItem] = useState<CommChildItem | null>(null)
   const createDatasource = useCreateProjectDatasource()
+  const datasourceLibrary = useDatasourceLibrary(reuseOpen)
+  const attachDatasource = useAttachProjectDatasource()
   const updateDatasource = useUpdateProjectDatasource()
   const deleteDatasource = useDeleteProjectDatasource()
   const duplicateConnectionName = useMemo(() => {
@@ -300,6 +316,10 @@ export default function ProjectCommunicationTab({ projectId }: ProjectCommunicat
   const projectPermission = projectQuery.data?.accessPermission
   const canCreateTag = projectPermission === 'EDIT' || projectPermission === 'ADMIN'
   const canManageConnections = projectPermission === 'ADMIN'
+  const reusableDatasources = useMemo(() => {
+    const attachedIds = new Set(projectDatasources.map((datasource) => datasource.id))
+    return (datasourceLibrary.data ?? []).filter((datasource) => !attachedIds.has(datasource.id))
+  }, [datasourceLibrary.data, projectDatasources])
 
   return (
     <div className="flex h-full flex-col bg-white dark:bg-[#090f1b]">
@@ -314,6 +334,17 @@ export default function ProjectCommunicationTab({ projectId }: ProjectCommunicat
           </span>
         </div>
         <div className="flex items-center gap-1">
+          {canManageConnections && (
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={() => setReuseOpen(true)}
+              className="h-7 gap-1 px-2 text-[10px]"
+            >
+              <Link2 size={12} />
+              Dùng lại
+            </Button>
+          )}
           <Button
             size="sm"
             variant="ghost"
@@ -327,6 +358,57 @@ export default function ProjectCommunicationTab({ projectId }: ProjectCommunicat
           </Button>
         </div>
       </div>
+
+      <Dialog open={reuseOpen} onOpenChange={setReuseOpen}>
+        <DialogContent className="max-h-[80dvh] max-w-lg overflow-y-auto rounded-md">
+          <DialogHeader>
+            <DialogTitle>Chọn kết nối dùng chung</DialogTitle>
+            <DialogDescription>
+              Gắn một kết nối đã cấu hình vào project này. Tags và cấu hình OPC UA được dùng chung, không cần import
+              lại.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-2 py-4">
+            {datasourceLibrary.isLoading ? (
+              <p className="py-8 text-center text-xs text-muted-foreground">Đang tải thư viện kết nối…</p>
+            ) : reusableDatasources.length === 0 ? (
+              <p className="py-8 text-center text-xs text-muted-foreground">Không còn kết nối nào để thêm.</p>
+            ) : (
+              reusableDatasources.map((datasource) => {
+                const configuredEndpoint =
+                  datasource.config?.endpoint ?? datasource.config?.endpointUrl ?? datasource.config?.url
+                return (
+                  <div key={datasource.id} className="flex items-center gap-3 rounded-md border border-border p-3">
+                    <div className="min-w-0 flex-1">
+                      <p className="truncate text-sm font-medium">{datasource.name}</p>
+                      <p className="truncate font-mono text-[11px] text-muted-foreground">
+                        {typeof configuredEndpoint === 'string' ? configuredEndpoint : datasource.type}
+                      </p>
+                      <p className="mt-1 text-[10px] text-muted-foreground">
+                        {datasource._count?.tags ?? 0} tags · {datasource._count?.projectLinks ?? 0} project đang dùng
+                      </p>
+                    </div>
+                    <Button
+                      size="sm"
+                      disabled={attachDatasource.isPending}
+                      onClick={() => {
+                        void attachDatasource
+                          .mutateAsync({ projectId, id: datasource.id })
+                          .then(() => toast.success('Đã gắn kết nối dùng chung vào project'))
+                          .catch((error: unknown) =>
+                            toast.error(error instanceof Error ? error.message : 'Không thể gắn kết nối'),
+                          )
+                      }}
+                    >
+                      Thêm
+                    </Button>
+                  </div>
+                )
+              })
+            )}
+          </div>
+        </DialogContent>
+      </Dialog>
 
       <Dialog
         open={createOpen}
@@ -445,10 +527,10 @@ export default function ProjectCommunicationTab({ projectId }: ProjectCommunicat
       <AlertDialog open={Boolean(deletingDatasource)} onOpenChange={(open) => !open && setDeletingDatasource(null)}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle className="text-destructive">Xóa kết nối?</AlertDialogTitle>
+            <AlertDialogTitle className="text-destructive">Bỏ kết nối khỏi project?</AlertDialogTitle>
             <AlertDialogDescription>
-              Kết nối “{deletingDatasource?.name}” và các tag thuộc kết nối này sẽ bị xóa. Thao tác này không thể hoàn
-              tác.
+              Kết nối “{deletingDatasource?.name}” chỉ được tháo khỏi project này. Cấu hình và tags vẫn được giữ lại cho
+              các project khác.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
@@ -461,7 +543,7 @@ export default function ProjectCommunicationTab({ projectId }: ProjectCommunicat
               }}
               className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
             >
-              {deleteDatasource.isPending ? 'Đang xóa...' : 'Xóa kết nối'}
+              {deleteDatasource.isPending ? 'Đang xử lý...' : 'Bỏ khỏi project'}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

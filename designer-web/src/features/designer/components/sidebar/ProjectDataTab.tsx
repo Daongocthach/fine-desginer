@@ -1,27 +1,48 @@
 import { useMemo, useState } from 'react'
-import { ChevronDown, Database, RefreshCw, Search, X } from 'lucide-react'
+import { Cable, ChevronDown, ChevronRight, Database, RefreshCw, Search, Trash2, X } from 'lucide-react'
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from '@/components/ui/alert-dialog'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
+import { toast } from '@/components/ui/sonner'
+import { useProjectDatasources } from '@/features/datasources/use-datasources'
 import type { Tag } from '@/features/tags/tag.types'
-import { useProjectTags } from '@/features/tags/use-tags'
+import { useDeleteTag, useProjectTags } from '@/features/tags/use-tags'
 import type { TagValueSnapshot } from '@/features/designer/binding-values'
+import { useDesignerStore } from '@/features/designer/stores/designer.store'
 import { cn } from '@/lib/utils'
 
 export interface ProjectDataTabProps {
   projectId: string
   tagValues?: TagValueSnapshot
+  canEdit?: boolean
 }
 
 interface TableTagItem {
   id: string
+  datasourceId: string
   name: string
   type: string
   address?: string
-  source?: string
+  source: string
   externalId?: string
   access?: string | null
   unit?: string | null
+}
+
+interface TagGroup {
+  id: string
+  name: string
+  tags: TableTagItem[]
 }
 
 function normalizeDataType(rawType?: string | null): string {
@@ -36,35 +57,101 @@ function normalizeDataType(rawType?: string | null): string {
 
 const EMPTY_TAGS: Tag[] = []
 
-export default function ProjectDataTab({ projectId }: ProjectDataTabProps) {
+export default function ProjectDataTab({ projectId, canEdit = false }: ProjectDataTabProps) {
   const tagsQuery = useProjectTags(projectId)
+  const datasourcesQuery = useProjectDatasources(projectId)
+  const deleteTag = useDeleteTag()
+  const { state, actions } = useDesignerStore()
   const projectTags = tagsQuery.data ?? EMPTY_TAGS
-  const loading = tagsQuery.isFetching
+  const loading = tagsQuery.isFetching || datasourcesQuery.isFetching
   const [search, setSearch] = useState('')
   const [selectedTagId, setSelectedTagId] = useState<string | null>(null)
+  const [deletingTag, setDeletingTag] = useState<TableTagItem | null>(null)
+  const [collapsedGroups, setCollapsedGroups] = useState<Record<string, boolean>>({})
+
+  const datasourceNames = useMemo(
+    () => new Map((datasourcesQuery.data ?? []).map((datasource) => [datasource.id, datasource.name])),
+    [datasourcesQuery.data],
+  )
 
   const allTags = useMemo<TableTagItem[]>(() => {
     return projectTags.map((pt: Tag) => ({
       id: pt.id,
+      datasourceId: pt.datasourceId,
       name: pt.name,
       type: normalizeDataType(pt.dataType),
       address: pt.address ?? undefined,
-      source: pt.datasource?.name,
+      source: datasourceNames.get(pt.datasourceId) ?? pt.datasource?.name ?? 'Kết nối không xác định',
       externalId: pt.externalId,
       access: pt.access,
       unit: pt.unit,
     }))
-  }, [projectTags])
+  }, [datasourceNames, projectTags])
 
-  // Filter tags according to search query
   const filteredTags = useMemo(() => {
     const q = search.trim().toLowerCase()
     if (!q) return allTags
-    return allTags.filter((t) => t.name.toLowerCase().includes(q) || t.type.toLowerCase().includes(q))
+    return allTags.filter(
+      (tag) =>
+        tag.name.toLowerCase().includes(q) ||
+        tag.type.toLowerCase().includes(q) ||
+        tag.source.toLowerCase().includes(q),
+    )
   }, [allTags, search])
+
+  const tagGroups = useMemo<TagGroup[]>(() => {
+    const groups = new Map<string, TagGroup>()
+
+    for (const tag of filteredTags) {
+      const currentGroup = groups.get(tag.datasourceId)
+      if (currentGroup) {
+        currentGroup.tags.push(tag)
+      } else {
+        groups.set(tag.datasourceId, {
+          id: tag.datasourceId,
+          name: tag.source,
+          tags: [tag],
+        })
+      }
+    }
+
+    return Array.from(groups.values())
+  }, [filteredTags])
 
   const handleSelectRow = (tag: TableTagItem) => {
     setSelectedTagId(tag.id)
+  }
+
+  const removeTag = async () => {
+    if (!deletingTag) return
+
+    const tagId = deletingTag.id
+    try {
+      await deleteTag.mutateAsync({ id: tagId, projectId })
+
+      if (state.widgets.some((widget) => widget.bindings?.some((binding) => binding.tagId === tagId))) {
+        actions.replaceWidgets(
+          state.widgets.map((widget) => ({
+            ...widget,
+            bindings: widget.bindings?.filter((binding) => binding.tagId !== tagId),
+          })),
+        )
+      }
+
+      setSelectedTagId((current) => (current === tagId ? null : current))
+      setDeletingTag(null)
+      toast.success('Đã xóa biến')
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : 'Không thể xóa biến')
+    }
+  }
+
+  const toggleGroup = (groupId: string) => {
+    setCollapsedGroups((current) => ({ ...current, [groupId]: !current[groupId] }))
+  }
+
+  const refreshData = () => {
+    void Promise.all([tagsQuery.refetch(), datasourcesQuery.refetch()])
   }
 
   const selectedTag = allTags.find((tag) => tag.id === selectedTagId) ?? filteredTags[0] ?? allTags[0]
@@ -84,11 +171,11 @@ export default function ProjectDataTab({ projectId }: ProjectDataTabProps) {
           <Button
             size="sm"
             variant="ghost"
-            onClick={() => void tagsQuery.refetch()}
+            onClick={refreshData}
             disabled={loading}
             className="h-7 w-7 p-0 text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white"
-            title="Làm mới biến"
-            aria-label="Làm mới biến"
+            title="Làm mới biến và kết nối"
+            aria-label="Làm mới biến và kết nối"
           >
             <RefreshCw size={13} className={cn(loading && 'animate-spin')} />
           </Button>
@@ -109,7 +196,7 @@ export default function ProjectDataTab({ projectId }: ProjectDataTabProps) {
                 type="text"
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
-                placeholder="Tìm theo tên hoặc kiểu biến…"
+                placeholder="Tìm theo tên, kiểu biến hoặc kết nối…"
                 className="h-9 pl-8 pr-8 text-xs"
               />
               {search && (
@@ -136,7 +223,7 @@ export default function ProjectDataTab({ projectId }: ProjectDataTabProps) {
           {/* Table Rows List */}
           <div className="min-h-0 flex-1 select-none overflow-y-auto font-sans">
             {tagsQuery.isError ? (
-              <div className="py-12 px-4 text-center text-xs text-rose-600 dark:text-rose-400" role="alert">
+              <div className="px-4 py-12 text-center text-xs text-rose-600 dark:text-rose-400" role="alert">
                 {tagsQuery.error instanceof Error ? tagsQuery.error.message : 'Không thể tải danh sách biến.'}
               </div>
             ) : filteredTags.length === 0 ? (
@@ -144,53 +231,110 @@ export default function ProjectDataTab({ projectId }: ProjectDataTabProps) {
                 {search ? `Không tìm thấy biến phù hợp với "${search}"` : 'Dự án chưa có biến nào.'}
               </div>
             ) : (
-              <div className="divide-y divide-slate-100 dark:divide-slate-800/70">
-                {filteredTags.map((tag) => {
-                  const isSelected = selectedTagId === tag.id
+              <div className="divide-y divide-slate-200 dark:divide-slate-700/80">
+                {tagGroups.map((group) => {
+                  const isCollapsed = collapsedGroups[group.id] ?? false
 
                   return (
-                    <Button
-                      key={tag.id}
-                      onClick={() => handleSelectRow(tag)}
-                      type="button"
-                      variant="ghost"
-                      className={cn(
-                        'grid h-10 w-full grid-cols-[minmax(0,1fr)_160px] justify-start rounded-none px-4 text-left text-xs font-normal transition-colors',
-                        isSelected
-                          ? 'bg-[#cce5ff] text-slate-900 font-medium dark:bg-[#143152] dark:text-sky-100'
-                          : 'text-slate-700 hover:bg-slate-50 dark:text-slate-300 dark:hover:bg-slate-850/40',
-                      )}
-                    >
-                      <span className="truncate pr-4" title={tag.name}>
-                        {tag.name}
-                      </span>
-                      <span
-                        className={cn(
-                          'shrink-0 text-right',
-                          isSelected ? 'text-slate-800 dark:text-sky-200' : 'text-slate-500 dark:text-slate-400',
-                        )}
+                    <section key={group.id} aria-label={`Kết nối ${group.name}`}>
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        onClick={() => toggleGroup(group.id)}
+                        aria-expanded={!isCollapsed}
+                        className="flex h-9 w-full justify-start gap-2 rounded-none border-b border-slate-100 bg-slate-50 px-4 text-left text-xs font-semibold text-slate-800 hover:bg-slate-100 dark:border-slate-800 dark:bg-slate-900/70 dark:text-slate-200 dark:hover:bg-slate-800"
                       >
-                        {tag.type}
-                      </span>
-                    </Button>
+                        {isCollapsed ? (
+                          <ChevronRight size={14} className="shrink-0 text-slate-500" />
+                        ) : (
+                          <ChevronDown size={14} className="shrink-0 text-slate-500" />
+                        )}
+                        <Cable size={14} className="shrink-0 text-cyan-600 dark:text-cyan-400" />
+                        <span className="min-w-0 flex-1 truncate" title={group.name}>
+                          {group.name}
+                        </span>
+                        <span className="shrink-0 rounded-full bg-slate-200 px-2 py-0.5 text-[10px] font-medium text-slate-600 dark:bg-slate-700 dark:text-slate-300">
+                          {group.tags.length}
+                        </span>
+                      </Button>
+
+                      {!isCollapsed && (
+                        <div className="divide-y divide-slate-100 dark:divide-slate-800/70">
+                          {group.tags.map((tag) => {
+                            const isSelected = selectedTagId === tag.id
+
+                            return (
+                              <Button
+                                key={tag.id}
+                                onClick={() => handleSelectRow(tag)}
+                                type="button"
+                                variant="ghost"
+                                className={cn(
+                                  'grid h-10 w-full grid-cols-[minmax(0,1fr)_160px] justify-start rounded-none px-4 pl-10 text-left text-xs font-normal transition-colors',
+                                  isSelected
+                                    ? 'bg-[#cce5ff] font-medium text-slate-900 dark:bg-[#143152] dark:text-sky-100'
+                                    : 'text-slate-700 hover:bg-slate-50 dark:text-slate-300 dark:hover:bg-slate-850/40',
+                                )}
+                              >
+                                <span className="truncate pr-4" title={tag.name}>
+                                  {tag.name}
+                                </span>
+                                <span
+                                  className={cn(
+                                    'shrink-0 text-right',
+                                    isSelected
+                                      ? 'text-slate-800 dark:text-sky-200'
+                                      : 'text-slate-500 dark:text-slate-400',
+                                  )}
+                                >
+                                  {tag.type}
+                                </span>
+                              </Button>
+                            )
+                          })}
+                        </div>
+                      )}
+                    </section>
                   )
                 })}
               </div>
             )}
           </div>
+          {datasourcesQuery.isError && !tagsQuery.isError && (
+            <div
+              className="shrink-0 border-t border-amber-200 bg-amber-50 px-4 py-2 text-[11px] text-amber-700 dark:border-amber-900/60 dark:bg-amber-950/30 dark:text-amber-300"
+              role="alert"
+            >
+              Không thể tải tên kết nối. Một số nhóm có thể hiển thị là kết nối không xác định.
+            </div>
+          )}
           <div className="shrink-0 border-t border-border px-4 py-2 text-[11px] text-muted-foreground">
-            {filteredTags.length} biến
+            {filteredTags.length} biến trong {tagGroups.length} kết nối
           </div>
         </section>
 
         <aside className="min-h-0 overflow-y-auto bg-slate-50/50 dark:bg-[#09101d]">
           {selectedTag ? (
             <div>
-              <div className="border-b border-border bg-background px-5 py-4">
-                <p className="text-[11px] font-medium text-muted-foreground">Chi tiết biến</p>
-                <h3 className="mt-1 truncate text-base font-semibold" title={selectedTag.name}>
-                  {selectedTag.name}
-                </h3>
+              <div className="flex items-start justify-between gap-3 border-b border-border bg-background px-5 py-4">
+                <div className="min-w-0">
+                  <p className="text-[11px] font-medium text-muted-foreground">Chi tiết biến</p>
+                  <h3 className="mt-1 truncate text-base font-semibold" title={selectedTag.name}>
+                    {selectedTag.name}
+                  </h3>
+                </div>
+                {canEdit && (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={() => setDeletingTag(selectedTag)}
+                    className="h-8 shrink-0 border-destructive/40 text-destructive hover:bg-destructive/10 hover:text-destructive"
+                  >
+                    <Trash2 size={14} />
+                    Xóa biến
+                  </Button>
+                )}
               </div>
               <DetailSection title="Thông tin chung">
                 <DetailRow label="Tên biến" value={selectedTag.name} />
@@ -199,7 +343,7 @@ export default function ProjectDataTab({ projectId }: ProjectDataTabProps) {
                 <DetailRow label="Đơn vị" value={selectedTag.unit || '—'} />
               </DetailSection>
               <DetailSection title="Nguồn dữ liệu">
-                <DetailRow label="Data source" value={selectedTag.source || '—'} />
+                <DetailRow label="Kết nối" value={selectedTag.source} />
                 <DetailRow label="Địa chỉ" value={selectedTag.address || '—'} mono />
                 <DetailRow label="External ID" value={selectedTag.externalId || '—'} mono />
               </DetailSection>
@@ -211,6 +355,31 @@ export default function ProjectDataTab({ projectId }: ProjectDataTabProps) {
           )}
         </aside>
       </div>
+
+      <AlertDialog open={Boolean(deletingTag)} onOpenChange={(open) => !open && setDeletingTag(null)}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle className="text-destructive">Xóa biến?</AlertDialogTitle>
+            <AlertDialogDescription>
+              Biến “{deletingTag?.name}” sẽ bị xóa khỏi kết nối dùng chung và tất cả project đang sử dụng kết nối này.
+              Mọi liên kết widget tới biến cũng sẽ bị gỡ. Thao tác này không thể hoàn tác.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={deleteTag.isPending}>Hủy</AlertDialogCancel>
+            <AlertDialogAction
+              disabled={deleteTag.isPending}
+              onClick={(event) => {
+                event.preventDefault()
+                void removeTag()
+              }}
+              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+            >
+              {deleteTag.isPending ? 'Đang xóa...' : 'Xóa biến'}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   )
 }

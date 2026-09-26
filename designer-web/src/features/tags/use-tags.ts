@@ -10,6 +10,29 @@ export function useProjectTags(projectId?: string, enabled = true) {
   })
 }
 
+export interface DeleteTagVariables {
+  id: string
+  projectId: string
+}
+
+export function useDeleteTag() {
+  const queryClient = useQueryClient()
+
+  return useMutation({
+    mutationFn: ({ id }: DeleteTagVariables) => tagsApi.remove(id),
+    onSuccess: async (tag, { projectId }) => {
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ['tags', 'project', projectId] }),
+        queryClient.invalidateQueries({ queryKey: ['tag-values', projectId] }),
+        queryClient.invalidateQueries({ queryKey: ['projects'] }),
+        queryClient.invalidateQueries({ queryKey: ['datasources'] }),
+        queryClient.invalidateQueries({ queryKey: ['widgets'] }),
+      ])
+      return tag
+    },
+  })
+}
+
 export function useCreateTag() {
   const queryClient = useQueryClient()
 

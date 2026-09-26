@@ -36,6 +36,25 @@ export class ProjectAccessGuard implements CanActivate {
     const request = context.switchToHttp().getRequest<AuthRequest>();
     if (request.user.role === Role.ADMIN) return true;
 
+    if (
+      (metadata.resource === 'datasource' || metadata.resource === 'tag') &&
+      !request.body?.projectId &&
+      !request.params.projectId
+    ) {
+      const resourceId = this.uuid(this.param(request.params.id));
+      if (resourceId) {
+        const allowed = await this.hasSharedResourceAccess(
+          metadata.resource,
+          resourceId,
+          request.user,
+          metadata.permission,
+        );
+        if (!allowed)
+          throw new ForbiddenException('Insufficient project permission');
+        return true;
+      }
+    }
+
     const projectId = await this.resolveProjectId(request, metadata.resource);
     if (!projectId) throw new NotFoundException('Project resource not found');
 
@@ -57,6 +76,44 @@ export class ProjectAccessGuard implements CanActivate {
   private allows(actual: string, required: ProjectPermission): boolean {
     const rank = { VIEW: 1, EDIT: 2, ADMIN: 3 } as const;
     return (rank[actual as keyof typeof rank] ?? 0) >= rank[required];
+  }
+
+  private async hasSharedResourceAccess(
+    resource: 'datasource' | 'tag',
+    id: string,
+    user: AuthUser,
+    required: ProjectPermission,
+  ) {
+    const datasourceId =
+      resource === 'datasource'
+        ? id
+        : (
+            await this.prisma.tag.findUnique({
+              where: { id },
+              select: { datasourceId: true },
+            })
+          )?.datasourceId;
+    if (!datasourceId) return false;
+    const links = await this.prisma.projectDatasource.findMany({
+      where: { datasourceId },
+      select: {
+        project: {
+          select: {
+            members: {
+              where: { userId: user.id },
+              select: { permission: true },
+            },
+          },
+        },
+      },
+    });
+    return links.some(({ project }) => {
+      const permission =
+        user.role === Role.OPERATOR
+          ? ProjectPermission.VIEW
+          : project.members[0]?.permission;
+      return Boolean(permission && this.allows(permission, required));
+    });
   }
 
   private async resolveProjectId(

@@ -26,6 +26,9 @@ export class DatasourcesController {
   @Get() findAll(@CurrentUser() user: AuthUser) {
     return this.service.findAll(user);
   }
+  @Get('library') library() {
+    return this.service.library();
+  }
   @Post() @ProjectAccess(ProjectPermission.ADMIN, 'datasource') create(
     @Body() dto: CreateDatasourceDto,
   ) {

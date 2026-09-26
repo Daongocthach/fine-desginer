@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { TFunction } from 'i18next'
 import { useTranslation } from 'react-i18next'
 import { Check, ChevronDown, ChevronRight, CircleDot, Folder, FolderOpen, RefreshCw, X } from 'lucide-react'
@@ -9,7 +9,7 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { ScrollArea } from '@/components/ui/scroll-area'
 import { toast } from '@/components/ui/sonner'
-import { useCreateTag } from '@/features/tags/use-tags'
+import { useCreateTag, useProjectTags } from '@/features/tags/use-tags'
 import { cn } from '@/lib/utils'
 import type { Datasource, OpcUaBrowseNode } from '../datasource.types'
 import { useBrowseOpcUa } from '../use-datasources'
@@ -108,12 +108,12 @@ function tagFromNode(node: OpcUaBrowseNode, name: string) {
 
 export function OpcUaBrowserDialog({ datasource, projectId, canCreateTag, onClose }: OpcUaBrowserDialogProps) {
   const { t } = useTranslation()
+  const datasourceId = datasource?.id ?? null
   const [childrenByParent, setChildrenByParent] = useState<Record<string, OpcUaBrowseNode[]>>({})
   const [expandedNodeIds, setExpandedNodeIds] = useState<string[]>([])
   const [loadingNodeIds, setLoadingNodeIds] = useState<string[]>([])
   const [selectedNode, setSelectedNode] = useState<OpcUaBrowseNode | null>(ROOT_OBJECTS_NODE)
   const [objectsExpanded, setObjectsExpanded] = useState(true)
-  const [createdNodeIds, setCreatedNodeIds] = useState<string[]>([])
   const [tagName, setTagName] = useState('')
   const [truncated, setTruncated] = useState(false)
   const [error, setError] = useState('')
@@ -121,20 +121,26 @@ export function OpcUaBrowserDialog({ datasource, projectId, canCreateTag, onClos
   const activeDatasourceIdRef = useRef<string | null>(null)
   const { mutateAsync: browseNodes } = useBrowseOpcUa()
   const createTag = useCreateTag()
+  const tagsQuery = useProjectTags(projectId, Boolean(datasourceId))
+  const createdNodeIds = useMemo(
+    () =>
+      new Set((tagsQuery.data ?? []).filter((tag) => tag.datasourceId === datasourceId).map((tag) => tag.externalId)),
+    [datasourceId, tagsQuery.data],
+  )
 
   const loadChildren = useCallback(
-    async (target: Datasource, parentNodeId?: string, session = treeSessionRef.current) => {
+    async (targetId: string, parentNodeId?: string, session = treeSessionRef.current) => {
       const parentKey = parentNodeId ?? ROOT_NODE_KEY
       setLoadingNodeIds((current) => (current.includes(parentKey) ? current : [...current, parentKey]))
       setError('')
 
       try {
-        const result = await browseNodes({ id: target.id, nodeId: parentNodeId })
-        if (session !== treeSessionRef.current || activeDatasourceIdRef.current !== target.id) return
+        const result = await browseNodes({ id: targetId, nodeId: parentNodeId })
+        if (session !== treeSessionRef.current || activeDatasourceIdRef.current !== targetId) return
         setChildrenByParent((current) => ({ ...current, [parentKey]: result.nodes }))
         setTruncated((current) => current || result.truncated)
       } catch (browseError) {
-        if (session !== treeSessionRef.current || activeDatasourceIdRef.current !== target.id) return
+        if (session !== treeSessionRef.current || activeDatasourceIdRef.current !== targetId) return
         setError(
           browseError instanceof Error
             ? browseError.message
@@ -150,34 +156,33 @@ export function OpcUaBrowserDialog({ datasource, projectId, canCreateTag, onClos
   )
 
   useEffect(() => {
-    if (!datasource) {
+    if (!datasourceId) {
       activeDatasourceIdRef.current = null
       return
     }
 
     const session = ++treeSessionRef.current
-    activeDatasourceIdRef.current = datasource.id
+    activeDatasourceIdRef.current = datasourceId
     const timer = window.setTimeout(() => {
       setChildrenByParent({})
       setExpandedNodeIds([])
       setLoadingNodeIds([])
       setSelectedNode(ROOT_OBJECTS_NODE)
       setObjectsExpanded(true)
-      setCreatedNodeIds([])
       setTagName('')
       setTruncated(false)
       setError('')
-      void loadChildren(datasource, undefined, session)
+      void loadChildren(datasourceId, undefined, session)
     }, 0)
 
     return () => {
       window.clearTimeout(timer)
-      if (activeDatasourceIdRef.current === datasource.id) activeDatasourceIdRef.current = null
+      if (activeDatasourceIdRef.current === datasourceId) activeDatasourceIdRef.current = null
     }
-  }, [datasource, loadChildren])
+  }, [datasourceId, loadChildren])
 
   const toggleNode = (node: OpcUaBrowseNode) => {
-    if (!datasource || !canBrowse(node)) return
+    if (!datasourceId || !canBrowse(node)) return
 
     if (expandedNodeIds.includes(node.nodeId)) {
       setExpandedNodeIds((current) => current.filter((nodeId) => nodeId !== node.nodeId))
@@ -186,12 +191,12 @@ export function OpcUaBrowserDialog({ datasource, projectId, canCreateTag, onClos
 
     setExpandedNodeIds((current) => [...current, node.nodeId])
     if (!Object.prototype.hasOwnProperty.call(childrenByParent, node.nodeId)) {
-      void loadChildren(datasource, node.nodeId)
+      void loadChildren(datasourceId, node.nodeId)
     }
   }
 
   const refreshTree = () => {
-    if (!datasource) return
+    if (!datasourceId) return
     const session = ++treeSessionRef.current
     setChildrenByParent({})
     setExpandedNodeIds([])
@@ -200,7 +205,7 @@ export function OpcUaBrowserDialog({ datasource, projectId, canCreateTag, onClos
     setObjectsExpanded(true)
     setTruncated(false)
     setError('')
-    void loadChildren(datasource, undefined, session)
+    void loadChildren(datasourceId, undefined, session)
   }
 
   const submitTag = async () => {
@@ -213,7 +218,6 @@ export function OpcUaBrowserDialog({ datasource, projectId, canCreateTag, onClos
         datasourceId: datasource.id,
         ...tagFromNode(selectedNode, resolvedName),
       })
-      setCreatedNodeIds((current) => [...new Set([...current, selectedNode.nodeId])])
       toast.success(t('ioBrowser.tagCreated', 'Đã tạo tag “{{name}}”.', { name: resolvedName }))
     } catch (createError) {
       toast.error(
@@ -234,7 +238,7 @@ export function OpcUaBrowserDialog({ datasource, projectId, canCreateTag, onClos
       const loadingChildren = loadingNodeIds.includes(node.nodeId)
       const childrenLoaded = Object.prototype.hasOwnProperty.call(childrenByParent, node.nodeId)
       const children = childrenByParent[node.nodeId] ?? []
-      const created = createdNodeIds.includes(node.nodeId)
+      const created = createdNodeIds.has(node.nodeId)
       const isSelected = selectedNode?.nodeId === node.nodeId
 
       if (browseable) {
@@ -546,7 +550,7 @@ export function OpcUaBrowserDialog({ datasource, projectId, canCreateTag, onClos
             {/* Tag Creation Action */}
             {selectedNode && isImportableVariable(selectedNode) && canCreateTag && (
               <div className="pt-2">
-                {createdNodeIds.includes(selectedNode.nodeId) ? (
+                {createdNodeIds.has(selectedNode.nodeId) ? (
                   <div className="flex items-center gap-1.5 rounded-md bg-emerald-500/10 border border-emerald-500/30 px-3 py-2 text-xs text-emerald-600 dark:text-emerald-400 font-medium">
                     <Check size={14} /> {t('ioBrowser.linkedTagSuccess', 'Đã liên kết biến này thành tag dự án')}
                   </div>

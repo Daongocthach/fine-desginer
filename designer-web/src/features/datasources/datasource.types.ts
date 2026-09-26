@@ -20,6 +20,7 @@ export interface Datasource {
   gateway?: Pick<Gateway, 'id' | 'projectId' | 'name'>
   createdAt?: string
   updatedAt?: string
+  _count?: { tags: number; projectLinks: number }
 }
 
 export interface DatasourcePayload {

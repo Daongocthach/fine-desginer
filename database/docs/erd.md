@@ -88,6 +88,12 @@ erDiagram
         timestamptz created_at
     }
 
+    PROJECT_DATASOURCES {
+        uuid project_id PK,FK
+        uuid datasource_id PK,FK
+        timestamptz created_at
+    }
+
     GATEWAYS {
         uuid id PK
         uuid project_id FK
@@ -207,6 +213,8 @@ erDiagram
 
     PROJECTS ||--o{ GATEWAYS : "has (CASCADE)"
     GATEWAYS ||--o{ DATASOURCES : "contains (CASCADE)"
+    PROJECTS ||--o{ PROJECT_DATASOURCES : "uses (CASCADE)"
+    DATASOURCES ||--o{ PROJECT_DATASOURCES : "shared by (CASCADE)"
     DATASOURCES ||--o{ TAGS : "contains (CASCADE)"
 
     PROJECTS ||--o{ SCREENS : "has (CASCADE)"
@@ -227,7 +235,12 @@ erDiagram
    - Khóa ngoại `projects.owner_id` sử dụng **`ON DELETE RESTRICT`**. Khi xóa người dùng sở hữu dự án, PostgreSQL sẽ chặn hành động để ngăn chặn mất mát dữ liệu nghiêm trọng cho cả dự án công nghiệp. Phải chuyển giao quyền sở hữu (transfer ownership) hoặc xóa dự án có chủ đích trước.
 2. **PROJECTS ↔ PROJECT_MEMBERS**:
    - `project_members` liên kết N-N giữa Users và Projects với vai trò cấp quyền (`VIEW`, `EDIT`, `ADMIN`). Ràng buộc duy nhất `(project_id, user_id)`. Xóa Project hoặc User sẽ **`CASCADE`** dọn dẹp các bản ghi thành viên tương ứng.
-3. **PROJECTS ↔ GATEWAYS ↔ DATASOURCES ↔ TAGS (Cây dữ liệu công nghiệp)**:
+3. **PROJECTS ↔ PROJECT_DATASOURCES ↔ DATASOURCES ↔ TAGS (Kết nối dùng chung)**:
+   - `project_datasources` cho phép một datasource và bộ tags đã import được dùng lại bởi nhiều project.
+   - Tháo datasource khỏi project chỉ xóa dòng liên kết, không xóa cấu hình hoặc tags dùng chung.
+   - `gateways` tiếp tục là nơi vận hành datasource; khi xóa project sở hữu gateway, datasource còn được dùng sẽ được chuyển sang gateway của một project liên kết khác.
+
+4. **PROJECTS ↔ GATEWAYS ↔ DATASOURCES ↔ TAGS (Cây dữ liệu công nghiệp)**:
    - Xóa `projects` sẽ **`CASCADE`** xóa tất cả `gateways`.
    - Xóa `gateways` sẽ **`CASCADE`** xóa các `datasources` kết nối qua gateway đó.
    - Xóa `datasources` sẽ **`CASCADE`** xóa tất cả các `tags` thuộc nguồn dữ liệu đó.

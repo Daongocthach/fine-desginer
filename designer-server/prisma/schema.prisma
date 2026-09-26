@@ -116,24 +116,25 @@ model RefreshToken {
 }
 
 model Project {
-  id           String             @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  code         String             @unique @default(dbgenerated("('PRJ-'::text || lpad((nextval('project_code_seq'::regclass))::text, 6, '0'::text))")) @db.VarChar(50)
-  name         String             @db.VarChar(200)
-  description  String?
-  thumbnailUrl String?            @map("thumbnail_url") @db.VarChar(2048)
-  ownerId      String             @map("owner_id") @db.Uuid
-  status       ProjectStatus      @default(STOPPED)
-  publishedAt  DateTime?          @map("published_at") @db.Timestamptz(6)
-  screenWidth  Int                @default(1920) @map("screen_width")
-  screenHeight Int                @default(1080) @map("screen_height")
-  owner        User               @relation("ProjectOwner", fields: [ownerId], references: [id], onUpdate: NoAction)
-  members      ProjectMember[]
-  gateways     Gateway[]
-  screens      Screen[]
-  codeAssets   ProjectCodeAsset[]
-  languages    ProjectLanguage[]
-  createdAt    DateTime           @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt    DateTime           @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+  id              String              @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  code            String              @unique @default(dbgenerated("('PRJ-'::text || lpad((nextval('project_code_seq'::regclass))::text, 6, '0'::text))")) @db.VarChar(50)
+  name            String              @db.VarChar(200)
+  description     String?
+  thumbnailUrl    String?             @map("thumbnail_url") @db.VarChar(2048)
+  ownerId         String              @map("owner_id") @db.Uuid
+  status          ProjectStatus       @default(STOPPED)
+  publishedAt     DateTime?           @map("published_at") @db.Timestamptz(6)
+  screenWidth     Int                 @default(1920) @map("screen_width")
+  screenHeight    Int                 @default(1080) @map("screen_height")
+  owner           User                @relation("ProjectOwner", fields: [ownerId], references: [id], onUpdate: NoAction)
+  members         ProjectMember[]
+  gateways        Gateway[]
+  screens         Screen[]
+  codeAssets      ProjectCodeAsset[]
+  languages       ProjectLanguage[]
+  datasourceLinks ProjectDatasource[]
+  createdAt       DateTime            @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt       DateTime            @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
 
   @@index([name], map: "idx_projects_name")
   @@index([ownerId], map: "idx_projects_owner_id")
@@ -191,23 +192,36 @@ model Gateway {
 }
 
 model Datasource {
-  id         String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  gatewayId  String   @map("gateway_id") @db.Uuid
-  externalId String   @map("external_id") @db.VarChar(255)
-  name       String   @db.VarChar(200)
-  type       String   @db.VarChar(50)
-  status     String   @default("ACTIVE") @db.VarChar(50)
-  config     Json     @default("{}")
-  gateway    Gateway  @relation(fields: [gatewayId], references: [id], onDelete: Cascade, onUpdate: NoAction)
-  tags       Tag[]
-  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt  DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+  id           String              @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  gatewayId    String              @map("gateway_id") @db.Uuid
+  externalId   String              @map("external_id") @db.VarChar(255)
+  name         String              @db.VarChar(200)
+  type         String              @db.VarChar(50)
+  status       String              @default("ACTIVE") @db.VarChar(50)
+  config       Json                @default("{}")
+  gateway      Gateway             @relation(fields: [gatewayId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  tags         Tag[]
+  projectLinks ProjectDatasource[]
+  createdAt    DateTime            @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt    DateTime            @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
 
   @@unique([gatewayId, externalId], map: "uq_datasources_gateway_external_id")
   @@index([externalId], map: "idx_datasources_external_id")
   @@index([gatewayId], map: "idx_datasources_gateway_id")
   @@index([name], map: "idx_datasources_name")
   @@map("datasources")
+}
+
+model ProjectDatasource {
+  projectId    String     @map("project_id") @db.Uuid
+  datasourceId String     @map("datasource_id") @db.Uuid
+  project      Project    @relation(fields: [projectId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  datasource   Datasource @relation(fields: [datasourceId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  createdAt    DateTime   @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  @@id([projectId, datasourceId])
+  @@index([datasourceId], map: "idx_project_datasources_datasource_id")
+  @@map("project_datasources")
 }
 
 model Tag {
@@ -278,29 +292,29 @@ model WidgetDefinition {
 }
 
 model Widget {
-  id             String           @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  screenId       String           @map("screen_id") @db.Uuid
-  type           String           @db.VarChar(100)
-  name           String           @db.VarChar(200)
-  parentWidgetId String?          @map("parent_widget_id") @db.Uuid
-  x              Float            @default(0)
-  y              Float            @default(0)
-  width          Float            @default(100)
-  height         Float            @default(100)
-  rotation       Float            @default(0)
-  zIndex         Int              @default(0) @map("z_index")
-  visible        Boolean          @default(true)
-  locked         Boolean          @default(false)
-  config         Json             @default("{}")
-  definition     WidgetDefinition @relation(fields: [type], references: [type], onDelete: Restrict, onUpdate: Cascade)
-  screen         Screen           @relation(fields: [screenId], references: [id], onDelete: Cascade, onUpdate: NoAction)
-  parent         Widget?          @relation("WidgetHierarchy", fields: [parentWidgetId], references: [id], onDelete: SetNull, onUpdate: NoAction)
-  children       Widget[]         @relation("WidgetHierarchy")
+  id             String              @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  screenId       String              @map("screen_id") @db.Uuid
+  type           String              @db.VarChar(100)
+  name           String              @db.VarChar(200)
+  parentWidgetId String?             @map("parent_widget_id") @db.Uuid
+  x              Float               @default(0)
+  y              Float               @default(0)
+  width          Float               @default(100)
+  height         Float               @default(100)
+  rotation       Float               @default(0)
+  zIndex         Int                 @default(0) @map("z_index")
+  visible        Boolean             @default(true)
+  locked         Boolean             @default(false)
+  config         Json                @default("{}")
+  definition     WidgetDefinition    @relation(fields: [type], references: [type], onDelete: Restrict, onUpdate: Cascade)
+  screen         Screen              @relation(fields: [screenId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  parent         Widget?             @relation("WidgetHierarchy", fields: [parentWidgetId], references: [id], onDelete: SetNull, onUpdate: NoAction)
+  children       Widget[]            @relation("WidgetHierarchy")
   bindings       WidgetBinding[]
   actions        WidgetAction[]
   translations   WidgetTranslation[]
-  createdAt      DateTime         @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt      DateTime         @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+  createdAt      DateTime            @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt      DateTime            @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
 
   @@index([config], map: "idx_widgets_config_gin", type: Gin)
   @@index([name], map: "idx_widgets_name")

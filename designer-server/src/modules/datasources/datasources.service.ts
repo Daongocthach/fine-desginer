@@ -39,8 +39,20 @@ export class DatasourcesService {
         user.role === Role.ADMIN
           ? {}
           : {
-              gateway: { project: { members: { some: { userId: user.id } } } },
+              projectLinks: {
+                some: { project: { members: { some: { userId: user.id } } } },
+              },
             },
+    });
+    return datasources.map((datasource) => this.toResponse(datasource));
+  }
+  async library() {
+    const datasources = await this.prisma.datasource.findMany({
+      include: {
+        gateway: { select: { id: true, name: true, projectId: true } },
+        _count: { select: { tags: true, projectLinks: true } },
+      },
+      orderBy: { updatedAt: 'desc' },
     });
     return datasources.map((datasource) => this.toResponse(datasource));
   }
@@ -59,6 +71,7 @@ export class DatasourcesService {
         externalId: dto.externalId.trim(),
         type,
         config: config as Prisma.InputJsonValue,
+        projectLinks: { create: { projectId: dto.projectId } },
       },
     });
     return this.toResponse(created);
@@ -106,6 +119,14 @@ export class DatasourcesService {
     return this.toResponse(updated);
   }
   async remove(id: string) {
+    const linkCount = await this.prisma.projectDatasource.count({
+      where: { datasourceId: id },
+    });
+    if (linkCount > 1) {
+      throw new ConflictException(
+        'Shared connection is used by multiple projects; detach it instead',
+      );
+    }
     const deleted = await this.prisma.datasource.delete({ where: { id } });
     this.invalidateSnapshot(id);
     return this.toResponse(deleted);

@@ -216,7 +216,42 @@ export class ProjectsService {
   }
 
   async remove(id: string) {
-    const deleted = await this.prisma.project.delete({ where: { id } });
+    const deleted = await this.prisma.$transaction(async (tx) => {
+      const ownedGateways = await tx.gateway.findMany({
+        where: { projectId: id },
+        include: {
+          datasources: {
+            include: {
+              projectLinks: { where: { projectId: { not: id } }, take: 1 },
+            },
+          },
+        },
+      });
+
+      for (const gateway of ownedGateways) {
+        const sharedDatasources = gateway.datasources.filter(
+          (datasource) => datasource.projectLinks.length > 0,
+        );
+        if (!sharedDatasources.length) continue;
+        const targetProjectId = sharedDatasources[0].projectLinks[0].projectId;
+        const preservationGateway = await tx.gateway.create({
+          data: {
+            projectId: targetProjectId,
+            name: `${gateway.name} (shared)`,
+            baseUrl: gateway.baseUrl,
+            description: gateway.description,
+            status: gateway.status,
+            config: gateway.config as Prisma.InputJsonValue,
+          },
+        });
+        await tx.datasource.updateMany({
+          where: { id: { in: sharedDatasources.map(({ id }) => id) } },
+          data: { gatewayId: preservationGateway.id },
+        });
+      }
+
+      return tx.project.delete({ where: { id } });
+    });
     await this.projectImages.remove(deleted.thumbnailUrl, id);
     return deleted;
   }
@@ -227,7 +262,11 @@ export class ProjectsService {
 
   async datasources(id: string) {
     const datasources = await this.prisma.datasource.findMany({
-      where: { gateway: { projectId: id } },
+      where: { projectLinks: { some: { projectId: id } } },
+      include: {
+        gateway: { select: { id: true, name: true, projectId: true } },
+        _count: { select: { tags: true, projectLinks: true } },
+      },
     });
     return datasources.map((datasource) => ({
       ...datasource,
@@ -235,9 +274,28 @@ export class ProjectsService {
     }));
   }
 
+  async attachDatasource(projectId: string, datasourceId: string) {
+    await this.prisma.datasource.findUniqueOrThrow({
+      where: { id: datasourceId },
+    });
+    return this.prisma.projectDatasource.upsert({
+      where: { projectId_datasourceId: { projectId, datasourceId } },
+      create: { projectId, datasourceId },
+      update: {},
+      include: { datasource: true },
+    });
+  }
+
+  async detachDatasource(projectId: string, datasourceId: string) {
+    await this.prisma.projectDatasource.delete({
+      where: { projectId_datasourceId: { projectId, datasourceId } },
+    });
+    return { projectId, datasourceId };
+  }
+
   tags(id: string) {
     return this.prisma.tag.findMany({
-      where: { datasource: { gateway: { projectId: id } } },
+      where: { datasource: { projectLinks: { some: { projectId: id } } } },
     });
   }
 
@@ -277,6 +335,11 @@ export class ProjectsService {
           },
         },
       },
+      datasourceLinks: {
+        select: {
+          datasource: { select: { _count: { select: { tags: true } } } },
+        },
+      },
       screens: {
         select: { id: true },
         orderBy: [{ isStartup: 'desc' }, { createdAt: 'asc' }],
@@ -292,14 +355,9 @@ export class ProjectsService {
     }>,
     user: AuthUser,
   ) {
-    const { gateways, members, screens, ...result } = project;
-    const tagsCount = gateways.reduce(
-      (projectTotal, gateway) =>
-        projectTotal +
-        gateway.datasources.reduce(
-          (gatewayTotal, datasource) => gatewayTotal + datasource._count.tags,
-          0,
-        ),
+    const { gateways, datasourceLinks, members, screens, ...result } = project;
+    const tagsCount = datasourceLinks.reduce(
+      (total, link) => total + link.datasource._count.tags,
       0,
     );
     const userMembership = members.find((m) => m.userId === user.id);

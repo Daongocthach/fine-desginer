@@ -7,6 +7,15 @@ export function useDatasources() {
   return useQuery({ queryKey: ['datasources'], queryFn: datasourcesApi.list })
 }
 
+export function useDatasourceLibrary(enabled = true) {
+  return useQuery({
+    queryKey: ['datasources', 'library'],
+    queryFn: datasourcesApi.library,
+    enabled,
+    staleTime: 30_000,
+  })
+}
+
 export function useProjectDatasources(projectId?: string, enabled = true) {
   return useQuery({
     queryKey: ['datasources', 'project', projectId ?? ''],
@@ -111,11 +120,26 @@ export function useDeleteProjectDatasource() {
   const queryClient = useQueryClient()
 
   return useMutation({
-    mutationFn: ({ id }: { projectId: string; id: string }) => datasourcesApi.remove(id),
+    mutationFn: ({ projectId, id }: { projectId: string; id: string }) =>
+      datasourcesApi.detachFromProject(projectId, id),
     onSuccess: async (_result, variables) => {
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: ['datasources'] }),
         queryClient.invalidateQueries({ queryKey: ['datasource-connection-statuses'] }),
+        queryClient.invalidateQueries({ queryKey: ['datasources', 'project', variables.projectId] }),
+      ])
+    },
+  })
+}
+
+export function useAttachProjectDatasource() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: ({ projectId, id }: { projectId: string; id: string }) => datasourcesApi.attachToProject(projectId, id),
+    onSuccess: async (_result, variables) => {
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ['datasources'] }),
+        queryClient.invalidateQueries({ queryKey: ['datasources', 'library'] }),
         queryClient.invalidateQueries({ queryKey: ['datasources', 'project', variables.projectId] }),
       ])
     },
