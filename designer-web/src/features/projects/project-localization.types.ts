@@ -25,6 +25,25 @@ export interface WidgetTranslation {
   updatedAt: string
 }
 
+export interface TranslationField {
+  key: string
+  widgetId: string
+  property: string
+  sourceValue: string
+  screen: { id: string; name: string }
+  widget: { id: string; name: string; type: string }
+  translations: WidgetTranslation[]
+}
+
+export interface PaginatedTranslations {
+  items: TranslationField[]
+  page: number
+  pageSize: number
+  total: number
+  totalPages: number
+  hasNextPage: boolean
+}
+
 export interface ProjectLanguageInput {
   locale: string
   displayName: string

@@ -4,11 +4,14 @@ import {
   ArrayMinSize,
   IsArray,
   IsBoolean,
+  IsInt,
   IsOptional,
   IsString,
   IsUUID,
   Matches,
+  Max,
   MaxLength,
+  Min,
   MinLength,
   ValidateNested,
 } from 'class-validator';
@@ -37,6 +40,19 @@ export class PutProjectLanguagesDto {
   @ValidateNested({ each: true })
   @Type(() => ProjectLanguageDto)
   languages: ProjectLanguageDto[];
+}
+
+export class GetTranslationsQueryDto {
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  page = 1;
+
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  @Max(200)
+  pageSize = 50;
 }
 
 export class WidgetTranslationDto {

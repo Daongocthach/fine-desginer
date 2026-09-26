@@ -15,8 +15,9 @@ database/
 │   ├── 002_add_project_catalog_fields.sql # Mã, thumbnail và trạng thái Project
 │   ├── 003_add_widget_catalog_and_properties.sql # Catalog và properties Widget
 │   ├── 012_add_advanced_widget_catalog.sql # Widget controls/display/alarm nâng cao
-│   ├── 013_add_screen_design_version.sql # Optimistic concurrency cho document màn hình
+│   ├── 013_add_screen_design_version.sql # Revision tăng dần cho document màn hình (last-write-wins)
 │   ├── 014_add_project_localization.sql # Locale project và bản dịch thuộc tính Widget
+│   ├── 015_backfill_project_languages.sql # Bốn locale mặc định và dữ liệu bản dịch ban đầu
 │   ├── 004_add_project_screen_size.sql    # Kích thước màn hình chuẩn theo Project
 │   ├── 005_simplify_project_status.sql    # Trạng thái Project RUNNING/STOPPED
 │   └── 006_set_all_projects_stopped.sql   # Đặt trạng thái hiện tại về STOPPED
@@ -74,6 +75,7 @@ psql -d fine_designer -f database/migrations/011_remove_user_email.sql
 psql -d fine_designer -f database/migrations/012_add_advanced_widget_catalog.sql
 psql -d fine_designer -f database/migrations/013_add_screen_design_version.sql
 psql -d fine_designer -f database/migrations/014_add_project_localization.sql
+psql -d fine_designer -f database/migrations/015_backfill_project_languages.sql
 ```
 
 ### Bước 3: Chạy Seed (Nạp dữ liệu mẫu)

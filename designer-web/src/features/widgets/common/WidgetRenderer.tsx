@@ -2,6 +2,7 @@ import LinkedCodeWidget from '@/features/project-code/LinkedCodeWidget'
 import { WidgetLocaleContext } from '@/features/widgets/widget-locale'
 import { createElement, type ComponentType, type KeyboardEvent } from 'react'
 import type { DesignerWidget } from '@/features/designer/designer.types'
+import type { ProjectLanguage } from '@/features/projects/project-localization.types'
 import { findClickNavigationAction } from '@/features/designer/widget-actions'
 import {
   resolveWidgetBindingValue,
@@ -15,6 +16,8 @@ interface WidgetRendererProps {
   projectId?: string
   runtime?: boolean
   locale?: string
+  projectLanguages?: ProjectLanguage[]
+  onLocaleChange?: (locale: string) => void
   value?: unknown
   values?: TagValueSnapshot
   onNavigate?: (screenId: string) => void
@@ -28,6 +31,8 @@ export default function WidgetRenderer({
   projectId,
   runtime,
   locale,
+  projectLanguages,
+  onLocaleChange,
 }: WidgetRendererProps) {
   if (widget.visible === false) return null
   const Component = getWidgetComponent(widget.type)
@@ -56,12 +61,20 @@ export default function WidgetRenderer({
             widget: DesignerWidget
             value?: unknown
             values?: Record<string, unknown>
+            runtime?: boolean
+            locale?: string
+            projectLanguages?: ProjectLanguage[]
+            onLocaleChange?: (locale: string) => void
             onNavigate?: (screenId: string) => void
           }>,
           {
             widget: text === undefined ? widget : { ...widget, config: { ...widget.config, text, label: text } },
             value: text ?? resolvedValue,
             values: text === undefined ? boundValues : { ...boundValues, text },
+            runtime,
+            locale,
+            projectLanguages,
+            onLocaleChange,
             onNavigate: componentOnNavigate,
           },
         )

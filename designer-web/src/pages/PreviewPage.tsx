@@ -1,23 +1,39 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { ArrowLeft, Maximize2 } from 'lucide-react'
-import { Link, useNavigate, useParams } from 'react-router-dom'
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
-import WidgetRenderer from '@/features/widgets/common/WidgetRenderer'
 import { useTagValues } from '@/features/designer/hooks/use-tag-values'
 import { useScreen } from '@/features/screens/use-screens'
+import { useProjectLanguages, useProjectTranslations } from '@/features/projects/use-project-localization'
+import WidgetRenderer from '@/features/widgets/common/WidgetRenderer'
 import { useScreenWidgets } from '@/features/widgets/use-widgets'
+import { localizeWidgets, resolveConfiguredLocale } from '@/utils/project-localization'
 
 export default function PreviewPage() {
   const { screenId } = useParams<{ screenId: string }>()
   const navigate = useNavigate()
+  const [searchParams, setSearchParams] = useSearchParams()
   const screenQuery = useScreen(screenId)
   const widgetsQuery = useScreenWidgets(screenId)
+  const languagesQuery = useProjectLanguages(screenQuery.data?.projectId)
+  const translationsQuery = useProjectTranslations(screenQuery.data?.projectId)
   const tagValuesQuery = useTagValues(screenQuery.data?.projectId, 'live')
   const screen = screenQuery.data
-  const widgets = widgetsQuery.data ?? []
+  const canonicalWidgets = useMemo(() => widgetsQuery.data ?? [], [widgetsQuery.data])
+  const languages = useMemo(() => languagesQuery.data ?? [], [languagesQuery.data])
+  const translations = useMemo(() => translationsQuery.data ?? [], [translationsQuery.data])
+  const defaultLocale = languages.find((language) => language.isDefault)?.locale ?? languages[0]?.locale
+  const previewLocale = resolveConfiguredLocale(languages, [searchParams.get('lang'), defaultLocale])
+  const widgets = useMemo(
+    () =>
+      previewLocale && defaultLocale
+        ? localizeWidgets(canonicalWidgets, translations, previewLocale, defaultLocale)
+        : canonicalWidgets,
+    [canonicalWidgets, defaultLocale, previewLocale, translations],
+  )
   const tagValues = tagValuesQuery.data?.values ?? {}
-  const error = screenQuery.error ?? widgetsQuery.error
+  const error = screenQuery.error ?? widgetsQuery.error ?? languagesQuery.error ?? translationsQuery.error
   const runtimeError = tagValuesQuery.error
   const partialErrors = tagValuesQuery.data?.errors ?? []
   const readings = Object.values(tagValues)
@@ -38,7 +54,7 @@ export default function PreviewPage() {
         {error instanceof Error ? error.message : 'Không thể tải bản xem trước.'}
       </main>
     )
-  if (!screen)
+  if (!screen || languagesQuery.isLoading || translationsQuery.isLoading)
     return (
       <main className="grid h-screen place-items-center bg-background text-muted-foreground">Đang tải preview…</main>
     )
@@ -120,9 +136,20 @@ export default function PreviewPage() {
                 <WidgetRenderer
                   projectId={screen.projectId}
                   runtime
+                  locale={previewLocale}
+                  projectLanguages={languages}
+                  onLocaleChange={(locale) => {
+                    const next = new URLSearchParams(searchParams)
+                    next.set('lang', locale)
+                    setSearchParams(next)
+                  }}
                   widget={widget}
                   values={tagValues}
-                  onNavigate={(targetScreenId) => navigate(`/preview/${targetScreenId}`)}
+                  onNavigate={(targetScreenId) =>
+                    navigate(
+                      `/preview/${targetScreenId}${previewLocale ? `?lang=${encodeURIComponent(previewLocale)}` : ''}`,
+                    )
+                  }
                 />
               </div>
             ))}

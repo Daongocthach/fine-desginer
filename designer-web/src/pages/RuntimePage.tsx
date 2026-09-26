@@ -74,7 +74,7 @@ export default function RuntimePage() {
       </main>
     )
   }
-  if (!project) {
+  if (!project || languagesQuery.isLoading || translationsQuery.isLoading) {
     return (
       <main className="grid h-screen place-items-center bg-background text-muted-foreground">
         Đang tải bản xuất bản…
@@ -199,6 +199,13 @@ export default function RuntimePage() {
                   projectId={screen.projectId}
                   runtime
                   locale={runtimeLocale}
+                  projectLanguages={languages}
+                  onLocaleChange={(locale) => {
+                    if (projectId) storage.set(localeStorageKey(projectId), locale)
+                    const next = new URLSearchParams(searchParams)
+                    next.set('lang', locale)
+                    setSearchParams(next)
+                  }}
                   widget={widget}
                   values={tagValues}
                   onNavigate={(targetScreenId) =>

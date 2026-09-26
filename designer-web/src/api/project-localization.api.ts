@@ -1,10 +1,10 @@
 import type {
   AiTranslationPayload,
   AiTranslationResult,
+  PaginatedTranslations,
   ProjectLanguage,
   ProjectLanguageInput,
   TranslationInput,
-  WidgetTranslation,
 } from '@/features/projects/project-localization.types'
 import { httpClient } from './http-client'
 
@@ -15,7 +15,10 @@ export const projectLocalizationApi = {
       method: 'PUT',
       body: JSON.stringify({ languages }),
     }),
-  translations: (projectId: string) => httpClient<WidgetTranslation[]>(`/projects/${projectId}/translations`),
+  translations: (projectId: string, page = 1, pageSize = 50) => {
+    const query = new URLSearchParams({ page: String(page), pageSize: String(pageSize) })
+    return httpClient<PaginatedTranslations>(`/projects/${projectId}/translations?${query}`)
+  },
   putTranslations: (projectId: string, translations: TranslationInput[]) =>
     httpClient<{ updated: number }>(`/projects/${projectId}/translations`, {
       method: 'PUT',

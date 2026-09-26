@@ -1,16 +1,24 @@
 import { useMemo } from 'react'
-import { useMutation, useQueries, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useInfiniteQuery, useMutation, useQueries, useQuery, useQueryClient } from '@tanstack/react-query'
 import { projectLocalizationApi } from '@/api/project-localization.api'
 import { widgetsApi } from '@/api/widgets.api'
 import type { DesignerWidget } from '@/features/designer/designer.types'
 import { useProjectScreens } from '@/features/screens/use-screens'
 import { widgetKeys } from '@/features/widgets/use-widgets'
-import type { AiTranslationPayload, ProjectLanguageInput, TranslationInput } from './project-localization.types'
+import type {
+  AiTranslationPayload,
+  ProjectLanguageInput,
+  TranslationInput,
+  WidgetTranslation,
+} from './project-localization.types'
 
 export const projectLocalizationKeys = {
   all: (projectId: string) => ['projects', projectId, 'localization'] as const,
   languages: (projectId: string) => ['projects', projectId, 'localization', 'languages'] as const,
   translations: (projectId: string) => ['projects', projectId, 'localization', 'translations'] as const,
+  translationPages: (projectId: string, pageSize: number) =>
+    ['projects', projectId, 'localization', 'translations', 'pages', pageSize] as const,
+  allTranslations: (projectId: string) => ['projects', projectId, 'localization', 'translations', 'all'] as const,
 }
 
 export function useProjectLanguages(projectId?: string) {
@@ -23,10 +31,31 @@ export function useProjectLanguages(projectId?: string) {
 
 export function useProjectTranslations(projectId?: string) {
   return useQuery({
-    queryKey: projectLocalizationKeys.translations(projectId ?? ''),
-    queryFn: () => projectLocalizationApi.translations(projectId!),
+    queryKey: projectLocalizationKeys.allTranslations(projectId ?? ''),
+    queryFn: () => fetchAllProjectTranslations(projectId!),
     enabled: Boolean(projectId),
   })
+}
+
+export function useInfiniteProjectTranslations(projectId?: string, pageSize = 50) {
+  return useInfiniteQuery({
+    queryKey: projectLocalizationKeys.translationPages(projectId ?? '', pageSize),
+    queryFn: ({ pageParam }) => projectLocalizationApi.translations(projectId!, pageParam, pageSize),
+    initialPageParam: 1,
+    getNextPageParam: (lastPage) => (lastPage.hasNextPage ? lastPage.page + 1 : undefined),
+    enabled: Boolean(projectId),
+  })
+}
+
+async function fetchAllProjectTranslations(projectId: string) {
+  const items: WidgetTranslation[] = []
+  let page = 1
+  while (true) {
+    const result = await projectLocalizationApi.translations(projectId, page, 200)
+    items.push(...result.items.flatMap((field) => field.translations))
+    if (!result.hasNextPage) return items
+    page = result.page + 1
+  }
 }
 
 export function useProjectLocalizationWidgets(projectId?: string) {

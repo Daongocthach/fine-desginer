@@ -6,6 +6,7 @@ import {
   ParseUUIDPipe,
   Post,
   Put,
+  Query,
 } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { ProjectAccess } from '../../common/decorators/project-access.decorator';
@@ -13,6 +14,7 @@ import { ProjectPermission } from '../../common/enums/project-permission.enum';
 import {
   AiTranslateDto,
   BulkUpsertTranslationsDto,
+  GetTranslationsQueryDto,
   PutProjectLanguagesDto,
 } from './dto/project-localization.dto';
 import { ProjectLocalizationService } from './project-localization.service';
@@ -40,8 +42,11 @@ export class ProjectLocalizationController {
 
   @Get('translations')
   @ProjectAccess(ProjectPermission.VIEW, 'project')
-  translations(@Param('projectId', ParseUUIDPipe) projectId: string) {
-    return this.service.getTranslations(projectId);
+  translations(
+    @Param('projectId', ParseUUIDPipe) projectId: string,
+    @Query() query: GetTranslationsQueryDto,
+  ) {
+    return this.service.getTranslations(projectId, query);
   }
 
   @Put('translations')

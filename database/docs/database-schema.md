@@ -76,7 +76,7 @@ Khi screen, widget, binding, action hoặc project code thay đổi, database tr
 
 #### 2.2.1. Bảng `project_languages` (Ngôn ngữ dự án)
 
-Mỗi project có ít nhất một locale; migration 014 backfill `vi` (`Tiếng Việt`) làm mặc định cho mọi project hiện có, và backend tạo cùng bản ghi trong transaction tạo project mới.
+Mỗi project có ít nhất một locale; migration 014 backfill `vi` (`Tiếng Việt`) làm mặc định, sau đó migration 015 bổ sung `en`, `zh-TW`, `zh-CN` cùng các source translation row lấy từ config widget hiện có. Project tạo mới được cấu hình sẵn bốn locale `vi`, `en`, `zh-TW`, `zh-CN`, trong đó `vi` là ngôn ngữ nguồn mặc định.
 
 | Tên cột | Kiểu dữ liệu | Ràng buộc | Mặc định | Ý nghĩa |
 | :--- | :--- | :--- | :--- | :--- |
@@ -194,7 +194,7 @@ Các trang màn hình tổng quan, trang chi tiết hoặc cửa sổ popup đi�
 | `is_startup` | BOOLEAN | NOT NULL | `false` | Đánh dấu màn hình khởi động mặc định khi mở dự án |
 | `background` | VARCHAR(100) | | NULL | Màu nền (mã hex `#1E1E24`) hoặc URL ảnh nền |
 | `config` | JSONB | NOT NULL | `'{}'::jsonb` | Tùy chọn lưới: grid_size, snap_to_grid, refresh_rate_ms,... |
-| `design_version` | INTEGER | NOT NULL, CHECK > 0 | `1` | Phiên bản document, tăng sau mỗi lần sửa/lưu để kiểm soát optimistic concurrency và proposal AI |
+| `design_version` | INTEGER | NOT NULL, CHECK > 0 | `1` | Số revision tăng dần sau mỗi lần sửa/lưu; hệ thống dùng last-write-wins và không từ chối bản lưu dựa trên revision cũ |
 | `created_at` | TIMESTAMPTZ | NOT NULL | `CURRENT_TIMESTAMP` | Thời điểm tạo màn hình |
 | `updated_at` | TIMESTAMPTZ | NOT NULL | `CURRENT_TIMESTAMP` | Thời điểm cập nhật màn hình |
 

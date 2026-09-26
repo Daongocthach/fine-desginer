@@ -19,6 +19,7 @@ import { AgentGatewayService } from '../designer-agent/agent-gateway.service';
 import {
   AiTranslateDto,
   BulkUpsertTranslationsDto,
+  GetTranslationsQueryDto,
   PutProjectLanguagesDto,
 } from './dto/project-localization.dto';
 
@@ -104,18 +105,14 @@ export class ProjectLocalizationService {
         },
         data: { isDefault: true },
       });
-      await tx.projectLanguage.deleteMany({
-        where: {
-          projectId,
-          locale: { notIn: languages.map((item) => item.locale) },
-        },
-      });
     });
     return this.getLanguages(projectId);
   }
 
-  async getTranslations(projectId: string) {
+  async getTranslations(projectId: string, query: GetTranslationsQueryDto) {
     await this.assertProject(projectId);
+    const page = query.page;
+    const pageSize = query.pageSize;
     const widgets = await this.prisma.widget.findMany({
       where: { screen: { projectId } },
       select: {
@@ -123,43 +120,61 @@ export class ProjectLocalizationService {
         name: true,
         type: true,
         config: true,
-        screen: { select: { id: true, name: true } },
+        createdAt: true,
+        screen: { select: { id: true, name: true, createdAt: true } },
         translations: {
           include: { language: true },
-          orderBy: [{ locale: 'asc' }, { property: 'asc' }],
+          orderBy: [{ property: 'asc' }, { locale: 'asc' }],
         },
       },
       orderBy: [{ screen: { createdAt: 'asc' } }, { createdAt: 'asc' }],
     });
 
-    return widgets.flatMap((widget) =>
-      widget.translations.map((translation) => {
-        const source = getStringAtPath(widget.config, translation.property);
-        const status =
-          translation.status !== TranslationStatus.SOURCE &&
-          source !== undefined &&
-          translation.sourceValue !== source
-            ? TranslationStatus.STALE
-            : translation.status;
-        return {
-          id: translation.id,
-          widgetId: widget.id,
-          property: translation.property,
-          locale: translation.locale,
-          value: translation.value,
-          status,
-          sourceValue: translation.sourceValue,
-          language: {
-            displayName: translation.language.displayName,
-            isDefault: translation.language.isDefault,
-          },
-          screen: widget.screen,
-          widget: { id: widget.id, name: widget.name, type: widget.type },
-          createdAt: translation.createdAt,
-          updatedAt: translation.updatedAt,
-        };
-      }),
+    const fields = widgets.flatMap((widget) =>
+      extractTranslatableValues(widget.config).map((source) => ({
+        key: `${widget.id}\u0000${source.property}`,
+        widgetId: widget.id,
+        property: source.property,
+        sourceValue: source.value,
+        screen: { id: widget.screen.id, name: widget.screen.name },
+        widget: { id: widget.id, name: widget.name, type: widget.type },
+        translations: widget.translations
+          .filter((translation) => translation.property === source.property)
+          .map((translation) => ({
+            id: translation.id,
+            widgetId: widget.id,
+            property: translation.property,
+            locale: translation.locale,
+            value: translation.value,
+            status:
+              translation.status !== TranslationStatus.SOURCE &&
+              translation.sourceValue !== source.value
+                ? TranslationStatus.STALE
+                : translation.status,
+            sourceValue: translation.sourceValue,
+            language: {
+              displayName: translation.language.displayName,
+              isDefault: translation.language.isDefault,
+            },
+            screen: { id: widget.screen.id, name: widget.screen.name },
+            widget: { id: widget.id, name: widget.name, type: widget.type },
+            createdAt: translation.createdAt,
+            updatedAt: translation.updatedAt,
+          })),
+      })),
     );
+    const total = fields.length;
+    const totalPages = total === 0 ? 0 : Math.ceil(total / pageSize);
+    const start = (page - 1) * pageSize;
+
+    return {
+      items: fields.slice(start, start + pageSize),
+      page,
+      pageSize,
+      total,
+      totalPages,
+      hasNextPage: page < totalPages,
+    };
   }
 
   async bulkUpsert(projectId: string, dto: BulkUpsertTranslationsDto) {

@@ -45,13 +45,33 @@ export class ProjectsService {
             ownerId: user.id,
           },
         });
-        await tx.projectLanguage.create({
-          data: {
-            projectId: created.id,
-            locale: 'vi',
-            displayName: 'Tiếng Việt',
-            isDefault: true,
-          },
+        await tx.projectLanguage.createMany({
+          data: [
+            {
+              projectId: created.id,
+              locale: 'vi',
+              displayName: 'Tiếng Việt',
+              isDefault: true,
+            },
+            {
+              projectId: created.id,
+              locale: 'en',
+              displayName: 'English',
+              isDefault: false,
+            },
+            {
+              projectId: created.id,
+              locale: 'zh-TW',
+              displayName: '繁體中文',
+              isDefault: false,
+            },
+            {
+              projectId: created.id,
+              locale: 'zh-CN',
+              displayName: '简体中文',
+              isDefault: false,
+            },
+          ],
         });
         await tx.projectMember.create({
           data: {
