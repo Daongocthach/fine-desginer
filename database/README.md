@@ -18,6 +18,7 @@ database/
 │   ├── 013_add_screen_design_version.sql # Revision tăng dần cho document màn hình (last-write-wins)
 │   ├── 014_add_project_localization.sql # Locale project và bản dịch thuộc tính Widget
 │   ├── 015_backfill_project_languages.sql # Bốn locale mặc định và dữ liệu bản dịch ban đầu
+│   ├── 016_add_project_publications.sql # Snapshot runtime bất biến và phiên bản tăng dần
 │   ├── 004_add_project_screen_size.sql    # Kích thước màn hình chuẩn theo Project
 │   ├── 005_simplify_project_status.sql    # Trạng thái Project RUNNING/STOPPED
 │   └── 006_set_all_projects_stopped.sql   # Đặt trạng thái hiện tại về STOPPED
@@ -31,21 +32,22 @@ database/
 
 ---
 
-## 2. Các bảng trong hệ thống (13 bảng nghiệp vụ chính)
+## 2. Các bảng trong hệ thống (14 bảng nghiệp vụ chính)
 
 1. `users`: Người dùng, kỹ sư, quản trị viên hệ thống.
 2. `projects`: Dự án SCADA/HMI đại diện cho dây chuyền, nhà máy.
 3. `project_members`: Quản lý phân quyền thành viên dự án (`VIEW`, `EDIT`, `ADMIN`).
-4. `project_languages`: Danh sách locale và ngôn ngữ nguồn/mặc định của project.
-5. `widget_translations`: Bản dịch theo widget/property/locale cùng trạng thái và snapshot nguồn.
-6. `gateways`: Cổng dịch vụ Gateway kết nối ngoài (FINE Designer V1 không cắm trực tiếp PLC mà kết nối qua Gateway URL).
-7. `datasources`: Thư viện kết nối dùng chung được quản lý qua Gateway (OPC-UA, Modbus, Siemens S7,...); `project_datasources` gắn một kết nối cho nhiều project.
-8. `tags`: Danh mục biến truyền thông, địa chỉ ô nhớ và kiểu dữ liệu từ PLC.
-9. `screens`: Màn hình giao diện HMI (`PAGE` hoặc `POPUP`), hỗ trợ ràng buộc duy nhất 1 màn hình `is_startup`.
-10. `widget_definitions`: Catalog loại Widget, category, kích thước và properties mặc định.
-11. `widgets`: Các instance đồ họa đặt trên màn hình (LED, Gauge, Text, Tank, Button,...).
-12. `widget_bindings`: Liên kết thuộc tính của Widget với Tag dữ liệu thời gian thực.
-13. `widget_actions`: Định nghĩa sự kiện tương tác (click, change) và hành động (write_tag, navigate_screen, popup).
+4. `project_publications`: Snapshot runtime bất biến theo phiên bản (`1.0.0`, `1.0.1`, ...).
+5. `project_languages`: Danh sách locale và ngôn ngữ nguồn/mặc định của project.
+6. `widget_translations`: Bản dịch theo widget/property/locale cùng trạng thái và snapshot nguồn.
+7. `gateways`: Cổng dịch vụ Gateway kết nối ngoài (FINE Designer V1 không cắm trực tiếp PLC mà kết nối qua Gateway URL).
+8. `datasources`: Thư viện kết nối dùng chung được quản lý qua Gateway (OPC-UA, Modbus, Siemens S7,...); `project_datasources` gắn một kết nối cho nhiều project.
+9. `tags`: Danh mục biến truyền thông, địa chỉ ô nhớ và kiểu dữ liệu từ PLC.
+10. `screens`: Màn hình giao diện HMI (`PAGE` hoặc `POPUP`), hỗ trợ ràng buộc duy nhất 1 màn hình `is_startup`.
+11. `widget_definitions`: Catalog loại Widget, category, kích thước và properties mặc định.
+12. `widgets`: Các instance đồ họa đặt trên màn hình (LED, Gauge, Text, Tank, Button,...).
+13. `widget_bindings`: Liên kết thuộc tính của Widget với Tag dữ liệu thời gian thực.
+14. `widget_actions`: Định nghĩa sự kiện tương tác (click, change) và hành động (write_tag, navigate_screen, popup).
 
 ---
 
@@ -76,6 +78,7 @@ psql -d fine_designer -f database/migrations/012_add_advanced_widget_catalog.sql
 psql -d fine_designer -f database/migrations/013_add_screen_design_version.sql
 psql -d fine_designer -f database/migrations/014_add_project_localization.sql
 psql -d fine_designer -f database/migrations/015_backfill_project_languages.sql
+psql -d fine_designer -f database/migrations/016_add_project_publications.sql
 ```
 
 ### Bước 3: Chạy Seed (Nạp dữ liệu mẫu)

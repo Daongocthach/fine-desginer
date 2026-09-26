@@ -18,6 +18,8 @@ interface RuntimePopupDialogProps {
   onNavigate: (screenId: string) => void
   onOpenPopup: (screenId: string) => void
   onClose: () => void
+  screens?: import('../screen.types').Screen[]
+  widgetsByScreen?: Record<string, import('@/features/designer/designer.types').DesignerWidget[]>
 }
 
 export default function RuntimePopupDialog({
@@ -31,15 +33,17 @@ export default function RuntimePopupDialog({
   onNavigate,
   onOpenPopup,
   onClose,
+  screens,
+  widgetsByScreen,
 }: RuntimePopupDialogProps) {
-  const screenQuery = useScreen(popupScreenId)
-  const widgetsQuery = useScreenWidgets(popupScreenId)
-  const screen = screenQuery.data
+  const screenQuery = useScreen(screens ? undefined : popupScreenId)
+  const widgetsQuery = useScreenWidgets(widgetsByScreen ? undefined : popupScreenId)
+  const screen = screens?.find((item) => item.id === popupScreenId) ?? screenQuery.data
   const defaultLocale = languages.find((language) => language.isDefault)?.locale ?? languages[0]?.locale
   const widgets = useMemo(() => {
-    const source = widgetsQuery.data ?? []
+    const source = popupScreenId ? (widgetsByScreen?.[popupScreenId] ?? widgetsQuery.data ?? []) : []
     return locale && defaultLocale ? localizeWidgets(source, translations, locale, defaultLocale) : source
-  }, [defaultLocale, locale, translations, widgetsQuery.data])
+  }, [defaultLocale, locale, popupScreenId, translations, widgetsByScreen, widgetsQuery.data])
   const error = screenQuery.error ?? widgetsQuery.error
   const invalidPopup = screen && (screen.projectId !== projectId || (screen.type as string) !== 'POPUP')
 
@@ -66,7 +70,7 @@ export default function RuntimePopupDialog({
                 ? error.message
                 : 'Không thể tải popup.'}
           </div>
-        ) : !screen || widgetsQuery.isLoading ? (
+        ) : !screen || (!widgetsByScreen && widgetsQuery.isLoading) ? (
           <div className="grid min-h-40 min-w-80 place-items-center p-8 text-sm text-muted-foreground">
             Đang tải popup…
           </div>

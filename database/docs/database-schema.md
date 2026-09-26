@@ -70,7 +70,11 @@ Quyền RBAC toàn hệ thống không thay thế `project_members.permission`: 
 
 Số lượng màn hình và tags không được lưu lặp trên `projects`: chúng được tổng hợp từ `screens` và quan hệ dùng chung `project_datasources → datasources → tags` khi truy vấn API.
 
-Khi screen, widget, binding, action hoặc project code thay đổi, database trigger tự đặt `published_at` về `NULL`; người dùng phải xuất bản lại trước khi runtime có thể tiếp tục hiển thị thiết kế mới.
+`published_at` và runtime trỏ tới lần xuất bản gần nhất. Các chỉnh sửa sau đó không làm mất bản runtime; chỉ lần xuất bản tiếp theo mới tạo snapshot mới và thay nội dung runtime.
+
+### 2.3. Bảng `project_publications` (Phiên bản runtime)
+
+Mỗi lần xuất bản tạo một snapshot JSONB bất biến của màn hình, widget, binding/action, bản dịch và project code. `sequence` tăng đơn điệu trong từng project; tên phiên bản được sinh từ `1.0.0`, sau đó tăng patch (`1.0.1`, `1.0.2`, ...). Cặp `(project_id, sequence)` và `(project_id, version)` là duy nhất. Xóa project sẽ `CASCADE` xóa lịch sử xuất bản.
 
 > **Quy tắc xóa (ON DELETE RESTRICT)**: Khi một tài khoản người dùng bị xóa, nếu người đó vẫn đang sở hữu dự án thì PostgreSQL sẽ chặn lệnh xóa để bảo vệ dự án SCADA không bị mất mát dữ liệu vô ý. Quản trị viên cần chuyển quyền sở hữu dự án sang người khác trước khi xóa tài khoản.
 

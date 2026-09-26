@@ -56,13 +56,10 @@ export class ProjectsController {
   ) {
     return this.service.publish(id, user);
   }
-  @Post(':id/unpublish')
-  @ProjectAccess(ProjectPermission.ADMIN, 'project')
-  unpublish(
-    @Param('id', ParseUUIDPipe) id: string,
-    @CurrentUser() user: AuthUser,
-  ) {
-    return this.service.unpublish(id, user);
+  @Get(':id/publication')
+  @ProjectAccess(ProjectPermission.VIEW, 'project')
+  latestPublication(@Param('id', ParseUUIDPipe) id: string) {
+    return this.service.latestPublication(id);
   }
   @Post(':id/thumbnail')
   @ProjectAccess(ProjectPermission.ADMIN, 'project')

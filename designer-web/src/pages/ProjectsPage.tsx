@@ -154,7 +154,7 @@ export default function ProjectsPage() {
   const { user } = useAuth()
   const navigate = useNavigate()
   const projectsQuery = useProjects()
-  const { create, update, publish, unpublish, uploadThumbnail, remove } = useProjectMutations()
+  const { create, update, publish, uploadThumbnail, remove } = useProjectMutations()
   const projects = projectsQuery.data ?? emptyProjects
   const loading = projectsQuery.isLoading
   const refreshing = projectsQuery.isFetching && !projectsQuery.isLoading
@@ -196,7 +196,7 @@ export default function ProjectsPage() {
   const [statusTargetProject, setStatusTargetProject] = useState<Project | null>(null)
   const isUpdatingStatus = update.isPending
   const [publicationTargetProject, setPublicationTargetProject] = useState<Project | null>(null)
-  const isUpdatingPublication = publish.isPending || unpublish.isPending
+  const isUpdatingPublication = publish.isPending
 
   const canCreate = user?.role === 'ADMIN' || Boolean(user?.permissions?.includes('projects.create'))
   const canOpenDesigner = user?.role === 'ADMIN' || Boolean(user?.permissions?.includes('designer.access'))
@@ -434,16 +434,10 @@ export default function ProjectsPage() {
 
   async function handleTogglePublication() {
     if (!publicationTargetProject) return
-    const wasPublished = Boolean(publicationTargetProject.publishedAt)
     setError('')
     try {
-      if (wasPublished) {
-        await unpublish.mutateAsync(publicationTargetProject.id)
-        toast.success(`Đã gỡ xuất bản dự án "${publicationTargetProject.name}".`)
-      } else {
-        await publish.mutateAsync(publicationTargetProject.id)
-        toast.success(`Đã xuất bản dự án "${publicationTargetProject.name}".`)
-      }
+      const published = await publish.mutateAsync(publicationTargetProject.id)
+      toast.success(`Đã xuất bản dự án "${publicationTargetProject.name}" phiên bản ${published.publishedVersion}.`)
       setPublicationTargetProject(null)
     } catch (requestError) {
       const msg = requestError instanceof Error ? requestError.message : 'Không thể thay đổi trạng thái xuất bản.'
@@ -781,7 +775,6 @@ export default function ProjectsPage() {
                       <TableCell className="py-3 px-4 whitespace-nowrap">
                         <div className="flex flex-wrap gap-1.5">
                           <StatusBadge status={project.status} />
-                          <PublicationBadge publishedAt={project.publishedAt} />
                         </div>
                       </TableCell>
 
@@ -890,7 +883,7 @@ export default function ProjectsPage() {
                                 className="flex items-center gap-2.5 cursor-pointer"
                               >
                                 <Upload size={14} />
-                                <span>{project.publishedAt ? 'Gỡ xuất bản' : 'Xuất bản'}</span>
+                                <span>Xuất bản phiên bản mới</span>
                               </DropdownMenuItem>
                               <DropdownMenuSeparator />
                               <DropdownMenuItem
@@ -1025,7 +1018,6 @@ export default function ProjectsPage() {
                       {/* Status badge in top right */}
                       <div className="absolute top-3 right-3 flex flex-col items-end gap-1 pointer-events-none">
                         <StatusBadge status={project.status} />
-                        <PublicationBadge publishedAt={project.publishedAt} />
                       </div>
 
                       {/* Code badge in top left */}
@@ -1164,8 +1156,8 @@ export default function ProjectsPage() {
                             size="icon"
                             onClick={() => setPublicationTargetProject(project)}
                             className="h-8 w-8 text-blue-600 hover:bg-blue-50 hover:text-blue-700 dark:text-blue-400 dark:hover:bg-blue-950/40"
-                            title={project.publishedAt ? 'Gỡ xuất bản' : 'Xuất bản'}
-                            aria-label={`${project.publishedAt ? 'Gỡ xuất bản' : 'Xuất bản'} ${project.name}`}
+                            title="Xuất bản phiên bản mới"
+                            aria-label={`Xuất bản phiên bản mới ${project.name}`}
                           >
                             <Upload size={14} />
                           </Button>
@@ -1518,7 +1510,7 @@ export default function ProjectsPage() {
         </AlertDialogContent>
       </AlertDialog>
 
-      {/* Publish / Unpublish Project Confirmation Dialog */}
+      {/* Publish Project Confirmation Dialog */}
       <AlertDialog
         open={Boolean(publicationTargetProject)}
         onOpenChange={(open) => !open && setPublicationTargetProject(null)}
@@ -1529,14 +1521,10 @@ export default function ProjectsPage() {
               <span className="flex shrink-0 items-center justify-center rounded-md bg-blue-100 p-2 text-blue-600 dark:bg-blue-950/60 dark:text-blue-400">
                 <Upload size={20} />
               </span>
-              <AlertDialogTitle>
-                {publicationTargetProject?.publishedAt ? 'Gỡ xuất bản dự án' : 'Xuất bản dự án'}
-              </AlertDialogTitle>
+              <AlertDialogTitle>Xuất bản phiên bản mới</AlertDialogTitle>
             </div>
             <AlertDialogDescription>
-              {publicationTargetProject?.publishedAt
-                ? `Runtime của “${publicationTargetProject.name}” sẽ không còn truy cập được.`
-                : `Tạo runtime cho “${publicationTargetProject?.name ?? ''}”. Dữ liệu OPC UA chỉ được cập nhật khi dự án đang chạy.`}
+              {`Chụp trạng thái hiện tại của “${publicationTargetProject?.name ?? ''}” thành phiên bản mới. Các chỉnh sửa sau đó không ảnh hưởng runtime cho đến lần xuất bản tiếp theo.`}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
@@ -1548,11 +1536,7 @@ export default function ProjectsPage() {
                 void handleTogglePublication()
               }}
             >
-              {isUpdatingPublication
-                ? 'Đang xử lý…'
-                : publicationTargetProject?.publishedAt
-                  ? 'Gỡ xuất bản'
-                  : 'Xuất bản'}
+              {isUpdatingPublication ? 'Đang xử lý…' : 'Xuất bản'}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
@@ -1564,18 +1548,6 @@ export default function ProjectsPage() {
 /**
  * Renders status pill badge matching shadcn UI
  */
-function PublicationBadge({ publishedAt }: { publishedAt?: string | null }) {
-  return publishedAt ? (
-    <Badge variant="outline" className="border-blue-500/40 bg-blue-500/10 text-blue-700 dark:text-blue-300">
-      Đã xuất bản
-    </Badge>
-  ) : (
-    <Badge variant="outline" className="text-muted-foreground">
-      Bản nháp
-    </Badge>
-  )
-}
-
 function StatusBadge({ status }: { status?: string }) {
   const { t } = useTranslation()
   const st = (status || '').toUpperCase()

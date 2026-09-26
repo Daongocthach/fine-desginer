@@ -1,4 +1,4 @@
-import type { Project, ProjectPayload } from '../features/projects/project.types'
+import type { Project, ProjectPayload, ProjectPublication } from '../features/projects/project.types'
 import { httpClient } from './http-client'
 
 export const projectsApi = {
@@ -9,7 +9,7 @@ export const projectsApi = {
   update: (id: string, payload: Partial<ProjectPayload>) =>
     httpClient<Project>(`/projects/${id}`, { method: 'PATCH', body: JSON.stringify(payload) }),
   publish: (id: string) => httpClient<Project>(`/projects/${id}/publish`, { method: 'POST' }),
-  unpublish: (id: string) => httpClient<Project>(`/projects/${id}/unpublish`, { method: 'POST' }),
+  publication: (id: string) => httpClient<ProjectPublication>(`/projects/${id}/publication`),
   uploadThumbnail: (id: string, image: File) => {
     const body = new FormData()
     body.append('image', image)

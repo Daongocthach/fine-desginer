@@ -133,6 +133,7 @@ model Project {
   codeAssets      ProjectCodeAsset[]
   languages       ProjectLanguage[]
   datasourceLinks ProjectDatasource[]
+  publications    ProjectPublication[]
   createdAt       DateTime            @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt       DateTime            @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
 
@@ -140,6 +141,21 @@ model Project {
   @@index([ownerId], map: "idx_projects_owner_id")
   @@index([status], map: "idx_projects_status")
   @@map("projects")
+}
+
+model ProjectPublication {
+  id        String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  projectId String   @map("project_id") @db.Uuid
+  sequence  Int
+  version   String   @db.VarChar(50)
+  snapshot  Json
+  project   Project  @relation(fields: [projectId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  @@unique([projectId, sequence], map: "uq_project_publications_project_sequence")
+  @@unique([projectId, version], map: "uq_project_publications_project_version")
+  @@index([projectId, createdAt], map: "idx_project_publications_project_created")
+  @@map("project_publications")
 }
 
 model ProjectMember {

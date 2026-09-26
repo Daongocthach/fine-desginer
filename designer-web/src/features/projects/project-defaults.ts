@@ -34,7 +34,16 @@ export const INDUSTRIAL_PRESETS = [
 ]
 
 export const DEMO_PROJECTS: Array<
-  Omit<Project, 'accessPermission' | 'defaultScreenId' | 'publishedAt' | 'screenWidth' | 'screenHeight' | '_count'> & {
+  Omit<
+    Project,
+    | 'accessPermission'
+    | 'defaultScreenId'
+    | 'publishedAt'
+    | 'publishedVersion'
+    | 'screenWidth'
+    | 'screenHeight'
+    | '_count'
+  > & {
     _count: Project['_count'] & { tags: number }
   }
 > = [

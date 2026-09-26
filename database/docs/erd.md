@@ -67,6 +67,15 @@ erDiagram
         timestamptz updated_at
     }
 
+    PROJECT_PUBLICATIONS {
+        uuid id PK
+        uuid project_id FK
+        integer sequence
+        varchar version
+        jsonb snapshot
+        timestamptz created_at
+    }
+
     WIDGET_TRANSLATIONS {
         uuid id PK
         uuid project_id FK
@@ -208,6 +217,7 @@ erDiagram
     USERS ||--o{ PROJECTS : "owns (RESTRICT)"
     USERS ||--o{ PROJECT_MEMBERS : "joins (CASCADE)"
     PROJECTS ||--o{ PROJECT_MEMBERS : "has (CASCADE)"
+    PROJECTS ||--o{ PROJECT_PUBLICATIONS : "publishes (CASCADE)"
     PROJECTS ||--o{ PROJECT_LANGUAGES : "configures (CASCADE)"
     PROJECT_LANGUAGES ||--o{ WIDGET_TRANSLATIONS : "localizes (CASCADE)"
 

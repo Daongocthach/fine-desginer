@@ -1,12 +1,15 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { projectCodeApi } from '@/api/project-code.api'
 import type { CodeInput } from './code.types'
+import { useRuntimeCodeAssets } from './runtime-code-context'
 export const codeKey = (id?: string) => ['project-code', id] as const
 export function useProjectCode(projectId?: string) {
+  const runtimeAssets = useRuntimeCodeAssets()
   return useQuery({
     queryKey: codeKey(projectId),
     queryFn: () => projectCodeApi.list(projectId!),
-    enabled: Boolean(projectId),
+    enabled: Boolean(projectId) && runtimeAssets === null,
+    initialData: runtimeAssets ?? undefined,
   })
 }
 export function useCodeMutations(projectId: string) {
