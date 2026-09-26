@@ -8,6 +8,7 @@ import {
   IsInt,
   IsOptional,
   IsString,
+  IsUUID,
   Matches,
   Max,
   MaxLength,
@@ -31,8 +32,11 @@ export class AgentHistoryDto {
 }
 
 export class ChatAgentDto {
+  @IsUUID() requestId: string;
+  @IsIn(['discuss', 'design']) mode: 'discuss' | 'design';
   @IsString() @MinLength(1) @MaxLength(8000) prompt: string;
   @IsOptional() @IsString() @MaxLength(200) model?: string;
+  @IsOptional() @IsUUID() approvedPlanId?: string;
   @IsInt() @Min(0) @Max(Number.MAX_SAFE_INTEGER) revision: number;
   @IsOptional()
   @IsInt()

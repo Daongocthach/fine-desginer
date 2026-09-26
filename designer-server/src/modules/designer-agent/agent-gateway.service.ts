@@ -22,7 +22,11 @@ export class AgentGatewayService {
       .replace(/\/$/, '');
   }
 
-  private async request(path: string, body?: unknown): Promise<unknown> {
+  private async request(
+    path: string,
+    body?: unknown,
+    externalSignal?: AbortSignal,
+  ): Promise<unknown> {
     let key = this.config.get<string>('AI_API_KEY');
     const local =
       this.config.get<string>('NODE_ENV') !== 'production' &&
@@ -40,6 +44,12 @@ export class AgentGatewayService {
       }
     }
     let response: Response;
+    const timeoutSignal = AbortSignal.timeout(
+      body ? Number(this.config.get('AI_TIMEOUT_MS', 120000)) : 5000,
+    );
+    const signal = externalSignal
+      ? AbortSignal.any([externalSignal, timeoutSignal])
+      : timeoutSignal;
     try {
       response = await fetch(`${this.baseUrl()}${path}`, {
         method: body ? 'POST' : 'GET',
@@ -49,9 +59,7 @@ export class AgentGatewayService {
           ...(key ? { Authorization: `Bearer ${key}` } : {}),
         },
         body: body ? JSON.stringify(body) : undefined,
-        signal: AbortSignal.timeout(
-          body ? Number(this.config.get('AI_TIMEOUT_MS', 120000)) : 5000,
-        ),
+        signal,
         redirect: 'error',
       });
     } catch {
@@ -81,8 +89,8 @@ export class AgentGatewayService {
     }
   }
 
-  async models(): Promise<GatewayModel[]> {
-    const body = (await this.request('/models')) as {
+  async models(signal?: AbortSignal): Promise<GatewayModel[]> {
+    const body = (await this.request('/models', undefined, signal)) as {
       data?: { id?: unknown; capabilities?: { vision?: boolean } }[];
     };
     if (!Array.isArray(body?.data))
@@ -125,9 +133,9 @@ export class AgentGatewayService {
     model: string | undefined,
     messages: unknown[],
     hasImages: boolean,
-    options: { maxTokens?: number } = {},
+    options: { maxTokens?: number; signal?: AbortSignal } = {},
   ) {
-    const models = await this.models();
+    const models = await this.models(options.signal);
     const selected =
       model || this.config.get<string>('AI_MODEL') || models[0]?.id;
     const available = models.find((item) => item.id === selected);
@@ -137,13 +145,17 @@ export class AgentGatewayService {
       throw new BadRequestException(
         'Model này chưa công bố hỗ trợ ảnh. Chọn model có Vision.',
       );
-    const result = (await this.request('/chat/completions', {
-      model: selected,
-      messages,
-      stream: false,
-      max_tokens: options.maxTokens ?? 16000,
-      response_format: { type: 'json_object' },
-    })) as {
+    const result = (await this.request(
+      '/chat/completions',
+      {
+        model: selected,
+        messages,
+        stream: false,
+        max_tokens: options.maxTokens ?? 16000,
+        response_format: { type: 'json_object' },
+      },
+      options.signal,
+    )) as {
       choices?: { message?: { content?: unknown }; finish_reason?: string }[];
     };
     const choice = result?.choices?.[0];

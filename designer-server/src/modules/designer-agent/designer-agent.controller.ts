@@ -32,6 +32,15 @@ export class DesignerAgentController {
     return this.service.chat(id, dto);
   }
 
+  @Post(':id/chat/:requestId/cancel')
+  @ProjectAccess(ProjectPermission.EDIT, 'screen')
+  cancel(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Param('requestId', ParseUUIDPipe) requestId: string,
+  ) {
+    return this.service.cancel(id, requestId);
+  }
+
   @Get(':id/context')
   @ProjectAccess(ProjectPermission.VIEW, 'screen')
   getContext(@Param('id', ParseUUIDPipe) id: string) {

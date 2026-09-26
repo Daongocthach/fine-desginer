@@ -32,26 +32,34 @@ describe('9Router gateway', () => {
       }),
     );
   it('uses server credentials and forwards the selected model', async () => {
-    fetchMock
-      .mockResolvedValueOnce(models())
-      .mockResolvedValueOnce(
-        new Response(
-          JSON.stringify({
-            choices: [{ message: { content: '{}' }, finish_reason: 'stop' }],
-          }),
-        ),
-      );
+    fetchMock.mockResolvedValueOnce(models()).mockResolvedValueOnce(
+      new Response(
+        JSON.stringify({
+          choices: [{ message: { content: '{}' }, finish_reason: 'stop' }],
+        }),
+      ),
+    );
+    const controller = new AbortController();
     expect(
       await service.complete(
         undefined,
         [{ role: 'user', content: 'Hello' }],
         false,
+        { maxTokens: 123, signal: controller.signal },
       ),
     ).toEqual({ model: 'test-model', content: '{}' });
     const [url, options] = fetchMock.mock.calls[1];
     expect(url).toBe('http://localhost:20128/v1/chat/completions');
     expect(options.headers.Authorization).toBe('Bearer test-only-key');
-    expect(JSON.parse(options.body).model).toBe('test-model');
+    expect(JSON.parse(options.body)).toMatchObject({
+      model: 'test-model',
+      max_tokens: 123,
+    });
+    expect(fetchMock.mock.calls[0][1].signal.aborted).toBe(false);
+    expect(options.signal.aborted).toBe(false);
+    controller.abort();
+    expect(fetchMock.mock.calls[0][1].signal.aborted).toBe(true);
+    expect(options.signal.aborted).toBe(true);
   });
   it('rejects unknown models and images sent to a nonvision model', async () => {
     fetchMock.mockResolvedValueOnce(models());
@@ -79,15 +87,13 @@ describe('9Router gateway', () => {
     await expect(service.models()).rejects.toThrow(ServiceUnavailableException);
   });
   it('rejects truncated model output', async () => {
-    fetchMock
-      .mockResolvedValueOnce(models())
-      .mockResolvedValueOnce(
-        new Response(
-          JSON.stringify({
-            choices: [{ message: { content: '{' }, finish_reason: 'length' }],
-          }),
-        ),
-      );
+    fetchMock.mockResolvedValueOnce(models()).mockResolvedValueOnce(
+      new Response(
+        JSON.stringify({
+          choices: [{ message: { content: '{' }, finish_reason: 'length' }],
+        }),
+      ),
+    );
     await expect(service.complete(undefined, [], false)).rejects.toThrow(
       BadGatewayException,
     );
