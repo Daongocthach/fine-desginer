@@ -108,7 +108,7 @@ function DesignerWorkspace({ screenId }: { screenId: string }) {
   const previousDefaultLocaleRef = useRef<string | undefined>(undefined)
   const project = projectQuery.data
   const { refetch: refetchProject } = projectQuery
-  const { update: updateProject } = useProjectMutations()
+  const { update: updateProject, publish: publishProject } = useProjectMutations()
   const projectRunning = project?.status === 'RUNNING'
   const simulatorActive = simulatorEnabled && !projectRunning
   const widgetClipboardRef = useRef<DesignerWidget[]>([])
@@ -547,6 +547,16 @@ function DesignerWorkspace({ screenId }: { screenId: string }) {
     }
   }, [project, t, updateProject])
 
+  const handlePublishProject = useCallback(async () => {
+    if (!project) return
+    try {
+      const published = await publishProject.mutateAsync(project.id)
+      toast.success(`Đã xuất bản phiên bản ${published.publishedVersion}.`)
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : 'Không thể xuất bản dự án.')
+    }
+  }, [project, publishProject])
+
   const handleProjectLoaded = useCallback((project: { name: string }) => {
     setProjectName(project.name)
   }, [])
@@ -598,10 +608,16 @@ function DesignerWorkspace({ screenId }: { screenId: string }) {
         <DesignerHeader
           onlineUsers={onlineUsers}
           projectName={project?.name ?? projectName}
+          projectId={project?.id}
+          publishedAt={project?.publishedAt}
           projectStatus={project?.status}
           projectStatusPending={updateProject.isPending}
           canControlProject={project?.accessPermission === 'ADMIN'}
           onToggleProject={handleToggleProject}
+          canPublish={project?.accessPermission === 'ADMIN'}
+          publishPending={publishProject.isPending}
+          publishDisabled={hasUnsavedChanges}
+          onPublish={handlePublishProject}
           screenName={screen?.name}
           screenId={screenId}
           zoom={Math.round(state.zoom * 100)}
