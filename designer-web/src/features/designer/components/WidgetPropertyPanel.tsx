@@ -93,13 +93,13 @@ export default function WidgetPropertyPanel({
       </div>
 
       <div className="min-h-0 flex-1 space-y-5 overflow-y-auto p-4 pb-8 sm:pb-10 [padding-bottom:max(2rem,calc(1rem+env(safe-area-inset-bottom,0px)))]">
-        <WidgetCodePanel projectId={projectId} widget={widget} onChange={onConfigChange} onOpenCode={onOpenCode} />
         <Section title="Component">
           <Field label="Name">
             <Input
               value={widget.name ?? ''}
-              onChange={(event) => onChange({ name: event.target.value })}
-              className="h-8 border-slate-200 bg-white text-xs text-slate-900 dark:border-slate-700 dark:bg-[#0b1424] dark:text-white"
+              disabled
+              title="Tên component không thể thay đổi"
+              className="h-9 cursor-not-allowed rounded-md border-slate-200 bg-slate-100 text-xs text-slate-500 opacity-100 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-400"
             />
           </Field>
           <div className="grid grid-cols-2 gap-2">
@@ -758,6 +758,8 @@ export default function WidgetPropertyPanel({
         <WidgetActionsPanel projectId={projectId} widget={widget} onChange={(actions) => onChange({ actions })} />
 
         <DataBindingPanel projectId={projectId} widget={widget} onChange={(bindings) => onChange({ bindings })} />
+
+        <WidgetCodePanel projectId={projectId} widget={widget} onChange={onConfigChange} onOpenCode={onOpenCode} />
       </div>
     </aside>
   )

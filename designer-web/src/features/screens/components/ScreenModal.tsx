@@ -15,7 +15,16 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Textarea } from '@/components/ui/textarea'
 import { Checkbox } from '@/components/ui/checkbox'
-import { Select, SelectContent, SelectGroup, SelectItem, SelectLabel, SelectSeparator, SelectTrigger, SelectValue } from '@/components/ui/select'
+import {
+  Select,
+  SelectContent,
+  SelectGroup,
+  SelectItem,
+  SelectLabel,
+  SelectSeparator,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select'
 
 interface ScreenModalProps {
   open: boolean
@@ -75,9 +84,7 @@ function ScreenModalForm({
   const initialHeight = screenToEdit?.height ?? screenHeight
   const initialMatchedOpt = RESOLUTION_OPTIONS.find((opt) => opt.width === initialWidth && opt.height === initialHeight)
   const defaultResName =
-    screenToEdit?.config?.resolutionName ||
-    initialMatchedOpt?.label ||
-    `${initialWidth} × ${initialHeight}`
+    screenToEdit?.config?.resolutionName || initialMatchedOpt?.label || `${initialWidth} × ${initialHeight}`
 
   const [name, setName] = useState(screenToEdit?.name ?? '')
   const [background, setBackground] = useState(screenToEdit?.background || '#ffffff')
