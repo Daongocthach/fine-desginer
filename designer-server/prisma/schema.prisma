@@ -128,11 +128,10 @@ model Project {
   screenHeight    Int                 @default(1080) @map("screen_height")
   owner           User                @relation("ProjectOwner", fields: [ownerId], references: [id], onUpdate: NoAction)
   members         ProjectMember[]
-  gateways        Gateway[]
+  tags            Tag[]
   screens         Screen[]
   codeAssets      ProjectCodeAsset[]
   languages       ProjectLanguage[]
-  datasourceLinks ProjectDatasource[]
   publications    ProjectPublication[]
   createdAt       DateTime            @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt       DateTime            @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
@@ -189,59 +188,27 @@ model ProjectLanguage {
   @@map("project_languages")
 }
 
-model Gateway {
-  id          String       @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  projectId   String       @map("project_id") @db.Uuid
-  name        String       @db.VarChar(200)
-  baseUrl     String       @map("base_url")
-  description String?
-  status      String       @default("OFFLINE") @db.VarChar(50)
-  config      Json         @default("{}")
-  project     Project      @relation(fields: [projectId], references: [id], onDelete: Cascade, onUpdate: NoAction)
-  datasources Datasource[]
-  createdAt   DateTime     @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt   DateTime     @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
-
-  @@index([name], map: "idx_gateways_name")
-  @@index([projectId], map: "idx_gateways_project_id")
-  @@map("gateways")
-}
-
+/// Global connection (OPC UA, simulator...). Not owned by a project; projects
+/// create their own tags on it. Deleting it cascades to tags and bindings.
 model Datasource {
-  id           String              @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  gatewayId    String              @map("gateway_id") @db.Uuid
-  externalId   String              @map("external_id") @db.VarChar(255)
-  name         String              @db.VarChar(200)
-  type         String              @db.VarChar(50)
-  status       String              @default("ACTIVE") @db.VarChar(50)
-  config       Json                @default("{}")
-  gateway      Gateway             @relation(fields: [gatewayId], references: [id], onDelete: Cascade, onUpdate: NoAction)
-  tags         Tag[]
-  projectLinks ProjectDatasource[]
-  createdAt    DateTime            @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt    DateTime            @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+  id         String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  externalId String   @map("external_id") @db.VarChar(255)
+  name       String   @db.VarChar(200)
+  type       String   @db.VarChar(50)
+  status     String   @default("ACTIVE") @db.VarChar(50)
+  config     Json     @default("{}")
+  tags       Tag[]
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt  DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
 
-  @@unique([gatewayId, externalId], map: "uq_datasources_gateway_external_id")
   @@index([externalId], map: "idx_datasources_external_id")
-  @@index([gatewayId], map: "idx_datasources_gateway_id")
   @@index([name], map: "idx_datasources_name")
   @@map("datasources")
 }
 
-model ProjectDatasource {
-  projectId    String     @map("project_id") @db.Uuid
-  datasourceId String     @map("datasource_id") @db.Uuid
-  project      Project    @relation(fields: [projectId], references: [id], onDelete: Cascade, onUpdate: NoAction)
-  datasource   Datasource @relation(fields: [datasourceId], references: [id], onDelete: Cascade, onUpdate: NoAction)
-  createdAt    DateTime   @default(now()) @map("created_at") @db.Timestamptz(6)
-
-  @@id([projectId, datasourceId])
-  @@index([datasourceId], map: "idx_project_datasources_datasource_id")
-  @@map("project_datasources")
-}
-
 model Tag {
   id           String          @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  projectId    String          @map("project_id") @db.Uuid
   datasourceId String          @map("datasource_id") @db.Uuid
   externalId   String          @map("external_id") @db.VarChar(512)
   name         String          @db.VarChar(200)
@@ -250,12 +217,14 @@ model Tag {
   access       String          @default("READ") @db.VarChar(50)
   unit         String?         @db.VarChar(50)
   config       Json            @default("{}")
+  project      Project         @relation(fields: [projectId], references: [id], onDelete: Cascade, onUpdate: NoAction)
   datasource   Datasource      @relation(fields: [datasourceId], references: [id], onDelete: Cascade, onUpdate: NoAction)
   bindings     WidgetBinding[]
   createdAt    DateTime        @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt    DateTime        @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
 
-  @@unique([datasourceId, externalId], map: "uq_tags_datasource_external_id")
+  @@unique([projectId, datasourceId, externalId], map: "uq_tags_project_datasource_external_id")
+  @@index([projectId], map: "idx_tags_project_id")
   @@index([address], map: "idx_tags_address")
   @@index([config], map: "idx_tags_config_gin", type: Gin)
   @@index([datasourceId], map: "idx_tags_datasource_id")

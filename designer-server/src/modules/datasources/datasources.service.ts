@@ -4,8 +4,7 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import { Prisma, Role } from '@prisma/client';
-import { AuthUser } from '../../common/interfaces/auth-user.interface';
+import { Prisma } from '@prisma/client';
 import {
   mergeDatasourceConfig,
   redactDatasourceConfig,
@@ -33,45 +32,32 @@ export class DatasourcesService {
     private readonly prisma: PrismaService,
     private readonly opcUaClient: OpcUaClientService,
   ) {}
-  async findAll(user: AuthUser) {
+  /** Every global connection, with how many tags and projects use it. */
+  async findAll() {
     const datasources = await this.prisma.datasource.findMany({
-      where:
-        user.role === Role.ADMIN
-          ? {}
-          : {
-              projectLinks: {
-                some: { project: { members: { some: { userId: user.id } } } },
-              },
-            },
+      include: { _count: { select: { tags: true } } },
+      orderBy: { name: 'asc' },
     });
-    return datasources.map((datasource) => this.toResponse(datasource));
-  }
-  async library() {
-    const datasources = await this.prisma.datasource.findMany({
-      include: {
-        gateway: { select: { id: true, name: true, projectId: true } },
-        _count: { select: { tags: true, projectLinks: true } },
-      },
-      orderBy: { updatedAt: 'desc' },
-    });
-    return datasources.map((datasource) => this.toResponse(datasource));
+    const projectCounts = await this.projectCounts(
+      datasources.map(({ id }) => id),
+    );
+    return datasources.map((datasource) => ({
+      ...this.toResponse(datasource),
+      projectCount: projectCounts.get(datasource.id) ?? 0,
+    }));
   }
   async create(dto: CreateDatasourceDto) {
-    await this.validateGateway(dto.projectId, dto.gatewayId);
     const name = dto.name.trim();
     const type = this.normalizeType(dto.type);
     const config = dto.config ?? {};
-    await this.assertConnectionUnique(dto.projectId, name, config);
+    await this.assertConnectionUnique(name, config);
 
-    const { projectId: _, ...data } = dto;
     const created = await this.prisma.datasource.create({
       data: {
-        ...data,
         name,
         externalId: dto.externalId.trim(),
         type,
         config: config as Prisma.InputJsonValue,
-        projectLinks: { create: { projectId: dto.projectId } },
       },
     });
     return this.toResponse(created);
@@ -85,27 +71,22 @@ export class DatasourcesService {
   async update(id: string, dto: UpdateDatasourceDto) {
     const current = await this.prisma.datasource.findUniqueOrThrow({
       where: { id },
-      include: { gateway: true },
     });
-    if (dto.gatewayId)
-      await this.validateGateway(current.gateway.projectId, dto.gatewayId);
 
     const name = dto.name?.trim() ?? current.name;
     const type = dto.type ? this.normalizeType(dto.type) : current.type;
+    // Stored secrets are only kept while the endpoint stays the same, so a
+    // changed endpoint can never receive credentials it was not given.
     const config = dto.config
-      ? mergeDatasourceConfig(current.config, dto.config)
+      ? this.endpointChanged(current.config, dto.config)
+        ? dto.config
+        : mergeDatasourceConfig(current.config, dto.config)
       : current.config;
-    await this.assertConnectionUnique(
-      current.gateway.projectId,
-      name,
-      config,
-      id,
-    );
+    await this.assertConnectionUnique(name, config, id);
 
     const updated = await this.prisma.datasource.update({
       where: { id },
       data: {
-        ...dto,
         name: dto.name === undefined ? undefined : name,
         externalId: dto.externalId?.trim(),
         type: dto.type === undefined ? undefined : type,
@@ -115,21 +96,76 @@ export class DatasourcesService {
             : (config as Prisma.InputJsonValue),
       },
     });
+    if (dto.config !== undefined)
+      await this.opcUaClient.release(current.config);
     this.invalidateSnapshot(id);
     return this.toResponse(updated);
   }
+
+  /**
+   * Deletes the connection for every project. The database cascades the
+   * delete to all tags created from it and to the widget bindings on them.
+   */
   async remove(id: string) {
-    const linkCount = await this.prisma.projectDatasource.count({
-      where: { datasourceId: id },
-    });
-    if (linkCount > 1) {
-      throw new ConflictException(
-        'Shared connection is used by multiple projects; detach it instead',
-      );
-    }
     const deleted = await this.prisma.datasource.delete({ where: { id } });
+    await this.opcUaClient.release(deleted.config);
     this.invalidateSnapshot(id);
     return this.toResponse(deleted);
+  }
+
+  /** What a delete would remove, grouped by project. */
+  async usage(id: string) {
+    const datasource = await this.prisma.datasource.findUnique({
+      where: { id },
+      select: { id: true, name: true },
+    });
+    if (!datasource) throw new NotFoundException('Datasource not found');
+
+    const tags = await this.prisma.tag.findMany({
+      where: { datasourceId: id },
+      select: {
+        projectId: true,
+        project: { select: { name: true } },
+        _count: { select: { bindings: true } },
+      },
+    });
+    const projects = new Map<
+      string,
+      { id: string; name: string; tagCount: number; bindingCount: number }
+    >();
+    for (const tag of tags) {
+      const entry = projects.get(tag.projectId) ?? {
+        id: tag.projectId,
+        name: tag.project.name,
+        tagCount: 0,
+        bindingCount: 0,
+      };
+      entry.tagCount += 1;
+      entry.bindingCount += tag._count.bindings;
+      projects.set(tag.projectId, entry);
+    }
+    const list = Array.from(projects.values()).sort((a, b) =>
+      a.name.localeCompare(b.name),
+    );
+    return {
+      datasourceId: datasource.id,
+      name: datasource.name,
+      tagCount: tags.length,
+      bindingCount: list.reduce((total, p) => total + p.bindingCount, 0),
+      projects: list,
+    };
+  }
+
+  private async projectCounts(ids: string[]) {
+    if (!ids.length) return new Map<string, number>();
+    const rows = await this.prisma.tag.groupBy({
+      by: ['datasourceId', 'projectId'],
+      where: { datasourceId: { in: ids } },
+    });
+    const counts = new Map<string, number>();
+    for (const row of rows)
+      counts.set(row.datasourceId, (counts.get(row.datasourceId) ?? 0) + 1);
+    return counts;
   }
 
   async testConnection(id: string) {
@@ -141,7 +177,6 @@ export class DatasourcesService {
         type: true,
         status: true,
         config: true,
-        gateway: { select: { project: { select: { status: true } } } },
         _count: { select: { tags: true } },
       },
     });
@@ -163,7 +198,6 @@ export class DatasourcesService {
     }
 
     if (this.normalizeType(datasource.type) === 'OPC_UA') {
-      this.assertDesignerConnectionAllowed(datasource.gateway?.project?.status);
       try {
         const config = this.opcUaClient.parseConfig(datasource.config);
         await this.opcUaClient.testConnection(config);
@@ -207,18 +241,19 @@ export class DatasourcesService {
     };
   }
 
-  async snapshot(id: string, consumer = 'designer') {
+  /** Values of one project's tags on a shared connection. */
+  async snapshot(id: string, projectId: string, consumer = 'designer') {
     if (consumer !== 'designer' && consumer !== 'runtime') {
       throw new BadRequestException('consumer must be designer or runtime');
     }
-    const cacheKey = `${consumer}:${id}`;
+    const cacheKey = `${consumer}:${id}:${projectId}`;
     const cached = this.snapshotCache.get(cacheKey);
     if (cached && cached.expiresAt > Date.now()) return cached.value;
 
     const pending = this.snapshotRequests.get(cacheKey);
     if (pending) return pending;
 
-    const request = this.loadSnapshot(id, consumer);
+    const request = this.loadSnapshot(id, projectId, consumer);
     this.snapshotRequests.set(cacheKey, request);
     try {
       const value = await request;
@@ -232,25 +267,26 @@ export class DatasourcesService {
     }
   }
 
-  private async loadSnapshot(id: string, consumer: string) {
-    const datasource = await this.prisma.datasource.findUnique({
-      where: { id },
-      include: {
-        gateway: {
-          select: {
-            projectId: true,
-            project: { select: { status: true } },
-          },
+  private async loadSnapshot(id: string, projectId: string, consumer: string) {
+    const [datasource, project] = await Promise.all([
+      this.prisma.datasource.findUnique({
+        where: { id },
+        include: {
+          tags: { where: { projectId }, orderBy: { name: 'asc' } },
         },
-        tags: { orderBy: { name: 'asc' } },
-      },
-    });
+      }),
+      this.prisma.project.findUnique({
+        where: { id: projectId },
+        select: { status: true },
+      }),
+    ]);
     if (!datasource) throw new NotFoundException('Datasource not found');
+    if (!project) throw new NotFoundException('Project not found');
 
     const timestamp = new Date().toISOString();
     const type = this.normalizeType(datasource.type);
     if (type === 'OPC_UA') {
-      const projectStatus = datasource.gateway.project?.status;
+      const projectStatus = project.status;
       if (consumer === 'designer') {
         this.assertDesignerConnectionAllowed(projectStatus);
       } else if (projectStatus && projectStatus !== 'RUNNING') {
@@ -265,7 +301,7 @@ export class DatasourcesService {
       );
       return {
         datasourceId: datasource.id,
-        projectId: datasource.gateway.projectId,
+        projectId,
         type,
         status: 'LIVE',
         supported: true,
@@ -286,7 +322,7 @@ export class DatasourcesService {
     if (type !== 'SIMULATOR') {
       return {
         datasourceId: datasource.id,
-        projectId: datasource.gateway.projectId,
+        projectId,
         type,
         status: 'UNSUPPORTED',
         supported: false,
@@ -298,7 +334,7 @@ export class DatasourcesService {
     }
     return {
       datasourceId: datasource.id,
-      projectId: datasource.gateway.projectId,
+      projectId,
       type,
       status: 'SIMULATED',
       supported: true,
@@ -318,10 +354,11 @@ export class DatasourcesService {
   }
 
   private invalidateSnapshot(id: string) {
-    this.snapshotCache.delete(`designer:${id}`);
-    this.snapshotCache.delete(`runtime:${id}`);
-    this.snapshotRequests.delete(`designer:${id}`);
-    this.snapshotRequests.delete(`runtime:${id}`);
+    for (const store of [this.snapshotCache, this.snapshotRequests]) {
+      for (const key of store.keys()) {
+        if (key.split(':')[1] === id) store.delete(key);
+      }
+    }
   }
 
   async browse(id: string, parentNodeId?: string, recursive = false) {
@@ -331,7 +368,6 @@ export class DatasourcesService {
         id: true,
         type: true,
         config: true,
-        gateway: { select: { project: { select: { status: true } } } },
       },
     });
     if (!datasource) throw new NotFoundException('Datasource not found');
@@ -340,7 +376,6 @@ export class DatasourcesService {
         'Node browsing is available only for OPC_UA datasources',
       );
     }
-    this.assertDesignerConnectionAllowed(datasource.gateway?.project?.status);
 
     const config = this.opcUaClient.parseConfig(datasource.config);
     const nodeId = parentNodeId ?? 'ns=0;i=85';
@@ -370,26 +405,14 @@ export class DatasourcesService {
     };
   }
 
-  private async validateGateway(projectId: string, gatewayId?: string) {
-    if (!gatewayId) return;
-    const gateway = await this.prisma.gateway.findUnique({
-      where: { id: gatewayId },
-    });
-    if (!gateway || gateway.projectId !== projectId)
-      throw new BadRequestException('Gateway must belong to the same project');
-  }
-
+  /** Connections are global, so names and endpoints are unique system-wide. */
   private async assertConnectionUnique(
-    projectId: string,
     name: string,
     config: unknown,
     excludeId?: string,
   ): Promise<void> {
     const existingConnections = await this.prisma.datasource.findMany({
-      where: {
-        gateway: { projectId },
-        id: excludeId ? { not: excludeId } : undefined,
-      },
+      where: { id: excludeId ? { not: excludeId } : undefined },
       select: { name: true, type: true, config: true },
     });
 
@@ -400,9 +423,7 @@ export class DatasourcesService {
           this.normalizeConnectionName(connection.name) === nameKey,
       )
     ) {
-      throw new ConflictException(
-        'Connection name already exists in this project',
-      );
+      throw new ConflictException('Connection name already exists');
     }
 
     const endpointKey = this.normalizeConnectionEndpoint(config);
@@ -413,9 +434,7 @@ export class DatasourcesService {
         this.normalizeConnectionEndpoint(connection.config) === endpointKey,
     );
     if (duplicateEndpoint) {
-      throw new ConflictException(
-        'Connection endpoint already exists in this project',
-      );
+      throw new ConflictException('Connection endpoint already exists');
     }
   }
 
@@ -437,6 +456,11 @@ export class DatasourcesService {
     } catch {
       return endpoint.replace(/\/+$/, '').toLowerCase();
     }
+  }
+
+  private endpointChanged(current: unknown, incoming: unknown): boolean {
+    const next = this.normalizeConnectionEndpoint(incoming);
+    return next !== null && next !== this.normalizeConnectionEndpoint(current);
   }
 
   private normalizeType(value: string) {

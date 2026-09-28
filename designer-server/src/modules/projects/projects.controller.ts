@@ -89,31 +89,11 @@ export class ProjectsController {
   ) {
     return this.service.remove(id);
   }
-  @Get(':id/gateways')
-  @ProjectAccess(ProjectPermission.VIEW, 'project')
-  gateways(@Param('id', ParseUUIDPipe) id: string) {
-    return this.service.gateways(id);
-  }
+  /** Every global connection, with the number of this project's tags on it. */
   @Get(':id/datasources')
   @ProjectAccess(ProjectPermission.VIEW, 'project')
   datasources(@Param('id', ParseUUIDPipe) id: string) {
     return this.service.datasources(id);
-  }
-  @Post(':id/datasources/:datasourceId')
-  @ProjectAccess(ProjectPermission.ADMIN, 'project')
-  attachDatasource(
-    @Param('id', ParseUUIDPipe) id: string,
-    @Param('datasourceId', ParseUUIDPipe) datasourceId: string,
-  ) {
-    return this.service.attachDatasource(id, datasourceId);
-  }
-  @Delete(':id/datasources/:datasourceId')
-  @ProjectAccess(ProjectPermission.ADMIN, 'project')
-  detachDatasource(
-    @Param('id', ParseUUIDPipe) id: string,
-    @Param('datasourceId', ParseUUIDPipe) datasourceId: string,
-  ) {
-    return this.service.detachDatasource(id, datasourceId);
   }
   @Get(':id/tags') @ProjectAccess(ProjectPermission.VIEW, 'project') tags(
     @Param('id', ParseUUIDPipe) id: string,

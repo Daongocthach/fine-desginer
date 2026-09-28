@@ -305,7 +305,7 @@ describe('ScreensService', () => {
           findMany: jest.fn().mockResolvedValue([
             {
               id: tagId,
-              datasource: { gateway: { projectId: 'project-1' } },
+              projectId: 'project-1',
             },
           ]),
         },
@@ -433,7 +433,7 @@ describe('ScreensService', () => {
           findMany: jest.fn().mockResolvedValue([
             {
               id: tagId,
-              datasource: { gateway: { projectId: 'project-2' } },
+              projectId: 'project-2',
             },
           ]),
         },

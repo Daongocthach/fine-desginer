@@ -384,7 +384,7 @@ export class DesignerAgentService {
         },
       }),
       this.prisma.tag.findMany({
-        where: { datasource: { gateway: { projectId: screen.projectId } } },
+        where: { projectId: screen.projectId },
         orderBy: { name: 'asc' },
         select: {
           id: true,
@@ -632,7 +632,7 @@ export class DesignerAgentService {
       const validTagCount = await this.prisma.tag.count({
         where: {
           id: { in: bindingTagIds },
-          datasource: { gateway: { projectId: screen.projectId } },
+          projectId: screen.projectId,
         },
       });
       if (validTagCount !== bindingTagIds.length) {

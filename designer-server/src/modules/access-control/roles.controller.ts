@@ -8,7 +8,9 @@ import {
   Put,
 } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
+import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { Permissions } from '../../common/decorators/permissions.decorator';
+import { AuthUser } from '../../common/interfaces/auth-user.interface';
 import { AccessControlService } from './access-control.service';
 import { CreateRoleDto } from './dto/create-role.dto';
 import { UpdateRolePermissionDto } from './dto/update-role-permission.dto';
@@ -43,7 +45,13 @@ export class RolesController {
     @Param('roleId', ParseUUIDPipe) roleId: string,
     @Param('permissionId', ParseUUIDPipe) permissionId: string,
     @Body() dto: UpdateRolePermissionDto,
+    @CurrentUser() user: AuthUser,
   ) {
-    return this.service.setRolePermission(roleId, permissionId, dto.enabled);
+    return this.service.setRolePermission(
+      roleId,
+      permissionId,
+      dto.enabled,
+      user,
+    );
   }
 }

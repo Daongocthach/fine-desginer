@@ -55,16 +55,10 @@ export class WidgetBindingsService {
       }),
       this.prisma.tag.findUnique({
         where: { id: tagId },
-        select: {
-          datasource: { select: { gateway: { select: { projectId: true } } } },
-        },
+        select: { projectId: true },
       }),
     ]);
-    if (
-      !widget ||
-      !tag ||
-      widget.screen.projectId !== tag.datasource.gateway.projectId
-    )
+    if (!widget || !tag || widget.screen.projectId !== tag.projectId)
       throw new BadRequestException(
         'Widget and tag must belong to the same project',
       );

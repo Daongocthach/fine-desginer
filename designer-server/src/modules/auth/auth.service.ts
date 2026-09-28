@@ -32,6 +32,12 @@ const publicUserSelect = {
   },
 } satisfies Prisma.UserSelect;
 
+/** Cost-12 hash of a random value; only used to equalize login timing. */
+const DUMMY_PASSWORD_HASH = bcrypt.hashSync(
+  randomBytes(16).toString('hex'),
+  12,
+);
+
 type SelectedPublicUser = Prisma.UserGetPayload<{
   select: typeof publicUserSelect;
 }>;
@@ -70,11 +76,12 @@ export class AuthService {
       where: { username: dto.username.trim().toLowerCase() },
       select: { ...publicUserSelect, passwordHash: true },
     });
-    if (
-      !user ||
-      user.status !== 'ACTIVE' ||
-      !(await bcrypt.compare(dto.password, user.passwordHash))
-    ) {
+    // Always run bcrypt so response time does not reveal whether a user exists.
+    const passwordMatches = await bcrypt.compare(
+      dto.password,
+      user?.passwordHash ?? DUMMY_PASSWORD_HASH,
+    );
+    if (!user || user.status !== 'ACTIVE' || !passwordMatches) {
       throw new UnauthorizedException('Invalid username or password');
     }
     const { passwordHash: _, ...selectedUser } = user;

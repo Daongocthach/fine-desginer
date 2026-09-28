@@ -213,12 +213,7 @@ export class ScreensService {
           where: {
             id: { in: [...new Set(bindings.map((binding) => binding.tagId))] },
           },
-          select: {
-            id: true,
-            datasource: {
-              select: { gateway: { select: { projectId: true } } },
-            },
-          },
+          select: { id: true, projectId: true },
         });
         const tagsById = new Map(tags.map((tag) => [tag.id, tag]));
         for (const binding of bindings) {
@@ -228,7 +223,7 @@ export class ScreensService {
               `Binding tag not found: ${binding.tagId}`,
             );
           }
-          if (tag.datasource.gateway.projectId !== current.projectId) {
+          if (tag.projectId !== current.projectId) {
             throw new BadRequestException(
               'Widget binding tag must belong to the same project',
             );

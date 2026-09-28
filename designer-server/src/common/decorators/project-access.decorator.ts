@@ -4,8 +4,6 @@ import { ProjectPermission } from '../enums/project-permission.enum';
 export type ProjectResource =
   | 'project'
   | 'projectMember'
-  | 'gateway'
-  | 'datasource'
   | 'tag'
   | 'screen'
   | 'widget'

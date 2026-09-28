@@ -1,6 +1,7 @@
 import { Module } from '@nestjs/common';
 import { APP_GUARD } from '@nestjs/core';
 import { ConfigModule } from '@nestjs/config';
+import { ThrottlerModule } from '@nestjs/throttler';
 import { JwtAuthGuard } from './common/guards/jwt-auth.guard';
 import { PermissionsGuard } from './common/guards/permissions.guard';
 import { ProjectAccessGuard } from './common/guards/project-access.guard';
@@ -12,7 +13,6 @@ import { AccessControlModule } from './modules/access-control/access-control.mod
 import { AuthModule } from './modules/auth/auth.module';
 import { DatasourcesModule } from './modules/datasources/datasources.module';
 import { DesignerAgentModule } from './modules/designer-agent/designer-agent.module';
-import { GatewaysModule } from './modules/gateways/gateways.module';
 import { ProjectMembersModule } from './modules/project-members/project-members.module';
 import { ProjectsModule } from './modules/projects/projects.module';
 import { ScreensModule } from './modules/screens/screens.module';
@@ -25,13 +25,14 @@ import { WidgetsModule } from './modules/widgets/widgets.module';
 @Module({
   imports: [
     ConfigModule.forRoot({ isGlobal: true, validate: validateEnvironment }),
+    // Limits are applied per route with UserThrottlerGuard + @Throttle.
+    ThrottlerModule.forRoot([{ name: 'default', ttl: 60_000, limit: 60 }]),
     PrismaModule,
     AuthModule,
     AccessControlModule,
     UsersModule,
     ProjectsModule,
     ProjectMembersModule,
-    GatewaysModule,
     DatasourcesModule,
     DesignerAgentModule,
     TagsModule,
