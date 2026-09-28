@@ -68,7 +68,7 @@ Quyền RBAC toàn hệ thống không thay thế `project_members.permission`: 
 | `created_at` | TIMESTAMPTZ | NOT NULL | `CURRENT_TIMESTAMP` | Thời điểm khởi tạo dự án |
 | `updated_at` | TIMESTAMPTZ | NOT NULL | `CURRENT_TIMESTAMP` | Thời điểm cập nhật dự án gần nhất |
 
-Số lượng màn hình và tags không được lưu lặp trên `projects`: chúng được tổng hợp từ `screens` và quan hệ dùng chung `project_datasources → datasources → tags` khi truy vấn API.
+Số lượng màn hình và tags không được lưu lặp trên `projects`: chúng được tổng hợp từ `screens` và `tags.project_id` khi truy vấn API.
 
 `published_at` và runtime trỏ tới lần xuất bản gần nhất. Các chỉnh sửa sau đó không làm mất bản runtime; chỉ lần xuất bản tiếp theo mới tạo snapshot mới và thay nội dung runtime.
 
@@ -128,48 +128,21 @@ Phân quyền truy cập và chỉnh sửa dự án cho từng người dùng.
 
 ---
 
-### 2.4. Bảng `gateways` (Cổng kết nối dịch vụ Gateway bên ngoài)
-FINE Designer V1 không kết nối trực tiếp đến phần cứng PLC mà giao tiếp thông qua dịch vụ Gateway trung gian đã tồn tại.
+### 2.4. Bảng `datasources` (Kết nối dùng chung)
+Kết nối (OPC UA, simulator, ...) là tài nguyên toàn hệ thống, không thuộc project nào (migration 019 đã bỏ `gateways` và `project_datasources`). Backend giữ một phiên OPC UA dùng chung cho mỗi kết nối. Chỉ ADMIN hoặc role có quyền `connections.manage` được tạo/sửa/xóa kết nối.
 
 | Tên cột | Kiểu dữ liệu | Ràng buộc | Mặc định | Ý nghĩa |
 | :--- | :--- | :--- | :--- | :--- |
-| `id` | UUID | PK | `gen_random_uuid()` | Khóa chính của Gateway |
-| `project_id` | UUID | NOT NULL, FK -> `projects(id)` | | Khóa ngoại thuộc dự án nào (`ON DELETE CASCADE`) |
-| `name` | VARCHAR(200) | NOT NULL | | Tên định danh Gateway |
-| `base_url` | TEXT | NOT NULL | | URL của Gateway server (Ví dụ: `http://192.168.1.50:8080`) |
-| `status` | VARCHAR(50) | NOT NULL | `'OFFLINE'` | Trạng thái kết nối (`ONLINE`, `OFFLINE`, `ERROR`) |
-| `config` | JSONB | NOT NULL | `'{}'::jsonb` | Cấu hình mở rộng: timeout, token xác thực, số lần retry,... |
-| `created_at` | TIMESTAMPTZ | NOT NULL | `CURRENT_TIMESTAMP` | Thời điểm tạo kết nối Gateway |
-| `updated_at` | TIMESTAMPTZ | NOT NULL | `CURRENT_TIMESTAMP` | Thời điểm cập nhật trạng thái/cấu hình |
-
----
-
-### 2.5. Bảng `datasources` (Nguồn dữ liệu / Thiết bị ngoại vi)
-Đại diện cho các PLC, RTU, máy móc kết nối qua Gateway.
-
-| Tên cột | Kiểu dữ liệu | Ràng buộc | Mặc định | Ý nghĩa |
-| :--- | :--- | :--- | :--- | :--- |
-| `id` | UUID | PK | `gen_random_uuid()` | Khóa chính của Datasource |
-| `gateway_id` | UUID | NOT NULL, FK -> `gateways(id)` | | Khóa ngoại thuộc Gateway nào (`ON DELETE CASCADE`) |
-
-Datasource là cấu hình kết nối dùng chung. Một datasource có thể được nhiều project sử dụng thông qua bảng nối `project_datasources`; tags được browse/import một lần và dùng chung theo datasource.
-
-### 2.5.1. Bảng `project_datasources`
-
-| Cột | Kiểu | Ràng buộc | Mô tả |
-|---|---|---|---|
-| `project_id` | UUID | PK, FK → `projects(id)` | Project sử dụng kết nối |
-| `datasource_id` | UUID | PK, FK → `datasources(id)` | Kết nối dùng chung |
-| `created_at` | TIMESTAMPTZ | NOT NULL | Thời điểm gắn kết nối |
-| `external_id` | VARCHAR(255) | NOT NULL | | Mã ID nguồn dữ liệu trả về từ Gateway bên ngoài |
-| `name` | VARCHAR(200) | NOT NULL | | Tên gọi thiết bị hiển thị (Ví dụ: "PLC_Line_01") |
-| `type` | VARCHAR(50) | NOT NULL | | Giao thức/loại driver (OPC_UA, MODBUS_TCP, S7, ETHERNET_IP,...) |
-| `status` | VARCHAR(50) | NOT NULL | `'ACTIVE'` | Trạng thái của nguồn dữ liệu |
-| `config` | JSONB | NOT NULL | `'{}'::jsonb` | Tham số kết nối chi tiết: IP, Port, Rack, Slot, Scan rate,... |
-| `created_at` | TIMESTAMPTZ | NOT NULL | `CURRENT_TIMESTAMP` | Thời điểm tạo nguồn dữ liệu |
+| `id` | UUID | PK | `gen_random_uuid()` | Khóa chính của kết nối |
+| `external_id` | VARCHAR(255) | NOT NULL | | Mã định danh ngoài của kết nối |
+| `name` | VARCHAR(200) | NOT NULL | | Tên kết nối, duy nhất toàn hệ thống (kiểm tra ở service) |
+| `type` | VARCHAR(50) | NOT NULL | | Giao thức/loại driver (OPC_UA, SIMULATOR, MODBUS_TCP, MQTT,...) |
+| `status` | VARCHAR(50) | NOT NULL | `'ACTIVE'` | Trạng thái của kết nối |
+| `config` | JSONB | NOT NULL | `'{}'::jsonb` | Tham số kết nối: endpoint (duy nhất toàn hệ thống), security, xác thực,... |
+| `created_at` | TIMESTAMPTZ | NOT NULL | `CURRENT_TIMESTAMP` | Thời điểm tạo kết nối |
 | `updated_at` | TIMESTAMPTZ | NOT NULL | `CURRENT_TIMESTAMP` | Thời điểm cập nhật gần nhất |
 
-- **Ràng buộc duy nhất**: `UNIQUE (gateway_id, external_id)` đảm bảo trong cùng 1 Gateway không có 2 datasource trùng mã định danh ngoài.
+- **Xóa kết nối**: `ON DELETE CASCADE` xuống `tags` của mọi project, rồi tiếp tục xuống `widget_bindings` của các tag đó.
 
 ---
 
@@ -179,6 +152,7 @@ Từng biến số/điểm dữ liệu cần giám sát hoặc điều khiển t
 | Tên cột | Kiểu dữ liệu | Ràng buộc | Mặc định | Ý nghĩa |
 | :--- | :--- | :--- | :--- | :--- |
 | `id` | UUID | PK | `gen_random_uuid()` | Khóa chính của Tag |
+| `project_id` | UUID | NOT NULL, FK -> `projects(id)` | | Project sở hữu biến (`ON DELETE CASCADE`); biến không dùng chung giữa các project |
 | `datasource_id` | UUID | NOT NULL, FK -> `datasources(id)` | | Thuộc nguồn dữ liệu nào (`ON DELETE CASCADE`) |
 | `external_id` | VARCHAR(512) | NOT NULL | | Tag ID / OPC UA Variable NodeID định danh từ Gateway |
 | `name` | VARCHAR(200) | NOT NULL | | Tên gợi nhớ của Tag (Ví dụ: "MotorSpeed", "MotorRunning") |
@@ -190,7 +164,7 @@ Từng biến số/điểm dữ liệu cần giám sát hoặc điều khiển t
 | `created_at` | TIMESTAMPTZ | NOT NULL | `CURRENT_TIMESTAMP` | Thời điểm tạo Tag |
 | `updated_at` | TIMESTAMPTZ | NOT NULL | `CURRENT_TIMESTAMP` | Thời điểm cập nhật Tag |
 
-- **Ràng buộc duy nhất**: `UNIQUE (datasource_id, external_id)`.
+- **Ràng buộc duy nhất**: `uq_tags_project_datasource_external_id` = `UNIQUE (project_id, datasource_id, external_id)`: mỗi project tạo một biến cho một NodeId trên một kết nối; hai project có thể cùng tạo biến cho cùng NodeId.
 
 ---
 
@@ -306,8 +280,7 @@ Quy định hành vi khi người dùng tương tác trên Widget (Click, Nhấn
    - `idx_project_languages_project_id` trên `project_languages(project_id)`
    - `idx_widget_translations_project_locale` trên `widget_translations(project_id, locale)`
    - `idx_widget_translations_widget_id` trên `widget_translations(widget_id)`
-   - `idx_gateways_project_id` trên `gateways(project_id)`
-   - `idx_datasources_gateway_id` trên `datasources(gateway_id)`
+   - `idx_tags_project_id` trên `tags(project_id)`
    - `idx_tags_datasource_id` ON `tags(datasource_id)`
    - `idx_screens_project_id` ON `screens(project_id)`
    - `idx_widget_definitions_category_sort` ON `widget_definitions(category, sort_order)`
@@ -323,7 +296,7 @@ Quy định hành vi khi người dùng tương tác trên Widget (Click, Nhấn
    - `idx_datasources_external_id` trên `datasources(external_id)`
    - `idx_tags_external_id` trên `tags(external_id)`
    - `idx_tags_address` trên `tags(address)`
-   - `idx_projects_name`, `idx_gateways_name`, `idx_datasources_name`, `idx_tags_name`, `idx_screens_name`, `idx_widgets_name` để tối ưu autocomplete và tìm kiếm cây SCADA object tree.
+   - `idx_projects_name`, `idx_datasources_name`, `idx_tags_name`, `idx_screens_name`, `idx_widgets_name` để tối ưu autocomplete và tìm kiếm cây SCADA object tree.
 
 3. **Chỉ mục JSONB (GIN Indexes)**:
    - `idx_widgets_config_gin` trên `widgets USING gin (config)`

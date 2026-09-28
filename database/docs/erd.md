@@ -97,26 +97,8 @@ erDiagram
         timestamptz created_at
     }
 
-    PROJECT_DATASOURCES {
-        uuid project_id PK,FK
-        uuid datasource_id PK,FK
-        timestamptz created_at
-    }
-
-    GATEWAYS {
-        uuid id PK
-        uuid project_id FK
-        varchar name
-        text base_url
-        varchar status
-        jsonb config
-        timestamptz created_at
-        timestamptz updated_at
-    }
-
     DATASOURCES {
         uuid id PK
-        uuid gateway_id FK
         varchar external_id
         varchar name
         type varchar
@@ -128,6 +110,7 @@ erDiagram
 
     TAGS {
         uuid id PK
+        uuid project_id FK
         uuid datasource_id FK
         varchar external_id
         varchar name
@@ -221,11 +204,8 @@ erDiagram
     PROJECTS ||--o{ PROJECT_LANGUAGES : "configures (CASCADE)"
     PROJECT_LANGUAGES ||--o{ WIDGET_TRANSLATIONS : "localizes (CASCADE)"
 
-    PROJECTS ||--o{ GATEWAYS : "has (CASCADE)"
-    GATEWAYS ||--o{ DATASOURCES : "contains (CASCADE)"
-    PROJECTS ||--o{ PROJECT_DATASOURCES : "uses (CASCADE)"
-    DATASOURCES ||--o{ PROJECT_DATASOURCES : "shared by (CASCADE)"
-    DATASOURCES ||--o{ TAGS : "contains (CASCADE)"
+    PROJECTS ||--o{ TAGS : "owns (CASCADE)"
+    DATASOURCES ||--o{ TAGS : "provides (CASCADE)"
 
     PROJECTS ||--o{ SCREENS : "has (CASCADE)"
     SCREENS ||--o{ WIDGETS : "contains (CASCADE)"
@@ -245,15 +225,11 @@ erDiagram
    - Khóa ngoại `projects.owner_id` sử dụng **`ON DELETE RESTRICT`**. Khi xóa người dùng sở hữu dự án, PostgreSQL sẽ chặn hành động để ngăn chặn mất mát dữ liệu nghiêm trọng cho cả dự án công nghiệp. Phải chuyển giao quyền sở hữu (transfer ownership) hoặc xóa dự án có chủ đích trước.
 2. **PROJECTS ↔ PROJECT_MEMBERS**:
    - `project_members` liên kết N-N giữa Users và Projects với vai trò cấp quyền (`VIEW`, `EDIT`, `ADMIN`). Ràng buộc duy nhất `(project_id, user_id)`. Xóa Project hoặc User sẽ **`CASCADE`** dọn dẹp các bản ghi thành viên tương ứng.
-3. **PROJECTS ↔ PROJECT_DATASOURCES ↔ DATASOURCES ↔ TAGS (Kết nối dùng chung)**:
-   - `project_datasources` cho phép một datasource và bộ tags đã import được dùng lại bởi nhiều project.
-   - Tháo datasource khỏi project chỉ xóa dòng liên kết, không xóa cấu hình hoặc tags dùng chung.
-   - `gateways` tiếp tục là nơi vận hành datasource; khi xóa project sở hữu gateway, datasource còn được dùng sẽ được chuyển sang gateway của một project liên kết khác.
-
-4. **PROJECTS ↔ GATEWAYS ↔ DATASOURCES ↔ TAGS (Cây dữ liệu công nghiệp)**:
-   - Xóa `projects` sẽ **`CASCADE`** xóa tất cả `gateways`.
-   - Xóa `gateways` sẽ **`CASCADE`** xóa các `datasources` kết nối qua gateway đó.
-   - Xóa `datasources` sẽ **`CASCADE`** xóa tất cả các `tags` thuộc nguồn dữ liệu đó.
+3. **DATASOURCES ↔ TAGS ↔ PROJECTS (Kết nối dùng chung, biến theo project)**:
+   - `datasources` là kết nối toàn hệ thống, không thuộc project (migration 019 bỏ `gateways` và `project_datasources`).
+   - Mỗi project tự tạo `tags` trên kết nối; `tags.project_id` xác định project sở hữu, `UNIQUE (project_id, datasource_id, external_id)`.
+   - Xóa `datasources` sẽ **`CASCADE`** xóa tags của mọi project trên kết nối đó, rồi xóa `widget_bindings` đến các tags này.
+   - Xóa `projects` sẽ **`CASCADE`** xóa tags của project; kết nối vẫn được giữ.
 4. **PROJECTS ↔ SCREENS ↔ WIDGETS (Cây giao diện HMI)**:
    - Xóa `projects` sẽ **`CASCADE`** xóa toàn bộ `screens` (màn hình hiển thị).
    - Xóa `screens` sẽ **`CASCADE`** xóa toàn bộ `widgets` (phần tử đồ họa) nằm trên màn hình đó.
