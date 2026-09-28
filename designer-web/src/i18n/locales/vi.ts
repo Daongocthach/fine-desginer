@@ -35,6 +35,7 @@ export const vi = {
     administration: 'Quản trị',
     users: 'Người dùng',
     roles: 'Vai trò & Quyền',
+    connections: 'Kết nối',
     system: 'Hệ thống',
     systemHealth: 'Trạng thái hệ thống',
     settings: 'Cài đặt',

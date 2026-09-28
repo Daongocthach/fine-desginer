@@ -26,7 +26,7 @@ export interface Project {
   accessPermission: ProjectPermission
   owner?: { id: string; displayName: string | null; username: string }
   members?: ProjectMember[]
-  _count: { members: number; gateways: number; screens: number; tags?: number }
+  _count: { members: number; screens: number; tags?: number }
 }
 
 export interface ProjectPublication {

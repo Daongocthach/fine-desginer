@@ -1,52 +1,16 @@
 import { useMemo, useState } from 'react'
-import type { FormEvent } from 'react'
 import { useTranslation } from 'react-i18next'
-import {
-  ChevronDown,
-  ChevronRight,
-  GripVertical,
-  Link2,
-  Pencil,
-  Plus,
-  RefreshCw,
-  Search,
-  Trash2,
-  X,
-} from 'lucide-react'
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from '@/components/ui/alert-dialog'
+import { ChevronDown, ChevronRight, GripVertical, Pencil, Plus, RefreshCw, Search, Trash2, X } from 'lucide-react'
 import { Button } from '@/components/ui/button'
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from '@/components/ui/dialog'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
 import { Input } from '@/components/ui/input'
-import { Label } from '@/components/ui/label'
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { toast } from '@/components/ui/sonner'
+import { ConnectionFormDialog } from '@/features/datasources/components/ConnectionFormDialog'
+import type { ConnectionProtocol } from '@/features/datasources/connection-protocols'
+import { DeleteConnectionDialog } from '@/features/datasources/components/DeleteConnectionDialog'
 import { OpcUaBrowserDialog } from '@/features/datasources/components/OpcUaBrowserDialog'
-import {
-  useCreateProjectDatasource,
-  useAttachProjectDatasource,
-  useDatasourceLibrary,
-  useDatasourceConnectionStatuses,
-  useDeleteProjectDatasource,
-  useProjectDatasources,
-  useUpdateProjectDatasource,
-} from '@/features/datasources/use-datasources'
+import { useDatasourceConnectionStatuses, useProjectDatasources } from '@/features/datasources/use-datasources'
+import { useCanManageConnections } from '@/features/datasources/use-can-manage-connections'
 import type { Datasource } from '@/features/datasources/datasource.types'
 import { useProject } from '@/features/projects/use-projects'
 import { cn } from '@/lib/utils'
@@ -62,12 +26,14 @@ interface CommChildItem {
   endpoint?: string
   isMock?: boolean
   datasourceId?: string
+  /** Number of this project's tags on the connection. */
+  tagCount?: number
 }
 
 interface CommProtocolGroup {
   id: string
   name: string
-  protocol: 'OPC_UA' | 'MODBUS_TCP' | 'TCP_IP' | 'MQTT'
+  protocol: ConnectionProtocol
   colorClass: string
   items: CommChildItem[]
 }
@@ -85,28 +51,6 @@ const DEFAULT_PROTOCOL_GROUPS: CommProtocolGroup[] = [
   { id: 'mqtt', name: 'MQTT', protocol: 'MQTT', colorClass: 'text-blue-600', items: [] },
 ]
 
-const CONNECTION_DEFAULTS: Record<CommProtocolGroup['protocol'], { name: string; endpoint: string }> = {
-  OPC_UA: { name: 'OPC UA Simulator', endpoint: 'opc.tcp://localhost:4840/FINE/Simulator' },
-  MODBUS_TCP: { name: 'Modbus TCP', endpoint: 'tcp://localhost:502' },
-  TCP_IP: { name: 'TCP/IP Connection', endpoint: 'tcp://localhost:9000' },
-  MQTT: { name: 'MQTT Broker', endpoint: 'mqtt://localhost:1883' },
-}
-
-function normalizeConnectionName(value: string) {
-  return value.normalize('NFKC').trim().toLowerCase()
-}
-
-function normalizeConnectionEndpoint(value: string) {
-  const endpoint = value.trim()
-  try {
-    const parsed = new URL(endpoint)
-    const pathname = parsed.pathname === '/' ? '' : parsed.pathname.replace(/\/+$/, '')
-    return `${parsed.protocol.toLowerCase()}//${parsed.host.toLowerCase()}${pathname}${parsed.search}${parsed.hash}`
-  } catch {
-    return endpoint.replace(/\/+$/, '').toLowerCase()
-  }
-}
-
 export default function ProjectCommunicationTab({ projectId }: ProjectCommunicationTabProps) {
   const { t } = useTranslation()
   const datasourcesQuery = useProjectDatasources(projectId)
@@ -116,131 +60,19 @@ export default function ProjectCommunicationTab({ projectId }: ProjectCommunicat
   const connectionStatusesQuery = useDatasourceConnectionStatuses(datasourceIds)
   const loading = datasourcesQuery.isFetching || connectionStatusesQuery.isFetching
   const [search, setSearch] = useState('')
-  const [createOpen, setCreateOpen] = useState(false)
-  const [reuseOpen, setReuseOpen] = useState(false)
-  const [editingDatasource, setEditingDatasource] = useState<Datasource | null>(null)
+  const [formState, setFormState] = useState<{ protocol: ConnectionProtocol; datasource: Datasource | null } | null>(
+    null,
+  )
   const [deletingDatasource, setDeletingDatasource] = useState<Datasource | null>(null)
-  const [selectedProtocol, setSelectedProtocol] = useState<CommProtocolGroup['protocol']>('OPC_UA')
-  const [connectionName, setConnectionName] = useState('OPC UA Simulator')
-  const [endpoint, setEndpoint] = useState('opc.tcp://localhost:4840/FINE/Simulator')
   const [selectedItemId, setSelectedItemId] = useState<string | null>(null)
   const [collapsedGroups, setCollapsedGroups] = useState<Record<string, boolean>>({})
   const [browserModalOpen, setBrowserModalOpen] = useState(false)
   const [activeItem, setActiveItem] = useState<CommChildItem | null>(null)
-  const createDatasource = useCreateProjectDatasource()
-  const datasourceLibrary = useDatasourceLibrary(reuseOpen)
-  const attachDatasource = useAttachProjectDatasource()
-  const updateDatasource = useUpdateProjectDatasource()
-  const deleteDatasource = useDeleteProjectDatasource()
-  const duplicateConnectionName = useMemo(() => {
-    const nameKey = normalizeConnectionName(connectionName)
-    return Boolean(
-      nameKey &&
-      projectDatasources.some(
-        (datasource) => datasource.id !== editingDatasource?.id && normalizeConnectionName(datasource.name) === nameKey,
-      ),
-    )
-  }, [connectionName, editingDatasource?.id, projectDatasources])
-  const duplicateEndpoint = useMemo(() => {
-    if (!endpoint.trim()) return false
-    const endpointKey = normalizeConnectionEndpoint(endpoint)
-    return projectDatasources.some((datasource) => {
-      if (datasource.id === editingDatasource?.id) return false
-      const configuredEndpoint = datasource.config?.endpoint ?? datasource.config?.endpointUrl ?? datasource.config?.url
-      return typeof configuredEndpoint === 'string' && normalizeConnectionEndpoint(configuredEndpoint) === endpointKey
-    })
-  }, [editingDatasource?.id, endpoint, projectDatasources])
+  const canManageConnections = useCanManageConnections()
 
-  const openCreateConnection = (protocol: CommProtocolGroup['protocol']) => {
-    const defaults = CONNECTION_DEFAULTS[protocol]
-    setSelectedProtocol(protocol)
-    setConnectionName(defaults.name)
-    setEndpoint(defaults.endpoint)
-    setEditingDatasource(null)
-    setCreateOpen(true)
-  }
-
-  const openEditConnection = (datasource: Datasource) => {
-    const protocol = datasource.type.toUpperCase() as CommProtocolGroup['protocol']
-    const configuredEndpoint = datasource.config?.endpoint ?? datasource.config?.endpointUrl ?? datasource.config?.url
-    setSelectedProtocol(protocol)
-    setConnectionName(datasource.name)
-    setEndpoint(typeof configuredEndpoint === 'string' ? configuredEndpoint : '')
-    setEditingDatasource(datasource)
-    setCreateOpen(true)
-  }
-
-  const createConnection = async (event: FormEvent<HTMLFormElement>) => {
-    event.preventDefault()
-    const name = connectionName.trim()
-    const targetEndpoint = endpoint.trim()
-    if (!name || !targetEndpoint.includes('://')) return
-    if (duplicateConnectionName) {
-      toast.error('Tên kết nối đã tồn tại trong project.')
-      return
-    }
-    if (duplicateEndpoint) {
-      toast.error('Đường dẫn kết nối đã tồn tại trong project.')
-      return
-    }
-
-    try {
-      if (editingDatasource) {
-        await updateDatasource.mutateAsync({
-          projectId,
-          id: editingDatasource.id,
-          datasource: { name, config: { endpoint: targetEndpoint } },
-        })
-        setCreateOpen(false)
-        setEditingDatasource(null)
-        toast.success('Đã cập nhật kết nối')
-        return
-      }
-      const result = await createDatasource.mutateAsync({
-        projectId,
-        datasource: {
-          name,
-          externalId: `${selectedProtocol.toLowerCase()}-${Date.now()}`,
-          type: selectedProtocol,
-          config: {
-            endpoint: targetEndpoint,
-            ...(selectedProtocol === 'OPC_UA'
-              ? {
-                  securityMode: 'None',
-                  securityPolicy: 'None',
-                  authentication: { type: 'anonymous' },
-                }
-              : {}),
-          },
-        },
-      })
-      setCreateOpen(false)
-      if (result.connection.connected) {
-        toast.success('Đã tạo và kiểm tra kết nối thành công')
-      } else if (!result.connection.supported) {
-        toast.success('Đã tạo kết nối; chức năng kiểm tra loại này đang được phát triển')
-      } else {
-        toast.warning('Đã tạo kết nối nhưng server chưa phản hồi')
-      }
-    } catch (error) {
-      toast.error(error instanceof Error ? error.message : 'Không thể lưu kết nối')
-    }
-  }
-
-  const removeConnection = async () => {
-    if (!deletingDatasource) return
-    try {
-      await deleteDatasource.mutateAsync({ projectId, id: deletingDatasource.id })
-      if (activeItem?.datasourceId === deletingDatasource.id) {
-        setBrowserModalOpen(false)
-        setActiveItem(null)
-      }
-      setDeletingDatasource(null)
-      toast.success('Đã xóa kết nối')
-    } catch (error) {
-      toast.error(error instanceof Error ? error.message : 'Không thể xóa kết nối')
-    }
-  }
+  const openCreateConnection = (protocol: ConnectionProtocol) => setFormState({ protocol, datasource: null })
+  const openEditConnection = (datasource: Datasource) =>
+    setFormState({ protocol: datasource.type.toUpperCase() as ConnectionProtocol, datasource })
 
   const toggleGroup = (groupId: string) => {
     setCollapsedGroups((prev) => ({
@@ -279,6 +111,7 @@ export default function ProjectCommunicationTab({ projectId }: ProjectCommunicat
                 : 'DISCONNECTED',
           endpoint,
           datasourceId: ds.id,
+          tagCount: ds._count?.tags ?? 0,
           isMock: false,
         }
       })
@@ -315,11 +148,6 @@ export default function ProjectCommunicationTab({ projectId }: ProjectCommunicat
   const activeDatasource = projectDatasources.find((datasource) => datasource.id === activeItem?.datasourceId) ?? null
   const projectPermission = projectQuery.data?.accessPermission
   const canCreateTag = projectPermission === 'EDIT' || projectPermission === 'ADMIN'
-  const canManageConnections = projectPermission === 'ADMIN'
-  const reusableDatasources = useMemo(() => {
-    const attachedIds = new Set(projectDatasources.map((datasource) => datasource.id))
-    return (datasourceLibrary.data ?? []).filter((datasource) => !attachedIds.has(datasource.id))
-  }, [datasourceLibrary.data, projectDatasources])
 
   return (
     <div className="flex h-full flex-col bg-white dark:bg-[#090f1b]">
@@ -334,17 +162,6 @@ export default function ProjectCommunicationTab({ projectId }: ProjectCommunicat
           </span>
         </div>
         <div className="flex items-center gap-1">
-          {canManageConnections && (
-            <Button
-              size="sm"
-              variant="outline"
-              onClick={() => setReuseOpen(true)}
-              className="h-7 gap-1 px-2 text-[10px]"
-            >
-              <Link2 size={12} />
-              Dùng lại
-            </Button>
-          )}
           <Button
             size="sm"
             variant="ghost"
@@ -359,195 +176,24 @@ export default function ProjectCommunicationTab({ projectId }: ProjectCommunicat
         </div>
       </div>
 
-      <Dialog open={reuseOpen} onOpenChange={setReuseOpen}>
-        <DialogContent className="max-h-[80dvh] max-w-lg overflow-y-auto rounded-md">
-          <DialogHeader>
-            <DialogTitle>Chọn kết nối dùng chung</DialogTitle>
-            <DialogDescription>
-              Gắn một kết nối đã cấu hình vào project này. Tags và cấu hình OPC UA được dùng chung, không cần import
-              lại.
-            </DialogDescription>
-          </DialogHeader>
-          <div className="space-y-2 py-4">
-            {datasourceLibrary.isLoading ? (
-              <p className="py-8 text-center text-xs text-muted-foreground">Đang tải thư viện kết nối…</p>
-            ) : reusableDatasources.length === 0 ? (
-              <p className="py-8 text-center text-xs text-muted-foreground">Không còn kết nối nào để thêm.</p>
-            ) : (
-              reusableDatasources.map((datasource) => {
-                const configuredEndpoint =
-                  datasource.config?.endpoint ?? datasource.config?.endpointUrl ?? datasource.config?.url
-                return (
-                  <div key={datasource.id} className="flex items-center gap-3 rounded-md border border-border p-3">
-                    <div className="min-w-0 flex-1">
-                      <p className="truncate text-sm font-medium">{datasource.name}</p>
-                      <p className="truncate font-mono text-[11px] text-muted-foreground">
-                        {typeof configuredEndpoint === 'string' ? configuredEndpoint : datasource.type}
-                      </p>
-                      <p className="mt-1 text-[10px] text-muted-foreground">
-                        {datasource._count?.tags ?? 0} tags · {datasource._count?.projectLinks ?? 0} project đang dùng
-                      </p>
-                    </div>
-                    <Button
-                      size="sm"
-                      disabled={attachDatasource.isPending}
-                      onClick={() => {
-                        void attachDatasource
-                          .mutateAsync({ projectId, id: datasource.id })
-                          .then(() => toast.success('Đã gắn kết nối dùng chung vào project'))
-                          .catch((error: unknown) =>
-                            toast.error(error instanceof Error ? error.message : 'Không thể gắn kết nối'),
-                          )
-                      }}
-                    >
-                      Thêm
-                    </Button>
-                  </div>
-                )
-              })
-            )}
-          </div>
-        </DialogContent>
-      </Dialog>
+      <ConnectionFormDialog
+        open={Boolean(formState)}
+        protocol={formState?.protocol}
+        datasource={formState?.datasource}
+        existing={projectDatasources}
+        onClose={() => setFormState(null)}
+      />
 
-      <Dialog
-        open={createOpen}
-        onOpenChange={(open) => {
-          setCreateOpen(open)
-          if (!open) setEditingDatasource(null)
+      <DeleteConnectionDialog
+        datasource={deletingDatasource}
+        onClose={() => setDeletingDatasource(null)}
+        onDeleted={(deleted) => {
+          if (activeItem?.datasourceId === deleted.id) {
+            setBrowserModalOpen(false)
+            setActiveItem(null)
+          }
         }}
-      >
-        <DialogContent className="max-h-[90dvh] overflow-y-auto max-w-md rounded-xl dark:border-slate-700/60 dark:bg-[#0b1321] dark:shadow-black/60">
-          <form onSubmit={createConnection}>
-            <DialogHeader className="dark:border-slate-700/50">
-              <DialogTitle>
-                {editingDatasource ? 'Sửa' : 'Thêm'} kết nối{' '}
-                {DEFAULT_PROTOCOL_GROUPS.find((g) => g.protocol === selectedProtocol)?.name}
-              </DialogTitle>
-              <DialogDescription>
-                {editingDatasource
-                  ? 'Cập nhật tên hoặc đường dẫn kết nối.'
-                  : 'Tạo datasource mới cho project hiện tại.'}
-              </DialogDescription>
-            </DialogHeader>
-
-            <div className="space-y-4 py-5">
-              <div className="space-y-2">
-                <Label htmlFor="connection-protocol">Giao thức</Label>
-                <Select value={selectedProtocol} disabled>
-                  <SelectTrigger
-                    id="connection-protocol"
-                    className="dark:border-slate-700/70 dark:bg-[#0f192a] dark:text-slate-300"
-                  >
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="OPC_UA">OPC UA</SelectItem>
-                    <SelectItem value="MODBUS_TCP">Modbus</SelectItem>
-                    <SelectItem value="TCP_IP">TCP/IP</SelectItem>
-                    <SelectItem value="MQTT">MQTT</SelectItem>
-                  </SelectContent>
-                </Select>
-              </div>
-              <div className="space-y-2">
-                <Label htmlFor="connection-name">Tên kết nối</Label>
-                <Input
-                  id="connection-name"
-                  value={connectionName}
-                  onChange={(event) => setConnectionName(event.target.value)}
-                  placeholder="OPC UA Simulator"
-                  required
-                  maxLength={150}
-                  aria-invalid={duplicateConnectionName}
-                  className="dark:border-slate-700/70 dark:bg-[#0f192a] dark:focus-visible:border-sky-500/70 dark:focus-visible:ring-sky-500/15"
-                />
-                {duplicateConnectionName && (
-                  <p className="text-xs text-destructive" role="alert">
-                    Tên kết nối đã tồn tại trong project.
-                  </p>
-                )}
-              </div>
-              <div className="space-y-2">
-                <Label htmlFor="connection-endpoint">Endpoint</Label>
-                <Input
-                  id="connection-endpoint"
-                  value={endpoint}
-                  onChange={(event) => setEndpoint(event.target.value)}
-                  placeholder={CONNECTION_DEFAULTS[selectedProtocol].endpoint}
-                  required
-                  pattern="[a-zA-Z][a-zA-Z0-9+.-]*://.+"
-                  aria-invalid={duplicateEndpoint}
-                  className="font-mono dark:border-slate-700/70 dark:bg-[#0f192a] dark:focus-visible:border-sky-500/70 dark:focus-visible:ring-sky-500/15"
-                />
-                {duplicateEndpoint ? (
-                  <p className="text-xs text-destructive" role="alert">
-                    Đường dẫn kết nối đã tồn tại trong project.
-                  </p>
-                ) : (
-                  <p className="text-xs text-muted-foreground">
-                    {selectedProtocol === 'OPC_UA'
-                      ? 'OPC UA local dùng Anonymous, Security None.'
-                      : 'Nhập địa chỉ server theo giao thức đã chọn.'}
-                  </p>
-                )}
-              </div>
-            </div>
-
-            <DialogFooter className="dark:border-slate-700/50">
-              <Button
-                type="button"
-                variant="outline"
-                onClick={() => {
-                  setCreateOpen(false)
-                  setEditingDatasource(null)
-                }}
-              >
-                Hủy
-              </Button>
-              <Button
-                type="submit"
-                disabled={
-                  createDatasource.isPending ||
-                  updateDatasource.isPending ||
-                  duplicateConnectionName ||
-                  duplicateEndpoint
-                }
-              >
-                {createDatasource.isPending || updateDatasource.isPending
-                  ? 'Đang lưu...'
-                  : editingDatasource
-                    ? 'Lưu thay đổi'
-                    : 'Tạo kết nối'}
-              </Button>
-            </DialogFooter>
-          </form>
-        </DialogContent>
-      </Dialog>
-
-      <AlertDialog open={Boolean(deletingDatasource)} onOpenChange={(open) => !open && setDeletingDatasource(null)}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle className="text-destructive">Bỏ kết nối khỏi project?</AlertDialogTitle>
-            <AlertDialogDescription>
-              Kết nối “{deletingDatasource?.name}” chỉ được tháo khỏi project này. Cấu hình và tags vẫn được giữ lại cho
-              các project khác.
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel disabled={deleteDatasource.isPending}>Hủy</AlertDialogCancel>
-            <AlertDialogAction
-              disabled={deleteDatasource.isPending}
-              onClick={(event) => {
-                event.preventDefault()
-                void removeConnection()
-              }}
-              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
-            >
-              {deleteDatasource.isPending ? 'Đang xử lý...' : 'Bỏ khỏi project'}
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+      />
 
       {/* Search Input */}
       <div className="shrink-0 border-b border-slate-200/80 p-2.5 dark:border-slate-700/50 dark:bg-[#0b1220]">
@@ -582,7 +228,9 @@ export default function ProjectCommunicationTab({ projectId }: ProjectCommunicat
           </div>
         ) : filteredGroups.length === 0 ? (
           <div className="py-8 text-center text-xs text-slate-400">
-            {search ? `Không tìm thấy kết nối phù hợp với "${search}"` : 'Project chưa có datasource.'}
+            {search
+              ? `Không tìm thấy kết nối phù hợp với "${search}"`
+              : 'Chưa có kết nối nào. Liên hệ quản trị để thêm kết nối.'}
           </div>
         ) : (
           <div className="space-y-4">
@@ -683,6 +331,9 @@ export default function ProjectCommunicationTab({ projectId }: ProjectCommunicat
                               <span className="flex min-w-0 flex-1 flex-col pl-0.5">
                                 <span className="min-w-0 flex-1 whitespace-normal break-words [overflow-wrap:anywhere] text-xs font-semibold text-[#0f2b5c] dark:text-sky-200">
                                   {item.name}
+                                </span>
+                                <span className="mt-0.5 text-[10px] font-normal text-slate-500 dark:text-slate-400">
+                                  {item.tagCount ?? 0} biến trong project
                                 </span>
                                 {item.endpoint && (
                                   <span className="mt-0.5 block min-w-0 w-full whitespace-normal break-all font-mono text-[11px] leading-tight text-slate-500 dark:text-slate-400">

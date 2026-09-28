@@ -35,6 +35,7 @@ export const zh = {
     administration: '系统管理',
     users: '用户',
     roles: '角色与权限',
+    connections: '连接',
     system: '系统',
     systemHealth: '系统健康',
     settings: '设置',

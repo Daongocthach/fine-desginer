@@ -1,38 +1,39 @@
-export interface Gateway {
-  id: string
-  projectId: string
-  name: string
-  baseUrl: string
-  description?: string | null
-  status?: string | null
-  config?: Record<string, unknown> | null
-}
-
+/**
+ * A global connection (OPC UA, simulator...). It is not owned by a project;
+ * projects create their own tags on it.
+ */
 export interface Datasource {
   id: string
-  gatewayId: string
   externalId: string
   name: string
   type: string
   status?: string | null
   config?: Record<string, unknown> | null
-  projectId?: string
-  gateway?: Pick<Gateway, 'id' | 'projectId' | 'name'>
   createdAt?: string
   updatedAt?: string
-  _count?: { tags: number; projectLinks: number }
+  /** From `/datasources`: all tags. From `/projects/:id/datasources`: that project's tags only. */
+  _count?: { tags: number }
+  /** Number of projects with tags on this connection (only from `/datasources`). */
+  projectCount?: number
 }
 
 export interface DatasourcePayload {
-  projectId: string
-  gatewayId: string
   externalId: string
   name: string
   type: string
   config?: Record<string, unknown>
 }
 
-export type DatasourceUpdatePayload = Omit<Partial<DatasourcePayload>, 'projectId'>
+export type DatasourceUpdatePayload = Partial<DatasourcePayload>
+
+/** What deleting a connection removes, grouped by project. */
+export interface DatasourceUsage {
+  datasourceId: string
+  name: string
+  tagCount: number
+  bindingCount: number
+  projects: Array<{ id: string; name: string; tagCount: number; bindingCount: number }>
+}
 
 export interface OpcUaBrowseNode {
   nodeId: string

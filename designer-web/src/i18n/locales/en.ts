@@ -35,6 +35,7 @@ export const en = {
     administration: 'Administration',
     users: 'Users',
     roles: 'Roles & Permissions',
+    connections: 'Connections',
     system: 'System',
     systemHealth: 'System Health',
     settings: 'Settings',

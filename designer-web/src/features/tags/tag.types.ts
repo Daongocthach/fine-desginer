@@ -11,8 +11,9 @@ export interface Tag {
   unit?: string | null
   config?: Record<string, unknown> | null
   metadata?: Record<string, unknown> | null
+  /** Owning project. Tags are never shared between projects. */
   projectId?: string
-  datasource?: Pick<Datasource, 'id' | 'gatewayId' | 'name' | 'projectId' | 'gateway'>
+  datasource?: Pick<Datasource, 'id' | 'name'>
   createdAt?: string
   updatedAt?: string
 }

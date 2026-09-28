@@ -11,7 +11,7 @@ export function useTagValues(
   const datasourcesQuery = useProjectDatasources(projectId, enabled)
   return useQuery({
     queryKey: ['tag-values', projectId ?? '', mode, consumer, (datasourcesQuery.data ?? []).map(({ id }) => id)],
-    queryFn: () => tagValuesApi.snapshot(datasourcesQuery.data ?? [], mode, consumer),
+    queryFn: () => tagValuesApi.snapshot(projectId!, datasourcesQuery.data ?? [], mode, consumer),
     enabled: Boolean(projectId) && enabled && datasourcesQuery.isSuccess,
     refetchInterval: 1_000,
     refetchIntervalInBackground: false,

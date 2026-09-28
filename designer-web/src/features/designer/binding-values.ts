@@ -50,12 +50,8 @@ export function resolveWidgetBindingValue(widget: DesignerWidget, snapshot: TagV
   return Object.values(values)[0]
 }
 
-export function tagBelongsToProject(
-  tag: { projectId?: string; datasource?: { projectId?: string; gateway?: { projectId?: string } } },
-  projectId?: string,
-): boolean {
+export function tagBelongsToProject(tag: { projectId?: string }, projectId?: string): boolean {
   if (!projectId) return true
-  const tagProjectId = tag.projectId ?? tag.datasource?.projectId ?? tag.datasource?.gateway?.projectId
-  // Older API responses omit project metadata but are already permission scoped.
-  return !tagProjectId || tagProjectId === projectId
+  // Responses without project metadata are already scoped by the project tags endpoint.
+  return !tag.projectId || tag.projectId === projectId
 }

@@ -80,11 +80,7 @@ export interface DesignerTag {
   access?: string
   unit?: string | null
   config?: WidgetConfig
-  datasource?: {
-    id?: string
-    projectId?: string
-    gateway?: { projectId?: string }
-  }
+  datasource?: { id?: string }
 }
 
 export interface WidgetPosition {

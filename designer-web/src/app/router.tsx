@@ -4,6 +4,7 @@ import ProtectedRoute from '../features/auth/components/ProtectedRoute'
 import AdminRoute from '../features/auth/components/AdminRoute'
 import RouteErrorPage from '../pages/RouteErrorPage'
 
+const connectionsPage = lazy(() => import('../pages/ConnectionsPage'))
 const designerPage = lazy(() => import('../pages/DesignerPage'))
 const loginPage = lazy(() => import('../pages/LoginPage'))
 const newProjectPage = lazy(() => import('../pages/NewProjectPage'))
@@ -70,6 +71,10 @@ export const router = createBrowserRouter([
           {
             element: <AdminRoute permissions={['roles.manage']} />,
             children: [{ path: '/roles', element: withRouteFallback(createElement(rolesPage)) }],
+          },
+          {
+            element: <AdminRoute permissions={['connections.manage']} />,
+            children: [{ path: '/connections', element: withRouteFallback(createElement(connectionsPage)) }],
           },
           { path: '/api-docs', element: withRouteFallback(createElement(placeholderPage, { pageKey: 'api-docs' })) },
           { path: '/system-health', element: withRouteFallback(createElement(systemHealthPage)) },

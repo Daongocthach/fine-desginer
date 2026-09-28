@@ -33,17 +33,21 @@ const matchesMode = (datasource: Datasource, mode: TagValueMode) => {
  */
 export const tagValuesApi = {
   listProjectDatasources: (projectId: string) => httpClient<Datasource[]>(`/projects/${projectId}/datasources`),
+  /** Reads only the project's own tags; connections without project tags are skipped. */
   snapshot: async (
+    projectId: string,
     datasources: Datasource[],
     mode: TagValueMode,
     consumer: TagValueConsumer = 'designer',
   ): Promise<TagValueSnapshotResponse> => {
-    const selected = datasources.filter((datasource) => matchesMode(datasource, mode))
+    const selected = datasources.filter(
+      (datasource) => matchesMode(datasource, mode) && (datasource._count?.tags ?? 1) > 0,
+    )
     const results = await Promise.allSettled(
       selected.map((datasource) =>
-        httpClient<DatasourceSnapshotResponse>(`/datasources/${datasource.id}/snapshot?consumer=${consumer}`).then(
-          (snapshot) => ({ datasource, snapshot }),
-        ),
+        httpClient<DatasourceSnapshotResponse>(
+          `/projects/${projectId}/datasources/${datasource.id}/snapshot?consumer=${consumer}`,
+        ).then((snapshot) => ({ datasource, snapshot })),
       ),
     )
     const values: TagValueSnapshot = {}

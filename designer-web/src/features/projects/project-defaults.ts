@@ -59,7 +59,7 @@ export const DEMO_PROJECTS: Array<
     updatedAt: '2026-09-17T10:24:00.000Z',
     tagsCount: 245,
     owner: { id: 'u-1', displayName: 'Tran Ninh', username: 'tran.ninh' },
-    _count: { screens: 12, gateways: 3, members: 4, tags: 245 },
+    _count: { screens: 12, members: 4, tags: 245 },
   },
   {
     id: 'prj-002',
@@ -73,7 +73,7 @@ export const DEMO_PROJECTS: Array<
     updatedAt: '2026-09-16T16:15:00.000Z',
     tagsCount: 198,
     owner: { id: 'u-2', displayName: 'Nguyen A', username: 'nguyen.a' },
-    _count: { screens: 10, gateways: 2, members: 3, tags: 198 },
+    _count: { screens: 10, members: 3, tags: 198 },
   },
   {
     id: 'prj-003',
@@ -87,7 +87,7 @@ export const DEMO_PROJECTS: Array<
     updatedAt: '2026-09-15T09:20:00.000Z',
     tagsCount: 176,
     owner: { id: 'u-3', displayName: 'Nguyen B', username: 'nguyen.b' },
-    _count: { screens: 8, gateways: 4, members: 5, tags: 176 },
+    _count: { screens: 8, members: 5, tags: 176 },
   },
   {
     id: 'prj-004',
@@ -101,7 +101,7 @@ export const DEMO_PROJECTS: Array<
     updatedAt: '2026-09-14T14:30:00.000Z',
     tagsCount: 120,
     owner: { id: 'u-1', displayName: 'Tran Ninh', username: 'tran.ninh' },
-    _count: { screens: 6, gateways: 2, members: 3, tags: 120 },
+    _count: { screens: 6, members: 3, tags: 120 },
   },
   {
     id: 'prj-005',
@@ -115,7 +115,7 @@ export const DEMO_PROJECTS: Array<
     updatedAt: '2026-09-13T11:12:00.000Z',
     tagsCount: 98,
     owner: { id: 'u-4', displayName: 'Le Minh', username: 'le.minh' },
-    _count: { screens: 5, gateways: 1, members: 2, tags: 98 },
+    _count: { screens: 5, members: 2, tags: 98 },
   },
   {
     id: 'prj-006',
@@ -129,7 +129,7 @@ export const DEMO_PROJECTS: Array<
     updatedAt: '2026-09-12T15:45:00.000Z',
     tagsCount: 132,
     owner: { id: 'u-5', displayName: 'Nguyen T', username: 'nguyen.t' },
-    _count: { screens: 7, gateways: 3, members: 4, tags: 132 },
+    _count: { screens: 7, members: 4, tags: 132 },
   },
   {
     id: 'prj-007',
@@ -143,7 +143,7 @@ export const DEMO_PROJECTS: Array<
     updatedAt: '2026-09-10T08:25:00.000Z',
     tagsCount: 167,
     owner: { id: 'u-2', displayName: 'Nguyen A', username: 'nguyen.a' },
-    _count: { screens: 9, gateways: 5, members: 6, tags: 167 },
+    _count: { screens: 9, members: 6, tags: 167 },
   },
   {
     id: 'prj-008',
@@ -157,7 +157,7 @@ export const DEMO_PROJECTS: Array<
     updatedAt: '2026-09-08T17:10:00.000Z',
     tagsCount: 76,
     owner: { id: 'u-1', displayName: 'Tran Ninh', username: 'tran.ninh' },
-    _count: { screens: 4, gateways: 1, members: 2, tags: 76 },
+    _count: { screens: 4, members: 2, tags: 76 },
   },
   {
     id: 'prj-009',
@@ -171,7 +171,7 @@ export const DEMO_PROJECTS: Array<
     updatedAt: '2026-09-05T14:20:00.000Z',
     tagsCount: 210,
     owner: { id: 'u-2', displayName: 'Nguyen A', username: 'nguyen.a' },
-    _count: { screens: 8, gateways: 2, members: 3, tags: 210 },
+    _count: { screens: 8, members: 3, tags: 210 },
   },
   {
     id: 'prj-010',
@@ -185,7 +185,7 @@ export const DEMO_PROJECTS: Array<
     updatedAt: '2026-09-03T11:40:00.000Z',
     tagsCount: 145,
     owner: { id: 'u-3', displayName: 'Nguyen B', username: 'nguyen.b' },
-    _count: { screens: 6, gateways: 3, members: 4, tags: 145 },
+    _count: { screens: 6, members: 4, tags: 145 },
   },
   {
     id: 'prj-011',
@@ -199,7 +199,7 @@ export const DEMO_PROJECTS: Array<
     updatedAt: '2026-08-30T10:15:00.000Z',
     tagsCount: 180,
     owner: { id: 'u-4', displayName: 'Le Minh', username: 'le.minh' },
-    _count: { screens: 11, gateways: 4, members: 5, tags: 180 },
+    _count: { screens: 11, members: 5, tags: 180 },
   },
   {
     id: 'prj-012',
@@ -213,7 +213,7 @@ export const DEMO_PROJECTS: Array<
     updatedAt: '2026-08-28T09:00:00.000Z',
     tagsCount: 88,
     owner: { id: 'u-5', displayName: 'Nguyen T', username: 'nguyen.t' },
-    _count: { screens: 5, gateways: 2, members: 2, tags: 88 },
+    _count: { screens: 5, members: 2, tags: 88 },
   },
 ]
 
