@@ -13,7 +13,9 @@ export function useTagValues(
     queryKey: ['tag-values', projectId ?? '', mode, consumer, (datasourcesQuery.data ?? []).map(({ id }) => id)],
     queryFn: () => tagValuesApi.snapshot(projectId!, datasourcesQuery.data ?? [], mode, consumer),
     enabled: Boolean(projectId) && enabled && datasourcesQuery.isSuccess,
-    refetchInterval: 1_000,
+    // Live values remain responsive without creating a request storm when
+    // several designer/runtime views are open at once.
+    refetchInterval: 2_000,
     refetchIntervalInBackground: false,
     staleTime: 1_500,
     retry: false,

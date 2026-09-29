@@ -421,7 +421,19 @@ export default function DesignerCanvas({
   }, [actions, editingWidgetId, state.selectedIds])
 
   useEffect(() => {
+    let frame: number | null = null
+    let pendingEvent: PointerEvent | null = null
     const handleMove = (event: PointerEvent) => {
+      pendingEvent = event
+      if (frame !== null) return
+      frame = window.requestAnimationFrame(() => {
+        frame = null
+        const nextEvent = pendingEvent
+        pendingEvent = null
+        if (nextEvent) processMove(nextEvent)
+      })
+    }
+    const processMove = (event: PointerEvent) => {
       const current = interactionRef.current
       if (!current || current.pointerId !== event.pointerId) return
       const dx = (event.clientX - current.startClientX) / state.zoom
@@ -610,6 +622,9 @@ export default function DesignerCanvas({
     window.addEventListener('pointerup', handleUp)
     window.addEventListener('pointercancel', handleCancel)
     return () => {
+      if (frame !== null) window.cancelAnimationFrame(frame)
+      frame = null
+      pendingEvent = null
       window.removeEventListener('pointermove', handleMove)
       window.removeEventListener('pointerup', handleUp)
       window.removeEventListener('pointercancel', handleCancel)

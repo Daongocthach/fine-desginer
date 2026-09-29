@@ -2,9 +2,12 @@ import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import {
   ArrowLeft,
+  Check,
   Cloud,
   CloudOff,
   Eye,
+  Globe,
+  GripVertical,
   LoaderCircle,
   MonitorPlay,
   Moon,
@@ -18,7 +21,6 @@ import {
 } from 'lucide-react'
 import { Link, useNavigate } from 'react-router-dom'
 import FineLogo from '@/components/common/FineLogo'
-import LanguageSwitcher from '@/components/common/LanguageSwitcher'
 import {
   AlertDialog,
   AlertDialogAction,
@@ -34,6 +36,9 @@ import {
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuSeparator,
+  DropdownMenuSub,
+  DropdownMenuSubContent,
+  DropdownMenuSubTrigger,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
 import { Badge } from '@/components/ui/badge'
@@ -42,6 +47,7 @@ import { useTheme } from '@/hooks/use-theme'
 import { useAuth } from '@/features/auth/use-auth'
 import type { ProjectPresenceUser } from '@/api/project-presence.api'
 import { getOwnerInitials } from '@/features/projects/project-defaults'
+import { SUPPORTED_LANGUAGES } from '@/i18n/config'
 import { cn } from '@/lib/utils'
 
 interface DesignerHeaderProps {
@@ -87,7 +93,8 @@ export default function DesignerHeader({
   onPublish,
   onlineUsers = [],
 }: DesignerHeaderProps) {
-  const { t } = useTranslation()
+  const { i18n, t } = useTranslation()
+  const currentLang = SUPPORTED_LANGUAGES.find((l) => i18n.language?.startsWith(l.code)) || SUPPORTED_LANGUAGES[0]
   const navigate = useNavigate()
   const { resolvedTheme, toggleTheme } = useTheme()
   const { user } = useAuth()
@@ -130,105 +137,68 @@ export default function DesignerHeader({
       </div>
 
       <div className="flex shrink-0 items-center gap-2">
-        {/* 1. Stop / Start Project */}
-        {onToggleProject && (
-          <Button
-            type="button"
-            variant="ghost"
-            size="icon"
-            disabled={projectStatusPending || !canControlProject}
-            onClick={() => setProjectStatusDialogOpen(true)}
-            className={`h-8 w-8 rounded-full transition-colors ${
-              projectStatus === 'RUNNING'
-                ? 'border border-rose-200/90 bg-rose-50/90 text-rose-600 shadow-[0_0_10px_rgba(244,63,94,0.18)] hover:bg-rose-100 hover:text-rose-700 dark:border-rose-900/60 dark:bg-rose-950/40 dark:text-rose-400'
-                : 'border border-emerald-200/90 bg-emerald-50/90 text-emerald-600 hover:bg-emerald-100 hover:text-emerald-700 dark:border-emerald-900/60 dark:bg-emerald-950/40 dark:text-emerald-400'
-            }`}
-            title={
-              !canControlProject
-                ? t('designerHeader.adminRequired')
-                : projectStatus === 'RUNNING'
-                  ? t('designerHeader.stopProject')
-                  : t('designerHeader.startProject')
-            }
-            aria-label={
-              projectStatus === 'RUNNING' ? t('designerHeader.stopProject') : t('designerHeader.startProject')
-            }
-          >
-            {projectStatusPending ? (
-              <LoaderCircle size={14} className="animate-spin" />
-            ) : projectStatus === 'RUNNING' ? (
-              <Square size={12} fill="currentColor" className="rounded-[2px]" />
-            ) : (
-              <Play size={12} fill="currentColor" className="ml-0.5" />
-            )}
-          </Button>
-        )}
-
-        {/* Divider 1 */}
-        {onToggleProject && <div className="h-4 w-[1px] bg-slate-200/90 dark:bg-slate-700/80" aria-hidden="true" />}
-
-        {/* 2. Xuất bản */}
-        {onPublish && (
-          <Button
-            type="button"
-            variant="ghost"
-            disabled={!canPublish || publishPending || publishDisabled}
-            onClick={() => setPublishDialogOpen(true)}
-            className="h-8 gap-1.5 rounded-full bg-slate-100/90 px-3 text-xs font-medium text-slate-700 hover:bg-slate-200/80 hover:text-slate-900 dark:bg-slate-800/80 dark:text-slate-200 dark:hover:bg-slate-700/80 dark:hover:text-white transition-colors disabled:opacity-50"
-            title={
-              !canPublish
-                ? 'Bạn không có quyền xuất bản'
-                : publishDisabled
-                  ? 'Đợi thiết kế lưu xong trước khi xuất bản'
-                  : 'Xuất bản phiên bản mới'
-            }
-          >
-            {publishPending ? (
-              <LoaderCircle size={14} className="animate-spin" />
-            ) : (
-              <Upload size={14} className="text-slate-600 dark:text-slate-300" />
-            )}
-            <span>Xuất bản</span>
-          </Button>
-        )}
-
-        {/* Divider 2 */}
-        {onPublish && <div className="h-4 w-[1px] bg-slate-200/90 dark:bg-slate-700/80" aria-hidden="true" />}
-
-        {/* 3. Runtime */}
-        {projectId &&
-          (publishedAt ? (
-            <Button
-              asChild
+        {/* 1. Cloud Save Status / Publication Dropdown */}
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
+            <button
               type="button"
-              variant="ghost"
-              className="h-8 gap-1.5 rounded-full border border-blue-200/90 bg-blue-50/90 px-3 text-xs font-semibold text-blue-600 hover:bg-blue-100/90 hover:text-blue-700 dark:border-blue-800/80 dark:bg-blue-950/60 dark:text-blue-400 dark:hover:bg-blue-900/60 transition-colors"
+              className={cn(
+                'relative flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-full transition-colors outline-none focus-visible:ring-2 focus-visible:ring-primary/40',
+                saveState === 'error'
+                  ? 'border border-rose-200 bg-rose-50 text-rose-600 dark:border-rose-800 dark:bg-rose-950/40 dark:text-rose-400'
+                  : isAutosaving
+                    ? 'border border-amber-200 bg-amber-50 text-amber-600 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-400'
+                    : 'border border-emerald-200/90 bg-emerald-50/80 text-emerald-600 hover:bg-emerald-100/80 dark:border-emerald-800/60 dark:bg-emerald-950/40 dark:text-emerald-400',
+              )}
+              title={saveStatusLabel}
+              aria-label={saveStatusLabel}
             >
-              <Link
-                to={`/runtime/${projectId}`}
-                target="_blank"
-                rel="noreferrer"
-                title="Xem bản đã xuất bản"
-                aria-label="Xem bản đã xuất bản"
+              {isAutosaving ? (
+                <LoaderCircle size={16} className="animate-spin" />
+              ) : saveState === 'error' ? (
+                <CloudOff size={16} />
+              ) : (
+                <Cloud size={16} strokeWidth={2} />
+              )}
+            </button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="end" className="w-56 p-1.5">
+            <div className="flex items-center gap-2 px-2.5 py-1.5 text-xs">
+              <SaveStatusIcon
+                size={14}
+                className={
+                  saveState === 'error'
+                    ? 'text-rose-500'
+                    : isAutosaving
+                      ? 'animate-spin text-amber-500'
+                      : 'text-emerald-500'
+                }
+              />
+              <span className="font-medium text-slate-700 dark:text-slate-300">{saveStatusLabel}</span>
+            </div>
+            {(canPublish || (publishedAt && projectId)) && <DropdownMenuSeparator />}
+            {canPublish && onPublish && (
+              <DropdownMenuItem
+                onClick={() => setPublishDialogOpen(true)}
+                disabled={publishPending || publishDisabled}
+                className="flex items-center gap-2 px-2.5 py-1.5 text-xs cursor-pointer"
               >
-                <MonitorPlay size={15} />
-                <span>Runtime</span>
-              </Link>
-            </Button>
-          ) : (
-            <Button
-              type="button"
-              variant="ghost"
-              disabled
-              className="h-8 gap-1.5 rounded-full border border-blue-200/50 bg-blue-50/40 px-3 text-xs font-semibold text-blue-400 opacity-60 cursor-not-allowed dark:border-blue-900/40 dark:bg-blue-950/30 dark:text-blue-500"
-              title="Cần xuất bản trước khi mở Runtime"
-            >
-              <MonitorPlay size={15} />
-              <span>Runtime</span>
-            </Button>
-          ))}
+                <Upload size={14} />
+                <span>Xuất bản</span>
+              </DropdownMenuItem>
+            )}
+            {publishedAt && projectId && (
+              <DropdownMenuItem asChild className="flex items-center gap-2 px-2.5 py-1.5 text-xs cursor-pointer">
+                <Link to={`/runtime/${projectId}`} target="_blank" rel="noreferrer">
+                  <MonitorPlay size={14} />
+                  <span>Runtime</span>
+                </Link>
+              </DropdownMenuItem>
+            )}
+          </DropdownMenuContent>
+        </DropdownMenu>
 
-        {/* 4. User Avatar (Adjacent to Runtime, no divider in between per design) */}
+        {/* 2. User Avatar */}
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
             <button
@@ -289,32 +259,6 @@ export default function DesignerHeader({
               </>
             )}
 
-            {canControlProject && onToggleProject && (
-              <>
-                <DropdownMenuSeparator />
-                <DropdownMenuItem
-                  onClick={() => setProjectStatusDialogOpen(true)}
-                  disabled={projectStatusPending}
-                  className="flex items-center justify-between px-2 py-1.5 text-xs cursor-pointer"
-                >
-                  <span className="flex items-center gap-2">
-                    {projectStatus === 'RUNNING' ? (
-                      <Square size={13} className="text-rose-500" fill="currentColor" />
-                    ) : (
-                      <Play size={13} className="text-emerald-500" fill="currentColor" />
-                    )}
-                    <span>Trạng thái dự án</span>
-                  </span>
-                  <Badge
-                    variant={projectStatus === 'RUNNING' ? 'default' : 'secondary'}
-                    className="h-5 px-1.5 text-[10px]"
-                  >
-                    {projectStatus === 'RUNNING' ? 'Đang chạy' : 'Đã dừng'}
-                  </Badge>
-                </DropdownMenuItem>
-              </>
-            )}
-
             <DropdownMenuSeparator />
             <DropdownMenuItem asChild className="px-2 py-1.5 text-xs cursor-pointer">
               <Link to="/projects" className="flex items-center gap-2">
@@ -331,126 +275,177 @@ export default function DesignerHeader({
           </DropdownMenuContent>
         </DropdownMenu>
 
-        {/* Divider 3 */}
+        {/* Divider */}
         <div className="h-4 w-[1px] bg-slate-200/90 dark:bg-slate-700/80" aria-hidden="true" />
 
-        {/* 5. Language Switcher */}
-        <LanguageSwitcher variant="pill" />
-
-        {/* 6. Theme Toggle */}
-        <Button
-          type="button"
-          variant="ghost"
-          size="icon"
-          onClick={toggleTheme}
-          className="h-8 w-8 rounded-full bg-slate-100/90 p-0 text-slate-700 hover:bg-slate-200/80 hover:text-slate-900 dark:bg-slate-800/80 dark:text-slate-200 dark:hover:bg-slate-700/80 dark:hover:text-white transition-colors"
-          title={isDarkMode ? t('common.themeLight') : t('common.themeDark')}
-          aria-label={isDarkMode ? t('common.themeLight') : t('common.themeDark')}
-        >
-          {isDarkMode ? <Sun size={15} /> : <Moon size={15} />}
-        </Button>
-
-        {/* Divider 4 */}
-        <div className="h-4 w-[1px] bg-slate-200/90 dark:bg-slate-700/80" aria-hidden="true" />
-
-        {/* 7. Simulation Mode Toggle */}
-        {onToggleSimulator && (
-          <Button
-            type="button"
-            variant="ghost"
-            onClick={onToggleSimulator}
-            className={cn(
-              'h-8 gap-1.5 rounded-full px-3 text-xs font-medium transition-colors',
-              simulatorEnabled
-                ? 'bg-primary/10 text-primary border border-primary/25 hover:bg-primary/15'
-                : 'bg-slate-100/90 text-slate-700 hover:bg-slate-200/80 hover:text-slate-900 dark:bg-slate-800/80 dark:text-slate-200 dark:hover:bg-slate-700/80 dark:hover:text-white',
-            )}
-            title={simulatorEnabled ? t('designerHeader.simulatorOff') : t('designerHeader.simulatorOn')}
-            aria-label={simulatorEnabled ? t('designerHeader.simulatorOff') : t('designerHeader.simulatorOn')}
-            aria-pressed={simulatorEnabled}
-          >
-            <Radio
-              size={14}
-              className={simulatorEnabled && simulatorStatus === 'loading' ? 'animate-pulse text-primary' : ''}
-            />
-            <span>Mô phỏng</span>
-          </Button>
-        )}
-
-        {/* 8. Preview */}
-        <Button
-          type="button"
-          variant="ghost"
-          onClick={() => navigate(`/preview/${screenId ?? 'demo-screen'}`)}
-          className="h-8 gap-1.5 rounded-full bg-slate-100/90 px-3 text-xs font-medium text-slate-700 hover:bg-slate-200/80 hover:text-slate-900 dark:bg-slate-800/80 dark:text-slate-200 dark:hover:bg-slate-700/80 dark:hover:text-white transition-colors"
-          title={t('designerHeader.preview')}
-          aria-label={t('designerHeader.preview')}
-        >
-          <Eye size={15} />
-          <span>Xem trước</span>
-        </Button>
-
-        {/* Divider 5 */}
-        <div className="h-4 w-[1px] bg-slate-200/90 dark:bg-slate-700/80" aria-hidden="true" />
-
-        {/* 9. Save Status / Publication Dropdown */}
+        {/* 3. GripVertical Menu */}
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
-            <button
+            <Button
               type="button"
-              className={cn(
-                'relative flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-full transition-colors outline-none focus-visible:ring-2 focus-visible:ring-primary/40',
-                saveState === 'error'
-                  ? 'border border-rose-200 bg-rose-50 text-rose-600 dark:border-rose-800 dark:bg-rose-950/40 dark:text-rose-400'
-                  : isAutosaving
-                    ? 'border border-amber-200 bg-amber-50 text-amber-600 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-400'
-                    : 'border border-emerald-200/90 bg-emerald-50/80 text-emerald-600 hover:bg-emerald-100/80 dark:border-emerald-800/60 dark:bg-emerald-950/40 dark:text-emerald-400',
-              )}
-              title={saveStatusLabel}
-              aria-label={saveStatusLabel}
+              variant="ghost"
+              size="icon"
+              className="h-8 w-8 rounded-full bg-slate-100/90 text-slate-700 hover:bg-slate-200/80 hover:text-slate-900 dark:bg-slate-800/80 dark:text-slate-200 dark:hover:bg-slate-700/80 dark:hover:text-white transition-colors"
+              title="Tuỳ chọn & Công cụ"
+              aria-label="Tuỳ chọn & Công cụ"
             >
-              {isAutosaving ? (
-                <LoaderCircle size={16} className="animate-spin" />
-              ) : saveState === 'error' ? (
-                <CloudOff size={16} />
-              ) : (
-                <Cloud size={16} strokeWidth={2} />
-              )}
-            </button>
+              <GripVertical size={16} />
+            </Button>
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end" className="w-56 p-1.5">
-            <div className="flex items-center gap-2 px-2.5 py-1.5 text-xs">
-              <SaveStatusIcon
-                size={14}
-                className={
-                  saveState === 'error'
-                    ? 'text-rose-500'
-                    : isAutosaving
-                      ? 'animate-spin text-amber-500'
-                      : 'text-emerald-500'
-                }
-              />
-              <span className="font-medium text-slate-700 dark:text-slate-300">{saveStatusLabel}</span>
-            </div>
-            {(canPublish || (publishedAt && projectId)) && <DropdownMenuSeparator />}
-            {canPublish && onPublish && (
+            {/* Play / Stop */}
+            {canControlProject && onToggleProject && (
+              <DropdownMenuItem
+                onClick={() => setProjectStatusDialogOpen(true)}
+                disabled={projectStatusPending}
+                className="flex items-center justify-between px-2.5 py-2 text-xs cursor-pointer"
+              >
+                <span className="flex items-center gap-2">
+                  {projectStatus === 'RUNNING' ? (
+                    <Square size={13} className="text-rose-500" fill="currentColor" />
+                  ) : (
+                    <Play size={13} className="text-emerald-500" fill="currentColor" />
+                  )}
+                  <span>
+                    {projectStatus === 'RUNNING' ? t('designerHeader.stopProject') : t('designerHeader.startProject')}
+                  </span>
+                </span>
+                <Badge
+                  variant={projectStatus === 'RUNNING' ? 'destructive' : 'secondary'}
+                  className="h-5 px-1.5 text-[10px]"
+                >
+                  {projectStatus === 'RUNNING' ? 'Đang chạy' : 'Đã dừng'}
+                </Badge>
+              </DropdownMenuItem>
+            )}
+
+            {/* Runtime */}
+            {projectId && (
+              <DropdownMenuItem
+                asChild={Boolean(publishedAt)}
+                disabled={!publishedAt}
+                className="flex items-center justify-between px-2.5 py-2 text-xs cursor-pointer"
+              >
+                {publishedAt ? (
+                  <Link
+                    to={`/runtime/${projectId}`}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="flex items-center justify-between w-full"
+                  >
+                    <span className="flex items-center gap-2">
+                      <MonitorPlay size={14} className="text-blue-500" />
+                      <span>Runtime</span>
+                    </span>
+                    <span className="text-[10px] text-muted-foreground">Mở tab</span>
+                  </Link>
+                ) : (
+                  <div className="flex items-center justify-between w-full opacity-60">
+                    <span className="flex items-center gap-2">
+                      <MonitorPlay size={14} className="text-slate-400" />
+                      <span>Runtime</span>
+                    </span>
+                    <span className="text-[10px] text-muted-foreground">Chưa xuất bản</span>
+                  </div>
+                )}
+              </DropdownMenuItem>
+            )}
+
+            {/* Xuất bản */}
+            {onPublish && (
               <DropdownMenuItem
                 onClick={() => setPublishDialogOpen(true)}
-                disabled={publishPending || publishDisabled}
-                className="flex items-center gap-2 px-2.5 py-1.5 text-xs cursor-pointer"
+                disabled={!canPublish || publishPending || publishDisabled}
+                className="flex items-center gap-2 px-2.5 py-2 text-xs cursor-pointer"
               >
-                <Upload size={14} />
-                <span>Xuất bản phiên bản mới</span>
+                {publishPending ? (
+                  <LoaderCircle size={14} className="animate-spin text-primary" />
+                ) : (
+                  <Upload size={14} />
+                )}
+                <span>Xuất bản</span>
               </DropdownMenuItem>
             )}
-            {publishedAt && projectId && (
-              <DropdownMenuItem asChild className="flex items-center gap-2 px-2.5 py-1.5 text-xs cursor-pointer">
-                <Link to={`/runtime/${projectId}`} target="_blank" rel="noreferrer">
-                  <MonitorPlay size={14} />
-                  <span>Mở Runtime</span>
-                </Link>
+
+            {(canControlProject || projectId || onPublish) && <DropdownMenuSeparator />}
+
+            {/* Mô phỏng */}
+            {onToggleSimulator && (
+              <DropdownMenuItem
+                onClick={onToggleSimulator}
+                className="flex items-center justify-between px-2.5 py-2 text-xs cursor-pointer"
+              >
+                <span className="flex items-center gap-2">
+                  <Radio
+                    size={14}
+                    className={
+                      simulatorEnabled
+                        ? simulatorStatus === 'loading'
+                          ? 'animate-pulse text-primary'
+                          : 'text-primary'
+                        : 'text-slate-400'
+                    }
+                  />
+                  <span>Mô phỏng</span>
+                </span>
+                <Badge variant={simulatorEnabled ? 'default' : 'secondary'} className="h-5 px-1.5 text-[10px]">
+                  {simulatorEnabled ? 'Bật' : 'Tắt'}
+                </Badge>
               </DropdownMenuItem>
             )}
+
+            {/* Xem trước */}
+            <DropdownMenuItem
+              onClick={() => navigate(`/preview/${screenId ?? 'demo-screen'}`)}
+              className="flex items-center gap-2 px-2.5 py-2 text-xs cursor-pointer"
+            >
+              <Eye size={14} />
+              <span>Xem trước</span>
+            </DropdownMenuItem>
+
+            <DropdownMenuSeparator />
+
+            {/* Ngôn ngữ */}
+            <DropdownMenuSub>
+              <DropdownMenuSubTrigger className="flex items-center gap-2 px-2.5 py-2 text-xs cursor-pointer">
+                <Globe size={14} />
+                <span className="flex-1">Ngôn ngữ</span>
+                <span className="text-[11px] text-muted-foreground mr-1 uppercase font-semibold">
+                  {currentLang.code}
+                </span>
+              </DropdownMenuSubTrigger>
+              <DropdownMenuSubContent className="w-40 p-1">
+                {SUPPORTED_LANGUAGES.map((lang) => (
+                  <DropdownMenuItem
+                    key={lang.code}
+                    onClick={() => void i18n.changeLanguage(lang.code)}
+                    className={cn(
+                      'flex items-center justify-between px-2.5 py-1.5 text-xs cursor-pointer',
+                      currentLang.code === lang.code && 'bg-primary/10 text-primary font-medium',
+                    )}
+                  >
+                    <span>{lang.label}</span>
+                    {currentLang.code === lang.code && <Check size={13} className="text-primary" />}
+                  </DropdownMenuItem>
+                ))}
+              </DropdownMenuSubContent>
+            </DropdownMenuSub>
+
+            {/* Giao diện */}
+            <DropdownMenuItem
+              onClick={toggleTheme}
+              className="flex items-center justify-between px-2.5 py-2 text-xs cursor-pointer"
+            >
+              <span className="flex items-center gap-2">
+                {isDarkMode ? (
+                  <Sun size={14} className="text-amber-500" />
+                ) : (
+                  <Moon size={14} className="text-blue-500" />
+                )}
+                <span>Giao diện</span>
+              </span>
+              <span className="text-[11px] text-muted-foreground">{isDarkMode ? 'Tối' : 'Sáng'}</span>
+            </DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>
       </div>

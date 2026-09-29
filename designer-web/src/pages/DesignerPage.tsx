@@ -165,8 +165,26 @@ function DesignerWorkspace({ screenId }: { screenId: string }) {
 
   useEffect(() => {
     if (!screen?.projectId) return
-    const timer = window.setInterval(() => void refetchProject(), 2_000)
-    return () => window.clearInterval(timer)
+    let timer: number | undefined
+    const sync = () => {
+      if (document.visibilityState === 'visible') void refetchProject()
+    }
+    const start = () => {
+      if (timer === undefined) timer = window.setInterval(sync, 5_000)
+    }
+    const stop = () => {
+      if (timer !== undefined) {
+        window.clearInterval(timer)
+        timer = undefined
+      }
+    }
+    const handleVisibility = () => (document.visibilityState === 'visible' ? start() : stop())
+    document.addEventListener('visibilitychange', handleVisibility)
+    start()
+    return () => {
+      stop()
+      document.removeEventListener('visibilitychange', handleVisibility)
+    }
   }, [refetchProject, screen?.projectId])
 
   const savePayload = useCallback(
