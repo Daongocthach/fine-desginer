@@ -3,6 +3,7 @@ import {
   ConflictException,
   Injectable,
   NotFoundException,
+  Optional,
 } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import {
@@ -10,6 +11,7 @@ import {
   redactDatasourceConfig,
 } from '../../common/security/datasource-config';
 import { PrismaService } from '../../database/prisma.service';
+import { RedisService } from '../../database/redis.service';
 import { CreateDatasourceDto } from './dto/create-datasource.dto';
 import { UpdateDatasourceDto } from './dto/update-datasource.dto';
 import { OpcUaClientService } from './opc-ua-client.service';
@@ -31,6 +33,7 @@ export class DatasourcesService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly opcUaClient: OpcUaClientService,
+    @Optional() private readonly redis?: RedisService,
   ) {}
   /** Every global connection, with how many tags and projects use it. */
   async findAll() {
@@ -253,7 +256,7 @@ export class DatasourcesService {
     const pending = this.snapshotRequests.get(cacheKey);
     if (pending) return pending;
 
-    const request = this.loadSnapshot(id, projectId, consumer);
+    const request = this.loadSharedSnapshot(id, projectId, consumer);
     this.snapshotRequests.set(cacheKey, request);
     try {
       const value = await request;
@@ -265,6 +268,32 @@ export class DatasourcesService {
     } finally {
       this.snapshotRequests.delete(cacheKey);
     }
+  }
+
+  /**
+   * Redis is a second cache level shared by every API instance, so one
+   * OPC UA read serves all clients polling the same project/datasource.
+   * Errors (e.g. project not running) are never cached.
+   */
+  private async loadSharedSnapshot(
+    id: string,
+    projectId: string,
+    consumer: string,
+  ): ReturnType<DatasourcesService['loadSnapshot']> {
+    const redisKey = this.snapshotRedisKey(id, projectId, consumer);
+    const shared =
+      await this.redis?.getJson<
+        Awaited<ReturnType<DatasourcesService['loadSnapshot']>>
+      >(redisKey);
+    if (shared) return shared;
+
+    const value = await this.loadSnapshot(id, projectId, consumer);
+    await this.redis?.setJson(redisKey, value, this.snapshotTtlMs);
+    return value;
+  }
+
+  private snapshotRedisKey(id: string, projectId: string, consumer: string) {
+    return `snapshot:${id}:${projectId}:${consumer}`;
   }
 
   private async loadSnapshot(id: string, projectId: string, consumer: string) {
@@ -359,6 +388,8 @@ export class DatasourcesService {
         if (key.split(':')[1] === id) store.delete(key);
       }
     }
+    // Fire-and-forget: RedisService logs and swallows its own failures.
+    void this.redis?.deleteByPattern(`snapshot:${id}:*`);
   }
 
   async browse(id: string, parentNodeId?: string, recursive = false) {
