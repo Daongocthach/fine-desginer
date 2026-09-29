@@ -1553,19 +1553,9 @@ function StatusBadge({ status }: { status?: string }) {
   const st = (status || '').toUpperCase()
 
   if (st === 'RUNNING') {
-    return (
-      <Badge variant="active">
-        <span className="w-1.5 h-1.5 rounded-full bg-[#10b981]" />
-        <span>{t('projects.status.running')}</span>
-      </Badge>
-    )
+    return <Badge variant="active">{t('projects.status.running')}</Badge>
   }
 
   // STOPPED or fallback
-  return (
-    <Badge variant="offline">
-      <span className="w-1.5 h-1.5 rounded-full bg-[#94a3b8]" />
-      <span>{t('projects.status.stopped')}</span>
-    </Badge>
-  )
+  return <Badge variant="offline">{t('projects.status.stopped')}</Badge>
 }

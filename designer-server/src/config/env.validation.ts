@@ -87,7 +87,12 @@ export function validateEnvironment(config: Record<string, unknown>) {
   if (config.NODE_ENV === 'production' && !opcUaAllowedHosts.trim()) {
     throw new Error('OPC_UA_ALLOWED_HOSTS is required in production');
   }
-  const redisUrl = String(config.REDIS_URL ?? '').trim();
+  // Local Redis (docker compose up -d redis) is used by default outside
+  // production; set REDIS_URL="" to run with in-process caching only.
+  const redisUrl = String(
+    config.REDIS_URL ??
+      (config.NODE_ENV === 'production' ? '' : 'redis://127.0.0.1:6379'),
+  ).trim();
   if (redisUrl) {
     let parsed: URL;
     try {

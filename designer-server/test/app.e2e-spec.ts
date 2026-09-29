@@ -30,4 +30,20 @@ describe('App (e2e)', () => {
       .expect(200)
       .expect({ status: 'ok', service: 'fine-designer-server' });
   });
+
+  it('GET /api/health/ai', async () => {
+    const res = await request(app.getHttpServer())
+      .get('/api/health/ai')
+      .expect(200);
+    expect(res.body).toHaveProperty('connected');
+    expect(res.body).toHaveProperty('models');
+  });
+
+  it('GET /api/health/redis', async () => {
+    const res = await request(app.getHttpServer())
+      .get('/api/health/redis')
+      .expect(200);
+    expect(res.body).toHaveProperty('connected');
+    expect(['up', 'down', 'disabled']).toContain(res.body.status);
+  });
 });

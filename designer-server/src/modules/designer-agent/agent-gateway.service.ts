@@ -170,6 +170,7 @@ export class AgentGatewayService {
   }
 
   async status() {
+    const start = Date.now();
     try {
       const models = await this.models();
       const configured = this.config.get<string>('AI_MODEL', '');
@@ -181,6 +182,8 @@ export class AgentGatewayService {
           : (models[0]?.id ?? ''),
         message:
           'Đã kết nối 9Router. Khả năng sinh nội dung phụ thuộc provider đã cấu hình.',
+        baseUrl: this.baseUrl(),
+        latencyMs: Date.now() - start,
       };
     } catch (error) {
       return {
@@ -191,6 +194,8 @@ export class AgentGatewayService {
           error instanceof Error
             ? error.message
             : 'Không kết nối được 9Router.',
+        baseUrl: this.baseUrl(),
+        latencyMs: Date.now() - start,
       };
     }
   }
