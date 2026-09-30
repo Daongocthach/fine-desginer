@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 
-import { LIMITS, Simulation } from './simulation.ts';
+import { LIMITS, loadTagValue, Simulation } from './simulation.ts';
 
 function advance(sim: Simulation, totalMs: number, stepMs = 1000): void {
   for (let elapsed = 0; elapsed < totalMs; elapsed += stepMs) {
@@ -132,5 +132,27 @@ describe('Simulation alarm', () => {
         s.temperature > s.setpoint + 10 || s.tankLevel > 90,
       );
     }
+  });
+});
+
+describe('loadTagValue', () => {
+  it('xác định, nằm trong 0..100 và node i chỉ đổi mỗi (i % 10) + 1 chu kỳ', () => {
+    for (let index = 0; index < 50; index += 1) {
+      for (let tick = 0; tick < 30; tick += 1) {
+        const value = loadTagValue(index, tick);
+        assert.ok(value >= 0 && value <= 100);
+        assert.equal(value, loadTagValue(index, tick));
+      }
+    }
+    // Node 3 đổi mỗi 4 chu kỳ: 0..3 giống nhau.
+    assert.equal(loadTagValue(3, 0), loadTagValue(3, 3));
+    assert.notEqual(loadTagValue(3, 0), loadTagValue(3, 4));
+  });
+
+  it('Simulation.loadTagValue theo thời gian đã mô phỏng', () => {
+    const simulation = new Simulation();
+    assert.equal(simulation.loadTagValue(0, 1000), loadTagValue(0, 0));
+    simulation.tick(2500);
+    assert.equal(simulation.loadTagValue(0, 1000), loadTagValue(0, 2));
   });
 });

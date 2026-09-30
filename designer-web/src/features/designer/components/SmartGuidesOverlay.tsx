@@ -1,3 +1,4 @@
+import { useTranslation } from 'react-i18next'
 import type { AlignmentGuide, DistanceGuide } from '../utils/smart-guides'
 
 interface SmartGuidesOverlayProps {
@@ -13,6 +14,7 @@ export default function SmartGuidesOverlay({
   alignmentGuides,
   distanceGuides,
 }: SmartGuidesOverlayProps) {
+  const { t } = useTranslation()
   if (alignmentGuides.length === 0 && distanceGuides.length === 0) {
     return null
   }
@@ -148,7 +150,7 @@ export default function SmartGuidesOverlay({
             }
             className="pointer-events-none absolute -translate-x-1/2 -translate-y-1/2 rounded bg-rose-500/90 px-1.5 py-0.5 font-mono text-[9px] font-semibold text-white shadow-sm"
           >
-            {guide.type === 'vertical' ? 'Center X' : 'Center Y'}
+            {guide.type === 'vertical' ? t('designer.canvas.guideCenterX') : t('designer.canvas.guideCenterY')}
           </div>
         ))}
 

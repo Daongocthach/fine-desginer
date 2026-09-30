@@ -1,5 +1,5 @@
 import { useState, lazy, Suspense } from 'react'
-import { Code2, FileCode2, Plus } from 'lucide-react'
+import { Code2, FileCode2, Plus, Search } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { useProject } from '@/features/projects/use-projects'
@@ -38,8 +38,10 @@ export default function ProjectCodeTab({
       <Input
         aria-label="Tìm tập tin mã"
         placeholder="Tìm HTML / mã kịch bản…"
+        startIcon={<Search size={14} />}
         value={search}
         onChange={(e) => setSearch(e.target.value)}
+        className="h-8 pl-8 text-xs"
       />
       {query.isPending && <p role="status">Đang tải mã…</p>}
       {query.error && (

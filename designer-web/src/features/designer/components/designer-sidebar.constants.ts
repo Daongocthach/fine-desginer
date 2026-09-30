@@ -49,6 +49,8 @@ export interface DesignerPaletteItem {
   type: string
   label: string
   description?: string
+  /** i18n key of the description; translated at render time (takes precedence over `description`). */
+  descriptionKey?: string
   category?: string
   icon?: LucideIcon
   defaultSize?: { width: number; height: number }
@@ -141,7 +143,7 @@ export const DEFAULT_PALETTE: readonly DesignerPaletteItem[] = [
   {
     type: 'POPUP',
     label: 'Popup',
-    description: 'Container ẩn mặc định, hiện với lớp nền tối khi được mở',
+    descriptionKey: 'designer.palette.descriptions.POPUP',
     category: 'Layout',
     icon: PanelsTopLeft,
     defaultSize: { width: 600, height: 400 },
@@ -176,7 +178,7 @@ export const DEFAULT_PALETTE: readonly DesignerPaletteItem[] = [
   {
     type: 'POPUP_BUTTON',
     label: 'Popup Button',
-    description: 'Nút chuyên dùng để mở popup widget',
+    descriptionKey: 'designer.palette.descriptions.POPUP_BUTTON',
     category: 'Controls',
     icon: PanelsTopLeft,
     defaultSize: { width: 170, height: 48 },

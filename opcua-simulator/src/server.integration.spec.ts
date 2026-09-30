@@ -24,6 +24,7 @@ const config: SimulatorConfig = {
   host: '127.0.0.1',
   port: randomPort,
   resourcePath: '/FINE/Simulator',
+  loadTagCount: 1200,
 };
 const endpoint = `opc.tcp://localhost:${config.port}${config.resourcePath}`;
 
@@ -89,6 +90,26 @@ describe('OPC UA server integration', () => {
       tank.references?.map((reference) => reference.browseName.name) ?? [];
     assert.ok(tankNames.includes('Level'));
     assert.ok(tankNames.includes('Temperature'));
+  });
+
+  it('browse nhóm node tải và read được nhiều node trong một request', async () => {
+    const load = await session.browse(nodeId('Load'));
+    const groups = load.references?.map((r) => r.browseName.name) ?? [];
+    assert.deepEqual(groups.sort(), ['Group001', 'Group002', 'Group003']);
+
+    const group = await session.browse(nodeId('Load.Group003'));
+    assert.equal(group.references?.length, 200);
+
+    const values = await session.read(
+      Array.from({ length: 1200 }, (_, index) => ({
+        nodeId: nodeId(`Load.Tag${String(index + 1).padStart(5, '0')}`),
+        attributeId: AttributeIds.Value,
+      })),
+    );
+    assert.equal(values.length, 1200);
+    assert.ok(
+      values.every((dv) => dv.statusCode.value === StatusCodes.Good.value),
+    );
   });
 
   it('read được đủ bảy node', async () => {

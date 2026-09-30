@@ -94,7 +94,7 @@ export function useDeleteDatasource() {
   const queryClient = useQueryClient()
 
   return useMutation({
-    mutationFn: (id: string) => datasourcesApi.remove(id),
+    mutationFn: ({ id, force = false }: { id: string; force?: boolean }) => datasourcesApi.remove(id, force),
     onSuccess: async () => {
       await Promise.all([
         invalidateConnections(queryClient),

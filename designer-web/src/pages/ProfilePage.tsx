@@ -1,10 +1,9 @@
-import { useState, type FormEvent, type ReactNode } from 'react'
+import { useState, type FormEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 import { AtSign, CheckCircle2, KeyRound, Save, ShieldCheck, User as UserIcon } from 'lucide-react'
 import { getRoleLabel } from '@/utils/role-label'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
-import { Label } from '@/components/ui/label'
 import { useAuth } from '../features/auth/use-auth'
 import DashboardLayout from '../layouts/DashboardLayout'
 
@@ -76,27 +75,25 @@ export default function ProfilePage() {
           </div>
           {profileMessage && <Notice message={profileMessage} />}
           {profileError && <ErrorNotice message={profileError} />}
-          <Field label={t('profile.fullName')} icon={<UserIcon size={16} />}>
-            <Input
-              required
-              maxLength={100}
-              value={displayName}
-              onChange={(event) => setDisplayName(event.target.value)}
-            />
-          </Field>
-          <Field label={t('profile.username')} icon={<AtSign size={16} />}>
-            <Input
-              type="text"
-              value={user?.username ?? ''}
-              autoComplete="username"
-              disabled
-              readOnly
-              className="cursor-not-allowed select-none opacity-70"
-            />
-            <span className="mt-1 block text-xs font-normal text-slate-500 dark:text-slate-400">
-              {t('profile.usernameImmutable')}
-            </span>
-          </Field>
+          <Input
+            label={t('profile.fullName')}
+            startIcon={<UserIcon size={16} />}
+            required
+            maxLength={100}
+            value={displayName}
+            onChange={(event) => setDisplayName(event.target.value)}
+          />
+          <Input
+            label={t('profile.username')}
+            startIcon={<AtSign size={16} />}
+            hint={t('profile.usernameImmutable')}
+            type="text"
+            value={user?.username ?? ''}
+            autoComplete="username"
+            disabled
+            readOnly
+            className="cursor-not-allowed select-none"
+          />
           <div className="rounded-xl border border-slate-200 bg-slate-50 p-4 text-sm dark:border-slate-800 dark:bg-[#070d18]">
             <div className="flex items-center gap-2 text-slate-600 dark:text-slate-400">
               <ShieldCheck size={16} />
@@ -151,18 +148,6 @@ export default function ProfilePage() {
   )
 }
 
-function Field({ label, icon, children }: { label: string; icon: ReactNode; children: ReactNode }) {
-  return (
-    <div className="space-y-1.5">
-      <Label className="flex items-center gap-2">
-        {icon}
-        {label}
-      </Label>
-      {children}
-    </div>
-  )
-}
-
 function PasswordField({
   label,
   value,
@@ -175,17 +160,16 @@ function PasswordField({
   autoComplete: string
 }) {
   return (
-    <div className="space-y-1.5">
-      <Label>{label}</Label>
-      <Input
-        required
-        type="password"
-        maxLength={72}
-        value={value}
-        onChange={(event) => onChange(event.target.value)}
-        autoComplete={autoComplete}
-      />
-    </div>
+    <Input
+      label={label}
+      startIcon={<KeyRound size={16} />}
+      required
+      type="password"
+      maxLength={72}
+      value={value}
+      onChange={(event) => onChange(event.target.value)}
+      autoComplete={autoComplete}
+    />
   )
 }
 

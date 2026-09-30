@@ -18,6 +18,7 @@ import {
   resolveNodeId,
   type ReferenceDescription,
 } from 'node-opcua';
+import { OPC_UA_READ_CONCURRENCY } from './tag-values.constants';
 
 export interface OpcUaConnectionConfig {
   endpoint: string;
@@ -148,29 +149,70 @@ export class OpcUaClientService implements OnModuleDestroy {
 
     return this.withSession(config, async (session) => {
       const chunkSize = await this.nodesPerRead(session);
-      for (let start = 0; start < valid.length; start += chunkSize) {
-        const chunk = valid.slice(start, start + chunkSize);
-        const dataValues = await session.read(
-          chunk.map((index) => ({
-            nodeId: nodeIds[index],
-            attributeId: AttributeIds.Value,
-          })),
-        );
-        dataValues.forEach((dataValue, position) => {
-          const index = chunk[position];
-          results[index] = {
-            nodeId: nodeIds[index],
-            value: this.serializableValue(dataValue.value?.value),
-            quality: dataValue.statusCode.name,
-            timestamp: (
-              dataValue.sourceTimestamp ??
-              dataValue.serverTimestamp ??
-              new Date()
-            ).toISOString(),
-          };
-        });
-      }
+      const chunks: number[][] = [];
+      for (let start = 0; start < valid.length; start += chunkSize)
+        chunks.push(valid.slice(start, start + chunkSize));
+
+      // A few chunks run at once, so thousands of nodes do not need one
+      // sequential round trip per chunk, without flooding the server.
+      const failures: unknown[] = [];
+      let next = 0;
+      const worker = async () => {
+        while (next < chunks.length) {
+          const chunk = chunks[next++];
+          try {
+            await this.readChunk(session, nodeIds, chunk, results);
+          } catch (error) {
+            failures.push(error);
+            const timestamp = new Date().toISOString();
+            for (const index of chunk) {
+              results[index] = {
+                nodeId: nodeIds[index],
+                value: null,
+                quality: 'BadCommunicationError',
+                timestamp,
+              };
+            }
+          }
+        }
+      };
+      await Promise.all(
+        Array.from(
+          { length: Math.min(OPC_UA_READ_CONCURRENCY, chunks.length) },
+          worker,
+        ),
+      );
+      // Only a read where every chunk failed means the session is unusable;
+      // otherwise the failed nodes are reported per node.
+      if (failures.length === chunks.length) throw failures[0];
       return results;
+    });
+  }
+
+  private async readChunk(
+    session: ClientSession,
+    nodeIds: string[],
+    chunk: number[],
+    results: OpcUaReadResult[],
+  ): Promise<void> {
+    const dataValues = await session.read(
+      chunk.map((index) => ({
+        nodeId: nodeIds[index],
+        attributeId: AttributeIds.Value,
+      })),
+    );
+    dataValues.forEach((dataValue, position) => {
+      const index = chunk[position];
+      results[index] = {
+        nodeId: nodeIds[index],
+        value: this.serializableValue(dataValue.value?.value),
+        quality: dataValue.statusCode.name,
+        timestamp: (
+          dataValue.sourceTimestamp ??
+          dataValue.serverTimestamp ??
+          new Date()
+        ).toISOString(),
+      };
     });
   }
 

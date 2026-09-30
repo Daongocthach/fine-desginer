@@ -39,6 +39,10 @@ async function main(): Promise<void> {
   );
   console.log(`  Security       : None / Anonymous (chỉ dùng local/dev)`);
   console.log(`  Cập nhật mỗi   : ${config.simulationIntervalMs} ms`);
+  if (config.loadTagCount > 0)
+    console.log(
+      `  Node tải       : ${config.loadTagCount} (FineSimulator.Load.*)`,
+    );
   console.log('Nhấn Ctrl+C để dừng.');
 
   // Một timer duy nhất tiến toàn bộ state; getter của các variable phản ánh ngay.

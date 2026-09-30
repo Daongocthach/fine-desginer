@@ -1,3 +1,4 @@
+import { ConflictException } from '@nestjs/common';
 import { PrismaService } from '../../database/prisma.service';
 import { DatasourcesService } from './datasources.service';
 import { OpcUaClientService } from './opc-ua-client.service';
@@ -321,20 +322,66 @@ describe('DatasourcesService credential handling', () => {
 });
 
 describe('DatasourcesService delete', () => {
-  it('deletes the connection even when several projects use it', async () => {
+  function deleteService(
+    projects: Array<{ name: string; status: string; publishedAt: Date | null }>,
+  ) {
     const release = jest.fn().mockResolvedValue(undefined);
     const del = jest
       .fn()
       .mockResolvedValue({ id: datasourceId, config: { endpoint: 'x' } });
     const service = new DatasourcesService(
-      { datasource: { delete: del } } as unknown as PrismaService,
+      {
+        datasource: {
+          delete: del,
+          findUnique: jest
+            .fn()
+            .mockResolvedValue({ id: datasourceId, name: 'Line 1' }),
+        },
+        tag: {
+          findMany: jest.fn().mockResolvedValue(
+            projects.map((project, index) => ({
+              projectId: `p${index}`,
+              project,
+              _count: { bindings: 1 },
+            })),
+          ),
+        },
+      } as unknown as PrismaService,
       { release } as unknown as OpcUaClientService,
     );
+    return { service, del, release };
+  }
 
+  it('deletes the connection even when several stopped projects use it', async () => {
+    const { service, del, release } = deleteService([
+      { name: 'A', status: 'STOPPED', publishedAt: null },
+      { name: 'B', status: 'STOPPED', publishedAt: null },
+    ]);
     await service.remove(datasourceId);
-
     expect(del).toHaveBeenCalledWith({ where: { id: datasourceId } });
     expect(release).toHaveBeenCalledWith({ endpoint: 'x' });
+  });
+
+  it('refuses to delete a connection a running project uses, even with force', async () => {
+    const { service, del } = deleteService([
+      { name: 'A', status: 'RUNNING', publishedAt: new Date() },
+    ]);
+    await expect(service.remove(datasourceId, true)).rejects.toBeInstanceOf(
+      ConflictException,
+    );
+    expect(del).not.toHaveBeenCalled();
+  });
+
+  it('deletes a connection of a published project only with force', async () => {
+    const { service, del } = deleteService([
+      { name: 'A', status: 'STOPPED', publishedAt: new Date() },
+    ]);
+    await expect(service.remove(datasourceId)).rejects.toBeInstanceOf(
+      ConflictException,
+    );
+    expect(del).not.toHaveBeenCalled();
+    await service.remove(datasourceId, true);
+    expect(del).toHaveBeenCalledTimes(1);
   });
 
   it('groups the tags and bindings a delete would remove by project', async () => {
@@ -349,17 +396,25 @@ describe('DatasourcesService delete', () => {
           findMany: jest.fn().mockResolvedValue([
             {
               projectId: 'p2',
-              project: { name: 'B' },
+              project: { name: 'B', status: 'RUNNING', publishedAt: null },
               _count: { bindings: 1 },
             },
             {
               projectId: 'p1',
-              project: { name: 'A' },
+              project: {
+                name: 'A',
+                status: 'STOPPED',
+                publishedAt: new Date(),
+              },
               _count: { bindings: 2 },
             },
             {
               projectId: 'p1',
-              project: { name: 'A' },
+              project: {
+                name: 'A',
+                status: 'STOPPED',
+                publishedAt: new Date(),
+              },
               _count: { bindings: 0 },
             },
           ]),
@@ -374,8 +429,22 @@ describe('DatasourcesService delete', () => {
       tagCount: 3,
       bindingCount: 3,
       projects: [
-        { id: 'p1', name: 'A', tagCount: 2, bindingCount: 2 },
-        { id: 'p2', name: 'B', tagCount: 1, bindingCount: 1 },
+        {
+          id: 'p1',
+          name: 'A',
+          status: 'STOPPED',
+          published: true,
+          tagCount: 2,
+          bindingCount: 2,
+        },
+        {
+          id: 'p2',
+          name: 'B',
+          status: 'RUNNING',
+          published: false,
+          tagCount: 1,
+          bindingCount: 1,
+        },
       ],
     });
   });

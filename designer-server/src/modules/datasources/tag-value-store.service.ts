@@ -163,6 +163,25 @@ export class TagValueStore {
     return claimed ?? true;
   }
 
+  /**
+   * Ends this instance's poll claim: it is kept for the rest of the interval
+   * (so the next poll starts on time) or released when the interval is over.
+   */
+  async finishPoll(datasourceId: string, remainingMs: number): Promise<void> {
+    await this.redis.run('tag poll finish', async (client) => {
+      await client.eval(
+        `if redis.call('GET', KEYS[1]) ~= ARGV[1] then return 0 end
+         if tonumber(ARGV[2]) > 0 then return redis.call('PEXPIRE', KEYS[1], ARGV[2]) end
+         return redis.call('DEL', KEYS[1])`,
+        1,
+        this.key(datasourceId, 'poll'),
+        this.owner,
+        String(Math.max(0, Math.floor(remainingMs))),
+      );
+      return true;
+    });
+  }
+
   /** Forgets a datasource entirely, e.g. after its connection changed. */
   async clear(datasourceId: string): Promise<void> {
     this.local.clear(datasourceId);

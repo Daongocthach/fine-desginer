@@ -10,7 +10,6 @@ import {
 } from '@/components/ui/alert-dialog'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
-import { Label } from '@/components/ui/label'
 import { toast } from '@/components/ui/sonner'
 import type { Datasource } from '../datasource.types'
 import { useDatasourceUsage, useDeleteDatasource } from '../use-datasources'
@@ -45,10 +44,14 @@ function DeleteConnectionContent({
   const usage = useDatasourceUsage(datasource.id)
   const deleteDatasource = useDeleteDatasource()
   const confirmed = confirmation.trim() === datasource.name.trim()
+  const projects = usage.data?.projects ?? []
+  const running = projects.filter((project) => project.status === 'RUNNING')
+  // Typing the name after seeing the published projects is the explicit confirmation.
+  const force = projects.some((project) => project.published)
 
   const remove = async () => {
     try {
-      await deleteDatasource.mutateAsync(datasource.id)
+      await deleteDatasource.mutateAsync({ id: datasource.id, force })
       toast.success(`Đã xóa kết nối “${datasource.name}”`)
       onDeleted?.(datasource)
       onClose()
@@ -83,7 +86,10 @@ function DeleteConnectionContent({
             <ul className="mt-2 max-h-40 space-y-1 overflow-y-auto text-xs text-muted-foreground">
               {usage.data.projects.map((project) => (
                 <li key={project.id} className="flex justify-between gap-3">
-                  <span className="truncate">{project.name}</span>
+                  <span className="truncate">
+                    {project.name}
+                    {project.status === 'RUNNING' ? ' · đang chạy' : project.published ? ' · đã publish' : ''}
+                  </span>
                   <span className="shrink-0">
                     {project.tagCount} biến · {project.bindingCount} binding
                   </span>
@@ -94,25 +100,35 @@ function DeleteConnectionContent({
         ) : (
           <p className="text-muted-foreground">Chưa có project nào tạo biến từ kết nối này.</p>
         )}
+        {running.length > 0 && (
+          <p className="text-destructive" role="alert">
+            Dừng các project đang chạy trước khi xóa kết nối: {running.map((project) => project.name).join(', ')}.
+          </p>
+        )}
+        {running.length === 0 && force && (
+          <p className="text-destructive">
+            Có project đã publish dùng kết nối này. Màn hình đã publish sẽ mất binding đến các biến bị xóa.
+          </p>
+        )}
 
-        <div className="space-y-2">
-          <Label htmlFor="delete-connection-confirm">
-            Nhập <span className="font-mono font-semibold">{datasource.name}</span> để xác nhận
-          </Label>
-          <Input
-            id="delete-connection-confirm"
-            value={confirmation}
-            onChange={(event) => setConfirmation(event.target.value)}
-            autoComplete="off"
-          />
-        </div>
+        <Input
+          id="delete-connection-confirm"
+          label={
+            <>
+              Nhập <span className="font-mono font-semibold text-foreground">{datasource.name}</span> để xác nhận
+            </>
+          }
+          value={confirmation}
+          onChange={(event) => setConfirmation(event.target.value)}
+          autoComplete="off"
+        />
       </div>
 
       <AlertDialogFooter>
         <AlertDialogCancel disabled={deleteDatasource.isPending}>Hủy</AlertDialogCancel>
         <Button
           variant="destructive"
-          disabled={!confirmed || deleteDatasource.isPending || usage.isLoading}
+          disabled={!confirmed || deleteDatasource.isPending || usage.isLoading || usage.isError || running.length > 0}
           onClick={() => void remove()}
         >
           {deleteDatasource.isPending ? 'Đang xóa...' : 'Xóa kết nối'}

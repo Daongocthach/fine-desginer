@@ -15,6 +15,8 @@ export const en = {
     logout: 'Logout',
     confirm: 'Confirm',
     search: 'Search...',
+    searchLabel: 'Search',
+    clearSearch: 'Clear search',
     profile: 'User Profile',
     themeLight: 'Light mode',
     themeDark: 'Dark mode',
@@ -154,7 +156,7 @@ export const en = {
       createTitle: 'Create New Project',
       editTitle: 'Edit Project',
       subtitle: 'Enter industrial supervisory and control system details.',
-      nameLabel: 'Project Name *',
+      nameLabel: 'Project Name',
       namePlaceholder: 'e.g. Furnace W1, Power Station...',
       codeLabel: 'Project Code',
       codePlaceholder: 'e.g. PRJ-001',
@@ -341,6 +343,8 @@ export const en = {
   },
   projectMembers: {
     title: 'Project Members',
+    usernameLabel: 'Username',
+    permissionLabel: 'Permission',
     usernamePlaceholder: 'Enter username',
     searchingUsername: 'Checking username...',
     noCandidates: 'No available user found for this username',
@@ -641,6 +645,7 @@ export const en = {
       baseResolution: 'Base Resolution',
       resolution: 'Resolution',
       customResolution: 'Custom',
+      resolutionPreset: 'Preset size',
       scaleMode: 'Scale Mode',
       bindingTitle: 'Data Binding',
       bindingDesc: 'Bind screen properties and global state variables with PLC/OPC Tags.',
@@ -755,6 +760,9 @@ export const en = {
       addBinding: 'Add data binding',
       bindingProperty: 'Binding property',
       bindingMode: 'Binding mode',
+      bindingPropertyShort: 'Property',
+      bindingModeShort: 'Mode',
+      bindingTag: 'Tag',
       bindingRead: '↓ Read',
       bindingWrite: '↑ Write',
       bindingTwoWay: '⇄ Two-way',
@@ -828,5 +836,54 @@ export const en = {
     passwordMinLength: 'New password must be at least 3 characters.',
     passwordMismatch: 'Confirm password does not match.',
     passwordError: 'Failed to change password.',
+  },
+  settings: {
+    title: 'Settings',
+    breadcrumb: 'System > Settings',
+    viewProfile: 'View profile',
+    utilities: 'Utilities',
+    support: 'Support',
+    darkMode: {
+      title: 'Dark mode',
+    },
+    developerMode: {
+      title: 'Developer mode',
+      description: 'Configure development features and simulated services',
+    },
+    language: {
+      title: 'Language',
+    },
+    connectionUrls: {
+      title: 'Connection URLs',
+      description: 'Manage all service addresses in one place',
+    },
+    helpCenter: {
+      title: 'Help center',
+      description: 'FAQs & user guides',
+    },
+    feedback: {
+      title: 'Send feedback',
+      description: 'Help us improve',
+    },
+    terms: {
+      title: 'Terms of service',
+      description: 'Read the terms and conditions of use',
+    },
+    privacy: {
+      title: 'Privacy policy',
+      description: 'Learn how your information is protected',
+    },
+    deviceInfo: {
+      title: 'Device information',
+      description: 'View device configuration and hardware specs',
+    },
+    version: {
+      title: 'Version',
+      description: 'Current app build',
+    },
+    logout: {
+      title: 'Logout',
+      description: 'Sign out of your account',
+    },
   },
 }

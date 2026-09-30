@@ -331,23 +331,23 @@ export default function ProjectLocalizationPanel({
 
       {/* Toolbar công cụ */}
       <div className="shrink-0 border-b border-border/80 bg-muted/30 px-6 py-3">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          {/* Ô tìm kiếm chuẩn shadcn h-9 với nền trắng */}
-          <div className="relative min-w-[280px] flex-1 max-w-md">
-            <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" size={15} />
-            <Input
-              value={search}
-              onChange={(event) => {
-                setSearch(event.target.value)
-                setVisibleCount(40)
-              }}
-              placeholder="Tìm theo widget, màn hình, nội dung hoặc key…"
-              className="h-9 border-slate-200 bg-white pl-9 text-xs shadow-xs dark:border-slate-800 dark:bg-slate-900"
-            />
-          </div>
+        <div className="flex flex-wrap items-end justify-between gap-3">
+          {/* Ô tìm kiếm có nhãn, nền theo theme */}
+          <Input
+            label="Tìm kiếm bản dịch"
+            startIcon={<Search size={15} />}
+            containerClassName="min-w-[280px] flex-1 max-w-md"
+            value={search}
+            onChange={(event) => {
+              setSearch(event.target.value)
+              setVisibleCount(40)
+            }}
+            placeholder="Tìm theo widget, màn hình, nội dung hoặc key…"
+            className="text-xs"
+          />
 
           {/* Sắp xếp và nút Dịch AI */}
-          <div className="flex items-center gap-2.5">
+          <div className="flex items-end gap-2.5">
             <Select
               value={sort}
               onValueChange={(value) => {
@@ -355,14 +355,11 @@ export default function ProjectLocalizationPanel({
                 setVisibleCount(40)
               }}
             >
-              <SelectTrigger
-                className="h-9 w-44 border-slate-200 bg-white text-xs shadow-xs dark:border-slate-800 dark:bg-slate-900"
-                aria-label="Sắp xếp bảng"
-              >
-                <ArrowUpDown size={13} className="mr-1.5 text-muted-foreground" />
-                <SelectValue />
+              <SelectTrigger label="Sắp xếp bảng" containerClassName="w-48" className="text-xs">
+                <ArrowUpDown size={13} className="shrink-0 text-muted-foreground" aria-hidden="true" />
+                <SelectValue className="flex-1" />
               </SelectTrigger>
-              <SelectContent align="end">
+              <SelectContent align="end" className="text-xs">
                 <SelectItem value="position">Theo vị trí canvas</SelectItem>
                 <SelectItem value="field">Theo tên widget</SelectItem>
                 <SelectItem value="key">Theo mã key</SelectItem>
@@ -396,16 +393,15 @@ export default function ProjectLocalizationPanel({
                     </div>
 
                     {/* Tìm kiếm ngôn ngữ */}
-                    <div className="relative">
-                      <Search size={13} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-muted-foreground" />
-                      <Input
-                        value={langSearch}
-                        onChange={(e) => setLangSearch(e.target.value)}
-                        placeholder="Tìm ngôn ngữ thế giới…"
-                        className="h-8 pl-8 text-xs shadow-xs"
-                        autoFocus
-                      />
-                    </div>
+                    <Input
+                      aria-label="Tìm ngôn ngữ thế giới"
+                      startIcon={<Search size={13} />}
+                      value={langSearch}
+                      onChange={(e) => setLangSearch(e.target.value)}
+                      placeholder="Tìm ngôn ngữ thế giới…"
+                      className="h-8 pl-8 text-xs"
+                      autoFocus
+                    />
 
                     {/* Danh sách cuộn */}
                     <div className="max-h-56 overflow-y-auto space-y-0.5 pr-0.5">
@@ -471,18 +467,20 @@ export default function ProjectLocalizationPanel({
                         Quay lại
                       </button>
                     </div>
-                    <div className="space-y-1.5">
+                    <div className="space-y-2.5">
                       <Input
+                        label="Mã locale"
                         value={customLocale}
                         onChange={(e) => setCustomLocale(e.target.value)}
-                        placeholder="Mã locale (vd: ja, pt-BR)"
-                        className="h-8 text-xs font-mono shadow-xs"
+                        placeholder="vd: ja, pt-BR"
+                        className="h-8 text-xs font-mono"
                       />
                       <Input
+                        label="Tên hiển thị"
                         value={customName}
                         onChange={(e) => setCustomName(e.target.value)}
-                        placeholder="Tên hiển thị (vd: Tiếng Nhật)"
-                        className="h-8 text-xs shadow-xs"
+                        placeholder="vd: Tiếng Nhật"
+                        className="h-8 text-xs"
                         onKeyDown={(e) => {
                           if (e.key === 'Enter') void handleAddLanguage(customLocale, customName)
                         }}
@@ -533,7 +531,7 @@ export default function ProjectLocalizationPanel({
             <thead>
               <tr className="hover:bg-transparent">
                 {/* Cột 1: Thông tin Widget/Thuộc tính (Sticky left-0) */}
-                <th className="sticky left-0 top-0 z-30 h-10 w-[240px] min-w-[240px] max-w-[240px] border-b border-r border-slate-200 bg-slate-100/95 px-3.5 text-left text-[11px] font-semibold uppercase tracking-wider text-slate-600 backdrop-blur select-none dark:border-slate-800 dark:bg-slate-900/95 dark:text-slate-300">
+                <th className="sticky left-0 top-0 z-30 h-10 w-[240px] min-w-[240px] max-w-[240px] border-b border-r border-slate-200 bg-slate-100/95 px-3.5 text-left text-[11px] font-semibold uppercase tracking-wider text-slate-600 select-none dark:border-slate-800 dark:bg-slate-900/95 dark:text-slate-300">
                   Đối tượng
                 </th>
 
@@ -541,7 +539,7 @@ export default function ProjectLocalizationPanel({
                 {languages.map((language) => (
                   <th
                     key={language.locale}
-                    className="sticky top-0 z-20 h-10 w-[300px] min-w-[300px] max-w-[300px] border-b border-r border-slate-200 bg-slate-100/95 px-3 text-left backdrop-blur select-none dark:border-slate-800 dark:bg-slate-900/95"
+                    className="sticky top-0 z-20 h-10 w-[300px] min-w-[300px] max-w-[300px] border-b border-r border-slate-200 bg-slate-100/95 px-3 text-left select-none dark:border-slate-800 dark:bg-slate-900/95"
                   >
                     <div className="flex items-center justify-between gap-1.5">
                       <div className="flex items-center gap-1.5 truncate">
@@ -597,7 +595,7 @@ export default function ProjectLocalizationPanel({
               {renderedGroups.map((group) => (
                 <tr key={group.key} className="group transition-colors hover:bg-slate-50/80 dark:hover:bg-slate-900/40">
                   {/* Cột 1: Thông tin Widget/Thuộc tính (Sticky left-0) */}
-                  <td className="sticky left-0 z-10 w-[240px] min-w-[240px] max-w-[240px] align-top border-b border-r border-slate-200 bg-white/95 px-3 py-1.5 backdrop-blur group-hover:bg-slate-50/95 dark:border-slate-800 dark:bg-[#090f1d]/95 dark:group-hover:bg-slate-900/95">
+                  <td className="sticky left-0 z-10 w-[240px] min-w-[240px] max-w-[240px] align-top border-b border-r border-slate-200 bg-white/95 px-3 py-1.5 group-hover:bg-slate-50/95 dark:border-slate-800 dark:bg-[#090f1d]/95 dark:group-hover:bg-slate-900/95">
                     <p
                       className="break-words text-xs font-semibold text-slate-900 dark:text-slate-100"
                       title={group.widget.name}
@@ -646,7 +644,7 @@ export default function ProjectLocalizationPanel({
                               aria-label={`${group.widget.name} ${propertyLabel(group.property)} ${language.displayName}`}
                               placeholder="Nhập bản dịch…"
                               rows={1}
-                              className={`min-h-[36px] w-full resize-y rounded-md border border-slate-200 bg-white px-2.5 py-1.5 text-xs leading-snug text-slate-900 shadow-2xs transition-colors placeholder:text-muted-foreground/45 hover:border-slate-300 focus-visible:border-primary focus-visible:ring-2 focus-visible:ring-primary/20 dark:border-slate-800 dark:bg-slate-950 dark:text-slate-100 dark:hover:border-slate-700 ${
+                              className={`min-h-[36px] resize-y rounded-lg px-2.5 py-1.5 text-xs leading-snug placeholder:text-muted-foreground/45 ${
                                 saving ? 'pr-7' : ''
                               }`}
                               onChange={(event) => setDrafts((current) => ({ ...current, [key]: event.target.value }))}

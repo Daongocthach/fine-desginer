@@ -3,13 +3,19 @@ import {
   Controller,
   Delete,
   Get,
+  ParseBoolPipe,
   Param,
   ParseUUIDPipe,
   Patch,
   Post,
   Query,
 } from '@nestjs/common';
-import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
+import {
+  ApiBearerAuth,
+  ApiOperation,
+  ApiQuery,
+  ApiTags,
+} from '@nestjs/swagger';
 import { Permissions } from '../../common/decorators/permissions.decorator';
 import { DatasourcesService } from './datasources.service';
 import { CreateDatasourceDto } from './dto/create-datasource.dto';
@@ -67,9 +73,15 @@ export class DatasourcesController {
   @Delete(':id')
   @ApiOperation({
     summary: 'Delete a connection with every tag and binding created from it',
+    description:
+      'Returns 409 while a project using it is RUNNING, and for published projects unless force=true.',
   })
+  @ApiQuery({ name: 'force', required: false, type: Boolean })
   @Permissions('connections.manage')
-  remove(@Param('id', ParseUUIDPipe) id: string) {
-    return this.service.remove(id);
+  remove(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Query('force', new ParseBoolPipe({ optional: true })) force?: boolean,
+  ) {
+    return this.service.remove(id, force ?? false);
   }
 }

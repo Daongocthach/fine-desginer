@@ -1,3 +1,4 @@
+import { memo, useMemo } from 'react'
 import type { ProjectLanguage } from '@/features/projects/project-localization.types'
 import type { DesignerWidget } from '@/features/designer/designer.types'
 import type { TagValueSnapshot } from '@/features/designer/binding-values'
@@ -29,7 +30,7 @@ function popupOwnerId(widget: DesignerWidget, widgetsById: Map<string, DesignerW
   return null
 }
 
-export default function RuntimeWidgetCanvas({
+function RuntimeWidgetCanvas({
   widgets,
   width,
   height,
@@ -43,7 +44,22 @@ export default function RuntimeWidgetCanvas({
   onOpenPopup,
   onClosePopup,
 }: RuntimeWidgetCanvasProps) {
-  const widgetsById = new Map(widgets.map((widget) => [widget.id, widget]))
+  const widgetsById = useMemo(() => new Map(widgets.map((widget) => [widget.id, widget])), [widgets])
+  // Owner popup per widget, computed once per widget list rather than per poll.
+  const popupOwners = useMemo(
+    () => new Map(widgets.map((widget) => [widget.id, popupOwnerId(widget, widgetsById)])),
+    [widgets, widgetsById],
+  )
+  // Popup widgets are always rendered visible; keep that copy stable too.
+  const shownPopups = useMemo(
+    () =>
+      new Map(
+        widgets
+          .filter((widget) => widget.type.toUpperCase() === 'POPUP')
+          .map((widget) => [widget.id, { ...widget, visible: true }]),
+      ),
+    [widgets],
+  )
   const activePopupIds = new Set(popupStack)
   const activePopups = popupStack
     .map((id) => widgetsById.get(id))
@@ -74,11 +90,11 @@ export default function RuntimeWidgetCanvas({
       })}
 
       {widgets.map((widget) => {
-        const popupId = popupOwnerId(widget, widgetsById)
+        const popupId = popupOwners.get(widget.id) ?? null
         if (popupId && !activePopupIds.has(popupId)) return null
         const popupIndex = popupId ? popupStack.indexOf(popupId) : -1
         const popupWidget = widget.type.toUpperCase() === 'POPUP'
-        const renderedWidget = popupWidget ? { ...widget, visible: true } : widget
+        const renderedWidget = shownPopups.get(widget.id) ?? widget
         return (
           <div
             key={widget.id}
@@ -111,3 +127,7 @@ export default function RuntimeWidgetCanvas({
     </>
   )
 }
+
+// Page renders that do not change the canvas props (preview clock ticks, fetch
+// status flips) skip the whole widget list instead of diffing every wrapper.
+export default memo(RuntimeWidgetCanvas)

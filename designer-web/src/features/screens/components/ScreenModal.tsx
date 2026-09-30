@@ -12,7 +12,7 @@ import {
 } from '@/components/ui/dialog'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
-import { Label } from '@/components/ui/label'
+import { ColorInput } from '@/components/ui/color-input'
 import { Textarea } from '@/components/ui/textarea'
 import { Checkbox } from '@/components/ui/checkbox'
 import {
@@ -161,76 +161,60 @@ function ScreenModalForm({
         </div>
       )}
 
-      <div className="space-y-1.5">
-        <Label variant="small" required>
-          Tên màn hình
-        </Label>
-        <Input
-          value={name}
-          onChange={(event) => setName(event.target.value)}
-          placeholder="Ví dụ: 005 - Giám sát động cơ"
-          required
-        />
-      </div>
+      <Input
+        label="Tên màn hình"
+        value={name}
+        onChange={(event) => setName(event.target.value)}
+        placeholder="Ví dụ: 005 - Giám sát động cơ"
+        required
+      />
 
-      <div className="space-y-1.5">
-        <Label variant="small" className="flex items-center gap-1.5">
-          <Monitor size={14} className="text-slate-400" />
-          <span>Độ phân giải (Resolution)</span>
-        </Label>
-        <Select value={resolutionName} onValueChange={handleResolutionChange}>
-          <SelectTrigger className="h-9 rounded-md border-slate-300 bg-white text-xs text-slate-800 dark:border-slate-800 dark:bg-[#080e1a] dark:text-slate-200">
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent className="border-slate-200 bg-white text-xs text-slate-850 dark:border-slate-700 dark:bg-[#0c1628]">
-            {(['desktop', 'tablet', 'mobile'] as const).map((category, index) => (
-              <SelectGroup key={category}>
-                {index > 0 && <SelectSeparator className="my-1 bg-slate-100 dark:bg-slate-800" />}
-                <SelectLabel className="px-2 py-1 text-[10px] font-bold uppercase tracking-wider text-slate-400">
-                  {category === 'desktop' ? 'Desktop / HMI' : category === 'tablet' ? 'Tablet' : 'Mobile'}
-                </SelectLabel>
-                {RESOLUTION_OPTIONS.filter((option) => option.category === category).map((option) => (
-                  <SelectItem key={option.label} value={option.label}>
-                    {option.label}
-                  </SelectItem>
-                ))}
-              </SelectGroup>
-            ))}
-          </SelectContent>
-        </Select>
-      </div>
+      <Select value={resolutionName} onValueChange={handleResolutionChange}>
+        <SelectTrigger
+          label={
+            <span className="inline-flex items-center gap-1.5">
+              <Monitor size={13} aria-hidden="true" />
+              Độ phân giải (Resolution)
+            </span>
+          }
+        >
+          <SelectValue />
+        </SelectTrigger>
+        <SelectContent>
+          {(['desktop', 'tablet', 'mobile'] as const).map((category, index) => (
+            <SelectGroup key={category}>
+              {index > 0 && <SelectSeparator />}
+              <SelectLabel className="px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
+                {category === 'desktop' ? 'Desktop / HMI' : category === 'tablet' ? 'Tablet' : 'Mobile'}
+              </SelectLabel>
+              {RESOLUTION_OPTIONS.filter((option) => option.category === category).map((option) => (
+                <SelectItem key={option.label} value={option.label}>
+                  {option.label}
+                </SelectItem>
+              ))}
+            </SelectGroup>
+          ))}
+        </SelectContent>
+      </Select>
 
-      <div className="space-y-1.5">
-        <Label variant="small">Mô tả</Label>
-        <Textarea
-          value={description}
-          onChange={(event) => setDescription(event.target.value)}
-          placeholder="Mô tả chức năng màn hình..."
-          rows={2}
-          className="resize-none text-xs"
-        />
-      </div>
+      <Textarea
+        label="Mô tả"
+        value={description}
+        onChange={(event) => setDescription(event.target.value)}
+        placeholder="Mô tả chức năng màn hình..."
+        rows={2}
+        className="resize-none"
+      />
 
-      <div className="space-y-1.5">
-        <Label variant="small">Màu nền</Label>
-        <div className="flex items-center gap-2">
-          <input
-            type="color"
-            value={toHexColor(background, '#ffffff')}
-            onChange={(event) => setBackground(event.target.value)}
-            className="h-8 w-9 cursor-pointer rounded-md border border-input bg-background p-1"
-            aria-label="Chọn màu nền màn hình"
-          />
-          <Input
-            value={background}
-            onChange={(event) => setBackground(event.target.value)}
-            placeholder="#ffffff"
-            className="h-8 flex-1 font-mono text-xs"
-          />
-        </div>
-      </div>
+      <ColorInput
+        label="Màu nền"
+        value={background}
+        onValueChange={setBackground}
+        placeholder="#ffffff"
+        pickerAriaLabel="Chọn màu nền màn hình"
+      />
 
-      <label className="flex cursor-pointer items-start gap-3 rounded-md border border-border bg-card p-3">
+      <label className="flex cursor-pointer items-start gap-3 rounded-xl border border-border bg-card p-3">
         <Checkbox
           checked={showInNavigation}
           onCheckedChange={(checked) => setShowInNavigation(checked === true)}
@@ -256,14 +240,4 @@ function ScreenModalForm({
       </DialogFooter>
     </form>
   )
-}
-
-function toHexColor(color?: string, fallback = '#ffffff'): string {
-  if (!color) return fallback
-  const trimmed = color.trim()
-  if (/^#[0-9a-fA-F]{6}$/.test(trimmed)) return trimmed.toLowerCase()
-  if (/^#[0-9a-fA-F]{3}$/.test(trimmed)) {
-    return `#${trimmed[1]}${trimmed[1]}${trimmed[2]}${trimmed[2]}${trimmed[3]}${trimmed[3]}`.toLowerCase()
-  }
-  return fallback
 }

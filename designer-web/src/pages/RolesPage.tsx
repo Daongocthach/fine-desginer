@@ -1,4 +1,4 @@
-import { useState, type FormEvent, type ReactNode } from 'react'
+import { useState, type FormEvent } from 'react'
 import { Plus } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { Button } from '@/components/ui/button'
@@ -12,7 +12,6 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
-import { Label } from '@/components/ui/label'
 import { toast } from '@/components/ui/sonner'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { Textarea } from '@/components/ui/textarea'
@@ -145,39 +144,36 @@ export default function RolesPage() {
           setError('')
         }}
       >
-        <DialogContent className="rounded-md">
+        <DialogContent>
           <form onSubmit={submitRole} className="space-y-4">
             <DialogHeader>
               <DialogTitle>{t('roles.roleDialog.title')}</DialogTitle>
               <DialogDescription>{t('roles.roleDialog.description')}</DialogDescription>
             </DialogHeader>
-            <FormField label={t('roles.fields.code')} required>
-              <Input
-                required
-                maxLength={50}
-                pattern="[A-Z][A-Z0-9_]*"
-                placeholder="SUPERVISOR"
-                value={roleForm.code}
-                onChange={(event) =>
-                  setRoleForm({ ...roleForm, code: event.target.value.toUpperCase().replace(/\s+/g, '_') })
-                }
-              />
-            </FormField>
-            <FormField label={t('roles.fields.name')} required>
-              <Input
-                required
-                maxLength={100}
-                value={roleForm.name}
-                onChange={(event) => setRoleForm({ ...roleForm, name: event.target.value })}
-              />
-            </FormField>
-            <FormField label={t('roles.fields.description')}>
-              <Textarea
-                maxLength={500}
-                value={roleForm.description}
-                onChange={(event) => setRoleForm({ ...roleForm, description: event.target.value })}
-              />
-            </FormField>
+            <Input
+              label={t('roles.fields.code')}
+              required
+              maxLength={50}
+              pattern="[A-Z][A-Z0-9_]*"
+              placeholder="SUPERVISOR"
+              value={roleForm.code}
+              onChange={(event) =>
+                setRoleForm({ ...roleForm, code: event.target.value.toUpperCase().replace(/\s+/g, '_') })
+              }
+            />
+            <Input
+              label={t('roles.fields.name')}
+              required
+              maxLength={100}
+              value={roleForm.name}
+              onChange={(event) => setRoleForm({ ...roleForm, name: event.target.value })}
+            />
+            <Textarea
+              label={t('roles.fields.description')}
+              maxLength={500}
+              value={roleForm.description}
+              onChange={(event) => setRoleForm({ ...roleForm, description: event.target.value })}
+            />
             {roleOpen && error && (
               <p role="alert" className="text-sm text-destructive">
                 {error}
@@ -195,14 +191,5 @@ export default function RolesPage() {
         </DialogContent>
       </Dialog>
     </DashboardLayout>
-  )
-}
-
-function FormField({ label, required, children }: { label: string; required?: boolean; children: ReactNode }) {
-  return (
-    <div className="space-y-1.5">
-      <Label required={required}>{label}</Label>
-      {children}
-    </div>
   )
 }

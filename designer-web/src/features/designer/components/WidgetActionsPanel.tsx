@@ -95,79 +95,69 @@ export default function WidgetActionsPanel({ projectId, widget, widgets, onChang
   return (
     <section className="space-y-3">
       <h3 className="border-b border-slate-200 pb-2 font-semibold text-slate-800 dark:border-slate-800 dark:text-slate-200">
-        {t('designer.properties.actions', 'Hành động')}
+        {t('designer.properties.actions')}
       </h3>
 
-      <label className="block space-y-1.5">
-        <span className="font-medium text-slate-600 dark:text-slate-400">
-          {t('designer.properties.onClick', 'Khi nhấp chuột (On click)')}
-        </span>
-        <Select value={selectedActionType} onValueChange={setActionType} disabled={!projectId}>
-          <SelectTrigger className="h-9 rounded-md border-slate-200 bg-white text-xs text-slate-900 dark:border-slate-700 dark:bg-[#0b1424] dark:text-white">
-            <SelectValue placeholder="Chọn loại hành động" />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value={NO_ACTION}>{t('designer.properties.noAction', 'Không thực hiện')}</SelectItem>
-            <SelectGroup>
-              <SelectLabel>Điều hướng</SelectLabel>
-              <SelectItem value={OPEN_VIEW} disabled={screensQuery.isLoading || pages.length === 0}>
-                Open View — Mở màn hình
-              </SelectItem>
-            </SelectGroup>
-            <SelectGroup>
-              <SelectLabel>Popup</SelectLabel>
-              <SelectItem value={OPEN_POPUP} disabled={!popups.some((popup) => popup.id !== widget.id)}>
-                Open Popup — Mở popup
-              </SelectItem>
-              <SelectItem value={CLOSE_POPUP}>Close Popup — Đóng popup hiện tại</SelectItem>
-            </SelectGroup>
-          </SelectContent>
-        </Select>
-      </label>
+      <Select value={selectedActionType} onValueChange={setActionType} disabled={!projectId}>
+        <SelectTrigger label={t('designer.properties.onClick')} className="h-8 text-xs">
+          <SelectValue placeholder={t('designer.actionsPanel.selectActionType')} />
+        </SelectTrigger>
+        <SelectContent className="text-xs">
+          <SelectItem value={NO_ACTION}>{t('designer.properties.noAction')}</SelectItem>
+          <SelectGroup>
+            <SelectLabel>{t('designer.actionsPanel.navigationGroup')}</SelectLabel>
+            <SelectItem value={OPEN_VIEW} disabled={screensQuery.isLoading || pages.length === 0}>
+              {t('designer.actionsPanel.openView')}
+            </SelectItem>
+          </SelectGroup>
+          <SelectGroup>
+            <SelectLabel>{t('designer.actionsPanel.popupGroup')}</SelectLabel>
+            <SelectItem value={OPEN_POPUP} disabled={!popups.some((popup) => popup.id !== widget.id)}>
+              {t('designer.actionsPanel.openPopup')}
+            </SelectItem>
+            <SelectItem value={CLOSE_POPUP}>{t('designer.actionsPanel.closePopup')}</SelectItem>
+          </SelectGroup>
+        </SelectContent>
+      </Select>
 
       {selectedActionType === OPEN_VIEW && (
-        <label className="block space-y-1.5">
-          <span className="font-medium text-slate-600 dark:text-slate-400">View đích</span>
-          <Select value={clickAction?.target ?? ''} onValueChange={setTarget} disabled={screensQuery.isLoading}>
-            <SelectTrigger className="h-9 rounded-md border-slate-200 bg-white text-xs text-slate-900 dark:border-slate-700 dark:bg-[#0b1424] dark:text-white">
-              <SelectValue placeholder="Chọn màn hình cần mở" />
-            </SelectTrigger>
-            <SelectContent>
-              {pages.map((screen) => (
-                <SelectItem key={screen.id} value={screen.id}>
-                  {screen.name}
-                  {screen.id === widget.screenId ? ' (hiện tại)' : ''}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-        </label>
+        <Select value={clickAction?.target ?? ''} onValueChange={setTarget} disabled={screensQuery.isLoading}>
+          <SelectTrigger label={t('designer.actionsPanel.targetView')} className="h-8 text-xs">
+            <SelectValue placeholder={t('designer.properties.selectTargetScreen')} />
+          </SelectTrigger>
+          <SelectContent className="text-xs">
+            {pages.map((screen) => (
+              <SelectItem key={screen.id} value={screen.id}>
+                {screen.id === widget.screenId
+                  ? t('designer.actionsPanel.currentScreenOption', { name: screen.name })
+                  : screen.name}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
       )}
 
       {selectedActionType === OPEN_POPUP && (
-        <label className="block space-y-1.5">
-          <span className="font-medium text-slate-600 dark:text-slate-400">Popup đích</span>
-          <Select value={clickAction?.target ?? ''} onValueChange={setTarget}>
-            <SelectTrigger className="h-9 rounded-md border-slate-200 bg-white text-xs text-slate-900 dark:border-slate-700 dark:bg-[#0b1424] dark:text-white">
-              <SelectValue placeholder="Chọn popup cần mở" />
-            </SelectTrigger>
-            <SelectContent>
-              {popups.map((popup) => (
-                <SelectItem key={popup.id} value={popup.id} disabled={popup.id === widget.id}>
-                  {popup.name || (typeof popup.config.title === 'string' ? popup.config.title : popup.id)}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-        </label>
+        <Select value={clickAction?.target ?? ''} onValueChange={setTarget}>
+          <SelectTrigger label={t('designer.actionsPanel.targetPopup')} className="h-8 text-xs">
+            <SelectValue placeholder={t('designer.actionsPanel.selectTargetPopup')} />
+          </SelectTrigger>
+          <SelectContent className="text-xs">
+            {popups.map((popup) => (
+              <SelectItem key={popup.id} value={popup.id} disabled={popup.id === widget.id}>
+                {popup.name || (typeof popup.config.title === 'string' ? popup.config.title : popup.id)}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
       )}
 
       {selectedActionType === OPEN_POPUP && popups.length === 0 && (
-        <p className="text-[11px] text-muted-foreground">Hãy kéo một Popup từ thư viện widget vào màn hình trước.</p>
+        <p className="text-[11px] text-muted-foreground">{t('designer.actionsPanel.noPopupsHint')}</p>
       )}
       {screensQuery.isError && (
         <p role="alert" className="text-[11px] text-rose-600 dark:text-rose-400">
-          {t('designer.properties.loadScreensError', 'Không thể tải danh sách màn hình.')}
+          {t('designer.properties.loadScreensError')}
         </p>
       )}
     </section>

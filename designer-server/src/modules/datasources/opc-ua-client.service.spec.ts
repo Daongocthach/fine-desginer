@@ -127,4 +127,34 @@ describe('OpcUaClientService reads', () => {
       .map(({ nodeId }: { nodeId: string }) => nodeId);
     expect(sent).toEqual(['ns=2;s=Temperature']);
   });
+
+  it('reports failed chunks per node while other chunks succeed', async () => {
+    const ok = sessionRead(2);
+    let lists = 0;
+    const read = jest.fn((request: unknown) => {
+      if (Array.isArray(request) && ++lists === 2)
+        return Promise.reject(new Error('chunk timeout'));
+      return ok(request);
+    });
+    const service = serviceWithSession(read);
+    const nodeIds = ['a', 'b', 'c', 'd'].map((name) => `ns=2;s=${name}`);
+    const results = await service.read({} as never, nodeIds);
+    const qualities = results.map((result) => result.quality);
+    expect(qualities.filter((q) => q === 'Good')).toHaveLength(2);
+    expect(qualities.filter((q) => q === 'BadCommunicationError')).toHaveLength(
+      2,
+    );
+  });
+
+  it('fails the read when every chunk fails', async () => {
+    const read = jest.fn((request: unknown) =>
+      Array.isArray(request)
+        ? Promise.reject(new Error('session closed'))
+        : sessionRead(2)(request),
+    );
+    const service = serviceWithSession(read);
+    await expect(
+      service.read({} as never, ['ns=2;s=a', 'ns=2;s=b', 'ns=2;s=c']),
+    ).rejects.toThrow('session closed');
+  });
 });

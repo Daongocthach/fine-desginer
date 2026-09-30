@@ -6,6 +6,7 @@ import {
 import { Prisma, Role } from '@prisma/client';
 import { AuthUser } from '../../common/interfaces/auth-user.interface';
 import { PrismaService } from '../../database/prisma.service';
+import { TagMetadataCache } from '../datasources/tag-metadata-cache.service';
 import { CreateTagDto } from './dto/create-tag.dto';
 import { CreateTagItemDto, CreateTagsDto } from './dto/create-tags.dto';
 import { UpdateTagDto } from './dto/update-tag.dto';
@@ -13,7 +14,10 @@ import { UpdateTagDto } from './dto/update-tag.dto';
 /** Tags belong to one project and read/write through a global connection. */
 @Injectable()
 export class TagsService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly tagMetadata: TagMetadataCache,
+  ) {}
   findAll(user: AuthUser) {
     return this.prisma.tag.findMany({
       where:
@@ -25,9 +29,11 @@ export class TagsService {
   async create(dto: CreateTagDto) {
     await this.validateDatasource(dto.datasourceId);
     try {
-      return await this.prisma.tag.create({
+      const tag = await this.prisma.tag.create({
         data: this.tagData(dto.projectId, dto.datasourceId, dto),
       });
+      this.tagMetadata.invalidate(tag.projectId);
+      return tag;
     } catch (error) {
       this.handleCreateError(error);
     }
@@ -35,13 +41,15 @@ export class TagsService {
   async createBulk(dto: CreateTagsDto) {
     await this.validateDatasource(dto.datasourceId);
     try {
-      return await this.prisma.$transaction(
+      const tags = await this.prisma.$transaction(
         dto.tags.map((tag) =>
           this.prisma.tag.create({
             data: this.tagData(dto.projectId, dto.datasourceId, tag),
           }),
         ),
       );
+      this.tagMetadata.invalidate(dto.projectId);
+      return tags;
     } catch (error) {
       this.handleCreateError(error);
     }
@@ -53,16 +61,20 @@ export class TagsService {
     if (dto.datasourceId) await this.validateDatasource(dto.datasourceId);
     const { metadata, ...data } = dto;
     try {
-      return await this.prisma.tag.update({
+      const tag = await this.prisma.tag.update({
         where: { id },
         data: { ...data, config: metadata as Prisma.InputJsonValue },
       });
+      this.tagMetadata.invalidate(tag.projectId);
+      return tag;
     } catch (error) {
       this.handleCreateError(error);
     }
   }
-  remove(id: string) {
-    return this.prisma.tag.delete({ where: { id } });
+  async remove(id: string) {
+    const tag = await this.prisma.tag.delete({ where: { id } });
+    this.tagMetadata.invalidate(tag.projectId);
+    return tag;
   }
   private tagData(
     projectId: string,

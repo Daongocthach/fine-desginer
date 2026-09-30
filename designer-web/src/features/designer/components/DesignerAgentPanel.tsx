@@ -261,7 +261,7 @@ export default function DesignerAgentPanel({
           setMessages((current) =>
             current.map((message) => (message.id === task.id ? { ...message, status: 'failed' } : message)),
           )
-          setError(requestError instanceof Error ? requestError.message : 'Không gửi được yêu cầu AI.')
+          setError(requestError instanceof Error ? requestError.message : t('designer.agent.errors.sendFailed'))
         }
       } finally {
         if (cancelPromiseRef.current) await cancelPromiseRef.current
@@ -275,7 +275,7 @@ export default function DesignerAgentPanel({
         }
       }
     },
-    [chat, model, skills, state.documentRevision, state.screen, state.serverVersion, state.widgets],
+    [chat, model, skills, state.documentRevision, state.screen, state.serverVersion, state.widgets, t],
   )
 
   useEffect(() => {
@@ -334,7 +334,7 @@ export default function DesignerAgentPanel({
       setProposal(undefined)
     } catch (requestError) {
       actions.setDocumentLocked(false)
-      setError(requestError instanceof Error ? requestError.message : 'Không áp dụng được đề xuất AI.')
+      setError(requestError instanceof Error ? requestError.message : t('designer.agent.errors.applyFailed'))
     }
   }
 
@@ -376,10 +376,12 @@ export default function DesignerAgentPanel({
           <Sparkles size={14} aria-hidden="true" />
         </div>
         <div className="min-w-0 flex-1">
-          <h2 className="text-xs font-semibold">{t('designer.agent.title', 'Trợ lý Thiết kế AI')}</h2>
+          <h2 className="text-xs font-semibold">{t('designer.agent.title')}</h2>
           <p className="truncate text-[10px] text-slate-500 dark:text-slate-400">
-            {screenName || t('designer.agent.currentScreen', 'Màn hình hiện tại')} · {widgetCount}{' '}
-            {t('designer.sidebar.widgets', 'Tiện ích')}
+            {t('designer.agent.subtitle', {
+              screen: screenName || t('designer.agent.currentScreen'),
+              count: widgetCount,
+            })}
           </p>
         </div>
         <span
@@ -396,10 +398,10 @@ export default function DesignerAgentPanel({
           {contextQuery.isSuccess
             ? settingsQuery.data?.connected
               ? '9Router'
-              : 'Chưa kết nối AI'
+              : t('designer.agent.notConnected')
             : contextQuery.isError
-              ? t('designer.agent.resourceError', 'Lỗi tài nguyên')
-              : t('designer.agent.loading', 'Đang tải…')}
+              ? t('designer.agent.resourceError')
+              : t('designer.agent.loading')}
         </span>
       </header>
 
@@ -409,37 +411,33 @@ export default function DesignerAgentPanel({
             <div className="mb-3 flex h-10 w-10 items-center justify-center rounded-md border border-blue-200 bg-blue-50 text-blue-600 dark:border-blue-900/70 dark:bg-blue-950/40 dark:text-blue-300">
               <Bot size={20} aria-hidden="true" />
             </div>
-            <h3 className="text-sm font-semibold">
-              {t('designer.agent.howCanIHelp', 'Tôi có thể hỗ trợ gì cho bạn?')}
-            </h3>
+            <h3 className="text-sm font-semibold">{t('designer.agent.howCanIHelp')}</h3>
             <p className="mt-1 max-w-72 text-[11px] leading-5 text-slate-500 dark:text-slate-400">
-              AI sẽ thảo luận kế hoạch và bố cục cơ bản với bạn trước khi tạo đề xuất thiết kế.
+              {t('designer.agent.discussFirstHint')}
             </p>
             {contextQuery.data && (
               <p className="mt-1 text-[10px] text-slate-400">
-                {t('designer.agent.stats', '{{widgetTypes}} loại tiện ích · {{tags}} biến khả dụng', {
+                {t('designer.agent.stats', {
                   widgetTypes: contextQuery.data.widgetDefinitions.length,
                   tags: contextQuery.data.tags.length,
                 })}
               </p>
             )}
             <div className="mt-4 grid w-full gap-1.5">
-              {[
-                t('designer.agent.suggestion1', 'Tạo màn hình giám sát máy bơm'),
-                t('designer.agent.suggestion2', 'Tối ưu bố cục giao diện hiện tại'),
-                t('designer.agent.suggestion3', 'Thiết kế từ hình ảnh tham chiếu'),
-              ].map((suggestion) => (
-                <Button
-                  key={suggestion}
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  className="h-auto justify-start whitespace-normal px-2.5 py-2 text-left text-[11px] font-normal"
-                  onClick={() => setPrompt(suggestion)}
-                >
-                  {suggestion}
-                </Button>
-              ))}
+              {[t('designer.agent.suggestion1'), t('designer.agent.suggestion2'), t('designer.agent.suggestion3')].map(
+                (suggestion) => (
+                  <Button
+                    key={suggestion}
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    className="h-auto justify-start whitespace-normal px-2.5 py-2 text-left text-[11px] font-normal"
+                    onClick={() => setPrompt(suggestion)}
+                  >
+                    {suggestion}
+                  </Button>
+                ),
+              )}
             </div>
           </div>
         ) : (
@@ -472,12 +470,12 @@ export default function DesignerAgentPanel({
                       {message.status === 'queued' && <Clock3 size={10} aria-hidden="true" />}
                       <span>
                         {message.status === 'queued'
-                          ? 'Đang chờ'
+                          ? t('designer.agent.messageStatus.queued')
                           : message.status === 'running'
-                            ? 'Đang xử lý'
+                            ? t('designer.agent.messageStatus.running')
                             : message.status === 'cancelled'
-                              ? 'Đã dừng'
-                              : 'Gửi thất bại'}
+                              ? t('designer.agent.messageStatus.cancelled')
+                              : t('designer.agent.messageStatus.failed')}
                       </span>
                       {message.status === 'queued' && (
                         <Button
@@ -486,8 +484,8 @@ export default function DesignerAgentPanel({
                           size="icon-xs"
                           className="h-5 w-5 text-current hover:bg-white/15 hover:text-current"
                           onClick={() => removeQueuedTask(message.id)}
-                          aria-label="Xóa tin khỏi hàng đợi"
-                          title="Xóa khỏi hàng đợi"
+                          aria-label={t('designer.agent.removeQueuedMessage')}
+                          title={t('designer.agent.removeFromQueue')}
                         >
                           <X size={10} />
                         </Button>
@@ -501,18 +499,18 @@ export default function DesignerAgentPanel({
                         className="h-7 text-[10px]"
                         onClick={() => startDesign(message.designPrompt!, message.planId!, message.designFiles)}
                       >
-                        <Sparkles size={12} /> Bắt đầu thiết kế
+                        <Sparkles size={12} /> {t('designer.agent.startDesign')}
                       </Button>
                       <Button
                         variant="outline"
                         size="sm"
                         className="h-7 text-[10px]"
                         onClick={() => {
-                          setPrompt('Điều chỉnh kế hoạch: ')
+                          setPrompt(t('designer.agent.adjustPlanPrefix'))
                           textareaRef.current?.focus()
                         }}
                       >
-                        Điều chỉnh kế hoạch
+                        {t('designer.agent.adjustPlan')}
                       </Button>
                     </div>
                   )}
@@ -523,7 +521,7 @@ export default function DesignerAgentPanel({
                       className="mt-2 h-7 text-[10px]"
                       onClick={() => setProposal(message.proposal)}
                     >
-                      Xem đề xuất
+                      {t('designer.agent.viewProposal')}
                     </Button>
                   )}
                 </div>
@@ -538,13 +536,17 @@ export default function DesignerAgentPanel({
           <span role="status" className="min-w-0 flex-1 truncate">
             {activeTask
               ? cancelling
-                ? 'Đang dừng tác vụ…'
+                ? t('designer.agent.progress.stopping')
                 : preparing
-                  ? 'AI đang phản hồi…'
-                  : 'Đang chuẩn bị…'
-              : 'Đang chờ xử lý…'}
+                  ? t('designer.agent.progress.responding')
+                  : t('designer.agent.progress.preparing')
+              : t('designer.agent.progress.waiting')}
           </span>
-          {queue.length > 0 && <span className="rounded-md bg-muted px-1.5 py-0.5">Hàng đợi: {queue.length}</span>}
+          {queue.length > 0 && (
+            <span className="rounded-md bg-muted px-1.5 py-0.5">
+              {t('designer.agent.queueCount', { count: queue.length })}
+            </span>
+          )}
           {activeTask && (
             <Button
               type="button"
@@ -554,7 +556,7 @@ export default function DesignerAgentPanel({
               onClick={cancelActiveTask}
               disabled={cancelling}
             >
-              <Square size={10} fill="currentColor" /> Dừng
+              <Square size={10} fill="currentColor" /> {t('designer.stop')}
             </Button>
           )}
         </div>
@@ -566,7 +568,7 @@ export default function DesignerAgentPanel({
       )}
 
       <div className="shrink-0 border-t border-slate-200/80 bg-slate-50/70 p-2 dark:border-slate-800/80 dark:bg-[#09101d]">
-        <div className="overflow-hidden rounded-md border border-slate-300 bg-white shadow-xs focus-within:border-blue-500 focus-within:ring-2 focus-within:ring-blue-500/15 dark:border-slate-700 dark:bg-[#0c1629]">
+        <div className="overflow-hidden rounded-xl border border-input bg-field shadow-xs transition-[border-color,box-shadow] focus-within:border-primary focus-within:ring-[3px] focus-within:ring-primary/20">
           {attachments.length > 0 && (
             <div className="flex gap-2 overflow-x-auto border-b border-slate-200 p-2 dark:border-slate-800">
               {attachments.map((attachment, index) => (
@@ -582,7 +584,7 @@ export default function DesignerAgentPanel({
                     size="icon-xs"
                     className="absolute -right-1.5 -top-1.5 h-5 w-5 opacity-0 shadow-sm group-hover:opacity-100"
                     onClick={() => removeAttachment(index)}
-                    aria-label={`Xóa ${attachment.file.name}`}
+                    aria-label={t('designer.agent.removeAttachment', { name: attachment.file.name })}
                   >
                     <X size={11} />
                   </Button>
@@ -598,11 +600,9 @@ export default function DesignerAgentPanel({
             value={prompt}
             onChange={(event) => setPrompt(event.target.value)}
             onKeyDown={handleKeyDown}
-            placeholder={
-              activeTask ? 'Nhập tiếp để thêm vào hàng đợi…' : t('designer.agent.placeholder', 'Hỏi Trợ lý thiết kế…')
-            }
-            aria-label={t('designer.agent.inputLabel', 'Nhắn tin cho Trợ lý')}
-            className="min-h-14 max-h-[120px] resize-none rounded-none border-0 bg-transparent px-3 py-2 text-xs shadow-none focus-visible:ring-0"
+            placeholder={activeTask ? t('designer.agent.queuePlaceholder') : t('designer.agent.placeholder')}
+            aria-label={t('designer.agent.inputLabel')}
+            className="min-h-14 max-h-[120px] resize-none rounded-none border-0 bg-transparent px-3 py-2 text-xs shadow-none hover:bg-transparent focus-visible:bg-transparent focus-visible:ring-0"
           />
 
           <div className="flex items-center gap-1.5 px-2 pb-2">
@@ -620,8 +620,8 @@ export default function DesignerAgentPanel({
               size="icon-xs"
               onClick={() => fileInputRef.current?.click()}
               disabled={isApplying || !canEdit || attachments.length >= 3}
-              aria-label={t('designer.agent.uploadImages', 'Tải ảnh lên')}
-              title={t('designer.agent.uploadImages', 'Tải ảnh lên')}
+              aria-label={t('designer.agent.uploadImages')}
+              title={t('designer.agent.uploadImages')}
             >
               <Paperclip size={14} />
             </Button>
@@ -630,13 +630,13 @@ export default function DesignerAgentPanel({
               variant="ghost"
               size="sm"
               className="min-w-0 max-w-36 px-2 text-[10px] font-normal text-muted-foreground"
-              aria-label="Mở cấu hình Trợ lý thiết kế AI"
-              title={model ? `Model: ${model}` : 'Model tự động · Cấu hình AI'}
+              aria-label={t('designer.agent.openSettings')}
+              title={model ? t('designer.agent.modelTitle', { model }) : t('designer.agent.autoModelTitle')}
               disabled={isApplying || !settingsQuery.data}
               onClick={() => setSettingsOpen(true)}
             >
               <Settings size={14} className="shrink-0" />
-              <span className="truncate">{model ? model.split('/').at(-1) : 'AI Settings'}</span>
+              <span className="truncate">{model ? model.split('/').at(-1) : t('designer.agent.aiSettings')}</span>
             </Button>
 
             {activeTask && (
@@ -647,8 +647,8 @@ export default function DesignerAgentPanel({
                 className="ml-auto text-amber-600 hover:text-amber-700"
                 disabled={!composerReady || cancelling}
                 onClick={() => submitComposer(true)}
-                aria-label="Dừng tác vụ hiện tại và gửi ngay"
-                title="Dừng tác vụ hiện tại và gửi ngay"
+                aria-label={t('designer.agent.interruptAndSend')}
+                title={t('designer.agent.interruptAndSend')}
               >
                 <Zap size={14} />
               </Button>
@@ -659,15 +659,15 @@ export default function DesignerAgentPanel({
               className={cn(!activeTask && 'ml-auto')}
               disabled={!composerReady}
               onClick={() => submitComposer(false)}
-              aria-label={activeTask ? 'Thêm yêu cầu vào hàng đợi' : t('designer.agent.sendMessage', 'Gửi yêu cầu')}
-              title={activeTask ? 'Thêm vào hàng đợi' : t('designer.agent.sendMessage', 'Gửi yêu cầu')}
+              aria-label={activeTask ? t('designer.agent.addRequestToQueue') : t('designer.agent.sendMessage')}
+              title={activeTask ? t('designer.agent.addToQueue') : t('designer.agent.sendMessage')}
             >
               <ArrowUp size={14} />
             </Button>
           </div>
         </div>
         <p className="mt-1.5 text-center text-[9px] text-slate-400">
-          {activeTask ? 'Enter để xếp hàng · Nút tia chớp để gửi ngay' : 'Enter để gửi · Shift+Enter để xuống dòng'}
+          {activeTask ? t('designer.agent.queueShortcutHint') : t('designer.agent.sendShortcutHint')}
         </p>
       </div>
 
@@ -703,7 +703,7 @@ export default function DesignerAgentPanel({
         <div className="pointer-events-none absolute inset-2 z-20 grid place-items-center rounded-md border-2 border-dashed border-blue-500 bg-blue-50/95 text-blue-700 backdrop-blur-sm dark:bg-blue-950/90 dark:text-blue-200">
           <div className="text-center">
             <ImagePlus size={24} className="mx-auto mb-2" />
-            <p className="text-xs font-semibold">{t('designer.agent.dropImagesHint', 'Thả hình ảnh vào đây')}</p>
+            <p className="text-xs font-semibold">{t('designer.agent.dropImagesHint')}</p>
           </div>
         </div>
       )}

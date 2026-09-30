@@ -15,6 +15,8 @@ export const zh = {
     logout: '登出',
     confirm: '确认',
     search: '搜索...',
+    searchLabel: '搜索',
+    clearSearch: '清除搜索',
     profile: '个人资料',
     themeLight: '切换为浅色模式',
     themeDark: '切换为深色模式',
@@ -154,7 +156,7 @@ export const zh = {
       createTitle: '创建新项目',
       editTitle: '编辑项目',
       subtitle: '输入工业监控与控制系统信息。',
-      nameLabel: '项目名称 *',
+      nameLabel: '项目名称',
       namePlaceholder: '例如：炉体 W1、变电站...',
       codeLabel: '项目代码 (Code)',
       codePlaceholder: '例如：PRJ-001',
@@ -336,6 +338,8 @@ export const zh = {
   },
   projectMembers: {
     title: '项目成员',
+    usernameLabel: '用户名',
+    permissionLabel: '权限',
     usernamePlaceholder: '输入用户名',
     searchingUsername: '正在检查用户名...',
     noCandidates: '未找到可用的用户名',
@@ -635,6 +639,7 @@ export const zh = {
       baseResolution: '基准分辨率',
       resolution: '分辨率',
       customResolution: '自定义 (Custom)',
+      resolutionPreset: '预设尺寸',
       scaleMode: '缩放模式',
       bindingTitle: '数据变量绑定',
       bindingDesc: '将画面属性和全局状态变量与 PLC/OPC 变量绑定。',
@@ -749,6 +754,9 @@ export const zh = {
       addBinding: '添加变量绑定',
       bindingProperty: '绑定属性',
       bindingMode: '绑定模式',
+      bindingPropertyShort: '属性',
+      bindingModeShort: '模式',
+      bindingTag: '变量 (Tag)',
       bindingRead: '↓ 读取',
       bindingWrite: '↑ 写入',
       bindingTwoWay: '⇄ 双向',
@@ -804,5 +812,54 @@ export const zh = {
     passwordMinLength: '新密码至少包含 3 个字符。',
     passwordMismatch: '确认密码不匹配。',
     passwordError: '修改密码失败。',
+  },
+  settings: {
+    title: '设置',
+    breadcrumb: '系统 > 设置',
+    viewProfile: '查看个人资料',
+    utilities: '实用工具',
+    support: '支持',
+    darkMode: {
+      title: '深色模式',
+    },
+    developerMode: {
+      title: '开发者模式',
+      description: '配置开发功能与模拟服务',
+    },
+    language: {
+      title: '语言',
+    },
+    connectionUrls: {
+      title: '连接地址',
+      description: '集中管理所有服务地址',
+    },
+    helpCenter: {
+      title: '帮助中心',
+      description: '常见问题与使用指南',
+    },
+    feedback: {
+      title: '发送反馈',
+      description: '帮助我们改进',
+    },
+    terms: {
+      title: '服务条款',
+      description: '阅读使用条款与条件',
+    },
+    privacy: {
+      title: '隐私政策',
+      description: '了解我们如何保护您的信息',
+    },
+    deviceInfo: {
+      title: '设备信息',
+      description: '查看设备配置与硬件参数',
+    },
+    version: {
+      title: '版本',
+      description: '当前应用版本',
+    },
+    logout: {
+      title: '登出',
+      description: '登出您的账号',
+    },
   },
 }

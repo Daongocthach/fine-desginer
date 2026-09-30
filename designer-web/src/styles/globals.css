@@ -23,6 +23,8 @@
   --color-destructive-foreground: var(--destructive-foreground);
   --color-border: var(--border);
   --color-input: var(--input);
+  --color-field: var(--field);
+  --color-field-hover: var(--field-hover);
   --color-ring: var(--ring);
   --radius-sm: calc(var(--radius) - 4px);
   --radius-md: calc(var(--radius) - 2px);
@@ -48,7 +50,10 @@
   --destructive: #b91c1c;
   --destructive-foreground: #ffffff;
   --border: #e2e8f0;
-  --input: #cbd5e1;
+  /* Form controls (Input, Select, Textarea, NumberInput): nền trắng + viền rõ ở theme sáng */
+  --input: #d5dde7;
+  --field: #ffffff;
+  --field-hover: #ffffff;
   --ring: #2563eb;
   --radius: 0.5rem;
 
@@ -77,7 +82,10 @@
   --destructive: #ef4444;
   --destructive-foreground: #ffffff;
   --border: #1e293b;
-  --input: #1e293b;
+  /* Theme tối: nền navy nổi nhẹ hơn card/dialog, viền slate dịu */
+  --input: #243047;
+  --field: #111b2f;
+  --field-hover: #15213a;
   --ring: #3b82f6;
 }
 
@@ -127,6 +135,41 @@ textarea {
 button,
 a {
   -webkit-tap-highlight-color: transparent;
+}
+
+/* ==========================================================================
+   Touch screens (iPad): immediate taps, no gray tap flash, no page bounce
+   ========================================================================== */
+@layer base {
+  /* Inherited, so clickable divs (widgets, table rows) do not flash either. */
+  html {
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  /* The app shell is fixed to the viewport; only inner panels scroll. */
+  html,
+  body {
+    overscroll-behavior: none;
+  }
+
+  /* Same as the default touch-action minus double-tap zoom, so quick repeated
+     taps on controls register as taps. Utilities such as touch-none still win. */
+  a,
+  button,
+  input,
+  select,
+  textarea,
+  label,
+  summary,
+  [role='button'],
+  [role='checkbox'],
+  [role='menuitem'],
+  [role='option'],
+  [role='radio'],
+  [role='switch'],
+  [role='tab'] {
+    touch-action: manipulation;
+  }
 }
 
 a {

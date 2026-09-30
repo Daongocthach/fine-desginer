@@ -9,7 +9,6 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
-import { Label } from '@/components/ui/label'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { toast } from '@/components/ui/sonner'
 import { CONNECTION_PROTOCOLS, connectionEndpoint, type ConnectionProtocol } from '../connection-protocols'
@@ -126,7 +125,7 @@ function ConnectionForm({
   }
 
   return (
-    <DialogContent className="max-h-[90dvh] max-w-md overflow-y-auto rounded-md">
+    <DialogContent className="max-h-[90dvh] max-w-md overflow-y-auto">
       <form onSubmit={(event) => void submit(event)}>
         <DialogHeader>
           <DialogTitle>
@@ -138,68 +137,50 @@ function ConnectionForm({
         </DialogHeader>
 
         <div className="space-y-4 py-5">
-          <div className="space-y-2">
-            <Label htmlFor="connection-protocol">Giao thức</Label>
-            <Select
-              value={protocol}
-              onValueChange={(value) => chooseProtocol(value as ConnectionProtocol)}
-              disabled={editing || !protocolSelectable}
-            >
-              <SelectTrigger id="connection-protocol">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                {(Object.keys(CONNECTION_PROTOCOLS) as ConnectionProtocol[]).map((key) => (
-                  <SelectItem key={key} value={key}>
-                    {CONNECTION_PROTOCOLS[key].label}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
-          <div className="space-y-2">
-            <Label htmlFor="connection-name">Tên kết nối</Label>
-            <Input
-              id="connection-name"
-              value={name}
-              onChange={(event) => setName(event.target.value)}
-              placeholder={protocolInfo.name}
-              required
-              maxLength={150}
-              aria-invalid={duplicateName}
-              aria-describedby={duplicateName ? 'connection-name-error' : undefined}
-            />
-            {duplicateName && (
-              <p id="connection-name-error" className="text-xs text-destructive" role="alert">
-                Tên kết nối đã tồn tại.
-              </p>
-            )}
-          </div>
-          <div className="space-y-2">
-            <Label htmlFor="connection-endpoint">Endpoint</Label>
-            <Input
-              id="connection-endpoint"
-              value={endpoint}
-              onChange={(event) => setEndpoint(event.target.value)}
-              placeholder={protocolInfo.endpoint}
-              required
-              pattern="[a-zA-Z][a-zA-Z0-9+.-]*://.+"
-              aria-invalid={duplicateEndpoint}
-              aria-describedby="connection-endpoint-hint"
-              className="font-mono"
-            />
-            {duplicateEndpoint ? (
-              <p id="connection-endpoint-hint" className="text-xs text-destructive" role="alert">
-                Đã có kết nối dùng endpoint này.
-              </p>
-            ) : (
-              <p id="connection-endpoint-hint" className="text-xs text-muted-foreground">
-                {protocol === 'OPC_UA'
+          <Select
+            value={protocol}
+            onValueChange={(value) => chooseProtocol(value as ConnectionProtocol)}
+            disabled={editing || !protocolSelectable}
+          >
+            <SelectTrigger id="connection-protocol" label="Giao thức">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {(Object.keys(CONNECTION_PROTOCOLS) as ConnectionProtocol[]).map((key) => (
+                <SelectItem key={key} value={key}>
+                  {CONNECTION_PROTOCOLS[key].label}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+          <Input
+            id="connection-name"
+            label="Tên kết nối"
+            value={name}
+            onChange={(event) => setName(event.target.value)}
+            placeholder={protocolInfo.name}
+            required
+            maxLength={150}
+            error={duplicateName ? 'Tên kết nối đã tồn tại.' : undefined}
+          />
+          <Input
+            id="connection-endpoint"
+            label="Endpoint"
+            value={endpoint}
+            onChange={(event) => setEndpoint(event.target.value)}
+            placeholder={protocolInfo.endpoint}
+            required
+            pattern="[a-zA-Z][a-zA-Z0-9+.-]*://.+"
+            className="font-mono"
+            error={duplicateEndpoint ? 'Đã có kết nối dùng endpoint này.' : undefined}
+            hint={
+              duplicateEndpoint
+                ? undefined
+                : protocol === 'OPC_UA'
                   ? 'OPC UA local dùng Anonymous, Security None.'
-                  : 'Nhập địa chỉ server theo giao thức đã chọn.'}
-              </p>
-            )}
-          </div>
+                  : 'Nhập địa chỉ server theo giao thức đã chọn.'
+            }
+          />
         </div>
 
         <DialogFooter>

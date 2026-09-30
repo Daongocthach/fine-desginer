@@ -5,8 +5,8 @@ import { Check, ChevronDown, ChevronRight, CircleDot, Folder, FolderOpen, Refres
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog'
+import { FormField } from '@/components/ui/form-field'
 import { Input } from '@/components/ui/input'
-import { Label } from '@/components/ui/label'
 import { ScrollArea } from '@/components/ui/scroll-area'
 import { toast } from '@/components/ui/sonner'
 import { useCreateTag, useProjectTags } from '@/features/tags/use-tags'
@@ -365,7 +365,7 @@ export function OpcUaBrowserDialog({ datasource, projectId, canCreateTag, onClos
               </span>
               <div
                 title={datasource?.name || 'OPC UA'}
-                className="flex h-7 w-72 items-center justify-between rounded-md border border-input bg-background px-2.5 text-xs text-foreground shadow-2xs"
+                className="flex h-7 w-72 items-center justify-between rounded-lg border border-input bg-field px-2.5 text-xs text-foreground"
               >
                 <span className="font-medium truncate">{datasource?.name || 'OPC UA'}</span>
                 <ChevronDown size={13} className="text-muted-foreground shrink-0 ml-1.5" />
@@ -559,10 +559,7 @@ export function OpcUaBrowserDialog({ datasource, projectId, canCreateTag, onClos
                     <span className="text-xs font-semibold text-foreground">
                       {t('ioBrowser.createProjectTag', 'Tạo tag dự án')}
                     </span>
-                    <div className="space-y-1.5">
-                      <Label htmlFor="right-tag-name" className="text-[11px] text-muted-foreground">
-                        {t('ioBrowser.tagName', 'Tên tag')}
-                      </Label>
+                    <FormField label={t('ioBrowser.tagName', 'Tên tag')} htmlFor="right-tag-name">
                       <div className="flex gap-2">
                         <Input
                           id="right-tag-name"
@@ -583,7 +580,7 @@ export function OpcUaBrowserDialog({ datasource, projectId, canCreateTag, onClos
                             : t('ioBrowser.createTagBtn', 'Tạo tag')}
                         </Button>
                       </div>
-                    </div>
+                    </FormField>
                   </div>
                 )}
               </div>

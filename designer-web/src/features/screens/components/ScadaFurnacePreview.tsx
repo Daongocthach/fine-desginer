@@ -49,22 +49,17 @@ export default function ScadaFurnacePreview({
         <div className="flex items-center justify-between px-3.5 py-2 bg-white border-b border-slate-200 text-xs shrink-0 dark:bg-[#0b1424] dark:border-slate-800/80">
           <span className="font-semibold text-slate-800 dark:text-slate-300">Preview</span>
           <div className="flex items-center gap-2">
-            <div className="w-[125px]">
-              <Select
-                value={currentScale}
-                onValueChange={(val) => handleScaleSelect(val as 'fit' | '100' | '75' | '50')}
-              >
-                <SelectTrigger className="h-7 text-[11px] bg-white border-slate-200 text-slate-800 dark:bg-[#080e1a] dark:border-slate-700/80 dark:text-slate-200">
-                  <SelectValue placeholder="Fit to screen" />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="fit">Fit to screen</SelectItem>
-                  <SelectItem value="100">100%</SelectItem>
-                  <SelectItem value="75">75%</SelectItem>
-                  <SelectItem value="50">50%</SelectItem>
-                </SelectContent>
-              </Select>
-            </div>
+            <Select value={currentScale} onValueChange={(val) => handleScaleSelect(val as 'fit' | '100' | '75' | '50')}>
+              <SelectTrigger label="Zoom" labelPlacement="left" className="h-7 w-[118px] rounded-lg px-2.5 text-[11px]">
+                <SelectValue placeholder="Fit to screen" />
+              </SelectTrigger>
+              <SelectContent className="text-xs">
+                <SelectItem value="fit">Fit to screen</SelectItem>
+                <SelectItem value="100">100%</SelectItem>
+                <SelectItem value="75">75%</SelectItem>
+                <SelectItem value="50">50%</SelectItem>
+              </SelectContent>
+            </Select>
             <Button
               type="button"
               variant="ghost"

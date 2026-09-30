@@ -17,8 +17,12 @@ export const datasourcesApi = {
     httpClient<Datasource>('/datasources', { method: 'POST', body: JSON.stringify(payload) }),
   update: (id: string, payload: DatasourceUpdatePayload) =>
     httpClient<Datasource>(`/datasources/${id}`, { method: 'PATCH', body: JSON.stringify(payload) }),
-  /** Deletes the connection and every tag/binding created from it in all projects. */
-  remove: (id: string) => httpClient<Datasource>(`/datasources/${id}`, { method: 'DELETE' }),
+  /**
+   * Deletes the connection and every tag/binding created from it in all projects.
+   * The server refuses while a using project runs, and for published projects unless `force`.
+   */
+  remove: (id: string, force = false) =>
+    httpClient<Datasource>(`/datasources/${id}${force ? '?force=true' : ''}`, { method: 'DELETE' }),
   testConnection: (id: string) =>
     httpClient<{ connected: boolean; supported: boolean; message: string }>(`/datasources/${id}/test-connection`, {
       method: 'POST',

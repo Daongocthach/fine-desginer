@@ -12,6 +12,7 @@ import {
   TAG_DEMAND_TTL_MS,
   TAG_ERROR_TTL_MS,
   TAG_POLL_INTERVAL_MS,
+  TAG_POLL_LOCK_MS,
 } from './tag-values.constants';
 
 /**
@@ -93,11 +94,20 @@ export class TagValueCollector implements OnModuleInit, OnModuleDestroy {
 
   private async pollOnce(datasourceId: string, now: number): Promise<void> {
     // Every API instance runs this cycle; only the claim holder reads the PLC.
-    const claimed = await this.store.claimPoll(
-      datasourceId,
-      TAG_POLL_INTERVAL_MS - 50,
-    );
+    const claimed = await this.store.claimPoll(datasourceId, TAG_POLL_LOCK_MS);
     if (!claimed) return;
+    const started = Date.now();
+    try {
+      await this.pollClaimed(datasourceId, now);
+    } finally {
+      await this.store.finishPoll(
+        datasourceId,
+        TAG_POLL_INTERVAL_MS - 50 - (Date.now() - started),
+      );
+    }
+  }
+
+  private async pollClaimed(datasourceId: string, now: number): Promise<void> {
     const nodeIds = await this.store.demanded(
       datasourceId,
       now - TAG_DEMAND_TTL_MS,

@@ -1,4 +1,5 @@
 import { useState, type ComponentType } from 'react'
+import { useTranslation } from 'react-i18next'
 import {
   Activity,
   Bot,
@@ -19,7 +20,6 @@ import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog'
-import { Label } from '@/components/ui/label'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { cn } from '@/lib/utils'
 import type { AgentSettings, AgentSkill } from '@/api/designer-agent.api'
@@ -56,6 +56,7 @@ export default function AgentSettingsDialog({
   onSave: (skills: AgentSkill[], model: string) => void
   onClose: () => void
 }) {
+  const { t } = useTranslation()
   const [skills, setSkills] = useState(() => structuredClone(initialSkills))
   const [model, setModel] = useState(initialModel)
   const [confirmReset, setConfirmReset] = useState(false)
@@ -64,7 +65,7 @@ export default function AgentSettingsDialog({
   const selectedModel = settings.models.find((item) => item.id === model)
 
   function close() {
-    if (!dirty || window.confirm('Bỏ các thay đổi chưa lưu?')) onClose()
+    if (!dirty || window.confirm(t('designer.agent.settings.discardConfirm'))) onClose()
   }
 
   function toggleSkill(id: string, enabled: boolean) {
@@ -78,22 +79,21 @@ export default function AgentSettingsDialog({
         if (!open) close()
       }}
     >
-      <DialogContent className="flex max-h-[92vh] w-[calc(100%-2rem)] max-w-5xl flex-col gap-0 overflow-hidden rounded-md border-border/70 p-0 shadow-2xl">
+      <DialogContent className="flex max-h-[92vh] w-[calc(100%-2rem)] max-w-5xl flex-col gap-0 overflow-hidden border-border/70 p-0 shadow-2xl">
         <div className="relative overflow-hidden border-b border-border bg-[radial-gradient(circle_at_top_right,hsl(var(--primary)/0.16),transparent_42%)] px-6 py-5">
           <div className="absolute right-6 top-5 flex items-center gap-2">
             <Badge variant={settings.connected ? 'active' : 'destructive'} size="sm">
               <span className={cn('h-1.5 w-1.5 rounded-full', settings.connected ? 'bg-emerald-500' : 'bg-rose-500')} />
-              {settings.connected ? 'AI sẵn sàng' : 'Mất kết nối'}
+              {settings.connected ? t('designer.agent.settings.connected') : t('designer.agent.settings.disconnected')}
             </Badge>
           </div>
           <DialogHeader className="pr-32 text-left">
             <div className="mb-3 flex h-10 w-10 items-center justify-center rounded-md bg-primary text-primary-foreground shadow-lg shadow-primary/20">
               <WandSparkles className="h-5 w-5" aria-hidden="true" />
             </div>
-            <DialogTitle className="text-xl">AI Design Studio</DialogTitle>
+            <DialogTitle className="text-xl">{t('designer.agent.settings.title')}</DialogTitle>
             <DialogDescription className="max-w-xl leading-5">
-              Chọn bộ não và phong cách thiết kế. Trợ lý sẽ dùng đúng widget, kích thước màn hình và dữ liệu trong dự
-              án.
+              {t('designer.agent.settings.description')}
             </DialogDescription>
           </DialogHeader>
         </div>
@@ -108,35 +108,35 @@ export default function AgentSettingsDialog({
                   </div>
                   <div>
                     <h3 id="agent-model-heading" className="text-sm font-semibold">
-                      Model thiết kế
+                      {t('designer.agent.settings.modelHeading')}
                     </h3>
-                    <p className="text-xs text-muted-foreground">Chọn model xử lý yêu cầu của bạn</p>
+                    <p className="text-xs text-muted-foreground">{t('designer.agent.settings.modelDescription')}</p>
                   </div>
                 </div>
               </div>
 
-              <div className="space-y-1.5">
-                <Label htmlFor="agent-settings-model">Model AI</Label>
-                <Select value={model || '__auto'} onValueChange={setModel} disabled={!canEdit || !settings.connected}>
-                  <SelectTrigger id="agent-settings-model" className="h-10 bg-background">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="__auto">Tự động · Khuyên dùng</SelectItem>
-                    {model && !settings.models.some((item) => item.id === model) && (
-                      <SelectItem value={model}>{model} · Không khả dụng</SelectItem>
-                    )}
-                    {settings.models.map((item) => (
-                      <SelectItem key={item.id} value={item.id}>
-                        {item.id}
-                        {item.vision ? ' · Vision' : ''}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
+              <Select value={model || '__auto'} onValueChange={setModel} disabled={!canEdit || !settings.connected}>
+                <SelectTrigger
+                  id="agent-settings-model"
+                  label={t('designer.agent.settings.modelLabel')}
+                  className="h-10"
+                >
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="__auto">{t('designer.agent.settings.autoRecommended')}</SelectItem>
+                  {model && !settings.models.some((item) => item.id === model) && (
+                    <SelectItem value={model}>{t('designer.agent.settings.modelUnavailable', { model })}</SelectItem>
+                  )}
+                  {settings.models.map((item) => (
+                    <SelectItem key={item.id} value={item.id}>
+                      {item.vision ? t('designer.agent.settings.modelWithVision', { model: item.id }) : item.id}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
 
-              <div className="rounded-md border border-border bg-muted/30 p-4">
+              <div className="rounded-xl border border-border bg-muted/30 p-4">
                 <div className="flex items-start gap-3">
                   <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-md border border-border bg-background text-primary shadow-xs">
                     {selectedModel?.vision ? <Eye className="h-4 w-4" /> : <Sparkles className="h-4 w-4" />}
@@ -144,20 +144,24 @@ export default function AgentSettingsDialog({
                   <div className="min-w-0 flex-1">
                     <div className="flex flex-wrap items-center gap-2">
                       <p className="truncate text-sm font-semibold capitalize">
-                        {model ? modelLabel(model) : 'Tự động thông minh'}
+                        {model ? modelLabel(model) : t('designer.agent.settings.smartAuto')}
                       </p>
                       {(selectedModel?.vision || !model) && (
                         <Badge variant="info" size="sm">
-                          Vision
+                          {t('designer.agent.settings.vision')}
                         </Badge>
                       )}
                     </div>
                     <p className="mt-1 text-xs leading-5 text-muted-foreground">
                       {model
                         ? selectedModel?.vision
-                          ? 'Đọc được ảnh tham chiếu và dựng lại thành các thành phần có thể chỉnh sửa.'
-                          : 'Phù hợp yêu cầu bố cục và chỉnh sửa bằng văn bản.'
-                        : `Hệ thống tự chọn model phù hợp nhất${settings.defaultModel ? ` (${modelLabel(settings.defaultModel)})` : ''}.`}
+                          ? t('designer.agent.settings.visionModelDescription')
+                          : t('designer.agent.settings.textModelDescription')
+                        : settings.defaultModel
+                          ? t('designer.agent.settings.autoModelDescriptionWithDefault', {
+                              model: modelLabel(settings.defaultModel),
+                            })
+                          : t('designer.agent.settings.autoModelDescription')}
                     </p>
                   </div>
                 </div>
@@ -167,7 +171,7 @@ export default function AgentSettingsDialog({
                 <div className="flex items-center gap-3">
                   <Gauge className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden="true" />
                   <div className="min-w-0 flex-1">
-                    <p className="text-xs font-medium">Kết nối AI</p>
+                    <p className="text-xs font-medium">{t('designer.agent.settings.connectionHeading')}</p>
                     <p className="truncate text-[11px] text-muted-foreground" title={settings.message}>
                       {settings.message}
                     </p>
@@ -178,7 +182,7 @@ export default function AgentSettingsDialog({
                       size="icon-sm"
                       onClick={onRefresh}
                       disabled={refreshing}
-                      aria-label="Kiểm tra lại kết nối AI"
+                      aria-label={t('designer.agent.settings.recheckConnection')}
                     >
                       <RefreshCw className={cn('h-3.5 w-3.5', refreshing && 'animate-spin')} />
                     </Button>
@@ -195,13 +199,13 @@ export default function AgentSettingsDialog({
                   </div>
                   <div>
                     <h3 id="agent-skills-heading" className="text-sm font-semibold">
-                      Hướng dẫn thiết kế
+                      {t('designer.agent.settings.skillsHeading')}
                     </h3>
-                    <p className="text-xs text-muted-foreground">Bật những chuyên môn AI cần ưu tiên</p>
+                    <p className="text-xs text-muted-foreground">{t('designer.agent.settings.skillsDescription')}</p>
                   </div>
                 </div>
                 <Badge variant="secondary" size="sm">
-                  {enabledCount}/{skills.length} đang bật
+                  {t('designer.agent.settings.enabledCount', { enabled: enabledCount, total: skills.length })}
                 </Badge>
               </div>
 
@@ -236,7 +240,7 @@ export default function AgentSettingsDialog({
                             checked={skill.enabled}
                             disabled={!canEdit}
                             onCheckedChange={(checked) => toggleSkill(skill.id, checked === true)}
-                            aria-label={`Bật hướng dẫn ${skill.name}`}
+                            aria-label={t('designer.agent.settings.enableSkill', { name: skill.name })}
                           />
                         </span>
                         <span className="mt-1 block text-[11px] leading-4 text-muted-foreground">
@@ -250,9 +254,7 @@ export default function AgentSettingsDialog({
 
               <div className="flex items-start gap-2 rounded-md border border-blue-500/20 bg-blue-500/[0.06] p-3 text-xs text-muted-foreground">
                 <Check className="mt-0.5 h-3.5 w-3.5 shrink-0 text-blue-600 dark:text-blue-400" aria-hidden="true" />
-                <p className="leading-5">
-                  Các nguyên tắc an toàn, đúng widget và không làm mất thiết kế hiện tại luôn được bảo vệ tự động.
-                </p>
+                <p className="leading-5">{t('designer.agent.settings.safetyNote')}</p>
               </div>
             </section>
           </div>
@@ -273,11 +275,11 @@ export default function AgentSettingsDialog({
             }}
           >
             <RotateCcw className="h-4 w-4" />
-            {confirmReset ? 'Nhấn lại để xác nhận' : 'Khôi phục mặc định'}
+            {confirmReset ? t('designer.agent.settings.confirmReset') : t('designer.agent.settings.restoreDefaults')}
           </Button>
           <div className="ml-auto flex gap-2">
             <Button variant="outline" onClick={close}>
-              Hủy
+              {t('common.cancel')}
             </Button>
             <Button
               disabled={!canEdit || !dirty}
@@ -287,7 +289,7 @@ export default function AgentSettingsDialog({
               }}
             >
               <WandSparkles className="h-4 w-4" />
-              Lưu cấu hình
+              {t('designer.agent.settings.save')}
             </Button>
           </div>
         </div>

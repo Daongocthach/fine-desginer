@@ -6,6 +6,7 @@ import {
   TagValueConsumer,
   TagValueMode,
 } from './dto/read-tag-values.dto';
+import { TagMetadataCache } from './tag-metadata-cache.service';
 import { simulateTagValue } from './tag-simulation';
 import { TagValueCollector } from './tag-value-collector.service';
 import { StoredTagValue, TagValueStore } from './tag-value-store.service';
@@ -54,6 +55,7 @@ export class TagValuesService {
     private readonly prisma: PrismaService,
     private readonly store: TagValueStore,
     private readonly collector: TagValueCollector,
+    private readonly tagMetadata: TagMetadataCache,
   ) {}
 
   async read(
@@ -74,22 +76,13 @@ export class TagValuesService {
     if (!tagIds.length) return response;
 
     const [project, tags] = await Promise.all([
+      // Not cached: starting/stopping a project must take effect at once.
       this.prisma.project.findUnique({
         where: { id: projectId },
         select: { status: true },
       }),
       // Scoped to the project: IDs of other projects' tags are ignored.
-      this.prisma.tag.findMany({
-        where: { projectId, id: { in: tagIds } },
-        select: {
-          id: true,
-          datasourceId: true,
-          address: true,
-          dataType: true,
-          config: true,
-          datasource: { select: { type: true, config: true } },
-        },
-      }),
+      this.tagMetadata.resolve(projectId, tagIds),
     ]);
     if (!project) throw new NotFoundException('Project not found');
 

@@ -1,4 +1,13 @@
-import { useCallback, useMemo, useRef, useState, type DragEvent, type PointerEvent as ReactPointerEvent } from 'react'
+import {
+  useCallback,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  type DragEvent,
+  type PointerEvent as ReactPointerEvent,
+} from 'react'
+import { createPortal } from 'react-dom'
 import { useTranslation } from 'react-i18next'
 import {
   Activity,
@@ -20,6 +29,7 @@ import {
   X,
   Zap,
 } from 'lucide-react'
+import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { cn } from '@/lib/utils'
 import JsonEditorPanel, { type JsonEditorPanelProps } from './JsonEditorPanel'
@@ -374,24 +384,46 @@ export default function DesignerSidebar({
   const [collapsedCategories, setCollapsedCategories] = useState<Set<string>>(new Set())
   const pointerInteractionRef = useRef<PalettePointerInteraction | null>(null)
   const suppressNextClickRef = useRef(false)
+  // Touch drags have no native drag image; this ghost follows the finger. It is
+  // moved with a transform from a frame callback, so dragging costs no renders.
+  const [dragGhostItem, setDragGhostItem] = useState<DesignerPaletteItem | null>(null)
+  const dragGhostRef = useRef<HTMLDivElement>(null)
+  const dragGhostPointRef = useRef({ x: 0, y: 0 })
+  const dragGhostFrameRef = useRef<number | null>(null)
   const mode = activeMode ?? internalMode
+
+  const placeDragGhost = useCallback(() => {
+    dragGhostFrameRef.current = null
+    const ghost = dragGhostRef.current
+    if (!ghost) return
+    const { x, y } = dragGhostPointRef.current
+    // Centered above the touch point, so the finger does not hide it.
+    ghost.style.transform = `translate3d(${x}px, ${y}px, 0) translate(-50%, calc(-100% - 12px))`
+  }, [])
+
+  useLayoutEffect(() => {
+    if (dragGhostItem) placeDragGhost()
+  }, [dragGhostItem, placeDragGhost])
 
   const getCategoryLabel = useCallback(
     (category: string) => {
       const catKey = category.toLowerCase()
       switch (catKey) {
         case 'basic':
-          return t('designer.palette.categoryBasic', 'Cơ bản')
+          return t('designer.palette.categoryBasic')
         case 'layout':
-          return t('designer.palette.categoryLayout', 'Bố cục')
+          return t('designer.palette.categoryLayout')
         case 'controls':
-          return t('designer.palette.categoryControls', 'Điều khiển')
+          return t('designer.palette.categoryControls')
         case 'display':
-          return t('designer.palette.categoryDisplay', 'Hiển thị')
+          return t('designer.palette.categoryDisplay')
         case 'data':
-          return t('designer.palette.categoryData', 'Dữ liệu')
+          return t('designer.palette.categoryData')
         case 'industrial':
-          return t('designer.palette.categoryIndustrial', 'Công nghiệp')
+          return t('designer.palette.categoryIndustrial')
+        case 'widgets':
+          // Fallback group for palette items without a category.
+          return t('designer.sidebar.widgets')
         default:
           return category
       }
@@ -403,13 +435,18 @@ export default function DesignerSidebar({
     return t(`designer.palette.items.${item.type}`, item.label)
   }
 
+  const getWidgetDescription = useCallback(
+    (item: DesignerPaletteItem) => (item.descriptionKey ? t(item.descriptionKey) : item.description),
+    [t],
+  )
+
   const groupedItems = useMemo(() => {
     const query = search.trim().toLowerCase()
     const filtered = paletteItems.filter((item) => {
       if (!query) return true
       const translatedLabel = t(`designer.palette.items.${item.type}`, item.label)
       const translatedCat = getCategoryLabel(item.category || '')
-      return `${item.label} ${translatedLabel} ${item.type} ${item.category ?? ''} ${translatedCat} ${item.description ?? ''}`
+      return `${item.label} ${translatedLabel} ${item.type} ${item.category ?? ''} ${translatedCat} ${getWidgetDescription(item) ?? ''}`
         .toLowerCase()
         .includes(query)
     })
@@ -419,7 +456,7 @@ export default function DesignerSidebar({
       ;(groups[category] ||= []).push(item)
       return groups
     }, {})
-  }, [getCategoryLabel, paletteItems, search, t])
+  }, [getCategoryLabel, getWidgetDescription, paletteItems, search, t])
 
   const setMode = (nextMode: DesignerSidebarMode) => {
     setInternalMode(nextMode)
@@ -470,14 +507,23 @@ export default function DesignerSidebar({
       Math.hypot(event.clientX - interaction.startClientX, event.clientY - interaction.startClientY) >= 8
     ) {
       interaction.dragging = true
+      setDragGhostItem(interaction.item)
     }
-    if (interaction.dragging) event.preventDefault()
+    if (!interaction.dragging) return
+    event.preventDefault()
+    dragGhostPointRef.current = { x: event.clientX, y: event.clientY }
+    if (dragGhostFrameRef.current === null) dragGhostFrameRef.current = window.requestAnimationFrame(placeDragGhost)
   }
 
   const finishPointerInteraction = (event: ReactPointerEvent<HTMLButtonElement>, cancelled = false) => {
     const interaction = pointerInteractionRef.current
     if (!interaction || interaction.pointerId !== event.pointerId) return
     pointerInteractionRef.current = null
+    if (dragGhostFrameRef.current !== null) {
+      window.cancelAnimationFrame(dragGhostFrameRef.current)
+      dragGhostFrameRef.current = null
+    }
+    setDragGhostItem(null)
     if (event.currentTarget.hasPointerCapture(event.pointerId)) {
       event.currentTarget.releasePointerCapture(event.pointerId)
     }
@@ -506,7 +552,7 @@ export default function DesignerSidebar({
       {!hideModeTabs && (
         <div
           role="tablist"
-          aria-label="Designer sidebar modes"
+          aria-label={t('designer.sidebar.modeTabsAria')}
           className="flex shrink-0 items-center border-b border-slate-200/80 bg-slate-50/70 px-1 dark:border-slate-800/80 dark:bg-[#09101d]"
         >
           <button
@@ -522,14 +568,14 @@ export default function DesignerSidebar({
             )}
           >
             <Blocks size={14} aria-hidden="true" />
-            {t('designer.sidebar.widgets', 'Widgets')}
+            {t('designer.sidebar.widgets')}
           </button>
           {onClose && (
             <button
               type="button"
               onClick={onClose}
-              title={t('designer.sidebar.collapseSidebar', 'Đóng thanh bên trái')}
-              aria-label={t('designer.sidebar.collapseSidebar', 'Đóng thanh bên trái')}
+              title={t('designer.sidebar.collapseSidebar')}
+              aria-label={t('designer.sidebar.collapseSidebar')}
               className="flex h-7 w-7 shrink-0 items-center justify-center rounded text-slate-500 transition hover:bg-slate-100 hover:text-slate-900 dark:text-slate-300 dark:hover:bg-slate-800 dark:hover:text-white"
             >
               <PanelLeftClose size={15} aria-hidden="true" />
@@ -543,34 +589,30 @@ export default function DesignerSidebar({
           <div className="shrink-0 border-b border-slate-200 bg-slate-50 dark:border-slate-800 dark:bg-[#09101d]">
             <div className="flex h-8 items-center gap-2 border-b border-slate-200 px-2 dark:border-slate-800">
               <Blocks size={15} className="text-sky-500" aria-hidden="true" />
-              <p className="font-semibold text-slate-800 dark:text-slate-100">
-                {t('designer.sidebar.widgetList', 'Widget List')}
-              </p>
+              <p className="font-semibold text-slate-800 dark:text-slate-100">{t('designer.sidebar.widgetList')}</p>
             </div>
 
-            <div className="relative p-1">
-              <Search
-                size={14}
-                className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-500"
-                aria-hidden="true"
-              />
+            <div className="relative p-1.5">
               <Input
                 value={search}
                 onChange={(event) => setSearch(event.target.value)}
-                placeholder={t('designer.sidebar.findWidgets', 'Find Widgets')}
-                aria-label={t('designer.sidebar.findWidgets', 'Tìm widget')}
+                placeholder={t('designer.sidebar.findWidgets')}
+                aria-label={t('designer.sidebar.findWidgets')}
+                startIcon={<Search size={14} />}
                 disabled={disabled}
-                className="h-7 rounded-sm border-slate-300 bg-white pr-7 pl-7 text-xs text-slate-900 placeholder:text-slate-400 focus-visible:border-sky-500 focus-visible:ring-1 focus-visible:ring-sky-500 dark:border-slate-700 dark:bg-[#0c1629] dark:text-slate-100"
+                className="h-8 pl-8 pr-8 text-xs"
               />
               {search && (
-                <button
+                <Button
                   type="button"
+                  variant="ghost"
+                  size="icon-xs"
                   onClick={() => setSearch('')}
-                  aria-label={t('designer.sidebar.clearSearch', 'Xoá tìm kiếm')}
-                  className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700 dark:hover:text-slate-200"
+                  aria-label={t('designer.sidebar.clearSearch')}
+                  className="absolute right-2.5 top-1/2 h-6 w-6 -translate-y-1/2 text-muted-foreground hover:text-foreground"
                 >
                   <X size={13} aria-hidden="true" />
-                </button>
+                </Button>
               )}
             </div>
           </div>
@@ -578,25 +620,28 @@ export default function DesignerSidebar({
           <div className="min-h-0 flex-1 overflow-y-auto py-1 pb-8 sm:pb-10 [padding-bottom:max(2rem,calc(1rem+env(safe-area-inset-bottom,0px)))]">
             {Object.keys(groupedItems).length === 0 ? (
               <div className="rounded-xl border border-dashed border-slate-200/90 p-6 text-center text-xs dark:border-slate-800">
-                <p className="text-slate-500 dark:text-slate-400">
-                  {t('designer.sidebar.noWidgetFound', 'Không tìm thấy widget phù hợp.')}
-                </p>
+                <p className="text-slate-500 dark:text-slate-400">{t('designer.sidebar.noWidgetFound')}</p>
                 {search && (
                   <button
                     type="button"
                     onClick={() => setSearch('')}
                     className="mt-2 text-[11px] font-medium text-blue-600 hover:underline dark:text-blue-400"
                   >
-                    {t('designer.sidebar.clearFilter', 'Xoá bộ lọc')}
+                    {t('designer.sidebar.clearFilter')}
                   </button>
                 )}
               </div>
             ) : (
-              <div role="tree" aria-label="Component library">
+              <div role="tree" aria-label={t('designer.sidebar.widgetsLabel')}>
                 {Object.entries(groupedItems).map(([category, items]) => {
                   const collapsed = !search && collapsedCategories.has(category)
                   return (
-                    <section key={category} aria-label={category} role="treeitem" aria-expanded={!collapsed}>
+                    <section
+                      key={category}
+                      aria-label={getCategoryLabel(category)}
+                      role="treeitem"
+                      aria-expanded={!collapsed}
+                    >
                       <button
                         type="button"
                         onClick={() => toggleCategory(category)}
@@ -626,10 +671,8 @@ export default function DesignerSidebar({
                                 onPointerCancel={(event) => finishPointerInteraction(event, true)}
                                 onClick={() => handleWidgetClick(localizedItem)}
                                 title={
-                                  item.description ||
-                                  t('designer.sidebar.dragWidgetHint', 'Kéo {{label}} vào canvas', {
-                                    label: localizedLabel,
-                                  })
+                                  getWidgetDescription(item) ||
+                                  t('designer.sidebar.dragWidgetHint', { label: localizedLabel })
                                 }
                                 className="group flex h-7 w-full touch-pan-y cursor-grab items-center gap-1.5 px-6 text-left transition hover:bg-sky-50 active:cursor-grabbing disabled:cursor-not-allowed disabled:opacity-50 dark:hover:bg-sky-950/40"
                               >
@@ -662,6 +705,20 @@ export default function DesignerSidebar({
           saving={savingJson}
         />
       )}
+      {dragGhostItem &&
+        createPortal(
+          <div
+            ref={dragGhostRef}
+            aria-hidden="true"
+            className="pointer-events-none fixed left-0 top-0 z-[200] flex items-center gap-1.5 rounded-md border border-sky-300 bg-white px-2.5 py-1.5 text-[11px] font-medium text-slate-800 shadow-lg will-change-transform dark:border-sky-700 dark:bg-slate-900 dark:text-slate-100"
+          >
+            <span className="flex h-5 w-5 shrink-0 items-center justify-center overflow-hidden text-slate-600 dark:text-slate-300">
+              <WidgetVisualPreview item={dragGhostItem} />
+            </span>
+            <span className="whitespace-nowrap">{dragGhostItem.label}</span>
+          </div>,
+          document.body,
+        )}
     </aside>
   )
 }

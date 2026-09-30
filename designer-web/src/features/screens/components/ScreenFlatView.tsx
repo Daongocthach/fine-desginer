@@ -205,31 +205,28 @@ export default function ScreenFlatView({
         ) : (
           <div className="flex items-center gap-2.5 flex-wrap">
             {/* Search Box */}
-            <div className="relative w-48 sm:w-56">
-              <Search
-                size={14}
-                className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none"
-              />
-              <Input
-                type="text"
-                value={search}
-                onChange={(e) => {
-                  setInternalSearch(e.target.value)
-                  setCurrentPage(1)
-                }}
-                placeholder={t('screens.searchPlaceholder')}
-                className="h-8 pl-8 pr-3 text-xs bg-white border-slate-300 hover:border-slate-400 text-slate-900 placeholder:text-slate-400 dark:bg-[#080e1a] dark:border-slate-800 dark:hover:border-slate-700 dark:text-slate-200 dark:placeholder:text-slate-500"
-              />
-            </div>
+            <Input
+              type="text"
+              label={t('common.searchLabel')}
+              labelPlacement="left"
+              startIcon={<Search size={14} />}
+              containerClassName="w-64 sm:w-72"
+              value={search}
+              onChange={(e) => {
+                setInternalSearch(e.target.value)
+                setCurrentPage(1)
+              }}
+              placeholder={t('screens.searchPlaceholder')}
+              className="h-8 pl-8 text-xs"
+            />
 
             {/* View Mode Toggle: Table or Grid */}
-            <div className="flex items-center bg-slate-100 border border-slate-200 rounded-lg p-0.5 dark:bg-[#080e1a] dark:border-slate-800">
+            <div className="flex items-center gap-0.5 rounded-xl border border-input bg-field p-0.5">
               <Button
                 type="button"
                 variant={viewMode === 'table' ? 'default' : 'ghost'}
-                size="icon"
+                size="icon-xs"
                 onClick={() => setInternalViewMode('table')}
-                className="h-7 w-7 text-xs"
                 title={t('projects.viewTable')}
                 aria-label={t('projects.viewTable')}
               >
@@ -238,9 +235,8 @@ export default function ScreenFlatView({
               <Button
                 type="button"
                 variant={viewMode === 'grid' ? 'default' : 'ghost'}
-                size="icon"
+                size="icon-xs"
                 onClick={() => setInternalViewMode('grid')}
-                className="h-7 w-7 text-xs"
                 title={t('projects.viewGrid')}
                 aria-label={t('projects.viewGrid')}
               >
@@ -556,28 +552,24 @@ export default function ScreenFlatView({
             </PaginationContent>
           </Pagination>
 
-          <div className="w-[115px]">
-            <Select
-              value={String(pageSize)}
-              onValueChange={(val) => {
-                setPageSize(Number(val))
-                setCurrentPage(1)
-              }}
-            >
-              <SelectTrigger className="h-8 text-[11px] bg-white border-slate-300 text-slate-800 dark:bg-[#080e1a] dark:border-slate-800 dark:text-slate-200">
-                <SelectValue placeholder={t('pagination.rowsPerPage', { count: 10 })} />
-              </SelectTrigger>
-              <SelectContent
-                align="end"
-                className="bg-white border-slate-200 text-slate-800 dark:bg-[#0c1628] dark:border-slate-700 dark:text-slate-200 text-[11px]"
-              >
-                <SelectItem value="5">{t('pagination.rowsPerPage', { count: 5 })}</SelectItem>
-                <SelectItem value="10">{t('pagination.rowsPerPage', { count: 10 })}</SelectItem>
-                <SelectItem value="20">{t('pagination.rowsPerPage', { count: 20 })}</SelectItem>
-                <SelectItem value="50">{t('pagination.rowsPerPage', { count: 50 })}</SelectItem>
-              </SelectContent>
-            </Select>
-          </div>
+          <Select
+            value={String(pageSize)}
+            onValueChange={(val) => {
+              setPageSize(Number(val))
+              setCurrentPage(1)
+            }}
+          >
+            <SelectTrigger label={t('pagination.perPageLabel')} labelPlacement="left" className="h-8 w-[72px] text-xs">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent align="end" className="text-xs">
+              {[5, 10, 20, 50].map((size) => (
+                <SelectItem key={size} value={String(size)}>
+                  {size}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
         </div>
       </div>
     </div>

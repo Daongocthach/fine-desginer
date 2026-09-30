@@ -97,6 +97,14 @@ interface Interaction {
   height: number
   affected: Array<{ id: string; x: number; y: number }>
   positions: Record<string, { x: number; y: number }>
+  /**
+   * Wrapper elements of the affected widgets. While the pointer moves, their
+   * geometry is written directly, so a drag frame costs no React render; the
+   * store is updated once on pointerup.
+   */
+  elements: Map<string, HTMLElement>
+  /** False until the pointer has moved past the drag threshold. */
+  started: boolean
 }
 
 type ResizeHandle = 'n' | 'ne' | 'e' | 'se' | 's' | 'sw' | 'w' | 'nw'
@@ -106,15 +114,78 @@ const isContainerType = (type?: string) => {
   return t === 'GROUP' || t === 'FRAME' || t === 'PANEL' || t === 'CONTAINER' || t === 'POPUP'
 }
 
-function findPopupOwnerId(widget: DesignerWidget, widgets: DesignerWidget[]): string | null {
+function findPopupOwnerId(widget: DesignerWidget, widgetsById: ReadonlyMap<string, DesignerWidget>): string | null {
   let current: DesignerWidget | undefined = widget
   const visited = new Set<string>()
   while (current && !visited.has(current.id)) {
     visited.add(current.id)
     if (current.type.toUpperCase() === 'POPUP') return current.id
-    current = current.parentWidgetId ? widgets.find((item) => item.id === current?.parentWidgetId) : undefined
+    current = current.parentWidgetId ? widgetsById.get(current.parentWidgetId) : undefined
   }
   return null
+}
+
+function applyInteractionStyles(interaction: Interaction) {
+  if (interaction.kind === 'resize') {
+    const element = interaction.elements.get(interaction.id)
+    if (!element) return
+    element.style.left = `${interaction.x}px`
+    element.style.top = `${interaction.y}px`
+    element.style.width = `${interaction.width}px`
+    element.style.height = `${interaction.height}px`
+    return
+  }
+  for (const [id, element] of interaction.elements) {
+    const position = interaction.positions[id]
+    if (!position) continue
+    element.style.left = `${position.x}px`
+    element.style.top = `${position.y}px`
+  }
+}
+
+/** Puts the wrappers back where React last rendered them. */
+function restoreInteractionStyles(interaction: Interaction) {
+  if (interaction.kind === 'resize') {
+    const element = interaction.elements.get(interaction.id)
+    if (!element) return
+    element.style.left = `${interaction.startX}px`
+    element.style.top = `${interaction.startY}px`
+    element.style.width = `${interaction.startWidth}px`
+    element.style.height = `${interaction.startHeight}px`
+    return
+  }
+  for (const item of interaction.affected) {
+    const element = interaction.elements.get(item.id)
+    if (!element) continue
+    element.style.left = `${item.x}px`
+    element.style.top = `${item.y}px`
+  }
+}
+
+function sameGuide<T extends object>(left: T, right: T): boolean {
+  const keys = Object.keys(left) as Array<keyof T>
+  return keys.length === Object.keys(right).length && keys.every((key) => Object.is(left[key], right[key]))
+}
+
+/** Guides are recomputed every drag frame; equal lists keep the previous state so nothing re-renders. */
+function sameGuides<T extends object>(left: readonly T[], right: readonly T[]): boolean {
+  return (
+    left === right || (left.length === right.length && left.every((guide, index) => sameGuide(guide, right[index])))
+  )
+}
+
+function clearStageTransform(stage: HTMLElement | null) {
+  if (!stage) return
+  stage.style.transform = ''
+  stage.style.transformOrigin = ''
+  stage.style.willChange = ''
+}
+
+/** Scrolls so that canvas point (canvasX, canvasY) lands on client point (clientX, clientY). */
+function scrollToAnchor(scrollport: HTMLElement, canvas: HTMLElement, anchor: ZoomAnchor, zoom: number) {
+  const canvasRect = canvas.getBoundingClientRect()
+  scrollport.scrollLeft += canvasRect.left + anchor.canvasX * zoom - anchor.clientX
+  scrollport.scrollTop += canvasRect.top + anchor.canvasY * zoom - anchor.clientY
 }
 
 function clampToOwner(
@@ -159,6 +230,11 @@ interface MarqueeState {
   height: number
   initialSelection: string[]
   additive: boolean
+  /** Canvas position when the marquee started; the canvas cannot move while it is active. */
+  canvasLeft: number
+  canvasTop: number
+  /** The previous selection is cleared once the marquee is larger than a tap. */
+  selectionCleared: boolean
 }
 
 interface ZoomAnchor {
@@ -168,31 +244,109 @@ interface ZoomAnchor {
   canvasY: number
 }
 
+/**
+ * Two-finger pan/zoom. During the gesture only a CSS transform on the stage
+ * changes (compositor work, no React render or layout); zoom and scroll are
+ * committed once when a finger lifts.
+ */
 interface PinchState {
+  touchIds: [number, number]
   initialDistance: number
   initialZoom: number
-  lastMidX: number
-  lastMidY: number
+  zooming: boolean
+  /** Canvas-space point under the fingers' midpoint when the gesture started. */
+  anchorX: number
+  anchorY: number
+  /** Untransformed client position of the canvas when the gesture started. */
+  startLeft: number
+  startTop: number
+  /** Scroll geometry that bounds where the canvas can be after the commit. */
+  scrollportLeft: number
+  scrollportTop: number
+  viewportWidth: number
+  viewportHeight: number
+  gutterX: number
+  gutterY: number
+  screenWidth: number
+  screenHeight: number
+  /** Latest gesture result: zoom and the canvas client position. */
+  zoom: number
+  left: number
+  top: number
+  latest: { x1: number; y1: number; x2: number; y2: number } | null
+  frame: number | null
 }
 
 const CANVAS_HORIZONTAL_GUTTER = 384
 const CANVAS_VERTICAL_GUTTER = 192
 const MIN_WIDGET_SIZE = 20
+const MIN_ZOOM = 0.1
+const MAX_ZOOM = 4
+/** Relative change of finger distance before a two-finger pan also zooms. */
+const PINCH_ZOOM_DEAD_ZONE = 0.04
+/** Marquees smaller than this on both axes are treated as a tap. */
+const MARQUEE_TAP_SIZE = 3
+/** Client pixels a pointer must travel before a widget starts to move or resize. */
+const TOUCH_DRAG_THRESHOLD = 6
+const POINTER_DRAG_THRESHOLD = 3
+const NO_TAG_VALUES: TagValueSnapshot = {}
+const NO_ALIGNMENT_GUIDES: AlignmentGuide[] = []
+const NO_DISTANCE_GUIDES: DistanceGuide[] = []
 
 const RESIZE_HANDLES: Array<{
   direction: ResizeHandle
-  label: string
+  labelKey: string
   className: string
   cursor: string
 }> = [
-  { direction: 'nw', label: 'Resize top left', className: '-left-1.5 -top-1.5', cursor: 'nwse-resize' },
-  { direction: 'n', label: 'Resize top', className: 'left-1/2 -top-1.5 -translate-x-1/2', cursor: 'ns-resize' },
-  { direction: 'ne', label: 'Resize top right', className: '-right-1.5 -top-1.5', cursor: 'nesw-resize' },
-  { direction: 'e', label: 'Resize right', className: '-right-1.5 top-1/2 -translate-y-1/2', cursor: 'ew-resize' },
-  { direction: 'se', label: 'Resize bottom right', className: '-bottom-1.5 -right-1.5', cursor: 'nwse-resize' },
-  { direction: 's', label: 'Resize bottom', className: '-bottom-1.5 left-1/2 -translate-x-1/2', cursor: 'ns-resize' },
-  { direction: 'sw', label: 'Resize bottom left', className: '-bottom-1.5 -left-1.5', cursor: 'nesw-resize' },
-  { direction: 'w', label: 'Resize left', className: '-left-1.5 top-1/2 -translate-y-1/2', cursor: 'ew-resize' },
+  {
+    direction: 'nw',
+    labelKey: 'designer.canvas.resizeHandle.topLeft',
+    className: '-left-1.5 -top-1.5',
+    cursor: 'nwse-resize',
+  },
+  {
+    direction: 'n',
+    labelKey: 'designer.canvas.resizeHandle.top',
+    className: 'left-1/2 -top-1.5 -translate-x-1/2',
+    cursor: 'ns-resize',
+  },
+  {
+    direction: 'ne',
+    labelKey: 'designer.canvas.resizeHandle.topRight',
+    className: '-right-1.5 -top-1.5',
+    cursor: 'nesw-resize',
+  },
+  {
+    direction: 'e',
+    labelKey: 'designer.canvas.resizeHandle.right',
+    className: '-right-1.5 top-1/2 -translate-y-1/2',
+    cursor: 'ew-resize',
+  },
+  {
+    direction: 'se',
+    labelKey: 'designer.canvas.resizeHandle.bottomRight',
+    className: '-bottom-1.5 -right-1.5',
+    cursor: 'nwse-resize',
+  },
+  {
+    direction: 's',
+    labelKey: 'designer.canvas.resizeHandle.bottom',
+    className: '-bottom-1.5 left-1/2 -translate-x-1/2',
+    cursor: 'ns-resize',
+  },
+  {
+    direction: 'sw',
+    labelKey: 'designer.canvas.resizeHandle.bottomLeft',
+    className: '-bottom-1.5 -left-1.5',
+    cursor: 'nesw-resize',
+  },
+  {
+    direction: 'w',
+    labelKey: 'designer.canvas.resizeHandle.left',
+    className: '-left-1.5 top-1/2 -translate-y-1/2',
+    cursor: 'ew-resize',
+  },
 ]
 
 export default function DesignerCanvas({
@@ -205,22 +359,24 @@ export default function DesignerCanvas({
   onLocaleChange,
   onWidgetSelect,
   palettePointerDrop,
-  tagValues = {},
+  tagValues = NO_TAG_VALUES,
 }: DesignerCanvasProps) {
   const { t } = useTranslation()
   const { state, actions } = useDesignerStore()
   const canvasRef = useRef<HTMLDivElement>(null)
+  /** Zoom-sized box around the canvas; receives the transient pinch transform. */
+  const stageRef = useRef<HTMLDivElement>(null)
   const scrollportRef = useRef<HTMLDivElement>(null)
   const interactionRef = useRef<Interaction | null>(null)
   const panRef = useRef<PanState | null>(null)
   const marqueeRef = useRef<MarqueeState | null>(null)
+  const marqueeFrameRef = useRef<number | null>(null)
   const zoomAnchorRef = useRef<ZoomAnchor | null>(null)
   const pinchRef = useRef<PinchState | null>(null)
+  /** Set when a pinch commits a new zoom; the zoom layout effect then drops the stage transform. */
+  const pinchCommitRef = useRef(false)
   const processedPaletteDropRef = useRef<number | null>(null)
   const zoomRef = useRef(state.zoom)
-  useEffect(() => {
-    zoomRef.current = state.zoom
-  }, [state.zoom])
   const [interaction, setInteraction] = useState<Interaction | null>(null)
   const [contextMenu, setContextMenu] = useState<ContextMenuState | null>(null)
   const [editingWidgetId, setEditingWidgetId] = useState<string | null>(null)
@@ -229,21 +385,34 @@ export default function DesignerCanvas({
   const [spacePressed, setSpacePressed] = useState(false)
   const [marquee, setMarquee] = useState<MarqueeState | null>(null)
   const [smartGuidesEnabled, setSmartGuidesEnabled] = useState(true)
-  const [activeAlignmentGuides, setActiveAlignmentGuides] = useState<AlignmentGuide[]>([])
-  const [activeDistanceGuides, setActiveDistanceGuides] = useState<DistanceGuide[]>([])
+  const [activeAlignmentGuides, setActiveAlignmentGuides] = useState<AlignmentGuide[]>(NO_ALIGNMENT_GUIDES)
+  const [activeDistanceGuides, setActiveDistanceGuides] = useState<DistanceGuide[]>(NO_DISTANCE_GUIDES)
   const [altPressed, setAltPressed] = useState(false)
   const [hoveredWidgetId, setHoveredWidgetId] = useState<string | null>(null)
   const screen = state.screen
   const screenId = screen?.id
+  // Derived once per widget list instead of walking ancestors for every widget on every render.
+  const popupOwnerIds = useMemo(() => {
+    const widgetsById = new Map(state.widgets.map((widget) => [widget.id, widget]))
+    return new Map(state.widgets.map((widget) => [widget.id, findPopupOwnerId(widget, widgetsById)]))
+  }, [state.widgets])
+  // Popups always render visible on the canvas; a stable copy keeps WidgetRenderer's memo effective.
+  const shownPopups = useMemo(
+    () =>
+      new Map(
+        state.widgets
+          .filter((widget) => widget.type.toUpperCase() === 'POPUP')
+          .map((widget) => [widget.id, { ...widget, visible: true }]),
+      ),
+    [state.widgets],
+  )
   const focusedPopupId = useMemo(() => {
     for (const selectedId of state.selectedIds) {
-      const selected = state.widgets.find((widget) => widget.id === selectedId)
-      if (!selected) continue
-      const popupId = findPopupOwnerId(selected, state.widgets)
+      const popupId = popupOwnerIds.get(selectedId)
       if (popupId) return popupId
     }
     return null
-  }, [state.selectedIds, state.widgets])
+  }, [popupOwnerIds, state.selectedIds])
   const focusedPopup = focusedPopupId ? state.widgets.find((widget) => widget.id === focusedPopupId) : undefined
   const focusedPopupOwner = focusedPopup?.parentWidgetId
     ? state.widgets.find((widget) => widget.id === focusedPopup.parentWidgetId)
@@ -273,16 +442,19 @@ export default function DesignerCanvas({
   }, [screenId])
 
   useLayoutEffect(() => {
+    // Synced before paint, so gesture handlers never read a stale zoom.
+    zoomRef.current = state.zoom
+    if (pinchCommitRef.current) {
+      // The new zoom is laid out now; drop the transient pinch transform in the same frame.
+      pinchCommitRef.current = false
+      clearStageTransform(stageRef.current)
+    }
     const anchor = zoomAnchorRef.current
     const scrollport = scrollportRef.current
     const canvas = canvasRef.current
     if (!anchor || !scrollport || !canvas) return
 
-    const canvasRect = canvas.getBoundingClientRect()
-    const anchoredClientX = canvasRect.left + anchor.canvasX * state.zoom
-    const anchoredClientY = canvasRect.top + anchor.canvasY * state.zoom
-    scrollport.scrollLeft += anchoredClientX - anchor.clientX
-    scrollport.scrollTop += anchoredClientY - anchor.clientY
+    scrollToAnchor(scrollport, canvas, anchor, state.zoom)
     zoomAnchorRef.current = null
   }, [state.zoom])
 
@@ -424,6 +596,9 @@ export default function DesignerCanvas({
     let frame: number | null = null
     let pendingEvent: PointerEvent | null = null
     const handleMove = (event: PointerEvent) => {
+      // No frame is scheduled for pointers that are not dragging a widget.
+      const current = interactionRef.current
+      if (!current || current.pointerId !== event.pointerId) return
       pendingEvent = event
       if (frame !== null) return
       frame = window.requestAnimationFrame(() => {
@@ -433,9 +608,20 @@ export default function DesignerCanvas({
         if (nextEvent) processMove(nextEvent)
       })
     }
+    const showGuides = (alignment: AlignmentGuide[], distance: DistanceGuide[]) => {
+      setActiveAlignmentGuides((previous) => (sameGuides(previous, alignment) ? previous : alignment))
+      setActiveDistanceGuides((previous) => (sameGuides(previous, distance) ? previous : distance))
+    }
     const processMove = (event: PointerEvent) => {
       const current = interactionRef.current
       if (!current || current.pointerId !== event.pointerId) return
+      // Finger jitter during a tap must not nudge (and grid-snap) the widget.
+      if (
+        !current.started &&
+        Math.hypot(event.clientX - current.startClientX, event.clientY - current.startClientY) <
+          (event.pointerType === 'touch' ? TOUCH_DRAG_THRESHOLD : POINTER_DRAG_THRESHOLD)
+      )
+        return
       const dx = (event.clientX - current.startClientX) / state.zoom
       const dy = (event.clientY - current.startClientY) / state.zoom
 
@@ -455,14 +641,12 @@ export default function DesignerCanvas({
             gridSize: state.gridSize,
           })
           next = { ...current, x: snapResult.x, y: snapResult.y }
-          setActiveAlignmentGuides(snapResult.alignmentGuides)
-          setActiveDistanceGuides(snapResult.distanceGuides)
+          showGuides(snapResult.alignmentGuides, snapResult.distanceGuides)
         } else {
           const snap = (value: number) =>
             state.snapToGrid ? Math.round(value / state.gridSize) * state.gridSize : Math.round(value)
           next = { ...current, x: snap(rawX), y: snap(rawY) }
-          setActiveAlignmentGuides([])
-          setActiveDistanceGuides([])
+          showGuides(NO_ALIGNMENT_GUIDES, NO_DISTANCE_GUIDES)
         }
       } else {
         if (smartGuidesEnabled && screen) {
@@ -488,14 +672,12 @@ export default function DesignerCanvas({
             width: resizeResult.width,
             height: resizeResult.height,
           }
-          setActiveAlignmentGuides(resizeResult.alignmentGuides)
-          setActiveDistanceGuides([])
+          showGuides(resizeResult.alignmentGuides, NO_DISTANCE_GUIDES)
         } else {
           const snap = (value: number) =>
             state.snapToGrid ? Math.round(value / state.gridSize) * state.gridSize : Math.round(value)
           next = resizeFromHandle(current, dx, dy, snap)
-          setActiveAlignmentGuides([])
-          setActiveDistanceGuides([])
+          showGuides(NO_ALIGNMENT_GUIDES, NO_DISTANCE_GUIDES)
         }
       }
 
@@ -568,8 +750,14 @@ export default function DesignerCanvas({
           current.affected.map((item) => [item.id, { x: item.x + appliedDx, y: item.y + appliedDy }]),
         )
       }
+      next.started = true
       interactionRef.current = next
-      setInteraction(next)
+      applyInteractionStyles(next)
+    }
+    const cancelPendingFrame = () => {
+      if (frame !== null) window.cancelAnimationFrame(frame)
+      frame = null
+      pendingEvent = null
     }
     const clearInteraction = (current: Interaction) => {
       if (current.captureTarget.hasPointerCapture(current.pointerId)) {
@@ -577,54 +765,74 @@ export default function DesignerCanvas({
       }
       interactionRef.current = null
       setInteraction(null)
-      setActiveAlignmentGuides([])
-      setActiveDistanceGuides([])
+      setActiveAlignmentGuides(NO_ALIGNMENT_GUIDES)
+      setActiveDistanceGuides(NO_DISTANCE_GUIDES)
     }
     const handleUp = (event: PointerEvent) => {
-      const current = interactionRef.current
-      if (!current || current.pointerId !== event.pointerId) return
+      const pending = interactionRef.current
+      if (!pending || pending.pointerId !== event.pointerId) return
+      cancelPendingFrame()
+      // The release point can be newer than the last processed frame.
+      if (pending.started) processMove(event)
+      const current = interactionRef.current ?? pending
+      // Hand the geometry back to React. The commit below renders the final
+      // geometry before the next paint; a rejected commit shows the original.
+      restoreInteractionStyles(current)
       if (current.kind === 'move') {
-        const movedWidgets = state.widgets.map((widget) =>
-          current.positions[widget.id] ? { ...widget, ...current.positions[widget.id] } : widget,
-        )
-        const primary = movedWidgets.find((w) => w.id === current.id)
-        if (primary && !isContainerType(primary.type)) {
-          const cx = primary.x + primary.width / 2
-          const cy = primary.y + primary.height / 2
-          const targetParent = [...movedWidgets]
-            .reverse()
-            .find(
-              (w) =>
-                w.id !== primary.id &&
-                isContainerType(w.type) &&
-                cx >= w.x &&
-                cx <= w.x + w.width &&
-                cy >= w.y &&
-                cy <= w.y + w.height,
-            )
-          if (targetParent && primary.parentWidgetId !== targetParent.id) {
-            primary.parentWidgetId = targetParent.id
-          } else if (!targetParent && primary.parentWidgetId) {
-            primary.parentWidgetId = null
+        const moved = current.affected.some((item) => {
+          const position = current.positions[item.id]
+          return Boolean(position) && (position.x !== item.x || position.y !== item.y)
+        })
+        // A tap only selects: no history entry, no autosave.
+        if (moved) {
+          const movedWidgets = state.widgets.map((widget) =>
+            current.positions[widget.id] ? { ...widget, ...current.positions[widget.id] } : widget,
+          )
+          const primary = movedWidgets.find((w) => w.id === current.id)
+          if (primary && !isContainerType(primary.type)) {
+            const cx = primary.x + primary.width / 2
+            const cy = primary.y + primary.height / 2
+            const targetParent = [...movedWidgets]
+              .reverse()
+              .find(
+                (w) =>
+                  w.id !== primary.id &&
+                  isContainerType(w.type) &&
+                  cx >= w.x &&
+                  cx <= w.x + w.width &&
+                  cy >= w.y &&
+                  cy <= w.y + w.height,
+              )
+            if (targetParent && primary.parentWidgetId !== targetParent.id) {
+              primary.parentWidgetId = targetParent.id
+            } else if (!targetParent && primary.parentWidgetId) {
+              primary.parentWidgetId = null
+            }
           }
+          actions.replaceWidgets(movedWidgets)
         }
-        actions.replaceWidgets(movedWidgets)
-      } else
+      } else if (
+        current.x !== current.startX ||
+        current.y !== current.startY ||
+        current.width !== current.startWidth ||
+        current.height !== current.startHeight
+      ) {
         actions.updateWidget(current.id, { x: current.x, y: current.y, width: current.width, height: current.height })
+      }
       clearInteraction(current)
     }
     const handleCancel = (event: PointerEvent) => {
       const current = interactionRef.current
       if (!current || current.pointerId !== event.pointerId) return
+      cancelPendingFrame()
+      restoreInteractionStyles(current)
       clearInteraction(current)
     }
     window.addEventListener('pointermove', handleMove)
     window.addEventListener('pointerup', handleUp)
     window.addEventListener('pointercancel', handleCancel)
     return () => {
-      if (frame !== null) window.cancelAnimationFrame(frame)
-      frame = null
-      pendingEvent = null
+      cancelPendingFrame()
       window.removeEventListener('pointermove', handleMove)
       window.removeEventListener('pointerup', handleUp)
       window.removeEventListener('pointercancel', handleCancel)
@@ -649,7 +857,8 @@ export default function DesignerCanvas({
     kind: Interaction['kind'],
     resizeHandle?: ResizeHandle,
   ) {
-    if (pinchRef.current) return
+    // Only the first finger drives widgets; a second finger belongs to the pinch.
+    if (!event.isPrimary || pinchRef.current) return
     if (event.button !== 0) return
     event.preventDefault()
     event.stopPropagation()
@@ -684,6 +893,12 @@ export default function DesignerCanvas({
                 state.selectedIds.includes(item.id)),
           )
         : [widget]
+    const affectedIds = new Set(affectedWidgets.map((item) => item.id))
+    const elements = new Map<string, HTMLElement>()
+    canvasRef.current?.querySelectorAll<HTMLElement>(':scope > [data-widget-id]').forEach((element) => {
+      const id = element.dataset.widgetId
+      if (id && affectedIds.has(id)) elements.set(id, element)
+    })
     const next: Interaction = {
       id: widget.id,
       pointerId: event.pointerId,
@@ -702,6 +917,8 @@ export default function DesignerCanvas({
       height: widget.height,
       affected: affectedWidgets.map((item) => ({ id: item.id, x: item.x, y: item.y })),
       positions: Object.fromEntries(affectedWidgets.map((item) => [item.id, { x: item.x, y: item.y }])),
+      elements,
+      started: false,
     }
     interactionRef.current = next
     setInteraction(next)
@@ -709,22 +926,24 @@ export default function DesignerCanvas({
 
   const handActive = tool === 'hand' || spacePressed
 
-  function canvasPoint(event: ReactPointerEvent) {
-    const rect = canvasRef.current?.getBoundingClientRect()
-    if (!rect) return null
+  function marqueePoint(origin: Pick<MarqueeState, 'canvasLeft' | 'canvasTop'>, clientX: number, clientY: number) {
     return {
-      x: Math.max(0, Math.min(screen?.width ?? 0, (event.clientX - rect.left) / state.zoom)),
-      y: Math.max(0, Math.min(screen?.height ?? 0, (event.clientY - rect.top) / state.zoom)),
+      x: Math.max(0, Math.min(screen?.width ?? 0, (clientX - origin.canvasLeft) / state.zoom)),
+      y: Math.max(0, Math.min(screen?.height ?? 0, (clientY - origin.canvasTop) / state.zoom)),
     }
   }
 
   function beginMarquee(event: ReactPointerEvent<HTMLDivElement>) {
-    if (event.button !== 0 || !screen) return
-    const point = canvasPoint(event)
-    if (!point) return
+    if (!event.isPrimary || event.button !== 0 || !screen || pinchRef.current) return
+    const rect = canvasRef.current?.getBoundingClientRect()
+    if (!rect) return
+    const origin = { canvasLeft: rect.left, canvasTop: rect.top }
+    const point = marqueePoint(origin, event.clientX, event.clientY)
     event.preventDefault()
     event.currentTarget.setPointerCapture(event.pointerId)
-    const next: MarqueeState = {
+    // Nothing renders until the marquee grows past a tap, so tapping empty canvas
+    // (or starting a pinch there) does not re-render the editor.
+    marqueeRef.current = {
       pointerId: event.pointerId,
       startX: point.x,
       startY: point.y,
@@ -734,31 +953,43 @@ export default function DesignerCanvas({
       height: 0,
       initialSelection: state.selectedIds,
       additive: event.shiftKey,
+      ...origin,
+      selectionCleared: false,
     }
-    marqueeRef.current = next
-    setMarquee(next)
-    if (!event.shiftKey) actions.clearSelection()
   }
 
   function moveMarquee(event: ReactPointerEvent<HTMLDivElement>) {
     const current = marqueeRef.current
     if (!current || current.pointerId !== event.pointerId) return
-    const point = canvasPoint(event)
-    if (!point) return
-    const next = {
+    const point = marqueePoint(current, event.clientX, event.clientY)
+    marqueeRef.current = {
       ...current,
       x: Math.min(current.startX, point.x),
       y: Math.min(current.startY, point.y),
       width: Math.abs(point.x - current.startX),
       height: Math.abs(point.y - current.startY),
     }
-    marqueeRef.current = next
-    setMarquee(next)
+    // At most one render per frame, however often the pointer reports.
+    if (marqueeFrameRef.current !== null) return
+    marqueeFrameRef.current = window.requestAnimationFrame(() => {
+      marqueeFrameRef.current = null
+      const latest = marqueeRef.current
+      if (!latest || (latest.width < MARQUEE_TAP_SIZE && latest.height < MARQUEE_TAP_SIZE)) return
+      if (!latest.additive && !latest.selectionCleared) {
+        marqueeRef.current = { ...latest, selectionCleared: true }
+        actions.clearSelection()
+      }
+      setMarquee(marqueeRef.current)
+    })
   }
 
   function endMarquee(event: ReactPointerEvent<HTMLDivElement>) {
     const current = marqueeRef.current
     if (!current || current.pointerId !== event.pointerId) return
+    if (marqueeFrameRef.current !== null) {
+      window.cancelAnimationFrame(marqueeFrameRef.current)
+      marqueeFrameRef.current = null
+    }
     const hitIds = state.widgets
       .filter(
         (widget) =>
@@ -769,7 +1000,7 @@ export default function DesignerCanvas({
           widget.y + widget.height > current.y,
       )
       .map((widget) => widget.id)
-    if (current.width < 3 && current.height < 3) {
+    if (current.width < MARQUEE_TAP_SIZE && current.height < MARQUEE_TAP_SIZE) {
       if (!current.additive) actions.clearSelection()
     } else if (current.additive) {
       const next = new Set(current.initialSelection)
@@ -800,6 +1031,7 @@ export default function DesignerCanvas({
   }
 
   function handleWidgetPointerDown(event: ReactPointerEvent<HTMLDivElement>, widget: (typeof state.widgets)[number]) {
+    if (!event.isPrimary) return
     if (handActive) {
       event.stopPropagation()
       actions.select([widget.id], event.shiftKey)
@@ -811,7 +1043,7 @@ export default function DesignerCanvas({
   }
 
   function beginPan(event: ReactPointerEvent<HTMLDivElement>, clearSelectionOnClick = true) {
-    if (pinchRef.current) return
+    if (!event.isPrimary || pinchRef.current) return
     if (event.button !== 0) return
     const scrollport = scrollportRef.current
     if (!scrollport) return
@@ -895,106 +1127,181 @@ export default function DesignerCanvas({
     return () => scrollport.removeEventListener('wheel', handleViewportWheel)
   }, [handleViewportWheel])
 
-  // Multi-touch gestures: Pinch-to-zoom & two-finger pan for tablet/mobile touchscreens
+  // Two-finger pan and pinch-zoom for touch screens. While the fingers move, only
+  // a CSS transform on the stage changes, which the compositor handles without a
+  // React render, layout or repaint. Zoom and scroll are committed once, when a
+  // finger lifts.
   useEffect(() => {
     const scrollport = scrollportRef.current
     if (!scrollport) return
 
-    const handleTouchStart = (event: TouchEvent) => {
-      if (event.touches.length >= 2) {
-        // Cancel single-finger pan and release pointer capture if active
-        const pan = panRef.current
-        if (pan && scrollport.hasPointerCapture(pan.pointerId)) {
-          scrollport.releasePointerCapture(pan.pointerId)
-        }
+    const touchesInside = (list: TouchList) =>
+      Array.from(list).filter((touch) => touch.target instanceof Node && scrollport.contains(touch.target))
+
+    const trackedPoints = (pinch: PinchState, list: TouchList) => {
+      let first: Touch | undefined
+      let second: Touch | undefined
+      for (const touch of Array.from(list)) {
+        if (touch.identifier === pinch.touchIds[0]) first = touch
+        else if (touch.identifier === pinch.touchIds[1]) second = touch
+      }
+      return first && second ? { x1: first.clientX, y1: first.clientY, x2: second.clientX, y2: second.clientY } : null
+    }
+
+    // The first finger may already have started a pan, drag or marquee.
+    const cancelSingleFingerGestures = () => {
+      const pan = panRef.current
+      if (pan) {
+        if (scrollport.hasPointerCapture(pan.pointerId)) scrollport.releasePointerCapture(pan.pointerId)
         panRef.current = null
         setIsPanning(false)
-
-        // Cancel widget move/resize interaction
-        const interaction = interactionRef.current
-        if (interaction) {
-          if (interaction.captureTarget.hasPointerCapture(interaction.pointerId)) {
-            interaction.captureTarget.releasePointerCapture(interaction.pointerId)
-          }
-          interactionRef.current = null
-          setInteraction(null)
-          setActiveAlignmentGuides([])
-          setActiveDistanceGuides([])
+      }
+      const interaction = interactionRef.current
+      if (interaction) {
+        restoreInteractionStyles(interaction)
+        if (interaction.captureTarget.hasPointerCapture(interaction.pointerId)) {
+          interaction.captureTarget.releasePointerCapture(interaction.pointerId)
         }
-
-        const t1 = event.touches[0]
-        const t2 = event.touches[1]
-        const dist = Math.hypot(t2.clientX - t1.clientX, t2.clientY - t1.clientY)
-        const midX = (t1.clientX + t2.clientX) / 2
-        const midY = (t1.clientY + t2.clientY) / 2
-
-        pinchRef.current = {
-          initialDistance: dist,
-          initialZoom: zoomRef.current,
-          lastMidX: midX,
-          lastMidY: midY,
+        interactionRef.current = null
+        setInteraction(null)
+        setActiveAlignmentGuides(NO_ALIGNMENT_GUIDES)
+        setActiveDistanceGuides(NO_DISTANCE_GUIDES)
+      }
+      const marquee = marqueeRef.current
+      if (marquee) {
+        if (marqueeFrameRef.current !== null) {
+          window.cancelAnimationFrame(marqueeFrameRef.current)
+          marqueeFrameRef.current = null
         }
+        if (scrollport.hasPointerCapture(marquee.pointerId)) scrollport.releasePointerCapture(marquee.pointerId)
+        marqueeRef.current = null
+        setMarquee(null)
+        if (marquee.selectionCleared) actions.select(marquee.initialSelection)
+      }
+    }
+
+    const renderPinch = (pinch: PinchState) => {
+      pinch.frame = null
+      const points = pinch.latest
+      const stage = stageRef.current
+      if (!points || !stage) return
+      const distance = Math.hypot(points.x2 - points.x1, points.y2 - points.y1)
+      if (
+        !pinch.zooming &&
+        pinch.initialDistance > 0 &&
+        Math.abs(distance / pinch.initialDistance - 1) >= PINCH_ZOOM_DEAD_ZONE
+      ) {
+        // A two-finger pan keeps its zoom until the fingers clearly spread or
+        // pinch; zooming then starts from the current spread, without a jump.
+        pinch.zooming = true
+        pinch.initialDistance = distance
+      }
+      const zoom =
+        pinch.zooming && pinch.initialDistance > 0
+          ? Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, (pinch.initialZoom * distance) / pinch.initialDistance))
+          : pinch.initialZoom
+      const midX = (points.x1 + points.x2) / 2
+      const midY = (points.y1 + points.y2) / 2
+      // Keep the anchored canvas point under the fingers, but only as far as the
+      // scroll range can place the canvas after the commit, so it cannot jump back.
+      const left = Math.min(
+        pinch.scrollportLeft + pinch.gutterX,
+        Math.max(
+          pinch.scrollportLeft + pinch.viewportWidth - pinch.gutterX - pinch.screenWidth * zoom,
+          midX - pinch.anchorX * zoom,
+        ),
+      )
+      const top = Math.min(
+        pinch.scrollportTop + pinch.gutterY,
+        Math.max(
+          pinch.scrollportTop + pinch.viewportHeight - pinch.gutterY - pinch.screenHeight * zoom,
+          midY - pinch.anchorY * zoom,
+        ),
+      )
+      pinch.zoom = zoom
+      pinch.left = left
+      pinch.top = top
+      stage.style.transformOrigin = '0 0'
+      stage.style.willChange = 'transform'
+      stage.style.transform = `translate3d(${left - pinch.startLeft}px, ${top - pinch.startTop}px, 0) scale(${zoom / pinch.initialZoom})`
+    }
+
+    const finishPinch = () => {
+      const pinch = pinchRef.current
+      if (!pinch) return
+      pinchRef.current = null
+      if (pinch.frame !== null) {
+        window.cancelAnimationFrame(pinch.frame)
+        renderPinch(pinch)
+      }
+      if (!pinch.latest) return
+      const anchor: ZoomAnchor = { clientX: pinch.left, clientY: pinch.top, canvasX: 0, canvasY: 0 }
+      if (pinch.zoom === zoomRef.current) {
+        // Pan only: the layout did not change, so swap the transform for scrolling now.
+        clearStageTransform(stageRef.current)
+        const canvas = canvasRef.current
+        if (canvas) scrollToAnchor(scrollport, canvas, anchor, pinch.zoom)
+        return
+      }
+      // The zoom layout effect swaps the transform for the new layout and scroll position.
+      zoomAnchorRef.current = anchor
+      pinchCommitRef.current = true
+      actions.setZoom(pinch.zoom)
+    }
+
+    const handleTouchStart = (event: TouchEvent) => {
+      if (pinchRef.current) return
+      const touches = touchesInside(event.touches)
+      const canvas = canvasRef.current
+      if (touches.length < 2 || !canvas || !stageRef.current) return
+      cancelSingleFingerGestures()
+      const [first, second] = touches
+      const zoom = zoomRef.current
+      const scrollportRect = scrollport.getBoundingClientRect()
+      const canvasRect = canvas.getBoundingClientRect()
+      const scrollportLeft = scrollportRect.left + scrollport.clientLeft
+      const scrollportTop = scrollportRect.top + scrollport.clientTop
+      const midX = (first.clientX + second.clientX) / 2
+      const midY = (first.clientY + second.clientY) / 2
+      pinchRef.current = {
+        touchIds: [first.identifier, second.identifier],
+        initialDistance: Math.hypot(second.clientX - first.clientX, second.clientY - first.clientY),
+        initialZoom: zoom,
+        zooming: false,
+        anchorX: (midX - canvasRect.left) / zoom,
+        anchorY: (midY - canvasRect.top) / zoom,
+        startLeft: canvasRect.left,
+        startTop: canvasRect.top,
+        scrollportLeft,
+        scrollportTop,
+        viewportWidth: scrollport.clientWidth,
+        viewportHeight: scrollport.clientHeight,
+        // The canvas sits centered between equal gutters that do not depend on zoom.
+        gutterX: canvasRect.left - scrollportLeft + scrollport.scrollLeft,
+        gutterY: canvasRect.top - scrollportTop + scrollport.scrollTop,
+        screenWidth: canvas.offsetWidth,
+        screenHeight: canvas.offsetHeight,
+        zoom,
+        left: canvasRect.left,
+        top: canvasRect.top,
+        latest: null,
+        frame: null,
       }
     }
 
     const handleTouchMove = (event: TouchEvent) => {
-      if (event.touches.length >= 2) {
-        event.preventDefault() // Prevent browser default whole-page zoom or pull-down
-
-        const t1 = event.touches[0]
-        const t2 = event.touches[1]
-        const currentDist = Math.hypot(t2.clientX - t1.clientX, t2.clientY - t1.clientY)
-        const midX = (t1.clientX + t2.clientX) / 2
-        const midY = (t1.clientY + t2.clientY) / 2
-
-        const canvas = canvasRef.current
-        if (!canvas) return
-
-        if (!pinchRef.current) {
-          pinchRef.current = {
-            initialDistance: currentDist,
-            initialZoom: zoomRef.current,
-            lastMidX: midX,
-            lastMidY: midY,
-          }
-          return
-        }
-
-        const pinch = pinchRef.current
-
-        // 1. Two-finger translation (pan canvas while pinching)
-        const dx = midX - pinch.lastMidX
-        const dy = midY - pinch.lastMidY
-        if (dx !== 0 || dy !== 0) {
-          scrollport.scrollLeft -= dx
-          scrollport.scrollTop -= dy
-          pinch.lastMidX = midX
-          pinch.lastMidY = midY
-        }
-
-        // 2. Pinch zoom (scale canvas centered at midpoint)
-        if (pinch.initialDistance > 0) {
-          const scale = currentDist / pinch.initialDistance
-          const nextZoom = Math.min(4, Math.max(0.1, pinch.initialZoom * scale))
-
-          if (Math.abs(nextZoom - zoomRef.current) > 0.002) {
-            const canvasRect = canvas.getBoundingClientRect()
-            zoomAnchorRef.current = {
-              clientX: midX,
-              clientY: midY,
-              canvasX: (midX - canvasRect.left) / zoomRef.current,
-              canvasY: (midY - canvasRect.top) / zoomRef.current,
-            }
-            actions.setZoom(nextZoom)
-          }
-        }
-      }
+      const pinch = pinchRef.current
+      if (!pinch) return
+      event.preventDefault() // No page zoom or scroll while the canvas owns the gesture.
+      const points = trackedPoints(pinch, event.touches)
+      if (!points) return
+      pinch.latest = points
+      if (pinch.frame === null) pinch.frame = window.requestAnimationFrame(() => renderPinch(pinch))
     }
 
     const handleTouchEnd = (event: TouchEvent) => {
-      if (event.touches.length < 2) {
-        pinchRef.current = null
-      }
+      const pinch = pinchRef.current
+      if (pinch && !trackedPoints(pinch, event.touches)) finishPinch()
     }
 
     const handleGesture = (event: Event) => {
@@ -1017,6 +1324,9 @@ export default function DesignerCanvas({
       scrollport.removeEventListener('gesturestart', handleGesture)
       scrollport.removeEventListener('gesturechange', handleGesture)
       scrollport.removeEventListener('gestureend', handleGesture)
+      const pinch = pinchRef.current
+      if (pinch?.frame != null) window.cancelAnimationFrame(pinch.frame)
+      pinchRef.current = null
     }
   }, [actions])
 
@@ -1153,7 +1463,7 @@ export default function DesignerCanvas({
   return (
     <section className="relative flex min-w-0 flex-1 flex-col overflow-hidden bg-slate-200/70 dark:bg-[#050912]">
       <div
-        className="absolute bottom-12 left-1/2 z-40 flex -translate-x-1/2 items-center gap-1 rounded-xl border border-slate-200 bg-white/95 p-1.5 shadow-lg backdrop-blur dark:border-slate-700 dark:bg-slate-900/95"
+        className="absolute bottom-12 left-1/2 z-40 flex -translate-x-1/2 items-center gap-1 rounded-xl border border-slate-200 bg-white/95 p-1.5 shadow-lg dark:border-slate-700 dark:bg-slate-900/95"
         onPointerDown={(event) => event.stopPropagation()}
       >
         <Button
@@ -1161,8 +1471,8 @@ export default function DesignerCanvas({
           size="icon"
           variant={tool === 'pointer' ? 'default' : 'ghost'}
           className="h-8 w-8"
-          aria-label="Pointer tool"
-          title="Pointer — chọn và kéo vùng chọn (V)"
+          aria-label={t('designer.canvas.pointerTool')}
+          title={t('designer.canvas.pointerToolTitle')}
           onClick={() => setTool('pointer')}
         >
           <MousePointer2 size={15} />
@@ -1172,8 +1482,8 @@ export default function DesignerCanvas({
           size="icon"
           variant={tool === 'hand' ? 'default' : 'ghost'}
           className="h-8 w-8"
-          aria-label="Hand tool"
-          title="Hand — nắm và kéo canvas (H)"
+          aria-label={t('designer.canvas.handTool')}
+          title={t('designer.canvas.handToolTitle')}
           onClick={() => setTool('hand')}
         >
           <Hand size={15} />
@@ -1215,15 +1525,17 @@ export default function DesignerCanvas({
                   variant="ghost"
                   className="h-8 w-8 text-slate-700 hover:text-slate-900 dark:text-slate-300 dark:hover:text-white"
                   disabled={localeSwitchPending}
-                  title={`Ngôn ngữ thiết kế: ${projectLanguages.find((l) => l.locale === locale)?.displayName ?? locale}`}
-                  aria-label="Đổi ngôn ngữ thiết kế"
+                  title={t('designer.canvas.designLanguageTitle', {
+                    language: projectLanguages.find((l) => l.locale === locale)?.displayName ?? locale,
+                  })}
+                  aria-label={t('designer.canvas.changeDesignLanguage')}
                 >
                   <Languages size={15} />
                 </Button>
               </DropdownMenuTrigger>
               <DropdownMenuContent align="center" side="top" className="min-w-[170px] p-1 shadow-lg">
                 <DropdownMenuLabel className="px-2 py-1 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
-                  Ngôn ngữ thiết kế
+                  {t('designer.canvas.designLanguage')}
                 </DropdownMenuLabel>
                 {projectLanguages.map((language) => {
                   const isSelected = language.locale === locale
@@ -1238,7 +1550,11 @@ export default function DesignerCanvas({
                     >
                       <div className="flex items-center gap-1.5 truncate">
                         <span className="truncate">{language.displayName}</span>
-                        {language.isDefault && <span className="text-[10px] text-muted-foreground">(Gốc)</span>}
+                        {language.isDefault && (
+                          <span className="text-[10px] text-muted-foreground">
+                            ({t('designer.properties.defaultLanguage')})
+                          </span>
+                        )}
                       </div>
                       {isSelected && <Check size={13} className="shrink-0 text-primary" />}
                     </DropdownMenuItem>
@@ -1251,7 +1567,8 @@ export default function DesignerCanvas({
       </div>
       <div
         ref={scrollportRef}
-        className={`relative flex-1 min-h-0 touch-none overflow-auto ${handActive ? (isPanning ? 'cursor-grabbing' : 'cursor-grab') : 'cursor-default'}`}
+        // No iOS long-press callout or image drag: both cancel the pointer mid-gesture.
+        className={`relative flex-1 min-h-0 touch-none overflow-auto [-webkit-touch-callout:none] [&_img]:[-webkit-user-drag:none] ${handActive ? (isPanning ? 'cursor-grabbing' : 'cursor-grab') : 'cursor-default'}`}
         onPointerDown={handleViewportPointerDown}
         onPointerMove={handleViewportPointerMove}
         onPointerUp={handleViewportPointerUp}
@@ -1270,13 +1587,14 @@ export default function DesignerCanvas({
         >
           {screen ? (
             <div
+              ref={stageRef}
               style={{ width: screen.width * state.zoom, height: screen.height * state.zoom }}
               className="relative shrink-0"
             >
               <div
                 ref={canvasRef}
                 role="region"
-                aria-label="Designer canvas surface"
+                aria-label={t('designer.canvas.surface')}
                 onDragOver={(event) => {
                   event.preventDefault()
                   event.dataTransfer.dropEffect = 'copy'
@@ -1313,30 +1631,34 @@ export default function DesignerCanvas({
                   />
                 )}
                 {state.widgets.map((widget) => {
-                  const popupOwnerId = findPopupOwnerId(widget, state.widgets)
+                  const popupOwnerId = popupOwnerIds.get(widget.id) ?? null
                   if (popupOwnerId && popupOwnerId !== focusedPopupId) return null
-                  const live =
-                    interaction?.kind === 'resize' && interaction.id === widget.id
-                      ? { x: interaction.x, y: interaction.y }
-                      : interaction?.positions[widget.id]
                   const selected = state.selectedIds.includes(widget.id)
                   const popupWidget = widget.type.toUpperCase() === 'POPUP'
                   const focusedPopupLayer = popupOwnerId === focusedPopupId
                   return (
                     <div
                       key={widget.id}
+                      // Drag and resize write this wrapper's geometry directly (see Interaction.elements).
+                      data-widget-id={widget.id}
                       onPointerDown={(event) => handleWidgetPointerDown(event, widget)}
                       onContextMenu={(event) => openContextMenu(event, widget.id)}
                       onDoubleClick={(event) => beginInlineEdit(event, widget)}
-                      onPointerEnter={() => setHoveredWidgetId(widget.id)}
-                      onPointerLeave={() => setHoveredWidgetId((prev) => (prev === widget.id ? null : prev))}
+                      // Hover only feeds the Alt distance guides; touch taps would re-render the canvas for nothing.
+                      onPointerEnter={(event) => {
+                        if (event.pointerType === 'mouse') setHoveredWidgetId(widget.id)
+                      }}
+                      onPointerLeave={(event) => {
+                        if (event.pointerType === 'mouse')
+                          setHoveredWidgetId((prev) => (prev === widget.id ? null : prev))
+                      }}
                       onClick={(event) => event.stopPropagation()}
                       style={{
                         position: 'absolute',
-                        left: live?.x ?? widget.x,
-                        top: live?.y ?? widget.y,
-                        width: interaction?.id === widget.id ? interaction.width : widget.width,
-                        height: interaction?.id === widget.id ? interaction.height : widget.height,
+                        left: widget.x,
+                        top: widget.y,
+                        width: widget.width,
+                        height: widget.height,
                         transform: `rotate(${popupWidget ? 0 : widget.rotation}deg)`,
                         zIndex: focusedPopupLayer ? 10001 + (popupWidget ? 0 : widget.zIndex + 1) : widget.zIndex,
                         cursor: handActive ? (isPanning ? 'grabbing' : 'grab') : widget.locked ? 'not-allowed' : 'move',
@@ -1361,7 +1683,11 @@ export default function DesignerCanvas({
                               setEditingWidgetId(null)
                             }
                           }}
-                          aria-label={widget.type.toUpperCase() === 'BUTTON' ? 'Sửa nội dung nút' : 'Sửa nội dung text'}
+                          aria-label={
+                            widget.type.toUpperCase() === 'BUTTON'
+                              ? t('designer.canvas.editButtonText')
+                              : t('designer.canvas.editText')
+                          }
                           className="h-full w-full border-2 border-blue-400 bg-white/95 px-2 text-center text-slate-950 outline-none"
                           style={{
                             fontSize: typeof widget.config.fontSize === 'number' ? widget.config.fontSize : undefined,
@@ -1369,7 +1695,7 @@ export default function DesignerCanvas({
                         />
                       ) : (
                         <WidgetRenderer
-                          widget={popupWidget ? { ...widget, visible: true } : widget}
+                          widget={shownPopups.get(widget.id) ?? widget}
                           values={tagValues}
                           projectId={state.screen?.projectId}
                           runtime={runtime}
@@ -1385,7 +1711,7 @@ export default function DesignerCanvas({
                           <button
                             key={handle.direction}
                             type="button"
-                            aria-label={handle.label}
+                            aria-label={t(handle.labelKey)}
                             onPointerDown={(event) => beginInteraction(event, widget, 'resize', handle.direction)}
                             className={`absolute z-10 h-3 w-3 touch-none rounded-sm border border-white bg-blue-500 ${handle.className}`}
                             style={{ cursor: handle.cursor }}
@@ -1412,14 +1738,14 @@ export default function DesignerCanvas({
                   <div className="pointer-events-none absolute inset-0 grid place-items-center text-center text-sm text-slate-400 dark:text-slate-500">
                     <div>
                       <Grid3X3 className="mx-auto mb-2" size={28} />
-                      Kéo component từ sidebar vào đây hoặc nhập JSON rồi lưu
+                      {t('designer.canvas.emptyHint')}
                     </div>
                   </div>
                 )}
               </div>
             </div>
           ) : (
-            <p className="text-sm text-slate-500 dark:text-slate-400">Đang tải màn hình…</p>
+            <p className="text-sm text-slate-500 dark:text-slate-400">{t('designer.canvas.loadingScreen')}</p>
           )}
         </div>
       </div>
@@ -1427,7 +1753,8 @@ export default function DesignerCanvas({
       <footer className="flex h-[calc(2.25rem+env(safe-area-inset-bottom,0px))] shrink-0 items-center justify-between border-t border-slate-200 bg-white px-4 pb-[env(safe-area-inset-bottom,0px)] text-[11px] text-slate-600 dark:border-slate-800 dark:bg-[#080e1a] dark:text-slate-400">
         <div className="flex items-center gap-3">
           <span>
-            {screen ? `${screen.width} × ${screen.height}` : '—'} · Grid {state.gridSize}px
+            {screen ? `${screen.width} × ${screen.height}` : '—'} ·{' '}
+            {t('designer.canvas.gridSize', { size: state.gridSize })}
           </span>
           <Button
             type="button"
@@ -1439,10 +1766,10 @@ export default function DesignerCanvas({
                 ? 'bg-rose-50 text-rose-600 hover:bg-rose-100 dark:bg-rose-950/40 dark:text-rose-400 dark:hover:bg-rose-900/50'
                 : 'text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white'
             }`}
-            title="Bật/Tắt Căn chỉnh thông minh & Khoảng cách (Figma Smart Guides)"
+            title={t('designer.canvas.smartGuidesToggle')}
           >
             <Magnet size={12} className={smartGuidesEnabled ? 'text-rose-500' : ''} />
-            <span>Smart Guides {smartGuidesEnabled ? 'ON' : 'OFF'}</span>
+            <span>{smartGuidesEnabled ? t('designer.canvas.smartGuidesOn') : t('designer.canvas.smartGuidesOff')}</span>
           </Button>
           <Button
             type="button"
@@ -1451,10 +1778,10 @@ export default function DesignerCanvas({
             onClick={handleFitToWindow}
             disabled={!screen}
             className="h-6 gap-1 px-2 text-[11px] font-medium text-slate-500 transition hover:bg-slate-100 hover:text-slate-900 disabled:pointer-events-none disabled:opacity-50 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-white"
-            title={t('designer.canvas.fitToWindow', 'Fit to window')}
+            title={t('designer.canvas.fitToWindow')}
           >
             <Maximize2 size={12} />
-            <span>{t('designer.canvas.fitToWindow', 'Fit to window')}</span>
+            <span>{t('designer.canvas.fitToWindow')}</span>
           </Button>
         </div>
         <div className="flex items-center gap-1">
@@ -1463,7 +1790,7 @@ export default function DesignerCanvas({
             variant="ghost"
             size="icon"
             className="h-6 w-6 text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white"
-            aria-label="Zoom out"
+            aria-label={t('designer.zoomOut')}
             onClick={() => actions.setZoom(state.zoom - 0.25)}
           >
             <Minus size={13} />
@@ -1476,7 +1803,7 @@ export default function DesignerCanvas({
             variant="ghost"
             size="icon"
             className="h-6 w-6 text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white"
-            aria-label="Zoom in"
+            aria-label={t('designer.zoomIn')}
             onClick={() => actions.setZoom(state.zoom + 0.25)}
           >
             <Plus size={13} />
@@ -1541,22 +1868,22 @@ function WidgetContextMenu({
 }) {
   const { t } = useTranslation()
   const items = [
-    { action: 'duplicate' as const, label: t('designer.canvas.duplicate', 'Nhân bản'), shortcut: '⌘D', icon: Copy },
-    { action: 'front' as const, label: t('designer.canvas.bringToFront', 'Đưa lên đầu'), icon: BringToFront },
-    { action: 'back' as const, label: t('designer.canvas.sendToBack', 'Đưa về sau'), icon: SendToBack },
+    { action: 'duplicate' as const, label: t('designer.canvas.duplicate'), shortcut: '⌘D', icon: Copy },
+    { action: 'front' as const, label: t('designer.canvas.bringToFront'), icon: BringToFront },
+    { action: 'back' as const, label: t('designer.canvas.sendToBack'), icon: SendToBack },
     {
       action: 'lock' as const,
-      label: widget?.locked ? t('designer.canvas.unlock', 'Mở khóa') : t('designer.canvas.lock', 'Khóa'),
+      label: widget?.locked ? t('designer.canvas.unlock') : t('designer.canvas.lock'),
       icon: widget?.locked ? Unlock : Lock,
     },
     {
       action: 'visible' as const,
-      label: widget?.visible === false ? t('designer.canvas.show', 'Hiện') : t('designer.canvas.hide', 'Ẩn'),
+      label: widget?.visible === false ? t('designer.canvas.show') : t('designer.canvas.hide'),
       icon: widget?.visible === false ? Eye : EyeOff,
     },
     {
       action: 'delete' as const,
-      label: t('designer.canvas.delete', 'Xóa'),
+      label: t('designer.canvas.delete'),
       shortcut: '⌫',
       icon: Trash2,
       destructive: true,
@@ -1567,7 +1894,7 @@ function WidgetContextMenu({
   return (
     <div
       role="menu"
-      aria-label="Widget actions"
+      aria-label={t('designer.canvas.widgetActions')}
       onPointerDown={(event) => event.stopPropagation()}
       style={{ left, top }}
       className="fixed z-[100] w-52 rounded-lg border border-slate-200 bg-white p-1.5 text-xs text-slate-700 shadow-2xl dark:border-slate-700 dark:bg-[#111827] dark:text-slate-200"

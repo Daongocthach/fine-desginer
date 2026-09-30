@@ -3,6 +3,7 @@ import { ConfigService } from '@nestjs/config';
 import { PrismaService } from '../../database/prisma.service';
 import { RedisService } from '../../database/redis.service';
 import { OpcUaClientService } from './opc-ua-client.service';
+import { TagMetadataCache } from './tag-metadata-cache.service';
 import { TagValueCollector } from './tag-value-collector.service';
 import { TagValueStore } from './tag-value-store.service';
 import { TAG_DEMAND_TTL_MS } from './tag-values.constants';
@@ -49,8 +50,8 @@ function setup({
   const prisma = {
     project: { findUnique: jest.fn().mockResolvedValue({ status }) },
     tag: {
-      findMany: jest.fn(({ where }: { where: { id: { in: string[] } } }) =>
-        Promise.resolve(tags.filter((row) => where.id.in.includes(row.id))),
+      findMany: jest.fn(({ where }: { where: { projectId: string } }) =>
+        Promise.resolve(where.projectId === projectId ? tags : []),
       ),
     },
     datasource: { findUnique: jest.fn().mockResolvedValue(opcUa) },
@@ -77,12 +78,14 @@ function setup({
     opcUaClient as unknown as OpcUaClientService,
     store,
   );
+  const tagMetadata = new TagMetadataCache(prisma as unknown as PrismaService);
   const service = new TagValuesService(
     prisma as unknown as PrismaService,
     store,
     collector,
+    tagMetadata,
   );
-  return { prisma, opcUaClient, store, collector, service };
+  return { prisma, opcUaClient, store, collector, service, tagMetadata };
 }
 
 describe('TagValuesService', () => {
@@ -92,15 +95,36 @@ describe('TagValuesService', () => {
     const result = await service.read(projectId, { tagIds: [temperatureId] });
 
     expect(prisma.tag.findMany).toHaveBeenCalledWith(
-      expect.objectContaining({
-        where: { projectId, id: { in: [temperatureId] } },
-      }),
+      expect.objectContaining({ where: { projectId } }),
     );
     expect(opcUaClient.read).toHaveBeenCalledWith({}, ['ns=2;s=Temperature']);
     expect(result.values).toEqual({
       [temperatureId]: { value: 40, quality: 'Good', timestamp, datasourceId },
     });
     expect(result.errors).toEqual([]);
+  });
+
+  it('ignores tag IDs of other projects', async () => {
+    const { service } = setup();
+    const result = await service.read(projectId, {
+      tagIds: ['40000000-0000-4000-8000-00000000ffff'],
+    });
+    expect(result.values).toEqual({});
+  });
+
+  it('loads tag metadata once for repeated requests', async () => {
+    const { service, prisma } = setup();
+    await service.read(projectId, { tagIds: [temperatureId] });
+    await service.read(projectId, { tagIds: [temperatureId, pressureId] });
+    expect(prisma.tag.findMany).toHaveBeenCalledTimes(1);
+  });
+
+  it('reloads tag metadata after it was invalidated', async () => {
+    const { service, prisma, tagMetadata } = setup();
+    await service.read(projectId, { tagIds: [temperatureId] });
+    tagMetadata.invalidate(projectId);
+    await service.read(projectId, { tagIds: [temperatureId] });
+    expect(prisma.tag.findMany).toHaveBeenCalledTimes(2);
   });
 
   it('serves repeated requests from the store without reading the PLC again', async () => {

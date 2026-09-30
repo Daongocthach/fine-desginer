@@ -23,10 +23,10 @@ const chipVariants = cva(
           'border-rose-500/25 bg-rose-500/10 text-rose-700 hover:bg-rose-500/20 dark:border-rose-500/30 dark:bg-rose-500/15 dark:text-rose-300',
       },
       size: {
-        default: 'h-7 rounded-md px-2.5 text-xs',
-        md: 'h-7 rounded-md px-2.5 text-xs',
-        sm: 'h-6 rounded-md px-2 text-[11px]',
-        lg: 'h-8 rounded-md px-3 text-sm',
+        default: 'h-7 rounded-lg px-2.5 text-xs',
+        md: 'h-7 rounded-lg px-2.5 text-xs',
+        sm: 'h-6 rounded-lg px-2 text-[11px]',
+        lg: 'h-8 rounded-xl px-3 text-sm',
       },
       selected: {
         true: 'ring-1 ring-primary border-primary bg-primary/15 text-primary dark:text-blue-300 shadow-xs font-semibold',

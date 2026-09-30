@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { unstable_usePrompt, useBeforeUnload, useParams } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
@@ -42,7 +42,12 @@ import DesignerLayout from '@/layouts/DesignerLayout'
 import { useProjectPresence } from '@/features/designer/hooks/use-project-presence'
 import { useAuth } from '@/features/auth/use-auth'
 
+const NO_TAG_VALUES: TagValueSnapshot = {}
+/** Upper bound for postponing an autosave while a pointer stays down. */
+const MAX_GESTURE_SAVE_DEFERRAL_MS = 5_000
+
 export default function DesignerPage() {
+  const { t } = useTranslation()
   const { screenId } = useParams<{ screenId: string }>()
   const screenQuery = useScreen(screenId)
   const widgetsQuery = useScreenWidgets(screenId)
@@ -55,13 +60,13 @@ export default function DesignerPage() {
   if (requestError)
     return (
       <main className="grid h-full w-full place-items-center bg-slate-100 text-rose-600 dark:bg-slate-950 dark:text-rose-300">
-        {requestError instanceof Error ? requestError.message : 'Không thể tải dữ liệu thiết kế.'}
+        {requestError instanceof Error ? requestError.message : t('designer.page.loadError')}
       </main>
     )
   if (!initial || initial.screen.id !== screenId)
     return (
       <main className="grid h-full w-full place-items-center bg-slate-100 text-slate-600 dark:bg-slate-950 dark:text-slate-400">
-        Đang tải Designer…
+        {t('designer.page.loading')}
       </main>
     )
 
@@ -72,7 +77,10 @@ export default function DesignerPage() {
   )
 }
 
-function DesignerWorkspace({ screenId }: { screenId: string }) {
+// Autosave writes the screen and widget queries that DesignerPage reads. The
+// workspace only needs the screen id, so memo keeps those writes from
+// re-rendering the whole editor.
+const DesignerWorkspace = memo(function DesignerWorkspace({ screenId }: { screenId: string }) {
   const { t } = useTranslation()
   const { user: currentUser } = useAuth()
   const queryClient = useQueryClient()
@@ -123,12 +131,14 @@ function DesignerWorkspace({ screenId }: { screenId: string }) {
     'designer',
     screenTagIds,
   )
-  const tagValues: TagValueSnapshot = simulatorActive ? (tagValuesQuery.data?.values ?? {}) : {}
+  const tagValues: TagValueSnapshot = simulatorActive ? (tagValuesQuery.data?.values ?? NO_TAG_VALUES) : NO_TAG_VALUES
+  // isLoading (no data yet) instead of isFetching, which flips twice per poll
+  // and would re-render the whole editor on each flip.
   const simulatorStatus = !simulatorActive
     ? 'idle'
     : tagValuesQuery.isError || Boolean(tagValuesQuery.data?.errors.length)
       ? 'error'
-      : tagValuesQuery.isFetching && !tagValuesQuery.data
+      : tagValuesQuery.isLoading
         ? 'loading'
         : 'connected'
   const { saveDesign, uploadImage } = useScreenMutations()
@@ -324,10 +334,10 @@ function DesignerWorkspace({ screenId }: { screenId: string }) {
         saveErrorNotifiedRef.current = false
       } catch (requestError) {
         if (!mountedRef.current) return
-        const message = requestError instanceof Error ? requestError.message : 'Không thể tự động lưu thiết kế.'
+        const message = requestError instanceof Error ? requestError.message : t('designer.page.autosaveError')
         actions.markSaveError(revision, message)
         if (!saveErrorNotifiedRef.current) {
-          toast.error(`${message} Hệ thống sẽ tự động thử lại.`)
+          toast.error(t('designer.page.autosaveRetry', { message }))
           saveErrorNotifiedRef.current = true
         }
       } finally {
@@ -341,7 +351,7 @@ function DesignerWorkspace({ screenId }: { screenId: string }) {
         }
       }
     },
-    [actions, projectId, queryClient, saveDesignAsync, savePayload, screenId],
+    [actions, projectId, queryClient, saveDesignAsync, savePayload, screenId, t],
   )
 
   const flushAutosave = useCallback(() => {
@@ -353,14 +363,50 @@ function DesignerWorkspace({ screenId }: { screenId: string }) {
     void persist(latest.screen, latest.widgets, latest.revision, latest.locale)
   }, [persist])
 
+  // Pointers currently down anywhere on the page (drag, resize, pinch, slider…).
+  // A save round-trip re-renders the editor several times, which shows up as
+  // stutter when it lands in the middle of a touch gesture.
+  const activePointersRef = useRef<Set<number> | null>(null)
+  useEffect(() => {
+    const pointers = new Set<number>()
+    activePointersRef.current = pointers
+    const add = (event: PointerEvent) => {
+      // A new primary pointer means no earlier pointer of its kind is still down,
+      // which also drops any id whose pointerup was never delivered.
+      if (event.isPrimary) pointers.clear()
+      pointers.add(event.pointerId)
+    }
+    const remove = (event: PointerEvent) => pointers.delete(event.pointerId)
+    const clear = () => pointers.clear()
+    // Capture phase, so handlers that stop propagation cannot hide the events.
+    window.addEventListener('pointerdown', add, true)
+    window.addEventListener('pointerup', remove, true)
+    window.addEventListener('pointercancel', remove, true)
+    window.addEventListener('blur', clear)
+    return () => {
+      window.removeEventListener('pointerdown', add, true)
+      window.removeEventListener('pointerup', remove, true)
+      window.removeEventListener('pointercancel', remove, true)
+      window.removeEventListener('blur', clear)
+      activePointersRef.current = null
+    }
+  }, [])
+
   useEffect(() => {
     if (state.saveState !== 'dirty' && state.saveState !== 'error') return
 
     const delay = state.saveState === 'error' ? 5_000 : 800
-    autosaveTimerRef.current = setTimeout(() => {
+    const deadline = Date.now() + delay + MAX_GESTURE_SAVE_DEFERRAL_MS
+    const attempt = () => {
+      // Let the current gesture finish first, but never postpone indefinitely.
+      if ((activePointersRef.current?.size ?? 0) > 0 && Date.now() < deadline) {
+        autosaveTimerRef.current = setTimeout(attempt, 250)
+        return
+      }
       autosaveTimerRef.current = null
       flushAutosave()
-    }, delay)
+    }
+    autosaveTimerRef.current = setTimeout(attempt, delay)
 
     return () => {
       if (autosaveTimerRef.current) {
@@ -382,7 +428,7 @@ function DesignerWorkspace({ screenId }: { screenId: string }) {
           translationsQuery.refetch(),
         ])
         if (!widgetsResult.data || translationsResult.error)
-          throw translationsResult.error ?? new Error('Không thể tải locale.')
+          throw translationsResult.error ?? new Error(t('designer.page.localeLoadError'))
         const localizedWidgets = localizeWidgets(
           widgetsResult.data,
           translationsResult.data ?? [],
@@ -393,7 +439,7 @@ function DesignerWorkspace({ screenId }: { screenId: string }) {
         localeBaselineRef.current = { locale, widgets: localizedWidgets }
         actions.load(state.screen ? { ...state.screen, designVersion: state.serverVersion } : null, localizedWidgets)
       } catch (error) {
-        toast.error(error instanceof Error ? error.message : 'Không thể chuyển locale đang chỉnh sửa.')
+        toast.error(error instanceof Error ? error.message : t('designer.page.localeSwitchError'))
       } finally {
         setLocaleSwitchPending(false)
       }
@@ -406,9 +452,20 @@ function DesignerWorkspace({ screenId }: { screenId: string }) {
       hasUnsavedChanges,
       state.screen,
       state.serverVersion,
+      t,
       translationsQuery,
     ],
   )
+  // The canvas hands this callback to every memoized widget. The handler above
+  // changes identity on every render, which would re-render all widget bodies
+  // on each store update, poll and save, so widgets get a stable wrapper.
+  const editingLocaleChangeRef = useRef(handleEditingLocaleChange)
+  useLayoutEffect(() => {
+    editingLocaleChangeRef.current = handleEditingLocaleChange
+  }, [handleEditingLocaleChange])
+  const handleCanvasLocaleChange = useCallback((locale: string) => {
+    void editingLocaleChangeRef.current(locale)
+  }, [])
 
   useBeforeUnload(
     useCallback(
@@ -421,7 +478,7 @@ function DesignerWorkspace({ screenId }: { screenId: string }) {
   )
   unstable_usePrompt({
     when: hasUnsavedChanges,
-    message: 'Thiết kế vẫn đang được tự động lưu. Bạn có chắc muốn rời khỏi trang?',
+    message: t('designer.page.leavePrompt'),
   })
 
   function updateScreen(key: string, value: string | number | boolean) {
@@ -487,16 +544,16 @@ function DesignerWorkspace({ screenId }: { screenId: string }) {
         config: { ...widget.config },
       })
     })
-    toast.info(`Đã nhân bản ${toDuplicate.length} widget`)
-  }, [actions, screen, state.gridSize, state.selectedIds, state.widgets])
+    toast.info(t('designer.page.duplicated', { count: toDuplicate.length }))
+  }, [actions, screen, state.gridSize, state.selectedIds, state.widgets, t])
 
   const handleCopy = useCallback(() => {
     const selected = state.widgets.filter((widget) => state.selectedIds.includes(widget.id))
     if (selected.length === 0) return
     widgetClipboardRef.current = selected.map((widget) => structuredClone(widget))
     pasteCountRef.current = 0
-    toast.info(`Đã copy ${selected.length} component`)
-  }, [state.selectedIds, state.widgets])
+    toast.info(t('designer.page.copied', { count: selected.length }))
+  }, [state.selectedIds, state.widgets, t])
 
   const handlePaste = useCallback(() => {
     if (!screen || widgetClipboardRef.current.length === 0) return
@@ -533,8 +590,8 @@ function DesignerWorkspace({ screenId }: { screenId: string }) {
     }))
 
     actions.addWidgets(pasted)
-    toast.info(`Đã paste ${pasted.length} component`)
-  }, [actions, screen, state.gridSize, state.widgets])
+    toast.info(t('designer.page.pasted', { count: pasted.length }))
+  }, [actions, screen, state.gridSize, state.widgets, t])
 
   const handleSelectAll = useCallback(() => {
     if (state.widgets.length > 0) {
@@ -571,11 +628,11 @@ function DesignerWorkspace({ screenId }: { screenId: string }) {
     if (!project) return
     try {
       const published = await publishProject.mutateAsync(project.id)
-      toast.success(`Đã xuất bản phiên bản ${published.publishedVersion}.`)
+      toast.success(t('designer.page.published', { version: published.publishedVersion }))
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : 'Không thể xuất bản dự án.')
+      toast.error(error instanceof Error ? error.message : t('designer.page.publishError'))
     }
-  }, [project, publishProject])
+  }, [project, publishProject, t])
 
   const handleProjectLoaded = useCallback((project: { name: string }) => {
     setProjectName(project.name)
@@ -690,9 +747,9 @@ function DesignerWorkspace({ screenId }: { screenId: string }) {
         <button
           type="button"
           onClick={() => setLeftSidebarOpen(true)}
-          title={t('designer.sidebar.expandSidebar', 'Mở thanh bên trái')}
-          aria-label={t('designer.sidebar.expandSidebar', 'Mở thanh bên trái')}
-          className="absolute left-0 top-3 z-30 flex h-9 w-7 items-center justify-center rounded-r-md border border-l-0 border-slate-300 bg-white/95 text-slate-600 shadow-md backdrop-blur transition-all hover:w-8 hover:bg-slate-100 hover:text-slate-900 dark:border-slate-700/80 dark:bg-[#080e1a]/95 dark:text-slate-400 dark:hover:bg-[#112344] dark:hover:text-white"
+          title={t('designer.sidebar.expandSidebar')}
+          aria-label={t('designer.sidebar.expandSidebar')}
+          className="absolute left-0 top-3 z-30 flex h-9 w-7 items-center justify-center rounded-r-md border border-l-0 border-slate-300 bg-white/95 text-slate-600 shadow-md transition-all hover:w-8 hover:bg-slate-100 hover:text-slate-900 dark:border-slate-700/80 dark:bg-[#080e1a]/95 dark:text-slate-400 dark:hover:bg-[#112344] dark:hover:text-white"
         >
           <PanelLeftOpen size={16} />
         </button>
@@ -706,7 +763,7 @@ function DesignerWorkspace({ screenId }: { screenId: string }) {
         locale={editingLocale}
         projectLanguages={languages}
         localeSwitchPending={localeSwitchPending || hasUnsavedChanges}
-        onLocaleChange={(locale) => void handleEditingLocaleChange(locale)}
+        onLocaleChange={handleCanvasLocaleChange}
         palettePointerDrop={palettePointerDrop}
       />
 
@@ -714,9 +771,9 @@ function DesignerWorkspace({ screenId }: { screenId: string }) {
         <button
           type="button"
           onClick={() => setRightSidebarOpen(true)}
-          title={t('designerHeader.toggleRightOpen', 'Mở thanh thuộc tính')}
-          aria-label={t('designerHeader.toggleRightOpen', 'Mở thanh thuộc tính')}
-          className="absolute right-0 top-3 z-30 flex h-9 w-7 items-center justify-center rounded-l-md border border-r-0 border-slate-300 bg-white/95 text-slate-600 shadow-md backdrop-blur transition-all hover:w-8 hover:bg-slate-100 hover:text-slate-900 dark:border-slate-700/80 dark:bg-[#080e1a]/95 dark:text-slate-400 dark:hover:bg-[#112344] dark:hover:text-white"
+          title={t('designerHeader.toggleRightOpen')}
+          aria-label={t('designerHeader.toggleRightOpen')}
+          className="absolute right-0 top-3 z-30 flex h-9 w-7 items-center justify-center rounded-l-md border border-r-0 border-slate-300 bg-white/95 text-slate-600 shadow-md transition-all hover:w-8 hover:bg-slate-100 hover:text-slate-900 dark:border-slate-700/80 dark:bg-[#080e1a]/95 dark:text-slate-400 dark:hover:bg-[#112344] dark:hover:text-white"
         >
           <PanelRightOpen size={16} />
         </button>
@@ -747,7 +804,7 @@ function DesignerWorkspace({ screenId }: { screenId: string }) {
                 onImageUpload={async (file) => {
                   const result = await uploadImage.mutateAsync({ id: screenId, image: file })
                   actions.updateWidgetConfig(selectedWidget.id, { src: result.url })
-                  toast.success(t('designer.properties.imageUploadSuccess', 'Đã tải ảnh lên. Thiết kế sẽ tự động lưu.'))
+                  toast.success(t('designer.properties.imageUploadSuccess'))
                   return result.url
                 }}
               />
@@ -771,7 +828,7 @@ function DesignerWorkspace({ screenId }: { screenId: string }) {
       </div>
     </DesignerLayout>
   )
-}
+})
 
 function constrainPopupPatch(
   widget: DesignerWidget,

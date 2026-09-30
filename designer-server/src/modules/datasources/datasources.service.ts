@@ -14,13 +14,24 @@ import { PrismaService } from '../../database/prisma.service';
 import { CreateDatasourceDto } from './dto/create-datasource.dto';
 import { UpdateDatasourceDto } from './dto/update-datasource.dto';
 import { OpcUaClientService } from './opc-ua-client.service';
+import { TagMetadataCache } from './tag-metadata-cache.service';
 import { TagValueStore } from './tag-value-store.service';
+
+export interface UsageProject {
+  id: string;
+  name: string;
+  status: string;
+  published: boolean;
+  tagCount: number;
+  bindingCount: number;
+}
 @Injectable()
 export class DatasourcesService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly opcUaClient: OpcUaClientService,
     @Optional() private readonly tagValues?: TagValueStore,
+    @Optional() private readonly tagMetadata?: TagMetadataCache,
   ) {}
   /** Every global connection, with how many tags and projects use it. */
   async findAll() {
@@ -90,17 +101,45 @@ export class DatasourcesService {
       await this.opcUaClient.release(current.config);
     // Stored values may come from the previous endpoint or type.
     await this.tagValues?.clear(id);
+    this.tagMetadata?.invalidate();
     return this.toResponse(updated);
   }
 
   /**
    * Deletes the connection for every project. The database cascades the
    * delete to all tags created from it and to the widget bindings on them.
+   *
+   * Refused while a project using it is running, since its runtime would lose
+   * its data mid-operation. Refused for published projects unless `force` is
+   * set, because their published screens would lose their bindings.
    */
-  async remove(id: string) {
+  async remove(id: string, force = false) {
+    const { projects } = await this.usage(id);
+    const running = projects.filter((project) => project.status === 'RUNNING');
+    if (running.length) {
+      throw new ConflictException({
+        message: `Stop the projects using this connection before deleting it: ${running
+          .map((project) => project.name)
+          .join(', ')}`,
+        code: 'CONNECTION_IN_USE_BY_RUNNING_PROJECT',
+        projects: running.map(({ id, name }) => ({ id, name })),
+      });
+    }
+    const published = projects.filter((project) => project.published);
+    if (published.length && !force) {
+      throw new ConflictException({
+        message: `Published projects use this connection: ${published
+          .map((project) => project.name)
+          .join(', ')}. Confirm with force=true to delete it anyway`,
+        code: 'CONNECTION_IN_USE_BY_PUBLISHED_PROJECT',
+        projects: published.map(({ id, name }) => ({ id, name })),
+      });
+    }
+
     const deleted = await this.prisma.datasource.delete({ where: { id } });
     await this.opcUaClient.release(deleted.config);
     await this.tagValues?.clear(id);
+    this.tagMetadata?.invalidate();
     return this.toResponse(deleted);
   }
 
@@ -116,18 +155,19 @@ export class DatasourcesService {
       where: { datasourceId: id },
       select: {
         projectId: true,
-        project: { select: { name: true } },
+        project: {
+          select: { name: true, status: true, publishedAt: true },
+        },
         _count: { select: { bindings: true } },
       },
     });
-    const projects = new Map<
-      string,
-      { id: string; name: string; tagCount: number; bindingCount: number }
-    >();
+    const projects = new Map<string, UsageProject>();
     for (const tag of tags) {
       const entry = projects.get(tag.projectId) ?? {
         id: tag.projectId,
         name: tag.project.name,
+        status: tag.project.status,
+        published: tag.project.publishedAt !== null,
         tagCount: 0,
         bindingCount: 0,
       };

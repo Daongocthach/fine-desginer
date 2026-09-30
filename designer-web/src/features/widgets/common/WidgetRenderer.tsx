@@ -1,6 +1,6 @@
 import LinkedCodeWidget from '@/features/project-code/LinkedCodeWidget'
 import { WidgetLocaleContext } from '@/features/widgets/widget-locale'
-import { createElement, type ComponentType, type KeyboardEvent } from 'react'
+import { createElement, memo, type ComponentType, type KeyboardEvent } from 'react'
 import type { DesignerWidget } from '@/features/designer/designer.types'
 import type { ProjectLanguage } from '@/features/projects/project-localization.types'
 import {
@@ -31,7 +31,7 @@ interface WidgetRendererProps {
   onClosePopup?: () => void
 }
 
-export default function WidgetRenderer({
+function WidgetRenderer({
   widget,
   value,
   values,
@@ -146,3 +146,26 @@ export default function WidgetRenderer({
     createElement(WidgetLocaleContext.Provider, { value: locale }, content),
   )
 }
+
+/**
+ * True when a re-render would show the same thing: every prop is unchanged
+ * except possibly the tag snapshot, and the snapshot values of the tags this
+ * widget reads are unchanged. With thousands of tags on screen, a poll then
+ * only re-renders the widgets whose tag values actually changed.
+ */
+function sameRender(prev: WidgetRendererProps, next: WidgetRendererProps): boolean {
+  for (const key of Object.keys(next) as Array<keyof WidgetRendererProps>) {
+    if (key !== 'values' && !Object.is(prev[key], next[key])) return false
+  }
+  if (Object.keys(prev).length !== Object.keys(next).length) return false
+  if (prev.values === next.values) return true
+  for (const binding of next.widget.bindings ?? []) {
+    if (!binding.tagId || binding.bindingType === 'WRITE') continue
+    const before = prev.values?.[binding.tagId]
+    const after = next.values?.[binding.tagId]
+    if (Boolean(before) !== Boolean(after) || !Object.is(before?.value, after?.value)) return false
+  }
+  return true
+}
+
+export default memo(WidgetRenderer, sameRender)

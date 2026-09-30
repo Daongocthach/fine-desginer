@@ -15,6 +15,8 @@ export const vi = {
     logout: 'Đăng xuất',
     confirm: 'Xác nhận',
     search: 'Tìm kiếm...',
+    searchLabel: 'Tìm kiếm',
+    clearSearch: 'Xóa từ khóa tìm kiếm',
     profile: 'Hồ sơ cá nhân',
     themeLight: 'Giao diện sáng',
     themeDark: 'Giao diện tối',
@@ -154,7 +156,7 @@ export const vi = {
       createTitle: 'Tạo dự án mới',
       editTitle: 'Chỉnh sửa dự án',
       subtitle: 'Nhập thông tin hệ thống giám sát và điều khiển công nghiệp.',
-      nameLabel: 'Tên dự án *',
+      nameLabel: 'Tên dự án',
       namePlaceholder: 'VD: Furnace W1, Power Station...',
       codeLabel: 'Mã dự án (Code)',
       codePlaceholder: 'VD: PRJ-001',
@@ -341,6 +343,8 @@ export const vi = {
   },
   projectMembers: {
     title: 'Thành viên dự án',
+    usernameLabel: 'Tên đăng nhập',
+    permissionLabel: 'Quyền hạn',
     usernamePlaceholder: 'Nhập username',
     searchingUsername: 'Đang kiểm tra username...',
     noCandidates: 'Không tìm thấy username khả dụng',
@@ -641,6 +645,7 @@ export const vi = {
       baseResolution: 'Độ phân giải gốc',
       resolution: 'Độ phân giải',
       customResolution: 'Tùy chỉnh (Custom)',
+      resolutionPreset: 'Kích thước mẫu',
       scaleMode: 'Chế độ co giãn',
       bindingTitle: 'Liên kết biến dữ liệu',
       bindingDesc: 'Liên kết các thuộc tính màn hình và biến trạng thái toàn cục với PLC/OPC Tags.',
@@ -755,6 +760,9 @@ export const vi = {
       addBinding: 'Thêm liên kết biến',
       bindingProperty: 'Thuộc tính liên kết',
       bindingMode: 'Chế độ liên kết',
+      bindingPropertyShort: 'Thuộc tính',
+      bindingModeShort: 'Chế độ',
+      bindingTag: 'Biến (Tag)',
       bindingRead: '↓ Đọc',
       bindingWrite: '↑ Ghi',
       bindingTwoWay: '⇄ 2 chiều',
@@ -828,5 +836,54 @@ export const vi = {
     passwordMinLength: 'Mật khẩu mới phải có ít nhất 3 ký tự.',
     passwordMismatch: 'Mật khẩu xác nhận không khớp.',
     passwordError: 'Không thể đổi mật khẩu.',
+  },
+  settings: {
+    title: 'Cài đặt',
+    breadcrumb: 'Hệ thống > Cài đặt',
+    viewProfile: 'Xem hồ sơ cá nhân',
+    utilities: 'Tiện ích',
+    support: 'Hỗ trợ',
+    darkMode: {
+      title: 'Chế độ tối',
+    },
+    developerMode: {
+      title: 'Chế độ nhà phát triển',
+      description: 'Cấu hình tính năng phát triển và dịch vụ giả lập',
+    },
+    language: {
+      title: 'Ngôn ngữ',
+    },
+    connectionUrls: {
+      title: 'Đường dẫn kết nối',
+      description: 'Quản lý tất cả địa chỉ dịch vụ tại một nơi',
+    },
+    helpCenter: {
+      title: 'Trung tâm trợ giúp',
+      description: 'Câu hỏi thường gặp & hướng dẫn',
+    },
+    feedback: {
+      title: 'Gửi phản hồi',
+      description: 'Giúp chúng tôi cải thiện',
+    },
+    terms: {
+      title: 'Điều khoản dịch vụ',
+      description: 'Đọc điều khoản và điều kiện sử dụng',
+    },
+    privacy: {
+      title: 'Chính sách bảo mật',
+      description: 'Tìm hiểu cách bảo mật thông tin của bạn',
+    },
+    deviceInfo: {
+      title: 'Thông tin thiết bị',
+      description: 'Xem cấu hình và thông số phần cứng thiết bị',
+    },
+    version: {
+      title: 'Phiên bản',
+      description: 'Bản dựng ứng dụng hiện tại',
+    },
+    logout: {
+      title: 'Đăng xuất',
+      description: 'Đăng xuất khỏi tài khoản của bạn',
+    },
   },
 }

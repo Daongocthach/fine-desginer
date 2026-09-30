@@ -1,8 +1,11 @@
 import * as React from 'react'
 import { ChevronDown, ChevronUp } from 'lucide-react'
 import { cn } from '@/lib/utils'
+import { FormField } from './form-field'
+import { fieldSurfaceClassName, hasFieldChrome, joinIds, useFieldIds, type FieldChromeProps } from './form-field.utils'
 
-export interface NumberInputProps extends Omit<React.ComponentProps<'input'>, 'onChange' | 'value' | 'defaultValue'> {
+export interface NumberInputProps
+  extends Omit<React.ComponentProps<'input'>, 'onChange' | 'value' | 'defaultValue'>, FieldChromeProps {
   value?: number | string
   defaultValue?: number | string
   min?: number
@@ -27,10 +30,22 @@ const NumberInput = React.forwardRef<HTMLInputElement, NumberInputProps>(
       onValueChange,
       onChange,
       onKeyDown,
+      id,
+      required,
+      label,
+      hint,
+      error,
+      labelPlacement,
+      containerClassName,
+      labelClassName,
+      'aria-describedby': ariaDescribedBy,
+      'aria-invalid': ariaInvalid,
       ...props
     },
     ref,
   ) => {
+    const withChrome = hasFieldChrome({ label, hint, error })
+    const { controlId, hintId, errorId } = useFieldIds(id, { hint, error })
     const inputRef = React.useRef<HTMLInputElement>(null)
     React.useImperativeHandle(ref, () => inputRef.current as HTMLInputElement)
 
@@ -137,17 +152,27 @@ const NumberInput = React.forwardRef<HTMLInputElement, NumberInputProps>(
     const canIncrement = !disabled && numericValue < max
     const canDecrement = !disabled && numericValue > min
 
-    return (
+    const stepperButtonClassName =
+      'flex flex-1 items-center justify-center text-muted-foreground transition-colors hover:bg-foreground/[0.06] hover:text-foreground active:bg-foreground/10 disabled:opacity-25 disabled:hover:bg-transparent disabled:hover:text-muted-foreground'
+
+    const control = (
       <div
         className={cn(
-          'group relative flex h-8 w-full items-center rounded-md border border-input bg-background/90 text-foreground text-xs shadow-xs transition-all duration-150 hover:border-slate-400 focus-within:border-primary focus-within:ring-2 focus-within:ring-primary/20 dark:bg-slate-900/40 dark:hover:border-slate-600',
-          disabled && 'opacity-50 cursor-not-allowed',
+          fieldSurfaceClassName,
+          'group relative flex h-8 w-full items-center overflow-hidden text-xs',
+          'focus-within:border-primary focus-within:bg-field focus-within:ring-[3px] focus-within:ring-primary/20',
+          errorId && 'border-destructive/70 focus-within:border-destructive focus-within:ring-destructive/20',
+          disabled && 'cursor-not-allowed opacity-50 hover:border-input hover:bg-field',
           className,
         )}
       >
         <input
           ref={inputRef}
           type="number"
+          id={withChrome ? controlId : id}
+          required={required}
+          aria-invalid={errorId ? true : ariaInvalid}
+          aria-describedby={joinIds(ariaDescribedBy, hintId, errorId)}
           value={displayValue}
           onChange={handleInputChange}
           onKeyDown={handleKeyDown}
@@ -155,13 +180,15 @@ const NumberInput = React.forwardRef<HTMLInputElement, NumberInputProps>(
           min={min}
           max={max}
           step={step}
-          className="h-full w-full min-w-0 bg-transparent px-2.5 py-1 font-mono text-xs text-foreground placeholder:text-muted-foreground/70 focus:outline-none [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
+          className="h-full w-full min-w-0 bg-transparent px-2.5 py-1 font-mono text-xs text-foreground placeholder:text-muted-foreground/70 focus:outline-none disabled:cursor-not-allowed [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
           {...props}
         />
 
-        {unit && <span className="mr-1 shrink-0 select-none text-[10px] text-muted-foreground font-mono">{unit}</span>}
+        {unit && (
+          <span className="mr-1.5 shrink-0 select-none font-mono text-[10px] text-muted-foreground">{unit}</span>
+        )}
 
-        <div className="flex h-full w-5 shrink-0 flex-col border-l border-input overflow-hidden rounded-r-md">
+        <div className="flex h-full w-5 shrink-0 flex-col border-l border-input">
           <button
             type="button"
             tabIndex={-1}
@@ -173,7 +200,7 @@ const NumberInput = React.forwardRef<HTMLInputElement, NumberInputProps>(
             }}
             onMouseUp={stopTimer}
             onMouseLeave={stopTimer}
-            className="flex flex-1 items-center justify-center text-slate-400 hover:bg-slate-100 hover:text-slate-900 active:bg-slate-200 dark:hover:bg-slate-700/50 dark:hover:text-white dark:active:bg-slate-700 transition disabled:opacity-25 disabled:hover:bg-transparent disabled:hover:text-slate-400"
+            className={stepperButtonClassName}
             aria-label="Tăng giá trị"
           >
             <ChevronUp size={11} strokeWidth={2.5} />
@@ -189,13 +216,32 @@ const NumberInput = React.forwardRef<HTMLInputElement, NumberInputProps>(
             }}
             onMouseUp={stopTimer}
             onMouseLeave={stopTimer}
-            className="flex flex-1 items-center justify-center border-t border-slate-200 dark:border-slate-700/70 text-slate-400 hover:bg-slate-100 hover:text-slate-900 active:bg-slate-200 dark:hover:bg-slate-700/50 dark:hover:text-white dark:active:bg-slate-700 transition disabled:opacity-25 disabled:hover:bg-transparent disabled:hover:text-slate-400"
+            className={cn(stepperButtonClassName, 'border-t border-input')}
             aria-label="Giảm giá trị"
           >
             <ChevronDown size={11} strokeWidth={2.5} />
           </button>
         </div>
       </div>
+    )
+
+    if (!withChrome) return control
+
+    return (
+      <FormField
+        label={label}
+        hint={hint}
+        error={error}
+        required={required}
+        labelPlacement={labelPlacement}
+        labelClassName={labelClassName}
+        htmlFor={controlId}
+        hintId={hintId}
+        errorId={errorId}
+        className={containerClassName}
+      >
+        {control}
+      </FormField>
     )
   },
 )

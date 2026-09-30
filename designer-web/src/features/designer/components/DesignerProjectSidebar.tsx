@@ -48,8 +48,6 @@ interface TabDef {
   id: ProjectSidebarTab
   labelKey: string
   shortLabelKey: string
-  defaultLabel: string
-  defaultShortLabel: string
   icon: typeof Blocks
 }
 
@@ -58,72 +56,54 @@ const TABS: readonly TabDef[] = [
     id: 'widgets',
     labelKey: 'designer.sidebar.widgetsLabel',
     shortLabelKey: 'designer.sidebar.widgets',
-    defaultLabel: 'Widget Library',
-    defaultShortLabel: 'Widgets',
     icon: Blocks,
   },
   {
     id: 'screens',
     labelKey: 'designer.sidebar.screensLabel',
     shortLabelKey: 'designer.sidebar.screens',
-    defaultLabel: 'Screens',
-    defaultShortLabel: 'Screens',
     icon: Layers3,
   },
   {
     id: 'communication',
     labelKey: 'designer.sidebar.communicationLabel',
     shortLabelKey: 'designer.sidebar.communication',
-    defaultLabel: 'Communication / Data Sources',
-    defaultShortLabel: 'Communication',
     icon: Cable,
   },
   {
     id: 'tags',
     labelKey: 'designer.sidebar.tagsLabel',
     shortLabelKey: 'designer.sidebar.tags',
-    defaultLabel: 'Data Manager / Tags',
-    defaultShortLabel: 'Tags',
     icon: Database,
   },
   {
     id: 'code',
     labelKey: 'designer.sidebar.codeLabel',
     shortLabelKey: 'designer.sidebar.code',
-    defaultLabel: 'Scripts & Logic',
-    defaultShortLabel: 'Code',
     icon: Code2,
   },
   {
     id: 'alarms',
     labelKey: 'designer.sidebar.alarmsLabel',
     shortLabelKey: 'designer.sidebar.alarms',
-    defaultLabel: 'Alarms & History',
-    defaultShortLabel: 'Alarms',
     icon: BellRing,
   },
   {
     id: 'agent',
     labelKey: 'designer.sidebar.agentLabel',
     shortLabelKey: 'designer.sidebar.agent',
-    defaultLabel: 'AI Design Assistant',
-    defaultShortLabel: 'Agent',
     icon: Bot,
   },
   {
     id: 'languages',
     labelKey: 'designer.sidebar.languagesLabel',
     shortLabelKey: 'designer.sidebar.languages',
-    defaultLabel: 'Project Languages & Translations',
-    defaultShortLabel: 'Ngôn ngữ',
     icon: Languages,
   },
   {
     id: 'settings',
     labelKey: 'designer.sidebar.settingsLabel',
     shortLabelKey: 'designer.sidebar.settings',
-    defaultLabel: 'Project Settings',
-    defaultShortLabel: 'Settings',
     icon: Settings2,
   },
 ] as const
@@ -174,7 +154,7 @@ export default function DesignerProjectSidebar({
 
   const setLocalizationDialogOpen = (open: boolean) => {
     if (!open && !localizationCloseGuardRef.current) {
-      toast.info('Đợi bản dịch tự động lưu trước khi đóng.')
+      toast.info(t('designer.sidebar.waitForTranslationsAutosave'))
       return
     }
     setLocalizationOpen(open)
@@ -210,7 +190,7 @@ export default function DesignerProjectSidebar({
       {/* Navigation Rail */}
       <nav
         className="flex w-[76px] shrink-0 flex-col items-center justify-between border-r border-slate-200/80 bg-slate-50/75 pt-2.5 pb-6 sm:pb-8 px-1 dark:border-slate-800/80 dark:bg-[#070d18] overflow-y-auto scrollbar-none [padding-bottom:max(1.5rem,env(safe-area-inset-bottom,0px)+0.75rem)]"
-        aria-label="Project sidebar tabs"
+        aria-label={t('designer.sidebar.projectTabsAria')}
       >
         {/* Main Tools Group */}
         <div className="flex w-full flex-col items-center gap-1">
@@ -223,8 +203,8 @@ export default function DesignerProjectSidebar({
                 (tab === item.id ||
                   (item.id === 'widgets' && tab === 'components') ||
                   (item.id === 'tags' && tab === 'data')))
-            const label = t(item.labelKey, item.defaultLabel)
-            const shortLabel = t(item.shortLabelKey, item.defaultShortLabel)
+            const label = t(item.labelKey)
+            const shortLabel = t(item.shortLabelKey)
 
             return (
               <button
@@ -262,12 +242,12 @@ export default function DesignerProjectSidebar({
             type="button"
             onClick={onClose}
             className="flex w-full cursor-pointer flex-col items-center justify-center gap-1 rounded-xl px-1 py-2 text-slate-400 transition-colors hover:bg-slate-200/70 hover:text-slate-700 dark:hover:bg-slate-800 dark:hover:text-slate-200"
-            aria-label={t('designer.sidebar.collapseSidebar', 'Thu gọn thanh bên trái')}
-            title={t('designer.sidebar.collapseSidebar', 'Thu gọn thanh bên trái')}
+            aria-label={t('designer.sidebar.collapseSidebar')}
+            title={t('designer.sidebar.collapseSidebar')}
           >
             <PanelLeftClose size={17} className="shrink-0" />
             <span className="w-full px-0.5 text-center text-[9.5px] font-medium leading-tight tracking-tight break-words [word-break:break-word]">
-              {t('designer.sidebar.collapse', 'Thu gọn')}
+              {t('designer.sidebar.collapse')}
             </span>
           </button>
         </div>
@@ -332,9 +312,9 @@ export default function DesignerProjectSidebar({
           showCloseButton={false}
           className="flex flex-col h-[min(820px,calc(100dvh-32px))] w-[min(1280px,calc(100vw-32px))] max-w-none gap-0 overflow-hidden rounded-md border border-border bg-card p-0 shadow-2xl"
         >
-          <DialogTitle className="sr-only">Quản lý ngôn ngữ dự án</DialogTitle>
+          <DialogTitle className="sr-only">{t('designer.sidebar.localizationDialogTitle')}</DialogTitle>
           <DialogDescription className="sr-only">
-            Cấu hình ngôn ngữ và chỉnh sửa bảng bản dịch cho các widget trong dự án.
+            {t('designer.sidebar.localizationDialogDescription')}
           </DialogDescription>
           <ProjectLocalizationPanel
             projectId={projectId}
@@ -349,10 +329,8 @@ export default function DesignerProjectSidebar({
           showCloseButton
           className="flex h-[min(760px,calc(100dvh-32px))] w-[min(1180px,calc(100vw-32px))] max-w-none flex-col gap-0 overflow-hidden rounded-md border border-border bg-card p-0 shadow-2xl"
         >
-          <DialogTitle className="sr-only">Quản lý biến</DialogTitle>
-          <DialogDescription className="sr-only">
-            Danh sách biến của dự án và thông tin chi tiết của biến đang chọn.
-          </DialogDescription>
+          <DialogTitle className="sr-only">{t('designer.sidebar.tagManagerDialogTitle')}</DialogTitle>
+          <DialogDescription className="sr-only">{t('designer.sidebar.tagManagerDialogDescription')}</DialogDescription>
           <ProjectDataTab
             projectId={projectId}
             tagValues={tagValues}

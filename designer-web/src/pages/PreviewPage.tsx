@@ -1,9 +1,9 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import { ArrowLeft, Maximize2 } from 'lucide-react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
-import { boundTagIds } from '@/features/designer/binding-values'
+import { boundTagIds, type TagValueSnapshot } from '@/features/designer/binding-values'
 import { useTagValues } from '@/features/designer/hooks/use-tag-values'
 import { useScreen } from '@/features/screens/use-screens'
 import RuntimePopupDialog from '@/features/screens/components/RuntimePopupDialog'
@@ -11,6 +11,9 @@ import { useProjectLanguages, useProjectTranslations } from '@/features/projects
 import RuntimeWidgetCanvas from '@/features/widgets/common/RuntimeWidgetCanvas'
 import { useScreenWidgets } from '@/features/widgets/use-widgets'
 import { localizeWidgets, resolveConfiguredLocale } from '@/utils/project-localization'
+
+const NO_VALUES: TagValueSnapshot = {}
+const NO_POPUPS: string[] = []
 
 export default function PreviewPage() {
   const { screenId } = useParams<{ screenId: string }>()
@@ -40,7 +43,7 @@ export default function PreviewPage() {
     ownerId: popupOwnerId,
     ids: [],
   })
-  const popupStack = popupState.ownerId === popupOwnerId ? popupState.ids : []
+  const popupStack = popupState.ownerId === popupOwnerId ? popupState.ids : NO_POPUPS
   const activePopupId = popupStack.at(-1)
   const activePopupIsWidget = widgets.some(
     (widget) => widget.id === activePopupId && widget.type.toUpperCase() === 'POPUP',
@@ -52,28 +55,46 @@ export default function PreviewPage() {
     [activePopupIsWidget, canonicalWidgets, popupWidgetsQuery.data],
   )
   const tagValuesQuery = useTagValues(screen?.projectId, 'live', true, 'designer', visibleTagIds)
-  const tagValues = tagValuesQuery.data?.values ?? {}
+  const tagValues = tagValuesQuery.data?.values ?? NO_VALUES
   const runtimeError = tagValuesQuery.error
   const partialErrors = tagValuesQuery.data?.errors ?? []
   const readings = Object.values(tagValues)
 
-  const openPopup = (popupTargetId: string) => {
-    setPopupState((current) => {
-      const ids = current.ownerId === popupOwnerId ? current.ids : []
-      return ids.includes(popupTargetId) || ids.length >= 8
-        ? { ownerId: popupOwnerId, ids }
-        : { ownerId: popupOwnerId, ids: [...ids, popupTargetId] }
-    })
-  }
-  const closePopup = () =>
-    setPopupState((current) => ({
-      ownerId: popupOwnerId,
-      ids: (current.ownerId === popupOwnerId ? current.ids : []).slice(0, -1),
-    }))
-  const navigateToScreen = (targetScreenId: string) => {
-    setPopupState({ ownerId: popupOwnerId, ids: [] })
-    navigate(`/preview/${targetScreenId}${previewLocale ? `?lang=${encodeURIComponent(previewLocale)}` : ''}`)
-  }
+  // Stable callbacks, so memoized widgets are not re-rendered by every poll or clock tick.
+  const openPopup = useCallback(
+    (popupTargetId: string) => {
+      setPopupState((current) => {
+        const ids = current.ownerId === popupOwnerId ? current.ids : []
+        return ids.includes(popupTargetId) || ids.length >= 8
+          ? { ownerId: popupOwnerId, ids }
+          : { ownerId: popupOwnerId, ids: [...ids, popupTargetId] }
+      })
+    },
+    [popupOwnerId],
+  )
+  const closePopup = useCallback(
+    () =>
+      setPopupState((current) => ({
+        ownerId: popupOwnerId,
+        ids: (current.ownerId === popupOwnerId ? current.ids : []).slice(0, -1),
+      })),
+    [popupOwnerId],
+  )
+  const navigateToScreen = useCallback(
+    (targetScreenId: string) => {
+      setPopupState({ ownerId: popupOwnerId, ids: [] })
+      navigate(`/preview/${targetScreenId}${previewLocale ? `?lang=${encodeURIComponent(previewLocale)}` : ''}`)
+    },
+    [navigate, popupOwnerId, previewLocale],
+  )
+  const changeLocale = useCallback(
+    (locale: string) => {
+      const next = new URLSearchParams(searchParams)
+      next.set('lang', locale)
+      setSearchParams(next)
+    },
+    [searchParams, setSearchParams],
+  )
 
   useEffect(() => {
     const timer = window.setInterval(() => setRuntimeNow(Date.now()), 1_000)
@@ -96,7 +117,7 @@ export default function PreviewPage() {
     )
 
   return (
-    <main className="flex h-screen h-dvh flex-col overflow-hidden bg-background text-foreground">
+    <main className="flex h-screen h-dvh max-h-dvh flex-col overflow-hidden bg-background text-foreground">
       <header className="flex h-[calc(3rem+env(safe-area-inset-top,0px))] shrink-0 items-center gap-3 border-b border-border bg-card px-4 pt-[env(safe-area-inset-top,0px)] text-card-foreground">
         <Button asChild variant="ghost" size="icon" aria-label="Quay lại Designer" title="Quay lại Designer">
           <Link to={`/designer/${screen.id}`}>
@@ -165,11 +186,7 @@ export default function PreviewPage() {
               projectLanguages={languages}
               values={tagValues}
               popupStack={popupStack}
-              onLocaleChange={(locale) => {
-                const next = new URLSearchParams(searchParams)
-                next.set('lang', locale)
-                setSearchParams(next)
-              }}
+              onLocaleChange={changeLocale}
               onNavigate={navigateToScreen}
               onOpenPopup={openPopup}
               onClosePopup={closePopup}
@@ -185,11 +202,7 @@ export default function PreviewPage() {
           languages={languages}
           translations={translations}
           values={tagValues}
-          onLocaleChange={(locale) => {
-            const next = new URLSearchParams(searchParams)
-            next.set('lang', locale)
-            setSearchParams(next)
-          }}
+          onLocaleChange={changeLocale}
           onNavigate={navigateToScreen}
           onOpenPopup={openPopup}
           onClose={closePopup}

@@ -60,6 +60,7 @@ quản lý môi trường của bạn). Xem `.env.example`.
 | `OPCUA_RESOURCE_PATH`    | `/FINE/Simulator`                   | Resource path của endpoint.                  |
 | `OPCUA_NAMESPACE_URI`    | `urn:fine-designer:opcua-simulator` | Namespace URI.                               |
 | `SIMULATION_INTERVAL_MS` | `1000`                              | Chu kỳ cập nhật mô phỏng (ms, > 0).          |
+| `SIMULATOR_TAG_COUNT`    | `0`                                 | Số node tải bổ sung (0..50000), xem dưới.    |
 
 Nếu cổng `4840` đang bị một OPC UA server khác chiếm, đổi cổng:
 
@@ -111,3 +112,17 @@ pnpm validate     # chạy tất cả bước trên
 
 Integration test tự khởi động server trên cổng ngẫu nhiên (không chiếm 4840) và
 kết nối bằng OPC UA client thật để browse/read/write/subscribe.
+
+## Node tải (thử hiệu năng)
+
+Đặt `SIMULATOR_TAG_COUNT` để tạo thêm node Double read-only, ví dụ 10.000 node:
+
+```bash
+SIMULATOR_TAG_COUNT=10000 pnpm dev
+```
+
+- Browse: `FineSimulator` → `Load` → `Group001`…`GroupNNN`, mỗi nhóm 500 node, nên
+  browse từng nhóm không vượt giới hạn 500 node/lần của Designer.
+- NodeId: `ns=<index>;s=FineSimulator.Load.Tag00001` … `Tag10000`.
+- Tag thứ i chỉ đổi giá trị mỗi `(i % 10) + 1` chu kỳ, nên mỗi chu kỳ chỉ một phần
+  tag thay đổi.

@@ -80,4 +80,15 @@ describe('buildEndpointUrl', () => {
     const url = buildEndpointUrl({ ...DEFAULT_CONFIG, host: '192.168.1.5' });
     assert.equal(url, 'opc.tcp://192.168.1.5:4840/FINE/Simulator');
   });
+  it('đọc SIMULATOR_TAG_COUNT và kiểm tra giới hạn', () => {
+    assert.equal(
+      loadConfig({ SIMULATOR_TAG_COUNT: '10000' }).loadTagCount,
+      10000,
+    );
+    assert.throws(() => loadConfig({ SIMULATOR_TAG_COUNT: '-1' }), ConfigError);
+    assert.throws(
+      () => loadConfig({ SIMULATOR_TAG_COUNT: '50001' }),
+      ConfigError,
+    );
+  });
 });

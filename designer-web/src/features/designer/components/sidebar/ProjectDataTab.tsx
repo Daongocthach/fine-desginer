@@ -12,7 +12,6 @@ import {
 } from '@/components/ui/alert-dialog'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
-import { Label } from '@/components/ui/label'
 import { toast } from '@/components/ui/sonner'
 import { useProjectDatasources } from '@/features/datasources/use-datasources'
 import type { Tag } from '@/features/tags/tag.types'
@@ -186,18 +185,16 @@ export default function ProjectDataTab({ projectId, canEdit = false }: ProjectDa
         <section className="flex min-h-0 flex-col border-r border-slate-200 dark:border-slate-800">
           {/* Search Bar */}
           <div className="shrink-0 border-b border-slate-100 p-4 dark:border-slate-800/80">
-            <Label htmlFor="tag-search-input" variant="small" className="mb-2 block">
-              Tìm kiếm biến
-            </Label>
             <div className="relative max-w-md">
-              <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 text-muted-foreground" size={14} />
               <Input
                 id="tag-search-input"
                 type="text"
+                label="Tìm kiếm biến"
+                startIcon={<Search size={14} />}
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
                 placeholder="Tìm theo tên, kiểu biến hoặc kết nối…"
-                className="h-9 pl-8 pr-8 text-xs"
+                className="pr-8 text-xs"
               />
               {search && (
                 <Button
@@ -206,7 +203,7 @@ export default function ProjectDataTab({ projectId, canEdit = false }: ProjectDa
                   size="icon-xs"
                   onClick={() => setSearch('')}
                   aria-label="Xoá tìm kiếm"
-                  className="absolute right-1 top-1/2 h-6 w-6 -translate-y-1/2 text-slate-400 hover:text-slate-700 dark:hover:text-slate-200"
+                  className="absolute bottom-1.5 right-1.5 h-6 w-6 text-muted-foreground hover:text-foreground"
                 >
                   <X size={12} />
                 </Button>

@@ -1,6 +1,7 @@
-import { ChevronDown, ChevronRight, Eye, EyeOff, Lock, Search, Unlock } from 'lucide-react'
+import { ChevronDown, ChevronRight, Eye, EyeOff, Lock, Search, Unlock, X } from 'lucide-react'
 import { useMemo, useState, type DragEvent } from 'react'
 import { useTranslation } from 'react-i18next'
+import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { cn } from '@/lib/utils'
 import type { DesignerWidget } from '../designer.types'
@@ -126,6 +127,7 @@ export default function DesignerLayersPanel() {
     const isSelected = state.selectedIds.includes(widget.id)
     const isDragging = draggedId === widget.id
     const isRoot = depth === 0
+    const displayName = widget.name || t(`designer.palette.items.${widget.type}`, widget.type)
 
     const handleDragOver = (event: DragEvent<HTMLDivElement>) => {
       if (!draggedId || draggedId === widget.id) return
@@ -208,11 +210,7 @@ export default function DesignerLayersPanel() {
                 toggleCollapsed(widget.id)
               }}
               className="text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200 p-0.5 shrink-0"
-              title={
-                isCollapsed
-                  ? t('designer.layers.expandGroup', 'Mở rộng nhóm')
-                  : t('designer.layers.collapseGroup', 'Thu gọn nhóm')
-              }
+              title={isCollapsed ? t('designer.layers.expandGroup') : t('designer.layers.collapseGroup')}
             >
               {isCollapsed ? <ChevronRight size={14} /> : <ChevronDown size={14} />}
             </button>
@@ -233,7 +231,7 @@ export default function DesignerLayersPanel() {
                 isRoot ? 'tracking-tight font-medium' : 'font-medium text-[#0f2b5c] dark:text-sky-200',
               )}
             >
-              {widget.name || t(`designer.palette.items.${widget.type}`, widget.type)}
+              {displayName}
             </span>
           </div>
 
@@ -242,13 +240,11 @@ export default function DesignerLayersPanel() {
             <button
               type="button"
               aria-label={
-                widget.visible === false ? `Hiện ${widget.name || widget.type}` : `Ẩn ${widget.name || widget.type}`
-              }
-              title={
                 widget.visible === false
-                  ? t('designer.layers.showWidget', 'Hiện widget')
-                  : t('designer.layers.hideWidget', 'Ẩn widget')
+                  ? t('designer.layers.showWidgetNamed', { name: displayName })
+                  : t('designer.layers.hideWidgetNamed', { name: displayName })
               }
+              title={widget.visible === false ? t('designer.layers.showWidget') : t('designer.layers.hideWidget')}
               onClick={(e) => {
                 e.stopPropagation()
                 actions.updateWidget(widget.id, { visible: widget.visible === false })
@@ -263,13 +259,11 @@ export default function DesignerLayersPanel() {
             <button
               type="button"
               aria-label={
-                widget.locked ? `Mở khóa ${widget.name || widget.type}` : `Khóa ${widget.name || widget.type}`
-              }
-              title={
                 widget.locked
-                  ? t('designer.layers.unlockWidget', 'Mở khóa widget')
-                  : t('designer.layers.lockWidget', 'Khóa widget')
+                  ? t('designer.layers.unlockWidgetNamed', { name: displayName })
+                  : t('designer.layers.lockWidgetNamed', { name: displayName })
               }
+              title={widget.locked ? t('designer.layers.unlockWidget') : t('designer.layers.lockWidget')}
               onClick={(e) => {
                 e.stopPropagation()
                 actions.updateWidget(widget.id, { locked: !widget.locked })
@@ -296,7 +290,7 @@ export default function DesignerLayersPanel() {
                   <span className="h-1.5 w-1.5 rounded-full border border-slate-300 bg-slate-200 dark:border-slate-700 dark:bg-slate-800" />
                 </span>
                 <span className="text-[11px] italic text-slate-400 dark:text-slate-500 pl-0.5">
-                  {t('designer.layers.noChildWidgets', 'Chưa có tiện ích con (kéo thả vào đây)')}
+                  {t('designer.layers.noChildWidgets')}
                 </span>
               </div>
             ) : (
@@ -315,22 +309,25 @@ export default function DesignerLayersPanel() {
       {/* Search Input */}
       <div className="shrink-0 border-b border-slate-200/80 p-2.5 dark:border-slate-800/80">
         <div className="relative">
-          <Search size={13} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400" />
           <Input
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            placeholder={t('designer.layers.searchPlaceholder', 'Tìm kiếm lớp...')}
-            className="h-8 border-slate-200/90 bg-white pl-8 pr-7 text-xs text-slate-900 placeholder:text-slate-400 focus-visible:border-blue-500 focus-visible:ring-1 focus-visible:ring-blue-500 dark:border-slate-800 dark:bg-[#0c1629] dark:text-slate-100 dark:placeholder:text-slate-500"
+            placeholder={t('designer.layers.searchPlaceholder')}
+            aria-label={t('designer.layers.searchPlaceholder')}
+            startIcon={<Search size={13} />}
+            className="h-8 pl-8 pr-8 text-xs"
           />
           {search && (
-            <button
+            <Button
               type="button"
+              variant="ghost"
+              size="icon-xs"
               onClick={() => setSearch('')}
-              aria-label={t('designer.sidebar.clearSearch', 'Xoá tìm kiếm')}
-              className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700 dark:hover:text-slate-200"
+              aria-label={t('designer.sidebar.clearSearch')}
+              className="absolute right-1 top-1/2 h-6 w-6 -translate-y-1/2 text-muted-foreground hover:text-foreground"
             >
-              ✕
-            </button>
+              <X size={12} aria-hidden="true" />
+            </Button>
           )}
         </div>
       </div>
@@ -345,15 +342,9 @@ export default function DesignerLayersPanel() {
                 onClick={() => toggleCollapsed(SCREEN_ROOT_ID)}
                 className="shrink-0 rounded-sm p-0.5 text-slate-500 transition-colors hover:bg-slate-200 hover:text-slate-900 dark:text-slate-400 dark:hover:bg-slate-700 dark:hover:text-white"
                 aria-label={
-                  isScreenRootCollapsed
-                    ? t('designer.layers.expandScreen', 'Mở rộng màn hình')
-                    : t('designer.layers.collapseScreen', 'Thu gọn màn hình')
+                  isScreenRootCollapsed ? t('designer.layers.expandScreen') : t('designer.layers.collapseScreen')
                 }
-                title={
-                  isScreenRootCollapsed
-                    ? t('designer.layers.expandScreen', 'Mở rộng màn hình')
-                    : t('designer.layers.collapseScreen', 'Thu gọn màn hình')
-                }
+                title={isScreenRootCollapsed ? t('designer.layers.expandScreen') : t('designer.layers.collapseScreen')}
               >
                 {isScreenRootCollapsed ? <ChevronRight size={14} /> : <ChevronDown size={14} />}
               </button>
@@ -361,13 +352,13 @@ export default function DesignerLayersPanel() {
                 type="button"
                 onClick={actions.clearSelection}
                 className="min-w-0 flex-1 truncate text-left text-xs font-semibold tracking-tight"
-                title={state.screen?.name || t('designer.properties.screen', 'Màn hình')}
+                title={state.screen?.name || t('designer.properties.screen')}
               >
-                {state.screen?.name || t('designer.properties.screen', 'Màn hình')}
+                {state.screen?.name || t('designer.properties.screen')}
               </button>
               <span
                 className="min-w-6 shrink-0 rounded-full bg-white/90 px-1.5 py-0.5 text-center text-[10px] font-semibold tabular-nums text-slate-600 shadow-xs dark:bg-slate-800 dark:text-slate-300"
-                title={`${state.widgets.length} widget`}
+                title={t('designer.layers.widgetCount', { count: state.widgets.length })}
               >
                 {state.widgets.length}
               </span>
@@ -377,9 +368,7 @@ export default function DesignerLayersPanel() {
               <div className="relative mt-1.5 ml-3.5 space-y-1 border-l-2 border-slate-200/90 pl-4 dark:border-slate-800">
                 {filteredRoots.length === 0 ? (
                   <div className="py-6 pr-2 text-center text-xs text-slate-400">
-                    {search
-                      ? t('designer.layers.noMatchForQuery', 'Không tìm thấy lớp phù hợp với "{{search}}"', { search })
-                      : t('designer.layers.noWidgetsOnScreen', 'Chưa có widget nào trên màn hình')}
+                    {search ? t('designer.layers.noMatchForQuery', { search }) : t('designer.layers.noWidgetsOnScreen')}
                   </div>
                 ) : (
                   filteredRoots.map((widget) => renderWidgetNode(widget, 1))

@@ -75,7 +75,7 @@ interface DesignerHeaderProps {
 
 export default function DesignerHeader({
   projectName,
-  screenName = 'Untitled screen',
+  screenName,
   screenId,
   projectId,
   publishedAt,
@@ -132,7 +132,7 @@ export default function DesignerHeader({
         <FineLogo size={23} />
         <div className="min-w-0 border-l border-slate-200 pl-3 dark:border-slate-700">
           <p className="truncate text-sm font-semibold text-slate-900 dark:text-slate-100">{projectName}</p>
-          <p className="truncate text-[10px] text-slate-500">{screenName}</p>
+          <p className="truncate text-[10px] text-slate-500">{screenName ?? t('designerHeader.untitledScreen')}</p>
         </div>
       </div>
 
@@ -184,14 +184,14 @@ export default function DesignerHeader({
                 className="flex items-center gap-2 px-2.5 py-1.5 text-xs cursor-pointer"
               >
                 <Upload size={14} />
-                <span>Xuất bản</span>
+                <span>{t('designerHeader.publish')}</span>
               </DropdownMenuItem>
             )}
             {publishedAt && projectId && (
               <DropdownMenuItem asChild className="flex items-center gap-2 px-2.5 py-1.5 text-xs cursor-pointer">
                 <Link to={`/runtime/${projectId}`} target="_blank" rel="noreferrer">
                   <MonitorPlay size={14} />
-                  <span>Runtime</span>
+                  <span>{t('designerHeader.runtime')}</span>
                 </Link>
               </DropdownMenuItem>
             )}
@@ -204,8 +204,8 @@ export default function DesignerHeader({
             <button
               type="button"
               className="relative flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-full bg-gradient-to-br from-[#7928ca] via-[#8b5cf6] to-[#2563eb] text-[11px] font-bold text-white shadow-xs outline-none transition-transform hover:scale-105 focus-visible:ring-2 focus-visible:ring-primary/40 select-none"
-              aria-label={user?.displayName || 'User profile'}
-              title={user?.displayName || 'User profile'}
+              aria-label={user?.displayName || t('common.profile')}
+              title={user?.displayName || t('common.profile')}
             >
               <span>{userInitials}</span>
               <span
@@ -263,13 +263,13 @@ export default function DesignerHeader({
             <DropdownMenuItem asChild className="px-2 py-1.5 text-xs cursor-pointer">
               <Link to="/projects" className="flex items-center gap-2">
                 <ArrowLeft size={13} />
-                <span>Danh sách dự án</span>
+                <span>{t('designerHeader.projectList')}</span>
               </Link>
             </DropdownMenuItem>
             <DropdownMenuItem asChild className="px-2 py-1.5 text-xs cursor-pointer">
               <Link to="/profile" className="flex items-center gap-2">
                 <UserIcon size={13} />
-                <span>Hồ sơ cá nhân</span>
+                <span>{t('common.profile')}</span>
               </Link>
             </DropdownMenuItem>
           </DropdownMenuContent>
@@ -286,8 +286,8 @@ export default function DesignerHeader({
               variant="ghost"
               size="icon"
               className="h-8 w-8 rounded-full bg-slate-100/90 text-slate-700 hover:bg-slate-200/80 hover:text-slate-900 dark:bg-slate-800/80 dark:text-slate-200 dark:hover:bg-slate-700/80 dark:hover:text-white transition-colors"
-              title="Tuỳ chọn & Công cụ"
-              aria-label="Tuỳ chọn & Công cụ"
+              title={t('designerHeader.optionsMenu')}
+              aria-label={t('designerHeader.optionsMenu')}
             >
               <GripVertical size={16} />
             </Button>
@@ -314,7 +314,7 @@ export default function DesignerHeader({
                   variant={projectStatus === 'RUNNING' ? 'destructive' : 'secondary'}
                   className="h-5 px-1.5 text-[10px]"
                 >
-                  {projectStatus === 'RUNNING' ? 'Đang chạy' : 'Đã dừng'}
+                  {projectStatus === 'RUNNING' ? t('projects.status.running') : t('projects.status.stopped')}
                 </Badge>
               </DropdownMenuItem>
             )}
@@ -335,17 +335,17 @@ export default function DesignerHeader({
                   >
                     <span className="flex items-center gap-2">
                       <MonitorPlay size={14} className="text-blue-500" />
-                      <span>Runtime</span>
+                      <span>{t('designerHeader.runtime')}</span>
                     </span>
-                    <span className="text-[10px] text-muted-foreground">Mở tab</span>
+                    <span className="text-[10px] text-muted-foreground">{t('designerHeader.opensInNewTab')}</span>
                   </Link>
                 ) : (
                   <div className="flex items-center justify-between w-full opacity-60">
                     <span className="flex items-center gap-2">
                       <MonitorPlay size={14} className="text-slate-400" />
-                      <span>Runtime</span>
+                      <span>{t('designerHeader.runtime')}</span>
                     </span>
-                    <span className="text-[10px] text-muted-foreground">Chưa xuất bản</span>
+                    <span className="text-[10px] text-muted-foreground">{t('designerHeader.notPublished')}</span>
                   </div>
                 )}
               </DropdownMenuItem>
@@ -363,7 +363,7 @@ export default function DesignerHeader({
                 ) : (
                   <Upload size={14} />
                 )}
-                <span>Xuất bản</span>
+                <span>{t('designerHeader.publish')}</span>
               </DropdownMenuItem>
             )}
 
@@ -386,10 +386,10 @@ export default function DesignerHeader({
                         : 'text-slate-400'
                     }
                   />
-                  <span>Mô phỏng</span>
+                  <span>{t('designerHeader.simulator')}</span>
                 </span>
                 <Badge variant={simulatorEnabled ? 'default' : 'secondary'} className="h-5 px-1.5 text-[10px]">
-                  {simulatorEnabled ? 'Bật' : 'Tắt'}
+                  {simulatorEnabled ? t('designerHeader.stateOn') : t('designerHeader.stateOff')}
                 </Badge>
               </DropdownMenuItem>
             )}
@@ -400,7 +400,7 @@ export default function DesignerHeader({
               className="flex items-center gap-2 px-2.5 py-2 text-xs cursor-pointer"
             >
               <Eye size={14} />
-              <span>Xem trước</span>
+              <span>{t('designerHeader.preview')}</span>
             </DropdownMenuItem>
 
             <DropdownMenuSeparator />
@@ -409,7 +409,7 @@ export default function DesignerHeader({
             <DropdownMenuSub>
               <DropdownMenuSubTrigger className="flex items-center gap-2 px-2.5 py-2 text-xs cursor-pointer">
                 <Globe size={14} />
-                <span className="flex-1">Ngôn ngữ</span>
+                <span className="flex-1">{t('common.language')}</span>
                 <span className="text-[11px] text-muted-foreground mr-1 uppercase font-semibold">
                   {currentLang.code}
                 </span>
@@ -442,9 +442,11 @@ export default function DesignerHeader({
                 ) : (
                   <Moon size={14} className="text-blue-500" />
                 )}
-                <span>Giao diện</span>
+                <span>{t('designerHeader.theme')}</span>
               </span>
-              <span className="text-[11px] text-muted-foreground">{isDarkMode ? 'Tối' : 'Sáng'}</span>
+              <span className="text-[11px] text-muted-foreground">
+                {isDarkMode ? t('designerHeader.themeDark') : t('designerHeader.themeLight')}
+              </span>
             </DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>
@@ -458,12 +460,12 @@ export default function DesignerHeader({
             </AlertDialogTitle>
             <AlertDialogDescription>
               {projectStatus === 'RUNNING'
-                ? 'Bạn có chắc muốn dừng dự án? Dữ liệu runtime sẽ ngừng cập nhật.'
-                : 'Bạn có chắc muốn chạy dự án? Chế độ mô phỏng sẽ được tắt.'}
+                ? t('designerHeader.stopProjectConfirm')
+                : t('designerHeader.startProjectConfirm')}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel>Hủy</AlertDialogCancel>
+            <AlertDialogCancel>{t('common.cancel')}</AlertDialogCancel>
             <AlertDialogAction
               disabled={projectStatusPending}
               onClick={(event) => {
@@ -482,14 +484,11 @@ export default function DesignerHeader({
       <AlertDialog open={publishDialogOpen} onOpenChange={setPublishDialogOpen}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Xuất bản phiên bản mới</AlertDialogTitle>
-            <AlertDialogDescription>
-              Trạng thái project đã lưu hiện tại sẽ được chụp thành phiên bản runtime mới. Các chỉnh sửa tiếp theo sẽ
-              không ảnh hưởng phiên bản này.
-            </AlertDialogDescription>
+            <AlertDialogTitle>{t('designerHeader.publishDialogTitle')}</AlertDialogTitle>
+            <AlertDialogDescription>{t('designerHeader.publishDialogDescription')}</AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel>Hủy</AlertDialogCancel>
+            <AlertDialogCancel>{t('common.cancel')}</AlertDialogCancel>
             <AlertDialogAction
               disabled={publishPending}
               onClick={(event) => {
@@ -498,7 +497,7 @@ export default function DesignerHeader({
                 setPublishDialogOpen(false)
               }}
             >
-              {publishPending ? 'Đang xuất bản…' : 'Xuất bản'}
+              {publishPending ? t('designerHeader.publishing') : t('designerHeader.publish')}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

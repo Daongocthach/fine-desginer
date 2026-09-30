@@ -222,6 +222,9 @@ export default function CodeEditorDialog({
             <div className="flex items-center gap-1.5">
               <Input
                 id="code-file-name"
+                label="Tên file"
+                labelPlacement="left"
+                labelClassName="hidden sm:inline"
                 aria-label="Tên file"
                 value={name}
                 maxLength={150}

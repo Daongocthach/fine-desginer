@@ -158,11 +158,22 @@ function shallowEqualScreen(left: DesignerScreen | null, right: DesignerScreen |
   return shallowEqualRecord(leftRecord, rightRecord)
 }
 
+function sameIds(left: readonly string[], right: readonly string[]): boolean {
+  return left.length === right.length && left.every((id, index) => id === right[index])
+}
+
+/**
+ * Widgets listed in `normalizedWidgets` came from the current state and are
+ * already normalized, so they keep their identity. Memoized renderers can then
+ * skip every widget that a replace did not touch.
+ */
 function normalizeAndConstrainWidgets(
   widgets: Array<DesignerWidget | WidgetCreateInput>,
   screen: DesignerScreen | null,
+  normalizedWidgets: readonly DesignerWidget[] = [],
 ): DesignerWidget[] {
-  const normalized = widgets.map(normalizeWidget)
+  const known = new Set<DesignerWidget | WidgetCreateInput>(normalizedWidgets)
+  const normalized = widgets.map((widget) => (known.has(widget) ? (widget as DesignerWidget) : normalizeWidget(widget)))
   return normalized.map((widget) => constrainPopupWidget(widget, normalized, screen))
 }
 
@@ -183,14 +194,11 @@ function constrainPopupWidget(
     : { x: 0, y: 0, width: screen.width, height: screen.height }
   const width = Math.min(Math.max(20, widget.width), owner.width)
   const height = Math.min(Math.max(20, widget.height), owner.height)
-  return {
-    ...widget,
-    x: Math.max(owner.x, Math.min(widget.x, owner.x + owner.width - width)),
-    y: Math.max(owner.y, Math.min(widget.y, owner.y + owner.height - height)),
-    width,
-    height,
-    rotation: 0,
-  }
+  const x = Math.max(owner.x, Math.min(widget.x, owner.x + owner.width - width))
+  const y = Math.max(owner.y, Math.min(widget.y, owner.y + owner.height - height))
+  if (widget.x === x && widget.y === y && widget.width === width && widget.height === height && widget.rotation === 0)
+    return widget
+  return { ...widget, x, y, width, height, rotation: 0 }
 }
 
 function clampZoom(value: number): number {
@@ -243,7 +251,7 @@ export function designerReducer(state: DesignerState, action: DesignerAction): D
     case 'replace-widgets':
       return withHistory(state, {
         screen: state.screen,
-        widgets: normalizeAndConstrainWidgets(action.widgets, state.screen),
+        widgets: normalizeAndConstrainWidgets(action.widgets, state.screen, state.widgets),
       })
     case 'add-widget': {
       const normalized = normalizeWidget(action.widget)
@@ -310,14 +318,20 @@ export function designerReducer(state: DesignerState, action: DesignerAction): D
         selectedIds: state.selectedIds.filter((id) => !ids.has(id)),
       }
     }
+    // Selection and zoom are dispatched on every tap and gesture. Returning the
+    // same state when nothing changes keeps every store consumer from re-rendering.
     case 'select': {
-      const ids = action.ids.filter((id) => state.widgets.some((widget) => widget.id === id))
-      return { ...state, selectedIds: action.append ? [...new Set([...state.selectedIds, ...ids])] : ids }
+      const known = new Set(state.widgets.map((widget) => widget.id))
+      const ids = action.ids.filter((id) => known.has(id))
+      const selectedIds = action.append ? [...new Set([...state.selectedIds, ...ids])] : ids
+      return sameIds(state.selectedIds, selectedIds) ? state : { ...state, selectedIds }
     }
     case 'clear-selection':
-      return { ...state, selectedIds: [] }
-    case 'set-zoom':
-      return { ...state, zoom: clampZoom(action.zoom) }
+      return state.selectedIds.length === 0 ? state : { ...state, selectedIds: [] }
+    case 'set-zoom': {
+      const zoom = clampZoom(action.zoom)
+      return zoom === state.zoom ? state : { ...state, zoom }
+    }
     case 'set-pan':
       return { ...state, pan: action.pan }
     case 'set-grid':

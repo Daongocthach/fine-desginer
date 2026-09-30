@@ -32,7 +32,16 @@ export interface DatasourceUsage {
   name: string
   tagCount: number
   bindingCount: number
-  projects: Array<{ id: string; name: string; tagCount: number; bindingCount: number }>
+  projects: Array<{
+    id: string
+    name: string
+    /** Project status, e.g. RUNNING or STOPPED. A RUNNING project blocks the delete. */
+    status: string
+    /** Published projects are only deleted with `force`. */
+    published: boolean
+    tagCount: number
+    bindingCount: number
+  }>
 }
 
 export interface OpcUaBrowseNode {

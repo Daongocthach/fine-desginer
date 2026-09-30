@@ -4,7 +4,6 @@ import {
   ClipboardList,
   Search,
   Download,
-  Filter,
   Eye,
   CheckCircle2,
   AlertTriangle,
@@ -26,8 +25,20 @@ import DashboardLayout from '../layouts/DashboardLayout'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Badge } from '@/components/ui/badge'
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { MOCK_AUDIT_LOGS } from '../features/system/audit-log.mock'
 import type { AuditActionCategory, AuditLogEntry, AuditSeverity } from '../features/system/audit-log.types'
+
+const AUDIT_CATEGORY_FILTERS: Array<'ALL' | AuditActionCategory> = [
+  'ALL',
+  'TAG_OPERATION',
+  'ALARM',
+  'AUTH',
+  'SYSTEM',
+  'SCREEN',
+  'USER_ROLE',
+]
+const AUDIT_SEVERITY_FILTERS: Array<'ALL' | AuditSeverity> = ['ALL', 'INFO', 'SUCCESS', 'WARNING', 'CRITICAL']
 
 export default function AuditLogsPage() {
   const { t } = useTranslation()
@@ -257,22 +268,20 @@ export default function AuditLogsPage() {
 
         {/* Search & Filter Bar */}
         <div className="bg-card border border-border rounded-xl p-4 space-y-3 shadow-xs">
-          <div className="flex flex-col md:flex-row gap-3 items-center justify-between">
+          <div className="flex flex-col md:flex-row gap-3 md:items-end justify-between">
             {/* Search Input */}
             <div className="relative w-full md:max-w-md">
-              <Search
-                size={16}
-                className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground z-10 pointer-events-none"
-              />
               <Input
                 type="text"
+                label={t('common.searchLabel')}
+                startIcon={<Search size={16} />}
                 value={query}
                 onChange={(e) => {
                   setQuery(e.target.value)
                   setCurrentPage(1)
                 }}
                 placeholder={t('auditLogs.searchPlaceholder')}
-                className="pl-9 pr-9"
+                className="pr-9"
               />
               {query && (
                 <Button
@@ -280,8 +289,9 @@ export default function AuditLogsPage() {
                   variant="ghost"
                   size="icon-xs"
                   onClick={() => setQuery('')}
-                  aria-label="Xoá tìm kiếm"
-                  className="absolute right-2 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground z-10"
+                  aria-label={t('common.clearSearch')}
+                  title={t('common.clearSearch')}
+                  className="absolute bottom-1 right-1 text-muted-foreground hover:text-foreground"
                 >
                   <X size={14} />
                 </Button>
@@ -289,75 +299,53 @@ export default function AuditLogsPage() {
             </div>
 
             {/* Filter controls */}
-            <div className="flex flex-wrap items-center gap-2.5 w-full md:w-auto justify-start md:justify-end">
+            <div className="flex flex-wrap items-end gap-2.5 w-full md:w-auto justify-start md:justify-end">
               {/* Category Select */}
-              <div className="flex items-center gap-1.5 bg-background/90 border border-input rounded-md px-3 py-1.5 text-xs text-foreground shadow-xs">
-                <Filter size={13} className="text-muted-foreground" />
-                <span className="text-muted-foreground">{t('auditLogs.columns.category')}:</span>
-                <select
+              <div className="w-[200px]">
+                <Select
                   value={categoryFilter}
-                  onChange={(e) => {
-                    setCategoryFilter(e.target.value as 'ALL' | AuditActionCategory)
+                  onValueChange={(value) => {
+                    setCategoryFilter(value as 'ALL' | AuditActionCategory)
                     setCurrentPage(1)
                   }}
-                  className="bg-transparent text-primary font-medium outline-none cursor-pointer"
                 >
-                  <option value="ALL" className="bg-popover text-popover-foreground">
-                    {t('auditLogs.categories.ALL')}
-                  </option>
-                  <option value="TAG_OPERATION" className="bg-popover text-popover-foreground">
-                    {t('auditLogs.categories.TAG_OPERATION')}
-                  </option>
-                  <option value="ALARM" className="bg-popover text-popover-foreground">
-                    {t('auditLogs.categories.ALARM')}
-                  </option>
-                  <option value="AUTH" className="bg-popover text-popover-foreground">
-                    {t('auditLogs.categories.AUTH')}
-                  </option>
-                  <option value="SYSTEM" className="bg-popover text-popover-foreground">
-                    {t('auditLogs.categories.SYSTEM')}
-                  </option>
-                  <option value="SCREEN" className="bg-popover text-popover-foreground">
-                    {t('auditLogs.categories.SCREEN')}
-                  </option>
-                  <option value="USER_ROLE" className="bg-popover text-popover-foreground">
-                    {t('auditLogs.categories.USER_ROLE')}
-                  </option>
-                </select>
+                  <SelectTrigger label={t('auditLogs.columns.category')}>
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {AUDIT_CATEGORY_FILTERS.map((category) => (
+                      <SelectItem key={category} value={category}>
+                        {t(`auditLogs.categories.${category}`)}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
               </div>
 
               {/* Severity Select */}
-              <div className="flex items-center gap-1.5 bg-background/90 border border-input rounded-md px-3 py-1.5 text-xs text-foreground shadow-xs">
-                <SlidersHorizontal size={13} className="text-muted-foreground" />
-                <span className="text-muted-foreground">{t('auditLogs.severities.label')}</span>
-                <select
+              <div className="w-[170px]">
+                <Select
                   value={severityFilter}
-                  onChange={(e) => {
-                    setSeverityFilter(e.target.value as 'ALL' | AuditSeverity)
+                  onValueChange={(value) => {
+                    setSeverityFilter(value as 'ALL' | AuditSeverity)
                     setCurrentPage(1)
                   }}
-                  className="bg-transparent text-primary font-medium outline-none cursor-pointer"
                 >
-                  <option value="ALL" className="bg-popover text-popover-foreground">
-                    {t('auditLogs.severities.ALL')}
-                  </option>
-                  <option value="INFO" className="bg-popover text-popover-foreground">
-                    {t('auditLogs.severities.INFO')}
-                  </option>
-                  <option value="SUCCESS" className="bg-popover text-popover-foreground">
-                    {t('auditLogs.severities.SUCCESS')}
-                  </option>
-                  <option value="WARNING" className="bg-popover text-popover-foreground">
-                    {t('auditLogs.severities.WARNING')}
-                  </option>
-                  <option value="CRITICAL" className="bg-popover text-popover-foreground">
-                    {t('auditLogs.severities.CRITICAL')}
-                  </option>
-                </select>
+                  <SelectTrigger label={t('auditLogs.columns.severity')}>
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {AUDIT_SEVERITY_FILTERS.map((severity) => (
+                      <SelectItem key={severity} value={severity}>
+                        {t(`auditLogs.severities.${severity}`)}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
               </div>
 
               {(query || categoryFilter !== 'ALL' || severityFilter !== 'ALL') && (
-                <Button type="button" variant="secondary" size="xs" onClick={handleResetFilters}>
+                <Button type="button" variant="secondary" onClick={handleResetFilters}>
                   {t('auditLogs.resetFilters')}
                 </Button>
               )}
@@ -511,19 +499,29 @@ export default function AuditLogsPage() {
           {/* Pagination Footer */}
           <div className="bg-slate-50 px-4 py-3.5 border-t border-slate-200 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-slate-600 dark:bg-[#080f1c] dark:border-slate-800 dark:text-slate-400">
             <div className="flex items-center gap-2">
-              <span>{t('auditLogs.showingLabel')}</span>
-              <select
-                value={pageSize}
-                onChange={(e) => {
-                  setPageSize(Number(e.target.value))
+              <Select
+                value={String(pageSize)}
+                onValueChange={(value) => {
+                  setPageSize(Number(value))
                   setCurrentPage(1)
                 }}
-                className="bg-background border border-input rounded-md px-2 py-1 text-foreground outline-none shadow-xs text-xs"
               >
-                <option value={10}>{t('auditLogs.rowsLabel', { count: 10 })}</option>
-                <option value={20}>{t('auditLogs.rowsLabel', { count: 20 })}</option>
-                <option value={50}>{t('auditLogs.rowsLabel', { count: 50 })}</option>
-              </select>
+                <SelectTrigger
+                  label={t('auditLogs.showingLabel')}
+                  labelPlacement="left"
+                  labelClassName="font-normal"
+                  className="h-8 w-[96px] text-xs"
+                >
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent className="text-xs">
+                  {[10, 20, 50].map((size) => (
+                    <SelectItem key={size} value={String(size)}>
+                      {t('auditLogs.rowsLabel', { count: size })}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
               <span>
                 {t('auditLogs.outOfTotal')}{' '}
                 <strong className="text-slate-900 dark:text-white">{filteredLogs.length}</strong>{' '}

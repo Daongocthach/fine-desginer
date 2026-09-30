@@ -62,24 +62,20 @@ export default function ProjectScreensTab({
       </div>
 
       <div className="shrink-0 border-b border-slate-200/80 p-2.5 dark:border-slate-800/80">
-        <Button
-          size="sm"
-          variant="outline"
-          className="h-9 w-full gap-1.5 rounded-md text-xs"
-          onClick={onOpenCreateModal}
-        >
+        <Button size="sm" variant="outline" className="h-9 w-full gap-1.5 text-xs" onClick={onOpenCreateModal}>
           <Plus size={13} /> Tạo màn hình
         </Button>
       </div>
 
       <div className="shrink-0 border-b border-slate-200/80 p-2.5 dark:border-slate-800/80">
         <div className="relative">
-          <Search size={13} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400" />
           <Input
             value={search}
             onChange={(event) => setSearch(event.target.value)}
             placeholder="Tìm màn hình..."
-            className="h-9 rounded-md border-slate-200/90 bg-white pl-8 pr-8 text-xs dark:border-slate-800 dark:bg-[#0c1629]"
+            aria-label="Tìm màn hình"
+            startIcon={<Search size={13} />}
+            className="h-8 pl-8 pr-8 text-xs"
           />
           {search && (
             <Button
@@ -88,7 +84,7 @@ export default function ProjectScreensTab({
               size="icon-xs"
               onClick={() => setSearch('')}
               aria-label="Xóa tìm kiếm"
-              className="absolute right-1.5 top-1/2 -translate-y-1/2"
+              className="absolute right-1 top-1/2 h-6 w-6 -translate-y-1/2 text-muted-foreground hover:text-foreground"
             >
               <X size={12} />
             </Button>
