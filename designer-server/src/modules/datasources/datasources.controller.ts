@@ -11,8 +11,6 @@ import {
 } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { Permissions } from '../../common/decorators/permissions.decorator';
-import { ProjectAccess } from '../../common/decorators/project-access.decorator';
-import { ProjectPermission } from '../../common/enums/project-permission.enum';
 import { DatasourcesService } from './datasources.service';
 import { CreateDatasourceDto } from './dto/create-datasource.dto';
 import { BrowseOpcUaDto } from './dto/browse-opc-ua.dto';
@@ -73,22 +71,5 @@ export class DatasourcesController {
   @Permissions('connections.manage')
   remove(@Param('id', ParseUUIDPipe) id: string) {
     return this.service.remove(id);
-  }
-}
-
-/** Project-scoped values: only the project's own tags on a connection. */
-@ApiTags('Datasources')
-@ApiBearerAuth()
-@Controller('projects/:projectId/datasources')
-export class ProjectDatasourcesController {
-  constructor(private readonly service: DatasourcesService) {}
-  @Get(':datasourceId/snapshot')
-  @ProjectAccess(ProjectPermission.VIEW, 'project')
-  snapshot(
-    @Param('projectId', ParseUUIDPipe) projectId: string,
-    @Param('datasourceId', ParseUUIDPipe) datasourceId: string,
-    @Query('consumer') consumer?: string,
-  ) {
-    return this.service.snapshot(datasourceId, projectId, consumer);
   }
 }

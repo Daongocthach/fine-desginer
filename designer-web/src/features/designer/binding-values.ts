@@ -41,6 +41,23 @@ export function resolveWidgetBindingValues(widget: DesignerWidget, snapshot: Tag
   }, {})
 }
 
+/**
+ * Tag IDs that the given widgets read through their bindings (the same rule as
+ * resolveWidgetBindingValues). Sorted and unique, so it is a stable query key
+ * and the server only reads the tags that are actually on screen.
+ */
+export function boundTagIds(...widgetLists: Array<readonly DesignerWidget[] | undefined>): string[] {
+  const tagIds = new Set<string>()
+  for (const widgets of widgetLists) {
+    for (const widget of widgets ?? []) {
+      for (const binding of widget.bindings ?? []) {
+        if (binding.property && binding.tagId && binding.bindingType !== 'WRITE') tagIds.add(binding.tagId)
+      }
+    }
+  }
+  return Array.from(tagIds).sort()
+}
+
 export function resolveWidgetBindingValue(widget: DesignerWidget, snapshot: TagValueSnapshot = {}): unknown {
   const values = resolveWidgetBindingValues(widget, snapshot)
   const preferred = ['value', 'text', 'active', 'state', 'visible']

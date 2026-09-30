@@ -3,6 +3,7 @@ import { ArrowLeft, Maximize2 } from 'lucide-react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
+import { boundTagIds } from '@/features/designer/binding-values'
 import { useTagValues } from '@/features/designer/hooks/use-tag-values'
 import { useScreen } from '@/features/screens/use-screens'
 import RuntimePopupDialog from '@/features/screens/components/RuntimePopupDialog'
@@ -19,7 +20,6 @@ export default function PreviewPage() {
   const widgetsQuery = useScreenWidgets(screenId)
   const languagesQuery = useProjectLanguages(screenQuery.data?.projectId)
   const translationsQuery = useProjectTranslations(screenQuery.data?.projectId)
-  const tagValuesQuery = useTagValues(screenQuery.data?.projectId, 'live')
   const screen = screenQuery.data
   const canonicalWidgets = useMemo(() => widgetsQuery.data ?? [], [widgetsQuery.data])
   const languages = useMemo(() => languagesQuery.data ?? [], [languagesQuery.data])
@@ -33,11 +33,7 @@ export default function PreviewPage() {
         : canonicalWidgets,
     [canonicalWidgets, defaultLocale, previewLocale, translations],
   )
-  const tagValues = tagValuesQuery.data?.values ?? {}
   const error = screenQuery.error ?? widgetsQuery.error ?? languagesQuery.error ?? translationsQuery.error
-  const runtimeError = tagValuesQuery.error
-  const partialErrors = tagValuesQuery.data?.errors ?? []
-  const readings = Object.values(tagValues)
   const [runtimeNow, setRuntimeNow] = useState(() => Date.now())
   const popupOwnerId = screenId ?? ''
   const [popupState, setPopupState] = useState<{ ownerId: string; ids: string[] }>({
@@ -49,6 +45,17 @@ export default function PreviewPage() {
   const activePopupIsWidget = widgets.some(
     (widget) => widget.id === activePopupId && widget.type.toUpperCase() === 'POPUP',
   )
+  // Same query as RuntimePopupDialog, so the popup widgets are fetched once.
+  const popupWidgetsQuery = useScreenWidgets(activePopupIsWidget ? undefined : activePopupId)
+  const visibleTagIds = useMemo(
+    () => boundTagIds(canonicalWidgets, activePopupIsWidget ? undefined : popupWidgetsQuery.data),
+    [activePopupIsWidget, canonicalWidgets, popupWidgetsQuery.data],
+  )
+  const tagValuesQuery = useTagValues(screen?.projectId, 'live', true, 'designer', visibleTagIds)
+  const tagValues = tagValuesQuery.data?.values ?? {}
+  const runtimeError = tagValuesQuery.error
+  const partialErrors = tagValuesQuery.data?.errors ?? []
+  const readings = Object.values(tagValues)
 
   const openPopup = (popupTargetId: string) => {
     setPopupState((current) => {

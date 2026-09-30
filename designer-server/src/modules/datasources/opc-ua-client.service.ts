@@ -59,11 +59,19 @@ interface PooledSession {
   lastUsedAt: number;
 }
 
+/** Nodes per Read request when the server does not report its limit. */
+const DEFAULT_NODES_PER_READ = 500;
+/** Upper bound per Read request, even when the server allows more. */
+const MAX_NODES_PER_READ = 1000;
+/** Server_ServerCapabilities_OperationLimits_MaxNodesPerRead */
+const MAX_NODES_PER_READ_NODE_ID = 'ns=0;i=11705';
+
 @Injectable()
 export class OpcUaClientService implements OnModuleDestroy {
   /** Sessions stay open while in use; unused ones close after this idle time. */
   private readonly idleTimeoutMs = 10 * 60_000;
   private readonly pool = new Map<string, Promise<PooledSession>>();
+  private readonly readLimits = new WeakMap<ClientSession, Promise<number>>();
   private readonly idleTimer = setInterval(
     () => this.closeIdleSessions(),
     60_000,
@@ -110,28 +118,88 @@ export class OpcUaClientService implements OnModuleDestroy {
     await this.withSession(config, async () => undefined);
   }
 
+  /**
+   * Reads the Value attribute of many nodes, in chunks the server accepts.
+   * Results keep the order of `nodeIds`. A malformed NodeId is answered
+   * locally with BadNodeIdInvalid instead of failing the whole read.
+   */
   async read(
     config: OpcUaConnectionConfig,
     nodeIds: string[],
   ): Promise<OpcUaReadResult[]> {
     if (nodeIds.length === 0) return [];
 
-    return this.withSession(config, async (session) => {
-      const dataValues = await session.read(
-        nodeIds.map((nodeId) => ({ nodeId, attributeId: AttributeIds.Value })),
-      );
-
-      return dataValues.map((dataValue, index) => ({
-        nodeId: nodeIds[index],
-        value: this.serializableValue(dataValue.value?.value),
-        quality: dataValue.statusCode.name,
-        timestamp: (
-          dataValue.sourceTimestamp ??
-          dataValue.serverTimestamp ??
-          new Date()
-        ).toISOString(),
-      }));
+    const results = new Array<OpcUaReadResult>(nodeIds.length);
+    const valid: number[] = [];
+    nodeIds.forEach((nodeId, index) => {
+      try {
+        resolveNodeId(nodeId);
+        valid.push(index);
+      } catch {
+        results[index] = {
+          nodeId,
+          value: null,
+          quality: 'BadNodeIdInvalid',
+          timestamp: new Date().toISOString(),
+        };
+      }
     });
+    if (valid.length === 0) return results;
+
+    return this.withSession(config, async (session) => {
+      const chunkSize = await this.nodesPerRead(session);
+      for (let start = 0; start < valid.length; start += chunkSize) {
+        const chunk = valid.slice(start, start + chunkSize);
+        const dataValues = await session.read(
+          chunk.map((index) => ({
+            nodeId: nodeIds[index],
+            attributeId: AttributeIds.Value,
+          })),
+        );
+        dataValues.forEach((dataValue, position) => {
+          const index = chunk[position];
+          results[index] = {
+            nodeId: nodeIds[index],
+            value: this.serializableValue(dataValue.value?.value),
+            quality: dataValue.statusCode.name,
+            timestamp: (
+              dataValue.sourceTimestamp ??
+              dataValue.serverTimestamp ??
+              new Date()
+            ).toISOString(),
+          };
+        });
+      }
+      return results;
+    });
+  }
+
+  /** Nodes per Read request: the server's MaxNodesPerRead, read once per session. */
+  private nodesPerRead(session: ClientSession): Promise<number> {
+    let limit = this.readLimits.get(session);
+    if (!limit) {
+      limit = session
+        .read({
+          nodeId: MAX_NODES_PER_READ_NODE_ID,
+          attributeId: AttributeIds.Value,
+        })
+        .then((dataValue) => {
+          const reported = Number(dataValue.value?.value);
+          if (
+            !dataValue.statusCode.isGood() ||
+            !Number.isInteger(reported) ||
+            reported < 0
+          )
+            return DEFAULT_NODES_PER_READ;
+          // 0 means the server sets no limit.
+          return reported === 0
+            ? MAX_NODES_PER_READ
+            : Math.min(reported, MAX_NODES_PER_READ);
+        })
+        .catch(() => DEFAULT_NODES_PER_READ);
+      this.readLimits.set(session, limit);
+    }
+    return limit;
   }
 
   async browse(

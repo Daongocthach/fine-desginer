@@ -11,29 +11,16 @@ import {
   redactDatasourceConfig,
 } from '../../common/security/datasource-config';
 import { PrismaService } from '../../database/prisma.service';
-import { RedisService } from '../../database/redis.service';
 import { CreateDatasourceDto } from './dto/create-datasource.dto';
 import { UpdateDatasourceDto } from './dto/update-datasource.dto';
 import { OpcUaClientService } from './opc-ua-client.service';
+import { TagValueStore } from './tag-value-store.service';
 @Injectable()
 export class DatasourcesService {
-  private readonly snapshotTtlMs = 900;
-  private readonly snapshotCache = new Map<
-    string,
-    {
-      expiresAt: number;
-      value: Awaited<ReturnType<DatasourcesService['loadSnapshot']>>;
-    }
-  >();
-  private readonly snapshotRequests = new Map<
-    string,
-    ReturnType<DatasourcesService['loadSnapshot']>
-  >();
-
   constructor(
     private readonly prisma: PrismaService,
     private readonly opcUaClient: OpcUaClientService,
-    @Optional() private readonly redis?: RedisService,
+    @Optional() private readonly tagValues?: TagValueStore,
   ) {}
   /** Every global connection, with how many tags and projects use it. */
   async findAll() {
@@ -101,7 +88,8 @@ export class DatasourcesService {
     });
     if (dto.config !== undefined)
       await this.opcUaClient.release(current.config);
-    this.invalidateSnapshot(id);
+    // Stored values may come from the previous endpoint or type.
+    await this.tagValues?.clear(id);
     return this.toResponse(updated);
   }
 
@@ -112,7 +100,7 @@ export class DatasourcesService {
   async remove(id: string) {
     const deleted = await this.prisma.datasource.delete({ where: { id } });
     await this.opcUaClient.release(deleted.config);
-    this.invalidateSnapshot(id);
+    await this.tagValues?.clear(id);
     return this.toResponse(deleted);
   }
 
@@ -244,154 +232,6 @@ export class DatasourcesService {
     };
   }
 
-  /** Values of one project's tags on a shared connection. */
-  async snapshot(id: string, projectId: string, consumer = 'designer') {
-    if (consumer !== 'designer' && consumer !== 'runtime') {
-      throw new BadRequestException('consumer must be designer or runtime');
-    }
-    const cacheKey = `${consumer}:${id}:${projectId}`;
-    const cached = this.snapshotCache.get(cacheKey);
-    if (cached && cached.expiresAt > Date.now()) return cached.value;
-
-    const pending = this.snapshotRequests.get(cacheKey);
-    if (pending) return pending;
-
-    const request = this.loadSharedSnapshot(id, projectId, consumer);
-    this.snapshotRequests.set(cacheKey, request);
-    try {
-      const value = await request;
-      this.snapshotCache.set(cacheKey, {
-        expiresAt: Date.now() + this.snapshotTtlMs,
-        value,
-      });
-      return value;
-    } finally {
-      this.snapshotRequests.delete(cacheKey);
-    }
-  }
-
-  /**
-   * Redis is a second cache level shared by every API instance, so one
-   * OPC UA read serves all clients polling the same project/datasource.
-   * Errors (e.g. project not running) are never cached.
-   */
-  private async loadSharedSnapshot(
-    id: string,
-    projectId: string,
-    consumer: string,
-  ): ReturnType<DatasourcesService['loadSnapshot']> {
-    const redisKey = this.snapshotRedisKey(id, projectId, consumer);
-    const shared =
-      await this.redis?.getJson<
-        Awaited<ReturnType<DatasourcesService['loadSnapshot']>>
-      >(redisKey);
-    if (shared) return shared;
-
-    const value = await this.loadSnapshot(id, projectId, consumer);
-    await this.redis?.setJson(redisKey, value, this.snapshotTtlMs);
-    return value;
-  }
-
-  private snapshotRedisKey(id: string, projectId: string, consumer: string) {
-    return `snapshot:${id}:${projectId}:${consumer}`;
-  }
-
-  private async loadSnapshot(id: string, projectId: string, consumer: string) {
-    const [datasource, project] = await Promise.all([
-      this.prisma.datasource.findUnique({
-        where: { id },
-        include: {
-          tags: { where: { projectId }, orderBy: { name: 'asc' } },
-        },
-      }),
-      this.prisma.project.findUnique({
-        where: { id: projectId },
-        select: { status: true },
-      }),
-    ]);
-    if (!datasource) throw new NotFoundException('Datasource not found');
-    if (!project) throw new NotFoundException('Project not found');
-
-    const timestamp = new Date().toISOString();
-    const type = this.normalizeType(datasource.type);
-    if (type === 'OPC_UA') {
-      const projectStatus = project.status;
-      if (consumer === 'designer') {
-        this.assertDesignerConnectionAllowed(projectStatus);
-      } else if (projectStatus && projectStatus !== 'RUNNING') {
-        throw new ConflictException(
-          'Project must be running before the runtime can connect to OPC UA',
-        );
-      }
-      const config = this.opcUaClient.parseConfig(datasource.config);
-      const readings = await this.opcUaClient.read(
-        config,
-        datasource.tags.map((tag) => tag.address),
-      );
-      return {
-        datasourceId: datasource.id,
-        projectId,
-        type,
-        status: 'LIVE',
-        supported: true,
-        timestamp,
-        values: datasource.tags.map((tag, index) => ({
-          tagId: tag.id,
-          externalId: tag.externalId,
-          name: tag.name,
-          address: tag.address,
-          dataType: tag.dataType,
-          unit: tag.unit,
-          value: readings[index].value,
-          quality: readings[index].quality,
-          timestamp: readings[index].timestamp,
-        })),
-      };
-    }
-    if (type !== 'SIMULATOR') {
-      return {
-        datasourceId: datasource.id,
-        projectId,
-        type,
-        status: 'UNSUPPORTED',
-        supported: false,
-        timestamp,
-        values: [],
-        message:
-          'Simulated snapshots are available only for datasource type SIMULATOR.',
-      };
-    }
-    return {
-      datasourceId: datasource.id,
-      projectId,
-      type,
-      status: 'SIMULATED',
-      supported: true,
-      timestamp,
-      values: datasource.tags.map((tag) => ({
-        tagId: tag.id,
-        externalId: tag.externalId,
-        name: tag.name,
-        address: tag.address,
-        dataType: tag.dataType,
-        unit: tag.unit,
-        value: this.simulateValue(tag.dataType, tag.config, Date.now()),
-        quality: 'GOOD',
-        timestamp,
-      })),
-    };
-  }
-
-  private invalidateSnapshot(id: string) {
-    for (const store of [this.snapshotCache, this.snapshotRequests]) {
-      for (const key of store.keys()) {
-        if (key.split(':')[1] === id) store.delete(key);
-      }
-    }
-    // Fire-and-forget: RedisService logs and swallows its own failures.
-    void this.redis?.deleteByPattern(`snapshot:${id}:*`);
-  }
-
   async browse(id: string, parentNodeId?: string, recursive = false) {
     const datasource = await this.prisma.datasource.findUnique({
       where: { id },
@@ -419,14 +259,6 @@ export class DatasourcesService {
       truncated: result.truncated,
       nodes: result.nodes,
     };
-  }
-
-  private assertDesignerConnectionAllowed(projectStatus?: string) {
-    if (projectStatus === 'RUNNING') {
-      throw new ConflictException(
-        'Stop the project before connecting to OPC UA from Designer',
-      );
-    }
   }
 
   private toResponse<T extends { config: Prisma.JsonValue }>(datasource: T) {
@@ -500,104 +332,6 @@ export class DatasourcesService {
 
   private connectionError(): string {
     return 'OPC UA connection failed';
-  }
-
-  private simulateValue(
-    dataType: string,
-    rawConfig: Prisma.JsonValue,
-    nowMs: number,
-  ): string | number | boolean | null {
-    const config = this.jsonObject(rawConfig);
-    const simulation = this.jsonObject(config.simulation);
-    const mode = String(
-      simulation.mode ?? config.simulationMode ?? 'constant',
-    ).toLowerCase();
-    const normalizedType = dataType.trim().toUpperCase();
-    const min = this.numberValue(simulation.min ?? config.min);
-    const max = this.numberValue(simulation.max ?? config.max);
-    const configuredValue =
-      simulation.value ??
-      config.value ??
-      simulation.initialValue ??
-      config.initialValue ??
-      config.defaultValue;
-    const numericMin = min ?? 0;
-    const numericMax = max ?? (normalizedType.includes('BOOL') ? 1 : 100);
-    const periodMs = Math.max(
-      100,
-      this.numberValue(simulation.periodMs ?? config.periodMs) ?? 5000,
-    );
-    let value: unknown = configuredValue;
-
-    if (mode === 'sine') {
-      const phase = this.numberValue(simulation.phase) ?? 0;
-      const ratio =
-        (Math.sin((nowMs / periodMs) * Math.PI * 2 + phase) + 1) / 2;
-      value = numericMin + ratio * (numericMax - numericMin);
-    } else if (mode === 'sawtooth') {
-      const ratio = (nowMs % periodMs) / periodMs;
-      value = numericMin + ratio * (numericMax - numericMin);
-    } else if (mode === 'toggle') {
-      value = Math.floor(nowMs / periodMs) % 2 === 0;
-    }
-
-    if (value === undefined) {
-      if (normalizedType.includes('BOOL')) value = false;
-      else if (
-        normalizedType.includes('INT') ||
-        normalizedType.includes('FLOAT') ||
-        normalizedType.includes('DOUBLE') ||
-        normalizedType.includes('NUMBER') ||
-        normalizedType.includes('REAL')
-      ) {
-        value = numericMin;
-      } else if (
-        normalizedType.includes('STRING') ||
-        normalizedType.includes('TEXT')
-      ) {
-        value = '';
-      } else {
-        value = null;
-      }
-    }
-    return this.coerceValue(value, normalizedType);
-  }
-
-  private coerceValue(value: unknown, dataType: string) {
-    if (dataType.includes('BOOL')) {
-      if (typeof value === 'string')
-        return ['true', '1', 'on', 'yes'].includes(value.toLowerCase());
-      return Boolean(value);
-    }
-    if (
-      dataType.includes('INT') ||
-      dataType.includes('FLOAT') ||
-      dataType.includes('DOUBLE') ||
-      dataType.includes('NUMBER') ||
-      dataType.includes('REAL')
-    ) {
-      const numeric = typeof value === 'number' ? value : Number(value);
-      if (!Number.isFinite(numeric)) return 0;
-      return dataType.includes('INT') ? Math.round(numeric) : numeric;
-    }
-    if (value === null || value === undefined) return null;
-    if (dataType.includes('STRING') || dataType.includes('TEXT')) {
-      return String(value);
-    }
-    return typeof value === 'string' ||
-      typeof value === 'number' ||
-      typeof value === 'boolean'
-      ? value
-      : null;
-  }
-
-  private numberValue(value: unknown) {
-    if (typeof value === 'number' && Number.isFinite(value)) return value;
-    if (typeof value === 'string' && value.trim() !== '') {
-      const numeric = Number(value);
-      if (Number.isFinite(numeric)) return numeric;
-    }
-    return undefined;
   }
 
   private jsonObject(value: unknown): Record<string, unknown> {

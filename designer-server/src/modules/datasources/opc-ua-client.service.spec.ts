@@ -53,3 +53,78 @@ describe('OpcUaClientService permissive connections', () => {
     ).not.toThrow();
   });
 });
+
+describe('OpcUaClientService reads', () => {
+  type SessionRunner = {
+    withSession: (
+      config: unknown,
+      operation: (session: unknown) => Promise<unknown>,
+    ) => Promise<unknown>;
+  };
+
+  /** A service whose pooled session is replaced by `read`. */
+  function serviceWithSession(read: jest.Mock) {
+    const service = new OpcUaClientService({
+      get: jest.fn().mockReturnValue('*'),
+    } as unknown as ConfigService);
+    jest
+      .spyOn(service as unknown as SessionRunner, 'withSession')
+      .mockImplementation((_config, operation) => operation({ read }));
+    return service;
+  }
+
+  /** Session.read: MaxNodesPerRead for a single node, echoes NodeIds for lists. */
+  function sessionRead(maxNodesPerRead: number) {
+    return jest.fn((request: unknown) =>
+      Promise.resolve(
+        Array.isArray(request)
+          ? request.map(({ nodeId }: { nodeId: string }) => ({
+              value: { value: nodeId },
+              statusCode: { name: 'Good' },
+              sourceTimestamp: new Date('2026-09-29T00:00:00.000Z'),
+            }))
+          : {
+              value: { value: maxNodesPerRead },
+              statusCode: { isGood: () => true },
+            },
+      ),
+    );
+  }
+
+  it('splits large reads into chunks within the server limit', async () => {
+    const read = sessionRead(2);
+    const service = serviceWithSession(read);
+    const nodeIds = ['a', 'b', 'c', 'd', 'e'].map((name) => `ns=2;s=${name}`);
+
+    const results = await service.read({} as never, nodeIds);
+
+    // One read of MaxNodesPerRead, then chunks of 2, 2 and 1 nodes.
+    const chunks = read.mock.calls
+      .map(([request]) => request)
+      .filter(Array.isArray)
+      .map((request) => request.length);
+    expect(chunks).toEqual([2, 2, 1]);
+    expect(results.map((result) => result.value)).toEqual(nodeIds);
+  });
+
+  it('answers malformed NodeIds locally without failing the read', async () => {
+    const read = sessionRead(0);
+    const service = serviceWithSession(read);
+
+    const results = await service.read({} as never, [
+      'ns=2;s=Temperature',
+      'not a node id',
+    ]);
+
+    expect(results.map((result) => result.quality)).toEqual([
+      'Good',
+      'BadNodeIdInvalid',
+    ]);
+    const sent = read.mock.calls
+      .map(([request]) => request)
+      .filter(Array.isArray)
+      .flat()
+      .map(({ nodeId }: { nodeId: string }) => nodeId);
+    expect(sent).toEqual(['ns=2;s=Temperature']);
+  });
+});

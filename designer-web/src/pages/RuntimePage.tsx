@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
+import { boundTagIds } from '@/features/designer/binding-values'
 import { useTagValues } from '@/features/designer/hooks/use-tag-values'
 import { useProject, useProjectPublication } from '@/features/projects/use-projects'
 import RuntimePopupDialog from '@/features/screens/components/RuntimePopupDialog'
@@ -20,7 +21,6 @@ export default function RuntimePage() {
   const snapshot = publication?.snapshot
   const activeScreenId = screenId || snapshot?.project.defaultScreenId || undefined
   const liveEnabled = Boolean(publication && project?.status === 'RUNNING')
-  const tagValuesQuery = useTagValues(projectId, 'live', liveEnabled, 'runtime')
   const screen = snapshot?.screens.find((item) => item.id === activeScreenId)
   const canonicalWidgets = useMemo(
     () => (activeScreenId ? (snapshot?.widgetsByScreen[activeScreenId] ?? []) : []),
@@ -41,7 +41,6 @@ export default function RuntimePage() {
         : canonicalWidgets,
     [canonicalWidgets, defaultLocale, runtimeLocale, translations],
   )
-  const tagValues = tagValuesQuery.data?.values ?? {}
   const popupOwnerId = `${projectId ?? ''}:${activeScreenId ?? ''}`
   const [popupState, setPopupState] = useState<{ ownerId: string; ids: string[] }>({
     ownerId: popupOwnerId,
@@ -52,6 +51,17 @@ export default function RuntimePage() {
   const activePopupIsWidget = widgets.some(
     (widget) => widget.id === activePopupId && widget.type.toUpperCase() === 'POPUP',
   )
+  // Only the tags of the visible screen and popup screen are polled.
+  const visibleTagIds = useMemo(
+    () =>
+      boundTagIds(
+        canonicalWidgets,
+        activePopupId && !activePopupIsWidget ? snapshot?.widgetsByScreen[activePopupId] : undefined,
+      ),
+    [activePopupId, activePopupIsWidget, canonicalWidgets, snapshot],
+  )
+  const tagValuesQuery = useTagValues(projectId, 'live', liveEnabled, 'runtime', visibleTagIds)
+  const tagValues = tagValuesQuery.data?.values ?? {}
 
   const openPopup = (popupTargetId: string) => {
     setPopupState((current) => {

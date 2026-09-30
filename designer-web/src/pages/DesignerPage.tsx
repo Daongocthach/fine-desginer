@@ -24,7 +24,7 @@ import {
   type WidgetCreateInput,
   type WidgetPatch,
 } from '@/features/designer/designer.types'
-import type { TagValueSnapshot } from '@/features/designer/binding-values'
+import { boundTagIds, type TagValueSnapshot } from '@/features/designer/binding-values'
 import type { SavedScreenDesign } from '@/api/screens.api'
 import type { Screen } from '@/features/screens/screen.types'
 import { RESOLUTION_OPTIONS } from '@/features/screens/screen-defaults'
@@ -115,11 +115,13 @@ function DesignerWorkspace({ screenId }: { screenId: string }) {
   const pasteCountRef = useRef(0)
   const selectedWidgetId = state.selectedIds[0] ?? null
   const selectedWidget = state.widgets.find((widget) => widget.id === selectedWidgetId) ?? null
+  const screenTagIds = useMemo(() => boundTagIds(state.widgets), [state.widgets])
   const tagValuesQuery = useTagValues(
     screen?.projectId,
     'live',
     simulatorActive && project?.status === 'STOPPED',
     'designer',
+    screenTagIds,
   )
   const tagValues: TagValueSnapshot = simulatorActive ? (tagValuesQuery.data?.values ?? {}) : {}
   const simulatorStatus = !simulatorActive

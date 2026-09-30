@@ -35,6 +35,7 @@ export class RedisService implements OnModuleInit, OnModuleDestroy {
   private readonly prefix: string;
   /** Last reported error, so a down server is logged once, not every retry. */
   private lastError: string | null = null;
+  private readonly lastWarnAt = new Map<string, number>();
 
   constructor(config: ConfigService) {
     const url = config.get<string>('REDIS_URL');
@@ -47,7 +48,7 @@ export class RedisService implements OnModuleInit, OnModuleDestroy {
           enableOfflineQueue: false,
           maxRetriesPerRequest: 1,
           connectTimeout: 5_000,
-          // A stalled server must not hang snapshots or the health check.
+          // A stalled server must not hang tag reads or the health check.
           commandTimeout: 1_000,
           retryStrategy: (times) => Math.min(times * 500, 5_000),
         })
@@ -119,50 +120,33 @@ export class RedisService implements OnModuleInit, OnModuleDestroy {
     };
   }
 
-  async getJson<T>(key: string): Promise<T | undefined> {
+  /** Full key name including the configured prefix. */
+  key(name: string): string {
+    return this.prefix + name;
+  }
+
+  /**
+   * Runs commands on the shared client. Resolves to undefined when Redis is
+   * disabled, disconnected or the commands fail, so callers can fall back.
+   */
+  async run<T>(
+    label: string,
+    operation: (client: Redis) => Promise<T>,
+  ): Promise<T | undefined> {
     if (!this.ready) return undefined;
     try {
-      const raw = await this.client!.get(this.prefix + key);
-      return raw === null ? undefined : (JSON.parse(raw) as T);
+      return await operation(this.client!);
     } catch (error) {
-      this.logger.warn(`Redis GET failed: ${(error as Error).message}`);
+      this.warnThrottled(label, error);
       return undefined;
     }
   }
 
-  async setJson(key: string, value: unknown, ttlMs: number): Promise<void> {
-    if (!this.ready) return;
-    try {
-      await this.client!.set(
-        this.prefix + key,
-        JSON.stringify(value),
-        'PX',
-        Math.max(1, Math.round(ttlMs)),
-      );
-    } catch (error) {
-      this.logger.warn(`Redis SET failed: ${(error as Error).message}`);
-    }
-  }
-
-  /** Deletes every key matching a glob pattern (relative to the prefix). */
-  async deleteByPattern(pattern: string): Promise<void> {
-    if (!this.ready) return;
-    const client = this.client!;
-    try {
-      let cursor = '0';
-      do {
-        const [next, keys] = await client.scan(
-          cursor,
-          'MATCH',
-          this.prefix + pattern,
-          'COUNT',
-          200,
-        );
-        cursor = next;
-        if (keys.length) await client.unlink(...keys);
-      } while (cursor !== '0');
-    } catch (error) {
-      this.logger.warn(`Redis delete failed: ${(error as Error).message}`);
-    }
+  /** Callers poll every second; log each kind of failure at most every 30s. */
+  private warnThrottled(label: string, error: unknown): void {
+    const now = Date.now();
+    if (now - (this.lastWarnAt.get(label) ?? 0) < 30_000) return;
+    this.lastWarnAt.set(label, now);
+    this.logger.warn(`Redis ${label} failed: ${(error as Error).message}`);
   }
 }
