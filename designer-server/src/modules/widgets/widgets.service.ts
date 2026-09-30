@@ -43,6 +43,10 @@ export class WidgetsService {
     const type = this.normalizeType(dto.type);
     const definition = await this.requireActiveDefinition(type);
     await this.assertValidParent(dto.screenId, dto.parentWidgetId);
+    const position = this.createPosition(dto.position, definition);
+    if (type === 'POPUP') {
+      await this.assertPopupBounds(dto.screenId, dto.parentWidgetId, position);
+    }
 
     await this.validateCode(dto.screenId, dto.config ?? {});
     return this.prisma.widget.create({
@@ -51,8 +55,8 @@ export class WidgetsService {
         type,
         name: dto.name.trim(),
         parentWidgetId: dto.parentWidgetId,
-        ...this.createPosition(dto.position, definition),
-        visible: dto.visible ?? true,
+        ...position,
+        visible: dto.visible ?? type !== 'POPUP',
         locked: dto.locked ?? false,
         config: {
           ...this.jsonObject(definition.defaultConfig),
@@ -73,7 +77,18 @@ export class WidgetsService {
   async update(id: string, dto: UpdateWidgetDto) {
     const current = await this.prisma.widget.findUniqueOrThrow({
       where: { id },
-      select: { screenId: true, type: true, config: true },
+      select: {
+        screenId: true,
+        type: true,
+        config: true,
+        parentWidgetId: true,
+        x: true,
+        y: true,
+        width: true,
+        height: true,
+        rotation: true,
+        zIndex: true,
+      },
     });
     const type = dto.type ? this.normalizeType(dto.type) : current.type;
     const definition = dto.type
@@ -92,6 +107,26 @@ export class WidgetsService {
       locked: dto.locked,
       ...this.updatePosition(dto.position),
     };
+
+    if (type === 'POPUP') {
+      const popupPosition = {
+        x: dto.position?.x ?? current.x,
+        y: dto.position?.y ?? current.y,
+        width: dto.position?.width ?? current.width,
+        height: dto.position?.height ?? current.height,
+        rotation: dto.position?.rotation ?? current.rotation,
+        zIndex: dto.position?.zIndex ?? current.zIndex,
+      };
+      const parentWidgetId =
+        dto.parentWidgetId === undefined
+          ? current.parentWidgetId
+          : dto.parentWidgetId;
+      await this.assertPopupBounds(
+        current.screenId,
+        parentWidgetId,
+        popupPosition,
+      );
+    }
 
     if (dto.config !== undefined || definition) {
       data.config = {
@@ -175,6 +210,64 @@ export class WidgetsService {
         );
       }
       currentId = current.parentWidgetId;
+    }
+  }
+
+  private async assertPopupBounds(
+    screenId: string,
+    parentWidgetId: string | null | undefined,
+    position: {
+      x: number;
+      y: number;
+      width: number;
+      height: number;
+      rotation: number;
+    },
+  ) {
+    const [screen, parent] = await Promise.all([
+      this.prisma.screen.findUniqueOrThrow({
+        where: { id: screenId },
+        select: { width: true, height: true },
+      }),
+      parentWidgetId
+        ? this.prisma.widget.findUnique({
+            where: { id: parentWidgetId },
+            select: { x: true, y: true, width: true, height: true },
+          })
+        : null,
+    ]);
+    const rawOwner = parent ?? {
+      x: 0,
+      y: 0,
+      width: screen.width,
+      height: screen.height,
+    };
+    const owner = parent
+      ? {
+          x: Math.max(0, rawOwner.x),
+          y: Math.max(0, rawOwner.y),
+          width: Math.max(
+            0,
+            Math.min(screen.width, rawOwner.x + rawOwner.width) -
+              Math.max(0, rawOwner.x),
+          ),
+          height: Math.max(
+            0,
+            Math.min(screen.height, rawOwner.y + rawOwner.height) -
+              Math.max(0, rawOwner.y),
+          ),
+        }
+      : rawOwner;
+    if (
+      position.rotation !== 0 ||
+      position.x < owner.x ||
+      position.y < owner.y ||
+      position.x + position.width > owner.x + owner.width ||
+      position.y + position.height > owner.y + owner.height
+    ) {
+      throw new BadRequestException(
+        'Popup widget must stay inside its parent component or screen and cannot be rotated',
+      );
     }
   }
 

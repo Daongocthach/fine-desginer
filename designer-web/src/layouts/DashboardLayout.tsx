@@ -4,6 +4,7 @@ import {
   Folder,
   Users,
   ShieldCheck,
+  Cable,
   Activity,
   Settings,
   Sun,
@@ -21,6 +22,7 @@ import { useAuth } from '../features/auth/use-auth'
 import { useTheme } from '../hooks/use-theme'
 import { useTranslation } from 'react-i18next'
 import { getRoleLabel } from '@/utils/role-label'
+import { ROUTES } from '@/constants/routes'
 import { cn } from '@/lib/utils'
 import { Button } from '@/components/ui/button'
 import {
@@ -118,10 +120,11 @@ export default function DashboardLayout({
             variant="ghost"
             size="icon-sm"
             onClick={toggleTheme}
+            className="h-8 w-8 rounded-full bg-slate-100/90 text-slate-700 hover:bg-slate-200/80 hover:text-slate-900 dark:bg-slate-800/80 dark:text-slate-200 dark:hover:bg-slate-700/80 dark:hover:text-white transition-colors"
             title={isDarkMode ? t('common.themeLight') : t('common.themeDark')}
             aria-label={isDarkMode ? t('common.themeLight') : t('common.themeDark')}
           >
-            {isDarkMode ? <Sun size={18} /> : <Moon size={18} />}
+            {isDarkMode ? <Sun size={16} /> : <Moon size={16} />}
           </Button>
           <Button
             type="button"
@@ -168,7 +171,9 @@ export default function DashboardLayout({
             </div>
 
             {/* ADMINISTRATION */}
-            {(user?.permissions?.includes('users.manage') || user?.permissions?.includes('roles.manage')) && (
+            {(user?.permissions?.includes('users.manage') ||
+              user?.permissions?.includes('roles.manage') ||
+              user?.permissions?.includes('connections.manage')) && (
               <div>
                 <div className="px-3 mb-2 text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
                   {t('nav.administration')}
@@ -184,6 +189,16 @@ export default function DashboardLayout({
                     <NavLink to="/roles" onClick={() => setIsMobileNavOpen(false)} className={navItemClasses}>
                       <ShieldCheck size={18} />
                       <span>{t('nav.roles')}</span>
+                    </NavLink>
+                  )}
+                  {user?.permissions?.includes('connections.manage') && (
+                    <NavLink
+                      to={ROUTES.connections}
+                      onClick={() => setIsMobileNavOpen(false)}
+                      className={navItemClasses}
+                    >
+                      <Cable size={18} />
+                      <span>{t('nav.connections')}</span>
                     </NavLink>
                   )}
                 </div>
@@ -275,10 +290,11 @@ export default function DashboardLayout({
             variant="ghost"
             size="icon"
             onClick={toggleTheme}
+            className="h-9 w-9 rounded-full bg-slate-100/90 text-slate-700 hover:bg-slate-200/80 hover:text-slate-900 dark:bg-slate-800/80 dark:text-slate-200 dark:hover:bg-slate-700/80 dark:hover:text-white transition-colors"
             title={isDarkMode ? t('common.themeLight') : t('common.themeDark')}
             aria-label={isDarkMode ? t('common.themeLight') : t('common.themeDark')}
           >
-            {isDarkMode ? <Sun size={18} /> : <Moon size={18} />}
+            {isDarkMode ? <Sun size={17} /> : <Moon size={17} />}
           </Button>
         </header>
 

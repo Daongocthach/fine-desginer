@@ -38,6 +38,15 @@ function clamp(value: number, min: number, max: number): number {
   return value;
 }
 
+/**
+ * Giá trị của node tải thứ `index` tại chu kỳ `tick`. Node i chỉ đổi mỗi
+ * (i % 10) + 1 chu kỳ, nên mỗi chu kỳ chỉ một phần node thay đổi, giống PLC thật.
+ */
+export function loadTagValue(index: number, tick: number): number {
+  const step = Math.floor(tick / ((index % 10) + 1));
+  return Math.round((50 + 50 * Math.sin(step / 5 + index)) * 100) / 100;
+}
+
 export class Simulation {
   private temperature = 25;
   private pressure = 3.5;
@@ -170,6 +179,11 @@ export class Simulation {
   }
 
   /** Ảnh chụp toàn bộ giá trị hiện tại. */
+  /** Giá trị node tải thứ `index`, theo số chu kỳ `intervalMs` đã mô phỏng. */
+  loadTagValue(index: number, intervalMs: number): number {
+    return loadTagValue(index, Math.floor(this.elapsedMs / intervalMs));
+  }
+
   snapshot(): SimulationSnapshot {
     return {
       temperature: this.temperature,

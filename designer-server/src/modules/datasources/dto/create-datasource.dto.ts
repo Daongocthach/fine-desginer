@@ -4,13 +4,11 @@ import {
   IsObject,
   IsOptional,
   IsString,
-  IsUUID,
   MaxLength,
   MinLength,
 } from 'class-validator';
+/** A global connection; projects create their own tags on it. */
 export class CreateDatasourceDto {
-  @ApiProperty({ format: 'uuid' }) @IsUUID() projectId: string;
-  @ApiProperty({ format: 'uuid' }) @IsUUID() gatewayId: string;
   @ApiProperty({ example: 'plc-line-1' })
   @IsString()
   @MinLength(1)

@@ -1,21 +1,93 @@
 import * as React from 'react'
 import { cn } from '@/lib/utils'
+import { FormField } from './form-field'
+import { fieldSurfaceClassName, hasFieldChrome, joinIds, useFieldIds, type FieldChromeProps } from './form-field.utils'
 
-export type InputProps = React.ComponentProps<'input'>
+export interface InputProps extends React.ComponentProps<'input'>, FieldChromeProps {
+  /** Icon hiển thị ở đầu ô nhập (ví dụ icon tìm kiếm). */
+  startIcon?: React.ReactNode
+}
 
-const Input = React.forwardRef<HTMLInputElement, InputProps>(({ className, type, ...props }, ref) => {
-  return (
-    <input
-      type={type}
-      className={cn(
-        'flex h-9 w-full rounded-md border border-input bg-background/90 px-3 py-1.5 text-sm text-foreground shadow-xs transition-all duration-150 file:border-0 file:bg-transparent file:text-sm file:font-medium placeholder:text-muted-foreground/70 hover:border-slate-400 focus-visible:outline-none focus-visible:border-primary focus-visible:ring-2 focus-visible:ring-primary/20 disabled:cursor-not-allowed disabled:opacity-50 dark:bg-slate-900/40 dark:hover:border-slate-600',
-        className,
-      )}
-      ref={ref}
-      {...props}
-    />
-  )
-})
+const Input = React.forwardRef<HTMLInputElement, InputProps>(
+  (
+    {
+      className,
+      type,
+      id,
+      required,
+      label,
+      hint,
+      error,
+      labelPlacement,
+      containerClassName,
+      labelClassName,
+      startIcon,
+      'aria-describedby': ariaDescribedBy,
+      'aria-invalid': ariaInvalid,
+      ...props
+    },
+    ref,
+  ) => {
+    const withChrome = hasFieldChrome({ label, hint, error })
+    const { controlId, hintId, errorId } = useFieldIds(id, { hint, error })
+
+    const input = (
+      <input
+        ref={ref}
+        type={type}
+        id={withChrome ? controlId : id}
+        required={required}
+        aria-invalid={errorId ? true : ariaInvalid}
+        aria-describedby={joinIds(ariaDescribedBy, hintId, errorId)}
+        className={cn(
+          fieldSurfaceClassName,
+          'flex h-9 w-full min-w-0 px-3 py-1.5 text-sm outline-none',
+          'placeholder:text-muted-foreground/70 selection:bg-primary/20',
+          'file:mr-3 file:border-0 file:bg-transparent file:text-sm file:font-medium file:text-foreground',
+          'focus-visible:border-primary focus-visible:bg-field focus-visible:ring-[3px] focus-visible:ring-primary/20',
+          'aria-invalid:border-destructive/70 aria-invalid:focus-visible:border-destructive aria-invalid:focus-visible:ring-destructive/20',
+          'disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:border-input disabled:hover:bg-field',
+          startIcon ? 'pl-9' : undefined,
+          className,
+        )}
+        {...props}
+      />
+    )
+
+    const control = startIcon ? (
+      <div className={cn('group/input relative min-w-0', !withChrome && containerClassName)}>
+        <span
+          aria-hidden="true"
+          className="pointer-events-none absolute left-3 top-1/2 flex -translate-y-1/2 items-center text-muted-foreground transition-colors group-focus-within/input:text-foreground"
+        >
+          {startIcon}
+        </span>
+        {input}
+      </div>
+    ) : (
+      input
+    )
+
+    if (!withChrome) return control
+
+    return (
+      <FormField
+        label={label}
+        hint={hint}
+        error={error}
+        required={required}
+        labelPlacement={labelPlacement}
+        labelClassName={labelClassName}
+        htmlFor={controlId}
+        hintId={hintId}
+        errorId={errorId}
+        className={containerClassName}
+      >
+        {control}
+      </FormField>
+    )
+  },
+)
 Input.displayName = 'Input'
 
 export { Input }

@@ -203,22 +203,12 @@ async function main() {
       create: { ...screen, projectId: project.id },
     });
   }
-  const gateway = await prisma.gateway.upsert({
-    where: { id: '20000000-0000-4000-8000-000000000001' },
-    update: {},
-    create: {
-      id: '20000000-0000-4000-8000-000000000001',
-      projectId: project.id,
-      name: 'Main Gateway',
-      baseUrl: 'http://192.168.1.50:8080',
-    },
-  });
+  // Connections are global; the demo project owns the tags created on it.
   const datasource = await prisma.datasource.upsert({
     where: { id: '30000000-0000-4000-8000-000000000001' },
     update: {},
     create: {
       id: '30000000-0000-4000-8000-000000000001',
-      gatewayId: gateway.id,
       externalId: 'plc-line-1',
       name: 'PLC Line 1',
       type: 'MODBUS_TCP',
@@ -230,6 +220,7 @@ async function main() {
     update: {},
     create: {
       id: '40000000-0000-4000-8000-000000000001',
+      projectId: project.id,
       datasourceId: datasource.id,
       externalId: 'line-speed',
       name: 'Line Speed',

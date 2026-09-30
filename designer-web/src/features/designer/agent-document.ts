@@ -1,21 +1,19 @@
 import type { AgentSkill } from '@/api/designer-agent.api'
 import type { SaveScreenDesignPayload } from '@/api/screens.api'
+import i18n from '@/i18n/config'
 import type { DesignerScreen, DesignerWidget } from './designer.types'
 
 export function agentSkills(value: unknown, defaults: AgentSkill[]): AgentSkill[] {
   if (!Array.isArray(value)) return defaults
-  return value
-    .filter(
-      (item): item is AgentSkill =>
-        !!item &&
-        typeof item === 'object' &&
-        typeof item.id === 'string' &&
-        typeof item.name === 'string' &&
-        typeof item.description === 'string' &&
-        typeof item.instructions === 'string' &&
-        typeof item.enabled === 'boolean',
-    )
-    .slice(0, 20)
+  const savedState = new Map(
+    value
+      .filter(
+        (item): item is Pick<AgentSkill, 'id' | 'enabled'> =>
+          !!item && typeof item === 'object' && typeof item.id === 'string' && typeof item.enabled === 'boolean',
+      )
+      .map((item) => [item.id, item.enabled]),
+  )
+  return defaults.map((skill) => ({ ...skill, enabled: savedState.get(skill.id) ?? skill.enabled }))
 }
 
 export function agentDraft(screen: DesignerScreen, widgets: DesignerWidget[]): SaveScreenDesignPayload {
@@ -69,8 +67,8 @@ export function agentDraft(screen: DesignerScreen, widgets: DesignerWidget[]): S
 
 export async function agentImage(file: File): Promise<string> {
   if (!['image/png', 'image/jpeg', 'image/webp'].includes(file.type))
-    throw new Error('Chỉ hỗ trợ ảnh PNG, JPEG hoặc WebP.')
-  if (file.size > 10 * 1024 * 1024) throw new Error('Ảnh không được vượt quá 10 MB.')
+    throw new Error(i18n.t('designer.agent.imageErrors.unsupportedType'))
+  if (file.size > 10 * 1024 * 1024) throw new Error(i18n.t('designer.agent.imageErrors.tooLarge', { size: 10 }))
   const bitmap = await createImageBitmap(file)
   try {
     const scale = Math.min(1, 1200 / Math.max(bitmap.width, bitmap.height))
@@ -78,12 +76,12 @@ export async function agentImage(file: File): Promise<string> {
     canvas.width = Math.max(1, Math.round(bitmap.width * scale))
     canvas.height = Math.max(1, Math.round(bitmap.height * scale))
     const context = canvas.getContext('2d')
-    if (!context) throw new Error('Không xử lý được ảnh.')
+    if (!context) throw new Error(i18n.t('designer.agent.imageErrors.processingFailed'))
     context.fillStyle = '#ffffff'
     context.fillRect(0, 0, canvas.width, canvas.height)
     context.drawImage(bitmap, 0, 0, canvas.width, canvas.height)
     const data = canvas.toDataURL('image/jpeg', 0.7)
-    if (data.length > 450000) throw new Error('Ảnh có quá nhiều chi tiết. Hãy chọn ảnh nhỏ hơn.')
+    if (data.length > 450000) throw new Error(i18n.t('designer.agent.imageErrors.tooDetailed'))
     return data
   } finally {
     bitmap.close()

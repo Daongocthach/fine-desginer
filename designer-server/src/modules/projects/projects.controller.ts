@@ -56,13 +56,10 @@ export class ProjectsController {
   ) {
     return this.service.publish(id, user);
   }
-  @Post(':id/unpublish')
-  @ProjectAccess(ProjectPermission.ADMIN, 'project')
-  unpublish(
-    @Param('id', ParseUUIDPipe) id: string,
-    @CurrentUser() user: AuthUser,
-  ) {
-    return this.service.unpublish(id, user);
+  @Get(':id/publication')
+  @ProjectAccess(ProjectPermission.VIEW, 'project')
+  latestPublication(@Param('id', ParseUUIDPipe) id: string) {
+    return this.service.latestPublication(id);
   }
   @Post(':id/thumbnail')
   @ProjectAccess(ProjectPermission.ADMIN, 'project')
@@ -92,11 +89,7 @@ export class ProjectsController {
   ) {
     return this.service.remove(id);
   }
-  @Get(':id/gateways')
-  @ProjectAccess(ProjectPermission.VIEW, 'project')
-  gateways(@Param('id', ParseUUIDPipe) id: string) {
-    return this.service.gateways(id);
-  }
+  /** Every global connection, with the number of this project's tags on it. */
   @Get(':id/datasources')
   @ProjectAccess(ProjectPermission.VIEW, 'project')
   datasources(@Param('id', ParseUUIDPipe) id: string) {

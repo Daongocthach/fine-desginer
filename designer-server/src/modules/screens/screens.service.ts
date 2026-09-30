@@ -5,8 +5,14 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import { Prisma, Role } from '@prisma/client';
+import { Prisma, Role, TranslationStatus } from '@prisma/client';
 import { randomUUID } from 'node:crypto';
+import {
+  extractTranslatableValues,
+  getStringAtPath,
+  normalizeLocale,
+  setValueAtPath,
+} from '../../common/localization/widget-localization';
 import { AuthUser } from '../../common/interfaces/auth-user.interface';
 import { PrismaService } from '../../database/prisma.service';
 import { CreateScreenDto } from './dto/create-screen.dto';
@@ -46,6 +52,7 @@ export class ScreensService {
         where: { id: dto.projectId },
         select: { screenWidth: true, screenHeight: true },
       });
+      const type = 'PAGE';
       if (dto.isStartup) {
         await tx.screen.updateMany({
           where: { projectId: dto.projectId, isStartup: true },
@@ -55,6 +62,8 @@ export class ScreensService {
       return tx.screen.create({
         data: {
           ...this.createData(dto),
+          type,
+          isStartup: dto.isStartup,
           width: project.screenWidth,
           height: project.screenHeight,
         },
@@ -69,11 +78,17 @@ export class ScreensService {
   }
   async update(id: string, dto: UpdateScreenDto) {
     return this.prisma.$transaction(async (tx) => {
+      const current = await tx.screen.findUniqueOrThrow({
+        where: { id },
+        select: {
+          projectId: true,
+          type: true,
+          isStartup: true,
+          project: { select: { screenWidth: true, screenHeight: true } },
+        },
+      });
+      const type = 'PAGE';
       if (dto.isStartup) {
-        const current = await tx.screen.findUniqueOrThrow({
-          where: { id },
-          select: { projectId: true },
-        });
         await tx.screen.updateMany({
           where: {
             projectId: current.projectId,
@@ -87,6 +102,9 @@ export class ScreensService {
         where: { id },
         data: {
           ...this.updateData(dto),
+          type,
+          width: current.project.screenWidth,
+          height: current.project.screenHeight,
           designVersion: { increment: 1 },
         },
       });
@@ -100,7 +118,11 @@ export class ScreensService {
    * is the complete list of widgets after save. Existing widget IDs are kept
    * when supplied, while new widgets receive server-generated UUIDs.
    */
-  async saveDesign(id: string, dto: SaveScreenDesignDto) {
+  async saveDesign(
+    id: string,
+    dto: SaveScreenDesignDto,
+    options: { expectedVersion?: number } = {},
+  ) {
     const widgets = this.prepareDesignWidgets(dto.widgets);
     const bindings = this.prepareDesignBindings(widgets);
     const actions = this.prepareDesignActions(widgets);
@@ -108,20 +130,65 @@ export class ScreensService {
     return this.prisma.$transaction(async (tx) => {
       const current = await tx.screen.findUnique({
         where: { id },
-        select: { projectId: true, designVersion: true },
+        select: {
+          projectId: true,
+          width: true,
+          height: true,
+          project: {
+            select: {
+              languages: {
+                select: { locale: true, isDefault: true },
+              },
+            },
+          },
+        },
       });
       if (!current) throw new NotFoundException('Screen not found');
+      this.assertPopupWidgetBounds(widgets, current.width, current.height);
 
-      const expectedVersion = dto.expectedVersion ?? current.designVersion;
-      const claimed = await tx.screen.updateMany({
-        where: { id, designVersion: expectedVersion },
-        data: { designVersion: { increment: 1 } },
-      });
-      if (claimed.count !== 1) {
-        throw new ConflictException(
-          'Thiết kế đã được cập nhật ở phiên khác. Hãy tải lại màn hình trước khi lưu.',
+      const defaultLanguage = current.project.languages.find(
+        (language) => language.isDefault,
+      );
+      if (!defaultLanguage) {
+        throw new ConflictException('Project does not have a default language');
+      }
+      const editingLocale = normalizeLocale(
+        dto.editingLocale ?? defaultLanguage.locale,
+      );
+      if (
+        !current.project.languages.some(
+          (language) => language.locale === editingLocale,
+        )
+      ) {
+        throw new BadRequestException(
+          `Language is not configured for project: ${editingLocale}`,
         );
       }
+      const editingDefault = editingLocale === defaultLanguage.locale;
+      // Serialize direct writers on the screen row. AI apply may supply an
+      // internal revision claim so it can transparently rebase and retry;
+      // client-provided expectedVersion is intentionally ignored.
+      // designVersion remains monotonic for client synchronization.
+      if (options.expectedVersion === undefined) {
+        await tx.screen.update({
+          where: { id },
+          data: { designVersion: { increment: 1 } },
+        });
+      } else {
+        const claimed = await tx.screen.updateMany({
+          where: { id, designVersion: options.expectedVersion },
+          data: { designVersion: { increment: 1 } },
+        });
+        if (claimed.count !== 1) return null;
+      }
+
+      const previousWidgets = await tx.widget.findMany({
+        where: { screenId: id },
+        select: { id: true, type: true, config: true, translations: true },
+      });
+      const previousById = new Map(
+        previousWidgets.map((widget) => [widget.id, widget]),
+      );
 
       const definitions = await tx.widgetDefinition.findMany({
         where: {
@@ -146,12 +213,7 @@ export class ScreensService {
           where: {
             id: { in: [...new Set(bindings.map((binding) => binding.tagId))] },
           },
-          select: {
-            id: true,
-            datasource: {
-              select: { gateway: { select: { projectId: true } } },
-            },
-          },
+          select: { id: true, projectId: true },
         });
         const tagsById = new Map(tags.map((tag) => [tag.id, tag]));
         for (const binding of bindings) {
@@ -161,7 +223,7 @@ export class ScreensService {
               `Binding tag not found: ${binding.tagId}`,
             );
           }
-          if (tag.datasource.gateway.projectId !== current.projectId) {
+          if (tag.projectId !== current.projectId) {
             throw new BadRequestException(
               'Widget binding tag must belong to the same project',
             );
@@ -173,16 +235,58 @@ export class ScreensService {
         await this.updateDesignScreen(tx, id, dto.screen);
       }
 
-      // Delete first so removed widgets and dependent rows cannot survive a
-      // JSON save. Supplied bindings/actions are recreated below atomically.
+      const persistedConfigByWidget = new Map<
+        string,
+        Record<string, unknown>
+      >();
+      const submittedLocalizedByWidget = new Map(
+        widgets.map((widget) => [
+          widget.id,
+          extractTranslatableValues(widget.config ?? {}),
+        ]),
+      );
+      for (const widget of widgets) {
+        const definition = definitionsByType.get(widget.type);
+        if (!definition) {
+          throw new NotFoundException(
+            `Active widget definition not found: ${widget.type}`,
+          );
+        }
+        const previous = previousById.get(widget.id);
+        const previousConfig = this.jsonObject(previous?.config ?? {});
+        const canonicalBase = {
+          ...this.jsonObject(definition.defaultConfig),
+          ...(!editingDefault && previous?.type === widget.type
+            ? previousConfig
+            : {}),
+        };
+        const persistedConfig = structuredClone({
+          ...canonicalBase,
+          ...(widget.config ?? {}),
+        });
+        if (!editingDefault) {
+          for (const localized of submittedLocalizedByWidget.get(widget.id) ??
+            []) {
+            const sourceValue = getStringAtPath(
+              canonicalBase,
+              localized.property,
+            );
+            if (sourceValue !== undefined) {
+              setValueAtPath(persistedConfig, localized.property, sourceValue);
+            }
+          }
+        }
+        persistedConfigByWidget.set(widget.id, persistedConfig);
+      }
+
+      // Widget rows are replaced as one document. Translation rows are copied
+      // before the cascade and restored for every surviving widget ID below.
       await tx.widget.deleteMany({ where: { screenId: id } });
       if (widgets.length > 0) {
         await tx.widget.createMany({
           data: widgets.map((widget) => {
             const definition = definitionsByType.get(widget.type);
             if (!definition) {
-              // The loop above guarantees this branch is unreachable, but it
-              // keeps the data mapping type-safe if the query changes later.
               throw new NotFoundException(
                 `Active widget definition not found: ${widget.type}`,
               );
@@ -199,15 +303,35 @@ export class ScreensService {
               height: widget.position?.height ?? definition.defaultHeight,
               rotation: widget.position?.rotation ?? 0,
               zIndex: widget.position?.zIndex ?? 0,
-              visible: widget.visible ?? true,
+              visible: widget.visible ?? widget.type !== 'POPUP',
               locked: widget.locked ?? false,
-              config: {
-                ...this.jsonObject(definition.defaultConfig),
-                ...(widget.config ?? {}),
-              } as Prisma.InputJsonValue,
+              config: persistedConfigByWidget.get(
+                widget.id,
+              ) as Prisma.InputJsonValue,
             };
           }),
         });
+
+        const survivingIds = new Set(widgets.map((widget) => widget.id));
+        const translationsToRestore = previousWidgets.flatMap((widget) =>
+          survivingIds.has(widget.id) ? widget.translations : [],
+        );
+        if (translationsToRestore.length > 0) {
+          await tx.widgetTranslation.createMany({
+            data: translationsToRestore.map((translation) => ({
+              id: translation.id,
+              projectId: translation.projectId,
+              widgetId: translation.widgetId,
+              property: translation.property,
+              locale: translation.locale,
+              value: translation.value,
+              status: translation.status,
+              sourceValue: translation.sourceValue,
+              createdAt: translation.createdAt,
+              updatedAt: translation.updatedAt,
+            })),
+          });
+        }
 
         // Insert all rows without parents first. This avoids depending on
         // payload order when a child appears before its parent in the JSON.
@@ -244,6 +368,95 @@ export class ScreensService {
               config: action.config as Prisma.InputJsonValue,
             })),
           });
+        }
+
+        for (const widget of widgets) {
+          const config = persistedConfigByWidget.get(widget.id) ?? {};
+          if (
+            editingDefault &&
+            (previousById.get(widget.id)?.translations.length ?? 0) > 0
+          ) {
+            const validProperties = extractTranslatableValues(config).map(
+              (item) => item.property,
+            );
+            await tx.widgetTranslation.deleteMany({
+              where: {
+                widgetId: widget.id,
+                ...(validProperties.length > 0
+                  ? { property: { notIn: validProperties } }
+                  : {}),
+              },
+            });
+          }
+          const values = editingDefault
+            ? extractTranslatableValues(config)
+            : (submittedLocalizedByWidget.get(widget.id) ?? []);
+          for (const localized of values) {
+            const sourceValue = getStringAtPath(config, localized.property);
+            if (sourceValue === undefined) continue;
+            if (!editingDefault) {
+              const previousTranslation = previousById
+                .get(widget.id)
+                ?.translations.find(
+                  (translation) =>
+                    translation.locale === editingLocale &&
+                    translation.property === localized.property,
+                );
+              if (
+                previousTranslation?.value === localized.value ||
+                (!previousTranslation && localized.value === sourceValue)
+              ) {
+                continue;
+              }
+            }
+            if (editingDefault) {
+              const previousSource = getStringAtPath(
+                previousById.get(widget.id)?.config,
+                localized.property,
+              );
+              if (
+                previousSource !== undefined &&
+                previousSource !== sourceValue
+              ) {
+                await tx.widgetTranslation.updateMany({
+                  where: {
+                    widgetId: widget.id,
+                    property: localized.property,
+                    locale: { not: defaultLanguage.locale },
+                    status: { not: TranslationStatus.MANUAL },
+                  },
+                  data: { status: TranslationStatus.STALE },
+                });
+              }
+            }
+            await tx.widgetTranslation.upsert({
+              where: {
+                widgetId_property_locale: {
+                  widgetId: widget.id,
+                  property: localized.property,
+                  locale: editingLocale,
+                },
+              },
+              create: {
+                projectId: current.projectId,
+                widgetId: widget.id,
+                property: localized.property,
+                locale: editingLocale,
+                value: editingDefault ? sourceValue : localized.value,
+                sourceValue,
+                status: editingDefault
+                  ? TranslationStatus.SOURCE
+                  : TranslationStatus.MANUAL,
+              },
+              update: {
+                value: editingDefault ? sourceValue : localized.value,
+                sourceValue,
+                status: editingDefault
+                  ? TranslationStatus.SOURCE
+                  : TranslationStatus.MANUAL,
+              },
+            });
+          }
         }
       }
 
@@ -325,12 +538,17 @@ export class ScreensService {
     id: string,
     dto: ScreenDesignMetadataDto,
   ) {
-    const { width: _width, height: _height, ...screenData } = dto;
+    const current = await tx.screen.findUniqueOrThrow({
+      where: { id },
+      select: {
+        projectId: true,
+        type: true,
+        isStartup: true,
+        project: { select: { screenWidth: true, screenHeight: true } },
+      },
+    });
+    const type = 'PAGE';
     if (dto.isStartup) {
-      const current = await tx.screen.findUniqueOrThrow({
-        where: { id },
-        select: { projectId: true },
-      });
       await tx.screen.updateMany({
         where: {
           projectId: current.projectId,
@@ -341,6 +559,7 @@ export class ScreensService {
       });
     }
 
+    const { width: _width, height: _height, ...screenData } = dto;
     return tx.screen.update({
       where: { id },
       data: {
@@ -350,7 +569,9 @@ export class ScreensService {
           dto.description === undefined
             ? undefined
             : dto.description.trim() || null,
-        type: dto.type?.trim().toUpperCase(),
+        type,
+        width: current.project.screenWidth,
+        height: current.project.screenHeight,
         background:
           dto.background === undefined
             ? undefined
@@ -517,6 +738,61 @@ export class ScreensService {
         }
         visited.add(current);
         current = parentById.get(current);
+      }
+    }
+  }
+
+  private assertPopupWidgetBounds(
+    widgets: Array<ScreenDesignWidgetDto & { id: string }>,
+    screenWidth: number,
+    screenHeight: number,
+  ) {
+    const widgetsById = new Map(widgets.map((widget) => [widget.id, widget]));
+    for (const widget of widgets) {
+      if (widget.type !== 'POPUP') continue;
+      const position = widget.position;
+      const parent = widget.parentWidgetId
+        ? widgetsById.get(widget.parentWidgetId)
+        : undefined;
+      const ownerPosition = parent?.position;
+      const owner = parent
+        ? {
+            x: ownerPosition?.x ?? 0,
+            y: ownerPosition?.y ?? 0,
+            width: ownerPosition?.width ?? 100,
+            height: ownerPosition?.height ?? 100,
+          }
+        : { x: 0, y: 0, width: screenWidth, height: screenHeight };
+      const parentOwner = parent
+        ? {
+            x: Math.max(0, owner.x),
+            y: Math.max(0, owner.y),
+            width: Math.max(
+              0,
+              Math.min(screenWidth, owner.x + owner.width) -
+                Math.max(0, owner.x),
+            ),
+            height: Math.max(
+              0,
+              Math.min(screenHeight, owner.y + owner.height) -
+                Math.max(0, owner.y),
+            ),
+          }
+        : owner;
+      const x = position?.x ?? 0;
+      const y = position?.y ?? 0;
+      const width = position?.width ?? 600;
+      const height = position?.height ?? 400;
+      if (
+        (position?.rotation ?? 0) !== 0 ||
+        x < parentOwner.x ||
+        y < parentOwner.y ||
+        x + width > parentOwner.x + parentOwner.width ||
+        y + height > parentOwner.y + parentOwner.height
+      ) {
+        throw new BadRequestException(
+          'Popup widget must stay inside its parent component or screen and cannot be rotated',
+        );
       }
     }
   }

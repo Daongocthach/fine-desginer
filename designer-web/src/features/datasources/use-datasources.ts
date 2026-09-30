@@ -1,18 +1,29 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query'
 import { datasourcesApi } from '@/api/datasources.api'
-import { gatewaysApi } from '@/api/gateways.api'
 import type { DatasourcePayload, DatasourceUpdatePayload } from './datasource.types'
 
-export function useDatasources() {
-  return useQuery({ queryKey: ['datasources'], queryFn: datasourcesApi.list })
+/** Global connections, shared by every project. */
+export function useDatasources(enabled = true) {
+  return useQuery({ queryKey: ['datasources', 'all'], queryFn: datasourcesApi.list, enabled })
 }
 
+/** All connections, with `_count.tags` limited to the project's own tags. */
 export function useProjectDatasources(projectId?: string, enabled = true) {
   return useQuery({
     queryKey: ['datasources', 'project', projectId ?? ''],
     queryFn: () => datasourcesApi.listByProject(projectId!),
     enabled: Boolean(projectId) && enabled,
     staleTime: 30_000,
+  })
+}
+
+/** Projects, tags and bindings that a delete would remove. */
+export function useDatasourceUsage(id?: string) {
+  return useQuery({
+    queryKey: ['datasources', 'usage', id ?? ''],
+    queryFn: () => datasourcesApi.usage(id!),
+    enabled: Boolean(id),
+    staleTime: 0,
   })
 }
 
@@ -48,75 +59,50 @@ export function useTestDatasourceConnection() {
   return useMutation({ mutationFn: datasourcesApi.testConnection })
 }
 
-interface CreateProjectDatasourceInput {
-  projectId: string
-  datasource: Omit<DatasourcePayload, 'projectId' | 'gatewayId'>
+async function invalidateConnections(queryClient: QueryClient) {
+  await Promise.all([
+    queryClient.invalidateQueries({ queryKey: ['datasources'] }),
+    queryClient.invalidateQueries({ queryKey: ['datasource-connection-statuses'] }),
+  ])
 }
 
-export function useCreateProjectDatasource() {
+export function useCreateDatasource() {
   const queryClient = useQueryClient()
 
   return useMutation({
-    mutationFn: async ({ projectId, datasource }: CreateProjectDatasourceInput) => {
-      const gateways = await gatewaysApi.list()
-      const projectGateways = gateways.filter((gateway) => gateway.projectId === projectId)
-      const projectGateway =
-        projectGateways.find((gateway) => gateway.name === 'Local OPC UA Gateway') ?? projectGateways[0]
-      const gateway =
-        projectGateway ??
-        (await gatewaysApi.create({
-          projectId,
-          name: 'Local OPC UA Gateway',
-          baseUrl: 'http://localhost:3000',
-          description: 'Gateway for local OPC UA connections',
-        }))
-
-      const created = await datasourcesApi.create({
-        ...datasource,
-        projectId,
-        gatewayId: gateway.id,
-      })
+    mutationFn: async (datasource: DatasourcePayload) => {
+      const created = await datasourcesApi.create(datasource)
       const connection = await datasourcesApi.testConnection(created.id)
-
       return { datasource: created, connection }
     },
-    onSuccess: async (_result, variables) => {
-      await Promise.all([
-        queryClient.invalidateQueries({ queryKey: ['datasources'] }),
-        queryClient.invalidateQueries({ queryKey: ['datasource-connection-statuses'] }),
-        queryClient.invalidateQueries({ queryKey: ['datasources', 'project', variables.projectId] }),
-        queryClient.invalidateQueries({ queryKey: ['gateways'] }),
-      ])
-    },
+    onSuccess: () => invalidateConnections(queryClient),
   })
 }
 
-export function useUpdateProjectDatasource() {
+export function useUpdateDatasource() {
   const queryClient = useQueryClient()
 
   return useMutation({
-    mutationFn: ({ id, datasource }: { projectId: string; id: string; datasource: DatasourceUpdatePayload }) =>
+    mutationFn: ({ id, datasource }: { id: string; datasource: DatasourceUpdatePayload }) =>
       datasourcesApi.update(id, datasource),
-    onSuccess: async (_result, variables) => {
-      await Promise.all([
-        queryClient.invalidateQueries({ queryKey: ['datasources'] }),
-        queryClient.invalidateQueries({ queryKey: ['datasource-connection-statuses'] }),
-        queryClient.invalidateQueries({ queryKey: ['datasources', 'project', variables.projectId] }),
-      ])
-    },
+    onSuccess: () => invalidateConnections(queryClient),
   })
 }
 
-export function useDeleteProjectDatasource() {
+/** Deletes the connection for all projects, including their tags and bindings. */
+export function useDeleteDatasource() {
   const queryClient = useQueryClient()
 
   return useMutation({
-    mutationFn: ({ id }: { projectId: string; id: string }) => datasourcesApi.remove(id),
-    onSuccess: async (_result, variables) => {
+    mutationFn: ({ id, force = false }: { id: string; force?: boolean }) => datasourcesApi.remove(id, force),
+    onSuccess: async () => {
       await Promise.all([
-        queryClient.invalidateQueries({ queryKey: ['datasources'] }),
-        queryClient.invalidateQueries({ queryKey: ['datasource-connection-statuses'] }),
-        queryClient.invalidateQueries({ queryKey: ['datasources', 'project', variables.projectId] }),
+        invalidateConnections(queryClient),
+        queryClient.invalidateQueries({ queryKey: ['tags'] }),
+        queryClient.invalidateQueries({ queryKey: ['tag-values'] }),
+        queryClient.invalidateQueries({ queryKey: ['projects'] }),
+        queryClient.invalidateQueries({ queryKey: ['widgets'] }),
+        queryClient.invalidateQueries({ queryKey: ['screens'] }),
       ])
     },
   })

@@ -1,9 +1,11 @@
 import {
   ConflictException,
+  ForbiddenException,
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import { Prisma } from '@prisma/client';
+import { Prisma, Role } from '@prisma/client';
+import { AuthUser } from '../../common/interfaces/auth-user.interface';
 import { PrismaService } from '../../database/prisma.service';
 import { CreatePermissionDto } from './dto/create-permission.dto';
 import { CreateRoleDto } from './dto/create-role.dto';
@@ -119,6 +121,7 @@ export class AccessControlService {
     roleId: string,
     permissionId: string,
     enabled: boolean,
+    actor: AuthUser,
   ) {
     const [role, permission] = await Promise.all([
       this.prisma.accessRole.findUnique({ where: { id: roleId } }),
@@ -126,6 +129,20 @@ export class AccessControlService {
     ]);
     if (!role) throw new NotFoundException('Role not found');
     if (!permission) throw new NotFoundException('Permission not found');
+    // Non-admins must not escalate: no editing their own role or the
+    // administrator role, and no granting permissions they do not hold.
+    if (actor.role !== Role.ADMIN) {
+      if (role.code === actor.role || role.code === Role.ADMIN) {
+        throw new ForbiddenException(
+          'You cannot change permissions of this role',
+        );
+      }
+      if (enabled && !(actor.permissions ?? []).includes(permission.code)) {
+        throw new ForbiddenException(
+          'You cannot grant a permission you do not have',
+        );
+      }
+    }
     if (!enabled && role.code === 'ADMIN') {
       throw new ConflictException(
         'Permissions cannot be removed from the administrator role',

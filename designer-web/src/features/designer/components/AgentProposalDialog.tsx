@@ -1,3 +1,4 @@
+import { useTranslation } from 'react-i18next'
 import type { AgentProposal } from '@/api/designer-agent.api'
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Button } from '@/components/ui/button'
@@ -7,18 +8,17 @@ import { normalizeWidget, type DesignerScreen } from '../designer.types'
 export default function AgentProposalDialog({
   proposal,
   screen,
-  stale,
   applying,
   onApply,
   onClose,
 }: {
   proposal: AgentProposal
   screen: DesignerScreen
-  stale: boolean
   applying: boolean
   onApply: () => void
   onClose: () => void
 }) {
+  const { t } = useTranslation()
   const design = proposal.normalizedProposal.design
   const next = design.widgets.map((widget) =>
     normalizeWidget({
@@ -31,6 +31,7 @@ export default function AgentProposalDialog({
   const updated = proposal.operations.filter((operation) => operation.type === 'UPDATE_WIDGET').length
   const removed = proposal.operations.filter((operation) => operation.type === 'REMOVE_WIDGET').length
   const screenUpdated = proposal.operations.some((operation) => operation.type === 'UPDATE_SCREEN')
+  const summaryValues = { total: proposal.operations.length, added, updated, removed, model: proposal.model }
   return (
     <Dialog
       open
@@ -40,12 +41,13 @@ export default function AgentProposalDialog({
     >
       <DialogContent className="flex max-h-[90vh] w-[calc(100%-2rem)] max-w-5xl flex-col rounded-md">
         <DialogHeader>
-          <DialogTitle>Xem trước đề xuất AI</DialogTitle>
+          <DialogTitle>{t('designer.agent.proposal.title')}</DialogTitle>
           <DialogDescription>{proposal.normalizedProposal.assistantMessage}</DialogDescription>
         </DialogHeader>
         <p className="text-sm">
-          {proposal.operations.length} thao tác · Thêm {added} · Sửa {updated} · Xóa {removed}
-          {screenUpdated ? ' · Cập nhật màn hình' : ''} · Model: {proposal.model}
+          {screenUpdated
+            ? t('designer.agent.proposal.summaryWithScreen', summaryValues)
+            : t('designer.agent.proposal.summary', summaryValues)}
         </p>
         <div className="min-h-40 flex-1 overflow-auto rounded-md border border-border bg-muted p-3">
           <div
@@ -82,21 +84,15 @@ export default function AgentProposalDialog({
             ))}
           </ul>
         )}
-        {stale && (
-          <p role="alert" className="text-sm text-destructive">
-            Canvas đã thay đổi từ lúc gửi yêu cầu. Gửi lại yêu cầu để tránh ghi đè thay đổi mới.
-          </p>
-        )}
-        <p className="text-xs text-muted-foreground">
-          Các thao tác đã được backend kiểm tra và chỉ được áp dụng nếu phiên bản thiết kế còn khớp. Có thể Undo trong
-          Designer.
-        </p>
+        <p className="text-xs text-muted-foreground">{t('designer.agent.proposal.note')}</p>
         <div className="flex justify-end gap-2">
           <Button variant="outline" onClick={onClose}>
-            Đóng
+            {t('common.close')}
           </Button>
-          <Button disabled={stale || applying || proposal.operations.length === 0} onClick={onApply}>
-            {applying ? 'Đang áp dụng…' : `Áp dụng ${proposal.operations.length} thao tác`}
+          <Button disabled={applying || proposal.operations.length === 0} onClick={onApply}>
+            {applying
+              ? t('designer.agent.proposal.applying')
+              : t('designer.agent.proposal.apply', { count: proposal.operations.length })}
           </Button>
         </div>
       </DialogContent>

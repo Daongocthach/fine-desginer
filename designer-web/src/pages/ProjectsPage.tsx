@@ -40,7 +40,7 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Textarea } from '@/components/ui/textarea'
 import { Badge } from '@/components/ui/badge'
-import { Label } from '@/components/ui/label'
+import { FormField } from '@/components/ui/form-field'
 import { Card, CardContent } from '@/components/ui/card'
 import { Table, TableHeader, TableBody, TableHead, TableRow, TableCell } from '@/components/ui/table'
 import {
@@ -154,7 +154,7 @@ export default function ProjectsPage() {
   const { user } = useAuth()
   const navigate = useNavigate()
   const projectsQuery = useProjects()
-  const { create, update, publish, unpublish, uploadThumbnail, remove } = useProjectMutations()
+  const { create, update, publish, uploadThumbnail, remove } = useProjectMutations()
   const projects = projectsQuery.data ?? emptyProjects
   const loading = projectsQuery.isLoading
   const refreshing = projectsQuery.isFetching && !projectsQuery.isLoading
@@ -196,7 +196,7 @@ export default function ProjectsPage() {
   const [statusTargetProject, setStatusTargetProject] = useState<Project | null>(null)
   const isUpdatingStatus = update.isPending
   const [publicationTargetProject, setPublicationTargetProject] = useState<Project | null>(null)
-  const isUpdatingPublication = publish.isPending || unpublish.isPending
+  const isUpdatingPublication = publish.isPending
 
   const canCreate = user?.role === 'ADMIN' || Boolean(user?.permissions?.includes('projects.create'))
   const canOpenDesigner = user?.role === 'ADMIN' || Boolean(user?.permissions?.includes('designer.access'))
@@ -434,16 +434,10 @@ export default function ProjectsPage() {
 
   async function handleTogglePublication() {
     if (!publicationTargetProject) return
-    const wasPublished = Boolean(publicationTargetProject.publishedAt)
     setError('')
     try {
-      if (wasPublished) {
-        await unpublish.mutateAsync(publicationTargetProject.id)
-        toast.success(`Đã gỡ xuất bản dự án "${publicationTargetProject.name}".`)
-      } else {
-        await publish.mutateAsync(publicationTargetProject.id)
-        toast.success(`Đã xuất bản dự án "${publicationTargetProject.name}".`)
-      }
+      const published = await publish.mutateAsync(publicationTargetProject.id)
+      toast.success(`Đã xuất bản dự án "${publicationTargetProject.name}" phiên bản ${published.publishedVersion}.`)
       setPublicationTargetProject(null)
     } catch (requestError) {
       const msg = requestError instanceof Error ? requestError.message : 'Không thể thay đổi trạng thái xuất bản.'
@@ -492,30 +486,30 @@ export default function ProjectsPage() {
         )}
 
         {/* FILTER, SEARCH & VIEW CONTROLS */}
-        <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 shrink-0">
+        <div className="flex flex-col sm:flex-row items-stretch sm:items-end justify-between gap-3 shrink-0">
           {/* Search Box */}
           <div className="relative flex-1 max-w-sm">
-            <Search
-              size={16}
-              className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none"
-            />
             <Input
               type="text"
+              label={t('common.searchLabel')}
+              startIcon={<Search size={16} />}
               value={search}
               onChange={(e) => {
                 setSearch(e.target.value)
                 setPage(1)
               }}
               placeholder={t('projects.searchPlaceholder')}
-              className="pl-10 pr-9 bg-white border-slate-300 text-slate-900 placeholder:text-slate-400 hover:border-slate-400 focus-visible:border-blue-500 dark:bg-[#0b1324] dark:border-slate-800 dark:text-slate-200 dark:placeholder:text-slate-500"
+              className="pr-9"
             />
             {search && (
               <Button
                 type="button"
                 variant="ghost"
-                size="icon"
+                size="icon-xs"
                 onClick={() => setSearch('')}
-                className="absolute right-1 top-1/2 -translate-y-1/2 h-7 w-7 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200"
+                aria-label={t('common.clearSearch')}
+                title={t('common.clearSearch')}
+                className="absolute bottom-1 right-1 text-muted-foreground hover:text-foreground"
               >
                 <X size={14} />
               </Button>
@@ -523,9 +517,9 @@ export default function ProjectsPage() {
           </div>
 
           {/* Right Filters & View Toggles */}
-          <div className="flex items-center gap-2.5 flex-wrap">
+          <div className="flex items-end gap-2.5 flex-wrap">
             {/* Status Select */}
-            <div className="w-[140px]">
+            <div className="w-[150px]">
               <Select
                 value={statusFilter}
                 onValueChange={(val) => {
@@ -533,25 +527,19 @@ export default function ProjectsPage() {
                   setPage(1)
                 }}
               >
-                <SelectTrigger className="bg-white text-sm font-medium dark:bg-[#0b1324]">
+                <SelectTrigger label={t('table.status')}>
                   <SelectValue placeholder={t('projects.status.all')} />
                 </SelectTrigger>
-                <SelectContent className="text-sm">
-                  <SelectItem value="ALL" className="text-sm">
-                    {t('projects.status.all')}
-                  </SelectItem>
-                  <SelectItem value="RUNNING" className="text-sm">
-                    {t('projects.status.running')}
-                  </SelectItem>
-                  <SelectItem value="STOPPED" className="text-sm">
-                    {t('projects.status.stopped')}
-                  </SelectItem>
+                <SelectContent>
+                  <SelectItem value="ALL">{t('projects.status.all')}</SelectItem>
+                  <SelectItem value="RUNNING">{t('projects.status.running')}</SelectItem>
+                  <SelectItem value="STOPPED">{t('projects.status.stopped')}</SelectItem>
                 </SelectContent>
               </Select>
             </div>
 
             {/* Sort Select */}
-            <div className="w-[150px]">
+            <div className="w-[170px]">
               <Select
                 value={`${sortField}-${sortOrder}`}
                 onValueChange={(val) => {
@@ -560,55 +548,47 @@ export default function ProjectsPage() {
                   setSortOrder(order)
                 }}
               >
-                <SelectTrigger className="bg-white text-left text-sm font-medium dark:bg-[#0b1324] [&>span]:text-left">
+                <SelectTrigger label={t('projects.sort.label')}>
                   <SelectValue placeholder={t('projects.sort.label')} />
                 </SelectTrigger>
-                <SelectContent className="text-sm">
-                  <SelectItem value="updatedAt-desc" className="text-sm">
-                    {t('projects.sort.updatedDesc')}
-                  </SelectItem>
-                  <SelectItem value="updatedAt-asc" className="text-sm">
-                    {t('projects.sort.updatedAsc')}
-                  </SelectItem>
-                  <SelectItem value="tags-desc" className="text-sm">
-                    {t('projects.sort.tagsDesc')}
-                  </SelectItem>
-                  <SelectItem value="screens-desc" className="text-sm">
-                    {t('projects.sort.screensDesc')}
-                  </SelectItem>
+                <SelectContent>
+                  <SelectItem value="updatedAt-desc">{t('projects.sort.updatedDesc')}</SelectItem>
+                  <SelectItem value="updatedAt-asc">{t('projects.sort.updatedAsc')}</SelectItem>
+                  <SelectItem value="tags-desc">{t('projects.sort.tagsDesc')}</SelectItem>
+                  <SelectItem value="screens-desc">{t('projects.sort.screensDesc')}</SelectItem>
                 </SelectContent>
               </Select>
             </div>
 
             {/* View Mode Toggle: Table or Grid */}
-            <div className="flex items-center bg-slate-100 border border-slate-200 dark:bg-[#0b1324] dark:border-slate-800 rounded-xl p-1">
+            <div className="flex h-9 items-center gap-0.5 rounded-xl border border-input bg-field p-[3px]">
               <Button
                 type="button"
                 variant={viewMode === 'table' ? 'default' : 'ghost'}
-                size="icon"
+                size="icon-xs"
                 onClick={() => setViewMode('table')}
                 aria-label="Table View"
                 title="Table View"
-                className={`h-7 w-7 ${
+                className={
                   viewMode === 'table'
                     ? 'bg-primary text-white shadow-xs'
-                    : 'text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-200'
-                }`}
+                    : 'text-muted-foreground hover:bg-background hover:text-foreground'
+                }
               >
                 <List size={16} />
               </Button>
               <Button
                 type="button"
                 variant={viewMode === 'grid' ? 'default' : 'ghost'}
-                size="icon"
+                size="icon-xs"
                 onClick={() => setViewMode('grid')}
                 aria-label="Grid View"
                 title="Grid View"
-                className={`h-7 w-7 ${
+                className={
                   viewMode === 'grid'
                     ? 'bg-primary text-white shadow-xs'
-                    : 'text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-200'
-                }`}
+                    : 'text-muted-foreground hover:bg-background hover:text-foreground'
+                }
               >
                 <LayoutGrid size={16} />
               </Button>
@@ -653,7 +633,7 @@ export default function ProjectsPage() {
           /* TABLE VIEW - FULL MÀN HÌNH (STRETCHES FULL AVAILABLE HEIGHT & WIDTH) */
           <div className="flex-1 min-h-0 flex flex-col rounded-2xl border border-slate-200 bg-white dark:border-slate-800/80 dark:bg-[#0b1324] overflow-hidden shadow-sm">
             <Table wrapperClassName="flex-1 overflow-auto min-h-[220px]" className="w-full min-w-[1050px] text-left">
-              <TableHeader className="sticky top-0 z-10 bg-slate-50 border-b border-slate-200 dark:bg-[#09101d] dark:border-slate-800/90 backdrop-blur shadow-xs">
+              <TableHeader className="sticky top-0 z-10 bg-slate-50 border-b border-slate-200 dark:bg-[#09101d] dark:border-slate-800/90 shadow-xs">
                 <TableRow className="border-b border-slate-200 dark:border-slate-800/90 hover:bg-transparent">
                   <TableHead className="py-3.5 px-4 font-semibold text-slate-600 dark:text-slate-400 min-w-[240px] whitespace-nowrap">
                     <button
@@ -781,7 +761,6 @@ export default function ProjectsPage() {
                       <TableCell className="py-3 px-4 whitespace-nowrap">
                         <div className="flex flex-wrap gap-1.5">
                           <StatusBadge status={project.status} />
-                          <PublicationBadge publishedAt={project.publishedAt} />
                         </div>
                       </TableCell>
 
@@ -890,7 +869,7 @@ export default function ProjectsPage() {
                                 className="flex items-center gap-2.5 cursor-pointer"
                               >
                                 <Upload size={14} />
-                                <span>{project.publishedAt ? 'Gỡ xuất bản' : 'Xuất bản'}</span>
+                                <span>Xuất bản phiên bản mới</span>
                               </DropdownMenuItem>
                               <DropdownMenuSeparator />
                               <DropdownMenuItem
@@ -955,25 +934,28 @@ export default function ProjectsPage() {
                   </Pagination>
 
                   {/* Rows Per Page Dropdown - Mặc định 20 */}
-                  <div className="w-[105px]">
-                    <Select
-                      value={String(pageSize)}
-                      onValueChange={(val) => {
-                        setPageSize(Number(val))
-                        setPage(1)
-                      }}
+                  <Select
+                    value={String(pageSize)}
+                    onValueChange={(val) => {
+                      setPageSize(Number(val))
+                      setPage(1)
+                    }}
+                  >
+                    <SelectTrigger
+                      label={t('pagination.perPageLabel')}
+                      labelPlacement="left"
+                      className="h-8 w-[76px] text-xs"
                     >
-                      <SelectTrigger className="h-8 text-xs">
-                        <SelectValue placeholder={t('pagination.perPage', { count: pageSize })} />
-                      </SelectTrigger>
-                      <SelectContent align="end">
-                        <SelectItem value="10">{t('pagination.perPage', { count: 10 })}</SelectItem>
-                        <SelectItem value="20">{t('pagination.perPage', { count: 20 })}</SelectItem>
-                        <SelectItem value="50">{t('pagination.perPage', { count: 50 })}</SelectItem>
-                        <SelectItem value="100">{t('pagination.perPage', { count: 100 })}</SelectItem>
-                      </SelectContent>
-                    </Select>
-                  </div>
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent align="end" className="text-xs">
+                      {[10, 20, 50, 100].map((size) => (
+                        <SelectItem key={size} value={String(size)}>
+                          {size}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
                 </div>
               </div>
             )}
@@ -1025,7 +1007,6 @@ export default function ProjectsPage() {
                       {/* Status badge in top right */}
                       <div className="absolute top-3 right-3 flex flex-col items-end gap-1 pointer-events-none">
                         <StatusBadge status={project.status} />
-                        <PublicationBadge publishedAt={project.publishedAt} />
                       </div>
 
                       {/* Code badge in top left */}
@@ -1164,8 +1145,8 @@ export default function ProjectsPage() {
                             size="icon"
                             onClick={() => setPublicationTargetProject(project)}
                             className="h-8 w-8 text-blue-600 hover:bg-blue-50 hover:text-blue-700 dark:text-blue-400 dark:hover:bg-blue-950/40"
-                            title={project.publishedAt ? 'Gỡ xuất bản' : 'Xuất bản'}
-                            aria-label={`${project.publishedAt ? 'Gỡ xuất bản' : 'Xuất bản'} ${project.name}`}
+                            title="Xuất bản phiên bản mới"
+                            aria-label={`Xuất bản phiên bản mới ${project.name}`}
                           >
                             <Upload size={14} />
                           </Button>
@@ -1226,25 +1207,28 @@ export default function ProjectsPage() {
                     </PaginationContent>
                   </Pagination>
 
-                  <div className="w-[105px]">
-                    <Select
-                      value={String(pageSize)}
-                      onValueChange={(val) => {
-                        setPageSize(Number(val))
-                        setPage(1)
-                      }}
+                  <Select
+                    value={String(pageSize)}
+                    onValueChange={(val) => {
+                      setPageSize(Number(val))
+                      setPage(1)
+                    }}
+                  >
+                    <SelectTrigger
+                      label={t('pagination.perPageLabel')}
+                      labelPlacement="left"
+                      className="h-8 w-[76px] text-xs"
                     >
-                      <SelectTrigger className="h-8 text-xs">
-                        <SelectValue placeholder={t('pagination.perPage', { count: pageSize })} />
-                      </SelectTrigger>
-                      <SelectContent align="end">
-                        <SelectItem value="10">{t('pagination.perPage', { count: 10 })}</SelectItem>
-                        <SelectItem value="20">{t('pagination.perPage', { count: 20 })}</SelectItem>
-                        <SelectItem value="50">{t('pagination.perPage', { count: 50 })}</SelectItem>
-                        <SelectItem value="100">{t('pagination.perPage', { count: 100 })}</SelectItem>
-                      </SelectContent>
-                    </Select>
-                  </div>
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent align="end" className="text-xs">
+                      {[10, 20, 50, 100].map((size) => (
+                        <SelectItem key={size} value={String(size)}>
+                          {size}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
                 </div>
               </div>
             )}
@@ -1270,9 +1254,20 @@ export default function ProjectsPage() {
           <form onSubmit={handleSave} className="space-y-4">
             {editingProject ? (
               /* Name (Full Width when editing) */
-              <div className="space-y-1.5">
-                <Label required>{t('projects.createModal.nameLabel')}</Label>
+              <Input
+                label={t('projects.createModal.nameLabel')}
+                required
+                minLength={1}
+                maxLength={150}
+                value={form.name}
+                onChange={(e) => setForm({ ...form, name: e.target.value })}
+                placeholder={t('projects.createModal.namePlaceholder')}
+              />
+            ) : (
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                {/* Name */}
                 <Input
+                  label={t('projects.createModal.nameLabel')}
                   required
                   minLength={1}
                   maxLength={150}
@@ -1280,55 +1275,34 @@ export default function ProjectsPage() {
                   onChange={(e) => setForm({ ...form, name: e.target.value })}
                   placeholder={t('projects.createModal.namePlaceholder')}
                 />
-              </div>
-            ) : (
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                {/* Name */}
-                <div className="space-y-1.5">
-                  <Label required>{t('projects.createModal.nameLabel')}</Label>
-                  <Input
-                    required
-                    minLength={1}
-                    maxLength={150}
-                    value={form.name}
-                    onChange={(e) => setForm({ ...form, name: e.target.value })}
-                    placeholder={t('projects.createModal.namePlaceholder')}
-                  />
-                </div>
 
                 {/* Code */}
-                <div className="space-y-1.5">
-                  <Label>{t('projects.createModal.codeLabel')}</Label>
-                  <Input
-                    maxLength={50}
-                    value={form.code}
-                    onChange={(e) => setForm({ ...form, code: e.target.value })}
-                    placeholder={t('projects.createModal.codePlaceholder')}
-                    className="font-mono"
-                  />
-                </div>
+                <Input
+                  label={t('projects.createModal.codeLabel')}
+                  maxLength={50}
+                  value={form.code}
+                  onChange={(e) => setForm({ ...form, code: e.target.value })}
+                  placeholder={t('projects.createModal.codePlaceholder')}
+                  className="font-mono"
+                />
               </div>
             )}
 
-            <div className="space-y-1.5">
-              <Label>{t('table.status')}</Label>
-              <Select
-                value={form.status}
-                onValueChange={(status: ProjectStatusType) => setForm((current) => ({ ...current, status }))}
-              >
-                <SelectTrigger>
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="STOPPED">{t('projects.status.stopped')}</SelectItem>
-                  <SelectItem value="RUNNING">{t('projects.status.running')}</SelectItem>
-                </SelectContent>
-              </Select>
-            </div>
+            <Select
+              value={form.status}
+              onValueChange={(status: ProjectStatusType) => setForm((current) => ({ ...current, status }))}
+            >
+              <SelectTrigger label={t('table.status')}>
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="STOPPED">{t('projects.status.stopped')}</SelectItem>
+                <SelectItem value="RUNNING">{t('projects.status.running')}</SelectItem>
+              </SelectContent>
+            </Select>
 
             {/* Thumbnail Selector */}
-            <div className="space-y-1.5">
-              <Label>{t('projects.createModal.imageLabel')}</Label>
+            <FormField label={t('projects.createModal.imageLabel')} hint={t('projects.createModal.imageUploadHint')}>
               <div className="grid grid-cols-3 sm:grid-cols-6 gap-2">
                 <button
                   type="button"
@@ -1343,7 +1317,7 @@ export default function ProjectsPage() {
                     event.preventDefault()
                     selectImage(event.dataTransfer.files[0])
                   }}
-                  className={`relative flex aspect-square cursor-pointer items-center justify-center overflow-hidden rounded-md border-2 border-dashed transition-all ${
+                  className={`relative flex aspect-square cursor-pointer items-center justify-center overflow-hidden rounded-xl border-2 border-dashed transition-all ${
                     isDraggingImage
                       ? 'border-blue-500 bg-blue-50 dark:bg-blue-500/15'
                       : pendingImage
@@ -1383,7 +1357,7 @@ export default function ProjectsPage() {
                     key={preset.id}
                     type="button"
                     onClick={() => selectPreset(preset.thumb)}
-                    className={`relative rounded-md overflow-hidden aspect-square border-2 transition-all group cursor-pointer ${
+                    className={`relative rounded-xl overflow-hidden aspect-square border-2 transition-all group cursor-pointer ${
                       form.thumbnailUrl === preset.thumb
                         ? 'border-blue-500 ring-2 ring-blue-500/30 scale-105'
                         : 'border-slate-200 hover:border-slate-400 dark:border-slate-800 dark:hover:border-slate-600 opacity-80 hover:opacity-100'
@@ -1394,21 +1368,18 @@ export default function ProjectsPage() {
                   </button>
                 ))}
               </div>
-              <p className="text-[11px] text-slate-500">{t('projects.createModal.imageUploadHint')}</p>
-            </div>
+            </FormField>
 
             {/* Description */}
-            <div className="space-y-1.5">
-              <Label>{t('projects.createModal.descriptionLabel')}</Label>
-              <Textarea
-                maxLength={1000}
-                rows={3}
-                value={form.description}
-                onChange={(e) => setForm({ ...form, description: e.target.value })}
-                placeholder={t('projects.createModal.descriptionPlaceholder')}
-                className="resize-none"
-              />
-            </div>
+            <Textarea
+              label={t('projects.createModal.descriptionLabel')}
+              maxLength={1000}
+              rows={3}
+              value={form.description}
+              onChange={(e) => setForm({ ...form, description: e.target.value })}
+              placeholder={t('projects.createModal.descriptionPlaceholder')}
+              className="resize-none"
+            />
 
             {error && (
               <p role="alert" className="text-xs text-rose-600 dark:text-rose-400">
@@ -1518,7 +1489,7 @@ export default function ProjectsPage() {
         </AlertDialogContent>
       </AlertDialog>
 
-      {/* Publish / Unpublish Project Confirmation Dialog */}
+      {/* Publish Project Confirmation Dialog */}
       <AlertDialog
         open={Boolean(publicationTargetProject)}
         onOpenChange={(open) => !open && setPublicationTargetProject(null)}
@@ -1529,14 +1500,10 @@ export default function ProjectsPage() {
               <span className="flex shrink-0 items-center justify-center rounded-md bg-blue-100 p-2 text-blue-600 dark:bg-blue-950/60 dark:text-blue-400">
                 <Upload size={20} />
               </span>
-              <AlertDialogTitle>
-                {publicationTargetProject?.publishedAt ? 'Gỡ xuất bản dự án' : 'Xuất bản dự án'}
-              </AlertDialogTitle>
+              <AlertDialogTitle>Xuất bản phiên bản mới</AlertDialogTitle>
             </div>
             <AlertDialogDescription>
-              {publicationTargetProject?.publishedAt
-                ? `Runtime của “${publicationTargetProject.name}” sẽ không còn truy cập được.`
-                : `Tạo runtime cho “${publicationTargetProject?.name ?? ''}”. Dữ liệu OPC UA chỉ được cập nhật khi dự án đang chạy.`}
+              {`Chụp trạng thái hiện tại của “${publicationTargetProject?.name ?? ''}” thành phiên bản mới. Các chỉnh sửa sau đó không ảnh hưởng runtime cho đến lần xuất bản tiếp theo.`}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
@@ -1548,11 +1515,7 @@ export default function ProjectsPage() {
                 void handleTogglePublication()
               }}
             >
-              {isUpdatingPublication
-                ? 'Đang xử lý…'
-                : publicationTargetProject?.publishedAt
-                  ? 'Gỡ xuất bản'
-                  : 'Xuất bản'}
+              {isUpdatingPublication ? 'Đang xử lý…' : 'Xuất bản'}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
@@ -1564,36 +1527,14 @@ export default function ProjectsPage() {
 /**
  * Renders status pill badge matching shadcn UI
  */
-function PublicationBadge({ publishedAt }: { publishedAt?: string | null }) {
-  return publishedAt ? (
-    <Badge variant="outline" className="border-blue-500/40 bg-blue-500/10 text-blue-700 dark:text-blue-300">
-      Đã xuất bản
-    </Badge>
-  ) : (
-    <Badge variant="outline" className="text-muted-foreground">
-      Bản nháp
-    </Badge>
-  )
-}
-
 function StatusBadge({ status }: { status?: string }) {
   const { t } = useTranslation()
   const st = (status || '').toUpperCase()
 
   if (st === 'RUNNING') {
-    return (
-      <Badge variant="active">
-        <span className="w-1.5 h-1.5 rounded-full bg-[#10b981]" />
-        <span>{t('projects.status.running')}</span>
-      </Badge>
-    )
+    return <Badge variant="active">{t('projects.status.running')}</Badge>
   }
 
   // STOPPED or fallback
-  return (
-    <Badge variant="offline">
-      <span className="w-1.5 h-1.5 rounded-full bg-[#94a3b8]" />
-      <span>{t('projects.status.stopped')}</span>
-    </Badge>
-  )
+  return <Badge variant="offline">{t('projects.status.stopped')}</Badge>
 }

@@ -38,6 +38,7 @@ export type WidgetType =
   | 'FAN'
   | 'TANK'
   | 'ALARM_INFO'
+  | 'LANGUAGE_SELECTOR'
   | 'text'
   | 'button'
   | 'image'
@@ -79,11 +80,7 @@ export interface DesignerTag {
   access?: string
   unit?: string | null
   config?: WidgetConfig
-  datasource?: {
-    id?: string
-    projectId?: string
-    gateway?: { projectId?: string }
-  }
+  datasource?: { id?: string }
 }
 
 export interface WidgetPosition {
@@ -158,7 +155,7 @@ export interface DesignerScreen {
   projectId?: string
   name?: string
   description?: string | null
-  type?: string
+  type?: 'PAGE'
   isStartup?: boolean
   width: number
   height: number

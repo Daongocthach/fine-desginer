@@ -1,5 +1,5 @@
 import { useTranslation } from 'react-i18next'
-import { Check, Globe } from 'lucide-react'
+import { Check, ChevronDown, Globe } from 'lucide-react'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
 import { SUPPORTED_LANGUAGES, type SupportedLanguage } from '@/i18n/config'
 import { cn } from '@/lib/utils'
@@ -7,7 +7,7 @@ import { cn } from '@/lib/utils'
 interface LanguageSwitcherProps {
   className?: string
   showLabel?: boolean
-  variant?: 'header' | 'compact'
+  variant?: 'header' | 'compact' | 'pill'
 }
 
 export default function LanguageSwitcher({ className, showLabel = false, variant = 'header' }: LanguageSwitcherProps) {
@@ -23,21 +23,24 @@ export default function LanguageSwitcher({ className, showLabel = false, variant
     <DropdownMenu>
       <DropdownMenuTrigger
         className={cn(
-          'inline-flex items-center justify-center gap-1.5 rounded-lg text-xs font-medium transition-colors outline-none cursor-pointer',
+          'inline-flex items-center justify-center gap-1.5 text-xs font-semibold transition-colors outline-none cursor-pointer',
           variant === 'header'
-            ? 'p-2 text-muted-foreground hover:text-foreground hover:bg-muted focus-visible:ring-2 focus-visible:ring-primary/20'
-            : 'h-8 px-2.5 border border-border bg-card hover:bg-muted text-foreground',
+            ? 'p-2 text-muted-foreground hover:text-foreground hover:bg-muted focus-visible:ring-2 focus-visible:ring-primary/20 rounded-lg'
+            : variant === 'pill'
+              ? 'h-8 px-2.5 rounded-full bg-slate-100/90 text-slate-700 hover:bg-slate-200/80 hover:text-slate-900 dark:bg-slate-800/80 dark:text-slate-200 dark:hover:bg-slate-700/80 dark:hover:text-white'
+              : 'h-8 px-2.5 border border-border bg-card hover:bg-muted text-foreground rounded-lg',
           className,
         )}
         aria-label={t('common.selectLanguage')}
         title={t('common.selectLanguage')}
       >
-        <Globe size={18} className="shrink-0" />
+        <Globe size={variant === 'pill' ? 15 : 18} className="shrink-0 text-slate-600 dark:text-slate-300" />
         {showLabel ? (
           <span className="text-xs font-medium">{currentLang.label}</span>
         ) : (
-          <span className="text-[11px] font-semibold uppercase tracking-wider">{currentLang.code}</span>
+          <span className="text-xs font-semibold uppercase">{currentLang.code}</span>
         )}
+        {variant === 'pill' && <ChevronDown size={13} className="shrink-0 text-slate-500 dark:text-slate-400" />}
       </DropdownMenuTrigger>
 
       <DropdownMenuContent align="end" className="w-44 p-1">

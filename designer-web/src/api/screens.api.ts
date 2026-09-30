@@ -23,6 +23,8 @@ export interface SaveScreenActionPayload {
 }
 
 export interface SaveScreenDesignPayload {
+  editingLocale?: string
+  /** Retained for compatibility; the server applies last-write-wins. */
   expectedVersion?: number
   screen?: Partial<ScreenPayload>
   widgets: Array<{

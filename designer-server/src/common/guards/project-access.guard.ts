@@ -19,6 +19,16 @@ import { PrismaService } from '../../database/prisma.service';
 
 type AuthRequest = Request & { user: AuthUser };
 
+const PERMISSION_RANK = { VIEW: 1, EDIT: 2, ADMIN: 3 } as const;
+
+/**
+ * Authorizes project-scoped routes.
+ *
+ * Security rule: when a route addresses an existing resource (`:id` or
+ * `:projectId`), the owning project is always derived from the route/database.
+ * `body.projectId` is only honoured for create routes that have no route
+ * resource, and the ValidationPipe/service validate it afterwards.
+ */
 @Injectable()
 export class ProjectAccessGuard implements CanActivate {
   constructor(
@@ -43,8 +53,10 @@ export class ProjectAccessGuard implements CanActivate {
       where: { projectId_userId: { projectId, userId: request.user.id } },
       select: { permission: true },
     });
-    const effectivePermission =
-      request.user.role === Role.OPERATOR ? 'VIEW' : membership?.permission;
+    const effectivePermission = this.effectivePermission(
+      request.user,
+      membership?.permission,
+    );
     if (
       !effectivePermission ||
       !this.allows(effectivePermission, metadata.permission)
@@ -54,9 +66,17 @@ export class ProjectAccessGuard implements CanActivate {
     return true;
   }
 
+  /** OPERATOR accounts are read-only, but still need project membership. */
+  private effectivePermission(user: AuthUser, permission?: string) {
+    if (!permission) return undefined;
+    return user.role === Role.OPERATOR ? ProjectPermission.VIEW : permission;
+  }
+
   private allows(actual: string, required: ProjectPermission): boolean {
-    const rank = { VIEW: 1, EDIT: 2, ADMIN: 3 } as const;
-    return (rank[actual as keyof typeof rank] ?? 0) >= rank[required];
+    return (
+      (PERMISSION_RANK[actual as keyof typeof PERMISSION_RANK] ?? 0) >=
+      PERMISSION_RANK[required]
+    );
   }
 
   private async resolveProjectId(
@@ -65,103 +85,87 @@ export class ProjectAccessGuard implements CanActivate {
   ): Promise<string | null> {
     const body = request.body as Record<string, unknown> | undefined;
     const routeId = this.uuid(this.param(request.params.id));
-    const rawProjectId =
-      this.param(request.params.projectId) ?? body?.projectId;
-    const explicitProjectId = rawProjectId
-      ? this.uuid(String(rawProjectId))
-      : undefined;
-    if (resource === 'project')
-      return String(explicitProjectId ?? routeId ?? '');
+    const routeProjectId = this.uuid(this.param(request.params.projectId));
+    // Only create routes (no route resource) may carry the project in the body.
+    const bodyProjectId =
+      !routeId && !routeProjectId && body?.projectId !== undefined
+        ? this.uuid(String(body.projectId))
+        : undefined;
+
+    if (resource === 'project') return routeProjectId ?? routeId ?? null;
     if (resource === 'projectMember') {
-      if (explicitProjectId) return String(explicitProjectId);
+      if (routeProjectId) return routeProjectId;
+      if (!routeId) return null;
       const row = await this.prisma.projectMember.findUnique({
         where: { id: routeId },
       });
       return row?.projectId ?? null;
     }
-    if (resource === 'gateway') {
-      if (explicitProjectId) return String(explicitProjectId);
-      return (
-        (await this.prisma.gateway.findUnique({ where: { id: routeId } }))
-          ?.projectId ?? null
-      );
-    }
-    if (resource === 'datasource') {
-      if (explicitProjectId) return String(explicitProjectId);
-      return (
-        (
-          await this.prisma.datasource.findUnique({
-            where: { id: routeId },
-            select: { gateway: { select: { projectId: true } } },
-          })
-        )?.gateway.projectId ?? null
-      );
-    }
     if (resource === 'tag') {
-      if (explicitProjectId) return String(explicitProjectId);
+      if (!routeId) return routeProjectId ?? bodyProjectId ?? null;
       return (
         (
           await this.prisma.tag.findUnique({
             where: { id: routeId },
-            select: {
-              datasource: {
-                select: { gateway: { select: { projectId: true } } },
-              },
-            },
+            select: { projectId: true },
           })
-        )?.datasource.gateway.projectId ?? null
+        )?.projectId ?? null
       );
     }
     if (resource === 'screen') {
-      if (explicitProjectId) return String(explicitProjectId);
+      if (!routeId) return routeProjectId ?? bodyProjectId ?? null;
       return (
         (await this.prisma.screen.findUnique({ where: { id: routeId } }))
           ?.projectId ?? null
       );
     }
     if (resource === 'widget') {
-      const widgetId = routeId || this.uuid(String(body?.widgetId ?? ''));
-      const row = widgetId
-        ? await this.prisma.widget.findUnique({
-            where: { id: widgetId },
-            select: { screen: { select: { projectId: true } } },
-          })
-        : null;
-      if (row) return row.screen.projectId;
+      if (routeId) {
+        const row = await this.prisma.widget.findUnique({
+          where: { id: routeId },
+          select: { screen: { select: { projectId: true } } },
+        });
+        return row?.screen.projectId ?? null;
+      }
       const screenId = body?.screenId
         ? this.uuid(String(body.screenId))
         : undefined;
       return screenId
         ? ((
             await this.prisma.screen.findUnique({
-              where: { id: String(screenId) },
+              where: { id: screenId },
             })
           )?.projectId ?? null)
         : null;
     }
-    const row = routeId
-      ? resource === 'widgetBinding'
-        ? await this.prisma.widgetBinding.findUnique({
-            where: { id: routeId },
-            select: {
-              widget: { select: { screen: { select: { projectId: true } } } },
-            },
-          })
-        : await this.prisma.widgetAction.findUnique({
-            where: { id: routeId },
-            select: {
-              widget: { select: { screen: { select: { projectId: true } } } },
-            },
-          })
-      : null;
-    if (row) return row.widget.screen.projectId;
+    if (routeId) {
+      const row =
+        resource === 'widgetBinding'
+          ? await this.prisma.widgetBinding.findUnique({
+              where: { id: routeId },
+              select: {
+                widget: {
+                  select: { screen: { select: { projectId: true } } },
+                },
+              },
+            })
+          : await this.prisma.widgetAction.findUnique({
+              where: { id: routeId },
+              select: {
+                widget: {
+                  select: { screen: { select: { projectId: true } } },
+                },
+              },
+            });
+      return row?.widget.screen.projectId ?? null;
+    }
     const widgetId = body?.widgetId
       ? this.uuid(String(body.widgetId))
       : undefined;
     return widgetId
       ? ((
           await this.prisma.widget.findUnique({
-            where: { id: String(widgetId) },
+            where: { id: widgetId },
             select: { screen: { select: { projectId: true } } },
           })
         )?.screen.projectId ?? null)

@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { useQueryClient } from '@tanstack/react-query'
 import { unstable_usePrompt, useBeforeUnload, useParams } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { PanelLeftOpen, PanelRightOpen } from 'lucide-react'
@@ -7,7 +8,7 @@ import { cn } from '@/lib/utils'
 import DesignerCanvas from '@/features/designer/components/DesignerCanvas'
 import DesignerAgentPanel from '@/features/designer/components/DesignerAgentPanel'
 import DesignerHeader from '@/features/designer/components/DesignerHeader'
-import DesignerSidebar from '@/features/designer/components/DesignerSidebar'
+import DesignerSidebar, { type PalettePointerDrop } from '@/features/designer/components/DesignerSidebar'
 import DesignerProjectSidebar, { type ProjectSidebarTab } from '@/features/designer/components/DesignerProjectSidebar'
 import PropertyPanel from '@/features/designer/components/PropertyPanel'
 import DesignerRightSidebar from '@/features/designer/components/DesignerRightSidebar'
@@ -17,20 +18,36 @@ import { useKeyboardShortcuts } from '@/features/designer/hooks/use-keyboard-sho
 import { useTagValues } from '@/features/designer/hooks/use-tag-values'
 import {
   createWidgetId,
+  normalizeWidget,
   type DesignerScreen,
   type DesignerWidget,
   type WidgetCreateInput,
+  type WidgetPatch,
 } from '@/features/designer/designer.types'
-import type { TagValueSnapshot } from '@/features/designer/binding-values'
+import { boundTagIds, type TagValueSnapshot } from '@/features/designer/binding-values'
+import type { SavedScreenDesign } from '@/api/screens.api'
 import type { Screen } from '@/features/screens/screen.types'
 import { RESOLUTION_OPTIONS } from '@/features/screens/screen-defaults'
 import { useScreen, useScreenMutations, type SaveScreenDesignPayload } from '@/features/screens/use-screens'
 import { useScreenWidgets } from '@/features/widgets/use-widgets'
 import type { Project } from '@/features/projects/project.types'
 import { useProject, useProjectMutations } from '@/features/projects/use-projects'
+import {
+  projectLocalizationKeys,
+  useProjectLanguages,
+  useProjectTranslations,
+} from '@/features/projects/use-project-localization'
+import { localizeWidgets, prepareWidgetsForLocaleSave } from '@/utils/project-localization'
 import DesignerLayout from '@/layouts/DesignerLayout'
+import { useProjectPresence } from '@/features/designer/hooks/use-project-presence'
+import { useAuth } from '@/features/auth/use-auth'
+
+const NO_TAG_VALUES: TagValueSnapshot = {}
+/** Upper bound for postponing an autosave while a pointer stays down. */
+const MAX_GESTURE_SAVE_DEFERRAL_MS = 5_000
 
 export default function DesignerPage() {
+  const { t } = useTranslation()
   const { screenId } = useParams<{ screenId: string }>()
   const screenQuery = useScreen(screenId)
   const widgetsQuery = useScreenWidgets(screenId)
@@ -43,13 +60,13 @@ export default function DesignerPage() {
   if (requestError)
     return (
       <main className="grid h-full w-full place-items-center bg-slate-100 text-rose-600 dark:bg-slate-950 dark:text-rose-300">
-        {requestError instanceof Error ? requestError.message : 'Không thể tải dữ liệu thiết kế.'}
+        {requestError instanceof Error ? requestError.message : t('designer.page.loadError')}
       </main>
     )
   if (!initial || initial.screen.id !== screenId)
     return (
       <main className="grid h-full w-full place-items-center bg-slate-100 text-slate-600 dark:bg-slate-950 dark:text-slate-400">
-        Đang tải Designer…
+        {t('designer.page.loading')}
       </main>
     )
 
@@ -60,8 +77,13 @@ export default function DesignerPage() {
   )
 }
 
-function DesignerWorkspace({ screenId }: { screenId: string }) {
+// Autosave writes the screen and widget queries that DesignerPage reads. The
+// workspace only needs the screen id, so memo keeps those writes from
+// re-rendering the whole editor.
+const DesignerWorkspace = memo(function DesignerWorkspace({ screenId }: { screenId: string }) {
   const { t } = useTranslation()
+  const { user: currentUser } = useAuth()
+  const queryClient = useQueryClient()
   const { state, actions } = useDesignerStore()
   const [openCodeAssetId, setOpenCodeAssetId] = useState<string>()
   const [showGrid, setShowGrid] = useState(true)
@@ -71,102 +93,196 @@ function DesignerWorkspace({ screenId }: { screenId: string }) {
   const [rightSidebarOpen, setRightSidebarOpen] = useState(true)
   const [simulatorEnabled, setSimulatorEnabled] = useState(false)
   const [projectName, setProjectName] = useState<string>()
+  const [palettePointerDrop, setPalettePointerDrop] = useState<PalettePointerDrop | null>(null)
+  const palettePointerDropIdRef = useRef(0)
   const screen = state.screen
-  const projectQuery = useProject(screen?.projectId)
+  const projectId = screen?.projectId
+  const onlineUsers = useProjectPresence(projectId, currentUser)
+  const projectQuery = useProject(projectId)
+  const canonicalWidgetsQuery = useScreenWidgets(screenId)
+  const languagesQuery = useProjectLanguages(projectId)
+  const translationsQuery = useProjectTranslations(projectId)
+  const languages = useMemo(() => languagesQuery.data ?? [], [languagesQuery.data])
+  const defaultLocale = languages.find((language) => language.isDefault)?.locale
+  const [selectedEditingLocale, setEditingLocale] = useState<string>()
+  const editingLocale = languages.some((language) => language.locale === selectedEditingLocale)
+    ? selectedEditingLocale
+    : defaultLocale
+  const [localeSwitchPending, setLocaleSwitchPending] = useState(false)
+  const localeBaselineRef = useRef<{ locale?: string; widgets: DesignerWidget[] }>({
+    locale: editingLocale,
+    widgets: state.widgets,
+  })
+  const previousDefaultLocaleRef = useRef<string | undefined>(undefined)
   const project = projectQuery.data
   const { refetch: refetchProject } = projectQuery
-  const { update: updateProject } = useProjectMutations()
+  const { update: updateProject, publish: publishProject } = useProjectMutations()
   const projectRunning = project?.status === 'RUNNING'
   const simulatorActive = simulatorEnabled && !projectRunning
   const widgetClipboardRef = useRef<DesignerWidget[]>([])
   const pasteCountRef = useRef(0)
   const selectedWidgetId = state.selectedIds[0] ?? null
   const selectedWidget = state.widgets.find((widget) => widget.id === selectedWidgetId) ?? null
+  const screenTagIds = useMemo(() => boundTagIds(state.widgets), [state.widgets])
   const tagValuesQuery = useTagValues(
     screen?.projectId,
     'live',
     simulatorActive && project?.status === 'STOPPED',
     'designer',
+    screenTagIds,
   )
-  const tagValues: TagValueSnapshot = simulatorActive ? (tagValuesQuery.data?.values ?? {}) : {}
+  const tagValues: TagValueSnapshot = simulatorActive ? (tagValuesQuery.data?.values ?? NO_TAG_VALUES) : NO_TAG_VALUES
+  // isLoading (no data yet) instead of isFetching, which flips twice per poll
+  // and would re-render the whole editor on each flip.
   const simulatorStatus = !simulatorActive
     ? 'idle'
     : tagValuesQuery.isError || Boolean(tagValuesQuery.data?.errors.length)
       ? 'error'
-      : tagValuesQuery.isFetching && !tagValuesQuery.data
+      : tagValuesQuery.isLoading
         ? 'loading'
         : 'connected'
   const { saveDesign, uploadImage } = useScreenMutations()
   const { mutateAsync: saveDesignAsync } = saveDesign
 
   useEffect(() => {
+    const previousDefault = previousDefaultLocaleRef.current
+    previousDefaultLocaleRef.current = defaultLocale
+    if (!previousDefault || !defaultLocale || previousDefault === defaultLocale) return
+    void canonicalWidgetsQuery.refetch().then((result) => {
+      if (!result.data) return
+      setEditingLocale(defaultLocale)
+      localeBaselineRef.current = { locale: defaultLocale, widgets: result.data }
+      actions.load(state.screen ? { ...state.screen, designVersion: state.serverVersion } : null, result.data)
+    })
+  }, [actions, canonicalWidgetsQuery, defaultLocale, state.screen, state.serverVersion])
+
+  useEffect(() => {
+    if (!selectedEditingLocale || !defaultLocale) return
+    if (languages.some((language) => language.locale === selectedEditingLocale)) return
+    void canonicalWidgetsQuery.refetch().then((result) => {
+      if (!result.data) return
+      setEditingLocale(defaultLocale)
+      localeBaselineRef.current = { locale: defaultLocale, widgets: result.data }
+      actions.load(state.screen ? { ...state.screen, designVersion: state.serverVersion } : null, result.data)
+    })
+  }, [
+    actions,
+    canonicalWidgetsQuery,
+    defaultLocale,
+    languages,
+    selectedEditingLocale,
+    state.screen,
+    state.serverVersion,
+  ])
+
+  useEffect(() => {
     if (!screen?.projectId) return
-    const timer = window.setInterval(() => void refetchProject(), 2_000)
-    return () => window.clearInterval(timer)
+    let timer: number | undefined
+    const sync = () => {
+      if (document.visibilityState === 'visible') void refetchProject()
+    }
+    const start = () => {
+      if (timer === undefined) timer = window.setInterval(sync, 5_000)
+    }
+    const stop = () => {
+      if (timer !== undefined) {
+        window.clearInterval(timer)
+        timer = undefined
+      }
+    }
+    const handleVisibility = () => (document.visibilityState === 'visible' ? start() : stop())
+    document.addEventListener('visibilitychange', handleVisibility)
+    start()
+    return () => {
+      stop()
+      document.removeEventListener('visibilitychange', handleVisibility)
+    }
   }, [refetchProject, screen?.projectId])
 
   const savePayload = useCallback(
-    (nextScreen: DesignerScreen | null, widgets: DesignerWidget[]): SaveScreenDesignPayload => ({
-      screen: nextScreen
-        ? {
-            name: nextScreen.name,
-            description: nextScreen.description ?? undefined,
-            type: nextScreen.type,
-            width: nextScreen.width,
-            height: nextScreen.height,
-            isStartup: nextScreen.isStartup,
-            background: nextScreen.background ?? undefined,
-            config: nextScreen.config,
-          }
-        : undefined,
-      widgets: widgets.map((widget) => ({
-        id: widget.id,
-        name: widget.name || widget.type,
-        type: widget.type.toUpperCase(),
-        parentWidgetId: widget.parentWidgetId,
-        position: {
-          x: widget.x,
-          y: widget.y,
-          width: widget.width,
-          height: widget.height,
-          rotation: widget.rotation,
-          zIndex: widget.zIndex,
-        },
-        visible: widget.visible,
-        locked: widget.locked,
-        config: widget.config,
-        bindings: (widget.bindings ?? [])
-          .filter((binding) => Boolean(binding.tagId && binding.property))
-          .map((binding) => ({
-            id: binding.id,
-            tagId: binding.tagId as string,
-            property: binding.property as string,
-            bindingType: binding.bindingType ?? 'READ',
-            config: binding.config ?? binding.transform ?? {},
-            expression:
-              binding.expression ??
-              (typeof binding.config?.expression === 'string' ? binding.config.expression : undefined),
-          })),
-        actions: (widget.actions ?? [])
-          .filter((action) => Boolean(action.event && (action.action || action.type)))
-          .map((action) => ({
-            id: action.id,
-            event: action.event as string,
-            action: (action.action ?? action.type) as string,
-            target: action.target ?? undefined,
-            config: action.config ?? {},
-          })),
-      })),
-    }),
-    [],
+    (nextScreen: DesignerScreen | null, widgets: DesignerWidget[], locale?: string): SaveScreenDesignPayload => {
+      const baseline = localeBaselineRef.current.locale === locale ? localeBaselineRef.current.widgets : []
+      const widgetsForSave = prepareWidgetsForLocaleSave(widgets, baseline, locale, defaultLocale)
+      return {
+        editingLocale: locale,
+        screen: nextScreen
+          ? {
+              name: nextScreen.name,
+              description: nextScreen.description ?? undefined,
+              type: nextScreen.type,
+              width: nextScreen.width,
+              height: nextScreen.height,
+              isStartup: nextScreen.isStartup,
+              background: nextScreen.background ?? undefined,
+              config: nextScreen.config,
+            }
+          : undefined,
+        widgets: widgetsForSave.map((widget) => ({
+          id: widget.id,
+          name: widget.name || widget.type,
+          type: widget.type.toUpperCase(),
+          parentWidgetId: widget.parentWidgetId,
+          position: {
+            x: widget.x,
+            y: widget.y,
+            width: widget.width,
+            height: widget.height,
+            rotation: widget.rotation,
+            zIndex: widget.zIndex,
+          },
+          visible: widget.visible,
+          locked: widget.locked,
+          config: widget.config,
+          bindings: (widget.bindings ?? [])
+            .filter((binding) => Boolean(binding.tagId && binding.property))
+            .map((binding) => ({
+              id: binding.id,
+              tagId: binding.tagId as string,
+              property: binding.property as string,
+              bindingType: binding.bindingType ?? 'READ',
+              config: binding.config ?? binding.transform ?? {},
+              expression:
+                binding.expression ??
+                (typeof binding.config?.expression === 'string' ? binding.config.expression : undefined),
+            })),
+          actions: (widget.actions ?? [])
+            .filter((action) => Boolean(action.event && (action.action || action.type)))
+            .map((action) => ({
+              id: action.id,
+              event: action.event as string,
+              action: (action.action ?? action.type) as string,
+              target: action.target ?? undefined,
+              config: action.config ?? {},
+            })),
+        })),
+      }
+    },
+    [defaultLocale],
+  )
+
+  const handleAgentApplied = useCallback(
+    (saved: SavedScreenDesign) => {
+      const widgets = saved.widgets.map((widget) =>
+        normalizeWidget({
+          ...widget,
+          screenId,
+          bindings: widget.bindings?.map((binding) => ({ ...binding })),
+          actions: widget.actions?.map((action) => ({ ...action })),
+        }),
+      )
+      setEditingLocale(defaultLocale)
+      localeBaselineRef.current = { locale: defaultLocale, widgets }
+      actions.replaceSavedDocument(toDesignerScreen(saved), widgets, saved.designVersion)
+    },
+    [actions, defaultLocale, screenId],
   )
 
   const latestDocumentRef = useRef({
     screen: state.screen,
     widgets: state.widgets,
     revision: state.documentRevision,
+    locale: editingLocale,
   })
-  const serverVersionRef = useRef(state.serverVersion)
   const autosaveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
   const saveInFlightRef = useRef(false)
   const queuedSaveRef = useRef(false)
@@ -178,12 +294,9 @@ function DesignerWorkspace({ screenId }: { screenId: string }) {
       screen: state.screen,
       widgets: state.widgets,
       revision: state.documentRevision,
+      locale: editingLocale,
     }
-  }, [state.documentRevision, state.screen, state.widgets])
-
-  useEffect(() => {
-    serverVersionRef.current = state.serverVersion
-  }, [state.serverVersion])
+  }, [editingLocale, state.documentRevision, state.screen, state.widgets])
 
   useEffect(() => {
     mountedRef.current = true
@@ -194,7 +307,12 @@ function DesignerWorkspace({ screenId }: { screenId: string }) {
   }, [])
 
   const persist = useCallback(
-    async function persistDocument(nextScreen: DesignerScreen | null, widgets: DesignerWidget[], revision: number) {
+    async function persistDocument(
+      nextScreen: DesignerScreen | null,
+      widgets: DesignerWidget[],
+      revision: number,
+      locale?: string,
+    ) {
       if (saveInFlightRef.current) {
         queuedSaveRef.current = true
         return
@@ -205,21 +323,21 @@ function DesignerWorkspace({ screenId }: { screenId: string }) {
       try {
         const saved = await saveDesignAsync({
           id: screenId,
-          payload: {
-            ...savePayload(nextScreen, widgets),
-            expectedVersion: serverVersionRef.current,
-          },
+          payload: savePayload(nextScreen, widgets, locale),
         })
         if (!mountedRef.current) return
-        serverVersionRef.current = saved.designVersion
+        localeBaselineRef.current = { locale, widgets }
         actions.markSaved(revision, saved.designVersion)
+        if (projectId) {
+          void queryClient.invalidateQueries({ queryKey: projectLocalizationKeys.translations(projectId) })
+        }
         saveErrorNotifiedRef.current = false
       } catch (requestError) {
         if (!mountedRef.current) return
-        const message = requestError instanceof Error ? requestError.message : 'Không thể tự động lưu thiết kế.'
+        const message = requestError instanceof Error ? requestError.message : t('designer.page.autosaveError')
         actions.markSaveError(revision, message)
         if (!saveErrorNotifiedRef.current) {
-          toast.error(`${message} Hệ thống sẽ tự động thử lại.`)
+          toast.error(t('designer.page.autosaveRetry', { message }))
           saveErrorNotifiedRef.current = true
         }
       } finally {
@@ -228,12 +346,12 @@ function DesignerWorkspace({ screenId }: { screenId: string }) {
           queuedSaveRef.current = false
           const latest = latestDocumentRef.current
           if (latest.revision !== revision) {
-            void persistDocument(latest.screen, latest.widgets, latest.revision)
+            void persistDocument(latest.screen, latest.widgets, latest.revision, latest.locale)
           }
         }
       }
     },
-    [actions, saveDesignAsync, savePayload, screenId],
+    [actions, projectId, queryClient, saveDesignAsync, savePayload, screenId, t],
   )
 
   const flushAutosave = useCallback(() => {
@@ -242,17 +360,53 @@ function DesignerWorkspace({ screenId }: { screenId: string }) {
       autosaveTimerRef.current = null
     }
     const latest = latestDocumentRef.current
-    void persist(latest.screen, latest.widgets, latest.revision)
+    void persist(latest.screen, latest.widgets, latest.revision, latest.locale)
   }, [persist])
+
+  // Pointers currently down anywhere on the page (drag, resize, pinch, slider…).
+  // A save round-trip re-renders the editor several times, which shows up as
+  // stutter when it lands in the middle of a touch gesture.
+  const activePointersRef = useRef<Set<number> | null>(null)
+  useEffect(() => {
+    const pointers = new Set<number>()
+    activePointersRef.current = pointers
+    const add = (event: PointerEvent) => {
+      // A new primary pointer means no earlier pointer of its kind is still down,
+      // which also drops any id whose pointerup was never delivered.
+      if (event.isPrimary) pointers.clear()
+      pointers.add(event.pointerId)
+    }
+    const remove = (event: PointerEvent) => pointers.delete(event.pointerId)
+    const clear = () => pointers.clear()
+    // Capture phase, so handlers that stop propagation cannot hide the events.
+    window.addEventListener('pointerdown', add, true)
+    window.addEventListener('pointerup', remove, true)
+    window.addEventListener('pointercancel', remove, true)
+    window.addEventListener('blur', clear)
+    return () => {
+      window.removeEventListener('pointerdown', add, true)
+      window.removeEventListener('pointerup', remove, true)
+      window.removeEventListener('pointercancel', remove, true)
+      window.removeEventListener('blur', clear)
+      activePointersRef.current = null
+    }
+  }, [])
 
   useEffect(() => {
     if (state.saveState !== 'dirty' && state.saveState !== 'error') return
 
     const delay = state.saveState === 'error' ? 5_000 : 800
-    autosaveTimerRef.current = setTimeout(() => {
+    const deadline = Date.now() + delay + MAX_GESTURE_SAVE_DEFERRAL_MS
+    const attempt = () => {
+      // Let the current gesture finish first, but never postpone indefinitely.
+      if ((activePointersRef.current?.size ?? 0) > 0 && Date.now() < deadline) {
+        autosaveTimerRef.current = setTimeout(attempt, 250)
+        return
+      }
       autosaveTimerRef.current = null
       flushAutosave()
-    }, delay)
+    }
+    autosaveTimerRef.current = setTimeout(attempt, delay)
 
     return () => {
       if (autosaveTimerRef.current) {
@@ -263,6 +417,55 @@ function DesignerWorkspace({ screenId }: { screenId: string }) {
   }, [flushAutosave, state.documentRevision, state.saveState])
 
   const hasUnsavedChanges = state.saveState === 'dirty' || state.saveState === 'error' || state.saveState === 'saving'
+
+  const handleEditingLocaleChange = useCallback(
+    async (locale: string) => {
+      if (!defaultLocale || locale === editingLocale || hasUnsavedChanges) return
+      setLocaleSwitchPending(true)
+      try {
+        const [widgetsResult, translationsResult] = await Promise.all([
+          canonicalWidgetsQuery.refetch(),
+          translationsQuery.refetch(),
+        ])
+        if (!widgetsResult.data || translationsResult.error)
+          throw translationsResult.error ?? new Error(t('designer.page.localeLoadError'))
+        const localizedWidgets = localizeWidgets(
+          widgetsResult.data,
+          translationsResult.data ?? [],
+          locale,
+          defaultLocale,
+        )
+        setEditingLocale(locale)
+        localeBaselineRef.current = { locale, widgets: localizedWidgets }
+        actions.load(state.screen ? { ...state.screen, designVersion: state.serverVersion } : null, localizedWidgets)
+      } catch (error) {
+        toast.error(error instanceof Error ? error.message : t('designer.page.localeSwitchError'))
+      } finally {
+        setLocaleSwitchPending(false)
+      }
+    },
+    [
+      actions,
+      canonicalWidgetsQuery,
+      defaultLocale,
+      editingLocale,
+      hasUnsavedChanges,
+      state.screen,
+      state.serverVersion,
+      t,
+      translationsQuery,
+    ],
+  )
+  // The canvas hands this callback to every memoized widget. The handler above
+  // changes identity on every render, which would re-render all widget bodies
+  // on each store update, poll and save, so widgets get a stable wrapper.
+  const editingLocaleChangeRef = useRef(handleEditingLocaleChange)
+  useLayoutEffect(() => {
+    editingLocaleChangeRef.current = handleEditingLocaleChange
+  }, [handleEditingLocaleChange])
+  const handleCanvasLocaleChange = useCallback((locale: string) => {
+    void editingLocaleChangeRef.current(locale)
+  }, [])
 
   useBeforeUnload(
     useCallback(
@@ -275,7 +478,7 @@ function DesignerWorkspace({ screenId }: { screenId: string }) {
   )
   unstable_usePrompt({
     when: hasUnsavedChanges,
-    message: 'Thiết kế vẫn đang được tự động lưu. Bạn có chắc muốn rời khỏi trang?',
+    message: t('designer.page.leavePrompt'),
   })
 
   function updateScreen(key: string, value: string | number | boolean) {
@@ -341,16 +544,16 @@ function DesignerWorkspace({ screenId }: { screenId: string }) {
         config: { ...widget.config },
       })
     })
-    toast.info(`Đã nhân bản ${toDuplicate.length} widget`)
-  }, [actions, screen, state.gridSize, state.selectedIds, state.widgets])
+    toast.info(t('designer.page.duplicated', { count: toDuplicate.length }))
+  }, [actions, screen, state.gridSize, state.selectedIds, state.widgets, t])
 
   const handleCopy = useCallback(() => {
     const selected = state.widgets.filter((widget) => state.selectedIds.includes(widget.id))
     if (selected.length === 0) return
     widgetClipboardRef.current = selected.map((widget) => structuredClone(widget))
     pasteCountRef.current = 0
-    toast.info(`Đã copy ${selected.length} component`)
-  }, [state.selectedIds, state.widgets])
+    toast.info(t('designer.page.copied', { count: selected.length }))
+  }, [state.selectedIds, state.widgets, t])
 
   const handlePaste = useCallback(() => {
     if (!screen || widgetClipboardRef.current.length === 0) return
@@ -387,8 +590,8 @@ function DesignerWorkspace({ screenId }: { screenId: string }) {
     }))
 
     actions.addWidgets(pasted)
-    toast.info(`Đã paste ${pasted.length} component`)
-  }, [actions, screen, state.gridSize, state.widgets])
+    toast.info(t('designer.page.pasted', { count: pasted.length }))
+  }, [actions, screen, state.gridSize, state.widgets, t])
 
   const handleSelectAll = useCallback(() => {
     if (state.widgets.length > 0) {
@@ -420,6 +623,16 @@ function DesignerWorkspace({ screenId }: { screenId: string }) {
       toast.error(error instanceof Error ? error.message : t('common.error'))
     }
   }, [project, t, updateProject])
+
+  const handlePublishProject = useCallback(async () => {
+    if (!project) return
+    try {
+      const published = await publishProject.mutateAsync(project.id)
+      toast.success(t('designer.page.published', { version: published.publishedVersion }))
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : t('designer.page.publishError'))
+    }
+  }, [project, publishProject, t])
 
   const handleProjectLoaded = useCallback((project: { name: string }) => {
     setProjectName(project.name)
@@ -470,11 +683,18 @@ function DesignerWorkspace({ screenId }: { screenId: string }) {
     <DesignerLayout
       header={
         <DesignerHeader
+          onlineUsers={onlineUsers}
           projectName={project?.name ?? projectName}
+          projectId={project?.id}
+          publishedAt={project?.publishedAt}
           projectStatus={project?.status}
           projectStatusPending={updateProject.isPending}
           canControlProject={project?.accessPermission === 'ADMIN'}
           onToggleProject={handleToggleProject}
+          canPublish={project?.accessPermission === 'ADMIN'}
+          publishPending={publishProject.isPending}
+          publishDisabled={hasUnsavedChanges}
+          onPublish={handlePublishProject}
           screenName={screen?.name}
           screenId={screenId}
           zoom={Math.round(state.zoom * 100)}
@@ -499,11 +719,25 @@ function DesignerWorkspace({ screenId }: { screenId: string }) {
             tagValues={tagValues}
             onProjectLoaded={handleProjectLoaded}
             onProjectSettingsSaved={handleProjectSettingsSaved}
+            localizationWriteDisabled={hasUnsavedChanges}
             designerPanel={
-              <DesignerSidebar className="w-full border-r-0" hideModeTabs selectedWidgetId={selectedWidgetId} />
+              <DesignerSidebar
+                className="w-full border-r-0"
+                hideModeTabs
+                selectedWidgetId={selectedWidgetId}
+                onWidgetPointerDrop={(item, point) => {
+                  palettePointerDropIdRef.current += 1
+                  setPalettePointerDrop({ id: palettePointerDropIdRef.current, item, ...point })
+                }}
+              />
             }
             agentPanel={
-              <DesignerAgentPanel screenId={screenId} screenName={screen.name} widgetCount={state.widgets.length} />
+              <DesignerAgentPanel
+                screenId={screenId}
+                screenName={screen.name}
+                widgetCount={state.widgets.length}
+                onApplied={handleAgentApplied}
+              />
             }
           />
         )}
@@ -513,23 +747,33 @@ function DesignerWorkspace({ screenId }: { screenId: string }) {
         <button
           type="button"
           onClick={() => setLeftSidebarOpen(true)}
-          title={t('designer.sidebar.expandSidebar', 'Mở thanh bên trái')}
-          aria-label={t('designer.sidebar.expandSidebar', 'Mở thanh bên trái')}
-          className="absolute left-0 top-3 z-30 flex h-9 w-7 items-center justify-center rounded-r-md border border-l-0 border-slate-300 bg-white/95 text-slate-600 shadow-md backdrop-blur transition-all hover:w-8 hover:bg-slate-100 hover:text-slate-900 dark:border-slate-700/80 dark:bg-[#080e1a]/95 dark:text-slate-400 dark:hover:bg-[#112344] dark:hover:text-white"
+          title={t('designer.sidebar.expandSidebar')}
+          aria-label={t('designer.sidebar.expandSidebar')}
+          className="absolute left-0 top-3 z-30 flex h-9 w-7 items-center justify-center rounded-r-md border border-l-0 border-slate-300 bg-white/95 text-slate-600 shadow-md transition-all hover:w-8 hover:bg-slate-100 hover:text-slate-900 dark:border-slate-700/80 dark:bg-[#080e1a]/95 dark:text-slate-400 dark:hover:bg-[#112344] dark:hover:text-white"
         >
           <PanelLeftOpen size={16} />
         </button>
       )}
 
-      <DesignerCanvas showGrid={showGrid} gridColor={gridColor} tagValues={tagValues} />
+      <DesignerCanvas
+        showGrid={showGrid}
+        gridColor={gridColor}
+        runtime={simulatorActive}
+        tagValues={tagValues}
+        locale={editingLocale}
+        projectLanguages={languages}
+        localeSwitchPending={localeSwitchPending || hasUnsavedChanges}
+        onLocaleChange={handleCanvasLocaleChange}
+        palettePointerDrop={palettePointerDrop}
+      />
 
       {!rightSidebarOpen && (
         <button
           type="button"
           onClick={() => setRightSidebarOpen(true)}
-          title={t('designerHeader.toggleRightOpen', 'Mở thanh thuộc tính')}
-          aria-label={t('designerHeader.toggleRightOpen', 'Mở thanh thuộc tính')}
-          className="absolute right-0 top-3 z-30 flex h-9 w-7 items-center justify-center rounded-l-md border border-r-0 border-slate-300 bg-white/95 text-slate-600 shadow-md backdrop-blur transition-all hover:w-8 hover:bg-slate-100 hover:text-slate-900 dark:border-slate-700/80 dark:bg-[#080e1a]/95 dark:text-slate-400 dark:hover:bg-[#112344] dark:hover:text-white"
+          title={t('designerHeader.toggleRightOpen')}
+          aria-label={t('designerHeader.toggleRightOpen')}
+          className="absolute right-0 top-3 z-30 flex h-9 w-7 items-center justify-center rounded-l-md border border-r-0 border-slate-300 bg-white/95 text-slate-600 shadow-md transition-all hover:w-8 hover:bg-slate-100 hover:text-slate-900 dark:border-slate-700/80 dark:bg-[#080e1a]/95 dark:text-slate-400 dark:hover:bg-[#112344] dark:hover:text-white"
         >
           <PanelRightOpen size={16} />
         </button>
@@ -547,14 +791,20 @@ function DesignerWorkspace({ screenId }: { screenId: string }) {
                   setLeftSidebarOpen(true)
                 }}
                 widget={selectedWidget}
+                widgets={state.widgets}
                 projectId={screen?.projectId}
-                onChange={(patch) => actions.updateWidget(selectedWidget.id, patch)}
+                onChange={(patch) =>
+                  actions.updateWidget(
+                    selectedWidget.id,
+                    constrainPopupPatch(selectedWidget, state.widgets, screen, patch),
+                  )
+                }
                 onConfigChange={(patch) => actions.updateWidgetConfig(selectedWidget.id, patch)}
                 onDelete={() => actions.removeWidgets([selectedWidget.id])}
                 onImageUpload={async (file) => {
                   const result = await uploadImage.mutateAsync({ id: screenId, image: file })
                   actions.updateWidgetConfig(selectedWidget.id, { src: result.url })
-                  toast.success('Đã tải ảnh lên. Thiết kế sẽ tự động lưu.')
+                  toast.success(t('designer.properties.imageUploadSuccess'))
                   return result.url
                 }}
               />
@@ -578,6 +828,32 @@ function DesignerWorkspace({ screenId }: { screenId: string }) {
       </div>
     </DesignerLayout>
   )
+})
+
+function constrainPopupPatch(
+  widget: DesignerWidget,
+  widgets: DesignerWidget[],
+  screen: DesignerScreen | null | undefined,
+  patch: WidgetPatch,
+): WidgetPatch {
+  if (widget.type.toUpperCase() !== 'POPUP' || !screen) return patch
+  const geometryKeys: Array<keyof WidgetPatch> = ['x', 'y', 'width', 'height', 'rotation', 'parentWidgetId']
+  if (!geometryKeys.some((key) => key in patch)) return patch
+  const parentId = patch.parentWidgetId === undefined ? widget.parentWidgetId : patch.parentWidgetId
+  const parent = parentId ? widgets.find((item) => item.id === parentId) : undefined
+  const owner = parent
+    ? {
+        x: Math.max(0, parent.x),
+        y: Math.max(0, parent.y),
+        width: Math.max(0, Math.min(screen.width, parent.x + parent.width) - Math.max(0, parent.x)),
+        height: Math.max(0, Math.min(screen.height, parent.y + parent.height) - Math.max(0, parent.y)),
+      }
+    : { x: 0, y: 0, width: screen.width, height: screen.height }
+  const width = Math.min(Math.max(20, patch.width ?? widget.width), owner.width)
+  const height = Math.min(Math.max(20, patch.height ?? widget.height), owner.height)
+  const x = Math.max(owner.x, Math.min(patch.x ?? widget.x, owner.x + owner.width - width))
+  const y = Math.max(owner.y, Math.min(patch.y ?? widget.y, owner.y + owner.height - height))
+  return { ...patch, x, y, width, height, rotation: 0 }
 }
 
 function toDesignerScreen(screen: Screen): DesignerScreen {

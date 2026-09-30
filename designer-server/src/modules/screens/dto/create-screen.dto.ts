@@ -22,7 +22,7 @@ export class CreateScreenDto {
   @ApiPropertyOptional({ default: 'PAGE' })
   @IsOptional()
   @IsString()
-  @IsIn(['PAGE', 'POPUP'])
+  @IsIn(['PAGE'])
   type?: string;
   @ApiPropertyOptional({ default: 1920 })
   @IsOptional()

@@ -8,6 +8,7 @@ import {
   IsOptional,
   IsString,
   IsUUID,
+  Matches,
   Max,
   MaxLength,
   Min,
@@ -32,7 +33,7 @@ export class ScreenDesignMetadataDto {
 
   @IsOptional()
   @IsString()
-  @IsIn(['PAGE', 'POPUP'])
+  @IsIn(['PAGE'])
   type?: string;
 
   @IsOptional()
@@ -178,6 +179,13 @@ export class ScreenDesignWidgetDto {
 }
 
 export class SaveScreenDesignDto {
+  @IsOptional()
+  @IsString()
+  @Matches(/^[A-Za-z]{2,3}(?:-[A-Za-z0-9]{2,8})*$/)
+  @MaxLength(35)
+  editingLocale?: string;
+
+  /** Retained for backwards compatibility; saves use last-write-wins. */
   @IsOptional()
   @IsInt()
   @Min(1)

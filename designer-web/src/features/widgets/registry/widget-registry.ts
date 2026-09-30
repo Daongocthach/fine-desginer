@@ -32,12 +32,20 @@ import {
 } from '../components/ControlWidgets'
 import { AlarmInfoWidget, AlarmListWidget, RealtimeTrendWidget, TagTableWidget } from '../components/DataWidgets'
 import { IndustrialWidget, PipeWidget, TankWidget } from '../components/IndustrialWidgets'
+import LanguageSelectorWidget from '../components/LanguageSelectorWidget'
+import PopupWidget from '../components/PopupWidget'
+import type { ProjectLanguage } from '@/features/projects/project-localization.types'
 
 export interface WidgetComponentProps {
   widget: DesignerWidget
   value?: unknown
   values?: Record<string, unknown>
+  runtime?: boolean
+  locale?: string
+  projectLanguages?: ProjectLanguage[]
+  onLocaleChange?: (locale: string) => void
   onNavigate?: (screenId: string) => void
+  onClosePopup?: () => void
 }
 
 export type WidgetComponent = ComponentType<WidgetComponentProps>
@@ -68,6 +76,7 @@ export const widgetRegistry: Record<string, WidgetComponent> = {
   chart: ChartWidget,
   NUMERIC_VALUE: NumericValueWidget,
   ICON: IconWidget,
+  POPUP: PopupWidget,
   PANEL: PanelWidget,
   GROUP: PanelWidget,
   PROGRESS_BAR: ProgressBarWidget,
@@ -87,6 +96,7 @@ export const widgetRegistry: Record<string, WidgetComponent> = {
   SLIDER: SliderWidget,
   NAVIGATION_BUTTON: NavigationButtonWidget,
   POPUP_BUTTON: NavigationButtonWidget,
+  LANGUAGE_SELECTOR: LanguageSelectorWidget,
   REALTIME_TREND: RealtimeTrendWidget,
   ALARM_LIST: AlarmListWidget,
   ALARM_INFO: AlarmInfoWidget,

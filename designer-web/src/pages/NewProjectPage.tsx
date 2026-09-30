@@ -5,7 +5,6 @@ import { Link, useNavigate } from 'react-router-dom'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Textarea } from '@/components/ui/textarea'
-import { Label } from '@/components/ui/label'
 import { useProjectMutations } from '../features/projects/use-projects'
 import DashboardLayout from '../layouts/DashboardLayout'
 
@@ -49,20 +48,21 @@ export default function NewProjectPage() {
             {error}
           </p>
         )}
-        <div className="space-y-1.5">
-          <Label required>{t('projects.createModal.nameLabel')}</Label>
-          <Input required maxLength={150} value={name} onChange={(event) => setName(event.target.value)} />
-        </div>
-        <div className="space-y-1.5">
-          <Label>{t('projects.createModal.descriptionLabel')}</Label>
-          <Textarea
-            rows={4}
-            maxLength={1000}
-            value={description}
-            onChange={(event) => setDescription(event.target.value)}
-            className="resize-none"
-          />
-        </div>
+        <Input
+          label={t('projects.createModal.nameLabel')}
+          required
+          maxLength={150}
+          value={name}
+          onChange={(event) => setName(event.target.value)}
+        />
+        <Textarea
+          label={t('projects.createModal.descriptionLabel')}
+          rows={4}
+          maxLength={1000}
+          value={description}
+          onChange={(event) => setDescription(event.target.value)}
+          className="resize-none"
+        />
         <div className="flex justify-between border-t border-slate-200 pt-4 dark:border-slate-800">
           <Button asChild variant="outline">
             <Link to="/projects">

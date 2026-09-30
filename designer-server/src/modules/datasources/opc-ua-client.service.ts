@@ -1,7 +1,9 @@
+import { createHash } from 'node:crypto';
 import {
   BadGatewayException,
   BadRequestException,
   Injectable,
+  OnModuleDestroy,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import {
@@ -16,6 +18,7 @@ import {
   resolveNodeId,
   type ReferenceDescription,
 } from 'node-opcua';
+import { OPC_UA_READ_CONCURRENCY } from './tag-values.constants';
 
 export interface OpcUaConnectionConfig {
   endpoint: string;
@@ -51,9 +54,33 @@ export interface OpcUaBrowseResult {
   truncated: boolean;
 }
 
+interface PooledSession {
+  client: OPCUAClient;
+  session: ClientSession;
+  lastUsedAt: number;
+}
+
+/** Nodes per Read request when the server does not report its limit. */
+const DEFAULT_NODES_PER_READ = 500;
+/** Upper bound per Read request, even when the server allows more. */
+const MAX_NODES_PER_READ = 1000;
+/** Server_ServerCapabilities_OperationLimits_MaxNodesPerRead */
+const MAX_NODES_PER_READ_NODE_ID = 'ns=0;i=11705';
+
 @Injectable()
-export class OpcUaClientService {
-  constructor(private readonly config: ConfigService) {}
+export class OpcUaClientService implements OnModuleDestroy {
+  /** Sessions stay open while in use; unused ones close after this idle time. */
+  private readonly idleTimeoutMs = 10 * 60_000;
+  private readonly pool = new Map<string, Promise<PooledSession>>();
+  private readonly readLimits = new WeakMap<ClientSession, Promise<number>>();
+  private readonly idleTimer = setInterval(
+    () => this.closeIdleSessions(),
+    60_000,
+  );
+
+  constructor(private readonly config: ConfigService) {
+    this.idleTimer.unref();
+  }
 
   parseConfig(raw: unknown): OpcUaConnectionConfig {
     const config = this.objectValue(raw);
@@ -92,18 +119,91 @@ export class OpcUaClientService {
     await this.withSession(config, async () => undefined);
   }
 
+  /**
+   * Reads the Value attribute of many nodes, in chunks the server accepts.
+   * Results keep the order of `nodeIds`. A malformed NodeId is answered
+   * locally with BadNodeIdInvalid instead of failing the whole read.
+   */
   async read(
     config: OpcUaConnectionConfig,
     nodeIds: string[],
   ): Promise<OpcUaReadResult[]> {
     if (nodeIds.length === 0) return [];
 
-    return this.withSession(config, async (session) => {
-      const dataValues = await session.read(
-        nodeIds.map((nodeId) => ({ nodeId, attributeId: AttributeIds.Value })),
-      );
+    const results = new Array<OpcUaReadResult>(nodeIds.length);
+    const valid: number[] = [];
+    nodeIds.forEach((nodeId, index) => {
+      try {
+        resolveNodeId(nodeId);
+        valid.push(index);
+      } catch {
+        results[index] = {
+          nodeId,
+          value: null,
+          quality: 'BadNodeIdInvalid',
+          timestamp: new Date().toISOString(),
+        };
+      }
+    });
+    if (valid.length === 0) return results;
 
-      return dataValues.map((dataValue, index) => ({
+    return this.withSession(config, async (session) => {
+      const chunkSize = await this.nodesPerRead(session);
+      const chunks: number[][] = [];
+      for (let start = 0; start < valid.length; start += chunkSize)
+        chunks.push(valid.slice(start, start + chunkSize));
+
+      // A few chunks run at once, so thousands of nodes do not need one
+      // sequential round trip per chunk, without flooding the server.
+      const failures: unknown[] = [];
+      let next = 0;
+      const worker = async () => {
+        while (next < chunks.length) {
+          const chunk = chunks[next++];
+          try {
+            await this.readChunk(session, nodeIds, chunk, results);
+          } catch (error) {
+            failures.push(error);
+            const timestamp = new Date().toISOString();
+            for (const index of chunk) {
+              results[index] = {
+                nodeId: nodeIds[index],
+                value: null,
+                quality: 'BadCommunicationError',
+                timestamp,
+              };
+            }
+          }
+        }
+      };
+      await Promise.all(
+        Array.from(
+          { length: Math.min(OPC_UA_READ_CONCURRENCY, chunks.length) },
+          worker,
+        ),
+      );
+      // Only a read where every chunk failed means the session is unusable;
+      // otherwise the failed nodes are reported per node.
+      if (failures.length === chunks.length) throw failures[0];
+      return results;
+    });
+  }
+
+  private async readChunk(
+    session: ClientSession,
+    nodeIds: string[],
+    chunk: number[],
+    results: OpcUaReadResult[],
+  ): Promise<void> {
+    const dataValues = await session.read(
+      chunk.map((index) => ({
+        nodeId: nodeIds[index],
+        attributeId: AttributeIds.Value,
+      })),
+    );
+    dataValues.forEach((dataValue, position) => {
+      const index = chunk[position];
+      results[index] = {
         nodeId: nodeIds[index],
         value: this.serializableValue(dataValue.value?.value),
         quality: dataValue.statusCode.name,
@@ -112,8 +212,36 @@ export class OpcUaClientService {
           dataValue.serverTimestamp ??
           new Date()
         ).toISOString(),
-      }));
+      };
     });
+  }
+
+  /** Nodes per Read request: the server's MaxNodesPerRead, read once per session. */
+  private nodesPerRead(session: ClientSession): Promise<number> {
+    let limit = this.readLimits.get(session);
+    if (!limit) {
+      limit = session
+        .read({
+          nodeId: MAX_NODES_PER_READ_NODE_ID,
+          attributeId: AttributeIds.Value,
+        })
+        .then((dataValue) => {
+          const reported = Number(dataValue.value?.value);
+          if (
+            !dataValue.statusCode.isGood() ||
+            !Number.isInteger(reported) ||
+            reported < 0
+          )
+            return DEFAULT_NODES_PER_READ;
+          // 0 means the server sets no limit.
+          return reported === 0
+            ? MAX_NODES_PER_READ
+            : Math.min(reported, MAX_NODES_PER_READ);
+        })
+        .catch(() => DEFAULT_NODES_PER_READ);
+      this.readLimits.set(session, limit);
+    }
+    return limit;
   }
 
   async browse(
@@ -293,33 +421,126 @@ export class OpcUaClientService {
     return standardTypes[Number(match[1])] ?? nodeId;
   }
 
+  /** Closes every pooled session (e.g. on shutdown). */
+  async onModuleDestroy(): Promise<void> {
+    clearInterval(this.idleTimer);
+    await Promise.all(
+      Array.from(this.pool.keys()).map((key) => this.dispose(key)),
+    );
+  }
+
+  /** Drops the pooled session of a connection whose config changed or was deleted. */
+  async release(raw: unknown): Promise<void> {
+    let config: OpcUaConnectionConfig;
+    try {
+      config = this.parseConfig(raw);
+    } catch {
+      return;
+    }
+    await this.dispose(this.poolKey(config));
+  }
+
+  /**
+   * Runs an operation on a shared session. One session is opened per connection
+   * config and reused by every project, designer and runtime request. A failed
+   * operation drops the session so the next call reconnects.
+   */
   private async withSession<T>(
     config: OpcUaConnectionConfig,
     operation: (session: ClientSession) => Promise<T>,
   ): Promise<T> {
-    const client = OPCUAClient.create({
-      connectionStrategy: { initialDelay: 250, maxRetry: 1 },
-      transportTimeout: config.connectionTimeoutMs,
-      endpointMustExist: false,
-      securityMode: config.securityMode,
-      securityPolicy: config.securityPolicy,
-    });
-    let session: ClientSession | undefined;
-
+    const key = this.poolKey(config);
     try {
-      await client.connect(config.endpoint);
-      session = await client.createSession(config.userIdentity);
-      return await operation(session);
+      const entry = await this.acquire(key, config);
+      entry.lastUsedAt = Date.now();
+      return await operation(entry.session);
     } catch (error) {
       if (error instanceof BadRequestException) throw error;
+      await this.dispose(key);
       throw new BadGatewayException(
         'OPC UA server is unavailable or rejected the request',
         { cause: error },
       );
-    } finally {
-      if (session) await session.close().catch(() => undefined);
-      await client.disconnect().catch(() => undefined);
     }
+  }
+
+  private acquire(
+    key: string,
+    config: OpcUaConnectionConfig,
+  ): Promise<PooledSession> {
+    const existing = this.pool.get(key);
+    if (existing) return existing;
+
+    const pending = this.open(key, config);
+    this.pool.set(key, pending);
+    pending.catch(() => {
+      if (this.pool.get(key) === pending) this.pool.delete(key);
+    });
+    return pending;
+  }
+
+  private async open(
+    key: string,
+    config: OpcUaConnectionConfig,
+  ): Promise<PooledSession> {
+    const client = OPCUAClient.create({
+      connectionStrategy: { initialDelay: 250, maxRetry: 1 },
+      transportTimeout: config.connectionTimeoutMs,
+      endpointMustExist: false,
+      keepSessionAlive: true,
+      securityMode: config.securityMode,
+      securityPolicy: config.securityPolicy,
+    });
+    try {
+      await client.connect(config.endpoint);
+      const session = await client.createSession(config.userIdentity);
+      const drop = () => void this.dispose(key);
+      client.on('connection_lost', drop);
+      client.on('close', drop);
+      session.on('session_closed', drop);
+      return { client, session, lastUsedAt: Date.now() };
+    } catch (error) {
+      await client.disconnect().catch(() => undefined);
+      throw error;
+    }
+  }
+
+  private async dispose(key: string): Promise<void> {
+    const pending = this.pool.get(key);
+    if (!pending) return;
+    this.pool.delete(key);
+    const entry = await pending.catch(() => undefined);
+    if (!entry) return;
+    entry.client.removeAllListeners();
+    entry.session.removeAllListeners();
+    await entry.session.close().catch(() => undefined);
+    await entry.client.disconnect().catch(() => undefined);
+  }
+
+  private closeIdleSessions(): void {
+    const now = Date.now();
+    for (const [key, pending] of this.pool) {
+      void pending
+        .then((entry) => {
+          if (now - entry.lastUsedAt > this.idleTimeoutMs)
+            return this.dispose(key);
+        })
+        .catch(() => undefined);
+    }
+  }
+
+  /** Hash of the connection identity; credentials are never kept as map keys. */
+  private poolKey(config: OpcUaConnectionConfig): string {
+    return createHash('sha256')
+      .update(
+        JSON.stringify([
+          config.endpoint,
+          config.securityMode,
+          config.securityPolicy,
+          config.userIdentity,
+        ]),
+      )
+      .digest('hex');
   }
 
   private assertEndpointAllowed(endpoint: string): void {
@@ -343,7 +564,14 @@ export class OpcUaClientService {
     }
 
     const hostname = parsed.hostname.replace(/^\[|\]$/g, '').toLowerCase();
-    const allowedHosts = this.config
+    const allowedHosts = this.allowedHosts();
+    if (!allowedHosts.includes('*') && !allowedHosts.includes(hostname)) {
+      throw new BadRequestException('OPC UA endpoint host is not allowed');
+    }
+  }
+
+  private allowedHosts(): string[] {
+    return this.config
       .get<string>('OPC_UA_ALLOWED_HOSTS', 'localhost,127.0.0.1,::1')
       .split(',')
       .map((host) =>
@@ -353,9 +581,6 @@ export class OpcUaClientService {
           .toLowerCase(),
       )
       .filter(Boolean);
-    if (!allowedHosts.includes(hostname)) {
-      throw new BadRequestException('OPC UA endpoint host is not allowed');
-    }
   }
 
   private userIdentity(config: Record<string, unknown>): UserIdentityInfo {

@@ -112,26 +112,23 @@ export default function ProjectSettingsTab({ project, onSaved }: ProjectSettings
           </div>
 
           <div className="space-y-2.5">
-            <label className="block space-y-1 text-[11px] font-medium text-slate-700 dark:text-slate-300">
-              <span>Tên dự án *</span>
-              <Input
-                value={name}
-                onChange={(e) => setName(e.target.value)}
-                placeholder="Nhập tên dự án..."
-                className="h-8 border-slate-200/90 bg-white text-xs text-slate-900 dark:border-slate-800 dark:bg-[#09101d] dark:text-slate-100"
-              />
-            </label>
+            <Input
+              label="Tên dự án"
+              required
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+              placeholder="Nhập tên dự án..."
+              className="h-8 text-xs"
+            />
 
-            <label className="block space-y-1 text-[11px] font-medium text-slate-700 dark:text-slate-300">
-              <span>Mô tả</span>
-              <Textarea
-                value={description}
-                onChange={(e) => setDescription(e.target.value)}
-                placeholder="Mô tả mục đích, dây chuyền hoặc quy trình dự án..."
-                rows={3}
-                className="resize-none border-slate-200/90 bg-white text-xs text-slate-900 dark:border-slate-800 dark:bg-[#09101d] dark:text-slate-100"
-              />
-            </label>
+            <Textarea
+              label="Mô tả"
+              value={description}
+              onChange={(e) => setDescription(e.target.value)}
+              placeholder="Mô tả mục đích, dây chuyền hoặc quy trình dự án..."
+              rows={3}
+              className="resize-none text-xs"
+            />
           </div>
         </div>
 
@@ -184,29 +181,25 @@ export default function ProjectSettingsTab({ project, onSaved }: ProjectSettings
 
           {/* Custom Width / Height Inputs */}
           <div className="grid grid-cols-2 gap-2 pt-2 border-t border-slate-200/60 dark:border-slate-800/60">
-            <label className="block space-y-1 text-[11px] font-medium text-slate-700 dark:text-slate-300">
-              <span>Rộng (px)</span>
-              <Input
-                type="number"
-                min={320}
-                max={16384}
-                value={width}
-                onChange={(e) => setWidth(e.target.value)}
-                className="h-8 border-slate-200/90 bg-white font-mono text-xs dark:border-slate-800 dark:bg-[#09101d]"
-              />
-            </label>
+            <Input
+              label="Rộng (px)"
+              type="number"
+              min={320}
+              max={16384}
+              value={width}
+              onChange={(e) => setWidth(e.target.value)}
+              className="h-8 font-mono text-xs"
+            />
 
-            <label className="block space-y-1 text-[11px] font-medium text-slate-700 dark:text-slate-300">
-              <span>Cao (px)</span>
-              <Input
-                type="number"
-                min={240}
-                max={16384}
-                value={height}
-                onChange={(e) => setHeight(e.target.value)}
-                className="h-8 border-slate-200/90 bg-white font-mono text-xs dark:border-slate-800 dark:bg-[#09101d]"
-              />
-            </label>
+            <Input
+              label="Cao (px)"
+              type="number"
+              min={240}
+              max={16384}
+              value={height}
+              onChange={(e) => setHeight(e.target.value)}
+              className="h-8 font-mono text-xs"
+            />
           </div>
         </div>
 

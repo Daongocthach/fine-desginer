@@ -15,12 +15,15 @@ database/
 │   ├── 002_add_project_catalog_fields.sql # Mã, thumbnail và trạng thái Project
 │   ├── 003_add_widget_catalog_and_properties.sql # Catalog và properties Widget
 │   ├── 012_add_advanced_widget_catalog.sql # Widget controls/display/alarm nâng cao
-│   ├── 013_add_screen_design_version.sql # Optimistic concurrency cho document màn hình
+│   ├── 013_add_screen_design_version.sql # Revision tăng dần cho document màn hình (last-write-wins)
+│   ├── 014_add_project_localization.sql # Locale project và bản dịch thuộc tính Widget
+│   ├── 015_backfill_project_languages.sql # Bốn locale mặc định và dữ liệu bản dịch ban đầu
+│   ├── 016_add_project_publications.sql # Snapshot runtime bất biến và phiên bản tăng dần
 │   ├── 004_add_project_screen_size.sql    # Kích thước màn hình chuẩn theo Project
 │   ├── 005_simplify_project_status.sql    # Trạng thái Project RUNNING/STOPPED
 │   └── 006_set_all_projects_stopped.sql   # Đặt trạng thái hiện tại về STOPPED
 ├── seeds/
-│   └── 001_demo_data.sql       # Dữ liệu mẫu chuẩn (User, Project, Gateway, Datasource, Tags, Screens, Widgets, Bindings, Actions)
+│   └── 001_demo_data.sql       # Dữ liệu mẫu chuẩn (User, Project, Datasource, Tags, Screens, Widgets, Bindings, Actions)
 ├── docs/
 │   ├── database-schema.md      # Tài liệu giải thích chi tiết bảng và trường bằng tiếng Việt
 │   └── erd.md                  # Biểu đồ quan hệ thực thể (Mermaid ERD) và giải thích quan hệ
@@ -29,19 +32,21 @@ database/
 
 ---
 
-## 2. Các bảng trong hệ thống (11 Tables)
+## 2. Các bảng trong hệ thống (13 bảng nghiệp vụ chính)
 
 1. `users`: Người dùng, kỹ sư, quản trị viên hệ thống.
 2. `projects`: Dự án SCADA/HMI đại diện cho dây chuyền, nhà máy.
 3. `project_members`: Quản lý phân quyền thành viên dự án (`VIEW`, `EDIT`, `ADMIN`).
-4. `gateways`: Cổng dịch vụ Gateway kết nối ngoài (FINE Designer V1 không cắm trực tiếp PLC mà kết nối qua Gateway URL).
-5. `datasources`: Thiết bị/nguồn cấp dữ liệu được quản lý qua Gateway (OPC-UA, Modbus, Siemens S7,...).
-6. `tags`: Danh mục biến truyền thông, địa chỉ ô nhớ và kiểu dữ liệu từ PLC.
-7. `screens`: Màn hình giao diện HMI (`PAGE` hoặc `POPUP`), hỗ trợ ràng buộc duy nhất 1 màn hình `is_startup`.
-8. `widget_definitions`: Catalog loại Widget, category, kích thước và properties mặc định.
-9. `widgets`: Các instance đồ họa đặt trên màn hình (LED, Gauge, Text, Tank, Button,...).
-10. `widget_bindings`: Liên kết thuộc tính của Widget với Tag dữ liệu thời gian thực.
-11. `widget_actions`: Định nghĩa sự kiện tương tác (click, change) và hành động (write_tag, navigate_screen, popup).
+4. `project_publications`: Snapshot runtime bất biến theo phiên bản (`1.0.0`, `1.0.1`, ...).
+5. `project_languages`: Danh sách locale và ngôn ngữ nguồn/mặc định của project.
+6. `widget_translations`: Bản dịch theo widget/property/locale cùng trạng thái và snapshot nguồn.
+7. `datasources`: Kết nối dùng chung toàn hệ thống (OPC UA, simulator, ...), không thuộc project; quản lý bằng quyền `connections.manage`.
+8. `tags`: Biến thuộc một project (`project_id`), tạo từ một kết nối; xóa kết nối sẽ xóa biến và binding liên quan ở mọi project.
+9. `screens`: Màn hình giao diện HMI (`PAGE` hoặc `POPUP`), hỗ trợ ràng buộc duy nhất 1 màn hình `is_startup`.
+10. `widget_definitions`: Catalog loại Widget, category, kích thước và properties mặc định.
+11. `widgets`: Các instance đồ họa đặt trên màn hình (LED, Gauge, Text, Tank, Button,...).
+12. `widget_bindings`: Liên kết thuộc tính của Widget với Tag dữ liệu thời gian thực.
+13. `widget_actions`: Định nghĩa sự kiện tương tác (click, change) và hành động (write_tag, navigate_screen, popup).
 
 ---
 
@@ -63,6 +68,20 @@ psql -d fine_designer -f database/migrations/003_add_widget_catalog_and_properti
 psql -d fine_designer -f database/migrations/004_add_project_screen_size.sql
 psql -d fine_designer -f database/migrations/005_simplify_project_status.sql
 psql -d fine_designer -f database/migrations/006_set_all_projects_stopped.sql
+psql -d fine_designer -f database/migrations/007_project_code_assets.sql
+psql -d fine_designer -f database/migrations/008_add_project_publication_and_opcua_node_ids.sql
+psql -d fine_designer -f database/migrations/009_add_role_permissions.sql
+psql -d fine_designer -f database/migrations/010_refine_system_role_permissions.sql
+psql -d fine_designer -f database/migrations/011_remove_user_email.sql
+psql -d fine_designer -f database/migrations/012_add_advanced_widget_catalog.sql
+psql -d fine_designer -f database/migrations/013_add_screen_design_version.sql
+psql -d fine_designer -f database/migrations/014_add_project_localization.sql
+psql -d fine_designer -f database/migrations/015_backfill_project_languages.sql
+psql -d fine_designer -f database/migrations/016_add_project_publications.sql
+psql -d fine_designer -f database/migrations/016_add_language_selector_widget.sql
+psql -d fine_designer -f database/migrations/017_share_datasources_across_projects.sql
+psql -d fine_designer -f database/migrations/018_add_popup_widget.sql
+psql -d fine_designer -f database/migrations/019_independent_datasources.sql
 ```
 
 ### Bước 3: Chạy Seed (Nạp dữ liệu mẫu)
@@ -117,7 +136,8 @@ JOIN widgets w ON w.id = wa.widget_id;
 ```
 
 ### 4.4. Kiểm tra cơ chế Cascade
-- Xóa một Project sẽ tự động dọn dẹp toàn bộ Gateways, Datasources, Tags, Screens, Widgets, Bindings, Actions tương ứng.
+- Xóa một Project sẽ tự động dọn dẹp Tags, Screens, Widgets, Bindings, Actions của project; kết nối (Datasources) dùng chung vẫn được giữ.
+- Xóa một Datasource sẽ xóa Tags và Bindings tạo từ nó ở mọi project.
 - Xóa một User đang sở hữu Project sẽ bị **chặn** bởi `ON DELETE RESTRICT` để bảo vệ dữ liệu dự án.
 
 ---

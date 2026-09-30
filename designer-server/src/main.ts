@@ -21,6 +21,14 @@ async function bootstrap() {
     config.get<string>('UPLOAD_DIR', 'uploads'),
   );
   mkdirSync(uploadDirectory, { recursive: true });
+  const trustProxy = config.get<number>('TRUST_PROXY', 0);
+  if (trustProxy > 0) app.set('trust proxy', trustProxy);
+  // Helmet must run before static assets so uploads get nosniff/CSP headers.
+  app.use(
+    helmet({
+      crossOriginResourcePolicy: false,
+    }),
+  );
   app.useStaticAssets(uploadDirectory, {
     prefix: '/uploads/',
     immutable: true,
@@ -55,13 +63,9 @@ async function bootstrap() {
       'X-Requested-With',
       'Accept',
       'Origin',
+      'X-Presence-Client-ID',
     ],
   });
-  app.use(
-    helmet({
-      crossOriginResourcePolicy: false,
-    }),
-  );
   app.use(cookieParser());
   app.use(json({ limit: '2mb' }));
   app.use(urlencoded({ extended: true, limit: '2mb' }));
@@ -79,11 +83,14 @@ async function bootstrap() {
     .setDescription('Backend API for FINE Designer')
     .addBearerAuth()
     .build();
-  SwaggerModule.setup(
-    'api/docs',
-    app,
-    SwaggerModule.createDocument(app, swaggerConfig),
-  );
+  // API docs describe every route; do not publish them in production.
+  if (config.get<string>('NODE_ENV') !== 'production') {
+    SwaggerModule.setup(
+      'api/docs',
+      app,
+      SwaggerModule.createDocument(app, swaggerConfig),
+    );
+  }
   await app.listen(config.get<number>('PORT', 3000));
 }
 void bootstrap();

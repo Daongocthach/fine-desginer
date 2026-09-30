@@ -1,7 +1,9 @@
+import { useEffect, useState } from 'react'
 import { Activity, BarChart3, Bell, Box, Clock3, Factory, Gauge, Settings, TriangleAlert, Zap } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
 import { DynamicIcon, iconNames, type IconName } from 'lucide-react/dynamic'
 import type { WidgetComponentProps } from '../registry/widget-registry'
+import { useWidgetLocale } from '../widget-locale'
 import { widgetNumber as number, widgetText as text } from './widget-values'
 
 const icons: Record<string, LucideIcon> = {
@@ -20,12 +22,13 @@ const icons: Record<string, LucideIcon> = {
 const iconNameSet = new Set<string>(iconNames)
 
 export function NumericValueWidget({ widget, value }: WidgetComponentProps) {
+  const locale = useWidgetLocale()
   const config = widget.config
   const numericValue = value ?? config.value ?? 0
   const decimals = typeof config.decimals === 'number' ? config.decimals : 0
   const formatted =
     typeof numericValue === 'number'
-      ? numericValue.toLocaleString(undefined, { maximumFractionDigits: decimals })
+      ? numericValue.toLocaleString(locale, { maximumFractionDigits: decimals })
       : String(numericValue)
   const label = text(config.label, widget.name || 'Value')
   const unit = text(config.unit)
@@ -179,9 +182,24 @@ export function ProgressBarWidget({ widget, value }: WidgetComponentProps) {
   )
 }
 
+/** Current time in ms, refreshed every second while `enabled`. */
+function useNow(enabled: boolean) {
+  const [now, setNow] = useState(() => Date.now())
+  useEffect(() => {
+    if (!enabled) return
+    const timer = window.setInterval(() => setNow(Date.now()), 1_000)
+    return () => window.clearInterval(timer)
+  }, [enabled])
+  return now
+}
+
 export function DateTimeWidget({ widget }: WidgetComponentProps) {
+  const locale = useWidgetLocale()
   const config = widget.config
   const configured = text(config.text)
+  // WidgetRenderer is memoized, so parent renders no longer refresh the clock;
+  // it ticks on its own and only this widget re-renders.
+  const now = useNow(!configured)
   const hasCustomTextColor = typeof config.textColor === 'string'
   const hasCustomIconColor = typeof config.iconColor === 'string'
 
@@ -195,7 +213,7 @@ export function DateTimeWidget({ widget }: WidgetComponentProps) {
         className={hasCustomIconColor ? '' : 'text-slate-500 dark:text-slate-400'}
         style={{ color: hasCustomIconColor ? text(config.iconColor) : undefined }}
       />
-      {configured || new Date().toLocaleString()}
+      {configured || new Date(now).toLocaleString(locale)}
     </div>
   )
 }

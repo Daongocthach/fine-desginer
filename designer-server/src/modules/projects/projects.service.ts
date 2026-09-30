@@ -45,6 +45,34 @@ export class ProjectsService {
             ownerId: user.id,
           },
         });
+        await tx.projectLanguage.createMany({
+          data: [
+            {
+              projectId: created.id,
+              locale: 'vi',
+              displayName: 'Tiếng Việt',
+              isDefault: true,
+            },
+            {
+              projectId: created.id,
+              locale: 'en',
+              displayName: 'English',
+              isDefault: false,
+            },
+            {
+              projectId: created.id,
+              locale: 'zh-TW',
+              displayName: '繁體中文',
+              isDefault: false,
+            },
+            {
+              projectId: created.id,
+              locale: 'zh-CN',
+              displayName: '简体中文',
+              isDefault: false,
+            },
+          ],
+        });
         await tx.projectMember.create({
           data: {
             projectId: created.id,
@@ -136,28 +164,93 @@ export class ProjectsService {
   }
 
   async publish(id: string, user: AuthUser) {
-    const startupScreen = await this.prisma.screen.findFirst({
-      where: { projectId: id, isStartup: true },
-      select: { id: true },
-    });
-    if (!startupScreen) {
-      throw new BadRequestException(
-        'Project must have a startup screen before publishing',
-      );
-    }
-    await this.prisma.project.update({
-      where: { id },
-      data: { publishedAt: new Date() },
+    await this.prisma.$transaction(async (tx) => {
+      const project = await tx.project.findUniqueOrThrow({
+        where: { id },
+        include: {
+          screens: {
+            include: {
+              widgets: {
+                include: {
+                  definition: {
+                    select: {
+                      type: true,
+                      name: true,
+                      category: true,
+                      icon: true,
+                    },
+                  },
+                  bindings: true,
+                  actions: true,
+                },
+                orderBy: [{ zIndex: 'asc' }, { createdAt: 'asc' }],
+              },
+            },
+            orderBy: [{ isStartup: 'desc' }, { createdAt: 'asc' }],
+          },
+          languages: { orderBy: [{ isDefault: 'desc' }, { createdAt: 'asc' }] },
+          codeAssets: { orderBy: { createdAt: 'asc' } },
+        },
+      });
+      const startupScreen = project.screens.find((screen) => screen.isStartup);
+      if (!startupScreen) {
+        throw new BadRequestException(
+          'Project must have a startup screen before publishing',
+        );
+      }
+      const translations = await tx.widgetTranslation.findMany({
+        where: { projectId: id },
+      });
+      const latest = await tx.projectPublication.findFirst({
+        where: { projectId: id },
+        orderBy: { sequence: 'desc' },
+        select: { sequence: true },
+      });
+      const sequence = (latest?.sequence ?? 0) + 1;
+      const version = `1.0.${sequence - 1}`;
+      const publishedAt = new Date();
+      const snapshot = JSON.parse(
+        JSON.stringify({
+          project: {
+            id: project.id,
+            name: project.name,
+            screenWidth: project.screenWidth,
+            screenHeight: project.screenHeight,
+            defaultScreenId: startupScreen.id,
+          },
+          screens: project.screens.map(
+            ({ widgets: _widgets, ...screen }) => screen,
+          ),
+          widgetsByScreen: Object.fromEntries(
+            project.screens.map((screen) => [screen.id, screen.widgets]),
+          ),
+          languages: project.languages,
+          translations,
+          codeAssets: project.codeAssets,
+        }),
+      ) as Prisma.InputJsonValue;
+      await tx.projectPublication.create({
+        data: {
+          projectId: id,
+          sequence,
+          version,
+          snapshot,
+          createdAt: publishedAt,
+        },
+      });
+      await tx.project.update({ where: { id }, data: { publishedAt } });
     });
     return this.findOne(id, user);
   }
 
-  async unpublish(id: string, user: AuthUser) {
-    await this.prisma.project.update({
-      where: { id },
-      data: { publishedAt: null },
+  async latestPublication(id: string) {
+    const publication = await this.prisma.projectPublication.findFirst({
+      where: { projectId: id },
+      orderBy: { sequence: 'desc' },
     });
-    return this.findOne(id, user);
+    if (!publication)
+      throw new BadRequestException('Project has not been published');
+    return publication;
   }
 
   async updateThumbnail(
@@ -187,19 +280,19 @@ export class ProjectsService {
     return this.findOne(id, user);
   }
 
+  /** Connections are global and survive; the project's tags cascade. */
   async remove(id: string) {
     const deleted = await this.prisma.project.delete({ where: { id } });
     await this.projectImages.remove(deleted.thumbnailUrl, id);
     return deleted;
   }
 
-  gateways(id: string) {
-    return this.prisma.gateway.findMany({ where: { projectId: id } });
-  }
-
   async datasources(id: string) {
     const datasources = await this.prisma.datasource.findMany({
-      where: { gateway: { projectId: id } },
+      include: {
+        _count: { select: { tags: { where: { projectId: id } } } },
+      },
+      orderBy: { name: 'asc' },
     });
     return datasources.map((datasource) => ({
       ...datasource,
@@ -208,9 +301,7 @@ export class ProjectsService {
   }
 
   tags(id: string) {
-    return this.prisma.tag.findMany({
-      where: { datasource: { gateway: { projectId: id } } },
-    });
+    return this.prisma.tag.findMany({ where: { projectId: id } });
   }
 
   screens(id: string) {
@@ -242,19 +333,17 @@ export class ProjectsService {
         },
         orderBy: { createdAt: 'asc' },
       },
-      gateways: {
-        select: {
-          datasources: {
-            select: { _count: { select: { tags: true } } },
-          },
-        },
-      },
       screens: {
         select: { id: true },
         orderBy: [{ isStartup: 'desc' }, { createdAt: 'asc' }],
         take: 1,
       },
-      _count: { select: { members: true, gateways: true, screens: true } },
+      _count: { select: { members: true, screens: true, tags: true } },
+      publications: {
+        select: { version: true },
+        orderBy: { sequence: 'desc' },
+        take: 1,
+      },
     } satisfies Prisma.ProjectInclude;
   }
 
@@ -264,21 +353,14 @@ export class ProjectsService {
     }>,
     user: AuthUser,
   ) {
-    const { gateways, members, screens, ...result } = project;
-    const tagsCount = gateways.reduce(
-      (projectTotal, gateway) =>
-        projectTotal +
-        gateway.datasources.reduce(
-          (gatewayTotal, datasource) => gatewayTotal + datasource._count.tags,
-          0,
-        ),
-      0,
-    );
+    const { members, screens, publications, ...result } = project;
+    const tagsCount = project._count.tags;
     const userMembership = members.find((m) => m.userId === user.id);
     return {
       ...result,
       tagsCount,
       defaultScreenId: screens[0]?.id ?? null,
+      publishedVersion: publications[0]?.version ?? null,
       accessPermission:
         user.role === Role.ADMIN || user.id === project.ownerId
           ? 'ADMIN'

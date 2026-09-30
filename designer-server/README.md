@@ -7,7 +7,7 @@ NestJS backend for FINE Designer. This first version provides PostgreSQL persist
 ```bash
 cp .env.example .env
 pnpm install
-docker compose up -d postgres
+docker compose up -d postgres redis
 pnpm prisma:generate
 pnpm prisma:deploy
 pnpm prisma:seed

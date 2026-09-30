@@ -87,6 +87,33 @@ export function validateEnvironment(config: Record<string, unknown>) {
   if (config.NODE_ENV === 'production' && !opcUaAllowedHosts.trim()) {
     throw new Error('OPC_UA_ALLOWED_HOSTS is required in production');
   }
+  // Local Redis (docker compose up -d redis) is used by default outside
+  // production; set REDIS_URL="" to run with in-process caching only.
+  const redisUrl = String(
+    config.REDIS_URL ??
+      (config.NODE_ENV === 'production' ? '' : 'redis://127.0.0.1:6379'),
+  ).trim();
+  if (redisUrl) {
+    let parsed: URL;
+    try {
+      parsed = new URL(redisUrl);
+    } catch {
+      throw new Error('REDIS_URL must be a valid redis:// or rediss:// URL');
+    }
+    if (!['redis:', 'rediss:'].includes(parsed.protocol)) {
+      throw new Error('REDIS_URL must use redis:// or rediss://');
+    }
+  }
+  const redisKeyPrefix = String(config.REDIS_KEY_PREFIX ?? 'fine:');
+  if (!/^[A-Za-z0-9:_-]{1,32}$/.test(redisKeyPrefix)) {
+    throw new Error(
+      'REDIS_KEY_PREFIX must be 1-32 characters of letters, digits, : _ -',
+    );
+  }
+  const trustProxy = Number(config.TRUST_PROXY ?? 0);
+  if (!Number.isInteger(trustProxy) || trustProxy < 0 || trustProxy > 10) {
+    throw new Error('TRUST_PROXY must be the number of proxy hops (0-10)');
+  }
   if (
     config.NODE_ENV === 'production' &&
     corsOrigins.split(',').some((origin) => origin.trim() === '*')
@@ -105,6 +132,9 @@ export function validateEnvironment(config: Record<string, unknown>) {
     COOKIE_SECURE: cookieSecure,
     CORS_ORIGINS: corsOrigins,
     OPC_UA_ALLOWED_HOSTS: opcUaAllowedHosts,
+    TRUST_PROXY: trustProxy,
+    REDIS_URL: redisUrl || undefined,
+    REDIS_KEY_PREFIX: redisKeyPrefix,
     OPC_UA_SIMULATOR_ENABLED: opcUaSimulatorEnabled === 'true',
     OPC_UA_SIMULATOR_HOST: config.OPC_UA_SIMULATOR_HOST ?? '127.0.0.1',
     OPC_UA_SIMULATOR_PORT: opcUaSimulatorPort,

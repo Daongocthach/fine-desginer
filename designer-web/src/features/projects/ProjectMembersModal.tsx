@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react'
+import { useId, useState, type FormEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Plus, Trash2, Users } from 'lucide-react'
 import type { Project, ProjectMember, ProjectPermission } from './project.types'
@@ -31,6 +31,7 @@ const emptyMembers: ProjectMember[] = []
 
 export default function ProjectMembersModal({ project, onClose }: ProjectMembersModalProps) {
   const { t } = useTranslation()
+  const candidateStatusId = useId()
   const [username, setUsername] = useState('')
   const normalizedUsername = username.trim().toLowerCase()
   const queries = useProjectMembers(project.id, normalizedUsername)
@@ -117,49 +118,50 @@ export default function ProjectMembersModal({ project, onClose }: ProjectMembers
 
           <form
             onSubmit={addMember}
-            className="grid items-start gap-3 rounded-md border border-slate-200 bg-slate-50 p-4 sm:grid-cols-[1fr_140px_auto] dark:border-slate-800 dark:bg-[#09101d]"
+            className="space-y-2 rounded-xl border border-slate-200 bg-slate-50 p-4 dark:border-slate-800 dark:bg-[#09101d]"
           >
-            <div className="min-w-0">
+            <div className="grid items-end gap-3 sm:grid-cols-[1fr_170px_auto]">
               <Input
+                label={t('projectMembers.usernameLabel')}
                 value={username}
                 onChange={(event) => setUsername(event.target.value)}
                 placeholder={t('projectMembers.usernamePlaceholder')}
                 autoComplete="off"
                 disabled={saving}
-                className="bg-white border-slate-300 dark:bg-[#070d18] dark:border-slate-700"
+                aria-describedby={normalizedUsername ? candidateStatusId : undefined}
               />
-              {normalizedUsername && (
-                <p className="mt-1.5 truncate px-1 text-xs text-slate-500 dark:text-slate-400">
-                  {queries.candidates.isFetching
-                    ? t('projectMembers.searchingUsername')
-                    : candidate
-                      ? candidate.displayName || candidate.username
-                      : t('projectMembers.noCandidates')}
-                </p>
-              )}
+
+              <Select
+                value={permission}
+                onValueChange={(val) => setPermission(val as ProjectPermission)}
+                disabled={saving}
+              >
+                <SelectTrigger label={t('projectMembers.permissionLabel')}>
+                  <SelectValue placeholder={t('projectMembers.permissionPlaceholder')} />
+                </SelectTrigger>
+                <SelectContent>
+                  {permissions.map((item) => (
+                    <SelectItem key={item} value={item}>
+                      {t(`projectMembers.permissions.${item}` as const, { defaultValue: item })}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+
+              <Button type="submit" disabled={!candidate || saving} className="gap-1.5 shrink-0">
+                <Plus size={16} />
+                <span>{t('projectMembers.add')}</span>
+              </Button>
             </div>
-
-            <Select
-              value={permission}
-              onValueChange={(val) => setPermission(val as ProjectPermission)}
-              disabled={saving}
-            >
-              <SelectTrigger className="bg-white border-slate-300 dark:bg-[#070d18] dark:border-slate-700">
-                <SelectValue placeholder={t('projectMembers.permissionPlaceholder')} />
-              </SelectTrigger>
-              <SelectContent>
-                {permissions.map((item) => (
-                  <SelectItem key={item} value={item}>
-                    {t(`projectMembers.permissions.${item}` as const, { defaultValue: item })}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-
-            <Button type="submit" disabled={!candidate || saving} className="gap-1.5 shrink-0">
-              <Plus size={16} />
-              <span>{t('projectMembers.add')}</span>
-            </Button>
+            {normalizedUsername && (
+              <p id={candidateStatusId} aria-live="polite" className="truncate px-1 text-xs text-muted-foreground">
+                {queries.candidates.isFetching
+                  ? t('projectMembers.searchingUsername')
+                  : candidate
+                    ? candidate.displayName || candidate.username
+                    : t('projectMembers.noCandidates')}
+              </p>
+            )}
           </form>
 
           <div className="overflow-hidden rounded-md border border-slate-200 bg-white dark:border-slate-800 dark:bg-[#0b1324]">
@@ -200,15 +202,18 @@ export default function ProjectMembersModal({ project, onClose }: ProjectMembers
                       </div>
                       <div className="flex items-center gap-2">
                         {!isOwner && (
-                          <div className="w-36">
+                          <div className="w-40">
                             <Select
                               value={member.permission}
                               onValueChange={(val) => void changePermission(member, val as ProjectPermission)}
                             >
-                              <SelectTrigger className="h-8 text-xs bg-white border-slate-300 dark:bg-[#070d18] dark:border-slate-700">
+                              <SelectTrigger
+                                aria-label={`${t('projectMembers.permissionLabel')}: ${name}`}
+                                className="h-8 text-xs"
+                              >
                                 <SelectValue />
                               </SelectTrigger>
-                              <SelectContent>
+                              <SelectContent className="text-xs">
                                 {permissions.map((item) => (
                                   <SelectItem key={item} value={item}>
                                     {t(`projectMembers.permissions.${item}` as const, { defaultValue: item })}

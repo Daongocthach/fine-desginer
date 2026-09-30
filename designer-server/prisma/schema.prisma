@@ -19,6 +19,13 @@ enum ProjectStatus {
   RUNNING
 }
 
+enum TranslationStatus {
+  SOURCE
+  AI
+  MANUAL
+  STALE
+}
+
 model User {
   id           String          @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   username     String          @unique @db.VarChar(100)
@@ -109,28 +116,45 @@ model RefreshToken {
 }
 
 model Project {
-  id           String             @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  code         String             @unique @default(dbgenerated("('PRJ-'::text || lpad((nextval('project_code_seq'::regclass))::text, 6, '0'::text))")) @db.VarChar(50)
-  name         String             @db.VarChar(200)
-  description  String?
-  thumbnailUrl String?            @map("thumbnail_url") @db.VarChar(2048)
-  ownerId      String             @map("owner_id") @db.Uuid
-  status       ProjectStatus      @default(STOPPED)
-  publishedAt  DateTime?          @map("published_at") @db.Timestamptz(6)
-  screenWidth  Int                @default(1920) @map("screen_width")
-  screenHeight Int                @default(1080) @map("screen_height")
-  owner        User               @relation("ProjectOwner", fields: [ownerId], references: [id], onUpdate: NoAction)
-  members      ProjectMember[]
-  gateways     Gateway[]
-  screens      Screen[]
-  codeAssets   ProjectCodeAsset[]
-  createdAt    DateTime           @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt    DateTime           @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+  id              String              @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  code            String              @unique @default(dbgenerated("('PRJ-'::text || lpad((nextval('project_code_seq'::regclass))::text, 6, '0'::text))")) @db.VarChar(50)
+  name            String              @db.VarChar(200)
+  description     String?
+  thumbnailUrl    String?             @map("thumbnail_url") @db.VarChar(2048)
+  ownerId         String              @map("owner_id") @db.Uuid
+  status          ProjectStatus       @default(STOPPED)
+  publishedAt     DateTime?           @map("published_at") @db.Timestamptz(6)
+  screenWidth     Int                 @default(1920) @map("screen_width")
+  screenHeight    Int                 @default(1080) @map("screen_height")
+  owner           User                @relation("ProjectOwner", fields: [ownerId], references: [id], onUpdate: NoAction)
+  members         ProjectMember[]
+  tags            Tag[]
+  screens         Screen[]
+  codeAssets      ProjectCodeAsset[]
+  languages       ProjectLanguage[]
+  publications    ProjectPublication[]
+  createdAt       DateTime            @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt       DateTime            @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
 
   @@index([name], map: "idx_projects_name")
   @@index([ownerId], map: "idx_projects_owner_id")
   @@index([status], map: "idx_projects_status")
   @@map("projects")
+}
+
+model ProjectPublication {
+  id        String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  projectId String   @map("project_id") @db.Uuid
+  sequence  Int
+  version   String   @db.VarChar(50)
+  snapshot  Json
+  project   Project  @relation(fields: [projectId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  @@unique([projectId, sequence], map: "uq_project_publications_project_sequence")
+  @@unique([projectId, version], map: "uq_project_publications_project_version")
+  @@index([projectId, createdAt], map: "idx_project_publications_project_created")
+  @@map("project_publications")
 }
 
 model ProjectMember {
@@ -148,46 +172,43 @@ model ProjectMember {
   @@map("project_members")
 }
 
-model Gateway {
-  id          String       @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  projectId   String       @map("project_id") @db.Uuid
-  name        String       @db.VarChar(200)
-  baseUrl     String       @map("base_url")
-  description String?
-  status      String       @default("OFFLINE") @db.VarChar(50)
-  config      Json         @default("{}")
-  project     Project      @relation(fields: [projectId], references: [id], onDelete: Cascade, onUpdate: NoAction)
-  datasources Datasource[]
-  createdAt   DateTime     @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt   DateTime     @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+model ProjectLanguage {
+  id           String              @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  projectId    String              @map("project_id") @db.Uuid
+  locale       String              @db.VarChar(35)
+  displayName  String              @map("display_name") @db.VarChar(100)
+  isDefault    Boolean             @default(false) @map("is_default")
+  project      Project             @relation(fields: [projectId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  translations WidgetTranslation[]
+  createdAt    DateTime            @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt    DateTime            @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
 
-  @@index([name], map: "idx_gateways_name")
-  @@index([projectId], map: "idx_gateways_project_id")
-  @@map("gateways")
+  @@unique([projectId, locale], map: "uq_project_languages_project_locale")
+  @@index([projectId], map: "idx_project_languages_project_id")
+  @@map("project_languages")
 }
 
+/// Global connection (OPC UA, simulator...). Not owned by a project; projects
+/// create their own tags on it. Deleting it cascades to tags and bindings.
 model Datasource {
   id         String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  gatewayId  String   @map("gateway_id") @db.Uuid
   externalId String   @map("external_id") @db.VarChar(255)
   name       String   @db.VarChar(200)
   type       String   @db.VarChar(50)
   status     String   @default("ACTIVE") @db.VarChar(50)
   config     Json     @default("{}")
-  gateway    Gateway  @relation(fields: [gatewayId], references: [id], onDelete: Cascade, onUpdate: NoAction)
   tags       Tag[]
   createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt  DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
 
-  @@unique([gatewayId, externalId], map: "uq_datasources_gateway_external_id")
   @@index([externalId], map: "idx_datasources_external_id")
-  @@index([gatewayId], map: "idx_datasources_gateway_id")
   @@index([name], map: "idx_datasources_name")
   @@map("datasources")
 }
 
 model Tag {
   id           String          @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  projectId    String          @map("project_id") @db.Uuid
   datasourceId String          @map("datasource_id") @db.Uuid
   externalId   String          @map("external_id") @db.VarChar(512)
   name         String          @db.VarChar(200)
@@ -196,12 +217,14 @@ model Tag {
   access       String          @default("READ") @db.VarChar(50)
   unit         String?         @db.VarChar(50)
   config       Json            @default("{}")
+  project      Project         @relation(fields: [projectId], references: [id], onDelete: Cascade, onUpdate: NoAction)
   datasource   Datasource      @relation(fields: [datasourceId], references: [id], onDelete: Cascade, onUpdate: NoAction)
   bindings     WidgetBinding[]
   createdAt    DateTime        @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt    DateTime        @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
 
-  @@unique([datasourceId, externalId], map: "uq_tags_datasource_external_id")
+  @@unique([projectId, datasourceId, externalId], map: "uq_tags_project_datasource_external_id")
+  @@index([projectId], map: "idx_tags_project_id")
   @@index([address], map: "idx_tags_address")
   @@index([config], map: "idx_tags_config_gin", type: Gin)
   @@index([datasourceId], map: "idx_tags_datasource_id")
@@ -254,34 +277,55 @@ model WidgetDefinition {
 }
 
 model Widget {
-  id             String           @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  screenId       String           @map("screen_id") @db.Uuid
-  type           String           @db.VarChar(100)
-  name           String           @db.VarChar(200)
-  parentWidgetId String?          @map("parent_widget_id") @db.Uuid
-  x              Float            @default(0)
-  y              Float            @default(0)
-  width          Float            @default(100)
-  height         Float            @default(100)
-  rotation       Float            @default(0)
-  zIndex         Int              @default(0) @map("z_index")
-  visible        Boolean          @default(true)
-  locked         Boolean          @default(false)
-  config         Json             @default("{}")
-  definition     WidgetDefinition @relation(fields: [type], references: [type], onDelete: Restrict, onUpdate: Cascade)
-  screen         Screen           @relation(fields: [screenId], references: [id], onDelete: Cascade, onUpdate: NoAction)
-  parent         Widget?          @relation("WidgetHierarchy", fields: [parentWidgetId], references: [id], onDelete: SetNull, onUpdate: NoAction)
-  children       Widget[]         @relation("WidgetHierarchy")
+  id             String              @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  screenId       String              @map("screen_id") @db.Uuid
+  type           String              @db.VarChar(100)
+  name           String              @db.VarChar(200)
+  parentWidgetId String?             @map("parent_widget_id") @db.Uuid
+  x              Float               @default(0)
+  y              Float               @default(0)
+  width          Float               @default(100)
+  height         Float               @default(100)
+  rotation       Float               @default(0)
+  zIndex         Int                 @default(0) @map("z_index")
+  visible        Boolean             @default(true)
+  locked         Boolean             @default(false)
+  config         Json                @default("{}")
+  definition     WidgetDefinition    @relation(fields: [type], references: [type], onDelete: Restrict, onUpdate: Cascade)
+  screen         Screen              @relation(fields: [screenId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  parent         Widget?             @relation("WidgetHierarchy", fields: [parentWidgetId], references: [id], onDelete: SetNull, onUpdate: NoAction)
+  children       Widget[]            @relation("WidgetHierarchy")
   bindings       WidgetBinding[]
   actions        WidgetAction[]
-  createdAt      DateTime         @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt      DateTime         @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+  translations   WidgetTranslation[]
+  createdAt      DateTime            @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt      DateTime            @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
 
   @@index([config], map: "idx_widgets_config_gin", type: Gin)
   @@index([name], map: "idx_widgets_name")
   @@index([parentWidgetId], map: "idx_widgets_parent_widget_id")
   @@index([screenId], map: "idx_widgets_screen_id")
   @@map("widgets")
+}
+
+model WidgetTranslation {
+  id          String            @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  projectId   String            @map("project_id") @db.Uuid
+  widgetId    String            @map("widget_id") @db.Uuid
+  property    String            @db.VarChar(500)
+  locale      String            @db.VarChar(35)
+  value       String
+  status      TranslationStatus @default(MANUAL)
+  sourceValue String            @map("source_value")
+  widget      Widget            @relation(fields: [widgetId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  language    ProjectLanguage   @relation(fields: [projectId, locale], references: [projectId, locale], onDelete: Cascade, onUpdate: Cascade)
+  createdAt   DateTime          @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt   DateTime          @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  @@unique([widgetId, property, locale], map: "uq_widget_translations_widget_property_locale")
+  @@index([projectId, locale], map: "idx_widget_translations_project_locale")
+  @@index([widgetId], map: "idx_widget_translations_widget_id")
+  @@map("widget_translations")
 }
 
 model WidgetBinding {

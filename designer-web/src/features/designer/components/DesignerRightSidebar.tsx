@@ -20,7 +20,7 @@ export default function DesignerRightSidebar({
           className={`flex h-full flex-1 items-center justify-center gap-1.5 border-b-2 text-xs font-semibold ${tab === 'design' ? 'border-blue-600 text-blue-600' : 'border-transparent text-slate-400'}`}
         >
           <SlidersHorizontal size={13} />
-          {t('designer.rightSidebar.design', 'Thiết kế')}
+          {t('designer.rightSidebar.design')}
         </button>
         <button
           type="button"
@@ -28,14 +28,14 @@ export default function DesignerRightSidebar({
           className={`flex h-full flex-1 items-center justify-center gap-1.5 border-b-2 text-xs font-semibold ${tab === 'layers' ? 'border-blue-600 text-blue-600' : 'border-transparent text-slate-400'}`}
         >
           <Layers3 size={13} />
-          {t('designer.rightSidebar.layers', 'Lớp')}
+          {t('designer.rightSidebar.layers')}
         </button>
         <button
           type="button"
           onClick={onClose}
           className="p-2 text-slate-400 hover:text-slate-700 dark:hover:text-slate-200"
-          aria-label={t('designer.rightSidebar.close', 'Đóng thanh thuộc tính')}
-          title={t('designer.rightSidebar.close', 'Đóng thanh thuộc tính')}
+          aria-label={t('designer.rightSidebar.close')}
+          title={t('designer.rightSidebar.close')}
         >
           <PanelRightClose size={15} />
         </button>

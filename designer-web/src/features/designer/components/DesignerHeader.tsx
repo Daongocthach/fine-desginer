@@ -1,11 +1,54 @@
+import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { ArrowLeft, Cloud, CloudOff, Eye, LoaderCircle, Moon, Radio, Sun } from 'lucide-react'
+import {
+  ArrowLeft,
+  Check,
+  Cloud,
+  CloudOff,
+  Eye,
+  Globe,
+  GripVertical,
+  LoaderCircle,
+  MonitorPlay,
+  Moon,
+  Play,
+  Radio,
+  Square,
+  Sun,
+  Upload,
+  User as UserIcon,
+  Users,
+} from 'lucide-react'
 import { Link, useNavigate } from 'react-router-dom'
 import FineLogo from '@/components/common/FineLogo'
-import LanguageSwitcher from '@/components/common/LanguageSwitcher'
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from '@/components/ui/alert-dialog'
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuSub,
+  DropdownMenuSubContent,
+  DropdownMenuSubTrigger,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { useTheme } from '@/hooks/use-theme'
+import { useAuth } from '@/features/auth/use-auth'
+import type { ProjectPresenceUser } from '@/api/project-presence.api'
+import { getOwnerInitials } from '@/features/projects/project-defaults'
+import { SUPPORTED_LANGUAGES } from '@/i18n/config'
+import { cn } from '@/lib/utils'
 
 interface DesignerHeaderProps {
   projectName?: string
@@ -13,6 +56,8 @@ interface DesignerHeaderProps {
   zoom?: number
   onZoomChange?: (zoom: number) => void
   screenId?: string
+  projectId?: string
+  publishedAt?: string | null
   saveState?: 'idle' | 'dirty' | 'saving' | 'saved' | 'error' | string
   simulatorEnabled?: boolean
   simulatorStatus?: 'idle' | 'loading' | 'connected' | 'error'
@@ -21,12 +66,19 @@ interface DesignerHeaderProps {
   projectStatusPending?: boolean
   canControlProject?: boolean
   onToggleProject?: () => void
+  canPublish?: boolean
+  publishPending?: boolean
+  publishDisabled?: boolean
+  onPublish?: () => void
+  onlineUsers?: ProjectPresenceUser[]
 }
 
 export default function DesignerHeader({
   projectName,
-  screenName = 'Untitled screen',
+  screenName,
   screenId,
+  projectId,
+  publishedAt,
   saveState = 'idle',
   simulatorEnabled = false,
   simulatorStatus = 'idle',
@@ -35,10 +87,19 @@ export default function DesignerHeader({
   projectStatusPending = false,
   canControlProject = false,
   onToggleProject,
+  canPublish = false,
+  publishPending = false,
+  publishDisabled = false,
+  onPublish,
+  onlineUsers = [],
 }: DesignerHeaderProps) {
-  const { t } = useTranslation()
+  const { i18n, t } = useTranslation()
+  const currentLang = SUPPORTED_LANGUAGES.find((l) => i18n.language?.startsWith(l.code)) || SUPPORTED_LANGUAGES[0]
   const navigate = useNavigate()
   const { resolvedTheme, toggleTheme } = useTheme()
+  const { user } = useAuth()
+  const [projectStatusDialogOpen, setProjectStatusDialogOpen] = useState(false)
+  const [publishDialogOpen, setPublishDialogOpen] = useState(false)
   const isDarkMode = resolvedTheme === 'dark'
   const isAutosaving = saveState === 'dirty' || saveState === 'saving'
   const saveStatusLabel =
@@ -47,8 +108,13 @@ export default function DesignerHeader({
       : isAutosaving
         ? t('designerHeader.saving')
         : t('designerHeader.saved')
-  const saveStatusVariant = saveState === 'error' ? 'destructive' : isAutosaving ? 'info' : 'active'
-  const SaveStatusIcon = saveState === 'error' ? CloudOff : isAutosaving ? LoaderCircle : Cloud
+  const SaveStatusIcon = saveState === 'saved' || saveState === 'idle' ? Cloud : CloudOff
+
+  const userInitials = user?.displayName
+    ? getOwnerInitials(user.displayName)
+    : user?.username
+      ? user.username.slice(0, 2).toUpperCase()
+      : 'FA'
 
   return (
     <header className="z-30 flex h-[calc(3.5rem+env(safe-area-inset-top,0px))] shrink-0 select-none items-center justify-between gap-4 border-b border-slate-200 bg-white px-4 pt-[env(safe-area-inset-top,0px)] text-slate-800 shadow-xs dark:border-slate-800/90 dark:bg-[#080e1a] dark:text-slate-100">
@@ -66,133 +132,376 @@ export default function DesignerHeader({
         <FineLogo size={23} />
         <div className="min-w-0 border-l border-slate-200 pl-3 dark:border-slate-700">
           <p className="truncate text-sm font-semibold text-slate-900 dark:text-slate-100">{projectName}</p>
-          <p className="truncate text-[10px] text-slate-500">{screenName}</p>
+          <p className="truncate text-[10px] text-slate-500">{screenName ?? t('designerHeader.untitledScreen')}</p>
         </div>
       </div>
 
       <div className="flex shrink-0 items-center gap-2">
-        <LanguageSwitcher />
-
-        {projectStatus && (
-          <div
-            className={`group relative flex h-9 items-center overflow-hidden rounded-full border p-1 shadow-sm transition-all duration-300 ${
-              projectStatus === 'RUNNING'
-                ? 'border-emerald-400/40 bg-emerald-50/90 shadow-emerald-500/15 dark:border-emerald-400/25 dark:bg-emerald-950/35 dark:shadow-emerald-400/10'
-                : 'border-slate-200 bg-slate-100/90 dark:border-slate-700 dark:bg-slate-900/90'
-            }`}
-          >
-            {projectStatus === 'RUNNING' && (
-              <span className="pointer-events-none absolute inset-0 bg-linear-to-r from-transparent via-emerald-300/15 to-transparent opacity-0 transition-opacity duration-300 group-hover:opacity-100" />
-            )}
-            <div className="relative flex items-center gap-2 pl-2 pr-2.5">
-              <span className="relative flex h-2.5 w-2.5 items-center justify-center">
-                {projectStatus === 'RUNNING' && (
-                  <span className="absolute h-full w-full animate-ping rounded-full bg-emerald-400 opacity-50 motion-reduce:animate-none" />
-                )}
-                <span
-                  className={`relative h-2 w-2 rounded-full ring-2 ring-white dark:ring-slate-900 ${
-                    projectStatus === 'RUNNING'
-                      ? 'bg-emerald-500 shadow-[0_0_8px_rgba(16,185,129,0.9)]'
-                      : 'bg-slate-400'
-                  }`}
-                />
-              </span>
-              <span
-                className={`text-[10px] font-bold tracking-[0.12em] ${
-                  projectStatus === 'RUNNING'
-                    ? 'text-emerald-700 dark:text-emerald-300'
-                    : 'text-slate-500 dark:text-slate-400'
-                }`}
-              >
-                {projectStatus === 'RUNNING'
-                  ? t('designerHeader.projectRunning')
-                  : t('designerHeader.projectStoppedStatus')}
-              </span>
+        {/* 1. Cloud Save Status / Publication Dropdown */}
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
+            <button
+              type="button"
+              className={cn(
+                'relative flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-full transition-colors outline-none focus-visible:ring-2 focus-visible:ring-primary/40',
+                saveState === 'error'
+                  ? 'border border-rose-200 bg-rose-50 text-rose-600 dark:border-rose-800 dark:bg-rose-950/40 dark:text-rose-400'
+                  : isAutosaving
+                    ? 'border border-amber-200 bg-amber-50 text-amber-600 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-400'
+                    : 'border border-emerald-200/90 bg-emerald-50/80 text-emerald-600 hover:bg-emerald-100/80 dark:border-emerald-800/60 dark:bg-emerald-950/40 dark:text-emerald-400',
+              )}
+              title={saveStatusLabel}
+              aria-label={saveStatusLabel}
+            >
+              {isAutosaving ? (
+                <LoaderCircle size={16} className="animate-spin" />
+              ) : saveState === 'error' ? (
+                <CloudOff size={16} />
+              ) : (
+                <Cloud size={16} strokeWidth={2} />
+              )}
+            </button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="end" className="w-56 p-1.5">
+            <div className="flex items-center gap-2 px-2.5 py-1.5 text-xs">
+              <SaveStatusIcon
+                size={14}
+                className={
+                  saveState === 'error'
+                    ? 'text-rose-500'
+                    : isAutosaving
+                      ? 'animate-spin text-amber-500'
+                      : 'text-emerald-500'
+                }
+              />
+              <span className="font-medium text-slate-700 dark:text-slate-300">{saveStatusLabel}</span>
             </div>
-            {onToggleProject && (
-              <Button
-                type="button"
-                variant={projectStatus === 'RUNNING' ? 'destructive' : 'default'}
-                size="sm"
-                disabled={projectStatusPending || !canControlProject}
-                onClick={onToggleProject}
-                className={`relative h-7 rounded-full gap-1.5 px-3 text-[11px] font-bold tracking-wide shadow-md transition-all duration-200 hover:-translate-y-px active:translate-y-0 ${
-                  projectStatus === 'RUNNING'
-                    ? 'border-rose-400/40 bg-linear-to-b from-rose-500 to-rose-600 shadow-rose-500/25 hover:from-rose-400 hover:to-rose-600'
-                    : 'border-emerald-400/40 bg-linear-to-b from-emerald-500 to-emerald-600 shadow-emerald-500/30 hover:from-emerald-400 hover:to-emerald-600'
-                }`}
-                title={!canControlProject ? t('designerHeader.adminRequired') : undefined}
+            {(canPublish || (publishedAt && projectId)) && <DropdownMenuSeparator />}
+            {canPublish && onPublish && (
+              <DropdownMenuItem
+                onClick={() => setPublishDialogOpen(true)}
+                disabled={publishPending || publishDisabled}
+                className="flex items-center gap-2 px-2.5 py-1.5 text-xs cursor-pointer"
               >
-                {projectStatusPending ? <LoaderCircle size={14} className="animate-spin" /> : null}
-                <span>
-                  {projectStatus === 'RUNNING' ? t('designerHeader.stopProject') : t('designerHeader.startProject')}
-                </span>
-              </Button>
+                <Upload size={14} />
+                <span>{t('designerHeader.publish')}</span>
+              </DropdownMenuItem>
             )}
-          </div>
-        )}
+            {publishedAt && projectId && (
+              <DropdownMenuItem asChild className="flex items-center gap-2 px-2.5 py-1.5 text-xs cursor-pointer">
+                <Link to={`/runtime/${projectId}`} target="_blank" rel="noreferrer">
+                  <MonitorPlay size={14} />
+                  <span>{t('designerHeader.runtime')}</span>
+                </Link>
+              </DropdownMenuItem>
+            )}
+          </DropdownMenuContent>
+        </DropdownMenu>
 
-        <Button
-          type="button"
-          variant="ghost"
-          size="icon"
-          onClick={toggleTheme}
-          className="h-8 w-8 text-slate-500 hover:bg-slate-100 hover:text-slate-900 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-slate-200"
-          title={isDarkMode ? t('common.themeLight') : t('common.themeDark')}
-          aria-label={isDarkMode ? t('common.themeLight') : t('common.themeDark')}
-        >
-          {isDarkMode ? <Sun size={16} /> : <Moon size={16} />}
-        </Button>
+        {/* 2. User Avatar */}
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
+            <button
+              type="button"
+              className="relative flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-full bg-gradient-to-br from-[#7928ca] via-[#8b5cf6] to-[#2563eb] text-[11px] font-bold text-white shadow-xs outline-none transition-transform hover:scale-105 focus-visible:ring-2 focus-visible:ring-primary/40 select-none"
+              aria-label={user?.displayName || t('common.profile')}
+              title={user?.displayName || t('common.profile')}
+            >
+              <span>{userInitials}</span>
+              <span
+                className="absolute -bottom-0.5 -right-0.5 h-2.5 w-2.5 rounded-full bg-emerald-500 ring-2 ring-white dark:ring-[#0c1424]"
+                aria-hidden="true"
+              />
+            </button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="end" className="w-64 p-2">
+            <div className="flex items-center gap-2.5 px-2 py-1.5">
+              <span className="relative flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-[#7928ca] via-[#8b5cf6] to-[#2563eb] text-xs font-bold text-white shadow-xs">
+                {userInitials}
+                <span className="absolute -bottom-0.5 -right-0.5 h-2 w-2 rounded-full bg-emerald-500 ring-2 ring-white dark:ring-[#0c1424]" />
+              </span>
+              <div className="min-w-0 flex-1">
+                <p className="truncate text-xs font-semibold text-foreground">{user?.displayName || 'Fine Admin'}</p>
+                <p className="truncate text-[11px] text-muted-foreground">@{user?.username || 'admin'}</p>
+              </div>
+            </div>
 
-        {onToggleSimulator && (
-          <Button
-            type="button"
-            variant={simulatorEnabled ? 'default' : 'outline'}
-            onClick={onToggleSimulator}
-            className={`h-8 gap-1.5 text-xs ${
-              simulatorEnabled
-                ? 'bg-primary !text-white hover:bg-primary/90 shadow-xs'
-                : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50 dark:border-slate-700/80 dark:bg-[#0b1424] dark:text-slate-300 dark:hover:bg-slate-800'
-            }`}
-            title={simulatorEnabled ? t('designerHeader.simulatorOff') : t('designerHeader.simulatorOn')}
-            aria-pressed={simulatorEnabled}
-          >
-            <Radio size={14} className={simulatorEnabled && simulatorStatus === 'loading' ? 'animate-pulse' : ''} />
-            <span className="hidden lg:inline">{t('designerHeader.simulator')}</span>
-            <span
-              className={`h-1.5 w-1.5 rounded-full ${
-                simulatorStatus === 'error'
-                  ? 'bg-rose-500'
-                  : simulatorEnabled && simulatorStatus === 'connected'
-                    ? 'bg-emerald-400'
-                    : 'bg-slate-400'
-              }`}
-            />
-          </Button>
-        )}
+            {onlineUsers.length > 0 && (
+              <>
+                <DropdownMenuSeparator />
+                <div className="flex items-center justify-between px-2 py-1 text-[11px] font-semibold text-muted-foreground uppercase tracking-wider">
+                  <span className="flex items-center gap-1.5">
+                    <Users size={12} className="text-emerald-500" />
+                    {t('designerHeader.onlineNow')}
+                  </span>
+                  <Badge variant="outline" className="h-4 px-1 text-[9px]">
+                    {onlineUsers.length}
+                  </Badge>
+                </div>
+                <div className="max-h-40 space-y-0.5 overflow-y-auto">
+                  {onlineUsers.map((person) => {
+                    const name = person.displayName || person.username
+                    const initials = getOwnerInitials(name)
+                    return (
+                      <div
+                        key={person.presenceId}
+                        className="flex items-center gap-2 rounded-md px-2 py-1 text-xs hover:bg-muted"
+                      >
+                        <span className="relative flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-slate-200 text-[9px] font-semibold text-slate-700 dark:bg-slate-700 dark:text-slate-200">
+                          {initials}
+                          <span className="absolute -bottom-0.5 -right-0.5 h-1.5 w-1.5 rounded-full bg-emerald-500 ring-1 ring-white dark:ring-[#0c1424]" />
+                        </span>
+                        <span className="truncate text-foreground">{name}</span>
+                      </div>
+                    )
+                  })}
+                </div>
+              </>
+            )}
 
-        <Button
-          type="button"
-          variant="outline"
-          onClick={() => navigate(`/preview/${screenId ?? 'demo-screen'}`)}
-          className="h-8 gap-1.5 border-slate-200 bg-white text-xs text-slate-700 hover:bg-slate-50 dark:border-slate-700/80 dark:bg-[#0b1424] dark:text-slate-200 dark:hover:bg-slate-800"
-        >
-          <Eye size={14} />
-          <span className="hidden sm:inline">{t('designerHeader.preview')}</span>
-        </Button>
+            <DropdownMenuSeparator />
+            <DropdownMenuItem asChild className="px-2 py-1.5 text-xs cursor-pointer">
+              <Link to="/projects" className="flex items-center gap-2">
+                <ArrowLeft size={13} />
+                <span>{t('designerHeader.projectList')}</span>
+              </Link>
+            </DropdownMenuItem>
+            <DropdownMenuItem asChild className="px-2 py-1.5 text-xs cursor-pointer">
+              <Link to="/profile" className="flex items-center gap-2">
+                <UserIcon size={13} />
+                <span>{t('common.profile')}</span>
+              </Link>
+            </DropdownMenuItem>
+          </DropdownMenuContent>
+        </DropdownMenu>
 
-        <Badge
-          variant={saveStatusVariant}
-          size="md"
-          className="h-8 px-2.5"
-          role="status"
-          aria-live="polite"
-          title={saveStatusLabel}
-        >
-          <SaveStatusIcon size={14} className={saveState === 'saving' ? 'animate-spin' : undefined} />
-          <span className="hidden sm:inline">{saveStatusLabel}</span>
-        </Badge>
+        {/* Divider */}
+        <div className="h-4 w-[1px] bg-slate-200/90 dark:bg-slate-700/80" aria-hidden="true" />
+
+        {/* 3. GripVertical Menu */}
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon"
+              className="h-8 w-8 rounded-full bg-slate-100/90 text-slate-700 hover:bg-slate-200/80 hover:text-slate-900 dark:bg-slate-800/80 dark:text-slate-200 dark:hover:bg-slate-700/80 dark:hover:text-white transition-colors"
+              title={t('designerHeader.optionsMenu')}
+              aria-label={t('designerHeader.optionsMenu')}
+            >
+              <GripVertical size={16} />
+            </Button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="end" className="w-56 p-1.5">
+            {/* Play / Stop */}
+            {canControlProject && onToggleProject && (
+              <DropdownMenuItem
+                onClick={() => setProjectStatusDialogOpen(true)}
+                disabled={projectStatusPending}
+                className="flex items-center justify-between px-2.5 py-2 text-xs cursor-pointer"
+              >
+                <span className="flex items-center gap-2">
+                  {projectStatus === 'RUNNING' ? (
+                    <Square size={13} className="text-rose-500" fill="currentColor" />
+                  ) : (
+                    <Play size={13} className="text-emerald-500" fill="currentColor" />
+                  )}
+                  <span>
+                    {projectStatus === 'RUNNING' ? t('designerHeader.stopProject') : t('designerHeader.startProject')}
+                  </span>
+                </span>
+                <Badge
+                  variant={projectStatus === 'RUNNING' ? 'destructive' : 'secondary'}
+                  className="h-5 px-1.5 text-[10px]"
+                >
+                  {projectStatus === 'RUNNING' ? t('projects.status.running') : t('projects.status.stopped')}
+                </Badge>
+              </DropdownMenuItem>
+            )}
+
+            {/* Runtime */}
+            {projectId && (
+              <DropdownMenuItem
+                asChild={Boolean(publishedAt)}
+                disabled={!publishedAt}
+                className="flex items-center justify-between px-2.5 py-2 text-xs cursor-pointer"
+              >
+                {publishedAt ? (
+                  <Link
+                    to={`/runtime/${projectId}`}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="flex items-center justify-between w-full"
+                  >
+                    <span className="flex items-center gap-2">
+                      <MonitorPlay size={14} className="text-blue-500" />
+                      <span>{t('designerHeader.runtime')}</span>
+                    </span>
+                    <span className="text-[10px] text-muted-foreground">{t('designerHeader.opensInNewTab')}</span>
+                  </Link>
+                ) : (
+                  <div className="flex items-center justify-between w-full opacity-60">
+                    <span className="flex items-center gap-2">
+                      <MonitorPlay size={14} className="text-slate-400" />
+                      <span>{t('designerHeader.runtime')}</span>
+                    </span>
+                    <span className="text-[10px] text-muted-foreground">{t('designerHeader.notPublished')}</span>
+                  </div>
+                )}
+              </DropdownMenuItem>
+            )}
+
+            {/* Xuất bản */}
+            {onPublish && (
+              <DropdownMenuItem
+                onClick={() => setPublishDialogOpen(true)}
+                disabled={!canPublish || publishPending || publishDisabled}
+                className="flex items-center gap-2 px-2.5 py-2 text-xs cursor-pointer"
+              >
+                {publishPending ? (
+                  <LoaderCircle size={14} className="animate-spin text-primary" />
+                ) : (
+                  <Upload size={14} />
+                )}
+                <span>{t('designerHeader.publish')}</span>
+              </DropdownMenuItem>
+            )}
+
+            {(canControlProject || projectId || onPublish) && <DropdownMenuSeparator />}
+
+            {/* Mô phỏng */}
+            {onToggleSimulator && (
+              <DropdownMenuItem
+                onClick={onToggleSimulator}
+                className="flex items-center justify-between px-2.5 py-2 text-xs cursor-pointer"
+              >
+                <span className="flex items-center gap-2">
+                  <Radio
+                    size={14}
+                    className={
+                      simulatorEnabled
+                        ? simulatorStatus === 'loading'
+                          ? 'animate-pulse text-primary'
+                          : 'text-primary'
+                        : 'text-slate-400'
+                    }
+                  />
+                  <span>{t('designerHeader.simulator')}</span>
+                </span>
+                <Badge variant={simulatorEnabled ? 'default' : 'secondary'} className="h-5 px-1.5 text-[10px]">
+                  {simulatorEnabled ? t('designerHeader.stateOn') : t('designerHeader.stateOff')}
+                </Badge>
+              </DropdownMenuItem>
+            )}
+
+            {/* Xem trước */}
+            <DropdownMenuItem
+              onClick={() => navigate(`/preview/${screenId ?? 'demo-screen'}`)}
+              className="flex items-center gap-2 px-2.5 py-2 text-xs cursor-pointer"
+            >
+              <Eye size={14} />
+              <span>{t('designerHeader.preview')}</span>
+            </DropdownMenuItem>
+
+            <DropdownMenuSeparator />
+
+            {/* Ngôn ngữ */}
+            <DropdownMenuSub>
+              <DropdownMenuSubTrigger className="flex items-center gap-2 px-2.5 py-2 text-xs cursor-pointer">
+                <Globe size={14} />
+                <span className="flex-1">{t('common.language')}</span>
+                <span className="text-[11px] text-muted-foreground mr-1 uppercase font-semibold">
+                  {currentLang.code}
+                </span>
+              </DropdownMenuSubTrigger>
+              <DropdownMenuSubContent className="w-40 p-1">
+                {SUPPORTED_LANGUAGES.map((lang) => (
+                  <DropdownMenuItem
+                    key={lang.code}
+                    onClick={() => void i18n.changeLanguage(lang.code)}
+                    className={cn(
+                      'flex items-center justify-between px-2.5 py-1.5 text-xs cursor-pointer',
+                      currentLang.code === lang.code && 'bg-primary/10 text-primary font-medium',
+                    )}
+                  >
+                    <span>{lang.label}</span>
+                    {currentLang.code === lang.code && <Check size={13} className="text-primary" />}
+                  </DropdownMenuItem>
+                ))}
+              </DropdownMenuSubContent>
+            </DropdownMenuSub>
+
+            {/* Giao diện */}
+            <DropdownMenuItem
+              onClick={toggleTheme}
+              className="flex items-center justify-between px-2.5 py-2 text-xs cursor-pointer"
+            >
+              <span className="flex items-center gap-2">
+                {isDarkMode ? (
+                  <Sun size={14} className="text-amber-500" />
+                ) : (
+                  <Moon size={14} className="text-blue-500" />
+                )}
+                <span>{t('designerHeader.theme')}</span>
+              </span>
+              <span className="text-[11px] text-muted-foreground">
+                {isDarkMode ? t('designerHeader.themeDark') : t('designerHeader.themeLight')}
+              </span>
+            </DropdownMenuItem>
+          </DropdownMenuContent>
+        </DropdownMenu>
       </div>
+
+      <AlertDialog open={projectStatusDialogOpen} onOpenChange={setProjectStatusDialogOpen}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>
+              {projectStatus === 'RUNNING' ? t('designerHeader.stopProject') : t('designerHeader.startProject')}
+            </AlertDialogTitle>
+            <AlertDialogDescription>
+              {projectStatus === 'RUNNING'
+                ? t('designerHeader.stopProjectConfirm')
+                : t('designerHeader.startProjectConfirm')}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>{t('common.cancel')}</AlertDialogCancel>
+            <AlertDialogAction
+              disabled={projectStatusPending}
+              onClick={(event) => {
+                event.preventDefault()
+                onToggleProject?.()
+                setProjectStatusDialogOpen(false)
+              }}
+              className={projectStatus === 'RUNNING' ? 'bg-destructive text-destructive-foreground' : undefined}
+            >
+              {projectStatus === 'RUNNING' ? t('designerHeader.stopProject') : t('designerHeader.startProject')}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
+      <AlertDialog open={publishDialogOpen} onOpenChange={setPublishDialogOpen}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>{t('designerHeader.publishDialogTitle')}</AlertDialogTitle>
+            <AlertDialogDescription>{t('designerHeader.publishDialogDescription')}</AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>{t('common.cancel')}</AlertDialogCancel>
+            <AlertDialogAction
+              disabled={publishPending}
+              onClick={(event) => {
+                event.preventDefault()
+                onPublish?.()
+                setPublishDialogOpen(false)
+              }}
+            >
+              {publishPending ? t('designerHeader.publishing') : t('designerHeader.publish')}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </header>
   )
 }

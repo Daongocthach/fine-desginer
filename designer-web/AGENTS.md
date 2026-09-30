@@ -85,9 +85,10 @@ route → page → layout/component → hook/store → API wrapper → shared ty
 
 ## Components, UI và styling
 
-- **Quy chuẩn Design System (`STYLE_GUIDE.md`)**: Toàn bộ UI tuân thủ hướng dẫn chi tiết tại `STYLE_GUIDE.md`. Mọi nút bấm, trường nhập liệu, nhãn và thẻ trạng thái đều dùng chuẩn **`rounded-md`** và kích thước mặc định **`md`** (`h-9` / 36px) để đảm bảo đồng bộ, hiện đại và sắc sảo (modern & wow).
+- **Quy chuẩn Design System (`STYLE_GUIDE.md`)**: Toàn bộ UI tuân thủ hướng dẫn chi tiết tại `STYLE_GUIDE.md`. Button và form control (`Input`, `SelectTrigger`, `Textarea`, `NumberInput`, `ColorInput`) bo **`rounded-xl`**, kích thước mặc định **`md`** (`h-9` / 36px); control nhỏ `h-7` dùng `rounded-lg`. Form control dùng nền token **`bg-field`** (trắng ở theme sáng, navy ở theme tối) và viền `border-input`; không override bằng `bg-white`/`dark:bg-[#...]`.
+- **Form field luôn có nhãn**: Dùng prop `label` (kèm `hint`, `error`, `required`, `labelPlacement`) của control hoặc `FormField` cho control tuỳ biến/nhóm control. Chỉ dùng `aria-label` khi ngữ cảnh đã có nhãn hiển thị rõ (ví dụ ô tìm kiếm dưới tiêu đề panel sidebar).
 - **Ưu tiên shadcn/ui và Tailwind CSS**: Khi dựng giao diện mới hoặc refactor/sửa đổi UI hiện có, luôn ưu tiên sử dụng các component của **shadcn/ui** và utility classes của **Tailwind CSS**. Tuyệt đối không viết thẻ `<button>` trần với inline class rời rạc mà luôn sử dụng `<Button>` từ `@/components/ui/button`.
-- **Tái sử dụng UI primitives**: Sử dụng và mở rộng các component trong `src/components/ui/` (`Button`, `Badge`, `Chip`, `Input`, `Label`, `Textarea`, `Select`, `NumberInput`, `Card`, `Dialog`, v.v.). Khi cần UI primitive mới, hãy khởi tạo/bổ sung component theo chuẩn shadcn/ui (đã cấu hình qua `components.json`).
+- **Tái sử dụng UI primitives**: Sử dụng và mở rộng các component trong `src/components/ui/` (`Button`, `Badge`, `Chip`, `Input`, `Label`, `FormField`, `Textarea`, `Select`, `NumberInput`, `ColorInput`, `Card`, `Dialog`, v.v.). Khi cần UI primitive mới, hãy khởi tạo/bổ sung component theo chuẩn shadcn/ui (đã cấu hình qua `components.json`).
 - **Styling với Tailwind CSS**:
   - Sử dụng Tailwind CSS classes kết hợp design tokens/CSS variables đã định nghĩa trong `src/styles/globals.css` (như `bg-background`, `text-foreground`, `bg-primary`, `border-border`, `text-muted-foreground`, `ring-ring`, v.v.).
   - Hạn chế tối đa viết CSS thủ công trong file `.css` hoặc inline style, trừ trường hợp canvas/animation SCADA đặc thù.

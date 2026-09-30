@@ -5,8 +5,11 @@ import {
   Param,
   ParseUUIDPipe,
   Post,
+  UseGuards,
 } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
+import { Throttle } from '@nestjs/throttler';
+import { UserThrottlerGuard } from '../../common/guards/user-throttler.guard';
 import { ProjectAccess } from '../../common/decorators/project-access.decorator';
 import { ProjectPermission } from '../../common/enums/project-permission.enum';
 import { DesignerAgentService } from './designer-agent.service';
@@ -28,8 +31,19 @@ export class DesignerAgentController {
 
   @Post(':id/chat')
   @ProjectAccess(ProjectPermission.EDIT, 'screen')
+  @UseGuards(UserThrottlerGuard)
+  @Throttle({ default: { limit: 20, ttl: 60_000 } })
   chat(@Param('id', ParseUUIDPipe) id: string, @Body() dto: ChatAgentDto) {
     return this.service.chat(id, dto);
+  }
+
+  @Post(':id/chat/:requestId/cancel')
+  @ProjectAccess(ProjectPermission.EDIT, 'screen')
+  cancel(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Param('requestId', ParseUUIDPipe) requestId: string,
+  ) {
+    return this.service.cancel(id, requestId);
   }
 
   @Get(':id/context')

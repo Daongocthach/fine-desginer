@@ -6,6 +6,7 @@ export const ROUTES = {
   newProject: '/projects/new',
   users: '/users',
   roles: '/roles',
+  connections: '/connections',
   apiDocs: '/api-docs',
   systemHealth: '/system-health',
   auditLogs: '/audit-logs',

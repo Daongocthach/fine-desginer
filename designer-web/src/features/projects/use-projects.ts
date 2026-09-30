@@ -19,6 +19,14 @@ export function useProject(projectId?: string) {
   })
 }
 
+export function useProjectPublication(projectId?: string) {
+  return useQuery({
+    queryKey: [...projectKeys.detail(projectId ?? ''), 'publication'],
+    queryFn: () => projectsApi.publication(projectId!),
+    enabled: Boolean(projectId),
+  })
+}
+
 export function useProjectMutations() {
   const queryClient = useQueryClient()
   const refresh = () => queryClient.invalidateQueries({ queryKey: projectKeys.all })
@@ -41,13 +49,6 @@ export function useProjectMutations() {
       void refresh()
     },
   })
-  const unpublish = useMutation({
-    mutationFn: projectsApi.unpublish,
-    onSuccess: (project) => {
-      queryClient.setQueryData(projectKeys.detail(project.id), project)
-      void refresh()
-    },
-  })
   const uploadThumbnail = useMutation({
     mutationFn: ({ id, image }: { id: string; image: File }) => projectsApi.uploadThumbnail(id, image),
     onSuccess: (project) => {
@@ -57,5 +58,5 @@ export function useProjectMutations() {
   })
   const remove = useMutation({ mutationFn: projectsApi.remove, onSuccess: refresh })
 
-  return { create, update, publish, unpublish, uploadThumbnail, remove }
+  return { create, update, publish, uploadThumbnail, remove }
 }

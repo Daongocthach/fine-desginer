@@ -6,7 +6,16 @@ import ScreenPreview from './ScreenPreview'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Textarea } from '@/components/ui/textarea'
-import { Select, SelectContent, SelectGroup, SelectItem, SelectLabel, SelectSeparator, SelectTrigger, SelectValue } from '@/components/ui/select'
+import {
+  Select,
+  SelectContent,
+  SelectGroup,
+  SelectItem,
+  SelectLabel,
+  SelectSeparator,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select'
 
 interface ScreenDetailPanelProps {
   screen: Screen | null
@@ -126,83 +135,79 @@ function ScreenDetailForm({
         </div>
 
         {/* Basic Field: Screen Name */}
-        <div className="space-y-1.5">
-          <label className="text-xs font-semibold text-slate-700 dark:text-slate-300">Screen Name</label>
-          <Input
-            type="text"
-            value={name}
-            onChange={(e) => setName(e.target.value)}
-            onBlur={() => void handleFieldChange('name', name)}
-            className="h-9 text-xs bg-white border-slate-300 hover:border-slate-400 text-slate-900 font-medium dark:bg-[#080e1a] dark:border-slate-800 dark:hover:border-slate-700 dark:text-white"
-          />
-        </div>
+        <Input
+          label="Screen Name"
+          type="text"
+          value={name}
+          onChange={(e) => setName(e.target.value)}
+          onBlur={() => void handleFieldChange('name', name)}
+          className="text-xs font-medium"
+        />
 
-        <div>
-          <div className="space-y-1.5">
-            <label className="text-xs font-semibold text-slate-700 dark:text-slate-300 flex items-center gap-1.5">
-              <Monitor size={14} className="text-slate-400" />
-              <span>Resolution</span>
-            </label>
-            <Select
-              value={resolutionName}
-              onValueChange={(val) => {
-                setResolutionName(val)
-                void handleFieldChange('resolutionName', val)
-              }}
-            >
-              <SelectTrigger className="h-9 text-[11px] bg-white border-slate-300 text-slate-800 dark:bg-[#080e1a] dark:border-slate-800 dark:text-slate-200">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent className="bg-white border-slate-200 text-slate-850 dark:bg-[#0c1628] dark:border-slate-700 text-[11px]">
-                <SelectGroup>
-                  <SelectLabel className="text-[10px] uppercase tracking-wider text-slate-400 font-bold px-2 py-1">
-                    Desktop / HMI
-                  </SelectLabel>
-                  {RESOLUTION_OPTIONS.filter((opt) => opt.category === 'desktop').map((opt) => (
-                    <SelectItem key={opt.label} value={opt.label}>
-                      {opt.label}
-                    </SelectItem>
-                  ))}
-                </SelectGroup>
-                <SelectSeparator className="my-1 bg-slate-100 dark:bg-slate-800" />
-                <SelectGroup>
-                  <SelectLabel className="text-[10px] uppercase tracking-wider text-slate-400 font-bold px-2 py-1">
-                    Tablet
-                  </SelectLabel>
-                  {RESOLUTION_OPTIONS.filter((opt) => opt.category === 'tablet').map((opt) => (
-                    <SelectItem key={opt.label} value={opt.label}>
-                      {opt.label}
-                    </SelectItem>
-                  ))}
-                </SelectGroup>
-                <SelectSeparator className="my-1 bg-slate-100 dark:bg-slate-800" />
-                <SelectGroup>
-                  <SelectLabel className="text-[10px] uppercase tracking-wider text-slate-400 font-bold px-2 py-1">
-                    Mobile
-                  </SelectLabel>
-                  {RESOLUTION_OPTIONS.filter((opt) => opt.category === 'mobile').map((opt) => (
-                    <SelectItem key={opt.label} value={opt.label}>
-                      {opt.label}
-                    </SelectItem>
-                  ))}
-                </SelectGroup>
-              </SelectContent>
-            </Select>
-          </div>
-        </div>
+        <Select
+          value={resolutionName}
+          onValueChange={(val) => {
+            setResolutionName(val)
+            void handleFieldChange('resolutionName', val)
+          }}
+        >
+          <SelectTrigger
+            label={
+              <span className="inline-flex items-center gap-1.5">
+                <Monitor size={13} aria-hidden="true" />
+                Resolution
+              </span>
+            }
+            className="text-xs"
+          >
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent className="text-xs">
+            <SelectGroup>
+              <SelectLabel className="px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
+                Desktop / HMI
+              </SelectLabel>
+              {RESOLUTION_OPTIONS.filter((opt) => opt.category === 'desktop').map((opt) => (
+                <SelectItem key={opt.label} value={opt.label}>
+                  {opt.label}
+                </SelectItem>
+              ))}
+            </SelectGroup>
+            <SelectSeparator />
+            <SelectGroup>
+              <SelectLabel className="px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
+                Tablet
+              </SelectLabel>
+              {RESOLUTION_OPTIONS.filter((opt) => opt.category === 'tablet').map((opt) => (
+                <SelectItem key={opt.label} value={opt.label}>
+                  {opt.label}
+                </SelectItem>
+              ))}
+            </SelectGroup>
+            <SelectSeparator />
+            <SelectGroup>
+              <SelectLabel className="px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
+                Mobile
+              </SelectLabel>
+              {RESOLUTION_OPTIONS.filter((opt) => opt.category === 'mobile').map((opt) => (
+                <SelectItem key={opt.label} value={opt.label}>
+                  {opt.label}
+                </SelectItem>
+              ))}
+            </SelectGroup>
+          </SelectContent>
+        </Select>
 
         {/* Description Field */}
-        <div className="space-y-1.5">
-          <label className="text-xs font-semibold text-slate-700 dark:text-slate-300">Description</label>
-          <Textarea
-            value={description}
-            onChange={(e) => setDescription(e.target.value)}
-            onBlur={() => void handleFieldChange('description', description)}
-            placeholder="Mô tả mục đích và chức năng của màn hình này..."
-            rows={2}
-            className="text-xs bg-white border-slate-300 hover:border-slate-400 text-slate-800 resize-none leading-relaxed dark:bg-[#080e1a] dark:border-slate-800 dark:hover:border-slate-700 dark:text-slate-200"
-          />
-        </div>
+        <Textarea
+          label="Description"
+          value={description}
+          onChange={(e) => setDescription(e.target.value)}
+          onBlur={() => void handleFieldChange('description', description)}
+          placeholder="Mô tả mục đích và chức năng của màn hình này..."
+          rows={2}
+          className="resize-none text-xs leading-relaxed"
+        />
       </div>
 
       {/* Footer Action Buttons */}

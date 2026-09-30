@@ -1,7 +1,9 @@
 import { useMemo } from 'react'
+import { useTranslation } from 'react-i18next'
 import { Link2, Plus, Trash2 } from 'lucide-react'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { useProjectTags } from '@/features/tags/use-tags'
 import type { DesignerTag, DesignerWidget, WidgetBinding, WidgetBindingType } from '../designer.types'
 import { tagBelongsToProject } from '../binding-values'
@@ -101,11 +103,16 @@ export default function DataBindingPanel({
   disabled = false,
   className,
 }: DataBindingPanelProps) {
+  const { t } = useTranslation()
   const tagsQuery = useProjectTags(projectId, !providedTags)
   const fetchedTags = tagsQuery.data ?? emptyTags
   const loading = tagsQuery.isLoading
   const error =
-    tagsQuery.error instanceof Error ? tagsQuery.error.message : tagsQuery.error ? 'Không thể tải tag.' : null
+    tagsQuery.error instanceof Error
+      ? tagsQuery.error.message
+      : tagsQuery.error
+        ? t('designer.properties.loadTagsError')
+        : null
 
   const tags = useMemo(
     () => (providedTags ?? fetchedTags).filter((tag) => tagBelongsToProject(tag, projectId)),
@@ -115,8 +122,8 @@ export default function DataBindingPanel({
   if (!widget) {
     return (
       <div className={className || 'space-y-1 text-xs text-muted-foreground'}>
-        <span className="font-semibold text-foreground">Liên kết biến</span>
-        <p className="text-[11px]">Chọn một widget để cấu hình tag.</p>
+        <span className="font-semibold text-foreground">{t('designer.properties.binding')}</span>
+        <p className="text-[11px]">{t('designer.properties.selectWidgetForTags')}</p>
       </div>
     )
   }
@@ -150,12 +157,12 @@ export default function DataBindingPanel({
   }
 
   return (
-    <section className={className || 'space-y-2.5'} aria-label="Widget data binding">
+    <section className={className || 'space-y-2.5'} aria-label={t('designer.properties.binding')}>
       {/* Header */}
       <div className="flex items-center justify-between">
         <div className="flex items-center gap-1.5 text-xs font-semibold text-slate-800 dark:text-slate-200">
           <Link2 size={13} className="text-primary" />
-          <span>Liên kết biến</span>
+          <span>{t('designer.properties.binding')}</span>
           {bindings.length > 0 && (
             <Badge variant="secondary" size="sm" className="h-4.5 px-1.5 text-[10px] font-mono">
               {bindings.length}
@@ -170,11 +177,13 @@ export default function DataBindingPanel({
           disabled={disabled || loading || tags.length === 0}
           className="h-6 gap-1 px-2 text-[11px]"
         >
-          <Plus size={11} /> Thêm
+          <Plus size={11} /> {t('common.add')}
         </Button>
       </div>
 
-      {loading && <p className="text-[11px] text-muted-foreground animate-pulse">Đang tải danh sách biến…</p>}
+      {loading && (
+        <p className="text-[11px] text-muted-foreground animate-pulse">{t('designer.properties.loadingTags')}</p>
+      )}
       {error && (
         <p
           role="alert"
@@ -185,7 +194,7 @@ export default function DataBindingPanel({
       )}
       {!loading && tags.length === 0 && (
         <p className="rounded-md border border-dashed border-border/80 p-2.5 text-center text-[11px] text-muted-foreground">
-          Dự án chưa có biến khả dụng.
+          {t('designer.properties.noAvailableTags')}
         </p>
       )}
 
@@ -199,7 +208,7 @@ export default function DataBindingPanel({
           disabled={disabled || loading}
           className="w-full h-8 border-dashed border-border/80 text-muted-foreground hover:text-primary hover:border-primary/50 hover:bg-primary/5 gap-1.5 text-xs font-normal"
         >
-          <Plus size={12} /> Thêm liên kết biến
+          <Plus size={12} /> {t('designer.properties.addBinding')}
         </Button>
       )}
 
@@ -209,45 +218,61 @@ export default function DataBindingPanel({
           {bindings.map((binding, index) => (
             <div
               key={binding.id ?? `${binding.tagId}-${binding.property}-${index}`}
-              className="rounded-md border border-border/70 bg-slate-50/70 p-2 dark:border-slate-800/80 dark:bg-slate-900/50 space-y-1.5 transition-colors hover:border-slate-300 dark:hover:border-slate-700"
+              className="space-y-2 rounded-xl border border-border/70 bg-slate-50/70 p-2.5 transition-colors hover:border-slate-300 dark:border-slate-800/80 dark:bg-slate-900/50 dark:hover:border-slate-700"
             >
               {/* Row 1: Thuộc tính + Chế độ + Nút xóa */}
-              <div className="flex items-center gap-1.5">
-                <select
+              <div className="flex items-end gap-1.5">
+                <Select
                   value={binding.property ?? ''}
-                  onChange={(event) => updateBinding(index, { property: event.target.value })}
+                  onValueChange={(property) => updateBinding(index, { property })}
                   disabled={disabled}
-                  title="Thuộc tính liên kết"
-                  className="h-7 flex-1 min-w-0 rounded-md border border-input bg-background px-2 text-xs font-medium text-foreground outline-none focus:border-primary focus:ring-1 focus:ring-primary/20 dark:bg-slate-900/60 transition-colors"
                 >
-                  {!availableProperties.includes(binding.property ?? '') && binding.property && (
-                    <option value={binding.property}>{binding.property}</option>
-                  )}
-                  {availableProperties.map((property) => (
-                    <option key={property} value={property}>
-                      {property}
-                    </option>
-                  ))}
-                </select>
+                  <SelectTrigger
+                    label={t('designer.properties.bindingPropertyShort')}
+                    containerClassName="min-w-0 flex-1"
+                    className="h-7 rounded-lg px-2 text-xs font-medium"
+                  >
+                    <SelectValue placeholder={t('designer.properties.bindingProperty')} />
+                  </SelectTrigger>
+                  <SelectContent className="text-xs">
+                    {!availableProperties.includes(binding.property ?? '') && binding.property && (
+                      <SelectItem value={binding.property}>{binding.property}</SelectItem>
+                    )}
+                    {availableProperties.map((property) => (
+                      <SelectItem key={property} value={property}>
+                        {property}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
 
-                <select
+                <Select
                   value={binding.bindingType ?? 'READ'}
-                  onChange={(event) => updateBinding(index, { bindingType: event.target.value as WidgetBindingType })}
+                  onValueChange={(bindingType) =>
+                    updateBinding(index, { bindingType: bindingType as WidgetBindingType })
+                  }
                   disabled={disabled}
-                  title="Chế độ liên kết"
-                  className="h-7 w-[82px] shrink-0 rounded-md border border-input bg-background px-1.5 text-[11px] font-medium text-foreground outline-none focus:border-primary focus:ring-1 focus:ring-primary/20 dark:bg-slate-900/60 transition-colors"
                 >
-                  <option value="READ">↓ Đọc</option>
-                  <option value="WRITE">↑ Ghi</option>
-                  <option value="TWO_WAY">⇄ 2 chiều</option>
-                </select>
+                  <SelectTrigger
+                    label={t('designer.properties.bindingModeShort')}
+                    containerClassName="w-[100px] shrink-0"
+                    className="h-7 rounded-lg px-2 text-[11px] font-medium"
+                  >
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent className="text-xs">
+                    <SelectItem value="READ">{t('designer.properties.bindingRead')}</SelectItem>
+                    <SelectItem value="WRITE">{t('designer.properties.bindingWrite')}</SelectItem>
+                    <SelectItem value="TWO_WAY">{t('designer.properties.bindingTwoWay')}</SelectItem>
+                  </SelectContent>
+                </Select>
 
                 <Button
                   type="button"
                   variant="ghost"
                   size="icon-xs"
-                  aria-label={`Xóa liên kết ${index + 1}`}
-                  title="Xóa liên kết"
+                  aria-label={t('designer.properties.deleteBindingIndex', { index: index + 1 })}
+                  title={t('designer.properties.deleteBinding')}
                   onClick={() => updateBindings(bindings.filter((_, bindingIndex) => bindingIndex !== index))}
                   disabled={disabled}
                   className="h-7 w-7 shrink-0 text-muted-foreground hover:bg-rose-50 hover:text-destructive dark:hover:bg-rose-950/40"
@@ -257,20 +282,25 @@ export default function DataBindingPanel({
               </div>
 
               {/* Row 2: Chọn Biến / Tag */}
-              <select
+              <Select
                 value={binding.tagId ?? ''}
-                onChange={(event) => updateBinding(index, { tagId: event.target.value })}
+                onValueChange={(tagId) => updateBinding(index, { tagId })}
                 disabled={disabled}
-                title="Chọn biến (Tag)"
-                className="h-7 w-full rounded-md border border-input bg-background px-2 text-xs font-mono text-foreground outline-none focus:border-primary focus:ring-1 focus:ring-primary/20 dark:bg-slate-900/60 transition-colors truncate"
               >
-                <option value="">Chọn biến (Tag)…</option>
-                {tags.map((tag) => (
-                  <option key={tag.id} value={tag.id}>
-                    {tagLabel(tag)}
-                  </option>
-                ))}
-              </select>
+                <SelectTrigger
+                  label={t('designer.properties.bindingTag')}
+                  className="h-7 rounded-lg px-2 font-mono text-xs"
+                >
+                  <SelectValue placeholder={t('designer.properties.selectTagPlaceholder')} />
+                </SelectTrigger>
+                <SelectContent className="text-xs">
+                  {tags.map((tag) => (
+                    <SelectItem key={tag.id} value={tag.id} className="font-mono">
+                      {tagLabel(tag)}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
             </div>
           ))}
         </div>

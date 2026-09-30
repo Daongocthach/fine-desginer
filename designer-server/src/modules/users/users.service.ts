@@ -58,6 +58,7 @@ export class UsersService {
         'Only administrators can modify an administrator',
       );
     }
+    await this.ensureTargetManageable(current.role, actor);
     if (dto.role) await this.ensureRoleAssignable(dto.role, actor);
     const username = dto.username?.trim().toLowerCase();
     if (username) {
@@ -105,10 +106,22 @@ export class UsersService {
       throw new ForbiddenException('You cannot delete your own account');
     }
     const current = await this.prisma.user.findUniqueOrThrow({ where: { id } });
+    await this.ensureTargetManageable(current.role, user);
     if (current.role === Role.ADMIN && current.status === 'ACTIVE') {
       await this.ensureAnotherActiveAdmin(id);
     }
     return this.prisma.user.delete({ where: { id }, select });
+  }
+
+  /** Non-admins may only manage accounts whose role does not exceed their own. */
+  private async ensureTargetManageable(targetRole: string, actor: AuthUser) {
+    if (actor.role === Role.ADMIN) return;
+    if (targetRole === Role.ADMIN) {
+      throw new ForbiddenException(
+        'Only administrators can modify an administrator',
+      );
+    }
+    await this.ensureRoleAssignable(targetRole, actor);
   }
 
   private async ensureRoleAssignable(code: string, actor: AuthUser) {

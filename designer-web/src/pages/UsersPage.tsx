@@ -1,4 +1,4 @@
-import { useMemo, useState, type FormEvent, type ReactNode } from 'react'
+import { useMemo, useState, type FormEvent } from 'react'
 import { Pencil, Plus, Search, Trash2 } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import {
@@ -14,7 +14,6 @@ import {
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Badge } from '@/components/ui/badge'
-import { Label } from '@/components/ui/label'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { cn } from '@/lib/utils'
 import { useAccessRoles } from '@/features/access-control/use-access-control'
@@ -129,15 +128,14 @@ export default function UsersPage() {
             {error || usersError}
           </p>
         )}
-        <div className="relative max-w-md">
-          <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground z-10" />
-          <Input
-            value={query}
-            onChange={(event) => setQuery(event.target.value)}
-            placeholder={t('users.searchPlaceholder')}
-            className="pl-9"
-          />
-        </div>
+        <Input
+          label={t('common.searchLabel')}
+          startIcon={<Search size={16} />}
+          containerClassName="max-w-md"
+          value={query}
+          onChange={(event) => setQuery(event.target.value)}
+          placeholder={t('users.searchPlaceholder')}
+        />
         <div className="overflow-hidden rounded-xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-[#0b1424]">
           {loading ? (
             <p className="p-6 text-sm text-slate-500 dark:text-slate-400">{t('users.loading')}</p>
@@ -221,63 +219,53 @@ export default function UsersPage() {
               </h2>
               <p className="mt-1 text-sm text-muted-foreground">{t('users.modal.subtitle')}</p>
             </div>
-            <FormField label={t('users.modal.nameLabel')} required>
-              <Input
-                required
-                maxLength={100}
-                value={form.displayName}
-                onChange={(event) => setForm({ ...form, displayName: event.target.value })}
-              />
-            </FormField>
-            <FormField label={t('users.modal.usernameLabel')} required>
-              <Input
-                required
-                type="text"
-                autoComplete="username"
-                maxLength={100}
-                value={form.username}
-                onChange={(event) => setForm({ ...form, username: event.target.value })}
-              />
-            </FormField>
-            <FormField
+            <Input
+              label={t('users.modal.nameLabel')}
+              required
+              maxLength={100}
+              value={form.displayName}
+              onChange={(event) => setForm({ ...form, displayName: event.target.value })}
+            />
+            <Input
+              label={t('users.modal.usernameLabel')}
+              required
+              type="text"
+              autoComplete="username"
+              maxLength={100}
+              value={form.username}
+              onChange={(event) => setForm({ ...form, username: event.target.value })}
+            />
+            <Input
               label={editing ? t('users.modal.newPasswordLabel') : t('users.modal.passwordLabel')}
               required={!editing}
-            >
-              <Input
-                required={!editing}
-                minLength={3}
-                maxLength={72}
-                type="password"
-                value={form.password}
-                onChange={(event) => setForm({ ...form, password: event.target.value })}
-              />
-            </FormField>
+              minLength={3}
+              maxLength={72}
+              type="password"
+              value={form.password}
+              onChange={(event) => setForm({ ...form, password: event.target.value })}
+            />
             <div className="grid gap-4 sm:grid-cols-2">
-              <FormField label={t('users.modal.roleLabel')}>
-                <Select value={form.role} onValueChange={(val) => setForm({ ...form, role: val as UserRole })}>
-                  <SelectTrigger>
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {roles.map((role) => (
-                      <SelectItem key={role.id} value={role.code}>
-                        {getRoleLabel(t, role.code, role.name)}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </FormField>
-              <FormField label={t('users.modal.statusLabel')}>
-                <Select value={form.status} onValueChange={(val) => setForm({ ...form, status: val as UserStatus })}>
-                  <SelectTrigger>
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="ACTIVE">{t('users.active')}</SelectItem>
-                    <SelectItem value="INACTIVE">{t('users.inactive')}</SelectItem>
-                  </SelectContent>
-                </Select>
-              </FormField>
+              <Select value={form.role} onValueChange={(val) => setForm({ ...form, role: val as UserRole })}>
+                <SelectTrigger label={t('users.modal.roleLabel')}>
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {roles.map((role) => (
+                    <SelectItem key={role.id} value={role.code}>
+                      {getRoleLabel(t, role.code, role.name)}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+              <Select value={form.status} onValueChange={(val) => setForm({ ...form, status: val as UserStatus })}>
+                <SelectTrigger label={t('users.modal.statusLabel')}>
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="ACTIVE">{t('users.active')}</SelectItem>
+                  <SelectItem value="INACTIVE">{t('users.inactive')}</SelectItem>
+                </SelectContent>
+              </Select>
             </div>
             <div className="flex justify-end gap-3 border-t border-border pt-4">
               <Button type="button" variant="outline" onClick={() => setShowForm(false)}>
@@ -321,15 +309,6 @@ export default function UsersPage() {
         </AlertDialogContent>
       </AlertDialog>
     </DashboardLayout>
-  )
-}
-
-function FormField({ label, required, children }: { label: string; required?: boolean; children: ReactNode }) {
-  return (
-    <div className="space-y-1.5">
-      <Label required={required}>{label}</Label>
-      {children}
-    </div>
   )
 }
 

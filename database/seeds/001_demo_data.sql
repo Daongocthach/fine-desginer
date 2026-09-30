@@ -10,7 +10,6 @@ DECLARE
     v_engineer_id UUID;
     v_operator_id UUID;
     v_project_id UUID;
-    v_gateway_id UUID;
     v_datasource_id UUID;
     v_tag_motor_running_id UUID;
     v_tag_motor_speed_id UUID;
@@ -98,40 +97,26 @@ BEGIN
     ON CONFLICT (project_id, user_id) DO UPDATE
     SET permission = EXCLUDED.permission;
 
-    -- 4. Create Gateway
-    INSERT INTO gateways (id, project_id, name, base_url, status, config)
-    VALUES (
-        'c0000000-0000-0000-0000-000000000001',
-        v_project_id,
-        'Main Gateway',
-        'http://192.168.1.50:8080',
-        'ONLINE',
-        '{"timeout_ms": 5000, "retry_attempts": 3, "protocol": "HTTP", "health_check_interval_sec": 10}'::jsonb
-    )
-    ON CONFLICT (id) DO UPDATE 
-    SET base_url = EXCLUDED.base_url
-    RETURNING id INTO v_gateway_id;
-
-    -- 5. Create Datasource
-    INSERT INTO datasources (id, gateway_id, external_id, name, type, status, config)
+    -- 4. Create global connection (not owned by a project)
+    INSERT INTO datasources (id, external_id, name, type, status, config)
     VALUES (
         'd0000000-0000-0000-0000-000000000001',
-        v_gateway_id,
         'PLC_Line_01',
         'PLC_Line_01',
         'OPC_UA',
         'ACTIVE',
         '{"endpoint": "opc.tcp://192.168.1.10:4840", "security_mode": "None", "scan_rate_ms": 100}'::jsonb
     )
-    ON CONFLICT (gateway_id, external_id) DO UPDATE 
+    ON CONFLICT (id) DO UPDATE 
     SET name = EXCLUDED.name
     RETURNING id INTO v_datasource_id;
 
-    -- 6. Create Tags
+    -- 5. Create the project's tags on the connection
     -- Tag 1: MotorRunning BOOL
-    INSERT INTO tags (id, datasource_id, external_id, name, address, data_type, access, unit, config)
+    INSERT INTO tags (id, project_id, datasource_id, external_id, name, address, data_type, access, unit, config)
     VALUES (
         'e0000000-0000-0000-0000-000000000001',
+        v_project_id,
         v_datasource_id,
         'TAG_MOTOR_RUNNING',
         'MotorRunning',
@@ -141,14 +126,15 @@ BEGIN
         NULL,
         '{"description": "Main line motor running state", "alarm_enabled": false}'::jsonb
     )
-    ON CONFLICT (datasource_id, external_id) DO UPDATE 
+    ON CONFLICT (project_id, datasource_id, external_id) DO UPDATE 
     SET name = EXCLUDED.name
     RETURNING id INTO v_tag_motor_running_id;
 
     -- Tag 2: MotorSpeed FLOAT
-    INSERT INTO tags (id, datasource_id, external_id, name, address, data_type, access, unit, config)
+    INSERT INTO tags (id, project_id, datasource_id, external_id, name, address, data_type, access, unit, config)
     VALUES (
         'e0000000-0000-0000-0000-000000000002',
+        v_project_id,
         v_datasource_id,
         'TAG_MOTOR_SPEED',
         'MotorSpeed',
@@ -158,14 +144,15 @@ BEGIN
         'RPM',
         '{"min": 0, "max": 3000, "description": "Conveyor drive motor RPM"}'::jsonb
     )
-    ON CONFLICT (datasource_id, external_id) DO UPDATE 
+    ON CONFLICT (project_id, datasource_id, external_id) DO UPDATE 
     SET name = EXCLUDED.name
     RETURNING id INTO v_tag_motor_speed_id;
 
     -- Tag 3: ProductionCount INT
-    INSERT INTO tags (id, datasource_id, external_id, name, address, data_type, access, unit, config)
+    INSERT INTO tags (id, project_id, datasource_id, external_id, name, address, data_type, access, unit, config)
     VALUES (
         'e0000000-0000-0000-0000-000000000003',
+        v_project_id,
         v_datasource_id,
         'TAG_PRODUCTION_COUNT',
         'ProductionCount',
@@ -175,14 +162,15 @@ BEGIN
         'pcs',
         '{"min": 0, "description": "Current shift total parts produced"}'::jsonb
     )
-    ON CONFLICT (datasource_id, external_id) DO UPDATE 
+    ON CONFLICT (project_id, datasource_id, external_id) DO UPDATE 
     SET name = EXCLUDED.name
     RETURNING id INTO v_tag_prod_count_id;
 
     -- Tag 4: Temperature FLOAT
-    INSERT INTO tags (id, datasource_id, external_id, name, address, data_type, access, unit, config)
+    INSERT INTO tags (id, project_id, datasource_id, external_id, name, address, data_type, access, unit, config)
     VALUES (
         'e0000000-0000-0000-0000-000000000004',
+        v_project_id,
         v_datasource_id,
         'TAG_TEMPERATURE',
         'Temperature',
@@ -192,7 +180,7 @@ BEGIN
         '°C',
         '{"min": -20, "max": 150, "description": "Motor stator temperature"}'::jsonb
     )
-    ON CONFLICT (datasource_id, external_id) DO UPDATE 
+    ON CONFLICT (project_id, datasource_id, external_id) DO UPDATE 
     SET name = EXCLUDED.name
     RETURNING id INTO v_tag_temp_id;
 

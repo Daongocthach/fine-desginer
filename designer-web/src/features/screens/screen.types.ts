@@ -1,4 +1,4 @@
-export type ScreenType = 'PAGE' | 'POPUP'
+export type ScreenType = 'PAGE'
 export type ScreenStatus = 'ACTIVE' | 'WARNING' | 'OFFLINE'
 export type ViewMode = 'flat' | 'grid'
 export type TableViewMode = 'table' | 'grid'
@@ -20,7 +20,7 @@ export interface Screen {
   projectId: string
   name: string
   description?: string | null
-  type: ScreenType | string
+  type: ScreenType
   width: number
   height: number
   isStartup: boolean
@@ -35,7 +35,7 @@ export interface ScreenPayload {
   projectId: string
   name: string
   description?: string
-  type?: string
+  type?: ScreenType
   width?: number
   height?: number
   isStartup?: boolean

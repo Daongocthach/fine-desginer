@@ -3,10 +3,11 @@ import type { ComponentProps } from 'react'
 
 type ToasterProps = ComponentProps<typeof Sonner>
 
-export function Toaster({ ...props }: ToasterProps) {
+export function Toaster({ closeButton = true, ...props }: ToasterProps) {
   return (
     <Sonner
       className="toaster group"
+      closeButton={closeButton}
       toastOptions={{
         classNames: {
           toast:
