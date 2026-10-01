@@ -1,6 +1,7 @@
+import { useTranslation } from 'react-i18next'
 import { ChevronDown, ChevronRight, ExternalLink, Minus, Plus } from 'lucide-react'
-import type { WidgetComponentProps } from '../registry/widget-registry'
-import { widgetNumber as number, widgetText as text } from './widget-values'
+import type { WidgetComponentProps } from '../types'
+import { widgetNumber as number, widgetText as text } from '../utils/widget-values.utils'
 
 function optionList(value: unknown): Array<{ label: string; value: string }> {
   if (!Array.isArray(value)) return []
@@ -17,6 +18,7 @@ function optionList(value: unknown): Array<{ label: string; value: string }> {
 }
 
 export function TextInputWidget({ widget, value }: WidgetComponentProps) {
+  const { t } = useTranslation()
   const config = widget.config
   return (
     <label className="flex h-full w-full flex-col justify-center gap-1 text-xs text-slate-600 dark:text-slate-300">
@@ -24,7 +26,7 @@ export function TextInputWidget({ widget, value }: WidgetComponentProps) {
       <input
         readOnly
         value={String(value ?? config.value ?? '')}
-        placeholder={text(config.placeholder, 'Enter value')}
+        placeholder={text(config.placeholder, t('widgets.fallback.enterValue'))}
         className="h-full min-h-9 w-full rounded-md border border-slate-300 bg-white px-3 text-sm text-slate-900 outline-hidden dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
       />
     </label>
@@ -32,13 +34,14 @@ export function TextInputWidget({ widget, value }: WidgetComponentProps) {
 }
 
 export function SelectWidget({ widget, value }: WidgetComponentProps) {
+  const { t } = useTranslation()
   const config = widget.config
   const options = optionList(config.options)
   const selected = String(value ?? config.value ?? options[0]?.value ?? '')
   const selectedLabel = options.find((option) => option.value === selected)?.label ?? selected
   return (
     <div className="flex h-full w-full items-center justify-between rounded-md border border-slate-300 bg-white px-3 text-sm text-slate-900 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100">
-      <span className="truncate">{selectedLabel || text(config.placeholder, 'Select')}</span>
+      <span className="truncate">{selectedLabel || text(config.placeholder, t('widgets.fallback.select'))}</span>
       <ChevronDown size={16} className="shrink-0 text-slate-400" />
     </div>
   )
@@ -65,6 +68,7 @@ export function RadioGroupWidget({ widget, value }: WidgetComponentProps) {
 }
 
 export function CheckboxWidget({ widget, value }: WidgetComponentProps) {
+  const { t } = useTranslation()
   const checked = value === true || widget.config.value === true
   return (
     <div className="flex h-full w-full items-center gap-2 text-sm text-slate-700 dark:text-slate-200">
@@ -73,7 +77,7 @@ export function CheckboxWidget({ widget, value }: WidgetComponentProps) {
       >
         {checked ? '✓' : null}
       </span>
-      <span className="truncate">{text(widget.config.label, 'Checkbox')}</span>
+      <span className="truncate">{text(widget.config.label, t('designer.palette.items.CHECKBOX'))}</span>
     </div>
   )
 }
@@ -98,6 +102,7 @@ export function RockerButtonWidget({ widget, value }: WidgetComponentProps) {
 }
 
 export function SwitchWidget({ widget }: WidgetComponentProps) {
+  const { t } = useTranslation()
   const config = widget.config
   const active = config.value === true || config.state === 'on'
   const hasCustomTextColor = typeof config.textColor === 'string'
@@ -107,7 +112,7 @@ export function SwitchWidget({ widget }: WidgetComponentProps) {
       className="flex h-full w-full items-center justify-center gap-2 text-sm text-slate-700 dark:text-slate-300"
       style={{ color: hasCustomTextColor ? text(config.textColor) : undefined }}
     >
-      <span>{text(config.label, 'Switch')}</span>
+      <span>{text(config.label, t('designer.palette.items.SWITCH'))}</span>
       <span
         className="relative h-6 w-11 rounded-full transition-colors"
         style={{
@@ -124,6 +129,7 @@ export function SwitchWidget({ widget }: WidgetComponentProps) {
 }
 
 export function ToggleButtonWidget({ widget }: WidgetComponentProps) {
+  const { t } = useTranslation()
   const config = widget.config
   const active = config.value === true || config.state === 'on'
   const hasCustomBg = typeof (active ? config.activeBackground : config.background) === 'string'
@@ -144,7 +150,7 @@ export function ToggleButtonWidget({ widget }: WidgetComponentProps) {
         borderColor: hasCustomBorder ? text(config.borderColor) : undefined,
       }}
     >
-      {active ? text(config.textOn, 'On') : text(config.textOff, 'Off')}
+      {active ? text(config.textOn, t('widgets.states.on')) : text(config.textOff, t('widgets.states.off'))}
     </button>
   )
 }
@@ -209,6 +215,7 @@ export function SliderWidget({ widget }: WidgetComponentProps) {
 }
 
 export function NavigationButtonWidget({ widget, onNavigate }: WidgetComponentProps) {
+  const { t } = useTranslation()
   const config = widget.config
   const popup = widget.type.toUpperCase() === 'POPUP_BUTTON'
   const targetScreenId = text(config.targetScreenId)
@@ -228,7 +235,7 @@ export function NavigationButtonWidget({ widget, onNavigate }: WidgetComponentPr
       onClick={() => targetScreenId && onNavigate?.(targetScreenId)}
       disabled={!targetScreenId || !onNavigate}
     >
-      <span>{text(config.text, popup ? 'Open popup' : 'Open screen')}</span>
+      <span>{text(config.text, popup ? t('widgets.fallback.openPopup') : t('widgets.fallback.openScreen'))}</span>
       {config.showIcon === false ? null : popup ? <ExternalLink size={15} /> : <ChevronRight size={15} />}
     </button>
   )

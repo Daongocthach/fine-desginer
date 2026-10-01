@@ -1,6 +1,6 @@
-import type { WidgetComponentProps } from '../registry/widget-registry'
+import type { WidgetComponentProps } from '../types'
 
-export default function GaugeWidget({ widget, value }: WidgetComponentProps) {
+export function GaugeWidget({ widget, value }: WidgetComponentProps) {
   const config = widget.config
   const min = typeof config.min === 'number' ? config.min : 0
   const max = typeof config.max === 'number' ? config.max : 100

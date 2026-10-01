@@ -1,8 +1,8 @@
 import { memo, useMemo } from 'react'
-import type { ProjectLanguage } from '@/features/projects/project-localization.types'
-import type { DesignerWidget } from '@/features/designer/designer.types'
-import type { TagValueSnapshot } from '@/features/designer/binding-values'
-import WidgetRenderer from './WidgetRenderer'
+import type { ProjectLanguage } from '@/features/projects/types'
+import { WidgetRenderer } from './WidgetRenderer'
+import type { DesignerWidget } from '../types'
+import type { TagValueSnapshot } from '@/features/tags/types'
 
 interface RuntimeWidgetCanvasProps {
   widgets: DesignerWidget[]
@@ -30,7 +30,7 @@ function popupOwnerId(widget: DesignerWidget, widgetsById: Map<string, DesignerW
   return null
 }
 
-function RuntimeWidgetCanvas({
+function RuntimeWidgetCanvasComponent({
   widgets,
   width,
   height,
@@ -130,4 +130,4 @@ function RuntimeWidgetCanvas({
 
 // Page renders that do not change the canvas props (preview clock ticks, fetch
 // status flips) skip the whole widget list instead of diffing every wrapper.
-export default memo(RuntimeWidgetCanvas)
+export const RuntimeWidgetCanvas = memo(RuntimeWidgetCanvasComponent)

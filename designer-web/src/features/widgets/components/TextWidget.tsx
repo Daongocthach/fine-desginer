@@ -1,8 +1,10 @@
-import type { WidgetComponentProps } from '../registry/widget-registry'
+import { useTranslation } from 'react-i18next'
+import type { WidgetComponentProps } from '../types'
 
-export default function TextWidget({ widget, value }: WidgetComponentProps) {
+export function TextWidget({ widget, value }: WidgetComponentProps) {
+  const { t } = useTranslation()
   const config = widget.config
-  const text = value ?? config.text ?? config.label ?? 'Văn bản'
+  const text = value ?? config.text ?? config.label ?? t('designer.palette.items.TEXT')
   const fontSize = typeof config.fontSize === 'number' ? config.fontSize : 16
   const colorStr = typeof config.color === 'string' && config.color !== '#f8fafc' ? config.color : undefined
   const align = config.align === 'left' || config.align === 'right' ? config.align : 'center'

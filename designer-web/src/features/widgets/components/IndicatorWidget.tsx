@@ -1,6 +1,8 @@
-import type { WidgetComponentProps } from '../registry/widget-registry'
+import { useTranslation } from 'react-i18next'
+import type { WidgetComponentProps } from '../types'
 
-export default function IndicatorWidget({ widget, value }: WidgetComponentProps) {
+export function IndicatorWidget({ widget, value }: WidgetComponentProps) {
+  const { t } = useTranslation()
   const config = widget.config
   const active = Boolean(value ?? config.active ?? (config.state === 'on' || config.state === 'running'))
   const color = active
@@ -10,7 +12,7 @@ export default function IndicatorWidget({ widget, value }: WidgetComponentProps)
     : typeof config.colorOff === 'string'
       ? config.colorOff
       : '#475569'
-  const label = typeof config.label === 'string' ? config.label : 'Status'
+  const label = typeof config.label === 'string' ? config.label : t('widgets.fallback.status')
   return (
     <div
       className="flex h-full w-full items-center gap-2 px-2"

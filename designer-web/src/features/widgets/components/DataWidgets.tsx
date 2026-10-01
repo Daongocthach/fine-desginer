@@ -1,19 +1,41 @@
+import { useTranslation } from 'react-i18next'
 import { TriangleAlert } from 'lucide-react'
-import type { WidgetComponentProps } from '../registry/widget-registry'
-import { useWidgetLocale } from '../widget-locale'
-import { widgetText as text } from './widget-values'
+import type { WidgetComponentProps } from '../types'
+import { useWidgetLocale } from '../hooks/useWidgetLocale'
+import { widgetText as text } from '../utils/widget-values.utils'
 
 type Row = Record<string, unknown>
+interface Column {
+  /** Row field rendered in the column. */
+  key: string
+  label: string
+}
 
 export function AlarmListWidget({ widget }: WidgetComponentProps) {
+  const { t } = useTranslation()
   const rows = rowsFrom(widget.config.rows, [
-    { time: '10:21:15', level: 'High', source: 'Furnace X1', message: 'Temperature high limit exceeded' },
-    { time: '10:18:42', level: 'Medium', source: 'Robot Cell A', message: 'Safety door opened' },
+    {
+      time: '10:21:15',
+      level: t('widgets.severity.high'),
+      source: t('widgets.samples.furnace'),
+      message: t('widgets.samples.highTemperature'),
+    },
+    {
+      time: '10:18:42',
+      level: t('widgets.severity.medium'),
+      source: t('widgets.samples.robotCell'),
+      message: t('widgets.samples.safetyDoorOpened'),
+    },
   ])
   return (
     <TableFrame
-      title={text(widget.config.title, 'Active Alarms')}
-      columns={['Time', 'Level', 'Source', 'Message']}
+      title={text(widget.config.title, t('widgets.fallback.activeAlarms'))}
+      columns={[
+        { key: 'time', label: t('widgets.alarmList.columns.time') },
+        { key: 'level', label: t('widgets.alarmList.columns.level') },
+        { key: 'source', label: t('widgets.alarmList.columns.source') },
+        { key: 'message', label: t('widgets.alarmList.columns.message') },
+      ]}
       rows={rows}
       alarm
       config={widget.config}
@@ -22,20 +44,22 @@ export function AlarmListWidget({ widget }: WidgetComponentProps) {
 }
 
 export function AlarmInfoWidget({ widget }: WidgetComponentProps) {
+  const { t } = useTranslation()
   const locale = useWidgetLocale()
   const config = widget.config
-  const severity = text(config.severity, 'High')
+  const severity = text(config.severity, t('widgets.severity.high'))
   return (
     <div className="flex h-full w-full gap-3 rounded-xl border border-rose-200 bg-rose-50 p-4 text-rose-950 dark:border-rose-900 dark:bg-rose-950/40 dark:text-rose-100">
       <TriangleAlert className="mt-0.5 shrink-0 text-rose-600 dark:text-rose-400" size={22} />
       <div className="min-w-0">
         <div className="flex items-center gap-2">
-          <strong className="truncate">{text(config.title, 'Active alarm')}</strong>
+          <strong className="truncate">{text(config.title, t('widgets.fallback.activeAlarm'))}</strong>
           <span className="rounded-full bg-rose-600 px-2 py-0.5 text-[10px] font-bold text-white">{severity}</span>
         </div>
-        <p className="mt-1 text-sm">{text(config.message, 'Alarm details')}</p>
+        <p className="mt-1 text-sm">{text(config.message, t('widgets.fallback.alarmDetails'))}</p>
         <p className="mt-2 text-xs opacity-70">
-          {text(config.source, 'Source')} · {text(config.time, new Date().toLocaleTimeString(locale))}
+          {text(config.source, t('widgets.fallback.source'))} ·{' '}
+          {text(config.time, new Date().toLocaleTimeString(locale))}
         </p>
       </div>
     </div>
@@ -43,16 +67,26 @@ export function AlarmInfoWidget({ widget }: WidgetComponentProps) {
 }
 
 export function TagTableWidget({ widget }: WidgetComponentProps) {
+  const { t } = useTranslation()
+  const running = t('widgets.states.running')
   const rows = rowsFrom(widget.config.rows, [
-    { machine: 'Loader', status: 'Running', value: '12.6 s' },
-    { machine: 'Furnace X1', status: 'Running', value: '850 °C' },
-    { machine: 'Robot Cell A', status: 'Running', value: '125 pcs/min' },
-    { machine: 'Palletizer', status: 'Standby', value: '--' },
+    { machine: t('widgets.samples.loader'), status: running, value: '12.6 s' },
+    { machine: t('widgets.samples.furnace'), status: running, value: '850 °C' },
+    {
+      machine: t('widgets.samples.robotCell'),
+      status: running,
+      value: t('widgets.samples.piecesPerMinute', { value: 125 }),
+    },
+    { machine: t('widgets.samples.palletizer'), status: t('widgets.states.standby'), value: '--' },
   ])
   return (
     <TableFrame
-      title={text(widget.config.title, 'Machine Status')}
-      columns={['Machine', 'Status', 'Value']}
+      title={text(widget.config.title, t('widgets.fallback.machineStatus'))}
+      columns={[
+        { key: 'machine', label: t('widgets.tagTable.columns.machine') },
+        { key: 'status', label: t('widgets.tagTable.columns.status') },
+        { key: 'value', label: t('widgets.tagTable.columns.value') },
+      ]}
       rows={rows}
       config={widget.config}
     />
@@ -60,8 +94,9 @@ export function TagTableWidget({ widget }: WidgetComponentProps) {
 }
 
 export function RealtimeTrendWidget({ widget }: WidgetComponentProps) {
+  const { t } = useTranslation()
   const color = text(widget.config.color, '#2563eb')
-  const title = text(widget.config.title, 'Production Trend')
+  const title = text(widget.config.title, t('widgets.fallback.productionTrend'))
   const hasCustomTextColor = typeof widget.config.textColor === 'string'
   const hasCustomSecondary = typeof widget.config.secondaryTextColor === 'string'
   const hasCustomGrid = typeof widget.config.gridColor === 'string'
@@ -77,7 +112,7 @@ export function RealtimeTrendWidget({ widget }: WidgetComponentProps) {
           className="text-[10px] text-slate-500 dark:text-slate-400"
           style={{ color: hasCustomSecondary ? text(widget.config.secondaryTextColor) : undefined }}
         >
-          Last 1 Hour
+          {t('widgets.trend.lastHour')}
         </span>
       </div>
       <svg viewBox="0 0 400 140" className="min-h-0 flex-1">
@@ -110,7 +145,7 @@ function TableFrame({
   config,
 }: {
   title: string
-  columns: string[]
+  columns: Column[]
   rows: Row[]
   alarm?: boolean
   config: Record<string, unknown>
@@ -143,8 +178,8 @@ function TableFrame({
             }}
           >
             {columns.map((column) => (
-              <th key={column} className="px-2 py-2 font-medium">
-                {column}
+              <th key={column.key} className="px-2 py-2 font-medium">
+                {column.label}
               </th>
             ))}
           </tr>
@@ -157,8 +192,8 @@ function TableFrame({
               style={{ borderColor: hasCustomDivider ? text(config.dividerColor) : undefined }}
             >
               {columns.map((column) => (
-                <td key={column} className="truncate px-2 py-2">
-                  {formatCell(row[column.toLowerCase()])}
+                <td key={column.key} className="truncate px-2 py-2">
+                  {formatCell(row[column.key])}
                 </td>
               ))}
             </tr>

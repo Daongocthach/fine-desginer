@@ -1,12 +1,11 @@
 import { useQuery } from '@tanstack/react-query'
-import { widgetsApi } from '@/api/widgets.api'
-
-export const widgetKeys = { screen: (screenId: string) => ['widgets', 'screen', screenId] as const }
+import { listScreenWidgets } from '../services'
+import { widgetKeys } from '../widgets.keys'
 
 export function useScreenWidgets(screenId?: string) {
   return useQuery({
     queryKey: widgetKeys.screen(screenId ?? ''),
-    queryFn: () => widgetsApi.listByScreen(screenId!),
+    queryFn: ({ signal }) => listScreenWidgets(screenId ?? '', signal),
     enabled: Boolean(screenId),
   })
 }

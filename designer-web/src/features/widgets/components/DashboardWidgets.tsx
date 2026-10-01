@@ -1,10 +1,11 @@
 import { useEffect, useState } from 'react'
+import { useTranslation } from 'react-i18next'
 import { Activity, BarChart3, Bell, Box, Clock3, Factory, Gauge, Settings, TriangleAlert, Zap } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
 import { DynamicIcon, iconNames, type IconName } from 'lucide-react/dynamic'
-import type { WidgetComponentProps } from '../registry/widget-registry'
-import { useWidgetLocale } from '../widget-locale'
-import { widgetNumber as number, widgetText as text } from './widget-values'
+import type { WidgetComponentProps } from '../types'
+import { useWidgetLocale } from '../hooks/useWidgetLocale'
+import { widgetNumber as number, widgetText as text } from '../utils/widget-values.utils'
 
 const icons: Record<string, LucideIcon> = {
   activity: Activity,
@@ -22,6 +23,7 @@ const icons: Record<string, LucideIcon> = {
 const iconNameSet = new Set<string>(iconNames)
 
 export function NumericValueWidget({ widget, value }: WidgetComponentProps) {
+  const { t } = useTranslation()
   const locale = useWidgetLocale()
   const config = widget.config
   const numericValue = value ?? config.value ?? 0
@@ -30,7 +32,7 @@ export function NumericValueWidget({ widget, value }: WidgetComponentProps) {
     typeof numericValue === 'number'
       ? numericValue.toLocaleString(locale, { maximumFractionDigits: decimals })
       : String(numericValue)
-  const label = text(config.label, widget.name || 'Value')
+  const label = text(config.label, widget.name || t('widgets.fallback.value'))
   const unit = text(config.unit)
   const trend = text(config.trend)
   const trendPositive = !trend.trim().startsWith('-')
@@ -149,6 +151,7 @@ export function IconWidget({ widget }: WidgetComponentProps) {
 }
 
 export function ProgressBarWidget({ widget, value }: WidgetComponentProps) {
+  const { t } = useTranslation()
   const config = widget.config
   const min = number(config.min, 0)
   const max = number(config.max, 100)
@@ -163,7 +166,7 @@ export function ProgressBarWidget({ widget, value }: WidgetComponentProps) {
       style={{ color: hasCustomTextColor ? text(config.textColor) : undefined }}
     >
       <div className="flex justify-between">
-        <span>{text(config.label, 'Progress')}</span>
+        <span>{text(config.label, t('widgets.fallback.progress'))}</span>
         <strong className="font-mono text-slate-900 dark:text-slate-100">
           {current}
           {text(config.unit, '%')}
@@ -219,13 +222,14 @@ export function DateTimeWidget({ widget }: WidgetComponentProps) {
 }
 
 export function DurationDisplayWidget({ widget, value }: WidgetComponentProps) {
+  const { t } = useTranslation()
   const seconds = Math.max(0, typeof value === 'number' ? value : number(widget.config.value, 0))
   const days = Math.floor(seconds / 86400)
   const hours = Math.floor((seconds % 86400) / 3600)
   const minutes = Math.floor((seconds % 3600) / 60)
   const remainingSeconds = Math.floor(seconds % 60)
   const formatted = [
-    days ? `${days}d` : '',
+    days ? t('widgets.duration.days', { count: days }) : '',
     `${hours.toString().padStart(2, '0')}:${minutes.toString().padStart(2, '0')}:${remainingSeconds.toString().padStart(2, '0')}`,
   ]
     .filter(Boolean)
@@ -238,6 +242,7 @@ export function DurationDisplayWidget({ widget, value }: WidgetComponentProps) {
 }
 
 export function LinearGaugeWidget({ widget, value }: WidgetComponentProps) {
+  const { t } = useTranslation()
   const config = widget.config
   const min = number(config.min, 0)
   const max = number(config.max, 100)
@@ -246,7 +251,7 @@ export function LinearGaugeWidget({ widget, value }: WidgetComponentProps) {
   return (
     <div className="flex h-full w-full flex-col justify-center gap-2 px-2 text-xs text-slate-600 dark:text-slate-300">
       <div className="flex justify-between">
-        <span>{text(config.label, 'Value')}</span>
+        <span>{text(config.label, t('widgets.fallback.value'))}</span>
         <strong className="font-mono">
           {current}
           {text(config.unit)}
@@ -264,6 +269,7 @@ export function LinearGaugeWidget({ widget, value }: WidgetComponentProps) {
 }
 
 export function QualityDisplayWidget({ widget, value }: WidgetComponentProps) {
+  const { t } = useTranslation()
   const config = widget.config
   const actual = typeof value === 'number' ? value : number(config.value, 0)
   const target = number(config.target, 0)
@@ -275,8 +281,10 @@ export function QualityDisplayWidget({ widget, value }: WidgetComponentProps) {
       className={`flex h-full w-full items-center justify-between rounded-md border px-3 ${good ? 'border-emerald-300 bg-emerald-50 text-emerald-800 dark:border-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-300' : 'border-amber-300 bg-amber-50 text-amber-800 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-300'}`}
     >
       <div>
-        <p className="text-xs opacity-75">{text(config.label, 'Quality')}</p>
-        <p className="text-sm font-semibold">{good ? 'Within tolerance' : 'Out of tolerance'}</p>
+        <p className="text-xs opacity-75">{text(config.label, t('widgets.fallback.quality'))}</p>
+        <p className="text-sm font-semibold">
+          {good ? t('widgets.quality.withinTolerance') : t('widgets.quality.outOfTolerance')}
+        </p>
       </div>
       <strong className="font-mono text-lg">
         {deviation > 0 ? '+' : ''}

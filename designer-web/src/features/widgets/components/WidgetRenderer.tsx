@@ -1,21 +1,19 @@
-import LinkedCodeWidget from '@/features/project-code/LinkedCodeWidget'
-import { WidgetLocaleContext } from '@/features/widgets/widget-locale'
+import { LinkedCodeWidget } from '@/features/project-code/components/LinkedCodeWidget'
+import { WidgetLocaleContext } from '../hooks/useWidgetLocale'
 import { createElement, memo, type ComponentType, type KeyboardEvent } from 'react'
-import type { DesignerWidget } from '@/features/designer/designer.types'
-import type { ProjectLanguage } from '@/features/projects/project-localization.types'
+import { useTranslation } from 'react-i18next'
+import type { ProjectLanguage } from '@/features/projects/types'
 import {
   findClickScreenAction,
   getWidgetActionName,
   WIDGET_ACTION_CLOSE_POPUP,
   WIDGET_ACTION_NAVIGATE_SCREEN,
   WIDGET_ACTION_OPEN_POPUP,
-} from '@/features/designer/widget-actions'
-import {
-  resolveWidgetBindingValue,
-  resolveWidgetBindingValues,
-  type TagValueSnapshot,
-} from '@/features/designer/binding-values'
-import { getWidgetComponent } from '../registry/widget-registry'
+} from '../utils/widget-actions.utils'
+import { resolveWidgetBindingValue, resolveWidgetBindingValues } from '../utils/binding-values.utils'
+import { getWidgetComponent } from './widget-registry'
+import type { DesignerWidget } from '../types'
+import type { TagValueSnapshot } from '@/features/tags/types'
 
 interface WidgetRendererProps {
   widget: DesignerWidget
@@ -31,7 +29,7 @@ interface WidgetRendererProps {
   onClosePopup?: () => void
 }
 
-function WidgetRenderer({
+function WidgetRendererComponent({
   widget,
   value,
   values,
@@ -44,13 +42,14 @@ function WidgetRenderer({
   projectLanguages,
   onLocaleChange,
 }: WidgetRendererProps) {
+  const { t } = useTranslation()
   if (widget.visible === false) return null
   const Component = getWidgetComponent(widget.type)
   const linked = widget.type.toUpperCase() === 'HTML' || widget.config.htmlAssetId || widget.config.scriptAssetId
   if (!Component && !linked) {
     return (
       <div className="flex h-full w-full items-center justify-center rounded border border-dashed border-amber-500/60 bg-amber-500/10 p-2 text-center text-xs text-amber-200">
-        Unsupported widget: {widget.type}
+        {t('widgets.unsupported', { type: widget.type })}
       </div>
     )
   }
@@ -124,7 +123,7 @@ function WidgetRenderer({
         : 'h-full w-full',
       role: actionEnabled ? 'button' : undefined,
       tabIndex: actionEnabled ? 0 : undefined,
-      'aria-label': actionEnabled ? `${widget.name || widget.type}: thực hiện hành động` : undefined,
+      'aria-label': actionEnabled ? t('widgets.runAction', { name: widget.name || widget.type }) : undefined,
       onClickCapture: actionEnabled ? executeClickAction : undefined,
       onKeyDown: actionEnabled
         ? (event: KeyboardEvent<HTMLDivElement>) => {
@@ -168,4 +167,5 @@ function sameRender(prev: WidgetRendererProps, next: WidgetRendererProps): boole
   return true
 }
 
-export default memo(WidgetRenderer, sameRender)
+/** Renders one widget; skips re-rendering when the widget and its live values are unchanged. */
+export const WidgetRenderer = memo(WidgetRendererComponent, sameRender)

@@ -1,9 +1,12 @@
 import { X } from 'lucide-react'
-import { Button } from '@/components/ui/button'
-import type { WidgetComponentProps } from '../registry/widget-registry'
+import { useTranslation } from 'react-i18next'
+import { Button } from '@/common/components/ui/button'
+import type { WidgetComponentProps } from '../types'
 
-export default function PopupWidget({ widget, runtime, onClosePopup }: WidgetComponentProps) {
-  const title = typeof widget.config.title === 'string' ? widget.config.title : widget.name || 'Popup'
+export function PopupWidget({ widget, runtime, onClosePopup }: WidgetComponentProps) {
+  const { t } = useTranslation()
+  const title =
+    typeof widget.config.title === 'string' ? widget.config.title : widget.name || t('designer.palette.items.POPUP')
 
   return (
     <section className="flex h-full w-full flex-col overflow-hidden bg-background text-foreground shadow-2xl">
@@ -14,8 +17,8 @@ export default function PopupWidget({ widget, runtime, onClosePopup }: WidgetCom
             type="button"
             variant="ghost"
             size="icon-xs"
-            aria-label="Đóng popup"
-            title="Đóng popup"
+            aria-label={t('widgets.closePopup')}
+            title={t('widgets.closePopup')}
             onClick={(event) => {
               event.stopPropagation()
               onClosePopup?.()

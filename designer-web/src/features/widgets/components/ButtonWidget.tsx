@@ -1,9 +1,15 @@
-import type { WidgetComponentProps } from '../registry/widget-registry'
+import { useTranslation } from 'react-i18next'
+import type { WidgetComponentProps } from '../types'
 
-export default function ButtonWidget({ widget }: WidgetComponentProps) {
+export function ButtonWidget({ widget }: WidgetComponentProps) {
+  const { t } = useTranslation()
   const config = widget.config
   const label =
-    typeof config.text === 'string' ? config.text : typeof config.label === 'string' ? config.label : 'Nút bấm'
+    typeof config.text === 'string'
+      ? config.text
+      : typeof config.label === 'string'
+        ? config.label
+        : t('designer.palette.items.BUTTON')
   const variant = config.variant === 'secondary' ? 'secondary' : 'primary'
   return (
     <button

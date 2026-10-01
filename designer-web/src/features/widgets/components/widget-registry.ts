@@ -1,13 +1,11 @@
-import HtmlWidget from '../components/HtmlWidget'
-import type { ComponentType } from 'react'
-import type { DesignerWidget } from '@/features/designer/designer.types'
-import ButtonWidget from '../components/ButtonWidget'
-import ChartWidget from '../components/ChartWidget'
-import GaugeWidget from '../components/GaugeWidget'
-import ImageWidget, { ImageChangerWidget } from '../components/ImageWidget'
-import IndicatorWidget from '../components/IndicatorWidget'
-import ShapeWidget from '../components/ShapeWidget'
-import TextWidget from '../components/TextWidget'
+import { HtmlWidget } from './HtmlWidget'
+import { ButtonWidget } from './ButtonWidget'
+import { ChartWidget } from './ChartWidget'
+import { GaugeWidget } from './GaugeWidget'
+import { ImageWidget, ImageChangerWidget } from './ImageWidget'
+import { IndicatorWidget } from './IndicatorWidget'
+import { ShapeWidget } from './ShapeWidget'
+import { TextWidget } from './TextWidget'
 import {
   DateTimeWidget,
   DurationDisplayWidget,
@@ -17,7 +15,7 @@ import {
   PanelWidget,
   ProgressBarWidget,
   QualityDisplayWidget,
-} from '../components/DashboardWidgets'
+} from './DashboardWidgets'
 import {
   CheckboxWidget,
   NavigationButtonWidget,
@@ -29,26 +27,12 @@ import {
   SwitchWidget,
   TextInputWidget,
   ToggleButtonWidget,
-} from '../components/ControlWidgets'
-import { AlarmInfoWidget, AlarmListWidget, RealtimeTrendWidget, TagTableWidget } from '../components/DataWidgets'
-import { IndustrialWidget, PipeWidget, TankWidget } from '../components/IndustrialWidgets'
-import LanguageSelectorWidget from '../components/LanguageSelectorWidget'
-import PopupWidget from '../components/PopupWidget'
-import type { ProjectLanguage } from '@/features/projects/project-localization.types'
-
-export interface WidgetComponentProps {
-  widget: DesignerWidget
-  value?: unknown
-  values?: Record<string, unknown>
-  runtime?: boolean
-  locale?: string
-  projectLanguages?: ProjectLanguage[]
-  onLocaleChange?: (locale: string) => void
-  onNavigate?: (screenId: string) => void
-  onClosePopup?: () => void
-}
-
-export type WidgetComponent = ComponentType<WidgetComponentProps>
+} from './ControlWidgets'
+import { AlarmInfoWidget, AlarmListWidget, RealtimeTrendWidget, TagTableWidget } from './DataWidgets'
+import { IndustrialWidget, PipeWidget, TankWidget } from './IndustrialWidgets'
+import { LanguageSelectorWidget } from './LanguageSelectorWidget'
+import { PopupWidget } from './PopupWidget'
+import type { WidgetComponent } from '../types'
 
 /** Registry is keyed by the server catalog type. Unknown custom types use the fallback. */
 export const widgetRegistry: Record<string, WidgetComponent> = {

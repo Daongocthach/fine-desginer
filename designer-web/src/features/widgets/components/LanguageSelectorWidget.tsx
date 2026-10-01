@@ -1,15 +1,22 @@
 import { Globe2 } from 'lucide-react'
-import { Button } from '@/components/ui/button'
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
-import type { WidgetComponentProps } from '../registry/widget-registry'
+import { useTranslation } from 'react-i18next'
+import { Button } from '@/common/components/ui/button'
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from '@/common/components/ui/dropdown-menu'
+import type { WidgetComponentProps } from '../types'
 
-export default function LanguageSelectorWidget({
+export function LanguageSelectorWidget({
   widget,
   runtime,
   locale,
   projectLanguages = [],
   onLocaleChange,
 }: WidgetComponentProps) {
+  const { t } = useTranslation()
   const iconColor = typeof widget.config.color === 'string' ? widget.config.color : undefined
   const iconSize = typeof widget.config.iconSize === 'number' ? widget.config.iconSize : 22
   const canSelectLanguage = runtime && projectLanguages.length > 0 && Boolean(onLocaleChange)
@@ -19,9 +26,9 @@ export default function LanguageSelectorWidget({
       variant="ghost"
       size="icon"
       className="h-full w-full rounded-md"
-      aria-label="Chọn ngôn ngữ thiết kế"
+      aria-label={t('widgets.languageSelector.label')}
       aria-disabled={!canSelectLanguage}
-      title={canSelectLanguage ? 'Chọn ngôn ngữ' : 'Bật Simulator hoặc Preview để chọn ngôn ngữ'}
+      title={canSelectLanguage ? t('common.selectLanguage') : t('widgets.languageSelector.unavailable')}
       onPointerDown={canSelectLanguage ? (event) => event.stopPropagation() : undefined}
     >
       <Globe2 aria-hidden="true" size={iconSize} style={{ color: iconColor }} />

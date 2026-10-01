@@ -1,6 +1,6 @@
-import type { WidgetComponentProps } from '../registry/widget-registry'
+import type { WidgetComponentProps } from '../types'
 
-export default function ShapeWidget({ widget }: WidgetComponentProps) {
+export function ShapeWidget({ widget }: WidgetComponentProps) {
   const config = widget.config
   const type = widget.type.toUpperCase()
   const stroke = typeof config.stroke === 'string' ? config.stroke : '#475569'

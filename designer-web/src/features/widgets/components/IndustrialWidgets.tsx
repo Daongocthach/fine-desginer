@@ -1,7 +1,8 @@
+import { useTranslation } from 'react-i18next'
 import { Cog, Fan, Flame, RadioTower, RotateCw, Wind, Zap } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
-import type { WidgetComponentProps } from '../registry/widget-registry'
-import { widgetNumber as number, widgetText as text } from './widget-values'
+import type { WidgetComponentProps } from '../types'
+import { widgetNumber as number, widgetText as text } from '../utils/widget-values.utils'
 
 const equipmentIcons: Record<string, LucideIcon> = {
   MOTOR: Cog,
@@ -13,8 +14,11 @@ const equipmentIcons: Record<string, LucideIcon> = {
   HEATER: Flame,
   CIRCUIT_BREAKER: Zap,
 }
+/** Equipment state codes with a translated badge label; other values are shown as configured. */
+const KNOWN_STATES = new Set(['running', 'stopped', 'standby', 'open', 'closed', 'on', 'off', 'normal'])
 
 export function IndustrialWidget({ widget }: WidgetComponentProps) {
+  const { t } = useTranslation()
   const type = widget.type.toUpperCase()
   const config = widget.config
   const Icon = equipmentIcons[type] ?? Cog
@@ -28,6 +32,8 @@ export function IndustrialWidget({ widget }: WidgetComponentProps) {
       : text(config.stoppedColor, '#64748b')
   const hasCustomBadgeBg = typeof config.badgeBackground === 'string'
   const hasCustomBadgeColor = typeof config.badgeColor === 'string'
+  const state = text(config.state, running ? 'running' : 'stopped')
+  const stateLabel = KNOWN_STATES.has(state.toLowerCase()) ? t(`widgets.states.${state.toLowerCase()}`) : state
 
   return (
     <div
@@ -36,7 +42,7 @@ export function IndustrialWidget({ widget }: WidgetComponentProps) {
     >
       <Icon size={Math.min(widget.width, widget.height) * 0.42} />
       <strong className="truncate text-xs text-slate-800 dark:text-slate-200">
-        {text(config.label, widget.name || type)}
+        {text(config.label, widget.name || t(`designer.palette.items.${type}`, { defaultValue: type }))}
       </strong>
       <span
         className={`rounded-full px-2 py-0.5 text-[9px] uppercase font-semibold ${
@@ -47,7 +53,7 @@ export function IndustrialWidget({ widget }: WidgetComponentProps) {
           color: hasCustomBadgeColor ? text(config.badgeColor) : color,
         }}
       >
-        {text(config.state, running ? 'running' : 'stopped')}
+        {stateLabel}
       </span>
     </div>
   )
