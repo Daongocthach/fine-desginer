@@ -1,4 +1,5 @@
 import { useEffect, useLayoutEffect, useRef } from 'react'
+import type { AlignMode, LayerOrder } from '../utils/widget-arrange.utils'
 
 export interface KeyboardShortcutHandlers {
   onUndo?: () => void
@@ -15,6 +16,25 @@ export interface KeyboardShortcutHandlers {
   onNudge?: (dx: number, dy: number) => void
   onToggleLeftSidebar?: () => void
   onToggleRightSidebar?: () => void
+  onCut?: () => void
+  onDelete?: () => void
+  onGroup?: () => void
+  onUngroup?: () => void
+  onArrange?: (order: LayerOrder) => void
+  onAlign?: (mode: AlignMode) => void
+  onToggleLock?: () => void
+  onToggleVisible?: () => void
+  onShowShortcuts?: () => void
+}
+
+/** Alt + key aligns the selection (like Figma); `event.code` because Alt changes `event.key` on macOS. */
+const ALIGN_KEYS: Record<string, AlignMode> = {
+  KeyA: 'left',
+  KeyH: 'hcenter',
+  KeyD: 'right',
+  KeyW: 'top',
+  KeyV: 'vcenter',
+  KeyS: 'bottom',
 }
 
 /** Arrow keys move by this many pixels; with Shift by the large step. */
@@ -50,6 +70,23 @@ function handleShortcut(event: KeyboardEvent, handlers: KeyboardShortcutHandlers
   if (isEditableTarget(event.target)) return
 
   if (modifier && key === 'c' && !event.shiftKey && !event.altKey) return run(handlers.onCopy)
+  if (modifier && key === 'x' && !event.shiftKey && !event.altKey) return run(handlers.onCut)
+  if (modifier && key === 'g') return run(event.shiftKey ? handlers.onUngroup : handlers.onGroup)
+  if (modifier && key === 'l' && event.shiftKey) return run(handlers.onToggleLock)
+  if (modifier && key === 'h' && event.shiftKey) return run(handlers.onToggleVisible)
+  if (modifier && (event.code === 'BracketRight' || event.code === 'BracketLeft')) {
+    const forward = event.code === 'BracketRight'
+    const order: LayerOrder =
+      event.shiftKey || event.altKey ? (forward ? 'front' : 'back') : forward ? 'forward' : 'backward'
+    return run(() => handlers.onArrange?.(order))
+  }
+  if (event.altKey && !modifier && !event.shiftKey && ALIGN_KEYS[event.code]) {
+    const mode = ALIGN_KEYS[event.code]
+    return run(() => handlers.onAlign?.(mode))
+  }
+  if (!modifier && !event.altKey && (event.key === '?' || (event.shiftKey && event.code === 'Slash')))
+    return run(handlers.onShowShortcuts)
+  if (!modifier && (event.key === 'Delete' || event.key === 'Backspace')) return run(handlers.onDelete)
   if (modifier && key === 'v' && !event.shiftKey && !event.altKey) return run(handlers.onPaste)
   if (modifier && key === 'z') return run(event.shiftKey ? handlers.onRedo : handlers.onUndo)
   if (modifier && key === 'y' && !event.shiftKey) return run(handlers.onRedo)
