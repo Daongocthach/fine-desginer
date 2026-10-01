@@ -9,6 +9,9 @@ import {
   WIDGET_ACTION_CLOSE_POPUP,
   WIDGET_ACTION_NAVIGATE_SCREEN,
   WIDGET_ACTION_OPEN_POPUP,
+  WIDGET_ACTION_WRITE_TAG,
+  writeTagActionValue,
+  type WriteTagActionConfig,
 } from '../utils/widget-actions.utils'
 import { primaryBindingValue, resolveWidgetBindingValues, sameBoundTagValues } from '../utils/binding-values.utils'
 import { getWidgetComponent } from './widget-registry'
@@ -27,6 +30,8 @@ interface WidgetRendererProps {
   onNavigate?: (screenId: string) => void
   onOpenPopup?: (screenId: string) => void
   onClosePopup?: () => void
+  /** Runtime only: writes a value to a tag (WRITE_TAG click actions). */
+  onWriteTag?: (tagId: string, value: number | boolean | string) => void
 }
 
 function WidgetRendererComponent({
@@ -36,6 +41,7 @@ function WidgetRendererComponent({
   onNavigate,
   onOpenPopup,
   onClosePopup,
+  onWriteTag,
   projectId,
   runtime,
   locale,
@@ -64,7 +70,8 @@ function WidgetRendererComponent({
     widget.config.disabled !== true &&
     ((actionName === WIDGET_ACTION_NAVIGATE_SCREEN && actionTarget && onNavigate) ||
       (actionName === WIDGET_ACTION_OPEN_POPUP && actionTarget && onOpenPopup) ||
-      (actionName === WIDGET_ACTION_CLOSE_POPUP && onClosePopup)),
+      (actionName === WIDGET_ACTION_CLOSE_POPUP && onClosePopup) ||
+      (actionName === WIDGET_ACTION_WRITE_TAG && actionTarget && onWriteTag)),
   )
   const popupButton = widget.type.toUpperCase() === 'POPUP_BUTTON'
   const legacyNavigationWidget = ['NAVIGATION_BUTTON', 'POPUP_BUTTON'].includes(widget.type.toUpperCase())
@@ -74,6 +81,13 @@ function WidgetRendererComponent({
     if (actionName === WIDGET_ACTION_NAVIGATE_SCREEN && actionTarget) onNavigate?.(actionTarget)
     if (actionName === WIDGET_ACTION_OPEN_POPUP && actionTarget) onOpenPopup?.(actionTarget)
     if (actionName === WIDGET_ACTION_CLOSE_POPUP) onClosePopup?.()
+    if (actionName === WIDGET_ACTION_WRITE_TAG && actionTarget) {
+      const next = writeTagActionValue(
+        clickAction?.config as WriteTagActionConfig | undefined,
+        values?.[actionTarget]?.value,
+      )
+      if (next !== undefined) onWriteTag?.(actionTarget, next)
+    }
   }
   const renderContent = (text?: string) =>
     Component

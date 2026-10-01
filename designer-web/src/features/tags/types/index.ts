@@ -6,4 +6,6 @@ export type {
   TagValueSnapshot,
   TagValueSnapshotResponse,
   TagValueState,
+  TagWritePayload,
+  TagWriteResult,
 } from './tag-value.types'

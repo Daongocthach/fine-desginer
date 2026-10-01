@@ -8,7 +8,7 @@ import { useProject, useProjectPublication } from '@/features/projects/hooks'
 import type { ProjectLanguage, WidgetTranslation } from '@/features/projects/types'
 import { localizeWidgets, resolveConfiguredLocale } from '@/features/projects/utils'
 import { RuntimePopupDialog } from '@/features/screens/components/RuntimePopupDialog'
-import { useTagValues } from '@/features/tags/hooks'
+import { useTagValues, useTagWriter } from '@/features/tags/hooks'
 import type { TagValueSnapshot } from '@/features/tags/types'
 import { RuntimeWidgetCanvas } from '@/features/widgets/components/RuntimeWidgetCanvas'
 import { usePopupStack } from '@/features/widgets/hooks/usePopupStack'
@@ -83,6 +83,7 @@ export default function RuntimePage() {
       ),
     [activePopupIsWidget, canonicalWidgets, popups.activeId, snapshot],
   )
+  const writeTag = useTagWriter(projectId, 'runtime')
   const tagValuesQuery = useTagValues(projectId, {
     mode: 'live',
     enabled: liveEnabled,
@@ -153,6 +154,7 @@ export default function RuntimePage() {
               onNavigate={navigateToScreen}
               onOpenPopup={popups.open}
               onClosePopup={popups.close}
+              onWriteTag={writeTag}
             />
           </div>
         </section>

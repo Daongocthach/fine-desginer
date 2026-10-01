@@ -2,9 +2,9 @@ import { useMutation, useQuery, useQueryClient, type QueryClient } from '@tansta
 import { datasourceKeys } from '@/features/datasources/datasources.keys'
 import { projectKeys } from '@/features/projects/projects.keys'
 import { widgetKeys } from '@/features/widgets/widgets.keys'
-import { createTag, createTags, deleteTag, listProjectTags, updateTag } from '../services'
+import { createTag, createTags, deleteTag, listProjectTags, updateTag, writeTagValue } from '../services'
 import { tagKeys, tagValueKeys } from '../tags.keys'
-import type { TagBulkPayload, TagPayload, TagUpdatePayload } from '../types'
+import type { TagBulkPayload, TagPayload, TagUpdatePayload, TagWritePayload } from '../types'
 
 export function useProjectTags(projectId?: string, enabled = true) {
   return useQuery({
@@ -69,5 +69,16 @@ export function useDeleteTag() {
         queryClient.invalidateQueries({ queryKey: tagValueKeys.project(projectId) }),
         queryClient.invalidateQueries({ queryKey: widgetKeys.all }),
       ]),
+  })
+}
+
+/** Writes a value to a writable tag; live values pick the change up on their next update. */
+export function useWriteTagValue(projectId?: string) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (payload: TagWritePayload) => writeTagValue(projectId ?? '', payload),
+    onSuccess: () => {
+      if (projectId) void queryClient.invalidateQueries({ queryKey: tagValueKeys.project(projectId) })
+    },
   })
 }

@@ -9,7 +9,7 @@ import type { ProjectLanguage, WidgetTranslation } from '@/features/projects/typ
 import { localizeWidgets, resolveConfiguredLocale } from '@/features/projects/utils'
 import { RuntimePopupDialog } from '@/features/screens/components/RuntimePopupDialog'
 import { useScreen } from '@/features/screens/hooks'
-import { useTagValues } from '@/features/tags/hooks'
+import { useTagValues, useTagWriter } from '@/features/tags/hooks'
 import type { TagValueSnapshot } from '@/features/tags/types'
 import { LiveDataStatusBadge } from '@/features/widgets/components/LiveDataStatusBadge'
 import { RuntimeWidgetCanvas } from '@/features/widgets/components/RuntimeWidgetCanvas'
@@ -57,6 +57,7 @@ export default function PreviewPage() {
     () => boundTagIds(canonicalWidgets, activePopupIsWidget ? undefined : popupWidgetsQuery.data),
     [activePopupIsWidget, canonicalWidgets, popupWidgetsQuery.data],
   )
+  const writeTag = useTagWriter(screen?.projectId, 'designer')
   const tagValuesQuery = useTagValues(screen?.projectId, {
     mode: 'live',
     enabled: true,
@@ -151,6 +152,7 @@ export default function PreviewPage() {
               onNavigate={navigateToScreen}
               onOpenPopup={popups.open}
               onClosePopup={popups.close}
+              onWriteTag={writeTag}
             />
           </div>
         </div>

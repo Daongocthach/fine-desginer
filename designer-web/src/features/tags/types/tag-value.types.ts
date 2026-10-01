@@ -31,3 +31,16 @@ export interface TagValueSnapshotResponse {
   /** Connections that could not be read (PLC offline, project state, ...). */
   errors: Array<{ datasourceId: string; message: string }>
 }
+
+export interface TagWritePayload {
+  tagId: string
+  value: number | boolean | string
+  consumer?: TagValueConsumer
+}
+
+export interface TagWriteResult {
+  tagId: string
+  /** OPC UA status of the write, e.g. "Good". */
+  status: string
+  timestamp: string
+}

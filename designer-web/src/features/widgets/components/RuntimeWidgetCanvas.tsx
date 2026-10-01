@@ -17,6 +17,7 @@ interface RuntimeWidgetCanvasProps {
   onNavigate?: (screenId: string) => void
   onOpenPopup?: (widgetId: string) => void
   onClosePopup: () => void
+  onWriteTag?: (tagId: string, value: number | boolean | string) => void
 }
 
 function popupOwnerId(widget: DesignerWidget, widgetsById: Map<string, DesignerWidget>): string | null {
@@ -43,6 +44,7 @@ function RuntimeWidgetCanvasComponent({
   onNavigate,
   onOpenPopup,
   onClosePopup,
+  onWriteTag,
 }: RuntimeWidgetCanvasProps) {
   const widgetsById = useMemo(() => new Map(widgets.map((widget) => [widget.id, widget])), [widgets])
   // Owner popup per widget, computed once per widget list rather than per poll.
@@ -120,6 +122,7 @@ function RuntimeWidgetCanvasComponent({
               onNavigate={onNavigate}
               onOpenPopup={onOpenPopup}
               onClosePopup={onClosePopup}
+              onWriteTag={onWriteTag}
             />
           </div>
         )

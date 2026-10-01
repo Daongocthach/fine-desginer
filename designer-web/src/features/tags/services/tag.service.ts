@@ -7,6 +7,8 @@ import type {
   TagValueConsumer,
   TagValueMode,
   TagValueSnapshotResponse,
+  TagWritePayload,
+  TagWriteResult,
 } from '../types'
 
 export function listProjectTags(projectId: string, signal?: AbortSignal) {
@@ -42,4 +44,12 @@ export function readTagValues(
   signal?: AbortSignal,
 ) {
   return api.post<TagValueSnapshotResponse>(`/projects/${projectId}/tag-values`, { tagIds, mode, consumer }, { signal })
+}
+
+/**
+ * Writes a value to the PLC node of a writable tag (access WRITE or
+ * READ_WRITE). The server converts it to the node data type.
+ */
+export function writeTagValue(projectId: string, payload: TagWritePayload) {
+  return api.post<TagWriteResult>(`/projects/${encodeURIComponent(projectId)}/tag-values/write`, payload)
 }
