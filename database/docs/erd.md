@@ -267,3 +267,22 @@ erDiagram
 Widget `config.htmlAssetId` / `config.scriptAssetId` references are validated JSON
 links, not relational FK columns. Triggers enforce matching project/kind and block
 asset deletion while widgets reference it. Project deletion cascades to code assets.
+
+### Project symbols
+```mermaid
+erDiagram
+    PROJECTS ||--o{ PROJECT_SYMBOLS : owns
+    PROJECT_SYMBOLS {
+        uuid id PK
+        uuid project_id FK
+        varchar name
+        varchar category
+        text description
+        jsonb definition
+        int revision
+        timestamptz created_at
+        timestamptz updated_at
+    }
+```
+Symbols are copied into screens on insert; screens keep no reference to them.
+Project deletion cascades to symbols.

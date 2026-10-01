@@ -82,6 +82,7 @@ psql -d fine_designer -f database/migrations/016_add_language_selector_widget.sq
 psql -d fine_designer -f database/migrations/017_share_datasources_across_projects.sql
 psql -d fine_designer -f database/migrations/018_add_popup_widget.sql
 psql -d fine_designer -f database/migrations/019_independent_datasources.sql
+psql -d fine_designer -f database/migrations/020_add_project_symbols.sql
 ```
 
 ### Bước 3: Chạy Seed (Nạp dữ liệu mẫu)

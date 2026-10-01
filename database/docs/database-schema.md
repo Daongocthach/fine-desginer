@@ -317,3 +317,17 @@ in `config`. API validation and the `widgets_validate_code` trigger enforce proj
 ownership. These JSON references are not foreign-key columns. A delete trigger rejects
 removing referenced assets; project deletion still cascades. No existing data needs
 backfilling. The migration also registers the `HTML` widget catalog entry.
+
+### Project symbols (migration 020)
+
+`project_symbols` stores reusable designer components (symbols) per project:
+a group of widgets saved from the designer and inserted from the palette.
+Columns: UUID `id`, UUID `project_id` (project FK, delete cascade), `name`
+(varchar 150), `category` (varchar 100, nullable), `description` (text, nullable),
+`definition` (JSONB `{ width, height, widgets[] }`, widget geometry relative to
+the symbol's top-left corner; bindings keep their tag IDs), `revision` (integer,
+starts at 1, rejects stale edits), `created_at` and `updated_at` (timestamptz).
+The unique index `(project_id, name)` prevents duplicate names and supports listing.
+Inserted symbols are copied into the screen as ordinary widgets; screens hold no
+reference to the symbol, so deleting a symbol does not change existing screens.
+No backfill: the table starts empty.

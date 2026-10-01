@@ -131,6 +131,7 @@ model Project {
   tags            Tag[]
   screens         Screen[]
   codeAssets      ProjectCodeAsset[]
+  symbols         ProjectSymbol[]
   languages       ProjectLanguage[]
   publications    ProjectPublication[]
   createdAt       DateTime            @default(now()) @map("created_at") @db.Timestamptz(6)
@@ -374,4 +375,22 @@ model ProjectCodeAsset {
 
   @@unique([projectId, name])
   @@map("project_code_assets")
+}
+
+/// Reusable designer component of a project: a group of widgets saved as one item of the palette.
+model ProjectSymbol {
+  id          String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  projectId   String   @map("project_id") @db.Uuid
+  name        String   @db.VarChar(150)
+  category    String?  @db.VarChar(100)
+  description String?
+  /// { width, height, widgets: [...] } with geometry relative to the symbol's top-left corner.
+  definition  Json
+  revision    Int      @default(1)
+  project     Project  @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt   DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  @@unique([projectId, name])
+  @@map("project_symbols")
 }
