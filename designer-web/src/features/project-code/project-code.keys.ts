@@ -1,0 +1,4 @@
+export const codeKeys = {
+  all: ['project-code'] as const,
+  project: (projectId: string) => [...codeKeys.all, projectId] as const,
+}

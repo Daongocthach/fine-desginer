@@ -1,0 +1,45 @@
+import { api, withQuery } from '@/services/api'
+import type {
+  AiTranslationPayload,
+  AiTranslationResult,
+  PaginatedTranslations,
+  ProjectLanguage,
+  ProjectLanguageInput,
+  TranslationInput,
+  WidgetTranslation,
+} from '../types'
+
+export function listProjectLanguages(projectId: string, signal?: AbortSignal) {
+  return api.get<ProjectLanguage[]>(`/projects/${projectId}/languages`, { signal })
+}
+
+/** Replaces the language list; exactly one language is the default. */
+export function putProjectLanguages(projectId: string, languages: ProjectLanguageInput[]) {
+  return api.put<ProjectLanguage[]>(`/projects/${projectId}/languages`, { languages })
+}
+
+export function listTranslations(projectId: string, page = 1, pageSize = 50, signal?: AbortSignal) {
+  return api.get<PaginatedTranslations>(withQuery(`/projects/${projectId}/translations`, { page, pageSize }), {
+    signal,
+  })
+}
+
+/** Every translation of the project, across all pages. */
+export async function listAllTranslations(projectId: string, signal?: AbortSignal) {
+  const items: WidgetTranslation[] = []
+  let page = 1
+  while (true) {
+    const result = await listTranslations(projectId, page, 200, signal)
+    items.push(...result.items.flatMap((field) => field.translations))
+    if (!result.hasNextPage) return items
+    page = result.page + 1
+  }
+}
+
+export function putTranslations(projectId: string, translations: TranslationInput[]) {
+  return api.put<{ updated: number }>(`/projects/${projectId}/translations`, { translations })
+}
+
+export function aiTranslate(projectId: string, payload: AiTranslationPayload) {
+  return api.post<AiTranslationResult>(`/projects/${projectId}/translations/ai`, payload)
+}

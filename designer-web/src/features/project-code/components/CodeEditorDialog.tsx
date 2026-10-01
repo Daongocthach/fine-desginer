@@ -1,0 +1,588 @@
+import { useState, useRef, useEffect, useCallback } from 'react'
+import type { TFunction } from 'i18next'
+import { Trans, useTranslation } from 'react-i18next'
+import Editor, { type OnMount } from '@monaco-editor/react'
+import type * as MonacoType from 'monaco-editor'
+import {
+  Code2,
+  FileCode2,
+  Sparkles,
+  Maximize2,
+  Minimize2,
+  Sun,
+  Moon,
+  WrapText,
+  Map,
+  Save,
+  Trash2,
+  X,
+  Layers,
+  HelpCircle,
+  AlertTriangle,
+  Info,
+  Loader2,
+} from 'lucide-react'
+import { Button } from '@/common/components/ui/button'
+import { Input } from '@/common/components/ui/input'
+import { Badge } from '@/common/components/ui/badge'
+import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/common/components/ui/dialog'
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from '@/common/components/ui/dropdown-menu'
+import { toast } from '@/common/components/ui/sonner'
+import { selectResolvedTheme, useThemeStore } from '@/providers/theme'
+import { useDeleteCodeAsset, useSaveCodeAsset } from '../hooks/useProjectCode'
+import type { CodeAsset } from '../types'
+import '../utils/monaco-setup'
+
+/** Content of a new file: a styled card for HTML, a `main` handler for scripts. */
+function starterSource(kind: CodeAsset['kind'], t: TFunction): string {
+  if (kind === 'HTML') {
+    return [
+      '<style>',
+      '  .card {',
+      '    margin: 0;',
+      '    font-family: system-ui, sans-serif;',
+      '    padding: 16px;',
+      '    border-radius: 8px;',
+      '    background: rgba(255, 255, 255, 0.05);',
+      '    border: 1px solid rgba(255, 255, 255, 0.1);',
+      '  }',
+      '  .title {',
+      '    font-size: 16px;',
+      '    font-weight: 600;',
+      '    margin: 0 0 8px 0;',
+      '  }',
+      '  .val {',
+      '    font-size: 24px;',
+      '    font-weight: bold;',
+      '    color: #38bdf8;',
+      '  }',
+      '</style>',
+      '',
+      '<div class="card">',
+      '  <div class="title">SCADA Widget</div>',
+      `  <div class="val" data-value="value">${t('codeEditor.templates.noData')}</div>`,
+      '</div>',
+      '',
+    ].join('\n')
+  }
+  return [
+    '/**',
+    ` * ${t('codeEditor.templates.handlerComment')}`,
+    ' * @param {ScadaContext} ctx',
+    ' */',
+    'export function main(ctx) {',
+    '  const eventType = ctx.event?.type || "unknown";',
+    `  ctx.setText(${JSON.stringify(t('codeEditor.templates.eventMessage'))} + eventType);`,
+    '}',
+    '',
+  ].join('\n')
+}
+
+const CODE_CLASS_NAME = 'rounded bg-muted px-1.5 py-0.5 text-foreground font-mono'
+const INLINE_CODE_CLASS_NAME = 'rounded bg-muted px-1 text-foreground font-mono'
+
+export function CodeEditorDialog({
+  projectId,
+  asset,
+  kind,
+  onClose,
+  canEdit = true,
+}: {
+  projectId: string
+  asset?: CodeAsset
+  kind: CodeAsset['kind']
+  onClose: () => void
+  canEdit?: boolean
+}) {
+  const { t } = useTranslation()
+  const resolvedTheme = useThemeStore(selectResolvedTheme)
+  const [isFullscreen, setIsFullscreen] = useState(true)
+  const [editorTheme, setEditorTheme] = useState<'vs-dark' | 'light'>(resolvedTheme === 'dark' ? 'vs-dark' : 'light')
+  const [wordWrap, setWordWrap] = useState(true)
+  const [showMinimap, setShowMinimap] = useState(true)
+  const [showHelp, setShowHelp] = useState(false)
+
+  const [baseRevision] = useState(asset?.revision)
+  const [name, setName] = useState(asset?.name ?? (kind === 'HTML' ? 'card.html' : 'actions.js'))
+  const [source, setSource] = useState(() => asset?.source ?? starterSource(kind, t))
+
+  const [cursorPos, setCursorPos] = useState({ line: 1, col: 1 })
+  const [selectionCount, setSelectionCount] = useState(0)
+
+  const [confirmDelete, setConfirmDelete] = useState(false)
+  const [confirmSave, setConfirmSave] = useState(false)
+
+  const editorRef = useRef<MonacoType.editor.IStandaloneCodeEditor | null>(null)
+  const monacoRef = useRef<typeof MonacoType | null>(null)
+  const handleSaveRef = useRef<() => void>(undefined)
+
+  const save = useSaveCodeAsset(projectId)
+  const remove = useDeleteCodeAsset(projectId)
+  const pending = save.isPending || remove.isPending
+  const dirty = name !== (asset?.name ?? '') || source !== (asset?.source ?? '')
+
+  function close() {
+    if (!pending && (!dirty || window.confirm(t('codeEditor.discardConfirm')))) {
+      onClose()
+    }
+  }
+
+  const persist = useCallback(async () => {
+    if (!name.trim()) {
+      toast.error(t('codeEditor.nameRequired'))
+      return
+    }
+    try {
+      await save.mutateAsync({
+        id: asset?.id,
+        revision: baseRevision,
+        kind,
+        name: name.trim(),
+        source,
+      })
+      toast.success(asset ? t('codeEditor.toast.saved') : t('codeEditor.toast.created'))
+      onClose()
+    } catch {
+      /* Mutation error is displayed in UI */
+    }
+  }, [asset, baseRevision, kind, name, onClose, save, source, t])
+
+  const handleSave = useCallback(() => {
+    if (!canEdit || pending || !dirty || !name.trim()) return
+    if (asset?.usages.length && !confirmSave) {
+      setConfirmSave(true)
+      return
+    }
+    void persist()
+  }, [canEdit, pending, dirty, name, asset?.usages.length, confirmSave, persist])
+
+  useEffect(() => {
+    handleSaveRef.current = handleSave
+  }, [handleSave])
+
+  const handleFormat = useCallback(async () => {
+    if (!editorRef.current) return
+    try {
+      const action = editorRef.current.getAction('editor.action.formatDocument')
+      if (action) {
+        await action.run()
+        toast.success(t('codeEditor.toast.formatted'))
+      } else {
+        toast.info(t('codeEditor.toast.formatUnsupported'))
+      }
+    } catch (err) {
+      console.warn('Format error:', err)
+      toast.error(t('codeEditor.toast.formatFailed'))
+    }
+  }, [t])
+
+  const handleEditorDidMount: OnMount = (editor, monaco) => {
+    editorRef.current = editor
+    monacoRef.current = monaco
+
+    // Lắng nghe vị trí con trỏ & vùng chọn
+    editor.onDidChangeCursorPosition((e) => {
+      setCursorPos({ line: e.position.lineNumber, col: e.position.column })
+    })
+
+    editor.onDidChangeCursorSelection((e) => {
+      const model = editor.getModel()
+      if (model) {
+        const selectedText = model.getValueInRange(e.selection)
+        setSelectionCount(selectedText.length)
+      }
+    })
+
+    // Phím tắt Ctrl+S / Cmd+S để lưu code
+    editor.addCommand(monaco.KeyMod.CtrlCmd | monaco.KeyCode.KeyS, () => {
+      handleSaveRef.current?.()
+    })
+
+    // Phím tắt Alt+Z để bật/tắt word wrap
+    editor.addCommand(monaco.KeyMod.Alt | monaco.KeyCode.KeyZ, () => {
+      setWordWrap((prev) => !prev)
+    })
+
+    // Focus editor khi mở
+    editor.focus()
+  }
+
+  // Lắng nghe phím tắt toàn cục trong dialog
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') {
+        e.preventDefault()
+        handleSaveRef.current?.()
+      }
+      if (e.altKey && e.shiftKey && (e.key === 'F' || e.key === 'f')) {
+        e.preventDefault()
+        void handleFormat()
+      }
+    }
+    window.addEventListener('keydown', handleKeyDown)
+    return () => window.removeEventListener('keydown', handleKeyDown)
+  }, [handleFormat])
+
+  const error = save.error ?? remove.error
+
+  return (
+    <Dialog
+      open
+      onOpenChange={(open) => {
+        if (!open) close()
+      }}
+    >
+      <DialogContent
+        showCloseButton={false}
+        className={
+          isFullscreen
+            ? 'fixed left-0 top-0 translate-x-0 translate-y-0 w-screen h-screen max-w-none max-h-none rounded-none border-0 p-0 flex flex-col gap-0 shadow-none bg-background text-foreground z-50 duration-150'
+            : 'fixed left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 w-[95vw] max-w-6xl h-[90vh] max-h-[90vh] rounded-xl border border-border p-0 flex flex-col gap-0 shadow-2xl bg-background text-foreground z-50 duration-150 overflow-hidden'
+        }
+      >
+        <DialogTitle className="sr-only">
+          {asset ? t('codeEditor.titleEdit', { kind }) : t('codeEditor.titleCreate', { kind })}
+        </DialogTitle>
+        <DialogDescription className="sr-only">{t('codeEditor.description')}</DialogDescription>
+
+        {/* Thanh tiêu đề & thanh công cụ phong cách VS Code */}
+        <header className="flex h-12 shrink-0 items-center justify-between border-b border-border bg-card/80 px-3 py-1.5 backdrop-blur-xs select-none">
+          {/* Bên trái: Icon, File name input, loại mã, trạng thái lưu */}
+          <div className="flex items-center gap-2 overflow-hidden">
+            <div
+              className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-white shadow-xs ${
+                kind === 'HTML' ? 'bg-orange-600' : 'bg-amber-500'
+              }`}
+            >
+              {kind === 'HTML' ? <Code2 size={16} /> : <FileCode2 size={16} />}
+            </div>
+
+            <div className="flex items-center gap-1.5">
+              <Input
+                id="code-file-name"
+                label={t('codeEditor.fileName')}
+                // The visible label is hidden on small screens.
+                aria-label={t('codeEditor.fileName')}
+                labelPlacement="left"
+                labelClassName="hidden sm:inline"
+                value={name}
+                maxLength={150}
+                onChange={(e) => setName(e.target.value)}
+                disabled={!canEdit || pending}
+                className="h-8 w-44 sm:w-60 md:w-72 font-mono text-xs font-medium focus-visible:ring-1"
+                placeholder={kind === 'HTML' ? 'widget.html' : 'handler.js'}
+              />
+              <Badge variant="outline" size="sm" className="hidden sm:inline-flex text-[11px] font-mono uppercase">
+                {kind === 'HTML' ? 'HTML / CSS' : 'JavaScript'}
+              </Badge>
+              {dirty ? (
+                <Badge variant="warning" size="sm" className="gap-1 text-[11px]">
+                  <span className="h-1.5 w-1.5 rounded-full bg-amber-500 animate-pulse" />
+                  <span className="hidden sm:inline">{t('codeEditor.unsavedBadge')}</span>
+                </Badge>
+              ) : (
+                <Badge variant="active" size="sm" className="gap-1 text-[11px]">
+                  <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
+                  <span className="hidden sm:inline">{t('codeEditor.savedBadge')}</span>
+                </Badge>
+              )}
+              {baseRevision !== undefined && (
+                <span className="hidden md:inline text-[11px] text-muted-foreground font-mono">r{baseRevision}</span>
+              )}
+            </div>
+          </div>
+
+          {/* Bên phải: Nút Định dạng (VS Code), Toggle Wrap, Minimap, Theme, Fullscreen, Close */}
+          <div className="flex items-center gap-1">
+            {/* Nút Định dạng mã - Trọng tâm yêu cầu người dùng */}
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={handleFormat}
+              className="h-8 gap-1.5 text-xs font-medium hover:border-primary/50 hover:bg-primary/5"
+              title={t('codeEditor.formatTitle')}
+            >
+              <Sparkles size={14} className="text-amber-500" />
+              <span className="hidden sm:inline">{t('codeEditor.format')}</span>
+              <kbd className="hidden lg:inline-block rounded border border-border/80 bg-muted px-1.5 py-0.2 text-[10px] text-muted-foreground font-mono">
+                Shift+Alt+F
+              </kbd>
+            </Button>
+
+            {/* Toggle Tự động xuống dòng (Word Wrap) */}
+            <Button
+              variant={wordWrap ? 'secondary' : 'ghost'}
+              size="icon-sm"
+              onClick={() => setWordWrap(!wordWrap)}
+              title={wordWrap ? t('codeEditor.wordWrapOff') : t('codeEditor.wordWrapOn')}
+              aria-label={wordWrap ? t('codeEditor.wordWrapOff') : t('codeEditor.wordWrapOn')}
+              aria-pressed={wordWrap}
+            >
+              <WrapText size={15} />
+            </Button>
+
+            {/* Toggle Minimap */}
+            <Button
+              variant={showMinimap ? 'secondary' : 'ghost'}
+              size="icon-sm"
+              onClick={() => setShowMinimap(!showMinimap)}
+              title={showMinimap ? t('codeEditor.minimapHide') : t('codeEditor.minimapShow')}
+              aria-label={showMinimap ? t('codeEditor.minimapHide') : t('codeEditor.minimapShow')}
+              aria-pressed={showMinimap}
+            >
+              <Map size={15} />
+            </Button>
+
+            {/* Toggle Dark/Light Theme */}
+            <Button
+              variant="ghost"
+              size="icon-sm"
+              onClick={() => setEditorTheme(editorTheme === 'vs-dark' ? 'light' : 'vs-dark')}
+              title={editorTheme === 'vs-dark' ? t('codeEditor.themeLight') : t('codeEditor.themeDark')}
+              aria-label={editorTheme === 'vs-dark' ? t('codeEditor.themeLight') : t('codeEditor.themeDark')}
+            >
+              {editorTheme === 'vs-dark' ? <Sun size={15} /> : <Moon size={15} />}
+            </Button>
+
+            {/* Widget liên kết dropdown (nếu có) */}
+            {Boolean(asset?.usages.length) && (
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <Button variant="outline" size="sm" className="h-8 gap-1 text-xs">
+                    <Layers size={13} />
+                    <span>{t('codeEditor.usageCount', { count: asset!.usages.length })}</span>
+                  </Button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end" className="w-64 max-h-60 overflow-y-auto">
+                  <DropdownMenuLabel className="text-xs">
+                    {t('codeEditor.linkedWidgets', { count: asset!.usages.length })}
+                  </DropdownMenuLabel>
+                  <DropdownMenuSeparator />
+                  {asset!.usages.map((u) => (
+                    <DropdownMenuItem key={u.widgetId} className="text-xs flex flex-col items-start gap-0.5">
+                      <span className="font-medium text-foreground">{u.widgetName}</span>
+                      <span className="text-[10px] text-muted-foreground">
+                        {t('codeEditor.usageScreen', { name: u.screenName })}
+                      </span>
+                    </DropdownMenuItem>
+                  ))}
+                </DropdownMenuContent>
+              </DropdownMenu>
+            )}
+
+            {/* Toggle Trợ giúp / Hướng dẫn API */}
+            <Button
+              variant={showHelp ? 'secondary' : 'ghost'}
+              size="icon-sm"
+              onClick={() => setShowHelp(!showHelp)}
+              title={t('codeEditor.help')}
+              aria-label={t('codeEditor.help')}
+              aria-pressed={showHelp}
+            >
+              <HelpCircle size={15} />
+            </Button>
+
+            {/* Toggle Toàn màn hình / Thu nhỏ modal */}
+            <Button
+              variant="ghost"
+              size="icon-sm"
+              onClick={() => setIsFullscreen(!isFullscreen)}
+              title={isFullscreen ? t('codeEditor.exitFullscreen') : t('codeEditor.fullscreen')}
+              aria-label={isFullscreen ? t('codeEditor.exitFullscreen') : t('codeEditor.fullscreen')}
+            >
+              {isFullscreen ? <Minimize2 size={16} /> : <Maximize2 size={16} />}
+            </Button>
+
+            {/* Đóng */}
+            <Button
+              variant="ghost"
+              size="icon-sm"
+              onClick={close}
+              title={t('codeEditor.closeHint')}
+              aria-label={t('common.close')}
+              className="text-muted-foreground hover:text-foreground"
+            >
+              <X size={16} />
+            </Button>
+          </div>
+        </header>
+
+        {/* Thanh gợi ý API / Cú pháp (mở rộng khi click Help) */}
+        {showHelp && (
+          <aside
+            aria-label={t('codeEditor.helpAria')}
+            className="border-b border-border bg-muted/40 px-4 py-2.5 text-xs text-muted-foreground"
+          >
+            <div className="flex items-start gap-2">
+              <Info size={16} className="text-primary shrink-0 mt-0.5" aria-hidden="true" />
+              <div className="space-y-1">
+                {(kind === 'HTML'
+                  ? (['codeEditor.helpHtml.binding', 'codeEditor.helpHtml.style'] as const)
+                  : (['codeEditor.helpScript.signature', 'codeEditor.helpScript.api'] as const)
+                ).map((key) => (
+                  <p key={key}>
+                    <Trans
+                      i18nKey={key}
+                      shouldUnescape
+                      components={{
+                        strong: <strong />,
+                        code: <code className={CODE_CLASS_NAME} />,
+                        api: <code className={INLINE_CODE_CLASS_NAME} />,
+                      }}
+                    />
+                  </p>
+                ))}
+              </div>
+            </div>
+          </aside>
+        )}
+
+        {/* Khung soạn thảo Monaco Editor (Chiếm toàn bộ không gian còn lại) */}
+        <div className="relative flex-1 min-h-0 w-full overflow-hidden bg-[#1e1e1e]">
+          <Editor
+            height="100%"
+            width="100%"
+            language={kind === 'HTML' ? 'html' : 'javascript'}
+            value={source}
+            theme={editorTheme}
+            onChange={(val) => setSource(val ?? '')}
+            onMount={handleEditorDidMount}
+            loading={
+              <div className="flex h-full w-full items-center justify-center gap-2 bg-background text-sm text-muted-foreground">
+                <Loader2 size={18} className="animate-spin text-primary" />
+                <span>{t('codeEditor.loadingEditor')}</span>
+              </div>
+            }
+            options={{
+              minimap: { enabled: showMinimap },
+              lineNumbers: 'on',
+              wordWrap: wordWrap ? 'on' : 'off',
+              fontSize: 14,
+              fontFamily: "Fira Code, Cascadia Code, Consolas, 'Courier New', monospace",
+              tabSize: 2,
+              automaticLayout: true,
+              scrollBeyondLastLine: false,
+              formatOnPaste: true,
+              formatOnType: true,
+              suggestOnTriggerCharacters: true,
+              folding: true,
+              renderWhitespace: 'selection',
+              bracketPairColorization: { enabled: true },
+              smoothScrolling: true,
+              cursorBlinking: 'smooth',
+              cursorSmoothCaretAnimation: 'on',
+              readOnly: !canEdit || pending,
+              contextmenu: true,
+            }}
+          />
+        </div>
+
+        {/* Thanh trạng thái phong cách VS Code (Status Bar) */}
+        <div className="flex h-6 shrink-0 items-center justify-between border-t border-border/40 bg-slate-900 px-3 text-[11px] text-slate-300 dark:bg-[#181818] dark:text-slate-400 select-none">
+          <div className="flex items-center gap-3">
+            <span>{t('codeEditor.status.position', { line: cursorPos.line, column: cursorPos.col })}</span>
+            {selectionCount > 0 && <span>{t('codeEditor.status.selection', { count: selectionCount })}</span>}
+            <span className="hidden sm:inline">{t('codeEditor.status.spaces', { size: 2 })}</span>
+            <span className="hidden sm:inline">UTF-8</span>
+            <span className="font-semibold text-sky-400">{kind === 'HTML' ? 'HTML' : 'JavaScript'}</span>
+          </div>
+          <div className="flex items-center gap-3 text-[10px] text-slate-400">
+            <span className="hidden md:inline">{t('codeEditor.shortcuts.save')}</span>
+            <span className="hidden md:inline">{t('codeEditor.shortcuts.format')}</span>
+            <span className="hidden md:inline">{t('codeEditor.shortcuts.wordWrap')}</span>
+            <span className="hidden lg:inline">{t('codeEditor.shortcuts.commandPalette')}</span>
+          </div>
+        </div>
+
+        {/* Thanh hành động chân trang (Footer Bar) */}
+        <footer className="flex shrink-0 flex-wrap items-center justify-between gap-3 border-t border-border bg-card px-4 py-2.5 select-none">
+          {/* Cảnh báo / Trạng thái */}
+          <div className="flex flex-1 items-center gap-2 overflow-hidden text-xs">
+            {error && (
+              <p role="alert" className="flex items-center gap-1.5 font-medium text-destructive truncate">
+                <AlertTriangle size={14} className="shrink-0" />
+                {error.message}
+              </p>
+            )}
+            {confirmSave && !error && (
+              <p role="alert" className="flex items-center gap-1.5 font-medium text-amber-500 truncate">
+                <AlertTriangle size={14} className="shrink-0" />
+                {t('codeEditor.confirmSaveMessage', { count: asset?.usages.length ?? 0 })}
+              </p>
+            )}
+            {confirmDelete && !error && (
+              <p role="alert" className="flex items-center gap-1.5 font-medium text-destructive truncate">
+                <AlertTriangle size={14} className="shrink-0" />
+                {t('codeEditor.confirmDeleteMessage')}
+              </p>
+            )}
+            {!error && !confirmSave && !confirmDelete && (
+              <span className="text-muted-foreground hidden sm:inline">
+                {dirty ? t('codeEditor.dirtyStatus') : t('codeEditor.cleanStatus')}
+              </span>
+            )}
+          </div>
+
+          {/* Các nút hành động chính */}
+          <div className="flex items-center gap-2">
+            {asset && canEdit && (
+              <Button
+                variant="destructive"
+                size="sm"
+                disabled={pending || Boolean(asset.usages.length)}
+                title={asset.usages.length ? t('codeEditor.deleteBlocked') : t('codeEditor.deleteTitle')}
+                onClick={async () => {
+                  if (!confirmDelete) {
+                    setConfirmDelete(true)
+                    return
+                  }
+                  try {
+                    await remove.mutateAsync(asset.id)
+                    toast.success(t('codeEditor.toast.deleted'))
+                    onClose()
+                  } catch {
+                    /* Shown above */
+                  }
+                }}
+              >
+                <Trash2 size={14} />
+                <span>{confirmDelete ? t('codeEditor.confirmDelete') : t('codeEditor.delete')}</span>
+              </Button>
+            )}
+
+            <Button variant="outline" size="sm" disabled={pending} onClick={close}>
+              {t('common.close')}
+            </Button>
+
+            {canEdit && (
+              <Button
+                size="sm"
+                disabled={pending || !name.trim() || !dirty}
+                onClick={() => {
+                  if (asset?.usages.length && !confirmSave) {
+                    setConfirmSave(true)
+                    return
+                  }
+                  void persist()
+                }}
+                className="gap-1.5 font-medium"
+              >
+                <Save size={14} />
+                <span>
+                  {pending ? t('common.saving') : confirmSave ? t('codeEditor.confirmSave') : t('codeEditor.save')}
+                </span>
+              </Button>
+            )}
+          </div>
+        </footer>
+      </DialogContent>
+    </Dialog>
+  )
+}

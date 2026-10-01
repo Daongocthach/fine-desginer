@@ -1,0 +1,74 @@
+import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { widgetKeys } from '@/features/widgets/widgets.keys'
+import { projectKeys } from '../projects.keys'
+import {
+  aiTranslate,
+  listAllTranslations,
+  listProjectLanguages,
+  listTranslations,
+  putProjectLanguages,
+  putTranslations,
+} from '../services'
+import type { AiTranslationPayload, ProjectLanguageInput, TranslationInput } from '../types'
+
+export function useProjectLanguages(projectId?: string) {
+  return useQuery({
+    queryKey: projectKeys.languages(projectId ?? ''),
+    queryFn: ({ signal }) => listProjectLanguages(projectId ?? '', signal),
+    enabled: Boolean(projectId),
+  })
+}
+
+/** Every translation of the project, used to localize widgets for a locale. */
+export function useProjectTranslations(projectId?: string) {
+  return useQuery({
+    queryKey: projectKeys.allTranslations(projectId ?? ''),
+    queryFn: ({ signal }) => listAllTranslations(projectId ?? '', signal),
+    enabled: Boolean(projectId),
+  })
+}
+
+/** Translation fields page by page, for the translation table. */
+export function useInfiniteProjectTranslations(projectId?: string, pageSize = 50) {
+  return useInfiniteQuery({
+    queryKey: projectKeys.translationPages(projectId ?? '', pageSize),
+    queryFn: ({ pageParam, signal }) => listTranslations(projectId ?? '', pageParam, pageSize, signal),
+    initialPageParam: 1,
+    getNextPageParam: (lastPage) => (lastPage.hasNextPage ? lastPage.page + 1 : undefined),
+    enabled: Boolean(projectId),
+  })
+}
+
+/**
+ * Changing the languages (or the default one) changes the texts stored on the
+ * widgets, so widget caches are refreshed along with the translations.
+ */
+export function usePutProjectLanguages(projectId: string) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (languages: ProjectLanguageInput[]) => putProjectLanguages(projectId, languages),
+    onSuccess: (languages) => {
+      queryClient.setQueryData(projectKeys.languages(projectId), languages)
+      return Promise.all([
+        queryClient.invalidateQueries({ queryKey: widgetKeys.all }),
+        queryClient.invalidateQueries({ queryKey: projectKeys.translations(projectId) }),
+      ])
+    },
+  })
+}
+
+export function usePutTranslations(projectId: string) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (translations: TranslationInput[]) => putTranslations(projectId, translations),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: projectKeys.translations(projectId) }),
+  })
+}
+
+export function useAiTranslate(projectId: string) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (payload: AiTranslationPayload) => aiTranslate(projectId, payload),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: projectKeys.translations(projectId) }),
+  })
+}

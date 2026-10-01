@@ -1,0 +1,14 @@
+import { z } from 'zod'
+import { integerInRange, optionalText, requiredText } from '@/utils/schema.utils'
+import { PROJECT_DESCRIPTION_MAX_LENGTH, PROJECT_NAME_MAX_LENGTH, PROJECT_SCREEN_SIZE_LIMITS } from '../constants'
+
+/** Project settings edited in the designer: name, description and the default screen size. */
+export const projectSettingsSchema = z.object({
+  name: requiredText(PROJECT_NAME_MAX_LENGTH),
+  description: optionalText(PROJECT_DESCRIPTION_MAX_LENGTH),
+  screenWidth: integerInRange(PROJECT_SCREEN_SIZE_LIMITS.minWidth, PROJECT_SCREEN_SIZE_LIMITS.max),
+  screenHeight: integerInRange(PROJECT_SCREEN_SIZE_LIMITS.minHeight, PROJECT_SCREEN_SIZE_LIMITS.max),
+})
+
+export type ProjectSettingsFormValues = z.input<typeof projectSettingsSchema>
+export type ProjectSettingsValues = z.output<typeof projectSettingsSchema>

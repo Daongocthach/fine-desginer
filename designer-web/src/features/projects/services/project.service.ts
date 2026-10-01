@@ -1,0 +1,37 @@
+import { api } from '@/services/api'
+import type { Project, ProjectPayload, ProjectPublication } from '../types'
+
+export function listProjects(signal?: AbortSignal) {
+  return api.get<Project[]>('/projects', { signal })
+}
+
+export function getProject(id: string, signal?: AbortSignal) {
+  return api.get<Project>(`/projects/${id}`, { signal })
+}
+
+export function createProject(payload: ProjectPayload) {
+  return api.post<Project>('/projects', payload)
+}
+
+export function updateProject(id: string, payload: Partial<ProjectPayload>) {
+  return api.patch<Project>(`/projects/${id}`, payload)
+}
+
+/** Snapshots the current design as a new version for runtime. */
+export function publishProject(id: string) {
+  return api.post<Project>(`/projects/${id}/publish`)
+}
+
+export function getProjectPublication(id: string, signal?: AbortSignal) {
+  return api.get<ProjectPublication>(`/projects/${id}/publication`, { signal })
+}
+
+export function uploadProjectThumbnail(id: string, image: File) {
+  const body = new FormData()
+  body.append('image', image)
+  return api.post<Project>(`/projects/${id}/thumbnail`, body)
+}
+
+export function deleteProject(id: string) {
+  return api.delete<Project>(`/projects/${id}`)
+}

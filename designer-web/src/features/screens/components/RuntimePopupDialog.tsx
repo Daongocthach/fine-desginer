@@ -1,11 +1,15 @@
 import { useMemo } from 'react'
-import type { TagValueSnapshot } from '@/features/designer/binding-values'
-import type { ProjectLanguage, WidgetTranslation } from '@/features/projects/project-localization.types'
-import { useScreen } from '@/features/screens/use-screens'
-import WidgetRenderer from '@/features/widgets/common/WidgetRenderer'
-import { useScreenWidgets } from '@/features/widgets/use-widgets'
-import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog'
-import { localizeWidgets } from '@/utils/project-localization'
+import { useTranslation } from 'react-i18next'
+import type { ProjectLanguage, WidgetTranslation } from '@/features/projects/types'
+import { useScreen } from '@/features/screens/hooks'
+import { WidgetRenderer } from '@/features/widgets/components/WidgetRenderer'
+import { useScreenWidgets } from '@/features/widgets/hooks'
+import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/common/components/ui/dialog'
+import { localizeWidgets } from '@/features/projects/utils'
+import type { TagValueSnapshot } from '@/features/tags/types'
+import type { DesignerWidget } from '@/features/widgets/types'
+import { getErrorMessage } from '@/services/api'
+import type { Screen } from '../types'
 
 interface RuntimePopupDialogProps {
   popupScreenId?: string
@@ -18,11 +22,14 @@ interface RuntimePopupDialogProps {
   onNavigate: (screenId: string) => void
   onOpenPopup: (screenId: string) => void
   onClose: () => void
-  screens?: import('../screen.types').Screen[]
-  widgetsByScreen?: Record<string, import('@/features/designer/designer.types').DesignerWidget[]>
+  /** Screens of a published snapshot; without them the popup screen is loaded from the API. */
+  screens?: Screen[]
+  widgetsByScreen?: Record<string, DesignerWidget[]>
 }
 
-export default function RuntimePopupDialog({
+/** A popup screen (legacy screen-type popup) opened by a widget action in preview or runtime. */
+
+export function RuntimePopupDialog({
   popupScreenId,
   projectId,
   locale,
@@ -36,6 +43,7 @@ export default function RuntimePopupDialog({
   screens,
   widgetsByScreen,
 }: RuntimePopupDialogProps) {
+  const { t } = useTranslation()
   const screenQuery = useScreen(screens ? undefined : popupScreenId)
   const widgetsQuery = useScreenWidgets(widgetsByScreen ? undefined : popupScreenId)
   const screen = screens?.find((item) => item.id === popupScreenId) ?? screenQuery.data
@@ -57,22 +65,18 @@ export default function RuntimePopupDialog({
             : undefined
         }
       >
-        <DialogTitle className="sr-only">{screen?.name ?? 'Popup'}</DialogTitle>
-        <DialogDescription className="sr-only">Nội dung popup của màn hình HMI.</DialogDescription>
+        <DialogTitle className="sr-only">{screen?.name ?? t('designer.palette.items.POPUP')}</DialogTitle>
+        <DialogDescription className="sr-only">{t('runtime.popup.description')}</DialogDescription>
         {error || invalidPopup ? (
           <div
             role="alert"
             className="grid min-h-40 min-w-80 place-items-center p-8 text-center text-sm text-destructive"
           >
-            {invalidPopup
-              ? 'Đích được chọn không phải popup của dự án hiện tại.'
-              : error instanceof Error
-                ? error.message
-                : 'Không thể tải popup.'}
+            {invalidPopup ? t('runtime.popup.invalidTarget') : getErrorMessage(error, t('runtime.popup.loadError'))}
           </div>
         ) : !screen || (!widgetsByScreen && widgetsQuery.isLoading) ? (
-          <div className="grid min-h-40 min-w-80 place-items-center p-8 text-sm text-muted-foreground">
-            Đang tải popup…
+          <div role="status" className="grid min-h-40 min-w-80 place-items-center p-8 text-sm text-muted-foreground">
+            {t('runtime.popup.loading')}
           </div>
         ) : (
           <div
