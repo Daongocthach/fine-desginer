@@ -1,7 +1,20 @@
 import { useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useNavigate } from 'react-router-dom'
-import { Layers3, LayoutTemplate, Pencil, Plus, RefreshCw, Search, X } from 'lucide-react'
+import { CopyPlus, Layers3, LayoutTemplate, Pencil, Plus, RefreshCw, Search, Trash2, X } from 'lucide-react'
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from '@/common/components/ui/alert-dialog'
+import { toast } from '@/common/components/ui/sonner'
+import { useDeleteScreen, useDuplicateScreen } from '@/features/screens/hooks'
+import { getErrorMessage } from '@/services/api'
 import { Button } from '@/common/components/ui/button'
 import { Input } from '@/common/components/ui/input'
 import { paths } from '@/constants/routes'
@@ -28,6 +41,37 @@ export function ProjectScreensTab({
   const navigate = useNavigate()
   const [search, setSearch] = useState('')
   const [refreshing, setRefreshing] = useState(false)
+  const [screenToDelete, setScreenToDelete] = useState<Screen | null>(null)
+  const duplicateScreen = useDuplicateScreen()
+  const deleteScreen = useDeleteScreen()
+
+  const duplicate = (screen: Screen) =>
+    duplicateScreen.mutate(
+      { source: screen, name: t('designer.tools.copyName', { name: screen.name }) },
+      {
+        onSuccess: (copy) => {
+          toast.success(t('designer.screensTab.duplicated', { name: copy.name }))
+          navigate(paths.designer(copy.id))
+        },
+        onError: (error) => toast.error(getErrorMessage(error, t('designer.screensTab.duplicateFailed'))),
+      },
+    )
+
+  const confirmDelete = () => {
+    const screen = screenToDelete
+    if (!screen) return
+    setScreenToDelete(null)
+    deleteScreen.mutate(screen, {
+      onSuccess: () => {
+        toast.success(t('designer.screensTab.deleted', { name: screen.name }))
+        if (screen.id === currentScreenId) {
+          const next = screens.find((item) => item.id !== screen.id)
+          if (next) navigate(paths.designer(next.id))
+        }
+      },
+      onError: (error) => toast.error(getErrorMessage(error, t('designer.screensTab.deleteFailed'))),
+    })
+  }
   const pages = useMemo(() => {
     const query = search.trim().toLowerCase()
     return screens.filter((screen) => screen.type === 'PAGE' && (!query || screen.name.toLowerCase().includes(query)))
@@ -144,12 +188,50 @@ export function ProjectScreensTab({
                   >
                     <Pencil size={12} />
                   </Button>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon-xs"
+                    className="shrink-0 opacity-0 group-hover:opacity-100 focus-visible:opacity-100"
+                    onClick={() => duplicate(screen)}
+                    disabled={duplicateScreen.isPending}
+                    aria-label={t('designer.screensTab.duplicateNamed', { name: screen.name })}
+                    title={t('designer.screensTab.duplicate')}
+                  >
+                    <CopyPlus size={12} />
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon-xs"
+                    className="shrink-0 text-muted-foreground opacity-0 hover:text-destructive group-hover:opacity-100 focus-visible:opacity-100"
+                    onClick={() => setScreenToDelete(screen)}
+                    disabled={screens.length <= 1 || deleteScreen.isPending}
+                    aria-label={t('designer.screensTab.deleteNamed', { name: screen.name })}
+                    title={screens.length <= 1 ? t('designer.screensTab.lastScreen') : t('designer.screensTab.delete')}
+                  >
+                    <Trash2 size={12} />
+                  </Button>
                 </div>
               )
             })
           )}
         </section>
       </div>
+      <AlertDialog open={Boolean(screenToDelete)} onOpenChange={(open) => !open && setScreenToDelete(null)}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>{t('designer.screensTab.deleteTitle')}</AlertDialogTitle>
+            <AlertDialogDescription>
+              {t('designer.screensTab.deleteDescription', { name: screenToDelete?.name ?? '' })}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>{t('common.cancel')}</AlertDialogCancel>
+            <AlertDialogAction onClick={confirmDelete}>{t('designer.screensTab.delete')}</AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   )
 }

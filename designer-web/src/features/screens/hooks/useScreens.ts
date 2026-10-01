@@ -2,15 +2,18 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { projectKeys } from '@/features/projects/projects.keys'
 import { widgetKeys } from '@/features/widgets/widgets.keys'
 import { screenKeys } from '../screens.keys'
+import { listScreenWidgets } from '@/features/widgets/services'
+import { createWidgetId } from '@/features/widgets/utils/widget-model.utils'
 import {
   createScreen,
+  deleteScreen,
   getScreen,
   listProjectScreens,
   saveScreenDesign,
   updateScreen,
   uploadScreenImage,
 } from '../services'
-import type { SaveScreenDesignPayload, ScreenPayload } from '../types'
+import type { SaveScreenDesignPayload, Screen, ScreenPayload } from '../types'
 
 export function useProjectScreens(projectId?: string) {
   return useQuery({
@@ -76,5 +79,85 @@ export function useSaveScreenDesign() {
 export function useUploadScreenImage() {
   return useMutation({
     mutationFn: ({ id, image }: { id: string; image: File }) => uploadScreenImage(id, image),
+  })
+}
+
+export function useDeleteScreen() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (screen: Pick<Screen, 'id' | 'projectId'>) => deleteScreen(screen.id),
+    onSuccess: (_result, screen) => {
+      queryClient.removeQueries({ queryKey: screenKeys.detail(screen.id) })
+      queryClient.removeQueries({ queryKey: widgetKeys.screen(screen.id) })
+      void queryClient.invalidateQueries({ queryKey: screenKeys.project(screen.projectId) })
+      void queryClient.invalidateQueries({ queryKey: projectKeys.all })
+    },
+  })
+}
+
+/**
+ * Copies a screen with all its widgets, bindings and actions. Widget ids are
+ * new; parent links and popup targets inside the screen point to the copies.
+ */
+export function useDuplicateScreen() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: async ({ source, name }: { source: Screen; name: string }) => {
+      const widgets = await listScreenWidgets(source.id)
+      const copy = await createScreen({
+        projectId: source.projectId,
+        name,
+        description: source.description ?? undefined,
+        type: source.type,
+        width: source.width,
+        height: source.height,
+        isStartup: false,
+        background: source.background ?? undefined,
+        config: source.config,
+      })
+      const idMap = new Map(widgets.map((widget) => [widget.id, createWidgetId()]))
+      await saveScreenDesign(copy.id, {
+        widgets: widgets.map((widget) => ({
+          id: idMap.get(widget.id),
+          name: widget.name || widget.type,
+          type: widget.type.toUpperCase(),
+          parentWidgetId: widget.parentWidgetId ? (idMap.get(widget.parentWidgetId) ?? null) : null,
+          position: {
+            x: widget.x,
+            y: widget.y,
+            width: widget.width,
+            height: widget.height,
+            rotation: widget.rotation,
+            zIndex: widget.zIndex,
+          },
+          visible: widget.visible,
+          locked: widget.locked,
+          config: widget.config,
+          bindings: (widget.bindings ?? [])
+            .filter((binding) => binding.tagId && binding.property)
+            .map((binding) => ({
+              tagId: binding.tagId as string,
+              property: binding.property as string,
+              bindingType: binding.bindingType ?? 'READ',
+              config: binding.config ?? binding.transform ?? {},
+              expression: binding.expression,
+            })),
+          actions: (widget.actions ?? [])
+            .filter((action) => action.event && (action.action || action.type))
+            .map((action) => ({
+              event: action.event as string,
+              action: (action.action ?? action.type) as string,
+              // Popups of the copied screen are opened in the copy.
+              target: action.target ? (idMap.get(action.target) ?? action.target) : undefined,
+              config: action.config ?? {},
+            })),
+        })),
+      })
+      return copy
+    },
+    onSuccess: (screen) => {
+      void queryClient.invalidateQueries({ queryKey: screenKeys.project(screen.projectId) })
+      void queryClient.invalidateQueries({ queryKey: projectKeys.all })
+    },
   })
 }

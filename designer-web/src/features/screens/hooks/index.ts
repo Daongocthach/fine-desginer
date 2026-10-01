@@ -1,5 +1,7 @@
 export {
   useCreateScreen,
+  useDeleteScreen,
+  useDuplicateScreen,
   useProjectScreens,
   useSaveScreenDesign,
   useScreen,
