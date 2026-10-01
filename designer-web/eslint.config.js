@@ -23,7 +23,7 @@ export default tseslint.config(
         'error',
         {
           allowConstantExport: true,
-          allowExportNames: ['AuthContext', 'buttonVariants', 'toast'],
+          allowExportNames: ['buttonVariants', 'toast'],
         },
       ],
     },

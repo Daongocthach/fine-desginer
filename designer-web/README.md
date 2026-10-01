@@ -1,8 +1,8 @@
 # FINE Designer Web
 
-Frontend Vite + React + TypeScript + Tailwind CSS + shadcn/ui cho FINE Designer. Luồng xác thực đã kết nối backend; các màn hình nghiệp vụ còn lại đang dùng dữ liệu mẫu. Khi xây dựng hoặc cập nhật giao diện, ưu tiên sử dụng các component của shadcn/ui và Tailwind CSS utility classes.
+Frontend của FINE Designer: React 19 + TypeScript (strict) + Vite, Tailwind CSS 4 + shadcn/ui, TanStack Query, Zustand, React Hook Form + Zod và i18next (vi/en/zh). Mã nguồn tổ chức theo feature (`src/features/<feature>`); chi tiết kiến trúc ở [`docs/architecture.md`](docs/architecture.md).
 
-Luồng xác thực dùng access token lưu trong memory và refresh token trong cookie `HttpOnly`. Mọi request API đều gửi cookie với `credentials: include`; khi access token hết hạn, frontend tự xoay refresh token một lần rồi gửi lại request.
+Xác thực dùng access token trong memory và refresh token trong cookie `HttpOnly`. Mọi request gửi cookie với `credentials: 'include'`; khi access token hết hạn, client refresh một lần (dùng chung cho các request đồng thời) rồi gửi lại request.
 
 ## Chạy local
 
@@ -11,17 +11,34 @@ npm install
 npm run dev
 ```
 
-Mở `http://localhost:5173`.
+Mở `http://localhost:5173`. Backend chạy ở cổng `3000`; dev server proxy `/api` và `/uploads` sang backend nên có thể khởi động cùng lúc. Bản build dùng `VITE_API_URL` (mặc định `/api`), xem `.env.example`.
 
-## Trang mẫu
+## Scripts
 
-- `/login` — đăng nhập
-- `/register` — đăng ký tài khoản
-- `/profile` — xem hồ sơ và đăng xuất
-- `/projects` — danh sách dự án
-- `/projects/new` — tạo dự án
-- `/projects/smart-factory` — chi tiết dự án
-- `/designer/demo-screen` — trình thiết kế
-- `/preview/demo-screen` — xem trước màn hình
+| Lệnh                 | Mục đích                                 |
+| -------------------- | ---------------------------------------- |
+| `npm run dev`        | Dev server                               |
+| `npm run build`      | Type-check (`tsc -b`) và build bằng Vite |
+| `npm run preview`    | Chạy bản build                           |
+| `npm test`           | Chạy test một lần (Vitest + jsdom)       |
+| `npm run test:watch` | Test ở chế độ watch                      |
+| `npm run validate`   | Type-check, ESLint và Prettier check     |
+| `npm run lint:fix`   | Sửa lỗi ESLint tự động                   |
+| `npm run format`     | Format bằng Prettier                     |
 
-Frontend chạy ở cổng `5173`, backend chạy ở cổng `3000` nên có thể khởi động cùng lúc.
+## Route chính
+
+- `/login`, `/register` — đăng nhập, đăng ký
+- `/projects`, `/projects/new`, `/projects/:projectId`, `/projects/:projectId/screens` — dự án và màn hình
+- `/designer/:screenId` — trình thiết kế
+- `/preview/:screenId` — xem trước màn hình
+- `/runtime/:projectId[/:screenId]` — chạy dự án đã xuất bản
+- `/users`, `/roles`, `/connections`, `/system-health` — quản trị (theo quyền)
+- `/settings` (và các trang con), `/profile` — cài đặt và hồ sơ
+
+## Tài liệu
+
+- [`AGENTS.md`](AGENTS.md) — quy ước code, cấu trúc thư mục, cách kiểm tra.
+- [`STYLE_GUIDE.md`](STYLE_GUIDE.md) — design system.
+- [`docs/architecture.md`](docs/architecture.md) — luồng dữ liệu, phiên đăng nhập, designer store, i18n.
+- [`docs/project-code.md`](docs/project-code.md) — liên kết HTML/script vào widget.

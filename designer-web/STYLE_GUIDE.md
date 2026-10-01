@@ -73,10 +73,10 @@ Nhãn mặc định `text-xs font-medium text-muted-foreground`, chuyển sang `
 
 ```tsx
 import { Search } from 'lucide-react'
-import { Input } from '@/components/ui/input'
-import { NumberInput } from '@/components/ui/number-input'
-import { ColorInput } from '@/components/ui/color-input'
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
+import { Input } from '@/common/components/ui/input'
+import { NumberInput } from '@/common/components/ui/number-input'
+import { ColorInput } from '@/common/components/ui/color-input'
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/common/components/ui/select'
 
 <Input label="Tên dự án" required value={name} onChange={(e) => setName(e.target.value)} />
 
@@ -100,12 +100,12 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 - `Select` dùng `value=""` để hiển thị placeholder; `SelectItem` không được có `value=""`.
 - Ô tìm kiếm trong sidebar hẹp đã có tiêu đề panel ngay phía trên có thể bỏ nhãn hiển thị, nhưng bắt buộc có `aria-label`.
 
-### 2.1. FormField (`src/components/ui/form-field.tsx`)
+### 2.1. FormField (`src/common/components/ui/form-field.tsx`)
 
 Dùng khi field chứa control tuỳ biến hoặc một nhóm control (nhóm nút căn lề, lưới ảnh, nút chọn file):
 
 ```tsx
-import { FormField } from '@/components/ui/form-field'
+import { FormField } from '@/common/components/ui/form-field'
 
 <FormField label="Căn lề chữ">
   <div className="grid grid-cols-3 overflow-hidden rounded-xl border border-input bg-field shadow-xs">...</div>
@@ -129,7 +129,7 @@ Khi `Textarea` nằm trong container đã có nền/viền field (composer AI, J
 
 ---
 
-## 3. Button (`src/components/ui/button.tsx`)
+## 3. Button (`src/common/components/ui/button.tsx`)
 
 Biến thể: `default` (primary), `secondary`, `outline`, `ghost`, `destructive`, `link`.
 
@@ -157,7 +157,7 @@ Nút xoá nhanh trong ô tìm kiếm: `Button variant="ghost" size="icon-xs"` đ
 
 ## 5. Quy tắc bắt buộc
 
-1. Không viết `<button>`, `<input>`, `<select>`, `<textarea>` trần cho UI ứng dụng; dùng primitives trong `src/components/ui/`. Ngoại lệ: widget HMI runtime (`src/features/widgets/`), ô sửa text trực tiếp trên canvas, `input type="file"` ẩn và form đăng nhập/đăng ký (`login.css`).
+1. Không viết `<button>`, `<input>`, `<select>`, `<textarea>` trần cho UI ứng dụng; dùng primitives trong `src/common/components/ui/`. Ngoại lệ: widget HMI runtime (`src/features/widgets/`), ô sửa text trực tiếp trên canvas, `input type="file"` ẩn và form đăng nhập/đăng ký (`login.css`).
 2. Mọi input/select có nhãn: ưu tiên prop `label` hoặc `FormField`; chỉ dùng `aria-label` khi ngữ cảnh đã có nhãn hiển thị rõ ràng.
 3. Không override nền và bo góc của form control; để token `bg-field`, `border-input` xử lý cả hai theme.
 4. Phân biệt Badge (chỉ đọc) và Chip (tương tác).

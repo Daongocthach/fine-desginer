@@ -4,25 +4,27 @@ Hướng dẫn này áp dụng cho toàn bộ `designer-web/` và bổ sung cho 
 
 ## Product và stack hiện tại
 
-Frontend cung cấp đăng nhập, quản lý dự án, màn hình thiết kế HMI và preview.
+Frontend cung cấp đăng nhập, quản trị (người dùng, vai trò, kết nối, sức khỏe hệ thống), quản lý dự án, trình thiết kế HMI, preview và runtime.
 
-- React 19, React DOM 19, TypeScript 5.9 và Vite 7.
-- React Router DOM 7, TanStack React Query 5 và i18next/react-i18next.
-- Tailwind CSS 4, shadcn/ui primitives, class-variance-authority, clsx và tailwind-merge.
-- Fetch API qua client dùng chung; Lucide React cho icon.
+- React 19, TypeScript 5.9 (`strict: true`) và Vite 7.
+- React Router DOM 7 (route lazy-load), TanStack React Query 5 cho server state.
+- Zustand 5 cho client state dùng chung (auth, theme, designer store theo màn hình).
+- React Hook Form 7 + Zod 4 (`@hookform/resolvers`) cho form.
+- i18next/react-i18next với ba ngôn ngữ `vi` (nguồn), `en`, `zh`.
+- Tailwind CSS 4, shadcn/ui primitives (Radix), class-variance-authority, clsx, tailwind-merge; Lucide React cho icon; Sonner cho toast.
+- Monaco Editor (lazy) cho trình sửa code dự án.
+- Vitest 4 + jsdom + Testing Library cho test.
+- Fetch API qua client dùng chung; không dùng Axios.
 - npm với `package-lock.json`.
 
-Source hiện chưa cấu hình Zustand, Axios, form library hoặc test runner. ESLint và Prettier được dùng cho validation. Không giới thiệu thêm dependency/kiến trúc nếu thay đổi không thực sự cần chúng.
-
-`tsconfig.json` hiện có `strict: false`. Vẫn viết code type-safe, nhưng không mô tả dự án là TypeScript strict khi cấu hình chưa thay đổi.
+Không giới thiệu thêm dependency/kiến trúc nếu thay đổi không thực sự cần. Khi thêm dependency, ghim phiên bản chính xác.
 
 ## Source of truth
 
 1. Dùng npm trong package này; không tạo lockfile của pnpm, Yarn hoặc Bun.
 2. Đọc target page/feature và các file lân cận trước khi sao chép pattern.
 3. Cấu hình và source hiện tại được ưu tiên hơn README nếu chúng không khớp.
-4. Một số store/hook/designer behavior còn là stub. Không xem placeholder là kiến trúc hoàn chỉnh và không mở rộng nó một cách mù quáng.
-5. Không sửa `dist/`, `node_modules/` hoặc `tsconfig.tsbuildinfo`.
+4. Không sửa `dist/`, `node_modules/` hoặc `tsconfig.tsbuildinfo`.
 
 ## Commands
 
@@ -30,119 +32,168 @@ Chạy trong `designer-web/`:
 
 ```bash
 npm install
-npm run dev
-npm run build
+npm run dev          # http://localhost:5173, proxy /api và /uploads sang http://localhost:3000
+npm run build        # tsc -b && vite build
 npm run preview
 npm run type-check
 npm run lint
 npm run lint:fix
 npm run format
 npm run format:check
-npm run validate
+npm test             # vitest run (một lần, không watch)
+npm run test:watch
+npm run validate     # type-check + lint + format:check
 ```
 
-- Dev server mặc định: `http://localhost:5173`.
-- API base URL lấy từ `VITE_API_URL`, fallback hiện tại là `http://localhost:3000/api`.
-- Package hiện chưa có test runner. Không tuyên bố đã chạy test nếu script chưa tồn tại.
-- Sau mỗi thay đổi code, chạy `npm run validate`; chạy thêm `npm run build` khi thay đổi ảnh hưởng bundle hoặc trước khi bàn giao tính năng.
+- API base URL: dev luôn dùng `/api` (qua proxy của Vite); build dùng `VITE_API_URL`, fallback `/api`. Biến mẫu nằm trong `.env.example`.
+- Sau mỗi thay đổi code: `npm run validate` và `npm test`; chạy thêm `npm run build` khi thay đổi ảnh hưởng bundle hoặc trước khi bàn giao.
 - `npm run lint:fix` và `npm run format` ghi lại file; kiểm tra phạm vi thay đổi sau khi chạy.
+- Cảnh báo chunk > 500 kB khi build là đã biết (Monaco trong `CodeEditorDialog`, chunk chính chứa ba bộ locale).
 
 ## Kiến trúc source
 
 ```text
-src/main.tsx                         entry point
-src/app/router.tsx                   route definitions và protected routes
-src/app/providers.tsx                application providers
-src/pages/                           page ở cấp route
-src/layouts/                         shell/layout của page
-src/features/<feature>/              UI, hook, store và type theo domain
-src/components/ui/                   UI primitives dùng chung
-src/components/feedback/             loading/error/empty states
-src/components/navigation/           navigation dùng chung
-src/api/http-client.ts               HTTP, bearer token và refresh flow
-src/api/*.api.ts                     API wrappers theo resource
-src/constants/                       route, permission và widget constants
-src/types/                           type dùng xuyên feature
-src/hooks/                           hook dùng xuyên feature
-src/utils/                           helper thuần
-src/styles/                          CSS toàn cục và theo màn hình
+src/app/                  main.tsx (entry), App.tsx, AppProviders.tsx, router.tsx
+src/pages/                page cấp route (default export, lazy-load), chỉ ghép feature
+src/layouts/              AuthLayout, DashboardLayout (+ dashboard/), DesignerLayout
+src/providers/
+  auth/                   authStore.ts (Zustand, token chỉ trong memory), session.ts, AuthProvider
+  query/                  queryClient, QueryProvider, clearSessionQueryCache
+  theme/                  themeStore.ts (Zustand), ThemeProvider
+src/services/api/         http-client.ts (bearer, refresh, abort), api-error.ts, index.ts
+src/common/components/
+  ui/                     shadcn/ui primitives (file kebab-case)
+  form/                   FormSelect, FormErrorAlert, useFieldError
+  feedback/               LoadingState, EmptyState, ErrorBanner, SuccessNotice, RouteFallback
+  data-table/             ListPagination, SortableHeaderButton
+  *.tsx                   FineLogo, LanguageSwitcher, SearchField, ThemeToggleButton
+src/features/<feature>/   access-control, auth, datasources, designer, project-code, projects,
+                          screens, settings, system, tags, users, widgets
+src/hooks/                hook dùng xuyên feature (usePagination, useSortState, useStableCallback)
+src/utils/                helper thuần (cn, storage, date, avatar, schema.utils)
+src/i18n/                 config.ts, validation.ts, locales/{vi,en,zh}.ts
+src/constants/            routes.ts (ROUTES, ROUTE_PATTERNS, paths), app.constants.ts
+src/types/                type dùng xuyên feature (user.types.ts)
+src/styles/               globals.css (design tokens), designer.css, login.css
+src/test/                 setup.ts, render.tsx (helper test)
+```
+
+Cấu trúc một feature (chỉ tạo thư mục khi cần):
+
+```text
+features/<feature>/
+  components/             UI của feature (named export)
+  hooks/                  useQuery/useMutation và hook UI của feature
+  services/               *.service.ts gọi `api` từ `@/services/api`
+  schemas/                *.schema.ts (Zod) + type form suy ra từ schema
+  stores/                 *.store.ts (Zustand) khi state cần chia sẻ trong feature
+  types/                  *.types.ts (request/response và domain type)
+  utils/                  *.utils.ts / *.mapper.ts thuần, dễ test
+  constants/              *.constants.ts
+  <feature>.keys.ts       query key factory
+  index.ts                barrel cho API không phải UI
 ```
 
 Khi sửa một màn hình, lần theo:
 
 ```text
-route → page → layout/component → hook/store → API wrapper → shared type → CSS
+route → page → feature component → hook → service → @/services/api → type → CSS
 ```
 
 ## Routing và page
 
-- Khai báo route tập trung tại `src/app/router.tsx`.
-- Route cần đăng nhập phải nằm dưới `ProtectedRoute` trừ khi nghiệp vụ yêu cầu public rõ ràng.
-- Dùng `src/constants/routes.ts` khi route đã có constant; tránh tạo thêm chuỗi route lặp lại.
-- Page hiện dùng default export. Giữ pattern của file lân cận.
-- Khi redirect sau đăng nhập, giữ intended destination từ router state.
+- Khai báo route tập trung tại `src/app/router.tsx`; page lazy-load qua `lazyRoute(...)`.
+- Route cần đăng nhập nằm dưới `ProtectedRoute`; route cần quyền dùng `PermissionRoute permissions={[PERMISSIONS.x]}`.
+- Dùng `ROUTES`, `ROUTE_PATTERNS` và `paths.*()` trong `src/constants/routes.ts`; không lặp chuỗi route.
+- Page dùng default export (cho lazy route); mọi component/layout khác dùng named export.
+- Khi redirect sau đăng nhập, giữ intended destination từ router state (`useRedirectAfterAuth`).
 - Không tạo link đến route chưa đăng ký mà không bổ sung xử lý route tương ứng.
 
 ## Components, UI và styling
 
 - **Quy chuẩn Design System (`STYLE_GUIDE.md`)**: Toàn bộ UI tuân thủ hướng dẫn chi tiết tại `STYLE_GUIDE.md`. Button và form control (`Input`, `SelectTrigger`, `Textarea`, `NumberInput`, `ColorInput`) bo **`rounded-xl`**, kích thước mặc định **`md`** (`h-9` / 36px); control nhỏ `h-7` dùng `rounded-lg`. Form control dùng nền token **`bg-field`** (trắng ở theme sáng, navy ở theme tối) và viền `border-input`; không override bằng `bg-white`/`dark:bg-[#...]`.
 - **Form field luôn có nhãn**: Dùng prop `label` (kèm `hint`, `error`, `required`, `labelPlacement`) của control hoặc `FormField` cho control tuỳ biến/nhóm control. Chỉ dùng `aria-label` khi ngữ cảnh đã có nhãn hiển thị rõ (ví dụ ô tìm kiếm dưới tiêu đề panel sidebar).
-- **Ưu tiên shadcn/ui và Tailwind CSS**: Khi dựng giao diện mới hoặc refactor/sửa đổi UI hiện có, luôn ưu tiên sử dụng các component của **shadcn/ui** và utility classes của **Tailwind CSS**. Tuyệt đối không viết thẻ `<button>` trần với inline class rời rạc mà luôn sử dụng `<Button>` từ `@/components/ui/button`.
-- **Tái sử dụng UI primitives**: Sử dụng và mở rộng các component trong `src/components/ui/` (`Button`, `Badge`, `Chip`, `Input`, `Label`, `FormField`, `Textarea`, `Select`, `NumberInput`, `ColorInput`, `Card`, `Dialog`, v.v.). Khi cần UI primitive mới, hãy khởi tạo/bổ sung component theo chuẩn shadcn/ui (đã cấu hình qua `components.json`).
+- **Ưu tiên shadcn/ui và Tailwind CSS**: Khi dựng giao diện mới hoặc refactor/sửa đổi UI hiện có, luôn ưu tiên sử dụng các component của **shadcn/ui** và utility classes của **Tailwind CSS**. Tuyệt đối không viết thẻ `<button>` trần với inline class rời rạc mà luôn sử dụng `<Button>` từ `@/common/components/ui/button`.
+- **Tái sử dụng UI primitives**: Sử dụng và mở rộng các component trong `src/common/components/ui/` (`Button`, `Badge`, `Chip`, `Input`, `Label`, `FormField`, `Textarea`, `Select`, `NumberInput`, `ColorInput`, `Card`, `Dialog`, `AlertDialog`, v.v.). Khi cần primitive mới, thêm theo chuẩn shadcn/ui (`components.json` đã trỏ alias về `@/common/components/ui` và `@/utils/cn`).
 - **Styling với Tailwind CSS**:
-  - Sử dụng Tailwind CSS classes kết hợp design tokens/CSS variables đã định nghĩa trong `src/styles/globals.css` (như `bg-background`, `text-foreground`, `bg-primary`, `border-border`, `text-muted-foreground`, `ring-ring`, v.v.).
-  - Hạn chế tối đa viết CSS thủ công trong file `.css` hoặc inline style, trừ trường hợp canvas/animation SCADA đặc thù.
-- Component feature-specific ở trong feature; chỉ đưa vào shared khi thực sự được nhiều feature dùng.
+  - Sử dụng Tailwind CSS classes kết hợp design tokens/CSS variables trong `src/styles/globals.css` (như `bg-background`, `text-foreground`, `bg-primary`, `border-border`, `text-muted-foreground`, `ring-ring`, v.v.).
+  - Hạn chế tối đa CSS thủ công trong file `.css` hoặc inline style, trừ canvas/animation SCADA đặc thù.
+- Component feature-specific ở trong feature; chỉ đưa vào `src/common/components` khi nhiều feature dùng.
 - Dùng semantic HTML. Control tương tác phải có keyboard behavior và accessible name phù hợp.
 - Icon-only button cần nội dung, `aria-label` hoặc label liên kết.
-- Lỗi động nên có semantics phù hợp như `role="alert"` khi cần thông báo ngay.
-- Tái sử dụng class/pattern hiện có; tránh inline style cho giá trị tĩnh và không reformat CSS không liên quan.
+- Lỗi động dùng `role="alert"` (ví dụ `FormErrorAlert`) khi cần thông báo ngay.
 - Khi sửa layout, kiểm tra các breakpoint hiện có ở `900px` và `600px` nếu màn hình bị ảnh hưởng.
 
 ## TypeScript và file conventions
 
-- Dùng `import type` cho import chỉ dùng làm type.
-- Tránh `any`; dùng type cụ thể hoặc `unknown` kèm narrowing.
-- Không thêm `@ts-ignore`, `@ts-nocheck` hoặc tắt compiler check để che lỗi.
-- Giữ naming hiện có: component PascalCase, hook `useX`, domain type `*.types.ts`, API wrapper `*.api.ts`, store `*.store.ts`.
-- Alias `@/*` ánh xạ tới `src/*` trong cả TypeScript và Vite. Giữ hai cấu hình đồng bộ khi thay đổi alias.
-- Không tạo type trùng lặp nếu type phù hợp đã tồn tại trong feature hoặc `src/types/`.
+- TypeScript `strict`. Dùng `import type` cho import chỉ dùng làm type.
+- Tránh `any`; dùng type cụ thể hoặc `unknown` kèm narrowing. Không thêm `@ts-ignore`, `@ts-nocheck` hoặc tắt compiler check.
+- Naming: component `PascalCase.tsx`; hook `useX.ts`; `x.service.ts`, `x.schema.ts`, `x.mapper.ts`, `x.types.ts`, `x.utils.ts`, `x.constants.ts`, `x.store.ts`; query key `<feature>.keys.ts`; test `*.test.ts(x)` cạnh file được test.
+- Barrel `features/<feature>/index.ts` chỉ export API không phải UI (types, services, hooks, schemas, utils, constants, keys). Import component theo đường dẫn file. Import chéo feature qua module con (ví dụ `@/features/projects/types`) để tránh vòng import.
+- Lazy component dùng named export: `lazy(() => import('./X').then((module) => ({ default: module.X })))`.
+- Alias `@/*` ánh xạ tới `src/*` trong cả `tsconfig.json` và `vite.config.ts`; giữ hai cấu hình đồng bộ.
+- Không tạo type trùng lặp nếu type phù hợp đã có trong feature hoặc `src/types/`.
+- ESLint `react-refresh/only-export-components`: file component chỉ export component; đặt hằng/hàm dùng chung vào file `*.constants.ts`/`*.utils.ts` riêng. Biến lazy trong router đặt tên camelCase.
 
 ## State và data flow
 
-- Dùng local React state cho trạng thái chỉ thuộc một component/form đơn giản.
-- Dùng store hiện có khi feature đã có store phù hợp; không tạo auth store thứ hai.
-- Kiểm tra tính reactive trước khi dựa vào các object store hiện tại. Một số store mới chỉ là object/stub và thay đổi property không tự làm React render lại.
-- Không thêm state library chỉ để giải quyết một state cục bộ nhỏ.
-- Persistence phải đi qua helper trong `src/utils/storage.ts` thay vì truy cập storage rải rác.
+- Server state: TanStack Query là source of truth. Không sao chép server state sang local state trừ khi cần draft chỉnh sửa riêng.
+- Client state dùng chung: Zustand. Auth dùng duy nhất `useAuthStore` (`providers/auth/authStore.ts`); theme dùng `themeStore`. Không tạo auth store thứ hai.
+- State chỉ thuộc một component/form đơn giản: `useState`.
+- Subscribe Zustand bằng selector hẹp hoặc `useShallow`; trong event handler đọc `store.getState()` thay vì subscribe.
+- Persistence đi qua `storage`/`STORAGE_KEYS` trong `src/utils/storage.ts`; không truy cập `localStorage` rải rác.
+
+## Forms
+
+- Mỗi form có schema Zod trong `schemas/*.schema.ts`; dùng helper `requiredText`, `optionalText`, `secretText`, `integerInRange` (`src/utils/schema.utils.ts`).
+- Message lỗi của schema là i18n key qua `validationMessage(...)` (`src/i18n/validation.ts`); component hiển thị bằng `useFieldError`/`translateValidationMessage`.
+- `useForm({ resolver: zodResolver(schema) })`; đọc giá trị bằng `useWatch` (không dùng `watch()`), control tuỳ biến dùng `Controller` với render prop.
+- Mapper `toXPayload(values)` chuyển form values sang DTO của backend (trim, bỏ field rỗng, giữ chuỗi rỗng khi người dùng cố ý xóa giá trị).
+- Lỗi server hiển thị inline bằng `FormErrorAlert`; toast chỉ cho thông báo kết quả.
 
 ## API và authentication
 
-- Tất cả request đến backend chính phải đi qua `src/api/http-client.ts` hoặc wrapper trong `src/api/`.
-- Không gọi `fetch` trực tiếp trong page/component nếu endpoint có thể đặt trong API layer.
-- Mọi server state và API call từ React phải đi qua hook TanStack Query riêng theo domain (`useQuery` cho đọc dữ liệu, `useMutation` cho thay đổi dữ liệu). Page/component không import hoặc gọi trực tiếp API wrapper.
-- Đặt hook cạnh feature tương ứng, quản lý query key tập trung, invalidate hoặc cập nhật cache sau mutation. Tách loading/error/cache/refetch và logic gọi API khỏi UI; component chỉ sử dụng dữ liệu và action do hook cung cấp.
-- Không sao chép server state sang local state nếu không cần draft chỉnh sửa riêng. Dùng dữ liệu trong query cache làm source of truth.
-- Giữ prefix `/api` ở base URL; resource wrapper chỉ truyền path của resource.
-- Client gửi bearer access token và `credentials: 'include'` để refresh cookie hoạt động.
-- Access token hiện được giữ trong memory bởi `authStore`; không chuyển token sang `localStorage` hoặc log token.
-- Khi gặp `401`, client dùng single in-flight refresh promise. Không tạo refresh loop hoặc retry auth endpoint.
-- Chuẩn hóa lỗi thành thông báo có thể hiển thị; không nuốt lỗi hoặc để loading state treo.
-- Khi API contract thay đổi, cập nhật wrapper, request/response types và UI consumer trong cùng thay đổi.
+- Mọi request đến backend đi qua `api`/`httpClient` trong `@/services/api` (dùng trong `features/*/services`). Page/component không gọi `fetch` hoặc service trực tiếp.
+- Mọi server state và API call từ React đi qua hook TanStack Query theo domain (`useQuery` để đọc, `useMutation` để ghi), đặt trong `features/<feature>/hooks`.
+- Query key lấy từ factory `<feature>.keys.ts` (ví dụ `projectKeys.detail(id)`); không viết key thủ công. Sau mutation, `setQueryData` và/hoặc `invalidateQueries` đúng phạm vi bị ảnh hưởng.
+- Truyền `signal` của TanStack Query xuống service để hủy request.
+- Giữ prefix `/api` ở base URL; service chỉ truyền path của resource. Dùng `withQuery(path, params)` cho query string.
+- Client gửi bearer access token và `credentials: 'include'` để refresh cookie `HttpOnly` hoạt động. Access token chỉ ở memory trong `useAuthStore`; không lưu vào `localStorage` hoặc log token.
+- Khi gặp `401`, client dùng một refresh promise duy nhất cho các request đồng thời, không retry auth endpoint. Refresh bị abort không đăng xuất; refresh thất bại ném `ApiError` code `SESSION_EXPIRED`. Response của phiên cũ (sau logout/đổi phiên) bị bỏ qua.
+- Đăng nhập/đăng xuất đi qua `establishSession`/`endSession` (`providers/auth/session.ts`), cả hai đều xóa query cache.
+- Chuẩn hóa lỗi bằng `ApiError`/`getErrorMessage(error, fallback)`; lỗi mạng thành `errors.network`. Không nuốt lỗi hoặc để loading state treo.
+- Khi API contract thay đổi, cập nhật service, request/response types, mapper và UI consumer trong cùng thay đổi.
 
 ## Designer và widgets
 
-- `src/features/designer/designer.types.ts` định nghĩa shape cơ bản của widget trên canvas.
-- `src/features/widgets/registry/widget-registry.ts` ánh xạ widget type sang renderer.
-- Khi thêm widget type, kiểm tra đồng bộ type union, constants, registry, renderer, library UI và API/database contract liên quan.
+- Shape widget trên canvas: `DesignerWidget` trong `src/features/widgets/types/widget.types.ts`; type của designer trong `src/features/designer/types/`.
+- `src/features/widgets/components/widget-registry.ts` ánh xạ widget type sang renderer; `WidgetRenderer`/`RuntimeWidgetCanvas` dùng chung cho designer, preview và runtime.
+- Palette mặc định: `src/features/designer/constants/palette.constants.ts`. Text khởi tạo của widget mới được dịch lúc chèn bằng `localizeWidgetDefaults` (key `widgets.defaults.<TYPE>.<field>`).
+- Designer store là Zustand vanilla store tạo riêng cho từng màn hình: `DesignerProvider` (key theo `screenId`), `useDesignerStore(selector)`, `useDesignerActions()`, `useDesignerStoreApi()`. Logic chuyển trạng thái nằm trong reducer thuần `designer.reducer.ts` (undo/redo, `documentRevision` tăng cả khi load); selector dùng chung trong `designer.selectors.ts`.
+- Autosave (`useDesignerAutosave`) chỉ đánh dấu đã lưu khi revision của bản lưu còn khớp; không bỏ qua cơ chế này.
+- Khi thêm widget type, kiểm tra đồng bộ type, palette, registry, renderer, property panel, key i18n (`designer.palette.items.<TYPE>`, `widgets.defaults.<TYPE>.*`) và API/database contract liên quan.
 - Giữ rõ đơn vị và hệ tọa độ của `x`, `y`, `width`, `height`; không trộn pixel, tỷ lệ hoặc phần trăm mà không cập nhật toàn bộ consumer.
-- Các hook drag/history/selection có thể chưa hoàn chỉnh; đọc implementation trước khi dựa vào behavior của chúng.
+
+## i18n
+
+- Mọi text hiển thị (label, placeholder, `aria-label`, `title`, toast, lỗi, text mặc định của widget) đi qua `t()`; không hard-code chuỗi hiển thị.
+- `src/i18n/locales/vi.ts` là nguồn; `en.ts` và `zh.ts` có type `TranslationResource` nên phải đủ key như `vi`. Thêm key cho cả ba ngôn ngữ trong cùng thay đổi.
+- Chuỗi có markup dùng `<Trans components={{ ... }}>`; số/ngày dùng `Intl` theo ngôn ngữ hiện tại (`formatDateParts`, `formatRelativeTime` trong `src/utils/date.utils.ts`).
+- Ngoại lệ được phép: tên thương hiệu/sản phẩm (Fine Designer, PostgreSQL, Redis), tên ngôn ngữ bản địa, mã kỹ thuật (giao thức, mã quyền, phím tắt).
+- Nội dung widget do người dùng nhập là dữ liệu dự án; bản dịch của nó đi qua tính năng localization của dự án, không qua locale của app.
+
+## Tests
+
+- Vitest + jsdom; cấu hình tại `vitest.config.ts`, setup tại `src/test/setup.ts` (ngôn ngữ test mặc định `vi`).
+- Dùng `renderWithProviders`, `renderHookWithProviders`, `createTestQueryClient` và `deferred` trong `src/test/render.tsx`.
+- Mock service của feature (`vi.mock('../services')`) thay vì gọi mạng; test hành vi (payload, cache invalidation, thứ tự response, lỗi) thay vì chi tiết render.
+- Bug fix và behavior mới cần test hồi quy đặt cạnh code.
 
 ## Verification
 
-- Sau mỗi thay đổi code: chạy `npm run validate`.
+- Sau mỗi thay đổi code: `npm run validate` và `npm test`.
 - Với tính năng hoặc thay đổi ảnh hưởng bundle: chạy thêm `npm run build`.
 - Kiểm tra thủ công route và trạng thái bị ảnh hưởng khi thay đổi navigation, auth hoặc form.
 - Với thay đổi responsive, kiểm tra desktop và các breakpoint liên quan.
 - Với auth/API, kiểm tra success, validation error, unauthorized/expired session và network error khi phạm vi cho phép.
-- Khi bổ sung test tooling, phải thêm script rõ ràng và không tạo cấu hình rộng ngoài phạm vi công việc.
+- Không tuyên bố đã kiểm tra một bước nếu chưa chạy được; nói rõ bước nào chưa chạy và lý do.
