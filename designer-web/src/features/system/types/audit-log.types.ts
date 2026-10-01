@@ -24,12 +24,12 @@ export interface AuditLogDetails {
 
 export interface AuditLogEntry {
   id: string
+  /** Local date and time, `YYYY-MM-DD HH:mm:ss`. */
   timestamp: string
-  relativeTime: string
   user: AuditUser
   category: AuditActionCategory
+  /** Action code; its label comes from `auditLogs.actions.<code>`. */
   action: string
-  actionLabel: string
   targetResource: string
   details: AuditLogDetails
   ipAddress: string

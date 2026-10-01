@@ -1,10 +1,9 @@
-import type { AuditLogEntry } from './audit-log.types'
+import type { AuditLogEntry } from '../types'
 
 export const MOCK_AUDIT_LOGS: AuditLogEntry[] = [
   {
     id: 'AUD-9028',
     timestamp: '2026-09-18 22:04:12',
-    relativeTime: '4 phút trước',
     user: {
       id: 'usr-1',
       displayName: 'Trần Ninh',
@@ -14,7 +13,6 @@ export const MOCK_AUDIT_LOGS: AuditLogEntry[] = [
     },
     category: 'TAG_OPERATION',
     action: 'TAG_SETPOINT_WRITE',
-    actionLabel: 'Ghi Setpoint Tag',
     targetResource: 'PLC01.BREWERY.TANK_01_TEMP_SP',
     details: {
       description: 'Điều chỉnh nhiệt độ mục tiêu nồi nấu B101 từ trạm điều khiển trung tâm.',
@@ -32,7 +30,6 @@ export const MOCK_AUDIT_LOGS: AuditLogEntry[] = [
   {
     id: 'AUD-9027',
     timestamp: '2026-09-18 21:55:03',
-    relativeTime: '13 phút trước',
     user: {
       id: 'usr-2',
       displayName: 'Lê Văn Quang',
@@ -42,7 +39,6 @@ export const MOCK_AUDIT_LOGS: AuditLogEntry[] = [
     },
     category: 'ALARM',
     action: 'ALARM_ACKNOWLEDGE',
-    actionLabel: 'Xác nhận Báo động',
     targetResource: 'ALM_BOILER_PRESS_HIGH',
     details: {
       description: 'Kỹ sư đã xác nhận áp suất lò hơi vượt ngưỡng cảnh báo 8.2 Bar (ngưỡng an toàn 8.0 Bar).',
@@ -59,7 +55,6 @@ export const MOCK_AUDIT_LOGS: AuditLogEntry[] = [
   {
     id: 'AUD-9026',
     timestamp: '2026-09-18 21:42:19',
-    relativeTime: '26 phút trước',
     user: {
       id: 'usr-3',
       displayName: 'Nguyễn Hữu Nam',
@@ -69,7 +64,6 @@ export const MOCK_AUDIT_LOGS: AuditLogEntry[] = [
     },
     category: 'TAG_OPERATION',
     action: 'FORCE_COIL_OVERRIDE',
-    actionLabel: 'Cưỡng bức Van xả',
     targetResource: 'PLC02.VALVE_V204_OVERRIDE',
     details: {
       description: 'Cưỡng bức chuyển van xả cặn đáy silo chứa nguyên liệu sang trạng thái MỞ bằng tay.',
@@ -87,7 +81,6 @@ export const MOCK_AUDIT_LOGS: AuditLogEntry[] = [
   {
     id: 'AUD-9025',
     timestamp: '2026-09-18 21:30:45',
-    relativeTime: '38 phút trước',
     user: {
       id: 'usr-1',
       displayName: 'Trần Ninh',
@@ -97,7 +90,6 @@ export const MOCK_AUDIT_LOGS: AuditLogEntry[] = [
     },
     category: 'SYSTEM',
     action: 'SETTINGS_UPDATE',
-    actionLabel: 'Cập nhật Cấu hình SCADA',
     targetResource: 'SYSTEM_SETTINGS.PROTOCOLS',
     details: {
       description: 'Thay đổi chu kỳ quét OPC-UA Scan Rate mặc định.',
@@ -114,7 +106,6 @@ export const MOCK_AUDIT_LOGS: AuditLogEntry[] = [
   {
     id: 'AUD-9024',
     timestamp: '2026-09-18 21:14:02',
-    relativeTime: '54 phút trước',
     user: {
       id: 'usr-4',
       displayName: 'Phạm Hồng Ánh',
@@ -124,7 +115,6 @@ export const MOCK_AUDIT_LOGS: AuditLogEntry[] = [
     },
     category: 'AUTH',
     action: 'AUTH_LOGIN',
-    actionLabel: 'Đăng nhập trạm HMI',
     targetResource: 'AUTH_SESSION',
     details: {
       description: 'Bắt đầu ca vận hành 3 - Phân xưởng Đóng chai & Chiết rót.',
@@ -139,7 +129,6 @@ export const MOCK_AUDIT_LOGS: AuditLogEntry[] = [
   {
     id: 'AUD-9023',
     timestamp: '2026-09-18 20:58:33',
-    relativeTime: '1 giờ trước',
     user: {
       id: 'usr-2',
       displayName: 'Lê Văn Quang',
@@ -149,7 +138,6 @@ export const MOCK_AUDIT_LOGS: AuditLogEntry[] = [
     },
     category: 'SCREEN',
     action: 'SCREEN_SAVE',
-    actionLabel: 'Lưu thiết kế HMI Screen',
     targetResource: 'SCADA_SCREEN: Furnace Overview v2.1',
     details: {
       description: 'Cập nhật widget đồng hồ đo áp suất nhiệt và đồ thị xu hướng lò hấp.',
@@ -166,7 +154,6 @@ export const MOCK_AUDIT_LOGS: AuditLogEntry[] = [
   {
     id: 'AUD-9022',
     timestamp: '2026-09-18 20:30:10',
-    relativeTime: '2 giờ trước',
     user: {
       id: 'usr-5',
       displayName: 'Hệ thống tự động',
@@ -176,7 +163,6 @@ export const MOCK_AUDIT_LOGS: AuditLogEntry[] = [
     },
     category: 'SYSTEM',
     action: 'DATABASE_BACKUP',
-    actionLabel: 'Tự động sao lưu CSDL',
     targetResource: 'POSTGRES_SNAPSHOT',
     details: {
       description: 'Tạo bản sao lưu snapshot định kỳ dữ liệu cấu hình HMI và danh mục tag.',
@@ -193,7 +179,6 @@ export const MOCK_AUDIT_LOGS: AuditLogEntry[] = [
   {
     id: 'AUD-9021',
     timestamp: '2026-09-18 19:45:50',
-    relativeTime: '2 giờ trước',
     user: {
       id: 'usr-unknown',
       displayName: 'Khách không xác thực',
@@ -203,7 +188,6 @@ export const MOCK_AUDIT_LOGS: AuditLogEntry[] = [
     },
     category: 'AUTH',
     action: 'AUTH_FAILED_ATTEMPT',
-    actionLabel: 'Đăng nhập thất bại',
     targetResource: 'AUTH_SERVICE',
     details: {
       description: 'Thử đăng nhập sai mật khẩu 3 lần liên tiếp từ dải IP ngoài văn phòng.',
@@ -218,7 +202,6 @@ export const MOCK_AUDIT_LOGS: AuditLogEntry[] = [
   {
     id: 'AUD-9020',
     timestamp: '2026-09-18 19:12:00',
-    relativeTime: '3 giờ trước',
     user: {
       id: 'usr-1',
       displayName: 'Trần Ninh',
@@ -228,7 +211,6 @@ export const MOCK_AUDIT_LOGS: AuditLogEntry[] = [
     },
     category: 'USER_ROLE',
     action: 'ROLE_PERMISSION_UPDATE',
-    actionLabel: 'Cập nhật Quyền Tài khoản',
     targetResource: 'USER: quang.le',
     details: {
       description: 'Nâng cấp quyền tài khoản kỹ sư từ Vận hành viên lên Kỹ sư Tự động hóa.',
@@ -244,7 +226,6 @@ export const MOCK_AUDIT_LOGS: AuditLogEntry[] = [
   {
     id: 'AUD-9019',
     timestamp: '2026-09-18 18:30:15',
-    relativeTime: '4 giờ trước',
     user: {
       id: 'usr-3',
       displayName: 'Nguyễn Hữu Nam',
@@ -254,7 +235,6 @@ export const MOCK_AUDIT_LOGS: AuditLogEntry[] = [
     },
     category: 'TAG_OPERATION',
     action: 'MOTOR_START_COMMAND',
-    actionLabel: 'Khởi động Động cơ Bơm',
     targetResource: 'PLC01.PUMP_P102_CMD',
     details: {
       description: 'Lệnh chạy bơm tuần hoàn nước làm mát Chiller số 2.',
@@ -271,7 +251,6 @@ export const MOCK_AUDIT_LOGS: AuditLogEntry[] = [
   {
     id: 'AUD-9018',
     timestamp: '2026-09-18 17:50:20',
-    relativeTime: '4 giờ trước',
     user: {
       id: 'usr-2',
       displayName: 'Lê Văn Quang',
@@ -281,7 +260,6 @@ export const MOCK_AUDIT_LOGS: AuditLogEntry[] = [
     },
     category: 'ALARM',
     action: 'ALARM_RESET',
-    actionLabel: 'Reset Cảnh báo Sự cố',
     targetResource: 'ALM_MOTOR_OVERLOAD_CONV01',
     details: {
       description: 'Reset cảnh báo quá tải rơle nhiệt băng tải nguyên liệu sau khi kiểm tra cơ khí.',
@@ -297,7 +275,6 @@ export const MOCK_AUDIT_LOGS: AuditLogEntry[] = [
   {
     id: 'AUD-9017',
     timestamp: '2026-09-18 16:40:05',
-    relativeTime: '5 giờ trước',
     user: {
       id: 'usr-1',
       displayName: 'Trần Ninh',
@@ -307,7 +284,6 @@ export const MOCK_AUDIT_LOGS: AuditLogEntry[] = [
     },
     category: 'SCREEN',
     action: 'SCREEN_CREATE',
-    actionLabel: 'Tạo Màn hình HMI mới',
     targetResource: 'SCADA_SCREEN: Giám sát Trạm Khí nén',
     details: {
       description: 'Khởi tạo màn hình thiết kế mới trong dự án Nhà máy Bia FINE.',
@@ -323,7 +299,6 @@ export const MOCK_AUDIT_LOGS: AuditLogEntry[] = [
   {
     id: 'AUD-9016',
     timestamp: '2026-09-18 15:20:44',
-    relativeTime: '7 giờ trước',
     user: {
       id: 'usr-4',
       displayName: 'Phạm Hồng Ánh',
@@ -333,7 +308,6 @@ export const MOCK_AUDIT_LOGS: AuditLogEntry[] = [
     },
     category: 'TAG_OPERATION',
     action: 'TAG_SETPOINT_WRITE',
-    actionLabel: 'Ghi Setpoint Tag',
     targetResource: 'PLC03.BOTTLING_SPEED_SP',
     details: {
       description: 'Điều chỉnh tốc độ băng chuyền chiết chai từ 18,000 chai/giờ lên 20,000 chai/giờ.',
@@ -350,7 +324,6 @@ export const MOCK_AUDIT_LOGS: AuditLogEntry[] = [
   {
     id: 'AUD-9015',
     timestamp: '2026-09-18 14:10:12',
-    relativeTime: '8 giờ trước',
     user: {
       id: 'usr-2',
       displayName: 'Lê Văn Quang',
@@ -360,7 +333,6 @@ export const MOCK_AUDIT_LOGS: AuditLogEntry[] = [
     },
     category: 'SYSTEM',
     action: 'OPC_GATEWAY_RESTART',
-    actionLabel: 'Khởi động lại OPC-UA Gateway',
     targetResource: 'GATEWAY_OPCUA_01',
     details: {
       description: 'Khởi động lại driver kết nối OPC UA để nạp file chứng chỉ bảo mật mới.',
@@ -376,7 +348,6 @@ export const MOCK_AUDIT_LOGS: AuditLogEntry[] = [
   {
     id: 'AUD-9014',
     timestamp: '2026-09-18 13:05:30',
-    relativeTime: '9 giờ trước',
     user: {
       id: 'usr-3',
       displayName: 'Nguyễn Hữu Nam',
@@ -386,7 +357,6 @@ export const MOCK_AUDIT_LOGS: AuditLogEntry[] = [
     },
     category: 'AUTH',
     action: 'AUTH_LOGIN',
-    actionLabel: 'Đăng nhập trạm HMI',
     targetResource: 'AUTH_SESSION',
     details: {
       description: 'Bắt đầu ca vận hành 2 - Phân xưởng Lên men bia.',
@@ -400,7 +370,6 @@ export const MOCK_AUDIT_LOGS: AuditLogEntry[] = [
   {
     id: 'AUD-9013',
     timestamp: '2026-09-18 11:30:18',
-    relativeTime: '11 giờ trước',
     user: {
       id: 'usr-1',
       displayName: 'Trần Ninh',
@@ -410,7 +379,6 @@ export const MOCK_AUDIT_LOGS: AuditLogEntry[] = [
     },
     category: 'SYSTEM',
     action: 'PROJECT_SETTINGS_UPDATE',
-    actionLabel: 'Cấu hình Dự án SCADA',
     targetResource: 'PROJECT: Nhà máy Bia FINE - Trạm 01',
     details: {
       description: 'Kích hoạt còi báo âm thanh trình duyệt và bổ sung liên hệ khẩn cấp cho đội bảo trì.',
