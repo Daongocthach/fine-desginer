@@ -1,12 +1,12 @@
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Folder, Check, PanelRightClose, Monitor, Tablet, Smartphone } from 'lucide-react'
-import { Button } from '@/components/ui/button'
-import { ColorInput } from '@/components/ui/color-input'
-import { FormField } from '@/components/ui/form-field'
-import { Input } from '@/components/ui/input'
-import { NumberInput } from '@/components/ui/number-input'
-import { Textarea } from '@/components/ui/textarea'
+import { Button } from '@/common/components/ui/button'
+import { ColorInput } from '@/common/components/ui/color-input'
+import { FormField } from '@/common/components/ui/form-field'
+import { Input } from '@/common/components/ui/input'
+import { NumberInput } from '@/common/components/ui/number-input'
+import { Textarea } from '@/common/components/ui/textarea'
 import {
   Select,
   SelectContent,
@@ -16,9 +16,9 @@ import {
   SelectSeparator,
   SelectTrigger,
   SelectValue,
-} from '@/components/ui/select'
-import { toast } from '@/components/ui/sonner'
-import { RESOLUTION_OPTIONS } from '@/features/screens/screen-defaults'
+} from '@/common/components/ui/select'
+import { toast } from '@/common/components/ui/sonner'
+import { RESOLUTION_OPTIONS } from '@/features/screens/constants'
 
 interface PropertyPanelProps {
   screenName?: string
@@ -35,7 +35,7 @@ interface PropertyPanelProps {
   embedded?: boolean
 }
 
-export default function PropertyPanel({
+export function PropertyPanel({
   screenName = '001 - Overview',
   description = 'Main dashboard for boiler system monitoring and control.',
   backgroundColor = '#ffffff',
@@ -366,9 +366,7 @@ export default function PropertyPanel({
       ) : (
         /* States Tab */
         <div className="min-h-0 flex-1 overflow-y-auto p-4 pb-8 sm:pb-10 [padding-bottom:max(2rem,calc(1rem+env(safe-area-inset-bottom,0px)))] text-xs text-slate-600 dark:text-slate-400 space-y-3">
-          <div className="font-bold text-sm text-slate-900 dark:text-white">
-            {t('designer.properties.statesTitle')}
-          </div>
+          <div className="font-bold text-sm text-slate-900 dark:text-white">{t('designer.properties.statesTitle')}</div>
           <p>{t('designer.properties.statesDesc')}</p>
           <div className="p-2.5 rounded bg-blue-50/70 border border-blue-200 flex items-center justify-between text-slate-900 font-medium dark:bg-[#0b1424] dark:border-blue-500/50 dark:text-white">
             <span>{t('designer.properties.normalOperation')}</span>

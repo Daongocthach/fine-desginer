@@ -1,6 +1,6 @@
-import { httpClient } from './http-client'
-import type { DesignerScreen, DesignerWidget, WidgetConfig } from '@/features/designer/designer.types'
-import type { SaveScreenDesignPayload, SavedScreenDesign } from './screens.api'
+import type { SavedScreenDesign, SaveScreenDesignPayload } from '@/features/screens/types'
+import type { DesignerWidget, WidgetConfig } from '@/features/widgets/types'
+import type { DesignerScreen } from './designer.types'
 
 export interface AgentSkill {
   id: string
@@ -9,6 +9,7 @@ export interface AgentSkill {
   instructions: string
   enabled: boolean
 }
+
 export interface AgentSettings {
   connected: boolean
   message: string
@@ -16,6 +17,7 @@ export interface AgentSettings {
   models: { id: string; vision: boolean }[]
   defaultSkills: AgentSkill[]
 }
+
 export interface AgentChatInput {
   requestId: string
   mode: 'discuss' | 'design'
@@ -29,13 +31,10 @@ export interface AgentChatInput {
   history?: { role: 'user' | 'assistant'; content: string }[]
   images?: string[]
 }
+
 export type AgentDesignOperation =
   | { type: 'ADD_WIDGET'; widget: SaveScreenDesignPayload['widgets'][number] }
-  | {
-      type: 'UPDATE_WIDGET'
-      widgetId: string
-      widget: SaveScreenDesignPayload['widgets'][number]
-    }
+  | { type: 'UPDATE_WIDGET'; widgetId: string; widget: SaveScreenDesignPayload['widgets'][number] }
   | { type: 'REMOVE_WIDGET'; widgetId: string }
   | { type: 'UPDATE_SCREEN'; screen: NonNullable<SaveScreenDesignPayload['screen']> }
 
@@ -50,6 +49,7 @@ export interface AgentProposal {
   appliedSkills: string[]
   normalizedProposal: { assistantMessage: string; design: SaveScreenDesignPayload }
 }
+
 export interface ApplyAgentProposalInput {
   baseVersion: number
   operations: AgentDesignOperation[]
@@ -63,6 +63,7 @@ export interface AgentMessageResponse {
   revision: number
   model?: string
 }
+
 export type AgentChatResponse = AgentProposal | AgentMessageResponse
 
 export interface AgentWidgetDefinition {
@@ -95,23 +96,5 @@ export interface DesignerAgentContext {
   tags: AgentTagResource[]
 }
 
-export const designerAgentApi = {
-  getContext: (screenId: string) => httpClient<DesignerAgentContext>(`/designer-agent/screens/${screenId}/context`),
-  settings: (screenId: string) => httpClient<AgentSettings>(`/designer-agent/screens/${screenId}/settings`),
-  chat: (screenId: string, input: AgentChatInput, signal?: AbortSignal) =>
-    httpClient<AgentChatResponse>(`/designer-agent/screens/${screenId}/chat`, {
-      method: 'POST',
-      body: JSON.stringify(input),
-      signal,
-    }),
-  cancelChat: (screenId: string, requestId: string, signal?: AbortSignal) =>
-    httpClient<{ cancelled: boolean }>(`/designer-agent/screens/${screenId}/chat/${requestId}/cancel`, {
-      method: 'POST',
-      signal,
-    }),
-  apply: (screenId: string, input: ApplyAgentProposalInput) =>
-    httpClient<SavedScreenDesign>(`/designer-agent/screens/${screenId}/apply`, {
-      method: 'POST',
-      body: JSON.stringify(input),
-    }),
-}
+/** The design stored after applying a proposal. */
+export type AppliedAgentDesign = SavedScreenDesign

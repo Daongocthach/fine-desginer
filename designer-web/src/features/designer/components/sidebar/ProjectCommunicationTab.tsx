@@ -1,19 +1,28 @@
 import { useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { ChevronDown, ChevronRight, GripVertical, Pencil, Plus, RefreshCw, Search, Trash2, X } from 'lucide-react'
-import { Button } from '@/components/ui/button'
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
-import { Input } from '@/components/ui/input'
-import { toast } from '@/components/ui/sonner'
+import { Button } from '@/common/components/ui/button'
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from '@/common/components/ui/dropdown-menu'
+import { Input } from '@/common/components/ui/input'
+import { toast } from '@/common/components/ui/sonner'
 import { ConnectionFormDialog } from '@/features/datasources/components/ConnectionFormDialog'
-import type { ConnectionProtocol } from '@/features/datasources/connection-protocols'
+import type { ConnectionProtocol } from '@/features/datasources/constants'
 import { DeleteConnectionDialog } from '@/features/datasources/components/DeleteConnectionDialog'
 import { OpcUaBrowserDialog } from '@/features/datasources/components/OpcUaBrowserDialog'
-import { useDatasourceConnectionStatuses, useProjectDatasources } from '@/features/datasources/use-datasources'
-import { useCanManageConnections } from '@/features/datasources/use-can-manage-connections'
-import type { Datasource } from '@/features/datasources/datasource.types'
-import { useProject } from '@/features/projects/use-projects'
-import { cn } from '@/lib/utils'
+import {
+  useCanManageConnections,
+  useDatasourceConnectionStatuses,
+  useProjectDatasources,
+} from '@/features/datasources/hooks'
+import type { Datasource } from '@/features/datasources/types'
+import { useProject } from '@/features/projects/hooks'
+import { getErrorMessage } from '@/services/api'
+import { cn } from '@/utils/cn'
 
 export interface ProjectCommunicationTabProps {
   projectId: string
@@ -51,7 +60,7 @@ const DEFAULT_PROTOCOL_GROUPS: CommProtocolGroup[] = [
   { id: 'mqtt', name: 'MQTT', protocol: 'MQTT', colorClass: 'text-blue-600', items: [] },
 ]
 
-export default function ProjectCommunicationTab({ projectId }: ProjectCommunicationTabProps) {
+export function ProjectCommunicationTab({ projectId }: ProjectCommunicationTabProps) {
   const { t } = useTranslation()
   const datasourcesQuery = useProjectDatasources(projectId)
   const projectQuery = useProject(projectId)
@@ -154,9 +163,9 @@ export default function ProjectCommunicationTab({ projectId }: ProjectCommunicat
       {/* Header Panel */}
       <div className="flex h-12 shrink-0 items-center justify-between border-b border-slate-200/80 bg-slate-50/50 px-3.5 dark:border-slate-700/50 dark:bg-[#0d1524]">
         <div className="flex items-center gap-2">
-          <span className="text-xs font-semibold text-slate-900 dark:text-white">
-            {t('designer.sidebar.communication', 'Communication')}
-          </span>
+          <h2 className="text-xs font-semibold text-slate-900 dark:text-white">
+            {t('designer.sidebar.communication')}
+          </h2>
           <span className="rounded-full bg-slate-200/80 px-2 py-0.5 text-[10px] font-medium text-slate-700 dark:bg-slate-800 dark:text-slate-300">
             {totalClients}
           </span>
@@ -168,8 +177,8 @@ export default function ProjectCommunicationTab({ projectId }: ProjectCommunicat
             onClick={() => void Promise.all([datasourcesQuery.refetch(), connectionStatusesQuery.refetch()])}
             disabled={loading}
             className="h-7 w-7 p-0 text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white"
-            title="Làm mới kết nối"
-            aria-label="Làm mới kết nối"
+            title={t('designer.communicationTab.refresh')}
+            aria-label={t('designer.communicationTab.refresh')}
           >
             <RefreshCw size={13} className={cn(loading && 'animate-spin')} />
           </Button>
@@ -201,8 +210,8 @@ export default function ProjectCommunicationTab({ projectId }: ProjectCommunicat
           <Input
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            placeholder="Tìm kiếm protocol, client..."
-            aria-label="Tìm kiếm protocol, client"
+            placeholder={t('designer.communicationTab.searchPlaceholder')}
+            aria-label={t('designer.communicationTab.searchLabel')}
             startIcon={<Search size={13} />}
             className="h-8 pl-8 pr-8 text-xs"
           />
@@ -212,7 +221,7 @@ export default function ProjectCommunicationTab({ projectId }: ProjectCommunicat
               variant="ghost"
               size="icon-xs"
               onClick={() => setSearch('')}
-              aria-label="Xóa tìm kiếm"
+              aria-label={t('common.clearSearch')}
               className="absolute right-1 top-1/2 h-6 w-6 -translate-y-1/2 text-muted-foreground hover:text-foreground"
             >
               <X size={12} />
@@ -225,13 +234,11 @@ export default function ProjectCommunicationTab({ projectId }: ProjectCommunicat
       <div className="min-h-0 flex-1 overflow-y-auto px-3 pt-3 pb-8 sm:pb-10 font-sans [padding-bottom:max(2rem,env(safe-area-inset-bottom,0px)+1rem)]">
         {datasourcesQuery.isError ? (
           <div className="py-8 text-center text-xs text-rose-600 dark:text-rose-400" role="alert">
-            {datasourcesQuery.error instanceof Error ? datasourcesQuery.error.message : 'Không thể tải datasource.'}
+            {getErrorMessage(datasourcesQuery.error, t('designer.communicationTab.loadError'))}
           </div>
         ) : filteredGroups.length === 0 ? (
           <div className="py-8 text-center text-xs text-slate-400">
-            {search
-              ? `Không tìm thấy kết nối phù hợp với "${search}"`
-              : 'Chưa có kết nối nào. Liên hệ quản trị để thêm kết nối.'}
+            {search ? t('designer.communicationTab.noMatch', { search }) : t('designer.communicationTab.empty')}
           </div>
         ) : (
           <div className="space-y-4">
@@ -265,8 +272,8 @@ export default function ProjectCommunicationTab({ projectId }: ProjectCommunicat
                         variant="ghost"
                         onClick={() => openCreateConnection(group.protocol)}
                         className="mx-1 shrink-0 text-slate-500 hover:text-blue-600 dark:text-slate-400 dark:hover:bg-sky-500/10 dark:hover:text-sky-300"
-                        title={`Thêm kết nối ${group.name}`}
-                        aria-label={`Thêm kết nối ${group.name}`}
+                        title={t('designer.communicationTab.addConnection', { protocol: group.name })}
+                        aria-label={t('designer.communicationTab.addConnection', { protocol: group.name })}
                       >
                         <Plus size={14} />
                       </Button>
@@ -280,10 +287,10 @@ export default function ProjectCommunicationTab({ projectId }: ProjectCommunicat
                         const isSelected = selectedItemId === item.id
                         const statusLabel =
                           item.status === 'CONNECTED'
-                            ? 'Đã kết nối'
+                            ? t('designer.communicationTab.status.connected')
                             : item.status === 'DISCONNECTED'
-                              ? 'Mất kết nối'
-                              : 'Chưa xác định trạng thái'
+                              ? t('designer.communicationTab.status.disconnected')
+                              : t('designer.communicationTab.status.unknown')
                         const isLast = itemIndex === group.items.length - 1
                         const datasource = projectDatasources.find((candidate) => candidate.id === item.datasourceId)
 
@@ -321,7 +328,7 @@ export default function ProjectCommunicationTab({ projectId }: ProjectCommunicat
                               onClick={() => {
                                 setSelectedItemId(item.id)
                                 if (group.protocol !== 'OPC_UA') {
-                                  toast.info(`Duyệt dữ liệu ${group.name} chưa được hỗ trợ.`)
+                                  toast.info(t('designer.communicationTab.browseUnsupported', { protocol: group.name }))
                                   return
                                 }
                                 setActiveItem(item)
@@ -334,7 +341,7 @@ export default function ProjectCommunicationTab({ projectId }: ProjectCommunicat
                                   {item.name}
                                 </span>
                                 <span className="mt-0.5 text-[10px] font-normal text-slate-500 dark:text-slate-400">
-                                  {item.tagCount ?? 0} biến trong project
+                                  {t('designer.communicationTab.tagCount', { count: item.tagCount ?? 0 })}
                                 </span>
                                 {item.endpoint && (
                                   <span className="mt-0.5 block min-w-0 w-full whitespace-normal break-all font-mono text-[11px] leading-tight text-slate-500 dark:text-slate-400">
@@ -372,8 +379,14 @@ export default function ProjectCommunicationTab({ projectId }: ProjectCommunicat
                                     size="icon-xs"
                                     variant="ghost"
                                     className="relative mt-1 mr-1 shrink-0 text-slate-500 hover:text-blue-600 dark:text-slate-400 dark:hover:bg-sky-500/10 dark:hover:text-sky-300"
-                                    title={`Tùy chọn ${item.name} · ${statusLabel}`}
-                                    aria-label={`Tùy chọn ${item.name} · ${statusLabel}`}
+                                    title={t('designer.communicationTab.itemOptions', {
+                                      name: item.name,
+                                      status: statusLabel,
+                                    })}
+                                    aria-label={t('designer.communicationTab.itemOptions', {
+                                      name: item.name,
+                                      status: statusLabel,
+                                    })}
                                   >
                                     <GripVertical size={14} />
                                     <span
@@ -389,14 +402,14 @@ export default function ProjectCommunicationTab({ projectId }: ProjectCommunicat
                                 <DropdownMenuContent align="end" className="w-36">
                                   <DropdownMenuItem onSelect={() => openEditConnection(datasource)}>
                                     <Pencil />
-                                    Sửa kết nối
+                                    {t('designer.communicationTab.editConnection')}
                                   </DropdownMenuItem>
                                   <DropdownMenuItem
                                     onSelect={() => setDeletingDatasource(datasource)}
                                     className="text-destructive focus:text-destructive"
                                   >
                                     <Trash2 />
-                                    Xóa kết nối
+                                    {t('designer.communicationTab.deleteConnection')}
                                   </DropdownMenuItem>
                                 </DropdownMenuContent>
                               </DropdownMenu>

@@ -1,11 +1,12 @@
 import { useTranslation } from 'react-i18next'
-import type { AgentProposal } from '@/api/designer-agent.api'
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog'
-import { Button } from '@/components/ui/button'
-import WidgetRenderer from '@/features/widgets/common/WidgetRenderer'
-import { normalizeWidget, type DesignerScreen } from '../designer.types'
+import type { AgentProposal } from '@/features/designer/types'
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/common/components/ui/dialog'
+import { Button } from '@/common/components/ui/button'
+import { WidgetRenderer } from '@/features/widgets/components/WidgetRenderer'
+import { normalizeWidget } from '@/features/widgets/utils/widget-model.utils'
+import type { DesignerScreen } from '@/features/designer/types'
 
-export default function AgentProposalDialog({
+export function AgentProposalDialog({
   proposal,
   screen,
   applying,

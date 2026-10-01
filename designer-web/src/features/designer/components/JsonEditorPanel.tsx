@@ -2,10 +2,10 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { TFunction } from 'i18next'
 import { AlertCircle, Check, Code2, FileJson, RotateCcw, Save } from 'lucide-react'
-import { Button } from '@/components/ui/button'
-import { Textarea } from '@/components/ui/textarea'
-import { cn } from '@/lib/utils'
-import { validateDesignerJson, type JsonEditorDocument } from './json-editor.utils'
+import { Button } from '@/common/components/ui/button'
+import { Textarea } from '@/common/components/ui/textarea'
+import { cn } from '@/utils/cn'
+import { validateDesignerJson, type JsonEditorDocument } from '../utils/json-editor.utils'
 
 export interface JsonEditorSavePayload {
   /** The canonical, pretty-printed JSON that should be persisted. */
@@ -49,7 +49,7 @@ const DEFAULT_JSON = `{
   "widgets": []
 }`
 
-export default function JsonEditorPanel({
+export function JsonEditorPanel({
   value,
   onSave,
   validate,

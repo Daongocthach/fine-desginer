@@ -7,9 +7,8 @@ import {
   SelectLabel,
   SelectTrigger,
   SelectValue,
-} from '@/components/ui/select'
-import { useProjectScreens } from '@/features/screens/use-screens'
-import type { DesignerWidget, WidgetAction } from '../designer.types'
+} from '@/common/components/ui/select'
+import { useProjectScreens } from '@/features/screens/hooks'
 import {
   findClickScreenAction,
   getWidgetActionName,
@@ -18,7 +17,8 @@ import {
   WIDGET_ACTION_NAVIGATE_SCREEN,
   WIDGET_ACTION_OPEN_POPUP,
   WIDGET_EVENT_CLICK,
-} from '../widget-actions'
+} from '@/features/widgets/utils/widget-actions.utils'
+import type { DesignerWidget, WidgetAction } from '@/features/widgets/types'
 
 const NO_ACTION = 'none'
 const OPEN_VIEW = 'open-view'
@@ -32,7 +32,7 @@ interface WidgetActionsPanelProps {
   onChange: (actions: WidgetAction[]) => void
 }
 
-export default function WidgetActionsPanel({ projectId, widget, widgets, onChange }: WidgetActionsPanelProps) {
+export function WidgetActionsPanel({ projectId, widget, widgets, onChange }: WidgetActionsPanelProps) {
   const { t } = useTranslation()
   const screensQuery = useProjectScreens(projectId)
   const clickAction = findClickScreenAction(widget.actions)

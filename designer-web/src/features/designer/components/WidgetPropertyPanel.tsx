@@ -1,21 +1,21 @@
-import WidgetCodePanel from '@/features/project-code/WidgetCodePanel'
+import { WidgetCodePanel } from '@/features/project-code/components/WidgetCodePanel'
 import { AlignCenter, AlignLeft, AlignRight, ImagePlus, Loader2, PanelRightClose, Trash2 } from 'lucide-react'
 import { useMemo, useRef, useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { TFunction } from 'i18next'
 import { DynamicIcon, iconNames, type IconName } from 'lucide-react/dynamic'
-import { resolveApiAssetUrl } from '@/api/http-client'
-import { Button } from '@/components/ui/button'
-import { Badge } from '@/components/ui/badge'
-import { ColorInput } from '@/components/ui/color-input'
-import { FormField } from '@/components/ui/form-field'
-import { Input } from '@/components/ui/input'
-import { NumberInput } from '@/components/ui/number-input'
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
-import { useProjectTranslations } from '@/features/projects/use-project-localization'
-import type { DesignerWidget, WidgetConfig, WidgetPatch } from '../designer.types'
-import DataBindingPanel from './DataBindingPanel'
-import WidgetActionsPanel from './WidgetActionsPanel'
+import { resolveApiAssetUrl } from '@/services/api'
+import { Button } from '@/common/components/ui/button'
+import { Badge } from '@/common/components/ui/badge'
+import { ColorInput } from '@/common/components/ui/color-input'
+import { FormField } from '@/common/components/ui/form-field'
+import { Input } from '@/common/components/ui/input'
+import { NumberInput } from '@/common/components/ui/number-input'
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/common/components/ui/select'
+import { useProjectTranslations } from '@/features/projects/hooks'
+import { DataBindingPanel } from './DataBindingPanel'
+import { WidgetActionsPanel } from './WidgetActionsPanel'
+import type { DesignerWidget, WidgetConfig, WidgetPatch } from '@/features/widgets/types'
 
 interface WidgetPropertyPanelProps {
   widget: DesignerWidget
@@ -29,7 +29,7 @@ interface WidgetPropertyPanelProps {
   onClose?: () => void
 }
 
-export default function WidgetPropertyPanel({
+export function WidgetPropertyPanel({
   widget,
   widgets,
   onChange,
@@ -213,7 +213,7 @@ export default function WidgetPropertyPanel({
             <>
               <Input
                 label={t('designer.properties.popupTitle')}
-                value={stringValue(widget.config.title, 'Popup')}
+                value={stringValue(widget.config.title, t('designer.palette.items.POPUP'))}
                 onChange={(event) => onConfigChange({ title: event.target.value })}
                 className="h-8 text-xs"
               />

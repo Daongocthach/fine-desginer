@@ -1,0 +1,89 @@
+import { useEffect, useLayoutEffect, useRef } from 'react'
+
+export interface KeyboardShortcutHandlers {
+  onUndo?: () => void
+  onRedo?: () => void
+  onSave?: () => void
+  onZoomIn?: () => void
+  onZoomOut?: () => void
+  onZoomReset?: () => void
+  onDuplicate?: () => void
+  onCopy?: () => void
+  onPaste?: () => void
+  onSelectAll?: () => void
+  onClearSelection?: () => void
+  onNudge?: (dx: number, dy: number) => void
+  onToggleLeftSidebar?: () => void
+  onToggleRightSidebar?: () => void
+}
+
+/** Arrow keys move by this many pixels; with Shift by the large step. */
+const NUDGE_STEP = 1
+const NUDGE_LARGE_STEP = 10
+
+function isEditableTarget(target: EventTarget | null): boolean {
+  if (!target || !(target instanceof HTMLElement)) return false
+  if (target.isContentEditable) return true
+  const tagName = target.tagName.toUpperCase()
+  return tagName === 'INPUT' || tagName === 'TEXTAREA' || tagName === 'SELECT'
+}
+
+function handleShortcut(event: KeyboardEvent, handlers: KeyboardShortcutHandlers) {
+  const modifier = event.ctrlKey || event.metaKey
+  const key = event.key.toLowerCase()
+  const run = (handler?: () => void) => {
+    event.preventDefault()
+    handler?.()
+  }
+
+  // Save and zoom also work while typing in a field.
+  if (modifier && key === 's' && !event.shiftKey && !event.altKey) return run(handlers.onSave)
+  if (modifier && !event.altKey) {
+    if (event.key === '=' || event.key === '+' || event.code === 'Equal' || event.code === 'NumpadAdd')
+      return run(handlers.onZoomIn)
+    if (event.key === '-' || event.key === '_' || event.code === 'Minus' || event.code === 'NumpadSubtract')
+      return run(handlers.onZoomOut)
+    if (event.key === '0' || event.code === 'Digit0' || event.code === 'Numpad0') return run(handlers.onZoomReset)
+  }
+
+  // Editable elements keep their native undo/redo, clipboard, arrows and selection.
+  if (isEditableTarget(event.target)) return
+
+  if (modifier && key === 'c' && !event.shiftKey && !event.altKey) return run(handlers.onCopy)
+  if (modifier && key === 'v' && !event.shiftKey && !event.altKey) return run(handlers.onPaste)
+  if (modifier && key === 'z') return run(event.shiftKey ? handlers.onRedo : handlers.onUndo)
+  if (modifier && key === 'y' && !event.shiftKey) return run(handlers.onRedo)
+  if (modifier && key === 'd') return run(handlers.onDuplicate)
+  if (modifier && key === 'a') return run(handlers.onSelectAll)
+  if (modifier && key === 'b' && !event.shiftKey) return run(handlers.onToggleLeftSidebar)
+  if ((modifier && (event.key === '\\' || event.code === 'Backslash')) || (modifier && event.shiftKey && key === 'b'))
+    return run(handlers.onToggleRightSidebar)
+  if (event.key === 'Escape') {
+    handlers.onClearSelection?.()
+    return
+  }
+  if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(event.key)) {
+    event.preventDefault()
+    const step = event.shiftKey ? NUDGE_LARGE_STEP : NUDGE_STEP
+    const dx = event.key === 'ArrowLeft' ? -step : event.key === 'ArrowRight' ? step : 0
+    const dy = event.key === 'ArrowUp' ? -step : event.key === 'ArrowDown' ? step : 0
+    handlers.onNudge?.(dx, dy)
+  }
+}
+
+/**
+ * Designer keyboard shortcuts (Ctrl/Cmd on macOS). The listener is attached
+ * once and always calls the latest handlers.
+ */
+export function useKeyboardShortcuts(handlers: KeyboardShortcutHandlers) {
+  const handlersRef = useRef(handlers)
+  useLayoutEffect(() => {
+    handlersRef.current = handlers
+  })
+
+  useEffect(() => {
+    const handleKeyDown = (event: KeyboardEvent) => handleShortcut(event, handlersRef.current)
+    window.addEventListener('keydown', handleKeyDown, { capture: true })
+    return () => window.removeEventListener('keydown', handleKeyDown, { capture: true })
+  }, [])
+}

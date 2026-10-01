@@ -16,13 +16,13 @@ import {
   Sparkles,
   WandSparkles,
 } from 'lucide-react'
-import { Badge } from '@/components/ui/badge'
-import { Button } from '@/components/ui/button'
-import { Checkbox } from '@/components/ui/checkbox'
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog'
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
-import { cn } from '@/lib/utils'
-import type { AgentSettings, AgentSkill } from '@/api/designer-agent.api'
+import { Badge } from '@/common/components/ui/badge'
+import { Button } from '@/common/components/ui/button'
+import { Checkbox } from '@/common/components/ui/checkbox'
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/common/components/ui/dialog'
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/common/components/ui/select'
+import { cn } from '@/utils/cn'
+import type { AgentSettings, AgentSkill } from '@/features/designer/types'
 
 const SKILL_ICONS: Record<string, ComponentType<{ className?: string }>> = {
   'hmi-layout': LayoutDashboard,
@@ -37,7 +37,7 @@ function modelLabel(id: string) {
   return id.split('/').at(-1)?.replaceAll('-', ' ') || id
 }
 
-export default function AgentSettingsDialog({
+export function AgentSettingsDialog({
   settings,
   initialSkills,
   initialModel,

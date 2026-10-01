@@ -32,30 +32,32 @@ import {
   Unlock,
 } from 'lucide-react'
 import { createPortal } from 'react-dom'
-import { Button } from '@/components/ui/button'
+import { Button } from '@/common/components/ui/button'
 import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuLabel,
   DropdownMenuTrigger,
-} from '@/components/ui/dropdown-menu'
-import { cn } from '@/lib/utils'
-import WidgetRenderer from '@/features/widgets/common/WidgetRenderer'
-import type { ProjectLanguage } from '@/features/projects/project-localization.types'
-import type { TagValueSnapshot } from '../binding-values'
-import type { DesignerWidget } from '../designer.types'
-import { useDesignerStore } from '../stores/designer.store'
+} from '@/common/components/ui/dropdown-menu'
+import { cn } from '@/utils/cn'
+import i18n from '@/i18n/config'
+import { WidgetRenderer } from '@/features/widgets/components/WidgetRenderer'
+import type { ProjectLanguage } from '@/features/projects/types'
+import { useShallow } from 'zustand/react/shallow'
+import { useDesignerActions, useDesignerStore } from '../stores/designer.store'
 import {
   calculateDistanceGuides,
   calculateSmartResize,
   calculateSmartSnap,
   type AlignmentGuide,
   type DistanceGuide,
-} from '../utils/smart-guides'
-import { DESIGNER_WIDGET_MIME } from './designer-sidebar.constants'
+} from '../utils/smart-guides.utils'
+import { DESIGNER_WIDGET_MIME } from '../constants/palette.constants'
 import type { PalettePointerDrop } from './DesignerSidebar'
-import SmartGuidesOverlay from './SmartGuidesOverlay'
+import { SmartGuidesOverlay } from './SmartGuidesOverlay'
+import type { DesignerWidget } from '@/features/widgets/types'
+import type { TagValueSnapshot } from '@/features/tags/types'
 
 interface WidgetDropPayload {
   type?: string
@@ -349,7 +351,7 @@ const RESIZE_HANDLES: Array<{
   },
 ]
 
-export default function DesignerCanvas({
+export function DesignerCanvas({
   showGrid = true,
   gridColor = '#94a3b8',
   runtime = false,
@@ -362,7 +364,19 @@ export default function DesignerCanvas({
   tagValues = NO_TAG_VALUES,
 }: DesignerCanvasProps) {
   const { t } = useTranslation()
-  const { state, actions } = useDesignerStore()
+  const state = useDesignerStore(
+    useShallow((s) => ({
+      canRedo: s.future.length > 0,
+      canUndo: s.past.length > 0,
+      gridSize: s.gridSize,
+      screen: s.screen,
+      selectedIds: s.selectedIds,
+      snapToGrid: s.snapToGrid,
+      widgets: s.widgets,
+      zoom: s.zoom,
+    })),
+  )
+  const actions = useDesignerActions()
   const canvasRef = useRef<HTMLDivElement>(null)
   /** Zoom-sized box around the canvas; receives the transient pinch transform. */
   const stageRef = useRef<HTMLDivElement>(null)
@@ -1495,7 +1509,7 @@ export default function DesignerCanvas({
           variant="ghost"
           className="h-8 w-8"
           onClick={actions.undo}
-          disabled={state.past.length === 0}
+          disabled={!state.canUndo}
           aria-label={t('designerHeader.undo')}
           title={`${t('designerHeader.undo')} (⌘Z)`}
         >
@@ -1507,7 +1521,7 @@ export default function DesignerCanvas({
           variant="ghost"
           className="h-8 w-8"
           onClick={actions.redo}
-          disabled={state.future.length === 0}
+          disabled={!state.canRedo}
           aria-label={t('designerHeader.redo')}
           title={`${t('designerHeader.redo')} (⇧⌘Z)`}
         >
@@ -1919,15 +1933,15 @@ function WidgetContextMenu({
 function defaultConfig(type: string): Record<string, unknown> {
   switch (type.toUpperCase()) {
     case 'TEXT':
-      return { text: 'Text', fontSize: 16, color: '#f8fafc', align: 'center' }
+      return { text: i18n.t('widgets.defaults.TEXT.text'), fontSize: 16, color: '#f8fafc', align: 'center' }
     case 'BUTTON':
-      return { text: 'Button', variant: 'primary' }
+      return { text: i18n.t('widgets.defaults.BUTTON.text'), variant: 'primary' }
     case 'RECTANGLE':
     case 'ELLIPSE':
     case 'CIRCLE':
       return { fill: '#1e293b', stroke: '#64748b' }
     case 'INDICATOR':
-      return { label: 'Status', state: 'off' }
+      return { label: i18n.t('widgets.fallback.status'), state: 'off' }
     case 'GAUGE':
       return { min: 0, max: 100, value: 50, unit: '%' }
     default:

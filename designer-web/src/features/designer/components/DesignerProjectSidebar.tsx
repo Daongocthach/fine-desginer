@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
-import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog'
-import { toast } from '@/components/ui/sonner'
+import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/common/components/ui/dialog'
+import { toast } from '@/common/components/ui/sonner'
 import { useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import {
@@ -15,21 +15,22 @@ import {
   PanelLeftClose,
   Settings2,
 } from 'lucide-react'
-import type { Project } from '@/features/projects/project.types'
-import ProjectLocalizationPanel from '@/features/projects/components/ProjectLocalizationPanel'
-import { useProject } from '@/features/projects/use-projects'
-import ScreenModal from '@/features/screens/components/ScreenModal'
-import type { Screen, ScreenPayload } from '@/features/screens/screen.types'
-import { useProjectScreens, useScreenMutations } from '@/features/screens/use-screens'
-import type { TagValueSnapshot } from '@/features/designer/binding-values'
-import { cn } from '@/lib/utils'
+import type { Project } from '@/features/projects/types'
+import { ProjectLocalizationPanel } from '@/features/projects/components/localization/ProjectLocalizationPanel'
+import { useProject } from '@/features/projects/hooks'
+import { ScreenFormDialog } from '@/features/screens/components/ScreenFormDialog'
+import type { Screen, ScreenPayload } from '@/features/screens/types'
+import { useCreateScreen, useProjectScreens, useUpdateScreen } from '@/features/screens/hooks'
+import { paths } from '@/constants/routes'
+import { cn } from '@/utils/cn'
 
-import ProjectScreensTab from './sidebar/ProjectScreensTab'
-import ProjectCommunicationTab from './sidebar/ProjectCommunicationTab'
-import ProjectDataTab from './sidebar/ProjectDataTab'
-import ProjectCodeTab from './sidebar/ProjectCodeTab'
-import ProjectAlarmsTab from './sidebar/ProjectAlarmsTab'
-import ProjectSettingsTab from './sidebar/ProjectSettingsTab'
+import { ProjectScreensTab } from './sidebar/ProjectScreensTab'
+import { ProjectCommunicationTab } from './sidebar/ProjectCommunicationTab'
+import { ProjectDataTab } from './sidebar/ProjectDataTab'
+import { ProjectCodeTab } from './sidebar/ProjectCodeTab'
+import { ProjectAlarmsTab } from './sidebar/ProjectAlarmsTab'
+import { ProjectSettingsTab } from './sidebar/ProjectSettingsTab'
+import type { TagValueSnapshot } from '@/features/tags/types'
 
 export type ProjectSidebarTab =
   | 'widgets'
@@ -124,7 +125,7 @@ export interface DesignerProjectSidebarProps {
   localizationWriteDisabled?: boolean
 }
 
-export default function DesignerProjectSidebar({
+export function DesignerProjectSidebar({
   projectId,
   openCodeAssetId,
   onCloseCodeAsset,
@@ -143,7 +144,8 @@ export default function DesignerProjectSidebar({
   const navigate = useNavigate()
   const projectQuery = useProject(projectId)
   const screensQuery = useProjectScreens(projectId)
-  const { create, update } = useScreenMutations()
+  const createScreen = useCreateScreen()
+  const updateScreen = useUpdateScreen()
   const project = projectQuery.data ?? null
   const screens = screensQuery.data ?? []
   const [editing, setEditing] = useState<Screen | null>(null)
@@ -165,9 +167,9 @@ export default function DesignerProjectSidebar({
   }, [onProjectLoaded, project])
 
   const saveScreen = async (payload: ScreenPayload, id?: string) => {
-    const saved = id ? await update.mutateAsync({ id, payload }) : await create.mutateAsync(payload)
+    const saved = id ? await updateScreen.mutateAsync({ id, payload }) : await createScreen.mutateAsync(payload)
     setModalOpen(false)
-    navigate(`/designer/${saved.id}`)
+    navigate(paths.designer(saved.id))
   }
 
   const handleOpenCreateModal = () => {
@@ -298,7 +300,7 @@ export default function DesignerProjectSidebar({
       </div>
 
       {/* Screen Edit/Create Modal */}
-      <ScreenModal
+      <ScreenFormDialog
         open={modalOpen}
         onOpenChange={setModalOpen}
         projectId={projectId}

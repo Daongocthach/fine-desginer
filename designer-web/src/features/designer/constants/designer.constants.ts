@@ -1,0 +1,25 @@
+/** Undo and redo keep at most this many document snapshots each. */
+export const HISTORY_LIMIT = 100
+
+export const MIN_ZOOM = 0.1
+export const MAX_ZOOM = 4
+/** Zoom change of one zoom-in / zoom-out step. */
+export const ZOOM_STEP = 0.25
+
+export const DEFAULT_GRID_SIZE = 10
+
+/** Smallest screen size accepted by the screen property panel. */
+export const MIN_SCREEN_WIDTH = 320
+export const MIN_SCREEN_HEIGHT = 240
+
+/** Pause after the last edit before the design is saved. */
+export const AUTOSAVE_DELAY_MS = 800
+/** Pause before retrying a failed save. */
+export const AUTOSAVE_RETRY_DELAY_MS = 5_000
+/** Longest time a save waits for a pointer gesture (drag, resize, pinch) to finish. */
+export const MAX_GESTURE_SAVE_DEFERRAL_MS = 5_000
+/** How often a deferred save checks whether the gesture has ended. */
+export const GESTURE_SAVE_POLL_MS = 250
+
+/** Initial canvas grid line color. */
+export const DEFAULT_GRID_COLOR = '#94a3b8'

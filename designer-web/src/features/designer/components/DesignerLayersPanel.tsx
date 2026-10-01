@@ -1,11 +1,12 @@
 import { ChevronDown, ChevronRight, Eye, EyeOff, Lock, Search, Unlock, X } from 'lucide-react'
 import { useMemo, useState, type DragEvent } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Button } from '@/components/ui/button'
-import { Input } from '@/components/ui/input'
-import { cn } from '@/lib/utils'
-import type { DesignerWidget } from '../designer.types'
-import { useDesignerStore } from '../stores/designer.store'
+import { Button } from '@/common/components/ui/button'
+import { Input } from '@/common/components/ui/input'
+import { cn } from '@/utils/cn'
+import { useShallow } from 'zustand/react/shallow'
+import { useDesignerActions, useDesignerStore } from '../stores/designer.store'
+import type { DesignerWidget } from '@/features/widgets/types'
 
 type DropEdge = 'before' | 'after' | 'inside'
 
@@ -32,9 +33,12 @@ function isDescendantOf(checkId: string, ancestorId: string, widgets: DesignerWi
   return false
 }
 
-export default function DesignerLayersPanel() {
+export function DesignerLayersPanel() {
   const { t } = useTranslation()
-  const { state, actions } = useDesignerStore()
+  const state = useDesignerStore(
+    useShallow((s) => ({ screen: s.screen, selectedIds: s.selectedIds, widgets: s.widgets })),
+  )
+  const actions = useDesignerActions()
   const [search, setSearch] = useState('')
   const [collapsed, setCollapsed] = useState<Set<string>>(new Set())
   const [draggedId, setDraggedId] = useState<string | null>(null)

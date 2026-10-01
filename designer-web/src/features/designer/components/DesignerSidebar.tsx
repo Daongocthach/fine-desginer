@@ -29,13 +29,14 @@ import {
   X,
   Zap,
 } from 'lucide-react'
-import { Button } from '@/components/ui/button'
-import { Input } from '@/components/ui/input'
-import { cn } from '@/lib/utils'
-import JsonEditorPanel, { type JsonEditorPanelProps } from './JsonEditorPanel'
-import { Blocks, DEFAULT_PALETTE, DESIGNER_WIDGET_MIME } from './designer-sidebar.constants'
-import type { DesignerPaletteItem } from './designer-sidebar.constants'
-export type { DesignerPaletteItem } from './designer-sidebar.constants'
+import { Button } from '@/common/components/ui/button'
+import { Input } from '@/common/components/ui/input'
+import { cn } from '@/utils/cn'
+import { JsonEditorPanel, type JsonEditorPanelProps } from './JsonEditorPanel'
+import { Blocks, DEFAULT_PALETTE, DESIGNER_WIDGET_MIME } from '../constants/palette.constants'
+import type { DesignerPaletteItem } from '../constants/palette.constants'
+import { localizeWidgetDefaults } from '../utils/palette.utils'
+export type { DesignerPaletteItem } from '../constants/palette.constants'
 
 export type DesignerSidebarMode = 'widgets' | 'components' | 'json'
 
@@ -91,6 +92,7 @@ function getDragPayload(item: DesignerPaletteItem) {
 }
 
 function WidgetVisualPreview({ item }: { item: DesignerPaletteItem }) {
+  const { t } = useTranslation()
   const type = item.type.toUpperCase()
   const Icon = item.icon ?? Blocks
 
@@ -102,19 +104,19 @@ function WidgetVisualPreview({ item }: { item: DesignerPaletteItem }) {
     case 'BUTTON':
       return (
         <div className="flex h-5 w-14 items-center justify-center rounded bg-blue-600 px-1 text-[9px] font-semibold text-white shadow-xs">
-          Button
+          {t('designer.palette.preview.button')}
         </div>
       )
     case 'PUSH_BUTTON':
       return (
         <div className="flex h-5 w-14 items-center justify-center rounded bg-blue-700 px-1 text-[9px] font-bold text-white shadow-xs">
-          Start
+          {t('widgets.defaults.PUSH_BUTTON.text')}
         </div>
       )
     case 'TOGGLE_BUTTON':
       return (
         <div className="flex h-5 w-14 items-center justify-center rounded bg-emerald-600 px-1 text-[8px] font-semibold text-white shadow-xs">
-          Running
+          {t('widgets.states.running')}
         </div>
       )
     case 'SWITCH':
@@ -147,7 +149,7 @@ function WidgetVisualPreview({ item }: { item: DesignerPaletteItem }) {
     case 'NAVIGATION_BUTTON':
       return (
         <div className="flex h-5 w-14 items-center justify-between rounded border border-slate-200 bg-white px-1.5 text-[8px] font-medium text-slate-800 shadow-2xs dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200">
-          <span>Nav</span>
+          <span>{t('designer.palette.preview.navigation')}</span>
           <span className="text-[9px] text-blue-500">›</span>
         </div>
       )
@@ -190,7 +192,7 @@ function WidgetVisualPreview({ item }: { item: DesignerPaletteItem }) {
       return (
         <div className="flex items-center gap-1 rounded-full border border-emerald-500/30 bg-emerald-50 px-1.5 py-0.5 text-[7.5px] font-semibold text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-400">
           <span className="h-1.5 w-1.5 rounded-full bg-emerald-500 animate-pulse" />
-          RUN
+          {t('designer.palette.preview.run')}
         </div>
       )
     case 'LED':
@@ -234,7 +236,7 @@ function WidgetVisualPreview({ item }: { item: DesignerPaletteItem }) {
       return (
         <div className="flex h-5 w-14 items-center justify-center gap-1 rounded border border-rose-200 bg-rose-50 px-1 text-[7.5px] font-semibold text-rose-700 dark:border-rose-900 dark:bg-rose-950/60 dark:text-rose-300">
           <Bell size={9} className="text-rose-500" />
-          <span>Alarms</span>
+          <span>{t('designer.palette.preview.alarms')}</span>
         </div>
       )
     case 'TAG_TABLE':
@@ -308,7 +310,7 @@ function WidgetVisualPreview({ item }: { item: DesignerPaletteItem }) {
     case 'TEXT':
       return (
         <div className="flex h-5 items-center justify-center font-serif text-xs font-bold text-slate-800 dark:text-slate-100">
-          Aa Text
+          Aa {t('widgets.defaults.TEXT.text')}
         </div>
       )
     case 'IMAGE':
@@ -347,7 +349,7 @@ function WidgetVisualPreview({ item }: { item: DesignerPaletteItem }) {
     case 'GROUP':
       return (
         <div className="flex h-5 w-11 items-center justify-center rounded border border-dashed border-slate-400 text-[7px] font-mono text-slate-400 dark:border-slate-600">
-          Group
+          {t('designer.palette.preview.group')}
         </div>
       )
     default:
@@ -359,7 +361,7 @@ function WidgetVisualPreview({ item }: { item: DesignerPaletteItem }) {
   }
 }
 
-export default function DesignerSidebar({
+export function DesignerSidebar({
   jsonValue,
   onJsonSave,
   paletteItems = DEFAULT_PALETTE,
@@ -656,7 +658,11 @@ export default function DesignerSidebar({
                         <div role="group">
                           {items.map((item) => {
                             const localizedLabel = getWidgetLabel(item)
-                            const localizedItem = { ...item, label: localizedLabel }
+                            const localizedItem = {
+                              ...item,
+                              label: localizedLabel,
+                              defaultConfig: localizeWidgetDefaults(item.type, item.defaultConfig, t),
+                            }
                             return (
                               <button
                                 key={item.type}

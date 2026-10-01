@@ -1,5 +1,5 @@
 import { useTranslation } from 'react-i18next'
-import type { AlignmentGuide, DistanceGuide } from '../utils/smart-guides'
+import type { AlignmentGuide, DistanceGuide } from '../utils/smart-guides.utils'
 
 interface SmartGuidesOverlayProps {
   canvasWidth: number
@@ -8,7 +8,7 @@ interface SmartGuidesOverlayProps {
   distanceGuides: DistanceGuide[]
 }
 
-export default function SmartGuidesOverlay({
+export function SmartGuidesOverlay({
   canvasWidth,
   canvasHeight,
   alignmentGuides,

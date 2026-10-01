@@ -1,8 +1,16 @@
 import { useEffect, useMemo, useState } from 'react'
-import { projectPresenceApi, type ProjectPresenceUser } from '@/api/project-presence.api'
-import { getPresenceId } from '@/features/designer/presence-client'
+import { isAbortError } from '@/services/api'
 import type { User } from '@/types/user.types'
+import { subscribeProjectPresence } from '../services'
+import type { ProjectPresenceUser } from '../types'
+import { getPresenceId } from '../utils/presence-client.utils'
 
+const RECONNECT_DELAY_MS = 2_000
+
+/**
+ * Users who have the project open, including the current tab. The stream
+ * reconnects after a drop until the project changes or the component unmounts.
+ */
 export function useProjectPresence(projectId?: string, currentUser?: User | null) {
   const [remoteUsers, setRemoteUsers] = useState<ProjectPresenceUser[]>([])
 
@@ -10,17 +18,15 @@ export function useProjectPresence(projectId?: string, currentUser?: User | null
     if (!projectId) return
     const controller = new AbortController()
     let retryTimer: number | undefined
-
     const connect = async () => {
       try {
-        await projectPresenceApi.subscribe(projectId, setRemoteUsers, controller.signal)
+        await subscribeProjectPresence(projectId, setRemoteUsers, controller.signal)
       } catch (error: unknown) {
-        if (controller.signal.aborted || (error instanceof DOMException && error.name === 'AbortError')) return
+        if (controller.signal.aborted || isAbortError(error)) return
       }
-      if (!controller.signal.aborted) retryTimer = window.setTimeout(connect, 2_000)
+      if (!controller.signal.aborted) retryTimer = window.setTimeout(() => void connect(), RECONNECT_DELAY_MS)
     }
     void connect()
-
     return () => {
       controller.abort()
       if (retryTimer) window.clearTimeout(retryTimer)

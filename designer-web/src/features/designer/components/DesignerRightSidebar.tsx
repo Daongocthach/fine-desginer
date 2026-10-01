@@ -1,14 +1,8 @@
 import { useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Layers3, PanelRightClose, SlidersHorizontal } from 'lucide-react'
-import DesignerLayersPanel from './DesignerLayersPanel'
-export default function DesignerRightSidebar({
-  designPanel,
-  onClose,
-}: {
-  designPanel: ReactNode
-  onClose: () => void
-}) {
+import { DesignerLayersPanel } from './DesignerLayersPanel'
+export function DesignerRightSidebar({ designPanel, onClose }: { designPanel: ReactNode; onClose: () => void }) {
   const { t } = useTranslation()
   const [tab, setTab] = useState<'design' | 'layers'>('design')
   return (

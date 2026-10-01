@@ -1,0 +1,319 @@
+import { normalizeWidget } from '@/features/widgets/utils/widget-model.utils'
+import type { DesignerWidget, WidgetConfig, WidgetCreateInput, WidgetPatch } from '@/features/widgets/types'
+import { DEFAULT_GRID_SIZE, HISTORY_LIMIT, MAX_ZOOM, MIN_ZOOM } from '../constants'
+import type { DesignerScreen, DesignerSnapshot } from '../types'
+import { constrainPopupWidget } from '../utils/popup-geometry.utils'
+
+export type DesignerSaveState = 'idle' | 'dirty' | 'saving' | 'saved' | 'error'
+
+export interface DesignerState extends DesignerSnapshot {
+  selectedIds: string[]
+  zoom: number
+  pan: { x: number; y: number }
+  gridSize: number
+  snapToGrid: boolean
+  saveState: DesignerSaveState
+  serverVersion: number
+  /** Set while the AI assistant applies a proposal; document edits are ignored meanwhile. */
+  documentLocked: boolean
+  error: string | null
+  past: DesignerSnapshot[]
+  future: DesignerSnapshot[]
+  /**
+   * Increments whenever the document content changes, including reloads, so a
+   * save started for an older document can never mark a newer one as saved.
+   */
+  documentRevision: number
+}
+
+export type DesignerAction =
+  | { type: 'load'; screen: DesignerScreen | null; widgets: DesignerWidget[] }
+  | { type: 'replace-document'; screen: DesignerScreen | null; widgets: DesignerWidget[] }
+  | { type: 'replace-saved-document'; screen: DesignerScreen | null; widgets: DesignerWidget[]; serverVersion: number }
+  | { type: 'set-screen'; screen: DesignerScreen | null }
+  | { type: 'replace-widgets'; widgets: DesignerWidget[] }
+  | { type: 'add-widget'; widget: WidgetCreateInput }
+  | { type: 'add-widgets'; widgets: WidgetCreateInput[] }
+  | { type: 'update-widget'; id: string; patch: WidgetPatch }
+  | { type: 'update-widget-config'; id: string; patch: WidgetConfig }
+  | { type: 'remove-widgets'; ids: string[] }
+  | { type: 'select'; ids: string[]; append?: boolean }
+  | { type: 'clear-selection' }
+  | { type: 'set-zoom'; zoom: number }
+  | { type: 'set-pan'; pan: { x: number; y: number } }
+  | { type: 'set-grid'; gridSize?: number; snapToGrid?: boolean }
+  | { type: 'set-document-locked'; locked: boolean }
+  | { type: 'save-start'; revision: number }
+  | { type: 'save-success'; revision: number; serverVersion: number }
+  | { type: 'save-error'; revision: number; message: string }
+  | { type: 'undo' }
+  | { type: 'redo' }
+
+export function createInitialDesignerState(snapshot: Partial<DesignerSnapshot> = {}): DesignerState {
+  return {
+    screen: snapshot.screen ?? null,
+    widgets: normalizeAndConstrainWidgets(snapshot.widgets ?? [], snapshot.screen ?? null),
+    selectedIds: [],
+    zoom: 1,
+    pan: { x: 0, y: 0 },
+    gridSize: DEFAULT_GRID_SIZE,
+    snapToGrid: true,
+    saveState: 'idle',
+    serverVersion: snapshot.screen?.designVersion ?? 1,
+    documentLocked: false,
+    error: null,
+    past: [],
+    future: [],
+    documentRevision: 0,
+  }
+}
+
+function snapshotOf(state: DesignerState): DesignerSnapshot {
+  return { screen: state.screen, widgets: state.widgets }
+}
+
+function cloneSnapshot(snapshot: DesignerSnapshot): DesignerSnapshot {
+  return {
+    screen: snapshot.screen
+      ? { ...snapshot.screen, config: snapshot.screen.config ? { ...snapshot.screen.config } : undefined }
+      : null,
+    widgets: snapshot.widgets.map((widget) => ({
+      ...widget,
+      config: { ...widget.config },
+      bindings: widget.bindings ? [...widget.bindings] : [],
+      actions: widget.actions ? [...widget.actions] : [],
+    })),
+  }
+}
+
+/** Applies a document change that can be undone; clears the redo stack and marks the document dirty. */
+function withHistory(state: DesignerState, next: DesignerSnapshot): DesignerState {
+  return {
+    ...state,
+    ...next,
+    past: [...state.past, cloneSnapshot(snapshotOf(state))].slice(-HISTORY_LIMIT),
+    future: [],
+    saveState: 'dirty',
+    error: null,
+    documentRevision: state.documentRevision + 1,
+  }
+}
+
+function shallowEqualRecord(left: Record<string, unknown>, right: Record<string, unknown>): boolean {
+  const leftKeys = Object.keys(left)
+  const rightKeys = Object.keys(right)
+  return leftKeys.length === rightKeys.length && leftKeys.every((key) => Object.is(left[key], right[key]))
+}
+
+function shallowEqualScreen(left: DesignerScreen | null, right: DesignerScreen | null): boolean {
+  if (left === right) return true
+  if (!left || !right) return false
+  return shallowEqualRecord(left as unknown as Record<string, unknown>, right as unknown as Record<string, unknown>)
+}
+
+function sameIds(left: readonly string[], right: readonly string[]): boolean {
+  return left.length === right.length && left.every((id, index) => id === right[index])
+}
+
+/**
+ * Widgets listed in `normalizedWidgets` came from the current state and are
+ * already normalized, so they keep their identity. Memoized renderers can then
+ * skip every widget that a replace did not touch.
+ */
+function normalizeAndConstrainWidgets(
+  widgets: Array<DesignerWidget | WidgetCreateInput>,
+  screen: DesignerScreen | null,
+  normalizedWidgets: readonly DesignerWidget[] = [],
+): DesignerWidget[] {
+  const known = new Set<DesignerWidget | WidgetCreateInput>(normalizedWidgets)
+  const normalized = widgets.map((widget) => (known.has(widget) ? (widget as DesignerWidget) : normalizeWidget(widget)))
+  return normalized.map((widget) => constrainPopupWidget(widget, normalized, screen))
+}
+
+function clampZoom(value: number): number {
+  return Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, Number.isFinite(value) ? value : 1))
+}
+
+/** Document edits ignored while the document is locked. */
+const LOCKED_DOCUMENT_ACTIONS = new Set<DesignerAction['type']>([
+  'replace-document',
+  'set-screen',
+  'replace-widgets',
+  'add-widget',
+  'add-widgets',
+  'update-widget',
+  'update-widget-config',
+  'remove-widgets',
+  'undo',
+  'redo',
+])
+
+/** Pure designer state transitions. Returns `state` itself when nothing changes. */
+export function designerReducer(state: DesignerState, action: DesignerAction): DesignerState {
+  if (state.documentLocked && LOCKED_DOCUMENT_ACTIONS.has(action.type)) return state
+  switch (action.type) {
+    case 'load':
+      return {
+        ...createInitialDesignerState({ screen: action.screen, widgets: action.widgets }),
+        zoom: state.zoom,
+        pan: state.pan,
+        documentRevision: state.documentRevision + 1,
+      }
+    case 'replace-document':
+      return withHistory(state, {
+        screen: action.screen,
+        widgets: normalizeAndConstrainWidgets(action.widgets, action.screen),
+      })
+    case 'replace-saved-document':
+      return {
+        ...withHistory(state, {
+          screen: action.screen,
+          widgets: normalizeAndConstrainWidgets(action.widgets, action.screen),
+        }),
+        saveState: 'saved',
+        serverVersion: action.serverVersion,
+        documentLocked: false,
+      }
+    case 'set-screen':
+      if (shallowEqualScreen(state.screen, action.screen)) return state
+      return withHistory(state, {
+        screen: action.screen,
+        widgets: normalizeAndConstrainWidgets(state.widgets, action.screen, state.widgets),
+      })
+    case 'replace-widgets':
+      return withHistory(state, {
+        screen: state.screen,
+        widgets: normalizeAndConstrainWidgets(action.widgets, state.screen, state.widgets),
+      })
+    case 'add-widget': {
+      const normalized = normalizeWidget(action.widget)
+      const widget = constrainPopupWidget(normalized, [...state.widgets, normalized], state.screen)
+      return {
+        ...withHistory(state, { screen: state.screen, widgets: [...state.widgets, widget] }),
+        selectedIds: [widget.id],
+      }
+    }
+    case 'add-widgets': {
+      const normalized = action.widgets.map(normalizeWidget)
+      const allWidgets = [...state.widgets, ...normalized]
+      const widgets = normalized.map((widget) => constrainPopupWidget(widget, allWidgets, state.screen))
+      if (widgets.length === 0) return state
+      return {
+        ...withHistory(state, { screen: state.screen, widgets: [...state.widgets, ...widgets] }),
+        selectedIds: widgets.map((widget) => widget.id),
+      }
+    }
+    case 'update-widget': {
+      const current = state.widgets.find((widget) => widget.id === action.id)
+      if (!current) return state
+      const normalized = normalizeWidget({ ...current, ...action.patch, config: action.patch.config ?? current.config })
+      // Popups stay inside their area whatever the patch asks for.
+      const updated = constrainPopupWidget(
+        normalized,
+        state.widgets.map((widget) => (widget.id === action.id ? normalized : widget)),
+        state.screen,
+      )
+      const changed = Object.keys(action.patch).some((key) => {
+        const field = key as keyof DesignerWidget
+        return !Object.is(current[field], updated[field])
+      })
+      if (!changed) return state
+      return withHistory(state, {
+        screen: state.screen,
+        widgets: state.widgets.map((widget) => (widget.id === action.id ? updated : widget)),
+      })
+    }
+    case 'update-widget-config': {
+      const current = state.widgets.find((widget) => widget.id === action.id)
+      if (!current) return state
+      const nextConfig = { ...current.config, ...action.patch }
+      if (shallowEqualRecord(current.config, nextConfig)) return state
+      return withHistory(state, {
+        screen: state.screen,
+        widgets: state.widgets.map((widget) => (widget.id === action.id ? { ...widget, config: nextConfig } : widget)),
+      })
+    }
+    case 'remove-widgets': {
+      const ids = new Set(action.ids)
+      if (!state.widgets.some((widget) => ids.has(widget.id))) return state
+      // Removing a widget removes everything nested inside it.
+      let changed = true
+      while (changed) {
+        changed = false
+        for (const widget of state.widgets) {
+          if (widget.parentWidgetId && ids.has(widget.parentWidgetId) && !ids.has(widget.id)) {
+            ids.add(widget.id)
+            changed = true
+          }
+        }
+      }
+      return {
+        ...withHistory(state, { screen: state.screen, widgets: state.widgets.filter((widget) => !ids.has(widget.id)) }),
+        selectedIds: state.selectedIds.filter((id) => !ids.has(id)),
+      }
+    }
+    // Selection and zoom are dispatched on every tap and gesture. Returning the
+    // same state when nothing changes keeps every store consumer from re-rendering.
+    case 'select': {
+      const known = new Set(state.widgets.map((widget) => widget.id))
+      const ids = action.ids.filter((id) => known.has(id))
+      const selectedIds = action.append ? [...new Set([...state.selectedIds, ...ids])] : ids
+      return sameIds(state.selectedIds, selectedIds) ? state : { ...state, selectedIds }
+    }
+    case 'clear-selection':
+      return state.selectedIds.length === 0 ? state : { ...state, selectedIds: [] }
+    case 'set-zoom': {
+      const zoom = clampZoom(action.zoom)
+      return zoom === state.zoom ? state : { ...state, zoom }
+    }
+    case 'set-pan':
+      return { ...state, pan: action.pan }
+    case 'set-grid':
+      return {
+        ...state,
+        gridSize: action.gridSize === undefined ? state.gridSize : Math.max(1, action.gridSize),
+        snapToGrid: action.snapToGrid === undefined ? state.snapToGrid : action.snapToGrid,
+      }
+    case 'set-document-locked':
+      return state.documentLocked === action.locked ? state : { ...state, documentLocked: action.locked }
+    case 'save-start':
+      return { ...state, saveState: 'saving', error: null }
+    // A response for an older revision means the document changed meanwhile: it stays dirty and is saved again.
+    case 'save-success':
+      return state.documentRevision === action.revision
+        ? { ...state, saveState: 'saved', serverVersion: action.serverVersion, error: null }
+        : { ...state, saveState: 'dirty', serverVersion: action.serverVersion, error: null }
+    case 'save-error':
+      return state.documentRevision === action.revision
+        ? { ...state, saveState: 'error', error: action.message }
+        : state
+    case 'undo': {
+      const previous = state.past.at(-1)
+      if (!previous) return state
+      return {
+        ...state,
+        ...cloneSnapshot(previous),
+        past: state.past.slice(0, -1),
+        future: [cloneSnapshot(snapshotOf(state)), ...state.future].slice(0, HISTORY_LIMIT),
+        selectedIds: [],
+        saveState: 'dirty',
+        documentRevision: state.documentRevision + 1,
+      }
+    }
+    case 'redo': {
+      const next = state.future[0]
+      if (!next) return state
+      return {
+        ...state,
+        ...cloneSnapshot(next),
+        past: [...state.past, cloneSnapshot(snapshotOf(state))].slice(-HISTORY_LIMIT),
+        future: state.future.slice(1),
+        selectedIds: [],
+        saveState: 'dirty',
+        documentRevision: state.documentRevision + 1,
+      }
+    }
+    default:
+      return state
+  }
+}

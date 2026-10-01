@@ -1,7 +1,8 @@
-import type { AgentSkill } from '@/api/designer-agent.api'
-import type { SaveScreenDesignPayload } from '@/api/screens.api'
+import type { AgentSkill } from '../types'
+import type { SaveScreenDesignPayload } from '@/features/screens/types'
 import i18n from '@/i18n/config'
-import type { DesignerScreen, DesignerWidget } from './designer.types'
+import type { DesignerScreen } from '../types'
+import type { DesignerWidget } from '@/features/widgets/types'
 
 export function agentSkills(value: unknown, defaults: AgentSkill[]): AgentSkill[] {
   if (!Array.isArray(value)) return defaults

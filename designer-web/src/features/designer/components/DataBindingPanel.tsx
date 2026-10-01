@@ -1,12 +1,12 @@
 import { useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link2, Plus, Trash2 } from 'lucide-react'
-import { Badge } from '@/components/ui/badge'
-import { Button } from '@/components/ui/button'
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
-import { useProjectTags } from '@/features/tags/use-tags'
-import type { DesignerTag, DesignerWidget, WidgetBinding, WidgetBindingType } from '../designer.types'
-import { tagBelongsToProject } from '../binding-values'
+import { Badge } from '@/common/components/ui/badge'
+import { Button } from '@/common/components/ui/button'
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/common/components/ui/select'
+import { useProjectTags } from '@/features/tags/hooks'
+import { tagBelongsToProject } from '@/features/widgets/utils/binding-values.utils'
+import type { DesignerTag, DesignerWidget, WidgetBinding, WidgetBindingType } from '@/features/widgets/types'
 
 export interface DataBindingPanelProps {
   projectId?: string
@@ -88,14 +88,14 @@ function propertyOptions(widget: DesignerWidget): string[] {
   return byType[widget.type.toUpperCase()] ?? ['value', 'visible']
 }
 
-function tagLabel(tag: DesignerTag): string {
+function tagLabel(tag: Pick<DesignerTag, 'name' | 'dataType' | 'address'>): string {
   const meta: string[] = []
   if (tag.dataType) meta.push(tag.dataType)
   if (tag.address) meta.push(tag.address)
   return meta.length > 0 ? `${tag.name} (${meta.join(' · ')})` : tag.name
 }
 
-export default function DataBindingPanel({
+export function DataBindingPanel({
   projectId,
   widget,
   tags: providedTags,

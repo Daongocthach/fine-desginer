@@ -1,23 +1,23 @@
 import { Users } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
-import type { ProjectPresenceUser } from '@/api/project-presence.api'
-import { Badge } from '@/components/ui/badge'
-import { Button } from '@/components/ui/button'
-import { DropdownMenu, DropdownMenuContent, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
-import { getAvatarColor, getOwnerInitials } from '@/features/projects/project-defaults'
+import type { ProjectPresenceUser } from '@/features/designer/types'
+import { Badge } from '@/common/components/ui/badge'
+import { Button } from '@/common/components/ui/button'
+import { DropdownMenu, DropdownMenuContent, DropdownMenuTrigger } from '@/common/components/ui/dropdown-menu'
+import { getAvatarColor, getInitials } from '@/utils/avatar.utils'
 
 interface DesignerPresenceAvatarGroupProps {
   users: ProjectPresenceUser[]
   maxVisible?: number
 }
 
-export default function DesignerPresenceAvatarGroup({ users, maxVisible = 3 }: DesignerPresenceAvatarGroupProps) {
+export function DesignerPresenceAvatarGroup({ users, maxVisible = 3 }: DesignerPresenceAvatarGroupProps) {
   const { t } = useTranslation()
   if (!users.length) return null
 
   const people = users.map((user) => {
     const name = user.displayName || user.username
-    const initials = getOwnerInitials(name)
+    const initials = getInitials(name)
     return { ...user, name, initials, avatarStyle: getAvatarColor(initials) }
   })
   const visible = people.slice(0, maxVisible)

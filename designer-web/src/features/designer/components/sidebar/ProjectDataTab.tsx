@@ -1,4 +1,5 @@
-import { useMemo, useState } from 'react'
+import { useMemo, useState, type ReactNode } from 'react'
+import { useTranslation } from 'react-i18next'
 import { Cable, ChevronDown, ChevronRight, Database, RefreshCw, Search, Trash2, X } from 'lucide-react'
 import {
   AlertDialog,
@@ -9,16 +10,16 @@ import {
   AlertDialogFooter,
   AlertDialogHeader,
   AlertDialogTitle,
-} from '@/components/ui/alert-dialog'
-import { Button } from '@/components/ui/button'
-import { Input } from '@/components/ui/input'
-import { toast } from '@/components/ui/sonner'
-import { useProjectDatasources } from '@/features/datasources/use-datasources'
-import type { Tag } from '@/features/tags/tag.types'
-import { useDeleteTag, useProjectTags } from '@/features/tags/use-tags'
-import type { TagValueSnapshot } from '@/features/designer/binding-values'
-import { useDesignerStore } from '@/features/designer/stores/designer.store'
-import { cn } from '@/lib/utils'
+} from '@/common/components/ui/alert-dialog'
+import { Button } from '@/common/components/ui/button'
+import { Input } from '@/common/components/ui/input'
+import { toast } from '@/common/components/ui/sonner'
+import { useProjectDatasources } from '@/features/datasources/hooks'
+import type { Tag, TagValueSnapshot } from '@/features/tags/types'
+import { useDeleteTag, useProjectTags } from '@/features/tags/hooks'
+import { useDesignerStoreApi } from '@/features/designer/stores/designer.store'
+import { getErrorMessage } from '@/services/api'
+import { cn } from '@/utils/cn'
 
 export interface ProjectDataTabProps {
   projectId: string
@@ -56,11 +57,12 @@ function normalizeDataType(rawType?: string | null): string {
 
 const EMPTY_TAGS: Tag[] = []
 
-export default function ProjectDataTab({ projectId, canEdit = false }: ProjectDataTabProps) {
+export function ProjectDataTab({ projectId, canEdit = false }: ProjectDataTabProps) {
+  const { t } = useTranslation()
   const tagsQuery = useProjectTags(projectId)
   const datasourcesQuery = useProjectDatasources(projectId)
   const deleteTag = useDeleteTag()
-  const { state, actions } = useDesignerStore()
+  const store = useDesignerStoreApi()
   const projectTags = tagsQuery.data ?? EMPTY_TAGS
   const loading = tagsQuery.isFetching || datasourcesQuery.isFetching
   const [search, setSearch] = useState('')
@@ -80,12 +82,12 @@ export default function ProjectDataTab({ projectId, canEdit = false }: ProjectDa
       name: pt.name,
       type: normalizeDataType(pt.dataType),
       address: pt.address ?? undefined,
-      source: datasourceNames.get(pt.datasourceId) ?? pt.datasource?.name ?? 'Kết nối không xác định',
+      source: datasourceNames.get(pt.datasourceId) ?? pt.datasource?.name ?? t('designer.dataTab.unknownConnection'),
       externalId: pt.externalId,
       access: pt.access,
       unit: pt.unit,
     }))
-  }, [datasourceNames, projectTags])
+  }, [datasourceNames, projectTags, t])
 
   const filteredTags = useMemo(() => {
     const q = search.trim().toLowerCase()
@@ -128,9 +130,11 @@ export default function ProjectDataTab({ projectId, canEdit = false }: ProjectDa
     try {
       await deleteTag.mutateAsync({ id: tagId, projectId })
 
-      if (state.widgets.some((widget) => widget.bindings?.some((binding) => binding.tagId === tagId))) {
+      // Bindings to the deleted tag are removed from the open document as well.
+      const { widgets, actions } = store.getState()
+      if (widgets.some((widget) => widget.bindings?.some((binding) => binding.tagId === tagId))) {
         actions.replaceWidgets(
-          state.widgets.map((widget) => ({
+          widgets.map((widget) => ({
             ...widget,
             bindings: widget.bindings?.filter((binding) => binding.tagId !== tagId),
           })),
@@ -139,9 +143,9 @@ export default function ProjectDataTab({ projectId, canEdit = false }: ProjectDa
 
       setSelectedTagId((current) => (current === tagId ? null : current))
       setDeletingTag(null)
-      toast.success('Đã xóa biến')
+      toast.success(t('designer.dataTab.toast.deleted'))
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : 'Không thể xóa biến')
+      toast.error(getErrorMessage(error, t('designer.dataTab.toast.deleteFailed')))
     }
   }
 
@@ -160,8 +164,8 @@ export default function ProjectDataTab({ projectId, canEdit = false }: ProjectDa
       {/* Top Header Bar */}
       <div className="flex h-14 shrink-0 items-center justify-between border-b border-slate-200/80 bg-slate-50/50 px-5 pr-14 dark:border-slate-800/80 dark:bg-[#09101d]/60">
         <div className="flex items-center gap-2">
-          <Database size={15} className="text-blue-600 dark:text-blue-400" />
-          <span className="text-sm font-semibold text-slate-900 dark:text-white">Quản lý biến</span>
+          <Database size={15} className="text-blue-600 dark:text-blue-400" aria-hidden="true" />
+          <h2 className="text-sm font-semibold text-slate-900 dark:text-white">{t('designer.dataTab.title')}</h2>
           <span className="rounded-full bg-slate-200/80 px-2 py-0.5 text-[10px] font-medium text-slate-700 dark:bg-slate-800 dark:text-slate-300">
             {allTags.length}
           </span>
@@ -173,8 +177,8 @@ export default function ProjectDataTab({ projectId, canEdit = false }: ProjectDa
             onClick={refreshData}
             disabled={loading}
             className="h-7 w-7 p-0 text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white"
-            title="Làm mới biến và kết nối"
-            aria-label="Làm mới biến và kết nối"
+            title={t('designer.dataTab.refresh')}
+            aria-label={t('designer.dataTab.refresh')}
           >
             <RefreshCw size={13} className={cn(loading && 'animate-spin')} />
           </Button>
@@ -189,11 +193,11 @@ export default function ProjectDataTab({ projectId, canEdit = false }: ProjectDa
               <Input
                 id="tag-search-input"
                 type="text"
-                label="Tìm kiếm biến"
+                label={t('designer.dataTab.searchLabel')}
                 startIcon={<Search size={14} />}
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
-                placeholder="Tìm theo tên, kiểu biến hoặc kết nối…"
+                placeholder={t('designer.dataTab.searchPlaceholder')}
                 className="pr-8 text-xs"
               />
               {search && (
@@ -202,7 +206,7 @@ export default function ProjectDataTab({ projectId, canEdit = false }: ProjectDa
                   variant="ghost"
                   size="icon-xs"
                   onClick={() => setSearch('')}
-                  aria-label="Xoá tìm kiếm"
+                  aria-label={t('common.clearSearch')}
                   className="absolute bottom-1.5 right-1.5 h-6 w-6 text-muted-foreground hover:text-foreground"
                 >
                   <X size={12} />
@@ -213,19 +217,19 @@ export default function ProjectDataTab({ projectId, canEdit = false }: ProjectDa
 
           {/* Table Header */}
           <div className="grid shrink-0 grid-cols-[minmax(0,1fr)_160px] border-b-2 border-cyan-600 bg-white px-4 py-2.5 text-[11px] font-bold tracking-wider text-slate-700 uppercase dark:bg-[#080e1a] dark:text-slate-300">
-            <span>Tên biến</span>
-            <span>Kiểu dữ liệu</span>
+            <span>{t('designer.dataTab.fields.name')}</span>
+            <span>{t('designer.dataTab.fields.type')}</span>
           </div>
 
           {/* Table Rows List */}
           <div className="min-h-0 flex-1 select-none overflow-y-auto font-sans">
             {tagsQuery.isError ? (
               <div className="px-4 py-12 text-center text-xs text-rose-600 dark:text-rose-400" role="alert">
-                {tagsQuery.error instanceof Error ? tagsQuery.error.message : 'Không thể tải danh sách biến.'}
+                {getErrorMessage(tagsQuery.error, t('designer.dataTab.loadError'))}
               </div>
             ) : filteredTags.length === 0 ? (
               <div className="py-12 text-center text-xs text-slate-400">
-                {search ? `Không tìm thấy biến phù hợp với "${search}"` : 'Dự án chưa có biến nào.'}
+                {search ? t('designer.dataTab.noMatch', { search }) : t('designer.dataTab.empty')}
               </div>
             ) : (
               <div className="divide-y divide-slate-200 dark:divide-slate-700/80">
@@ -233,7 +237,7 @@ export default function ProjectDataTab({ projectId, canEdit = false }: ProjectDa
                   const isCollapsed = collapsedGroups[group.id] ?? false
 
                   return (
-                    <section key={group.id} aria-label={`Kết nối ${group.name}`}>
+                    <section key={group.id} aria-label={t('designer.dataTab.connectionGroup', { name: group.name })}>
                       <Button
                         type="button"
                         variant="ghost"
@@ -302,11 +306,14 @@ export default function ProjectDataTab({ projectId, canEdit = false }: ProjectDa
               className="shrink-0 border-t border-amber-200 bg-amber-50 px-4 py-2 text-[11px] text-amber-700 dark:border-amber-900/60 dark:bg-amber-950/30 dark:text-amber-300"
               role="alert"
             >
-              Không thể tải tên kết nối. Một số nhóm có thể hiển thị là kết nối không xác định.
+              {t('designer.dataTab.connectionsLoadError')}
             </div>
           )}
           <div className="shrink-0 border-t border-border px-4 py-2 text-[11px] text-muted-foreground">
-            {filteredTags.length} biến trong {tagGroups.length} kết nối
+            {t('designer.dataTab.summary', {
+              tags: t('designer.dataTab.tagCount', { count: filteredTags.length }),
+              connections: t('designer.dataTab.connectionCount', { count: tagGroups.length }),
+            })}
           </div>
         </section>
 
@@ -315,7 +322,7 @@ export default function ProjectDataTab({ projectId, canEdit = false }: ProjectDa
             <div>
               <div className="flex items-start justify-between gap-3 border-b border-border bg-background px-5 py-4">
                 <div className="min-w-0">
-                  <p className="text-[11px] font-medium text-muted-foreground">Chi tiết biến</p>
+                  <p className="text-[11px] font-medium text-muted-foreground">{t('designer.dataTab.detailTitle')}</p>
                   <h3 className="mt-1 truncate text-base font-semibold" title={selectedTag.name}>
                     {selectedTag.name}
                   </h3>
@@ -328,26 +335,26 @@ export default function ProjectDataTab({ projectId, canEdit = false }: ProjectDa
                     onClick={() => setDeletingTag(selectedTag)}
                     className="h-8 shrink-0 border-destructive/40 text-destructive hover:bg-destructive/10 hover:text-destructive"
                   >
-                    <Trash2 size={14} />
-                    Xóa biến
+                    <Trash2 size={14} aria-hidden="true" />
+                    {t('designer.dataTab.deleteTag')}
                   </Button>
                 )}
               </div>
-              <DetailSection title="Thông tin chung">
-                <DetailRow label="Tên biến" value={selectedTag.name} />
-                <DetailRow label="Kiểu dữ liệu" value={selectedTag.type} />
-                <DetailRow label="Quyền truy cập" value={selectedTag.access || '—'} />
-                <DetailRow label="Đơn vị" value={selectedTag.unit || '—'} />
+              <DetailSection title={t('designer.dataTab.sections.general')}>
+                <DetailRow label={t('designer.dataTab.fields.name')} value={selectedTag.name} />
+                <DetailRow label={t('designer.dataTab.fields.type')} value={selectedTag.type} />
+                <DetailRow label={t('designer.dataTab.fields.access')} value={selectedTag.access || '—'} />
+                <DetailRow label={t('designer.dataTab.fields.unit')} value={selectedTag.unit || '—'} />
               </DetailSection>
-              <DetailSection title="Nguồn dữ liệu">
-                <DetailRow label="Kết nối" value={selectedTag.source} />
-                <DetailRow label="Địa chỉ" value={selectedTag.address || '—'} mono />
-                <DetailRow label="External ID" value={selectedTag.externalId || '—'} mono />
+              <DetailSection title={t('designer.dataTab.sections.source')}>
+                <DetailRow label={t('designer.dataTab.fields.connection')} value={selectedTag.source} />
+                <DetailRow label={t('designer.dataTab.fields.address')} value={selectedTag.address || '—'} mono />
+                <DetailRow label={t('designer.dataTab.fields.externalId')} value={selectedTag.externalId || '—'} mono />
               </DetailSection>
             </div>
           ) : (
             <div className="grid h-full place-items-center px-6 text-center text-xs text-muted-foreground">
-              Chọn một biến để xem thông tin chi tiết.
+              {t('designer.dataTab.selectHint')}
             </div>
           )}
         </aside>
@@ -356,14 +363,13 @@ export default function ProjectDataTab({ projectId, canEdit = false }: ProjectDa
       <AlertDialog open={Boolean(deletingTag)} onOpenChange={(open) => !open && setDeletingTag(null)}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle className="text-destructive">Xóa biến?</AlertDialogTitle>
+            <AlertDialogTitle className="text-destructive">{t('designer.dataTab.deleteDialog.title')}</AlertDialogTitle>
             <AlertDialogDescription>
-              Biến “{deletingTag?.name}” sẽ bị xóa khỏi kết nối dùng chung và tất cả project đang sử dụng kết nối này.
-              Mọi liên kết widget tới biến cũng sẽ bị gỡ. Thao tác này không thể hoàn tác.
+              {t('designer.dataTab.deleteDialog.description', { name: deletingTag?.name ?? '' })}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel disabled={deleteTag.isPending}>Hủy</AlertDialogCancel>
+            <AlertDialogCancel disabled={deleteTag.isPending}>{t('common.cancel')}</AlertDialogCancel>
             <AlertDialogAction
               disabled={deleteTag.isPending}
               onClick={(event) => {
@@ -372,7 +378,7 @@ export default function ProjectDataTab({ projectId, canEdit = false }: ProjectDa
               }}
               className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
             >
-              {deleteTag.isPending ? 'Đang xóa...' : 'Xóa biến'}
+              {deleteTag.isPending ? t('common.deleting') : t('designer.dataTab.deleteTag')}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
@@ -381,7 +387,7 @@ export default function ProjectDataTab({ projectId, canEdit = false }: ProjectDa
   )
 }
 
-function DetailSection({ title, children }: { title: string; children: React.ReactNode }) {
+function DetailSection({ title, children }: { title: string; children: ReactNode }) {
   return (
     <section className="border-b border-border bg-background px-5 py-4">
       <h4 className="mb-3 flex items-center justify-between text-[11px] font-bold tracking-wide text-cyan-700 uppercase dark:text-cyan-400">

@@ -1,0 +1,175 @@
+import { describe, expect, it, vi } from 'vitest'
+import type { DesignerWidget } from '@/features/widgets/types'
+import { HISTORY_LIMIT } from '../constants'
+import type { DesignerScreen } from '../types'
+import { createDesignerStore } from './designer.store'
+
+const screen: DesignerScreen = { id: 'screen-1', projectId: 'project-1', name: 'Main', width: 800, height: 600 }
+
+function widget(id: string, overrides: Partial<DesignerWidget> = {}): DesignerWidget {
+  return {
+    id,
+    type: 'TEXT',
+    name: id,
+    x: 10,
+    y: 10,
+    width: 100,
+    height: 40,
+    rotation: 0,
+    zIndex: 0,
+    config: {},
+    ...overrides,
+  }
+}
+
+function storeWith(widgets: DesignerWidget[] = [widget('a')]) {
+  return createDesignerStore({ screen: { ...screen, designVersion: 3 }, widgets })
+}
+
+describe('designer store', () => {
+  it('keeps every instance independent', () => {
+    const first = storeWith()
+    const second = storeWith()
+
+    first.getState().actions.updateWidget('a', { x: 200 })
+    first.getState().actions.select(['a'])
+
+    expect(first.getState().widgets[0].x).toBe(200)
+    expect(second.getState().widgets[0].x).toBe(10)
+    expect(second.getState().selectedIds).toEqual([])
+    expect(second.getState().past).toHaveLength(0)
+  })
+
+  it('undoes and redoes document changes, and a new edit clears redo', () => {
+    const store = storeWith()
+    const { actions } = store.getState()
+
+    actions.updateWidget('a', { x: 50 })
+    actions.updateWidget('a', { x: 90 })
+    actions.undo()
+    expect(store.getState().widgets[0].x).toBe(50)
+    actions.undo()
+    expect(store.getState().widgets[0].x).toBe(10)
+    actions.redo()
+    expect(store.getState().widgets[0].x).toBe(50)
+
+    actions.updateWidget('a', { y: 70 })
+    expect(store.getState().future).toHaveLength(0)
+    actions.redo()
+    expect(store.getState().widgets[0]).toMatchObject({ x: 50, y: 70 })
+  })
+
+  it(`keeps at most ${HISTORY_LIMIT} undo steps`, () => {
+    const store = storeWith()
+    const { actions } = store.getState()
+    const edits = HISTORY_LIMIT + 5
+
+    for (let step = 1; step <= edits; step += 1) actions.updateWidget('a', { x: step })
+    expect(store.getState().past).toHaveLength(HISTORY_LIMIT)
+
+    for (let step = 0; step < edits; step += 1) actions.undo()
+    // The oldest five states were dropped, so undo stops at the fifth edit.
+    expect(store.getState().widgets[0].x).toBe(5)
+  })
+
+  it('keeps the document dirty when a save response is for an older revision', () => {
+    const store = storeWith()
+    const { actions } = store.getState()
+
+    actions.updateWidget('a', { x: 50 })
+    const savedRevision = store.getState().documentRevision
+    actions.markSaving(savedRevision)
+    actions.updateWidget('a', { x: 60 })
+    actions.markSaved(savedRevision, 4)
+
+    expect(store.getState()).toMatchObject({ saveState: 'dirty', serverVersion: 4 })
+
+    const latest = store.getState().documentRevision
+    actions.markSaving(latest)
+    actions.markSaved(latest, 5)
+    expect(store.getState()).toMatchObject({ saveState: 'saved', serverVersion: 5 })
+  })
+
+  it('ignores a failed save of an older revision', () => {
+    const store = storeWith()
+    const { actions } = store.getState()
+
+    actions.updateWidget('a', { x: 50 })
+    const revision = store.getState().documentRevision
+    actions.markSaving(revision)
+    actions.updateWidget('a', { x: 60 })
+    actions.markSaveError(revision, 'offline')
+
+    expect(store.getState()).toMatchObject({ saveState: 'dirty', error: null })
+  })
+
+  it('never lets a save from before a reload mark later edits as saved', () => {
+    const store = storeWith()
+    const { actions } = store.getState()
+
+    actions.updateWidget('a', { x: 50 })
+    const revision = store.getState().documentRevision
+    actions.markSaving(revision)
+    // Reloading (e.g. another language) and editing once must not reuse the revision being saved.
+    actions.load(screen, [widget('a', { x: 10 })])
+    actions.updateWidget('a', { x: 20 })
+    actions.markSaved(revision, 4)
+
+    expect(store.getState().documentRevision).not.toBe(revision)
+    expect(store.getState().saveState).toBe('dirty')
+  })
+
+  it('keeps popups inside the screen and unrotated', () => {
+    const store = storeWith([])
+    const { actions } = store.getState()
+
+    actions.addWidget({ id: 'popup', type: 'POPUP', x: 700, y: 500, width: 2000, height: 300, rotation: 30 })
+    expect(store.getState().widgets[0]).toMatchObject({ x: 0, y: 300, width: 800, height: 300, rotation: 0 })
+
+    actions.updateWidget('popup', { x: -40, y: 900, width: 200 })
+    expect(store.getState().widgets[0]).toMatchObject({ x: 0, y: 300, width: 200, height: 300 })
+  })
+
+  it('ignores document edits while locked but still allows selection', () => {
+    const store = storeWith()
+    const { actions } = store.getState()
+
+    actions.setDocumentLocked(true)
+    actions.updateWidget('a', { x: 300 })
+    actions.removeWidgets(['a'])
+    actions.select(['a'])
+
+    expect(store.getState().widgets).toHaveLength(1)
+    expect(store.getState().widgets[0].x).toBe(10)
+    expect(store.getState().selectedIds).toEqual(['a'])
+  })
+
+  it('removes nested widgets together with their parent', () => {
+    const store = storeWith([
+      widget('panel', { type: 'PANEL' }),
+      widget('child', { parentWidgetId: 'panel' }),
+      widget('other'),
+    ])
+    const { actions } = store.getState()
+    actions.select(['child', 'other'])
+
+    actions.removeWidgets(['panel'])
+
+    expect(store.getState().widgets.map(({ id }) => id)).toEqual(['other'])
+    expect(store.getState().selectedIds).toEqual(['other'])
+  })
+
+  it('does not notify subscribers when an action changes nothing', () => {
+    const store = storeWith()
+    const listener = vi.fn()
+    store.subscribe(listener)
+    const { actions } = store.getState()
+
+    actions.updateWidget('a', { x: 10 })
+    actions.select([])
+    actions.setZoom(1)
+    actions.updateWidgetConfig('missing', { text: 'x' })
+
+    expect(listener).not.toHaveBeenCalled()
+  })
+})

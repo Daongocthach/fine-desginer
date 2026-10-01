@@ -20,7 +20,7 @@ import {
   Users,
 } from 'lucide-react'
 import { Link, useNavigate } from 'react-router-dom'
-import FineLogo from '@/components/common/FineLogo'
+import { FineLogo } from '@/common/components/FineLogo'
 import {
   AlertDialog,
   AlertDialogAction,
@@ -30,7 +30,7 @@ import {
   AlertDialogFooter,
   AlertDialogHeader,
   AlertDialogTitle,
-} from '@/components/ui/alert-dialog'
+} from '@/common/components/ui/alert-dialog'
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -40,15 +40,15 @@ import {
   DropdownMenuSubContent,
   DropdownMenuSubTrigger,
   DropdownMenuTrigger,
-} from '@/components/ui/dropdown-menu'
-import { Badge } from '@/components/ui/badge'
-import { Button } from '@/components/ui/button'
-import { useTheme } from '@/hooks/use-theme'
-import { useAuth } from '@/features/auth/use-auth'
-import type { ProjectPresenceUser } from '@/api/project-presence.api'
-import { getOwnerInitials } from '@/features/projects/project-defaults'
+} from '@/common/components/ui/dropdown-menu'
+import { Badge } from '@/common/components/ui/badge'
+import { Button } from '@/common/components/ui/button'
+import { selectResolvedTheme, useThemeStore } from '@/providers/theme'
+import { selectCurrentUser, useAuthStore } from '@/providers/auth/authStore'
+import type { ProjectPresenceUser } from '@/features/designer/types'
+import { getInitials } from '@/utils/avatar.utils'
 import { SUPPORTED_LANGUAGES } from '@/i18n/config'
-import { cn } from '@/lib/utils'
+import { cn } from '@/utils/cn'
 
 interface DesignerHeaderProps {
   projectName?: string
@@ -73,7 +73,7 @@ interface DesignerHeaderProps {
   onlineUsers?: ProjectPresenceUser[]
 }
 
-export default function DesignerHeader({
+export function DesignerHeader({
   projectName,
   screenName,
   screenId,
@@ -96,8 +96,9 @@ export default function DesignerHeader({
   const { i18n, t } = useTranslation()
   const currentLang = SUPPORTED_LANGUAGES.find((l) => i18n.language?.startsWith(l.code)) || SUPPORTED_LANGUAGES[0]
   const navigate = useNavigate()
-  const { resolvedTheme, toggleTheme } = useTheme()
-  const { user } = useAuth()
+  const resolvedTheme = useThemeStore(selectResolvedTheme)
+  const toggleTheme = useThemeStore((state) => state.toggleTheme)
+  const user = useAuthStore(selectCurrentUser)
   const [projectStatusDialogOpen, setProjectStatusDialogOpen] = useState(false)
   const [publishDialogOpen, setPublishDialogOpen] = useState(false)
   const isDarkMode = resolvedTheme === 'dark'
@@ -111,7 +112,7 @@ export default function DesignerHeader({
   const SaveStatusIcon = saveState === 'saved' || saveState === 'idle' ? Cloud : CloudOff
 
   const userInitials = user?.displayName
-    ? getOwnerInitials(user.displayName)
+    ? getInitials(user.displayName)
     : user?.username
       ? user.username.slice(0, 2).toUpperCase()
       : 'FA'
@@ -241,7 +242,7 @@ export default function DesignerHeader({
                 <div className="max-h-40 space-y-0.5 overflow-y-auto">
                   {onlineUsers.map((person) => {
                     const name = person.displayName || person.username
-                    const initials = getOwnerInitials(name)
+                    const initials = getInitials(name)
                     return (
                       <div
                         key={person.presenceId}

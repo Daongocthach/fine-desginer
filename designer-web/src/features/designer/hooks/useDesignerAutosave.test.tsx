@@ -1,0 +1,140 @@
+import type { ReactNode } from 'react'
+import { QueryClientProvider } from '@tanstack/react-query'
+import { act, renderHook } from '@testing-library/react'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import * as screenServices from '@/features/screens/services'
+import type { SavedScreenDesign, SaveScreenDesignPayload } from '@/features/screens/types'
+import type { DesignerWidget } from '@/features/widgets/types'
+import { createTestQueryClient, deferred } from '@/test/render'
+import { AUTOSAVE_DELAY_MS, AUTOSAVE_RETRY_DELAY_MS } from '../constants'
+import { DesignerProvider, useDesignerStoreApi } from '../stores/designer.store'
+import { useDesignerAutosave } from './useDesignerAutosave'
+
+vi.mock('@/features/screens/services', () => ({ saveScreenDesign: vi.fn() }))
+// The leave prompt needs a data router; it is not what these tests cover.
+vi.mock('react-router-dom', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('react-router-dom')>()),
+  unstable_usePrompt: vi.fn(),
+  useBeforeUnload: vi.fn(),
+}))
+
+const textWidget: DesignerWidget = {
+  id: 'w1',
+  type: 'TEXT',
+  name: 'Label',
+  x: 10,
+  y: 10,
+  width: 100,
+  height: 40,
+  rotation: 0,
+  zIndex: 0,
+  config: { text: 'Hi' },
+}
+
+function savedDesign(version: number): SavedScreenDesign {
+  return {
+    id: 'screen-1',
+    projectId: 'project-1',
+    name: 'Main',
+    type: 'PAGE',
+    width: 800,
+    height: 600,
+    isStartup: true,
+    designVersion: version,
+    createdAt: '',
+    updatedAt: '',
+    widgets: [],
+  }
+}
+
+function renderAutosave() {
+  const queryClient = createTestQueryClient()
+  const wrapper = ({ children }: { children: ReactNode }) => (
+    <QueryClientProvider client={queryClient}>
+      <DesignerProvider
+        initial={{
+          screen: { id: 'screen-1', projectId: 'project-1', width: 800, height: 600, designVersion: 1 },
+          widgets: [textWidget],
+        }}
+      >
+        {children}
+      </DesignerProvider>
+    </QueryClientProvider>
+  )
+  return renderHook(
+    () => ({
+      autosave: useDesignerAutosave({ screenId: 'screen-1', locale: 'vi', widgetsForSave: (widgets) => widgets }),
+      store: useDesignerStoreApi(),
+    }),
+    { wrapper },
+  )
+}
+
+const savedX = (call: number) =>
+  (vi.mocked(screenServices.saveScreenDesign).mock.calls[call][1] as SaveScreenDesignPayload).widgets[0].position.x
+
+describe('useDesignerAutosave', () => {
+  beforeEach(() => {
+    vi.useFakeTimers()
+    vi.mocked(screenServices.saveScreenDesign).mockReset()
+  })
+  afterEach(() => {
+    vi.useRealTimers()
+  })
+
+  it('saves edits made during a save right after it, without marking them saved early', async () => {
+    const first = deferred<SavedScreenDesign>()
+    const second = deferred<SavedScreenDesign>()
+    vi.mocked(screenServices.saveScreenDesign).mockReturnValueOnce(first.promise).mockReturnValueOnce(second.promise)
+    const { result } = renderAutosave()
+    const { actions } = result.current.store.getState()
+
+    act(() => actions.updateWidget('w1', { x: 50 }))
+    await act(() => vi.advanceTimersByTimeAsync(AUTOSAVE_DELAY_MS))
+    expect(screenServices.saveScreenDesign).toHaveBeenCalledTimes(1)
+    expect(savedX(0)).toBe(50)
+    expect(result.current.autosave.saveState).toBe('saving')
+
+    // Edited while the first save is on its way; it must not be sent in parallel.
+    act(() => actions.updateWidget('w1', { x: 60 }))
+    await act(() => vi.advanceTimersByTimeAsync(AUTOSAVE_DELAY_MS))
+    expect(screenServices.saveScreenDesign).toHaveBeenCalledTimes(1)
+
+    await act(async () => first.resolve(savedDesign(2)))
+    expect(result.current.store.getState().serverVersion).toBe(2)
+    expect(screenServices.saveScreenDesign).toHaveBeenCalledTimes(2)
+    expect(savedX(1)).toBe(60)
+    expect(result.current.autosave.hasUnsavedChanges).toBe(true)
+
+    await act(async () => second.resolve(savedDesign(3)))
+    expect(result.current.autosave.saveState).toBe('saved')
+    expect(result.current.autosave.hasUnsavedChanges).toBe(false)
+  })
+
+  it('retries a failed save after the retry delay', async () => {
+    vi.mocked(screenServices.saveScreenDesign)
+      .mockRejectedValueOnce(new Error('offline'))
+      .mockResolvedValueOnce(savedDesign(2))
+    const { result } = renderAutosave()
+
+    act(() => result.current.store.getState().actions.updateWidget('w1', { x: 50 }))
+    await act(() => vi.advanceTimersByTimeAsync(AUTOSAVE_DELAY_MS))
+    expect(result.current.autosave.saveState).toBe('error')
+    expect(result.current.store.getState().error).toBe('offline')
+
+    await act(() => vi.advanceTimersByTimeAsync(AUTOSAVE_RETRY_DELAY_MS))
+    expect(screenServices.saveScreenDesign).toHaveBeenCalledTimes(2)
+    expect(result.current.autosave.saveState).toBe('saved')
+  })
+
+  it('saves at once when flushed', async () => {
+    vi.mocked(screenServices.saveScreenDesign).mockResolvedValue(savedDesign(2))
+    const { result } = renderAutosave()
+
+    act(() => result.current.store.getState().actions.updateWidget('w1', { x: 50 }))
+    await act(async () => result.current.autosave.flush())
+
+    expect(screenServices.saveScreenDesign).toHaveBeenCalledTimes(1)
+    expect(result.current.autosave.saveState).toBe('saved')
+  })
+})

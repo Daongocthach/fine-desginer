@@ -1,218 +1,194 @@
-import { useState } from 'react'
+import { useForm, useWatch } from 'react-hook-form'
+import { zodResolver } from '@hookform/resolvers/zod'
 import { FileText, LayoutGrid, Monitor, Save, Settings2 } from 'lucide-react'
-import { Button } from '@/components/ui/button'
-import { Input } from '@/components/ui/input'
-import { Textarea } from '@/components/ui/textarea'
-import { toast } from '@/components/ui/sonner'
-import type { Project } from '@/features/projects/project.types'
-import { useProjectMutations } from '@/features/projects/use-projects'
-import { cn } from '@/lib/utils'
+import { useTranslation } from 'react-i18next'
+import { FormErrorAlert, useFieldError } from '@/common/components/form'
+import { Button } from '@/common/components/ui/button'
+import { Input } from '@/common/components/ui/input'
+import { toast } from '@/common/components/ui/sonner'
+import { Textarea } from '@/common/components/ui/textarea'
+import {
+  PROJECT_DESCRIPTION_MAX_LENGTH,
+  PROJECT_NAME_MAX_LENGTH,
+  PROJECT_RESOLUTION_PRESETS,
+  PROJECT_SCREEN_SIZE_LIMITS,
+} from '@/features/projects/constants'
+import { useUpdateProject } from '@/features/projects/hooks'
+import { projectSettingsSchema, type ProjectSettingsFormValues } from '@/features/projects/schemas'
+import type { Project } from '@/features/projects/types'
+import { toProjectSettingsPayload, toProjectSettingsValues } from '@/features/projects/utils'
+import { getErrorMessage } from '@/services/api'
+import { cn } from '@/utils/cn'
 
 export interface ProjectSettingsTabProps {
   project: Project
   onSaved: (project: Project) => void
 }
 
-const RESOLUTION_PRESETS = [
-  { label: '1920 × 1080', width: 1920, height: 1080, note: 'Full HD' },
-  { label: '1366 × 768', width: 1366, height: 768, note: 'Laptop HD' },
-  { label: '2560 × 1440', width: 2560, height: 1440, note: '2K QHD' },
-  { label: '3840 × 2160', width: 3840, height: 2160, note: '4K HMI' },
-]
+/** The form starts over whenever the project changes on the server (including after saving). */
+export function ProjectSettingsTab({ project, onSaved }: ProjectSettingsTabProps) {
+  return <ProjectSettingsForm key={`${project.id}:${project.updatedAt}`} project={project} onSaved={onSaved} />
+}
 
-export default function ProjectSettingsTab({ project, onSaved }: ProjectSettingsTabProps) {
-  const [prevProject, setPrevProject] = useState(project)
-  const [name, setName] = useState(project.name || '')
-  const [description, setDescription] = useState(project.description || '')
-  const [width, setWidth] = useState(String(project.screenWidth || 1920))
-  const [height, setHeight] = useState(String(project.screenHeight || 1080))
-  const { update } = useProjectMutations()
-  const saving = update.isPending
+function ProjectSettingsForm({ project, onSaved }: ProjectSettingsTabProps) {
+  const { t } = useTranslation()
+  const fieldError = useFieldError()
+  const updateProject = useUpdateProject()
+  const {
+    control,
+    register,
+    handleSubmit,
+    setValue,
+    setError,
+    formState: { errors, isDirty, isSubmitting },
+  } = useForm<ProjectSettingsFormValues>({
+    resolver: zodResolver(projectSettingsSchema),
+    defaultValues: toProjectSettingsValues(project),
+  })
+  const [width, height] = useWatch({ control, name: ['screenWidth', 'screenHeight'] })
+  const aspectRatio = width > 0 && height > 0 ? (width / height).toFixed(2) : '-'
+  const saveDisabled = isSubmitting || !isDirty
 
-  if (project !== prevProject) {
-    setPrevProject(project)
-    setName(project.name || '')
-    setDescription(project.description || '')
-    setWidth(String(project.screenWidth || 1920))
-    setHeight(String(project.screenHeight || 1080))
-  }
-
-  const handleApplyPreset = (w: number, h: number) => {
-    setWidth(String(w))
-    setHeight(String(h))
-  }
-
-  const handleSave = async () => {
-    const trimmedName = name.trim()
-    if (!trimmedName) {
-      toast.error('Tên dự án không được để trống.')
-      return
-    }
-
-    const screenWidth = Number(width)
-    const screenHeight = Number(height)
-    if (!Number.isInteger(screenWidth) || !Number.isInteger(screenHeight) || screenWidth < 320 || screenHeight < 240) {
-      toast.error('Kích thước màn hình phải là số nguyên (tối thiểu 320 × 240).')
-      return
-    }
-
+  const onSubmit = handleSubmit(async (values) => {
     try {
-      const next = await update.mutateAsync({
+      const saved = await updateProject.mutateAsync({
         id: project.id,
-        payload: {
-          name: trimmedName,
-          description: description.trim() || undefined,
-          screenWidth,
-          screenHeight,
-        },
+        payload: toProjectSettingsPayload(values),
       })
-      onSaved(next)
-      toast.success('Đã lưu các thay đổi cài đặt dự án thành công!')
-    } catch (err) {
-      toast.error(err instanceof Error ? err.message : 'Không thể lưu cài đặt dự án.')
+      onSaved(saved)
+      toast.success(t('designer.projectSettings.saved'))
+    } catch (error) {
+      const message = getErrorMessage(error, t('designer.projectSettings.saveFailed'))
+      setError('root.server', { message })
+      toast.error(message)
     }
+  })
+
+  const applyPreset = (presetWidth: number, presetHeight: number) => {
+    setValue('screenWidth', presetWidth, { shouldDirty: true, shouldValidate: true })
+    setValue('screenHeight', presetHeight, { shouldDirty: true, shouldValidate: true })
   }
-
-  const currentW = Number(width) || 0
-  const currentH = Number(height) || 0
-  const aspectRatio = currentW > 0 && currentH > 0 ? (currentW / currentH).toFixed(2) : '-'
-
-  const hasChanges =
-    name !== (project.name || '') ||
-    description !== (project.description || '') ||
-    width !== String(project.screenWidth || 1920) ||
-    height !== String(project.screenHeight || 1080)
 
   return (
-    <div className="flex h-full flex-col">
-      {/* Header Panel */}
+    <form className="flex h-full flex-col" onSubmit={(event) => void onSubmit(event)} noValidate>
       <div className="flex h-12 items-center justify-between border-b border-slate-200/80 bg-slate-50/50 px-3.5 dark:border-slate-800/80 dark:bg-[#09101d]/60">
         <div className="flex items-center gap-2">
-          <Settings2 size={15} className="text-blue-600 dark:text-blue-400" />
-          <span className="text-xs font-semibold text-slate-900 dark:text-white">Cài đặt dự án</span>
+          <Settings2 size={15} className="text-blue-600 dark:text-blue-400" aria-hidden="true" />
+          <h2 className="text-xs font-semibold text-slate-900 dark:text-white">
+            {t('designer.projectSettings.title')}
+          </h2>
         </div>
-        <Button
-          size="sm"
-          onClick={() => void handleSave()}
-          disabled={saving || !hasChanges}
-          className="h-7 gap-1 px-2.5 text-xs shadow-xs"
-        >
-          <Save size={12} />
-          <span>{saving ? 'Đang lưu…' : 'Lưu cài đặt'}</span>
+        <Button type="submit" size="sm" disabled={saveDisabled} className="h-7 gap-1 px-2.5 text-xs shadow-xs">
+          <Save size={12} aria-hidden="true" />
+          <span>{isSubmitting ? t('common.saving') : t('designer.projectSettings.save')}</span>
         </Button>
       </div>
 
-      {/* Main Content - Only Editable Fields */}
       <div className="min-h-0 flex-1 space-y-4 overflow-y-auto p-3.5 pb-8 sm:pb-10 [padding-bottom:max(2rem,calc(1rem+env(safe-area-inset-bottom,0px)))]">
-        {/* Section 1: Editable Project Info */}
-        <div className="space-y-3 rounded-xl border border-slate-200/80 bg-slate-50/40 p-3 dark:border-slate-800/80 dark:bg-[#0c1527]/40">
-          <div className="flex items-center gap-1.5 text-xs font-semibold text-slate-800 dark:text-slate-200">
-            <FileText size={14} className="text-blue-600 dark:text-blue-400" />
-            <span>Thông tin dự án</span>
-          </div>
+        <FormErrorAlert message={errors.root?.server?.message} className="p-2.5 text-xs" />
 
+        <section className="space-y-3 rounded-xl border border-slate-200/80 bg-slate-50/40 p-3 dark:border-slate-800/80 dark:bg-[#0c1527]/40">
+          <h3 className="flex items-center gap-1.5 text-xs font-semibold text-slate-800 dark:text-slate-200">
+            <FileText size={14} className="text-blue-600 dark:text-blue-400" aria-hidden="true" />
+            <span>{t('designer.projectSettings.infoSection')}</span>
+          </h3>
           <div className="space-y-2.5">
             <Input
-              label="Tên dự án"
+              label={t('designer.projectSettings.nameLabel')}
               required
-              value={name}
-              onChange={(e) => setName(e.target.value)}
-              placeholder="Nhập tên dự án..."
+              maxLength={PROJECT_NAME_MAX_LENGTH}
+              placeholder={t('designer.projectSettings.namePlaceholder')}
               className="h-8 text-xs"
+              error={fieldError(errors.name)}
+              {...register('name')}
             />
-
             <Textarea
-              label="Mô tả"
-              value={description}
-              onChange={(e) => setDescription(e.target.value)}
-              placeholder="Mô tả mục đích, dây chuyền hoặc quy trình dự án..."
+              label={t('designer.projectSettings.descriptionLabel')}
+              maxLength={PROJECT_DESCRIPTION_MAX_LENGTH}
+              placeholder={t('designer.projectSettings.descriptionPlaceholder')}
               rows={3}
               className="resize-none text-xs"
+              error={fieldError(errors.description)}
+              {...register('description')}
             />
           </div>
-        </div>
+        </section>
 
-        {/* Section 2: Editable Canvas Resolution */}
-        <div className="space-y-2.5 rounded-xl border border-slate-200/80 bg-slate-50/40 p-3 dark:border-slate-800/80 dark:bg-[#0c1527]/40">
+        <section className="space-y-2.5 rounded-xl border border-slate-200/80 bg-slate-50/40 p-3 dark:border-slate-800/80 dark:bg-[#0c1527]/40">
           <div className="flex items-center justify-between">
-            <span className="flex items-center gap-1.5 text-xs font-semibold text-slate-800 dark:text-slate-200">
-              <Monitor size={14} className="text-blue-600 dark:text-blue-400" />
-              <span>Độ phân giải Canvas</span>
-            </span>
+            <h3 className="flex items-center gap-1.5 text-xs font-semibold text-slate-800 dark:text-slate-200">
+              <Monitor size={14} className="text-blue-600 dark:text-blue-400" aria-hidden="true" />
+              <span>{t('designer.projectSettings.resolutionSection')}</span>
+            </h3>
             <span className="rounded bg-slate-200/70 px-1.5 py-0.2 font-mono text-[10px] text-slate-600 dark:bg-slate-800 dark:text-slate-400">
               {aspectRatio}:1
             </span>
           </div>
-
           <p className="text-[11px] leading-relaxed text-slate-500 dark:text-slate-400">
-            Kích thước khung mặc định khi tạo mới các màn hình giao diện SCADA.
+            {t('designer.projectSettings.resolutionHint')}
           </p>
 
-          {/* Quick Presets */}
           <div className="space-y-1 pt-1">
             <span className="flex items-center gap-1 text-[10px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
-              <LayoutGrid size={11} />
-              <span>Kích thước chuẩn</span>
+              <LayoutGrid size={11} aria-hidden="true" />
+              <span>{t('designer.projectSettings.presets')}</span>
             </span>
             <div className="grid grid-cols-2 gap-1.5 pt-0.5">
-              {RESOLUTION_PRESETS.map((preset) => {
-                const isSelected = Number(width) === preset.width && Number(height) === preset.height
+              {PROJECT_RESOLUTION_PRESETS.map((preset) => {
+                const selected = width === preset.width && height === preset.height
                 return (
-                  <button
-                    key={preset.label}
+                  <Button
+                    key={preset.noteKey}
                     type="button"
-                    onClick={() => handleApplyPreset(preset.width, preset.height)}
+                    variant="outline"
+                    aria-pressed={selected}
+                    onClick={() => applyPreset(preset.width, preset.height)}
                     className={cn(
-                      'rounded-lg border p-2 text-left transition-all',
-                      isSelected
+                      'h-auto flex-col items-start gap-0 rounded-lg p-2 text-left font-normal',
+                      selected
                         ? 'border-blue-500 bg-blue-50/70 shadow-xs dark:border-blue-500 dark:bg-blue-950/40'
                         : 'border-slate-200/80 bg-white hover:border-slate-300 dark:border-slate-800 dark:bg-[#09101d] dark:hover:border-slate-700',
                     )}
                   >
-                    <p className="font-mono text-[11px] font-semibold text-slate-800 dark:text-slate-200">
-                      {preset.label}
-                    </p>
-                    <p className="mt-0.5 text-[10px] text-slate-500 dark:text-slate-400">{preset.note}</p>
-                  </button>
+                    <span className="font-mono text-[11px] font-semibold text-slate-800 dark:text-slate-200">
+                      {preset.width} × {preset.height}
+                    </span>
+                    <span className="mt-0.5 text-[10px] text-slate-500 dark:text-slate-400">
+                      {t(`designer.projectSettings.presetNotes.${preset.noteKey}`)}
+                    </span>
+                  </Button>
                 )
               })}
             </div>
           </div>
 
-          {/* Custom Width / Height Inputs */}
           <div className="grid grid-cols-2 gap-2 pt-2 border-t border-slate-200/60 dark:border-slate-800/60">
             <Input
-              label="Rộng (px)"
+              label={t('designer.projectSettings.widthLabel')}
               type="number"
-              min={320}
-              max={16384}
-              value={width}
-              onChange={(e) => setWidth(e.target.value)}
+              min={PROJECT_SCREEN_SIZE_LIMITS.minWidth}
+              max={PROJECT_SCREEN_SIZE_LIMITS.max}
               className="h-8 font-mono text-xs"
+              error={fieldError(errors.screenWidth)}
+              {...register('screenWidth', { valueAsNumber: true })}
             />
-
             <Input
-              label="Cao (px)"
+              label={t('designer.projectSettings.heightLabel')}
               type="number"
-              min={240}
-              max={16384}
-              value={height}
-              onChange={(e) => setHeight(e.target.value)}
+              min={PROJECT_SCREEN_SIZE_LIMITS.minHeight}
+              max={PROJECT_SCREEN_SIZE_LIMITS.max}
               className="h-8 font-mono text-xs"
+              error={fieldError(errors.screenHeight)}
+              {...register('screenHeight', { valueAsNumber: true })}
             />
           </div>
-        </div>
+        </section>
 
-        {/* Save button at bottom */}
-        <Button
-          onClick={() => void handleSave()}
-          disabled={saving || !hasChanges}
-          className="h-8 w-full gap-1.5 text-xs shadow-xs"
-        >
-          <Save size={13} />
-          <span>{saving ? 'Đang lưu cài đặt…' : 'Lưu tất cả thay đổi'}</span>
+        <Button type="submit" disabled={saveDisabled} className="h-8 w-full gap-1.5 text-xs shadow-xs">
+          <Save size={13} aria-hidden="true" />
+          <span>{isSubmitting ? t('designer.projectSettings.savingAll') : t('designer.projectSettings.saveAll')}</span>
         </Button>
       </div>
-    </div>
+    </form>
   )
 }

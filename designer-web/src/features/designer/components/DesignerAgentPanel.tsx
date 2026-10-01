@@ -1,23 +1,24 @@
 import { useCallback, useEffect, useRef, useState, type ChangeEvent, type DragEvent, type KeyboardEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 import { ArrowUp, Bot, Clock3, ImagePlus, Paperclip, Settings, Sparkles, Square, X, Zap } from 'lucide-react'
-import { Button } from '@/components/ui/button'
-import { Textarea } from '@/components/ui/textarea'
+import { Button } from '@/common/components/ui/button'
+import { Textarea } from '@/common/components/ui/textarea'
 import {
   useAgentChat,
   useAgentSettings,
   useApplyAgentProposal,
   useCancelAgentChat,
   useDesignerAgentContext,
-} from '@/features/designer/hooks/use-designer-agent'
-import { useDesignerStore } from '../stores/designer.store'
-import { useProject } from '@/features/projects/use-projects'
-import { agentDraft, agentImage, agentSkills } from '../agent-document'
-import type { AgentProposal } from '@/api/designer-agent.api'
-import type { SavedScreenDesign } from '@/api/screens.api'
-import AgentSettingsDialog from './AgentSettingsDialog'
-import AgentProposalDialog from './AgentProposalDialog'
-import { cn } from '@/lib/utils'
+} from '@/features/designer/hooks/useDesignerAgent'
+import { useShallow } from 'zustand/react/shallow'
+import { useDesignerActions, useDesignerStore, useDesignerStoreApi } from '../stores/designer.store'
+import { useProject } from '@/features/projects/hooks'
+import { agentDraft, agentImage, agentSkills } from '../utils/agent-document.utils'
+import type { AgentProposal } from '@/features/designer/types'
+import type { SavedScreenDesign } from '@/features/screens/types'
+import { AgentSettingsDialog } from './AgentSettingsDialog'
+import { AgentProposalDialog } from './AgentProposalDialog'
+import { cn } from '@/utils/cn'
 
 interface Attachment {
   file: File
@@ -61,14 +62,13 @@ function isAbortError(error: unknown) {
     : error instanceof Error && error.name === 'AbortError'
 }
 
-export default function DesignerAgentPanel({
-  screenId,
-  screenName,
-  widgetCount = 0,
-  onApplied,
-}: DesignerAgentPanelProps) {
+export function DesignerAgentPanel({ screenId, screenName, widgetCount = 0, onApplied }: DesignerAgentPanelProps) {
   const { t } = useTranslation()
-  const { state, actions } = useDesignerStore()
+  const state = useDesignerStore(
+    useShallow((s) => ({ screen: s.screen, documentReady: s.saveState === 'idle' || s.saveState === 'saved' })),
+  )
+  const actions = useDesignerActions()
+  const store = useDesignerStoreApi()
   const settingsQuery = useAgentSettings(screenId)
   const chat = useAgentChat(screenId)
   const { mutate: cancelChatRequest, mutateAsync: cancelChatRequestAsync } = useCancelAgentChat(screenId)
@@ -81,7 +81,7 @@ export default function DesignerAgentPanel({
   const [error, setError] = useState('')
   const skills = agentSkills(state.screen?.config?.agentSkills, settingsQuery.data?.defaultSkills ?? [])
   const model = typeof state.screen?.config?.agentModel === 'string' ? state.screen.config.agentModel : ''
-  const documentReady = state.saveState === 'idle' || state.saveState === 'saved'
+  const documentReady = state.documentReady
   const isApplying = applyProposalMutation.isPending
   const [prompt, setPrompt] = useState('')
   const [attachments, setAttachments] = useState<Attachment[]>([])
@@ -200,7 +200,9 @@ export default function DesignerAgentPanel({
 
   const runTask = useCallback(
     async (task: AgentTask) => {
-      if (!state.screen) return
+      // The draft is the document as it is when the task starts.
+      const current = store.getState()
+      if (!current.screen) return
       const controller = new AbortController()
       activeControllerRef.current = controller
       activeTaskRef.current = task
@@ -225,9 +227,9 @@ export default function DesignerAgentPanel({
             approvedPlanId: task.approvedPlanId,
             prompt: task.content,
             model: model || undefined,
-            revision: state.documentRevision,
-            baseVersion: state.serverVersion,
-            draft: agentDraft(state.screen, state.widgets),
+            revision: current.documentRevision,
+            baseVersion: current.serverVersion,
+            draft: agentDraft(current.screen, current.widgets),
             skills,
             images,
             history,
@@ -275,7 +277,7 @@ export default function DesignerAgentPanel({
         }
       }
     },
-    [chat, model, skills, state.documentRevision, state.screen, state.serverVersion, state.widgets, t],
+    [chat, model, skills, store, t],
   )
 
   useEffect(() => {
@@ -292,7 +294,7 @@ export default function DesignerAgentPanel({
   const submitComposer = (interrupt = false) => {
     const content = prompt.trim()
     if ((!content && attachments.length === 0) || !state.screen || !canEdit || !documentReady || isApplying) return
-    const taskContent = content || 'Thiết kế giao diện theo ảnh tham chiếu.'
+    const taskContent = content || t('designer.agent.imageOnlyPrompt')
     const files = attachments.map((attachment) => attachment.file)
     enqueueTask('discuss', taskContent, files, interrupt)
     attachments.forEach((attachment) => URL.revokeObjectURL(attachment.previewUrl))
@@ -302,13 +304,7 @@ export default function DesignerAgentPanel({
   }
 
   const startDesign = (designPrompt: string, planId: string, files: File[] = []) => {
-    enqueueTask(
-      'design',
-      `Bắt đầu thiết kế theo kế hoạch đã thống nhất.\nYêu cầu gốc: ${designPrompt}`,
-      files,
-      false,
-      planId,
-    )
+    enqueueTask('design', t('designer.agent.startDesignPrompt', { prompt: designPrompt }), files, false, planId)
     setMessages((current) =>
       current.map((message) => (message.planId === planId ? { ...message, readyToDesign: false } : message)),
     )
