@@ -44,6 +44,8 @@ import {
 import type { LucideIcon } from 'lucide-react'
 
 export const DESIGNER_WIDGET_MIME = 'application/x-fine-widget'
+/** Drag payload type of tags dragged from the tag list (see `TagDragPayload`). */
+export const DESIGNER_TAG_MIME = 'application/x-fine-tag'
 
 export interface DesignerPaletteItem {
   type: string
@@ -56,7 +58,12 @@ export interface DesignerPaletteItem {
   defaultSize?: { width: number; height: number }
   defaultConfig?: Record<string, unknown>
   defaultVisible?: boolean
+  /** Set for a saved project component; the canvas inserts the component instead of a widget. */
+  symbolId?: string
 }
+
+/** Widget type of palette items that stand for a saved project component. */
+export const SYMBOL_PALETTE_TYPE = '__SYMBOL__'
 
 export const DEFAULT_PALETTE: readonly DesignerPaletteItem[] = [
   {

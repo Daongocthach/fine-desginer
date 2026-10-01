@@ -14,3 +14,4 @@ export type {
 } from './designer-agent.types'
 export type { DesignerScreen, DesignerSnapshot } from './designer.types'
 export type { ProjectPresenceUser } from './presence.types'
+export type { ProjectSymbol, ProjectSymbolInput, SaveProjectSymbolInput } from './symbol.types'
