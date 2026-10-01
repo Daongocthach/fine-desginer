@@ -27,7 +27,58 @@ export const TAG_METADATA_IDLE_MS = 60_000;
 /** Chunked OPC UA reads that run at the same time on one session. */
 export const OPC_UA_READ_CONCURRENCY = 4;
 /**
- * A poll claim is held this long at most, so a slow read is not repeated by
- * another API instance meanwhile, and a crashed instance does not stop polling.
+ * Lease of the API instance that reads (or subscribes to) a datasource. The
+ * holder renews it every poll interval; a crashed instance is replaced after
+ * this long.
  */
-export const TAG_POLL_LOCK_MS = 15_000;
+export const TAG_POLL_LOCK_MS = 5_000;
+
+/** Most tag IDs one client may watch at once (HTTP request or WebSocket subscription). */
+export const MAX_WATCHED_TAGS = 10_000;
+
+/** OPC UA subscription: how often the server publishes changes. */
+export const OPC_UA_PUBLISHING_INTERVAL_MS = 250;
+/** OPC UA monitored items: how often the server samples a value. */
+export const OPC_UA_SAMPLING_INTERVAL_MS = 250;
+/** Notifications per publish response; larger bursts arrive in several responses. */
+export const OPC_UA_MAX_NOTIFICATIONS_PER_PUBLISH = 2_000;
+/** Monitored items created per CreateMonitoredItems call, at most. */
+export const OPC_UA_MAX_ITEMS_PER_CALL = 1_000;
+/**
+ * The reader marks a datasource "live" this long after each healthy cycle;
+ * while live, stored values count as current however old their readAt is.
+ */
+export const TAG_LIVE_TTL_MS = 3 * TAG_POLL_INTERVAL_MS;
+/** After a datasource refused a subscription, it is polled this long before trying again. */
+export const OPC_UA_SUBSCRIPTION_RETRY_MS = 60_000;
+/** Data changes of a subscription are written to the store in batches this often. */
+export const TAG_CHANGE_FLUSH_MS = 50;
+/**
+ * The change log keeps about this many batches per datasource (several
+ * seconds of changes); a reader that falls further behind reloads all values.
+ */
+export const TAG_CHANGE_LOG_LENGTH = 100;
+
+/** WebSocket path (below the global /api prefix). */
+export const TAG_VALUES_WS_PATH = '/api/tag-values/ws';
+/** Changes are pushed to WebSocket clients this often. */
+export const TAG_PUSH_INTERVAL_MS = 200;
+/** Demand, project state and errors of WebSocket subscriptions are refreshed this often. */
+export const TAG_PUSH_MAINTENANCE_MS = 1_000;
+/**
+ * A subscription without changes gets an empty delta this often, so clients
+ * can tell "unchanged" from "connection stalled".
+ */
+export const TAG_PUSH_HEARTBEAT_MS = 2_000;
+/** Tag metadata (addresses) of WebSocket subscriptions is re-checked this often. */
+export const TAG_PUSH_METADATA_MS = 5_000;
+/** A connection must authenticate this soon after it opened. */
+export const TAG_WS_AUTH_TIMEOUT_MS = 5_000;
+/** Sessions of open connections are re-validated (revocation, membership) this often. */
+export const TAG_WS_REVALIDATE_MS = 60_000;
+/** Deltas are skipped while this much is still queued for a slow client. */
+export const TAG_WS_MAX_BUFFERED_BYTES = 4 * 1024 * 1024;
+/** Largest client message (a subscription with 10k tag IDs is ~400 kB). */
+export const TAG_WS_MAX_PAYLOAD_BYTES = 1024 * 1024;
+/** Subscriptions per connection. */
+export const TAG_WS_MAX_SUBSCRIPTIONS = 8;

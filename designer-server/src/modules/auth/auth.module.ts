@@ -18,5 +18,7 @@ import { JwtStrategy } from './jwt.strategy';
   ],
   controllers: [AuthController],
   providers: [AuthService, JwtStrategy],
+  // The tag value WebSocket authenticates with the same tokens and sessions.
+  exports: [JwtModule, JwtStrategy],
 })
 export class AuthModule {}

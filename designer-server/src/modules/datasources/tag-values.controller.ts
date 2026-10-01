@@ -32,7 +32,7 @@ export class ProjectTagValuesController {
   @ApiOperation({
     summary: 'Latest values of the given tags of a project',
     description:
-      'Values come from the shared Redis cache that the server refreshes once per second for every watched tag; tags not watched by any client are not read from the PLC.',
+      'Values come from the shared cache that the server keeps current for every watched tag (OPC UA subscription, or polling once per second); tags not watched by any client are not read from the PLC. For continuous updates use the WebSocket at /api/tag-values/ws, which pushes a snapshot and then changed values only.',
   })
   @ApiOkResponse({
     schema: {

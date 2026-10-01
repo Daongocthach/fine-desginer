@@ -18,7 +18,17 @@ import {
   resolveNodeId,
   type ReferenceDescription,
 } from 'node-opcua';
-import { OPC_UA_READ_CONCURRENCY } from './tag-values.constants';
+import {
+  OpcUaSubscription,
+  type OpcUaSubscriptionHandlers,
+  toReading,
+} from './opc-ua-subscription';
+import {
+  OPC_UA_MAX_ITEMS_PER_CALL,
+  OPC_UA_MAX_NOTIFICATIONS_PER_PUBLISH,
+  OPC_UA_PUBLISHING_INTERVAL_MS,
+  OPC_UA_READ_CONCURRENCY,
+} from './tag-values.constants';
 
 export interface OpcUaConnectionConfig {
   endpoint: string;
@@ -58,6 +68,8 @@ interface PooledSession {
   client: OPCUAClient;
   session: ClientSession;
   lastUsedAt: number;
+  /** Open subscriptions keep the session from being closed as idle. */
+  subscriptions: Set<OpcUaSubscription>;
 }
 
 /** Nodes per Read request when the server does not report its limit. */
@@ -66,6 +78,9 @@ const DEFAULT_NODES_PER_READ = 500;
 const MAX_NODES_PER_READ = 1000;
 /** Server_ServerCapabilities_OperationLimits_MaxNodesPerRead */
 const MAX_NODES_PER_READ_NODE_ID = 'ns=0;i=11705';
+/** Server_ServerCapabilities_OperationLimits_MaxMonitoredItemsPerCall */
+const MAX_MONITORED_ITEMS_PER_CALL_NODE_ID = 'ns=0;i=11714';
+const DEFAULT_ITEMS_PER_CALL = 500;
 
 @Injectable()
 export class OpcUaClientService implements OnModuleDestroy {
@@ -203,45 +218,104 @@ export class OpcUaClientService implements OnModuleDestroy {
     );
     dataValues.forEach((dataValue, position) => {
       const index = chunk[position];
-      results[index] = {
-        nodeId: nodeIds[index],
-        value: this.serializableValue(dataValue.value?.value),
-        quality: dataValue.statusCode.name,
-        timestamp: (
-          dataValue.sourceTimestamp ??
-          dataValue.serverTimestamp ??
-          new Date()
-        ).toISOString(),
-      };
+      results[index] = toReading(nodeIds[index], dataValue);
     });
+  }
+
+  /**
+   * Opens an OPC UA subscription on the shared session of `config`. The
+   * server then reports data changes of the monitored nodes (see
+   * OpcUaSubscription.sync) instead of being read every interval.
+   */
+  async subscribe(
+    config: OpcUaConnectionConfig,
+    handlers: OpcUaSubscriptionHandlers,
+  ): Promise<OpcUaSubscription> {
+    const key = this.poolKey(config);
+    let entry: PooledSession;
+    try {
+      entry = await this.acquire(key, config);
+    } catch (error) {
+      await this.dispose(key);
+      throw new BadGatewayException(
+        'OPC UA server is unavailable or rejected the request',
+        { cause: error },
+      );
+    }
+    entry.lastUsedAt = Date.now();
+    try {
+      const subscription = await entry.session.createSubscription2({
+        requestedPublishingInterval: OPC_UA_PUBLISHING_INTERVAL_MS,
+        // Lifetime 30 s, keep-alive every 2.5 s without changes.
+        requestedLifetimeCount: 120,
+        requestedMaxKeepAliveCount: 10,
+        maxNotificationsPerPublish: OPC_UA_MAX_NOTIFICATIONS_PER_PUBLISH,
+        publishingEnabled: true,
+        priority: 10,
+      });
+      const itemsPerCall = await this.monitoredItemsPerCall(entry.session);
+      const handle = new OpcUaSubscription(
+        subscription,
+        itemsPerCall,
+        handlers,
+        (ended) => entry.subscriptions.delete(ended),
+      );
+      entry.subscriptions.add(handle);
+      return handle;
+    } catch (error) {
+      // The session stays usable for reads (e.g. a server without
+      // subscription support or with too many subscriptions).
+      throw new BadGatewayException('OPC UA server rejected the subscription', {
+        cause: error,
+      });
+    }
   }
 
   /** Nodes per Read request: the server's MaxNodesPerRead, read once per session. */
   private nodesPerRead(session: ClientSession): Promise<number> {
     let limit = this.readLimits.get(session);
     if (!limit) {
-      limit = session
-        .read({
-          nodeId: MAX_NODES_PER_READ_NODE_ID,
-          attributeId: AttributeIds.Value,
-        })
-        .then((dataValue) => {
-          const reported = Number(dataValue.value?.value);
-          if (
-            !dataValue.statusCode.isGood() ||
-            !Number.isInteger(reported) ||
-            reported < 0
-          )
-            return DEFAULT_NODES_PER_READ;
-          // 0 means the server sets no limit.
-          return reported === 0
-            ? MAX_NODES_PER_READ
-            : Math.min(reported, MAX_NODES_PER_READ);
-        })
-        .catch(() => DEFAULT_NODES_PER_READ);
+      limit = this.operationLimit(
+        session,
+        MAX_NODES_PER_READ_NODE_ID,
+        DEFAULT_NODES_PER_READ,
+        MAX_NODES_PER_READ,
+      );
       this.readLimits.set(session, limit);
     }
     return limit;
+  }
+
+  /** Monitored items per CreateMonitoredItems call: the server's limit, capped. */
+  private monitoredItemsPerCall(session: ClientSession): Promise<number> {
+    return this.operationLimit(
+      session,
+      MAX_MONITORED_ITEMS_PER_CALL_NODE_ID,
+      DEFAULT_ITEMS_PER_CALL,
+      OPC_UA_MAX_ITEMS_PER_CALL,
+    );
+  }
+
+  /** An OperationLimits value; 0 means the server sets no limit. */
+  private operationLimit(
+    session: ClientSession,
+    nodeId: string,
+    fallback: number,
+    max: number,
+  ): Promise<number> {
+    return session
+      .read({ nodeId, attributeId: AttributeIds.Value })
+      .then((dataValue) => {
+        const reported = Number(dataValue.value?.value);
+        if (
+          !dataValue.statusCode.isGood() ||
+          !Number.isInteger(reported) ||
+          reported < 0
+        )
+          return fallback;
+        return reported === 0 ? max : Math.min(reported, max);
+      })
+      .catch(() => fallback);
   }
 
   async browse(
@@ -498,7 +572,12 @@ export class OpcUaClientService implements OnModuleDestroy {
       client.on('connection_lost', drop);
       client.on('close', drop);
       session.on('session_closed', drop);
-      return { client, session, lastUsedAt: Date.now() };
+      return {
+        client,
+        session,
+        lastUsedAt: Date.now(),
+        subscriptions: new Set(),
+      };
     } catch (error) {
       await client.disconnect().catch(() => undefined);
       throw error;
@@ -511,6 +590,8 @@ export class OpcUaClientService implements OnModuleDestroy {
     this.pool.delete(key);
     const entry = await pending.catch(() => undefined);
     if (!entry) return;
+    const lost = new Error('OPC UA session closed');
+    for (const subscription of [...entry.subscriptions]) subscription.end(lost);
     entry.client.removeAllListeners();
     entry.session.removeAllListeners();
     await entry.session.close().catch(() => undefined);
@@ -522,7 +603,10 @@ export class OpcUaClientService implements OnModuleDestroy {
     for (const [key, pending] of this.pool) {
       void pending
         .then((entry) => {
-          if (now - entry.lastUsedAt > this.idleTimeoutMs)
+          if (
+            !entry.subscriptions.size &&
+            now - entry.lastUsedAt > this.idleTimeoutMs
+          )
             return this.dispose(key);
         })
         .catch(() => undefined);
@@ -631,27 +715,6 @@ export class OpcUaClientService implements OnModuleDestroy {
       );
     }
     return policy;
-  }
-
-  private serializableValue(value: unknown): unknown {
-    if (typeof value === 'bigint') return value.toString();
-    if (Buffer.isBuffer(value)) return value.toString('base64');
-    if (ArrayBuffer.isView(value)) return Array.from(value as Uint8Array);
-    if (Array.isArray(value))
-      return value.map((item) => this.serializableValue(item));
-    if (value instanceof Date) return value.toISOString();
-    if (value && typeof value === 'object') {
-      if ('toJSON' in value && typeof value.toJSON === 'function') {
-        return value.toJSON();
-      }
-      return Object.fromEntries(
-        Object.entries(value).map(([key, item]) => [
-          key,
-          this.serializableValue(item),
-        ]),
-      );
-    }
-    return value;
   }
 
   private objectValue(value: unknown): Record<string, unknown> {

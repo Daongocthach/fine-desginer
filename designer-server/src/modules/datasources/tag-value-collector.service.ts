@@ -4,29 +4,63 @@ import {
   Logger,
   OnModuleDestroy,
   OnModuleInit,
+  Optional,
 } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 import { PrismaService } from '../../database/prisma.service';
-import { OpcUaClientService } from './opc-ua-client.service';
+import {
+  OpcUaClientService,
+  type OpcUaReadResult,
+} from './opc-ua-client.service';
+import type { OpcUaSubscription } from './opc-ua-subscription';
 import { StoredTagValue, TagValueStore } from './tag-value-store.service';
 import {
+  OPC_UA_SUBSCRIPTION_RETRY_MS,
+  TAG_CHANGE_FLUSH_MS,
   TAG_DEMAND_TTL_MS,
   TAG_ERROR_TTL_MS,
+  TAG_LIVE_TTL_MS,
   TAG_POLL_INTERVAL_MS,
   TAG_POLL_LOCK_MS,
 } from './tag-values.constants';
 
+/** State of a datasource this instance reads (it holds the lease). */
+interface Reader {
+  /** Raw connection config; a change starts a new reader. */
+  configKey: string;
+  rawConfig: unknown;
+  subscription?: OpcUaSubscription;
+  /** No subscription is attempted before this time (epoch ms). */
+  subscribeAfter: number;
+  /** Last written value + quality per node, so polls only write changes. */
+  written: Map<string, string>;
+  /** Subscription changes not yet written. */
+  pending: Map<string, StoredTagValue>;
+  flushTimer?: NodeJS.Timeout;
+  stopped: boolean;
+}
+
 /**
- * Once per interval, reads every OPC UA node that some client is watching and
- * stores the readings in the shared TagValueStore. Clients are served from the
- * store, so PLC load no longer grows with the number of open screens, clients
- * or API instances, and nodes nobody watches are not read at all.
+ * Keeps every OPC UA node some client is watching current in the shared
+ * TagValueStore. One API instance at a time holds a datasource's lease and
+ * reads its PLC:
+ *
+ * - by default through an OPC UA subscription, so the PLC reports only changed
+ *   values (every 250 ms) and is not read in full every interval;
+ * - by polling once per interval when subscriptions are disabled or refused.
+ *
+ * Every change is written to the store, whose change log feeds WebSocket
+ * clients. PLC load does not grow with the number of open screens, clients or
+ * API instances, and nodes nobody watches are not monitored at all.
  */
 @Injectable()
 export class TagValueCollector implements OnModuleInit, OnModuleDestroy {
   private readonly logger = new Logger(TagValueCollector.name);
   private timer?: NodeJS.Timeout;
-  /** Polls in progress, so a slow PLC is never polled twice at once. */
+  private readonly subscriptionsEnabled: boolean;
+  /** Cycles in progress, so a slow PLC is never read twice at once. */
   private readonly polls = new Map<string, Promise<void>>();
+  private readonly readers = new Map<string, Reader>();
   /** Direct reads of missing values, shared by identical concurrent requests. */
   private readonly reads = new Map<
     string,
@@ -39,28 +73,41 @@ export class TagValueCollector implements OnModuleInit, OnModuleDestroy {
     private readonly prisma: PrismaService,
     private readonly opcUaClient: OpcUaClientService,
     private readonly store: TagValueStore,
-  ) {}
+    @Optional() config?: ConfigService,
+  ) {
+    this.subscriptionsEnabled =
+      config?.get<boolean>('OPC_UA_SUBSCRIPTIONS_ENABLED') ?? true;
+  }
 
   onModuleInit(): void {
     this.timer = setInterval(() => void this.tick(), TAG_POLL_INTERVAL_MS);
     this.timer.unref();
   }
 
-  onModuleDestroy(): void {
+  async onModuleDestroy(): Promise<void> {
     clearInterval(this.timer);
+    await Promise.all(
+      Array.from(this.readers.keys(), async (id) => {
+        await this.stopReader(id);
+        await this.store.releasePoll(id);
+      }),
+    );
   }
 
-  /** One polling cycle over every datasource with watched nodes. */
+  /** One cycle over every datasource with watched nodes. */
   async tick(now = Date.now()): Promise<void> {
     const datasourceIds = await this.store.activeDatasources(
       now - TAG_DEMAND_TTL_MS,
     );
+    const active = new Set(datasourceIds);
+    for (const id of this.readers.keys())
+      if (!active.has(id)) void this.stopReader(id);
     await Promise.all(datasourceIds.map((id) => this.poll(id, now)));
   }
 
   /**
    * Reads nodes that have no stored value yet, for a request that should not
-   * wait for the next poll (e.g. a screen that was just opened). The readings
+   * wait for the next cycle (e.g. a screen that was just opened). The readings
    * are stored, and a failure is stored for other clients and rethrown.
    */
   readMissing(
@@ -78,54 +125,170 @@ export class TagValueCollector implements OnModuleInit, OnModuleDestroy {
     return read;
   }
 
-  private poll(datasourceId: string, now: number): Promise<void> {
-    const running = this.polls.get(datasourceId);
-    if (running) return running;
-    const poll = this.pollOnce(datasourceId, now)
+  private async poll(datasourceId: string, now: number): Promise<void> {
+    // Every API instance runs this cycle; only the lease holder reads the PLC.
+    // The lease is renewed even while a slow cycle is still running.
+    const owner = await this.store.claimPoll(datasourceId, TAG_POLL_LOCK_MS);
+    if (!owner) {
+      await this.stopReader(datasourceId);
+      return;
+    }
+    if (this.polls.has(datasourceId)) return;
+    const cycle = this.cycle(datasourceId, now)
       .catch((error: Error) =>
         this.logger.warn(
-          `Polling datasource ${datasourceId} failed: ${error.message}`,
+          `Reading datasource ${datasourceId} failed: ${error.message}`,
         ),
       )
       .finally(() => this.polls.delete(datasourceId));
-    this.polls.set(datasourceId, poll);
-    return poll;
+    this.polls.set(datasourceId, cycle);
+    await cycle;
   }
 
-  private async pollOnce(datasourceId: string, now: number): Promise<void> {
-    // Every API instance runs this cycle; only the claim holder reads the PLC.
-    const claimed = await this.store.claimPoll(datasourceId, TAG_POLL_LOCK_MS);
-    if (!claimed) return;
-    const started = Date.now();
-    try {
-      await this.pollClaimed(datasourceId, now);
-    } finally {
-      await this.store.finishPoll(
-        datasourceId,
-        TAG_POLL_INTERVAL_MS - 50 - (Date.now() - started),
-      );
-    }
-  }
-
-  private async pollClaimed(datasourceId: string, now: number): Promise<void> {
+  private async cycle(datasourceId: string, now: number): Promise<void> {
     const nodeIds = await this.store.demanded(
       datasourceId,
       now - TAG_DEMAND_TTL_MS,
     );
-    if (!nodeIds.length) return;
+    if (!nodeIds.length) {
+      await this.stopReader(datasourceId);
+      return;
+    }
 
     const datasource = await this.prisma.datasource.findUnique({
       where: { id: datasourceId },
       select: { type: true, config: true },
     });
     if (!datasource || datasource.type.trim().toUpperCase() !== 'OPC_UA') {
+      await this.stopReader(datasourceId);
       await this.store.clear(datasourceId);
       return;
     }
+
+    const reader = await this.reader(datasourceId, datasource.config, now);
+    // Nodes nobody watches any more must be written again when they return.
+    const watched = new Set(nodeIds);
+    for (const nodeId of reader.written.keys())
+      if (!watched.has(nodeId)) reader.written.delete(nodeId);
+
+    if (await this.syncSubscription(datasourceId, reader, nodeIds, now)) return;
     // A failed read is already stored for clients and logged.
-    await this.readAndStore(datasourceId, datasource.config, nodeIds).catch(
+    await this.pollOnce(datasourceId, reader, datasource.config, nodeIds).catch(
       () => undefined,
     );
+  }
+
+  /** Current reader of a datasource, new when there is none or its config changed. */
+  private async reader(
+    datasourceId: string,
+    rawConfig: unknown,
+    now: number,
+  ): Promise<Reader> {
+    const configKey = JSON.stringify(rawConfig ?? null);
+    const current = this.readers.get(datasourceId);
+    if (current?.configKey === configKey) return current;
+    if (current) await this.stopReader(datasourceId);
+    const reader: Reader = {
+      configKey,
+      rawConfig,
+      subscribeAfter: this.subscriptionsEnabled ? now : Infinity,
+      written: new Map(),
+      pending: new Map(),
+      stopped: false,
+    };
+    this.readers.set(datasourceId, reader);
+    return reader;
+  }
+
+  /**
+   * Keeps the datasource's subscription monitoring `nodeIds`. False when the
+   * datasource has to be polled this cycle instead.
+   */
+  private async syncSubscription(
+    datasourceId: string,
+    reader: Reader,
+    nodeIds: string[],
+    now: number,
+  ): Promise<boolean> {
+    if (now < reader.subscribeAfter) return false;
+    try {
+      if (!reader.subscription || reader.subscription.closed) {
+        const config = this.opcUaClient.parseConfig(reader.rawConfig);
+        reader.subscription = await this.opcUaClient.subscribe(config, {
+          onChanges: (readings) =>
+            this.queueChanges(reader, datasourceId, readings),
+          onClosed: (error) => {
+            if (reader.stopped) return;
+            reader.subscription = undefined;
+            if (error)
+              this.logger.warn(
+                `OPC UA subscription of datasource ${datasourceId} ended: ${error.message}`,
+              );
+          },
+        });
+        if (reader.stopped) {
+          await reader.subscription.close();
+          return true;
+        }
+      }
+      const refused = await reader.subscription.sync(nodeIds);
+      if (refused.length)
+        await this.store.write(datasourceId, this.stored(refused));
+      await this.store.markLive(datasourceId, TAG_LIVE_TTL_MS);
+      this.recovered(datasourceId);
+      return true;
+    } catch (error) {
+      await reader.subscription?.close();
+      reader.subscription = undefined;
+      reader.subscribeAfter = now + OPC_UA_SUBSCRIPTION_RETRY_MS;
+      this.logger.warn(
+        `OPC UA subscription of datasource ${datasourceId} unavailable, polling instead: ${(error as Error).message}`,
+      );
+      return false;
+    }
+  }
+
+  private queueChanges(
+    reader: Reader,
+    datasourceId: string,
+    readings: OpcUaReadResult[],
+  ): void {
+    if (reader.stopped) return;
+    const readAt = Date.now();
+    for (const { nodeId, value, quality, timestamp } of readings)
+      reader.pending.set(nodeId, { value, quality, timestamp, readAt });
+    reader.flushTimer ??= setTimeout(() => {
+      reader.flushTimer = undefined;
+      void this.flush(reader, datasourceId);
+    }, TAG_CHANGE_FLUSH_MS);
+  }
+
+  private async flush(reader: Reader, datasourceId: string): Promise<void> {
+    if (reader.stopped || !reader.pending.size) return;
+    const batch = reader.pending;
+    reader.pending = new Map();
+    for (const [nodeId, value] of batch)
+      reader.written.set(nodeId, signature(value));
+    await this.store.write(datasourceId, batch);
+  }
+
+  /** Reads every watched node and writes the ones that changed. */
+  private async pollOnce(
+    datasourceId: string,
+    reader: Reader,
+    rawConfig: unknown,
+    nodeIds: string[],
+  ): Promise<void> {
+    const values = await this.readValues(datasourceId, rawConfig, nodeIds);
+    const changed = new Map<string, StoredTagValue>();
+    for (const [nodeId, value] of values) {
+      const current = signature(value);
+      if (reader.written.get(nodeId) === current) continue;
+      reader.written.set(nodeId, current);
+      changed.set(nodeId, value);
+    }
+    await this.store.write(datasourceId, changed);
+    await this.store.markLive(datasourceId, TAG_LIVE_TTL_MS);
   }
 
   private async readAndStore(
@@ -133,20 +296,21 @@ export class TagValueCollector implements OnModuleInit, OnModuleDestroy {
     rawConfig: unknown,
     nodeIds: string[],
   ): Promise<Map<string, StoredTagValue>> {
+    const values = await this.readValues(datasourceId, rawConfig, nodeIds);
+    await this.store.write(datasourceId, values);
+    return values;
+  }
+
+  private async readValues(
+    datasourceId: string,
+    rawConfig: unknown,
+    nodeIds: string[],
+  ): Promise<Map<string, StoredTagValue>> {
     try {
       const config = this.opcUaClient.parseConfig(rawConfig);
       const readings = await this.opcUaClient.read(config, nodeIds);
-      const readAt = Date.now();
-      const values = new Map<string, StoredTagValue>(
-        readings.map(({ nodeId, value, quality, timestamp }) => [
-          nodeId,
-          { value, quality, timestamp, readAt },
-        ]),
-      );
-      await this.store.write(datasourceId, values);
-      if (this.failing.delete(datasourceId))
-        this.logger.log(`Datasource ${datasourceId} is readable again`);
-      return values;
+      this.recovered(datasourceId);
+      return this.stored(readings);
     } catch (error) {
       const message =
         error instanceof HttpException ? error.message : 'OPC UA read failed';
@@ -158,4 +322,36 @@ export class TagValueCollector implements OnModuleInit, OnModuleDestroy {
       throw error;
     }
   }
+
+  private stored(readings: OpcUaReadResult[]): Map<string, StoredTagValue> {
+    const readAt = Date.now();
+    return new Map(
+      readings.map(({ nodeId, value, quality, timestamp }) => [
+        nodeId,
+        { value, quality, timestamp, readAt },
+      ]),
+    );
+  }
+
+  private recovered(datasourceId: string): void {
+    if (this.failing.delete(datasourceId))
+      this.logger.log(`Datasource ${datasourceId} is readable again`);
+  }
+
+  /** Ends this instance's reading of a datasource (lease lost, nobody watches, config changed). */
+  private async stopReader(datasourceId: string): Promise<void> {
+    const reader = this.readers.get(datasourceId);
+    if (!reader) return;
+    this.readers.delete(datasourceId);
+    reader.stopped = true;
+    clearTimeout(reader.flushTimer);
+    const subscription = reader.subscription;
+    reader.subscription = undefined;
+    await subscription?.close();
+  }
+}
+
+/** What a poll compares: value and quality, not the (per-read) timestamp. */
+function signature(value: StoredTagValue): string {
+  return JSON.stringify([value.value, value.quality]);
 }

@@ -6,7 +6,13 @@ import { OpcUaClientService } from './opc-ua-client.service';
 import { TagMetadataCache } from './tag-metadata-cache.service';
 import { TagValueCollector } from './tag-value-collector.service';
 import { TagValueStore } from './tag-value-store.service';
-import { TAG_DEMAND_TTL_MS } from './tag-values.constants';
+import { TagPushMessage, TagValuesHub } from './tag-values-hub.service';
+import {
+  TAG_CHANGE_FLUSH_MS,
+  TAG_CHANGE_LOG_LENGTH,
+  TAG_DEMAND_TTL_MS,
+  TAG_WS_MAX_BUFFERED_BYTES,
+} from './tag-values.constants';
 import { TagValuesService } from './tag-values.service';
 
 const projectId = '10000000-0000-4000-8000-000000000001';
@@ -40,15 +46,42 @@ function tag(id: string, address: string, extra: Partial<TagRow> = {}): TagRow {
   };
 }
 
+/** Stands in for OpcUaSubscription: records synced nodes, emits changes on demand. */
+class FakeSubscription {
+  nodeIds: string[] = [];
+  closed = false;
+  constructor(
+    readonly handlers: {
+      onChanges(readings: unknown[]): void;
+      onClosed(error?: Error): void;
+    },
+  ) {}
+  sync = jest.fn((nodeIds: string[]) => {
+    this.nodeIds = [...nodeIds].sort();
+    return Promise.resolve([]);
+  });
+  close = jest.fn(() => {
+    this.closed = true;
+    return Promise.resolve();
+  });
+  change(nodeId: string, value: unknown) {
+    this.handlers.onChanges([{ nodeId, value, quality: 'Good', timestamp }]);
+  }
+}
+
 function setup({
   status = 'STOPPED',
   tags = [
     tag(temperatureId, 'ns=2;s=Temperature'),
     tag(pressureId, 'ns=2;s=Pressure'),
   ],
-}: { status?: string; tags?: TagRow[] } = {}) {
+  subscriptions = false,
+}: { status?: string; tags?: TagRow[]; subscriptions?: boolean } = {}) {
   const prisma = {
-    project: { findUnique: jest.fn().mockResolvedValue({ status }) },
+    project: {
+      findUnique: jest.fn().mockResolvedValue({ status }),
+      findMany: jest.fn().mockResolvedValue([{ id: projectId, status }]),
+    },
     tag: {
       findMany: jest.fn(({ where }: { where: { projectId: string } }) =>
         Promise.resolve(where.projectId === projectId ? tags : []),
@@ -68,7 +101,15 @@ function setup({
         })),
       ),
     ),
+    subscribe: jest.fn(
+      (_config: unknown, handlers: FakeSubscription['handlers']) => {
+        const subscription = new FakeSubscription(handlers);
+        subscriptionsOpened.push(subscription);
+        return Promise.resolve(subscription);
+      },
+    ),
   };
+  const subscriptionsOpened: FakeSubscription[] = [];
   // Without REDIS_URL the store keeps its state in memory.
   const store = new TagValueStore(
     new RedisService({ get: () => undefined } as unknown as ConfigService),
@@ -77,6 +118,10 @@ function setup({
     prisma as unknown as PrismaService,
     opcUaClient as unknown as OpcUaClientService,
     store,
+    {
+      get: (key: string) =>
+        key === 'OPC_UA_SUBSCRIPTIONS_ENABLED' ? subscriptions : undefined,
+    } as unknown as ConfigService,
   );
   const tagMetadata = new TagMetadataCache(prisma as unknown as PrismaService);
   const service = new TagValuesService(
@@ -85,7 +130,15 @@ function setup({
     collector,
     tagMetadata,
   );
-  return { prisma, opcUaClient, store, collector, service, tagMetadata };
+  return {
+    prisma,
+    opcUaClient,
+    store,
+    collector,
+    service,
+    tagMetadata,
+    subscriptionsOpened,
+  };
 }
 
 describe('TagValuesService', () => {
@@ -282,5 +335,296 @@ describe('TagValueCollector', () => {
     await collector.tick(Date.now());
 
     expect(opcUaClient.read).not.toHaveBeenCalled();
+  });
+});
+
+const flushed = () =>
+  new Promise((resolve) => setTimeout(resolve, TAG_CHANGE_FLUSH_MS + 20));
+
+describe('TagValueCollector with OPC UA subscriptions', () => {
+  it('monitors watched nodes through a subscription instead of polling', async () => {
+    const { service, collector, opcUaClient, subscriptionsOpened } = setup({
+      subscriptions: true,
+    });
+    await service.read(projectId, { tagIds: [temperatureId, pressureId] });
+    opcUaClient.read.mockClear();
+
+    await collector.tick(Date.now());
+    await collector.tick(Date.now());
+
+    expect(opcUaClient.subscribe).toHaveBeenCalledTimes(1);
+    expect(opcUaClient.read).not.toHaveBeenCalled();
+    const [subscription] = subscriptionsOpened;
+    expect(subscription.nodeIds).toEqual([
+      'ns=2;s=Pressure',
+      'ns=2;s=Temperature',
+    ]);
+
+    subscription.change('ns=2;s=Temperature', 99);
+    await flushed();
+    const result = await service.read(projectId, { tagIds: [temperatureId] });
+    expect(result.values[temperatureId].value).toBe(99);
+    expect(opcUaClient.read).not.toHaveBeenCalled();
+  });
+
+  it('closes the subscription when nobody watches any more', async () => {
+    const { service, collector, subscriptionsOpened } = setup({
+      subscriptions: true,
+    });
+    await service.read(projectId, { tagIds: [temperatureId] });
+    await collector.tick(Date.now());
+
+    await collector.tick(Date.now() + TAG_DEMAND_TTL_MS + 1);
+
+    expect(subscriptionsOpened[0].close).toHaveBeenCalled();
+  });
+
+  it('polls when the server refuses subscriptions, without retrying every cycle', async () => {
+    const { service, collector, opcUaClient } = setup({ subscriptions: true });
+    opcUaClient.subscribe.mockRejectedValue(
+      new BadGatewayException('OPC UA server rejected the subscription'),
+    );
+    await service.read(projectId, { tagIds: [temperatureId] });
+    opcUaClient.read.mockClear();
+
+    await collector.tick(Date.now());
+    await collector.tick(Date.now());
+
+    expect(opcUaClient.subscribe).toHaveBeenCalledTimes(1);
+    expect(opcUaClient.read).toHaveBeenCalledTimes(2);
+  });
+
+  it('subscribes again after the subscription ended', async () => {
+    const { service, collector, opcUaClient, subscriptionsOpened } = setup({
+      subscriptions: true,
+    });
+    await service.read(projectId, { tagIds: [temperatureId] });
+    await collector.tick(Date.now());
+
+    subscriptionsOpened[0].handlers.onClosed(new Error('session lost'));
+    await collector.tick(Date.now());
+
+    expect(opcUaClient.subscribe).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe('TagValueCollector polling', () => {
+  it('writes only changed values to the change log', async () => {
+    const { service, collector, store } = setup();
+    await service.read(projectId, { tagIds: [temperatureId] });
+    await collector.tick(Date.now());
+    const cursor = await store.cursor(datasourceId);
+
+    await collector.tick(Date.now());
+
+    const { changes } = await store.changesSince(datasourceId, cursor);
+    expect(changes.size).toBe(0);
+  });
+});
+
+describe('TagValueStore change log', () => {
+  const reading = (value: number) => ({
+    value,
+    quality: 'Good',
+    timestamp,
+    readAt: Date.now(),
+  });
+
+  it('returns changes after a cursor, latest value per node', async () => {
+    const { store } = setup();
+    const cursor = await store.cursor(datasourceId);
+    await store.write(datasourceId, new Map([['a', reading(1)]]));
+    await store.write(
+      datasourceId,
+      new Map([
+        ['a', reading(2)],
+        ['b', reading(3)],
+      ]),
+    );
+
+    const result = await store.changesSince(datasourceId, cursor);
+
+    expect(result.gap).toBe(false);
+    expect(Object.fromEntries(result.changes)).toEqual({
+      a: expect.objectContaining({ value: 2 }),
+      b: expect.objectContaining({ value: 3 }),
+    });
+    const next = await store.changesSince(datasourceId, result.cursor);
+    expect(next.changes.size).toBe(0);
+  });
+
+  it('reports a gap when the reader fell behind the kept batches', async () => {
+    const { store } = setup();
+    const cursor = await store.cursor(datasourceId);
+    for (let index = 0; index <= TAG_CHANGE_LOG_LENGTH; index += 1)
+      await store.write(datasourceId, new Map([['a', reading(index)]]));
+
+    expect((await store.changesSince(datasourceId, cursor)).gap).toBe(true);
+  });
+});
+
+class FakeClient {
+  messages: TagPushMessage[] = [];
+  bufferedAmount = 0;
+  send(message: TagPushMessage) {
+    this.messages.push(message);
+  }
+}
+
+function setupHub(options: Parameters<typeof setup>[0] = {}) {
+  const context = setup(options);
+  const hub = new TagValuesHub(
+    context.prisma as unknown as PrismaService,
+    context.store,
+    context.service,
+    context.tagMetadata,
+  );
+  return { ...context, hub, client: new FakeClient() };
+}
+
+describe('TagValuesHub', () => {
+  const subscribe = { id: 1, projectId, tagIds: [temperatureId] };
+
+  it('sends a snapshot, then only the values that changed', async () => {
+    const { hub, client, store } = setupHub();
+    await hub.subscribe(client, subscribe);
+    expect(client.messages).toEqual([
+      expect.objectContaining({
+        type: 'snapshot',
+        id: 1,
+        values: { [temperatureId]: expect.objectContaining({ value: 40 }) },
+        errors: [],
+      }),
+    ]);
+
+    await store.write(
+      datasourceId,
+      new Map([
+        [
+          'ns=2;s=Temperature',
+          { value: 77, quality: 'Good', timestamp, readAt: Date.now() },
+        ],
+        // Not subscribed: never pushed.
+        [
+          'ns=2;s=Pressure',
+          { value: 5, quality: 'Good', timestamp, readAt: Date.now() },
+        ],
+      ]),
+    );
+    await hub.flush();
+    await hub.flush();
+
+    expect(client.messages.slice(1)).toEqual([
+      expect.objectContaining({
+        type: 'delta',
+        id: 1,
+        values: {
+          [temperatureId]: {
+            value: 77,
+            quality: 'Good',
+            timestamp,
+            datasourceId,
+          },
+        },
+      }),
+    ]);
+  });
+
+  it('keeps watched nodes in demand so the collector keeps reading them', async () => {
+    const { hub, client, store } = setupHub();
+    await hub.subscribe(client, subscribe);
+    const later = Date.now() + TAG_DEMAND_TTL_MS + 1;
+
+    await hub.maintain(later);
+
+    expect(await store.demanded(datasourceId, later)).toEqual([
+      'ns=2;s=Temperature',
+    ]);
+  });
+
+  it('sends a new snapshot when the project state blocks the connection', async () => {
+    const { hub, client, prisma } = setupHub();
+    await hub.subscribe(client, subscribe);
+    prisma.project.findUnique.mockResolvedValue({ status: 'RUNNING' });
+    prisma.project.findMany.mockResolvedValue([
+      { id: projectId, status: 'RUNNING' },
+    ]);
+
+    await hub.maintain();
+    await new Promise((resolve) => setImmediate(resolve));
+
+    expect(client.messages.at(-1)).toEqual(
+      expect.objectContaining({
+        type: 'snapshot',
+        values: {},
+        errors: [
+          {
+            datasourceId,
+            message:
+              'Stop the project before connecting to OPC UA from Designer',
+          },
+        ],
+      }),
+    );
+  });
+
+  it('skips deltas for a congested client and resends a snapshot later', async () => {
+    const { hub, client, store } = setupHub();
+    await hub.subscribe(client, subscribe);
+    client.bufferedAmount = TAG_WS_MAX_BUFFERED_BYTES + 1;
+
+    await store.write(
+      datasourceId,
+      new Map([
+        [
+          'ns=2;s=Temperature',
+          { value: 88, quality: 'Good', timestamp, readAt: Date.now() },
+        ],
+      ]),
+    );
+    await hub.flush();
+    expect(client.messages).toHaveLength(1);
+
+    client.bufferedAmount = 0;
+    await hub.maintain();
+    await new Promise((resolve) => setImmediate(resolve));
+
+    expect(client.messages.at(-1)).toEqual(
+      expect.objectContaining({
+        type: 'snapshot',
+        values: { [temperatureId]: expect.objectContaining({ value: 88 }) },
+      }),
+    );
+  });
+
+  it('stops pushing after unsubscribe', async () => {
+    const { hub, client, store } = setupHub();
+    await hub.subscribe(client, subscribe);
+    hub.disconnect(client);
+
+    await store.write(
+      datasourceId,
+      new Map([
+        [
+          'ns=2;s=Temperature',
+          { value: 1, quality: 'Good', timestamp, readAt: Date.now() },
+        ],
+      ]),
+    );
+    await hub.flush();
+
+    expect(client.messages).toHaveLength(1);
+  });
+
+  it('reports a project that does not exist', async () => {
+    const { hub, client, prisma } = setupHub();
+    prisma.project.findUnique.mockResolvedValue(null);
+
+    await hub.subscribe(client, subscribe);
+
+    expect(client.messages).toEqual([
+      expect.objectContaining({ type: 'error', id: 1, code: 'NOT_FOUND' }),
+    ]);
+    expect(hub.subscriptionCount(client)).toBe(0);
   });
 });

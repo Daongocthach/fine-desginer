@@ -65,6 +65,12 @@ export function validateEnvironment(config: Record<string, unknown>) {
   if (!['true', 'false'].includes(opcUaSimulatorEnabled)) {
     throw new Error('OPC_UA_SIMULATOR_ENABLED must be true or false');
   }
+  const opcUaSubscriptionsEnabled = String(
+    config.OPC_UA_SUBSCRIPTIONS_ENABLED ?? 'true',
+  ).toLowerCase();
+  if (!['true', 'false'].includes(opcUaSubscriptionsEnabled)) {
+    throw new Error('OPC_UA_SUBSCRIPTIONS_ENABLED must be true or false');
+  }
   const opcUaSimulatorPort = Number(config.OPC_UA_SIMULATOR_PORT ?? 4840);
   if (
     !Number.isInteger(opcUaSimulatorPort) ||
@@ -136,6 +142,7 @@ export function validateEnvironment(config: Record<string, unknown>) {
     REDIS_URL: redisUrl || undefined,
     REDIS_KEY_PREFIX: redisKeyPrefix,
     OPC_UA_SIMULATOR_ENABLED: opcUaSimulatorEnabled === 'true',
+    OPC_UA_SUBSCRIPTIONS_ENABLED: opcUaSubscriptionsEnabled === 'true',
     OPC_UA_SIMULATOR_HOST: config.OPC_UA_SIMULATOR_HOST ?? '127.0.0.1',
     OPC_UA_SIMULATOR_PORT: opcUaSimulatorPort,
     OPC_UA_SIMULATOR_RESOURCE_PATH: opcUaSimulatorResourcePath,

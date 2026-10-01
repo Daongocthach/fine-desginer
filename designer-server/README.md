@@ -1,6 +1,6 @@
 # FINE Designer Server
 
-NestJS backend for FINE Designer. This first version provides PostgreSQL persistence, Prisma CRUD APIs, JWT authentication, project authorization, and Swagger documentation. Gateway communication, realtime/WebSocket, alarms, trends, and history are intentionally out of scope.
+NestJS backend for FINE Designer. This first version provides PostgreSQL persistence, Prisma CRUD APIs, JWT authentication, project authorization, and Swagger documentation. Live tag values are pushed over a WebSocket (`/api/tag-values/ws`) from OPC UA subscriptions. Gateway communication, alarms, trends, and history are intentionally out of scope.
 
 ## Local setup
 
@@ -46,6 +46,26 @@ The `FineSimulator` object exposes these nodes:
 
 Create an `OPC_UA` datasource with the endpoint above, then use Browse to import
 the nodes. Standard OPC UA clients can read and subscribe to the same endpoint.
+
+## Live tag value performance test
+
+```bash
+# Whole pipeline in one process (no database/login): real OPC UA server with
+# 10k nodes -> subscription -> store -> WebSocket -> 20 clients
+pnpm bench:tag-values --tags=10000 --clients=20 --duration=30 --compare-http
+
+# Variants: --polling (no OPC UA subscription), --redis=redis://127.0.0.1:6379,
+# --max-p95-ms=1000 (exit 1 when slower), --json=result.json
+
+# Against the running API and a real project
+BENCH_USERNAME=... BENCH_PASSWORD=... pnpm bench:tag-values --mode=e2e \
+  --project=<project-uuid> --clients=20 --server-pid=$(lsof -ti tcp:3000 -sTCP:LISTEN)
+```
+
+It reports snapshot time and size, deltas and values per client, JSON and
+compressed wire bandwidth, latency from the source change to the client
+(p50/p95/p99), CPU, memory and event-loop delay. All options are listed at the
+top of `scripts/tag-values-benchmark.ts`.
 
 ## Authentication
 

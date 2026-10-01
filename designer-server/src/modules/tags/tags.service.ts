@@ -60,6 +60,7 @@ export class TagsService {
   async update(id: string, dto: UpdateTagDto) {
     if (dto.datasourceId) await this.validateDatasource(dto.datasourceId);
     const { metadata, ...data } = dto;
+    if (data.name !== undefined) data.name = data.name.trim();
     try {
       const tag = await this.prisma.tag.update({
         where: { id },

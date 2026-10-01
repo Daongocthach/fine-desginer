@@ -142,7 +142,7 @@ export class TagValuesService {
     projectStatus: string,
     response: TagValuesResponse,
   ): Promise<void> {
-    const blocked = this.connectionBlocked(consumer, projectStatus);
+    const blocked = connectionBlocked(consumer, projectStatus);
     if (blocked) {
       response.errors.push({ datasourceId, message: blocked });
       return;
@@ -153,7 +153,10 @@ export class TagValuesService {
     const watched = await this.store.watch(datasourceId, nodeIds, now);
     const fresh = new Map<string, StoredTagValue>();
     for (const [nodeId, value] of watched.values) {
-      if (now - value.readAt <= TAG_STALE_AFTER_MS) fresh.set(nodeId, value);
+      // A subscription only reports changes: while it is live, an old readAt
+      // just means the value has not changed.
+      if (watched.live || now - value.readAt <= TAG_STALE_AFTER_MS)
+        fresh.set(nodeId, value);
     }
 
     let error = watched.error;
@@ -187,16 +190,16 @@ export class TagValuesService {
       };
     }
   }
+}
 
-  /** Designer and runtime never share a PLC connection for the same project. */
-  private connectionBlocked(
-    consumer: TagValueConsumer,
-    projectStatus: string,
-  ): string | undefined {
-    if (consumer === 'designer' && projectStatus === 'RUNNING')
-      return 'Stop the project before connecting to OPC UA from Designer';
-    if (consumer === 'runtime' && projectStatus !== 'RUNNING')
-      return 'Project must be running before the runtime can connect to OPC UA';
-    return undefined;
-  }
+/** Designer and runtime never share a PLC connection for the same project. */
+export function connectionBlocked(
+  consumer: TagValueConsumer,
+  projectStatus: string,
+): string | undefined {
+  if (consumer === 'designer' && projectStatus === 'RUNNING')
+    return 'Stop the project before connecting to OPC UA from Designer';
+  if (consumer === 'runtime' && projectStatus !== 'RUNNING')
+    return 'Project must be running before the runtime can connect to OPC UA';
+  return undefined;
 }
