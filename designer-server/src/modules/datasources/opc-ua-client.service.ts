@@ -9,6 +9,7 @@ import { ConfigService } from '@nestjs/config';
 import {
   AttributeIds,
   ClientSession,
+  DataType,
   MessageSecurityMode,
   NodeClass,
   OPCUAClient,
@@ -201,6 +202,45 @@ export class OpcUaClientService implements OnModuleDestroy {
       // otherwise the failed nodes are reported per node.
       if (failures.length === chunks.length) throw failures[0];
       return results;
+    });
+  }
+
+  /**
+   * Writes one scalar value to the Value attribute of `nodeId`. The node is
+   * read first so the value is sent with the variant type the server expects
+   * (writing a JS number as Double to an Int16 node is rejected). Returns the
+   * OPC UA status name, e.g. "Good" or "BadNotWritable".
+   */
+  async write(
+    config: OpcUaConnectionConfig,
+    nodeId: string,
+    value: string | number | boolean,
+  ): Promise<string> {
+    try {
+      resolveNodeId(nodeId);
+    } catch {
+      throw new BadRequestException('Tag address is not a valid OPC UA NodeId');
+    }
+    return this.withSession(config, async (session) => {
+      const current = await session.read({
+        nodeId,
+        attributeId: AttributeIds.Value,
+      });
+      const dataType = current.value?.dataType ?? DataType.Null;
+      if (dataType === DataType.Null)
+        throw new BadRequestException(
+          'Tag value type is unknown; read the tag once before writing',
+        );
+      if (current.value?.arrayType)
+        throw new BadRequestException('Writing array values is not supported');
+      const status = await session.write({
+        nodeId,
+        attributeId: AttributeIds.Value,
+        value: {
+          value: { dataType, value: coerceVariantValue(dataType, value) },
+        },
+      });
+      return status.name;
     });
   }
 
@@ -726,4 +766,40 @@ export class OpcUaClientService implements OnModuleDestroy {
   private stringValue(value: unknown): string | undefined {
     return typeof value === 'string' ? value.trim() : undefined;
   }
+}
+
+const INTEGER_TYPES = new Set<DataType>([
+  DataType.SByte,
+  DataType.Byte,
+  DataType.Int16,
+  DataType.UInt16,
+  DataType.Int32,
+  DataType.UInt32,
+]);
+
+/** Converts a JSON value to the JS value node-opcua expects for `dataType`. */
+export function coerceVariantValue(
+  dataType: DataType,
+  value: string | number | boolean,
+): string | number | boolean {
+  if (dataType === DataType.Boolean) {
+    if (typeof value === 'boolean') return value;
+    if (value === 1 || value === '1' || value === 'true') return true;
+    if (value === 0 || value === '0' || value === 'false') return false;
+    throw new BadRequestException('Value must be a boolean');
+  }
+  if (dataType === DataType.String) return String(value);
+  const numeric = Number(value);
+  if (!Number.isFinite(numeric))
+    throw new BadRequestException('Value must be a number');
+  if (INTEGER_TYPES.has(dataType)) {
+    if (!Number.isInteger(numeric))
+      throw new BadRequestException('Value must be an integer');
+    return numeric;
+  }
+  if (dataType === DataType.Float || dataType === DataType.Double)
+    return numeric;
+  throw new BadRequestException(
+    `Writing ${DataType[dataType]} values is not supported`,
+  );
 }

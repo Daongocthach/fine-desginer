@@ -13,17 +13,24 @@ import {
   ApiOperation,
   ApiTags,
 } from '@nestjs/swagger';
+import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { ProjectAccess } from '../../common/decorators/project-access.decorator';
+import { AuthUser } from '../../common/interfaces/auth-user.interface';
 import { ProjectPermission } from '../../common/enums/project-permission.enum';
 import { ReadTagValuesDto } from './dto/read-tag-values.dto';
+import { WriteTagValueDto } from './dto/write-tag-value.dto';
 import { TagValuesService } from './tag-values.service';
+import { TagWriteService } from './tag-write.service';
 
 /** Live values of a project's tags, served from the shared tag value store. */
 @ApiTags('Tag values')
 @ApiBearerAuth()
 @Controller('projects/:projectId/tag-values')
 export class ProjectTagValuesController {
-  constructor(private readonly service: TagValuesService) {}
+  constructor(
+    private readonly service: TagValuesService,
+    private readonly writer: TagWriteService,
+  ) {}
 
   // POST because the tag list (up to 10k IDs) does not fit in a URL.
   @Post()
@@ -58,5 +65,32 @@ export class ProjectTagValuesController {
     @Body() dto: ReadTagValuesDto,
   ) {
     return this.service.read(projectId, dto);
+  }
+
+  // Writes reach real equipment: EDIT permission, a writable tag and the
+  // designer/runtime connection rule are all required.
+  @Post('write')
+  @HttpCode(HttpStatus.OK)
+  @ProjectAccess(ProjectPermission.EDIT, 'project')
+  @ApiOperation({
+    summary: 'Write a value to the PLC node of a writable tag',
+    description:
+      'Only tags with access WRITE or READ_WRITE on an OPC UA datasource. The runtime consumer requires a RUNNING project; the designer consumer a STOPPED one. The value is converted to the node data type.',
+  })
+  @ApiOkResponse({
+    schema: {
+      example: {
+        tagId: '40000000-0000-4000-8000-000000000001',
+        status: 'Good',
+        timestamp: '2026-10-01T10:00:00.000Z',
+      },
+    },
+  })
+  write(
+    @Param('projectId', ParseUUIDPipe) projectId: string,
+    @Body() dto: WriteTagValueDto,
+    @CurrentUser() user: AuthUser,
+  ) {
+    return this.writer.write(projectId, dto, user?.id);
   }
 }

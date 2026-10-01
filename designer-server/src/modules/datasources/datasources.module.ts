@@ -11,6 +11,7 @@ import { ProjectTagValuesController } from './tag-values.controller';
 import { TagValuesGateway } from './tag-values.gateway';
 import { TagValuesHub } from './tag-values-hub.service';
 import { TagValuesService } from './tag-values.service';
+import { TagWriteService } from './tag-write.service';
 
 @Module({
   imports: [AuthModule],
@@ -23,6 +24,7 @@ import { TagValuesService } from './tag-values.service';
     TagValueStore,
     TagValueCollector,
     TagValuesService,
+    TagWriteService,
     TagValuesHub,
     TagValuesGateway,
   ],
