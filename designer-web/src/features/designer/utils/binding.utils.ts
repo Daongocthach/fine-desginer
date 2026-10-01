@@ -1,0 +1,219 @@
+import type {
+  DesignerTag,
+  DesignerWidget,
+  WidgetBinding,
+  WidgetConfig,
+  WidgetCreateInput,
+} from '@/features/widgets/types'
+import { createWidgetId } from '@/features/widgets/utils/widget-model.utils'
+
+/** Property a new binding of a widget type targets first. */
+export function defaultBindingProperty(type?: string): string {
+  switch (type?.toUpperCase()) {
+    case 'TEXT':
+      return 'text'
+    case 'BUTTON':
+    case 'PUSH_BUTTON':
+    case 'NAVIGATION_BUTTON':
+    case 'POPUP_BUTTON':
+      return 'disabled'
+    case 'INDICATOR':
+    case 'LED':
+    case 'GAUGE':
+    case 'TANK':
+    case 'PROGRESS_BAR':
+    case 'SLIDER':
+    case 'NUMERIC_VALUE':
+    case 'NUMERIC_INPUT':
+      return 'value'
+    case 'IMAGE':
+      return 'src'
+    case 'CHART':
+    case 'REALTIME_TREND':
+      return 'series'
+    case 'PUMP':
+    case 'MOTOR':
+    case 'VALVE':
+    case 'FAN':
+      return 'state'
+    default:
+      return 'value'
+  }
+}
+
+export function bindablePropertiesOf(widget: DesignerWidget): string[] {
+  const schema = widget.definition?.propertySchema
+  if (schema && typeof schema === 'object' && !Array.isArray(schema)) {
+    const bindable = (schema as { bindable?: unknown }).bindable
+    if (Array.isArray(bindable) && bindable.every((property) => typeof property === 'string')) {
+      return [...new Set(bindable as string[])]
+    }
+  }
+  const byType: Record<string, string[]> = {
+    TEXT: ['text', 'color', 'visible'],
+    BUTTON: ['text', 'disabled', 'visible'],
+    PUSH_BUTTON: ['text', 'disabled', 'visible'],
+    NAVIGATION_BUTTON: ['text', 'disabled', 'visible'],
+    POPUP_BUTTON: ['text', 'disabled', 'visible'],
+    INDICATOR: ['value', 'state', 'color', 'visible'],
+    LED: ['value', 'color', 'state', 'visible'],
+    GAUGE: ['value', 'color', 'visible'],
+    TANK: ['value', 'color', 'visible'],
+    PROGRESS_BAR: ['value', 'color', 'visible'],
+    SLIDER: ['value', 'disabled', 'visible'],
+    NUMERIC_VALUE: ['value', 'color', 'visible'],
+    NUMERIC_INPUT: ['value', 'disabled', 'visible'],
+    SWITCH: ['value', 'state', 'disabled', 'visible'],
+    TOGGLE_BUTTON: ['value', 'state', 'disabled', 'visible'],
+    PUMP: ['state', 'value', 'color', 'visible'],
+    MOTOR: ['state', 'value', 'color', 'visible'],
+    VALVE: ['state', 'value', 'color', 'visible'],
+    FAN: ['state', 'value', 'color', 'visible'],
+    CHART: ['series', 'visible'],
+    REALTIME_TREND: ['series', 'visible'],
+    IMAGE: ['src', 'opacity', 'visible'],
+  }
+  return byType[widget.type.toUpperCase()] ?? ['value', 'visible']
+}
+
+/** Drag payload of a tag dragged from the tag list onto the canvas. */
+export interface TagDragPayload {
+  tagIds: string[]
+}
+
+export function parseTagDragPayload(raw: string): TagDragPayload | null {
+  try {
+    const value: unknown = JSON.parse(raw)
+    if (!value || typeof value !== 'object') return null
+    const tagIds = (value as { tagIds?: unknown }).tagIds
+    if (!Array.isArray(tagIds) || !tagIds.every((id) => typeof id === 'string') || tagIds.length === 0) return null
+    return { tagIds: tagIds as string[] }
+  } catch {
+    return null
+  }
+}
+
+/**
+ * Bindings of `widget` after binding `tagId` to `property` (the widget's main
+ * property when omitted). An existing binding of that property is retargeted,
+ * keeping its mode and transform.
+ */
+export function bindTag(
+  widget: DesignerWidget,
+  tagId: string,
+  property?: string,
+  bindingType: WidgetBinding['bindingType'] = 'READ',
+): WidgetBinding[] {
+  const bindings = widget.bindings ?? []
+  const target = property ?? defaultBindingProperty(widget.type)
+  const existing = bindings.find((binding) => binding.property === target)
+  const next: WidgetBinding = {
+    ...(existing ?? {}),
+    widgetId: widget.id,
+    property: target,
+    tagId,
+    bindingType: existing?.bindingType ?? bindingType,
+    transform: existing?.transform ?? existing?.config ?? {},
+    tag: undefined,
+  }
+  return existing ? bindings.map((binding) => (binding === existing ? next : binding)) : [...bindings, next]
+}
+
+export type WidgetOrder = 'position' | 'layer' | 'name'
+
+/** Widgets in reading order (rows top to bottom, then left to right), layer order or by name. */
+export function orderWidgets(widgets: readonly DesignerWidget[], order: WidgetOrder): DesignerWidget[] {
+  const sorted = [...widgets]
+  if (order === 'layer') return sorted.sort((left, right) => left.zIndex - right.zIndex)
+  if (order === 'name')
+    return sorted.sort((left, right) =>
+      (left.name ?? '').localeCompare(right.name ?? '', undefined, { numeric: true, sensitivity: 'base' }),
+    )
+  // Widgets whose vertical centers are within half the smaller height form one row.
+  return sorted.sort((left, right) => {
+    const rowTolerance = Math.min(left.height, right.height) / 2
+    const dy = left.y + left.height / 2 - (right.y + right.height / 2)
+    if (Math.abs(dy) > rowTolerance) return dy
+    return left.x - right.x
+  })
+}
+
+/**
+ * Pairs widgets with tags one to one, in the given orders. Extra widgets or
+ * tags stay unpaired.
+ */
+export function pairWidgetsWithTags<T extends { id: string }>(
+  widgets: readonly DesignerWidget[],
+  tags: readonly T[],
+): Array<{ widget: DesignerWidget; tag: T }> {
+  const count = Math.min(widgets.length, tags.length)
+  return Array.from({ length: count }, (_, index) => ({ widget: widgets[index], tag: tags[index] }))
+}
+
+/** Tags whose name or address matches `pattern`: plain text (contains) or `/regex/flags`. */
+export function filterTagsByPattern<T extends { name: string; address?: string }>(
+  tags: readonly T[],
+  pattern: string,
+): { tags: T[]; error: boolean } {
+  const trimmed = pattern.trim()
+  if (!trimmed) return { tags: [...tags], error: false }
+  const regex = /^\/(.+)\/([gimsuy]*)$/.exec(trimmed)
+  if (regex) {
+    try {
+      const expression = new RegExp(regex[1], regex[2].replace('g', ''))
+      return {
+        tags: tags.filter((tag) => expression.test(tag.name) || expression.test(tag.address ?? '')),
+        error: false,
+      }
+    } catch {
+      return { tags: [], error: true }
+    }
+  }
+  const needle = trimmed.toLowerCase()
+  return {
+    tags: tags.filter(
+      (tag) => tag.name.toLowerCase().includes(needle) || (tag.address ?? '').toLowerCase().includes(needle),
+    ),
+    error: false,
+  }
+}
+
+/**
+ * A value display bound to `tag`, for a tag dropped on empty canvas: a KPI
+ * card for numbers, an LED for booleans, a text otherwise.
+ */
+/** Fields of a tag needed to build a widget for it. */
+export type TagSummary = Pick<DesignerTag, 'id' | 'name'> & { dataType?: string | null; unit?: string | null }
+
+export function createWidgetFromTag(
+  tag: TagSummary,
+  screenId: string,
+  at: { x: number; y: number },
+  zIndex: number,
+): WidgetCreateInput {
+  const dataType = (tag.dataType ?? '').toUpperCase()
+  const isBoolean = dataType.includes('BOOL')
+  const isText = dataType.includes('STRING') || dataType.includes('TEXT')
+  const type = isBoolean ? 'LED' : isText ? 'TEXT' : 'NUMERIC_VALUE'
+  const size = isBoolean ? { width: 48, height: 48 } : isText ? { width: 200, height: 40 } : { width: 220, height: 84 }
+  const property = isText ? 'text' : 'value'
+  const config: WidgetConfig = isBoolean
+    ? { label: tag.name }
+    : isText
+      ? { text: tag.name, fontSize: 16 }
+      : { label: tag.name, title: tag.name, unit: tag.unit ?? '', value: 0 }
+  return {
+    id: createWidgetId(),
+    screenId,
+    type,
+    name: tag.name,
+    x: Math.round(at.x - size.width / 2),
+    y: Math.round(at.y - size.height / 2),
+    ...size,
+    zIndex,
+    rotation: 0,
+    visible: true,
+    config,
+    bindings: [{ property, tagId: tag.id, bindingType: 'READ', transform: {} }],
+  }
+}

@@ -1,14 +1,17 @@
 import { memo, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { ChevronLeft, ChevronRight, Link2, Plus, Search, Trash2 } from 'lucide-react'
+import { ChevronLeft, ChevronRight, Link2, Plus, Search, SlidersHorizontal, Trash2 } from 'lucide-react'
 import { Badge } from '@/common/components/ui/badge'
 import { Button } from '@/common/components/ui/button'
 import { Input } from '@/common/components/ui/input'
 import { useStableCallback } from '@/hooks/useStableCallback'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/common/components/ui/select'
 import { useProjectTags } from '@/features/tags/hooks'
+import { useSimulatorOverrides, useSimulatorStatus } from '../hooks/useSimulatorValues'
+import { BindingTransformEditor } from './BindingTransformEditor'
 import { TagPicker } from './TagPicker'
 import type { TagOption } from '../utils/tag-picker.utils'
+import { bindablePropertiesOf, defaultBindingProperty } from '../utils/binding.utils'
 import { tagBelongsToProject } from '@/features/widgets/utils/binding-values.utils'
 import type { DesignerTag, DesignerWidget, WidgetBinding, WidgetBindingType } from '@/features/widgets/types'
 
@@ -26,74 +29,6 @@ const emptyTags: DesignerTag[] = []
 const emptyBindings: WidgetBinding[] = []
 /** Binding rows mounted at once; widgets bound to 1000 tags would otherwise mount 3000 dropdowns. */
 const BINDINGS_PAGE_SIZE = 10
-
-function defaultProperty(type?: string): string {
-  switch (type?.toUpperCase()) {
-    case 'TEXT':
-      return 'text'
-    case 'BUTTON':
-    case 'PUSH_BUTTON':
-    case 'NAVIGATION_BUTTON':
-    case 'POPUP_BUTTON':
-      return 'disabled'
-    case 'INDICATOR':
-    case 'LED':
-    case 'GAUGE':
-    case 'TANK':
-    case 'PROGRESS_BAR':
-    case 'SLIDER':
-    case 'NUMERIC_VALUE':
-    case 'NUMERIC_INPUT':
-      return 'value'
-    case 'IMAGE':
-      return 'src'
-    case 'CHART':
-    case 'REALTIME_TREND':
-      return 'series'
-    case 'PUMP':
-    case 'MOTOR':
-    case 'VALVE':
-    case 'FAN':
-      return 'state'
-    default:
-      return 'value'
-  }
-}
-
-function propertyOptions(widget: DesignerWidget): string[] {
-  const schema = widget.definition?.propertySchema
-  if (schema && typeof schema === 'object' && !Array.isArray(schema)) {
-    const bindable = (schema as { bindable?: unknown }).bindable
-    if (Array.isArray(bindable) && bindable.every((property) => typeof property === 'string')) {
-      return [...new Set(bindable as string[])]
-    }
-  }
-  const byType: Record<string, string[]> = {
-    TEXT: ['text', 'color', 'visible'],
-    BUTTON: ['text', 'disabled', 'visible'],
-    PUSH_BUTTON: ['text', 'disabled', 'visible'],
-    NAVIGATION_BUTTON: ['text', 'disabled', 'visible'],
-    POPUP_BUTTON: ['text', 'disabled', 'visible'],
-    INDICATOR: ['value', 'state', 'color', 'visible'],
-    LED: ['value', 'color', 'state', 'visible'],
-    GAUGE: ['value', 'color', 'visible'],
-    TANK: ['value', 'color', 'visible'],
-    PROGRESS_BAR: ['value', 'color', 'visible'],
-    SLIDER: ['value', 'disabled', 'visible'],
-    NUMERIC_VALUE: ['value', 'color', 'visible'],
-    NUMERIC_INPUT: ['value', 'disabled', 'visible'],
-    SWITCH: ['value', 'state', 'disabled', 'visible'],
-    TOGGLE_BUTTON: ['value', 'state', 'disabled', 'visible'],
-    PUMP: ['state', 'value', 'color', 'visible'],
-    MOTOR: ['state', 'value', 'color', 'visible'],
-    VALVE: ['state', 'value', 'color', 'visible'],
-    FAN: ['state', 'value', 'color', 'visible'],
-    CHART: ['series', 'visible'],
-    REALTIME_TREND: ['series', 'visible'],
-    IMAGE: ['src', 'opacity', 'visible'],
-  }
-  return byType[widget.type.toUpperCase()] ?? ['value', 'visible']
-}
 
 export function DataBindingPanel({
   projectId,
@@ -128,7 +63,7 @@ export function DataBindingPanel({
   const setFilter = (next: string) => setView({ widgetId, page: 0, filter: next })
   const setPage = (next: number) => setView({ ...currentView, widgetId, page: next })
 
-  const availableProperties = useMemo(() => (widget ? propertyOptions(widget) : []), [widget])
+  const availableProperties = useMemo(() => (widget ? bindablePropertiesOf(widget) : []), [widget])
   const tagById = useMemo(() => new Map(tags.map((tag) => [tag.id, tag])), [tags])
   const filteredEntries = useMemo(() => {
     const entries = bindings.map((binding, index) => ({ binding, index }))
@@ -171,7 +106,7 @@ export function DataBindingPanel({
     const firstTag = tags[0]
     if (!firstTag) return
     const usedProperties = new Set(bindings.map((b) => b.property))
-    const nextProp = availableProperties.find((p) => !usedProperties.has(p)) ?? defaultProperty(widget.type)
+    const nextProp = availableProperties.find((p) => !usedProperties.has(p)) ?? defaultBindingProperty(widget.type)
     updateBindings([
       ...bindings,
       {
@@ -329,9 +264,15 @@ const BindingRow = memo(function BindingRow({
   onRemove,
 }: BindingRowProps) {
   const { t } = useTranslation()
+  const transform = binding.transform ?? binding.config ?? {}
+  const hasTransform = Object.keys(transform).length > 0
+  const [showTransform, setShowTransform] = useState(false)
+  const simulatorStatus = useSimulatorStatus()
+  const overrides = useSimulatorOverrides()
+  const forced = binding.tagId ? overrides.values[binding.tagId] : undefined
   return (
     <div className="space-y-2 rounded-xl border border-border/70 bg-slate-50/70 p-2.5 transition-colors hover:border-slate-300 dark:border-slate-800/80 dark:bg-slate-900/50 dark:hover:border-slate-700">
-      {/* Row 1: Thuộc tính + Chế độ + Nút xóa */}
+      {/* Row 1: property, mode, transform toggle and delete */}
       <div className="flex items-end gap-1.5">
         <Select
           value={binding.property ?? ''}
@@ -378,6 +319,18 @@ const BindingRow = memo(function BindingRow({
 
         <Button
           type="button"
+          variant={showTransform || hasTransform ? 'secondary' : 'ghost'}
+          size="icon-xs"
+          aria-label={t('designer.binding.transform')}
+          aria-pressed={showTransform}
+          title={t('designer.binding.transform')}
+          onClick={() => setShowTransform((open) => !open)}
+          className="h-7 w-7 shrink-0"
+        >
+          <SlidersHorizontal size={13} />
+        </Button>
+        <Button
+          type="button"
           variant="ghost"
           size="icon-xs"
           aria-label={t('designer.properties.deleteBindingIndex', { index: index + 1 })}
@@ -390,7 +343,7 @@ const BindingRow = memo(function BindingRow({
         </Button>
       </div>
 
-      {/* Row 2: Chọn Biến / Tag. Searchable: a Radix Select with 1000+ items freezes the editor. */}
+      {/* Row 2: tag. Searchable: a Radix Select with 1000+ items freezes the editor. */}
       <TagPicker
         tags={tags}
         value={binding.tagId}
@@ -398,6 +351,51 @@ const BindingRow = memo(function BindingRow({
         label={t('designer.properties.bindingTag')}
         disabled={disabled}
       />
+      {simulatorStatus !== 'idle' && binding.tagId && binding.bindingType !== 'WRITE' && (
+        <div className="flex items-end gap-1.5">
+          <Input
+            key={`${binding.tagId}:${String(forced ?? '')}`}
+            label={t('designer.binding.forceValue')}
+            hint={t('designer.binding.forceValueHint')}
+            labelClassName="text-[10px]"
+            containerClassName="min-w-0 flex-1"
+            defaultValue={forced === undefined ? '' : String(forced)}
+            placeholder="42 · true"
+            onKeyDown={(event) => {
+              if (event.key === 'Enter') event.currentTarget.blur()
+            }}
+            onBlur={(event) => {
+              const text = event.target.value.trim()
+              const tagId = binding.tagId as string
+              if (!text) return overrides.setValue(tagId, undefined)
+              const numeric = Number(text)
+              overrides.setValue(
+                tagId,
+                text === 'true' ? true : text === 'false' ? false : Number.isFinite(numeric) ? numeric : text,
+              )
+            }}
+            className="h-7 rounded-lg px-2 text-xs"
+          />
+          {forced !== undefined && (
+            <Button
+              type="button"
+              variant="outline"
+              size="xs"
+              className="h-7 shrink-0 px-2 text-[10px]"
+              onClick={() => overrides.setValue(binding.tagId as string, undefined)}
+            >
+              {t('designer.binding.releaseForce')}
+            </Button>
+          )}
+        </div>
+      )}
+      {showTransform && (
+        <BindingTransformEditor
+          transform={transform}
+          disabled={disabled}
+          onChange={(next) => onUpdate(index, { transform: next, config: next })}
+        />
+      )}
     </div>
   )
 })

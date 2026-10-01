@@ -5,19 +5,89 @@ function asConfig(binding: WidgetBinding): WidgetConfig {
   return binding.transform ?? binding.config ?? {}
 }
 
-function applyTransform(value: unknown, binding: WidgetBinding): unknown {
-  const transform = asConfig(binding)
-  if (typeof value === 'number') {
-    let next = value
-    if (typeof transform.multiplier === 'number') next *= transform.multiplier
-    if (typeof transform.scale === 'number') next *= transform.scale
-    if (typeof transform.offset === 'number') next += transform.offset
-    if (typeof transform.min === 'number') next = Math.max(transform.min, next)
-    if (typeof transform.max === 'number') next = Math.min(transform.max, next)
-    return next
+/** Comparison of a value-mapping rule (see `BindingValueRule`). */
+export type BindingRuleOperator = '==' | '!=' | '>' | '>=' | '<' | '<='
+
+/**
+ * Maps a tag value to a property value, e.g. ">= 80 → #f59e0b". Rules are
+ * checked in order; the first match wins.
+ */
+export interface BindingValueRule {
+  op: BindingRuleOperator
+  value: number | string | boolean
+  result: string | number | boolean
+}
+
+export const BINDING_RULE_OPERATORS: readonly BindingRuleOperator[] = ['==', '!=', '>', '>=', '<', '<=']
+
+function asComparable(value: unknown): number | string | boolean | null {
+  if (typeof value === 'number' || typeof value === 'boolean') return value
+  if (typeof value === 'string') {
+    const numeric = Number(value)
+    return value.trim() !== '' && Number.isFinite(numeric) ? numeric : value
   }
-  if (transform.invert === true && typeof value === 'boolean') return !value
-  return value
+  return null
+}
+
+export function matchesRule(value: unknown, rule: BindingValueRule): boolean {
+  const left = asComparable(value)
+  const right = asComparable(rule.value)
+  if (left === null || right === null) return false
+  // Booleans compare with 1/0 so "== 1" matches a true tag.
+  const l = typeof left === 'boolean' && typeof right === 'number' ? Number(left) : left
+  const r = typeof right === 'boolean' && typeof left === 'number' ? Number(right) : right
+  switch (rule.op) {
+    case '==':
+      return l === r
+    case '!=':
+      return l !== r
+    case '>':
+      return l > r
+    case '>=':
+      return l >= r
+    case '<':
+      return l < r
+    case '<=':
+      return l <= r
+    default:
+      return false
+  }
+}
+
+function isRule(value: unknown): value is BindingValueRule {
+  if (!value || typeof value !== 'object') return false
+  const rule = value as Partial<BindingValueRule>
+  return typeof rule.op === 'string' && BINDING_RULE_OPERATORS.includes(rule.op) && rule.result !== undefined
+}
+
+/**
+ * Applies the binding transform: scale/offset/clamp and rounding for numbers,
+ * invert for booleans, then value-mapping rules, then a `{value}` text format.
+ */
+export function applyTransform(value: unknown, binding: WidgetBinding): unknown {
+  const transform = asConfig(binding)
+  let next: unknown = value
+  if (typeof next === 'number') {
+    let numeric = next
+    if (typeof transform.multiplier === 'number') numeric *= transform.multiplier
+    if (typeof transform.scale === 'number') numeric *= transform.scale
+    if (typeof transform.offset === 'number') numeric += transform.offset
+    if (typeof transform.min === 'number') numeric = Math.max(transform.min, numeric)
+    if (typeof transform.max === 'number') numeric = Math.min(transform.max, numeric)
+    if (typeof transform.decimals === 'number' && transform.decimals >= 0 && transform.decimals <= 10)
+      numeric = Number(numeric.toFixed(transform.decimals))
+    next = numeric
+  } else if (transform.invert === true && typeof next === 'boolean') {
+    next = !next
+  }
+  if (Array.isArray(transform.rules) && transform.rules.length > 0) {
+    const rule = transform.rules.filter(isRule).find((candidate) => matchesRule(next, candidate))
+    if (rule) return rule.result
+    if (transform.defaultResult !== undefined && transform.defaultResult !== '') return transform.defaultResult
+  }
+  if (typeof transform.format === 'string' && transform.format.includes('{value}'))
+    return transform.format.split('{value}').join(next === null || next === undefined ? '' : String(next))
+  return next
 }
 
 /**
@@ -44,6 +114,13 @@ export function boundTagIds(...widgetLists: Array<readonly DesignerWidget[] | un
     for (const widget of widgets ?? []) {
       for (const binding of widget.bindings ?? []) {
         if (binding.property && binding.tagId && binding.bindingType !== 'WRITE') tagIds.add(binding.tagId)
+      }
+      // Toggle and increment actions write relative to the current value, so they read it too.
+      for (const action of widget.actions ?? []) {
+        const name = (action.action ?? action.type)?.trim().toUpperCase()
+        const mode = (action.config as { mode?: unknown } | undefined)?.mode
+        if (name === 'WRITE_TAG' && action.target && (mode === 'toggle' || mode === 'increment'))
+          tagIds.add(action.target)
       }
     }
   }
