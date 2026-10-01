@@ -1,4 +1,4 @@
-import { useMemo, useState, type ReactNode } from 'react'
+import { useMemo, useState, type DragEvent, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Cable, ChevronDown, ChevronRight, Database, Pencil, RefreshCw, Search, Trash2, X } from 'lucide-react'
 import {
@@ -20,6 +20,8 @@ import { useDeleteTag, useProjectTags } from '@/features/tags/hooks'
 import { useDesignerStoreApi } from '@/features/designer/stores/designer.store'
 import { getErrorMessage } from '@/services/api'
 import { cn } from '@/utils/cn'
+import { DESIGNER_TAG_MIME } from '../../constants/palette.constants'
+import type { TagDragPayload } from '../../utils/binding.utils'
 import { RenameTagDialog } from './RenameTagDialog'
 
 export interface ProjectDataTabProps {
@@ -57,6 +59,13 @@ function normalizeDataType(rawType?: string | null): string {
 }
 
 const EMPTY_TAGS: Tag[] = []
+
+/** Tags dragged onto the canvas bind to the widget under the pointer or create value displays. */
+function startTagDrag(event: DragEvent<HTMLElement>, tagIds: string[]) {
+  const payload: TagDragPayload = { tagIds }
+  event.dataTransfer.setData(DESIGNER_TAG_MIME, JSON.stringify(payload))
+  event.dataTransfer.effectAllowed = 'copyLink'
+}
 
 export function ProjectDataTab({ projectId, canEdit = false }: ProjectDataTabProps) {
   const { t } = useTranslation()
@@ -244,6 +253,13 @@ export function ProjectDataTab({ projectId, canEdit = false }: ProjectDataTabPro
                         type="button"
                         variant="ghost"
                         onClick={() => toggleGroup(group.id)}
+                        draggable
+                        onDragStart={(event) =>
+                          startTagDrag(
+                            event,
+                            group.tags.map((item) => item.id),
+                          )
+                        }
                         aria-expanded={!isCollapsed}
                         className="flex h-9 w-full justify-start gap-2 rounded-none border-b border-slate-100 bg-slate-50 px-4 text-left text-xs font-semibold text-slate-800 hover:bg-slate-100 dark:border-slate-800 dark:bg-slate-900/70 dark:text-slate-200 dark:hover:bg-slate-800"
                       >
@@ -269,6 +285,9 @@ export function ProjectDataTab({ projectId, canEdit = false }: ProjectDataTabPro
                             return (
                               <Button
                                 key={tag.id}
+                                draggable
+                                onDragStart={(event) => startTagDrag(event, [tag.id])}
+                                title={t('designer.tools.dragTagHint')}
                                 onClick={() => handleSelectRow(tag)}
                                 type="button"
                                 variant="ghost"

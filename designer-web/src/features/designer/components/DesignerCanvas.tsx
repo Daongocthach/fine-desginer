@@ -11,25 +11,19 @@ import {
 } from 'react'
 import { useTranslation } from 'react-i18next'
 import {
-  BringToFront,
   Check,
-  Copy,
-  Eye,
-  EyeOff,
   Grid3X3,
   Hand,
+  Keyboard,
   Languages,
-  Lock,
   Magnet,
   Maximize2,
   MousePointer2,
   Minus,
   Plus,
   Redo2,
-  SendToBack,
-  Trash2,
+  Ruler,
   Undo2,
-  Unlock,
 } from 'lucide-react'
 import { createPortal } from 'react-dom'
 import { Button } from '@/common/components/ui/button'
@@ -45,7 +39,13 @@ import i18n from '@/i18n/config'
 import type { ProjectLanguage } from '@/features/projects/types'
 import { useShallow } from 'zustand/react/shallow'
 import { useStableCallback } from '@/hooks/useStableCallback'
-import { useSimulatorTagValues } from '../hooks/useSimulatorValues'
+import { useSimulatorOverrides, useSimulatorTagValues } from '../hooks/useSimulatorValues'
+import type { DesignerCommands } from '../hooks/useDesignerCommands'
+import { MAX_ZOOM, MIN_ZOOM } from '../constants'
+import { useDesignerPreferences } from '../stores/designer-preferences.store'
+import { bindTag, createWidgetFromTag, parseTagDragPayload, type TagSummary } from '../utils/binding.utils'
+import { boundsOf } from '../utils/widget-arrange.utils'
+import { formatShortcut } from '../utils/shortcut.utils'
 import { useDesignerActions, useDesignerStore } from '../stores/designer.store'
 import {
   calculateDistanceGuides,
@@ -54,8 +54,11 @@ import {
   type AlignmentGuide,
   type DistanceGuide,
 } from '../utils/smart-guides.utils'
-import { DESIGNER_WIDGET_MIME } from '../constants/palette.constants'
+import { DESIGNER_TAG_MIME, DESIGNER_WIDGET_MIME } from '../constants/palette.constants'
 import type { PalettePointerDrop } from './DesignerSidebar'
+import { CanvasContextMenu } from './CanvasContextMenu'
+import { CanvasRulers, RULER_SIZE } from './CanvasRulers'
+import { CanvasSelectionToolbar } from './CanvasSelectionToolbar'
 import { CanvasWidget, type ResizeHandle } from './CanvasWidget'
 import { SmartGuidesOverlay } from './SmartGuidesOverlay'
 import type { DesignerWidget } from '@/features/widgets/types'
@@ -68,6 +71,7 @@ interface WidgetDropPayload {
   defaultSize?: { width?: number; height?: number }
   defaultConfig?: Record<string, unknown>
   defaultVisible?: boolean
+  symbolId?: string
 }
 
 interface DesignerCanvasProps {
@@ -82,6 +86,16 @@ interface DesignerCanvasProps {
   palettePointerDrop?: PalettePointerDrop | null
   /** Live values; defaults to the simulator values of `DesignerSimulatorProvider`. */
   tagValues?: TagValueSnapshot
+  /** Editing commands; enables the selection toolbar and the context menu. */
+  commands?: DesignerCommands
+  /** Project tags, used when a tag is dropped onto the canvas. */
+  tags?: readonly TagSummary[]
+  onBulkBinding?: () => void
+  onRepeatForTags?: () => void
+  onSaveComponent?: () => void
+  onShowShortcuts?: () => void
+  /** A saved component was dropped or clicked in the palette; `at` is its center in screen pixels. */
+  onSymbolInsert?: (symbolId: string, at: { x: number; y: number }) => void
 }
 
 interface Interaction {
@@ -110,6 +124,8 @@ interface Interaction {
   elements: Map<string, HTMLElement>
   /** False until the pointer has moved past the drag threshold. */
   started: boolean
+  /** A tap (no drag) on a widget of a multi-selection selects only that widget. */
+  collapseSelectionOnTap: boolean
   /** Lookups for the pointer frames, derived once per gesture (see `prepareGesture`). */
   prep: GesturePrep
 }
@@ -267,7 +283,6 @@ function clampToOwner(
 }
 
 interface ContextMenuState {
-  widgetId: string
   x: number
   y: number
 }
@@ -344,8 +359,8 @@ interface PinchState {
 const CANVAS_HORIZONTAL_GUTTER = 384
 const CANVAS_VERTICAL_GUTTER = 192
 const MIN_WIDGET_SIZE = 20
-const MIN_ZOOM = 0.1
-const MAX_ZOOM = 4
+/** Above this many widgets, off-screen widgets skip rendering work (see CanvasWidget `cull`). */
+const CULL_WIDGET_THRESHOLD = 150
 /** Relative change of finger distance before a two-finger pan also zooms. */
 const PINCH_ZOOM_DEAD_ZONE = 0.04
 /** Marquees smaller than this on both axes are treated as a tap. */
@@ -367,9 +382,18 @@ export function DesignerCanvas({
   onWidgetSelect,
   palettePointerDrop,
   tagValues: tagValuesProp,
+  commands,
+  tags,
+  onBulkBinding,
+  onRepeatForTags,
+  onSaveComponent,
+  onShowShortcuts,
+  onSymbolInsert,
 }: DesignerCanvasProps) {
   const { t } = useTranslation()
   const simulatorValues = useSimulatorTagValues()
+  const simulatorOverrides = useSimulatorOverrides()
+  const forcedCount = Object.keys(simulatorOverrides.values).length
   const tagValues = tagValuesProp ?? simulatorValues
   const state = useDesignerStore(
     useShallow((s) => ({
@@ -405,7 +429,10 @@ export function DesignerCanvas({
   const [tool, setTool] = useState<CanvasTool>('pointer')
   const [spacePressed, setSpacePressed] = useState(false)
   const [marquee, setMarquee] = useState<MarqueeState | null>(null)
-  const [smartGuidesEnabled, setSmartGuidesEnabled] = useState(true)
+  const smartGuidesEnabled = useDesignerPreferences((prefs) => prefs.smartGuides)
+  const showRulers = useDesignerPreferences((prefs) => prefs.showRulers)
+  const setPreference = useDesignerPreferences((prefs) => prefs.setPreference)
+  const rememberWidgetType = useDesignerPreferences((prefs) => prefs.rememberWidgetType)
   const [activeAlignmentGuides, setActiveAlignmentGuides] = useState<AlignmentGuide[]>(NO_ALIGNMENT_GUIDES)
   const [activeDistanceGuides, setActiveDistanceGuides] = useState<DistanceGuide[]>(NO_DISTANCE_GUIDES)
   const [altPressed, setAltPressed] = useState(false)
@@ -500,7 +527,7 @@ export function DesignerCanvas({
     const availableWidth = Math.max(100, scrollport.clientWidth - PADDING)
     const availableHeight = Math.max(100, scrollport.clientHeight - PADDING)
     const fitZoom = Math.min(availableWidth / screen.width, availableHeight / screen.height)
-    const targetZoom = Math.min(4, Math.max(0.1, Math.round(fitZoom * 100) / 100))
+    const targetZoom = Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, Math.round(fitZoom * 100) / 100))
 
     zoomAnchorRef.current = null
     shouldCenterRef.current = true
@@ -537,7 +564,7 @@ export function DesignerCanvas({
         target instanceof HTMLInputElement ||
         target instanceof HTMLTextAreaElement ||
         (target instanceof HTMLElement && target.isContentEditable)
-      if (editable) return
+      if (editable || event.ctrlKey || event.metaKey || event.altKey) return
       if (event.code === 'Space') {
         event.preventDefault()
         setSpacePressed(true)
@@ -595,23 +622,6 @@ export function DesignerCanvas({
       canvasHeight: screen.height,
     })
   }, [altPressed, hoveredWidgetId, interaction, screen, smartGuidesEnabled, state.selectedIds, state.widgets])
-
-  useEffect(() => {
-    const handleDeleteShortcut = (event: KeyboardEvent) => {
-      const target = event.target
-      const isEditable =
-        target instanceof HTMLInputElement ||
-        target instanceof HTMLTextAreaElement ||
-        (target instanceof HTMLElement && target.isContentEditable)
-      if (isEditable || editingWidgetId) return
-      if ((event.key === 'Delete' || event.key === 'Backspace') && state.selectedIds.length > 0) {
-        event.preventDefault()
-        actions.removeWidgets(state.selectedIds)
-      }
-    }
-    window.addEventListener('keydown', handleDeleteShortcut)
-    return () => window.removeEventListener('keydown', handleDeleteShortcut)
-  }, [actions, editingWidgetId, state.selectedIds])
 
   useEffect(() => {
     let frame: number | null = null
@@ -814,6 +824,8 @@ export function DesignerCanvas({
             }
           }
           actions.replaceWidgets(movedWidgets)
+        } else if (current.collapseSelectionOnTap) {
+          actions.select([current.id])
         }
       } else if (
         current.x !== current.startX ||
@@ -866,7 +878,14 @@ export function DesignerCanvas({
     if (event.button !== 0) return
     event.preventDefault()
     event.stopPropagation()
-    actions.select([widget.id], event.shiftKey)
+    const alreadySelected = state.selectedIds.includes(widget.id)
+    if (event.shiftKey && alreadySelected && kind === 'move') {
+      // Shift+click on a selected widget removes it from the selection.
+      actions.select(state.selectedIds.filter((id) => id !== widget.id))
+      return
+    }
+    // Pressing a widget of the selection keeps the selection, so the whole selection can be dragged.
+    if (!alreadySelected || event.shiftKey) actions.select([widget.id], event.shiftKey)
     onWidgetSelect?.(widget.id)
     if (widget.locked) return
     event.currentTarget.setPointerCapture(event.pointerId)
@@ -924,6 +943,7 @@ export function DesignerCanvas({
       positions: Object.fromEntries(affectedWidgets.map((item) => [item.id, { x: item.x, y: item.y }])),
       elements,
       started: false,
+      collapseSelectionOnTap: alreadySelected && !event.shiftKey && state.selectedIds.length > 1,
       prep: prepareGesture({ id: widget.id, kind, affected }, state.widgets),
     }
     interactionRef.current = next
@@ -1115,7 +1135,7 @@ export function DesignerCanvas({
       }
 
       const zoomFactor = Math.exp(-event.deltaY * 0.002)
-      const nextZoom = Math.min(4, Math.max(0.1, state.zoom * zoomFactor))
+      const nextZoom = Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, state.zoom * zoomFactor))
       if (nextZoom === state.zoom) {
         zoomAnchorRef.current = null
         return
@@ -1339,9 +1359,20 @@ export function DesignerCanvas({
   function openContextMenu(event: ReactMouseEvent, widgetId: string) {
     event.preventDefault()
     event.stopPropagation()
-    actions.select([widgetId])
-    onWidgetSelect?.(widgetId)
-    setContextMenu({ widgetId, x: event.clientX, y: event.clientY })
+    if (!commands) return
+    // Right-clicking inside the selection keeps it, so the menu acts on all selected widgets.
+    if (!state.selectedIds.includes(widgetId)) {
+      actions.select([widgetId])
+      onWidgetSelect?.(widgetId)
+    }
+    setContextMenu({ x: event.clientX, y: event.clientY })
+  }
+
+  function openCanvasContextMenu(event: ReactMouseEvent) {
+    if (!commands || event.defaultPrevented) return
+    event.preventDefault()
+    actions.clearSelection()
+    setContextMenu({ x: event.clientX, y: event.clientY })
   }
 
   function beginInlineEdit(event: ReactMouseEvent, widget: (typeof state.widgets)[number]) {
@@ -1354,36 +1385,19 @@ export function DesignerCanvas({
     setEditingWidgetId(widget.id)
   }
 
-  function runContextAction(action: 'duplicate' | 'front' | 'back' | 'lock' | 'visible' | 'delete') {
-    const widget = state.widgets.find((item) => item.id === contextMenu?.widgetId)
-    if (!widget) return
-    const zIndexes = state.widgets.map((item) => item.zIndex)
-    if (action === 'duplicate') {
-      actions.addWidget({
-        ...widget,
-        id: undefined,
-        name: `${widget.name || widget.type} copy`,
-        x: widget.x + state.gridSize,
-        y: widget.y + state.gridSize,
-        zIndex: Math.max(0, ...zIndexes) + 1,
-        parentWidgetId: null,
-        config: { ...widget.config },
-      })
-    }
-    if (action === 'front') actions.updateWidget(widget.id, { zIndex: Math.max(0, ...zIndexes) + 1 })
-    if (action === 'back') actions.updateWidget(widget.id, { zIndex: Math.min(0, ...zIndexes) - 1 })
-    if (action === 'lock') actions.updateWidget(widget.id, { locked: !widget.locked })
-    if (action === 'visible') actions.updateWidget(widget.id, { visible: widget.visible === false })
-    if (action === 'delete') actions.removeWidgets([widget.id])
-    setContextMenu(null)
-  }
-
   const insertPaletteWidget = useCallback(
     (payload: WidgetDropPayload, clientX: number, clientY: number) => {
       const canvas = canvasRef.current
       if (!payload.type || !screen || !canvas) return
       const rect = canvas.getBoundingClientRect()
       if (clientX < rect.left || clientX > rect.right || clientY < rect.top || clientY > rect.bottom) return
+      if (payload.symbolId) {
+        onSymbolInsert?.(payload.symbolId, {
+          x: (clientX - rect.left) / state.zoom,
+          y: (clientY - rect.top) / state.zoom,
+        })
+        return
+      }
 
       let width = payload.defaultSize?.width ?? 120
       let height = payload.defaultSize?.height ?? 80
@@ -1444,19 +1458,101 @@ export function DesignerCanvas({
         rotation: 0,
         config: payload.defaultConfig ?? defaultConfig(payload.type),
       })
+      rememberWidgetType(payload.type)
       onWidgetSelect?.('')
     },
-    [actions, onWidgetSelect, screen, smartGuidesEnabled, state.gridSize, state.snapToGrid, state.widgets, state.zoom],
+    [
+      actions,
+      onSymbolInsert,
+      onWidgetSelect,
+      rememberWidgetType,
+      screen,
+      smartGuidesEnabled,
+      state.gridSize,
+      state.snapToGrid,
+      state.widgets,
+      state.zoom,
+    ],
   )
+
+  /**
+   * Client point where a clicked palette item lands: the center of the single
+   * selected container, else the center of the visible part of the screen.
+   */
+  const insertionPoint = useCallback(() => {
+    const canvas = canvasRef.current
+    const scrollport = scrollportRef.current
+    if (!canvas || !scrollport) return null
+    const rect = canvas.getBoundingClientRect()
+    const selected =
+      state.selectedIds.length === 1 ? state.widgets.find((widget) => widget.id === state.selectedIds[0]) : undefined
+    if (selected && isContainerType(selected.type)) {
+      return {
+        clientX: rect.left + (selected.x + selected.width / 2) * state.zoom,
+        clientY: rect.top + (selected.y + selected.height / 2) * state.zoom,
+      }
+    }
+    const view = scrollport.getBoundingClientRect()
+    const left = Math.max(rect.left, view.left)
+    const right = Math.min(rect.right, view.right)
+    const top = Math.max(rect.top, view.top)
+    const bottom = Math.min(rect.bottom, view.bottom)
+    if (right <= left || bottom <= top)
+      return { clientX: rect.left + rect.width / 2, clientY: rect.top + rect.height / 2 }
+    return { clientX: (left + right) / 2, clientY: (top + bottom) / 2 }
+  }, [state.selectedIds, state.widgets, state.zoom])
 
   useEffect(() => {
     if (!palettePointerDrop || processedPaletteDropRef.current === palettePointerDrop.id) return
     processedPaletteDropRef.current = palettePointerDrop.id
-    insertPaletteWidget(palettePointerDrop.item, palettePointerDrop.clientX, palettePointerDrop.clientY)
-  }, [insertPaletteWidget, palettePointerDrop])
+    const point =
+      palettePointerDrop.clientX === undefined || palettePointerDrop.clientY === undefined
+        ? insertionPoint()
+        : { clientX: palettePointerDrop.clientX, clientY: palettePointerDrop.clientY }
+    if (point) insertPaletteWidget(palettePointerDrop.item, point.clientX, point.clientY)
+  }, [insertPaletteWidget, insertionPoint, palettePointerDrop])
+
+  /**
+   * A tag dropped on a widget is bound to it; dropped on empty canvas it
+   * creates a value display bound to the tag. Several tags create a column.
+   */
+  function dropTags(tagIds: string[], clientX: number, clientY: number) {
+    const canvas = canvasRef.current
+    if (!canvas || !screen) return
+    const rect = canvas.getBoundingClientRect()
+    const x = (clientX - rect.left) / state.zoom
+    const y = (clientY - rect.top) / state.zoom
+    const target = [...state.widgets]
+      .filter((widget) => widget.visible !== false && !isContainerType(widget.type))
+      .sort((left, right) => right.zIndex - left.zIndex)
+      .find((widget) => x >= widget.x && x <= widget.x + widget.width && y >= widget.y && y <= widget.y + widget.height)
+    if (target && tagIds.length === 1) {
+      actions.applyChanges({
+        patches: [{ id: target.id, patch: { bindings: bindTag(target, tagIds[0]) } }],
+        select: [target.id],
+      })
+      return
+    }
+    const byId = new Map((tags ?? []).map((tag) => [tag.id, tag]))
+    const maxZ = Math.max(0, ...state.widgets.map((widget) => widget.zIndex))
+    const created = tagIds.flatMap((tagId, index) => {
+      const tag = byId.get(tagId)
+      if (!tag) return []
+      const widget = createWidgetFromTag(tag, screen.id, { x, y: y + index * 96 }, maxZ + index + 1)
+      widget.x = Math.max(0, Math.min(screen.width - (widget.width ?? 0), widget.x ?? 0))
+      widget.y = Math.max(0, Math.min(screen.height - (widget.height ?? 0), widget.y ?? 0))
+      return [widget]
+    })
+    if (created.length) actions.applyChanges({ add: created })
+  }
 
   function handleDrop(event: DragEvent<HTMLDivElement>) {
     event.preventDefault()
+    const tagPayload = parseTagDragPayload(event.dataTransfer.getData(DESIGNER_TAG_MIME))
+    if (tagPayload) {
+      dropTags(tagPayload.tagIds, event.clientX, event.clientY)
+      return
+    }
     const raw = event.dataTransfer.getData(DESIGNER_WIDGET_MIME) || event.dataTransfer.getData('application/json')
     if (!raw) return
     try {
@@ -1482,12 +1578,21 @@ export function DesignerCanvas({
       actions.updateWidgetConfig(widgetId, { text }, { historyGroup: `inline:${widgetId}:text` }),
     [actions],
   )
+  const onRotateCommit = useCallback(
+    (widgetId: string, rotation: number) => actions.updateWidget(widgetId, { rotation }),
+    [actions],
+  )
   const onInlineEditEnd = useCallback(() => {
     actions.endHistoryGroup()
     setEditingWidgetId(null)
   }, [actions])
 
   const selectedIdSet = useMemo(() => new Set(state.selectedIds), [state.selectedIds])
+  const cull = state.widgets.length > CULL_WIDGET_THRESHOLD
+  const selectionBounds = useMemo(
+    () => boundsOf(state.widgets.filter((widget) => selectedIdSet.has(widget.id))),
+    [selectedIdSet, state.widgets],
+  )
   const projectId = state.screen?.projectId
   // Built only when something the widgets show changes, not for guide, hover or marquee updates.
   const widgetElements = useMemo(
@@ -1518,11 +1623,14 @@ export function DesignerCanvas({
             onDoubleClick={onWidgetDoubleClick}
             onHoverChange={onWidgetHoverChange}
             onInlineTextChange={onInlineTextChange}
+            onRotateCommit={runtime ? undefined : onRotateCommit}
+            cull={cull}
             onInlineEditEnd={onInlineEditEnd}
           />
         )
       }),
     [
+      cull,
       editingWidgetId,
       focusedPopupId,
       handActive,
@@ -1531,6 +1639,7 @@ export function DesignerCanvas({
       onInlineTextChange,
       onLocaleChange,
       onResizeStart,
+      onRotateCommit,
       onWidgetContextMenu,
       onWidgetDoubleClick,
       onWidgetHoverChange,
@@ -1547,9 +1656,17 @@ export function DesignerCanvas({
   )
 
   return (
-    <section className="relative flex min-w-0 flex-1 flex-col overflow-hidden bg-slate-200/70 dark:bg-[#050912]">
+    <section className="relative flex min-w-0 flex-1 flex-col overflow-hidden bg-muted">
+      {commands && !runtime && (
+        <CanvasSelectionToolbar
+          commands={commands}
+          onBulkBinding={onBulkBinding}
+          onRepeatForTags={onRepeatForTags}
+          onSaveComponent={onSaveComponent}
+        />
+      )}
       <div
-        className="absolute bottom-12 left-1/2 z-40 flex -translate-x-1/2 items-center gap-1 rounded-xl border border-slate-200 bg-white/95 p-1.5 shadow-lg dark:border-slate-700 dark:bg-slate-900/95"
+        className="absolute bottom-12 left-1/2 z-40 flex -translate-x-1/2 items-center gap-1 rounded-xl border border-border bg-background/95 p-1.5 shadow-lg"
         onPointerDown={(event) => event.stopPropagation()}
       >
         <Button
@@ -1574,7 +1691,7 @@ export function DesignerCanvas({
         >
           <Hand size={15} />
         </Button>
-        <div className="mx-0.5 w-px self-stretch bg-slate-200 dark:bg-slate-700" aria-hidden="true" />
+        <div className="mx-0.5 w-px self-stretch bg-border" aria-hidden="true" />
         <Button
           type="button"
           size="icon"
@@ -1583,7 +1700,7 @@ export function DesignerCanvas({
           onClick={actions.undo}
           disabled={!state.canUndo}
           aria-label={t('designerHeader.undo')}
-          title={`${t('designerHeader.undo')} (⌘Z)`}
+          title={`${t('designerHeader.undo')} (${formatShortcut(['mod', 'Z'])})`}
         >
           <Undo2 size={15} />
         </Button>
@@ -1595,21 +1712,34 @@ export function DesignerCanvas({
           onClick={actions.redo}
           disabled={!state.canRedo}
           aria-label={t('designerHeader.redo')}
-          title={`${t('designerHeader.redo')} (⇧⌘Z)`}
+          title={`${t('designerHeader.redo')} (${formatShortcut(['mod', 'shift', 'Z'])})`}
         >
           <Redo2 size={15} />
         </Button>
+        {onShowShortcuts && (
+          <Button
+            type="button"
+            size="icon"
+            variant="ghost"
+            className="h-8 w-8"
+            onClick={onShowShortcuts}
+            aria-label={t('designer.shortcuts.title')}
+            title={`${t('designer.shortcuts.title')} (?)`}
+          >
+            <Keyboard size={15} />
+          </Button>
+        )}
 
         {locale && projectLanguages && projectLanguages.length > 0 && (
           <>
-            <div className="mx-0.5 w-px self-stretch bg-slate-200 dark:bg-slate-700" aria-hidden="true" />
+            <div className="mx-0.5 w-px self-stretch bg-border" aria-hidden="true" />
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
                 <Button
                   type="button"
                   size="icon"
                   variant="ghost"
-                  className="h-8 w-8 text-slate-700 hover:text-slate-900 dark:text-slate-300 dark:hover:text-white"
+                  className="h-8 w-8"
                   disabled={localeSwitchPending}
                   title={t('designer.canvas.designLanguageTitle', {
                     language: projectLanguages.find((l) => l.locale === locale)?.displayName ?? locale,
@@ -1651,122 +1781,156 @@ export function DesignerCanvas({
           </>
         )}
       </div>
-      <div
-        ref={scrollportRef}
-        // No iOS long-press callout or image drag: both cancel the pointer mid-gesture.
-        className={`relative flex-1 min-h-0 touch-none overflow-auto [-webkit-touch-callout:none] [&_img]:[-webkit-user-drag:none] ${handActive ? (isPanning ? 'cursor-grabbing' : 'cursor-grab') : 'cursor-default'}`}
-        onPointerDown={handleViewportPointerDown}
-        onPointerMove={handleViewportPointerMove}
-        onPointerUp={handleViewportPointerUp}
-        onPointerCancel={handleViewportPointerUp}
-      >
+      <div className="relative flex min-h-0 flex-1 flex-col">
+        {showRulers && screen && (
+          <CanvasRulers
+            scrollportRef={scrollportRef}
+            canvasRef={canvasRef}
+            zoom={state.zoom}
+            selection={selectionBounds}
+          />
+        )}
         <div
-          style={
-            screen
-              ? {
-                  width: `calc(${screen.width * state.zoom}px + max(${CANVAS_HORIZONTAL_GUTTER}px, 100%))`,
-                  height: `calc(${screen.height * state.zoom}px + max(${CANVAS_VERTICAL_GUTTER}px, 100%))`,
-                }
-              : undefined
-          }
-          className="flex min-h-full min-w-full items-center justify-center"
+          ref={scrollportRef}
+          // No iOS long-press callout or image drag: both cancel the pointer mid-gesture.
+          className={`relative flex-1 min-h-0 touch-none overflow-auto [-webkit-touch-callout:none] [&_img]:[-webkit-user-drag:none] ${handActive ? (isPanning ? 'cursor-grabbing' : 'cursor-grab') : 'cursor-default'}`}
+          onPointerDown={handleViewportPointerDown}
+          onPointerMove={handleViewportPointerMove}
+          onPointerUp={handleViewportPointerUp}
+          onPointerCancel={handleViewportPointerUp}
+          onContextMenu={openCanvasContextMenu}
+          style={showRulers && screen ? { paddingTop: RULER_SIZE, paddingLeft: RULER_SIZE } : undefined}
         >
-          {screen ? (
-            <div
-              ref={stageRef}
-              style={{ width: screen.width * state.zoom, height: screen.height * state.zoom }}
-              className="relative shrink-0"
-            >
+          <div
+            style={
+              screen
+                ? {
+                    width: `calc(${screen.width * state.zoom}px + max(${CANVAS_HORIZONTAL_GUTTER}px, 100%))`,
+                    height: `calc(${screen.height * state.zoom}px + max(${CANVAS_VERTICAL_GUTTER}px, 100%))`,
+                  }
+                : undefined
+            }
+            className="flex min-h-full min-w-full items-center justify-center"
+          >
+            {screen ? (
               <div
-                ref={canvasRef}
-                role="region"
-                aria-label={t('designer.canvas.surface')}
-                onDragOver={(event) => {
-                  event.preventDefault()
-                  event.dataTransfer.dropEffect = 'copy'
-                }}
-                onDrop={handleDrop}
-                style={{
-                  width: screen.width,
-                  height: screen.height,
-                  transform: `scale(${state.zoom})`,
-                  transformOrigin: 'top left',
-                  backgroundColor: screen.background || '#ffffff',
-                  backgroundImage: showGrid
-                    ? `linear-gradient(to right, ${effectiveGridColor} 1px, transparent 1px), linear-gradient(to bottom, ${effectiveGridColor} 1px, transparent 1px)`
-                    : 'none',
-                  backgroundSize: `${state.gridSize}px ${state.gridSize}px`,
-                }}
-                className="absolute left-0 top-0 overflow-hidden border border-slate-300 shadow-2xl dark:border-slate-700"
+                ref={stageRef}
+                style={{ width: screen.width * state.zoom, height: screen.height * state.zoom }}
+                className="relative shrink-0"
               >
-                {focusedPopup && (
-                  <div
-                    aria-hidden="true"
-                    className="absolute"
-                    style={{
-                      left: focusedPopupOwner?.x ?? 0,
-                      top: focusedPopupOwner?.y ?? 0,
-                      width: focusedPopupOwner?.width ?? screen.width,
-                      height: focusedPopupOwner?.height ?? screen.height,
-                      zIndex: 10000,
-                      background:
-                        typeof focusedPopup.config.backdropColor === 'string'
-                          ? focusedPopup.config.backdropColor
-                          : 'rgba(15, 23, 42, 0.55)',
-                    }}
-                  />
-                )}
-                {widgetElements}
-                {screen && smartGuidesEnabled && (
-                  <SmartGuidesOverlay
-                    canvasWidth={screen.width}
-                    canvasHeight={screen.height}
-                    alignmentGuides={activeAlignmentGuides}
-                    distanceGuides={activeDistanceGuides.length > 0 ? activeDistanceGuides : altDistanceGuides}
-                  />
-                )}
-                {marquee && (
-                  <div
-                    className="pointer-events-none absolute z-[9999] border border-blue-500 bg-blue-500/15"
-                    style={{ left: marquee.x, top: marquee.y, width: marquee.width, height: marquee.height }}
-                  />
-                )}
-                {state.widgets.length === 0 && (
-                  <div className="pointer-events-none absolute inset-0 grid place-items-center text-center text-sm text-slate-400 dark:text-slate-500">
-                    <div>
-                      <Grid3X3 className="mx-auto mb-2" size={28} />
-                      {t('designer.canvas.emptyHint')}
+                <div
+                  ref={canvasRef}
+                  role="region"
+                  aria-label={t('designer.canvas.surface')}
+                  onDragOver={(event) => {
+                    event.preventDefault()
+                    event.dataTransfer.dropEffect = 'copy'
+                  }}
+                  onDrop={handleDrop}
+                  style={{
+                    width: screen.width,
+                    height: screen.height,
+                    transform: `scale(${state.zoom})`,
+                    transformOrigin: 'top left',
+                    backgroundColor: screen.background || '#ffffff',
+                    backgroundImage: showGrid
+                      ? `linear-gradient(to right, ${effectiveGridColor} 1px, transparent 1px), linear-gradient(to bottom, ${effectiveGridColor} 1px, transparent 1px)`
+                      : 'none',
+                    backgroundSize: `${state.gridSize}px ${state.gridSize}px`,
+                  }}
+                  className="absolute left-0 top-0 overflow-hidden border border-border shadow-2xl"
+                >
+                  {focusedPopup && (
+                    <div
+                      aria-hidden="true"
+                      className="absolute"
+                      style={{
+                        left: focusedPopupOwner?.x ?? 0,
+                        top: focusedPopupOwner?.y ?? 0,
+                        width: focusedPopupOwner?.width ?? screen.width,
+                        height: focusedPopupOwner?.height ?? screen.height,
+                        zIndex: 10000,
+                        background:
+                          typeof focusedPopup.config.backdropColor === 'string'
+                            ? focusedPopup.config.backdropColor
+                            : 'rgba(15, 23, 42, 0.55)',
+                      }}
+                    />
+                  )}
+                  {widgetElements}
+                  {screen && smartGuidesEnabled && (
+                    <SmartGuidesOverlay
+                      canvasWidth={screen.width}
+                      canvasHeight={screen.height}
+                      alignmentGuides={activeAlignmentGuides}
+                      distanceGuides={activeDistanceGuides.length > 0 ? activeDistanceGuides : altDistanceGuides}
+                    />
+                  )}
+                  {marquee && (
+                    <div
+                      className="pointer-events-none absolute z-[9999] border border-primary bg-primary/15"
+                      style={{ left: marquee.x, top: marquee.y, width: marquee.width, height: marquee.height }}
+                    />
+                  )}
+                  {state.widgets.length === 0 && (
+                    <div className="pointer-events-none absolute inset-0 grid place-items-center text-center text-sm text-muted-foreground">
+                      <div>
+                        <Grid3X3 className="mx-auto mb-2" size={28} />
+                        {t('designer.canvas.emptyHint')}
+                      </div>
                     </div>
-                  </div>
-                )}
+                  )}
+                </div>
               </div>
-            </div>
-          ) : (
-            <p className="text-sm text-slate-500 dark:text-slate-400">{t('designer.canvas.loadingScreen')}</p>
-          )}
+            ) : (
+              <p className="text-sm text-muted-foreground">{t('designer.canvas.loadingScreen')}</p>
+            )}
+          </div>
         </div>
       </div>
 
-      <footer className="flex h-[calc(2.25rem+env(safe-area-inset-bottom,0px))] shrink-0 items-center justify-between border-t border-slate-200 bg-white px-4 pb-[env(safe-area-inset-bottom,0px)] text-[11px] text-slate-600 dark:border-slate-800 dark:bg-[#080e1a] dark:text-slate-400">
-        <div className="flex items-center gap-3">
-          <span>
+      <footer className="flex h-[calc(2.25rem+env(safe-area-inset-bottom,0px))] shrink-0 items-center justify-between gap-2 border-t border-border bg-background px-4 pb-[env(safe-area-inset-bottom,0px)] text-[11px] text-muted-foreground">
+        <div className="flex min-w-0 items-center gap-2">
+          <span className="truncate">
             {screen ? `${screen.width} × ${screen.height}` : '—'} ·{' '}
             {t('designer.canvas.gridSize', { size: state.gridSize })}
+            {state.widgets.length > 0 && ` · ${t('designer.tools.widgetCount', { count: state.widgets.length })}`}
           </span>
           <Button
             type="button"
-            variant="ghost"
+            variant={smartGuidesEnabled ? 'secondary' : 'ghost'}
             size="sm"
-            onClick={() => setSmartGuidesEnabled((prev) => !prev)}
-            className={`h-6 gap-1 px-2 text-[11px] font-medium transition ${
-              smartGuidesEnabled
-                ? 'bg-rose-50 text-rose-600 hover:bg-rose-100 dark:bg-rose-950/40 dark:text-rose-400 dark:hover:bg-rose-900/50'
-                : 'text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white'
-            }`}
+            aria-pressed={smartGuidesEnabled}
+            onClick={() => setPreference('smartGuides', !smartGuidesEnabled)}
+            className="h-6 gap-1 px-2 text-[11px] font-medium"
             title={t('designer.canvas.smartGuidesToggle')}
           >
-            <Magnet size={12} className={smartGuidesEnabled ? 'text-rose-500' : ''} />
+            <Magnet size={12} />
             <span>{smartGuidesEnabled ? t('designer.canvas.smartGuidesOn') : t('designer.canvas.smartGuidesOff')}</span>
+          </Button>
+          {runtime && forcedCount > 0 && (
+            <Button
+              type="button"
+              variant="secondary"
+              size="sm"
+              onClick={simulatorOverrides.clear}
+              className="h-6 gap-1 px-2 text-[11px] font-medium text-amber-700 dark:text-amber-300"
+              title={t('designer.binding.releaseAllForced')}
+            >
+              {t('designer.binding.forcedCount', { count: forcedCount })}
+            </Button>
+          )}
+          <Button
+            type="button"
+            variant={showRulers ? 'secondary' : 'ghost'}
+            size="sm"
+            aria-pressed={showRulers}
+            onClick={() => setPreference('showRulers', !showRulers)}
+            className="h-6 gap-1 px-2 text-[11px] font-medium"
+            title={t('designer.tools.rulersToggle')}
+          >
+            <Ruler size={12} />
+            <span>{t('designer.tools.rulers')}</span>
           </Button>
           <Button
             type="button"
@@ -1774,8 +1938,8 @@ export function DesignerCanvas({
             size="sm"
             onClick={handleFitToWindow}
             disabled={!screen}
-            className="h-6 gap-1 px-2 text-[11px] font-medium text-slate-500 transition hover:bg-slate-100 hover:text-slate-900 disabled:pointer-events-none disabled:opacity-50 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-white"
-            title={t('designer.canvas.fitToWindow')}
+            className="h-6 gap-1 px-2 text-[11px] font-medium"
+            title={`${t('designer.canvas.fitToWindow')} (${formatShortcut(['shift', '1'])})`}
           >
             <Maximize2 size={12} />
             <span>{t('designer.canvas.fitToWindow')}</span>
@@ -1786,34 +1950,50 @@ export function DesignerCanvas({
             type="button"
             variant="ghost"
             size="icon"
-            className="h-6 w-6 text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white"
+            className="h-6 w-6"
             aria-label={t('designer.zoomOut')}
-            onClick={() => actions.setZoom(state.zoom - 0.25)}
+            title={`${t('designer.zoomOut')} (${formatShortcut(['mod', '−'])})`}
+            disabled={state.zoom <= MIN_ZOOM}
+            onClick={() => (commands ? commands.zoomOut() : actions.setZoom(state.zoom - 0.25))}
           >
             <Minus size={13} />
           </Button>
-          <span className="w-10 text-center font-mono font-medium text-slate-800 dark:text-slate-200">
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            className="h-6 w-12 px-1 font-mono text-[11px] font-medium text-foreground"
+            aria-label={t('designer.shortcuts.zoomReset')}
+            title={`${t('designer.shortcuts.zoomReset')} (${formatShortcut(['mod', '0'])})`}
+            onClick={() => actions.setZoom(1)}
+          >
             {Math.round(state.zoom * 100)}%
-          </span>
+          </Button>
           <Button
             type="button"
             variant="ghost"
             size="icon"
-            className="h-6 w-6 text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white"
+            className="h-6 w-6"
             aria-label={t('designer.zoomIn')}
-            onClick={() => actions.setZoom(state.zoom + 0.25)}
+            title={`${t('designer.zoomIn')} (${formatShortcut(['mod', '+'])})`}
+            disabled={state.zoom >= MAX_ZOOM}
+            onClick={() => (commands ? commands.zoomIn() : actions.setZoom(state.zoom + 0.25))}
           >
             <Plus size={13} />
           </Button>
         </div>
       </footer>
       {contextMenu &&
+        commands &&
         createPortal(
-          <WidgetContextMenu
+          <CanvasContextMenu
             x={contextMenu.x}
             y={contextMenu.y}
-            widget={state.widgets.find((item) => item.id === contextMenu.widgetId)}
-            onAction={runContextAction}
+            commands={commands}
+            onClose={() => setContextMenu(null)}
+            onBulkBinding={onBulkBinding}
+            onRepeatForTags={onRepeatForTags}
+            onSaveComponent={onSaveComponent}
           />,
           document.body,
         )}
@@ -1850,67 +2030,6 @@ function resizeFromHandle(
   }
 
   return { ...interaction, x, y, width, height }
-}
-
-function WidgetContextMenu({
-  x,
-  y,
-  widget,
-  onAction,
-}: {
-  x: number
-  y: number
-  widget?: { locked?: boolean; visible?: boolean }
-  onAction: (action: 'duplicate' | 'front' | 'back' | 'lock' | 'visible' | 'delete') => void
-}) {
-  const { t } = useTranslation()
-  const items = [
-    { action: 'duplicate' as const, label: t('designer.canvas.duplicate'), shortcut: '⌘D', icon: Copy },
-    { action: 'front' as const, label: t('designer.canvas.bringToFront'), icon: BringToFront },
-    { action: 'back' as const, label: t('designer.canvas.sendToBack'), icon: SendToBack },
-    {
-      action: 'lock' as const,
-      label: widget?.locked ? t('designer.canvas.unlock') : t('designer.canvas.lock'),
-      icon: widget?.locked ? Unlock : Lock,
-    },
-    {
-      action: 'visible' as const,
-      label: widget?.visible === false ? t('designer.canvas.show') : t('designer.canvas.hide'),
-      icon: widget?.visible === false ? Eye : EyeOff,
-    },
-    {
-      action: 'delete' as const,
-      label: t('designer.canvas.delete'),
-      shortcut: '⌫',
-      icon: Trash2,
-      destructive: true,
-    },
-  ]
-  const left = Math.min(x, window.innerWidth - 210)
-  const top = Math.min(y, window.innerHeight - 250)
-  return (
-    <div
-      role="menu"
-      aria-label={t('designer.canvas.widgetActions')}
-      onPointerDown={(event) => event.stopPropagation()}
-      style={{ left, top }}
-      className="fixed z-[100] w-52 rounded-lg border border-slate-200 bg-white p-1.5 text-xs text-slate-700 shadow-2xl dark:border-slate-700 dark:bg-[#111827] dark:text-slate-200"
-    >
-      {items.map(({ action, label, shortcut, icon: Icon, destructive }) => (
-        <button
-          key={action}
-          type="button"
-          role="menuitem"
-          onClick={() => onAction(action)}
-          className={`flex w-full items-center gap-2 rounded px-2.5 py-2 text-left transition hover:bg-slate-100 dark:hover:bg-slate-700/70 ${destructive ? 'text-rose-600 dark:text-rose-400' : ''}`}
-        >
-          <Icon size={14} className={destructive ? 'text-rose-600 dark:text-rose-400' : ''} />
-          <span className="flex-1">{label}</span>
-          {shortcut && <span className="text-[10px] text-slate-400 dark:text-slate-500">{shortcut}</span>}
-        </button>
-      ))}
-    </div>
-  )
 }
 
 function defaultConfig(type: string): Record<string, unknown> {

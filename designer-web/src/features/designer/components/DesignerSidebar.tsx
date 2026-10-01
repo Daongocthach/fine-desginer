@@ -21,10 +21,12 @@ import {
   Flame,
   Gauge,
   Image as ImageIcon,
+  LayoutGrid,
   PanelLeftClose,
   RadioTower,
   RotateCw,
   Search,
+  Trash2,
   Wind,
   X,
   Zap,
@@ -43,8 +45,9 @@ export type DesignerSidebarMode = 'widgets' | 'components' | 'json'
 export interface PalettePointerDrop {
   id: number
   item: DesignerPaletteItem
-  clientX: number
-  clientY: number
+  /** Drop point; omitted for a click, which inserts at the center of the view. */
+  clientX?: number
+  clientY?: number
 }
 
 interface PalettePointerInteraction {
@@ -66,6 +69,12 @@ export interface DesignerSidebarProps {
   onWidgetDragStart?: (event: DragEvent<HTMLButtonElement>, item: DesignerPaletteItem) => void
   /** Optional shortcut for inserting a component without dragging. */
   onWidgetClick?: (item: DesignerPaletteItem) => void
+  /** Widget types inserted last (newest first), shown as "Recent" above the categories. */
+  recentTypes?: readonly string[]
+  /** Saved project components, shown as "Components" above the categories. */
+  symbolItems?: readonly DesignerPaletteItem[]
+  /** Repeat-for-tags or delete of a saved component. */
+  onSymbolAction?: (symbolId: string, action: 'repeat' | 'delete') => void
   /** Receives a completed touch or pen drag so the canvas can insert the widget. */
   onWidgetPointerDrop?: (item: DesignerPaletteItem, point: { clientX: number; clientY: number }) => void
   validateJson?: JsonEditorPanelProps['validate']
@@ -88,6 +97,7 @@ function getDragPayload(item: DesignerPaletteItem) {
     defaultSize: item.defaultSize,
     defaultConfig: item.defaultConfig,
     defaultVisible: item.defaultVisible,
+    symbolId: item.symbolId,
   })
 }
 
@@ -368,6 +378,9 @@ export function DesignerSidebar({
   onWidgetDragStart,
   onWidgetClick,
   onWidgetPointerDrop,
+  recentTypes,
+  symbolItems,
+  onSymbolAction,
   validateJson,
   activeMode,
   defaultMode = 'widgets',
@@ -423,6 +436,10 @@ export function DesignerSidebar({
           return t('designer.palette.categoryData')
         case 'industrial':
           return t('designer.palette.categoryIndustrial')
+        case 'recent':
+          return t('designer.palette.categoryRecent')
+        case 'components':
+          return t('designer.palette.categoryComponents')
         case 'widgets':
           // Fallback group for palette items without a category.
           return t('designer.sidebar.widgets')
@@ -434,6 +451,7 @@ export function DesignerSidebar({
   )
 
   const getWidgetLabel = (item: DesignerPaletteItem) => {
+    if (item.symbolId) return item.label
     return t(`designer.palette.items.${item.type}`, item.label)
   }
 
@@ -453,12 +471,26 @@ export function DesignerSidebar({
         .includes(query)
     })
 
-    return filtered.reduce<Record<string, DesignerPaletteItem[]>>((groups, item) => {
+    const groups: Record<string, DesignerPaletteItem[]> = {}
+    const components = (symbolItems ?? []).filter(
+      (item) =>
+        !query || `${item.label} ${item.category ?? ''} ${item.description ?? ''}`.toLowerCase().includes(query),
+    )
+    if (components.length) groups.components = components
+    if (!query && recentTypes?.length) {
+      const byType = new Map(paletteItems.map((item) => [item.type.toUpperCase(), item]))
+      const recent = recentTypes.flatMap((type) => {
+        const item = byType.get(type.toUpperCase())
+        return item ? [item] : []
+      })
+      if (recent.length) groups.recent = recent
+    }
+    return filtered.reduce<Record<string, DesignerPaletteItem[]>>((result, item) => {
       const category = item.category || 'Widgets'
-      ;(groups[category] ||= []).push(item)
-      return groups
-    }, {})
-  }, [getCategoryLabel, getWidgetDescription, paletteItems, search, t])
+      ;(result[category] ||= []).push(item)
+      return result
+    }, groups)
+  }, [getCategoryLabel, getWidgetDescription, paletteItems, recentTypes, search, symbolItems, t])
 
   const setMode = (nextMode: DesignerSidebarMode) => {
     setInternalMode(nextMode)
@@ -658,14 +690,16 @@ export function DesignerSidebar({
                         <div role="group">
                           {items.map((item) => {
                             const localizedLabel = getWidgetLabel(item)
-                            const localizedItem = {
-                              ...item,
-                              label: localizedLabel,
-                              defaultConfig: localizeWidgetDefaults(item.type, item.defaultConfig, t),
-                            }
-                            return (
+                            const localizedItem = item.symbolId
+                              ? item
+                              : {
+                                  ...item,
+                                  label: localizedLabel,
+                                  defaultConfig: localizeWidgetDefaults(item.type, item.defaultConfig, t),
+                                }
+                            const button = (
                               <button
-                                key={item.type}
+                                key={item.symbolId ?? item.type}
                                 type="button"
                                 role="treeitem"
                                 draggable={!disabled}
@@ -689,6 +723,37 @@ export function DesignerSidebar({
                                   {localizedLabel}
                                 </span>
                               </button>
+                            )
+                            const symbolId = item.symbolId
+                            if (!symbolId || !onSymbolAction) return button
+                            return (
+                              <div key={symbolId} className="group/symbol relative flex items-center">
+                                {button}
+                                <div className="absolute right-1 hidden items-center gap-0.5 group-hover/symbol:flex group-focus-within/symbol:flex">
+                                  <Button
+                                    type="button"
+                                    variant="ghost"
+                                    size="icon-xs"
+                                    className="h-6 w-6"
+                                    aria-label={t('designer.tagArray.openFor', { name: item.label })}
+                                    title={t('designer.tagArray.open')}
+                                    onClick={() => onSymbolAction(symbolId, 'repeat')}
+                                  >
+                                    <LayoutGrid size={12} />
+                                  </Button>
+                                  <Button
+                                    type="button"
+                                    variant="ghost"
+                                    size="icon-xs"
+                                    className="h-6 w-6 text-muted-foreground hover:text-destructive"
+                                    aria-label={t('designer.symbols.deleteNamed', { name: item.label })}
+                                    title={t('designer.symbols.delete')}
+                                    onClick={() => onSymbolAction(symbolId, 'delete')}
+                                  >
+                                    <Trash2 size={12} />
+                                  </Button>
+                                </div>
+                              </div>
                             )
                           })}
                         </div>

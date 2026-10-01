@@ -195,8 +195,7 @@ export function DesignerProjectSidebar({
   return (
     <aside
       className={cn(
-        'flex h-full w-full shrink-0 border-r border-slate-200/80 bg-white text-xs text-slate-800 shadow-xs dark:border-slate-800/80 dark:bg-[#080e1a] dark:text-slate-200',
-        tab === 'agent' ? 'max-w-[480px]' : 'max-w-[384px]',
+        'flex h-full w-full shrink-0 border-r border-border bg-background text-xs text-foreground shadow-xs',
       )}
     >
       {/* Navigation Rail */}

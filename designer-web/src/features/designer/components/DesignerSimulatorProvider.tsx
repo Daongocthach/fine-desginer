@@ -1,7 +1,10 @@
-import type { PropsWithChildren } from 'react'
+import { useCallback, useMemo, useState, type PropsWithChildren } from 'react'
 import { useTagValues } from '@/features/tags/hooks'
 import {
+  applyForcedValues,
   NO_SIMULATOR_VALUES,
+  SimulatorOverridesContext,
+  type ForcedTagValue,
   SimulatorStatusContext,
   SimulatorValuesContext,
   useBoundTagIds,
@@ -35,7 +38,27 @@ export function DesignerSimulatorProvider({
     consumer: 'designer',
     tagIds,
   })
-  const tagValues = active ? (query.data?.values ?? NO_SIMULATOR_VALUES) : NO_SIMULATOR_VALUES
+  const [forced, setForced] = useState<Record<string, ForcedTagValue>>({})
+  const [forcedAt, setForcedAt] = useState(() => new Date().toISOString())
+  const setValue = useCallback((tagId: string, value: ForcedTagValue | undefined) => {
+    setForced((current) => {
+      if (value === undefined) {
+        if (!(tagId in current)) return current
+        const next = { ...current }
+        delete next[tagId]
+        return next
+      }
+      return { ...current, [tagId]: value }
+    })
+    setForcedAt(new Date().toISOString())
+  }, [])
+  const clear = useCallback(() => setForced({}), [])
+  const overrides = useMemo(() => ({ values: forced, setValue, clear }), [clear, forced, setValue])
+  const liveValues = active ? (query.data?.values ?? NO_SIMULATOR_VALUES) : NO_SIMULATOR_VALUES
+  const tagValues = useMemo(
+    () => (active ? applyForcedValues(liveValues, forced, forcedAt) : NO_SIMULATOR_VALUES),
+    [active, forced, forcedAt, liveValues],
+  )
   // isLoading (no data yet) instead of isFetching, which flips twice per poll.
   const status: SimulatorStatus = !active
     ? 'idle'
@@ -47,7 +70,9 @@ export function DesignerSimulatorProvider({
 
   return (
     <SimulatorStatusContext.Provider value={status}>
-      <SimulatorValuesContext.Provider value={tagValues}>{children}</SimulatorValuesContext.Provider>
+      <SimulatorOverridesContext.Provider value={overrides}>
+        <SimulatorValuesContext.Provider value={tagValues}>{children}</SimulatorValuesContext.Provider>
+      </SimulatorOverridesContext.Provider>
     </SimulatorStatusContext.Provider>
   )
 }

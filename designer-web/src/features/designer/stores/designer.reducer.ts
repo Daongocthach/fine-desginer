@@ -44,8 +44,28 @@ export interface DesignerEditOptions {
   historyGroup?: string
 }
 
+/** Change of one widget inside a batch: `patch` replaces fields, `config` is merged into the config. */
+export interface WidgetBatchPatch {
+  id: string
+  patch?: WidgetPatch
+  config?: WidgetConfig
+}
+
+/**
+ * Several document changes applied as one undo step (align, group, bulk
+ * binding, …). Order: patches, then removals (cascading to children that still
+ * belong to a removed widget), then additions. `select` replaces the selection.
+ */
+export interface DesignerChangeSet {
+  patches?: WidgetBatchPatch[]
+  remove?: string[]
+  add?: WidgetCreateInput[]
+  select?: string[]
+}
+
 export type DesignerAction =
   | { type: 'load'; screen: DesignerScreen | null; widgets: DesignerWidget[] }
+  | { type: 'apply-changes'; changes: DesignerChangeSet }
   | { type: 'replace-document'; screen: DesignerScreen | null; widgets: DesignerWidget[] }
   | { type: 'replace-saved-document'; screen: DesignerScreen | null; widgets: DesignerWidget[]; serverVersion: number }
   | { type: 'set-screen'; screen: DesignerScreen | null; historyGroup?: string }
@@ -122,6 +142,13 @@ function shallowEqualScreen(left: DesignerScreen | null, right: DesignerScreen |
   return shallowEqualRecord(left as unknown as Record<string, unknown>, right as unknown as Record<string, unknown>)
 }
 
+/** Undo/redo keep the selection, minus widgets that no longer exist. */
+function keepExistingIds(ids: readonly string[], widgets: readonly DesignerWidget[]): string[] {
+  if (ids.length === 0) return []
+  const known = new Set(widgets.map((widget) => widget.id))
+  return ids.filter((id) => known.has(id))
+}
+
 function sameIds(left: readonly string[], right: readonly string[]): boolean {
   return left.length === right.length && left.every((id, index) => id === right[index])
 }
@@ -141,6 +168,66 @@ function normalizeAndConstrainWidgets(
   return normalized.map((widget) => constrainPopupWidget(widget, normalized, screen))
 }
 
+/** Ids of `ids` plus every widget nested inside one of them. */
+export function withDescendantIds(widgets: readonly DesignerWidget[], ids: Iterable<string>): Set<string> {
+  const result = new Set(ids)
+  let changed = true
+  while (changed) {
+    changed = false
+    for (const widget of widgets) {
+      if (widget.parentWidgetId && result.has(widget.parentWidgetId) && !result.has(widget.id)) {
+        result.add(widget.id)
+        changed = true
+      }
+    }
+  }
+  return result
+}
+
+function applyChangeSet(state: DesignerState, changes: DesignerChangeSet): DesignerState {
+  let widgets = state.widgets
+  let changed = false
+  if (changes.patches?.length) {
+    const byId = new Map(changes.patches.map((item) => [item.id, item]))
+    widgets = widgets.map((widget) => {
+      const item = byId.get(widget.id)
+      if (!item) return widget
+      const config = item.config ? { ...widget.config, ...item.config } : (item.patch?.config ?? widget.config)
+      const next = normalizeWidget({ ...widget, ...item.patch, config })
+      const fieldsChanged =
+        Object.keys(item.patch ?? {}).some(
+          (key) => !Object.is(widget[key as keyof DesignerWidget], next[key as keyof DesignerWidget]),
+        ) || !shallowEqualRecord(widget.config, next.config)
+      if (!fieldsChanged) return widget
+      changed = true
+      return next
+    })
+  }
+  if (changes.remove?.length) {
+    const ids = withDescendantIds(widgets, changes.remove)
+    const before = widgets.length
+    widgets = widgets.filter((widget) => !ids.has(widget.id))
+    if (widgets.length !== before) changed = true
+  }
+  let added: DesignerWidget[] = []
+  if (changes.add?.length) {
+    added = changes.add.map(normalizeWidget)
+    widgets = [...widgets, ...added]
+    changed = true
+  }
+  const known = new Set(widgets.map((widget) => widget.id))
+  const requested = changes.select ?? (added.length ? added.map((widget) => widget.id) : state.selectedIds)
+  const selectedIds = requested.filter((id) => known.has(id))
+  if (!changed) return sameIds(selectedIds, state.selectedIds) ? state : { ...state, selectedIds, historyGroup: null }
+  return {
+    ...withHistory(state, {
+      screen: state.screen,
+      widgets: normalizeAndConstrainWidgets(widgets, state.screen, widgets),
+    }),
+    selectedIds,
+  }
+}
+
 function clampZoom(value: number): number {
   return Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, Number.isFinite(value) ? value : 1))
 }
@@ -155,6 +242,7 @@ const LOCKED_DOCUMENT_ACTIONS = new Set<DesignerAction['type']>([
   'update-widget',
   'update-widget-config',
   'remove-widgets',
+  'apply-changes',
   'undo',
   'redo',
 ])
@@ -255,6 +343,8 @@ export function designerReducer(state: DesignerState, action: DesignerAction): D
         action.historyGroup,
       )
     }
+    case 'apply-changes':
+      return applyChangeSet(state, action.changes)
     case 'end-history-group':
       return state.historyGroup === null ? state : { ...state, historyGroup: null }
     case 'remove-widgets': {
@@ -321,7 +411,7 @@ export function designerReducer(state: DesignerState, action: DesignerAction): D
         past: state.past.slice(0, -1),
         future: [snapshotOf(state), ...state.future].slice(0, HISTORY_LIMIT),
         historyGroup: null,
-        selectedIds: [],
+        selectedIds: keepExistingIds(state.selectedIds, previous.widgets),
         saveState: 'dirty',
         documentRevision: state.documentRevision + 1,
       }
@@ -335,7 +425,7 @@ export function designerReducer(state: DesignerState, action: DesignerAction): D
         past: [...state.past, snapshotOf(state)].slice(-HISTORY_LIMIT),
         future: state.future.slice(1),
         historyGroup: null,
-        selectedIds: [],
+        selectedIds: keepExistingIds(state.selectedIds, next.widgets),
         saveState: 'dirty',
         documentRevision: state.documentRevision + 1,
       }

@@ -1,5 +1,6 @@
-import { memo, type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent } from 'react'
+import { memo, useRef, type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent } from 'react'
 import { useTranslation } from 'react-i18next'
+import { RotateCw } from 'lucide-react'
 import type { ProjectLanguage } from '@/features/projects/types'
 import type { TagValueSnapshot } from '@/features/tags/types'
 import { WidgetRenderer } from '@/features/widgets/components/WidgetRenderer'
@@ -87,6 +88,21 @@ export interface CanvasWidgetProps {
   onHoverChange: (widgetId: string, hovered: boolean) => void
   onInlineTextChange: (widgetId: string, text: string) => void
   onInlineEditEnd: () => void
+  /** Commits a rotation gesture of the rotate handle (degrees, clockwise). */
+  onRotateCommit?: (widgetId: string, rotation: number) => void
+  /**
+   * Skip rendering work while the widget is outside the viewport
+   * (`content-visibility: auto`). Used on screens with many widgets.
+   */
+  cull?: boolean
+}
+
+/** Rotation snaps to this step while Shift is held. */
+const ROTATION_SNAP_DEGREES = 15
+
+function normalizeDegrees(value: number): number {
+  const rounded = Math.round(value)
+  return ((rounded % 360) + 360) % 360
 }
 
 function CanvasWidgetComponent({
@@ -109,11 +125,58 @@ function CanvasWidgetComponent({
   onHoverChange,
   onInlineTextChange,
   onInlineEditEnd,
+  onRotateCommit,
+  cull = false,
 }: CanvasWidgetProps) {
   const { t } = useTranslation()
   const popupWidget = widget.type.toUpperCase() === 'POPUP'
+  const wrapperRef = useRef<HTMLDivElement>(null)
+  const rotationRef = useRef<{ pointerId: number; cx: number; cy: number; startAngle: number; current: number } | null>(
+    null,
+  )
+
+  // The rotate gesture writes the wrapper transform directly and commits once on release.
+  const beginRotate = (event: ReactPointerEvent<HTMLButtonElement>) => {
+    if (event.button !== 0 || !wrapperRef.current) return
+    event.preventDefault()
+    event.stopPropagation()
+    const rect = wrapperRef.current.getBoundingClientRect()
+    const cx = rect.left + rect.width / 2
+    const cy = rect.top + rect.height / 2
+    event.currentTarget.setPointerCapture(event.pointerId)
+    rotationRef.current = {
+      pointerId: event.pointerId,
+      cx,
+      cy,
+      startAngle: Math.atan2(event.clientY - cy, event.clientX - cx) - (widget.rotation * Math.PI) / 180,
+      current: widget.rotation,
+    }
+  }
+  const moveRotate = (event: ReactPointerEvent<HTMLButtonElement>) => {
+    const gesture = rotationRef.current
+    if (!gesture || gesture.pointerId !== event.pointerId || !wrapperRef.current) return
+    const angle = Math.atan2(event.clientY - gesture.cy, event.clientX - gesture.cx) - gesture.startAngle
+    let degrees = normalizeDegrees((angle * 180) / Math.PI)
+    if (event.shiftKey) degrees = normalizeDegrees(Math.round(degrees / ROTATION_SNAP_DEGREES) * ROTATION_SNAP_DEGREES)
+    gesture.current = degrees
+    wrapperRef.current.style.transform = `rotate(${degrees}deg)`
+  }
+  const endRotate = (event: ReactPointerEvent<HTMLButtonElement>, cancelled = false) => {
+    const gesture = rotationRef.current
+    if (!gesture || gesture.pointerId !== event.pointerId) return
+    rotationRef.current = null
+    if (event.currentTarget.hasPointerCapture(event.pointerId))
+      event.currentTarget.releasePointerCapture(event.pointerId)
+    if (cancelled || gesture.current === widget.rotation) {
+      if (wrapperRef.current) wrapperRef.current.style.transform = `rotate(${widget.rotation}deg)`
+      return
+    }
+    onRotateCommit?.(widget.id, gesture.current)
+  }
+
   return (
     <div
+      ref={wrapperRef}
       // Drag and resize write this wrapper's geometry directly (see Interaction.elements).
       data-widget-id={widget.id}
       onPointerDown={(event) => onWidgetPointerDown(event, widget)}
@@ -136,9 +199,10 @@ function CanvasWidgetComponent({
         transform: `rotate(${popupWidget ? 0 : widget.rotation}deg)`,
         zIndex,
         cursor: handActive ? 'inherit' : widget.locked ? 'not-allowed' : 'move',
+        contentVisibility: cull && !selected ? 'auto' : undefined,
       }}
       className={
-        selected ? 'outline outline-2 outline-blue-500' : 'hover:outline hover:outline-1 hover:outline-blue-400/70'
+        selected ? 'outline outline-2 outline-primary' : 'hover:outline hover:outline-1 hover:outline-primary/60'
       }
     >
       {editing ? (
@@ -181,10 +245,25 @@ function CanvasWidgetComponent({
             type="button"
             aria-label={t(handle.labelKey)}
             onPointerDown={(event) => onResizeStart(event, widget, handle.direction)}
-            className={`absolute z-10 h-3 w-3 touch-none rounded-sm border border-white bg-blue-500 ${handle.className}`}
+            className={`absolute z-10 h-3 w-3 touch-none rounded-sm border border-background bg-primary ${handle.className}`}
             style={{ cursor: handle.cursor }}
           />
         ))}
+      {selected && !handActive && !widget.locked && !popupWidget && onRotateCommit && (
+        <button
+          type="button"
+          aria-label={t('designer.tools.rotate')}
+          title={t('designer.tools.rotateHint')}
+          onPointerDown={beginRotate}
+          onPointerMove={moveRotate}
+          onPointerUp={(event) => endRotate(event)}
+          onPointerCancel={(event) => endRotate(event, true)}
+          className="absolute -top-7 left-1/2 z-10 flex h-5 w-5 -translate-x-1/2 touch-none items-center justify-center rounded-full border border-primary bg-background text-primary shadow-sm"
+          style={{ cursor: 'grab' }}
+        >
+          <RotateCw size={11} aria-hidden="true" />
+        </button>
+      )}
     </div>
   )
 }

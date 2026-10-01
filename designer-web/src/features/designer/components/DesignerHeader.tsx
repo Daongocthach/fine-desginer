@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { paths, ROUTES } from '@/constants/routes'
 import { useTranslation } from 'react-i18next'
 import {
   ArrowLeft,
@@ -70,9 +71,12 @@ interface DesignerHeaderProps {
   publishDisabled?: boolean
   onPublish?: () => void
   onlineUsers?: ProjectPresenceUser[]
+  /** Saves pending edits before the preview opens. */
+  onBeforePreview?: () => Promise<unknown> | void
 }
 
 export function DesignerHeader({
+  onBeforePreview,
   projectName,
   screenName,
   screenId,
@@ -128,7 +132,7 @@ export function DesignerHeader({
           size="icon"
           className="h-8 w-8 text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white"
         >
-          <Link to="/projects" aria-label={t('designerHeader.backToProjects')}>
+          <Link to={ROUTES.projects} aria-label={t('designerHeader.backToProjects')}>
             <ArrowLeft size={16} />
           </Link>
         </Button>
@@ -192,7 +196,7 @@ export function DesignerHeader({
             )}
             {publishedAt && projectId && (
               <DropdownMenuItem asChild className="flex items-center gap-2 px-2.5 py-1.5 text-xs cursor-pointer">
-                <Link to={`/runtime/${projectId}`} target="_blank" rel="noreferrer">
+                <Link to={paths.runtime(projectId ?? '')} target="_blank" rel="noreferrer">
                   <MonitorPlay size={14} />
                   <span>{t('designerHeader.runtime')}</span>
                 </Link>
@@ -264,7 +268,7 @@ export function DesignerHeader({
 
             <DropdownMenuSeparator />
             <DropdownMenuItem asChild className="px-2 py-1.5 text-xs cursor-pointer">
-              <Link to="/projects" className="flex items-center gap-2">
+              <Link to={ROUTES.projects} className="flex items-center gap-2">
                 <ArrowLeft size={13} />
                 <span>{t('designerHeader.projectList')}</span>
               </Link>
@@ -331,7 +335,7 @@ export function DesignerHeader({
               >
                 {publishedAt ? (
                   <Link
-                    to={`/runtime/${projectId}`}
+                    to={paths.runtime(projectId ?? '')}
                     target="_blank"
                     rel="noreferrer"
                     className="flex items-center justify-between w-full"
@@ -397,9 +401,13 @@ export function DesignerHeader({
               </DropdownMenuItem>
             )}
 
-            {/* Xem trước */}
             <DropdownMenuItem
-              onClick={() => navigate(`/preview/${screenId ?? 'demo-screen'}`)}
+              disabled={!screenId}
+              onClick={() => {
+                if (!screenId) return
+                // Preview shows the saved design, so pending edits are saved first.
+                void Promise.resolve(onBeforePreview?.()).finally(() => navigate(paths.preview(screenId)))
+              }}
               className="flex items-center gap-2 px-2.5 py-2 text-xs cursor-pointer"
             >
               <Eye size={14} />

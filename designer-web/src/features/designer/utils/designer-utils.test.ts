@@ -52,13 +52,23 @@ describe('toSaveScreenDesignPayload', () => {
 })
 
 describe('widget clipboard', () => {
-  it('duplicates the selection one grid step away and on top', () => {
+  it('duplicates the selection one grid step away and on top, keeping its stacking order', () => {
     const widgets = [widget('a', { zIndex: 4 }), widget('b', { zIndex: 9, parentWidgetId: 'a' }), widget('c')]
     const copies = duplicateWidgetInputs(widgets, ['b', 'c'], 10, 'screen-1')
 
     expect(copies).toHaveLength(2)
-    expect(copies[0]).toMatchObject({ name: 'b copy', x: 20, y: 30, zIndex: 10, parentWidgetId: 'a' })
-    expect(copies[1]).toMatchObject({ name: 'c copy', zIndex: 11 })
+    // c (z 1) stays below b (z 9); both land above the highest existing layer (9).
+    expect(copies[0]).toMatchObject({ name: 'b copy', x: 20, y: 30, zIndex: 11, parentWidgetId: 'a' })
+    expect(copies[1]).toMatchObject({ name: 'c copy', zIndex: 10 })
+  })
+
+  it('duplicates a container together with its children', () => {
+    const widgets = [widget('panel', { type: 'PANEL' }), widget('child', { parentWidgetId: 'panel' })]
+    const copies = duplicateWidgetInputs(widgets, ['panel'], 10, 'screen-1')
+
+    expect(copies).toHaveLength(2)
+    expect(copies[1].parentWidgetId).toBe(copies[0].id)
+    expect(copies[1].name).toBe('child')
   })
 
   it('pastes copies with new ids, remapping parents copied together', () => {

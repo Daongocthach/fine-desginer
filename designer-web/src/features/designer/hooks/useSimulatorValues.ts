@@ -16,6 +16,41 @@ export const NO_SIMULATOR_VALUES: TagValueSnapshot = {}
 export const SimulatorValuesContext = createContext<TagValueSnapshot>(NO_SIMULATOR_VALUES)
 export const SimulatorStatusContext = createContext<SimulatorStatus>('idle')
 
+export type ForcedTagValue = number | boolean | string
+
+/**
+ * Values forced by hand while the simulator runs, so animations and value
+ * rules can be checked without a PLC. They only exist in this editor and are
+ * never written to the device.
+ */
+export interface SimulatorOverrides {
+  values: Readonly<Record<string, ForcedTagValue>>
+  setValue: (tagId: string, value: ForcedTagValue | undefined) => void
+  clear: () => void
+}
+
+const NO_OVERRIDES: SimulatorOverrides = { values: {}, setValue: () => undefined, clear: () => undefined }
+
+export const SimulatorOverridesContext = createContext<SimulatorOverrides>(NO_OVERRIDES)
+
+export function useSimulatorOverrides(): SimulatorOverrides {
+  return useContext(SimulatorOverridesContext)
+}
+
+/** Live values with the forced values on top (quality "FORCED"). */
+export function applyForcedValues(
+  values: TagValueSnapshot,
+  forced: Readonly<Record<string, ForcedTagValue>>,
+  timestamp: string,
+): TagValueSnapshot {
+  const entries = Object.entries(forced)
+  if (entries.length === 0) return values
+  const next: TagValueSnapshot = { ...values }
+  for (const [tagId, value] of entries)
+    next[tagId] = { datasourceId: values[tagId]?.datasourceId ?? '', value, quality: 'FORCED', timestamp }
+  return next
+}
+
 export function useSimulatorTagValues(): TagValueSnapshot {
   return useContext(SimulatorValuesContext)
 }

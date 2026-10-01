@@ -8,11 +8,18 @@ import {
   createInitialDesignerState,
   designerReducer,
   type DesignerAction,
+  type DesignerChangeSet,
   type DesignerEditOptions,
   type DesignerState,
 } from './designer.reducer'
 
-export type { DesignerEditOptions, DesignerSaveState, DesignerState } from './designer.reducer'
+export type {
+  DesignerChangeSet,
+  DesignerEditOptions,
+  DesignerSaveState,
+  DesignerState,
+  WidgetBatchPatch,
+} from './designer.reducer'
 
 export interface DesignerActions {
   load: (screen: DesignerScreen | null, widgets: DesignerWidget[]) => void
@@ -27,6 +34,8 @@ export interface DesignerActions {
   /** Ends the current edit session, so the next edit is a new undo step. */
   endHistoryGroup: () => void
   removeWidgets: (ids: string[]) => void
+  /** Several changes as one undo step (see `DesignerChangeSet`). */
+  applyChanges: (changes: DesignerChangeSet) => void
   select: (ids: string[], append?: boolean) => void
   clearSelection: () => void
   setZoom: (zoom: number) => void
@@ -76,6 +85,7 @@ export function createDesignerStore(initial?: Partial<DesignerSnapshot>): Design
           dispatch({ type: 'update-widget-config', id, patch, historyGroup: options?.historyGroup }),
         endHistoryGroup: () => dispatch({ type: 'end-history-group' }),
         removeWidgets: (ids) => dispatch({ type: 'remove-widgets', ids }),
+        applyChanges: (changes) => dispatch({ type: 'apply-changes', changes }),
         select: (ids, append) => dispatch({ type: 'select', ids, append }),
         clearSelection: () => dispatch({ type: 'clear-selection' }),
         setZoom: (zoom) => dispatch({ type: 'set-zoom', zoom }),
