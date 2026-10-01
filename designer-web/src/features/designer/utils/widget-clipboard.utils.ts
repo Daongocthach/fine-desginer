@@ -1,76 +1,105 @@
 import type { DesignerWidget, WidgetCreateInput } from '@/features/widgets/types'
 import { createWidgetId } from '@/features/widgets/utils/widget-model.utils'
+import { withDescendantIds } from '../stores/designer.reducer'
 
 function topZIndex(widgets: readonly DesignerWidget[]): number {
   return Math.max(0, ...widgets.map((widget) => widget.zIndex))
 }
 
-/**
- * Copies of the selected widgets, one grid step down and right and stacked on
- * top. Copies keep their parent and configuration (bindings and actions are not copied).
- */
-export function duplicateWidgetInputs(
+const defaultCopyName = (name: string) => `${name} copy`
+
+export interface PasteOptions {
+  /** Name of a copy; defaults to "<name> copy". */
+  copyName?: (name: string) => string
+  /**
+   * Keep the parent of copies whose parent was not copied with them (duplicate
+   * in place). By default such copies are placed at the top level (paste).
+   */
+  keepExternalParents?: boolean
+}
+
+/** The selected widgets plus everything nested inside them, in document order. */
+export function collectWithDescendants(
   widgets: readonly DesignerWidget[],
   selectedIds: readonly string[],
-  offset: number,
-  screenId: string,
-): WidgetCreateInput[] {
-  const selected = new Set(selectedIds)
-  const maxZ = topZIndex(widgets)
-  return widgets
-    .filter((widget) => selected.has(widget.id))
-    .map((widget, index) => ({
-      screenId,
-      type: widget.type,
-      name: `${widget.name || widget.type} copy`,
-      x: widget.x + offset,
-      y: widget.y + offset,
-      width: widget.width,
-      height: widget.height,
-      rotation: widget.rotation,
-      zIndex: maxZ + index + 1,
-      parentWidgetId: widget.parentWidgetId,
-      config: { ...widget.config },
-    }))
+): DesignerWidget[] {
+  const ids = withDescendantIds(widgets, selectedIds)
+  return widgets.filter((widget) => ids.has(widget.id))
 }
 
 /**
  * Widgets to add for a paste of `clipboard`, shifted by `offset` and stacked on
- * top. Every copy gets a new id; parents copied together are remapped, others
- * are dropped. Bindings and actions are copied without their server ids.
+ * top. Every copy gets a new id; parents copied together are remapped. Bindings
+ * and actions are copied without their server ids.
  */
 export function pasteWidgetInputs(
   clipboard: readonly DesignerWidget[],
   widgets: readonly DesignerWidget[],
   offset: number,
   screenId: string,
+  options: PasteOptions = {},
 ): WidgetCreateInput[] {
+  const copyName = options.copyName ?? defaultCopyName
   const maxZ = topZIndex(widgets)
+  const knownIds = new Set(widgets.map((widget) => widget.id))
   const idMap = new Map(clipboard.map((widget) => [widget.id, createWidgetId()]))
-  return clipboard.map((widget, index) => ({
-    id: idMap.get(widget.id),
-    screenId,
-    type: widget.type,
-    name: `${widget.name || widget.type} copy`,
-    parentWidgetId: widget.parentWidgetId ? (idMap.get(widget.parentWidgetId) ?? null) : null,
-    x: Math.max(0, widget.x + offset),
-    y: Math.max(0, widget.y + offset),
-    width: widget.width,
-    height: widget.height,
-    rotation: widget.rotation,
-    zIndex: maxZ + index + 1,
-    visible: widget.visible,
-    locked: widget.locked,
-    config: structuredClone(widget.config),
-    bindings: (widget.bindings ?? []).map((binding) => ({
-      ...structuredClone(binding),
-      id: undefined,
-      widgetId: undefined,
-    })),
-    actions: (widget.actions ?? []).map((action) => ({
-      ...structuredClone(action),
-      id: undefined,
-      widgetId: undefined,
-    })),
-  }))
+  const copiedIds = new Set(clipboard.map((widget) => widget.id))
+  // Copies keep their stacking order relative to each other.
+  const ordered = [...clipboard].sort((left, right) => left.zIndex - right.zIndex)
+  const zOf = new Map(ordered.map((widget, index) => [widget.id, maxZ + index + 1]))
+  return clipboard.map((widget) => {
+    const parentCopied = widget.parentWidgetId ? copiedIds.has(widget.parentWidgetId) : false
+    const parentWidgetId = widget.parentWidgetId
+      ? parentCopied
+        ? (idMap.get(widget.parentWidgetId) ?? null)
+        : options.keepExternalParents && knownIds.has(widget.parentWidgetId)
+          ? widget.parentWidgetId
+          : null
+      : null
+    return {
+      id: idMap.get(widget.id),
+      screenId,
+      type: widget.type,
+      // Only the copied roots get a "copy" suffix; their children keep their names.
+      name: parentCopied ? widget.name : copyName(widget.name || widget.type),
+      parentWidgetId,
+      x: Math.max(0, widget.x + offset),
+      y: Math.max(0, widget.y + offset),
+      width: widget.width,
+      height: widget.height,
+      rotation: widget.rotation,
+      zIndex: zOf.get(widget.id) ?? maxZ + 1,
+      visible: widget.visible,
+      locked: false,
+      config: structuredClone(widget.config),
+      bindings: (widget.bindings ?? []).map((binding) => ({
+        ...structuredClone(binding),
+        id: undefined,
+        widgetId: undefined,
+        tag: undefined,
+      })),
+      actions: (widget.actions ?? []).map((action) => ({
+        ...structuredClone(action),
+        id: undefined,
+        widgetId: undefined,
+      })),
+    }
+  })
+}
+
+/**
+ * Copies of the selected widgets (with their children, bindings and actions)
+ * one grid step down and right, stacked on top, in the same parent.
+ */
+export function duplicateWidgetInputs(
+  widgets: readonly DesignerWidget[],
+  selectedIds: readonly string[],
+  offset: number,
+  screenId: string,
+  options: Omit<PasteOptions, 'keepExternalParents'> = {},
+): WidgetCreateInput[] {
+  return pasteWidgetInputs(collectWithDescendants(widgets, selectedIds), widgets, offset, screenId, {
+    ...options,
+    keepExternalParents: true,
+  })
 }
