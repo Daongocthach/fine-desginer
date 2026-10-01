@@ -49,12 +49,11 @@ import type { ProjectPresenceUser } from '@/features/designer/types'
 import { getInitials } from '@/utils/avatar.utils'
 import { SUPPORTED_LANGUAGES } from '@/i18n/config'
 import { cn } from '@/utils/cn'
+import { useSimulatorStatus } from '../hooks/useSimulatorValues'
 
 interface DesignerHeaderProps {
   projectName?: string
   screenName?: string
-  zoom?: number
-  onZoomChange?: (zoom: number) => void
   screenId?: string
   projectId?: string
   publishedAt?: string | null
@@ -81,7 +80,7 @@ export function DesignerHeader({
   publishedAt,
   saveState = 'idle',
   simulatorEnabled = false,
-  simulatorStatus = 'idle',
+  simulatorStatus: simulatorStatusProp,
   onToggleSimulator,
   projectStatus,
   projectStatusPending = false,
@@ -94,6 +93,9 @@ export function DesignerHeader({
   onlineUsers = [],
 }: DesignerHeaderProps) {
   const { i18n, t } = useTranslation()
+  // Inside the designer the status comes from DesignerSimulatorProvider.
+  const contextSimulatorStatus = useSimulatorStatus()
+  const simulatorStatus = simulatorStatusProp ?? contextSimulatorStatus
   const currentLang = SUPPORTED_LANGUAGES.find((l) => i18n.language?.startsWith(l.code)) || SUPPORTED_LANGUAGES[0]
   const navigate = useNavigate()
   const resolvedTheme = useThemeStore(selectResolvedTheme)

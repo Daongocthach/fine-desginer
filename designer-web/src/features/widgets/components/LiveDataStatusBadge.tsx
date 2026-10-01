@@ -4,7 +4,7 @@ import { Badge } from '@/common/components/ui/badge'
 import type { TagValueSnapshot } from '@/features/tags/types'
 import { getErrorMessage } from '@/services/api'
 
-/** Readings older than this are shown as stale. */
+/** Values not confirmed by the server for this long are shown as stale. */
 const STALE_AFTER_MS = 5_000
 
 interface LiveDataStatusBadgeProps {
@@ -14,13 +14,20 @@ interface LiveDataStatusBadgeProps {
   /** Connections that could not be read in the last poll. */
   partialErrors: ReadonlyArray<{ message: string }>
   fetching: boolean
+  /**
+   * When the server last confirmed the values (epoch ms, e.g. the query's
+   * `dataUpdatedAt`). PLC timestamps cannot tell staleness: a subscription
+   * reports a value only when it changes, so an unchanged one keeps its old
+   * source timestamp while still being current.
+   */
+  updatedAt: number
 }
 
 /**
  * Health of the live values: connecting, live, stale, bad quality or interrupted.
  * The badge owns the clock that detects stale values, so only it re-renders every second.
  */
-export function LiveDataStatusBadge({ values, error, partialErrors, fetching }: LiveDataStatusBadgeProps) {
+export function LiveDataStatusBadge({ values, error, partialErrors, fetching, updatedAt }: LiveDataStatusBadgeProps) {
   const { t } = useTranslation()
   const [now, setNow] = useState(() => Date.now())
   useEffect(() => {
@@ -30,7 +37,7 @@ export function LiveDataStatusBadge({ values, error, partialErrors, fetching }: 
 
   const readings = Object.values(values)
   const hasBadQuality = readings.some((reading) => !reading.quality.toUpperCase().startsWith('GOOD'))
-  const hasStaleValues = readings.some((reading) => now - Date.parse(reading.timestamp) > STALE_AFTER_MS)
+  const hasStaleValues = readings.length > 0 && updatedAt > 0 && now - updatedAt > STALE_AFTER_MS
   const degraded = Boolean(error || partialErrors.length || hasBadQuality || hasStaleValues)
 
   const title = error

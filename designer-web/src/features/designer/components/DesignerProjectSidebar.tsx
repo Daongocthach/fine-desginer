@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type ComponentProps, type ReactNode } from 'react'
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/common/components/ui/dialog'
 import { toast } from '@/common/components/ui/sonner'
 import { useNavigate } from 'react-router-dom'
@@ -31,6 +31,7 @@ import { ProjectCodeTab } from './sidebar/ProjectCodeTab'
 import { ProjectAlarmsTab } from './sidebar/ProjectAlarmsTab'
 import { ProjectSettingsTab } from './sidebar/ProjectSettingsTab'
 import type { TagValueSnapshot } from '@/features/tags/types'
+import { useSimulatorTagValues } from '../hooks/useSimulatorValues'
 
 export type ProjectSidebarTab =
   | 'widgets'
@@ -123,6 +124,15 @@ export interface DesignerProjectSidebarProps {
   onProjectLoaded?: (project: Project) => void
   onProjectSettingsSaved?: (project: Project) => void
   localizationWriteDisabled?: boolean
+}
+
+/**
+ * The data tab with the simulator values. Reading them here keeps a pushed
+ * value from re-rendering the whole sidebar.
+ */
+function LiveProjectDataTab({ tagValues, ...props }: ComponentProps<typeof ProjectDataTab>) {
+  const simulatorValues = useSimulatorTagValues()
+  return <ProjectDataTab {...props} tagValues={tagValues ?? simulatorValues} />
 }
 
 export function DesignerProjectSidebar({
@@ -277,7 +287,7 @@ export function DesignerProjectSidebar({
           ) : tab === 'communication' ? (
             <ProjectCommunicationTab projectId={projectId} />
           ) : tab === 'tags' || tab === 'data' ? (
-            <ProjectDataTab
+            <LiveProjectDataTab
               projectId={projectId}
               tagValues={tagValues}
               canEdit={Boolean(project && project.accessPermission !== 'VIEW')}
@@ -333,7 +343,7 @@ export function DesignerProjectSidebar({
         >
           <DialogTitle className="sr-only">{t('designer.sidebar.tagManagerDialogTitle')}</DialogTitle>
           <DialogDescription className="sr-only">{t('designer.sidebar.tagManagerDialogDescription')}</DialogDescription>
-          <ProjectDataTab
+          <LiveProjectDataTab
             projectId={projectId}
             tagValues={tagValues}
             canEdit={Boolean(project && project.accessPermission !== 'VIEW')}

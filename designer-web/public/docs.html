@@ -304,35 +304,91 @@
         }
       }
     </style>
+    <style>
+      .new {
+        display: inline-block;
+        margin-left: 6px;
+        padding: 0 7px;
+        border-radius: 5px;
+        background: #fff3d6;
+        color: #8a5a00;
+        border: 1px solid #f1d9a0;
+        font-size: 11px;
+        font-weight: 700;
+        letter-spacing: 0.3px;
+        vertical-align: middle;
+      }
+      .note {
+        border-left: 3px solid #d9a33b;
+        padding: 10px 16px;
+        background: #fff8e8;
+        font-size: 13px;
+      }
+      .grid2 {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 14px;
+      }
+      .card {
+        background: #fff;
+        border: 1px solid #dce5ec;
+        border-radius: 6px;
+        padding: 14px 18px;
+      }
+      .card h4 {
+        margin: 0 0 6px;
+        font-size: 15px;
+        color: #153c38;
+      }
+      .card p {
+        margin: 0;
+        font-size: 13px;
+        color: #52657a;
+      }
+      @media (max-width: 900px) {
+        .grid2 {
+          grid-template-columns: 1fr;
+        }
+      }
+    </style>
   </head>
   <body>
     <aside>
       <div class="brand">FINE<span style="color: #70d3b6">.</span></div>
       <p>Designer / Engineering Handbook</p>
       <nav aria-label="Mục lục">
-        <a href="#overview">01 · Tổng quan hệ thống</a><a href="#map">02 · Bản đồ source & thứ tự đọc</a
-        ><a href="#frontend">03 · Frontend: route, state và API</a
-        ><a href="#backend">04 · Backend: request đi qua những lớp nào</a><a href="#auth">05 · Đăng nhập & phân quyền</a
-        ><a href="#designer">06 · Designer, widget và publish</a><a href="#data">07 · OPC UA, tag và Redis</a
-        ><a href="#database">08 · Database: quan hệ cần thuộc</a><a href="#schema">09 · Tra cứu 19 model Prisma</a
-        ><a href="#api">10 · Chỉ mục API theo controller</a><a href="#run">11 · Chạy local & truy cập ngrok</a
-        ><a href="#debug">12 · Lần lỗi theo triệu chứng</a><a href="#change">13 · Sửa source đúng chỗ</a>
+        <a href="#overview">01 · Tổng quan hệ thống</a>
+        <a href="#map">02 · Bản đồ source & thứ tự đọc</a>
+        <a href="#frontend">03 · Frontend: route, state và API</a>
+        <a href="#backend">04 · Backend: request đi qua những lớp nào</a>
+        <a href="#auth">05 · Đăng nhập & phân quyền</a>
+        <a href="#designer">06 · Designer, widget và publish</a>
+        <a href="#data">07 · Live data: OPC UA, Redis, WebSocket</a>
+        <a href="#database">08 · Database: quan hệ cần thuộc</a>
+        <a href="#schema">09 · Tra cứu 19 model Prisma</a>
+        <a href="#api">10 · Chỉ mục API</a>
+        <a href="#run">11 · Chạy local, env & simulator</a>
+        <a href="#debug">12 · Lần lỗi theo triệu chứng</a>
+        <a href="#change">13 · Sửa source đúng chỗ</a>
       </nav>
-      <p>Dùng Ctrl/⌘ + F để tìm trong trang.<br />Mở model để tra schema chi tiết.</p>
+      <p>Dùng Ctrl/⌘ + F để tìm trong trang.<br />Nhãn <span class="new">MỚI</span> đánh dấu thay đổi gần đây.</p>
       <a href="/" style="color: #a6e6d5">← Về ứng dụng</a>
     </aside>
     <main>
       <header>
-        <div class="eyebrow" style="color: #287c65">Source code documentation · 30.09.2026</div>
+        <div class="eyebrow" style="color: #287c65">Source code documentation · 01.10.2026</div>
         <h1>Hiểu source.<br />Nắm toàn bộ hệ thống.</h1>
         <p>
-          Tài liệu nhập môn và tra cứu FINE Designer: từ giao diện React đến API NestJS, PostgreSQL và dữ liệu thiết bị.
+          Tài liệu nhập môn và tra cứu FINE Designer: từ giao diện React đến API NestJS, PostgreSQL, Redis và dữ liệu
+          thiết bị OPC UA đẩy realtime qua WebSocket.
         </p>
         <div class="badges">
           <span class="badge">Frontend</span><span class="badge">Backend</span><span class="badge">Database</span
-          ><span class="badge">Auth & OPC UA</span><span class="badge">Tiếng Việt</span>
+          ><span class="badge">Auth</span><span class="badge">OPC UA · WebSocket</span
+          ><span class="badge">Tiếng Việt</span>
         </div>
       </header>
+
       <section id="overview">
         <h2>01 · Tổng quan hệ thống</h2>
         <p>
@@ -344,9 +400,14 @@
           <span>Trình duyệt · React</span><b>→</b><span>HTTP /api · NestJS</span><b>→</b
           ><span>Prisma · PostgreSQL</span>
         </div>
+        <div class="flow">
+          <span>OPC UA server</span><b>→</b><span>Subscription / polling BE</span><b>→</b
+          ><span>Redis (hoặc memory)</span><b>→</b><span>WebSocket push · fallback polling</span><b>→</b
+          ><span>Widget binding</span>
+        </div>
         <p>
-          Nhánh dữ liệu thiết bị: backend đọc OPC UA, lưu giá trị qua Redis hoặc bộ nhớ, frontend lấy giá trị bằng
-          polling. PostgreSQL lưu cấu hình và quan hệ nghiệp vụ; Redis phục vụ cache và phối hợp xử lý.
+          PostgreSQL lưu cấu hình và quan hệ nghiệp vụ. Redis là tùy chọn: lưu giá trị tag, change stream và lease giữa
+          các instance API; không có Redis thì backend dùng bộ nhớ trong tiến trình (đúng cho một instance).
         </p>
         <div class="table-wrap">
           <table>
@@ -360,26 +421,34 @@
               <tr>
                 <td>designer-web/</td>
                 <td>
-                  React 19, TypeScript 5.9, Vite 7, React Router 7, TanStack Query 5, Tailwind 4, Radix/shadcn UI,
-                  i18next. Dùng npm.
+                  React 19, TypeScript 5.9 (strict), Vite 7, React Router 7, TanStack Query 5, Zustand 5, React Hook
+                  Form 7 + Zod 4, Tailwind 4 + shadcn/ui (Radix), i18next (vi/en/zh), Monaco Editor, Vitest 4. Dùng
+                  npm.
                 </td>
               </tr>
               <tr>
                 <td>designer-server/</td>
-                <td>NestJS 11, Prisma 6, PostgreSQL, Passport/JWT, bcrypt, ioredis, node-opcua. Dùng pnpm.</td>
+                <td>
+                  NestJS 11, Express 5, Prisma 6, PostgreSQL 17, Passport/JWT, bcrypt, Helmet, Throttler, ioredis 6,
+                  node-opcua, <code>ws</code> 8 (WebSocket tag values). Dùng pnpm.
+                </td>
               </tr>
               <tr>
                 <td>database/</td>
-                <td>SQL độc lập và tài liệu schema; không phải thư mục migration runtime của Prisma.</td>
+                <td>SQL độc lập và tài liệu schema/ERD; không phải thư mục migration runtime của Prisma.</td>
               </tr>
               <tr>
                 <td>opcua-simulator/</td>
-                <td>Ứng dụng mô phỏng OPC UA riêng để thử luồng thiết bị.</td>
+                <td>
+                  OPC UA server độc lập (node-opcua, Node ≥ 22.13, pnpm) để thử browse/read/subscribe/write. Chỉ dùng
+                  local: Anonymous, SecurityPolicy None.
+                </td>
               </tr>
             </tbody>
           </table>
         </div>
       </section>
+
       <section id="map">
         <h2>02 · Bản đồ source & thứ tự đọc</h2>
         <div class="table-wrap">
@@ -392,40 +461,55 @@
             </thead>
             <tbody>
               <tr>
-                <td><code>designer-web/src/main.tsx</code></td>
-                <td>Điểm vào React.</td>
+                <td><code>designer-web/src/app/main.tsx</code></td>
+                <td>Điểm vào React: nạp i18n, CSS toàn cục, render <code>App</code> trong StrictMode.</td>
+              </tr>
+              <tr>
+                <td><code>designer-web/src/app/AppProviders.tsx</code></td>
+                <td>Thứ tự provider: QueryProvider → ThemeProvider → AuthProvider. App.tsx gắn RouterProvider + Toaster.</td>
               </tr>
               <tr>
                 <td><code>designer-web/src/app/router.tsx</code></td>
-                <td>URL → page, ProtectedRoute và quyền truy cập.</td>
+                <td>URL → page (lazy), ProtectedRoute, PermissionRoute.</td>
               </tr>
               <tr>
-                <td><code>designer-web/src/app/providers.tsx</code></td>
-                <td>Query provider, AuthContext, khôi phục/chuyển phiên và theme.</td>
+                <td><code>designer-web/src/constants/routes.ts</code></td>
+                <td><code>ROUTES</code>, <code>ROUTE_PATTERNS</code>, <code>paths.*()</code>; không lặp chuỗi route.</td>
+              </tr>
+              <tr>
+                <td><code>designer-web/src/providers/</code></td>
+                <td>
+                  <code>auth/authStore.ts</code> (Zustand, token chỉ trong memory), <code>auth/session.ts</code>,
+                  <code>query/queryClient.ts</code>, <code>theme/themeStore.ts</code>.
+                </td>
+              </tr>
+              <tr>
+                <td><code>designer-web/src/services/api/</code></td>
+                <td><code>http-client.ts</code> (bearer, refresh, abort), <code>api-error.ts</code>.</td>
               </tr>
               <tr>
                 <td><code>designer-web/src/pages/</code></td>
-                <td>Màn hình cấp route; ghép feature thành giao diện.</td>
+                <td>Page cấp route (default export); chỉ ghép feature.</td>
               </tr>
               <tr>
-                <td><code>designer-web/src/features/</code></td>
-                <td>Hook, component, state và type theo nghiệp vụ.</td>
+                <td><code>designer-web/src/features/&lt;feature&gt;/</code></td>
+                <td>components, hooks, services, schemas, stores, types, utils, <code>*.keys.ts</code> theo nghiệp vụ.</td>
               </tr>
               <tr>
-                <td><code>designer-web/src/api/http-client.ts</code></td>
-                <td>HTTP, bearer token, cookie, refresh và chuẩn hóa lỗi.</td>
+                <td><code>designer-web/src/common/components/</code></td>
+                <td><code>ui/</code> (shadcn primitives), <code>form/</code>, <code>feedback/</code>, <code>data-table/</code>.</td>
               </tr>
               <tr>
-                <td><code>designer-web/src/components/ui/</code></td>
-                <td>UI dùng chung; ưu tiên tái sử dụng khi sửa giao diện.</td>
+                <td><code>designer-web/src/layouts/</code></td>
+                <td>AuthLayout, DashboardLayout (+ <code>dashboard/</code> nav, heading, user menu), DesignerLayout.</td>
               </tr>
               <tr>
                 <td><code>designer-server/src/main.ts</code></td>
-                <td>Khởi động, CORS, cookie, validation, Swagger, /api, /uploads.</td>
+                <td>Helmet, /uploads, prefix /api, CORS, cookie, ValidationPipe, Swagger, port.</td>
               </tr>
               <tr>
                 <td><code>designer-server/src/app.module.ts</code></td>
-                <td>Đăng ký module và thứ tự global guards.</td>
+                <td>Đăng ký module, Throttler và thứ tự global guards.</td>
               </tr>
               <tr>
                 <td><code>designer-server/src/modules/</code></td>
@@ -433,15 +517,11 @@
               </tr>
               <tr>
                 <td><code>designer-server/src/database/</code></td>
-                <td>Prisma kết nối DB; Redis client có fallback.</td>
+                <td>PrismaService và RedisService (tùy chọn, có fallback).</td>
               </tr>
               <tr>
                 <td><code>designer-server/prisma/schema.prisma</code></td>
-                <td>Nguồn chuẩn cho model runtime và quan hệ.</td>
-              </tr>
-              <tr>
-                <td><code>designer-server/prisma/migrations/</code></td>
-                <td>Lịch sử thay đổi DB cho backend.</td>
+                <td>Nguồn chuẩn cho model runtime và quan hệ; <code>prisma/migrations/</code> là lịch sử (21 migration).</td>
               </tr>
               <tr>
                 <td><code>database/docs/</code></td>
@@ -451,57 +531,87 @@
           </table>
         </div>
         <p>
-          <strong>Lộ trình đọc:</strong> router → một page → hook của feature → API wrapper → controller → DTO → service
-          → model Prisma. Chọn một thao tác cụ thể như lưu màn hình để tránh đọc source rời rạc.
+          <strong>Lộ trình đọc:</strong> router → page → feature component → hook → service →
+          <code>@/services/api</code> → controller → DTO → service → model Prisma. Chọn một thao tác cụ thể như lưu màn
+          hình để tránh đọc source rời rạc.
         </p>
       </section>
+
       <section id="frontend">
         <h2>03 · Frontend: route, state và API</h2>
         <p>
-          Route được tải bằng <code>lazy</code> và <code>Suspense</code>. <code>ProtectedRoute</code> kiểm tra phiên;
-          <code>AdminRoute</code> nhận permission như <code>designer.access</code>, <code>users.manage</code>. Kiểm tra
-          ở UI hỗ trợ trải nghiệm; backend vẫn quyết định quyền thực sự.
+          Mọi page được <code>React.lazy</code> và bọc bởi <code>lazyRoute()</code> (Suspense + RouteFallback).
+          <code>ProtectedRoute</code> chờ khôi phục phiên rồi chuyển về <code>/login</code> kèm
+          <code>state.from</code>. <code>PermissionRoute</code> chỉ cần một trong các quyền liệt kê, ADMIN luôn qua;
+          bị từ chối thì về <code>/projects</code>. Kiểm tra ở UI hỗ trợ trải nghiệm; backend vẫn quyết định quyền thực
+          sự.
         </p>
         <div class="table-wrap">
           <table>
             <thead>
               <tr>
                 <th>URL</th>
-                <th>Mục đích</th>
+                <th>Page · quyền</th>
               </tr>
             </thead>
             <tbody>
               <tr>
+                <td>/ · /dashboard</td>
+                <td>Chuyển hướng tới /projects.</td>
+              </tr>
+              <tr>
                 <td>/login · /register</td>
-                <td>Đăng nhập / đăng ký.</td>
+                <td>LoginPage, RegisterPage (public).</td>
               </tr>
               <tr>
-                <td>/projects · /projects/:projectId</td>
-                <td>Danh sách và chi tiết dự án.</td>
+                <td>/projects</td>
+                <td>ProjectsPage (grid/table, trạng thái, publish, thành viên).</td>
               </tr>
               <tr>
-                <td>/projects/:projectId/screens</td>
-                <td>Quản lý màn hình.</td>
+                <td>/projects/new</td>
+                <td>NewProjectPage · <code>projects.create</code>.</td>
+              </tr>
+              <tr>
+                <td>/projects/:projectId · /projects/:projectId/screens</td>
+                <td>ProjectDetailPage, ScreenManagerPage · <code>designer.access</code>.</td>
+              </tr>
+              <tr>
+                <td>/projects/:projectId/dashboard <span class="new">MỚI</span></td>
+                <td>
+                  LiveDashboardPage: toàn màn hình bọc <code>OpcUaDashboardWidget</code>, link nhanh sang Designer /
+                  Preview / Runtime · <code>designer.access</code>.
+                </td>
               </tr>
               <tr>
                 <td>/designer/:screenId · /preview/:screenId</td>
-                <td>Chỉnh sửa và xem thử màn hình.</td>
+                <td>DesignerPage, PreviewPage · <code>designer.access</code>.</td>
               </tr>
               <tr>
                 <td>/runtime/:projectId/:screenId?</td>
-                <td>Vận hành từ publication snapshot.</td>
+                <td>RuntimePage: vận hành từ publication snapshot (chỉ cần đăng nhập).</td>
               </tr>
               <tr>
-                <td>/connections · /users · /roles</td>
-                <td>Quản trị kết nối, người dùng, quyền.</td>
+                <td>/users · /roles · /connections</td>
+                <td><code>users.manage</code>, <code>roles.manage</code>, <code>connections.manage</code>.</td>
               </tr>
               <tr>
-                <td>/system-health · /settings · /profile</td>
-                <td>Sức khỏe hệ thống và thiết lập.</td>
+                <td>/system-health · /profile</td>
+                <td>SystemHealthPage (API, AI, Redis), ProfilePage.</td>
+              </tr>
+              <tr>
+                <td>/settings và /settings/help · feedback · terms · privacy · device-info</td>
+                <td>SettingsPage, HelpCenterPage, FeedbackPage, LegalDocumentPage, DeviceInfoPage.</td>
               </tr>
               <tr>
                 <td>/api-docs · /audit-logs</td>
-                <td>Router hiện trỏ tới PlaceholderPage; không coi là tính năng đã hoàn chỉnh.</td>
+                <td>
+                  Router vẫn trỏ tới PlaceholderPage. <code>AuditLogsPage.tsx</code> có sẵn nhưng dùng dữ liệu mock và
+                  chưa được gắn route.
+                </td>
+              </tr>
+              <tr>
+                <td>/projects/:projectId/data-sources</td>
+                <td>Route cũ, chuyển hướng về /projects.</td>
               </tr>
             </tbody>
           </table>
@@ -509,171 +619,482 @@
         <h3>Ba loại state cần phân biệt</h3>
         <ul>
           <li>
-            <strong>Server state:</strong> hook TanStack Query đọc dữ liệu, mutation ghi dữ liệu và invalidate/cache
-            update.
+            <strong>Server state:</strong> TanStack Query là nguồn sự thật. Mặc định <code>staleTime</code> 30 s,
+            <code>retry</code> 1, không refetch khi focus. Query key lấy từ factory <code>&lt;feature&gt;.keys.ts</code>.
           </li>
           <li>
-            <strong>State tương tác:</strong> local React state hoặc store designer hiện có để xử lý selection, draft,
-            canvas.
+            <strong>Client state dùng chung:</strong> Zustand. <code>useAuthStore</code> (user, accessToken,
+            status, sessionVersion), <code>themeStore</code> (mặc định dark), và designer store tạo riêng cho từng màn
+            hình.
           </li>
           <li>
-            <strong>Phiên:</strong> authStore giữ access token trong memory; AuthContext cung cấp trạng thái React.
-            Không thêm token vào localStorage.
+            <strong>State cục bộ:</strong> <code>useState</code> cho component/form đơn giản; form dùng React Hook Form
+            + Zod schema trong <code>schemas/*.schema.ts</code>.
           </li>
         </ul>
-        <p>
-          Luồng chuẩn: <code>page → feature hook → *.api.ts → http-client.ts</code>. Dev dùng <code>/api</code>; bản
-          build dùng <code>VITE_API_URL</code> nếu có, nếu không cũng dùng <code>/api</code>. Đây là hành vi source hiện
-          tại, khác fallback localhost trong tài liệu cũ.
-        </p>
+        <h3>HTTP client</h3>
+        <ul>
+          <li>
+            Base URL: dev luôn là <code>/api</code> (Vite proxy); build dùng <code>VITE_API_URL</code>, fallback
+            <code>/api</code>.
+          </li>
+          <li>
+            Mỗi request gửi <code>Authorization: Bearer</code> từ store và <code>credentials: 'include'</code>. Lỗi mạng
+            thành <code>ApiError</code> code <code>NETWORK_ERROR</code>.
+          </li>
+          <li>
+            Gặp 401 ở endpoint không thuộc <code>/auth/*</code>: một refresh promise dùng chung, refresh rồi thử lại một
+            lần. Refresh bị abort không đăng xuất; refresh thất bại ném <code>SESSION_EXPIRED</code>.
+          </li>
+          <li>
+            Response thuộc phiên cũ (sau logout/đổi phiên, so bằng <code>sessionVersion</code>) bị bỏ qua dưới dạng
+            AbortError.
+          </li>
+          <li>
+            Ngoài <code>api.get/post/put/patch/delete</code> còn có <code>httpStream()</code> (SSE),
+            <code>withQuery()</code>, <code>resolveApiAssetUrl()</code>.
+          </li>
+          <li>
+            <code>establishSession</code>/<code>endSession</code> trong <code>providers/auth/session.ts</code> xóa query
+            cache khi đăng nhập/đăng xuất; <code>restoreSession()</code> chạy một lần mỗi lần tải trang.
+          </li>
+        </ul>
+        <h3>Feature modules</h3>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>features/</th>
+                <th>Trách nhiệm</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>auth</td>
+                <td>Login/register/logout, profile, đổi mật khẩu, ProtectedRoute, PermissionRoute, mã quyền.</td>
+              </tr>
+              <tr>
+                <td>access-control · users</td>
+                <td>Vai trò, ma trận quyền; quản trị người dùng.</td>
+              </tr>
+              <tr>
+                <td>datasources</td>
+                <td>CRUD kết nối, duyệt cây OPC UA, tạo tag từ node.</td>
+              </tr>
+              <tr>
+                <td>projects</td>
+                <td>Danh sách, tạo/sửa, thumbnail, thành viên, start/stop, publish, localization & bản dịch.</td>
+              </tr>
+              <tr>
+                <td>screens</td>
+                <td>CRUD màn hình, lưu design (<code>useSaveScreenDesign</code>), popup runtime.</td>
+              </tr>
+              <tr>
+                <td>designer</td>
+                <td>Trình thiết kế HMI: store, canvas, panel, autosave, presence, AI agent.</td>
+              </tr>
+              <tr>
+                <td>widgets</td>
+                <td>Registry, renderer, RuntimeWidgetCanvas, popup stack, tiện ích binding/action.</td>
+              </tr>
+              <tr>
+                <td>tags</td>
+                <td>CRUD tag, đổi tên tag <span class="new">MỚI</span>, live values (WebSocket + polling).</td>
+              </tr>
+              <tr>
+                <td>project-code</td>
+                <td>Code asset theo dự án, Monaco editor (lazy), sandbox.</td>
+              </tr>
+              <tr>
+                <td>system · settings</td>
+                <td>System health, audit log (mock); các trang thiết lập phụ.</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
       </section>
+
       <section id="backend">
         <h2>04 · Backend: request đi qua những lớp nào</h2>
         <div class="flow">
-          <span>Request /api</span><b>→</b><span>Guards</span><b>→</b><span>DTO / validation</span><b>→</b
-          ><span>Controller → Service → Prisma</span>
+          <span>Request /api</span><b>→</b><span>Helmet · CORS · cookie</span><b>→</b><span>Global guards</span
+          ><b>→</b><span>DTO / ValidationPipe</span><b>→</b><span>Controller → Service → Prisma</span>
         </div>
         <ul>
           <li>
-            <code>JwtAuthGuard → RolesGuard → PermissionsGuard → ProjectAccessGuard</code> được đăng ký global trong
-            AppModule.
+            <code>NestFactory.create</code> tắt body parser mặc định rồi gắn JSON/urlencoded giới hạn 2 MB. Helmet chạy
+            trước static <code>/uploads/</code> (ngoài prefix /api, cache 1 năm).
           </li>
           <li>
-            Controller định nghĩa URL, HTTP method, decorator quyền và nhận DTO. Service xử lý nghiệp vụ, quan hệ,
-            transaction.
+            CORS lấy từ <code>CORS_ORIGINS</code> (cho phép <code>*</code> ngoài production), credentials bật, header
+            cho phép gồm <code>X-Presence-Client-ID</code>.
           </li>
           <li>
-            ValidationPipe bật whitelist, forbidNonWhitelisted và transform: field dư hoặc sai kiểu có thể gây 400.
+            Global guards theo thứ tự: <code>JwtAuthGuard → RolesGuard → PermissionsGuard → ProjectAccessGuard</code>.
+            Rate limit áp theo route bằng <code>UserThrottlerGuard</code> + <code>@Throttle</code>.
           </li>
-          <li>HttpExceptionFilter chuẩn hóa lỗi; body JSON/urlencoded giới hạn 2 MB.</li>
           <li>
-            PrismaService gọi <code>$connect()</code> trong onModuleInit: DB không kết nối được có thể chặn khởi động.
+            ValidationPipe bật whitelist, forbidNonWhitelisted và transform: field dư hoặc sai kiểu gây 400.
+            HttpExceptionFilter chuẩn hóa lỗi.
           </li>
-          <li>Swagger ở <code>/api/docs</code> khi không chạy production; health ở <code>/api/health</code>.</li>
+          <li>Swagger ở <code>/api/docs</code> khi <code>NODE_ENV !== 'production'</code>. Port mặc định 3000.</li>
+          <li>
+            Health: <code>/api/health</code> trả tĩnh (không kiểm tra DB), <code>/api/health/ai</code> gọi 9Router,
+            <code>/api/health/redis</code> trả up/down/disabled (luôn HTTP 200).
+          </li>
+          <li>
+            <code>TagValuesGateway</code> <span class="new">MỚI</span> không phải controller: nó bắt sự kiện
+            <code>upgrade</code> của HTTP server tại <code>/api/tag-values/ws</code>.
+          </li>
         </ul>
         <p>
-          Module chính: auth, access-control, users, projects (code/localization/publication), project-members/presence,
-          screens, widgets, widget-definitions, widget-bindings, widget-actions, datasources, tags và designer-agent.
-          Khi thay đổi API phải kiểm tra cả DTO/service và wrapper/type/hook phía FE.
+          Module: auth, access-control, users, projects (code/localization/publication), project-members (presence SSE),
+          datasources (OPC UA client, collector, store, hub, gateway, simulator), designer-agent, tags, screens,
+          widget-definitions, widgets, widget-bindings, widget-actions. Khi thay đổi API phải kiểm tra cả DTO/service và
+          service/type/hook phía FE.
         </p>
       </section>
+
       <section id="auth">
         <h2>05 · Đăng nhập & phân quyền</h2>
         <ol>
-          <li>FE gọi <code>POST /api/auth/login</code> với username và password.</li>
+          <li>FE gọi <code>POST /api/auth/login</code> (throttle 10/phút) với username và password.</li>
           <li>
-            AuthService chuẩn hóa username bằng trim/lowercase, tìm user và so sánh bcrypt; user phải ACTIVE. Sai tài
-            khoản/mật khẩu trả 401.
+            Username được trim/lowercase. bcrypt luôn chạy (với hash giả nếu user không tồn tại) để thời gian phản hồi
+            không lộ username. Sai thông tin hoặc user không ACTIVE: 401 “Invalid username or password”.
           </li>
           <li>
-            Backend tạo AuthSession cùng RefreshToken; DB chỉ lưu SHA-256 token hash. Access JWT chứa sub, username,
-            role, sid, jti.
+            Login, refresh, logout kiểm tra header <code>Origin</code> phải nằm trong <code>CORS_ORIGINS</code> (thiếu
+            Origin → 403).
           </li>
           <li>
-            Access token trả về để FE giữ trong memory; refresh token đặt vào cookie HttpOnly, path
-            <code>/api/auth</code>.
+            Backend tạo AuthSession (hết hạn sau <code>REFRESH_TOKEN_TTL_DAYS</code>) và RefreshToken 64 byte ngẫu nhiên;
+            DB chỉ lưu SHA-256 hash. Access JWT chứa <code>sub, username, role, sid, jti</code>, issuer
+            <code>fine-designer-server</code>, audience <code>fine-designer-api</code>, mặc định 15 phút.
           </li>
           <li>
-            Request nghiệp vụ gửi bearer và <code>credentials: include</code>. Khi 401, client dùng một refresh promise
-            chung, refresh rồi thử lại; auth endpoint không tự tạo vòng refresh.
+            Response trả <code>{accessToken, user}</code> (user kèm danh sách permission). Refresh token chỉ nằm trong
+            cookie HttpOnly <code>fine_refresh_token</code>, path <code>/api/auth</code>.
           </li>
           <li>
-            Refresh xoay token trong transaction. Token đã dùng hoặc bị thu hồi sẽ làm phiên bị thu hồi. Logout và đổi
-            mật khẩu có cơ chế revoke phiên.
+            Refresh xoay token trong transaction và giữ nguyên hạn tuyệt đối của phiên. Token đã dùng/bị thu hồi →
+            “Refresh token reuse detected” và thu hồi cả phiên. Logout thu hồi phiên; đổi mật khẩu thu hồi mọi phiên của
+            user.
+          </li>
+          <li>
+            <code>JwtStrategy.validate</code> nạp phiên theo <code>sid</code> mỗi request: phiên bị thu hồi/hết hạn hoặc
+            user không ACTIVE → 401 ngay cả khi JWT còn hạn.
           </li>
         </ol>
-        <p>
-          <strong>Hai lớp quyền:</strong> roles/permissions quy định quyền toàn hệ thống; ProjectMember và
-          ProjectAccessGuard kiểm tra quyền trong từng dự án. Không bỏ guard để chữa lỗi 403.
-        </p>
-        <p>
-          Cookie phụ thuộc <code>COOKIE_SAME_SITE</code>, <code>COOKIE_SECURE</code>, NODE_ENV; origin được kiểm tra ở
-          các auth handler tương ứng qua <code>CORS_ORIGINS</code>. Khi dùng ngrok, kiểm tra origin thực tế thay vì chỉ
-          localhost.
-        </p>
+        <h3>Hai lớp quyền</h3>
+        <ul>
+          <li>
+            <strong>Toàn hệ thống:</strong> role ADMIN / ENGINEER / OPERATOR / VIEWER và permission
+            <code>designer.access</code>, <code>projects.create</code>, <code>connections.manage</code>,
+            <code>users.manage</code>, <code>roles.manage</code>, <code>widgets.manage_catalog</code>,
+            <code>reports.export</code>. ADMIN bỏ qua PermissionsGuard.
+          </li>
+          <li>
+            <strong>Trong dự án:</strong> ProjectMember với VIEW &lt; EDIT &lt; ADMIN. ProjectAccessGuard tìm projectId
+            từ project/screen/tag/widget/binding/action; không thấy → 404, thiếu quyền → 403, UUID sai → 400. OPERATOR
+            bị giới hạn ở VIEW.
+          </li>
+        </ul>
+        <p>Không bỏ guard để chữa lỗi 403. Khi dùng ngrok, thêm origin thực tế vào <code>CORS_ORIGINS</code>.</p>
         <p class="source">
-          Đọc: modules/auth/auth.controller.ts, auth.service.ts, jwt.strategy.ts; common/guards/; FE api/http-client.ts
-          và app/providers.ts.
+          Đọc: BE modules/auth/auth.controller.ts, auth.service.ts, jwt.strategy.ts, common/guards/; FE
+          services/api/http-client.ts, providers/auth/authStore.ts, session.ts.
         </p>
       </section>
+
       <section id="designer">
         <h2>06 · Designer, widget và publish</h2>
         <p>
           <strong>Project → Screen → Widget</strong> là trục dữ liệu chính. WidgetDefinition là danh mục loại widget và
-          schema thuộc tính; Widget là một instance có tọa độ, kích thước, rotation, zIndex, config. WidgetBinding liên
-          kết thuộc tính widget với tag; WidgetAction mô tả hành vi theo sự kiện.
+          schema thuộc tính; Widget là instance có tọa độ, kích thước, rotation, zIndex, config. WidgetBinding liên kết
+          thuộc tính widget với tag (READ / WRITE / TWO_WAY); WidgetAction mô tả hành vi theo sự kiện.
         </p>
-        <ol>
-          <li>Mở DesignerPage; lần theo DesignerCanvas, WidgetPropertyPanel và store trong features/designer.</li>
-          <li>
-            Renderer dùng registry trong <code>features/widgets/registry/widget-registry.ts</code> cùng các
-            renderer/component widget.
-          </li>
-          <li>
-            Lưu thiết kế qua <code>PUT /api/screens/:id/design</code>. ScreensService xử lý document trong transaction;
-            danh sách gửi lên là toàn bộ widget sau lưu, không phải bản vá từng phần.
-          </li>
-          <li>
-            Backend kiểm tra ID trùng, parent thuộc cùng document, chu trình cha-con, tọa độ/kích thước và giới hạn
-            popup. Kích thước screen lấy từ project.
-          </li>
-          <li>
-            designVersion tăng để đồng bộ. Source hiện bỏ qua expectedVersion do client gửi; expectedVersion nội bộ được
-            dùng cho luồng AI. Không giả định mọi thao tác lưu đều có optimistic locking phía client.
-          </li>
-          <li>
-            Publish tạo ProjectPublication chứa snapshot và version. RuntimePage đọc snapshot (screens, widgets,
-            codeAssets, languages, translations); live data chỉ bật khi có publication và project RUNNING.
-          </li>
-        </ol>
-        <p>
-          <strong>Hệ quả:</strong> sửa draft chưa đồng nghĩa runtime thay đổi; cần publish phiên bản phù hợp. Preview và
-          runtime cần được kiểm tra riêng.
-        </p>
-        <p>
-          Đa ngôn ngữ dùng ProjectLanguage và WidgetTranslation; trạng thái SOURCE, AI, MANUAL, STALE. Khi đổi source
-          text, bản dịch không chỉnh tay có thể được đánh dấu STALE. Code asset thuộc project và được đưa vào snapshot
-          phục vụ runtime.
-        </p>
-      </section>
-      <section id="data">
-        <h2>07 · OPC UA, tag và Redis</h2>
-        <div class="flow">
-          <span>OPC UA / simulator</span><b>→</b><span>Collector / client BE</span><b>→</b><span>Redis hoặc memory</span
-          ><b>→</b><span>Polling FE → binding</span>
+        <div class="grid2">
+          <div class="card">
+            <h4>Designer store</h4>
+            <p>
+              <code>features/designer/stores/designer.store.ts</code>: Zustand vanilla store tạo riêng theo screenId
+              qua <code>DesignerProvider</code>. Logic nằm trong reducer thuần <code>designer.reducer.ts</code>: undo/redo
+              tối đa 100 bước, <code>documentRevision</code> tăng ở mọi chỉnh sửa, undo/redo và load.
+            </p>
+          </div>
+          <div class="card">
+            <h4>Autosave</h4>
+            <p>
+              <code>useDesignerAutosave</code>: debounce 800 ms, mỗi lúc một lần lưu, hoãn khi đang kéo (tối đa 5 s),
+              retry sau 5 s. Chỉ đánh dấu đã lưu khi revision còn khớp. Rời trang khi chưa lưu sẽ được hỏi lại.
+            </p>
+          </div>
+          <div class="card">
+            <h4>Canvas & panel</h4>
+            <p>
+              DesignerWorkspace, DesignerCanvas (+ SmartGuidesOverlay), LayersPanel, PropertyPanel, WidgetActionsPanel,
+              DataBindingPanel (phân trang 10 binding, lọc, chọn tag bằng <code>TagPicker</code>
+              <span class="new">MỚI</span>), JsonEditorPanel. Zoom 0.1–4, lưới mặc định 10 px.
+            </p>
+          </div>
+          <div class="card">
+            <h4>Renderer dùng chung</h4>
+            <p>
+              <code>features/widgets/components/widget-registry.ts</code> ánh xạ type → component.
+              <code>WidgetRenderer</code> và <code>RuntimeWidgetCanvas</code> dùng chung cho designer, preview, runtime.
+              Renderer so sánh value/quality/timestamp của binding READ để tránh render thừa.
+            </p>
+          </div>
+        </div>
+        <h3>Widget types trong registry</h3>
+        <div class="table-wrap">
+          <table>
+            <tbody>
+              <tr>
+                <td>Cơ bản</td>
+                <td>HTML, TEXT, BUTTON, IMAGE, IMAGE_CHANGER, ICON, RECTANGLE, ELLIPSE, LINE, PANEL, GROUP, POPUP</td>
+              </tr>
+              <tr>
+                <td>Hiển thị</td>
+                <td>
+                  NUMERIC_VALUE, INDICATOR, LED, PROGRESS_BAR, GAUGE, LINEAR_GAUGE, DATETIME, DURATION_DISPLAY,
+                  QUALITY_DISPLAY, CHART
+                </td>
+              </tr>
+              <tr>
+                <td>Điều khiển</td>
+                <td>
+                  PUSH_BUTTON, TOGGLE_BUTTON, SWITCH, ROCKER_BUTTON, NUMERIC_INPUT, TEXT_INPUT, SELECT, RADIO_GROUP,
+                  CHECKBOX, SLIDER, NAVIGATION_BUTTON, POPUP_BUTTON, LANGUAGE_SELECTOR
+                </td>
+              </tr>
+              <tr>
+                <td>Dữ liệu</td>
+                <td>
+                  REALTIME_TREND, ALARM_LIST, ALARM_INFO, TAG_TABLE, OPC_UA_DASHBOARD <span class="new">MỚI</span> (chưa có
+                  trong palette)
+                </td>
+              </tr>
+              <tr>
+                <td>Công nghiệp</td>
+                <td>MOTOR, PUMP, VALVE, CONVEYOR, FAN, SENSOR, HEATER, CIRCUIT_BREAKER, TANK, PIPE</td>
+              </tr>
+            </tbody>
+          </table>
         </div>
         <p>
-          Datasource hiện là kết nối độc lập, dùng chung; model không có projectId. Tag thuộc project và tham chiếu
-          datasource. Khóa duy nhất là <code>(projectId, datasourceId, externalId)</code>: không giả định externalId duy
-          nhất toàn hệ thống.
+          Palette mặc định ở <code>features/designer/constants/palette.constants.ts</code>; text khởi tạo được dịch lúc
+          chèn bằng <code>localizeWidgetDefaults</code>. Type lạ dùng fallback của renderer.
         </p>
+        <h3>Lưu thiết kế · <code>PUT /api/screens/:id/design</code></h3>
+        <ol>
+          <li>Payload là toàn bộ widget sau lưu, không phải bản vá từng phần; xử lý trong một transaction.</li>
+          <li>
+            Kiểm tra: tên widget bắt buộc, ID không trùng, width/height 1–100000, không có chu trình cha-con, binding có
+            property và tagId cùng project, definition còn active, code asset hợp lệ.
+          </li>
+          <li>
+            POPUP phải nằm trong parent hoặc screen, không xoay được, mặc định <code>visible=false</code>. Screen
+            <code>type</code> chỉ là PAGE.
+          </li>
+          <li>
+            Project phải có ngôn ngữ mặc định (409); <code>editingLocale</code> phải được cấu hình (400).
+          </li>
+          <li>
+            <code>designVersion</code> luôn tăng. <code>expectedVersion</code> do client gửi bị bỏ qua; chỉ luồng AI
+            apply dùng claim nội bộ để rebase và thử lại.
+          </li>
+        </ol>
+        <h3>Publish & runtime</h3>
         <ul>
           <li>
-            <code>use-tag-values.ts</code> chỉ đọc khi có project, enabled và danh sách tag ID. Poll mỗi 2 giây,
-            staleTime 1,5 giây, không poll nền, không tự retry.
+            <code>POST /api/projects/:id/publish</code> (project ADMIN) yêu cầu có startup screen. Tạo
+            ProjectPublication với <code>sequence</code> tăng dần và version <code>1.0.{sequence-1}</code>.
           </li>
           <li>
-            Backend có collector chu kỳ 1 giây; nhu cầu tag hết hạn sau 5 giây; giá trị quá 10 giây được coi stale. Đây
-            là constants hiện tại, không phải cam kết thời gian thực cứng.
+            Snapshot gồm project (kích thước, defaultScreenId), screens, widgetsByScreen (kèm definition, bindings,
+            actions), languages, translations, codeAssets.
           </li>
           <li>
-            Tag metadata cache tránh truy vấn metadata lặp lại; OPC UA client quản lý đọc thiết bị. Khi thay đổi
-            tag/datasource cần xem cơ chế invalidation.
+            RuntimePage đọc publication mới nhất; live data chỉ bật khi có publication và project
+            <code>RUNNING</code>. Ngược lại, Designer/Preview bị chặn đọc OPC UA khi project đang RUNNING.
           </li>
-          <li>
-            RedisService là tùy chọn: không có REDIS_URL thì disabled; chưa ready thì run trả undefined; lỗi command
-            được bắt để caller fallback. commandTimeout 1 giây, connectTimeout 5 giây, retry nền.
-          </li>
-          <li>
-            Redis health phân biệt up/down/disabled. Redis không lưu AuthSession trong luồng auth hiện tại; phiên nằm
-            trong PostgreSQL.
-          </li>
+          <li>Sửa draft chưa làm runtime thay đổi; cần publish phiên bản mới.</li>
         </ul>
-        <p class="source">
-          Đọc: modules/datasources/tag-values.service.ts, tag-value-collector.service.ts, tag-value-store.service.ts,
-          tag-metadata-cache.service.ts, opc-ua-client.service.ts, tag-values.constants.ts và database/redis.service.ts.
+        <p>
+          Đa ngôn ngữ dùng ProjectLanguage và WidgetTranslation (SOURCE, AI, MANUAL, STALE). Dịch AI qua
+          <code>POST /api/projects/:projectId/translations/ai</code>. Designer agent (AI) gọi gateway 9Router tương thích
+          OpenAI: chat tạo đề xuất (tối đa 1000 widget), validate rồi apply qua saveDesign.
         </p>
       </section>
+
+      <section id="data">
+        <h2>07 · Live data: OPC UA, Redis, WebSocket</h2>
+        <p class="note">
+          <span class="new">MỚI</span> Luồng live data đã chuyển từ polling HTTP 1–2 s sang OPC UA subscription +
+          Redis change stream + WebSocket push. Polling HTTP vẫn là đường dự phòng. Phần này đang nằm trong thay đổi
+          chưa commit của workspace.
+        </p>
+        <div class="flow">
+          <span>OPC UA monitored items (250 ms)</span><b>→</b><span>Collector ghi batch 50 ms</span><b>→</b
+          ><span>Store: values + change stream</span><b>→</b><span>Hub đẩy delta 200 ms</span><b>→</b
+          ><span>WebSocket → query cache</span>
+        </div>
+        <h3>Datasource & tag</h3>
+        <ul>
+          <li>
+            Datasource là kết nối toàn cục, độc lập với project (<code>OPC_UA</code> hoặc <code>SIMULATOR</code>). Xóa
+            datasource cascade sang tag và binding.
+          </li>
+          <li>
+            Tag thuộc project và tham chiếu datasource; khóa duy nhất <code>(projectId, datasourceId, externalId)</code>.
+            Không giả định externalId duy nhất toàn hệ thống.
+          </li>
+          <li>Host OPC UA phải nằm trong <code>OPC_UA_ALLOWED_HOSTS</code>.</li>
+        </ul>
+        <h3>Backend</h3>
+        <ul>
+          <li>
+            <strong>TagValueCollector:</strong> một instance API giữ lease mỗi datasource (5 s). Mặc định tạo OPC UA
+            subscription chỉ báo thay đổi; nếu tắt <code>OPC_UA_SUBSCRIPTIONS_ENABLED</code> hoặc server từ chối thì
+            poll mỗi 1 s và thử subscription lại sau 60 s.
+          </li>
+          <li>
+            <strong>OpcUaSubscription:</strong> đồng bộ monitored items theo tag đang được xem, tối đa 1000 item mỗi lần
+            gọi, 2000 notification mỗi publish.
+          </li>
+          <li>
+            <strong>TagValueStore:</strong> Redis (fallback memory). Key <code>tv:active</code>,
+            <code>tv:{id}:demand</code>, <code>tv:{id}:values</code>, <code>tv:{id}:changes</code> (stream),
+            <code>tv:{id}:error</code>, <code>tv:{id}:live</code>, <code>tv:{id}:poll</code>. Giá trị keyed theo NodeId
+            nên dùng chung giữa các project.
+          </li>
+          <li>
+            <strong>TagValuesHub:</strong> mỗi subscription nhận snapshot rồi delta; heartbeat rỗng mỗi 2 s, kiểm tra
+            metadata mỗi 5 s. Client chậm (buffer &gt; 4 MiB) nhận snapshot mới thay cho delta.
+          </li>
+          <li>
+            <strong>TagMetadataCache:</strong> metadata theo project, TTL 5 s, reload tối đa mỗi 1 s khi gặp ID lạ,
+            bỏ project nhàn rỗi sau 60 s.
+          </li>
+          <li>
+            <strong>Chặn kết nối:</strong> designer + project RUNNING → lỗi “Stop the project before connecting…”;
+            runtime + project chưa RUNNING → lỗi “Project must be running…”. Áp dụng cho cả HTTP và WebSocket.
+          </li>
+          <li>
+            Mode <code>simulator</code> chỉ đọc datasource SIMULATOR và sinh giá trị theo
+            <code>config.simulation</code>; mode <code>live</code> chỉ đọc OPC_UA.
+          </li>
+        </ul>
+        <h3>Giao thức WebSocket · <code>/api/tag-values/ws</code></h3>
+        <pre>
+client → {type:'auth', token}                       // trong 5 s, không đặt token trên URL
+server → {type:'ready'}
+client → {type:'subscribe', id, projectId, tagIds, mode?, consumer?}
+server → {type:'snapshot', id, values, errors, timestamp}
+server → {type:'delta', id, values, errors?, timestamp}   // chỉ tag thay đổi; rỗng = heartbeat
+server → {type:'error', id, code, message}          // BAD_REQUEST | FORBIDDEN | TOO_MANY_SUBSCRIPTIONS | INTERNAL
+client → {type:'unsubscribe', id}</pre>
+        <ul>
+          <li>
+            Origin phải thuộc <code>CORS_ORIGINS</code> hoặc cùng host; tối đa 8 subscription/kết nối, payload 1 MiB,
+            10 000 tag mỗi subscription, ping 30 s.
+          </li>
+          <li>
+            Token kiểm tra như JwtStrategy; phiên được xác thực lại mỗi 60 s. Token hết hạn → đóng mã
+            <code>4401</code>.
+          </li>
+        </ul>
+        <h3>Frontend</h3>
+        <ul>
+          <li>
+            <code>features/tags/hooks/useTagValues.ts</code> chỉ hoạt động khi có projectId, enabled và danh sách tagIds.
+            Query key chứa digest (số lượng + FNV-1a) thay vì toàn bộ ID.
+          </li>
+          <li>
+            Khi trang hiển thị, hook subscribe qua <code>tagValuesSocket</code> dùng chung
+            (<code>services/tag-values-socket.service.ts</code>); snapshot/delta ghi thẳng vào query cache.
+          </li>
+          <li>
+            Socket <code>unavailable</code> hoặc server từ chối subscription → query poll
+            <code>POST /api/projects/:projectId/tag-values</code> mỗi 2 s, staleTime 1,5 s, không retry, không poll nền.
+          </li>
+          <li>
+            Socket: timeout kết nối 5 s, đóng sau 10 s không còn subscription, reconnect 1/2/5/10 s + jitter. Mã 4401 →
+            refresh session một lần rồi kết nối lại. Logout đóng socket.
+          </li>
+          <li>
+            <code>LiveDataStatusBadge</code> coi dữ liệu stale khi <code>dataUpdatedAt</code> cũ hơn 5 s; trạng thái
+            connecting / live / stale / badQuality / interrupted / noData.
+          </li>
+          <li>
+            Consumer: PreviewPage và designer simulator dùng <code>consumer:'designer'</code>; RuntimePage và
+            OPC_UA_DASHBOARD ở runtime dùng <code>consumer:'runtime'</code>.
+          </li>
+        </ul>
+        <h3>Hằng số chính (<code>tag-values.constants.ts</code>)</h3>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Hằng số</th>
+                <th>Giá trị · ý nghĩa</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>TAG_POLL_INTERVAL_MS</td>
+                <td>1000 · chu kỳ poll khi không dùng subscription</td>
+              </tr>
+              <tr>
+                <td>TAG_DEMAND_TTL_MS</td>
+                <td>5000 · tag không ai yêu cầu sẽ ngừng đọc</td>
+              </tr>
+              <tr>
+                <td>TAG_STALE_AFTER_MS · TAG_LIVE_TTL_MS</td>
+                <td>10000 · 3000 · giá trị cũ được đọc lại, trừ khi datasource đang “live”</td>
+              </tr>
+              <tr>
+                <td>TAG_ERROR_TTL_MS · TAG_VALUES_TTL_MS</td>
+                <td>10000 · 60000</td>
+              </tr>
+              <tr>
+                <td>TAG_POLL_LOCK_MS</td>
+                <td>5000 · lease đọc datasource giữa các instance</td>
+              </tr>
+              <tr>
+                <td>OPC_UA_PUBLISHING / SAMPLING_INTERVAL_MS</td>
+                <td>250 · 250</td>
+              </tr>
+              <tr>
+                <td>TAG_CHANGE_FLUSH_MS · TAG_CHANGE_LOG_LENGTH</td>
+                <td>50 · 100 batch</td>
+              </tr>
+              <tr>
+                <td>TAG_PUSH_INTERVAL / HEARTBEAT / METADATA_MS</td>
+                <td>200 · 2000 · 5000</td>
+              </tr>
+              <tr>
+                <td>MAX_WATCHED_TAGS · TAG_WS_MAX_SUBSCRIPTIONS</td>
+                <td>10000 · 8</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <p>
+          RedisService: không có <code>REDIS_URL</code> thì disabled; <code>commandTimeout</code> 1 s,
+          <code>connectTimeout</code> 5 s, retry nền, cảnh báo throttle 30 s. Redis không lưu AuthSession; phiên nằm
+          trong PostgreSQL. Các con số trên là constants hiện tại, không phải cam kết thời gian thực cứng.
+        </p>
+        <p class="source">
+          Đọc: BE modules/datasources/tag-values.service.ts, tag-values.gateway.ts, tag-values-hub.service.ts,
+          tag-value-collector.service.ts, tag-value-store.service.ts, opc-ua-subscription.ts, opc-ua-client.service.ts,
+          database/redis.service.ts; FE features/tags/hooks/useTagValues.ts, services/tag-values-socket.service.ts.
+          Benchmark: <code>pnpm bench:tag-values</code>.
+        </p>
+      </section>
+
       <section id="database">
         <h2>08 · Database: quan hệ cần thuộc</h2>
         <pre>
@@ -683,13 +1104,13 @@ AccessRole ──&lt; RolePermission &gt;── Permission
 User ──&lt; Project (owner)
 User ──&lt; ProjectMember &gt;── Project
 Project ──&lt; Screen ──&lt; Widget &gt;── WidgetDefinition
-Widget ──&lt; WidgetBinding &gt;── Tag &gt;── Datasource
+Widget ──&lt; WidgetBinding &gt;── Tag &gt;── Datasource (toàn cục)
 Project ──&lt; Tag
 Widget ──&lt; WidgetAction / WidgetTranslation
 Project ──&lt; ProjectLanguage / ProjectPublication / ProjectCodeAsset</pre>
         <p>
-          <code>──&lt;</code> nghĩa là một-nhiều. Widget còn có quan hệ cha-con với chính nó. WidgetTranslation tham
-          chiếu ProjectLanguage bằng cặp projectId/locale.
+          <code>──&lt;</code> nghĩa là một-nhiều. Widget có quan hệ cha-con với chính nó. WidgetTranslation tham chiếu
+          ProjectLanguage bằng cặp projectId/locale.
         </p>
         <ul>
           <li>Prisma dùng camelCase; <code>@map</code>/<code>@@map</code> ánh xạ sang tên cột/bảng SQL.</li>
@@ -698,630 +1119,641 @@ Project ──&lt; ProjectLanguage / ProjectPublication / ProjectCodeAsset</pre>
             vẫn cần validation ở tầng API.
           </li>
           <li>
-            Xóa project có cascade tới nhiều dữ liệu con. WidgetDefinition bị Restrict khi còn widget tham chiếu; xóa
-            parent widget đặt parentWidgetId của con về null.
+            Xóa project cascade tới dữ liệu con. WidgetDefinition bị Restrict khi còn widget tham chiếu; xóa parent
+            widget đặt parentWidgetId của con về null.
           </li>
           <li>
-            WidgetBinding unique theo widgetId/property; ProjectMember theo projectId/userId; publication unique theo
-            projectId/sequence và projectId/version.
+            Enum: Role, ProjectStatus (STOPPED mặc định, RUNNING), TranslationStatus (SOURCE, AI, MANUAL, STALE).
           </li>
           <li>
-            Schema mô tả cấu trúc mong muốn; chưa chứng minh database đang chạy đã áp dụng đủ migration. Dùng migration
-            status để kiểm tra.
+            Schema mô tả cấu trúc mong muốn; chưa chứng minh database đang chạy đã áp dụng đủ migration. Dùng
+            <code>pnpm exec prisma migrate status</code> để kiểm tra.
           </li>
         </ul>
       </section>
+
       <section id="schema">
         <h2>09 · Tra cứu 19 model Prisma</h2>
         <p>
-          Danh mục dưới đây trích trực tiếp từ schema trong workspace khi tạo tài liệu. Mở từng model để xem field, kiểu
-          dữ liệu, quan hệ, index và constraint. Đây là schema code, không chứa dữ liệu tài khoản thực.
+          Trích trực tiếp từ <code>designer-server/prisma/schema.prisma</code> khi tạo tài liệu. Mở từng model để xem
+          field, kiểu dữ liệu, quan hệ, index và constraint. Đây là schema code, không chứa dữ liệu thực.
         </p>
         <details>
           <summary>User <span>→ users</span></summary>
           <pre>
 id           String          @id @default(dbgenerated(&quot;gen_random_uuid()&quot;)) @db.Uuid
-  username     String          @unique @db.VarChar(100)
-  passwordHash String          @map(&quot;password_hash&quot;)
-  displayName  String?         @map(&quot;display_name&quot;) @db.VarChar(150)
-  role         String          @default(&quot;VIEWER&quot;) @db.VarChar(50)
-  status       String          @default(&quot;ACTIVE&quot;) @db.VarChar(50)
-  accessRole   AccessRole      @relation(fields: [role], references: [code], onDelete: Restrict, onUpdate: Cascade)
-  projects     Project[]       @relation(&quot;ProjectOwner&quot;)
-  memberships  ProjectMember[]
-  authSessions AuthSession[]
-  createdAt    DateTime        @default(now()) @map(&quot;created_at&quot;) @db.Timestamptz(6)
-  updatedAt    DateTime        @default(now()) @updatedAt @map(&quot;updated_at&quot;) @db.Timestamptz(6)
+username     String          @unique @db.VarChar(100)
+passwordHash String          @map(&quot;password_hash&quot;)
+displayName  String?         @map(&quot;display_name&quot;) @db.VarChar(150)
+role         String          @default(&quot;VIEWER&quot;) @db.VarChar(50)
+status       String          @default(&quot;ACTIVE&quot;) @db.VarChar(50)
+accessRole   AccessRole      @relation(fields: [role], references: [code], onDelete: Restrict, onUpdate: Cascade)
+projects     Project[]       @relation(&quot;ProjectOwner&quot;)
+memberships  ProjectMember[]
+authSessions AuthSession[]
+createdAt    DateTime        @default(now()) @map(&quot;created_at&quot;) @db.Timestamptz(6)
+updatedAt    DateTime        @default(now()) @updatedAt @map(&quot;updated_at&quot;) @db.Timestamptz(6)
 
-  @@map(&quot;users&quot;)</pre>
+@@map(&quot;users&quot;)</pre>
         </details>
         <details>
           <summary>AccessRole <span>→ roles</span></summary>
           <pre>
 id              String           @id @default(dbgenerated(&quot;gen_random_uuid()&quot;)) @db.Uuid
-  code            String           @unique @db.VarChar(50)
-  name            String           @db.VarChar(100)
-  description     String?
-  isSystem        Boolean          @default(false) @map(&quot;is_system&quot;)
-  users           User[]
-  rolePermissions RolePermission[]
-  createdAt       DateTime         @default(now()) @map(&quot;created_at&quot;) @db.Timestamptz(6)
-  updatedAt       DateTime         @default(now()) @updatedAt @map(&quot;updated_at&quot;) @db.Timestamptz(6)
+code            String           @unique @db.VarChar(50)
+name            String           @db.VarChar(100)
+description     String?
+isSystem        Boolean          @default(false) @map(&quot;is_system&quot;)
+users           User[]
+rolePermissions RolePermission[]
+createdAt       DateTime         @default(now()) @map(&quot;created_at&quot;) @db.Timestamptz(6)
+updatedAt       DateTime         @default(now()) @updatedAt @map(&quot;updated_at&quot;) @db.Timestamptz(6)
 
-  @@map(&quot;roles&quot;)</pre>
+@@map(&quot;roles&quot;)</pre>
         </details>
         <details>
           <summary>Permission <span>→ permissions</span></summary>
           <pre>
 id              String           @id @default(dbgenerated(&quot;gen_random_uuid()&quot;)) @db.Uuid
-  code            String           @unique @db.VarChar(100)
-  name            String           @db.VarChar(150)
-  description     String?
-  group           String           @default(&quot;General&quot;) @db.VarChar(100)
-  isSystem        Boolean          @default(false) @map(&quot;is_system&quot;)
-  rolePermissions RolePermission[]
-  createdAt       DateTime         @default(now()) @map(&quot;created_at&quot;) @db.Timestamptz(6)
-  updatedAt       DateTime         @default(now()) @updatedAt @map(&quot;updated_at&quot;) @db.Timestamptz(6)
+code            String           @unique @db.VarChar(100)
+name            String           @db.VarChar(150)
+description     String?
+group           String           @default(&quot;General&quot;) @db.VarChar(100)
+isSystem        Boolean          @default(false) @map(&quot;is_system&quot;)
+rolePermissions RolePermission[]
+createdAt       DateTime         @default(now()) @map(&quot;created_at&quot;) @db.Timestamptz(6)
+updatedAt       DateTime         @default(now()) @updatedAt @map(&quot;updated_at&quot;) @db.Timestamptz(6)
 
-  @@map(&quot;permissions&quot;)</pre>
+@@map(&quot;permissions&quot;)</pre>
         </details>
         <details>
           <summary>RolePermission <span>→ role_permissions</span></summary>
           <pre>
 roleId       String     @map(&quot;role_id&quot;) @db.Uuid
-  permissionId String     @map(&quot;permission_id&quot;) @db.Uuid
-  role         AccessRole @relation(fields: [roleId], references: [id], onDelete: Cascade)
-  permission   Permission @relation(fields: [permissionId], references: [id], onDelete: Cascade)
-  createdAt    DateTime   @default(now()) @map(&quot;created_at&quot;) @db.Timestamptz(6)
+permissionId String     @map(&quot;permission_id&quot;) @db.Uuid
+role         AccessRole @relation(fields: [roleId], references: [id], onDelete: Cascade)
+permission   Permission @relation(fields: [permissionId], references: [id], onDelete: Cascade)
+createdAt    DateTime   @default(now()) @map(&quot;created_at&quot;) @db.Timestamptz(6)
 
-  @@id([roleId, permissionId])
-  @@index([permissionId], map: &quot;idx_role_permissions_permission_id&quot;)
-  @@map(&quot;role_permissions&quot;)</pre>
+@@id([roleId, permissionId])
+@@index([permissionId], map: &quot;idx_role_permissions_permission_id&quot;)
+@@map(&quot;role_permissions&quot;)</pre>
         </details>
         <details>
           <summary>AuthSession <span>→ auth_sessions</span></summary>
           <pre>
 id            String         @id @default(dbgenerated(&quot;gen_random_uuid()&quot;)) @db.Uuid
-  userId        String         @map(&quot;user_id&quot;) @db.Uuid
-  expiresAt     DateTime       @map(&quot;expires_at&quot;) @db.Timestamptz(6)
-  revokedAt     DateTime?      @map(&quot;revoked_at&quot;) @db.Timestamptz(6)
-  userAgent     String?        @map(&quot;user_agent&quot;) @db.VarChar(500)
-  ipAddress     String?        @map(&quot;ip_address&quot;) @db.VarChar(100)
-  user          User           @relation(fields: [userId], references: [id], onDelete: Cascade)
-  refreshTokens RefreshToken[]
-  createdAt     DateTime       @default(now()) @map(&quot;created_at&quot;) @db.Timestamptz(6)
-  updatedAt     DateTime       @default(now()) @updatedAt @map(&quot;updated_at&quot;) @db.Timestamptz(6)
+userId        String         @map(&quot;user_id&quot;) @db.Uuid
+expiresAt     DateTime       @map(&quot;expires_at&quot;) @db.Timestamptz(6)
+revokedAt     DateTime?      @map(&quot;revoked_at&quot;) @db.Timestamptz(6)
+userAgent     String?        @map(&quot;user_agent&quot;) @db.VarChar(500)
+ipAddress     String?        @map(&quot;ip_address&quot;) @db.VarChar(100)
+user          User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+refreshTokens RefreshToken[]
+createdAt     DateTime       @default(now()) @map(&quot;created_at&quot;) @db.Timestamptz(6)
+updatedAt     DateTime       @default(now()) @updatedAt @map(&quot;updated_at&quot;) @db.Timestamptz(6)
 
-  @@index([userId], map: &quot;idx_auth_sessions_user_id&quot;)
-  @@index([expiresAt], map: &quot;idx_auth_sessions_expires_at&quot;)
-  @@map(&quot;auth_sessions&quot;)</pre>
+@@index([userId], map: &quot;idx_auth_sessions_user_id&quot;)
+@@index([expiresAt], map: &quot;idx_auth_sessions_expires_at&quot;)
+@@map(&quot;auth_sessions&quot;)</pre>
         </details>
         <details>
           <summary>RefreshToken <span>→ refresh_tokens</span></summary>
           <pre>
 id        String      @id @default(dbgenerated(&quot;gen_random_uuid()&quot;)) @db.Uuid
-  sessionId String      @map(&quot;session_id&quot;) @db.Uuid
-  tokenHash String      @unique @map(&quot;token_hash&quot;) @db.VarChar(64)
-  expiresAt DateTime    @map(&quot;expires_at&quot;) @db.Timestamptz(6)
-  usedAt    DateTime?   @map(&quot;used_at&quot;) @db.Timestamptz(6)
-  revokedAt DateTime?   @map(&quot;revoked_at&quot;) @db.Timestamptz(6)
-  session   AuthSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
-  createdAt DateTime    @default(now()) @map(&quot;created_at&quot;) @db.Timestamptz(6)
+sessionId String      @map(&quot;session_id&quot;) @db.Uuid
+tokenHash String      @unique @map(&quot;token_hash&quot;) @db.VarChar(64)
+expiresAt DateTime    @map(&quot;expires_at&quot;) @db.Timestamptz(6)
+usedAt    DateTime?   @map(&quot;used_at&quot;) @db.Timestamptz(6)
+revokedAt DateTime?   @map(&quot;revoked_at&quot;) @db.Timestamptz(6)
+session   AuthSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+createdAt DateTime    @default(now()) @map(&quot;created_at&quot;) @db.Timestamptz(6)
 
-  @@index([sessionId], map: &quot;idx_refresh_tokens_session_id&quot;)
-  @@index([expiresAt], map: &quot;idx_refresh_tokens_expires_at&quot;)
-  @@map(&quot;refresh_tokens&quot;)</pre>
+@@index([sessionId], map: &quot;idx_refresh_tokens_session_id&quot;)
+@@index([expiresAt], map: &quot;idx_refresh_tokens_expires_at&quot;)
+@@map(&quot;refresh_tokens&quot;)</pre>
         </details>
         <details>
           <summary>Project <span>→ projects</span></summary>
           <pre>
 id              String              @id @default(dbgenerated(&quot;gen_random_uuid()&quot;)) @db.Uuid
-  code            String              @unique @default(dbgenerated(&quot;(&#x27;PRJ-&#x27;::text || lpad((nextval(&#x27;project_code_seq&#x27;::regclass))::text, 6, &#x27;0&#x27;::text))&quot;)) @db.VarChar(50)
-  name            String              @db.VarChar(200)
-  description     String?
-  thumbnailUrl    String?             @map(&quot;thumbnail_url&quot;) @db.VarChar(2048)
-  ownerId         String              @map(&quot;owner_id&quot;) @db.Uuid
-  status          ProjectStatus       @default(STOPPED)
-  publishedAt     DateTime?           @map(&quot;published_at&quot;) @db.Timestamptz(6)
-  screenWidth     Int                 @default(1920) @map(&quot;screen_width&quot;)
-  screenHeight    Int                 @default(1080) @map(&quot;screen_height&quot;)
-  owner           User                @relation(&quot;ProjectOwner&quot;, fields: [ownerId], references: [id], onUpdate: NoAction)
-  members         ProjectMember[]
-  tags            Tag[]
-  screens         Screen[]
-  codeAssets      ProjectCodeAsset[]
-  languages       ProjectLanguage[]
-  publications    ProjectPublication[]
-  createdAt       DateTime            @default(now()) @map(&quot;created_at&quot;) @db.Timestamptz(6)
-  updatedAt       DateTime            @default(now()) @updatedAt @map(&quot;updated_at&quot;) @db.Timestamptz(6)
+code            String              @unique @default(dbgenerated(&quot;('PRJ-'::text || lpad((nextval('project_code_seq'::regclass))::text, 6, '0'::text))&quot;)) @db.VarChar(50)
+name            String              @db.VarChar(200)
+description     String?
+thumbnailUrl    String?             @map(&quot;thumbnail_url&quot;) @db.VarChar(2048)
+ownerId         String              @map(&quot;owner_id&quot;) @db.Uuid
+status          ProjectStatus       @default(STOPPED)
+publishedAt     DateTime?           @map(&quot;published_at&quot;) @db.Timestamptz(6)
+screenWidth     Int                 @default(1920) @map(&quot;screen_width&quot;)
+screenHeight    Int                 @default(1080) @map(&quot;screen_height&quot;)
+owner           User                @relation(&quot;ProjectOwner&quot;, fields: [ownerId], references: [id], onUpdate: NoAction)
+members         ProjectMember[]
+tags            Tag[]
+screens         Screen[]
+codeAssets      ProjectCodeAsset[]
+languages       ProjectLanguage[]
+publications    ProjectPublication[]
+createdAt       DateTime            @default(now()) @map(&quot;created_at&quot;) @db.Timestamptz(6)
+updatedAt       DateTime            @default(now()) @updatedAt @map(&quot;updated_at&quot;) @db.Timestamptz(6)
 
-  @@index([name], map: &quot;idx_projects_name&quot;)
-  @@index([ownerId], map: &quot;idx_projects_owner_id&quot;)
-  @@index([status], map: &quot;idx_projects_status&quot;)
-  @@map(&quot;projects&quot;)</pre>
+@@index([name], map: &quot;idx_projects_name&quot;)
+@@index([ownerId], map: &quot;idx_projects_owner_id&quot;)
+@@index([status], map: &quot;idx_projects_status&quot;)
+@@map(&quot;projects&quot;)</pre>
         </details>
         <details>
           <summary>ProjectPublication <span>→ project_publications</span></summary>
           <pre>
 id        String   @id @default(dbgenerated(&quot;gen_random_uuid()&quot;)) @db.Uuid
-  projectId String   @map(&quot;project_id&quot;) @db.Uuid
-  sequence  Int
-  version   String   @db.VarChar(50)
-  snapshot  Json
-  project   Project  @relation(fields: [projectId], references: [id], onDelete: Cascade, onUpdate: NoAction)
-  createdAt DateTime @default(now()) @map(&quot;created_at&quot;) @db.Timestamptz(6)
+projectId String   @map(&quot;project_id&quot;) @db.Uuid
+sequence  Int
+version   String   @db.VarChar(50)
+snapshot  Json
+project   Project  @relation(fields: [projectId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+createdAt DateTime @default(now()) @map(&quot;created_at&quot;) @db.Timestamptz(6)
 
-  @@unique([projectId, sequence], map: &quot;uq_project_publications_project_sequence&quot;)
-  @@unique([projectId, version], map: &quot;uq_project_publications_project_version&quot;)
-  @@index([projectId, createdAt], map: &quot;idx_project_publications_project_created&quot;)
-  @@map(&quot;project_publications&quot;)</pre>
+@@unique([projectId, sequence], map: &quot;uq_project_publications_project_sequence&quot;)
+@@unique([projectId, version], map: &quot;uq_project_publications_project_version&quot;)
+@@index([projectId, createdAt], map: &quot;idx_project_publications_project_created&quot;)
+@@map(&quot;project_publications&quot;)</pre>
         </details>
         <details>
           <summary>ProjectMember <span>→ project_members</span></summary>
           <pre>
 id         String   @id @default(dbgenerated(&quot;gen_random_uuid()&quot;)) @db.Uuid
-  projectId  String   @map(&quot;project_id&quot;) @db.Uuid
-  userId     String   @map(&quot;user_id&quot;) @db.Uuid
-  permission String   @db.VarChar(50)
-  project    Project  @relation(fields: [projectId], references: [id], onDelete: Cascade, onUpdate: NoAction)
-  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade, onUpdate: NoAction)
-  createdAt  DateTime @default(now()) @map(&quot;created_at&quot;) @db.Timestamptz(6)
+projectId  String   @map(&quot;project_id&quot;) @db.Uuid
+userId     String   @map(&quot;user_id&quot;) @db.Uuid
+permission String   @db.VarChar(50)
+project    Project  @relation(fields: [projectId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+user       User     @relation(fields: [userId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+createdAt  DateTime @default(now()) @map(&quot;created_at&quot;) @db.Timestamptz(6)
 
-  @@unique([projectId, userId], map: &quot;uq_project_members_project_user&quot;)
-  @@index([projectId], map: &quot;idx_project_members_project_id&quot;)
-  @@index([userId], map: &quot;idx_project_members_user_id&quot;)
-  @@map(&quot;project_members&quot;)</pre>
+@@unique([projectId, userId], map: &quot;uq_project_members_project_user&quot;)
+@@index([projectId], map: &quot;idx_project_members_project_id&quot;)
+@@index([userId], map: &quot;idx_project_members_user_id&quot;)
+@@map(&quot;project_members&quot;)</pre>
         </details>
         <details>
           <summary>ProjectLanguage <span>→ project_languages</span></summary>
           <pre>
 id           String              @id @default(dbgenerated(&quot;gen_random_uuid()&quot;)) @db.Uuid
-  projectId    String              @map(&quot;project_id&quot;) @db.Uuid
-  locale       String              @db.VarChar(35)
-  displayName  String              @map(&quot;display_name&quot;) @db.VarChar(100)
-  isDefault    Boolean             @default(false) @map(&quot;is_default&quot;)
-  project      Project             @relation(fields: [projectId], references: [id], onDelete: Cascade, onUpdate: NoAction)
-  translations WidgetTranslation[]
-  createdAt    DateTime            @default(now()) @map(&quot;created_at&quot;) @db.Timestamptz(6)
-  updatedAt    DateTime            @default(now()) @updatedAt @map(&quot;updated_at&quot;) @db.Timestamptz(6)
+projectId    String              @map(&quot;project_id&quot;) @db.Uuid
+locale       String              @db.VarChar(35)
+displayName  String              @map(&quot;display_name&quot;) @db.VarChar(100)
+isDefault    Boolean             @default(false) @map(&quot;is_default&quot;)
+project      Project             @relation(fields: [projectId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+translations WidgetTranslation[]
+createdAt    DateTime            @default(now()) @map(&quot;created_at&quot;) @db.Timestamptz(6)
+updatedAt    DateTime            @default(now()) @updatedAt @map(&quot;updated_at&quot;) @db.Timestamptz(6)
 
-  @@unique([projectId, locale], map: &quot;uq_project_languages_project_locale&quot;)
-  @@index([projectId], map: &quot;idx_project_languages_project_id&quot;)
-  @@map(&quot;project_languages&quot;)</pre>
+@@unique([projectId, locale], map: &quot;uq_project_languages_project_locale&quot;)
+@@index([projectId], map: &quot;idx_project_languages_project_id&quot;)
+@@map(&quot;project_languages&quot;)</pre>
         </details>
         <details>
           <summary>Datasource <span>→ datasources</span></summary>
           <pre>
 id         String   @id @default(dbgenerated(&quot;gen_random_uuid()&quot;)) @db.Uuid
-  externalId String   @map(&quot;external_id&quot;) @db.VarChar(255)
-  name       String   @db.VarChar(200)
-  type       String   @db.VarChar(50)
-  status     String   @default(&quot;ACTIVE&quot;) @db.VarChar(50)
-  config     Json     @default(&quot;{}&quot;)
-  tags       Tag[]
-  createdAt  DateTime @default(now()) @map(&quot;created_at&quot;) @db.Timestamptz(6)
-  updatedAt  DateTime @default(now()) @updatedAt @map(&quot;updated_at&quot;) @db.Timestamptz(6)
+externalId String   @map(&quot;external_id&quot;) @db.VarChar(255)
+name       String   @db.VarChar(200)
+type       String   @db.VarChar(50)
+status     String   @default(&quot;ACTIVE&quot;) @db.VarChar(50)
+config     Json     @default(&quot;{}&quot;)
+tags       Tag[]
+createdAt  DateTime @default(now()) @map(&quot;created_at&quot;) @db.Timestamptz(6)
+updatedAt  DateTime @default(now()) @updatedAt @map(&quot;updated_at&quot;) @db.Timestamptz(6)
 
-  @@index([externalId], map: &quot;idx_datasources_external_id&quot;)
-  @@index([name], map: &quot;idx_datasources_name&quot;)
-  @@map(&quot;datasources&quot;)</pre>
+@@index([externalId], map: &quot;idx_datasources_external_id&quot;)
+@@index([name], map: &quot;idx_datasources_name&quot;)
+@@map(&quot;datasources&quot;)</pre>
         </details>
         <details>
           <summary>Tag <span>→ tags</span></summary>
           <pre>
 id           String          @id @default(dbgenerated(&quot;gen_random_uuid()&quot;)) @db.Uuid
-  projectId    String          @map(&quot;project_id&quot;) @db.Uuid
-  datasourceId String          @map(&quot;datasource_id&quot;) @db.Uuid
-  externalId   String          @map(&quot;external_id&quot;) @db.VarChar(512)
-  name         String          @db.VarChar(200)
-  address      String          @db.VarChar(512)
-  dataType     String          @map(&quot;data_type&quot;) @db.VarChar(50)
-  access       String          @default(&quot;READ&quot;) @db.VarChar(50)
-  unit         String?         @db.VarChar(50)
-  config       Json            @default(&quot;{}&quot;)
-  project      Project         @relation(fields: [projectId], references: [id], onDelete: Cascade, onUpdate: NoAction)
-  datasource   Datasource      @relation(fields: [datasourceId], references: [id], onDelete: Cascade, onUpdate: NoAction)
-  bindings     WidgetBinding[]
-  createdAt    DateTime        @default(now()) @map(&quot;created_at&quot;) @db.Timestamptz(6)
-  updatedAt    DateTime        @default(now()) @updatedAt @map(&quot;updated_at&quot;) @db.Timestamptz(6)
+projectId    String          @map(&quot;project_id&quot;) @db.Uuid
+datasourceId String          @map(&quot;datasource_id&quot;) @db.Uuid
+externalId   String          @map(&quot;external_id&quot;) @db.VarChar(512)
+name         String          @db.VarChar(200)
+address      String          @db.VarChar(512)
+dataType     String          @map(&quot;data_type&quot;) @db.VarChar(50)
+access       String          @default(&quot;READ&quot;) @db.VarChar(50)
+unit         String?         @db.VarChar(50)
+config       Json            @default(&quot;{}&quot;)
+project      Project         @relation(fields: [projectId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+datasource   Datasource      @relation(fields: [datasourceId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+bindings     WidgetBinding[]
+createdAt    DateTime        @default(now()) @map(&quot;created_at&quot;) @db.Timestamptz(6)
+updatedAt    DateTime        @default(now()) @updatedAt @map(&quot;updated_at&quot;) @db.Timestamptz(6)
 
-  @@unique([projectId, datasourceId, externalId], map: &quot;uq_tags_project_datasource_external_id&quot;)
-  @@index([projectId], map: &quot;idx_tags_project_id&quot;)
-  @@index([address], map: &quot;idx_tags_address&quot;)
-  @@index([config], map: &quot;idx_tags_config_gin&quot;, type: Gin)
-  @@index([datasourceId], map: &quot;idx_tags_datasource_id&quot;)
-  @@index([externalId], map: &quot;idx_tags_external_id&quot;)
-  @@index([name], map: &quot;idx_tags_name&quot;)
-  @@map(&quot;tags&quot;)</pre>
+@@unique([projectId, datasourceId, externalId], map: &quot;uq_tags_project_datasource_external_id&quot;)
+@@index([projectId], map: &quot;idx_tags_project_id&quot;)
+@@index([address], map: &quot;idx_tags_address&quot;)
+@@index([config], map: &quot;idx_tags_config_gin&quot;, type: Gin)
+@@index([datasourceId], map: &quot;idx_tags_datasource_id&quot;)
+@@index([externalId], map: &quot;idx_tags_external_id&quot;)
+@@index([name], map: &quot;idx_tags_name&quot;)
+@@map(&quot;tags&quot;)</pre>
         </details>
         <details>
           <summary>Screen <span>→ screens</span></summary>
           <pre>
 id            String   @id @default(dbgenerated(&quot;gen_random_uuid()&quot;)) @db.Uuid
-  projectId     String   @map(&quot;project_id&quot;) @db.Uuid
-  name          String   @db.VarChar(200)
-  description   String?
-  type          String   @default(&quot;PAGE&quot;) @db.VarChar(50)
-  width         Int      @default(1920)
-  height        Int      @default(1080)
-  isStartup     Boolean  @default(false) @map(&quot;is_startup&quot;)
-  background    String?  @db.VarChar(100)
-  config        Json     @default(&quot;{}&quot;)
-  designVersion Int      @default(1) @map(&quot;design_version&quot;)
-  project       Project  @relation(fields: [projectId], references: [id], onDelete: Cascade, onUpdate: NoAction)
-  widgets       Widget[]
-  createdAt     DateTime @default(now()) @map(&quot;created_at&quot;) @db.Timestamptz(6)
-  updatedAt     DateTime @default(now()) @updatedAt @map(&quot;updated_at&quot;) @db.Timestamptz(6)
+projectId     String   @map(&quot;project_id&quot;) @db.Uuid
+name          String   @db.VarChar(200)
+description   String?
+type          String   @default(&quot;PAGE&quot;) @db.VarChar(50)
+width         Int      @default(1920)
+height        Int      @default(1080)
+isStartup     Boolean  @default(false) @map(&quot;is_startup&quot;)
+background    String?  @db.VarChar(100)
+config        Json     @default(&quot;{}&quot;)
+designVersion Int      @default(1) @map(&quot;design_version&quot;)
+project       Project  @relation(fields: [projectId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+widgets       Widget[]
+createdAt     DateTime @default(now()) @map(&quot;created_at&quot;) @db.Timestamptz(6)
+updatedAt     DateTime @default(now()) @updatedAt @map(&quot;updated_at&quot;) @db.Timestamptz(6)
 
-  @@index([name], map: &quot;idx_screens_name&quot;)
-  @@index([projectId], map: &quot;idx_screens_project_id&quot;)
-  @@map(&quot;screens&quot;)</pre>
+@@index([name], map: &quot;idx_screens_name&quot;)
+@@index([projectId], map: &quot;idx_screens_project_id&quot;)
+@@map(&quot;screens&quot;)</pre>
         </details>
         <details>
           <summary>WidgetDefinition <span>→ widget_definitions</span></summary>
           <pre>
 type           String   @id @db.VarChar(100)
-  name           String   @db.VarChar(150)
-  category       String   @db.VarChar(50)
-  description    String?
-  icon           String?  @db.VarChar(100)
-  defaultWidth   Float    @default(100) @map(&quot;default_width&quot;)
-  defaultHeight  Float    @default(100) @map(&quot;default_height&quot;)
-  defaultConfig  Json     @default(&quot;{}&quot;) @map(&quot;default_config&quot;)
-  propertySchema Json     @default(&quot;{}&quot;) @map(&quot;property_schema&quot;)
-  isActive       Boolean  @default(true) @map(&quot;is_active&quot;)
-  sortOrder      Int      @default(0) @map(&quot;sort_order&quot;)
-  widgets        Widget[]
-  createdAt      DateTime @default(now()) @map(&quot;created_at&quot;) @db.Timestamptz(6)
-  updatedAt      DateTime @default(now()) @updatedAt @map(&quot;updated_at&quot;) @db.Timestamptz(6)
+name           String   @db.VarChar(150)
+category       String   @db.VarChar(50)
+description    String?
+icon           String?  @db.VarChar(100)
+defaultWidth   Float    @default(100) @map(&quot;default_width&quot;)
+defaultHeight  Float    @default(100) @map(&quot;default_height&quot;)
+defaultConfig  Json     @default(&quot;{}&quot;) @map(&quot;default_config&quot;)
+propertySchema Json     @default(&quot;{}&quot;) @map(&quot;property_schema&quot;)
+isActive       Boolean  @default(true) @map(&quot;is_active&quot;)
+sortOrder      Int      @default(0) @map(&quot;sort_order&quot;)
+widgets        Widget[]
+createdAt      DateTime @default(now()) @map(&quot;created_at&quot;) @db.Timestamptz(6)
+updatedAt      DateTime @default(now()) @updatedAt @map(&quot;updated_at&quot;) @db.Timestamptz(6)
 
-  @@index([category, sortOrder], map: &quot;idx_widget_definitions_category_sort&quot;)
-  @@index([isActive], map: &quot;idx_widget_definitions_active&quot;)
-  @@map(&quot;widget_definitions&quot;)</pre>
+@@index([category, sortOrder], map: &quot;idx_widget_definitions_category_sort&quot;)
+@@index([isActive], map: &quot;idx_widget_definitions_active&quot;)
+@@map(&quot;widget_definitions&quot;)</pre>
         </details>
         <details>
           <summary>Widget <span>→ widgets</span></summary>
           <pre>
 id             String              @id @default(dbgenerated(&quot;gen_random_uuid()&quot;)) @db.Uuid
-  screenId       String              @map(&quot;screen_id&quot;) @db.Uuid
-  type           String              @db.VarChar(100)
-  name           String              @db.VarChar(200)
-  parentWidgetId String?             @map(&quot;parent_widget_id&quot;) @db.Uuid
-  x              Float               @default(0)
-  y              Float               @default(0)
-  width          Float               @default(100)
-  height         Float               @default(100)
-  rotation       Float               @default(0)
-  zIndex         Int                 @default(0) @map(&quot;z_index&quot;)
-  visible        Boolean             @default(true)
-  locked         Boolean             @default(false)
-  config         Json                @default(&quot;{}&quot;)
-  definition     WidgetDefinition    @relation(fields: [type], references: [type], onDelete: Restrict, onUpdate: Cascade)
-  screen         Screen              @relation(fields: [screenId], references: [id], onDelete: Cascade, onUpdate: NoAction)
-  parent         Widget?             @relation(&quot;WidgetHierarchy&quot;, fields: [parentWidgetId], references: [id], onDelete: SetNull, onUpdate: NoAction)
-  children       Widget[]            @relation(&quot;WidgetHierarchy&quot;)
-  bindings       WidgetBinding[]
-  actions        WidgetAction[]
-  translations   WidgetTranslation[]
-  createdAt      DateTime            @default(now()) @map(&quot;created_at&quot;) @db.Timestamptz(6)
-  updatedAt      DateTime            @default(now()) @updatedAt @map(&quot;updated_at&quot;) @db.Timestamptz(6)
+screenId       String              @map(&quot;screen_id&quot;) @db.Uuid
+type           String              @db.VarChar(100)
+name           String              @db.VarChar(200)
+parentWidgetId String?             @map(&quot;parent_widget_id&quot;) @db.Uuid
+x              Float               @default(0)
+y              Float               @default(0)
+width          Float               @default(100)
+height         Float               @default(100)
+rotation       Float               @default(0)
+zIndex         Int                 @default(0) @map(&quot;z_index&quot;)
+visible        Boolean             @default(true)
+locked         Boolean             @default(false)
+config         Json                @default(&quot;{}&quot;)
+definition     WidgetDefinition    @relation(fields: [type], references: [type], onDelete: Restrict, onUpdate: Cascade)
+screen         Screen              @relation(fields: [screenId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+parent         Widget?             @relation(&quot;WidgetHierarchy&quot;, fields: [parentWidgetId], references: [id], onDelete: SetNull, onUpdate: NoAction)
+children       Widget[]            @relation(&quot;WidgetHierarchy&quot;)
+bindings       WidgetBinding[]
+actions        WidgetAction[]
+translations   WidgetTranslation[]
+createdAt      DateTime            @default(now()) @map(&quot;created_at&quot;) @db.Timestamptz(6)
+updatedAt      DateTime            @default(now()) @updatedAt @map(&quot;updated_at&quot;) @db.Timestamptz(6)
 
-  @@index([config], map: &quot;idx_widgets_config_gin&quot;, type: Gin)
-  @@index([name], map: &quot;idx_widgets_name&quot;)
-  @@index([parentWidgetId], map: &quot;idx_widgets_parent_widget_id&quot;)
-  @@index([screenId], map: &quot;idx_widgets_screen_id&quot;)
-  @@map(&quot;widgets&quot;)</pre>
+@@index([config], map: &quot;idx_widgets_config_gin&quot;, type: Gin)
+@@index([name], map: &quot;idx_widgets_name&quot;)
+@@index([parentWidgetId], map: &quot;idx_widgets_parent_widget_id&quot;)
+@@index([screenId], map: &quot;idx_widgets_screen_id&quot;)
+@@map(&quot;widgets&quot;)</pre>
         </details>
         <details>
           <summary>WidgetTranslation <span>→ widget_translations</span></summary>
           <pre>
 id          String            @id @default(dbgenerated(&quot;gen_random_uuid()&quot;)) @db.Uuid
-  projectId   String            @map(&quot;project_id&quot;) @db.Uuid
-  widgetId    String            @map(&quot;widget_id&quot;) @db.Uuid
-  property    String            @db.VarChar(500)
-  locale      String            @db.VarChar(35)
-  value       String
-  status      TranslationStatus @default(MANUAL)
-  sourceValue String            @map(&quot;source_value&quot;)
-  widget      Widget            @relation(fields: [widgetId], references: [id], onDelete: Cascade, onUpdate: NoAction)
-  language    ProjectLanguage   @relation(fields: [projectId, locale], references: [projectId, locale], onDelete: Cascade, onUpdate: Cascade)
-  createdAt   DateTime          @default(now()) @map(&quot;created_at&quot;) @db.Timestamptz(6)
-  updatedAt   DateTime          @default(now()) @updatedAt @map(&quot;updated_at&quot;) @db.Timestamptz(6)
+projectId   String            @map(&quot;project_id&quot;) @db.Uuid
+widgetId    String            @map(&quot;widget_id&quot;) @db.Uuid
+property    String            @db.VarChar(500)
+locale      String            @db.VarChar(35)
+value       String
+status      TranslationStatus @default(MANUAL)
+sourceValue String            @map(&quot;source_value&quot;)
+widget      Widget            @relation(fields: [widgetId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+language    ProjectLanguage   @relation(fields: [projectId, locale], references: [projectId, locale], onDelete: Cascade, onUpdate: Cascade)
+createdAt   DateTime          @default(now()) @map(&quot;created_at&quot;) @db.Timestamptz(6)
+updatedAt   DateTime          @default(now()) @updatedAt @map(&quot;updated_at&quot;) @db.Timestamptz(6)
 
-  @@unique([widgetId, property, locale], map: &quot;uq_widget_translations_widget_property_locale&quot;)
-  @@index([projectId, locale], map: &quot;idx_widget_translations_project_locale&quot;)
-  @@index([widgetId], map: &quot;idx_widget_translations_widget_id&quot;)
-  @@map(&quot;widget_translations&quot;)</pre>
+@@unique([widgetId, property, locale], map: &quot;uq_widget_translations_widget_property_locale&quot;)
+@@index([projectId, locale], map: &quot;idx_widget_translations_project_locale&quot;)
+@@index([widgetId], map: &quot;idx_widget_translations_widget_id&quot;)
+@@map(&quot;widget_translations&quot;)</pre>
         </details>
         <details>
           <summary>WidgetBinding <span>→ widget_bindings</span></summary>
           <pre>
 id          String   @id @default(dbgenerated(&quot;gen_random_uuid()&quot;)) @db.Uuid
-  widgetId    String   @map(&quot;widget_id&quot;) @db.Uuid
-  tagId       String   @map(&quot;tag_id&quot;) @db.Uuid
-  property    String   @db.VarChar(100)
-  bindingType String   @default(&quot;READ&quot;) @map(&quot;binding_type&quot;) @db.VarChar(50)
-  config      Json     @default(&quot;{}&quot;)
-  widget      Widget   @relation(fields: [widgetId], references: [id], onDelete: Cascade, onUpdate: NoAction)
-  tag         Tag      @relation(fields: [tagId], references: [id], onDelete: Cascade, onUpdate: NoAction)
-  createdAt   DateTime @default(now()) @map(&quot;created_at&quot;) @db.Timestamptz(6)
-  updatedAt   DateTime @default(now()) @updatedAt @map(&quot;updated_at&quot;) @db.Timestamptz(6)
+widgetId    String   @map(&quot;widget_id&quot;) @db.Uuid
+tagId       String   @map(&quot;tag_id&quot;) @db.Uuid
+property    String   @db.VarChar(100)
+bindingType String   @default(&quot;READ&quot;) @map(&quot;binding_type&quot;) @db.VarChar(50)
+config      Json     @default(&quot;{}&quot;)
+widget      Widget   @relation(fields: [widgetId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+tag         Tag      @relation(fields: [tagId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+createdAt   DateTime @default(now()) @map(&quot;created_at&quot;) @db.Timestamptz(6)
+updatedAt   DateTime @default(now()) @updatedAt @map(&quot;updated_at&quot;) @db.Timestamptz(6)
 
-  @@unique([widgetId, property], map: &quot;uq_widget_bindings_widget_prop&quot;)
-  @@index([tagId], map: &quot;idx_widget_bindings_tag_id&quot;)
-  @@index([widgetId], map: &quot;idx_widget_bindings_widget_id&quot;)
-  @@map(&quot;widget_bindings&quot;)</pre>
+@@unique([widgetId, property], map: &quot;uq_widget_bindings_widget_prop&quot;)
+@@index([tagId], map: &quot;idx_widget_bindings_tag_id&quot;)
+@@index([widgetId], map: &quot;idx_widget_bindings_widget_id&quot;)
+@@map(&quot;widget_bindings&quot;)</pre>
         </details>
         <details>
           <summary>WidgetAction <span>→ widget_actions</span></summary>
           <pre>
 id        String   @id @default(dbgenerated(&quot;gen_random_uuid()&quot;)) @db.Uuid
-  widgetId  String   @map(&quot;widget_id&quot;) @db.Uuid
-  event     String   @db.VarChar(50)
-  action    String   @map(&quot;action_type&quot;) @db.VarChar(100)
-  target    String?  @db.VarChar(255)
-  config    Json     @default(&quot;{}&quot;)
-  widget    Widget   @relation(fields: [widgetId], references: [id], onDelete: Cascade, onUpdate: NoAction)
-  createdAt DateTime @default(now()) @map(&quot;created_at&quot;) @db.Timestamptz(6)
-  updatedAt DateTime @default(now()) @updatedAt @map(&quot;updated_at&quot;) @db.Timestamptz(6)
+widgetId  String   @map(&quot;widget_id&quot;) @db.Uuid
+event     String   @db.VarChar(50)
+action    String   @map(&quot;action_type&quot;) @db.VarChar(100)
+target    String?  @db.VarChar(255)
+config    Json     @default(&quot;{}&quot;)
+widget    Widget   @relation(fields: [widgetId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+createdAt DateTime @default(now()) @map(&quot;created_at&quot;) @db.Timestamptz(6)
+updatedAt DateTime @default(now()) @updatedAt @map(&quot;updated_at&quot;) @db.Timestamptz(6)
 
-  @@index([widgetId], map: &quot;idx_widget_actions_widget_id&quot;)
-  @@map(&quot;widget_actions&quot;)</pre>
+@@index([widgetId], map: &quot;idx_widget_actions_widget_id&quot;)
+@@map(&quot;widget_actions&quot;)</pre>
         </details>
         <details>
           <summary>ProjectCodeAsset <span>→ project_code_assets</span></summary>
           <pre>
 id        String   @id @default(dbgenerated(&quot;gen_random_uuid()&quot;)) @db.Uuid
-  projectId String   @map(&quot;project_id&quot;) @db.Uuid
-  kind      String   @db.VarChar(10)
-  name      String   @db.VarChar(150)
-  source    String
-  revision  Int      @default(1)
-  project   Project  @relation(fields: [projectId], references: [id], onDelete: Cascade)
-  createdAt DateTime @default(now()) @map(&quot;created_at&quot;) @db.Timestamptz(6)
-  updatedAt DateTime @default(now()) @updatedAt @map(&quot;updated_at&quot;) @db.Timestamptz(6)
+projectId String   @map(&quot;project_id&quot;) @db.Uuid
+kind      String   @db.VarChar(10)
+name      String   @db.VarChar(150)
+source    String
+revision  Int      @default(1)
+project   Project  @relation(fields: [projectId], references: [id], onDelete: Cascade)
+createdAt DateTime @default(now()) @map(&quot;created_at&quot;) @db.Timestamptz(6)
+updatedAt DateTime @default(now()) @updatedAt @map(&quot;updated_at&quot;) @db.Timestamptz(6)
 
-  @@unique([projectId, name])
-  @@map(&quot;project_code_assets&quot;)</pre>
+@@unique([projectId, name])
+@@map(&quot;project_code_assets&quot;)</pre>
         </details>
       </section>
+
       <section id="api">
-        <h2>10 · Chỉ mục API theo controller</h2>
+        <h2>10 · Chỉ mục API</h2>
         <p>
-          Danh sách route trích từ decorator source. Tham số, DTO, quyền và response cần xem controller/Swagger; việc có
-          route không có nghĩa endpoint public. Health và Swagger được khai báo ngoài danh sách module này.
+          Tất cả dưới prefix <code>/api</code>. Trong ngoặc là quyền hệ thống hoặc quyền dự án (VIEW/EDIT/ADMIN) yêu
+          cầu. Chi tiết DTO và response xem controller hoặc Swagger.
         </p>
         <div class="table-wrap">
           <table>
             <thead>
               <tr>
-                <th>Controller trong BE src/</th>
+                <th>Nhóm · controller</th>
                 <th>Endpoints</th>
               </tr>
             </thead>
             <tbody>
               <tr>
-                <td><code>modules/access-control/permissions.controller.ts</code></td>
-                <td><code>POST /api/permissions</code></td>
-              </tr>
-              <tr>
-                <td><code>modules/access-control/roles.controller.ts</code></td>
+                <td>health · <code>src/health.controller.ts</code></td>
                 <td>
-                  <code>GET /api/roles/matrix</code><br /><code>GET /api/roles</code><br /><code>POST /api/roles</code
-                  ><br /><code>PUT /api/roles/:roleId/permissions/:permissionId</code>
+                  <code>GET /health</code> · <code>GET /health/ai</code> · <code>GET /health/redis</code> (public)
                 </td>
               </tr>
               <tr>
-                <td><code>modules/auth/auth.controller.ts</code></td>
+                <td>auth</td>
                 <td>
-                  <code>POST /api/auth/register</code><br /><code>POST /api/auth/login</code><br /><code
-                    >POST /api/auth/refresh</code
-                  ><br /><code>POST /api/auth/logout</code><br /><code>GET /api/auth/me</code><br /><code
-                    >PATCH /api/auth/me</code
-                  ><br /><code>PATCH /api/auth/password</code>
+                  <code>POST /auth/register</code> (5/15 phút) · <code>POST /auth/login</code> (10/phút) ·
+                  <code>POST /auth/refresh</code> · <code>POST /auth/logout</code> (204) · <code>GET /auth/me</code> ·
+                  <code>PATCH /auth/me</code> · <code>PATCH /auth/password</code> (5/phút)
                 </td>
               </tr>
               <tr>
-                <td><code>modules/datasources/datasources.controller.ts</code></td>
+                <td>access-control</td>
                 <td>
-                  <code>GET /api/datasources</code><br /><code>POST /api/datasources</code><br /><code
-                    >GET /api/datasources/:id/usage</code
-                  ><br /><code>POST /api/datasources/:id/test-connection</code><br /><code
-                    >GET /api/datasources/:id/browse</code
-                  ><br /><code>GET /api/datasources/:id</code><br /><code>PATCH /api/datasources/:id</code><br /><code
-                    >DELETE /api/datasources/:id</code
-                  >
+                  <code>POST /permissions</code> · <code>GET /roles/matrix</code> · <code>POST /roles</code> ·
+                  <code>PUT /roles/:roleId/permissions/:permissionId</code> (roles.manage) · <code>GET /roles</code>
+                  (users.manage)
                 </td>
               </tr>
               <tr>
-                <td><code>modules/datasources/tag-values.controller.ts</code></td>
-                <td><code>POST /api/projects/:projectId/tag-values</code></td>
-              </tr>
-              <tr>
-                <td><code>modules/designer-agent/designer-agent.controller.ts</code></td>
+                <td>users (users.manage)</td>
                 <td>
-                  <code>GET /api/designer-agent/screens/:id/settings</code><br /><code
-                    >POST /api/designer-agent/screens/:id/chat</code
-                  ><br /><code>POST /api/designer-agent/screens/:id/chat/:requestId/cancel</code><br /><code
-                    >GET /api/designer-agent/screens/:id/context</code
-                  ><br /><code>POST /api/designer-agent/screens/:id/validate</code><br /><code
-                    >POST /api/designer-agent/screens/:id/apply</code
-                  >
+                  <code>GET /users</code> · <code>POST /users</code> · <code>GET /users/:id</code> ·
+                  <code>PATCH /users/:id</code> · <code>DELETE /users/:id</code>
                 </td>
               </tr>
               <tr>
-                <td><code>modules/project-members/project-members.controller.ts</code></td>
+                <td>projects</td>
                 <td>
-                  <code>GET /api/projects/:projectId/members</code><br /><code
-                    >GET /api/projects/:projectId/members/candidates</code
-                  ><br /><code>POST /api/projects/:projectId/members</code><br /><code
-                    >PATCH /api/projects/:projectId/members/:memberId</code
-                  ><br /><code>DELETE /api/projects/:projectId/members/:memberId</code>
+                  <code>GET /projects</code> · <code>POST /projects</code> (projects.create) ·
+                  <code>GET /projects/:id</code> (VIEW) · <code>PATCH /projects/:id</code> (ADMIN) ·
+                  <code>POST /projects/:id/publish</code> (ADMIN) · <code>GET /projects/:id/publication</code> (VIEW) ·
+                  <code>POST /projects/:id/thumbnail</code> (ADMIN) · <code>DELETE /projects/:id</code> (ADMIN) ·
+                  <code>GET /projects/:id/datasources</code> · <code>GET /projects/:id/tags</code> ·
+                  <code>GET /projects/:id/screens</code> (VIEW)
                 </td>
               </tr>
               <tr>
-                <td><code>modules/projects/project-code.controller.ts</code></td>
+                <td>project code</td>
                 <td>
-                  <code>GET /api/projects/:projectId/code</code><br /><code>POST /api/projects/:projectId/code</code
-                  ><br /><code>PATCH /api/projects/:projectId/code/:id</code><br /><code
-                    >DELETE /api/projects/:projectId/code/:id</code
-                  >
+                  <code>GET /projects/:projectId/code</code> (VIEW) · <code>POST</code> ·
+                  <code>PATCH /:id</code> · <code>DELETE /:id</code> (EDIT)
                 </td>
               </tr>
               <tr>
-                <td><code>modules/projects/project-localization.controller.ts</code></td>
+                <td>localization</td>
                 <td>
-                  <code>GET /api/projects/:projectId/languages</code><br /><code
-                    >PUT /api/projects/:projectId/languages</code
-                  ><br /><code>GET /api/projects/:projectId/translations</code><br /><code
-                    >PUT /api/projects/:projectId/translations</code
-                  ><br /><code>POST /api/projects/:projectId/translations/ai</code>
+                  <code>GET|PUT /projects/:projectId/languages</code> ·
+                  <code>GET|PUT /projects/:projectId/translations</code> ·
+                  <code>POST /projects/:projectId/translations/ai</code> (GET: VIEW, ghi: EDIT)
                 </td>
               </tr>
               <tr>
-                <td><code>modules/projects/projects.controller.ts</code></td>
+                <td>project-members</td>
                 <td>
-                  <code>GET /api/projects</code><br /><code>POST /api/projects</code><br /><code
-                    >GET /api/projects/:id</code
-                  ><br /><code>PATCH /api/projects/:id</code><br /><code>POST /api/projects/:id/publish</code
-                  ><br /><code>GET /api/projects/:id/publication</code><br /><code
-                    >POST /api/projects/:id/thumbnail</code
-                  ><br /><code>DELETE /api/projects/:id</code><br /><code>GET /api/projects/:id/datasources</code
-                  ><br /><code>GET /api/projects/:id/tags</code><br /><code>GET /api/projects/:id/screens</code>
+                  <code>GET /projects/:projectId/members/presence</code> (SSE, VIEW) ·
+                  <code>GET /projects/:projectId/members</code> (VIEW) · <code>GET …/members/candidates</code> ·
+                  <code>POST …/members</code> · <code>PATCH …/members/:memberId</code> ·
+                  <code>DELETE …/members/:memberId</code> (ADMIN)
                 </td>
               </tr>
               <tr>
-                <td><code>modules/screens/screens.controller.ts</code></td>
+                <td>datasources</td>
                 <td>
-                  <code>GET /api/screens</code><br /><code>POST /api/screens</code><br /><code
-                    >GET /api/screens/:id</code
-                  ><br /><code>PATCH /api/screens/:id</code><br /><code>PUT /api/screens/:id/design</code><br /><code
-                    >POST /api/screens/:id/assets/images</code
-                  ><br /><code>DELETE /api/screens/:id</code>
+                  <code>GET /datasources</code> · <code>GET /datasources/:id</code> · <code>POST /datasources</code> ·
+                  <code>GET /datasources/:id/usage</code> · <code>PATCH /datasources/:id</code> ·
+                  <code>DELETE /datasources/:id</code> (connections.manage) ·
+                  <code>POST /datasources/:id/test-connection</code> · <code>GET /datasources/:id/browse</code>
+                  (designer.access)
                 </td>
               </tr>
               <tr>
-                <td><code>modules/tags/tags.controller.ts</code></td>
+                <td>tag values</td>
                 <td>
-                  <code>GET /api/tags</code><br /><code>POST /api/tags</code><br /><code>POST /api/tags/bulk</code
-                  ><br /><code>GET /api/tags/:id</code><br /><code>PATCH /api/tags/:id</code><br /><code
-                    >DELETE /api/tags/:id</code
-                  >
+                  <code>POST /projects/:projectId/tag-values</code> (VIEW, body
+                  <code>{tagIds, mode?, consumer?}</code>) · <code>WS /tag-values/ws</code>
+                  <span class="new">MỚI</span>
                 </td>
               </tr>
               <tr>
-                <td><code>modules/users/users.controller.ts</code></td>
+                <td>tags</td>
                 <td>
-                  <code>GET /api/users</code><br /><code>POST /api/users</code><br /><code>GET /api/users/:id</code
-                  ><br /><code>PATCH /api/users/:id</code><br /><code>DELETE /api/users/:id</code>
+                  <code>GET /tags</code> · <code>POST /tags</code> · <code>POST /tags/bulk</code> ·
+                  <code>GET /tags/:id</code> · <code>PATCH /tags/:id</code> · <code>DELETE /tags/:id</code>
                 </td>
               </tr>
               <tr>
-                <td><code>modules/widget-actions/widget-actions.controller.ts</code></td>
+                <td>screens</td>
                 <td>
-                  <code>GET /api/widget-actions</code><br /><code>POST /api/widget-actions</code><br /><code
-                    >GET /api/widget-actions/:id</code
-                  ><br /><code>PATCH /api/widget-actions/:id</code><br /><code>DELETE /api/widget-actions/:id</code>
+                  <code>GET /screens?projectId=</code> · <code>POST /screens</code> · <code>GET /screens/:id</code> ·
+                  <code>PATCH /screens/:id</code> · <code>PUT /screens/:id/design</code> ·
+                  <code>POST /screens/:id/assets/images</code> · <code>DELETE /screens/:id</code>
                 </td>
               </tr>
               <tr>
-                <td><code>modules/widget-bindings/widget-bindings.controller.ts</code></td>
+                <td>widget-definitions</td>
                 <td>
-                  <code>GET /api/widget-bindings</code><br /><code>POST /api/widget-bindings</code><br /><code
-                    >GET /api/widget-bindings/:id</code
-                  ><br /><code>PATCH /api/widget-bindings/:id</code><br /><code>DELETE /api/widget-bindings/:id</code>
+                  <code>GET /widget-definitions</code> · <code>GET /widget-definitions/:type</code> · <code>POST</code> ·
+                  <code>PATCH /:type</code> · <code>DELETE /:type</code> (widgets.manage_catalog)
                 </td>
               </tr>
               <tr>
-                <td><code>modules/widget-definitions/widget-definitions.controller.ts</code></td>
-                <td>
-                  <code>GET /api/widget-definitions</code><br /><code>GET /api/widget-definitions/:type</code
-                  ><br /><code>POST /api/widget-definitions</code><br /><code>PATCH /api/widget-definitions/:type</code
-                  ><br /><code>DELETE /api/widget-definitions/:type</code>
-                </td>
+                <td>widgets · widget-bindings · widget-actions</td>
+                <td>Mỗi resource: <code>GET</code> list · <code>POST</code> · <code>GET|PATCH|DELETE /:id</code></td>
               </tr>
               <tr>
-                <td><code>modules/widgets/widgets.controller.ts</code></td>
+                <td>designer-agent</td>
                 <td>
-                  <code>GET /api/widgets</code><br /><code>POST /api/widgets</code><br /><code
-                    >GET /api/widgets/:id</code
-                  ><br /><code>PATCH /api/widgets/:id</code><br /><code>DELETE /api/widgets/:id</code>
+                  <code>GET /designer-agent/screens/:id/settings</code> · <code>GET …/context</code> (VIEW) ·
+                  <code>POST …/chat</code> (20/phút) · <code>POST …/chat/:requestId/cancel</code> ·
+                  <code>POST …/validate</code> · <code>POST …/apply</code> (EDIT)
                 </td>
               </tr>
             </tbody>
           </table>
         </div>
       </section>
+
       <section id="run">
-        <h2>11 · Chạy local & truy cập ngrok</h2>
-        <h3>Frontend · thư mục designer-web</h3>
+        <h2>11 · Chạy local, env & simulator</h2>
+        <h3>Hạ tầng · designer-server/docker-compose.yml</h3>
         <pre>
-npm install
-npm run dev
-npm run validate
-npm run build</pre>
-        <h3>Backend · thư mục designer-server</h3>
+docker compose up -d postgres redis   # postgres:17-alpine :5432 · redis:7-alpine :6379</pre>
+        <h3>Backend · designer-server</h3>
         <pre>
 pnpm install
 pnpm prisma:generate
 pnpm exec prisma migrate status
-pnpm start:dev
+pnpm prisma:deploy        # sau khi xác nhận đúng DB local
+pnpm start:dev            # http://localhost:3000/api · Swagger /api/docs
 pnpm build
-pnpm test</pre>
+pnpm test
+pnpm bench:tag-values     # benchmark luồng live data</pre>
+        <h3>Frontend · designer-web</h3>
+        <pre>
+npm install
+npm run dev               # http://localhost:5173, proxy /api (kèm WebSocket) và /uploads → :3000
+npm run validate          # type-check + lint + format:check
+npm test
+npm run build</pre>
+        <h3>OPC UA simulator · opcua-simulator</h3>
+        <pre>
+pnpm install
+pnpm dev                  # opc.tcp://127.0.0.1:4840/FINE/Simulator</pre>
         <p>
-          Chuẩn bị cấu hình từ .env.example và cung cấp giá trị local thích hợp. Sau khi xác nhận đúng database local,
-          áp dụng migration bằng <code>pnpm prisma:deploy</code> nếu cần. Không tự seed/reset DB để sửa lỗi đăng nhập.
+          Simulator có các biến Running, Setpoint (ghi được), ProcessArea/Tank, ProcessArea/Motor và thư mục Load tùy
+          chọn với <code>SIMULATOR_TAG_COUNT</code> tag (0–50 000). Backend cũng có simulator tích hợp
+          (<code>OPC_UA_SIMULATOR_ENABLED</code>, mặc định bật ngoài production) tại
+          <code>opc.tcp://127.0.0.1:4840/UA/FineSimulator</code>, gồm thư mục <code>ns=1;s=Live</code> 1000 tag.
+          Hai simulator cùng mặc định cổng 4840; đổi một bên (ví dụ <code>OPCUA_PORT=4841</code>) nếu chạy song song.
+        </p>
+        <p>
+          Chuẩn bị cấu hình từ <code>.env.example</code> của từng package. Không tự seed/reset DB để sửa lỗi đăng nhập.
         </p>
         <div class="table-wrap">
           <table>
             <thead>
               <tr>
-                <th>Biến / config</th>
-                <th>Ý nghĩa</th>
+                <th>Biến (backend)</th>
+                <th>Ý nghĩa · mặc định</th>
               </tr>
             </thead>
             <tbody>
               <tr>
                 <td>DATABASE_URL</td>
-                <td>Kết nối PostgreSQL; xem env.validation.ts để biết validation.</td>
+                <td>Bắt buộc. Kết nối PostgreSQL.</td>
               </tr>
               <tr>
                 <td>JWT_SECRET · JWT_EXPIRES_IN</td>
-                <td>Khóa ký và thời hạn access token.</td>
+                <td>Bắt buộc, ≥ 32 ký tự · 15m.</td>
               </tr>
               <tr>
                 <td>REFRESH_TOKEN_TTL_DAYS · REFRESH_COOKIE_NAME</td>
-                <td>Thời hạn phiên và tên cookie refresh.</td>
+                <td>7 · fine_refresh_token.</td>
               </tr>
               <tr>
-                <td>CORS_ORIGINS · COOKIE_SAME_SITE · COOKIE_SECURE · TRUST_PROXY</td>
-                <td>Origin, hành vi cookie và độ tin cậy reverse proxy.</td>
+                <td>CORS_ORIGINS</td>
+                <td>http://localhost:5173; không cho <code>*</code> ở production. Dùng cho cả WebSocket origin.</td>
+              </tr>
+              <tr>
+                <td>COOKIE_SAME_SITE · COOKIE_SECURE · TRUST_PROXY</td>
+                <td>lax · true ở production (bắt buộc với SameSite=None) · 0 (0–10 hop).</td>
+              </tr>
+              <tr>
+                <td>PORT · UPLOAD_DIR</td>
+                <td>3000 · uploads.</td>
               </tr>
               <tr>
                 <td>REDIS_URL · REDIS_KEY_PREFIX</td>
-                <td>Cache Redis tùy chọn và namespace key.</td>
+                <td>redis://127.0.0.1:6379 ngoài production, rỗng = tắt Redis · fine:.</td>
               </tr>
               <tr>
-                <td>VITE_API_URL</td>
-                <td>Base URL API của FE build; dev dùng /api.</td>
+                <td>OPC_UA_ALLOWED_HOSTS</td>
+                <td>localhost,127.0.0.1,::1 khi dev; bắt buộc ở production.</td>
               </tr>
               <tr>
-                <td>vite.config.ts</td>
-                <td>Dev port 5173; proxy /api và /uploads sang localhost:3000; cho phép hostname ngrok.</td>
+                <td>OPC_UA_SUBSCRIPTIONS_ENABLED <span class="new">MỚI</span></td>
+                <td>true. false = luôn poll mỗi 1 s.</td>
+              </tr>
+              <tr>
+                <td>OPC_UA_SIMULATOR_ENABLED · HOST · PORT · RESOURCE_PATH</td>
+                <td>true ngoài production · 127.0.0.1 · 4840 (khác PORT) · /UA/FineSimulator.</td>
+              </tr>
+              <tr>
+                <td>AI_BASE_URL · AI_API_KEY · AI_API_KEY_FILE · AI_MODEL · AI_TIMEOUT_MS</td>
+                <td>
+                  http://127.0.0.1:20128/v1 (9Router) · khóa hoặc file <code>.local/9router-api-key</code> · model mặc
+                  định · 120000 (1000–300000).
+                </td>
+              </tr>
+              <tr>
+                <td>VITE_API_URL (frontend)</td>
+                <td>Base URL API của bản build; dev luôn dùng /api.</td>
               </tr>
             </tbody>
           </table>
         </div>
         <h3>Đường đi qua tunnel</h3>
         <pre>
-https://&lt;ngrok-domain&gt;/docs.html → ngrok → localhost:5173 → public/docs.html
-https://&lt;ngrok-domain&gt;/api/...  → ngrok → Vite proxy → localhost:3000</pre>
+https://&lt;ngrok-domain&gt;/docs.html          → ngrok → localhost:5173 → public/docs.html
+https://&lt;ngrok-domain&gt;/api/...            → ngrok → Vite proxy → localhost:3000
+wss://&lt;ngrok-domain&gt;/api/tag-values/ws    → ngrok → Vite proxy (ws: true) → localhost:3000</pre>
         <p>
-          File docs là HTML độc lập, không yêu cầu BE/DB hoặc đăng nhập để đọc. Vite phục vụ public/docs.html trực tiếp
-          và sao chép sang build. Tunnel và FE phải đang chạy để link hoạt động. Vite preview hiện không có cấu hình
-          proxy tương đương dev; nếu phục vụ build, cần reverse proxy /api và /uploads phù hợp.
+          <code>vite.config.ts</code> cho phép host <code>.ngrok-free.dev</code> ở cả dev và preview. File docs là HTML
+          tĩnh, không cần BE/DB hoặc đăng nhập. Vite preview không có proxy như dev; khi phục vụ bản build cần reverse
+          proxy cho /api (kèm upgrade WebSocket) và /uploads.
         </p>
       </section>
+
       <section id="debug">
         <h2>12 · Lần lỗi theo triệu chứng</h2>
         <div class="table-wrap">
@@ -1336,28 +1768,31 @@ https://&lt;ngrok-domain&gt;/api/...  → ngrok → Vite proxy → localhost:300
               <tr>
                 <td>Không đăng nhập được / network error</td>
                 <td>
-                  DevTools Network: URL và HTTP status → /api/health → FE proxy → BE có listen 3000 không → log khởi
-                  động → PostgreSQL/config.
+                  DevTools Network: URL và status → <code>/api/health</code> → Vite proxy → BE có listen 3000 không → log
+                  khởi động → PostgreSQL/config. Lưu ý /api/health không kiểm tra DB.
                 </td>
               </tr>
               <tr>
                 <td>401 khi login</td>
-                <td>Payload username/password, tài khoản ACTIVE và bcrypt. Không coi đây là lỗi Redis.</td>
+                <td>Payload username/password, tài khoản ACTIVE. Không coi đây là lỗi Redis.</td>
               </tr>
               <tr>
-                <td>Refresh 403 hoặc đăng nhập xong bị văng</td>
+                <td>403 “Missing request origin” / refresh lỗi qua ngrok</td>
                 <td>
-                  Origin ngrok trong CORS_ORIGINS, cookie path/SameSite/Secure, request credentials, trạng thái phiên và
-                  token rotation.
+                  Origin ngrok trong CORS_ORIGINS, cookie path/SameSite/Secure, <code>credentials</code>, trạng thái
+                  phiên và token rotation.
                 </td>
               </tr>
               <tr>
                 <td>403 ở chức năng</td>
-                <td>Permission decorator, role_permissions, ProjectMember và ProjectAccessGuard.</td>
+                <td>Permission decorator, role_permissions, ProjectMember và ProjectAccessGuard (OPERATOR chỉ VIEW).</td>
               </tr>
               <tr>
-                <td>400 khi lưu</td>
-                <td>DTO field dư/sai kiểu, widget parent/cycle, kích thước, popup bounds, locale cấu hình.</td>
+                <td>400/409 khi lưu thiết kế</td>
+                <td>
+                  DTO field dư/sai kiểu, widget parent/cycle, kích thước, popup bounds/rotation, tag khác project,
+                  ngôn ngữ mặc định hoặc editingLocale.
+                </td>
               </tr>
               <tr>
                 <td>500 / lỗi cột hoặc bảng</td>
@@ -1365,51 +1800,66 @@ https://&lt;ngrok-domain&gt;/api/...  → ngrok → Vite proxy → localhost:300
               </tr>
               <tr>
                 <td>Runtime chưa thấy chỉnh sửa</td>
-                <td>Publication snapshot/version, đã publish chưa, project RUNNING hay STOPPED.</td>
+                <td>Đã publish chưa, version publication, project RUNNING hay STOPPED.</td>
               </tr>
               <tr>
                 <td>Tag không cập nhật</td>
                 <td>
-                  Query enabled và tagIds → mode/consumer → binding → metadata cache → datasource/address → OPC UA →
-                  collector/Redis health.
+                  tagIds/enabled → trạng thái socket trong DevTools (WS frames: ready/snapshot/delta/error) → fallback
+                  polling → errors trong response (RUNNING/STOPPED) → binding → datasource/address/allowed hosts → OPC
+                  UA subscription hay polling → Redis health.
                 </td>
               </tr>
               <tr>
-                <td>Docs mở được nhưng app không gọi API</td>
-                <td>HTML là static nên vẫn mở khi BE tắt. Kiểm tra backend và proxy riêng.</td>
+                <td>WebSocket đóng 4401 liên tục</td>
+                <td>Access token hết hạn và refresh thất bại; kiểm tra cookie refresh và phiên trong auth_sessions.</td>
+              </tr>
+              <tr>
+                <td>WebSocket bị 403 khi upgrade</td>
+                <td>Origin không thuộc CORS_ORIGINS và khác host; proxy chưa bật upgrade.</td>
+              </tr>
+              <tr>
+                <td>Simulator không khởi động</td>
+                <td>Trùng cổng 4840 giữa simulator tích hợp và opcua-simulator.</td>
               </tr>
             </tbody>
           </table>
         </div>
       </section>
+
       <section id="change">
         <h2>13 · Sửa source đúng chỗ</h2>
         <ul>
           <li>
-            <strong>Thêm field nghiệp vụ:</strong> schema/migration → DTO/service → response → FE type/wrapper/hook →
-            form/UI; kiểm tra nullability và quyền.
+            <strong>Thêm field nghiệp vụ:</strong> schema/migration → DTO/service → response → FE types/service/hook →
+            schema form/mapper → UI; kiểm tra nullability và quyền.
           </li>
           <li>
-            <strong>Thêm widget:</strong> definition/propertySchema/defaultConfig → FE type/constants/registry/renderer
-            → library/property UI → save DTO và runtime binding/action.
+            <strong>Thêm widget:</strong> WidgetDefinition (migration catalog) → <code>WidgetType</code> → palette →
+            registry/renderer → property panel → key i18n <code>designer.palette.items.&lt;TYPE&gt;</code>,
+            <code>widgets.defaults.&lt;TYPE&gt;.*</code> → save DTO và runtime binding/action.
           </li>
           <li>
-            <strong>Sửa auth:</strong> kiểm tra cả login, refresh, logout, phiên cũ, cookie và cache query. Chạy suite
-            backend liên quan và e2e nếu môi trường hỗ trợ.
+            <strong>Sửa live data:</strong> giữ đồng bộ <code>TAG_VALUES_WS_PATH</code> với <code>SOCKET_PATH</code> FE,
+            định dạng snapshot/delta, giới hạn tag và logic chặn RUNNING/STOPPED ở cả HTTP lẫn WebSocket.
           </li>
           <li>
-            <strong>Sửa UI:</strong> ưu tiên primitives shadcn và Tailwind; xem STYLE_GUIDE.md, kiểm tra responsive
-            900/600 px.
+            <strong>Sửa auth:</strong> kiểm tra login, refresh, logout, phiên cũ, cookie, query cache và xác thực
+            WebSocket. Chạy suite backend liên quan và e2e nếu môi trường hỗ trợ.
           </li>
           <li>
-            <strong>Kiểm tra:</strong> FE npm run validate và build khi ảnh hưởng bundle; BE test liên quan + pnpm
-            build, toàn bộ test khi sửa auth/guard/database dùng chung.
+            <strong>Sửa UI:</strong> dùng shadcn primitives trong <code>common/components/ui</code> và Tailwind token;
+            mọi text qua <code>t()</code> cho vi/en/zh; xem STYLE_GUIDE.md, kiểm tra responsive 900/600 px.
+          </li>
+          <li>
+            <strong>Kiểm tra:</strong> FE <code>npm run validate</code>, <code>npm test</code>, build khi ảnh hưởng
+            bundle; BE test liên quan + <code>pnpm build</code>, toàn bộ test khi sửa auth/guard/database dùng chung.
           </li>
         </ul>
         <p>
-          Tài liệu là bản chụp source ngày 30/09/2026, gồm thay đổi đang có trong workspace; không khẳng định tất cả đã
-          commit, deploy hay migrate. Đọc AGENTS.md gốc và từng package trước khi sửa. Source hiện tại được ưu tiên khi
-          tài liệu khác implementation.
+          Tài liệu là bản chụp source ngày 01/10/2026 trên nhánh <code>feature/project-localization</code>, gồm cả thay
+          đổi chưa commit (WebSocket tag values, Live Dashboard, TagPicker, đổi tên tag). Không khẳng định tất cả đã
+          commit, deploy hay migrate. Source hiện tại được ưu tiên khi tài liệu khác implementation.
         </p>
       </section>
       <footer>

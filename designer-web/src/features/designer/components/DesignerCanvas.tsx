@@ -42,9 +42,10 @@ import {
 } from '@/common/components/ui/dropdown-menu'
 import { cn } from '@/utils/cn'
 import i18n from '@/i18n/config'
-import { WidgetRenderer } from '@/features/widgets/components/WidgetRenderer'
 import type { ProjectLanguage } from '@/features/projects/types'
 import { useShallow } from 'zustand/react/shallow'
+import { useStableCallback } from '@/hooks/useStableCallback'
+import { useSimulatorTagValues } from '../hooks/useSimulatorValues'
 import { useDesignerActions, useDesignerStore } from '../stores/designer.store'
 import {
   calculateDistanceGuides,
@@ -55,6 +56,7 @@ import {
 } from '../utils/smart-guides.utils'
 import { DESIGNER_WIDGET_MIME } from '../constants/palette.constants'
 import type { PalettePointerDrop } from './DesignerSidebar'
+import { CanvasWidget, type ResizeHandle } from './CanvasWidget'
 import { SmartGuidesOverlay } from './SmartGuidesOverlay'
 import type { DesignerWidget } from '@/features/widgets/types'
 import type { TagValueSnapshot } from '@/features/tags/types'
@@ -78,6 +80,7 @@ interface DesignerCanvasProps {
   onLocaleChange?: (locale: string) => void
   onWidgetSelect?: (widgetId: string) => void
   palettePointerDrop?: PalettePointerDrop | null
+  /** Live values; defaults to the simulator values of `DesignerSimulatorProvider`. */
   tagValues?: TagValueSnapshot
 }
 
@@ -107,9 +110,68 @@ interface Interaction {
   elements: Map<string, HTMLElement>
   /** False until the pointer has moved past the drag threshold. */
   started: boolean
+  /** Lookups for the pointer frames, derived once per gesture (see `prepareGesture`). */
+  prep: GesturePrep
 }
 
-type ResizeHandle = 'n' | 'ne' | 'e' | 'se' | 's' | 'sw' | 'w' | 'nw'
+/**
+ * What every pointer frame of a drag or resize needs from the document,
+ * looked up once when the gesture starts instead of filtering all widgets per
+ * frame. Rebuilt when the document changes during the gesture (`source`).
+ */
+interface GesturePrep {
+  source: readonly DesignerWidget[]
+  /** Visible widgets the subject can snap to. */
+  targets: DesignerWidget[]
+  subject: DesignerWidget | undefined
+  parent: DesignerWidget | undefined
+  /** Resize of a container: bounds of its direct children, which it must keep enclosing. */
+  childBounds: { left: number; top: number; right: number; bottom: number } | null
+  /** Move: affected widgets whose parent stays put, so the move is limited to that parent. */
+  constrained: Array<{ x: number; y: number; width: number; height: number; parent: DesignerWidget }>
+}
+
+function prepareGesture(
+  interaction: Pick<Interaction, 'id' | 'kind' | 'affected'>,
+  widgets: readonly DesignerWidget[],
+): GesturePrep {
+  const widgetsById = new Map(widgets.map((widget) => [widget.id, widget]))
+  const affectedIds = new Set(interaction.affected.map((item) => item.id))
+  const subject = widgetsById.get(interaction.id)
+  const parent = subject?.parentWidgetId ? widgetsById.get(subject.parentWidgetId) : undefined
+  const excluded = interaction.kind === 'move' ? affectedIds : new Set([interaction.id])
+  const targets = widgets.filter((widget) => !excluded.has(widget.id) && widget.visible !== false)
+
+  let childBounds: GesturePrep['childBounds'] = null
+  if (interaction.kind === 'resize' && subject && isContainerType(subject.type)) {
+    const bounds = { left: Infinity, top: Infinity, right: -Infinity, bottom: -Infinity }
+    let hasChildren = false
+    for (const widget of widgets) {
+      if (widget.parentWidgetId !== subject.id) continue
+      hasChildren = true
+      bounds.left = Math.min(bounds.left, widget.x)
+      bounds.top = Math.min(bounds.top, widget.y)
+      bounds.right = Math.max(bounds.right, widget.x + widget.width)
+      bounds.bottom = Math.max(bounds.bottom, widget.y + widget.height)
+    }
+    if (hasChildren) childBounds = bounds
+  }
+
+  const constrained: GesturePrep['constrained'] = []
+  if (interaction.kind === 'move') {
+    for (const item of interaction.affected) {
+      const child = widgetsById.get(item.id)
+      const owner =
+        child?.parentWidgetId && !affectedIds.has(child.parentWidgetId)
+          ? widgetsById.get(child.parentWidgetId)
+          : undefined
+      if (child && owner)
+        constrained.push({ x: item.x, y: item.y, width: child.width, height: child.height, parent: owner })
+    }
+  }
+
+  return { source: widgets, targets, subject, parent, childBounds, constrained }
+}
 
 const isContainerType = (type?: string) => {
   const t = (type || '').toUpperCase()
@@ -291,65 +353,8 @@ const MARQUEE_TAP_SIZE = 3
 /** Client pixels a pointer must travel before a widget starts to move or resize. */
 const TOUCH_DRAG_THRESHOLD = 6
 const POINTER_DRAG_THRESHOLD = 3
-const NO_TAG_VALUES: TagValueSnapshot = {}
 const NO_ALIGNMENT_GUIDES: AlignmentGuide[] = []
 const NO_DISTANCE_GUIDES: DistanceGuide[] = []
-
-const RESIZE_HANDLES: Array<{
-  direction: ResizeHandle
-  labelKey: string
-  className: string
-  cursor: string
-}> = [
-  {
-    direction: 'nw',
-    labelKey: 'designer.canvas.resizeHandle.topLeft',
-    className: '-left-1.5 -top-1.5',
-    cursor: 'nwse-resize',
-  },
-  {
-    direction: 'n',
-    labelKey: 'designer.canvas.resizeHandle.top',
-    className: 'left-1/2 -top-1.5 -translate-x-1/2',
-    cursor: 'ns-resize',
-  },
-  {
-    direction: 'ne',
-    labelKey: 'designer.canvas.resizeHandle.topRight',
-    className: '-right-1.5 -top-1.5',
-    cursor: 'nesw-resize',
-  },
-  {
-    direction: 'e',
-    labelKey: 'designer.canvas.resizeHandle.right',
-    className: '-right-1.5 top-1/2 -translate-y-1/2',
-    cursor: 'ew-resize',
-  },
-  {
-    direction: 'se',
-    labelKey: 'designer.canvas.resizeHandle.bottomRight',
-    className: '-bottom-1.5 -right-1.5',
-    cursor: 'nwse-resize',
-  },
-  {
-    direction: 's',
-    labelKey: 'designer.canvas.resizeHandle.bottom',
-    className: '-bottom-1.5 left-1/2 -translate-x-1/2',
-    cursor: 'ns-resize',
-  },
-  {
-    direction: 'sw',
-    labelKey: 'designer.canvas.resizeHandle.bottomLeft',
-    className: '-bottom-1.5 -left-1.5',
-    cursor: 'nesw-resize',
-  },
-  {
-    direction: 'w',
-    labelKey: 'designer.canvas.resizeHandle.left',
-    className: '-left-1.5 top-1/2 -translate-y-1/2',
-    cursor: 'ew-resize',
-  },
-]
 
 export function DesignerCanvas({
   showGrid = true,
@@ -361,9 +366,11 @@ export function DesignerCanvas({
   onLocaleChange,
   onWidgetSelect,
   palettePointerDrop,
-  tagValues = NO_TAG_VALUES,
+  tagValues: tagValuesProp,
 }: DesignerCanvasProps) {
   const { t } = useTranslation()
+  const simulatorValues = useSimulatorTagValues()
+  const tagValues = tagValuesProp ?? simulatorValues
   const state = useDesignerStore(
     useShallow((s) => ({
       canRedo: s.future.length > 0,
@@ -638,17 +645,17 @@ export function DesignerCanvas({
         return
       const dx = (event.clientX - current.startClientX) / state.zoom
       const dy = (event.clientY - current.startClientY) / state.zoom
+      // The document changed during the gesture (e.g. a remote reload): derive again.
+      const prep = current.prep.source === state.widgets ? current.prep : prepareGesture(current, state.widgets)
 
       let next: Interaction
       if (current.kind === 'move') {
         const rawX = current.startX + dx
         const rawY = current.startY + dy
         if (smartGuidesEnabled && screen) {
-          const affectedIdSet = new Set(current.affected.map((item) => item.id))
-          const targetWidgets = state.widgets.filter((item) => !affectedIdSet.has(item.id) && item.visible !== false)
           const snapResult = calculateSmartSnap({
             dragged: { x: rawX, y: rawY, width: current.width, height: current.height },
-            targets: targetWidgets,
+            targets: prep.targets,
             canvasWidth: screen.width,
             canvasHeight: screen.height,
             snapToGrid: state.snapToGrid,
@@ -664,7 +671,6 @@ export function DesignerCanvas({
         }
       } else {
         if (smartGuidesEnabled && screen) {
-          const otherWidgets = state.widgets.filter((item) => item.id !== current.id && item.visible !== false)
           const resizeResult = calculateSmartResize({
             handle: current.resizeHandle ?? 'se',
             startX: current.startX,
@@ -673,7 +679,7 @@ export function DesignerCanvas({
             startHeight: current.startHeight,
             dx,
             dy,
-            targets: otherWidgets,
+            targets: prep.targets,
             canvasWidth: screen.width,
             canvasHeight: screen.height,
             snapToGrid: state.snapToGrid,
@@ -696,10 +702,8 @@ export function DesignerCanvas({
       }
 
       if (current.kind === 'resize') {
-        const resized = state.widgets.find((widget) => widget.id === current.id)
-        const parent = resized?.parentWidgetId
-          ? state.widgets.find((widget) => widget.id === resized.parentWidgetId)
-          : null
+        const resized = prep.subject
+        const parent = prep.parent
         if (parent) {
           const right = Math.min(next.x + next.width, parent.x + parent.width)
           const bottom = Math.min(next.y + next.height, parent.y + parent.height)
@@ -708,20 +712,13 @@ export function DesignerCanvas({
           next.width = right - next.x
           next.height = bottom - next.y
         }
-        if (resized && isContainerType(resized.type)) {
-          const children = state.widgets.filter((widget) => widget.parentWidgetId === resized.id)
-          if (children.length > 0) {
-            const resizedRight = next.x + next.width
-            const resizedBottom = next.y + next.height
-            const childLeft = Math.min(...children.map((widget) => widget.x))
-            const childTop = Math.min(...children.map((widget) => widget.y))
-            const childRight = Math.max(...children.map((widget) => widget.x + widget.width))
-            const childBottom = Math.max(...children.map((widget) => widget.y + widget.height))
-            next.x = Math.min(next.x, childLeft)
-            next.y = Math.min(next.y, childTop)
-            next.width = Math.max(resizedRight, childRight) - next.x
-            next.height = Math.max(resizedBottom, childBottom) - next.y
-          }
+        if (prep.childBounds) {
+          const resizedRight = next.x + next.width
+          const resizedBottom = next.y + next.height
+          next.x = Math.min(next.x, prep.childBounds.left)
+          next.y = Math.min(next.y, prep.childBounds.top)
+          next.width = Math.max(resizedRight, prep.childBounds.right) - next.x
+          next.height = Math.max(resizedBottom, prep.childBounds.bottom) - next.y
         }
         if (resized?.type.toUpperCase() === 'POPUP' && screen) {
           const owner = parent ?? { x: 0, y: 0, width: screen.width, height: screen.height }
@@ -729,10 +726,8 @@ export function DesignerCanvas({
         }
       }
       if (current.kind === 'move') {
-        const primary = state.widgets.find((widget) => widget.id === current.id)
-        const parent = primary?.parentWidgetId
-          ? state.widgets.find((widget) => widget.id === primary.parentWidgetId)
-          : null
+        const primary = prep.subject
+        const parent = prep.parent
         if (parent && current.affected.length === 1) {
           next = {
             ...next,
@@ -747,16 +742,10 @@ export function DesignerCanvas({
         }
         let appliedDx = next.x - current.startX
         let appliedDy = next.y - current.startY
-        const affectedIds = new Set(current.affected.map((item) => item.id))
-        for (const item of current.affected) {
-          const child = state.widgets.find((widget) => widget.id === item.id)
-          const parent =
-            child?.parentWidgetId && !affectedIds.has(child.parentWidgetId)
-              ? state.widgets.find((widget) => widget.id === child.parentWidgetId)
-              : null
-          if (!child || !parent) continue
-          appliedDx = Math.max(parent.x - item.x, Math.min(appliedDx, parent.x + parent.width - child.width - item.x))
-          appliedDy = Math.max(parent.y - item.y, Math.min(appliedDy, parent.y + parent.height - child.height - item.y))
+        for (const item of prep.constrained) {
+          const { parent: owner } = item
+          appliedDx = Math.max(owner.x - item.x, Math.min(appliedDx, owner.x + owner.width - item.width - item.x))
+          appliedDy = Math.max(owner.y - item.y, Math.min(appliedDy, owner.y + owner.height - item.height - item.y))
         }
         next.x = current.startX + appliedDx
         next.y = current.startY + appliedDy
@@ -765,6 +754,7 @@ export function DesignerCanvas({
         )
       }
       next.started = true
+      next.prep = prep
       interactionRef.current = next
       applyInteractionStyles(next)
     }
@@ -913,6 +903,7 @@ export function DesignerCanvas({
       const id = element.dataset.widgetId
       if (id && affectedIds.has(id)) elements.set(id, element)
     })
+    const affected = affectedWidgets.map((item) => ({ id: item.id, x: item.x, y: item.y }))
     const next: Interaction = {
       id: widget.id,
       pointerId: event.pointerId,
@@ -929,10 +920,11 @@ export function DesignerCanvas({
       y: widget.y,
       width: widget.width,
       height: widget.height,
-      affected: affectedWidgets.map((item) => ({ id: item.id, x: item.x, y: item.y })),
+      affected,
       positions: Object.fromEntries(affectedWidgets.map((item) => [item.id, { x: item.x, y: item.y }])),
       elements,
       started: false,
+      prep: prepareGesture({ id: widget.id, kind, affected }, state.widgets),
     }
     interactionRef.current = next
     setInteraction(next)
@@ -1474,6 +1466,86 @@ export function DesignerCanvas({
     }
   }
 
+  // Stable handlers keep CanvasWidget's memo effective; they always run the latest closure.
+  const onWidgetPointerDown = useStableCallback(handleWidgetPointerDown)
+  const onResizeStart = useStableCallback((event: ReactPointerEvent, widget: DesignerWidget, handle: ResizeHandle) =>
+    beginInteraction(event, widget, 'resize', handle),
+  )
+  const onWidgetContextMenu = useStableCallback(openContextMenu)
+  const onWidgetDoubleClick = useStableCallback(beginInlineEdit)
+  const onWidgetHoverChange = useCallback((widgetId: string, hovered: boolean) => {
+    setHoveredWidgetId((previous) => (hovered ? widgetId : previous === widgetId ? null : previous))
+  }, [])
+  // Typing on the canvas is one undo step per edit session, like the property panel.
+  const onInlineTextChange = useCallback(
+    (widgetId: string, text: string) =>
+      actions.updateWidgetConfig(widgetId, { text }, { historyGroup: `inline:${widgetId}:text` }),
+    [actions],
+  )
+  const onInlineEditEnd = useCallback(() => {
+    actions.endHistoryGroup()
+    setEditingWidgetId(null)
+  }, [actions])
+
+  const selectedIdSet = useMemo(() => new Set(state.selectedIds), [state.selectedIds])
+  const projectId = state.screen?.projectId
+  // Built only when something the widgets show changes, not for guide, hover or marquee updates.
+  const widgetElements = useMemo(
+    () =>
+      state.widgets.map((widget) => {
+        const popupOwnerId = popupOwnerIds.get(widget.id) ?? null
+        if (popupOwnerId && popupOwnerId !== focusedPopupId) return null
+        const popupWidget = widget.type.toUpperCase() === 'POPUP'
+        const focusedPopupLayer = popupOwnerId === focusedPopupId
+        return (
+          <CanvasWidget
+            key={widget.id}
+            widget={widget}
+            renderedWidget={shownPopups.get(widget.id) ?? widget}
+            zIndex={focusedPopupLayer ? 10001 + (popupWidget ? 0 : widget.zIndex + 1) : widget.zIndex}
+            selected={selectedIdSet.has(widget.id)}
+            editing={editingWidgetId === widget.id}
+            handActive={handActive}
+            values={tagValues}
+            projectId={projectId}
+            runtime={runtime}
+            locale={locale}
+            projectLanguages={projectLanguages}
+            onLocaleChange={onLocaleChange}
+            onWidgetPointerDown={onWidgetPointerDown}
+            onResizeStart={onResizeStart}
+            onContextMenu={onWidgetContextMenu}
+            onDoubleClick={onWidgetDoubleClick}
+            onHoverChange={onWidgetHoverChange}
+            onInlineTextChange={onInlineTextChange}
+            onInlineEditEnd={onInlineEditEnd}
+          />
+        )
+      }),
+    [
+      editingWidgetId,
+      focusedPopupId,
+      handActive,
+      locale,
+      onInlineEditEnd,
+      onInlineTextChange,
+      onLocaleChange,
+      onResizeStart,
+      onWidgetContextMenu,
+      onWidgetDoubleClick,
+      onWidgetHoverChange,
+      onWidgetPointerDown,
+      popupOwnerIds,
+      projectId,
+      projectLanguages,
+      runtime,
+      selectedIdSet,
+      shownPopups,
+      state.widgets,
+      tagValues,
+    ],
+  )
+
   return (
     <section className="relative flex min-w-0 flex-1 flex-col overflow-hidden bg-slate-200/70 dark:bg-[#050912]">
       <div
@@ -1644,96 +1716,7 @@ export function DesignerCanvas({
                     }}
                   />
                 )}
-                {state.widgets.map((widget) => {
-                  const popupOwnerId = popupOwnerIds.get(widget.id) ?? null
-                  if (popupOwnerId && popupOwnerId !== focusedPopupId) return null
-                  const selected = state.selectedIds.includes(widget.id)
-                  const popupWidget = widget.type.toUpperCase() === 'POPUP'
-                  const focusedPopupLayer = popupOwnerId === focusedPopupId
-                  return (
-                    <div
-                      key={widget.id}
-                      // Drag and resize write this wrapper's geometry directly (see Interaction.elements).
-                      data-widget-id={widget.id}
-                      onPointerDown={(event) => handleWidgetPointerDown(event, widget)}
-                      onContextMenu={(event) => openContextMenu(event, widget.id)}
-                      onDoubleClick={(event) => beginInlineEdit(event, widget)}
-                      // Hover only feeds the Alt distance guides; touch taps would re-render the canvas for nothing.
-                      onPointerEnter={(event) => {
-                        if (event.pointerType === 'mouse') setHoveredWidgetId(widget.id)
-                      }}
-                      onPointerLeave={(event) => {
-                        if (event.pointerType === 'mouse')
-                          setHoveredWidgetId((prev) => (prev === widget.id ? null : prev))
-                      }}
-                      onClick={(event) => event.stopPropagation()}
-                      style={{
-                        position: 'absolute',
-                        left: widget.x,
-                        top: widget.y,
-                        width: widget.width,
-                        height: widget.height,
-                        transform: `rotate(${popupWidget ? 0 : widget.rotation}deg)`,
-                        zIndex: focusedPopupLayer ? 10001 + (popupWidget ? 0 : widget.zIndex + 1) : widget.zIndex,
-                        cursor: handActive ? (isPanning ? 'grabbing' : 'grab') : widget.locked ? 'not-allowed' : 'move',
-                      }}
-                      className={
-                        selected
-                          ? 'outline outline-2 outline-blue-500'
-                          : 'hover:outline hover:outline-1 hover:outline-blue-400/70'
-                      }
-                    >
-                      {editingWidgetId === widget.id ? (
-                        <input
-                          autoFocus
-                          value={typeof widget.config.text === 'string' ? widget.config.text : ''}
-                          onPointerDown={(event) => event.stopPropagation()}
-                          onClick={(event) => event.stopPropagation()}
-                          onChange={(event) => actions.updateWidgetConfig(widget.id, { text: event.target.value })}
-                          onBlur={() => setEditingWidgetId(null)}
-                          onKeyDown={(event) => {
-                            if (event.key === 'Enter' || event.key === 'Escape') {
-                              event.preventDefault()
-                              setEditingWidgetId(null)
-                            }
-                          }}
-                          aria-label={
-                            widget.type.toUpperCase() === 'BUTTON'
-                              ? t('designer.canvas.editButtonText')
-                              : t('designer.canvas.editText')
-                          }
-                          className="h-full w-full border-2 border-blue-400 bg-white/95 px-2 text-center text-slate-950 outline-none"
-                          style={{
-                            fontSize: typeof widget.config.fontSize === 'number' ? widget.config.fontSize : undefined,
-                          }}
-                        />
-                      ) : (
-                        <WidgetRenderer
-                          widget={shownPopups.get(widget.id) ?? widget}
-                          values={tagValues}
-                          projectId={state.screen?.projectId}
-                          runtime={runtime}
-                          locale={locale}
-                          projectLanguages={projectLanguages}
-                          onLocaleChange={onLocaleChange}
-                        />
-                      )}
-                      {selected &&
-                        !handActive &&
-                        !widget.locked &&
-                        RESIZE_HANDLES.map((handle) => (
-                          <button
-                            key={handle.direction}
-                            type="button"
-                            aria-label={t(handle.labelKey)}
-                            onPointerDown={(event) => beginInteraction(event, widget, 'resize', handle.direction)}
-                            className={`absolute z-10 h-3 w-3 touch-none rounded-sm border border-white bg-blue-500 ${handle.className}`}
-                            style={{ cursor: handle.cursor }}
-                          />
-                        ))}
-                    </div>
-                  )
-                })}
+                {widgetElements}
                 {screen && smartGuidesEnabled && (
                   <SmartGuidesOverlay
                     canvasWidth={screen.width}

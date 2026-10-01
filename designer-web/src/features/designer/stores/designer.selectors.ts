@@ -12,6 +12,8 @@ export const selectSaveState = (state: DesignerStore) => state.saveState
 export const selectDocumentRevision = (state: DesignerStore) => state.documentRevision
 export const selectCanUndo = (state: DesignerStore) => state.past.length > 0
 export const selectCanRedo = (state: DesignerStore) => state.future.length > 0
+export const selectWidgetCount = (state: DesignerStore) => state.widgets.length
+export const selectPrimarySelectedId = (state: DesignerStore): string | null => state.selectedIds[0] ?? null
 
 /** Edits not yet confirmed by the server (including a save in progress). */
 export const selectHasUnsavedChanges = (state: DesignerStore) =>

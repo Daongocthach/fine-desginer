@@ -119,6 +119,7 @@ export default function PreviewPage() {
           error={tagValuesQuery.error}
           partialErrors={tagValuesQuery.data?.errors ?? []}
           fetching={tagValuesQuery.isFetching}
+          updatedAt={tagValuesQuery.dataUpdatedAt}
         />
         <Button
           type="button"

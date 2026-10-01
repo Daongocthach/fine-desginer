@@ -1050,6 +1050,10 @@ export const en: TranslationResource = {
       deleteBindingIndex: 'Delete binding {{index}}',
       selectTagTitle: 'Select tag',
       selectTagPlaceholder: 'Select tag…',
+      searchTagPlaceholder: 'Search by name, address, type…',
+      searchBindingPlaceholder: 'Filter bindings by property, tag name, address…',
+      noMatchingTags: 'No matching tags.',
+      tagResultsTruncated: 'Showing {{shown}} of {{total}} tags, type to narrow down.',
       htmlAndScript: 'HTML & Script',
       htmlTemplate: 'HTML Template',
       script: 'Script',
@@ -1211,6 +1215,11 @@ export const en: TranslationResource = {
       savedAndApplied: 'JSON saved and applied to the screen.',
       invalidJson: 'Invalid JSON.',
       structureWarning: 'The JSON has structural errors. Check it before saving.',
+      syntaxError: 'JSON syntax error: {{message}}',
+      syntaxErrorAt: 'JSON syntax error at line {{line}}, column {{column}}: {{message}}',
+      moreErrors: '… and {{count}} more errors.',
+      externalChange: 'The design changed elsewhere. Your draft is kept; saving will overwrite that change.',
+      loadLatest: 'Load latest',
       errors: {
         mustBeNumber: '{{path}} must be a number.',
         mustBeObject: '{{path}} must be an object.',
@@ -1219,6 +1228,14 @@ export const en: TranslationResource = {
         rootInvalid: 'The root JSON must be an object or a list of widgets.',
         widgetsRequired: 'widgets is required and must be a list.',
         widgetTypeString: 'Every widget needs a string type.',
+        mustBeString: '{{path}} must be a non-empty string.',
+        mustBeFinite: '{{path}} must be a finite number.',
+        mustBeInteger: '{{path}} must be an integer.',
+        outOfRange: '{{path}} must be between {{min}} and {{max}}.',
+        duplicateId: '{{path}}: ID "{{id}}" duplicates {{otherPath}}.',
+        unknownParent: '{{path}}: parent widget "{{id}}" is not in the JSON.',
+        selfParent: '{{path}}: a widget cannot be its own parent.',
+        parentCycle: '{{path}}: the parent–child hierarchy contains a cycle ({{ids}}).',
       },
     },
     page: {
@@ -1287,6 +1304,7 @@ export const en: TranslationResource = {
       connectionCount_other: '{{count}} connections',
       detailTitle: 'Tag details',
       deleteTag: 'Delete tag',
+      renameTag: 'Rename',
       selectHint: 'Select a tag to see its details.',
       sections: {
         general: 'General',
@@ -1306,9 +1324,15 @@ export const en: TranslationResource = {
         description:
           'The tag “{{name}}” will be deleted from the project and all widget bindings to it will be removed. This cannot be undone.',
       },
+      renameDialog: {
+        title: 'Rename tag',
+        description: 'Widget bindings to this tag are kept when it is renamed.',
+      },
       toast: {
         deleted: 'Tag deleted',
         deleteFailed: 'Could not delete the tag',
+        renamed: 'Tag renamed to “{{name}}”',
+        renameFailed: 'Could not rename the tag',
       },
     },
     communicationTab: {

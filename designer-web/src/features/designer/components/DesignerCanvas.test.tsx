@@ -1,0 +1,124 @@
+import { act, fireEvent, render } from '@testing-library/react'
+import { QueryClientProvider } from '@tanstack/react-query'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import type { DesignerWidget } from '@/features/widgets/types'
+import { createTestQueryClient } from '@/test/render'
+import { DesignerProvider, useDesignerStoreApi, type DesignerStoreApi } from '../stores/designer.store'
+import { DesignerCanvas } from './DesignerCanvas'
+
+const screen = { id: 's1', projectId: 'p1', name: 'Main', width: 800, height: 600 }
+
+function widget(id: string, overrides: Partial<DesignerWidget> = {}): DesignerWidget {
+  return {
+    id,
+    type: 'TEXT',
+    name: id,
+    x: 0,
+    y: 0,
+    width: 40,
+    height: 20,
+    rotation: 0,
+    zIndex: 0,
+    config: {},
+    ...overrides,
+  }
+}
+
+function renderCanvas(widgets: DesignerWidget[]) {
+  let store!: DesignerStoreApi
+  function Grab() {
+    store = useDesignerStoreApi()
+    return null
+  }
+  const view = render(
+    <QueryClientProvider client={createTestQueryClient()}>
+      <DesignerProvider initial={{ screen, widgets }}>
+        <Grab />
+        <DesignerCanvas showGrid={false} />
+      </DesignerProvider>
+    </QueryClientProvider>,
+  )
+  return { ...view, store, element: (id: string) => view.container.querySelector(`[data-widget-id="${id}"]`)! }
+}
+
+/** Pointer events with coordinates; moves are processed on the next animation frame. */
+function pointer(type: string, target: EventTarget, x: number, y: number) {
+  const event = new MouseEvent(type, { bubbles: true, cancelable: true, clientX: x, clientY: y, button: 0 })
+  Object.assign(event, { pointerId: 1, pointerType: 'mouse', isPrimary: true })
+  act(() => {
+    target.dispatchEvent(event)
+  })
+}
+
+describe('DesignerCanvas', () => {
+  beforeEach(() => {
+    vi.spyOn(window, 'requestAnimationFrame').mockImplementation((callback) => {
+      callback(0)
+      return 0
+    })
+    Element.prototype.setPointerCapture ??= () => undefined
+    Element.prototype.releasePointerCapture ??= () => undefined
+    Element.prototype.hasPointerCapture ??= () => false
+  })
+  afterEach(() => vi.restoreAllMocks())
+
+  it('keeps a dragged child inside its parent and commits once on release', () => {
+    const { store, element } = renderCanvas([
+      widget('panel', { type: 'PANEL', x: 100, y: 100, width: 200, height: 100 }),
+      widget('child', { parentWidgetId: 'panel', x: 110, y: 110, zIndex: 1 }),
+    ])
+    const revision = store.getState().documentRevision
+
+    pointer('pointerdown', element('child'), 0, 0)
+    pointer('pointermove', window, 50, 0)
+    pointer('pointermove', window, 1000, 1000)
+    pointer('pointerup', window, 1000, 1000)
+
+    expect(store.getState().widgets.find(({ id }) => id === 'child')).toMatchObject({ x: 260, y: 180 })
+    expect(store.getState().documentRevision).toBe(revision + 1)
+    expect(store.getState().past).toHaveLength(1)
+  })
+
+  it('uses the current document when it changes during a drag', () => {
+    const { store, element } = renderCanvas([
+      widget('panel', { type: 'PANEL', x: 100, y: 100, width: 200, height: 100 }),
+      widget('child', { parentWidgetId: 'panel', x: 110, y: 110, zIndex: 1 }),
+    ])
+
+    pointer('pointerdown', element('child'), 0, 0)
+    pointer('pointermove', window, 10, 0)
+    // The parent grows while the pointer is down (e.g. a remote reload).
+    act(() => store.getState().actions.updateWidget('panel', { width: 600 }))
+    pointer('pointermove', window, 1000, 0)
+    pointer('pointerup', window, 1000, 0)
+
+    expect(store.getState().widgets.find(({ id }) => id === 'child')?.x).toBe(660)
+  })
+
+  it('restores the widget when the pointer is cancelled', () => {
+    const { store, element } = renderCanvas([widget('a', { x: 10, y: 10 })])
+
+    pointer('pointerdown', element('a'), 0, 0)
+    pointer('pointermove', window, 100, 100)
+    expect((element('a') as HTMLElement).style.left).toBe('110px')
+    pointer('pointercancel', window, 100, 100)
+
+    expect((element('a') as HTMLElement).style.left).toBe('10px')
+    expect(store.getState().widgets[0]).toMatchObject({ x: 10, y: 10 })
+    expect(store.getState().past).toHaveLength(0)
+  })
+
+  it('makes one undo step of typing into a widget on the canvas', () => {
+    const { store, element, getByRole } = renderCanvas([widget('a', { config: { text: '' } })])
+
+    fireEvent.doubleClick(element('a'))
+    const input = getByRole('textbox')
+    for (const text of ['H', 'Hi', 'Hi!']) fireEvent.change(input, { target: { value: text } })
+    fireEvent.keyDown(input, { key: 'Enter' })
+
+    expect(store.getState().widgets[0].config.text).toBe('Hi!')
+    expect(store.getState().past).toHaveLength(1)
+    act(() => store.getState().actions.undo())
+    expect(store.getState().widgets[0].config.text).toBe('')
+  })
+})

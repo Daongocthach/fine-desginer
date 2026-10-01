@@ -1048,6 +1048,10 @@ export const vi = {
       deleteBindingIndex: 'Xóa liên kết {{index}}',
       selectTagTitle: 'Chọn biến (Tag)',
       selectTagPlaceholder: 'Chọn biến (Tag)…',
+      searchTagPlaceholder: 'Tìm theo tên, địa chỉ, kiểu…',
+      searchBindingPlaceholder: 'Lọc liên kết theo thuộc tính, tên biến, địa chỉ…',
+      noMatchingTags: 'Không có biến phù hợp.',
+      tagResultsTruncated: 'Hiển thị {{shown}}/{{total}} biến, gõ để lọc thêm.',
       htmlAndScript: 'HTML & Script',
       htmlTemplate: 'Mẫu HTML',
       script: 'Script',
@@ -1207,6 +1211,11 @@ export const vi = {
       savedAndApplied: 'Đã lưu và áp dụng JSON vào màn hình.',
       invalidJson: 'JSON không hợp lệ.',
       structureWarning: 'JSON có lỗi cấu trúc. Hãy kiểm tra trước khi lưu.',
+      syntaxError: 'Lỗi cú pháp JSON: {{message}}',
+      syntaxErrorAt: 'Lỗi cú pháp JSON ở dòng {{line}}, cột {{column}}: {{message}}',
+      moreErrors: '… và {{count}} lỗi khác.',
+      externalChange: 'Thiết kế đã thay đổi từ nơi khác. Bản nháp của bạn được giữ nguyên; lưu sẽ ghi đè thay đổi đó.',
+      loadLatest: 'Tải bản mới nhất',
       errors: {
         mustBeNumber: '{{path}} phải là số.',
         mustBeObject: '{{path}} phải là một object.',
@@ -1215,6 +1224,14 @@ export const vi = {
         rootInvalid: 'JSON gốc phải là một object hoặc danh sách widget.',
         widgetsRequired: 'widgets là bắt buộc và phải là một danh sách.',
         widgetTypeString: 'Mỗi widget phải có type dạng chuỗi.',
+        mustBeString: '{{path}} phải là chuỗi không rỗng.',
+        mustBeFinite: '{{path}} phải là số hữu hạn.',
+        mustBeInteger: '{{path}} phải là số nguyên.',
+        outOfRange: '{{path}} phải nằm trong khoảng {{min}} đến {{max}}.',
+        duplicateId: '{{path}}: ID "{{id}}" bị trùng với {{otherPath}}.',
+        unknownParent: '{{path}}: không có widget cha "{{id}}" trong JSON.',
+        selfParent: '{{path}}: widget không thể là cha của chính nó.',
+        parentCycle: '{{path}}: quan hệ cha–con tạo vòng lặp ({{ids}}).',
       },
     },
     page: {
@@ -1283,6 +1300,7 @@ export const vi = {
       connectionCount_other: '{{count}} kết nối',
       detailTitle: 'Chi tiết biến',
       deleteTag: 'Xóa biến',
+      renameTag: 'Đổi tên',
       selectHint: 'Chọn một biến để xem thông tin chi tiết.',
       sections: {
         general: 'Thông tin chung',
@@ -1302,9 +1320,15 @@ export const vi = {
         description:
           'Biến “{{name}}” sẽ bị xóa khỏi dự án và mọi liên kết widget tới biến cũng sẽ bị gỡ. Thao tác này không thể hoàn tác.',
       },
+      renameDialog: {
+        title: 'Đổi tên biến',
+        description: 'Liên kết widget tới biến được giữ nguyên khi đổi tên.',
+      },
       toast: {
         deleted: 'Đã xóa biến',
         deleteFailed: 'Không thể xóa biến',
+        renamed: 'Đã đổi tên biến thành “{{name}}”',
+        renameFailed: 'Không thể đổi tên biến',
       },
     },
     communicationTab: {

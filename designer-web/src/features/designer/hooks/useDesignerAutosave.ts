@@ -12,8 +12,13 @@ import {
   GESTURE_SAVE_POLL_MS,
   MAX_GESTURE_SAVE_DEFERRAL_MS,
 } from '../constants'
-import { selectDocumentRevision, selectHasUnsavedChanges, selectSaveState } from '../stores/designer.selectors'
-import { useDesignerActions, useDesignerStore, useDesignerStoreApi } from '../stores/designer.store'
+import { selectHasUnsavedChanges, selectSaveState } from '../stores/designer.selectors'
+import {
+  useDesignerActions,
+  useDesignerStore,
+  useDesignerStoreApi,
+  type DesignerSaveState,
+} from '../stores/designer.store'
 import { toSaveScreenDesignPayload } from '../utils/design-payload.utils'
 import { useActivePointers } from './useActivePointers'
 
@@ -38,7 +43,6 @@ export function useDesignerAutosave({ screenId, locale, widgetsForSave, onSaved 
   const store = useDesignerStoreApi()
   const { markSaving, markSaved, markSaveError } = useDesignerActions()
   const saveState = useDesignerStore(selectSaveState)
-  const documentRevision = useDesignerStore(selectDocumentRevision)
   const hasUnsavedChanges = useDesignerStore(selectHasUnsavedChanges)
   const { mutateAsync: saveDesign } = useSaveScreenDesign()
   const activePointersRef = useActivePointers()
@@ -76,8 +80,9 @@ export function useDesignerAutosave({ screenId, locale, widgetsForSave, onSaved 
       if (!mountedRef.current) return
       const message = getErrorMessage(error, t('designer.page.autosaveError'))
       markSaveError(revision, message)
-      // One toast per failure streak; retries continue silently.
-      if (!errorNotifiedRef.current) {
+      // One toast per failure streak; retries continue silently. A failure of an
+      // older revision is not shown: newer edits are saved right after it.
+      if (!errorNotifiedRef.current && store.getState().documentRevision === revision) {
         toast.error(t('designer.page.autosaveRetry', { message }))
         errorNotifiedRef.current = true
       }
@@ -99,27 +104,42 @@ export function useDesignerAutosave({ screenId, locale, widgetsForSave, onSaved 
     void persist()
   }, [persist])
 
+  // (Re)starts the save delay whenever the revision or save state changes. It
+  // listens to the store instead of subscribing React to the revision, so an
+  // edit does not re-render the editor that calls this hook.
   useEffect(() => {
-    if (saveState !== 'dirty' && saveState !== 'error') return
-    const delay = saveState === 'error' ? AUTOSAVE_RETRY_DELAY_MS : AUTOSAVE_DELAY_MS
-    const deadline = Date.now() + delay + MAX_GESTURE_SAVE_DEFERRAL_MS
-    const attempt = () => {
-      // Let the current gesture finish first, but never postpone indefinitely.
-      if (activePointersRef.current.size > 0 && Date.now() < deadline) {
-        timerRef.current = setTimeout(attempt, GESTURE_SAVE_POLL_MS)
-        return
-      }
-      timerRef.current = null
-      flush()
-    }
-    timerRef.current = setTimeout(attempt, delay)
-    return () => {
+    const cancel = () => {
       if (timerRef.current) {
         clearTimeout(timerRef.current)
         timerRef.current = null
       }
     }
-  }, [activePointersRef, documentRevision, flush, saveState])
+    const schedule = (saveState: DesignerSaveState) => {
+      cancel()
+      if (saveState !== 'dirty' && saveState !== 'error') return
+      const delay = saveState === 'error' ? AUTOSAVE_RETRY_DELAY_MS : AUTOSAVE_DELAY_MS
+      const deadline = Date.now() + delay + MAX_GESTURE_SAVE_DEFERRAL_MS
+      const attempt = () => {
+        // Let the current gesture finish first, but never postpone indefinitely.
+        if (activePointersRef.current.size > 0 && Date.now() < deadline) {
+          timerRef.current = setTimeout(attempt, GESTURE_SAVE_POLL_MS)
+          return
+        }
+        timerRef.current = null
+        flush()
+      }
+      timerRef.current = setTimeout(attempt, delay)
+    }
+    schedule(store.getState().saveState)
+    const unsubscribe = store.subscribe((state, previous) => {
+      if (state.documentRevision !== previous.documentRevision || state.saveState !== previous.saveState)
+        schedule(state.saveState)
+    })
+    return () => {
+      unsubscribe()
+      cancel()
+    }
+  }, [activePointersRef, flush, store])
 
   useBeforeUnload(
     useCallback(

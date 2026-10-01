@@ -17,8 +17,20 @@ export interface DesignerState extends DesignerSnapshot {
   /** Set while the AI assistant applies a proposal; document edits are ignored meanwhile. */
   documentLocked: boolean
   error: string | null
+  /**
+   * Undo and redo stacks. Snapshots share unchanged widget objects with the
+   * document (every edit creates new objects instead of mutating), so an undo
+   * step costs one array, not a copy of every widget.
+   */
   past: DesignerSnapshot[]
   future: DesignerSnapshot[]
+  /**
+   * Edit session of the last undoable change (e.g. typing into one property
+   * field). Further changes of the same session update the document without a
+   * new undo step; any other change, a selection change, undo/redo or
+   * `end-history-group` ends it.
+   */
+  historyGroup: string | null
   /**
    * Increments whenever the document content changes, including reloads, so a
    * save started for an older document can never mark a newer one as saved.
@@ -26,16 +38,23 @@ export interface DesignerState extends DesignerSnapshot {
   documentRevision: number
 }
 
+/** Options of an undoable edit. */
+export interface DesignerEditOptions {
+  /** Consecutive edits with the same group form one undo step (see `DesignerState.historyGroup`). */
+  historyGroup?: string
+}
+
 export type DesignerAction =
   | { type: 'load'; screen: DesignerScreen | null; widgets: DesignerWidget[] }
   | { type: 'replace-document'; screen: DesignerScreen | null; widgets: DesignerWidget[] }
   | { type: 'replace-saved-document'; screen: DesignerScreen | null; widgets: DesignerWidget[]; serverVersion: number }
-  | { type: 'set-screen'; screen: DesignerScreen | null }
+  | { type: 'set-screen'; screen: DesignerScreen | null; historyGroup?: string }
   | { type: 'replace-widgets'; widgets: DesignerWidget[] }
   | { type: 'add-widget'; widget: WidgetCreateInput }
   | { type: 'add-widgets'; widgets: WidgetCreateInput[] }
-  | { type: 'update-widget'; id: string; patch: WidgetPatch }
-  | { type: 'update-widget-config'; id: string; patch: WidgetConfig }
+  | { type: 'update-widget'; id: string; patch: WidgetPatch; historyGroup?: string }
+  | { type: 'update-widget-config'; id: string; patch: WidgetConfig; historyGroup?: string }
+  | { type: 'end-history-group' }
   | { type: 'remove-widgets'; ids: string[] }
   | { type: 'select'; ids: string[]; append?: boolean }
   | { type: 'clear-selection' }
@@ -64,6 +83,7 @@ export function createInitialDesignerState(snapshot: Partial<DesignerSnapshot> =
     error: null,
     past: [],
     future: [],
+    historyGroup: null,
     documentRevision: 0,
   }
 }
@@ -72,27 +92,18 @@ function snapshotOf(state: DesignerState): DesignerSnapshot {
   return { screen: state.screen, widgets: state.widgets }
 }
 
-function cloneSnapshot(snapshot: DesignerSnapshot): DesignerSnapshot {
-  return {
-    screen: snapshot.screen
-      ? { ...snapshot.screen, config: snapshot.screen.config ? { ...snapshot.screen.config } : undefined }
-      : null,
-    widgets: snapshot.widgets.map((widget) => ({
-      ...widget,
-      config: { ...widget.config },
-      bindings: widget.bindings ? [...widget.bindings] : [],
-      actions: widget.actions ? [...widget.actions] : [],
-    })),
-  }
-}
-
-/** Applies a document change that can be undone; clears the redo stack and marks the document dirty. */
-function withHistory(state: DesignerState, next: DesignerSnapshot): DesignerState {
+/**
+ * Applies a document change that can be undone; clears the redo stack and marks
+ * the document dirty. A change of the current `historyGroup` joins its undo step.
+ */
+function withHistory(state: DesignerState, next: DesignerSnapshot, historyGroup?: string): DesignerState {
+  const joinsStep = historyGroup !== undefined && historyGroup === state.historyGroup && state.past.length > 0
   return {
     ...state,
     ...next,
-    past: [...state.past, cloneSnapshot(snapshotOf(state))].slice(-HISTORY_LIMIT),
+    past: joinsStep ? state.past : [...state.past, snapshotOf(state)].slice(-HISTORY_LIMIT),
     future: [],
+    historyGroup: historyGroup ?? null,
     saveState: 'dirty',
     error: null,
     documentRevision: state.documentRevision + 1,
@@ -176,10 +187,14 @@ export function designerReducer(state: DesignerState, action: DesignerAction): D
       }
     case 'set-screen':
       if (shallowEqualScreen(state.screen, action.screen)) return state
-      return withHistory(state, {
-        screen: action.screen,
-        widgets: normalizeAndConstrainWidgets(state.widgets, action.screen, state.widgets),
-      })
+      return withHistory(
+        state,
+        {
+          screen: action.screen,
+          widgets: normalizeAndConstrainWidgets(state.widgets, action.screen, state.widgets),
+        },
+        action.historyGroup,
+      )
     case 'replace-widgets':
       return withHistory(state, {
         screen: state.screen,
@@ -218,21 +233,30 @@ export function designerReducer(state: DesignerState, action: DesignerAction): D
         return !Object.is(current[field], updated[field])
       })
       if (!changed) return state
-      return withHistory(state, {
-        screen: state.screen,
-        widgets: state.widgets.map((widget) => (widget.id === action.id ? updated : widget)),
-      })
+      return withHistory(
+        state,
+        { screen: state.screen, widgets: state.widgets.map((widget) => (widget.id === action.id ? updated : widget)) },
+        action.historyGroup,
+      )
     }
     case 'update-widget-config': {
       const current = state.widgets.find((widget) => widget.id === action.id)
       if (!current) return state
       const nextConfig = { ...current.config, ...action.patch }
       if (shallowEqualRecord(current.config, nextConfig)) return state
-      return withHistory(state, {
-        screen: state.screen,
-        widgets: state.widgets.map((widget) => (widget.id === action.id ? { ...widget, config: nextConfig } : widget)),
-      })
+      return withHistory(
+        state,
+        {
+          screen: state.screen,
+          widgets: state.widgets.map((widget) =>
+            widget.id === action.id ? { ...widget, config: nextConfig } : widget,
+          ),
+        },
+        action.historyGroup,
+      )
     }
+    case 'end-history-group':
+      return state.historyGroup === null ? state : { ...state, historyGroup: null }
     case 'remove-widgets': {
       const ids = new Set(action.ids)
       if (!state.widgets.some((widget) => ids.has(widget.id))) return state
@@ -258,10 +282,11 @@ export function designerReducer(state: DesignerState, action: DesignerAction): D
       const known = new Set(state.widgets.map((widget) => widget.id))
       const ids = action.ids.filter((id) => known.has(id))
       const selectedIds = action.append ? [...new Set([...state.selectedIds, ...ids])] : ids
-      return sameIds(state.selectedIds, selectedIds) ? state : { ...state, selectedIds }
+      // Edits of another widget start a new undo step.
+      return sameIds(state.selectedIds, selectedIds) ? state : { ...state, selectedIds, historyGroup: null }
     }
     case 'clear-selection':
-      return state.selectedIds.length === 0 ? state : { ...state, selectedIds: [] }
+      return state.selectedIds.length === 0 ? state : { ...state, selectedIds: [], historyGroup: null }
     case 'set-zoom': {
       const zoom = clampZoom(action.zoom)
       return zoom === state.zoom ? state : { ...state, zoom }
@@ -292,9 +317,10 @@ export function designerReducer(state: DesignerState, action: DesignerAction): D
       if (!previous) return state
       return {
         ...state,
-        ...cloneSnapshot(previous),
+        ...previous,
         past: state.past.slice(0, -1),
-        future: [cloneSnapshot(snapshotOf(state)), ...state.future].slice(0, HISTORY_LIMIT),
+        future: [snapshotOf(state), ...state.future].slice(0, HISTORY_LIMIT),
+        historyGroup: null,
         selectedIds: [],
         saveState: 'dirty',
         documentRevision: state.documentRevision + 1,
@@ -305,9 +331,10 @@ export function designerReducer(state: DesignerState, action: DesignerAction): D
       if (!next) return state
       return {
         ...state,
-        ...cloneSnapshot(next),
-        past: [...state.past, cloneSnapshot(snapshotOf(state))].slice(-HISTORY_LIMIT),
+        ...next,
+        past: [...state.past, snapshotOf(state)].slice(-HISTORY_LIMIT),
         future: state.future.slice(1),
+        historyGroup: null,
         selectedIds: [],
         saveState: 'dirty',
         documentRevision: state.documentRevision + 1,

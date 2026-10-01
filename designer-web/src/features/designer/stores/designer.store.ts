@@ -8,21 +8,24 @@ import {
   createInitialDesignerState,
   designerReducer,
   type DesignerAction,
+  type DesignerEditOptions,
   type DesignerState,
 } from './designer.reducer'
 
-export type { DesignerSaveState, DesignerState } from './designer.reducer'
+export type { DesignerEditOptions, DesignerSaveState, DesignerState } from './designer.reducer'
 
 export interface DesignerActions {
   load: (screen: DesignerScreen | null, widgets: DesignerWidget[]) => void
   replaceDocument: (screen: DesignerScreen | null, widgets: DesignerWidget[]) => void
   replaceSavedDocument: (screen: DesignerScreen | null, widgets: DesignerWidget[], serverVersion: number) => void
-  setScreen: (screen: DesignerScreen | null) => void
+  setScreen: (screen: DesignerScreen | null, options?: DesignerEditOptions) => void
   replaceWidgets: (widgets: DesignerWidget[]) => void
   addWidget: (widget: WidgetCreateInput) => void
   addWidgets: (widgets: WidgetCreateInput[]) => void
-  updateWidget: (id: string, patch: WidgetPatch) => void
-  updateWidgetConfig: (id: string, patch: WidgetConfig) => void
+  updateWidget: (id: string, patch: WidgetPatch, options?: DesignerEditOptions) => void
+  updateWidgetConfig: (id: string, patch: WidgetConfig, options?: DesignerEditOptions) => void
+  /** Ends the current edit session, so the next edit is a new undo step. */
+  endHistoryGroup: () => void
   removeWidgets: (ids: string[]) => void
   select: (ids: string[], append?: boolean) => void
   clearSelection: () => void
@@ -63,12 +66,15 @@ export function createDesignerStore(initial?: Partial<DesignerSnapshot>): Design
         replaceDocument: (screen, widgets) => dispatch({ type: 'replace-document', screen, widgets }),
         replaceSavedDocument: (screen, widgets, serverVersion) =>
           dispatch({ type: 'replace-saved-document', screen, widgets, serverVersion }),
-        setScreen: (screen) => dispatch({ type: 'set-screen', screen }),
+        setScreen: (screen, options) => dispatch({ type: 'set-screen', screen, historyGroup: options?.historyGroup }),
         replaceWidgets: (widgets) => dispatch({ type: 'replace-widgets', widgets }),
         addWidget: (widget) => dispatch({ type: 'add-widget', widget }),
         addWidgets: (widgets) => dispatch({ type: 'add-widgets', widgets }),
-        updateWidget: (id, patch) => dispatch({ type: 'update-widget', id, patch }),
-        updateWidgetConfig: (id, patch) => dispatch({ type: 'update-widget-config', id, patch }),
+        updateWidget: (id, patch, options) =>
+          dispatch({ type: 'update-widget', id, patch, historyGroup: options?.historyGroup }),
+        updateWidgetConfig: (id, patch, options) =>
+          dispatch({ type: 'update-widget-config', id, patch, historyGroup: options?.historyGroup }),
+        endHistoryGroup: () => dispatch({ type: 'end-history-group' }),
         removeWidgets: (ids) => dispatch({ type: 'remove-widgets', ids }),
         select: (ids, append) => dispatch({ type: 'select', ids, append }),
         clearSelection: () => dispatch({ type: 'clear-selection' }),

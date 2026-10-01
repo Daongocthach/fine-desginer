@@ -24,13 +24,46 @@ function isContainerWidget(widget: DesignerWidget): boolean {
   )
 }
 
-function isDescendantOf(checkId: string, ancestorId: string, widgets: DesignerWidget[]): boolean {
-  let current = widgets.find((w) => w.id === checkId)
-  while (current?.parentWidgetId) {
+function isDescendantOf(
+  checkId: string,
+  ancestorId: string,
+  widgetsById: ReadonlyMap<string, DesignerWidget>,
+): boolean {
+  let current = widgetsById.get(checkId)
+  const visited = new Set<string>()
+  while (current?.parentWidgetId && !visited.has(current.id)) {
     if (current.parentWidgetId === ancestorId) return true
-    current = widgets.find((w) => w.id === current?.parentWidgetId)
+    visited.add(current.id)
+    current = widgetsById.get(current.parentWidgetId)
   }
   return false
+}
+
+const NO_CHILDREN: DesignerWidget[] = []
+
+interface LayerIndex {
+  widgetsById: Map<string, DesignerWidget>
+  /** Children of each widget, front-most first. */
+  childrenByParentId: Map<string, DesignerWidget[]>
+  roots: DesignerWidget[]
+}
+
+/** Parent/child lookups built once per widget list instead of filtering all widgets for every tree node. */
+function buildLayerIndex(widgets: readonly DesignerWidget[]): LayerIndex {
+  const widgetsById = new Map(widgets.map((widget) => [widget.id, widget]))
+  const childrenByParentId = new Map<string, DesignerWidget[]>()
+  const roots: DesignerWidget[] = []
+  for (const widget of widgets) {
+    if (!widget.parentWidgetId) {
+      roots.push(widget)
+      continue
+    }
+    const siblings = childrenByParentId.get(widget.parentWidgetId)
+    if (siblings) siblings.push(widget)
+    else childrenByParentId.set(widget.parentWidgetId, [widget])
+  }
+  for (const [parentId, children] of childrenByParentId) childrenByParentId.set(parentId, sortLayers(children))
+  return { widgetsById, childrenByParentId, roots: sortLayers(roots) }
 }
 
 export function DesignerLayersPanel() {
@@ -44,7 +77,9 @@ export function DesignerLayersPanel() {
   const [draggedId, setDraggedId] = useState<string | null>(null)
   const [dropTarget, setDropTarget] = useState<{ id: string; edge: DropEdge } | null>(null)
 
-  const roots = useMemo(() => sortLayers(state.widgets.filter((widget) => !widget.parentWidgetId)), [state.widgets])
+  const { widgetsById, childrenByParentId, roots } = useMemo(() => buildLayerIndex(state.widgets), [state.widgets])
+  const selectedIdSet = useMemo(() => new Set(state.selectedIds), [state.selectedIds])
+  const childrenOf = (id: string) => childrenByParentId.get(id) ?? NO_CHILDREN
 
   const toggleCollapsed = (id: string) => {
     setCollapsed((current) => {
@@ -57,12 +92,12 @@ export function DesignerLayersPanel() {
 
   const reorderLayer = (targetId: string, edge: DropEdge) => {
     if (!draggedId || draggedId === targetId) return
-    const dragged = state.widgets.find((widget) => widget.id === draggedId)
-    const target = state.widgets.find((widget) => widget.id === targetId)
+    const dragged = widgetsById.get(draggedId)
+    const target = widgetsById.get(targetId)
     if (!dragged || !target) return
 
     // Prevent cycle if dragging a container into its own descendant
-    if (isDescendantOf(targetId, draggedId, state.widgets)) return
+    if (isDescendantOf(targetId, draggedId, widgetsById)) return
 
     if (edge === 'inside') {
       // Reparent into target container
@@ -81,9 +116,7 @@ export function DesignerLayersPanel() {
 
     // Edge is 'before' or 'after'
     const newParentId = target.parentWidgetId ?? null
-    const siblings = sortLayers(
-      state.widgets.filter((w) => (w.parentWidgetId ?? null) === newParentId && w.id !== dragged.id),
-    )
+    const siblings = (newParentId ? childrenOf(newParentId) : roots).filter((w) => w.id !== dragged.id)
     const targetIndex = siblings.findIndex((w) => w.id === target.id)
     const insertIndex = targetIndex + (edge === 'after' ? 1 : 0)
     siblings.splice(insertIndex, 0, { ...dragged, parentWidgetId: newParentId })
@@ -114,28 +147,37 @@ export function DesignerLayersPanel() {
     const q = search.trim().toLowerCase()
     if (!q) return roots
 
+    // A widget matches when its name or any descendant matches; each widget is checked once.
+    const matches = new Map<string, boolean>()
     const matchesQuery = (widget: DesignerWidget): boolean => {
-      const matchName = (widget.name || widget.type).toLowerCase().includes(q)
-      const children = state.widgets.filter((w) => w.parentWidgetId === widget.id)
-      return matchName || children.some(matchesQuery)
+      const known = matches.get(widget.id)
+      if (known !== undefined) return known
+      matches.set(widget.id, false) // Guards against parent cycles in malformed documents.
+      const result =
+        (widget.name || widget.type).toLowerCase().includes(q) ||
+        (childrenByParentId.get(widget.id) ?? NO_CHILDREN).some(matchesQuery)
+      matches.set(widget.id, result)
+      return result
     }
 
     return roots.filter(matchesQuery)
-  }, [roots, search, state.widgets])
+  }, [childrenByParentId, roots, search])
 
-  const renderWidgetNode = (widget: DesignerWidget, depth = 0) => {
-    const children = sortLayers(state.widgets.filter((item) => item.parentWidgetId === widget.id))
+  const renderWidgetNode = (widget: DesignerWidget, depth = 0, ancestors: ReadonlySet<string> = new Set()) => {
+    // Malformed documents may contain parent cycles; never render a widget inside itself.
+    if (ancestors.has(widget.id)) return null
+    const children = childrenOf(widget.id)
     const isContainer = isContainerWidget(widget)
     const hasChildren = children.length > 0
     const isCollapsed = search ? false : collapsed.has(widget.id)
-    const isSelected = state.selectedIds.includes(widget.id)
+    const isSelected = selectedIdSet.has(widget.id)
     const isDragging = draggedId === widget.id
     const isRoot = depth === 0
     const displayName = widget.name || t(`designer.palette.items.${widget.type}`, widget.type)
 
     const handleDragOver = (event: DragEvent<HTMLDivElement>) => {
       if (!draggedId || draggedId === widget.id) return
-      if (isDescendantOf(widget.id, draggedId, state.widgets)) return
+      if (isDescendantOf(widget.id, draggedId, widgetsById)) return
 
       event.preventDefault()
       event.dataTransfer.dropEffect = 'move'
@@ -207,27 +249,38 @@ export function DesignerLayersPanel() {
 
           {/* Left: Chevron toggle for containers or widgets with children */}
           {hasChildren || isContainer ? (
-            <button
+            <Button
               type="button"
+              variant="ghost"
+              size="icon-xs"
               onClick={(e) => {
                 e.stopPropagation()
                 toggleCollapsed(widget.id)
               }}
-              className="text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200 p-0.5 shrink-0"
+              className="h-5 w-5 shrink-0 rounded-md text-muted-foreground hover:text-foreground"
               title={isCollapsed ? t('designer.layers.expandGroup') : t('designer.layers.collapseGroup')}
+              aria-label={isCollapsed ? t('designer.layers.expandGroup') : t('designer.layers.collapseGroup')}
+              aria-expanded={!isCollapsed}
             >
               {isCollapsed ? <ChevronRight size={14} /> : <ChevronDown size={14} />}
-            </button>
+            </Button>
           ) : isRoot ? (
             <span className="w-5 shrink-0" />
           ) : null}
 
           {/* Item Name: Chỉ hiển thị tên, KHÔNG có icon gì hết */}
-          <div
+          <Button
+            type="button"
+            variant="ghost"
+            size="xs"
             onClick={(e) => {
               actions.select([widget.id], e.shiftKey || e.ctrlKey || e.metaKey)
             }}
-            className={cn('flex items-center min-w-0 flex-1', !isRoot && !hasChildren && !isContainer && 'pl-0.5')}
+            aria-pressed={isSelected}
+            className={cn(
+              'h-auto min-w-0 flex-1 justify-start rounded-md p-0 text-left font-normal hover:bg-transparent active:scale-100',
+              !isRoot && !hasChildren && !isContainer && 'pl-0.5',
+            )}
           >
             <span
               className={cn(
@@ -237,12 +290,14 @@ export function DesignerLayersPanel() {
             >
               {displayName}
             </span>
-          </div>
+          </Button>
 
           {/* Right side: Lock và Eye icons (giữ như hiện tại, KHÔNG phải chevron) */}
           <div className="flex items-center gap-0.5 shrink-0 opacity-80 group-hover:opacity-100">
-            <button
+            <Button
               type="button"
+              variant="ghost"
+              size="icon-xs"
               aria-label={
                 widget.visible === false
                   ? t('designer.layers.showWidgetNamed', { name: displayName })
@@ -254,14 +309,16 @@ export function DesignerLayersPanel() {
                 actions.updateWidget(widget.id, { visible: widget.visible === false })
               }}
               className={cn(
-                'p-1 rounded text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 transition-colors',
-                widget.visible === false && 'text-slate-400/60',
+                'h-6 w-6 rounded-md text-muted-foreground hover:text-foreground',
+                widget.visible === false && 'text-muted-foreground/60',
               )}
             >
               {widget.visible === false ? <EyeOff size={13} /> : <Eye size={13} />}
-            </button>
-            <button
+            </Button>
+            <Button
               type="button"
+              variant="ghost"
+              size="icon-xs"
               aria-label={
                 widget.locked
                   ? t('designer.layers.unlockWidgetNamed', { name: displayName })
@@ -273,14 +330,14 @@ export function DesignerLayersPanel() {
                 actions.updateWidget(widget.id, { locked: !widget.locked })
               }}
               className={cn(
-                'p-1 rounded transition-colors',
+                'h-6 w-6 rounded-md',
                 widget.locked
                   ? 'text-amber-500 hover:text-amber-600 dark:text-amber-400'
-                  : 'text-slate-400 hover:text-slate-700 dark:hover:text-slate-200',
+                  : 'text-muted-foreground hover:text-foreground',
               )}
             >
               {widget.locked ? <Lock size={13} /> : <Unlock size={13} />}
-            </button>
+            </Button>
           </div>
         </div>
 
@@ -298,7 +355,7 @@ export function DesignerLayersPanel() {
                 </span>
               </div>
             ) : (
-              children.map((child) => renderWidgetNode(child, depth + 1))
+              children.map((child) => renderWidgetNode(child, depth + 1, new Set([...ancestors, widget.id])))
             )}
           </div>
         )}
@@ -341,25 +398,30 @@ export function DesignerLayersPanel() {
         <div className="space-y-1.5">
           <div className="select-none">
             <div className="flex w-full items-center gap-1.5 rounded-md bg-slate-100/80 px-2 py-2 text-slate-900 dark:bg-[#10203a] dark:text-slate-100">
-              <button
+              <Button
                 type="button"
+                variant="ghost"
+                size="icon-xs"
                 onClick={() => toggleCollapsed(SCREEN_ROOT_ID)}
-                className="shrink-0 rounded-sm p-0.5 text-slate-500 transition-colors hover:bg-slate-200 hover:text-slate-900 dark:text-slate-400 dark:hover:bg-slate-700 dark:hover:text-white"
+                aria-expanded={!isScreenRootCollapsed}
+                className="h-5 w-5 shrink-0 rounded-md text-muted-foreground hover:text-foreground"
                 aria-label={
                   isScreenRootCollapsed ? t('designer.layers.expandScreen') : t('designer.layers.collapseScreen')
                 }
                 title={isScreenRootCollapsed ? t('designer.layers.expandScreen') : t('designer.layers.collapseScreen')}
               >
                 {isScreenRootCollapsed ? <ChevronRight size={14} /> : <ChevronDown size={14} />}
-              </button>
-              <button
+              </Button>
+              <Button
                 type="button"
+                variant="ghost"
+                size="xs"
                 onClick={actions.clearSelection}
-                className="min-w-0 flex-1 truncate text-left text-xs font-semibold tracking-tight"
+                className="block h-auto min-w-0 flex-1 truncate rounded-md p-0 text-left text-xs font-semibold tracking-tight hover:bg-transparent active:scale-100"
                 title={state.screen?.name || t('designer.properties.screen')}
               >
                 {state.screen?.name || t('designer.properties.screen')}
-              </button>
+              </Button>
               <span
                 className="min-w-6 shrink-0 rounded-full bg-white/90 px-1.5 py-0.5 text-center text-[10px] font-semibold tabular-nums text-slate-600 shadow-xs dark:bg-slate-800 dark:text-slate-300"
                 title={t('designer.layers.widgetCount', { count: state.widgets.length })}
@@ -386,6 +448,6 @@ export function DesignerLayersPanel() {
   )
 }
 
-function sortLayers(widgets: DesignerWidget[]): DesignerWidget[] {
+function sortLayers(widgets: readonly DesignerWidget[]): DesignerWidget[] {
   return [...widgets].sort((a, b) => b.zIndex - a.zIndex)
 }

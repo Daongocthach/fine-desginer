@@ -159,6 +159,67 @@ describe('designer store', () => {
     expect(store.getState().selectedIds).toEqual(['other'])
   })
 
+  it('makes one undo step of an edit session and starts a new one after it ends', () => {
+    const store = storeWith()
+    const { actions } = store.getState()
+    const group = { historyGroup: 'config:a:text' }
+
+    for (const text of ['H', 'He', 'Hel']) actions.updateWidgetConfig('a', { text }, group)
+    expect(store.getState().past).toHaveLength(1)
+    // Every keystroke is still a new revision, so autosave sees it.
+    expect(store.getState().documentRevision).toBe(3)
+
+    actions.endHistoryGroup()
+    actions.updateWidgetConfig('a', { text: 'Hello' }, group)
+    expect(store.getState().past).toHaveLength(2)
+
+    actions.undo()
+    expect(store.getState().widgets[0].config.text).toBe('Hel')
+    actions.undo()
+    expect(store.getState().widgets[0].config.text).toBeUndefined()
+    actions.redo()
+    actions.redo()
+    expect(store.getState().widgets[0].config.text).toBe('Hello')
+  })
+
+  it('ends an edit session on another kind of edit, a selection change or undo', () => {
+    const store = storeWith([widget('a'), widget('b')])
+    const { actions } = store.getState()
+    const group = { historyGroup: 'widget:a:x' }
+
+    actions.updateWidget('a', { x: 1 }, group)
+    actions.updateWidget('a', { y: 2 })
+    actions.updateWidget('a', { x: 3 }, group)
+    expect(store.getState().past).toHaveLength(3)
+
+    actions.select(['b'])
+    actions.updateWidget('a', { x: 4 }, group)
+    expect(store.getState().past).toHaveLength(4)
+
+    actions.undo()
+    actions.updateWidget('a', { x: 5 }, group)
+    actions.updateWidget('a', { x: 6 }, group)
+    expect(store.getState().past).toHaveLength(4)
+    expect(store.getState().future).toHaveLength(0)
+  })
+
+  it('shares unchanged widgets between the document and its history', () => {
+    const store = storeWith([widget('a'), widget('b', { bindings: [{ property: 'text', tagId: 't1' }] })])
+    const { actions } = store.getState()
+    const untouched = store.getState().widgets[1]
+
+    actions.updateWidget('a', { x: 50 })
+    actions.updateWidget('a', { x: 60 })
+
+    const { past, widgets } = store.getState()
+    expect(past.every((entry) => entry.widgets[1] === untouched)).toBe(true)
+    expect(widgets[1]).toBe(untouched)
+    // Undo still restores bindings, actions and config of the edited widget.
+    actions.updateWidget('b', { bindings: [] })
+    actions.undo()
+    expect(store.getState().widgets[1].bindings).toEqual([{ property: 'text', tagId: 't1' }])
+  })
+
   it('does not notify subscribers when an action changes nothing', () => {
     const store = storeWith()
     const listener = vi.fn()

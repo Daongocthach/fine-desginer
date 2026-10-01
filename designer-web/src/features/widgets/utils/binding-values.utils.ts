@@ -50,13 +50,44 @@ export function boundTagIds(...widgetLists: Array<readonly DesignerWidget[] | un
   return Array.from(tagIds).sort()
 }
 
-export function resolveWidgetBindingValue(widget: DesignerWidget, snapshot: TagValueSnapshot = {}): unknown {
-  const values = resolveWidgetBindingValues(widget, snapshot)
-  const preferred = ['value', 'text', 'active', 'state', 'visible']
-  for (const property of preferred) {
+const PREFERRED_BOUND_PROPERTIES = ['value', 'text', 'active', 'state', 'visible']
+
+/** The main value among already resolved binding values (see `resolveWidgetBindingValue`). */
+export function primaryBindingValue(values: WidgetConfig): unknown {
+  for (const property of PREFERRED_BOUND_PROPERTIES) {
     if (property in values) return values[property]
   }
   return Object.values(values)[0]
+}
+
+export function resolveWidgetBindingValue(widget: DesignerWidget, snapshot: TagValueSnapshot = {}): unknown {
+  return primaryBindingValue(resolveWidgetBindingValues(widget, snapshot))
+}
+
+/**
+ * True when the readings (value, quality and timestamp) of every tag the widget
+ * reads are the same in both snapshots. Renderers use it to skip widgets whose
+ * live values did not change.
+ */
+export function sameBoundTagValues(
+  widget: DesignerWidget,
+  previous: TagValueSnapshot | undefined,
+  next: TagValueSnapshot | undefined,
+): boolean {
+  if (previous === next) return true
+  for (const binding of widget.bindings ?? []) {
+    if (!binding.tagId || binding.bindingType === 'WRITE') continue
+    const before = previous?.[binding.tagId]
+    const after = next?.[binding.tagId]
+    if (
+      Boolean(before) !== Boolean(after) ||
+      !Object.is(before?.value, after?.value) ||
+      before?.quality !== after?.quality ||
+      before?.timestamp !== after?.timestamp
+    )
+      return false
+  }
+  return true
 }
 
 export function tagBelongsToProject(tag: { projectId?: string }, projectId?: string): boolean {

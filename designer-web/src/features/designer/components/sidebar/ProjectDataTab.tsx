@@ -1,6 +1,6 @@
 import { useMemo, useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Cable, ChevronDown, ChevronRight, Database, RefreshCw, Search, Trash2, X } from 'lucide-react'
+import { Cable, ChevronDown, ChevronRight, Database, Pencil, RefreshCw, Search, Trash2, X } from 'lucide-react'
 import {
   AlertDialog,
   AlertDialogAction,
@@ -20,6 +20,7 @@ import { useDeleteTag, useProjectTags } from '@/features/tags/hooks'
 import { useDesignerStoreApi } from '@/features/designer/stores/designer.store'
 import { getErrorMessage } from '@/services/api'
 import { cn } from '@/utils/cn'
+import { RenameTagDialog } from './RenameTagDialog'
 
 export interface ProjectDataTabProps {
   projectId: string
@@ -68,6 +69,7 @@ export function ProjectDataTab({ projectId, canEdit = false }: ProjectDataTabPro
   const [search, setSearch] = useState('')
   const [selectedTagId, setSelectedTagId] = useState<string | null>(null)
   const [deletingTag, setDeletingTag] = useState<TableTagItem | null>(null)
+  const [renamingTag, setRenamingTag] = useState<TableTagItem | null>(null)
   const [collapsedGroups, setCollapsedGroups] = useState<Record<string, boolean>>({})
 
   const datasourceNames = useMemo(
@@ -328,16 +330,28 @@ export function ProjectDataTab({ projectId, canEdit = false }: ProjectDataTabPro
                   </h3>
                 </div>
                 {canEdit && (
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    onClick={() => setDeletingTag(selectedTag)}
-                    className="h-8 shrink-0 border-destructive/40 text-destructive hover:bg-destructive/10 hover:text-destructive"
-                  >
-                    <Trash2 size={14} aria-hidden="true" />
-                    {t('designer.dataTab.deleteTag')}
-                  </Button>
+                  <div className="flex shrink-0 items-center gap-2">
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      onClick={() => setRenamingTag(selectedTag)}
+                      className="h-8"
+                    >
+                      <Pencil size={14} aria-hidden="true" />
+                      {t('designer.dataTab.renameTag')}
+                    </Button>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      onClick={() => setDeletingTag(selectedTag)}
+                      className="h-8 border-destructive/40 text-destructive hover:bg-destructive/10 hover:text-destructive"
+                    >
+                      <Trash2 size={14} aria-hidden="true" />
+                      {t('designer.dataTab.deleteTag')}
+                    </Button>
+                  </div>
                 )}
               </div>
               <DetailSection title={t('designer.dataTab.sections.general')}>
@@ -359,6 +373,8 @@ export function ProjectDataTab({ projectId, canEdit = false }: ProjectDataTabPro
           )}
         </aside>
       </div>
+
+      <RenameTagDialog projectId={projectId} tag={renamingTag} onClose={() => setRenamingTag(null)} />
 
       <AlertDialog open={Boolean(deletingTag)} onOpenChange={(open) => !open && setDeletingTag(null)}>
         <AlertDialogContent>

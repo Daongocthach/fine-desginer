@@ -127,6 +127,79 @@ describe('useDesignerAutosave', () => {
     expect(result.current.autosave.saveState).toBe('saved')
   })
 
+  it('does not report a failed save of an older revision as an error of newer edits', async () => {
+    const first = deferred<SavedScreenDesign>()
+    vi.mocked(screenServices.saveScreenDesign).mockReturnValueOnce(first.promise).mockResolvedValueOnce(savedDesign(2))
+    const { result } = renderAutosave()
+    const { actions } = result.current.store.getState()
+
+    act(() => actions.updateWidget('w1', { x: 50 }))
+    await act(() => vi.advanceTimersByTimeAsync(AUTOSAVE_DELAY_MS))
+    act(() => actions.updateWidget('w1', { x: 60 }))
+
+    await act(async () => first.reject(new Error('offline')))
+    expect(result.current.store.getState().error).toBeNull()
+    expect(result.current.autosave.saveState).toBe('dirty')
+
+    await act(() => vi.advanceTimersByTimeAsync(AUTOSAVE_DELAY_MS))
+    expect(screenServices.saveScreenDesign).toHaveBeenCalledTimes(2)
+    expect(savedX(1)).toBe(60)
+    expect(result.current.autosave.saveState).toBe('saved')
+  })
+
+  it('restarts the delay on every edit and saves the latest document once', async () => {
+    vi.mocked(screenServices.saveScreenDesign).mockResolvedValue(savedDesign(2))
+    const { result } = renderAutosave()
+    const { actions } = result.current.store.getState()
+
+    for (const x of [20, 30, 40]) {
+      act(() => actions.updateWidgetConfig('w1', { text: String(x) }, { historyGroup: 'config:w1:text' }))
+      await act(() => vi.advanceTimersByTimeAsync(AUTOSAVE_DELAY_MS / 2))
+    }
+    expect(screenServices.saveScreenDesign).not.toHaveBeenCalled()
+
+    await act(() => vi.advanceTimersByTimeAsync(AUTOSAVE_DELAY_MS))
+    expect(screenServices.saveScreenDesign).toHaveBeenCalledTimes(1)
+    const payload = vi.mocked(screenServices.saveScreenDesign).mock.calls[0][1] as SaveScreenDesignPayload
+    expect(payload.widgets[0]).toMatchObject({ config: expect.objectContaining({ text: '40' }) })
+    expect(result.current.autosave.saveState).toBe('saved')
+  })
+
+  it('does not re-render its host for edits that keep the save state', async () => {
+    vi.mocked(screenServices.saveScreenDesign).mockResolvedValue(savedDesign(2))
+    let renders = 0
+    const queryClient = createTestQueryClient()
+    const wrapper = ({ children }: { children: ReactNode }) => (
+      <QueryClientProvider client={queryClient}>
+        <DesignerProvider
+          initial={{
+            screen: { id: 'screen-1', projectId: 'project-1', width: 800, height: 600 },
+            widgets: [textWidget],
+          }}
+        >
+          {children}
+        </DesignerProvider>
+      </QueryClientProvider>
+    )
+    const { result } = renderHook(
+      () => {
+        renders += 1
+        return {
+          autosave: useDesignerAutosave({ screenId: 'screen-1', locale: 'vi', widgetsForSave: (widgets) => widgets }),
+          store: useDesignerStoreApi(),
+        }
+      },
+      { wrapper },
+    )
+    const { actions } = result.current.store.getState()
+    act(() => actions.updateWidget('w1', { x: 11 }))
+    const afterFirstEdit = renders
+    act(() => actions.updateWidget('w1', { x: 12 }))
+    act(() => actions.updateWidget('w1', { x: 13 }))
+
+    expect(renders).toBe(afterFirstEdit)
+  })
+
   it('saves at once when flushed', async () => {
     vi.mocked(screenServices.saveScreenDesign).mockResolvedValue(savedDesign(2))
     const { result } = renderAutosave()
