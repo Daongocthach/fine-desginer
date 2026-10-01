@@ -1,0 +1,24 @@
+import { api } from '@/services/api'
+import type { User } from '@/types/user.types'
+import type { AuthResponse, ChangePasswordPayload, LoginPayload, RegisterPayload, UpdateProfilePayload } from '../types'
+
+export function login(payload: LoginPayload) {
+  return api.post<AuthResponse>('/auth/login', payload)
+}
+
+export function register(payload: RegisterPayload) {
+  return api.post<AuthResponse>('/auth/register', payload)
+}
+
+/** Revokes the refresh cookie. Never refreshes: the session is already being ended. */
+export function logout() {
+  return api.post<null>('/auth/logout', undefined, { allowRefresh: false })
+}
+
+export function updateProfile(payload: UpdateProfilePayload) {
+  return api.patch<User>('/auth/me', payload)
+}
+
+export function changePassword(payload: ChangePasswordPayload) {
+  return api.patch<null>('/auth/password', payload)
+}

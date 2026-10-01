@@ -1,0 +1,61 @@
+import { useTranslation } from 'react-i18next'
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from '@/common/components/ui/alert-dialog'
+import { toast } from '@/common/components/ui/sonner'
+import { getErrorMessage } from '@/services/api'
+import type { User } from '@/types/user.types'
+import { useDeleteUser } from '../hooks/useUsers'
+
+export function DeleteUserDialog({ user, onClose }: { user: User | null; onClose: () => void }) {
+  const { t } = useTranslation()
+  const deleteUser = useDeleteUser()
+
+  const confirm = async () => {
+    if (!user) return
+    try {
+      await deleteUser.mutateAsync(user.id)
+      onClose()
+    } catch (error) {
+      toast.error(getErrorMessage(error, t('users.deleteError')))
+    }
+  }
+
+  return (
+    <AlertDialog open={Boolean(user)} onOpenChange={(open) => !open && onClose()}>
+      <AlertDialogContent>
+        <AlertDialogHeader>
+          <AlertDialogTitle className="text-rose-600 dark:text-rose-400">
+            {t('users.deleteModal.title')}
+          </AlertDialogTitle>
+          <AlertDialogDescription>
+            {t('users.deleteModal.description', {
+              name: user?.displayName || user?.username,
+              username: user?.username,
+            })}
+          </AlertDialogDescription>
+        </AlertDialogHeader>
+        <AlertDialogFooter>
+          <AlertDialogCancel disabled={deleteUser.isPending}>{t('common.cancel')}</AlertDialogCancel>
+          <AlertDialogAction
+            onClick={(event) => {
+              event.preventDefault()
+              void confirm()
+            }}
+            disabled={deleteUser.isPending}
+            className="bg-rose-600 hover:bg-rose-500 text-white"
+          >
+            {deleteUser.isPending ? t('users.deleteModal.deleting') : t('users.deleteModal.confirm')}
+          </AlertDialogAction>
+        </AlertDialogFooter>
+      </AlertDialogContent>
+    </AlertDialog>
+  )
+}

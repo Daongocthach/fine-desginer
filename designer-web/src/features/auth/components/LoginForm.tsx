@@ -1,88 +1,70 @@
-import { useState, type FormEvent } from 'react'
+import { useForm } from 'react-hook-form'
+import { zodResolver } from '@hookform/resolvers/zod'
 import { useTranslation } from 'react-i18next'
-import { Link, useLocation, useNavigate } from 'react-router-dom'
-import { User, Lock, Eye, EyeOff } from 'lucide-react'
-import { useAuth } from '../use-auth'
+import { Link } from 'react-router-dom'
+import { Lock, User } from 'lucide-react'
+import { useFieldError } from '@/common/components/form'
+import { ROUTES } from '@/constants/routes'
+import { getErrorMessage } from '@/services/api'
+import { useLogin } from '../hooks/useLogin'
+import { useRedirectAfterAuth } from '../hooks/useRedirectAfterAuth'
+import { loginSchema, PASSWORD_MAX_LENGTH, USERNAME_MAX_LENGTH, type LoginFormValues } from '../schemas'
+import { AuthTextField } from './AuthTextField'
 
-export default function LoginForm() {
+export function LoginForm() {
   const { t } = useTranslation()
-  const { login } = useAuth()
-  const navigate = useNavigate()
-  const location = useLocation()
-  const [username, setUsername] = useState('')
-  const [password, setPassword] = useState('')
-  const [showPassword, setShowPassword] = useState(false)
-  const [error, setError] = useState('')
-  const [isSubmitting, setIsSubmitting] = useState(false)
+  const login = useLogin()
+  const redirectAfterAuth = useRedirectAfterAuth()
+  const fieldError = useFieldError()
+  const {
+    register,
+    handleSubmit,
+    setError,
+    formState: { errors, isSubmitting },
+  } = useForm<LoginFormValues>({
+    resolver: zodResolver(loginSchema),
+    defaultValues: { username: '', password: '' },
+  })
 
-  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault()
-    setError('')
-    setIsSubmitting(true)
+  const onSubmit = handleSubmit(async (values) => {
     try {
-      await login({ username, password })
-      const destination = (location.state as { from?: string } | null)?.from || '/projects'
-      navigate(destination, { replace: true })
-    } catch (requestError) {
-      setError(requestError instanceof Error ? requestError.message : t('auth.loginFailed'))
-    } finally {
-      setIsSubmitting(false)
+      await login(values)
+      redirectAfterAuth()
+    } catch (error) {
+      setError('root.server', { message: getErrorMessage(error, t('auth.loginFailed')) })
     }
-  }
+  })
 
   return (
-    <form className="login-form" onSubmit={handleSubmit}>
-      <div className="login-field-group">
-        <label htmlFor="login-username">{t('auth.username')}</label>
-        <div className="login-input-wrapper">
-          <span className="input-icon-left">
-            <User size={18} strokeWidth={1.8} />
-          </span>
-          <input
-            id="login-username"
-            className="login-input"
-            value={username}
-            onChange={(e) => setUsername(e.target.value)}
-            placeholder={t('auth.enterUsername')}
-            type="text"
-            autoComplete="username"
-            maxLength={100}
-            required
-          />
-        </div>
-      </div>
+    <form className="login-form" onSubmit={(event) => void onSubmit(event)} noValidate>
+      <AuthTextField
+        id="login-username"
+        label={t('auth.username')}
+        icon={User}
+        placeholder={t('auth.enterUsername')}
+        autoComplete="username"
+        maxLength={USERNAME_MAX_LENGTH}
+        aria-required="true"
+        error={fieldError(errors.username)}
+        {...register('username')}
+      />
+      <AuthTextField
+        id="login-password"
+        label={t('auth.password')}
+        icon={Lock}
+        type="password"
+        revealable
+        placeholder={t('auth.enterPassword')}
+        autoComplete="current-password"
+        maxLength={PASSWORD_MAX_LENGTH}
+        aria-required="true"
+        error={fieldError(errors.password)}
+        {...register('password')}
+      />
 
-      <div className="login-field-group">
-        <label htmlFor="login-password">{t('auth.password')}</label>
-        <div className="login-input-wrapper">
-          <span className="input-icon-left">
-            <Lock size={18} strokeWidth={1.8} />
-          </span>
-          <input
-            id="login-password"
-            className="login-input has-right-icon"
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
-            placeholder={t('auth.enterPassword')}
-            type={showPassword ? 'text' : 'password'}
-            autoComplete="current-password"
-            required
-          />
-          <button
-            type="button"
-            className="input-icon-right-btn"
-            onClick={() => setShowPassword(!showPassword)}
-            title={showPassword ? t('auth.hidePassword') : t('auth.showPassword')}
-            aria-label={showPassword ? t('auth.hidePassword') : t('auth.showPassword')}
-          >
-            {showPassword ? <Eye size={18} strokeWidth={1.8} /> : <EyeOff size={18} strokeWidth={1.8} />}
-          </button>
-        </div>
-      </div>
-
-      {error && (
+      {errors.root?.server?.message && (
         <p className="login-error-alert" role="alert">
-          {error}
+          {errors.root.server.message}
         </p>
       )}
 
@@ -92,7 +74,7 @@ export default function LoginForm() {
 
       <div className="login-card-footer">
         <span>{t('auth.noAccount')}</span>
-        <Link to="/register" className="login-create-link">
+        <Link to={ROUTES.register} className="login-create-link">
           {t('auth.createAccount')}
         </Link>
       </div>
