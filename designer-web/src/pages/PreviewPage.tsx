@@ -1,32 +1,44 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useMemo } from 'react'
 import { ArrowLeft, Maximize2 } from 'lucide-react'
+import { useTranslation } from 'react-i18next'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
-import { Button } from '@/components/ui/button'
-import { Badge } from '@/components/ui/badge'
-import { boundTagIds, type TagValueSnapshot } from '@/features/designer/binding-values'
-import { useTagValues } from '@/features/designer/hooks/use-tag-values'
-import { useScreen } from '@/features/screens/use-screens'
-import RuntimePopupDialog from '@/features/screens/components/RuntimePopupDialog'
-import { useProjectLanguages, useProjectTranslations } from '@/features/projects/use-project-localization'
-import RuntimeWidgetCanvas from '@/features/widgets/common/RuntimeWidgetCanvas'
-import { useScreenWidgets } from '@/features/widgets/use-widgets'
-import { localizeWidgets, resolveConfiguredLocale } from '@/utils/project-localization'
+import { Button } from '@/common/components/ui/button'
+import { paths } from '@/constants/routes'
+import { useProjectLanguages, useProjectTranslations } from '@/features/projects/hooks'
+import type { ProjectLanguage, WidgetTranslation } from '@/features/projects/types'
+import { localizeWidgets, resolveConfiguredLocale } from '@/features/projects/utils'
+import { RuntimePopupDialog } from '@/features/screens/components/RuntimePopupDialog'
+import { useScreen } from '@/features/screens/hooks'
+import { useTagValues } from '@/features/tags/hooks'
+import type { TagValueSnapshot } from '@/features/tags/types'
+import { LiveDataStatusBadge } from '@/features/widgets/components/LiveDataStatusBadge'
+import { RuntimeWidgetCanvas } from '@/features/widgets/components/RuntimeWidgetCanvas'
+import { usePopupStack } from '@/features/widgets/hooks/usePopupStack'
+import { useScreenWidgets } from '@/features/widgets/hooks'
+import type { DesignerWidget } from '@/features/widgets/types'
+import { boundTagIds } from '@/features/widgets/utils/binding-values.utils'
+import { isPopupWidget } from '@/features/widgets/utils/widget-model.utils'
+import { getErrorMessage } from '@/services/api'
 
 const NO_VALUES: TagValueSnapshot = {}
-const NO_POPUPS: string[] = []
+const NO_WIDGETS: DesignerWidget[] = []
+const NO_LANGUAGES: ProjectLanguage[] = []
+const NO_TRANSLATIONS: WidgetTranslation[] = []
 
+/** Runs the last saved design of a screen with live values, in a chosen project language (`?lang=`). */
 export default function PreviewPage() {
+  const { t } = useTranslation()
   const { screenId } = useParams<{ screenId: string }>()
   const navigate = useNavigate()
   const [searchParams, setSearchParams] = useSearchParams()
   const screenQuery = useScreen(screenId)
   const widgetsQuery = useScreenWidgets(screenId)
-  const languagesQuery = useProjectLanguages(screenQuery.data?.projectId)
-  const translationsQuery = useProjectTranslations(screenQuery.data?.projectId)
   const screen = screenQuery.data
-  const canonicalWidgets = useMemo(() => widgetsQuery.data ?? [], [widgetsQuery.data])
-  const languages = useMemo(() => languagesQuery.data ?? [], [languagesQuery.data])
-  const translations = useMemo(() => translationsQuery.data ?? [], [translationsQuery.data])
+  const languagesQuery = useProjectLanguages(screen?.projectId)
+  const translationsQuery = useProjectTranslations(screen?.projectId)
+  const canonicalWidgets = widgetsQuery.data ?? NO_WIDGETS
+  const languages = languagesQuery.data ?? NO_LANGUAGES
+  const translations = translationsQuery.data ?? NO_TRANSLATIONS
   const defaultLocale = languages.find((language) => language.isDefault)?.locale ?? languages[0]?.locale
   const previewLocale = resolveConfiguredLocale(languages, [searchParams.get('lang'), defaultLocale])
   const widgets = useMemo(
@@ -37,55 +49,30 @@ export default function PreviewPage() {
     [canonicalWidgets, defaultLocale, previewLocale, translations],
   )
   const error = screenQuery.error ?? widgetsQuery.error ?? languagesQuery.error ?? translationsQuery.error
-  const [runtimeNow, setRuntimeNow] = useState(() => Date.now())
-  const popupOwnerId = screenId ?? ''
-  const [popupState, setPopupState] = useState<{ ownerId: string; ids: string[] }>({
-    ownerId: popupOwnerId,
-    ids: [],
-  })
-  const popupStack = popupState.ownerId === popupOwnerId ? popupState.ids : NO_POPUPS
-  const activePopupId = popupStack.at(-1)
-  const activePopupIsWidget = widgets.some(
-    (widget) => widget.id === activePopupId && widget.type.toUpperCase() === 'POPUP',
-  )
-  // Same query as RuntimePopupDialog, so the popup widgets are fetched once.
-  const popupWidgetsQuery = useScreenWidgets(activePopupIsWidget ? undefined : activePopupId)
+  const popups = usePopupStack(screenId ?? '')
+  const activePopupIsWidget = widgets.some((widget) => widget.id === popups.activeId && isPopupWidget(widget))
+  // Same query as RuntimePopupDialog, so the popup screen's widgets are fetched once.
+  const popupWidgetsQuery = useScreenWidgets(activePopupIsWidget ? undefined : popups.activeId)
   const visibleTagIds = useMemo(
     () => boundTagIds(canonicalWidgets, activePopupIsWidget ? undefined : popupWidgetsQuery.data),
     [activePopupIsWidget, canonicalWidgets, popupWidgetsQuery.data],
   )
-  const tagValuesQuery = useTagValues(screen?.projectId, 'live', true, 'designer', visibleTagIds)
+  const tagValuesQuery = useTagValues(screen?.projectId, {
+    mode: 'live',
+    enabled: true,
+    consumer: 'designer',
+    tagIds: visibleTagIds,
+  })
   const tagValues = tagValuesQuery.data?.values ?? NO_VALUES
-  const runtimeError = tagValuesQuery.error
-  const partialErrors = tagValuesQuery.data?.errors ?? []
-  const readings = Object.values(tagValues)
+  const { clear: clearPopups } = popups
 
-  // Stable callbacks, so memoized widgets are not re-rendered by every poll or clock tick.
-  const openPopup = useCallback(
-    (popupTargetId: string) => {
-      setPopupState((current) => {
-        const ids = current.ownerId === popupOwnerId ? current.ids : []
-        return ids.includes(popupTargetId) || ids.length >= 8
-          ? { ownerId: popupOwnerId, ids }
-          : { ownerId: popupOwnerId, ids: [...ids, popupTargetId] }
-      })
-    },
-    [popupOwnerId],
-  )
-  const closePopup = useCallback(
-    () =>
-      setPopupState((current) => ({
-        ownerId: popupOwnerId,
-        ids: (current.ownerId === popupOwnerId ? current.ids : []).slice(0, -1),
-      })),
-    [popupOwnerId],
-  )
+  // Stable callbacks, so memoized widgets are not re-rendered by every poll.
   const navigateToScreen = useCallback(
     (targetScreenId: string) => {
-      setPopupState({ ownerId: popupOwnerId, ids: [] })
-      navigate(`/preview/${targetScreenId}${previewLocale ? `?lang=${encodeURIComponent(previewLocale)}` : ''}`)
+      clearPopups()
+      navigate(`${paths.preview(targetScreenId)}${previewLocale ? `?lang=${encodeURIComponent(previewLocale)}` : ''}`)
     },
-    [navigate, popupOwnerId, previewLocale],
+    [clearPopups, navigate, previewLocale],
   )
   const changeLocale = useCallback(
     (locale: string) => {
@@ -96,76 +83,49 @@ export default function PreviewPage() {
     [searchParams, setSearchParams],
   )
 
-  useEffect(() => {
-    const timer = window.setInterval(() => setRuntimeNow(Date.now()), 1_000)
-    return () => window.clearInterval(timer)
-  }, [])
-
-  const hasBadQuality = readings.some((reading) => !reading.quality.toUpperCase().startsWith('GOOD'))
-  const hasStaleValues = readings.some((reading) => runtimeNow - Date.parse(reading.timestamp) > 5_000)
-  const runtimeDegraded = Boolean(runtimeError || partialErrors.length || hasBadQuality || hasStaleValues)
-
   if (error)
     return (
-      <main className="grid h-screen place-items-center bg-background text-destructive">
-        {error instanceof Error ? error.message : 'Không thể tải bản xem trước.'}
+      <main role="alert" className="grid h-screen place-items-center bg-background text-destructive">
+        {getErrorMessage(error, t('preview.loadError'))}
       </main>
     )
   if (!screen || languagesQuery.isLoading || translationsQuery.isLoading)
     return (
-      <main className="grid h-screen place-items-center bg-background text-muted-foreground">Đang tải preview…</main>
+      <main role="status" className="grid h-screen place-items-center bg-background text-muted-foreground">
+        {t('preview.loading')}
+      </main>
     )
 
   return (
     <main className="flex h-screen h-dvh max-h-dvh flex-col overflow-hidden bg-background text-foreground">
       <header className="flex h-[calc(3rem+env(safe-area-inset-top,0px))] shrink-0 items-center gap-3 border-b border-border bg-card px-4 pt-[env(safe-area-inset-top,0px)] text-card-foreground">
-        <Button asChild variant="ghost" size="icon" aria-label="Quay lại Designer" title="Quay lại Designer">
-          <Link to={`/designer/${screen.id}`}>
+        <Button
+          asChild
+          variant="ghost"
+          size="icon"
+          aria-label={t('preview.backToDesigner')}
+          title={t('preview.backToDesigner')}
+        >
+          <Link to={paths.designer(screen.id)}>
             <ArrowLeft size={18} />
           </Link>
         </Button>
         <div className="min-w-0 flex-1">
-          <strong className="block truncate text-sm text-foreground">{screen.name}</strong>
-          <span className="text-[11px] text-muted-foreground">Bản thiết kế đã lưu</span>
+          <h1 className="truncate text-sm font-bold text-foreground">{screen.name}</h1>
+          <span className="text-[11px] text-muted-foreground">{t('preview.savedDesign')}</span>
         </div>
-        <Badge
-          variant={
-            runtimeDegraded
-              ? 'destructive'
-              : tagValuesQuery.isFetching || readings.length === 0
-                ? 'secondary'
-                : 'active'
-          }
-          title={
-            runtimeError instanceof Error
-              ? runtimeError.message
-              : partialErrors.length
-                ? partialErrors.map((item) => item.message).join('\n')
-                : hasBadQuality
-                  ? 'Một hoặc nhiều tag có quality không tốt.'
-                  : hasStaleValues
-                    ? 'Dữ liệu đã quá 5 giây chưa được cập nhật.'
-                    : undefined
-          }
-        >
-          {runtimeDegraded
-            ? hasStaleValues
-              ? 'Dữ liệu cũ'
-              : hasBadQuality
-                ? 'Quality không tốt'
-                : 'Dữ liệu gián đoạn'
-            : tagValuesQuery.isFetching
-              ? 'Đang kết nối…'
-              : readings.length
-                ? 'Dữ liệu live'
-                : 'Chưa có dữ liệu live'}
-        </Badge>
+        <LiveDataStatusBadge
+          values={tagValues}
+          error={tagValuesQuery.error}
+          partialErrors={tagValuesQuery.data?.errors ?? []}
+          fetching={tagValuesQuery.isFetching}
+        />
         <Button
           type="button"
           variant="ghost"
           size="icon"
-          aria-label="Toàn màn hình"
-          title="Toàn màn hình"
+          aria-label={t('preview.fullscreen')}
+          title={t('preview.fullscreen')}
           onClick={() => void document.documentElement.requestFullscreen?.()}
         >
           <Maximize2 size={17} />
@@ -185,18 +145,18 @@ export default function PreviewPage() {
               locale={previewLocale}
               projectLanguages={languages}
               values={tagValues}
-              popupStack={popupStack}
+              popupStack={popups.stack}
               onLocaleChange={changeLocale}
               onNavigate={navigateToScreen}
-              onOpenPopup={openPopup}
-              onClosePopup={closePopup}
+              onOpenPopup={popups.open}
+              onClosePopup={popups.close}
             />
           </div>
         </div>
       </section>
       {!activePopupIsWidget && (
         <RuntimePopupDialog
-          popupScreenId={activePopupId}
+          popupScreenId={popups.activeId}
           projectId={screen.projectId}
           locale={previewLocale}
           languages={languages}
@@ -204,8 +164,8 @@ export default function PreviewPage() {
           values={tagValues}
           onLocaleChange={changeLocale}
           onNavigate={navigateToScreen}
-          onOpenPopup={openPopup}
-          onClose={closePopup}
+          onOpenPopup={popups.open}
+          onClose={popups.close}
         />
       )}
     </main>

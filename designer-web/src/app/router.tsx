@@ -1,37 +1,38 @@
-import { createElement, lazy, Suspense, type ReactNode } from 'react'
+import { lazy, Suspense, type ComponentType, type LazyExoticComponent } from 'react'
 import { createBrowserRouter, Navigate } from 'react-router-dom'
-import ProtectedRoute from '../features/auth/components/ProtectedRoute'
-import AdminRoute from '../features/auth/components/AdminRoute'
-import RouteErrorPage from '../pages/RouteErrorPage'
+import { RouteFallback } from '@/common/components/feedback'
+import { ROUTE_PATTERNS, ROUTES } from '@/constants/routes'
+import { PermissionRoute } from '@/features/auth/components/PermissionRoute'
+import { ProtectedRoute } from '@/features/auth/components/ProtectedRoute'
+import { PERMISSIONS } from '@/features/auth/constants'
+import RouteErrorPage from '@/pages/RouteErrorPage'
 
-const connectionsPage = lazy(() => import('../pages/ConnectionsPage'))
-const designerPage = lazy(() => import('../pages/DesignerPage'))
-const loginPage = lazy(() => import('../pages/LoginPage'))
-const newProjectPage = lazy(() => import('../pages/NewProjectPage'))
-const notFoundPage = lazy(() => import('../pages/NotFoundPage'))
-const placeholderPage = lazy(() => import('../pages/PlaceholderPage'))
-const previewPage = lazy(() => import('../pages/PreviewPage'))
-const runtimePage = lazy(() => import('../pages/RuntimePage'))
-const profilePage = lazy(() => import('../pages/ProfilePage'))
-const projectDetailPage = lazy(() => import('../pages/ProjectDetailPage'))
-const projectsPage = lazy(() => import('../pages/ProjectsPage'))
-const registerPage = lazy(() => import('../pages/RegisterPage'))
-const rolesPage = lazy(() => import('../pages/RolesPage'))
-const screenManagerPage = lazy(() => import('../pages/ScreenManagerPage'))
-const settingsPage = lazy(() => import('../pages/SettingsPage'))
-const systemHealthPage = lazy(() => import('../pages/SystemHealthPage'))
-const usersPage = lazy(() => import('../pages/UsersPage'))
+const connectionsPage = lazy(() => import('@/pages/ConnectionsPage'))
+const designerPage = lazy(() => import('@/pages/DesignerPage'))
+const deviceInfoPage = lazy(() => import('@/pages/DeviceInfoPage'))
+const feedbackPage = lazy(() => import('@/pages/FeedbackPage'))
+const helpCenterPage = lazy(() => import('@/pages/HelpCenterPage'))
+const legalDocumentPage = lazy(() => import('@/pages/LegalDocumentPage'))
+const loginPage = lazy(() => import('@/pages/LoginPage'))
+const newProjectPage = lazy(() => import('@/pages/NewProjectPage'))
+const notFoundPage = lazy(() => import('@/pages/NotFoundPage'))
+const placeholderPage = lazy(() => import('@/pages/PlaceholderPage'))
+const previewPage = lazy(() => import('@/pages/PreviewPage'))
+const runtimePage = lazy(() => import('@/pages/RuntimePage'))
+const profilePage = lazy(() => import('@/pages/ProfilePage'))
+const projectDetailPage = lazy(() => import('@/pages/ProjectDetailPage'))
+const projectsPage = lazy(() => import('@/pages/ProjectsPage'))
+const registerPage = lazy(() => import('@/pages/RegisterPage'))
+const rolesPage = lazy(() => import('@/pages/RolesPage'))
+const screenManagerPage = lazy(() => import('@/pages/ScreenManagerPage'))
+const settingsPage = lazy(() => import('@/pages/SettingsPage'))
+const systemHealthPage = lazy(() => import('@/pages/SystemHealthPage'))
+const usersPage = lazy(() => import('@/pages/UsersPage'))
 
-function withRouteFallback(element: ReactNode) {
+function lazyRoute<TProps extends object>(Page: LazyExoticComponent<ComponentType<TProps>>, props: TProps) {
   return (
-    <Suspense
-      fallback={
-        <main className="grid min-h-screen min-h-dvh place-items-center bg-background text-sm text-muted-foreground">
-          Đang tải màn hình…
-        </main>
-      }
-    >
-      {element}
+    <Suspense fallback={<RouteFallback />}>
+      <Page {...props} />
     </Suspense>
   )
 }
@@ -40,56 +41,55 @@ export const router = createBrowserRouter([
   {
     errorElement: <RouteErrorPage />,
     children: [
-      { path: '/', element: <Navigate to="/projects" replace /> },
-      { path: '/login', element: withRouteFallback(createElement(loginPage)) },
-      { path: '/register', element: withRouteFallback(createElement(registerPage)) },
+      { path: ROUTES.home, element: <Navigate to={ROUTES.projects} replace /> },
+      { path: ROUTES.login, element: lazyRoute(loginPage, {}) },
+      { path: ROUTES.register, element: lazyRoute(registerPage, {}) },
       {
         element: <ProtectedRoute />,
         children: [
-          { path: '/dashboard', element: <Navigate to="/projects" replace /> },
-          { path: '/projects', element: withRouteFallback(createElement(projectsPage)) },
+          { path: ROUTES.dashboard, element: <Navigate to={ROUTES.projects} replace /> },
+          { path: ROUTES.projects, element: lazyRoute(projectsPage, {}) },
           {
-            element: <AdminRoute permissions={['projects.create']} />,
-            children: [{ path: '/projects/new', element: withRouteFallback(createElement(newProjectPage)) }],
+            element: <PermissionRoute permissions={[PERMISSIONS.projectsCreate]} />,
+            children: [{ path: ROUTES.newProject, element: lazyRoute(newProjectPage, {}) }],
           },
           {
-            element: <AdminRoute permissions={['designer.access']} />,
+            element: <PermissionRoute permissions={[PERMISSIONS.designerAccess]} />,
             children: [
-              { path: '/projects/:projectId', element: withRouteFallback(createElement(projectDetailPage)) },
-              {
-                path: '/projects/:projectId/screens',
-                element: withRouteFallback(createElement(screenManagerPage)),
-              },
-              { path: '/designer/:screenId', element: withRouteFallback(createElement(designerPage)) },
-              { path: '/preview/:screenId', element: withRouteFallback(createElement(previewPage)) },
+              { path: ROUTE_PATTERNS.project, element: lazyRoute(projectDetailPage, {}) },
+              { path: ROUTE_PATTERNS.projectScreens, element: lazyRoute(screenManagerPage, {}) },
+              { path: ROUTE_PATTERNS.designer, element: lazyRoute(designerPage, {}) },
+              { path: ROUTE_PATTERNS.preview, element: lazyRoute(previewPage, {}) },
             ],
           },
-          { path: '/projects/:projectId/data-sources', element: <Navigate to="/projects" replace /> },
+          { path: ROUTE_PATTERNS.projectDataSources, element: <Navigate to={ROUTES.projects} replace /> },
           {
-            element: <AdminRoute permissions={['users.manage']} />,
-            children: [{ path: '/users', element: withRouteFallback(createElement(usersPage)) }],
+            element: <PermissionRoute permissions={[PERMISSIONS.usersManage]} />,
+            children: [{ path: ROUTES.users, element: lazyRoute(usersPage, {}) }],
           },
           {
-            element: <AdminRoute permissions={['roles.manage']} />,
-            children: [{ path: '/roles', element: withRouteFallback(createElement(rolesPage)) }],
+            element: <PermissionRoute permissions={[PERMISSIONS.rolesManage]} />,
+            children: [{ path: ROUTES.roles, element: lazyRoute(rolesPage, {}) }],
           },
           {
-            element: <AdminRoute permissions={['connections.manage']} />,
-            children: [{ path: '/connections', element: withRouteFallback(createElement(connectionsPage)) }],
+            element: <PermissionRoute permissions={[PERMISSIONS.connectionsManage]} />,
+            children: [{ path: ROUTES.connections, element: lazyRoute(connectionsPage, {}) }],
           },
-          { path: '/api-docs', element: withRouteFallback(createElement(placeholderPage, { pageKey: 'api-docs' })) },
-          { path: '/system-health', element: withRouteFallback(createElement(systemHealthPage)) },
-          {
-            path: '/audit-logs',
-            element: withRouteFallback(createElement(placeholderPage, { pageKey: 'audit-logs' })),
-          },
-          { path: '/settings', element: withRouteFallback(createElement(settingsPage)) },
-          { path: '/profile', element: withRouteFallback(createElement(profilePage)) },
-          { path: '/runtime/:projectId', element: withRouteFallback(createElement(runtimePage)) },
-          { path: '/runtime/:projectId/:screenId', element: withRouteFallback(createElement(runtimePage)) },
+          { path: ROUTES.apiDocs, element: lazyRoute(placeholderPage, { pageKey: 'api-docs' }) },
+          { path: ROUTES.systemHealth, element: lazyRoute(systemHealthPage, {}) },
+          { path: ROUTES.auditLogs, element: lazyRoute(placeholderPage, { pageKey: 'audit-logs' }) },
+          { path: ROUTES.settings, element: lazyRoute(settingsPage, {}) },
+          { path: ROUTES.helpCenter, element: lazyRoute(helpCenterPage, {}) },
+          { path: ROUTES.feedback, element: lazyRoute(feedbackPage, {}) },
+          { path: ROUTES.terms, element: lazyRoute(legalDocumentPage, { documentKey: 'terms' }) },
+          { path: ROUTES.privacy, element: lazyRoute(legalDocumentPage, { documentKey: 'privacy' }) },
+          { path: ROUTES.deviceInfo, element: lazyRoute(deviceInfoPage, {}) },
+          { path: ROUTES.profile, element: lazyRoute(profilePage, {}) },
+          { path: ROUTE_PATTERNS.runtime, element: lazyRoute(runtimePage, {}) },
+          { path: ROUTE_PATTERNS.runtimeScreen, element: lazyRoute(runtimePage, {}) },
         ],
       },
-      { path: '*', element: withRouteFallback(createElement(notFoundPage)) },
+      { path: '*', element: lazyRoute(notFoundPage, {}) },
     ],
   },
 ])

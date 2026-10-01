@@ -1,341 +1,183 @@
+import { Bot, Database, MemoryStick, RefreshCw, Server } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
-import { CheckCircle2, AlertTriangle, RefreshCw, Server, Database, Clock, Zap, Bot, MemoryStick } from 'lucide-react'
-import { Button } from '@/components/ui/button'
-import { Badge } from '@/components/ui/badge'
-import DashboardLayout from '../layouts/DashboardLayout'
-import { useSystemHealth, useAiHealth, useRedisHealth } from '../features/system/use-health'
-import type { RedisStatus } from '@/api/health.api'
-import { cn } from '@/lib/utils'
+import { Button } from '@/common/components/ui/button'
+import { useAiHealth, useBackendHealth, useRedisHealth } from '@/features/system/hooks'
+import { HealthOverviewBanner } from '@/features/system/components/health/HealthOverviewBanner'
+import { HealthResponsePreview } from '@/features/system/components/health/HealthResponsePreview'
+import { HealthServiceCard } from '@/features/system/components/health/HealthServiceCard'
+import type { RedisStatus } from '@/features/system/types'
+import { DashboardLayout } from '@/layouts/DashboardLayout'
 
-type RedisBadge = { variant: 'active' | 'destructive' | 'offline'; dot: string; label: string }
-
-const REDIS_BADGE: Record<RedisStatus, RedisBadge> = {
-  up: { variant: 'active', dot: 'bg-[#10b981]', label: 'Đã kết nối' },
-  down: { variant: 'destructive', dot: 'bg-[#f43f5e]', label: 'Mất kết nối' },
-  disabled: { variant: 'offline', dot: 'bg-slate-400', label: 'Đang tắt' },
+const OK_DOT = 'bg-[#10b981]'
+const ERROR_DOT = 'bg-[#f43f5e]'
+const REDIS_STATUS: Record<RedisStatus, { variant: 'active' | 'destructive' | 'offline'; dotClassName: string }> = {
+  up: { variant: 'active', dotClassName: OK_DOT },
+  down: { variant: 'destructive', dotClassName: ERROR_DOT },
+  disabled: { variant: 'offline', dotClassName: 'bg-slate-400' },
 }
+const SERVER_SERVICE_NAME = 'fine-designer-server'
+
+const formatLatency = (latencyMs?: number) => (latencyMs !== undefined ? `${latencyMs} ms` : '--')
 
 export default function SystemHealthPage() {
   const { t } = useTranslation()
-  const {
-    data: health,
-    dataUpdatedAt: healthUpdatedAt,
-    isFetching: loadingHealth,
-    refetch: checkHealth,
-  } = useSystemHealth()
-  const { data: aiHealth, dataUpdatedAt: aiUpdatedAt, isFetching: loadingAi, refetch: checkAi } = useAiHealth()
-  const {
-    data: redisHealth,
-    dataUpdatedAt: redisUpdatedAt,
-    isFetching: loadingRedis,
-    refetch: checkRedis,
-  } = useRedisHealth()
-  const redisBadge = REDIS_BADGE[redisHealth?.status ?? 'down']
-
-  const loading = loadingHealth || loadingAi || loadingRedis
-  const latestTimestamp = Math.max(healthUpdatedAt || 0, aiUpdatedAt || 0, redisUpdatedAt || 0)
+  const backend = useBackendHealth()
+  const ai = useAiHealth()
+  const redis = useRedisHealth()
+  const health = backend.data
+  const aiHealth = ai.data
+  const redisHealth = redis.data
+  const loading = backend.isFetching || ai.isFetching || redis.isFetching
+  const latestTimestamp = Math.max(backend.dataUpdatedAt || 0, ai.dataUpdatedAt || 0, redis.dataUpdatedAt || 0)
   const lastCheckTime = latestTimestamp ? new Date(latestTimestamp).toLocaleTimeString() : ''
+  const checking = t('systemHealth.status.checking')
+  const redisStatus = REDIS_STATUS[redisHealth?.status ?? 'down']
 
-  const isHealthy = health?.ok !== false
-
-  const handleRefresh = async () => {
-    await Promise.all([checkHealth(), checkAi(), checkRedis()])
-  }
+  const refresh = () => void Promise.all([backend.refetch(), ai.refetch(), redis.refetch()])
 
   return (
     <DashboardLayout
       title={t('systemHealth.title')}
       breadcrumb={t('systemHealth.breadcrumb')}
       action={
-        <Button type="button" size="sm" onClick={() => void handleRefresh()} disabled={loading}>
+        <Button type="button" size="sm" onClick={refresh} disabled={loading}>
           <RefreshCw size={14} className={loading ? 'animate-spin' : ''} />
           <span>{loading ? t('systemHealth.refreshing') : t('systemHealth.refresh')}</span>
         </Button>
       }
     >
       <div className="max-w-4xl space-y-5">
-        {/* Banner Tổng quan */}
-        <div
-          className={`p-5 rounded-xl border flex items-center justify-between gap-4 transition-all shadow-xs ${
-            isHealthy
-              ? 'bg-emerald-500/10 border-emerald-500/30 text-emerald-800 dark:text-emerald-300'
-              : 'bg-destructive/10 border-destructive/30 text-destructive'
-          }`}
-        >
-          <div className="flex items-center gap-3.5">
-            <div
-              className={`w-11 h-11 rounded-lg flex items-center justify-center shrink-0 ${
-                isHealthy
-                  ? 'bg-emerald-500/20 text-emerald-600 dark:text-emerald-400'
-                  : 'bg-destructive/20 text-destructive'
-              }`}
-            >
-              {isHealthy ? <CheckCircle2 size={24} /> : <AlertTriangle size={24} />}
-            </div>
-            <div>
-              <div className="flex items-center gap-2">
-                <h2 className="text-base font-bold text-foreground">
-                  {isHealthy ? t('systemHealth.healthy') : t('systemHealth.unhealthy')}
-                </h2>
-                <span className="flex h-2 w-2 relative">
-                  <span
-                    className={`animate-ping absolute inline-flex h-full w-full rounded-full opacity-75 ${
-                      isHealthy ? 'bg-emerald-400' : 'bg-rose-400'
-                    }`}
-                  />
-                  <span
-                    className={`relative inline-flex rounded-full h-2 w-2 ${
-                      isHealthy ? 'bg-emerald-500' : 'bg-rose-500'
-                    }`}
-                  />
-                </span>
-              </div>
-              <p className="text-xs text-muted-foreground mt-0.5">
-                {t('systemHealth.serviceResponding', { service: health?.service || 'fine-designer-server' })}
-              </p>
-            </div>
-          </div>
+        <HealthOverviewBanner
+          healthy={health?.ok !== false}
+          service={health?.service || SERVER_SERVICE_NAME}
+          lastCheckTime={lastCheckTime}
+          latencyMs={health?.latencyMs}
+        />
 
-          <div className="hidden sm:flex items-center gap-3 text-xs">
-            <div className="bg-card border border-border px-3 py-1.5 rounded-md flex items-center gap-1.5 text-muted-foreground shadow-xs">
-              <Clock size={13} />
-              <span className="font-mono text-foreground">{lastCheckTime || '--:--:--'}</span>
-            </div>
-            <div className="bg-card border border-border px-3 py-1.5 rounded-md flex items-center gap-1.5 text-muted-foreground shadow-xs">
-              <Zap size={13} className="text-amber-500" />
-              <span className="font-mono text-emerald-600 dark:text-emerald-400 font-semibold">
-                {health?.latencyMs !== undefined ? `${health.latencyMs} ms` : '--'}
-              </span>
-            </div>
-          </div>
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <HealthServiceCard
+            icon={Server}
+            iconClassName="bg-blue-500/10 text-blue-600 dark:text-blue-400"
+            title={t('systemHealth.cards.backend')}
+            status={{
+              variant: health?.ok ? 'active' : 'destructive',
+              dotClassName: health?.ok ? OK_DOT : ERROR_DOT,
+              label: backend.isFetching
+                ? checking
+                : health?.ok
+                  ? t('systemHealth.status.operational')
+                  : t('systemHealth.status.error'),
+            }}
+            rows={[
+              { label: t('systemHealth.cards.endpoint'), value: '/api/health' },
+              { label: t('systemHealth.cards.latency'), value: formatLatency(health?.latencyMs), highlight: true },
+              { label: t('systemHealth.cards.service'), value: health?.service || '--' },
+            ]}
+            footer={t('systemHealth.cards.backendFooter')}
+          />
+
+          <HealthServiceCard
+            icon={Database}
+            iconClassName="bg-cyan-500/10 text-cyan-600 dark:text-cyan-400"
+            title="PostgreSQL"
+            status={{ variant: 'active', dotClassName: OK_DOT, label: t('systemHealth.status.connected') }}
+            rows={[
+              { label: t('systemHealth.cards.port'), value: '5432' },
+              {
+                label: t('systemHealth.cards.connectionPool'),
+                value: t('systemHealth.cards.poolUsage', { active: 12, total: 20 }),
+              },
+              { label: t('systemHealth.cards.queryLatency'), value: '~3 ms', highlight: true },
+            ]}
+            footer={t('systemHealth.cards.databaseFooter')}
+          />
+
+          <HealthServiceCard
+            icon={Bot}
+            iconClassName="bg-purple-500/10 text-purple-600 dark:text-purple-400"
+            title="9Router AI"
+            status={{
+              variant: aiHealth?.connected ? 'active' : 'destructive',
+              dotClassName: aiHealth?.connected ? OK_DOT : ERROR_DOT,
+              label: ai.isFetching
+                ? checking
+                : aiHealth?.connected
+                  ? t('systemHealth.status.connected')
+                  : t('systemHealth.status.disconnected'),
+            }}
+            rows={[
+              {
+                label: t('systemHealth.cards.gateway'),
+                value: aiHealth?.baseUrl ? aiHealth.baseUrl.replace(/^https?:\/\//, '') : '9router:20128',
+                title: aiHealth?.baseUrl || 'http://127.0.0.1:20128/v1',
+                valueClassName: 'truncate max-w-[140px]',
+              },
+              { label: t('systemHealth.cards.latency'), value: formatLatency(aiHealth?.latencyMs), highlight: true },
+              {
+                label: t('systemHealth.cards.models'),
+                value: aiHealth?.models ? t('systemHealth.cards.modelCount', { count: aiHealth.models.length }) : '--',
+              },
+              ...(aiHealth?.defaultModel
+                ? [
+                    {
+                      label: t('systemHealth.cards.defaultModel'),
+                      value: aiHealth.defaultModel,
+                      title: aiHealth.defaultModel,
+                      valueClassName: 'truncate max-w-[130px]',
+                    },
+                  ]
+                : []),
+            ]}
+            footer={aiHealth?.message || t('systemHealth.cards.aiFooter')}
+          />
+
+          <HealthServiceCard
+            icon={MemoryStick}
+            iconClassName="bg-orange-500/10 text-orange-600 dark:text-orange-400"
+            title="Redis"
+            status={{
+              variant: redis.isFetching && !redisHealth ? 'offline' : redisStatus.variant,
+              dotClassName: redisStatus.dotClassName,
+              label: redis.isFetching ? checking : t(`systemHealth.redisStatus.${redisHealth?.status ?? 'down'}`),
+            }}
+            rows={[
+              { label: t('systemHealth.cards.endpoint'), value: '/api/health/redis' },
+              {
+                label: t('systemHealth.cards.latency'),
+                value: redisHealth?.connected ? `${redisHealth.latencyMs} ms` : '--',
+                highlight: true,
+              },
+              { label: t('systemHealth.cards.role'), value: t('systemHealth.cards.redisRole') },
+            ]}
+            footer={redisHealth?.message || t('systemHealth.cards.redisFooter')}
+          />
         </div>
 
-        {/* Các Thẻ Dịch vụ Cốt lõi */}
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-          {/* Card 1: Backend API (Live API Call) */}
-          <div className="bg-card border border-border rounded-xl p-4 flex flex-col justify-between shadow-xs">
-            <div>
-              <div className="flex items-center justify-between mb-3">
-                <div className="flex items-center gap-2">
-                  <div className="p-2 rounded-md bg-blue-500/10 text-blue-600 dark:text-blue-400">
-                    <Server size={18} />
-                  </div>
-                  <span className="text-sm font-semibold text-foreground">Backend API</span>
-                </div>
-                <Badge variant={health?.ok ? 'active' : 'destructive'}>
-                  <span className={`w-1.5 h-1.5 rounded-full ${health?.ok ? 'bg-[#10b981]' : 'bg-[#f43f5e]'}`} />
-                  <span>{loadingHealth ? 'Đang kiểm tra' : health?.ok ? 'Hoạt động' : 'Lỗi'}</span>
-                </Badge>
-              </div>
-              <div className="space-y-1.5 text-xs text-muted-foreground">
-                <div className="flex justify-between">
-                  <span>Endpoint:</span>
-                  <span className="font-mono text-foreground">/api/health</span>
-                </div>
-                <div className="flex justify-between">
-                  <span>Độ trễ:</span>
-                  <span className="font-mono text-emerald-600 dark:text-emerald-400 font-semibold">
-                    {health?.latencyMs !== undefined ? `${health.latencyMs} ms` : '--'}
-                  </span>
-                </div>
-                <div className="flex justify-between">
-                  <span>Service:</span>
-                  <span className="font-mono text-foreground">{health?.service || '--'}</span>
-                </div>
-              </div>
-            </div>
-            <div className="mt-3 pt-2.5 border-t border-border text-[11px] text-muted-foreground">
-              Trực tiếp từ máy chủ NestJS
-            </div>
-          </div>
-
-          {/* Card 2: Database */}
-          <div className="bg-card border border-border rounded-xl p-4 flex flex-col justify-between shadow-xs">
-            <div>
-              <div className="flex items-center justify-between mb-3">
-                <div className="flex items-center gap-2">
-                  <div className="p-2 rounded-md bg-cyan-500/10 text-cyan-600 dark:text-cyan-400">
-                    <Database size={18} />
-                  </div>
-                  <span className="text-sm font-semibold text-foreground">PostgreSQL</span>
-                </div>
-                <Badge variant="active">
-                  <span className="w-1.5 h-1.5 rounded-full bg-[#10b981]" />
-                  <span>Kết nối</span>
-                </Badge>
-              </div>
-              <div className="space-y-1.5 text-xs text-muted-foreground">
-                <div className="flex justify-between">
-                  <span>Port:</span>
-                  <span className="font-mono text-foreground">5432</span>
-                </div>
-                <div className="flex justify-between">
-                  <span>Connection Pool:</span>
-                  <span className="font-mono text-foreground">12 / 20 active</span>
-                </div>
-                <div className="flex justify-between">
-                  <span>Query Latency:</span>
-                  <span className="font-mono text-emerald-600 dark:text-emerald-400 font-semibold">~3 ms</span>
-                </div>
-              </div>
-            </div>
-            <div className="mt-3 pt-2.5 border-t border-border text-[11px] text-muted-foreground">
-              Lưu trữ SCADA & Cấu hình HMI
-            </div>
-          </div>
-
-          {/* Card 3: 9Router AI Gateway */}
-          <div className="bg-card border border-border rounded-xl p-4 flex flex-col justify-between shadow-xs">
-            <div>
-              <div className="flex items-center justify-between mb-3">
-                <div className="flex items-center gap-2">
-                  <div className="p-2 rounded-md bg-purple-500/10 text-purple-600 dark:text-purple-400">
-                    <Bot size={18} />
-                  </div>
-                  <span className="text-sm font-semibold text-foreground">9Router AI</span>
-                </div>
-                <Badge variant={aiHealth?.connected ? 'active' : 'destructive'}>
-                  <span
-                    className={`w-1.5 h-1.5 rounded-full ${aiHealth?.connected ? 'bg-[#10b981]' : 'bg-[#f43f5e]'}`}
-                  />
-                  <span>{loadingAi ? 'Đang kiểm tra' : aiHealth?.connected ? 'Đã kết nối' : 'Mất kết nối'}</span>
-                </Badge>
-              </div>
-              <div className="space-y-1.5 text-xs text-muted-foreground">
-                <div className="flex justify-between">
-                  <span>Cổng Gateway:</span>
-                  <span
-                    className="font-mono text-foreground truncate max-w-[140px]"
-                    title={aiHealth?.baseUrl || 'http://127.0.0.1:20128/v1'}
-                  >
-                    {aiHealth?.baseUrl ? aiHealth.baseUrl.replace(/^https?:\/\//, '') : '9router:20128'}
-                  </span>
-                </div>
-                <div className="flex justify-between">
-                  <span>Độ trễ:</span>
-                  <span className="font-mono text-emerald-600 dark:text-emerald-400 font-semibold">
-                    {aiHealth?.latencyMs !== undefined ? `${aiHealth.latencyMs} ms` : '--'}
-                  </span>
-                </div>
-                <div className="flex justify-between">
-                  <span>Models khả dụng:</span>
-                  <span className="font-mono text-foreground">
-                    {aiHealth?.models ? `${aiHealth.models.length} model` : '--'}
-                  </span>
-                </div>
-                {aiHealth?.defaultModel && (
-                  <div className="flex justify-between">
-                    <span>Model mặc định:</span>
-                    <span className="font-mono text-foreground truncate max-w-[130px]" title={aiHealth.defaultModel}>
-                      {aiHealth.defaultModel}
-                    </span>
-                  </div>
-                )}
-              </div>
-            </div>
-            <div
-              className="mt-3 pt-2.5 border-t border-border text-[11px] text-muted-foreground truncate"
-              title={aiHealth?.message || 'Cổng tích hợp trợ lý AI thiết kế SCADA'}
-            >
-              {aiHealth?.message || 'Cổng tích hợp trợ lý AI thiết kế SCADA'}
-            </div>
-          </div>
-
-          {/* Card 4: Redis (Live API Call) */}
-          <div className="bg-card border border-border rounded-xl p-4 flex flex-col justify-between shadow-xs">
-            <div>
-              <div className="flex items-center justify-between mb-3">
-                <div className="flex items-center gap-2">
-                  <div className="p-2 rounded-md bg-orange-500/10 text-orange-600 dark:text-orange-400">
-                    <MemoryStick size={18} />
-                  </div>
-                  <span className="text-sm font-semibold text-foreground">Redis</span>
-                </div>
-                <Badge variant={loadingRedis && !redisHealth ? 'offline' : redisBadge.variant}>
-                  <span className={`w-1.5 h-1.5 rounded-full ${redisBadge.dot}`} />
-                  <span>{loadingRedis ? 'Đang kiểm tra' : redisBadge.label}</span>
-                </Badge>
-              </div>
-              <div className="space-y-1.5 text-xs text-muted-foreground">
-                <div className="flex justify-between">
-                  <span>Endpoint:</span>
-                  <span className="font-mono text-foreground">/api/health/redis</span>
-                </div>
-                <div className="flex justify-between">
-                  <span>Độ trễ:</span>
-                  <span className="font-mono text-emerald-600 dark:text-emerald-400 font-semibold">
-                    {redisHealth?.connected ? `${redisHealth.latencyMs} ms` : '--'}
-                  </span>
-                </div>
-                <div className="flex justify-between">
-                  <span>Vai trò:</span>
-                  <span className="font-mono text-foreground">Cache giá trị tag</span>
-                </div>
-              </div>
-            </div>
-            <div
-              className="mt-3 pt-2.5 border-t border-border text-[11px] text-muted-foreground truncate"
-              title={redisHealth?.message || 'Cache dùng chung giữa các instance server'}
-            >
-              {redisHealth?.message || 'Cache dùng chung giữa các instance server'}
-            </div>
-          </div>
-        </div>
-
-        {/* Hộp xem kết quả phản hồi API */}
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-          <div className="bg-card border border-border rounded-xl p-4 shadow-xs">
-            <div className="flex items-center justify-between mb-2">
-              <span className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-                Phản hồi từ GET /api/health
-              </span>
-              <span className="text-[11px] font-mono text-muted-foreground">{health?.ok ? 'HTTP 200' : 'ERROR'}</span>
-            </div>
-            <pre className="bg-muted/50 border border-border text-emerald-700 dark:text-emerald-400 p-3 rounded-md text-xs font-mono overflow-x-auto">
-              {JSON.stringify(
-                {
-                  status: health?.status ?? (loadingHealth ? 'checking...' : 'error'),
-                  service: health?.service ?? 'fine-designer-server',
-                  latency: `${health?.latencyMs ?? 0}ms`,
-                  timestamp: health?.checkedAt ?? new Date().toISOString(),
-                },
-                null,
-                2,
-              )}
-            </pre>
-          </div>
-
-          <div className="bg-card border border-border rounded-xl p-4 shadow-xs">
-            <div className="flex items-center justify-between mb-2">
-              <span className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-                Phản hồi từ GET /api/health/ai (9Router)
-              </span>
-              <span className="text-[11px] font-mono text-muted-foreground">
-                {aiHealth?.connected ? 'HTTP 200' : 'OFFLINE'}
-              </span>
-            </div>
-            <pre
-              className={cn(
-                'p-3 rounded-md text-xs font-mono overflow-x-auto border',
-                aiHealth?.connected
-                  ? 'bg-muted/50 border-border text-emerald-700 dark:text-emerald-400'
-                  : 'bg-rose-500/5 border-rose-500/20 text-rose-700 dark:text-rose-400',
-              )}
-            >
-              {JSON.stringify(
-                {
-                  connected: aiHealth?.connected ?? false,
-                  modelsCount: aiHealth?.models?.length ?? 0,
-                  defaultModel: aiHealth?.defaultModel || null,
-                  message: aiHealth?.message ?? (loadingAi ? 'checking...' : 'offline'),
-                  latency: `${aiHealth?.latencyMs ?? 0}ms`,
-                  timestamp: aiHealth?.checkedAt ?? new Date().toISOString(),
-                },
-                null,
-                2,
-              )}
-            </pre>
-          </div>
+          <HealthResponsePreview
+            title={t('systemHealth.responseFrom', { endpoint: 'GET /api/health' })}
+            statusLabel={health?.ok ? 'HTTP 200' : 'ERROR'}
+            ok
+            payload={{
+              status: health?.status ?? (backend.isFetching ? 'checking...' : 'error'),
+              service: health?.service ?? SERVER_SERVICE_NAME,
+              latency: `${health?.latencyMs ?? 0}ms`,
+              timestamp: health?.checkedAt ?? new Date().toISOString(),
+            }}
+          />
+          <HealthResponsePreview
+            title={t('systemHealth.responseFrom', { endpoint: 'GET /api/health/ai (9Router)' })}
+            statusLabel={aiHealth?.connected ? 'HTTP 200' : 'OFFLINE'}
+            ok={Boolean(aiHealth?.connected)}
+            payload={{
+              connected: aiHealth?.connected ?? false,
+              modelsCount: aiHealth?.models?.length ?? 0,
+              defaultModel: aiHealth?.defaultModel || null,
+              message: aiHealth?.message ?? (ai.isFetching ? 'checking...' : 'offline'),
+              latency: `${aiHealth?.latencyMs ?? 0}ms`,
+              timestamp: aiHealth?.checkedAt ?? new Date().toISOString(),
+            }}
+          />
         </div>
       </div>
     </DashboardLayout>

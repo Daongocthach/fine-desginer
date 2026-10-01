@@ -1,9 +1,12 @@
 import { Link } from 'react-router-dom'
-import { FileQuestion, ArrowLeft } from 'lucide-react'
-import { Button } from '@/components/ui/button'
-import { Card, CardContent } from '@/components/ui/card'
+import { ArrowLeft, FileQuestion } from 'lucide-react'
+import { useTranslation } from 'react-i18next'
+import { Button } from '@/common/components/ui/button'
+import { Card, CardContent } from '@/common/components/ui/card'
+import { ROUTES } from '@/constants/routes'
 
 export default function NotFoundPage() {
+  const { t } = useTranslation()
   return (
     <main className="relative grid min-h-screen min-h-dvh place-items-center overflow-hidden bg-background px-4 py-12 text-foreground sm:px-6 pt-[max(3rem,calc(3rem+env(safe-area-inset-top,0px)))] pb-[max(3rem,calc(3rem+env(safe-area-inset-bottom,0px)))]">
       <div
@@ -14,28 +17,24 @@ export default function NotFoundPage() {
         aria-hidden="true"
         className="absolute bottom-0 right-0 h-72 w-72 translate-x-1/3 translate-y-1/3 rounded-full bg-primary/5 blur-3xl"
       />
-
       <Card className="relative w-full max-w-md overflow-hidden rounded-xl border-border/80 p-6 text-center shadow-xl shadow-slate-950/5 dark:shadow-black/20">
         <CardContent className="p-0">
           <div className="mx-auto mb-5 grid size-16 place-items-center rounded-xl border border-primary/20 bg-primary/10 text-primary shadow-xs">
             <FileQuestion aria-hidden="true" className="size-8" strokeWidth={1.8} />
           </div>
-
           <div className="mb-2 flex items-center justify-center gap-2 text-xs font-semibold uppercase tracking-[0.18em] text-primary">
             <span className="h-px w-6 bg-primary/40" />
-            Lỗi 404
+            {t('notFound.code')}
             <span className="h-px w-6 bg-primary/40" />
           </div>
-
-          <h1 className="text-2xl font-bold tracking-tight">Không tìm thấy trang</h1>
+          <h1 className="text-2xl font-bold tracking-tight">{t('notFound.title')}</h1>
           <p className="mx-auto mt-2 max-w-sm text-sm text-muted-foreground leading-relaxed">
-            Đường dẫn bạn yêu cầu không tồn tại hoặc đã được di chuyển.
+            {t('notFound.description')}
           </p>
-
           <div className="mt-6 flex justify-center">
             <Button asChild size="default" className="gap-2">
-              <Link to="/projects">
-                <ArrowLeft size={16} /> Về danh sách dự án
+              <Link to={ROUTES.projects}>
+                <ArrowLeft size={16} /> {t('notFound.backToProjects')}
               </Link>
             </Button>
           </div>

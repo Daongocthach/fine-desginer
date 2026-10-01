@@ -1,33 +1,23 @@
 import { AlertTriangle, FolderKanban, RefreshCw } from 'lucide-react'
+import type { TFunction } from 'i18next'
+import { useTranslation } from 'react-i18next'
 import { isRouteErrorResponse, Link, useRouteError } from 'react-router-dom'
-import { Button } from '@/components/ui/button'
-import { Card, CardContent, CardFooter } from '@/components/ui/card'
+import { Button } from '@/common/components/ui/button'
+import { Card, CardContent, CardFooter } from '@/common/components/ui/card'
 import { ROUTES } from '@/constants/routes'
 
-function getErrorDetails(error: unknown) {
+function getErrorDetails(error: unknown, t: TFunction) {
   if (isRouteErrorResponse(error)) {
-    return {
-      code: String(error.status),
-      message: error.statusText || 'Không thể xử lý yêu cầu này.',
-    }
+    return { code: String(error.status), message: error.statusText || t('routeError.requestFailed') }
   }
-
-  if (error instanceof Error) {
-    return {
-      code: 'ỨNG DỤNG',
-      message: error.message,
-    }
-  }
-
-  return {
-    code: 'KHÔNG XÁC ĐỊNH',
-    message: 'Đã xảy ra lỗi không xác định.',
-  }
+  if (error instanceof Error) return { code: t('routeError.appCode'), message: error.message }
+  return { code: t('routeError.unknownCode'), message: t('routeError.unknownMessage') }
 }
 
 export default function RouteErrorPage() {
+  const { t } = useTranslation()
   const error = useRouteError()
-  const errorDetails = getErrorDetails(error)
+  const errorDetails = getErrorDetails(error, t)
 
   return (
     <main className="relative grid min-h-screen min-h-dvh place-items-center overflow-hidden bg-background px-4 py-12 text-foreground sm:px-6 pt-[max(3rem,calc(3rem+env(safe-area-inset-top,0px)))] pb-[max(3rem,calc(3rem+env(safe-area-inset-bottom,0px)))]">
@@ -50,20 +40,19 @@ export default function RouteErrorPage() {
 
           <div className="mb-3 flex items-center justify-center gap-2 text-xs font-semibold uppercase tracking-[0.18em] text-destructive">
             <span className="h-px w-6 bg-destructive/40" />
-            Lỗi {errorDetails.code}
+            {t('routeError.errorCode', { code: errorDetails.code })}
             <span className="h-px w-6 bg-destructive/40" />
           </div>
 
-          <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">Có điều gì đó không ổn</h1>
+          <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">{t('routeError.title')}</h1>
           <p role="alert" className="mx-auto mt-3 max-w-md text-sm leading-6 text-muted-foreground sm:text-base">
-            Ứng dụng vừa gặp sự cố ngoài ý muốn. Bạn có thể thử tải lại trang hoặc quay về danh sách dự án để tiếp tục
-            làm việc.
+            {t('routeError.description')}
           </p>
 
           {import.meta.env.DEV && (
             <details className="mt-6 rounded-md border border-border bg-muted/50 px-4 py-3 text-left">
               <summary className="cursor-pointer select-none text-sm font-medium text-foreground">
-                Chi tiết dành cho nhà phát triển
+                {t('routeError.developerDetails')}
               </summary>
               <code className="mt-3 block break-words text-xs leading-5 text-muted-foreground">
                 {errorDetails.message}
@@ -76,18 +65,18 @@ export default function RouteErrorPage() {
           <Button asChild variant="outline" className="w-full sm:w-auto">
             <Link to={ROUTES.projects}>
               <FolderKanban aria-hidden="true" className="size-4" />
-              Về danh sách dự án
+              {t('routeError.backToProjects')}
             </Link>
           </Button>
           <Button className="w-full sm:w-auto" onClick={() => window.location.reload()}>
             <RefreshCw aria-hidden="true" className="size-4" />
-            Thử tải lại
+            {t('routeError.reload')}
           </Button>
         </CardFooter>
       </Card>
 
       <p className="absolute bottom-5 left-1/2 -translate-x-1/2 whitespace-nowrap text-xs text-muted-foreground">
-        FINE Designer · Hệ thống thiết kế SCADA/HMI
+        {t('routeError.footer')}
       </p>
     </main>
   )

@@ -1,11 +1,11 @@
 import { RouterProvider } from 'react-router-dom'
-import { AppProviders } from './providers'
+import { Toaster } from '@/common/components/ui/sonner'
+import { selectResolvedTheme, useThemeStore } from '@/providers/theme'
+import { AppProviders } from './AppProviders'
 import { router } from './router'
-import { Toaster } from '@/components/ui/sonner'
-import { useTheme } from '@/hooks/use-theme'
 
 function AppContent() {
-  const { resolvedTheme } = useTheme()
+  const resolvedTheme = useThemeStore(selectResolvedTheme)
   return (
     <>
       <RouterProvider router={router} />
@@ -14,7 +14,7 @@ function AppContent() {
   )
 }
 
-export default function App() {
+export function App() {
   return (
     <AppProviders>
       <AppContent />

@@ -1,40 +1,68 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useMemo, type ReactNode } from 'react'
+import { useTranslation } from 'react-i18next'
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
-import { boundTagIds, type TagValueSnapshot } from '@/features/designer/binding-values'
-import { useTagValues } from '@/features/designer/hooks/use-tag-values'
-import { useProject, useProjectPublication } from '@/features/projects/use-projects'
-import RuntimePopupDialog from '@/features/screens/components/RuntimePopupDialog'
-import RuntimeWidgetCanvas from '@/features/widgets/common/RuntimeWidgetCanvas'
-import { RuntimeCodeContext } from '@/features/project-code/runtime-code-context'
-import { localizeWidgets, localeStorageKey, resolveConfiguredLocale } from '@/utils/project-localization'
-import { storage } from '@/utils/storage'
+import { paths } from '@/constants/routes'
+import { RuntimeCodeContext } from '@/features/project-code/hooks/useRuntimeCodeAssets'
+import { PROJECT_REFRESH_MS } from '@/features/projects/constants'
+import { useProject, useProjectPublication } from '@/features/projects/hooks'
+import type { ProjectLanguage, WidgetTranslation } from '@/features/projects/types'
+import { localizeWidgets, resolveConfiguredLocale } from '@/features/projects/utils'
+import { RuntimePopupDialog } from '@/features/screens/components/RuntimePopupDialog'
+import { useTagValues } from '@/features/tags/hooks'
+import type { TagValueSnapshot } from '@/features/tags/types'
+import { RuntimeWidgetCanvas } from '@/features/widgets/components/RuntimeWidgetCanvas'
+import { usePopupStack } from '@/features/widgets/hooks/usePopupStack'
+import type { DesignerWidget } from '@/features/widgets/types'
+import { boundTagIds } from '@/features/widgets/utils/binding-values.utils'
+import { isPopupWidget } from '@/features/widgets/utils/widget-model.utils'
+import { getErrorMessage } from '@/services/api'
+import { storage, STORAGE_KEYS } from '@/utils/storage'
 
 const NO_VALUES: TagValueSnapshot = {}
-const NO_POPUPS: string[] = []
+const NO_WIDGETS: DesignerWidget[] = []
+const NO_LANGUAGES: ProjectLanguage[] = []
+const NO_TRANSLATIONS: WidgetTranslation[] = []
 
+function RuntimeMessage({ tone = 'muted', children }: { tone?: 'muted' | 'error'; children: ReactNode }) {
+  return (
+    <main
+      role={tone === 'error' ? 'alert' : 'status'}
+      className={
+        tone === 'error'
+          ? 'grid h-screen place-items-center bg-background p-6 text-center text-destructive'
+          : 'grid h-screen place-items-center bg-background text-muted-foreground'
+      }
+    >
+      {children}
+    </main>
+  )
+}
+
+/**
+ * Operator view of the published snapshot of a project. Live values flow only
+ * while the project is running; the language comes from `?lang=`, the last
+ * choice on this device, or the browser.
+ */
 export default function RuntimePage() {
+  const { t } = useTranslation()
   const { projectId, screenId } = useParams<{ projectId: string; screenId?: string }>()
   const navigate = useNavigate()
   const [searchParams, setSearchParams] = useSearchParams()
-  const projectQuery = useProject(projectId)
+  const projectQuery = useProject(projectId, { refetchInterval: PROJECT_REFRESH_MS })
   const publicationQuery = useProjectPublication(projectId)
-  const { refetch: refetchProject } = projectQuery
   const project = projectQuery.data
   const publication = publicationQuery.data
   const snapshot = publication?.snapshot
   const activeScreenId = screenId || snapshot?.project.defaultScreenId || undefined
   const liveEnabled = Boolean(publication && project?.status === 'RUNNING')
   const screen = snapshot?.screens.find((item) => item.id === activeScreenId)
-  const canonicalWidgets = useMemo(
-    () => (activeScreenId ? (snapshot?.widgetsByScreen[activeScreenId] ?? []) : []),
-    [activeScreenId, snapshot],
-  )
-  const languages = useMemo(() => snapshot?.languages ?? [], [snapshot])
-  const translations = useMemo(() => snapshot?.translations ?? [], [snapshot])
+  const canonicalWidgets = (activeScreenId && snapshot?.widgetsByScreen[activeScreenId]) || NO_WIDGETS
+  const languages = snapshot?.languages ?? NO_LANGUAGES
+  const translations = snapshot?.translations ?? NO_TRANSLATIONS
   const defaultLocale = languages.find((language) => language.isDefault)?.locale ?? languages[0]?.locale
   const runtimeLocale = resolveConfiguredLocale(languages, [
     searchParams.get('lang'),
-    projectId ? storage.get(localeStorageKey(projectId)) : null,
+    projectId ? storage.get(STORAGE_KEYS.runtimeLocale(projectId)) : null,
     ...(typeof navigator === 'undefined' ? [] : navigator.languages),
   ])
   const widgets = useMemo(
@@ -44,62 +72,41 @@ export default function RuntimePage() {
         : canonicalWidgets,
     [canonicalWidgets, defaultLocale, runtimeLocale, translations],
   )
-  const popupOwnerId = `${projectId ?? ''}:${activeScreenId ?? ''}`
-  const [popupState, setPopupState] = useState<{ ownerId: string; ids: string[] }>({
-    ownerId: popupOwnerId,
-    ids: [],
-  })
-  const popupStack = popupState.ownerId === popupOwnerId ? popupState.ids : NO_POPUPS
-  const activePopupId = popupStack.at(-1)
-  const activePopupIsWidget = widgets.some(
-    (widget) => widget.id === activePopupId && widget.type.toUpperCase() === 'POPUP',
-  )
+  const popups = usePopupStack(`${projectId ?? ''}:${activeScreenId ?? ''}`)
+  const activePopupIsWidget = widgets.some((widget) => widget.id === popups.activeId && isPopupWidget(widget))
   // Only the tags of the visible screen and popup screen are polled.
   const visibleTagIds = useMemo(
     () =>
       boundTagIds(
         canonicalWidgets,
-        activePopupId && !activePopupIsWidget ? snapshot?.widgetsByScreen[activePopupId] : undefined,
+        popups.activeId && !activePopupIsWidget ? snapshot?.widgetsByScreen[popups.activeId] : undefined,
       ),
-    [activePopupId, activePopupIsWidget, canonicalWidgets, snapshot],
+    [activePopupIsWidget, canonicalWidgets, popups.activeId, snapshot],
   )
-  const tagValuesQuery = useTagValues(projectId, 'live', liveEnabled, 'runtime', visibleTagIds)
+  const tagValuesQuery = useTagValues(projectId, {
+    mode: 'live',
+    enabled: liveEnabled,
+    consumer: 'runtime',
+    tagIds: visibleTagIds,
+  })
   const tagValues = tagValuesQuery.data?.values ?? NO_VALUES
+  const snapshotProjectId = snapshot?.project.id
+  const { clear: clearPopups } = popups
 
   // Stable callbacks, so memoized widgets are not re-rendered by every poll.
-  const openPopup = useCallback(
-    (popupTargetId: string) => {
-      setPopupState((current) => {
-        const ids = current.ownerId === popupOwnerId ? current.ids : []
-        return ids.includes(popupTargetId) || ids.length >= 8
-          ? { ownerId: popupOwnerId, ids }
-          : { ownerId: popupOwnerId, ids: [...ids, popupTargetId] }
-      })
-    },
-    [popupOwnerId],
-  )
-  const closePopup = useCallback(
-    () =>
-      setPopupState((current) => ({
-        ownerId: popupOwnerId,
-        ids: (current.ownerId === popupOwnerId ? current.ids : []).slice(0, -1),
-      })),
-    [popupOwnerId],
-  )
-  const snapshotProjectId = snapshot?.project.id
   const navigateToScreen = useCallback(
     (targetScreenId: string) => {
-      setPopupState({ ownerId: popupOwnerId, ids: [] })
+      clearPopups()
       if (!snapshotProjectId) return
       navigate(
-        `/runtime/${snapshotProjectId}/${targetScreenId}${runtimeLocale ? `?lang=${encodeURIComponent(runtimeLocale)}` : ''}`,
+        `${paths.runtime(snapshotProjectId, targetScreenId)}${runtimeLocale ? `?lang=${encodeURIComponent(runtimeLocale)}` : ''}`,
       )
     },
-    [navigate, popupOwnerId, runtimeLocale, snapshotProjectId],
+    [clearPopups, navigate, runtimeLocale, snapshotProjectId],
   )
   const changeLocale = useCallback(
     (locale: string) => {
-      if (projectId) storage.set(localeStorageKey(projectId), locale)
+      if (projectId) storage.set(STORAGE_KEYS.runtimeLocale(projectId), locale)
       const next = new URLSearchParams(searchParams)
       next.set('lang', locale)
       setSearchParams(next)
@@ -107,71 +114,23 @@ export default function RuntimePage() {
     [projectId, searchParams, setSearchParams],
   )
 
-  useEffect(() => {
-    let timer: number | undefined
-    const sync = () => {
-      if (document.visibilityState === 'visible') void refetchProject()
-    }
-    const start = () => {
-      if (timer === undefined) timer = window.setInterval(sync, 5_000)
-    }
-    const stop = () => {
-      if (timer !== undefined) {
-        window.clearInterval(timer)
-        timer = undefined
-      }
-    }
-    const handleVisibility = () => (document.visibilityState === 'visible' ? start() : stop())
-    document.addEventListener('visibilitychange', handleVisibility)
-    start()
-    return () => {
-      stop()
-      document.removeEventListener('visibilitychange', handleVisibility)
-    }
-  }, [refetchProject])
-
   const loadError = projectQuery.error ?? publicationQuery.error
-
-  if (loadError) {
-    return (
-      <main className="grid h-screen place-items-center bg-background p-6 text-center text-destructive">
-        {loadError instanceof Error ? loadError.message : 'Không thể tải chế độ xuất bản.'}
-      </main>
-    )
-  }
-  if (!project || publicationQuery.isLoading) {
-    return (
-      <main className="grid h-screen place-items-center bg-background text-muted-foreground">
-        Đang tải bản xuất bản…
-      </main>
-    )
-  }
+  if (loadError)
+    return <RuntimeMessage tone="error">{getErrorMessage(loadError, t('runtime.loadError'))}</RuntimeMessage>
+  if (!project || publicationQuery.isLoading) return <RuntimeMessage>{t('runtime.loading')}</RuntimeMessage>
   if (!publication || !snapshot) {
     return (
       <main className="grid h-screen place-items-center bg-background p-6">
         <section className="max-w-md rounded-md border bg-card p-6 text-center shadow-sm">
-          <h1 className="text-lg font-semibold">Dự án chưa được xuất bản</h1>
-          <p className="mt-2 text-sm text-muted-foreground">
-            Xuất bản dự án từ danh sách dự án trước khi mở chế độ runtime.
-          </p>
+          <h1 className="text-lg font-semibold">{t('runtime.notPublishedTitle')}</h1>
+          <p className="mt-2 text-sm text-muted-foreground">{t('runtime.notPublishedDescription')}</p>
         </section>
       </main>
     )
   }
-  if (screen && screen.projectId !== project.id) {
-    return (
-      <main className="grid h-screen place-items-center bg-background p-6 text-center text-destructive">
-        Màn hình không thuộc dự án đã xuất bản.
-      </main>
-    )
-  }
-  if (!activeScreenId || !screen) {
-    return (
-      <main className="grid h-screen place-items-center bg-background text-muted-foreground">
-        Đang tải màn hình khởi động…
-      </main>
-    )
-  }
+  if (screen && screen.projectId !== project.id)
+    return <RuntimeMessage tone="error">{t('runtime.foreignScreen')}</RuntimeMessage>
+  if (!activeScreenId || !screen) return <RuntimeMessage>{t('runtime.loadingStartup')}</RuntimeMessage>
 
   return (
     <RuntimeCodeContext.Provider value={snapshot.codeAssets}>
@@ -189,17 +148,17 @@ export default function RuntimePage() {
               locale={runtimeLocale}
               projectLanguages={languages}
               values={tagValues}
-              popupStack={popupStack}
+              popupStack={popups.stack}
               onLocaleChange={changeLocale}
               onNavigate={navigateToScreen}
-              onOpenPopup={openPopup}
-              onClosePopup={closePopup}
+              onOpenPopup={popups.open}
+              onClosePopup={popups.close}
             />
           </div>
         </section>
         {!activePopupIsWidget && (
           <RuntimePopupDialog
-            popupScreenId={activePopupId}
+            popupScreenId={popups.activeId}
             projectId={project.id}
             locale={runtimeLocale}
             languages={languages}
@@ -207,8 +166,8 @@ export default function RuntimePage() {
             values={tagValues}
             onLocaleChange={changeLocale}
             onNavigate={navigateToScreen}
-            onOpenPopup={openPopup}
-            onClose={closePopup}
+            onOpenPopup={popups.open}
+            onClose={popups.close}
             screens={snapshot.screens}
             widgetsByScreen={snapshot.widgetsByScreen}
           />

@@ -1,76 +1,80 @@
-import { useState, type FormEvent } from 'react'
-import { useTranslation } from 'react-i18next'
+import { useForm } from 'react-hook-form'
+import { zodResolver } from '@hookform/resolvers/zod'
 import { ArrowLeft } from 'lucide-react'
+import { useTranslation } from 'react-i18next'
 import { Link, useNavigate } from 'react-router-dom'
-import { Button } from '@/components/ui/button'
-import { Input } from '@/components/ui/input'
-import { Textarea } from '@/components/ui/textarea'
-import { useProjectMutations } from '../features/projects/use-projects'
-import DashboardLayout from '../layouts/DashboardLayout'
+import { FormErrorAlert, useFieldError } from '@/common/components/form'
+import { Button } from '@/common/components/ui/button'
+import { Input } from '@/common/components/ui/input'
+import { Textarea } from '@/common/components/ui/textarea'
+import { ROUTES } from '@/constants/routes'
+import {
+  newProjectSchema,
+  PROJECT_DESCRIPTION_MAX_LENGTH,
+  PROJECT_NAME_MAX_LENGTH,
+  projectEntryPath,
+  useCreateProject,
+  type NewProjectFormValues,
+} from '@/features/projects'
+import { DashboardLayout } from '@/layouts/DashboardLayout'
+import { getErrorMessage } from '@/services/api'
 
+/** Creates a project from a name and description, then opens it. */
 export default function NewProjectPage() {
   const { t } = useTranslation()
   const navigate = useNavigate()
-  const { create } = useProjectMutations()
-  const [name, setName] = useState('')
-  const [description, setDescription] = useState('')
-  const [error, setError] = useState('')
-  const [saving, setSaving] = useState(false)
+  const fieldError = useFieldError()
+  const createProject = useCreateProject()
+  const {
+    register,
+    handleSubmit,
+    setError,
+    formState: { errors, isSubmitting },
+  } = useForm<NewProjectFormValues>({
+    resolver: zodResolver(newProjectSchema),
+    defaultValues: { name: '', description: '' },
+  })
 
-  async function submit(event: FormEvent) {
-    event.preventDefault()
-    setSaving(true)
-    setError('')
+  const onSubmit = handleSubmit(async (values) => {
     try {
-      const project = await create.mutateAsync({ name, description })
-      if (project.defaultScreenId) {
-        navigate(`/designer/${project.defaultScreenId}`, { replace: true })
-      } else {
-        navigate(`/projects/${project.id}`, { replace: true })
-      }
-    } catch (requestError) {
-      setError(requestError instanceof Error ? requestError.message : t('projects.createModal.saveError'))
-      setSaving(false)
+      const project = await createProject.mutateAsync(values)
+      navigate(projectEntryPath(project), { replace: true })
+    } catch (error) {
+      setError('root.server', { message: getErrorMessage(error, t('projects.toast.saveFailed')) })
     }
-  }
+  })
 
   return (
-    <DashboardLayout title={t('projects.createModal.title')} breadcrumb="Projects > New">
+    <DashboardLayout title={t('projects.createModal.createTitle')} breadcrumb={t('projects.newPage.breadcrumb')}>
       <form
-        onSubmit={submit}
+        onSubmit={(event) => void onSubmit(event)}
+        noValidate
         className="mx-auto max-w-2xl space-y-5 rounded-2xl border border-slate-200 bg-white p-6 shadow-sm dark:border-slate-800 dark:bg-[#0b1424]"
       >
-        {error && (
-          <p
-            role="alert"
-            className="rounded-lg border border-rose-200 bg-rose-50 p-3 text-sm text-rose-800 dark:border-rose-800/50 dark:bg-rose-950/50 dark:text-rose-400"
-          >
-            {error}
-          </p>
-        )}
+        <FormErrorAlert message={errors.root?.server?.message} />
         <Input
           label={t('projects.createModal.nameLabel')}
           required
-          maxLength={150}
-          value={name}
-          onChange={(event) => setName(event.target.value)}
+          maxLength={PROJECT_NAME_MAX_LENGTH}
+          error={fieldError(errors.name)}
+          {...register('name')}
         />
         <Textarea
           label={t('projects.createModal.descriptionLabel')}
           rows={4}
-          maxLength={1000}
-          value={description}
-          onChange={(event) => setDescription(event.target.value)}
+          maxLength={PROJECT_DESCRIPTION_MAX_LENGTH}
           className="resize-none"
+          error={fieldError(errors.description)}
+          {...register('description')}
         />
         <div className="flex justify-between border-t border-slate-200 pt-4 dark:border-slate-800">
           <Button asChild variant="outline">
-            <Link to="/projects">
+            <Link to={ROUTES.projects}>
               <ArrowLeft size={16} /> {t('common.back')}
             </Link>
           </Button>
-          <Button disabled={saving}>
-            {saving ? t('projects.createModal.saving') : t('projects.createModal.createBtn')}
+          <Button type="submit" disabled={isSubmitting}>
+            {isSubmitting ? t('projects.createModal.saving') : t('projects.createModal.submitCreate')}
           </Button>
         </div>
       </form>

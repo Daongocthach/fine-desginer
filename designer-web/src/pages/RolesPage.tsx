@@ -1,60 +1,18 @@
-import { useState, type FormEvent } from 'react'
+import { useState } from 'react'
 import { Plus } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
-import { Button } from '@/components/ui/button'
-import { Checkbox } from '@/components/ui/checkbox'
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from '@/components/ui/dialog'
-import { Input } from '@/components/ui/input'
-import { toast } from '@/components/ui/sonner'
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
-import { Textarea } from '@/components/ui/textarea'
-import { useAccessControlMatrix, useAccessControlMutations } from '@/features/access-control/use-access-control'
-import { getRoleLabel } from '@/utils/role-label'
-import DashboardLayout from '../layouts/DashboardLayout'
-
-const emptyRole = { code: '', name: '', description: '' }
+import { Button } from '@/common/components/ui/button'
+import { useAccessControlMatrix } from '@/features/access-control'
+import { PermissionMatrixTable } from '@/features/access-control/components/PermissionMatrixTable'
+import { RoleFormDialog } from '@/features/access-control/components/RoleFormDialog'
+import { DashboardLayout } from '@/layouts/DashboardLayout'
+import { getErrorMessage } from '@/services/api'
 
 export default function RolesPage() {
   const { t } = useTranslation()
   const matrixQuery = useAccessControlMatrix()
-  const { createRole, setRolePermission } = useAccessControlMutations()
   const [roleOpen, setRoleOpen] = useState(false)
-  const [roleForm, setRoleForm] = useState(emptyRole)
-  const [error, setError] = useState('')
   const matrix = matrixQuery.data
-  const requestError =
-    matrixQuery.error instanceof Error ? matrixQuery.error.message : matrixQuery.error ? t('roles.loadError') : ''
-
-  async function submitRole(event: FormEvent) {
-    event.preventDefault()
-    setError('')
-    try {
-      await createRole.mutateAsync(roleForm)
-      toast.success(t('roles.roleCreated'))
-      setRoleForm(emptyRole)
-      setRoleOpen(false)
-    } catch (requestError) {
-      setError(requestError instanceof Error ? requestError.message : t('roles.saveError'))
-    }
-  }
-
-  async function togglePermission(roleId: string, permissionId: string, enabled: boolean) {
-    setError('')
-    try {
-      await setRolePermission.mutateAsync({ roleId, permissionId, enabled })
-    } catch (requestError) {
-      const message = requestError instanceof Error ? requestError.message : t('roles.saveError')
-      setError(message)
-      toast.error(message)
-    }
-  }
 
   return (
     <DashboardLayout
@@ -67,129 +25,29 @@ export default function RolesPage() {
       }
     >
       <div className="space-y-4">
-        {(error || requestError) && (
+        {matrixQuery.isError && (
           <p
             role="alert"
             className="rounded-md border border-destructive/30 bg-destructive/10 p-3 text-sm text-destructive"
           >
-            {error || requestError}
+            {getErrorMessage(matrixQuery.error, t('roles.loadError'))}
           </p>
         )}
 
         <div className="overflow-hidden rounded-md border border-border bg-card">
           {matrixQuery.isLoading ? (
-            <p className="p-6 text-sm text-muted-foreground">{t('roles.loading')}</p>
+            <p className="p-6 text-sm text-muted-foreground" role="status">
+              {t('roles.loading')}
+            </p>
           ) : !matrix || matrix.permissions.length === 0 ? (
             <p className="p-6 text-sm text-muted-foreground">{t('roles.empty')}</p>
           ) : (
-            <Table wrapperClassName="max-w-full">
-              <TableHeader>
-                <TableRow className="bg-muted/50 hover:bg-muted/50">
-                  <TableHead className="w-12 text-center">#</TableHead>
-                  <TableHead className="sticky left-0 z-20 min-w-72 border-r border-border bg-muted">
-                    {t('roles.permissionCount', {
-                      permissions: matrix.permissions.length,
-                      roles: matrix.roles.length,
-                    })}
-                  </TableHead>
-                  {matrix.roles.map((role) => (
-                    <TableHead key={role.id} className="min-w-32 border-l border-border text-center normal-case">
-                      <span className="text-xs font-semibold text-foreground">
-                        {getRoleLabel(t, role.code, role.name)}
-                      </span>
-                    </TableHead>
-                  ))}
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {matrix.permissions.map((permission, index) => (
-                  <TableRow key={permission.id}>
-                    <TableCell className="text-center text-muted-foreground">{index + 1}</TableCell>
-                    <TableCell className="sticky left-0 z-10 border-r border-border bg-card font-medium text-foreground group-hover:bg-muted">
-                      {permission.name}
-                    </TableCell>
-                    {matrix.roles.map((role) => {
-                      const checked = role.permissionIds.includes(permission.id)
-                      const protectedCell = role.code === 'ADMIN'
-                      return (
-                        <TableCell key={role.id} className="border-l border-border text-center">
-                          <Checkbox
-                            checked={checked}
-                            disabled={setRolePermission.isPending || protectedCell}
-                            aria-label={t('roles.toggleAria', {
-                              permission: permission.name,
-                              role: getRoleLabel(t, role.code, role.name),
-                            })}
-                            onCheckedChange={(next) => {
-                              if (typeof next === 'boolean') {
-                                void togglePermission(role.id, permission.id, next)
-                              }
-                            }}
-                          />
-                        </TableCell>
-                      )
-                    })}
-                  </TableRow>
-                ))}
-              </TableBody>
-            </Table>
+            <PermissionMatrixTable matrix={matrix} />
           )}
         </div>
       </div>
 
-      <Dialog
-        open={roleOpen}
-        onOpenChange={(open) => {
-          setRoleOpen(open)
-          setError('')
-        }}
-      >
-        <DialogContent>
-          <form onSubmit={submitRole} className="space-y-4">
-            <DialogHeader>
-              <DialogTitle>{t('roles.roleDialog.title')}</DialogTitle>
-              <DialogDescription>{t('roles.roleDialog.description')}</DialogDescription>
-            </DialogHeader>
-            <Input
-              label={t('roles.fields.code')}
-              required
-              maxLength={50}
-              pattern="[A-Z][A-Z0-9_]*"
-              placeholder="SUPERVISOR"
-              value={roleForm.code}
-              onChange={(event) =>
-                setRoleForm({ ...roleForm, code: event.target.value.toUpperCase().replace(/\s+/g, '_') })
-              }
-            />
-            <Input
-              label={t('roles.fields.name')}
-              required
-              maxLength={100}
-              value={roleForm.name}
-              onChange={(event) => setRoleForm({ ...roleForm, name: event.target.value })}
-            />
-            <Textarea
-              label={t('roles.fields.description')}
-              maxLength={500}
-              value={roleForm.description}
-              onChange={(event) => setRoleForm({ ...roleForm, description: event.target.value })}
-            />
-            {roleOpen && error && (
-              <p role="alert" className="text-sm text-destructive">
-                {error}
-              </p>
-            )}
-            <DialogFooter>
-              <Button type="button" variant="outline" onClick={() => setRoleOpen(false)}>
-                {t('common.cancel')}
-              </Button>
-              <Button disabled={createRole.isPending}>
-                {createRole.isPending ? t('roles.saving') : t('roles.create')}
-              </Button>
-            </DialogFooter>
-          </form>
-        </DialogContent>
-      </Dialog>
+      <RoleFormDialog open={roleOpen} onOpenChange={setRoleOpen} />
     </DashboardLayout>
   )
 }
