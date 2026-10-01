@@ -1,7 +1,24 @@
 import path from 'path'
-import { defineConfig } from 'vite'
+import { defineConfig, type ProxyOptions } from 'vite'
 import react from '@vitejs/plugin-react'
 import tailwindcss from '@tailwindcss/vite'
+
+/** Hosts allowed through the ngrok tunnel. */
+const allowedHosts = ['staple-film-clinic.ngrok-free.dev', '.ngrok-free.dev']
+
+/** Backend proxy shared by `vite` (dev) and `vite preview` (production build). */
+const proxy: Record<string, ProxyOptions> = {
+  '/api': {
+    target: 'http://localhost:3000',
+    changeOrigin: true,
+    // Live tag values: /api/tag-values/ws
+    ws: true,
+  },
+  '/uploads': {
+    target: 'http://localhost:3000',
+    changeOrigin: true,
+  },
+}
 
 export default defineConfig({
   plugins: [react(), tailwindcss()],
@@ -12,22 +29,13 @@ export default defineConfig({
   },
   server: {
     port: 5173,
-    allowedHosts: ['staple-film-clinic.ngrok-free.dev', '.ngrok-free.dev'],
-    proxy: {
-      '/api': {
-        target: 'http://localhost:3000',
-        changeOrigin: true,
-        // Live tag values: /api/tag-values/ws
-        ws: true,
-      },
-      '/uploads': {
-        target: 'http://localhost:3000',
-        changeOrigin: true,
-      },
-    },
+    allowedHosts,
+    proxy,
   },
+  // Share this (not the dev server) over ngrok: a few bundled files instead of ~1800 modules.
   preview: {
-    port: 5173,
-    allowedHosts: ['staple-film-clinic.ngrok-free.dev', '.ngrok-free.dev'],
+    port: 4173,
+    allowedHosts,
+    proxy,
   },
 })
