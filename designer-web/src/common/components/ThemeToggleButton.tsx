@@ -1,0 +1,40 @@
+import { Moon, Sun } from 'lucide-react'
+import { useTranslation } from 'react-i18next'
+import { Button, type ButtonProps } from '@/common/components/ui/button'
+import { selectResolvedTheme, useThemeStore } from '@/providers/theme'
+
+interface ThemeToggleButtonProps extends Pick<ButtonProps, 'size' | 'className'> {
+  iconSize?: number
+  iconStrokeWidth?: number
+}
+
+/** Icon button switching between light and dark theme; the label names the theme it switches to. */
+export function ThemeToggleButton({
+  size = 'icon',
+  className,
+  iconSize = 17,
+  iconStrokeWidth,
+}: ThemeToggleButtonProps) {
+  const { t } = useTranslation()
+  const isDark = useThemeStore(selectResolvedTheme) === 'dark'
+  const toggleTheme = useThemeStore((state) => state.toggleTheme)
+  const label = isDark ? t('common.themeLight') : t('common.themeDark')
+
+  return (
+    <Button
+      type="button"
+      variant="ghost"
+      size={size}
+      onClick={toggleTheme}
+      aria-label={label}
+      title={label}
+      className={className}
+    >
+      {isDark ? (
+        <Sun size={iconSize} strokeWidth={iconStrokeWidth} />
+      ) : (
+        <Moon size={iconSize} strokeWidth={iconStrokeWidth} />
+      )}
+    </Button>
+  )
+}

@@ -5,7 +5,7 @@ interface DesignerLayoutProps {
   children: ReactNode
 }
 
-export default function DesignerLayout({ header, children }: DesignerLayoutProps) {
+export function DesignerLayout({ header, children }: DesignerLayoutProps) {
   return (
     <main className="h-screen h-dvh max-h-dvh h-full w-full flex flex-col bg-background text-foreground overflow-hidden antialiased select-none">
       {header}
