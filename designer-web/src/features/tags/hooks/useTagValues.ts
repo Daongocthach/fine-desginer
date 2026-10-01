@@ -1,10 +1,11 @@
-import { useMemo } from 'react'
-import { keepPreviousData, useQuery } from '@tanstack/react-query'
-import { readTagValues } from '../services'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
+import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/react-query'
+import { readTagValues, tagValuesSocket } from '../services'
 import { tagValueKeys } from '../tags.keys'
-import type { TagValueConsumer, TagValueMode } from '../types'
+import type { TagValueConsumer, TagValueMode, TagValueSnapshotResponse } from '../types'
+import { applyTagValueDelta } from '../utils/tag-values.utils'
 
-/** Live values refresh this often while the page is visible. */
+/** Fallback polling interval while the WebSocket is unavailable. */
 export const TAG_VALUES_REFETCH_MS = 2_000
 
 interface UseTagValuesOptions {
@@ -17,25 +18,78 @@ interface UseTagValuesOptions {
 
 const NO_TAG_IDS: readonly string[] = []
 
-/** Polls live values for the given tags of a project. */
+function subscribeVisibility(listener: () => void) {
+  document.addEventListener('visibilitychange', listener)
+  return () => document.removeEventListener('visibilitychange', listener)
+}
+
+const pageVisible = () => document.visibilityState !== 'hidden'
+
+/**
+ * Live values of the given tags of a project.
+ *
+ * Values are pushed over the shared WebSocket: a snapshot, then only changed
+ * tags, written into the query cache so consumers read `data` as before. While
+ * the socket is unavailable (or the server refused the subscription), the same
+ * query polls `POST /tag-values` every 2 s instead. Hidden pages neither
+ * subscribe nor poll.
+ *
+ * The subscription follows the tag set, not the array identity: callers may
+ * pass a new array with the same IDs (e.g. after a widget moved) without
+ * resubscribing or refetching.
+ */
 export function useTagValues(
   projectId: string | undefined,
   { mode = 'simulator', enabled = true, consumer = 'designer', tagIds = NO_TAG_IDS }: UseTagValuesOptions = {},
 ) {
+  const queryClient = useQueryClient()
   const active = Boolean(projectId) && enabled && tagIds.length > 0
   // Thousands of IDs would be hashed on every render as part of the key; a
   // digest computed once per list keeps the key small.
   const tagDigest = useMemo(() => tagIdsDigest(tagIds), [tagIds])
+  // Read by the subscription effect, which re-runs only when the digest (part
+  // of `requestKey`) changes. Layout effects run before effects, so it is current.
+  const tagIdsRef = useRef(tagIds)
+  useLayoutEffect(() => {
+    tagIdsRef.current = tagIds
+  })
+  const queryKey = useMemo(
+    () => tagValueKeys.read(projectId ?? '', mode, consumer, tagDigest),
+    [consumer, mode, projectId, tagDigest],
+  )
+  const requestKey = queryKey.join('|')
+  const visible = useSyncExternalStore(subscribeVisibility, pageVisible)
+  const socketStatus = useSyncExternalStore(tagValuesSocket.onStatus, tagValuesSocket.getStatus)
+  const [refusedKey, setRefusedKey] = useState<string | null>(null)
+  const refused = refusedKey === requestKey
+
+  useEffect(() => {
+    if (!active || !visible || refused || !projectId) return
+    // Stays subscribed while the socket reconnects, so pushing resumes by itself.
+    return tagValuesSocket.subscribe(
+      { projectId, tagIds: tagIdsRef.current, mode, consumer },
+      {
+        onSnapshot: (snapshot) => queryClient.setQueryData(queryKey, snapshot),
+        onDelta: (delta) =>
+          queryClient.setQueryData<TagValueSnapshotResponse>(
+            queryKey,
+            (current) => current && applyTagValueDelta(current, delta),
+          ),
+        onError: () => setRefusedKey(requestKey),
+      },
+    )
+  }, [active, consumer, mode, projectId, queryClient, queryKey, refused, requestKey, visible])
+
+  // A hidden page does not poll either; the query refetches when it is shown again.
+  const polling = active && visible && (refused || socketStatus === 'unavailable')
   return useQuery({
-    queryKey: tagValueKeys.read(projectId ?? '', mode, consumer, tagDigest),
-    queryFn: ({ signal }) => readTagValues(projectId ?? '', tagIds, mode, consumer, signal),
-    enabled: active,
+    queryKey,
+    queryFn: ({ signal }) => readTagValues(projectId ?? '', tagIdsRef.current, mode, consumer, signal),
+    enabled: polling,
     // Keep showing the last values while the tag list changes (screen or popup
-    // switch), but never for a disabled query.
+    // switch), but never for a disabled hook.
     placeholderData: active ? keepPreviousData : undefined,
-    // Live values remain responsive without creating a request storm when
-    // several designer/runtime views are open at once.
-    refetchInterval: TAG_VALUES_REFETCH_MS,
+    refetchInterval: polling ? TAG_VALUES_REFETCH_MS : false,
     refetchIntervalInBackground: false,
     staleTime: 1_500,
     retry: false,

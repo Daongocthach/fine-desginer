@@ -14,6 +14,15 @@ export interface TagValueState {
 /** Latest reading per tag ID. */
 export type TagValueSnapshot = Record<string, TagValueState>
 
+/** Changed readings pushed over the WebSocket after a snapshot. */
+export interface TagValueDelta {
+  /** Only tags whose reading changed; empty for a heartbeat. */
+  values: TagValueSnapshot
+  timestamp: string
+  /** Present when the connection errors changed; replaces the earlier list. */
+  errors?: TagValueSnapshotResponse['errors']
+}
+
 export interface TagValueSnapshotResponse {
   /** Latest reading per requested tag ID; tags without a reading are omitted. */
   values: TagValueSnapshot

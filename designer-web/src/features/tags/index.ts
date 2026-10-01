@@ -1,4 +1,5 @@
 export * from './hooks'
+export * from './schemas'
 export * from './services'
 export * from './tags.keys'
 export * from './types'

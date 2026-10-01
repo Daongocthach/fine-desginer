@@ -2,9 +2,9 @@ import { useMutation, useQuery, useQueryClient, type QueryClient } from '@tansta
 import { datasourceKeys } from '@/features/datasources/datasources.keys'
 import { projectKeys } from '@/features/projects/projects.keys'
 import { widgetKeys } from '@/features/widgets/widgets.keys'
-import { createTag, createTags, deleteTag, listProjectTags } from '../services'
+import { createTag, createTags, deleteTag, listProjectTags, updateTag } from '../services'
 import { tagKeys, tagValueKeys } from '../tags.keys'
-import type { TagBulkPayload, TagPayload } from '../types'
+import type { TagBulkPayload, TagPayload, TagUpdatePayload } from '../types'
 
 export function useProjectTags(projectId?: string, enabled = true) {
   return useQuery({
@@ -36,6 +36,20 @@ export function useCreateTags() {
   return useMutation({
     mutationFn: (payload: TagBulkPayload) => createTags(payload),
     onSuccess: (_tags, payload) => invalidateAfterTagChange(queryClient, payload.projectId),
+  })
+}
+
+export interface UpdateTagVariables {
+  id: string
+  projectId: string
+  payload: TagUpdatePayload
+}
+
+export function useUpdateTag() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: ({ id, payload }: UpdateTagVariables) => updateTag(id, payload),
+    onSuccess: (_tag, { projectId }) => invalidateAfterTagChange(queryClient, projectId),
   })
 }
 
