@@ -31,6 +31,7 @@ import {
 import { AlarmInfoWidget, AlarmListWidget, RealtimeTrendWidget, TagTableWidget } from './DataWidgets'
 import { IndustrialWidget, PipeWidget, TankWidget } from './IndustrialWidgets'
 import { LanguageSelectorWidget } from './LanguageSelectorWidget'
+import { OpcUaDashboardWidget } from './OpcUaDashboardWidget'
 import { PopupWidget } from './PopupWidget'
 import type { WidgetComponent } from '../types'
 
@@ -85,6 +86,7 @@ export const widgetRegistry: Record<string, WidgetComponent> = {
   ALARM_LIST: AlarmListWidget,
   ALARM_INFO: AlarmInfoWidget,
   TAG_TABLE: TagTableWidget,
+  OPC_UA_DASHBOARD: OpcUaDashboardWidget,
   MOTOR: IndustrialWidget,
   PUMP: IndustrialWidget,
   VALVE: IndustrialWidget,

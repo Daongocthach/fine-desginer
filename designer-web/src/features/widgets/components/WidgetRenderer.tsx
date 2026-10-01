@@ -10,7 +10,7 @@ import {
   WIDGET_ACTION_NAVIGATE_SCREEN,
   WIDGET_ACTION_OPEN_POPUP,
 } from '../utils/widget-actions.utils'
-import { resolveWidgetBindingValue, resolveWidgetBindingValues } from '../utils/binding-values.utils'
+import { primaryBindingValue, resolveWidgetBindingValues, sameBoundTagValues } from '../utils/binding-values.utils'
 import { getWidgetComponent } from './widget-registry'
 import type { DesignerWidget } from '../types'
 import type { TagValueSnapshot } from '@/features/tags/types'
@@ -54,7 +54,8 @@ function WidgetRendererComponent({
     )
   }
   const boundValues = resolveWidgetBindingValues(widget, values)
-  const resolvedValue = value ?? resolveWidgetBindingValue(widget, values)
+  // Resolved once; the primary value is picked from the same result.
+  const resolvedValue = value ?? primaryBindingValue(boundValues)
   const clickAction = findClickScreenAction(widget.actions)
   const actionName = getWidgetActionName(clickAction)
   const actionTarget = clickAction?.target?.trim()
@@ -81,6 +82,8 @@ function WidgetRendererComponent({
             widget: DesignerWidget
             value?: unknown
             values?: Record<string, unknown>
+            tagSnapshot?: TagValueSnapshot
+            projectId?: string
             runtime?: boolean
             locale?: string
             projectLanguages?: ProjectLanguage[]
@@ -92,6 +95,8 @@ function WidgetRendererComponent({
             widget: text === undefined ? widget : { ...widget, config: { ...widget.config, text, label: text } },
             value: text ?? resolvedValue,
             values: text === undefined ? boundValues : { ...boundValues, text },
+            tagSnapshot: values,
+            projectId,
             runtime,
             locale,
             projectLanguages,
@@ -157,14 +162,7 @@ function sameRender(prev: WidgetRendererProps, next: WidgetRendererProps): boole
     if (key !== 'values' && !Object.is(prev[key], next[key])) return false
   }
   if (Object.keys(prev).length !== Object.keys(next).length) return false
-  if (prev.values === next.values) return true
-  for (const binding of next.widget.bindings ?? []) {
-    if (!binding.tagId || binding.bindingType === 'WRITE') continue
-    const before = prev.values?.[binding.tagId]
-    const after = next.values?.[binding.tagId]
-    if (Boolean(before) !== Boolean(after) || !Object.is(before?.value, after?.value)) return false
-  }
-  return true
+  return sameBoundTagValues(next.widget, prev.values, next.values)
 }
 
 /** Renders one widget; skips re-rendering when the widget and its live values are unchanged. */

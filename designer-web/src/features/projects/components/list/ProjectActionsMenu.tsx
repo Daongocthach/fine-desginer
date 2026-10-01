@@ -1,5 +1,5 @@
 import { Link } from 'react-router-dom'
-import { Eye, MoreHorizontal, Pencil, Play, Square, Trash2, Upload, UserCog } from 'lucide-react'
+import { Activity, Eye, MoreHorizontal, Pencil, Play, Square, Trash2, Upload, UserCog } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { Button } from '@/common/components/ui/button'
 import {
@@ -29,6 +29,12 @@ export function ProjectActionsMenu({ project, onAction }: { project: Project; on
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="w-44">
+        <DropdownMenuItem asChild className="flex cursor-pointer items-center gap-2.5 text-cyan-600 dark:text-cyan-400">
+          <Link to={`/projects/${project.id}/dashboard`}>
+            <Activity size={14} />
+            <span>Live Dashboard</span>
+          </Link>
+        </DropdownMenuItem>
         <DropdownMenuItem
           onClick={() => onAction('members', project)}
           className="flex items-center gap-2.5 cursor-pointer"

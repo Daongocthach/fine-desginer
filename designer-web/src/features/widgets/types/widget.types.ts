@@ -39,6 +39,7 @@ export type WidgetType =
   | 'TANK'
   | 'ALARM_INFO'
   | 'LANGUAGE_SELECTOR'
+  | 'OPC_UA_DASHBOARD'
   | 'text'
   | 'button'
   | 'image'

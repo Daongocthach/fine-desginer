@@ -13,6 +13,7 @@ const deviceInfoPage = lazy(() => import('@/pages/DeviceInfoPage'))
 const feedbackPage = lazy(() => import('@/pages/FeedbackPage'))
 const helpCenterPage = lazy(() => import('@/pages/HelpCenterPage'))
 const legalDocumentPage = lazy(() => import('@/pages/LegalDocumentPage'))
+const liveDashboardPage = lazy(() => import('@/pages/LiveDashboardPage'))
 const loginPage = lazy(() => import('@/pages/LoginPage'))
 const newProjectPage = lazy(() => import('@/pages/NewProjectPage'))
 const notFoundPage = lazy(() => import('@/pages/NotFoundPage'))
@@ -57,6 +58,7 @@ export const router = createBrowserRouter([
             element: <PermissionRoute permissions={[PERMISSIONS.designerAccess]} />,
             children: [
               { path: ROUTE_PATTERNS.project, element: lazyRoute(projectDetailPage, {}) },
+              { path: ROUTE_PATTERNS.projectDashboard, element: lazyRoute(liveDashboardPage, {}) },
               { path: ROUTE_PATTERNS.projectScreens, element: lazyRoute(screenManagerPage, {}) },
               { path: ROUTE_PATTERNS.designer, element: lazyRoute(designerPage, {}) },
               { path: ROUTE_PATTERNS.preview, element: lazyRoute(previewPage, {}) },

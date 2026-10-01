@@ -24,6 +24,7 @@ export const ROUTES = {
 /** Route patterns registered in the router. */
 export const ROUTE_PATTERNS = {
   project: '/projects/:projectId',
+  projectDashboard: '/projects/:projectId/dashboard',
   projectScreens: '/projects/:projectId/screens',
   projectDataSources: '/projects/:projectId/data-sources',
   designer: '/designer/:screenId',
@@ -35,6 +36,7 @@ export const ROUTE_PATTERNS = {
 /** Builders for routes with parameters. */
 export const paths = {
   project: (projectId: string) => `/projects/${projectId}`,
+  projectDashboard: (projectId: string) => `/projects/${projectId}/dashboard`,
   designer: (screenId: string) => `/designer/${screenId}`,
   preview: (screenId: string) => `/preview/${screenId}`,
   runtime: (projectId: string, screenId?: string) =>

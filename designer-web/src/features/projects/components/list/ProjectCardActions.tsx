@@ -1,5 +1,5 @@
 import { Link } from 'react-router-dom'
-import { Eye, Pencil, Play, Square, Trash2, Upload, UserCog } from 'lucide-react'
+import { Activity, Eye, Pencil, Play, Square, Trash2, Upload, UserCog } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { Button } from '@/common/components/ui/button'
 import { paths } from '@/constants/routes'
@@ -17,6 +17,19 @@ export function ProjectCardActions({ project, onAction }: { project: Project; on
   const running = project.status === 'RUNNING'
   return (
     <>
+      <Button
+        asChild
+        type="button"
+        variant="ghost"
+        size="icon"
+        className="h-8 w-8 text-cyan-600 hover:bg-cyan-50 hover:text-cyan-700 dark:text-cyan-400 dark:hover:bg-cyan-950/40"
+        title="Live Dashboard"
+        aria-label="Live Dashboard"
+      >
+        <Link to={`/projects/${project.id}/dashboard`}>
+          <Activity size={14} />
+        </Link>
+      </Button>
       <Button
         type="button"
         variant="ghost"
