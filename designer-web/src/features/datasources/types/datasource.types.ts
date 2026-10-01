@@ -44,6 +44,29 @@ export interface DatasourceUsage {
   }>
 }
 
+/** Response of `POST /datasources/:id/test-connection`. */
+export interface ConnectionTestResult {
+  connected: boolean
+  /** False when the server cannot test this protocol yet. */
+  supported: boolean
+  message: string
+}
+
+/**
+ * Result of the connection test that follows a successful create. The
+ * connection exists in every case; only `failed` means the test itself errored.
+ */
+export type ConnectionTestOutcome =
+  | { kind: 'connected' }
+  | { kind: 'unsupported' }
+  | { kind: 'unreachable'; message: string }
+  | { kind: 'failed'; message: string }
+
+export interface CreatedDatasourceResult {
+  datasource: Datasource
+  test: ConnectionTestOutcome
+}
+
 export interface OpcUaBrowseNode {
   nodeId: string
   browseName: string
@@ -65,4 +88,9 @@ export interface OpcUaBrowseResult {
   recursive: boolean
   truncated: boolean
   nodes: OpcUaBrowseNode[]
+}
+
+export interface BrowseOpcUaOptions {
+  nodeId?: string
+  recursive?: boolean
 }

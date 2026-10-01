@@ -1,4 +1,4 @@
-import type { Datasource } from '../datasources/datasource.types'
+import type { Datasource } from '@/features/datasources/types'
 
 export interface Tag {
   id: string

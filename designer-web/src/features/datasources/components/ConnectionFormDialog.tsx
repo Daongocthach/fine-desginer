@@ -1,5 +1,10 @@
-import { useMemo, useState, type FormEvent } from 'react'
-import { Button } from '@/components/ui/button'
+import { useMemo } from 'react'
+import { useForm, useWatch } from 'react-hook-form'
+import { zodResolver } from '@hookform/resolvers/zod'
+import { useTranslation } from 'react-i18next'
+import type { TFunction } from 'i18next'
+import { FormErrorAlert, FormSelect, useFieldError } from '@/common/components/form'
+import { Button } from '@/common/components/ui/button'
 import {
   Dialog,
   DialogContent,
@@ -7,28 +12,25 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
-} from '@/components/ui/dialog'
-import { Input } from '@/components/ui/input'
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
-import { toast } from '@/components/ui/sonner'
-import { CONNECTION_PROTOCOLS, connectionEndpoint, type ConnectionProtocol } from '../connection-protocols'
-import type { Datasource } from '../datasource.types'
-import { useCreateDatasource, useUpdateDatasource } from '../use-datasources'
-
-function normalizeName(value: string) {
-  return value.normalize('NFKC').trim().toLowerCase()
-}
-
-function normalizeEndpoint(value: string) {
-  const endpoint = value.trim()
-  try {
-    const parsed = new URL(endpoint)
-    const pathname = parsed.pathname === '/' ? '' : parsed.pathname.replace(/\/+$/, '')
-    return `${parsed.protocol.toLowerCase()}//${parsed.host.toLowerCase()}${pathname}${parsed.search}${parsed.hash}`
-  } catch {
-    return endpoint.replace(/\/+$/, '').toLowerCase()
-  }
-}
+} from '@/common/components/ui/dialog'
+import { Input } from '@/common/components/ui/input'
+import { toast } from '@/common/components/ui/sonner'
+import { getErrorMessage } from '@/services/api'
+import {
+  CONNECTION_NAME_MAX_LENGTH,
+  CONNECTION_PROTOCOL_IDS,
+  CONNECTION_PROTOCOLS,
+  type ConnectionProtocol,
+} from '../constants'
+import { useCreateDatasource, useUpdateDatasource } from '../hooks/useDatasourceMutations'
+import { createConnectionSchema, type ConnectionFormValues } from '../schemas'
+import type { ConnectionTestOutcome, CreatedDatasourceResult, Datasource } from '../types'
+import {
+  toConnectionFormValues,
+  toCreateDatasourcePayload,
+  toUpdateDatasourcePayload,
+} from '../utils/connection.mapper'
+import { isConnectionProtocol } from '../utils/connection.utils'
 
 interface ConnectionFormDialogProps {
   open: boolean
@@ -39,7 +41,7 @@ interface ConnectionFormDialogProps {
   /** Connection being edited; omit to create. */
   datasource?: Datasource | null
   /** Every existing global connection, used for duplicate checks. */
-  existing: Datasource[]
+  existing: readonly Datasource[]
   onClose: () => void
 }
 
@@ -52,6 +54,24 @@ export function ConnectionFormDialog({ open, onClose, ...props }: ConnectionForm
   )
 }
 
+/** Reports the result of the test that runs after a connection was created. */
+function notifyCreated(t: TFunction, test: ConnectionTestOutcome) {
+  switch (test.kind) {
+    case 'connected':
+      toast.success(t('connections.toast.createdConnected'))
+      break
+    case 'unsupported':
+      toast.success(t('connections.toast.createdUntestable'))
+      break
+    case 'unreachable':
+      toast.warning(t('connections.toast.createdUnreachable'))
+      break
+    case 'failed':
+      toast.warning(t('connections.toast.createdTestFailed', { message: test.message }))
+      break
+  }
+}
+
 function ConnectionForm({
   protocol: initialProtocol = 'OPC_UA',
   protocolSelectable = false,
@@ -59,136 +79,117 @@ function ConnectionForm({
   existing,
   onClose,
 }: Omit<ConnectionFormDialogProps, 'open'>) {
+  const { t } = useTranslation()
+  const fieldError = useFieldError()
   const editing = Boolean(datasource)
-  const [protocol, setProtocol] = useState<ConnectionProtocol>(
-    (datasource?.type.toUpperCase() as ConnectionProtocol | undefined) ?? initialProtocol,
-  )
-  const [name, setName] = useState(datasource?.name ?? CONNECTION_PROTOCOLS[initialProtocol].name)
-  const [endpoint, setEndpoint] = useState(
-    datasource ? (connectionEndpoint(datasource) ?? '') : CONNECTION_PROTOCOLS[initialProtocol].endpoint,
-  )
   const createDatasource = useCreateDatasource()
   const updateDatasource = useUpdateDatasource()
-  const pending = createDatasource.isPending || updateDatasource.isPending
   const others = useMemo(() => existing.filter((item) => item.id !== datasource?.id), [datasource?.id, existing])
-  const duplicateName = Boolean(name.trim() && others.some((item) => normalizeName(item.name) === normalizeName(name)))
-  const duplicateEndpoint = Boolean(
-    endpoint.trim() &&
-    others.some((item) => {
-      const configured = connectionEndpoint(item)
-      return configured !== undefined && normalizeEndpoint(configured) === normalizeEndpoint(endpoint)
-    }),
-  )
+  const schema = useMemo(() => createConnectionSchema(others), [others])
+  const {
+    control,
+    register,
+    handleSubmit,
+    setError,
+    setValue,
+    formState: { errors, isSubmitting },
+  } = useForm<ConnectionFormValues>({
+    resolver: zodResolver(schema),
+    defaultValues: toConnectionFormValues(datasource, initialProtocol),
+    // Duplicate names and endpoints are reported while typing.
+    mode: 'onChange',
+  })
+  const protocol = useWatch({ control, name: 'protocol' })
   const protocolInfo = CONNECTION_PROTOCOLS[protocol] ?? CONNECTION_PROTOCOLS.OPC_UA
+  const pending = isSubmitting || createDatasource.isPending || updateDatasource.isPending
 
-  const chooseProtocol = (next: ConnectionProtocol) => {
-    setProtocol(next)
-    setName(CONNECTION_PROTOCOLS[next].name)
-    setEndpoint(CONNECTION_PROTOCOLS[next].endpoint)
+  const chooseProtocol = (next: string) => {
+    if (!isConnectionProtocol(next)) return
+    setValue('name', CONNECTION_PROTOCOLS[next].name, { shouldValidate: true })
+    setValue('endpoint', CONNECTION_PROTOCOLS[next].endpoint, { shouldValidate: true })
   }
 
-  const submit = async (event: FormEvent<HTMLFormElement>) => {
-    event.preventDefault()
-    const trimmedName = name.trim()
-    const trimmedEndpoint = endpoint.trim()
-    if (!trimmedName || !trimmedEndpoint.includes('://') || duplicateName || duplicateEndpoint) return
-
-    try {
-      if (datasource) {
-        await updateDatasource.mutateAsync({
-          id: datasource.id,
-          datasource: { name: trimmedName, config: { endpoint: trimmedEndpoint } },
-        })
-        toast.success('Đã cập nhật kết nối')
-        onClose()
+  const onSubmit = handleSubmit(async (values) => {
+    if (datasource) {
+      try {
+        await updateDatasource.mutateAsync({ id: datasource.id, payload: toUpdateDatasourcePayload(values) })
+      } catch (error) {
+        setError('root.server', { message: getErrorMessage(error, t('connections.toast.saveFailed')) })
         return
       }
-      const result = await createDatasource.mutateAsync({
-        name: trimmedName,
-        externalId: `${protocol.toLowerCase()}-${Date.now()}`,
-        type: protocol,
-        config: {
-          endpoint: trimmedEndpoint,
-          ...(protocol === 'OPC_UA'
-            ? { securityMode: 'None', securityPolicy: 'None', authentication: { type: 'anonymous' } }
-            : {}),
-        },
-      })
+      toast.success(t('connections.toast.updated'))
       onClose()
-      if (result.connection.connected) toast.success('Đã tạo và kiểm tra kết nối thành công')
-      else if (!result.connection.supported)
-        toast.success('Đã tạo kết nối; chức năng kiểm tra loại này đang được phát triển')
-      else toast.warning('Đã tạo kết nối nhưng server chưa phản hồi')
-    } catch (error) {
-      toast.error(error instanceof Error ? error.message : 'Không thể lưu kết nối')
+      return
     }
-  }
+
+    let result: CreatedDatasourceResult
+    try {
+      result = await createDatasource.mutateAsync(toCreateDatasourcePayload(values))
+    } catch (error) {
+      setError('root.server', { message: getErrorMessage(error, t('connections.toast.saveFailed')) })
+      return
+    }
+    // The connection exists now: close even when the follow-up test failed.
+    onClose()
+    notifyCreated(t, result.test)
+  })
 
   return (
     <DialogContent className="max-h-[90dvh] max-w-md overflow-y-auto">
-      <form onSubmit={(event) => void submit(event)}>
+      <form onSubmit={(event) => void onSubmit(event)} noValidate>
         <DialogHeader>
           <DialogTitle>
-            {editing ? 'Sửa' : 'Thêm'} kết nối {protocolInfo.label}
+            {editing
+              ? t('connections.form.editTitle', { protocol: protocolInfo.label })
+              : t('connections.form.createTitle', { protocol: protocolInfo.label })}
           </DialogTitle>
-          <DialogDescription>
-            Kết nối dùng chung cho mọi project. Mỗi project tự tạo biến của mình từ kết nối này.
-          </DialogDescription>
+          <DialogDescription>{t('connections.form.description')}</DialogDescription>
         </DialogHeader>
 
         <div className="space-y-4 py-5">
-          <Select
-            value={protocol}
-            onValueChange={(value) => chooseProtocol(value as ConnectionProtocol)}
+          <FormSelect
+            control={control}
+            name="protocol"
+            id="connection-protocol"
+            label={t('connections.form.protocol')}
             disabled={editing || !protocolSelectable}
-          >
-            <SelectTrigger id="connection-protocol" label="Giao thức">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              {(Object.keys(CONNECTION_PROTOCOLS) as ConnectionProtocol[]).map((key) => (
-                <SelectItem key={key} value={key}>
-                  {CONNECTION_PROTOCOLS[key].label}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
+            options={CONNECTION_PROTOCOL_IDS.map((id) => ({ value: id, label: CONNECTION_PROTOCOLS[id].label }))}
+            onValueChange={chooseProtocol}
+          />
           <Input
             id="connection-name"
-            label="Tên kết nối"
-            value={name}
-            onChange={(event) => setName(event.target.value)}
+            label={t('connections.form.name')}
             placeholder={protocolInfo.name}
             required
-            maxLength={150}
-            error={duplicateName ? 'Tên kết nối đã tồn tại.' : undefined}
+            maxLength={CONNECTION_NAME_MAX_LENGTH}
+            error={fieldError(errors.name)}
+            {...register('name')}
           />
           <Input
             id="connection-endpoint"
-            label="Endpoint"
-            value={endpoint}
-            onChange={(event) => setEndpoint(event.target.value)}
+            label={t('connections.form.endpoint')}
             placeholder={protocolInfo.endpoint}
             required
-            pattern="[a-zA-Z][a-zA-Z0-9+.-]*://.+"
             className="font-mono"
-            error={duplicateEndpoint ? 'Đã có kết nối dùng endpoint này.' : undefined}
+            error={fieldError(errors.endpoint)}
             hint={
-              duplicateEndpoint
+              errors.endpoint
                 ? undefined
                 : protocol === 'OPC_UA'
-                  ? 'OPC UA local dùng Anonymous, Security None.'
-                  : 'Nhập địa chỉ server theo giao thức đã chọn.'
+                  ? t('connections.form.opcUaHint')
+                  : t('connections.form.endpointHint')
             }
+            {...register('endpoint')}
           />
+          <FormErrorAlert message={errors.root?.server?.message} />
         </div>
 
         <DialogFooter>
           <Button type="button" variant="outline" onClick={onClose}>
-            Hủy
+            {t('common.cancel')}
           </Button>
-          <Button type="submit" disabled={pending || duplicateName || duplicateEndpoint}>
-            {pending ? 'Đang lưu...' : editing ? 'Lưu thay đổi' : 'Tạo kết nối'}
+          <Button type="submit" disabled={pending || Boolean(errors.name) || Boolean(errors.endpoint)}>
+            {pending ? t('common.saving') : editing ? t('common.saveChanges') : t('connections.form.submitCreate')}
           </Button>
         </DialogFooter>
       </form>

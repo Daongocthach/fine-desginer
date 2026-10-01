@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { Trans, useTranslation } from 'react-i18next'
 import {
   AlertDialog,
   AlertDialogCancel,
@@ -7,12 +8,14 @@ import {
   AlertDialogFooter,
   AlertDialogHeader,
   AlertDialogTitle,
-} from '@/components/ui/alert-dialog'
-import { Button } from '@/components/ui/button'
-import { Input } from '@/components/ui/input'
-import { toast } from '@/components/ui/sonner'
-import type { Datasource } from '../datasource.types'
-import { useDatasourceUsage, useDeleteDatasource } from '../use-datasources'
+} from '@/common/components/ui/alert-dialog'
+import { Button } from '@/common/components/ui/button'
+import { Input } from '@/common/components/ui/input'
+import { toast } from '@/common/components/ui/sonner'
+import { getErrorMessage } from '@/services/api'
+import { useDeleteDatasource } from '../hooks/useDatasourceMutations'
+import { useDatasourceUsage } from '../hooks/useDatasources'
+import type { Datasource, DatasourceUsage } from '../types'
 
 interface DeleteConnectionDialogProps {
   datasource: Datasource | null
@@ -35,11 +38,47 @@ export function DeleteConnectionDialog({ datasource, onClose, onDeleted }: Delet
   )
 }
 
+function UsageSummary({ usage }: { usage: DatasourceUsage }) {
+  const { t } = useTranslation()
+  if (usage.projects.length === 0) {
+    return <p className="text-muted-foreground">{t('connections.delete.noUsage')}</p>
+  }
+  return (
+    <div className="rounded-md border border-destructive/30 bg-destructive/5 p-3">
+      <p className="font-medium">
+        {t('connections.delete.usageSummary', {
+          tags: usage.tagCount,
+          bindings: usage.bindingCount,
+          projects: usage.projects.length,
+        })}
+      </p>
+      <ul className="mt-2 max-h-40 space-y-1 overflow-y-auto text-xs text-muted-foreground">
+        {usage.projects.map((project) => (
+          <li key={project.id} className="flex justify-between gap-3">
+            <span className="truncate">
+              {project.name}
+              {project.status === 'RUNNING'
+                ? ` · ${t('connections.delete.running')}`
+                : project.published
+                  ? ` · ${t('connections.delete.published')}`
+                  : ''}
+            </span>
+            <span className="shrink-0">
+              {t('connections.delete.projectUsage', { tags: project.tagCount, bindings: project.bindingCount })}
+            </span>
+          </li>
+        ))}
+      </ul>
+    </div>
+  )
+}
+
 function DeleteConnectionContent({
   datasource,
   onClose,
   onDeleted,
 }: DeleteConnectionDialogProps & { datasource: Datasource }) {
+  const { t } = useTranslation()
   const [confirmation, setConfirmation] = useState('')
   const usage = useDatasourceUsage(datasource.id)
   const deleteDatasource = useDeleteDatasource()
@@ -52,71 +91,53 @@ function DeleteConnectionContent({
   const remove = async () => {
     try {
       await deleteDatasource.mutateAsync({ id: datasource.id, force })
-      toast.success(`Đã xóa kết nối “${datasource.name}”`)
-      onDeleted?.(datasource)
-      onClose()
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : 'Không thể xóa kết nối')
+      toast.error(getErrorMessage(error, t('connections.toast.deleteFailed')))
+      return
     }
+    toast.success(t('connections.toast.deleted', { name: datasource.name }))
+    onDeleted?.(datasource)
+    onClose()
   }
 
   return (
     <AlertDialogContent>
       <AlertDialogHeader>
-        <AlertDialogTitle className="text-destructive">Xóa kết nối “{datasource.name}”?</AlertDialogTitle>
-        <AlertDialogDescription>
-          Kết nối bị xóa khỏi mọi project. Toàn bộ biến tạo từ kết nối này và các binding của widget đến những biến đó
-          cũng bị xóa. Không thể hoàn tác.
-        </AlertDialogDescription>
+        <AlertDialogTitle className="text-destructive">
+          {t('connections.delete.title', { name: datasource.name })}
+        </AlertDialogTitle>
+        <AlertDialogDescription>{t('connections.delete.description')}</AlertDialogDescription>
       </AlertDialogHeader>
 
       <div className="space-y-3 text-sm">
         {usage.isLoading ? (
-          <p className="text-muted-foreground">Đang kiểm tra phạm vi ảnh hưởng…</p>
+          <p className="text-muted-foreground" role="status">
+            {t('connections.delete.checkingUsage')}
+          </p>
         ) : usage.isError ? (
           <p className="text-destructive" role="alert">
-            {usage.error instanceof Error ? usage.error.message : 'Không thể tải phạm vi ảnh hưởng.'}
+            {getErrorMessage(usage.error, t('connections.delete.usageError'))}
           </p>
-        ) : usage.data && usage.data.projects.length > 0 ? (
-          <div className="rounded-md border border-destructive/30 bg-destructive/5 p-3">
-            <p className="font-medium">
-              Sẽ xóa {usage.data.tagCount} biến và {usage.data.bindingCount} binding trong {usage.data.projects.length}{' '}
-              project:
-            </p>
-            <ul className="mt-2 max-h-40 space-y-1 overflow-y-auto text-xs text-muted-foreground">
-              {usage.data.projects.map((project) => (
-                <li key={project.id} className="flex justify-between gap-3">
-                  <span className="truncate">
-                    {project.name}
-                    {project.status === 'RUNNING' ? ' · đang chạy' : project.published ? ' · đã publish' : ''}
-                  </span>
-                  <span className="shrink-0">
-                    {project.tagCount} biến · {project.bindingCount} binding
-                  </span>
-                </li>
-              ))}
-            </ul>
-          </div>
-        ) : (
-          <p className="text-muted-foreground">Chưa có project nào tạo biến từ kết nối này.</p>
-        )}
+        ) : usage.data ? (
+          <UsageSummary usage={usage.data} />
+        ) : null}
         {running.length > 0 && (
           <p className="text-destructive" role="alert">
-            Dừng các project đang chạy trước khi xóa kết nối: {running.map((project) => project.name).join(', ')}.
+            {t('connections.delete.stopRunningFirst', { projects: running.map((project) => project.name).join(', ') })}
           </p>
         )}
         {running.length === 0 && force && (
-          <p className="text-destructive">
-            Có project đã publish dùng kết nối này. Màn hình đã publish sẽ mất binding đến các biến bị xóa.
-          </p>
+          <p className="text-destructive">{t('connections.delete.publishedWarning')}</p>
         )}
 
         <Input
           id="delete-connection-confirm"
           label={
-            <>
-              Nhập <span className="font-mono font-semibold text-foreground">{datasource.name}</span> để xác nhận
-            </>
+            <Trans
+              i18nKey="connections.delete.confirmLabel"
+              values={{ name: datasource.name }}
+              components={{ name: <span className="font-mono font-semibold text-foreground" /> }}
+            />
           }
           value={confirmation}
           onChange={(event) => setConfirmation(event.target.value)}
@@ -125,13 +146,13 @@ function DeleteConnectionContent({
       </div>
 
       <AlertDialogFooter>
-        <AlertDialogCancel disabled={deleteDatasource.isPending}>Hủy</AlertDialogCancel>
+        <AlertDialogCancel disabled={deleteDatasource.isPending}>{t('common.cancel')}</AlertDialogCancel>
         <Button
           variant="destructive"
           disabled={!confirmed || deleteDatasource.isPending || usage.isLoading || usage.isError || running.length > 0}
           onClick={() => void remove()}
         >
-          {deleteDatasource.isPending ? 'Đang xóa...' : 'Xóa kết nối'}
+          {deleteDatasource.isPending ? t('common.deleting') : t('connections.delete.confirm')}
         </Button>
       </AlertDialogFooter>
     </AlertDialogContent>

@@ -1,0 +1,59 @@
+import { useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query'
+import { datasourceKeys } from '@/features/datasources/datasources.keys'
+import { projectKeys } from '@/features/projects/projects.keys'
+import { widgetKeys } from '@/features/widgets/widgets.keys'
+import { createTag, createTags, deleteTag, listProjectTags } from '../services'
+import { tagKeys, tagValueKeys } from '../tags.keys'
+import type { TagBulkPayload, TagPayload } from '../types'
+
+export function useProjectTags(projectId?: string, enabled = true) {
+  return useQuery({
+    queryKey: tagKeys.project(projectId ?? ''),
+    queryFn: ({ signal }) => listProjectTags(projectId ?? '', signal),
+    enabled: Boolean(projectId) && enabled,
+  })
+}
+
+/** Tag counts appear on projects and connections, so both are refreshed with the project's tags. */
+function invalidateAfterTagChange(queryClient: QueryClient, projectId: string) {
+  return Promise.all([
+    queryClient.invalidateQueries({ queryKey: tagKeys.project(projectId) }),
+    queryClient.invalidateQueries({ queryKey: projectKeys.all }),
+    queryClient.invalidateQueries({ queryKey: datasourceKeys.all }),
+  ])
+}
+
+export function useCreateTag() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (payload: TagPayload) => createTag(payload),
+    onSuccess: (_tag, payload) => invalidateAfterTagChange(queryClient, payload.projectId),
+  })
+}
+
+export function useCreateTags() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (payload: TagBulkPayload) => createTags(payload),
+    onSuccess: (_tags, payload) => invalidateAfterTagChange(queryClient, payload.projectId),
+  })
+}
+
+export interface DeleteTagVariables {
+  id: string
+  projectId: string
+}
+
+/** Deleting a tag also removes its widget bindings and live values. */
+export function useDeleteTag() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: ({ id }: DeleteTagVariables) => deleteTag(id),
+    onSuccess: (_tag, { projectId }) =>
+      Promise.all([
+        invalidateAfterTagChange(queryClient, projectId),
+        queryClient.invalidateQueries({ queryKey: tagValueKeys.project(projectId) }),
+        queryClient.invalidateQueries({ queryKey: widgetKeys.all }),
+      ]),
+  })
+}
