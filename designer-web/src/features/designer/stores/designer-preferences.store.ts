@@ -1,0 +1,113 @@
+import { create } from 'zustand'
+import { storage, STORAGE_KEYS } from '@/utils/storage'
+import { DEFAULT_GRID_COLOR } from '../constants/designer.constants'
+
+/** Editor layout and view preferences of this browser; shared by every screen. */
+export interface DesignerPreferences {
+  leftSidebarOpen: boolean
+  rightSidebarOpen: boolean
+  leftSidebarWidth: number
+  rightSidebarWidth: number
+  showGrid: boolean
+  gridColor: string
+  smartGuides: boolean
+  showRulers: boolean
+  /** Widget types inserted last, newest first. */
+  recentWidgetTypes: string[]
+}
+
+export const SIDEBAR_WIDTH_LIMITS = {
+  left: { min: 280, max: 640, default: 384 },
+  right: { min: 260, max: 560, default: 300 },
+} as const
+
+const RECENT_LIMIT = 6
+
+const DEFAULT_PREFERENCES: DesignerPreferences = {
+  leftSidebarOpen: true,
+  rightSidebarOpen: true,
+  leftSidebarWidth: SIDEBAR_WIDTH_LIMITS.left.default,
+  rightSidebarWidth: SIDEBAR_WIDTH_LIMITS.right.default,
+  showGrid: true,
+  gridColor: DEFAULT_GRID_COLOR,
+  smartGuides: true,
+  showRulers: true,
+  recentWidgetTypes: [],
+}
+
+function clamp(value: unknown, min: number, max: number, fallback: number): number {
+  return typeof value === 'number' && Number.isFinite(value)
+    ? Math.min(max, Math.max(min, Math.round(value)))
+    : fallback
+}
+
+/** Reads stored preferences, ignoring anything malformed. */
+export function parseDesignerPreferences(raw: string | null): DesignerPreferences {
+  if (!raw) return DEFAULT_PREFERENCES
+  let parsed: Partial<Record<keyof DesignerPreferences, unknown>>
+  try {
+    const value: unknown = JSON.parse(raw)
+    if (!value || typeof value !== 'object') return DEFAULT_PREFERENCES
+    parsed = value as typeof parsed
+  } catch {
+    return DEFAULT_PREFERENCES
+  }
+  const bool = (key: keyof DesignerPreferences) =>
+    typeof parsed[key] === 'boolean' ? (parsed[key] as boolean) : (DEFAULT_PREFERENCES[key] as boolean)
+  return {
+    leftSidebarOpen: bool('leftSidebarOpen'),
+    rightSidebarOpen: bool('rightSidebarOpen'),
+    leftSidebarWidth: clamp(
+      parsed.leftSidebarWidth,
+      SIDEBAR_WIDTH_LIMITS.left.min,
+      SIDEBAR_WIDTH_LIMITS.left.max,
+      SIDEBAR_WIDTH_LIMITS.left.default,
+    ),
+    rightSidebarWidth: clamp(
+      parsed.rightSidebarWidth,
+      SIDEBAR_WIDTH_LIMITS.right.min,
+      SIDEBAR_WIDTH_LIMITS.right.max,
+      SIDEBAR_WIDTH_LIMITS.right.default,
+    ),
+    showGrid: bool('showGrid'),
+    gridColor:
+      typeof parsed.gridColor === 'string' && /^#[0-9a-fA-F]{3,8}$/.test(parsed.gridColor)
+        ? parsed.gridColor
+        : DEFAULT_GRID_COLOR,
+    smartGuides: bool('smartGuides'),
+    showRulers: bool('showRulers'),
+    recentWidgetTypes: Array.isArray(parsed.recentWidgetTypes)
+      ? parsed.recentWidgetTypes.filter((type): type is string => typeof type === 'string').slice(0, RECENT_LIMIT)
+      : [],
+  }
+}
+
+interface DesignerPreferencesStore extends DesignerPreferences {
+  setPreference: <K extends keyof DesignerPreferences>(key: K, value: DesignerPreferences[K]) => void
+  rememberWidgetType: (type: string) => void
+}
+
+export const useDesignerPreferences = create<DesignerPreferencesStore>()((set, get) => {
+  const persist = () => {
+    const state = get()
+    const preferences = Object.fromEntries(
+      (Object.keys(DEFAULT_PREFERENCES) as Array<keyof DesignerPreferences>).map((key) => [key, state[key]]),
+    )
+    storage.set(STORAGE_KEYS.designerPreferences, JSON.stringify(preferences))
+  }
+  return {
+    ...parseDesignerPreferences(storage.get(STORAGE_KEYS.designerPreferences)),
+    setPreference: (key, value) => {
+      if (Object.is(get()[key], value)) return
+      set({ [key]: value } as Partial<DesignerPreferencesStore>)
+      persist()
+    },
+    rememberWidgetType: (type) => {
+      const normalized = type.toUpperCase()
+      const current = get().recentWidgetTypes
+      if (current[0] === normalized) return
+      set({ recentWidgetTypes: [normalized, ...current.filter((item) => item !== normalized)].slice(0, RECENT_LIMIT) })
+      persist()
+    },
+  }
+})

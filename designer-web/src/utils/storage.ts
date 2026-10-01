@@ -4,6 +4,7 @@
  */
 export const STORAGE_KEYS = {
   theme: 'fine_designer_theme',
+  designerPreferences: 'fine-designer:designer-preferences',
   presenceClientId: 'fine-designer:presence-client-id',
   runtimeLocale: (projectId: string) => `fine-designer:runtime-locale:${projectId}`,
 } as const
