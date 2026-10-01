@@ -1,4 +1,13 @@
-// Chỉ dùng cho tùy chọn giao diện không nhạy cảm. Không lưu token hoặc bí mật.
+/**
+ * Keys of every value the app keeps in localStorage. Only non-sensitive UI
+ * preferences belong here: never store tokens or secrets.
+ */
+export const STORAGE_KEYS = {
+  theme: 'fine_designer_theme',
+  presenceClientId: 'fine-designer:presence-client-id',
+  runtimeLocale: (projectId: string) => `fine-designer:runtime-locale:${projectId}`,
+} as const
+
 export const storage = {
   get(key: string): string | null {
     try {
@@ -11,7 +20,7 @@ export const storage = {
     try {
       localStorage.setItem(key, value)
     } catch {
-      // Storage có thể bị chặn trong chế độ riêng tư hoặc embedded runtime.
+      // Storage can be blocked in private mode or embedded runtimes.
     }
   },
   remove(key: string): void {

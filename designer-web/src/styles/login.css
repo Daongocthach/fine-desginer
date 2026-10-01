@@ -206,6 +206,17 @@
   color: #8da1b6;
 }
 
+.login-input[aria-invalid='true'] {
+  border-color: rgba(239, 68, 68, 0.7);
+}
+
+.login-field-error {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.35;
+  color: #fca5a5;
+}
+
 .login-meta-row {
   display: flex;
   align-items: center;
@@ -482,6 +493,10 @@ html:not(.dark) .login-submit-btn:hover {
 html:not(.dark) .login-error-alert {
   background: rgba(239, 68, 68, 0.08);
   border-color: rgba(239, 68, 68, 0.25);
+  color: #b91c1c;
+}
+
+html:not(.dark) .login-field-error {
   color: #b91c1c;
 }
 

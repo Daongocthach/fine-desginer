@@ -25,7 +25,12 @@ export const defaultResources = {
   },
 }
 
-i18n
+// Keep the document language in sync so assistive technology reads the UI correctly.
+i18n.on('languageChanged', (language) => {
+  if (typeof document !== 'undefined') document.documentElement.lang = language
+})
+
+void i18n
   .use(LanguageDetector)
   .use(initReactI18next)
   .init({
