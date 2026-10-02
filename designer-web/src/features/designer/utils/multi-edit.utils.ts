@@ -6,7 +6,16 @@ type Primitive = string | number | boolean
 const MAX_SHARED_FIELDS = 40
 const COLOR_PATTERN = /^(#[0-9a-f]{3,8}|rgba?\(|hsla?\(|transparent$)/i
 /** Fields that make no sense to set to one value for many widgets. */
-const EXCLUDED_KEYS = new Set(['htmlAssetId', 'scriptAssetId', 'scriptFunction', 'scriptEvent', 'src', 'series'])
+const EXCLUDED_KEYS = new Set([
+  'htmlSource',
+  'htmlFileName',
+  'htmlAssetId',
+  'scriptAssetId',
+  'scriptFunction',
+  'scriptEvent',
+  'src',
+  'series',
+])
 
 export interface SharedField {
   key: string
