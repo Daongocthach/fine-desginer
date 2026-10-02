@@ -348,6 +348,7 @@ const BindingRow = memo(function BindingRow({
         tags={tags}
         value={binding.tagId}
         onChange={(tagId) => onUpdate(index, { tagId })}
+        onClear={() => onUpdate(index, { tagId: undefined })}
         label={t('designer.properties.bindingTag')}
         disabled={disabled}
       />

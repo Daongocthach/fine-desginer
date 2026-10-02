@@ -207,6 +207,7 @@ export function WidgetActionsPanel({ projectId, widget, widgets, onChange }: Wid
             tags={writableTags}
             value={clickAction?.target ?? undefined}
             onChange={(tagId) => updateWriteAction({ target: tagId })}
+            onClear={() => updateWriteAction({ target: undefined })}
             label={t('designer.actionsPanel.writeTarget')}
           />
           <Select
