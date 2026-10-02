@@ -44,7 +44,8 @@ import type { DesignerCommands } from '../hooks/useDesignerCommands'
 import { MAX_ZOOM, MIN_ZOOM } from '../constants'
 import { useDesignerPreferences } from '../stores/designer-preferences.store'
 import { bindTag, createWidgetFromTag, parseTagDragPayload, type TagSummary } from '../utils/binding.utils'
-import { boundsOf } from '../utils/widget-arrange.utils'
+import { layoutItemPatchForResize, readAutoLayout } from '../utils/auto-layout.utils'
+import { boundsOf, topZIndex } from '../utils/widget-arrange.utils'
 import { formatShortcut } from '../utils/shortcut.utils'
 import { useDesignerActions, useDesignerStore } from '../stores/designer.store'
 import {
@@ -159,7 +160,8 @@ function prepareGesture(
   const targets = widgets.filter((widget) => !excluded.has(widget.id) && widget.visible !== false)
 
   let childBounds: GesturePrep['childBounds'] = null
-  if (interaction.kind === 'resize' && subject && isContainerType(subject.type)) {
+  // Auto-layout containers re-arrange their children instead, so they may shrink freely.
+  if (interaction.kind === 'resize' && subject && isContainerType(subject.type) && !readAutoLayout(subject.config)) {
     const bounds = { left: Infinity, top: Infinity, right: -Infinity, bottom: -Infinity }
     let hasChildren = false
     for (const widget of widgets) {
@@ -819,6 +821,8 @@ export function DesignerCanvas({
               )
             if (targetParent && primary.parentWidgetId !== targetParent.id) {
               primary.parentWidgetId = targetParent.id
+              // Moved into a container: bring it above the parent so it stays visible.
+              if (primary.zIndex <= targetParent.zIndex) primary.zIndex = topZIndex(movedWidgets, primary.id)
             } else if (!targetParent && primary.parentWidgetId) {
               primary.parentWidgetId = null
             }
@@ -833,7 +837,15 @@ export function DesignerCanvas({
         current.width !== current.startWidth ||
         current.height !== current.startHeight
       ) {
-        actions.updateWidget(current.id, { x: current.x, y: current.y, width: current.width, height: current.height })
+        const geometry = { x: current.x, y: current.y, width: current.width, height: current.height }
+        const resized = state.widgets.find((widget) => widget.id === current.id)
+        const resizedParent = resized?.parentWidgetId
+          ? state.widgets.find((widget) => widget.id === resized.parentWidgetId)
+          : undefined
+        // A `fill` axis resized by hand becomes fixed, otherwise the auto layout would undo it.
+        const layoutPatch = resized ? layoutItemPatchForResize(resized, resizedParent, geometry) : null
+        if (layoutPatch) actions.applyChanges({ patches: [{ id: current.id, patch: geometry, config: layoutPatch }] })
+        else actions.updateWidget(current.id, geometry)
       }
       clearInteraction(current)
     }
@@ -1453,7 +1465,8 @@ export function DesignerCanvas({
         y,
         width,
         height,
-        zIndex: state.widgets.length,
+        // Always on top, so a widget dropped into a container sits above its parent.
+        zIndex: topZIndex(state.widgets),
         visible: payload.defaultVisible ?? true,
         rotation: 0,
         config: payload.defaultConfig ?? defaultConfig(payload.type),

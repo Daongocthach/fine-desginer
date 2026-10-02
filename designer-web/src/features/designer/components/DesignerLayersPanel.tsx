@@ -6,6 +6,7 @@ import { Input } from '@/common/components/ui/input'
 import { cn } from '@/utils/cn'
 import { useShallow } from 'zustand/react/shallow'
 import { useDesignerActions, useDesignerStore } from '../stores/designer.store'
+import { topZIndex } from '../utils/widget-arrange.utils'
 import type { DesignerWidget } from '@/features/widgets/types'
 
 type DropEdge = 'before' | 'after' | 'inside'
@@ -100,9 +101,10 @@ export function DesignerLayersPanel() {
     if (isDescendantOf(targetId, draggedId, widgetsById)) return
 
     if (edge === 'inside') {
-      // Reparent into target container
+      // Reparent into target container, on top so it renders above the parent.
+      const zIndex = topZIndex(state.widgets, dragged.id)
       const updatedWidgets = state.widgets.map((w) =>
-        w.id === dragged.id ? { ...w, parentWidgetId: target.id, zIndex: 0 } : w,
+        w.id === dragged.id ? { ...w, parentWidgetId: target.id, zIndex } : w,
       )
       actions.replaceWidgets(updatedWidgets)
       // Auto expand the target container so the dropped child is visible
@@ -163,7 +165,13 @@ export function DesignerLayersPanel() {
     return roots.filter(matchesQuery)
   }, [childrenByParentId, roots, search])
 
-  const renderWidgetNode = (widget: DesignerWidget, depth = 0, ancestors: ReadonlySet<string> = new Set()) => {
+  const renderWidgetNode = (
+    widget: DesignerWidget,
+    depth = 0,
+    ancestors: ReadonlySet<string> = new Set(),
+    isLast = false,
+    isFirst = false,
+  ) => {
     // Malformed documents may contain parent cycles; never render a widget inside itself.
     if (ancestors.has(widget.id)) return null
     const children = childrenOf(widget.id)
@@ -202,7 +210,18 @@ export function DesignerLayersPanel() {
     }
 
     return (
-      <div key={widget.id} className="select-none">
+      <div key={widget.id} className="relative select-none">
+        {/* Continuous vertical line connecting non-last item to the next sibling */}
+        {!isRoot && !isLast && (
+          <span
+            aria-hidden="true"
+            className={cn(
+              'absolute -left-[17px] -bottom-1 w-0.5 bg-slate-200/90 dark:bg-slate-800 pointer-events-none',
+              isFirst ? '-top-1.5' : '-top-1',
+            )}
+          />
+        )}
+
         {/* Widget Row */}
         <div
           draggable
@@ -239,6 +258,17 @@ export function DesignerLayersPanel() {
               'ring-2 ring-blue-500 bg-blue-50/70 dark:bg-blue-900/40',
           )}
         >
+          {/* Vertical line for the last item: stops right at the row center (bottom-1/2) */}
+          {!isRoot && isLast && (
+            <span
+              aria-hidden="true"
+              className={cn(
+                'absolute -left-[17px] bottom-1/2 w-0.5 bg-slate-200/90 dark:bg-slate-800 pointer-events-none',
+                isFirst ? '-top-1.5' : '-top-1',
+              )}
+            />
+          )}
+
           {/* Connector line for Level >= 1 */}
           {!isRoot && (
             <span className="absolute -left-[17px] top-1/2 -translate-y-1/2 flex items-center pointer-events-none">
@@ -343,9 +373,13 @@ export function DesignerLayersPanel() {
 
         {/* Children Branch with Tree Line */}
         {!isCollapsed && (hasChildren || isContainer) && (
-          <div className="relative mt-1 ml-3.5 pl-4 border-l-2 border-slate-200/90 dark:border-slate-800 space-y-1">
+          <div className="relative mt-1 ml-3.5 pl-4 space-y-1">
             {children.length === 0 ? (
               <div className="relative flex items-center py-1 select-none">
+                <span
+                  aria-hidden="true"
+                  className="absolute -left-[17px] -top-1 bottom-1/2 w-0.5 bg-slate-200/90 dark:bg-slate-800 pointer-events-none"
+                />
                 <span className="absolute -left-[17px] top-1/2 -translate-y-1/2 flex items-center pointer-events-none">
                   <span className="h-px w-2.5 bg-slate-300 dark:bg-slate-700" />
                   <span className="h-1.5 w-1.5 rounded-full border border-slate-300 bg-slate-200 dark:border-slate-700 dark:bg-slate-800" />
@@ -355,7 +389,15 @@ export function DesignerLayersPanel() {
                 </span>
               </div>
             ) : (
-              children.map((child) => renderWidgetNode(child, depth + 1, new Set([...ancestors, widget.id])))
+              children.map((child, index) =>
+                renderWidgetNode(
+                  child,
+                  depth + 1,
+                  new Set([...ancestors, widget.id]),
+                  index === children.length - 1,
+                  index === 0,
+                ),
+              )
             )}
           </div>
         )}
@@ -431,13 +473,15 @@ export function DesignerLayersPanel() {
             </div>
 
             {!isScreenRootCollapsed && (
-              <div className="relative mt-1.5 ml-3.5 space-y-1 border-l-2 border-slate-200/90 pl-4 dark:border-slate-800">
+              <div className="relative mt-1.5 ml-3.5 space-y-1 pl-4">
                 {filteredRoots.length === 0 ? (
                   <div className="py-6 pr-2 text-center text-xs text-slate-400">
                     {search ? t('designer.layers.noMatchForQuery', { search }) : t('designer.layers.noWidgetsOnScreen')}
                   </div>
                 ) : (
-                  filteredRoots.map((widget) => renderWidgetNode(widget, 1))
+                  filteredRoots.map((widget, index) =>
+                    renderWidgetNode(widget, 1, new Set(), index === filteredRoots.length - 1, index === 0),
+                  )
                 )}
               </div>
             )}

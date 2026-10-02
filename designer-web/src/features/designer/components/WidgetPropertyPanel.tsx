@@ -13,7 +13,9 @@ import { Input } from '@/common/components/ui/input'
 import { NumberInput } from '@/common/components/ui/number-input'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/common/components/ui/select'
 import { useProjectTranslations } from '@/features/projects/hooks'
+import { AutoLayoutSection } from './AutoLayoutSection'
 import { DataBindingPanel } from './DataBindingPanel'
+import { TagTableEditor } from './TagTableEditor'
 import { WidgetActionsPanel } from './WidgetActionsPanel'
 import type { DesignerWidget, WidgetConfig, WidgetPatch } from '@/features/widgets/types'
 
@@ -175,6 +177,8 @@ export function WidgetPropertyPanel({
             onChange={(locked) => onChange({ locked })}
           />
         </Section>
+
+        <AutoLayoutSection widget={widget} widgets={widgets} onConfigChange={onConfigChange} />
 
         <Section title={t('designer.properties.appearance')}>
           <ColorField
@@ -708,6 +712,7 @@ export function WidgetPropertyPanel({
                   onChange={(iconColor) => onConfigChange({ iconColor })}
                 />
               )}
+              {type === 'TAG_TABLE' && <TagTableEditor widget={widget} projectId={projectId} onChange={onChange} />}
             </>
           )}
 

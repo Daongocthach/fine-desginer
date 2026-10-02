@@ -5,6 +5,8 @@
 export const STORAGE_KEYS = {
   theme: 'fine_designer_theme',
   designerPreferences: 'fine-designer:designer-preferences',
+  /** `quick` (one-step design, default) or `discuss` (plan first). */
+  agentMode: 'fine-designer:agent-mode',
   presenceClientId: 'fine-designer:presence-client-id',
   runtimeLocale: (projectId: string) => `fine-designer:runtime-locale:${projectId}`,
 } as const

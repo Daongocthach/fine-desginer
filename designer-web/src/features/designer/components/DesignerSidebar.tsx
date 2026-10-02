@@ -679,11 +679,13 @@ export function DesignerSidebar({
                       <button
                         type="button"
                         onClick={() => toggleCategory(category)}
-                        className="flex h-7 w-full items-center gap-1 px-1 text-left font-semibold text-slate-700 transition hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-slate-800"
+                        className="flex h-7 w-full items-center gap-1 px-1 text-left font-bold text-slate-900 transition hover:bg-slate-100 dark:text-slate-100 dark:hover:bg-slate-800"
                       >
                         {collapsed ? <ChevronRight size={12} /> : <ChevronDown size={12} />}
                         <Blocks size={15} className="text-slate-500 dark:text-slate-400" />
-                        <span className="min-w-0 flex-1 truncate">{getCategoryLabel(category)}</span>
+                        <span className="min-w-0 flex-1 truncate font-bold text-slate-900 dark:text-slate-100">
+                          {getCategoryLabel(category)}
+                        </span>
                       </button>
 
                       {!collapsed && (

@@ -12,6 +12,7 @@ import {
   Database,
   Languages,
   Layers3,
+  LayoutTemplate,
   PanelLeftClose,
   Settings2,
 } from 'lucide-react'
@@ -36,6 +37,7 @@ import { useSimulatorTagValues } from '../hooks/useSimulatorValues'
 export type ProjectSidebarTab =
   | 'widgets'
   | 'components'
+  | 'templates'
   | 'screens'
   | 'communication'
   | 'tags'
@@ -59,6 +61,12 @@ const TABS: readonly TabDef[] = [
     labelKey: 'designer.sidebar.widgetsLabel',
     shortLabelKey: 'designer.sidebar.widgets',
     icon: Blocks,
+  },
+  {
+    id: 'templates',
+    labelKey: 'designer.sidebar.templatesLabel',
+    shortLabelKey: 'designer.sidebar.templates',
+    icon: LayoutTemplate,
   },
   {
     id: 'screens',
@@ -119,6 +127,8 @@ export interface DesignerProjectSidebarProps {
   onTabChange: (tab: ProjectSidebarTab) => void
   onClose: () => void
   designerPanel: ReactNode
+  /** Layout template gallery (see `ProjectTemplatesTab`). */
+  templatesPanel?: ReactNode
   agentPanel: ReactNode
   tagValues?: TagValueSnapshot
   onProjectLoaded?: (project: Project) => void
@@ -144,6 +154,7 @@ export function DesignerProjectSidebar({
   onTabChange,
   onClose,
   designerPanel,
+  templatesPanel,
   agentPanel,
   tagValues,
   onProjectLoaded,
@@ -272,6 +283,8 @@ export function DesignerProjectSidebar({
         {tab !== 'agent' &&
           (tab === 'widgets' || tab === 'components' ? (
             designerPanel
+          ) : tab === 'templates' ? (
+            templatesPanel
           ) : tab === 'screens' ? (
             <ProjectScreensTab
               projectId={projectId}
@@ -321,7 +334,7 @@ export function DesignerProjectSidebar({
       <Dialog open={localizationOpen} onOpenChange={setLocalizationDialogOpen}>
         <DialogContent
           showCloseButton={false}
-          className="flex flex-col h-[min(820px,calc(100dvh-32px))] w-[min(1280px,calc(100vw-32px))] max-w-none gap-0 overflow-hidden rounded-md border border-border bg-card p-0 shadow-2xl"
+          className="flex flex-col h-[min(820px,calc(100dvh-32px))] w-[min(1280px,calc(100vw-32px))] max-w-none gap-0 overflow-hidden rounded-2xl border border-border bg-card p-0 shadow-2xl"
         >
           <DialogTitle className="sr-only">{t('designer.sidebar.localizationDialogTitle')}</DialogTitle>
           <DialogDescription className="sr-only">
