@@ -9,6 +9,7 @@ import {
   matchSizePatches,
   movePatches,
   togglePatches,
+  topZIndex,
   ungroupChanges,
 } from './widget-arrange.utils'
 
@@ -151,5 +152,19 @@ describe('designerReducer undo', () => {
     state = designerReducer(state, { type: 'undo' })
     expect(state.widgets[0].x).toBe(0)
     expect(state.selectedIds).toEqual(['a'])
+  })
+})
+
+describe('topZIndex', () => {
+  it('stacks above every widget, including a parent reordered to the front', () => {
+    // After reordering, the panel's zIndex can exceed the widget count.
+    const widgets = [widget('a', { zIndex: 0 }), widget('panel', { type: 'PANEL', zIndex: 7 })]
+    expect(topZIndex(widgets)).toBe(8)
+    expect(topZIndex(widgets)).toBeGreaterThan(widgets.length)
+  })
+
+  it('starts at 0 on an empty screen and can ignore the widget being moved', () => {
+    expect(topZIndex([])).toBe(0)
+    expect(topZIndex([widget('panel', { zIndex: 2 }), widget('moved', { zIndex: 9 })], 'moved')).toBe(3)
   })
 })

@@ -247,6 +247,19 @@ export function groupChanges(
   return { patches, add: [group], select: [groupId] }
 }
 
+/**
+ * zIndex that stacks a widget above every widget on the screen. Widgets are
+ * rendered flat, so a child must be above its parent (and its siblings) to be visible.
+ */
+export function topZIndex(widgets: readonly Pick<DesignerWidget, 'id' | 'zIndex'>[], exceptId?: string): number {
+  let max = -1
+  for (const widget of widgets) {
+    if (widget.id === exceptId) continue
+    if (Number.isFinite(widget.zIndex) && widget.zIndex > max) max = widget.zIndex
+  }
+  return max + 1
+}
+
 const CONTAINER_TYPES = new Set(['GROUP', 'FRAME', 'PANEL', 'CONTAINER', 'POPUP'])
 
 export function isContainer(widget: Pick<DesignerWidget, 'type'>): boolean {

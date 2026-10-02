@@ -1,0 +1,192 @@
+import { describe, expect, it } from 'vitest'
+import i18n from '@/i18n/config'
+import type { DesignerWidget, WidgetConfig } from '@/features/widgets/types'
+import { normalizeWidget } from '@/features/widgets/utils/widget-model.utils'
+import { LAYOUT_TEMPLATES } from '../constants/layout-templates.constants'
+import { createInitialDesignerState, designerReducer } from '../stores/designer.reducer'
+import { applyAutoLayout, layoutItemPatchForResize, parseTrackList } from './auto-layout.utils'
+import { buildLayoutTemplate } from './layout-templates.utils'
+
+const SCREEN = { width: 1000, height: 600 }
+
+function make(
+  id: string,
+  geometry: { x: number; y: number; width: number; height: number },
+  config: WidgetConfig = {},
+  parentWidgetId: string | null = null,
+  type = 'TEXT',
+): DesignerWidget {
+  return normalizeWidget({ id, screenId: 's', type, name: id, parentWidgetId, ...geometry, config })
+}
+
+function rectOf(widgets: DesignerWidget[], id: string) {
+  const widget = widgets.find((item) => item.id === id)
+  return widget && { x: widget.x, y: widget.y, width: widget.width, height: widget.height }
+}
+
+describe('applyAutoLayout', () => {
+  it('returns the same array when no widget uses auto layout', () => {
+    const widgets = [make('a', { x: 10, y: 10, width: 50, height: 50 })]
+    expect(applyAutoLayout(widgets, SCREEN)).toBe(widgets)
+  })
+
+  it('shares the free space of a flex row between fill children, in reading order', () => {
+    const widgets = [
+      make(
+        'row',
+        { x: 0, y: 0, width: 400, height: 100 },
+        { autoLayout: { mode: 'flex', gap: 10, padding: 10 } },
+        null,
+        'PANEL',
+      ),
+      // Listed out of order: the order comes from the position.
+      make('b', { x: 200, y: 0, width: 50, height: 30 }, { layoutItem: { width: 'fill' } }, 'row'),
+      make('a', { x: 0, y: 0, width: 80, height: 30 }, {}, 'row'),
+      make('c', { x: 300, y: 0, width: 50, height: 30 }, { layoutItem: { width: 'fill', height: 'fill' } }, 'row'),
+    ]
+    const result = applyAutoLayout(widgets, SCREEN)
+    expect(rectOf(result, 'a')).toEqual({ x: 10, y: 10, width: 80, height: 30 })
+    // 400 - 2*10 padding - 80 fixed - 2*10 gaps = 280 shared by b and c.
+    expect(rectOf(result, 'b')).toEqual({ x: 100, y: 10, width: 140, height: 30 })
+    expect(rectOf(result, 'c')).toEqual({ x: 250, y: 10, width: 140, height: 80 })
+  })
+
+  it('wraps fill children with a min width onto new lines when the container gets narrower', () => {
+    const cards = (width: number) => [
+      make(
+        'wall',
+        { x: 0, y: 0, width, height: 400 },
+        { autoLayout: { mode: 'flex', wrap: true, gap: 10 } },
+        null,
+        'PANEL',
+      ),
+      ...[0, 1, 2, 3].map((index) =>
+        make(
+          `c${index}`,
+          { x: index * 10, y: index * 10, width: 100, height: 100 },
+          { layoutItem: { width: 'fill', minWidth: 200 } },
+          'wall',
+        ),
+      ),
+    ]
+    const wide = applyAutoLayout(cards(860), SCREEN)
+    expect(wide.filter((widget) => widget.id.startsWith('c')).map((widget) => widget.y)).toEqual([0, 0, 0, 0])
+    const narrow = applyAutoLayout(cards(430), SCREEN)
+    expect(
+      narrow.filter((widget) => widget.id.startsWith('c')).map((widget) => [widget.x, widget.y, widget.width]),
+    ).toEqual([
+      [0, 0, 210],
+      [220, 0, 210],
+      [0, 110, 210],
+      [220, 110, 210],
+    ])
+  })
+
+  it('places grid children in fr/px tracks with spans', () => {
+    const widgets = [
+      make(
+        'grid',
+        { x: 100, y: 50, width: 420, height: 220 },
+        { autoLayout: { mode: 'grid', columns: ['1fr', '1fr', '100px'], gap: 10 } },
+        null,
+        'PANEL',
+      ),
+      make('a', { x: 100, y: 50, width: 10, height: 10 }, {}, 'grid'),
+      make('b', { x: 120, y: 50, width: 10, height: 10 }, { layoutItem: { columnSpan: 2 } }, 'grid'),
+      make('c', { x: 100, y: 200, width: 10, height: 10 }, {}, 'grid'),
+    ]
+    const result = applyAutoLayout(widgets, SCREEN)
+    // Columns: (420 - 100 - 20) / 2 = 150 each, then 100px. Rows: (220 - 10) / 2 = 105.
+    expect(rectOf(result, 'a')).toEqual({ x: 100, y: 50, width: 150, height: 105 })
+    expect(rectOf(result, 'b')).toEqual({ x: 260, y: 50, width: 260, height: 105 })
+    expect(rectOf(result, 'c')).toEqual({ x: 100, y: 165, width: 150, height: 105 })
+  })
+
+  it('stretches fill widgets outside auto layout over the screen and moves free children along', () => {
+    const widgets = [
+      make(
+        'root',
+        { x: 40, y: 40, width: 300, height: 200 },
+        { layoutItem: { width: 'fill', height: 'fill' } },
+        null,
+        'PANEL',
+      ),
+      make('child', { x: 60, y: 70, width: 20, height: 20 }, {}, 'root'),
+    ]
+    const result = applyAutoLayout(widgets, SCREEN)
+    expect(rectOf(result, 'root')).toEqual({ x: 0, y: 0, width: 1000, height: 600 })
+    expect(rectOf(result, 'child')).toEqual({ x: 20, y: 30, width: 20, height: 20 })
+  })
+
+  it('runs after document edits, so resizing a container re-arranges its children', () => {
+    const initial = createInitialDesignerState({
+      screen: { id: 's', projectId: 'p', name: 'S', width: 1000, height: 600 } as never,
+      widgets: [
+        make('row', { x: 0, y: 0, width: 400, height: 100 }, { autoLayout: { mode: 'flex' } }, null, 'PANEL'),
+        make('a', { x: 0, y: 0, width: 100, height: 100 }, { layoutItem: { width: 'fill' } }, 'row'),
+        make('b', { x: 200, y: 0, width: 100, height: 100 }, { layoutItem: { width: 'fill' } }, 'row'),
+      ],
+    })
+    const next = designerReducer(initial, { type: 'update-widget', id: 'row', patch: { width: 600 } })
+    expect(rectOf(next.widgets, 'a')?.width).toBe(300)
+    expect(rectOf(next.widgets, 'b')).toMatchObject({ x: 300, width: 300 })
+  })
+})
+
+describe('layoutItemPatchForResize', () => {
+  it('turns a resized fill axis into fixed', () => {
+    const parent = make('row', { x: 0, y: 0, width: 400, height: 100 }, { autoLayout: { mode: 'flex' } }, null, 'PANEL')
+    const child = make('a', { x: 0, y: 0, width: 100, height: 50 }, { layoutItem: { width: 'fill' } }, 'row')
+    expect(layoutItemPatchForResize(child, parent, { width: 150, height: 50 })).toEqual({
+      layoutItem: { width: 'fixed' },
+    })
+    expect(layoutItemPatchForResize(child, parent, { width: 100, height: 80 })).toBeNull()
+  })
+})
+
+describe('parseTrackList', () => {
+  it('keeps valid fr/px tracks and turns bare numbers into px', () => {
+    expect(parseTrackList('1fr, 2fr 240 abc 10px')).toEqual(['1fr', '2fr', '240px', '10px'])
+  })
+})
+
+describe('buildLayoutTemplate', () => {
+  it.each(LAYOUT_TEMPLATES.map((template) => [template.key, template] as const))(
+    '%s builds a binding-free template inside its bounds',
+    (key, template) => {
+      const size = template.fullScreen ? { width: 1280, height: 720 } : template.size
+      const definition = buildLayoutTemplate(key, i18n.t, size)
+      expect(definition.widgets.length).toBeGreaterThan(0)
+      for (const widget of definition.widgets) {
+        expect(widget.bindings).toEqual([])
+        expect(widget.actions).toEqual([])
+        expect(widget.x).toBeGreaterThanOrEqual(0)
+        expect(widget.y).toBeGreaterThanOrEqual(0)
+        expect(widget.x + widget.width).toBeLessThanOrEqual(size.width)
+        expect(widget.y + widget.height).toBeLessThanOrEqual(size.height)
+      }
+      // Every child stays inside its parent.
+      const byId = new Map(definition.widgets.map((widget) => [widget.id, widget]))
+      for (const widget of definition.widgets) {
+        const parent = widget.parentWidgetId ? byId.get(widget.parentWidgetId) : undefined
+        if (!parent) continue
+        expect(widget.x).toBeGreaterThanOrEqual(parent.x)
+        expect(widget.y).toBeGreaterThanOrEqual(parent.y)
+        expect(widget.x + widget.width).toBeLessThanOrEqual(parent.x + parent.width)
+        expect(widget.y + widget.height).toBeLessThanOrEqual(parent.y + parent.height)
+      }
+    },
+  )
+
+  it('re-flows a full-screen template when the screen size changes', () => {
+    const definition = buildLayoutTemplate('equipmentCards', i18n.t, { width: 1920, height: 1080 })
+    const widgets = definition.widgets.map((widget) => normalizeWidget({ ...widget, screenId: 's' }))
+    const cardsPerLine = (result: DesignerWidget[]) => {
+      const cards = result.filter((widget) => widget.name?.startsWith('Equipment'))
+      return cards.filter((card) => card.y === cards[0].y).length
+    }
+    expect(cardsPerLine(applyAutoLayout(widgets, { width: 1920, height: 1080 }))).toBe(4)
+    expect(cardsPerLine(applyAutoLayout(widgets, { width: 1280, height: 720 }))).toBe(3)
+    expect(cardsPerLine(applyAutoLayout(widgets, { width: 1024, height: 768 }))).toBe(2)
+  })
+})
