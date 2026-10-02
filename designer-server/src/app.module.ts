@@ -14,6 +14,7 @@ import { AccessControlModule } from './modules/access-control/access-control.mod
 import { AuthModule } from './modules/auth/auth.module';
 import { DatasourcesModule } from './modules/datasources/datasources.module';
 import { DesignerAgentModule } from './modules/designer-agent/designer-agent.module';
+import { HmiModule } from './modules/hmi/hmi.module';
 import { ProjectMembersModule } from './modules/project-members/project-members.module';
 import { ProjectsModule } from './modules/projects/projects.module';
 import { ScreensModule } from './modules/screens/screens.module';
@@ -33,6 +34,7 @@ import { WidgetsModule } from './modules/widgets/widgets.module';
     AuthModule,
     AccessControlModule,
     UsersModule,
+    HmiModule,
     ProjectsModule,
     ProjectMembersModule,
     DatasourcesModule,

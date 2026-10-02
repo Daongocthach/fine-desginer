@@ -1,5 +1,6 @@
 import { Module } from '@nestjs/common';
 import { AuthModule } from '../auth/auth.module';
+import { HmiModule } from '../hmi/hmi.module';
 import { DatasourcesController } from './datasources.controller';
 import { DatasourcesService } from './datasources.service';
 import { OpcUaClientService } from './opc-ua-client.service';
@@ -14,7 +15,7 @@ import { TagValuesService } from './tag-values.service';
 import { TagWriteService } from './tag-write.service';
 
 @Module({
-  imports: [AuthModule],
+  imports: [AuthModule, HmiModule],
   controllers: [DatasourcesController, ProjectTagValuesController],
   providers: [
     DatasourcesService,

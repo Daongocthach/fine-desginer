@@ -4,6 +4,7 @@ import {
   ConflictException,
   Injectable,
   NotFoundException,
+  Optional,
 } from '@nestjs/common';
 import { Prisma, TranslationStatus } from '@prisma/client';
 import {
@@ -16,6 +17,7 @@ import {
 } from '../../common/localization/widget-localization';
 import { PrismaService } from '../../database/prisma.service';
 import { AgentGatewayService } from '../designer-agent/agent-gateway.service';
+import { DocumentsService } from '../hmi/documents.service';
 import {
   AiTranslateDto,
   BulkUpsertTranslationsDto,
@@ -35,6 +37,7 @@ export class ProjectLocalizationService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly gateway: AgentGatewayService,
+    @Optional() private readonly documents?: DocumentsService,
   ) {}
 
   async getLanguages(projectId: string) {
@@ -471,6 +474,15 @@ export class ProjectLocalizationService {
         where: { id: widget.id },
         data: { config: nextConfig as Prisma.InputJsonValue },
       });
+      // Widget rows are a projection: the screen document owns the source text.
+      await this.documents?.applySourceTexts(
+        tx,
+        sources.map((source) => ({
+          widgetId: widget.id,
+          property: source.property,
+          value: nextByProperty.get(source.property)!.value,
+        })),
+      );
       for (const source of sources) {
         const nextValue = nextByProperty.get(source.property)!.value;
         await tx.widgetTranslation.updateMany({

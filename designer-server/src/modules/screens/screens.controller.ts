@@ -21,7 +21,7 @@ import { ProjectAccess } from '../../common/decorators/project-access.decorator'
 import { ProjectPermission } from '../../common/enums/project-permission.enum';
 import { AuthUser } from '../../common/interfaces/auth-user.interface';
 import { CreateScreenDto } from './dto/create-screen.dto';
-import { SaveScreenDesignDto } from './dto/save-screen-design.dto';
+import { legacyWriteGone } from '../../common/http/legacy-write-gone';
 import { UpdateScreenDto } from './dto/update-screen.dto';
 import { ScreensService } from './screens.service';
 import { ScreenImagesService } from './screen-images.service';
@@ -57,13 +57,11 @@ export class ScreensController {
   ) {
     return this.service.update(id, dto);
   }
+  /** Replaced by PUT /screens/:id/document (ScreenDocument with optimistic concurrency). */
   @Put(':id/design')
   @ProjectAccess(ProjectPermission.EDIT, 'screen')
-  saveDesign(
-    @Param('id', ParseUUIDPipe) id: string,
-    @Body() dto: SaveScreenDesignDto,
-  ) {
-    return this.service.saveDesign(id, dto);
+  saveDesign(): never {
+    throw legacyWriteGone();
   }
   @Post(':id/assets/images')
   @ProjectAccess(ProjectPermission.EDIT, 'screen')

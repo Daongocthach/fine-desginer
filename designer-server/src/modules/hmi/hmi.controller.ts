@@ -1,0 +1,188 @@
+import {
+  Body,
+  Controller,
+  Get,
+  HttpCode,
+  Param,
+  ParseUUIDPipe,
+  Post,
+  Put,
+  Query,
+  UploadedFile,
+  UseInterceptors,
+} from '@nestjs/common';
+import { FileInterceptor } from '@nestjs/platform-express';
+import { ApiBearerAuth, ApiBody, ApiConsumes, ApiTags } from '@nestjs/swagger';
+import { memoryStorage } from 'multer';
+import { CurrentUser } from '../../common/decorators/current-user.decorator';
+import { Permissions } from '../../common/decorators/permissions.decorator';
+import { ProjectAccess } from '../../common/decorators/project-access.decorator';
+import { ProjectPermission } from '../../common/enums/project-permission.enum';
+import { AuthUser } from '../../common/interfaces/auth-user.interface';
+import { AssetsService } from './assets.service';
+import { ComponentLibraryService } from './component-library.service';
+import { DocumentsService } from './documents.service';
+import {
+  ArchiveComponentDto,
+  CreateComponentDto,
+  ListComponentsQueryDto,
+  PageQueryDto,
+  PublishComponentDto,
+  ResolveComponentsDto,
+  SaveComponentDraftDto,
+  SaveScreenDocumentDto,
+  ValidateComponentDto,
+} from './dto/hmi.dto';
+import { ReleasesService } from './releases.service';
+import { TagSearchService } from './tag-search.service';
+
+@ApiTags('HMI documents')
+@ApiBearerAuth()
+@Controller('screens')
+export class ScreenDocumentsController {
+  constructor(private readonly documents: DocumentsService) {}
+
+  /** Draft document; converted in memory from legacy widgets when never saved. */
+  @Get(':id/document')
+  @ProjectAccess(ProjectPermission.VIEW, 'screen')
+  async get(@Param('id', ParseUUIDPipe) id: string) {
+    const loaded = await this.documents.load(id);
+    return { document: loaded.document, revision: loaded.revision, converted: loaded.converted, conversionReport: loaded.conversionReport };
+  }
+
+  @Put(':id/document')
+  @ProjectAccess(ProjectPermission.EDIT, 'screen')
+  save(@Param('id', ParseUUIDPipe) id: string, @Body() dto: SaveScreenDocumentDto, @CurrentUser() user: AuthUser) {
+    return this.documents.save(id, dto.baseRevision, dto.document, user.id);
+  }
+}
+
+@ApiTags('HMI component library')
+@ApiBearerAuth()
+@Controller('projects/:projectId')
+export class ProjectLibraryController {
+  constructor(
+    private readonly components: ComponentLibraryService,
+    private readonly assets: AssetsService,
+    private readonly releases: ReleasesService,
+    private readonly tags: TagSearchService,
+  ) {}
+
+  @Get('components')
+  @ProjectAccess(ProjectPermission.VIEW, 'project')
+  list(@Param('projectId', ParseUUIDPipe) projectId: string, @Query() query: ListComponentsQueryDto) {
+    return this.components.list(projectId, query);
+  }
+
+  @Post('components/resolve')
+  @HttpCode(200)
+  @ProjectAccess(ProjectPermission.VIEW, 'project')
+  async resolve(@Param('projectId', ParseUUIDPipe) projectId: string, @Body() dto: ResolveComponentsDto) {
+    return this.components.resolve(projectId, dto.refs);
+  }
+
+  @Post('components/validate')
+  @HttpCode(200)
+  @ProjectAccess(ProjectPermission.VIEW, 'project')
+  async validate(@Param('projectId', ParseUUIDPipe) projectId: string, @Body() dto: ValidateComponentDto) {
+    const refs =
+      dto.source?.kind === 'composite'
+        ? Object.values(dto.source.nodes ?? {})
+            .map((node) => node.component)
+            .filter((ref): ref is NonNullable<typeof ref> => Boolean(ref))
+        : [];
+    const { records } = await this.components.resolve(projectId, refs);
+    return this.components.validateSource(projectId, dto.source, records);
+  }
+
+  @Get('components/:componentId')
+  @ProjectAccess(ProjectPermission.VIEW, 'project')
+  get(@Param('projectId', ParseUUIDPipe) projectId: string, @Param('componentId') componentId: string) {
+    return this.components.get(projectId, componentId);
+  }
+
+  @Get('components/:componentId/usage')
+  @ProjectAccess(ProjectPermission.VIEW, 'project')
+  usage(@Param('projectId', ParseUUIDPipe) projectId: string, @Param('componentId', ParseUUIDPipe) componentId: string) {
+    return this.components.usage(projectId, componentId);
+  }
+
+  @Post('components')
+  @Permissions('components.manage')
+  @ProjectAccess(ProjectPermission.EDIT, 'project')
+  create(@Param('projectId', ParseUUIDPipe) projectId: string, @Body() dto: CreateComponentDto, @CurrentUser() user: AuthUser) {
+    return this.components.create(projectId, dto, user);
+  }
+
+  @Put('components/:componentId/draft')
+  @Permissions('components.manage')
+  @ProjectAccess(ProjectPermission.EDIT, 'project')
+  saveDraft(
+    @Param('projectId', ParseUUIDPipe) projectId: string,
+    @Param('componentId') componentId: string,
+    @Body() dto: SaveComponentDraftDto,
+    @CurrentUser() user: AuthUser,
+  ) {
+    return this.components.saveDraft(projectId, componentId, dto, user);
+  }
+
+  @Post('components/:componentId/publish')
+  @HttpCode(200)
+  @Permissions('components.publish')
+  @ProjectAccess(ProjectPermission.EDIT, 'project')
+  publish(
+    @Param('projectId', ParseUUIDPipe) projectId: string,
+    @Param('componentId', ParseUUIDPipe) componentId: string,
+    @Body() dto: PublishComponentDto,
+    @CurrentUser() user: AuthUser,
+  ) {
+    return this.components.publish(projectId, componentId, dto.version, user);
+  }
+
+  @Post('components/:componentId/archive')
+  @HttpCode(200)
+  @Permissions('components.manage')
+  @ProjectAccess(ProjectPermission.EDIT, 'project')
+  archive(
+    @Param('projectId', ParseUUIDPipe) projectId: string,
+    @Param('componentId', ParseUUIDPipe) componentId: string,
+    @Body() dto: ArchiveComponentDto,
+    @CurrentUser() user: AuthUser,
+  ) {
+    return this.components.setArchived(projectId, componentId, dto.archived, user);
+  }
+
+  @Get('assets')
+  @ProjectAccess(ProjectPermission.VIEW, 'project')
+  listAssets(@Param('projectId', ParseUUIDPipe) projectId: string, @Query() query: PageQueryDto) {
+    return this.assets.search(projectId, query);
+  }
+
+  @Post('assets')
+  @ProjectAccess(ProjectPermission.EDIT, 'project')
+  @ApiConsumes('multipart/form-data')
+  @ApiBody({ schema: { type: 'object', required: ['image'], properties: { image: { type: 'string', format: 'binary' } } } })
+  @UseInterceptors(FileInterceptor('image', { storage: memoryStorage(), limits: { fileSize: 5 * 1024 * 1024, files: 1 } }))
+  uploadAsset(@Param('projectId', ParseUUIDPipe) projectId: string, @UploadedFile() image: Express.Multer.File | undefined, @CurrentUser() user: AuthUser) {
+    return this.assets.upload(projectId, image, user.id);
+  }
+
+  @Get('tags/search')
+  @ProjectAccess(ProjectPermission.VIEW, 'project')
+  searchTags(@Param('projectId', ParseUUIDPipe) projectId: string, @Query() query: PageQueryDto) {
+    return this.tags.search(projectId, query);
+  }
+
+  @Get('releases')
+  @ProjectAccess(ProjectPermission.VIEW, 'project')
+  listReleases(@Param('projectId', ParseUUIDPipe) projectId: string) {
+    return this.releases.list(projectId);
+  }
+
+  @Post('releases/:releaseId/activate')
+  @HttpCode(200)
+  @ProjectAccess(ProjectPermission.ADMIN, 'project')
+  activate(@Param('projectId', ParseUUIDPipe) projectId: string, @Param('releaseId', ParseUUIDPipe) releaseId: string) {
+    return this.releases.activate(projectId, releaseId);
+  }
+}

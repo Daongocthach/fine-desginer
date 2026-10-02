@@ -1,0 +1,158 @@
+import { Type } from 'class-transformer';
+import {
+  ArrayMaxSize,
+  IsArray,
+  IsBoolean,
+  IsInt,
+  IsObject,
+  IsOptional,
+  IsString,
+  Matches,
+  Max,
+  MaxLength,
+  Min,
+  MinLength,
+  ValidateNested,
+} from 'class-validator';
+import type { ComponentSource, ScreenDocument } from '../../../hmi-core';
+
+export class SaveScreenDocumentDto {
+  /** Revision the client edited; 0 when the screen had no saved document. */
+  @IsInt()
+  @Min(0)
+  @Max(Number.MAX_SAFE_INTEGER)
+  baseRevision: number;
+
+  /** Validated by hmi-core (structure, references, limits) in the service. */
+  @IsObject()
+  document: ScreenDocument;
+}
+
+export class CreateComponentDto {
+  @IsString()
+  @Matches(/^[a-z][a-z0-9-]{1,62}(\.[a-z0-9-]{1,62})?$/)
+  key: string;
+
+  @IsString()
+  @MinLength(1)
+  @MaxLength(150)
+  name: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(50)
+  category?: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(2000)
+  description?: string;
+
+  @IsObject()
+  source: ComponentSource;
+}
+
+export class SaveComponentDraftDto {
+  @IsObject()
+  source: ComponentSource;
+
+  @IsOptional()
+  @IsString()
+  @MinLength(1)
+  @MaxLength(150)
+  name?: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(2000)
+  description?: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(50)
+  category?: string;
+
+  /** Draft version the client edited (optimistic concurrency). */
+  @IsOptional()
+  @IsInt()
+  @Min(1)
+  baseVersion?: number;
+}
+
+export class PublishComponentDto {
+  @IsInt()
+  @Min(1)
+  version: number;
+}
+
+export class ValidateComponentDto {
+  @IsObject()
+  source: ComponentSource;
+}
+
+export class ArchiveComponentDto {
+  @IsBoolean()
+  archived: boolean;
+}
+
+export class ComponentRefDto {
+  @IsString()
+  @MinLength(1)
+  @MaxLength(200)
+  id: string;
+
+  @IsInt()
+  @Min(1)
+  version: number;
+}
+
+export class ResolveComponentsDto {
+  @IsArray()
+  @ArrayMaxSize(500)
+  @ValidateNested({ each: true })
+  @Type(() => ComponentRefDto)
+  refs: ComponentRefDto[];
+}
+
+export class ListComponentsQueryDto {
+  @IsOptional()
+  @IsString()
+  @MaxLength(100)
+  search?: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(50)
+  category?: string;
+}
+
+export class PageQueryDto {
+  @IsOptional()
+  @IsString()
+  @MaxLength(200)
+  search?: string;
+
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  page?: number;
+
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  @Max(200)
+  pageSize?: number;
+}
+
+export class PublishProjectDto {
+  @IsOptional()
+  @IsBoolean()
+  publishDraftComponents?: boolean;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(500)
+  note?: string;
+}

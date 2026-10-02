@@ -98,7 +98,7 @@ export class ScreensService {
           data: { isStartup: false },
         });
       }
-      return tx.screen.update({
+      const updated = await tx.screen.update({
         where: { id },
         data: {
           ...this.updateData(dto),
@@ -108,6 +108,23 @@ export class ScreensService {
           designVersion: { increment: 1 },
         },
       });
+      // The document owns the background; keep it in sync (new revision) so
+      // the screen row and the document never disagree.
+      if (dto.background !== undefined) {
+        const row = await tx.screenDocumentRow.findUnique({ where: { screenId: id } });
+        if (row) {
+          const document = row.document as Prisma.JsonObject;
+          const screen = (document.screen ?? {}) as Prisma.JsonObject;
+          await tx.screenDocumentRow.update({
+            where: { screenId: id },
+            data: {
+              revision: row.revision + 1,
+              document: { ...document, revision: row.revision + 1, screen: { ...screen, background: updated.background } } as Prisma.InputJsonValue,
+            },
+          });
+        }
+      }
+      return updated;
     });
   }
 

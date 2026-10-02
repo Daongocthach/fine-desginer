@@ -163,96 +163,6 @@ export class ProjectsService {
     }
   }
 
-  async publish(id: string, user: AuthUser) {
-    await this.prisma.$transaction(async (tx) => {
-      const project = await tx.project.findUniqueOrThrow({
-        where: { id },
-        include: {
-          screens: {
-            include: {
-              widgets: {
-                include: {
-                  definition: {
-                    select: {
-                      type: true,
-                      name: true,
-                      category: true,
-                      icon: true,
-                    },
-                  },
-                  bindings: true,
-                  actions: true,
-                },
-                orderBy: [{ zIndex: 'asc' }, { createdAt: 'asc' }],
-              },
-            },
-            orderBy: [{ isStartup: 'desc' }, { createdAt: 'asc' }],
-          },
-          languages: { orderBy: [{ isDefault: 'desc' }, { createdAt: 'asc' }] },
-          codeAssets: { orderBy: { createdAt: 'asc' } },
-        },
-      });
-      const startupScreen = project.screens.find((screen) => screen.isStartup);
-      if (!startupScreen) {
-        throw new BadRequestException(
-          'Project must have a startup screen before publishing',
-        );
-      }
-      const translations = await tx.widgetTranslation.findMany({
-        where: { projectId: id },
-      });
-      const latest = await tx.projectPublication.findFirst({
-        where: { projectId: id },
-        orderBy: { sequence: 'desc' },
-        select: { sequence: true },
-      });
-      const sequence = (latest?.sequence ?? 0) + 1;
-      const version = `1.0.${sequence - 1}`;
-      const publishedAt = new Date();
-      const snapshot = JSON.parse(
-        JSON.stringify({
-          project: {
-            id: project.id,
-            name: project.name,
-            screenWidth: project.screenWidth,
-            screenHeight: project.screenHeight,
-            defaultScreenId: startupScreen.id,
-          },
-          screens: project.screens.map(
-            ({ widgets: _widgets, ...screen }) => screen,
-          ),
-          widgetsByScreen: Object.fromEntries(
-            project.screens.map((screen) => [screen.id, screen.widgets]),
-          ),
-          languages: project.languages,
-          translations,
-          codeAssets: project.codeAssets,
-        }),
-      ) as Prisma.InputJsonValue;
-      await tx.projectPublication.create({
-        data: {
-          projectId: id,
-          sequence,
-          version,
-          snapshot,
-          createdAt: publishedAt,
-        },
-      });
-      await tx.project.update({ where: { id }, data: { publishedAt } });
-    });
-    return this.findOne(id, user);
-  }
-
-  async latestPublication(id: string) {
-    const publication = await this.prisma.projectPublication.findFirst({
-      where: { projectId: id },
-      orderBy: { sequence: 'desc' },
-    });
-    if (!publication)
-      throw new BadRequestException('Project has not been published');
-    return publication;
-  }
-
   async updateThumbnail(
     id: string,
     image: Express.Multer.File | undefined,
@@ -344,6 +254,7 @@ export class ProjectsService {
         orderBy: { sequence: 'desc' },
         take: 1,
       },
+      activePublication: { select: { version: true } },
     } satisfies Prisma.ProjectInclude;
   }
 
@@ -353,14 +264,15 @@ export class ProjectsService {
     }>,
     user: AuthUser,
   ) {
-    const { members, screens, publications, ...result } = project;
+    const { members, screens, publications, activePublication, ...result } = project;
     const tagsCount = project._count.tags;
     const userMembership = members.find((m) => m.userId === user.id);
     return {
       ...result,
       tagsCount,
       defaultScreenId: screens[0]?.id ?? null,
-      publishedVersion: publications[0]?.version ?? null,
+      publishedVersion: activePublication?.version ?? publications[0]?.version ?? null,
+      latestVersion: publications[0]?.version ?? null,
       accessPermission:
         user.role === Role.ADMIN || user.id === project.ownerId
           ? 'ADMIN'

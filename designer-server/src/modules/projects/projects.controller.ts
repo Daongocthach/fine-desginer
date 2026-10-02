@@ -21,12 +21,17 @@ import { AuthUser } from '../../common/interfaces/auth-user.interface';
 import { CreateProjectDto } from './dto/create-project.dto';
 import { UpdateProjectDto } from './dto/update-project.dto';
 import { ProjectsService } from './projects.service';
+import { PublishProjectDto } from '../hmi/dto/hmi.dto';
+import { ReleasesService } from '../hmi/releases.service';
 
 @ApiTags('Projects')
 @ApiBearerAuth()
 @Controller('projects')
 export class ProjectsController {
-  constructor(private readonly service: ProjectsService) {}
+  constructor(
+    private readonly service: ProjectsService,
+    private readonly releases: ReleasesService,
+  ) {}
   @Get() findAll(@CurrentUser() user: AuthUser) {
     return this.service.findAll(user);
   }
@@ -48,18 +53,22 @@ export class ProjectsController {
   ) {
     return this.service.update(id, dto, user);
   }
+  /** Creates an immutable release of all screen documents and activates it. */
   @Post(':id/publish')
   @ProjectAccess(ProjectPermission.ADMIN, 'project')
-  publish(
+  async publish(
     @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: PublishProjectDto,
     @CurrentUser() user: AuthUser,
   ) {
-    return this.service.publish(id, user);
+    const release = await this.releases.publish(id, user, dto);
+    return { ...(await this.service.findOne(id, user)), release };
   }
+  /** The release runtime serves (activated release, or the latest). */
   @Get(':id/publication')
   @ProjectAccess(ProjectPermission.VIEW, 'project')
-  latestPublication(@Param('id', ParseUUIDPipe) id: string) {
-    return this.service.latestPublication(id);
+  activePublication(@Param('id', ParseUUIDPipe) id: string) {
+    return this.releases.active(id);
   }
   @Post(':id/thumbnail')
   @ProjectAccess(ProjectPermission.ADMIN, 'project')

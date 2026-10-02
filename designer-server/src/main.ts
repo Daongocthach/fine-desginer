@@ -67,6 +67,13 @@ async function bootstrap() {
     ],
   });
   app.use(cookieParser());
+  // Screen documents (up to 5000 nodes) and agent jobs (draft + reference
+  // images) need more than the 2 MB default; the limit is raised for those
+  // routes only. Documents are size-checked again in DocumentsService.
+  app.use(
+    /^\/api\/(screens\/[0-9a-f-]{36}\/document|designer-agent\/screens\/[0-9a-f-]{36}\/jobs)$/,
+    json({ limit: '8mb' }),
+  );
   app.use(json({ limit: '2mb' }));
   app.use(urlencoded({ extended: true, limit: '2mb' }));
   app.useGlobalPipes(

@@ -5,8 +5,10 @@ import {
   Injectable,
   Logger,
   NotFoundException,
+  Optional,
 } from '@nestjs/common';
 import { PrismaService } from '../../database/prisma.service';
+import { ReleasesService } from '../hmi/releases.service';
 import { WriteTagValueDto } from './dto/write-tag-value.dto';
 import { OpcUaClientService } from './opc-ua-client.service';
 import { connectionBlocked } from './tag-values.service';
@@ -33,6 +35,7 @@ export class TagWriteService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly opcUaClient: OpcUaClientService,
+    @Optional() private readonly releases?: ReleasesService,
   ) {}
 
   async write(
@@ -68,11 +71,18 @@ export class TagWriteService {
       throw new ForbiddenException('Tag is read-only');
     if (tag.datasource.type.trim().toUpperCase() !== 'OPC_UA')
       throw new BadRequestException('Only OPC UA tags can be written');
-    const blocked = connectionBlocked(
-      dto.consumer ?? 'runtime',
-      tag.project.status,
-    );
+    const consumer = dto.consumer ?? 'runtime';
+    const blocked = connectionBlocked(consumer, tag.project.status);
     if (blocked) throw new ConflictException(blocked);
+    // Runtime writes are limited to tags the active release writes (write
+    // actions and write bindings); a client cannot write arbitrary tags.
+    if (consumer === 'runtime' && this.releases) {
+      const writable = await this.releases.writableTagIds(projectId);
+      if (!writable.has(tag.id))
+        throw new ForbiddenException(
+          'The published screens do not write this tag',
+        );
+    }
 
     const config = this.opcUaClient.parseConfig(tag.datasource.config);
     const status = await this.opcUaClient.write(config, tag.address, value);
