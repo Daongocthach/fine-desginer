@@ -5,6 +5,7 @@ import {
   Logger,
   OnApplicationBootstrap,
   OnModuleDestroy,
+  Optional,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { HttpAdapterHost } from '@nestjs/core';
@@ -16,6 +17,10 @@ import { Role } from '../../common/enums/role.enum';
 import type { AuthUser } from '../../common/interfaces/auth-user.interface';
 import { PrismaService } from '../../database/prisma.service';
 import { JwtStrategy } from '../auth/jwt.strategy';
+import { RuntimeAccessService } from '../runtime/runtime-access.service';
+import { RuntimeAuthService } from '../runtime/runtime-auth.service';
+import type { RuntimeJwtPayload } from '../runtime/runtime-viewer.interface';
+import { RuntimeViewerService } from '../runtime/runtime-viewer.service';
 import { SubscribeTagValuesDto } from './dto/read-tag-values.dto';
 import {
   PushClient,
@@ -52,6 +57,8 @@ type ClientMessage =
 class Connection implements PushClient {
   user?: AuthUser;
   payload?: JwtPayload;
+  /** Set when the connection signed in with a runtime (project) account. */
+  runtime?: RuntimeJwtPayload;
   alive = true;
   /** Messages are handled one after another. */
   queue: Promise<void> = Promise.resolve();
@@ -91,7 +98,9 @@ class Connection implements PushClient {
  * 3. `{type:'unsubscribe', id}` ends a subscription.
  *
  * Access: a valid, unrevoked session and VIEW access to the project, checked
- * on subscribe and every minute.
+ * on subscribe and every minute. A runtime account token only subscribes to
+ * its own project, as consumer `runtime`, and only to the tags of the widgets
+ * its role sees.
  */
 @Injectable()
 export class TagValuesGateway
@@ -114,6 +123,9 @@ export class TagValuesGateway
     private readonly jwtStrategy: JwtStrategy,
     private readonly prisma: PrismaService,
     private readonly hub: TagValuesHub,
+    @Optional() private readonly runtimeAuth?: RuntimeAuthService,
+    @Optional() private readonly runtimeViewers?: RuntimeViewerService,
+    @Optional() private readonly runtimeAccess?: RuntimeAccessService,
   ) {}
 
   onApplicationBootstrap(): void {
@@ -123,7 +135,7 @@ export class TagValuesGateway
     this.server = new WebSocketServer({
       noServer: true,
       maxPayload: TAG_WS_MAX_PAYLOAD_BYTES,
-      // A 10k-tag snapshot is ~1.5 MB of JSON and compresses well.
+      // A 10k-tag snapshot is ~1.5 MB of JSON (100k: ~16 MB) and compresses well.
       perMessageDeflate: {
         threshold: 4096,
         zlibDeflateOptions: { level: 1 },
@@ -266,7 +278,9 @@ export class TagValuesGateway
       typeof token === 'string' ? await this.verify(token) : undefined;
     if (
       !verified ||
-      (connection.user && connection.user.id !== verified.user.id)
+      (connection.user &&
+        (connection.user.id !== verified.user.id ||
+          Boolean(connection.runtime) !== Boolean(verified.runtime)))
     ) {
       connection.socket.close(
         WS_CLOSE_UNAUTHORIZED,
@@ -277,6 +291,7 @@ export class TagValuesGateway
     const first = !connection.user;
     connection.user = verified.user;
     connection.payload = verified.payload;
+    connection.runtime = verified.runtime;
     clearTimeout(connection.authTimer);
     clearTimeout(connection.expiryTimer);
     if (verified.payload.exp) {
@@ -297,7 +312,10 @@ export class TagValuesGateway
 
   private async verify(
     token: string,
-  ): Promise<{ user: AuthUser; payload: JwtPayload } | undefined> {
+  ): Promise<
+    | { user: AuthUser; payload: JwtPayload; runtime?: RuntimeJwtPayload }
+    | undefined
+  > {
     try {
       const payload = await this.jwt.verifyAsync<JwtPayload>(token, {
         secret: this.config.getOrThrow<string>('JWT_SECRET'),
@@ -307,8 +325,56 @@ export class TagValuesGateway
       const user = (await this.jwtStrategy.validate(payload)) as AuthUser;
       return { user, payload };
     } catch {
-      return undefined;
+      return this.verifyRuntime(token);
     }
+  }
+
+  /** Runtime account token (see RuntimeAuthService). */
+  private async verifyRuntime(
+    token: string,
+  ): Promise<
+    | { user: AuthUser; payload: JwtPayload; runtime: RuntimeJwtPayload }
+    | undefined
+  > {
+    if (!this.runtimeAuth) return undefined;
+    const runtime = await this.runtimeAuth.verifyAccessToken(token);
+    if (!runtime) return undefined;
+    const account = await this.runtimeAuth.sessionUser(runtime);
+    if (!account) return undefined;
+    return {
+      user: runtimeAuthUser(account.id, account.username, runtime.sid),
+      payload: {
+        sub: runtime.sub,
+        username: account.username,
+        role: RUNTIME_ROLE,
+        sid: runtime.sid,
+        exp: runtime.exp,
+      },
+      runtime,
+    };
+  }
+
+  /**
+   * Runtime connections: own project only, consumer `runtime`, and only the
+   * tags of the widgets the account's role sees. Returns false when refused.
+   */
+  private async restrictRuntime(
+    connection: Connection,
+    dto: SubscribeTagValuesDto,
+  ): Promise<boolean> {
+    if (!connection.runtime) return true;
+    const viewer = await this.runtimeViewers?.fromRuntimePayload(
+      dto.projectId,
+      undefined,
+      connection.runtime,
+    );
+    if (!viewer || !this.runtimeAccess) return false;
+    const allowed = await this.runtimeAccess.tagAccess(viewer);
+    if (allowed)
+      dto.tagIds = dto.tagIds.filter((id) => allowed.readableTagIds.has(id));
+    dto.consumer = 'runtime';
+    dto.mode = 'live';
+    return true;
   }
 
   private async subscribe(
@@ -346,7 +412,11 @@ export class TagValuesGateway
       });
       return;
     }
-    if (!(await this.canView(connection.user!, dto.projectId))) {
+    if (
+      connection.runtime
+        ? !(await this.restrictRuntime(connection, dto))
+        : !(await this.canView(connection.user!, dto.projectId))
+    ) {
       connection.send({
         type: 'error',
         id: dto.id,
@@ -373,6 +443,10 @@ export class TagValuesGateway
   /** Revoked sessions and removed memberships end the connection's access. */
   private async revalidate(connection: Connection): Promise<void> {
     if (!connection.payload) return;
+    if (connection.runtime) {
+      await this.revalidateRuntime(connection, connection.runtime);
+      return;
+    }
     try {
       connection.user = (await this.jwtStrategy.validate(
         connection.payload,
@@ -394,6 +468,30 @@ export class TagValuesGateway
     }
   }
 
+  /** Disabled accounts, revoked sessions or a mode change end runtime access. */
+  private async revalidateRuntime(
+    connection: Connection,
+    runtime: RuntimeJwtPayload,
+  ): Promise<void> {
+    const viewer = await this.runtimeViewers
+      ?.fromRuntimePayload(runtime.pid, undefined, runtime)
+      .catch(() => undefined);
+    if (!viewer) {
+      connection.socket.close(
+        WS_CLOSE_UNAUTHORIZED,
+        'Session expired or revoked',
+      );
+      return;
+    }
+    for (const projectId of this.hub.projectIds(connection))
+      if (projectId !== runtime.pid)
+        this.hub.revoke(
+          connection,
+          projectId,
+          'Insufficient project permission',
+        );
+  }
+
   /** Drops connections that stopped answering pings (e.g. a lost network). */
   private ping(): void {
     for (const connection of this.connections) {
@@ -405,6 +503,17 @@ export class TagValuesGateway
       connection.socket.ping();
     }
   }
+}
+
+/** Pseudo role of runtime connections; never matches a designer role. */
+const RUNTIME_ROLE = 'RUNTIME_ACCOUNT';
+
+function runtimeAuthUser(
+  id: string,
+  username: string,
+  sessionId: string,
+): AuthUser {
+  return { id, username, role: RUNTIME_ROLE, permissions: [], sessionId };
 }
 
 function rawText(data: RawData): string {

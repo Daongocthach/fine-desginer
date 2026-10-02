@@ -1,7 +1,9 @@
 import { Module } from '@nestjs/common';
 import { AuthModule } from '../auth/auth.module';
 import { HmiModule } from '../hmi/hmi.module';
+import { RuntimeModule } from '../runtime/runtime.module';
 import { DatasourcesController } from './datasources.controller';
+import { RuntimeTagValuesController } from './runtime-tag-values.controller';
 import { DatasourcesService } from './datasources.service';
 import { OpcUaClientService } from './opc-ua-client.service';
 import { OpcUaSimulatorService } from './opc-ua-simulator.service';
@@ -15,8 +17,8 @@ import { TagValuesService } from './tag-values.service';
 import { TagWriteService } from './tag-write.service';
 
 @Module({
-  imports: [AuthModule, HmiModule],
-  controllers: [DatasourcesController, ProjectTagValuesController],
+  imports: [AuthModule, HmiModule, RuntimeModule],
+  controllers: [DatasourcesController, ProjectTagValuesController, RuntimeTagValuesController],
   providers: [
     DatasourcesService,
     OpcUaClientService,

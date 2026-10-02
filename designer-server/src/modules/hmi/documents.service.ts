@@ -319,6 +319,10 @@ export class DocumentsService {
     if (node.component?.id.startsWith('builtin:legacy.')) return { ...props };
     const manifest = node.component ? resolver(node.component)?.source.manifest : undefined;
     const config: Record<string, unknown> = {};
+    // Runtime role visibility (`access.allowedRoleIds`); containers keep it in meta.legacyConfig.
+    const legacyConfig = node.meta?.legacyConfig as Record<string, unknown> | undefined;
+    const access = props.access ?? legacyConfig?.access;
+    if (access && typeof access === 'object') config.access = access;
     for (const [key, value] of Object.entries(props)) {
       const translatable = manifest ? (manifest.props[key]?.translatable ?? (manifest.additionalProps === true && LOCALIZABLE_KEYS.has(key))) : LOCALIZABLE_KEYS.has(key);
       if ((translatable && typeof value === 'string') || CODE_KEYS.includes(key)) config[key] = value;

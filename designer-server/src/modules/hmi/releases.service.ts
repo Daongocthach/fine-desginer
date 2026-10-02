@@ -12,7 +12,7 @@ export const RELEASE_FORMAT = 2;
 export interface ReleaseSnapshotV2 {
   format: 2;
   project: { id: string; name: string; screenWidth: number; screenHeight: number; defaultScreenId: string };
-  screens: Array<{ id: string; name: string; isStartup: boolean; width: number; height: number; background: string | null; config: Prisma.JsonValue }>;
+  screens: Array<{ id: string; projectId: string; type: string; name: string; isStartup: boolean; width: number; height: number; background: string | null; config: Prisma.JsonValue }>;
   documents: Record<string, ScreenDocument>;
   /** Exactly the component versions the documents reference (immutable copies). */
   components: Record<string, ComponentVersionRecord>;
@@ -110,6 +110,9 @@ export class ReleasesService {
           project: { id: project.id, name: project.name, screenWidth: project.screenWidth, screenHeight: project.screenHeight, defaultScreenId: startup.id },
           screens: project.screens.map((screen) => ({
             id: screen.id,
+            // Runtime checks that screens and popups belong to the project and are of the right type.
+            projectId: screen.projectId,
+            type: screen.type,
             name: screen.name,
             isStartup: screen.isStartup,
             width: screen.width,
@@ -176,7 +179,27 @@ export class ReleasesService {
       ? await this.prisma.projectPublication.findUnique({ where: { id: project.activePublicationId } })
       : await this.prisma.projectPublication.findFirst({ where: { projectId }, orderBy: { sequence: 'desc' } });
     if (!publication) throw new BadRequestException('Project has not been published');
-    return publication;
+    return { ...publication, snapshot: await this.withScreenOwnership(publication.projectId, publication.snapshot) };
+  }
+
+  /**
+   * Early format-2 releases stored screens without `projectId`/`type`, which
+   * runtime needs to accept the screen and its popups. Fill them in when serving.
+   */
+  private async withScreenOwnership(projectId: string, snapshot: Prisma.JsonValue): Promise<Prisma.JsonValue> {
+    const value = snapshot as { screens?: Array<Record<string, unknown>> } | null;
+    if (!value || !Array.isArray(value.screens) || value.screens.every((screen) => screen.projectId && screen.type)) return snapshot;
+    const ids = value.screens.map((screen) => screen.id).filter((id): id is string => typeof id === 'string');
+    const rows = await this.prisma.screen.findMany({ where: { projectId, id: { in: ids } }, select: { id: true, type: true } });
+    const typeById = new Map(rows.map((row) => [row.id, row.type]));
+    return {
+      ...value,
+      screens: value.screens.map((screen) => ({
+        ...screen,
+        projectId: screen.projectId ?? projectId,
+        type: screen.type ?? typeById.get(screen.id as string) ?? 'PAGE',
+      })),
+    } as Prisma.JsonValue;
   }
 
   /** Tags that the active release may write (write actions and write bindings). */

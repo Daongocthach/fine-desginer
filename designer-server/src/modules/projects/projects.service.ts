@@ -7,6 +7,7 @@ import { Prisma, Role } from '@prisma/client';
 import { AuthUser } from '../../common/interfaces/auth-user.interface';
 import { redactDatasourceConfig } from '../../common/security/datasource-config';
 import { PrismaService } from '../../database/prisma.service';
+import { DEFAULT_RUNTIME_ROLES } from '../runtime/runtime.constants';
 import { CreateProjectDto } from './dto/create-project.dto';
 import { UpdateProjectDto } from './dto/update-project.dto';
 import { ProjectImagesService } from './project-images.service';
@@ -79,6 +80,13 @@ export class ProjectsService {
             userId: user.id,
             permission: 'ADMIN',
           },
+        });
+        // Runtime roles that widgets can be restricted to.
+        await tx.projectRuntimeRole.createMany({
+          data: DEFAULT_RUNTIME_ROLES.map((role) => ({
+            projectId: created.id,
+            ...role,
+          })),
         });
         await tx.screen.create({
           data: {
