@@ -1,11 +1,11 @@
 import { useEffect, useMemo, useRef, useState, type MutableRefObject } from 'react'
-import { ArrowUpDown, Languages, Loader2, Search, Sparkles, X } from 'lucide-react'
+import { ArrowUpDown, Loader2, Search, Sparkles, X } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
-import { Badge } from '@/common/components/ui/badge'
 import { Button } from '@/common/components/ui/button'
 import { Input } from '@/common/components/ui/input'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/common/components/ui/select'
 import { getErrorMessage } from '@/services/api'
+import { cn } from '@/utils/cn'
 import { useProjectLanguageActions } from '../../hooks/useProjectLanguageActions'
 import { useInfiniteProjectTranslations, useProjectLanguages } from '../../hooks/useProjectLocalization'
 import { useTranslationDrafts } from '../../hooks/useTranslationDrafts'
@@ -121,53 +121,55 @@ export function ProjectLocalizationPanel({
 
   return (
     <div className="relative flex h-full min-h-0 w-full flex-col bg-background text-foreground">
-      <header className="flex h-14 shrink-0 items-center justify-between border-b border-border bg-card/90 px-6 backdrop-blur">
-        <div className="flex min-w-0 items-center gap-3">
-          <div className="flex h-9 w-9 items-center justify-center rounded-md border border-primary/20 bg-primary/10 text-primary shadow-xs">
-            <Languages size={18} aria-hidden="true" />
-          </div>
-          <div>
-            <div className="flex items-center gap-2">
-              <h2 className="text-sm font-semibold tracking-tight text-foreground">{t('localization.title')}</h2>
-              <Badge variant="secondary" size="sm" className="h-5 px-1.5 text-[11px] font-medium">
-                {t('localization.languageCount', { count: languages.length })}
-              </Badge>
-            </div>
-            <p className="text-[11px] text-muted-foreground">
-              {t('localization.summary', { visible: visibleGroups.length, total: groups.length })}
-            </p>
-          </div>
-        </div>
+      <header className="flex h-14 shrink-0 items-center justify-between border-b border-border bg-card px-6">
+        <h2 className="text-base font-semibold tracking-tight text-foreground">{t('localization.title')}</h2>
 
         {onClose && (
           <Button
             type="button"
             variant="ghost"
             size="icon-sm"
-            className="h-8 w-8 rounded-md text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+            className="h-8 w-8 rounded-xl text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
             onClick={onClose}
             aria-label={t('localization.close')}
             title={t('localization.closeHint')}
           >
-            <X size={18} />
+            <X size={16} />
           </Button>
         )}
       </header>
 
-      <div className="shrink-0 border-b border-border/80 bg-muted/30 px-6 py-3">
+      <div className="shrink-0 border-b border-border bg-muted/20 px-6 py-3">
         <div className="flex flex-wrap items-end justify-between gap-3">
-          <Input
-            label={t('localization.searchLabel')}
-            startIcon={<Search size={15} />}
-            containerClassName="min-w-[280px] flex-1 max-w-md"
-            value={search}
-            onChange={(event) => {
-              setSearch(event.target.value)
-              setVisibleCount(ROWS_STEP)
-            }}
-            placeholder={t('localization.searchPlaceholder')}
-            className="text-xs"
-          />
+          <div className="relative min-w-[280px] flex-1 max-w-md">
+            <Input
+              label={t('localization.searchLabel')}
+              startIcon={<Search size={15} />}
+              value={search}
+              onChange={(event) => {
+                setSearch(event.target.value)
+                setVisibleCount(ROWS_STEP)
+              }}
+              placeholder={t('localization.searchPlaceholder')}
+              className={cn('text-xs', search && 'pr-8')}
+            />
+            {search && (
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon-xs"
+                onClick={() => {
+                  setSearch('')
+                  setVisibleCount(ROWS_STEP)
+                }}
+                aria-label={t('common.clearSearch')}
+                title={t('common.clearSearch')}
+                className="absolute bottom-1 right-1 h-7 w-7 text-muted-foreground hover:text-foreground"
+              >
+                <X size={13} />
+              </Button>
+            )}
+          </div>
 
           <div className="flex items-end gap-2.5">
             <Select
@@ -201,7 +203,7 @@ export function ProjectLocalizationPanel({
               type="button"
               variant="default"
               size="sm"
-              className="h-9 gap-1.5 px-3.5 text-xs font-medium shadow-xs active:scale-[0.98]"
+              className="h-9 gap-1.5 px-3.5 text-xs font-semibold shadow-xs active:scale-[0.98]"
               disabled={!canEdit || actions.translating || savingKeys.size > 0}
               onClick={() => void actions.translateAutomatically()}
             >
@@ -216,8 +218,8 @@ export function ProjectLocalizationPanel({
         </div>
       </div>
 
-      <div className="flex min-h-0 flex-1 flex-col overflow-hidden p-4">
-        <div className="relative flex min-h-0 flex-1 overflow-auto rounded-lg border border-slate-200 bg-white shadow-xs dark:border-slate-800 dark:bg-[#090f1d]">
+      <div className="flex min-h-0 flex-1 flex-col overflow-hidden p-4 sm:p-5">
+        <div className="relative flex min-h-0 flex-1 overflow-auto rounded-xl border border-border bg-card shadow-xs">
           <TranslationTable
             languages={languages}
             groups={renderedGroups}

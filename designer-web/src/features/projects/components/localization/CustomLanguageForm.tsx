@@ -43,7 +43,7 @@ export function CustomLanguageForm({ existingLocales, pending, onSubmit, onBack 
           variant="ghost"
           size="xs"
           onClick={onBack}
-          className="h-6 px-1.5 text-[11px] text-muted-foreground hover:text-foreground"
+          className="h-6 rounded-md px-1.5 text-[11px] text-muted-foreground hover:text-foreground"
         >
           {t('common.back')}
         </Button>
@@ -65,11 +65,11 @@ export function CustomLanguageForm({ existingLocales, pending, onSubmit, onBack 
           {...register('displayName')}
         />
       </div>
-      <Button type="submit" size="sm" className="h-8 w-full text-xs font-medium shadow-xs" disabled={busy}>
+      <Button type="submit" size="sm" className="h-9 w-full text-xs font-semibold shadow-xs" disabled={busy}>
         {busy ? (
-          <Loader2 size={13} className="animate-spin" aria-hidden="true" />
+          <Loader2 size={14} className="animate-spin" aria-hidden="true" />
         ) : (
-          <Plus size={13} aria-hidden="true" />
+          <Plus size={14} aria-hidden="true" />
         )}
         <span>{t('localization.saveLanguage')}</span>
       </Button>

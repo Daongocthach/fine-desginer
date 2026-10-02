@@ -2,6 +2,7 @@ import { BadGatewayException } from '@nestjs/common';
 import { TranslationStatus } from '@prisma/client';
 import { PrismaService } from '../../database/prisma.service';
 import { AgentGatewayService } from '../designer-agent/agent-gateway.service';
+import { DocumentsService } from '../hmi/documents.service';
 import { ProjectLocalizationService } from './project-localization.service';
 
 const projectId = '10000000-0000-4000-8000-000000000001';
@@ -188,38 +189,83 @@ describe('ProjectLocalizationService', () => {
     );
   });
 
-  it('rejects a default-locale bulk value that differs from config source', async () => {
-    const upsert = jest.fn();
+  function createBulkService(config: Record<string, unknown>) {
+    const upsert = jest.fn().mockResolvedValue({});
+    const widgetUpdate = jest.fn().mockResolvedValue({});
+    const tx = {
+      projectLanguage: {
+        findMany: jest.fn().mockResolvedValue([
+          { locale: 'vi', isDefault: true },
+          { locale: 'en', isDefault: false },
+        ]),
+      },
+      widget: {
+        findMany: jest.fn().mockResolvedValue([{ id: widgetId, config }]),
+        update: widgetUpdate,
+      },
+      widgetTranslation: { upsert },
+    };
     const prisma = {
-      $transaction: jest.fn().mockImplementation((callback) =>
-        callback({
-          projectLanguage: {
-            findMany: jest
-              .fn()
-              .mockResolvedValue([{ locale: 'vi', isDefault: true }]),
-          },
-          widget: {
-            findMany: jest
-              .fn()
-              .mockResolvedValue([{ id: widgetId, config: { text: 'Nguồn' } }]),
-          },
-          widgetTranslation: { upsert },
-        }),
-      ),
+      $transaction: jest.fn().mockImplementation((callback) => callback(tx)),
+    };
+    const documents = {
+      applySourceTexts: jest.fn().mockResolvedValue(undefined),
     };
     const service = new ProjectLocalizationService(
       prisma as unknown as PrismaService,
       {} as AgentGatewayService,
+      documents as unknown as DocumentsService,
     );
+    return { service, upsert, widgetUpdate, documents, tx };
+  }
+
+  it('edits the widget source text when the default locale changes', async () => {
+    const config = { text: 'Nguồn' };
+    const { service, upsert, widgetUpdate, documents, tx } =
+      createBulkService(config);
+
+    await service.bulkUpsert(projectId, {
+      translations: [
+        { widgetId, property: 'text', locale: 'en', value: 'Other' },
+        { widgetId, property: 'text', locale: 'vi', value: 'Khác' },
+      ],
+    });
+
+    expect(widgetUpdate).toHaveBeenCalledWith({
+      where: { id: widgetId },
+      data: { config: { text: 'Khác' } },
+    });
+    expect(config.text).toBe('Nguồn');
+    expect(documents.applySourceTexts).toHaveBeenCalledWith(tx, [
+      { widgetId, property: 'text', value: 'Khác' },
+    ]);
+    expect(upsert).toHaveBeenCalledWith(
+      expect.objectContaining({
+        update: { value: 'Khác', sourceValue: 'Khác', status: 'SOURCE' },
+      }),
+    );
+    // Translations in the same batch are pinned to the new source text.
+    expect(upsert).toHaveBeenCalledWith(
+      expect.objectContaining({
+        update: { value: 'Other', sourceValue: 'Khác', status: 'MANUAL' },
+      }),
+    );
+  });
+
+  it('rejects a default-locale edit that drops placeholders', async () => {
+    const { service, upsert, widgetUpdate } = createBulkService({
+      text: 'Nhiệt độ: {{value}}',
+    });
 
     await expect(
       service.bulkUpsert(projectId, {
         translations: [
-          { widgetId, property: 'text', locale: 'vi', value: 'Khác' },
+          { widgetId, property: 'text', locale: 'vi', value: 'Nhiệt độ' },
         ],
       }),
-    ).rejects.toThrow('must match the widget source config');
+    ).rejects.toThrow('must preserve placeholders');
     expect(upsert).not.toHaveBeenCalled();
+    expect(widgetUpdate).not.toHaveBeenCalled();
   });
 
   it('rejects AI output that changes placeholders', async () => {

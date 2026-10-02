@@ -62,14 +62,14 @@ export function AddLanguageMenu({ existingLocales, disabled, pending, onAdd }: A
           variant="outline"
           size="sm"
           disabled={disabled}
-          className="h-9 gap-1.5 border-slate-200 bg-white text-xs font-medium shadow-xs hover:bg-slate-50 dark:border-slate-800 dark:bg-slate-900"
+          className="h-9 gap-1.5 border-input bg-field text-xs font-semibold text-foreground shadow-xs hover:border-foreground/20 hover:bg-field-hover active:scale-[0.98]"
         >
           <Plus size={14} aria-hidden="true" />
           <span>{t('localization.addLanguage')}</span>
         </Button>
       </DropdownMenuTrigger>
 
-      <DropdownMenuContent align="end" className="w-72 p-2 shadow-xl">
+      <DropdownMenuContent align="end" className="w-80 rounded-xl border border-border bg-popover p-2.5 shadow-xl">
         {showCustomForm ? (
           <CustomLanguageForm
             existingLocales={existingLocales}
@@ -108,22 +108,22 @@ export function AddLanguageMenu({ existingLocales, disabled, pending, onAdd }: A
                     disabled={alreadyAdded || pending}
                     onClick={() => void add(language.locale, language.displayName)}
                     className={cn(
-                      'h-auto w-full justify-between rounded-md px-2.5 py-1.5 text-left text-xs font-normal',
+                      'h-auto w-full justify-between rounded-lg px-2.5 py-2 text-left text-xs font-normal transition-colors',
                       alreadyAdded ? 'bg-muted/30 text-muted-foreground' : 'hover:bg-primary/10 hover:text-primary',
                     )}
                   >
                     <span className="flex min-w-0 items-center gap-1.5">
-                      <Globe size={13} className="text-muted-foreground shrink-0" aria-hidden="true" />
-                      <span className="font-medium truncate">{language.displayName}</span>
-                      <span className="text-[10px] text-muted-foreground truncate">({language.nativeName})</span>
+                      <Globe size={13} className="shrink-0 text-muted-foreground" aria-hidden="true" />
+                      <span className="truncate font-medium">{language.displayName}</span>
+                      <span className="truncate text-[10px] text-muted-foreground">({language.nativeName})</span>
                     </span>
                     <span className="shrink-0 text-right">
                       {alreadyAdded ? (
-                        <span className="inline-flex items-center gap-0.5 text-[10px] font-medium text-emerald-600 dark:text-emerald-400">
+                        <span className="inline-flex items-center gap-1 text-[10px] font-medium text-emerald-600 dark:text-emerald-400">
                           <Check size={11} aria-hidden="true" /> {t('localization.alreadyAdded')}
                         </span>
                       ) : (
-                        <code className="rounded-sm bg-muted px-1 text-[9px] font-mono text-muted-foreground">
+                        <code className="rounded-md bg-muted px-1.5 py-0.5 font-mono text-[9px] text-muted-foreground">
                           {language.locale}
                         </code>
                       )}
@@ -132,17 +132,17 @@ export function AddLanguageMenu({ existingLocales, disabled, pending, onAdd }: A
                 )
               })}
               {!filtered.length && (
-                <p className="py-3 text-center text-xs text-muted-foreground">{t('localization.noLanguageFound')}</p>
+                <p className="py-4 text-center text-xs text-muted-foreground">{t('localization.noLanguageFound')}</p>
               )}
             </div>
 
             <div className="border-t border-border pt-1.5">
               <Button
                 type="button"
-                variant="link"
+                variant="ghost"
                 size="xs"
                 onClick={() => setShowCustomForm(true)}
-                className="h-6 w-full text-[11px] font-medium"
+                className="h-7 w-full rounded-lg text-xs font-medium text-primary hover:bg-primary/10 transition-colors"
               >
                 {t('localization.customLanguage')}
               </Button>

@@ -9,7 +9,7 @@ import {
   putProjectLanguages,
   putTranslations,
 } from '../services'
-import type { AiTranslationPayload, ProjectLanguageInput, TranslationInput } from '../types'
+import type { AiTranslationPayload, ProjectLanguage, ProjectLanguageInput, TranslationInput } from '../types'
 
 export function useProjectLanguages(projectId?: string) {
   return useQuery({
@@ -61,7 +61,17 @@ export function usePutTranslations(projectId: string) {
   const queryClient = useQueryClient()
   return useMutation({
     mutationFn: (translations: TranslationInput[]) => putTranslations(projectId, translations),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: projectKeys.translations(projectId) }),
+    onSuccess: (_result, translations) => {
+      // Default-language edits rewrite the widgets' source texts as well.
+      const defaultLocale = queryClient
+        .getQueryData<ProjectLanguage[]>(projectKeys.languages(projectId))
+        ?.find((language) => language.isDefault)?.locale
+      const sourceChanged = translations.some((item) => item.locale === defaultLocale)
+      return Promise.all([
+        queryClient.invalidateQueries({ queryKey: projectKeys.translations(projectId) }),
+        sourceChanged ? queryClient.invalidateQueries({ queryKey: widgetKeys.all }) : undefined,
+      ])
+    },
   })
 }
 

@@ -1,6 +1,6 @@
 import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 import { Prisma, TranslationStatus } from '@prisma/client';
-import { getStringAtPath } from '../../common/localization/widget-localization';
+import { getStringAtPath, setValueAtPath } from '../../common/localization/widget-localization';
 import { validateWidgetCode } from '../../common/validation/widget-code';
 import { PrismaService } from '../../database/prisma.service';
 import {
@@ -326,7 +326,7 @@ export class DocumentsService {
     return config;
   }
 
-  /** Applies source-text changes made by localization (default-language switch) to documents. */
+  /** Applies source-text changes made by localization (default-language switch or source edits) to documents. */
   async applySourceTexts(tx: Tx, changes: Array<{ widgetId: string; property: string; value: string }>) {
     if (!changes.length) return;
     const widgets = await tx.widget.findMany({ where: { id: { in: [...new Set(changes.map((change) => change.widgetId))] } }, select: { id: true, screenId: true } });
@@ -343,8 +343,12 @@ export class DocumentsService {
       const document = structuredClone(row.document as unknown as ScreenDocument);
       for (const change of list) {
         const node = document.nodes[change.widgetId];
-        if (!node || change.property.includes('.')) continue;
-        node.props = { ...(node.props ?? {}), [change.property]: change.value };
+        if (!node) continue;
+        if (!change.property.includes('.')) {
+          node.props = { ...(node.props ?? {}), [change.property]: change.value };
+        } else if (getStringAtPath(node.props, change.property) !== undefined) {
+          setValueAtPath(node.props as Record<string, unknown>, change.property, change.value);
+        }
       }
       document.revision = row.revision + 1;
       await tx.screenDocumentRow.update({ where: { screenId }, data: { document: document as unknown as Prisma.InputJsonValue, revision: row.revision + 1 } });

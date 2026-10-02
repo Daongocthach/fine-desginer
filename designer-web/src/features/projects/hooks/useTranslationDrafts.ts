@@ -35,9 +35,10 @@ export function useTranslationDrafts(projectId: string, canEdit: boolean, closeG
 
   const saveCell = useCallback(
     async (group: TranslationGroup, language: ProjectLanguage, value: string) => {
-      if (language.isDefault || !canEdit) return
+      if (!canEdit) return
       const key = translationCellKey(group.widgetId, group.property, language.locale)
-      const persisted = group.rows.get(language.locale)?.value ?? ''
+      // The default language is the widget's source text itself.
+      const persisted = language.isDefault ? group.sourceValue : (group.rows.get(language.locale)?.value ?? '')
       if (value === persisted) {
         setDrafts((current) => omitKey(current, key))
         return

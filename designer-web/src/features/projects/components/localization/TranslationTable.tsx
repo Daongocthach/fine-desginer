@@ -32,7 +32,7 @@ interface TranslationTableProps {
   loadingMore: boolean
 }
 
-/** Widgets' translatable texts by language; non-default cells autosave on blur. */
+/** Widgets' translatable texts by language; every cell (default = source text) autosaves on blur. */
 export function TranslationTable({
   languages,
   groups,
@@ -68,21 +68,26 @@ export function TranslationTable({
 
       <thead>
         <tr className="hover:bg-transparent">
-          <th className="sticky left-0 top-0 z-30 h-10 w-[240px] min-w-[240px] max-w-[240px] border-b border-r border-slate-200 bg-slate-100/95 px-3.5 text-left text-[11px] font-semibold uppercase tracking-wider text-slate-600 select-none dark:border-slate-800 dark:bg-slate-900/95 dark:text-slate-300">
+          <th className="sticky left-0 top-0 z-30 h-10 w-[240px] min-w-[240px] max-w-[240px] border-b border-r border-border bg-muted/80 backdrop-blur-md px-3.5 text-left text-[11px] font-semibold uppercase tracking-wider text-muted-foreground select-none">
             {t('localization.objectColumn')}
           </th>
           {languages.map((language) => (
             <th
               key={language.locale}
-              className="sticky top-0 z-20 h-10 w-[300px] min-w-[300px] max-w-[300px] border-b border-r border-slate-200 bg-slate-100/95 px-3 text-left select-none dark:border-slate-800 dark:bg-slate-900/95"
+              className="sticky top-0 z-20 h-10 w-[300px] min-w-[300px] max-w-[300px] border-b border-r border-border bg-muted/80 backdrop-blur-md px-3 text-left select-none"
             >
               <div className="flex items-center justify-between gap-1.5">
                 <div className="flex items-center gap-1.5 truncate">
-                  <span className="truncate text-xs font-semibold text-slate-800 dark:text-slate-100">
+                  <span className="truncate text-xs font-semibold text-foreground tracking-tight">
                     {language.displayName}
                   </span>
                   {language.isDefault && (
-                    <Badge variant="active" size="sm" className="h-4.5 px-1.5 text-[9px] font-semibold tracking-wider">
+                    <Badge
+                      variant="active"
+                      size="sm"
+                      shape="pill"
+                      className="h-4.5 px-1.5 text-[9px] font-semibold tracking-wider"
+                    >
                       {t('localization.defaultBadge')}
                     </Badge>
                   )}
@@ -94,7 +99,7 @@ export function TranslationTable({
                       type="button"
                       variant="ghost"
                       size="xs"
-                      className="h-6 gap-1 px-1.5 text-[10px] text-muted-foreground hover:bg-primary/10 hover:text-primary"
+                      className="h-6 gap-1 rounded-lg px-1.5 text-[10px] text-muted-foreground transition-colors hover:bg-primary/10 hover:text-primary"
                       disabled={languagesPending || savingKeys.size > 0}
                       onClick={() => onSetDefault(language)}
                       title={t('localization.setDefaultTitle', { name: language.displayName })}
@@ -106,7 +111,7 @@ export function TranslationTable({
                       type="button"
                       variant="ghost"
                       size="icon-xs"
-                      className="h-6 w-6 rounded-md text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
+                      className="h-6 w-6 rounded-lg text-muted-foreground transition-colors hover:bg-destructive/10 hover:text-destructive"
                       disabled={languagesPending}
                       onClick={() => onRemove(language)}
                       title={t('localization.removeLanguageTitle', { name: language.displayName })}
@@ -124,73 +129,57 @@ export function TranslationTable({
 
       <tbody>
         {groups.map((group) => (
-          <tr key={group.key} className="group transition-colors hover:bg-slate-50/80 dark:hover:bg-slate-900/40">
-            <td className="sticky left-0 z-10 w-[240px] min-w-[240px] max-w-[240px] align-top border-b border-r border-slate-200 bg-white/95 px-3 py-1.5 group-hover:bg-slate-50/95 dark:border-slate-800 dark:bg-[#090f1d]/95 dark:group-hover:bg-slate-900/95">
-              <p
-                className="break-words text-xs font-semibold text-slate-900 dark:text-slate-100"
-                title={group.widget.name}
-              >
+          <tr key={group.key} className="group transition-colors hover:bg-muted/30">
+            <td className="sticky left-0 z-10 w-[240px] min-w-[240px] max-w-[240px] align-top border-b border-r border-border bg-card/95 backdrop-blur-xs px-3 py-2.5 group-hover:bg-muted/50 transition-colors">
+              <p className="break-words text-xs font-semibold text-foreground tracking-tight" title={group.widget.name}>
                 {group.widget.name}
               </p>
-              <div className="mt-0.5 flex flex-wrap items-center gap-1 text-[10px] text-muted-foreground">
-                <span className="truncate max-w-[130px]" title={group.screen.name}>
-                  {group.screen.name}
-                </span>
-                <span aria-hidden="true">·</span>
-                <span className="inline-flex shrink-0 items-center rounded bg-slate-100 px-1.5 py-0.5 text-[9px] font-medium text-slate-700 dark:bg-slate-800 dark:text-slate-300">
-                  {propertyLabel(group.property)}
-                </span>
-              </div>
+              <p className="mt-0.5 truncate font-mono text-[10px] text-muted-foreground" title={group.widgetId}>
+                {group.widgetId}
+              </p>
             </td>
 
             {languages.map((language) => {
               const key = translationCellKey(group.widgetId, group.property, language.locale)
+              // The default language shows (and edits) the widget's source text.
               const value =
-                drafts[key] ?? group.rows.get(language.locale)?.value ?? (language.isDefault ? group.sourceValue : '')
+                drafts[key] ?? (language.isDefault ? group.sourceValue : (group.rows.get(language.locale)?.value ?? ''))
               const saving = savingKeys.has(key)
               return (
                 <td
                   key={language.locale}
-                  className="w-[300px] min-w-[300px] max-w-[300px] align-top border-b border-r border-slate-100 px-2 py-1.5 dark:border-slate-800/70"
+                  className="w-[300px] min-w-[300px] max-w-[300px] align-top border-b border-r border-border/60 px-2.5 py-2 group-hover:bg-muted/15 transition-colors"
                 >
-                  {language.isDefault ? (
-                    <div
-                      className="min-h-[36px] w-full select-text whitespace-pre-wrap break-words rounded-md border border-slate-200/90 bg-slate-50/90 px-2.5 py-1.5 text-xs leading-snug text-slate-800 shadow-2xs dark:border-slate-800 dark:bg-slate-900/60 dark:text-slate-200"
-                      title={value || group.sourceValue}
-                    >
-                      {value || group.sourceValue || (
-                        <span className="italic text-muted-foreground/50">{t('localization.empty')}</span>
+                  <div className="relative w-full">
+                    <Textarea
+                      value={value}
+                      disabled={!canEdit}
+                      aria-label={t('localization.cellAria', {
+                        widget: group.widget.name,
+                        property: propertyLabel(group.property),
+                        language: language.displayName,
+                      })}
+                      placeholder={
+                        language.isDefault ? t('localization.empty') : t('localization.translationPlaceholder')
+                      }
+                      rows={1}
+                      className={cn(
+                        'min-h-[38px] resize-y rounded-xl px-3 py-2 text-xs leading-relaxed transition-colors placeholder:text-muted-foreground/45',
+                        language.isDefault && 'font-medium',
+                        saving && 'pr-8',
                       )}
-                    </div>
-                  ) : (
-                    <div className="relative w-full">
-                      <Textarea
-                        value={value}
-                        disabled={!canEdit}
-                        aria-label={t('localization.cellAria', {
-                          widget: group.widget.name,
-                          property: propertyLabel(group.property),
-                          language: language.displayName,
-                        })}
-                        placeholder={t('localization.translationPlaceholder')}
-                        rows={1}
-                        className={cn(
-                          'min-h-[36px] resize-y rounded-lg px-2.5 py-1.5 text-xs leading-snug placeholder:text-muted-foreground/45',
-                          saving && 'pr-7',
-                        )}
-                        onChange={(event) => onDraftChange(key, event.target.value)}
-                        onBlur={(event) => onCellBlur(group, language, event.target.value)}
-                        onKeyDown={(event) => {
-                          if ((event.ctrlKey || event.metaKey) && event.key === 'Enter') event.currentTarget.blur()
-                        }}
-                      />
-                      {saving && (
-                        <span className="pointer-events-none absolute right-2 top-2" role="status">
-                          <Loader2 size={12} className="animate-spin text-primary" aria-label={t('common.saving')} />
-                        </span>
-                      )}
-                    </div>
-                  )}
+                      onChange={(event) => onDraftChange(key, event.target.value)}
+                      onBlur={(event) => onCellBlur(group, language, event.target.value)}
+                      onKeyDown={(event) => {
+                        if ((event.ctrlKey || event.metaKey) && event.key === 'Enter') event.currentTarget.blur()
+                      }}
+                    />
+                    {saving && (
+                      <span className="pointer-events-none absolute right-2.5 top-2.5" role="status">
+                        <Loader2 size={13} className="animate-spin text-primary" aria-label={t('common.saving')} />
+                      </span>
+                    )}
+                  </div>
                 </td>
               )
             })}
@@ -199,10 +188,7 @@ export function TranslationTable({
 
         {noResults && (
           <tr className="hover:bg-transparent">
-            <td
-              colSpan={languages.length + 1}
-              className="h-64 border-b border-slate-200 p-6 align-top dark:border-slate-800"
-            >
+            <td colSpan={languages.length + 1} className="h-64 border-b border-border p-6 align-top">
               <div className="flex flex-col items-center pt-14 text-center text-muted-foreground">
                 <div className="mb-3 flex h-12 w-12 items-center justify-center rounded-full bg-muted/60">
                   <Search size={22} className="text-muted-foreground/70" aria-hidden="true" />
@@ -218,7 +204,7 @@ export function TranslationTable({
           <tr ref={loadMoreRef} className="h-12 hover:bg-transparent">
             <td
               colSpan={languages.length + 1}
-              className="border-b border-slate-200 py-3 text-center text-xs text-muted-foreground bg-slate-50/60 dark:border-slate-800 dark:bg-slate-900/30"
+              className="border-b border-border py-3 text-center text-xs text-muted-foreground bg-muted/20"
             >
               {loadingMore ? (
                 <span className="inline-flex items-center gap-2 font-medium" role="status">

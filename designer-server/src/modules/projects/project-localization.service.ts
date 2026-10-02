@@ -216,9 +216,29 @@ export class ProjectLocalizationService {
         },
         select: { id: true, config: true },
       });
-      const widgetById = new Map(widgets.map((widget) => [widget.id, widget]));
+      const widgetById = new Map(
+        widgets.map((widget) => [
+          widget.id,
+          {
+            id: widget.id,
+            config: structuredClone(widget.config as Prisma.JsonObject),
+          },
+        ]),
+      );
+      const changedWidgetIds = new Set<string>();
+      const sourceChanges: Array<{
+        widgetId: string;
+        property: string;
+        value: string;
+      }> = [];
 
-      for (const item of translations) {
+      // Source edits first, so translations in the same batch see the new source.
+      const ordered = [...translations].sort(
+        (left, right) =>
+          Number(languageByLocale.get(right.locale)?.isDefault ?? false) -
+          Number(languageByLocale.get(left.locale)?.isDefault ?? false),
+      );
+      for (const item of ordered) {
         const language = languageByLocale.get(item.locale);
         if (!language) {
           throw new BadRequestException(
@@ -228,13 +248,13 @@ export class ProjectLocalizationService {
         const widget = widgetById.get(item.widgetId);
         if (!widget)
           throw new NotFoundException(`Widget not found: ${item.widgetId}`);
-        const sourceValue = getStringAtPath(widget.config, item.property);
-        if (sourceValue === undefined) {
+        const currentSource = getStringAtPath(widget.config, item.property);
+        if (currentSource === undefined) {
           throw new BadRequestException(
             `Translatable string not found: ${item.property}`,
           );
         }
-        if (!hasSamePlaceholders(sourceValue, item.value)) {
+        if (!hasSamePlaceholders(currentSource, item.value)) {
           throw new BadRequestException(
             `Translation must preserve placeholders: ${item.property}`,
           );
@@ -242,11 +262,21 @@ export class ProjectLocalizationService {
         const status = language.isDefault
           ? TranslationStatus.SOURCE
           : TranslationStatus.MANUAL;
-        if (language.isDefault && item.value !== sourceValue) {
-          throw new BadRequestException(
-            'Default-locale translations must match the widget source config',
+        // Editing the default language edits the widget's source text itself.
+        if (language.isDefault && item.value !== currentSource) {
+          setValueAtPath(
+            widget.config as Record<string, unknown>,
+            item.property,
+            item.value,
           );
+          changedWidgetIds.add(widget.id);
+          sourceChanges.push({
+            widgetId: widget.id,
+            property: item.property,
+            value: item.value,
+          });
         }
+        const sourceValue = language.isDefault ? item.value : currentSource;
         await tx.widgetTranslation.upsert({
           where: {
             widgetId_property_locale: {
@@ -267,6 +297,17 @@ export class ProjectLocalizationService {
           update: { value: item.value, sourceValue, status },
         });
       }
+
+      for (const widgetId of changedWidgetIds) {
+        await tx.widget.update({
+          where: { id: widgetId },
+          data: {
+            config: widgetById.get(widgetId)!.config as Prisma.InputJsonValue,
+          },
+        });
+      }
+      // Widget rows are a projection: the screen document owns the source text.
+      await this.documents?.applySourceTexts(tx, sourceChanges);
     });
     return { updated: translations.length };
   }
