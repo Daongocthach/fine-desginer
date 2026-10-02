@@ -18,6 +18,8 @@ export interface ReleaseSnapshotV2 {
   components: Record<string, ComponentVersionRecord>;
   assets: Record<string, string>;
   writableTagIds: string[];
+  /** Legacy runtime compatibility (widget rows per screen); not used by the document renderer. */
+  widgetsByScreen: Record<string, unknown[]>;
   languages: unknown[];
   translations: unknown[];
   codeAssets: unknown[];
@@ -93,6 +95,14 @@ export class ReleasesService {
           ? Object.fromEntries((await tx.projectAsset.findMany({ where: { projectId, id: { in: [...assetIds] } }, select: { id: true, url: true } })).map((row) => [row.id, row.url]))
           : {};
         const translations = await tx.widgetTranslation.findMany({ where: { projectId } });
+        // Compatibility for the legacy runtime page, which renders widget rows.
+        const widgetRows = await tx.widget.findMany({
+          where: { screen: { projectId } },
+          include: { definition: { select: { type: true, name: true, category: true, icon: true } }, bindings: true, actions: true },
+          orderBy: [{ zIndex: 'asc' }, { createdAt: 'asc' }],
+        });
+        const widgetsByScreen: Record<string, unknown[]> = Object.fromEntries(project.screens.map((screen) => [screen.id, []]));
+        for (const row of widgetRows) widgetsByScreen[row.screenId]?.push(JSON.parse(JSON.stringify(row)));
         const latest = await tx.projectPublication.findFirst({ where: { projectId }, orderBy: { sequence: 'desc' }, select: { sequence: true } });
         const sequence = (latest?.sequence ?? 0) + 1;
         const snapshot: ReleaseSnapshotV2 = {
@@ -111,6 +121,7 @@ export class ReleasesService {
           components,
           assets,
           writableTagIds: [...writable].sort(),
+          widgetsByScreen,
           languages: JSON.parse(JSON.stringify(project.languages)) as unknown[],
           translations: JSON.parse(JSON.stringify(translations)) as unknown[],
           codeAssets: JSON.parse(JSON.stringify(project.codeAssets)) as unknown[],

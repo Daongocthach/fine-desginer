@@ -315,6 +315,8 @@ export class DocumentsService {
   /** Config of the projected widget row: translatable props and code references only. */
   projectedConfig(node: DocNode, resolver: ReturnType<typeof createResolver>): Record<string, unknown> {
     const props = node.props ?? {};
+    // Legacy widgets keep their full config so the legacy editor/runtime read the same data.
+    if (node.component?.id.startsWith('builtin:legacy.')) return { ...props };
     const manifest = node.component ? resolver(node.component)?.source.manifest : undefined;
     const config: Record<string, unknown> = {};
     for (const [key, value] of Object.entries(props)) {

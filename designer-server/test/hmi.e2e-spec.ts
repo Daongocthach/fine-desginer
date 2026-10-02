@@ -249,8 +249,21 @@ maybe('HMI documents, components and releases (e2e, real database)', () => {
     await prisma.project.update({ where: { id: ids.project }, data: { status: 'STOPPED' } });
   });
 
-  it('removed legacy write endpoints answer 410', async () => {
-    await asEngineer(http().put(`/api/screens/${ids.screen}/design`).send({ widgets: [] })).expect(410);
+  it('legacy editor saves also rewrite the screen document; direct widget writes answer 410', async () => {
+    const widgetId = 'b0000000-0000-4000-8000-000000000001';
+    await asEngineer(
+      http()
+        .put(`/api/screens/${ids.screen2}/design`)
+        .send({ widgets: [{ id: widgetId, name: 'Legacy text', type: 'TEXT', position: { x: 10, y: 20, width: 100, height: 30, rotation: 0, zIndex: 0 }, config: { text: 'Hi' } }] }),
+    ).expect(200);
+    const first = await getDocument(ids.screen2);
+    expect(first.converted).toBe(false);
+    expect(first.document.nodes[widgetId]).toMatchObject({ component: { id: 'builtin:legacy.TEXT', version: 1 }, props: { text: 'Hi' }, placement: { kind: 'free', x: 10, y: 20 } });
+    await asEngineer(http().put(`/api/screens/${ids.screen2}/design`).send({ widgets: [] })).expect(200);
+    const second = await getDocument(ids.screen2);
+    expect(second.revision).toBe(first.revision + 1);
+    expect(second.document.rootId).toBe(first.document.rootId);
+    expect(second.document.nodes[widgetId]).toBeUndefined();
     await asEngineer(http().post('/api/widgets').send({})).expect(410);
   });
 

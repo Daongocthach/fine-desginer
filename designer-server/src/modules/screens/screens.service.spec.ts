@@ -5,6 +5,12 @@ const screenId = '50000000-0000-4000-8000-000000000001';
 const parentId = '50000000-0000-4000-8000-000000000002';
 const childId = '50000000-0000-4000-8000-000000000003';
 
+/** Screen document written by saveDesign for the document editor (see syncDocumentFromWidgets). */
+const documentRow = {
+  findUnique: jest.fn().mockResolvedValue(null),
+  upsert: jest.fn().mockResolvedValue({}),
+};
+
 describe('ScreensService', () => {
   it('creates a startup screen and clears the previous startup atomically', async () => {
     const updateMany = jest.fn().mockResolvedValue({ count: 1 });
@@ -88,6 +94,7 @@ describe('ScreensService', () => {
     const deleteScreen = jest.fn();
     const transaction = jest.fn().mockImplementation((callback) =>
       callback({
+        screenDocumentRow: documentRow,
         screen: {
           findUniqueOrThrow: jest.fn().mockResolvedValue({
             projectId: 'project-1',
@@ -114,6 +121,7 @@ describe('ScreensService', () => {
     const deleteScreen = jest.fn().mockResolvedValue({ id: screenId });
     const transaction = jest.fn().mockImplementation((callback) =>
       callback({
+        screenDocumentRow: documentRow,
         screen: {
           findUniqueOrThrow: jest.fn().mockResolvedValue({
             projectId: 'project-1',
@@ -154,6 +162,7 @@ describe('ScreensService', () => {
     });
     const transaction = jest.fn().mockImplementation((callback) =>
       callback({
+        screenDocumentRow: documentRow,
         screen: {
           findUnique: jest
             .fn()
@@ -278,6 +287,7 @@ describe('ScreensService', () => {
     const actionCreateMany = jest.fn().mockResolvedValue({ count: 1 });
     const transaction = jest.fn().mockImplementation((callback) =>
       callback({
+        screenDocumentRow: documentRow,
         screen: {
           findUnique: jest
             .fn()
@@ -289,7 +299,9 @@ describe('ScreensService', () => {
               },
             }),
           update: jest.fn().mockResolvedValue({ id: screenId }),
-          findUniqueOrThrow: jest.fn().mockResolvedValue({ id: screenId }),
+          findUniqueOrThrow: jest
+            .fn()
+            .mockResolvedValue({ id: screenId, width: 1920, height: 1080, background: null, widgets: [] }),
         },
         widgetDefinition: {
           findMany: jest.fn().mockResolvedValue([
@@ -406,6 +418,7 @@ describe('ScreensService', () => {
     const deleteMany = jest.fn();
     const transaction = jest.fn().mockImplementation((callback) =>
       callback({
+        screenDocumentRow: documentRow,
         screen: {
           findUnique: jest
             .fn()
@@ -468,6 +481,7 @@ describe('ScreensService localization', () => {
     const upsert = jest.fn().mockResolvedValue({});
     const transaction = jest.fn().mockImplementation((callback) =>
       callback({
+        screenDocumentRow: documentRow,
         screen: {
           findUnique: jest.fn().mockResolvedValue({
             projectId: 'project-1',
@@ -480,7 +494,9 @@ describe('ScreensService localization', () => {
             },
           }),
           update: jest.fn().mockResolvedValue({ id: screenId }),
-          findUniqueOrThrow: jest.fn().mockResolvedValue({ id: screenId }),
+          findUniqueOrThrow: jest
+            .fn()
+            .mockResolvedValue({ id: screenId, width: 1920, height: 1080, background: null, widgets: [] }),
         },
         widgetDefinition: {
           findMany: jest.fn().mockResolvedValue([
