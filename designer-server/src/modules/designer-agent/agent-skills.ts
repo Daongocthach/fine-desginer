@@ -11,7 +11,8 @@ export const DEFAULT_AGENT_SKILLS = [
     id: 'widget-config',
     name: 'Thiết bị & ký hiệu',
     enabled: true,
-    description: 'Dùng ký hiệu công nghiệp nhất quán, dễ nhận biết và chỉnh sửa.',
+    description:
+      'Dùng ký hiệu công nghiệp nhất quán, dễ nhận biết và chỉnh sửa.',
     instructions:
       'Compose the design from available native widgetDefinitions. Represent similar equipment with consistent widget types, dimensions, labels and states. Prefer editable native widgets over HTML. Use catalog defaults as the baseline, then change only supported visual properties needed by the request. Keep equipment names and process meaning intact during redesigns.',
   },
@@ -35,7 +36,8 @@ export const DEFAULT_AGENT_SKILLS = [
     id: 'tag-binding',
     name: 'Dữ liệu vận hành',
     enabled: false,
-    description: 'Ưu tiên tag, đơn vị và trạng thái live khi cần kết nối dữ liệu.',
+    description:
+      'Ưu tiên tag, đơn vị và trạng thái live khi cần kết nối dữ liệu.',
     instructions:
       'When the request involves live data, use only tag IDs supplied in context and match them by name, data type, unit and purpose. Use READ bindings for displays. Never fabricate measurements, tags, WRITE bindings or TWO_WAY bindings. If no suitable tag exists, keep a clear placeholder and mention it in assistantMessage. Preserve existing bindings and actions during visual-only work.',
   },

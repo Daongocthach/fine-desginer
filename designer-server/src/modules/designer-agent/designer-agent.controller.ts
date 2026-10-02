@@ -1,27 +1,39 @@
 import {
   Body,
   Controller,
+  Delete,
   Get,
   Param,
   ParseUUIDPipe,
+  Patch,
   Post,
   UseGuards,
 } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { Throttle } from '@nestjs/throttler';
 import { UserThrottlerGuard } from '../../common/guards/user-throttler.guard';
+import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { ProjectAccess } from '../../common/decorators/project-access.decorator';
 import { ProjectPermission } from '../../common/enums/project-permission.enum';
+import type { AuthUser } from '../../common/interfaces/auth-user.interface';
+import { AgentConversationsService } from './agent-conversations.service';
 import { DesignerAgentService } from './designer-agent.service';
 import { ValidateAgentDesignDto } from './dto/validate-agent-design.dto';
 import { ApplyAgentProposalDto } from './dto/agent-design-operation.dto';
+import {
+  CreateAgentConversationDto,
+  RenameAgentConversationDto,
+} from './dto/agent-conversation.dto';
 import { ChatAgentDto } from './dto/chat-agent.dto';
 
 @ApiTags('Designer Agent')
 @ApiBearerAuth()
 @Controller('designer-agent/screens')
 export class DesignerAgentController {
-  constructor(private readonly service: DesignerAgentService) {}
+  constructor(
+    private readonly service: DesignerAgentService,
+    private readonly conversations: AgentConversationsService,
+  ) {}
 
   @Get(':id/settings')
   @ProjectAccess(ProjectPermission.VIEW, 'screen')
@@ -29,12 +41,95 @@ export class DesignerAgentController {
     return this.service.settings(id);
   }
 
+  /** The current user's conversations on the screen, most recent first. */
+  @Get(':id/conversations')
+  @ProjectAccess(ProjectPermission.EDIT, 'screen')
+  async listConversations(
+    @Param('id', ParseUUIDPipe) id: string,
+    @CurrentUser() user: AuthUser,
+  ) {
+    const conversations = await this.conversations.list({
+      screenId: id,
+      userId: user.id,
+    });
+    const running = new Set(
+      this.service
+        .runningConversations(id, user.id)
+        .map((item) => item.conversationId),
+    );
+    return conversations.map((conversation) => ({
+      ...conversation,
+      running: running.has(conversation.id),
+    }));
+  }
+
+  @Post(':id/conversations')
+  @ProjectAccess(ProjectPermission.EDIT, 'screen')
+  async createConversation(
+    @Param('id', ParseUUIDPipe) id: string,
+    @CurrentUser() user: AuthUser,
+    @Body() dto: CreateAgentConversationDto,
+  ) {
+    const conversation = await this.conversations.create(
+      { screenId: id, userId: user.id },
+      dto.title,
+    );
+    return { ...conversation, running: false };
+  }
+
+  @Patch(':id/conversations/:conversationId')
+  @ProjectAccess(ProjectPermission.EDIT, 'screen')
+  renameConversation(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Param('conversationId', ParseUUIDPipe) conversationId: string,
+    @CurrentUser() user: AuthUser,
+    @Body() dto: RenameAgentConversationDto,
+  ) {
+    return this.conversations.rename(
+      { screenId: id, userId: user.id },
+      conversationId,
+      dto.title,
+    );
+  }
+
+  @Delete(':id/conversations/:conversationId')
+  @ProjectAccess(ProjectPermission.EDIT, 'screen')
+  async deleteConversation(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Param('conversationId', ParseUUIDPipe) conversationId: string,
+    @CurrentUser() user: AuthUser,
+  ) {
+    // Stop a request in progress so it does not write into a deleted conversation.
+    const running = this.service
+      .runningConversations(id, user.id)
+      .find((item) => item.conversationId === conversationId);
+    if (running) this.service.cancel(id, user.id, running.requestId);
+    return this.conversations.remove(
+      { screenId: id, userId: user.id },
+      conversationId,
+    );
+  }
+
+  @Get(':id/conversations/:conversationId/messages')
+  @ProjectAccess(ProjectPermission.EDIT, 'screen')
+  messages(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Param('conversationId', ParseUUIDPipe) conversationId: string,
+    @CurrentUser() user: AuthUser,
+  ) {
+    return this.service.messages(id, user.id, conversationId);
+  }
+
   @Post(':id/chat')
   @ProjectAccess(ProjectPermission.EDIT, 'screen')
   @UseGuards(UserThrottlerGuard)
   @Throttle({ default: { limit: 20, ttl: 60_000 } })
-  chat(@Param('id', ParseUUIDPipe) id: string, @Body() dto: ChatAgentDto) {
-    return this.service.chat(id, dto);
+  chat(
+    @Param('id', ParseUUIDPipe) id: string,
+    @CurrentUser() user: AuthUser,
+    @Body() dto: ChatAgentDto,
+  ) {
+    return this.service.chat(id, user.id, dto);
   }
 
   @Post(':id/chat/:requestId/cancel')
@@ -42,8 +137,9 @@ export class DesignerAgentController {
   cancel(
     @Param('id', ParseUUIDPipe) id: string,
     @Param('requestId', ParseUUIDPipe) requestId: string,
+    @CurrentUser() user: AuthUser,
   ) {
-    return this.service.cancel(id, requestId);
+    return this.service.cancel(id, user.id, requestId);
   }
 
   @Get(':id/context')
@@ -65,8 +161,9 @@ export class DesignerAgentController {
   @ProjectAccess(ProjectPermission.EDIT, 'screen')
   apply(
     @Param('id', ParseUUIDPipe) id: string,
+    @CurrentUser() user: AuthUser,
     @Body() proposal: ApplyAgentProposalDto,
   ) {
-    return this.service.apply(id, proposal);
+    return this.service.apply(id, user.id, proposal);
   }
 }

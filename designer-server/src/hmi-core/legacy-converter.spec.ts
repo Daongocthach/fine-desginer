@@ -90,3 +90,32 @@ describe('convertLegacySymbol', () => {
     expect(Object.values(source.nodes).every((node) => !node.bindings && !node.actions)).toBe(true);
   });
 });
+
+describe('status table cell bindings', () => {
+  it('keeps one binding per table cell as a valid document binding', () => {
+    const table: LegacyWidget = {
+      id: 'aaaaaaaa-0000-4000-8000-000000000010',
+      type: 'TAG_TABLE',
+      name: 'Table',
+      x: 0,
+      y: 0,
+      width: 400,
+      height: 200,
+      zIndex: 0,
+      config: {
+        columns: [
+          { id: 'c1', label: 'Thiết bị', kind: 'text' },
+          { id: 'v1', label: 'Nhiệt độ', kind: 'value' },
+        ],
+        rows: [{ id: 'r1', cells: { c1: { text: 'Lò 1' } } }],
+      },
+      bindings: [{ tagId: TAG, property: 'cell_r1_v1', bindingType: 'READ', config: { format: '{value} °C' } }],
+    };
+    const { document } = convertLegacyScreen({ id: SCREEN, width: 800, height: 600 }, [table]);
+    const errors = validateDocument(document, { resolver: createResolver() }).filter((issue) => issue.severity === 'error');
+    expect(errors).toEqual([]);
+    const node = document.nodes[table.id];
+    expect(node.bindings?.cell_r1_v1).toEqual({ tagId: TAG, mode: 'read', transform: { format: '{value} °C' } });
+    expect(node.meta?.legacyBindings).toBeUndefined();
+  });
+});

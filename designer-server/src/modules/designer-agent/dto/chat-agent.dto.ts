@@ -18,6 +18,9 @@ import {
 } from 'class-validator';
 import { SaveScreenDesignDto } from '../../screens/dto/save-screen-design.dto';
 
+export const AGENT_CHAT_MODES = ['discuss', 'design', 'auto'] as const;
+export type AgentChatMode = (typeof AGENT_CHAT_MODES)[number];
+
 export class AgentSkillDto {
   @IsString() @MinLength(1) @MaxLength(100) id: string;
   @IsString() @MinLength(1) @MaxLength(100) name: string;
@@ -26,14 +29,16 @@ export class AgentSkillDto {
   @IsBoolean() enabled: boolean;
 }
 
-export class AgentHistoryDto {
-  @IsIn(['user', 'assistant']) role: 'user' | 'assistant';
-  @IsString() @MaxLength(8000) content: string;
-}
-
 export class ChatAgentDto {
+  /** Conversation the request belongs to; the server loads its history. */
+  @IsUUID() conversationId: string;
+  /** Becomes the id of the stored USER message. */
   @IsUUID() requestId: string;
-  @IsIn(['discuss', 'design']) mode: 'discuss' | 'design';
+  /**
+   * `auto` answers questions and designs UI requests in a single model call,
+   * without a separate plan approval; `discuss` + `design` is the planned flow.
+   */
+  @IsIn(AGENT_CHAT_MODES) mode: AgentChatMode;
   @IsString() @MinLength(1) @MaxLength(8000) prompt: string;
   @IsOptional() @IsString() @MaxLength(200) model?: string;
   @IsOptional() @IsUUID() approvedPlanId?: string;
@@ -52,12 +57,13 @@ export class ChatAgentDto {
   @ValidateNested({ each: true })
   @Type(() => AgentSkillDto)
   skills: AgentSkillDto[];
+  /** Names of the attached images, kept in the history (image data is not stored). */
   @IsOptional()
   @IsArray()
-  @ArrayMaxSize(12)
-  @ValidateNested({ each: true })
-  @Type(() => AgentHistoryDto)
-  history?: AgentHistoryDto[];
+  @ArrayMaxSize(3)
+  @IsString({ each: true })
+  @MaxLength(255, { each: true })
+  imageNames?: string[];
   @IsOptional()
   @IsArray()
   @ArrayMaxSize(3)

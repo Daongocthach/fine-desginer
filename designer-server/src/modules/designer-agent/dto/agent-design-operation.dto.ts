@@ -6,6 +6,7 @@ import {
   IsDefined,
   IsIn,
   IsInt,
+  IsOptional,
   IsUUID,
   Max,
   Min,
@@ -67,4 +68,9 @@ export class ApplyAgentProposalDto {
   @ValidateNested({ each: true })
   @Type(() => AgentDesignOperationDto)
   operations: AgentDesignOperationDto[];
+
+  /** Assistant message carrying the proposal; it is marked applied. */
+  @IsOptional()
+  @IsUUID()
+  messageId?: string;
 }

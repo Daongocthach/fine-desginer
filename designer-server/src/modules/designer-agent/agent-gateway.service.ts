@@ -15,11 +15,54 @@ export interface GatewayModel {
   vision: boolean;
 }
 
+/**
+ * Model families that read images. 9Router often omits `capabilities.vision`,
+ * so models it does not describe are matched against these id patterns
+ * (`*` matches any text). `AI_VISION_MODELS` replaces the list.
+ */
+export const DEFAULT_VISION_MODEL_PATTERNS = [
+  '*claude-*',
+  '*gpt-4o*',
+  '*gpt-4.1*',
+  '*gpt-5*',
+  '*gemini*',
+];
+
+export function visionModelMatcher(patterns: readonly string[]) {
+  const expressions = patterns.map(
+    (pattern) =>
+      new RegExp(
+        `^${pattern
+          .split('*')
+          .map((part) => part.replace(/[.+?^${}()|[\]\\]/g, '\\$&'))
+          .join('.*')}$`,
+        'i',
+      ),
+  );
+  return (modelId: string) =>
+    expressions.some((expression) => expression.test(modelId));
+}
+
 const MAX_RESPONSE_BYTES = 4_000_000;
+
+/** How long the gateway model list is reused by completions. */
+const MODEL_CACHE_TTL_MS = 5 * 60 * 1000;
 
 @Injectable()
 export class AgentGatewayService {
+  private modelCache?: { models: GatewayModel[]; expiresAt: number };
   constructor(private readonly config: ConfigService) {}
+
+  private visionPatterns(): readonly string[] {
+    const configured = this.config.get<unknown>('AI_VISION_MODELS');
+    const patterns = Array.isArray(configured)
+      ? configured.filter((item): item is string => typeof item === 'string')
+      : typeof configured === 'string'
+        ? configured.split(',').map((item) => item.trim())
+        : [];
+    const usable = patterns.filter(Boolean);
+    return usable.length ? usable : DEFAULT_VISION_MODEL_PATTERNS;
+  }
 
   private baseUrl() {
     return this.config
@@ -158,14 +201,21 @@ export class AgentGatewayService {
     };
     if (!Array.isArray(body?.data))
       throw new BadGatewayException('Danh sách model không hợp lệ.');
+    const reportsVision = visionModelMatcher(this.visionPatterns());
     const models = body.data
       .filter((model) => typeof model?.id === 'string')
-      .map((model) => ({
-        id: model.id as string,
-        vision: model.capabilities?.vision === true,
-      }));
+      .map((model) => {
+        const id = model.id as string;
+        const reported = model.capabilities?.vision;
+        // The gateway's own capability wins; patterns only fill in what it omits.
+        return {
+          id,
+          vision: typeof reported === 'boolean' ? reported : reportsVision(id),
+        };
+      });
     if (!models.length)
       throw new BadGatewayException('9Router không có model khả dụng.');
+    this.modelCache = { models, expiresAt: Date.now() + MODEL_CACHE_TTL_MS };
     return models;
   }
 
@@ -200,15 +250,30 @@ export class AgentGatewayService {
     }
   }
 
+  /**
+   * Model list for completions, cached so a chat turn does not wait for an
+   * extra gateway round trip. A model missing from the cache refreshes it once.
+   */
+  private async knownModels(signal?: AbortSignal, wanted?: string) {
+    const cached = this.modelCache;
+    if (
+      cached &&
+      cached.expiresAt > Date.now() &&
+      (!wanted || cached.models.some((item) => item.id === wanted))
+    )
+      return cached.models;
+    return this.models(signal);
+  }
+
   async complete(
     model: string | undefined,
     messages: unknown[],
     hasImages: boolean,
     options: { maxTokens?: number; signal?: AbortSignal } = {},
   ) {
-    const models = await this.models(options.signal);
-    const selected =
-      model || this.config.get<string>('AI_MODEL') || models[0]?.id;
+    const wanted = model || this.config.get<string>('AI_MODEL') || undefined;
+    const models = await this.knownModels(options.signal, wanted);
+    const selected = wanted || models[0]?.id;
     const available = models.find((item) => item.id === selected);
     if (!available)
       throw new BadRequestException('Chọn một model đang có trong 9Router.');

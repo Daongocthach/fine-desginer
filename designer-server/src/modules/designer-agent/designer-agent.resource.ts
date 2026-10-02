@@ -3,8 +3,10 @@ export const DESIGN_AGENT_PROTOCOL_VERSION = '2.0';
 export const DESIGN_AGENT_INSTRUCTIONS = [
   'Return one JSON object that matches outputSchema. Do not wrap JSON in markdown.',
   'Return only typed operations needed for the request; never return the complete screen document.',
-  'Use ADD_WIDGET for new widgets, UPDATE_WIDGET with the complete resulting widget for existing widgets, REMOVE_WIDGET for deletions, and UPDATE_SCREEN only for visual screen metadata.',
+  'Use ADD_WIDGET for new widgets, UPDATE_WIDGET for existing widgets, REMOVE_WIDGET for deletions, and UPDATE_SCREEN only for visual screen metadata.',
+  'UPDATE_WIDGET carries only the fields that change: position fields are merged, config keys are merged into the current config, bindings/actions replace the current lists when present.',
   'Preserve the ID of every existing widget in UPDATE_WIDGET. New widget IDs may be omitted unless another operation needs to reference them.',
+  'Keep output compact: omit fields equal to their defaults (visible true, locked false, rotation 0, empty bindings/actions, id when unused) and config keys equal to the defaultConfig of the widget type.',
   'Use only active widget types from widgetDefinitions.',
   'Keep widgets inside the screen bounds unless the user explicitly requests overflow.',
   'Use tag IDs from tags for bindings. Never invent tag IDs.',
@@ -75,6 +77,12 @@ const widgetSchema = {
   },
 } as const;
 
+/** UPDATE_WIDGET patches: every field is optional and merged into the current widget. */
+const widgetPatchSchema = {
+  ...widgetSchema,
+  required: [],
+} as const;
+
 const screenSchema = {
   type: 'object',
   additionalProperties: false,
@@ -92,6 +100,7 @@ export const DESIGN_AGENT_OUTPUT_SCHEMA = {
   properties: {
     assistantMessage: {
       type: 'string',
+      maxLength: 2000,
       description: 'Short explanation of the proposed changes.',
     },
     operations: {
@@ -115,7 +124,7 @@ export const DESIGN_AGENT_OUTPUT_SCHEMA = {
             properties: {
               type: { const: 'UPDATE_WIDGET' },
               widgetId: { type: 'string', format: 'uuid' },
-              widget: widgetSchema,
+              widget: widgetPatchSchema,
             },
           },
           {

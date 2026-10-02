@@ -86,6 +86,80 @@ describe('9Router gateway', () => {
     fetchMock.mockRejectedValueOnce(new Error('timeout'));
     await expect(service.models()).rejects.toThrow(ServiceUnavailableException);
   });
+  it('reuses the model list across completions and refreshes it for an unknown model', async () => {
+    const completion = () =>
+      new Response(
+        JSON.stringify({
+          choices: [{ message: { content: '{}' }, finish_reason: 'stop' }],
+        }),
+      );
+    fetchMock
+      .mockResolvedValueOnce(models())
+      .mockResolvedValueOnce(completion())
+      .mockResolvedValueOnce(completion());
+    await service.complete(undefined, [], false);
+    await service.complete('test-model', [], false);
+    const urls = fetchMock.mock.calls.map(([url]) => url as string);
+    expect(urls.filter((url) => url.endsWith('/models'))).toHaveLength(1);
+
+    fetchMock.mockResolvedValueOnce(models());
+    await expect(service.complete('new-model', [], false)).rejects.toThrow(
+      BadRequestException,
+    );
+    expect(fetchMock.mock.calls.at(-1)?.[0]).toBe(
+      'http://localhost:20128/v1/models',
+    );
+  });
+  it('infers vision for known model families when the gateway does not report it', async () => {
+    fetchMock.mockResolvedValueOnce(
+      new Response(
+        JSON.stringify({
+          data: [
+            { id: 'kr/claude-opus-5.5', capabilities: { thinking: false } },
+            { id: 'kr/gpt-5.6-luna' },
+            { id: 'kr/auto' },
+            { id: 'kr/deepseek-3.2' },
+            // A capability reported by the gateway is kept as is.
+            { id: 'kr/claude-haiku-4.5', capabilities: { vision: false } },
+          ],
+        }),
+      ),
+    );
+    expect(await service.models()).toEqual([
+      { id: 'kr/claude-opus-5.5', vision: true },
+      { id: 'kr/gpt-5.6-luna', vision: true },
+      { id: 'kr/auto', vision: false },
+      { id: 'kr/deepseek-3.2', vision: false },
+      { id: 'kr/claude-haiku-4.5', vision: false },
+    ]);
+  });
+  it('uses AI_VISION_MODELS patterns instead of the built-in list', async () => {
+    const configured = new AgentGatewayService(
+      new ConfigService({
+        AI_BASE_URL: 'http://localhost:20128/v1',
+        AI_API_KEY: 'test-only-key',
+        AI_VISION_MODELS: ['kr/auto', '*qwen*'],
+      }),
+    );
+    fetchMock.mockResolvedValueOnce(
+      new Response(
+        JSON.stringify({
+          data: [
+            { id: 'kr/auto' },
+            { id: 'kr/qwen3-coder-next' },
+            { id: 'kr/claude-opus-5.5' },
+          ],
+        }),
+      ),
+    );
+    expect(
+      (await configured.models()).map((model) => [model.id, model.vision]),
+    ).toEqual([
+      ['kr/auto', true],
+      ['kr/qwen3-coder-next', true],
+      ['kr/claude-opus-5.5', false],
+    ]);
+  });
   it('rejects truncated model output', async () => {
     fetchMock.mockResolvedValueOnce(models()).mockResolvedValueOnce(
       new Response(

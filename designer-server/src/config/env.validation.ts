@@ -15,6 +15,23 @@ export function validateEnvironment(config: Record<string, unknown>) {
   const aiTimeout = Number(config.AI_TIMEOUT_MS ?? 120000);
   if (!Number.isInteger(aiTimeout) || aiTimeout < 1000 || aiTimeout > 300000)
     throw new Error('AI_TIMEOUT_MS must be between 1000 and 300000');
+  // Comma-separated model id patterns (`*` wildcard) that accept images; empty keeps the defaults.
+  const aiVisionModels =
+    config.AI_VISION_MODELS === undefined ||
+    String(config.AI_VISION_MODELS).trim() === ''
+      ? undefined
+      : String(config.AI_VISION_MODELS)
+          .split(',')
+          .map((pattern) => pattern.trim())
+          .filter(Boolean);
+  if (
+    aiVisionModels &&
+    (aiVisionModels.length > 50 ||
+      aiVisionModels.some((pattern) => !/^[\w.*/:-]{1,100}$/.test(pattern)))
+  )
+    throw new Error(
+      'AI_VISION_MODELS must be comma-separated model id patterns (letters, digits, . _ - / : and *)',
+    );
   const required = ['DATABASE_URL', 'JWT_SECRET'];
   for (const key of required) {
     if (!config[key])
@@ -130,6 +147,7 @@ export function validateEnvironment(config: Record<string, unknown>) {
     ...config,
     AI_BASE_URL: aiUrl.toString().replace(/\/$/, ''),
     AI_TIMEOUT_MS: aiTimeout,
+    AI_VISION_MODELS: aiVisionModels,
     PORT: port,
     JWT_EXPIRES_IN: config.JWT_EXPIRES_IN ?? '15m',
     REFRESH_TOKEN_TTL_DAYS: refreshTokenTtlDays,
