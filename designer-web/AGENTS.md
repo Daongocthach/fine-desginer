@@ -138,7 +138,7 @@ route → page → feature component → hook → service → @/services/api →
 ## State và data flow
 
 - Server state: TanStack Query là source of truth. Không sao chép server state sang local state trừ khi cần draft chỉnh sửa riêng.
-- Client state dùng chung: Zustand. Auth dùng duy nhất `useAuthStore` (`providers/auth/authStore.ts`); theme dùng `themeStore`. Không tạo auth store thứ hai.
+- Client state dùng chung: Zustand. Auth của designer dùng duy nhất `useAuthStore` (`providers/auth/authStore.ts`); theme dùng `themeStore`. Không tạo auth store thứ hai. Ngoại lệ duy nhất: phiên tài khoản runtime của dự án nằm ở `features/runtime/stores/runtime-session.store.ts` và chỉ đi qua `runtimeRequest` (`services/api/runtime-http-client.ts`); không dùng nó cho API designer.
 - State chỉ thuộc một component/form đơn giản: `useState`.
 - Subscribe Zustand bằng selector hẹp hoặc `useShallow`; trong event handler đọc `store.getState()` thay vì subscribe.
 - Persistence đi qua `storage`/`STORAGE_KEYS` trong `src/utils/storage.ts`; không truy cập `localStorage` rải rác.

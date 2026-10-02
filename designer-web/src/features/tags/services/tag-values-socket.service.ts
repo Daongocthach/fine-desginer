@@ -39,6 +39,20 @@ interface Subscription {
   handlers: TagValuesSubscriptionHandlers
 }
 
+/** Where a socket gets its access token: the designer session or a runtime session. */
+export interface TagValuesSocketSession {
+  getToken: () => string | null
+  /** Calls `listener` with the new token (null after sign-out); returns the unsubscribe function. */
+  onTokenChange: (listener: (token: string | null) => void) => () => void
+  refresh: () => Promise<unknown>
+}
+
+const designerSocketSession: TagValuesSocketSession = {
+  getToken: () => useAuthStore.getState().accessToken,
+  onTokenChange: (listener) => useAuthStore.subscribe((state) => listener(state.accessToken)),
+  refresh: () => refreshSession(),
+}
+
 /** Path below the API base URL; must match the server's TAG_VALUES_WS_PATH. */
 const SOCKET_PATH = '/tag-values/ws'
 /** Close code the server uses for a missing, invalid or expired token. */
@@ -79,6 +93,7 @@ export class TagValuesSocket {
   constructor(
     private readonly url: () => string = () => tagValuesSocketUrl(),
     private readonly createSocket: (url: string) => WebSocket = (url) => new WebSocket(url),
+    private readonly session: TagValuesSocketSession = designerSocketSession,
   ) {}
 
   get status(): TagValuesSocketStatus {
@@ -124,7 +139,7 @@ export class TagValuesSocket {
       this.setStatus('unavailable')
       return
     }
-    const token = useAuthStore.getState().accessToken
+    const token = this.session.getToken()
     if (!token) {
       // Not signed in (yet): callers poll, which handles the session.
       this.fail()
@@ -142,7 +157,7 @@ export class TagValuesSocket {
     this.socket = socket
     this.ready = false
     this.connectTimer = setTimeout(() => socket.close(), CONNECT_TIMEOUT_MS)
-    socket.onopen = () => this.sendToken(useAuthStore.getState().accessToken)
+    socket.onopen = () => this.sendToken(this.session.getToken())
     socket.onmessage = (event) => this.receive(event.data)
     socket.onclose = (event) => {
       if (this.socket !== socket) return
@@ -198,7 +213,7 @@ export class TagValuesSocket {
       this.failures = 1
       this.reconnectTimer = setTimeout(() => {
         this.reconnectTimer = undefined
-        refreshSession().then(
+        this.session.refresh().then(
           () => this.connect(),
           () => this.fail(),
         )
@@ -242,12 +257,12 @@ export class TagValuesSocket {
   /** Sends a new access token as soon as the app gets one; logout closes the socket. */
   private watchToken() {
     if (this.unsubscribeAuth) return
-    this.unsubscribeAuth = useAuthStore.subscribe((state) => {
-      if (!state.accessToken) {
+    this.unsubscribeAuth = this.session.onTokenChange((token) => {
+      if (!token) {
         if (this.socket) this.socket.close(1000)
         return
       }
-      if (this.socket?.readyState === WebSocket.OPEN) this.sendToken(state.accessToken)
+      if (this.socket?.readyState === WebSocket.OPEN) this.sendToken(token)
     })
   }
 

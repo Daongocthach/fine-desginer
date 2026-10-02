@@ -15,10 +15,12 @@ import {
   LayoutTemplate,
   PanelLeftClose,
   Settings2,
+  ShieldCheck,
 } from 'lucide-react'
 import type { Project } from '@/features/projects/types'
 import { ProjectLocalizationPanel } from '@/features/projects/components/localization/ProjectLocalizationPanel'
 import { useProject } from '@/features/projects/hooks'
+import { ProjectRuntimeAccessPanel } from '@/features/runtime/components/ProjectRuntimeAccessPanel'
 import { ScreenFormDialog } from '@/features/screens/components/ScreenFormDialog'
 import type { Screen, ScreenPayload } from '@/features/screens/types'
 import { useCreateScreen, useProjectScreens, useUpdateScreen } from '@/features/screens/hooks'
@@ -46,6 +48,7 @@ export type ProjectSidebarTab =
   | 'alarms'
   | 'agent'
   | 'languages'
+  | 'access'
   | 'settings'
 
 interface TabDef {
@@ -111,6 +114,12 @@ const TABS: readonly TabDef[] = [
     icon: Languages,
   },
   {
+    id: 'access',
+    labelKey: 'runtime.access.sidebarLabel',
+    shortLabelKey: 'runtime.access.sidebarShort',
+    icon: ShieldCheck,
+  },
+  {
     id: 'settings',
     labelKey: 'designer.sidebar.settingsLabel',
     shortLabelKey: 'designer.sidebar.settings',
@@ -173,6 +182,7 @@ export function DesignerProjectSidebar({
   const [modalOpen, setModalOpen] = useState(false)
   const [localizationOpen, setLocalizationOpen] = useState(false)
   const [dataManagerOpen, setDataManagerOpen] = useState(false)
+  const [accessOpen, setAccessOpen] = useState(false)
   const localizationCloseGuardRef = useRef(true)
 
   const setLocalizationDialogOpen = (open: boolean) => {
@@ -221,7 +231,9 @@ export function DesignerProjectSidebar({
             const isActive =
               (item.id === 'languages' && localizationOpen) ||
               (item.id === 'tags' && dataManagerOpen) ||
+              (item.id === 'access' && accessOpen) ||
               (item.id !== 'languages' &&
+                item.id !== 'access' &&
                 (tab === item.id ||
                   (item.id === 'widgets' && tab === 'components') ||
                   (item.id === 'tags' && tab === 'data')))
@@ -235,6 +247,7 @@ export function DesignerProjectSidebar({
                 onClick={() => {
                   if (item.id === 'languages') setLocalizationDialogOpen(true)
                   else if (item.id === 'tags') setDataManagerOpen(true)
+                  else if (item.id === 'access') setAccessOpen(true)
                   else onTabChange(item.id)
                 }}
                 title={label}
@@ -345,6 +358,20 @@ export function DesignerProjectSidebar({
             canEdit={project?.accessPermission !== 'VIEW' && !localizationWriteDisabled}
             closeGuardRef={localizationCloseGuardRef}
             onClose={() => setLocalizationDialogOpen(false)}
+          />
+        </DialogContent>
+      </Dialog>
+      <Dialog open={accessOpen} onOpenChange={setAccessOpen}>
+        <DialogContent
+          showCloseButton={false}
+          className="flex h-[min(820px,calc(100dvh-32px))] w-[min(880px,calc(100vw-32px))] max-w-none flex-col gap-0 overflow-hidden rounded-2xl border border-border bg-card p-0 shadow-2xl"
+        >
+          <DialogTitle className="sr-only">{t('runtime.access.title')}</DialogTitle>
+          <DialogDescription className="sr-only">{t('runtime.access.dialogDescription')}</DialogDescription>
+          <ProjectRuntimeAccessPanel
+            projectId={projectId}
+            canManage={project?.accessPermission === 'ADMIN'}
+            onClose={() => setAccessOpen(false)}
           />
         </DialogContent>
       </Dialog>

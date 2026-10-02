@@ -1,20 +1,33 @@
-import { useCallback, useMemo, type ReactNode } from 'react'
+import { useCallback, useMemo, useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
-import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
-import { paths } from '@/constants/routes'
+import { useShallow } from 'zustand/react/shallow'
+import { Navigate, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom'
+import { paths, ROUTES } from '@/constants/routes'
 import { RuntimeCodeContext } from '@/features/project-code/hooks/useRuntimeCodeAssets'
-import { PROJECT_REFRESH_MS } from '@/features/projects/constants'
-import { useProject, useProjectPublication } from '@/features/projects/hooks'
 import type { ProjectLanguage, WidgetTranslation } from '@/features/projects/types'
 import { localizeWidgets, resolveConfiguredLocale } from '@/features/projects/utils'
+import { RuntimeAuthScreen } from '@/features/runtime/components/RuntimeAuthScreen'
+import { RuntimeSessionBar } from '@/features/runtime/components/RuntimeSessionBar'
+import {
+  useRuntimeAccess,
+  useRuntimePublication,
+  useRuntimeState,
+  useRuntimeTagSource,
+  useRuntimeTagWriter,
+} from '@/features/runtime/hooks/useRuntimeData'
+import { useRestoreRuntimeSession } from '@/features/runtime/hooks/useRuntimeSession'
+import { useRuntimeSessionStore } from '@/features/runtime/stores/runtime-session.store'
+import type { RuntimeCredential } from '@/features/runtime/types/runtime.types'
+import { runtimeViewerKey } from '@/features/runtime/utils/runtime-auth.utils'
 import { RuntimePopupDialog } from '@/features/screens/components/RuntimePopupDialog'
-import { useTagValues, useTagWriter } from '@/features/tags/hooks'
+import { useTagValues } from '@/features/tags/hooks'
 import type { TagValueSnapshot } from '@/features/tags/types'
 import { RuntimeWidgetCanvas } from '@/features/widgets/components/RuntimeWidgetCanvas'
 import { usePopupStack } from '@/features/widgets/hooks/usePopupStack'
 import type { DesignerWidget } from '@/features/widgets/types'
 import { boundTagIds } from '@/features/widgets/utils/binding-values.utils'
 import { isPopupWidget } from '@/features/widgets/utils/widget-model.utils'
+import { selectIsAuthenticated, selectIsAuthLoading, useAuthStore } from '@/providers/auth/authStore'
 import { getErrorMessage } from '@/services/api'
 import { storage, STORAGE_KEYS } from '@/utils/storage'
 
@@ -39,17 +52,75 @@ function RuntimeMessage({ tone = 'muted', children }: { tone?: 'muted' | 'error'
 }
 
 /**
+ * Runtime of a published project. Who may open it follows the project's
+ * runtime mode: designer accounts (DESIGNER), the project's own runtime
+ * accounts (PROJECT) or anyone, with optional sign-in (PUBLIC). The server
+ * removes the widgets the viewer's role may not see.
+ */
+export default function RuntimePage() {
+  const { t } = useTranslation()
+  const { projectId } = useParams<{ projectId: string }>()
+  const location = useLocation()
+  const accessQuery = useRuntimeAccess(projectId)
+  const access = accessQuery.data
+  const ownAccounts = Boolean(access && access.mode !== 'DESIGNER')
+  useRestoreRuntimeSession(projectId, ownAccounts)
+  const designerAuthenticated = useAuthStore(selectIsAuthenticated)
+  const designerLoading = useAuthStore(selectIsAuthLoading)
+  const runtimeSession = useRuntimeSessionStore(
+    useShallow((state) => ({ projectId: state.projectId, status: state.status, user: state.user })),
+  )
+  const [signingIn, setSigningIn] = useState(false)
+
+  if (accessQuery.error)
+    return <RuntimeMessage tone="error">{getErrorMessage(accessQuery.error, t('runtime.loadError'))}</RuntimeMessage>
+  if (!projectId || !access) return <RuntimeMessage>{t('runtime.loading')}</RuntimeMessage>
+
+  if (access.mode === 'DESIGNER') {
+    if (designerLoading) return <RuntimeMessage>{t('auth.checkingSession')}</RuntimeMessage>
+    if (!designerAuthenticated) return <Navigate to={ROUTES.login} replace state={{ from: location.pathname }} />
+    return <RuntimeView projectId={projectId} credential="designer" viewerKey="designer" />
+  }
+
+  const ownSession = runtimeSession.projectId === projectId ? runtimeSession : null
+  if (!ownSession || ownSession.status === 'idle' || ownSession.status === 'restoring')
+    return <RuntimeMessage>{t('auth.checkingSession')}</RuntimeMessage>
+  const user = ownSession.user
+  if (!user && (access.mode === 'PROJECT' || signingIn))
+    return (
+      <RuntimeAuthScreen access={access} onCancel={access.mode === 'PUBLIC' ? () => setSigningIn(false) : undefined} />
+    )
+  return (
+    <>
+      <RuntimeView projectId={projectId} credential="runtime" viewerKey={runtimeViewerKey('runtime', user?.id)} />
+      <RuntimeSessionBar
+        projectId={projectId}
+        user={user}
+        onSignIn={access.mode === 'PUBLIC' ? () => setSigningIn(true) : undefined}
+      />
+    </>
+  )
+}
+
+interface RuntimeViewProps {
+  projectId: string
+  credential: RuntimeCredential
+  viewerKey: string
+}
+
+/**
  * Operator view of the published snapshot of a project. Live values flow only
  * while the project is running; the language comes from `?lang=`, the last
  * choice on this device, or the browser.
  */
-export default function RuntimePage() {
+function RuntimeView({ projectId, credential, viewerKey }: RuntimeViewProps) {
   const { t } = useTranslation()
-  const { projectId, screenId } = useParams<{ projectId: string; screenId?: string }>()
+  const { screenId } = useParams<{ screenId?: string }>()
   const navigate = useNavigate()
   const [searchParams, setSearchParams] = useSearchParams()
-  const projectQuery = useProject(projectId, { refetchInterval: PROJECT_REFRESH_MS })
-  const publicationQuery = useProjectPublication(projectId)
+  const projectQuery = useRuntimeState(projectId, { credential, viewerKey, enabled: true })
+  const publicationQuery = useRuntimePublication(projectId, { credential, viewerKey, enabled: true })
+  const tagSource = useRuntimeTagSource(credential)
   const project = projectQuery.data
   const publication = publicationQuery.data
   const snapshot = publication?.snapshot
@@ -62,7 +133,7 @@ export default function RuntimePage() {
   const defaultLocale = languages.find((language) => language.isDefault)?.locale ?? languages[0]?.locale
   const runtimeLocale = resolveConfiguredLocale(languages, [
     searchParams.get('lang'),
-    projectId ? storage.get(STORAGE_KEYS.runtimeLocale(projectId)) : null,
+    storage.get(STORAGE_KEYS.runtimeLocale(projectId)),
     ...(typeof navigator === 'undefined' ? [] : navigator.languages),
   ])
   const widgets = useMemo(
@@ -72,7 +143,7 @@ export default function RuntimePage() {
         : canonicalWidgets,
     [canonicalWidgets, defaultLocale, runtimeLocale, translations],
   )
-  const popups = usePopupStack(`${projectId ?? ''}:${activeScreenId ?? ''}`)
+  const popups = usePopupStack(`${projectId}:${activeScreenId ?? ''}`)
   const activePopupIsWidget = widgets.some((widget) => widget.id === popups.activeId && isPopupWidget(widget))
   // Only the tags of the visible screen and popup screen are polled.
   const visibleTagIds = useMemo(
@@ -83,12 +154,13 @@ export default function RuntimePage() {
       ),
     [activePopupIsWidget, canonicalWidgets, popups.activeId, snapshot],
   )
-  const writeTag = useTagWriter(projectId, 'runtime')
+  const writeTag = useRuntimeTagWriter(projectId, credential)
   const tagValuesQuery = useTagValues(projectId, {
     mode: 'live',
     enabled: liveEnabled,
     consumer: 'runtime',
     tagIds: visibleTagIds,
+    source: tagSource,
   })
   const tagValues = tagValuesQuery.data?.values ?? NO_VALUES
   const snapshotProjectId = snapshot?.project.id
@@ -107,7 +179,7 @@ export default function RuntimePage() {
   )
   const changeLocale = useCallback(
     (locale: string) => {
-      if (projectId) storage.set(STORAGE_KEYS.runtimeLocale(projectId), locale)
+      storage.set(STORAGE_KEYS.runtimeLocale(projectId), locale)
       const next = new URLSearchParams(searchParams)
       next.set('lang', locale)
       setSearchParams(next)

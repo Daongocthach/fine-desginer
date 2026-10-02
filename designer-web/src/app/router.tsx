@@ -87,10 +87,12 @@ export const router = createBrowserRouter([
           { path: ROUTES.privacy, element: lazyRoute(legalDocumentPage, { documentKey: 'privacy' }) },
           { path: ROUTES.deviceInfo, element: lazyRoute(deviceInfoPage, {}) },
           { path: ROUTES.profile, element: lazyRoute(profilePage, {}) },
-          { path: ROUTE_PATTERNS.runtime, element: lazyRoute(runtimePage, {}) },
-          { path: ROUTE_PATTERNS.runtimeScreen, element: lazyRoute(runtimePage, {}) },
         ],
       },
+      // The runtime page decides access itself from the project's runtime mode
+      // (designer accounts, the project's runtime accounts, or public).
+      { path: ROUTE_PATTERNS.runtime, element: lazyRoute(runtimePage, {}) },
+      { path: ROUTE_PATTERNS.runtimeScreen, element: lazyRoute(runtimePage, {}) },
       { path: '*', element: lazyRoute(notFoundPage, {}) },
     ],
   },

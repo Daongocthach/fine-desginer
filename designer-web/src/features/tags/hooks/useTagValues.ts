@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/react-query'
 import { readTagValues, tagValuesSocket } from '../services'
+import type { TagValuesSocket } from '../services/tag-values-socket.service'
 import { tagValueKeys } from '../tags.keys'
 import type { TagValueConsumer, TagValueMode, TagValueSnapshotResponse } from '../types'
 import { applyTagValueDelta } from '../utils/tag-values.utils'
@@ -14,7 +15,23 @@ interface UseTagValuesOptions {
   consumer?: TagValueConsumer
   /** Only these tags are read (see `boundTagIds`), so the request follows the open screen. */
   tagIds?: readonly string[]
+  /** Socket and polling request; the runtime page passes its own (runtime session). */
+  source?: TagValuesSource
 }
+
+/** Where values come from: a socket for pushes and an HTTP read for polling. */
+export interface TagValuesSource {
+  socket: TagValuesSocket
+  read: (
+    projectId: string,
+    tagIds: readonly string[],
+    mode: TagValueMode,
+    consumer: TagValueConsumer,
+    signal?: AbortSignal,
+  ) => Promise<TagValueSnapshotResponse>
+}
+
+const DESIGNER_SOURCE: TagValuesSource = { socket: tagValuesSocket, read: readTagValues }
 
 const NO_TAG_IDS: readonly string[] = []
 
@@ -40,8 +57,15 @@ const pageVisible = () => document.visibilityState !== 'hidden'
  */
 export function useTagValues(
   projectId: string | undefined,
-  { mode = 'simulator', enabled = true, consumer = 'designer', tagIds = NO_TAG_IDS }: UseTagValuesOptions = {},
+  {
+    mode = 'simulator',
+    enabled = true,
+    consumer = 'designer',
+    tagIds = NO_TAG_IDS,
+    source = DESIGNER_SOURCE,
+  }: UseTagValuesOptions = {},
 ) {
+  const { socket, read } = source
   const queryClient = useQueryClient()
   const active = Boolean(projectId) && enabled && tagIds.length > 0
   // Thousands of IDs would be hashed on every render as part of the key; a
@@ -59,14 +83,14 @@ export function useTagValues(
   )
   const requestKey = queryKey.join('|')
   const visible = useSyncExternalStore(subscribeVisibility, pageVisible)
-  const socketStatus = useSyncExternalStore(tagValuesSocket.onStatus, tagValuesSocket.getStatus)
+  const socketStatus = useSyncExternalStore(socket.onStatus, socket.getStatus)
   const [refusedKey, setRefusedKey] = useState<string | null>(null)
   const refused = refusedKey === requestKey
 
   useEffect(() => {
     if (!active || !visible || refused || !projectId) return
     // Stays subscribed while the socket reconnects, so pushing resumes by itself.
-    return tagValuesSocket.subscribe(
+    return socket.subscribe(
       { projectId, tagIds: tagIdsRef.current, mode, consumer },
       {
         onSnapshot: (snapshot) => queryClient.setQueryData(queryKey, snapshot),
@@ -78,13 +102,13 @@ export function useTagValues(
         onError: () => setRefusedKey(requestKey),
       },
     )
-  }, [active, consumer, mode, projectId, queryClient, queryKey, refused, requestKey, visible])
+  }, [active, consumer, mode, projectId, queryClient, queryKey, refused, requestKey, socket, visible])
 
   // A hidden page does not poll either; the query refetches when it is shown again.
   const polling = active && visible && (refused || socketStatus === 'unavailable')
   return useQuery({
     queryKey,
-    queryFn: ({ signal }) => readTagValues(projectId ?? '', tagIdsRef.current, mode, consumer, signal),
+    queryFn: ({ signal }) => read(projectId ?? '', tagIdsRef.current, mode, consumer, signal),
     enabled: polling,
     // Keep showing the last values while the tag list changes (screen or popup
     // switch), but never for a disabled hook.

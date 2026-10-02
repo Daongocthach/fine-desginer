@@ -1,8 +1,9 @@
-import { ChevronDown, ChevronRight, Eye, EyeOff, Lock, Search, Unlock, X } from 'lucide-react'
+import { ChevronDown, ChevronRight, Eye, EyeOff, Lock, Search, ShieldCheck, Unlock, X } from 'lucide-react'
 import { useMemo, useState, type DragEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Button } from '@/common/components/ui/button'
 import { Input } from '@/common/components/ui/input'
+import { isWidgetRoleRestricted } from '@/features/runtime/utils/widget-access.utils'
 import { cn } from '@/utils/cn'
 import { useShallow } from 'zustand/react/shallow'
 import { useDesignerActions, useDesignerStore } from '../stores/designer.store'
@@ -324,6 +325,16 @@ export function DesignerLayersPanel() {
 
           {/* Right side: Lock và Eye icons (giữ như hiện tại, KHÔNG phải chevron) */}
           <div className="flex items-center gap-0.5 shrink-0 opacity-80 group-hover:opacity-100">
+            {isWidgetRoleRestricted(widget.config) && (
+              <span
+                className="flex h-6 w-6 items-center justify-center text-blue-600 dark:text-blue-400"
+                role="img"
+                aria-label={t('runtime.widgetAccess.layerRestricted', { name: displayName })}
+                title={t('runtime.widgetAccess.layerRestrictedShort')}
+              >
+                <ShieldCheck size={13} />
+              </span>
+            )}
             <Button
               type="button"
               variant="ghost"

@@ -18,3 +18,5 @@ export {
   withQuery,
 } from './http-client'
 export type { RequestOptions } from './http-client'
+export { refreshRuntimeSession, runtimeAuthRequest, runtimePath, runtimeRequest } from './runtime-http-client'
+export type { RuntimeRequestOptions } from './runtime-http-client'

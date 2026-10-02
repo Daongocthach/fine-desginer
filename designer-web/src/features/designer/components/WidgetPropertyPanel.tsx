@@ -34,6 +34,7 @@ import { cn } from '@/utils/cn'
 import { AutoLayoutSection } from './AutoLayoutSection'
 import { DataBindingPanel } from './DataBindingPanel'
 import { TagTableEditor } from './TagTableEditor'
+import { WidgetAccessSection } from './WidgetAccessSection'
 import { WidgetActionsPanel } from './WidgetActionsPanel'
 import type { DesignerWidget, WidgetConfig, WidgetPatch } from '@/features/widgets/types'
 
@@ -653,6 +654,8 @@ export function WidgetPropertyPanel({
             </Section>
 
             <AutoLayoutSection widget={widget} widgets={widgets} onConfigChange={onConfigChange} />
+
+            <WidgetAccessSection projectId={projectId} widget={widget} onConfigChange={onConfigChange} />
           </>
         )}
 

@@ -1,0 +1,112 @@
+import type { ProjectPublication } from '@/features/projects/types'
+import type { TagValueMode, TagValueSnapshotResponse, TagWritePayload, TagWriteResult } from '@/features/tags/types'
+import { api, runtimeAuthRequest, runtimeRequest } from '@/services/api'
+import type {
+  RuntimeAccessInfo,
+  RuntimeAuthResponse,
+  RuntimeCredential,
+  RuntimeLoginPayload,
+  RuntimeProjectState,
+  RuntimeRegisterPayload,
+  RuntimeRegisterResponse,
+  RuntimeRole,
+  RuntimeRolePayload,
+  RuntimeSettings,
+  RuntimeSettingsPayload,
+  RuntimeUser,
+  RuntimeUserCreatePayload,
+  RuntimeUserUpdatePayload,
+} from '../types/runtime.types'
+
+// Runtime page (public routes; access is decided by the project's runtime mode).
+
+export function getRuntimeAccess(projectId: string, signal?: AbortSignal) {
+  return runtimeRequest<RuntimeAccessInfo>(projectId, '/access', { credential: 'runtime', signal })
+}
+
+export function runtimeLogin(projectId: string, payload: RuntimeLoginPayload) {
+  return runtimeAuthRequest<RuntimeAuthResponse>(projectId, '/auth/login', payload)
+}
+
+export function runtimeRegister(projectId: string, payload: RuntimeRegisterPayload) {
+  return runtimeAuthRequest<RuntimeRegisterResponse>(projectId, '/auth/register', payload)
+}
+
+export function runtimeLogout(projectId: string) {
+  return runtimeAuthRequest<null>(projectId, '/auth/logout')
+}
+
+export function getRuntimePublication(projectId: string, credential: RuntimeCredential, signal?: AbortSignal) {
+  return runtimeRequest<ProjectPublication>(projectId, '/publication', { credential, signal })
+}
+
+export function getRuntimeState(projectId: string, credential: RuntimeCredential, signal?: AbortSignal) {
+  return runtimeRequest<RuntimeProjectState>(projectId, '/state', { credential, signal })
+}
+
+export function readRuntimeTagValues(
+  projectId: string,
+  credential: RuntimeCredential,
+  tagIds: readonly string[],
+  mode: TagValueMode,
+  signal?: AbortSignal,
+) {
+  return runtimeRequest<TagValueSnapshotResponse>(projectId, '/tag-values', {
+    credential,
+    method: 'POST',
+    body: { tagIds, mode, consumer: 'runtime' },
+    signal,
+  })
+}
+
+export function writeRuntimeTagValue(projectId: string, credential: RuntimeCredential, payload: TagWritePayload) {
+  return runtimeRequest<TagWriteResult>(projectId, '/tag-values/write', {
+    credential,
+    method: 'POST',
+    body: { ...payload, consumer: 'runtime' },
+  })
+}
+
+// Designer side: runtime access of a project.
+
+const adminPath = (projectId: string, path = '') => `/projects/${encodeURIComponent(projectId)}/runtime${path}`
+
+export function getRuntimeSettings(projectId: string, signal?: AbortSignal) {
+  return api.get<RuntimeSettings>(adminPath(projectId, '/settings'), { signal })
+}
+
+export function updateRuntimeSettings(projectId: string, payload: RuntimeSettingsPayload) {
+  return api.patch<RuntimeSettings>(adminPath(projectId, '/settings'), payload)
+}
+
+export function getRuntimeRoles(projectId: string, signal?: AbortSignal) {
+  return api.get<RuntimeRole[]>(adminPath(projectId, '/roles'), { signal })
+}
+
+export function createRuntimeRole(projectId: string, payload: RuntimeRolePayload) {
+  return api.post<RuntimeRole>(adminPath(projectId, '/roles'), payload)
+}
+
+export function updateRuntimeRole(projectId: string, roleId: string, payload: RuntimeRolePayload) {
+  return api.patch<RuntimeRole>(adminPath(projectId, `/roles/${encodeURIComponent(roleId)}`), payload)
+}
+
+export function deleteRuntimeRole(projectId: string, roleId: string) {
+  return api.delete<null>(adminPath(projectId, `/roles/${encodeURIComponent(roleId)}`))
+}
+
+export function getRuntimeUsers(projectId: string, signal?: AbortSignal) {
+  return api.get<RuntimeUser[]>(adminPath(projectId, '/users'), { signal })
+}
+
+export function createRuntimeUser(projectId: string, payload: RuntimeUserCreatePayload) {
+  return api.post<RuntimeUser>(adminPath(projectId, '/users'), payload)
+}
+
+export function updateRuntimeUser(projectId: string, userId: string, payload: RuntimeUserUpdatePayload) {
+  return api.patch<RuntimeUser>(adminPath(projectId, `/users/${encodeURIComponent(userId)}`), payload)
+}
+
+export function deleteRuntimeUser(projectId: string, userId: string) {
+  return api.delete<null>(adminPath(projectId, `/users/${encodeURIComponent(userId)}`))
+}
