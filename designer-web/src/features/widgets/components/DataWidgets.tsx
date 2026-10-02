@@ -3,13 +3,17 @@ import { TriangleAlert } from 'lucide-react'
 import type { WidgetComponentProps } from '../types'
 import { useWidgetLocale } from '../hooks/useWidgetLocale'
 import { widgetText as text } from '../utils/widget-values.utils'
+import { cellBinding, cellBindingProperty, tagTableModel } from '../utils/tag-table.utils'
 
 type Row = Record<string, unknown>
 interface Column {
   /** Row field rendered in the column. */
   key: string
   label: string
+  align?: 'left' | 'center' | 'right'
 }
+
+const ALIGN_CLASS = { left: 'text-left', center: 'text-center', right: 'text-right' } as const
 
 export function AlarmListWidget({ widget }: WidgetComponentProps) {
   const { t } = useTranslation()
@@ -66,28 +70,37 @@ export function AlarmInfoWidget({ widget }: WidgetComponentProps) {
   )
 }
 
-export function TagTableWidget({ widget }: WidgetComponentProps) {
+export function TagTableWidget({ widget, values, tagSnapshot }: WidgetComponentProps) {
   const { t } = useTranslation()
-  const running = t('widgets.states.running')
-  const rows = rowsFrom(widget.config.rows, [
-    { machine: t('widgets.samples.loader'), status: running, value: '12.6 s' },
-    { machine: t('widgets.samples.furnace'), status: running, value: '850 °C' },
-    {
-      machine: t('widgets.samples.robotCell'),
-      status: running,
-      value: t('widgets.samples.piecesPerMinute', { value: 125 }),
-    },
-    { machine: t('widgets.samples.palletizer'), status: t('widgets.states.standby'), value: '--' },
-  ])
+  const model = tagTableModel(widget.config, t)
+  const dimmed = new Set<string>()
+  const rows = model.rows.map((row, index) => {
+    const cells: Row = {}
+    for (const column of model.columns) {
+      const property = cellBindingProperty(row.id, column.id)
+      const binding = cellBinding(widget.bindings, row.id, column.id)
+      const staticText = row.cells[column.id]?.text
+      if (binding?.tagId && values && property in values) {
+        cells[column.id] = values[property]
+        const quality = tagSnapshot?.[binding.tagId]?.quality
+        if (quality && quality.toLowerCase() !== 'good') dimmed.add(`${index}:${column.id}`)
+      } else {
+        // Without a live reading (designer, disconnected tag) the static text is the placeholder.
+        cells[column.id] = staticText || (binding?.tagId ? undefined : '')
+      }
+    }
+    return cells
+  })
   return (
     <TableFrame
       title={text(widget.config.title, t('widgets.fallback.machineStatus'))}
-      columns={[
-        { key: 'machine', label: t('widgets.tagTable.columns.machine') },
-        { key: 'status', label: t('widgets.tagTable.columns.status') },
-        { key: 'value', label: t('widgets.tagTable.columns.value') },
-      ]}
+      columns={model.columns.map((column) => ({
+        key: column.id,
+        label: column.label,
+        align: column.align ?? (column.kind === 'value' ? 'right' : 'left'),
+      }))}
       rows={rows}
+      dimmed={dimmed}
       config={widget.config}
     />
   )
@@ -142,12 +155,15 @@ function TableFrame({
   columns,
   rows,
   alarm = false,
+  dimmed,
   config,
 }: {
   title: string
   columns: Column[]
   rows: Row[]
   alarm?: boolean
+  /** Cells (`rowIndex:columnKey`) whose reading is not good quality. */
+  dimmed?: ReadonlySet<string>
   config: Record<string, unknown>
 }) {
   const hasCustomHeaderBg = typeof config.headerBackground === 'string'
@@ -178,7 +194,7 @@ function TableFrame({
             }}
           >
             {columns.map((column) => (
-              <th key={column.key} className="px-2 py-2 font-medium">
+              <th key={column.key} className={`px-2 py-2 font-medium ${ALIGN_CLASS[column.align ?? 'left']}`}>
                 {column.label}
               </th>
             ))}
@@ -192,7 +208,10 @@ function TableFrame({
               style={{ borderColor: hasCustomDivider ? text(config.dividerColor) : undefined }}
             >
               {columns.map((column) => (
-                <td key={column.key} className="truncate px-2 py-2">
+                <td
+                  key={column.key}
+                  className={`truncate px-2 py-2 ${ALIGN_CLASS[column.align ?? 'left']} ${dimmed?.has(`${index}:${column.key}`) ? 'opacity-50' : ''}`}
+                >
                   {formatCell(row[column.key])}
                 </td>
               ))}

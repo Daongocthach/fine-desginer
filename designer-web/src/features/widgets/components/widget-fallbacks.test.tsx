@@ -20,6 +20,42 @@ describe('widget fallback text', () => {
     expect(screen.getByText('Máy xếp pallet')).toBeInTheDocument()
   })
 
+  it('renders configured status-table columns with static and live tag cells', () => {
+    const config = {
+      title: 'Lò nung',
+      columns: [
+        { id: 'c1', label: 'Thiết bị', kind: 'text' },
+        { id: 'v1', label: 'Nhiệt độ', kind: 'value' },
+        { id: 'v2', label: 'Áp suất', kind: 'value' },
+      ],
+      rows: [{ id: 'r1', cells: { c1: { text: 'Lò 1' }, v2: { text: 'chưa có' } } }],
+    }
+    const table: DesignerWidget = {
+      ...widget('TAG_TABLE', config),
+      bindings: [
+        { property: 'cell_r1_v1', tagId: 'tag-temp' },
+        { property: 'cell_r1_v2', tagId: 'tag-pressure' },
+      ],
+    }
+    render(
+      <TagTableWidget
+        widget={table}
+        values={{ cell_r1_v1: '850 °C' }}
+        tagSnapshot={{ 'tag-temp': { datasourceId: 'ds-1', value: 850, quality: 'bad', timestamp: '' } }}
+      />,
+    )
+    expect(screen.getAllByRole('columnheader').map((cell) => cell.textContent)).toEqual([
+      'Thiết bị',
+      'Nhiệt độ',
+      'Áp suất',
+    ])
+    const [, row] = screen.getAllByRole('row')
+    const cells = within(row).getAllByRole('cell')
+    // The pressure tag has no reading yet, so its static text is the placeholder.
+    expect(cells.map((cell) => cell.textContent)).toEqual(['Lò 1', '850 °C', 'chưa có'])
+    expect(cells[1]).toHaveClass('text-right', 'opacity-50')
+  })
+
   it('keeps reading configured rows by field while the headers are translated', () => {
     const rows = [{ time: '08:00', level: 'LOW', source: 'Line 2', message: 'Configured alarm' }]
     render(<AlarmListWidget widget={widget('ALARM_LIST', { title: 'Line alarms', rows })} />)
