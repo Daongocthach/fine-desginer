@@ -10,12 +10,15 @@ export function AgentProposalDialog({
   proposal,
   screen,
   applying,
+  applied = false,
   onApply,
   onClose,
 }: {
   proposal: AgentProposal
   screen: DesignerScreen
   applying: boolean
+  /** Already applied from the history: shown for review only. */
+  applied?: boolean
   onApply: () => void
   onClose: () => void
 }) {
@@ -90,10 +93,12 @@ export function AgentProposalDialog({
           <Button variant="outline" onClick={onClose}>
             {t('common.close')}
           </Button>
-          <Button disabled={applying || proposal.operations.length === 0} onClick={onApply}>
-            {applying
-              ? t('designer.agent.proposal.applying')
-              : t('designer.agent.proposal.apply', { count: proposal.operations.length })}
+          <Button disabled={applied || applying || proposal.operations.length === 0} onClick={onApply}>
+            {applied
+              ? t('designer.agent.proposal.applied')
+              : applying
+                ? t('designer.agent.proposal.applying')
+                : t('designer.agent.proposal.apply', { count: proposal.operations.length })}
           </Button>
         </div>
       </DialogContent>

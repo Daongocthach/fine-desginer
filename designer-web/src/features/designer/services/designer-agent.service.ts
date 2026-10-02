@@ -2,7 +2,9 @@ import { api } from '@/services/api'
 import type {
   AgentChatInput,
   AgentChatResponse,
+  AgentConversation,
   AgentSettings,
+  AgentStoredMessage,
   AppliedAgentDesign,
   ApplyAgentProposalInput,
   DesignerAgentContext,
@@ -24,6 +26,22 @@ export function sendDesignerAgentChat(screenId: string, input: AgentChatInput, s
 
 export function cancelDesignerAgentChat(screenId: string, requestId: string, signal?: AbortSignal) {
   return api.post<{ cancelled: boolean }>(`${base(screenId)}/chat/${requestId}/cancel`, undefined, { signal })
+}
+
+export function listAgentConversations(screenId: string, signal?: AbortSignal) {
+  return api.get<AgentConversation[]>(`${base(screenId)}/conversations`, { signal })
+}
+
+export function createAgentConversation(screenId: string, title?: string) {
+  return api.post<AgentConversation>(`${base(screenId)}/conversations`, title ? { title } : {})
+}
+
+export function deleteAgentConversation(screenId: string, conversationId: string) {
+  return api.delete<{ deleted: boolean }>(`${base(screenId)}/conversations/${conversationId}`)
+}
+
+export function listAgentMessages(screenId: string, conversationId: string, signal?: AbortSignal) {
+  return api.get<AgentStoredMessage[]>(`${base(screenId)}/conversations/${conversationId}/messages`, { signal })
 }
 
 export function applyDesignerAgentProposal(screenId: string, input: ApplyAgentProposalInput) {

@@ -5,11 +5,15 @@ import { designerAgentKeys } from '../designer.keys'
 import {
   applyDesignerAgentProposal,
   cancelDesignerAgentChat,
+  createAgentConversation,
+  deleteAgentConversation,
   getDesignerAgentContext,
   getDesignerAgentSettings,
+  listAgentConversations,
+  listAgentMessages,
   sendDesignerAgentChat,
 } from '../services'
-import type { AgentChatInput, ApplyAgentProposalInput } from '../types'
+import type { AgentChatInput, AgentConversation, AgentStoredMessage, ApplyAgentProposalInput } from '../types'
 
 export function useAgentSettings(screenId: string) {
   return useQuery({
@@ -26,6 +30,59 @@ export function useDesignerAgentContext(screenId?: string) {
     queryFn: ({ signal }) => getDesignerAgentContext(screenId ?? '', signal),
     enabled: Boolean(screenId),
     staleTime: 30_000,
+  })
+}
+
+/** Polling interval while the server still processes a request this tab does not track. */
+const RUNNING_POLL_MS = 3000
+
+/** The current user's conversations on the screen, most recent first. */
+export function useAgentConversations(screenId: string, enabled = true) {
+  return useQuery({
+    queryKey: designerAgentKeys.conversations(screenId),
+    queryFn: ({ signal }) => listAgentConversations(screenId, signal),
+    enabled,
+  })
+}
+
+/**
+ * Stored messages of a conversation. `pollWhileRunning` keeps refreshing while a
+ * stored request is still RUNNING (for example after reloading the page).
+ */
+export function useAgentMessages(screenId: string, conversationId: string | null, pollWhileRunning: boolean) {
+  return useQuery({
+    queryKey: designerAgentKeys.messages(screenId, conversationId ?? ''),
+    queryFn: ({ signal }) => listAgentMessages(screenId, conversationId ?? '', signal),
+    enabled: Boolean(conversationId),
+    refetchInterval: (query) =>
+      pollWhileRunning && query.state.data?.some((message) => message.status === 'RUNNING') ? RUNNING_POLL_MS : false,
+  })
+}
+
+export function useCreateAgentConversation(screenId: string) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: () => createAgentConversation(screenId),
+    onSuccess: (conversation) => {
+      queryClient.setQueryData<AgentConversation[]>(designerAgentKeys.conversations(screenId), (current = []) => [
+        conversation,
+        ...current.filter((item) => item.id !== conversation.id),
+      ])
+      queryClient.setQueryData<AgentStoredMessage[]>(designerAgentKeys.messages(screenId, conversation.id), [])
+    },
+  })
+}
+
+export function useDeleteAgentConversation(screenId: string) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (conversationId: string) => deleteAgentConversation(screenId, conversationId),
+    onSuccess: (_result, conversationId) => {
+      queryClient.setQueryData<AgentConversation[]>(designerAgentKeys.conversations(screenId), (current = []) =>
+        current.filter((item) => item.id !== conversationId),
+      )
+      queryClient.removeQueries({ queryKey: designerAgentKeys.messages(screenId, conversationId) })
+    },
   })
 }
 
@@ -55,10 +112,12 @@ export function useApplyAgentProposal(screenId: string) {
   return useMutation({
     mutationFn: (input: ApplyAgentProposalInput) => applyDesignerAgentProposal(screenId, input),
     retry: false,
-    onSuccess: (screen) => {
+    onSuccess: (screen, input) => {
       queryClient.setQueryData(screenKeys.detail(screen.id), screen)
       queryClient.setQueryData(widgetKeys.screen(screen.id), screen.widgets)
       void queryClient.invalidateQueries({ queryKey: designerAgentKeys.context(screenId) })
+      // The proposal message is now marked applied on the server.
+      if (input.messageId) void queryClient.invalidateQueries({ queryKey: designerAgentKeys.conversations(screenId) })
     },
   })
 }

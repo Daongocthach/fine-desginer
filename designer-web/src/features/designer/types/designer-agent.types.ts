@@ -18,9 +18,18 @@ export interface AgentSettings {
   defaultSkills: AgentSkill[]
 }
 
+/**
+ * `auto` answers or designs in one step without plan approval; `discuss` plans
+ * first and `design` then generates the approved plan.
+ */
+export type AgentChatMode = 'discuss' | 'design' | 'auto'
+
 export interface AgentChatInput {
+  /** Conversation the request belongs to; the server keeps its history. */
+  conversationId: string
+  /** Also the id of the stored user message. */
   requestId: string
-  mode: 'discuss' | 'design'
+  mode: AgentChatMode
   approvedPlanId?: string
   prompt: string
   model?: string
@@ -28,8 +37,9 @@ export interface AgentChatInput {
   baseVersion: number
   draft: SaveScreenDesignPayload
   skills: AgentSkill[]
-  history?: { role: 'user' | 'assistant'; content: string }[]
   images?: string[]
+  /** Names of the attached images, kept in the history (image data is not stored). */
+  imageNames?: string[]
 }
 
 export type AgentDesignOperation =
@@ -53,18 +63,60 @@ export interface AgentProposal {
 export interface ApplyAgentProposalInput {
   baseVersion: number
   operations: AgentDesignOperation[]
+  /** Assistant message carrying the proposal; the server marks it applied. */
+  messageId?: string
 }
 
 export interface AgentMessageResponse {
   kind: 'message'
+  messageId: string
   message: string
   readyToDesign: boolean
   planId?: string
+  planExpiresAt?: string
   revision: number
   model?: string
 }
 
-export type AgentChatResponse = AgentProposal | AgentMessageResponse
+export type AgentProposalResponse = AgentProposal & { messageId: string; proposalState: AgentProposalState }
+
+export type AgentChatResponse = AgentProposalResponse | AgentMessageResponse
+
+/** A chat of the current user with the assistant on one screen. */
+export interface AgentConversation {
+  id: string
+  /** Null until the first message names it. */
+  title: string | null
+  createdAt: string
+  updatedAt: string
+  /** A request of this conversation is being processed on the server. */
+  running: boolean
+}
+
+export type AgentStoredMessageStatus = 'RUNNING' | 'DONE' | 'FAILED' | 'CANCELLED'
+export type AgentProposalState = 'PENDING' | 'APPLIED'
+
+/** A message stored in a conversation. User message ids are the request ids. */
+export interface AgentStoredMessage {
+  id: string
+  conversationId: string
+  role: 'USER' | 'ASSISTANT'
+  mode: 'discuss' | 'design'
+  content: string
+  status: AgentStoredMessageStatus
+  error: string | null
+  model: string | null
+  imageNames: string[]
+  readyToDesign: boolean
+  designPrompt: string | null
+  planId: string | null
+  planExpiresAt: string | null
+  planUsedAt: string | null
+  proposal: AgentProposal | null
+  proposalState: AgentProposalState | null
+  appliedAt: string | null
+  createdAt: string
+}
 
 export interface AgentWidgetDefinition {
   type: string

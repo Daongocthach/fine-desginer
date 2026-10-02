@@ -6,9 +6,13 @@ export { useDesignerSimulator } from './useDesignerSimulator'
 export type { SimulatorStatus } from './useDesignerSimulator'
 export {
   useAgentChat,
+  useAgentConversations,
+  useAgentMessages,
   useAgentSettings,
   useApplyAgentProposal,
   useCancelAgentChat,
+  useCreateAgentConversation,
+  useDeleteAgentConversation,
   useDesignerAgentContext,
 } from './useDesignerAgent'
 export { useEditingLocale } from './useEditingLocale'

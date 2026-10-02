@@ -88,3 +88,23 @@ export async function agentImage(file: File): Promise<string> {
     bitmap.close()
   }
 }
+
+/**
+ * Image files pasted from the clipboard. Clipboard images are all called
+ * "image.png", so each gets `nameFor(index)` plus the extension of its type.
+ */
+export function clipboardImageFiles(
+  clipboard: Pick<DataTransfer, 'items'>,
+  nameFor: (index: number) => string,
+): File[] {
+  return Array.from(clipboard.items)
+    .filter((item) => item.kind === 'file' && item.type.startsWith('image/'))
+    .flatMap((item) => {
+      const file = item.getAsFile()
+      return file ? [file] : []
+    })
+    .map((file, index) => {
+      const extension = file.type.split('/')[1]?.replace('jpeg', 'jpg') || 'png'
+      return new File([file], `${nameFor(index)}.${extension}`, { type: file.type })
+    })
+}

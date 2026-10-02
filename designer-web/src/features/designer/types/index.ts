@@ -1,9 +1,15 @@
 export type {
   AgentChatInput,
+  AgentChatMode,
   AgentChatResponse,
+  AgentConversation,
   AgentDesignOperation,
   AgentMessageResponse,
   AgentProposal,
+  AgentProposalResponse,
+  AgentProposalState,
+  AgentStoredMessage,
+  AgentStoredMessageStatus,
   AgentSettings,
   AgentSkill,
   AgentTagResource,
@@ -12,6 +18,16 @@ export type {
   ApplyAgentProposalInput,
   DesignerAgentContext,
 } from './designer-agent.types'
+export type {
+  AutoLayoutAlign,
+  AutoLayoutConfig,
+  AutoLayoutDirection,
+  AutoLayoutJustify,
+  AutoLayoutMode,
+  AutoLayoutPadding,
+  LayoutItemConfig,
+  LayoutSizeMode,
+} from './auto-layout.types'
 export type { DesignerScreen, DesignerSnapshot } from './designer.types'
 export type { ProjectPresenceUser } from './presence.types'
 export type { ProjectSymbol, ProjectSymbolInput, SaveProjectSymbolInput } from './symbol.types'

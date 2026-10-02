@@ -2,6 +2,7 @@ import { normalizeWidget } from '@/features/widgets/utils/widget-model.utils'
 import type { DesignerWidget, WidgetConfig, WidgetCreateInput, WidgetPatch } from '@/features/widgets/types'
 import { DEFAULT_GRID_SIZE, HISTORY_LIMIT, MAX_ZOOM, MIN_ZOOM } from '../constants'
 import type { DesignerScreen, DesignerSnapshot } from '../types'
+import { applyAutoLayout } from '../utils/auto-layout.utils'
 import { constrainPopupWidget } from '../utils/popup-geometry.utils'
 
 export type DesignerSaveState = 'idle' | 'dirty' | 'saving' | 'saved' | 'error'
@@ -121,6 +122,8 @@ function withHistory(state: DesignerState, next: DesignerSnapshot, historyGroup?
   return {
     ...state,
     ...next,
+    // Auto-layout containers re-arrange their children after every edit (resize, add, reorder, screen size).
+    widgets: applyAutoLayout(next.widgets, next.screen),
     past: joinsStep ? state.past : [...state.past, snapshotOf(state)].slice(-HISTORY_LIMIT),
     future: [],
     historyGroup: historyGroup ?? null,

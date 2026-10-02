@@ -1,23 +1,63 @@
-import { useCallback, useEffect, useRef, useState, type ChangeEvent, type DragEvent, type KeyboardEvent } from 'react'
+import {
+  useEffect,
+  useRef,
+  useState,
+  type ChangeEvent,
+  type ClipboardEvent,
+  type DragEvent,
+  type KeyboardEvent,
+} from 'react'
 import { useTranslation } from 'react-i18next'
-import { ArrowUp, Bot, Clock3, ImagePlus, Paperclip, Settings, Sparkles, Square, X, Zap } from 'lucide-react'
+import { useQueryClient } from '@tanstack/react-query'
+import {
+  ArrowLeft,
+  ArrowUp,
+  Bot,
+  CheckCircle2,
+  Clock3,
+  History,
+  ImagePlus,
+  MessagesSquare,
+  Paperclip,
+  Plus,
+  Settings,
+  Sparkles,
+  Square,
+  WandSparkles,
+  X,
+  Zap,
+} from 'lucide-react'
 import { Button } from '@/common/components/ui/button'
+import { toast } from '@/common/components/ui/sonner'
+import { STORAGE_KEYS, storage } from '@/utils/storage'
 import { Textarea } from '@/common/components/ui/textarea'
 import {
-  useAgentChat,
+  useAgentConversations,
+  useAgentMessages,
   useAgentSettings,
   useApplyAgentProposal,
-  useCancelAgentChat,
+  useCreateAgentConversation,
+  useDeleteAgentConversation,
   useDesignerAgentContext,
 } from '@/features/designer/hooks/useDesignerAgent'
+import {
+  conversationRun,
+  isRunBusy,
+  useAgentConversationRuns,
+  type AgentTask,
+} from '@/features/designer/hooks/useAgentConversationRuns'
 import { useShallow } from 'zustand/react/shallow'
 import { useDesignerActions, useDesignerStore, useDesignerStoreApi } from '../stores/designer.store'
 import { useProject } from '@/features/projects/hooks'
-import { agentDraft, agentImage, agentSkills } from '../utils/agent-document.utils'
-import type { AgentProposal } from '@/features/designer/types'
+import { getErrorMessage } from '@/services/api'
+import { agentDraft, agentImage, agentSkills, clipboardImageFiles } from '../utils/agent-document.utils'
+import { designerAgentKeys } from '../designer.keys'
+import type { AgentProposal, AgentProposalResponse, AgentStoredMessage } from '@/features/designer/types'
 import type { SavedScreenDesign } from '@/features/screens/types'
 import { AgentSettingsDialog } from './AgentSettingsDialog'
 import { AgentProposalDialog } from './AgentProposalDialog'
+import { AgentConversationList } from './AgentConversationList'
+import { AgentImagePreviewDialog, type AgentImagePreview } from './AgentImagePreviewDialog'
 import { cn } from '@/utils/cn'
 
 interface Attachment {
@@ -25,28 +65,26 @@ interface Attachment {
   previewUrl: string
 }
 
+const MAX_ATTACHMENTS = 3
+
 type MessageStatus = 'queued' | 'running' | 'cancelled' | 'failed'
 
+/** A message as shown: stored on the server, or still local (queued, or failed before being stored). */
 interface ChatMessage {
   id: string
   role: 'user' | 'assistant'
   content: string
-  imageNames?: string[]
-  proposal?: AgentProposal
-  readyToDesign?: boolean
-  designPrompt?: string
-  designFiles?: File[]
-  planId?: string
+  imageNames: string[]
   status?: MessageStatus
+  error?: string
+  stored?: AgentStoredMessage
 }
 
-interface AgentTask {
-  id: string
-  mode: 'discuss' | 'design'
-  approvedPlanId?: string
-  content: string
-  files: File[]
-  imageNames: string[]
+interface OpenProposal {
+  proposal: AgentProposal
+  conversationId: string
+  messageId?: string
+  applied: boolean
 }
 
 export interface DesignerAgentPanelProps {
@@ -56,62 +94,169 @@ export interface DesignerAgentPanelProps {
   onApplied: (saved: SavedScreenDesign) => void
 }
 
-function isAbortError(error: unknown) {
-  return error instanceof DOMException
-    ? error.name === 'AbortError'
-    : error instanceof Error && error.name === 'AbortError'
+const STORED_STATUS: Partial<Record<AgentStoredMessage['status'], MessageStatus>> = {
+  RUNNING: 'running',
+  FAILED: 'failed',
+  CANCELLED: 'cancelled',
+}
+
+function storedMessage(message: AgentStoredMessage): ChatMessage {
+  return {
+    id: message.id,
+    role: message.role === 'USER' ? 'user' : 'assistant',
+    content: message.content,
+    imageNames: message.imageNames,
+    status: message.role === 'USER' ? STORED_STATUS[message.status] : undefined,
+    error: message.error ?? undefined,
+    stored: message,
+  }
+}
+
+function localMessage(task: AgentTask, status: MessageStatus, error?: string): ChatMessage {
+  return { id: task.id, role: 'user', content: task.content, imageNames: task.imageNames, status, error }
 }
 
 export function DesignerAgentPanel({ screenId, screenName, widgetCount = 0, onApplied }: DesignerAgentPanelProps) {
   const { t } = useTranslation()
+  const queryClient = useQueryClient()
   const state = useDesignerStore(
     useShallow((s) => ({ screen: s.screen, documentReady: s.saveState === 'idle' || s.saveState === 'saved' })),
   )
   const actions = useDesignerActions()
   const store = useDesignerStoreApi()
   const settingsQuery = useAgentSettings(screenId)
-  const chat = useAgentChat(screenId)
-  const { mutate: cancelChatRequest, mutateAsync: cancelChatRequestAsync } = useCancelAgentChat(screenId)
   const applyProposalMutation = useApplyAgentProposal(screenId)
+  const createConversation = useCreateAgentConversation(screenId)
+  const deleteConversation = useDeleteAgentConversation(screenId)
   const project = useProject(state.screen?.projectId)
   const canEdit = !!project.data && project.data.accessPermission !== 'VIEW'
+  const conversationsQuery = useAgentConversations(screenId, canEdit)
+  const contextQuery = useDesignerAgentContext(screenId)
   const [settingsOpen, setSettingsOpen] = useState(false)
-  const [proposal, setProposal] = useState<AgentProposal>()
-  const [preparing, setPreparing] = useState(false)
-  const [error, setError] = useState('')
+  const [openProposal, setOpenProposal] = useState<OpenProposal>()
+  const [panelError, setPanelError] = useState('')
+  /** Undefined until the user picks one: the most recent conversation is shown. Null is a new chat. */
+  const [selectedId, setSelectedId] = useState<string | null>()
+  const [view, setView] = useState<'chat' | 'list'>('chat')
+  const [now, setNow] = useState(() => Date.now())
   const skills = agentSkills(state.screen?.config?.agentSkills, settingsQuery.data?.defaultSkills ?? [])
   const model = typeof state.screen?.config?.agentModel === 'string' ? state.screen.config.agentModel : ''
   const documentReady = state.documentReady
   const isApplying = applyProposalMutation.isPending
   const [prompt, setPrompt] = useState('')
+  /** Quick mode designs and applies in one step; otherwise the AI discusses a plan first. */
+  const [quickMode, setQuickMode] = useState(() => storage.get(STORAGE_KEYS.agentMode) !== 'discuss')
   const [attachments, setAttachments] = useState<Attachment[]>([])
-  const [messages, setMessages] = useState<ChatMessage[]>([])
-  const [queue, setQueue] = useState<AgentTask[]>([])
-  const [activeTask, setActiveTask] = useState<AgentTask>()
-  const [cancelling, setCancelling] = useState(false)
   const [dragging, setDragging] = useState(false)
   const fileInputRef = useRef<HTMLInputElement>(null)
   const textareaRef = useRef<HTMLTextAreaElement>(null)
   const scrollRef = useRef<HTMLDivElement>(null)
   const attachmentsRef = useRef<Attachment[]>([])
-  const messagesRef = useRef<ChatMessage[]>([])
-  const activeControllerRef = useRef<AbortController | undefined>(undefined)
-  const activeTaskRef = useRef<AgentTask | undefined>(undefined)
-  const cancelPromiseRef = useRef<Promise<unknown> | undefined>(undefined)
-  const cancelChatRequestRef = useRef(cancelChatRequest)
-  const contextQuery = useDesignerAgentContext(screenId)
+  /** Every preview URL created in this panel, released when it unmounts. */
+  const objectUrlsRef = useRef(new Set<string>())
+  /** Previews of images sent in this session by message id (image data is not stored on the server). */
+  const [sentImages, setSentImages] = useState<Record<string, AgentImagePreview[]>>({})
+  const [zoomedImage, setZoomedImage] = useState<AgentImagePreview>()
+  /** Images of a discussion, reused when its plan is designed in this session (images are not stored). */
+  const planFilesRef = useRef(new Map<string, File[]>())
+
+  const conversations = conversationsQuery.data ?? []
+  const activeId = selectedId === undefined ? (conversations[0]?.id ?? null) : selectedId
+  const activeIdRef = useRef(activeId)
+  const viewRef = useRef(view)
+  const activeConversation = conversations.find((conversation) => conversation.id === activeId)
+
+  const refreshConversation = async (conversationId: string) => {
+    await Promise.all([
+      queryClient.invalidateQueries({ queryKey: designerAgentKeys.messages(screenId, conversationId) }),
+      queryClient.invalidateQueries({ queryKey: designerAgentKeys.conversations(screenId), exact: true }),
+    ])
+  }
+
+  const runner = useAgentConversationRuns({
+    screenId,
+    ready: Boolean(state.screen) && canEdit && documentReady && !isApplying,
+    fallbackError: t('designer.agent.errors.sendFailed'),
+    buildInput: async (task, signal) => {
+      // The draft is the document as it is when the task starts.
+      const current = store.getState()
+      const images = await Promise.all(task.files.map((file) => agentImage(file)))
+      signal.throwIfAborted()
+      return {
+        conversationId: task.conversationId,
+        requestId: task.id,
+        mode: task.mode,
+        approvedPlanId: task.approvedPlanId,
+        prompt: task.content,
+        model: model || undefined,
+        revision: current.documentRevision,
+        baseVersion: current.serverVersion,
+        draft: current.screen ? agentDraft(current.screen, current.widgets) : { widgets: [] },
+        skills,
+        images,
+        imageNames: task.imageNames,
+      }
+    },
+    onResult: async (task, result) => {
+      if (result.kind === 'message' && result.planId && task.files.length > 0)
+        planFilesRef.current.set(result.planId, task.files)
+      const visible = activeIdRef.current === task.conversationId && viewRef.current === 'chat'
+      // Quick requests go straight onto the canvas; the change stays undoable.
+      if (result.kind === 'proposal' && task.mode === 'auto' && (await autoApply(task.conversationId, result))) {
+        if (!visible) runner.markUnread(task.conversationId)
+        return
+      }
+      if (!visible) runner.markUnread(task.conversationId)
+      else if (result.kind === 'proposal')
+        setOpenProposal({
+          proposal: result,
+          conversationId: task.conversationId,
+          messageId: result.messageId,
+          applied: false,
+        })
+    },
+    onSettled: (task) => refreshConversation(task.conversationId),
+  })
+
+  const run = conversationRun(runner.runs, activeId)
+  const activeTask = run.active
+  const runEntries = Object.entries(runner.runs)
+  const busyIds = new Set(runEntries.filter(([, item]) => isRunBusy(item)).map(([id]) => id))
+  const unreadIds = new Set(runEntries.filter(([, item]) => item.unread).map(([id]) => id))
+  const otherBusyCount = [...busyIds].filter((id) => id !== activeId).length
+
+  // Poll only for requests this tab is not running itself (e.g. after a reload).
+  const messagesQuery = useAgentMessages(screenId, activeId, !activeTask)
+  const storedMessages = messagesQuery.data
+  const messages = (storedMessages ?? []).map(storedMessage)
+  const knownIds = new Set(messages.map((message) => message.id))
+  if (activeTask && !knownIds.has(activeTask.id)) messages.push(localMessage(activeTask, 'running'))
+  for (const task of run.failed) if (!knownIds.has(task.id)) messages.push(localMessage(task, 'failed'))
+  for (const task of run.queue) messages.push(localMessage(task, 'queued'))
+  /** Plans already queued or running in this conversation. */
+  const plansInUse = new Set(
+    [activeTask, ...run.queue].flatMap((task) => (task?.approvedPlanId ? [task.approvedPlanId] : [])),
+  )
+
+  const { markRead } = runner
+  useEffect(() => {
+    activeIdRef.current = activeId
+    viewRef.current = view
+    if (activeId && view === 'chat') markRead(activeId)
+  }, [activeId, markRead, view])
+
+  useEffect(() => {
+    const timer = window.setInterval(() => setNow(Date.now()), 30_000)
+    return () => window.clearInterval(timer)
+  }, [])
 
   useEffect(() => {
     scrollRef.current?.scrollTo({ top: scrollRef.current.scrollHeight, behavior: 'smooth' })
-  }, [messages, activeTask, queue.length])
+  }, [messages.length, activeId, activeTask])
 
   useEffect(() => {
     attachmentsRef.current = attachments
   }, [attachments])
-
-  useEffect(() => {
-    messagesRef.current = messages
-  }, [messages])
 
   useEffect(() => {
     const textarea = textareaRef.current
@@ -120,31 +265,44 @@ export function DesignerAgentPanel({ screenId, screenName, widgetCount = 0, onAp
     textarea.style.height = `${Math.min(textarea.scrollHeight, 120)}px`
   }, [prompt])
 
-  useEffect(() => {
-    cancelChatRequestRef.current = cancelChatRequest
-  }, [cancelChatRequest])
-
   useEffect(
     () => () => {
-      attachmentsRef.current.forEach((attachment) => URL.revokeObjectURL(attachment.previewUrl))
-      const task = activeTaskRef.current
-      if (task) {
-        activeControllerRef.current?.abort()
-        cancelChatRequestRef.current({ requestId: task.id, signal: AbortSignal.timeout(5000) })
-      }
+      objectUrlsRef.current.forEach((url) => URL.revokeObjectURL(url))
     },
     [],
   )
+
+  const selectConversation = (conversationId: string | null) => {
+    setSelectedId(conversationId)
+    setView('chat')
+    setPanelError('')
+  }
 
   const addFiles = (files: FileList | File[]) => {
     if (isApplying) return
     const images = Array.from(files).filter((file) => file.type.startsWith('image/'))
     if (images.length === 0) return
+    const room = MAX_ATTACHMENTS - attachmentsRef.current.length
+    if (images.length > room) setPanelError(t('designer.agent.imageErrors.tooMany', { count: MAX_ATTACHMENTS }))
+    const added = images.slice(0, Math.max(0, room)).map((file) => {
+      const previewUrl = URL.createObjectURL(file)
+      objectUrlsRef.current.add(previewUrl)
+      return { file, previewUrl }
+    })
+    if (added.length === 0) return
+    attachmentsRef.current = [...attachmentsRef.current, ...added]
+    setAttachments(attachmentsRef.current)
+  }
 
-    setAttachments((current) => [
-      ...current,
-      ...images.slice(0, 3 - current.length).map((file) => ({ file, previewUrl: URL.createObjectURL(file) })),
-    ])
+  /** Images pasted into the message box become attachments; pasted text is kept as usual. */
+  const handlePaste = (event: ClipboardEvent<HTMLTextAreaElement>) => {
+    const startIndex = attachmentsRef.current.length
+    const pasted = clipboardImageFiles(event.clipboardData, (index) =>
+      t('designer.agent.pastedImageName', { index: startIndex + index + 1 }),
+    )
+    if (pasted.length === 0) return
+    event.preventDefault()
+    addFiles(pasted)
   }
 
   const handleFileChange = (event: ChangeEvent<HTMLInputElement>) => {
@@ -153,191 +311,148 @@ export function DesignerAgentPanel({ screenId, screenName, widgetCount = 0, onAp
   }
 
   const removeAttachment = (index: number) => {
-    setAttachments((current) => {
-      const target = current[index]
-      if (target) URL.revokeObjectURL(target.previewUrl)
-      return current.filter((_, attachmentIndex) => attachmentIndex !== index)
-    })
+    const target = attachmentsRef.current[index]
+    if (target) {
+      URL.revokeObjectURL(target.previewUrl)
+      objectUrlsRef.current.delete(target.previewUrl)
+    }
+    attachmentsRef.current = attachmentsRef.current.filter((_, attachmentIndex) => attachmentIndex !== index)
+    setAttachments(attachmentsRef.current)
   }
 
-  const enqueueTask = useCallback(
-    (mode: AgentTask['mode'], content: string, files: File[] = [], priority = false, approvedPlanId?: string) => {
-      const task: AgentTask = {
-        id: crypto.randomUUID(),
-        mode,
-        approvedPlanId,
-        content,
-        files,
-        imageNames: files.map((file) => file.name),
-      }
-      const userMessage: ChatMessage = {
-        id: task.id,
-        role: 'user',
-        content,
-        imageNames: task.imageNames,
-        status: 'queued',
-      }
-      setMessages((current) => [...current, userMessage])
-      setQueue((current) => (priority ? [task, ...current] : [...current, task]))
-    },
-    [],
-  )
+  const newTask = (
+    conversationId: string,
+    mode: AgentTask['mode'],
+    content: string,
+    files: File[],
+    approvedPlanId?: string,
+  ): AgentTask => ({
+    id: crypto.randomUUID(),
+    conversationId,
+    mode,
+    approvedPlanId,
+    content,
+    files,
+    imageNames: files.map((file) => file.name),
+  })
 
-  const cancelActiveTask = useCallback(() => {
-    const task = activeTaskRef.current
-    if (!task || cancelling) return
-    setCancelling(true)
-    setMessages((current) =>
-      current.map((message) => (message.id === task.id ? { ...message, status: 'cancelled' } : message)),
-    )
-    const cancellation = cancelChatRequestAsync({
-      requestId: task.id,
-      signal: AbortSignal.timeout(5000),
-    }).catch(() => undefined)
-    cancelPromiseRef.current = cancellation
-    activeControllerRef.current?.abort()
-  }, [cancelChatRequestAsync, cancelling])
-
-  const runTask = useCallback(
-    async (task: AgentTask) => {
-      // The draft is the document as it is when the task starts.
-      const current = store.getState()
-      if (!current.screen) return
-      const controller = new AbortController()
-      activeControllerRef.current = controller
-      activeTaskRef.current = task
-      setActiveTask(task)
-      setPreparing(true)
-      setError('')
-      setMessages((current) =>
-        current.map((message) => (message.id === task.id ? { ...message, status: 'running' } : message)),
-      )
-      try {
-        const images = await Promise.all(task.files.map((file) => agentImage(file)))
-        controller.signal.throwIfAborted()
-        const history = messagesRef.current
-          .filter((message) => !message.status && message.id !== task.id)
-          .slice(-12)
-          .map((message) => ({ role: message.role, content: message.content.slice(0, 8000) }))
-        const result = await chat.mutateAsync({
-          signal: controller.signal,
-          input: {
-            requestId: task.id,
-            mode: task.mode,
-            approvedPlanId: task.approvedPlanId,
-            prompt: task.content,
-            model: model || undefined,
-            revision: current.documentRevision,
-            baseVersion: current.serverVersion,
-            draft: agentDraft(current.screen, current.widgets),
-            skills,
-            images,
-            history,
-          },
-        })
-        controller.signal.throwIfAborted()
-        const assistantMessage: ChatMessage =
-          result.kind === 'message'
-            ? {
-                id: crypto.randomUUID(),
-                role: 'assistant',
-                content: result.message,
-                readyToDesign: result.readyToDesign,
-                designPrompt: result.readyToDesign ? task.content : undefined,
-                designFiles: result.readyToDesign ? task.files : undefined,
-                planId: result.planId,
-              }
-            : {
-                id: crypto.randomUUID(),
-                role: 'assistant',
-                content: result.normalizedProposal.assistantMessage,
-                proposal: result,
-              }
-        setMessages((current) => [
-          ...current.map((message) => (message.id === task.id ? { ...message, status: undefined } : message)),
-          assistantMessage,
-        ])
-        if (result.kind === 'proposal') setProposal(result)
-      } catch (requestError) {
-        if (!isAbortError(requestError)) {
-          setMessages((current) =>
-            current.map((message) => (message.id === task.id ? { ...message, status: 'failed' } : message)),
-          )
-          setError(requestError instanceof Error ? requestError.message : t('designer.agent.errors.sendFailed'))
-        }
-      } finally {
-        if (cancelPromiseRef.current) await cancelPromiseRef.current
-        if (activeTaskRef.current?.id === task.id) {
-          activeTaskRef.current = undefined
-          activeControllerRef.current = undefined
-          cancelPromiseRef.current = undefined
-          setActiveTask(undefined)
-          setPreparing(false)
-          setCancelling(false)
-        }
-      }
-    },
-    [chat, model, skills, store, t],
-  )
-
-  useEffect(() => {
-    if (activeTask || queue.length === 0 || !state.screen || !canEdit || !documentReady || isApplying) return
-    const [next] = queue
-    const timer = window.setTimeout(() => {
-      if (activeTaskRef.current) return
-      setQueue((current) => current.filter((task) => task.id !== next.id))
-      void runTask(next)
-    }, 0)
-    return () => window.clearTimeout(timer)
-  }, [activeTask, canEdit, documentReady, isApplying, queue, runTask, state.screen])
-
-  const submitComposer = (interrupt = false) => {
+  const submitComposer = async (interrupt = false) => {
     const content = prompt.trim()
     if ((!content && attachments.length === 0) || !state.screen || !canEdit || !documentReady || isApplying) return
-    const taskContent = content || t('designer.agent.imageOnlyPrompt')
+    if (createConversation.isPending) return
+    setPanelError('')
+    let conversationId = activeId
+    if (!conversationId) {
+      try {
+        conversationId = (await createConversation.mutateAsync()).id
+        setSelectedId(conversationId)
+      } catch (error) {
+        setPanelError(getErrorMessage(error, t('designer.agent.conversations.createFailed')))
+        return
+      }
+    }
     const files = attachments.map((attachment) => attachment.file)
-    enqueueTask('discuss', taskContent, files, interrupt)
-    attachments.forEach((attachment) => URL.revokeObjectURL(attachment.previewUrl))
+    const task = newTask(
+      conversationId,
+      quickMode ? 'auto' : 'discuss',
+      content || t('designer.agent.imageOnlyPrompt'),
+      files,
+    )
+    runner.enqueue(task, interrupt)
+    // The previews stay for this message; their URLs are released when the panel unmounts.
+    if (attachments.length > 0)
+      setSentImages((current) => ({
+        ...current,
+        [task.id]: attachments.map((attachment) => ({ src: attachment.previewUrl, name: attachment.file.name })),
+      }))
+    attachmentsRef.current = []
     setAttachments([])
     setPrompt('')
-    if (interrupt && activeTaskRef.current) cancelActiveTask()
+    if (interrupt) runner.cancel(conversationId)
   }
 
-  const startDesign = (designPrompt: string, planId: string, files: File[] = []) => {
-    enqueueTask('design', t('designer.agent.startDesignPrompt', { prompt: designPrompt }), files, false, planId)
-    setMessages((current) =>
-      current.map((message) => (message.planId === planId ? { ...message, readyToDesign: false } : message)),
+  const startDesign = (message: AgentStoredMessage) => {
+    if (!activeId || !message.planId) return
+    runner.enqueue(
+      newTask(
+        activeId,
+        'design',
+        t('designer.agent.startDesignPrompt', { prompt: message.designPrompt ?? '' }),
+        planFilesRef.current.get(message.planId) ?? [],
+        message.planId,
+      ),
     )
   }
 
-  const removeQueuedTask = (taskId: string) => {
-    setQueue((current) => current.filter((task) => task.id !== taskId))
-    setMessages((current) =>
-      current.map((message) => (message.id === taskId ? { ...message, status: 'cancelled' } : message)),
-    )
+  const removeConversation = async (conversationId: string) => {
+    try {
+      runner.drop(conversationId)
+      await deleteConversation.mutateAsync(conversationId)
+      if (conversationId === activeId) setSelectedId(null)
+    } catch (error) {
+      setPanelError(getErrorMessage(error, t('designer.agent.conversations.deleteFailed')))
+    }
   }
 
-  async function applyProposal() {
-    if (!proposal || !state.screen || !canEdit || !documentReady) return
-    setError('')
+  /** Saves a proposal through the backend and loads the result into the canvas. */
+  async function saveProposal(proposal: AgentProposal, messageId?: string) {
+    setPanelError('')
     actions.setDocumentLocked(true)
     try {
       const saved = await applyProposalMutation.mutateAsync({
         baseVersion: proposal.baseVersion,
         operations: proposal.operations,
+        messageId,
       })
       onApplied(saved)
-      setProposal(undefined)
+      return true
     } catch (requestError) {
       actions.setDocumentLocked(false)
-      setError(requestError instanceof Error ? requestError.message : t('designer.agent.errors.applyFailed'))
+      setPanelError(requestError instanceof Error ? requestError.message : t('designer.agent.errors.applyFailed'))
+      return false
     }
+  }
+
+  async function applyProposal() {
+    if (!openProposal || !state.screen || !canEdit || !documentReady) return
+    if (await saveProposal(openProposal.proposal, openProposal.messageId)) setOpenProposal(undefined)
+  }
+
+  /**
+   * Applies a quick-mode proposal right away when the canvas has no unsaved
+   * edits. Returns false when the user should review it instead.
+   */
+  async function autoApply(conversationId: string, proposal: AgentProposalResponse) {
+    const saveState = store.getState().saveState
+    if (
+      !canEdit ||
+      !proposal.valid ||
+      proposal.operations.length === 0 ||
+      applyProposalMutation.isPending ||
+      (saveState !== 'idle' && saveState !== 'saved')
+    )
+      return false
+    if (!(await saveProposal(proposal, proposal.messageId))) return false
+    toast.success(t('designer.agent.autoApplied', { count: proposal.operations.length }), {
+      description: t('designer.agent.autoAppliedHint'),
+      action: {
+        label: t('designer.agent.viewProposal'),
+        onClick: () => setOpenProposal({ proposal, conversationId, messageId: proposal.messageId, applied: true }),
+      },
+    })
+    return true
+  }
+
+  const toggleQuickMode = () => {
+    const next = !quickMode
+    setQuickMode(next)
+    storage.set(STORAGE_KEYS.agentMode, next ? 'quick' : 'discuss')
   }
 
   const handleKeyDown = (event: KeyboardEvent<HTMLTextAreaElement>) => {
     if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing) {
       event.preventDefault()
-      submitComposer(false)
+      void submitComposer(false)
     }
   }
 
@@ -351,8 +466,13 @@ export function DesignerAgentPanel({ screenId, screenName, widgetCount = 0, onAp
     canEdit &&
     documentReady &&
     !isApplying &&
+    !createConversation.isPending &&
     !!settingsQuery.data?.connected &&
     (!!prompt.trim() || attachments.length > 0)
+  const error = panelError || run.error || settingsQuery.error?.message
+  const conversationTitle = activeId
+    ? activeConversation?.title || t('designer.agent.conversations.untitled')
+    : t('designer.agent.conversations.newChat')
 
   return (
     <section
@@ -401,27 +521,104 @@ export function DesignerAgentPanel({ screenId, screenName, widgetCount = 0, onAp
         </span>
       </header>
 
-      <div ref={scrollRef} className="min-h-0 flex-1 overflow-y-auto px-3 py-4">
-        {messages.length === 0 ? (
-          <div className="flex h-full min-h-64 flex-col items-center justify-center text-center">
-            <div className="mb-3 flex h-10 w-10 items-center justify-center rounded-md border border-blue-200 bg-blue-50 text-blue-600 dark:border-blue-900/70 dark:bg-blue-950/40 dark:text-blue-300">
-              <Bot size={20} aria-hidden="true" />
-            </div>
-            <h3 className="text-sm font-semibold">{t('designer.agent.howCanIHelp')}</h3>
-            <p className="mt-1 max-w-72 text-[11px] leading-5 text-slate-500 dark:text-slate-400">
-              {t('designer.agent.discussFirstHint')}
-            </p>
-            {contextQuery.data && (
-              <p className="mt-1 text-[10px] text-slate-400">
-                {t('designer.agent.stats', {
-                  widgetTypes: contextQuery.data.widgetDefinitions.length,
-                  tags: contextQuery.data.tags.length,
-                })}
-              </p>
+      {canEdit && (
+        <div className="flex h-9 shrink-0 items-center gap-1 border-b border-slate-200/70 px-2 dark:border-slate-800/70">
+          <Button
+            type="button"
+            variant={view === 'list' ? 'secondary' : 'ghost'}
+            size="icon-xs"
+            className="relative"
+            onClick={() => setView(view === 'list' ? 'chat' : 'list')}
+            aria-label={
+              view === 'list'
+                ? t('designer.agent.conversations.backToChat')
+                : t('designer.agent.conversations.showHistory')
+            }
+            title={
+              view === 'list'
+                ? t('designer.agent.conversations.backToChat')
+                : t('designer.agent.conversations.showHistory')
+            }
+            aria-pressed={view === 'list'}
+          >
+            {view === 'list' ? <ArrowLeft size={14} /> : <History size={14} />}
+            {view === 'chat' && unreadIds.size > 0 && (
+              <span className="absolute right-0.5 top-0.5 h-1.5 w-1.5 rounded-full bg-primary" aria-hidden="true" />
             )}
-            <div className="mt-4 grid w-full gap-1.5">
-              {[t('designer.agent.suggestion1'), t('designer.agent.suggestion2'), t('designer.agent.suggestion3')].map(
-                (suggestion) => (
+          </Button>
+          <p className="min-w-0 flex-1 truncate text-[11px] font-medium" title={conversationTitle}>
+            {view === 'list' ? t('designer.agent.conversations.history') : conversationTitle}
+          </p>
+          {otherBusyCount > 0 && (
+            <span className="shrink-0 rounded-md bg-primary/10 px-1.5 py-0.5 text-[9px] font-medium text-primary">
+              {t('designer.agent.conversations.runningCount', { count: otherBusyCount })}
+            </span>
+          )}
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon-xs"
+            onClick={() => selectConversation(null)}
+            aria-label={t('designer.agent.conversations.startNewChat')}
+            title={t('designer.agent.conversations.startNewChat')}
+          >
+            <Plus size={14} />
+          </Button>
+        </div>
+      )}
+
+      {view === 'list' ? (
+        <AgentConversationList
+          conversations={conversations}
+          loading={conversationsQuery.isLoading}
+          error={
+            conversationsQuery.error
+              ? getErrorMessage(conversationsQuery.error, t('designer.agent.conversations.loadError'))
+              : undefined
+          }
+          selectedId={activeId}
+          busyIds={busyIds}
+          unreadIds={unreadIds}
+          now={now}
+          canEdit={canEdit}
+          deleting={deleteConversation.isPending}
+          onSelect={selectConversation}
+          onNew={() => selectConversation(null)}
+          onDelete={removeConversation}
+        />
+      ) : (
+        <div ref={scrollRef} className="min-h-0 flex-1 overflow-y-auto px-3 py-4">
+          {activeId && messagesQuery.isLoading ? (
+            <p role="status" className="text-center text-xs text-muted-foreground">
+              {t('designer.agent.conversations.loadingMessages')}
+            </p>
+          ) : activeId && messagesQuery.error ? (
+            <p role="alert" className="text-center text-xs text-destructive">
+              {getErrorMessage(messagesQuery.error, t('designer.agent.conversations.loadError'))}
+            </p>
+          ) : messages.length === 0 ? (
+            <div className="flex h-full min-h-64 flex-col items-center justify-center text-center">
+              <div className="mb-3 flex h-10 w-10 items-center justify-center rounded-md border border-blue-200 bg-blue-50 text-blue-600 dark:border-blue-900/70 dark:bg-blue-950/40 dark:text-blue-300">
+                <Bot size={20} aria-hidden="true" />
+              </div>
+              <h3 className="text-sm font-semibold">{t('designer.agent.howCanIHelp')}</h3>
+              <p className="mt-1 max-w-72 text-[11px] leading-5 text-slate-500 dark:text-slate-400">
+                {quickMode ? t('designer.agent.quickModeHint') : t('designer.agent.discussFirstHint')}
+              </p>
+              {contextQuery.data && (
+                <p className="mt-1 text-[10px] text-slate-400">
+                  {t('designer.agent.stats', {
+                    widgetTypes: contextQuery.data.widgetDefinitions.length,
+                    tags: contextQuery.data.tags.length,
+                  })}
+                </p>
+              )}
+              <div className="mt-4 grid w-full gap-1.5">
+                {[
+                  t('designer.agent.suggestion1'),
+                  t('designer.agent.suggestion2'),
+                  t('designer.agent.suggestion3'),
+                ].map((suggestion) => (
                   <Button
                     key={suggestion}
                     type="button"
@@ -432,115 +629,150 @@ export function DesignerAgentPanel({ screenId, screenName, widgetCount = 0, onAp
                   >
                     {suggestion}
                   </Button>
-                ),
-              )}
+                ))}
+              </div>
             </div>
-          </div>
-        ) : (
-          <div className="space-y-4" aria-live="polite">
-            {messages.map((message) => (
-              <div key={message.id} className={cn('flex gap-2', message.role === 'user' && 'justify-end')}>
-                {message.role === 'assistant' && (
-                  <div className="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-md bg-blue-600 text-white">
-                    <Sparkles size={12} aria-hidden="true" />
-                  </div>
-                )}
-                <div
-                  className={cn(
-                    'max-w-[90%] rounded-md px-2.5 py-2 text-[11px] leading-5',
-                    message.role === 'user'
-                      ? 'bg-blue-600 text-white'
-                      : 'border border-slate-200 bg-slate-50 text-slate-700 dark:border-slate-800 dark:bg-slate-900/70 dark:text-slate-200',
-                    message.status === 'cancelled' && 'opacity-55',
-                    message.status === 'failed' && 'ring-1 ring-rose-400',
-                  )}
-                >
-                  {message.content && <p className="whitespace-pre-wrap">{message.content}</p>}
-                  {message.imageNames?.map((name) => (
-                    <p key={name} className="mt-1 flex items-center gap-1 text-[10px] opacity-80">
-                      <ImagePlus size={11} aria-hidden="true" /> {name}
-                    </p>
-                  ))}
-                  {message.status && (
-                    <div className="mt-1.5 flex items-center justify-end gap-1 text-[9px] opacity-80">
-                      {message.status === 'queued' && <Clock3 size={10} aria-hidden="true" />}
-                      <span>
-                        {message.status === 'queued'
-                          ? t('designer.agent.messageStatus.queued')
-                          : message.status === 'running'
-                            ? t('designer.agent.messageStatus.running')
-                            : message.status === 'cancelled'
-                              ? t('designer.agent.messageStatus.cancelled')
-                              : t('designer.agent.messageStatus.failed')}
-                      </span>
-                      {message.status === 'queued' && (
-                        <Button
-                          type="button"
-                          variant="ghost"
-                          size="icon-xs"
-                          className="h-5 w-5 text-current hover:bg-white/15 hover:text-current"
-                          onClick={() => removeQueuedTask(message.id)}
-                          aria-label={t('designer.agent.removeQueuedMessage')}
-                          title={t('designer.agent.removeFromQueue')}
-                        >
-                          <X size={10} />
-                        </Button>
+          ) : (
+            <div className="space-y-4" aria-live="polite">
+              {messages.map((message) => {
+                const stored = message.stored
+                const planOpen =
+                  !!stored?.readyToDesign && !!stored.planId && !stored.planUsedAt && !plansInUse.has(stored.planId)
+                const planExpired =
+                  planOpen && !!stored?.planExpiresAt && new Date(stored.planExpiresAt).getTime() <= now
+                return (
+                  <div key={message.id} className={cn('flex gap-2', message.role === 'user' && 'justify-end')}>
+                    {message.role === 'assistant' && (
+                      <div className="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-md bg-blue-600 text-white">
+                        <Sparkles size={12} aria-hidden="true" />
+                      </div>
+                    )}
+                    <div
+                      className={cn(
+                        'max-w-[90%] rounded-md px-2.5 py-2 text-[11px] leading-5',
+                        message.role === 'user'
+                          ? 'bg-blue-600 text-white'
+                          : 'border border-slate-200 bg-slate-50 text-slate-700 dark:border-slate-800 dark:bg-slate-900/70 dark:text-slate-200',
+                        message.status === 'cancelled' && 'opacity-55',
+                        message.status === 'failed' && 'ring-1 ring-rose-400',
+                      )}
+                    >
+                      {message.content && <p className="whitespace-pre-wrap">{message.content}</p>}
+                      {sentImages[message.id] ? (
+                        <div className="mt-1.5 flex flex-wrap gap-1.5">
+                          {sentImages[message.id].map((image) => (
+                            <Button
+                              key={image.src}
+                              type="button"
+                              variant="ghost"
+                              className="h-14 w-14 overflow-hidden rounded-md border border-white/30 p-0 hover:opacity-90"
+                              onClick={() => setZoomedImage(image)}
+                              aria-label={t('designer.agent.viewImage', { name: image.name })}
+                              title={t('designer.agent.viewImage', { name: image.name })}
+                            >
+                              <img src={image.src} alt="" className="h-full w-full object-cover" />
+                            </Button>
+                          ))}
+                        </div>
+                      ) : null}
+                      {!sentImages[message.id] &&
+                        message.imageNames.map((name) => (
+                          <p key={name} className="mt-1 flex items-center gap-1 text-[10px] opacity-80">
+                            <ImagePlus size={11} aria-hidden="true" /> {name}
+                          </p>
+                        ))}
+                      {message.status && (
+                        <div className="mt-1.5 flex items-center justify-end gap-1 text-[9px] opacity-80">
+                          {message.status === 'queued' && <Clock3 size={10} aria-hidden="true" />}
+                          <span title={message.error}>{t(`designer.agent.messageStatus.${message.status}`)}</span>
+                          {message.status === 'queued' && activeId && (
+                            <Button
+                              type="button"
+                              variant="ghost"
+                              size="icon-xs"
+                              className="h-5 w-5 text-current hover:bg-white/15 hover:text-current"
+                              onClick={() => runner.removeQueued(activeId, message.id)}
+                              aria-label={t('designer.agent.removeQueuedMessage')}
+                              title={t('designer.agent.removeFromQueue')}
+                            >
+                              <X size={10} />
+                            </Button>
+                          )}
+                        </div>
+                      )}
+                      {message.status === 'failed' && message.error && (
+                        <p className="mt-1 text-[10px] opacity-90">{message.error}</p>
+                      )}
+                      {planOpen && canEdit && !planExpired && (
+                        <div className="mt-2 flex flex-wrap gap-1.5 border-t border-slate-200 pt-2 dark:border-slate-700">
+                          <Button size="sm" className="h-7 text-[10px]" onClick={() => stored && startDesign(stored)}>
+                            <Sparkles size={12} /> {t('designer.agent.startDesign')}
+                          </Button>
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            className="h-7 text-[10px]"
+                            onClick={() => {
+                              setPrompt(t('designer.agent.adjustPlanPrefix'))
+                              textareaRef.current?.focus()
+                            }}
+                          >
+                            {t('designer.agent.adjustPlan')}
+                          </Button>
+                        </div>
+                      )}
+                      {planExpired && (
+                        <p className="mt-2 border-t border-slate-200 pt-2 text-[10px] text-muted-foreground dark:border-slate-700">
+                          {t('designer.agent.planExpired')}
+                        </p>
+                      )}
+                      {stored?.proposal && activeId && (
+                        <div className="mt-2 flex flex-wrap items-center gap-2">
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            className="h-7 text-[10px]"
+                            onClick={() =>
+                              setOpenProposal({
+                                proposal: stored.proposal!,
+                                conversationId: activeId,
+                                messageId: stored.id,
+                                applied: stored.proposalState === 'APPLIED',
+                              })
+                            }
+                          >
+                            {t('designer.agent.viewProposal')}
+                          </Button>
+                          {stored.proposalState === 'APPLIED' && (
+                            <span className="inline-flex items-center gap-1 text-[10px] text-emerald-600 dark:text-emerald-400">
+                              <CheckCircle2 size={11} aria-hidden="true" /> {t('designer.agent.proposal.applied')}
+                            </span>
+                          )}
+                        </div>
                       )}
                     </div>
-                  )}
-                  {message.readyToDesign && message.designPrompt && message.planId && (
-                    <div className="mt-2 flex flex-wrap gap-1.5 border-t border-slate-200 pt-2 dark:border-slate-700">
-                      <Button
-                        size="sm"
-                        className="h-7 text-[10px]"
-                        onClick={() => startDesign(message.designPrompt!, message.planId!, message.designFiles)}
-                      >
-                        <Sparkles size={12} /> {t('designer.agent.startDesign')}
-                      </Button>
-                      <Button
-                        variant="outline"
-                        size="sm"
-                        className="h-7 text-[10px]"
-                        onClick={() => {
-                          setPrompt(t('designer.agent.adjustPlanPrefix'))
-                          textareaRef.current?.focus()
-                        }}
-                      >
-                        {t('designer.agent.adjustPlan')}
-                      </Button>
-                    </div>
-                  )}
-                  {message.proposal && (
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      className="mt-2 h-7 text-[10px]"
-                      onClick={() => setProposal(message.proposal)}
-                    >
-                      {t('designer.agent.viewProposal')}
-                    </Button>
-                  )}
-                </div>
-              </div>
-            ))}
-          </div>
-        )}
-      </div>
+                  </div>
+                )
+              })}
+            </div>
+          )}
+        </div>
+      )}
 
-      {(activeTask || queue.length > 0) && (
+      {view === 'chat' && (activeTask || run.queue.length > 0) && activeId && (
         <div className="flex items-center gap-2 border-t border-slate-200/70 px-3 py-2 text-[10px] text-muted-foreground dark:border-slate-800/70">
           <span role="status" className="min-w-0 flex-1 truncate">
             {activeTask
-              ? cancelling
+              ? run.cancelling
                 ? t('designer.agent.progress.stopping')
-                : preparing
+                : run.phase === 'responding'
                   ? t('designer.agent.progress.responding')
                   : t('designer.agent.progress.preparing')
               : t('designer.agent.progress.waiting')}
           </span>
-          {queue.length > 0 && (
+          {run.queue.length > 0 && (
             <span className="rounded-md bg-muted px-1.5 py-0.5">
-              {t('designer.agent.queueCount', { count: queue.length })}
+              {t('designer.agent.queueCount', { count: run.queue.length })}
             </span>
           )}
           {activeTask && (
@@ -549,17 +781,17 @@ export function DesignerAgentPanel({ screenId, screenName, widgetCount = 0, onAp
               variant="outline"
               size="sm"
               className="h-7 gap-1 px-2 text-[10px] text-destructive hover:text-destructive"
-              onClick={cancelActiveTask}
-              disabled={cancelling}
+              onClick={() => runner.cancel(activeId)}
+              disabled={run.cancelling}
             >
               <Square size={10} fill="currentColor" /> {t('designer.stop')}
             </Button>
           )}
         </div>
       )}
-      {(error || settingsQuery.error) && (
+      {error && (
         <p role="alert" className="px-3 py-2 text-xs text-destructive">
-          {error || settingsQuery.error?.message}
+          {error}
         </p>
       )}
 
@@ -568,17 +800,22 @@ export function DesignerAgentPanel({ screenId, screenName, widgetCount = 0, onAp
           {attachments.length > 0 && (
             <div className="flex gap-2 overflow-x-auto border-b border-slate-200 p-2 dark:border-slate-800">
               {attachments.map((attachment, index) => (
-                <div key={`${attachment.file.name}-${index}`} className="group relative h-12 w-12 shrink-0">
-                  <img
-                    src={attachment.previewUrl}
-                    alt={attachment.file.name}
-                    className="h-full w-full rounded-md object-cover"
-                  />
+                <div key={attachment.previewUrl} className="group relative h-12 w-12 shrink-0">
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    className="h-full w-full overflow-hidden rounded-md border border-border p-0 hover:opacity-90"
+                    onClick={() => setZoomedImage({ src: attachment.previewUrl, name: attachment.file.name })}
+                    aria-label={t('designer.agent.viewImage', { name: attachment.file.name })}
+                    title={t('designer.agent.viewImage', { name: attachment.file.name })}
+                  >
+                    <img src={attachment.previewUrl} alt="" className="h-full w-full object-cover" />
+                  </Button>
                   <Button
                     type="button"
                     variant="destructive"
                     size="icon-xs"
-                    className="absolute -right-1.5 -top-1.5 h-5 w-5 opacity-0 shadow-sm group-hover:opacity-100"
+                    className="absolute -right-1.5 -top-1.5 h-5 w-5 opacity-0 shadow-sm group-hover:opacity-100 focus-visible:opacity-100"
                     onClick={() => removeAttachment(index)}
                     aria-label={t('designer.agent.removeAttachment', { name: attachment.file.name })}
                   >
@@ -596,6 +833,7 @@ export function DesignerAgentPanel({ screenId, screenName, widgetCount = 0, onAp
             value={prompt}
             onChange={(event) => setPrompt(event.target.value)}
             onKeyDown={handleKeyDown}
+            onPaste={handlePaste}
             placeholder={activeTask ? t('designer.agent.queuePlaceholder') : t('designer.agent.placeholder')}
             aria-label={t('designer.agent.inputLabel')}
             className="min-h-14 max-h-[120px] resize-none rounded-none border-0 bg-transparent px-3 py-2 text-xs shadow-none hover:bg-transparent focus-visible:bg-transparent focus-visible:ring-0"
@@ -615,7 +853,7 @@ export function DesignerAgentPanel({ screenId, screenName, widgetCount = 0, onAp
               variant="ghost"
               size="icon-xs"
               onClick={() => fileInputRef.current?.click()}
-              disabled={isApplying || !canEdit || attachments.length >= 3}
+              disabled={isApplying || !canEdit || attachments.length >= MAX_ATTACHMENTS}
               aria-label={t('designer.agent.uploadImages')}
               title={t('designer.agent.uploadImages')}
             >
@@ -635,14 +873,27 @@ export function DesignerAgentPanel({ screenId, screenName, widgetCount = 0, onAp
               <span className="truncate">{model ? model.split('/').at(-1) : t('designer.agent.aiSettings')}</span>
             </Button>
 
+            <Button
+              type="button"
+              variant={quickMode ? 'secondary' : 'ghost'}
+              size="sm"
+              className="shrink-0 px-2 text-[10px] font-normal"
+              aria-pressed={quickMode}
+              title={quickMode ? t('designer.agent.mode.quickTitle') : t('designer.agent.mode.discussTitle')}
+              onClick={toggleQuickMode}
+            >
+              {quickMode ? <WandSparkles size={14} /> : <MessagesSquare size={14} />}
+              {quickMode ? t('designer.agent.mode.quick') : t('designer.agent.mode.discuss')}
+            </Button>
+
             {activeTask && (
               <Button
                 type="button"
                 variant="outline"
                 size="icon-xs"
                 className="ml-auto text-amber-600 hover:text-amber-700"
-                disabled={!composerReady || cancelling}
-                onClick={() => submitComposer(true)}
+                disabled={!composerReady || run.cancelling}
+                onClick={() => void submitComposer(true)}
                 aria-label={t('designer.agent.interruptAndSend')}
                 title={t('designer.agent.interruptAndSend')}
               >
@@ -654,7 +905,7 @@ export function DesignerAgentPanel({ screenId, screenName, widgetCount = 0, onAp
               size="icon-xs"
               className={cn(!activeTask && 'ml-auto')}
               disabled={!composerReady}
-              onClick={() => submitComposer(false)}
+              onClick={() => void submitComposer(false)}
               aria-label={activeTask ? t('designer.agent.addRequestToQueue') : t('designer.agent.sendMessage')}
               title={activeTask ? t('designer.agent.addToQueue') : t('designer.agent.sendMessage')}
             >
@@ -685,15 +936,18 @@ export function DesignerAgentPanel({ screenId, screenName, widgetCount = 0, onAp
           }}
         />
       )}
-      {proposal && state.screen && (
+      {openProposal && state.screen && (
         <AgentProposalDialog
-          proposal={proposal}
+          proposal={openProposal.proposal}
           screen={state.screen}
           applying={applyProposalMutation.isPending}
+          applied={openProposal.applied}
           onApply={() => void applyProposal()}
-          onClose={() => setProposal(undefined)}
+          onClose={() => setOpenProposal(undefined)}
         />
       )}
+
+      <AgentImagePreviewDialog image={zoomedImage} onClose={() => setZoomedImage(undefined)} />
 
       {dragging && (
         <div className="pointer-events-none absolute inset-2 z-20 grid place-items-center rounded-md border-2 border-dashed border-blue-500 bg-blue-50/95 text-blue-700 backdrop-blur-sm dark:bg-blue-950/90 dark:text-blue-200">

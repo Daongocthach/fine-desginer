@@ -2,6 +2,9 @@ export const designerAgentKeys = {
   all: ['designer-agent'] as const,
   context: (screenId: string) => [...designerAgentKeys.all, 'context', screenId] as const,
   settings: (screenId: string) => [...designerAgentKeys.all, 'settings', screenId] as const,
+  conversations: (screenId: string) => [...designerAgentKeys.all, 'conversations', screenId] as const,
+  messages: (screenId: string, conversationId: string) =>
+    [...designerAgentKeys.conversations(screenId), conversationId, 'messages'] as const,
 }
 
 export const symbolKeys = {

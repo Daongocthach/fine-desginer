@@ -1,8 +1,12 @@
 export {
   applyDesignerAgentProposal,
   cancelDesignerAgentChat,
+  createAgentConversation,
+  deleteAgentConversation,
   getDesignerAgentContext,
   getDesignerAgentSettings,
+  listAgentConversations,
+  listAgentMessages,
   sendDesignerAgentChat,
 } from './designer-agent.service'
 export { subscribeProjectPresence } from './project-presence.service'
