@@ -286,3 +286,41 @@ erDiagram
 ```
 Symbols are copied into screens on insert; screens keep no reference to them.
 Project deletion cascades to symbols.
+
+### Designer AI assistant chats
+```mermaid
+erDiagram
+    SCREENS ||--o{ AGENT_CONVERSATIONS : "has (CASCADE)"
+    USERS ||--o{ AGENT_CONVERSATIONS : "owns (CASCADE)"
+    AGENT_CONVERSATIONS ||--o{ AGENT_MESSAGES : "contains (CASCADE)"
+    AGENT_CONVERSATIONS {
+        uuid id PK
+        uuid screen_id FK
+        uuid user_id FK
+        varchar title
+        timestamptz created_at
+        timestamptz updated_at
+    }
+    AGENT_MESSAGES {
+        uuid id PK
+        uuid conversation_id FK
+        varchar role
+        varchar mode
+        text content
+        varchar status
+        varchar error
+        varchar model
+        jsonb image_names
+        boolean ready_to_design
+        text design_prompt
+        uuid plan_id UK
+        timestamptz plan_expires_at
+        timestamptz plan_used_at
+        jsonb proposal
+        varchar proposal_state
+        timestamptz applied_at
+        timestamptz created_at
+    }
+```
+A conversation is private to its user. Deleting the screen or the user deletes its
+conversations; deleting a conversation deletes its messages.

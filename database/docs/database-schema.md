@@ -331,3 +331,26 @@ The unique index `(project_id, name)` prevents duplicate names and supports list
 Inserted symbols are copied into the screen as ordinary widgets; screens hold no
 reference to the symbol, so deleting a symbol does not change existing screens.
 No backfill: the table starts empty.
+
+### Designer AI assistant chats (migration 022)
+
+`agent_conversations` stores the AI assistant chats of one user on one screen
+(private to that user). Columns: UUID `id`, UUID `screen_id` (screen FK, delete
+cascade), UUID `user_id` (user FK, delete cascade), `title` (varchar 200, null until
+the first message), `created_at` and `updated_at` (timestamptz; `updated_at` moves
+on every turn). The index `(screen_id, user_id, updated_at)` serves the chat list.
+
+`agent_messages` stores the messages of a conversation (conversation FK, delete
+cascade; index `(conversation_id, created_at)`):
+
+- `id` (UUID, no default): USER message ids are the client request ids.
+- `role` (`USER` | `ASSISTANT`), `mode` (`discuss` | `design`), `content` (text).
+- `status`: `RUNNING` | `DONE` | `FAILED` | `CANCELLED` for USER messages, with `error`
+  (varchar 2000) on failure; ASSISTANT messages are `DONE`.
+- `model` (varchar 200), `image_names` (JSONB array of file names; image data is not stored).
+- Plan approval of a discussion reply: `ready_to_design`, `design_prompt`,
+  `plan_id` (unique), `plan_expires_at` (30 minutes) and `plan_used_at` (single use).
+- Design reply: `proposal` (JSONB operations and preview), `proposal_state`
+  (`PENDING` | `APPLIED`) and `applied_at`.
+
+No backfill: chats were not persisted before, so both tables start empty.

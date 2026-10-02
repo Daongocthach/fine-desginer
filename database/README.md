@@ -83,6 +83,8 @@ psql -d fine_designer -f database/migrations/017_share_datasources_across_projec
 psql -d fine_designer -f database/migrations/018_add_popup_widget.sql
 psql -d fine_designer -f database/migrations/019_independent_datasources.sql
 psql -d fine_designer -f database/migrations/020_add_project_symbols.sql
+psql -d fine_designer -f database/migrations/021_screen_documents_components_releases.sql
+psql -d fine_designer -f database/migrations/022_add_agent_conversations.sql
 ```
 
 ### Bước 3: Chạy Seed (Nạp dữ liệu mẫu)
