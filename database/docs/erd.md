@@ -201,6 +201,11 @@ erDiagram
     USERS ||--o{ PROJECT_MEMBERS : "joins (CASCADE)"
     PROJECTS ||--o{ PROJECT_MEMBERS : "has (CASCADE)"
     PROJECTS ||--o{ PROJECT_PUBLICATIONS : "publishes (CASCADE)"
+    PROJECTS ||--o{ PROJECT_RUNTIME_ROLES : "defines (CASCADE)"
+    PROJECTS ||--o{ PROJECT_RUNTIME_USERS : "has (CASCADE)"
+    PROJECT_RUNTIME_ROLES ||--o{ PROJECT_RUNTIME_USERS : "assigned (RESTRICT)"
+    PROJECT_RUNTIME_USERS ||--o{ PROJECT_RUNTIME_SESSIONS : "signs in (CASCADE)"
+    PROJECT_RUNTIME_SESSIONS ||--o{ PROJECT_RUNTIME_REFRESH_TOKENS : "rotates (CASCADE)"
     PROJECTS ||--o{ PROJECT_LANGUAGES : "configures (CASCADE)"
     PROJECT_LANGUAGES ||--o{ WIDGET_TRANSLATIONS : "localizes (CASCADE)"
 
@@ -324,3 +329,48 @@ erDiagram
 ```
 A conversation is private to its user. Deleting the screen or the user deletes its
 conversations; deleting a conversation deletes its messages.
+
+## Runtime accounts (migration 023)
+
+```mermaid
+erDiagram
+    PROJECTS ||--o{ PROJECT_RUNTIME_ROLES : "defines (CASCADE)"
+    PROJECTS ||--o{ PROJECT_RUNTIME_USERS : "has (CASCADE)"
+    PROJECT_RUNTIME_ROLES ||--o{ PROJECT_RUNTIME_USERS : "assigned (RESTRICT)"
+    PROJECT_RUNTIME_USERS ||--o{ PROJECT_RUNTIME_SESSIONS : "signs in (CASCADE)"
+    PROJECT_RUNTIME_SESSIONS ||--o{ PROJECT_RUNTIME_REFRESH_TOKENS : "rotates (CASCADE)"
+    PROJECT_RUNTIME_ROLES {
+        uuid id PK
+        uuid project_id FK
+        varchar code
+        varchar name
+        boolean can_write
+        int sort_order
+    }
+    PROJECT_RUNTIME_USERS {
+        uuid id PK
+        uuid project_id FK
+        varchar username
+        text password_hash
+        uuid role_id FK
+        varchar status
+        timestamptz last_login_at
+    }
+    PROJECT_RUNTIME_SESSIONS {
+        uuid id PK
+        uuid user_id FK
+        timestamptz expires_at
+        timestamptz revoked_at
+    }
+    PROJECT_RUNTIME_REFRESH_TOKENS {
+        uuid id PK
+        uuid session_id FK
+        varchar token_hash UK
+        timestamptz used_at
+        timestamptz revoked_at
+    }
+```
+
+`projects.runtime_default_role_id` references `project_runtime_roles` (SET NULL).
+(project_id, code) and (project_id, username) are unique.
+

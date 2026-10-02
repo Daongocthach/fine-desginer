@@ -65,6 +65,9 @@ Quyền RBAC toàn hệ thống không thay thế `project_members.permission`: 
 | `published_at` | TIMESTAMPTZ | | NULL | Thời điểm xuất bản gần nhất; NULL nghĩa là dự án chưa xuất bản |
 | `screen_width` | INTEGER | NOT NULL, CHECK 1–16384 | `1920` | Chiều rộng chuẩn áp dụng cho mọi màn hình của dự án |
 | `screen_height` | INTEGER | NOT NULL, CHECK 1–16384 | `1080` | Chiều cao chuẩn áp dụng cho mọi màn hình của dự án |
+| `runtime_auth_mode` | VARCHAR(20) | NOT NULL, CHECK `DESIGNER`/`PROJECT`/`PUBLIC` | `'DESIGNER'` | Ai được mở runtime: tài khoản designer có quyền dự án, tài khoản runtime riêng của dự án, hoặc công khai (đăng nhập tùy chọn) |
+| `runtime_allow_register` | BOOLEAN | NOT NULL | `false` | Cho phép tự đăng ký tài khoản runtime (tài khoản mới ở trạng thái `PENDING`) |
+| `runtime_default_role_id` | UUID | FK -> `project_runtime_roles(id)` | NULL | Role của tài khoản tự đăng ký (`ON DELETE SET NULL`); NULL = role đầu tiên theo `sort_order` |
 | `created_at` | TIMESTAMPTZ | NOT NULL | `CURRENT_TIMESTAMP` | Thời điểm khởi tạo dự án |
 | `updated_at` | TIMESTAMPTZ | NOT NULL | `CURRENT_TIMESTAMP` | Thời điểm cập nhật dự án gần nhất |
 
@@ -358,3 +361,26 @@ cascade; index `(conversation_id, created_at)`):
   (`PENDING` | `APPLIED`) and `applied_at`.
 
 No backfill: chats were not persisted before, so both tables start empty.
+
+### Runtime accounts per project (migration 023)
+
+Runtime (operator) accounts are separate from designer `users` and belong to one
+project. All tables cascade when the project is deleted.
+
+- `project_runtime_roles`: `project_id` (FK, cascade), `code` (varchar 50, unique per
+  project), `name`, `description`, `can_write` (may write tags from runtime),
+  `sort_order`. The migration backfills `VIEWER`, `OPERATOR` and `SUPERVISOR` for every
+  existing project; the server creates them for new projects.
+- `project_runtime_users`: `project_id` (FK, cascade), `username` (lower-case, unique
+  per project), `password_hash` (bcrypt), `display_name`, `role_id` (FK, `ON DELETE
+  RESTRICT`: move the accounts before deleting a role), `status` (`PENDING` |
+  `ACTIVE` | `DISABLED`), `last_login_at`.
+- `project_runtime_sessions` / `project_runtime_refresh_tokens`: same design as
+  `auth_sessions` / `refresh_tokens` (rotating sha256-hashed refresh tokens, reuse
+  revokes the session), cascading from the user and the session.
+
+Widget visibility per role is not a column: `widgets.config.access.allowedRoleIds`
+(JSON array of role ids). Missing means every role sees the widget; a list means
+only those roles do. The server filters the active release per role before it
+reaches the runtime.
+
