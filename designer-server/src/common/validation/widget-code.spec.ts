@@ -27,7 +27,21 @@ describe('widget code references', () => {
       validateWidgetCode(db, 'project', { scriptAssetId: id }),
     ).rejects.toThrow(BadRequestException);
   });
+  it('accepts inline HTML without querying assets', async () => {
+    await validateWidgetCode(db, 'project', {
+      htmlSource: '<div>ok</div>',
+      htmlFileName: 'file.html',
+    });
+    await validateWidgetCode(db, 'project', {
+      htmlSource: null,
+      htmlFileName: null,
+    });
+    expect(findFirst).not.toHaveBeenCalled();
+  });
   it.each([
+    { htmlSource: 42 },
+    { htmlSource: 'x'.repeat(100_001) },
+    { htmlFileName: 'x'.repeat(151) },
     { htmlAssetId: 'invalid' },
     { scriptEvent: 'onTimer' },
     { scriptFunction: 'x();' },

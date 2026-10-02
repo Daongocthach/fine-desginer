@@ -261,7 +261,7 @@ export function convertLegacyScreen(screen: LegacyScreen, widgets: readonly Lega
         report.unknownTypes.push(type);
         report.warnings.push({ widgetId: widget.id, code: 'UNKNOWN_TYPE', message: `Unknown widget type ${type}; kept with its raw config` });
       }
-      if (type === 'HTML' || config.htmlAssetId || config.scriptAssetId) {
+      if (type === 'HTML' || config.htmlSource || config.htmlAssetId || config.scriptAssetId) {
         report.customCodeWidgets.push(widget.id);
         report.warnings.push({
           widgetId: widget.id,

@@ -318,6 +318,10 @@ ownership. These JSON references are not foreign-key columns. A delete trigger r
 removing referenced assets; project deletion still cascades. No existing data needs
 backfilling. The migration also registers the `HTML` widget catalog entry.
 
+HTML can also be written directly on a widget: `config.htmlSource` (string, max
+100 000 characters) and `config.htmlFileName` (display name, max 150). Inline HTML
+takes precedence over `htmlAssetId` and is validated by the API only (no schema change).
+
 ### Project symbols (migration 020)
 
 `project_symbols` stores reusable designer components (symbols) per project:

@@ -1,6 +1,9 @@
 import { BadRequestException } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 
+export const MAX_INLINE_HTML_LENGTH = 100_000;
+export const MAX_INLINE_HTML_NAME_LENGTH = 150;
+
 export async function validateWidgetCode(
   db: Pick<Prisma.TransactionClient, 'projectCodeAsset'>,
   projectId: string,
@@ -27,6 +30,25 @@ export async function validateWidgetCode(
         `${field} must reference ${kind} code in the same project`,
       );
   }
+  // Inline HTML written on the widget; same limits as a project code asset.
+  if (
+    config.htmlSource !== undefined &&
+    config.htmlSource !== null &&
+    (typeof config.htmlSource !== 'string' ||
+      config.htmlSource.length > MAX_INLINE_HTML_LENGTH)
+  )
+    throw new BadRequestException(
+      `htmlSource must be a string of at most ${MAX_INLINE_HTML_LENGTH} characters`,
+    );
+  if (
+    config.htmlFileName !== undefined &&
+    config.htmlFileName !== null &&
+    (typeof config.htmlFileName !== 'string' ||
+      config.htmlFileName.length > MAX_INLINE_HTML_NAME_LENGTH)
+  )
+    throw new BadRequestException(
+      `htmlFileName must be a string of at most ${MAX_INLINE_HTML_NAME_LENGTH} characters`,
+    );
   if (
     config.scriptEvent !== undefined &&
     !['onLoad', 'onClick', 'onChange'].includes(String(config.scriptEvent))

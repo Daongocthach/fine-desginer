@@ -159,6 +159,8 @@ export class WidgetsService {
     if (
       !config.htmlAssetId &&
       !config.scriptAssetId &&
+      config.htmlSource === undefined &&
+      config.htmlFileName === undefined &&
       config.scriptEvent === undefined &&
       config.scriptFunction === undefined
     )

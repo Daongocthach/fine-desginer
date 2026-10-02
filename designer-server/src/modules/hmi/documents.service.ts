@@ -26,7 +26,7 @@ import { invalid } from './hmi-errors';
 type Tx = Prisma.TransactionClient;
 
 export const MAX_DOCUMENT_JSON_LENGTH = 5 * 1024 * 1024;
-const CODE_KEYS = ['htmlAssetId', 'scriptAssetId', 'scriptFunction', 'scriptEvent'];
+const CODE_KEYS = ['htmlSource', 'htmlFileName', 'htmlAssetId', 'scriptAssetId', 'scriptFunction', 'scriptEvent'];
 const LOCALIZABLE_KEYS = new Set(['text', 'label', 'title', 'placeholder', 'description', 'tooltip', 'unit']);
 const LEGACY_ACTION: Record<string, string> = { navigate: 'NAVIGATE_SCREEN', openPopup: 'OPEN_POPUP', closePopup: 'CLOSE_POPUP', writeTag: 'WRITE_TAG' };
 
