@@ -38,6 +38,7 @@ import { toast } from '@/common/components/ui/sonner'
 import { selectResolvedTheme, useThemeStore } from '@/providers/theme'
 import { useDeleteCodeAsset, useSaveCodeAsset } from '../hooks/useProjectCode'
 import type { CodeAsset } from '../types'
+import { INLINE_HTML_MAX_LENGTH, INLINE_HTML_NAME_MAX_LENGTH } from '../utils/inline-html.utils'
 import '../utils/monaco-setup'
 
 /** Content of a new file: a styled card for HTML, a `main` handler for scripts. */
@@ -88,18 +89,29 @@ function starterSource(kind: CodeAsset['kind'], t: TFunction): string {
 const CODE_CLASS_NAME = 'rounded bg-muted px-1.5 py-0.5 text-foreground font-mono'
 const INLINE_CODE_CLASS_NAME = 'rounded bg-muted px-1 text-foreground font-mono'
 
+/** Code kept inside the widget config instead of a project code asset. */
+export interface InlineCodeValue {
+  name: string
+  source: string
+}
+
 export function CodeEditorDialog({
   projectId,
   asset,
   kind,
   onClose,
   canEdit = true,
+  inline,
+  onInlineSave,
 }: {
   projectId: string
   asset?: CodeAsset
   kind: CodeAsset['kind']
   onClose: () => void
   canEdit?: boolean
+  /** When set, the editor edits this value and saves through `onInlineSave` (no asset is created). */
+  inline?: InlineCodeValue
+  onInlineSave?: (value: InlineCodeValue) => void
 }) {
   const { t } = useTranslation()
   const resolvedTheme = useThemeStore(selectResolvedTheme)
@@ -110,8 +122,9 @@ export function CodeEditorDialog({
   const [showHelp, setShowHelp] = useState(false)
 
   const [baseRevision] = useState(asset?.revision)
-  const [name, setName] = useState(asset?.name ?? (kind === 'HTML' ? 'card.html' : 'actions.js'))
-  const [source, setSource] = useState(() => asset?.source ?? starterSource(kind, t))
+  const initial = inline ?? (asset ? { name: asset.name, source: asset.source } : undefined)
+  const [name, setName] = useState(initial?.name || (kind === 'HTML' ? 'card.html' : 'actions.js'))
+  const [source, setSource] = useState(() => initial?.source || starterSource(kind, t))
 
   const [cursorPos, setCursorPos] = useState({ line: 1, col: 1 })
   const [selectionCount, setSelectionCount] = useState(0)
@@ -126,7 +139,7 @@ export function CodeEditorDialog({
   const save = useSaveCodeAsset(projectId)
   const remove = useDeleteCodeAsset(projectId)
   const pending = save.isPending || remove.isPending
-  const dirty = name !== (asset?.name ?? '') || source !== (asset?.source ?? '')
+  const dirty = name !== (initial?.name ?? '') || source !== (initial?.source ?? '')
 
   function close() {
     if (!pending && (!dirty || window.confirm(t('codeEditor.discardConfirm')))) {
@@ -137,6 +150,16 @@ export function CodeEditorDialog({
   const persist = useCallback(async () => {
     if (!name.trim()) {
       toast.error(t('codeEditor.nameRequired'))
+      return
+    }
+    if (onInlineSave) {
+      if (source.length > INLINE_HTML_MAX_LENGTH || name.trim().length > INLINE_HTML_NAME_MAX_LENGTH) {
+        toast.error(t('codeEditor.sourceTooLong', { max: INLINE_HTML_MAX_LENGTH }))
+        return
+      }
+      onInlineSave({ name: name.trim(), source })
+      toast.success(t('codeEditor.toast.saved'))
+      onClose()
       return
     }
     try {
@@ -152,7 +175,7 @@ export function CodeEditorDialog({
     } catch {
       /* Mutation error is displayed in UI */
     }
-  }, [asset, baseRevision, kind, name, onClose, save, source, t])
+  }, [asset, baseRevision, kind, name, onClose, onInlineSave, save, source, t])
 
   const handleSave = useCallback(() => {
     if (!canEdit || pending || !dirty || !name.trim()) return

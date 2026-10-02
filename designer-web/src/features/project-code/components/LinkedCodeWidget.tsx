@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useProjectCode } from '../hooks/useProjectCode'
+import { inlineHtmlOf, sourceHash } from '../utils/inline-html.utils'
 import { sandboxDocument } from '../utils/sandbox-document.utils'
 import type { DesignerWidget } from '@/features/widgets/types'
 
@@ -21,9 +22,16 @@ export function LinkedCodeWidget({
 }) {
   const { t } = useTranslation()
   const query = useProjectCode(projectId)
-  const html = query.data?.find((item) => item.id === widget.config.htmlAssetId && item.kind === 'HTML')
+  // HTML written on the widget wins; a linked HTML asset is the legacy fallback.
+  const inlineHtml = inlineHtmlOf(widget.config)
+  const linkedHtml = inlineHtml
+    ? undefined
+    : query.data?.find((item) => item.id === widget.config.htmlAssetId && item.kind === 'HTML')
+  const html = inlineHtml
+    ? { key: `inline:${sourceHash(inlineHtml)}`, source: inlineHtml }
+    : linkedHtml && { key: `${linkedHtml.id}:${linkedHtml.revision}`, source: linkedHtml.source }
   const script = query.data?.find((item) => item.id === widget.config.scriptAssetId && item.kind === 'SCRIPT')
-  const missingHtml = !!widget.config.htmlAssetId && !!query.data && !html
+  const missingHtml = !inlineHtml && !!widget.config.htmlAssetId && !!query.data && !linkedHtml
   const missingScript = !!widget.config.scriptAssetId && !!query.data && !script
   if (query.error)
     return (
@@ -50,7 +58,7 @@ export function LinkedCodeWidget({
   const event = typeof widget.config.scriptEvent === 'string' ? widget.config.scriptEvent : 'onClick'
   return (
     <CodeFrame
-      key={`${html?.id}:${html?.revision}:${script?.id}:${script?.revision}:${name}:${event}:${runtime}`}
+      key={`${html?.key}:${script?.id}:${script?.revision}:${name}:${event}:${runtime}`}
       html={html?.source ?? ''}
       hasHtml={!!html}
       source={source}

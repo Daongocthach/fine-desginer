@@ -51,7 +51,11 @@ function WidgetRendererComponent({
   const { t } = useTranslation()
   if (widget.visible === false) return null
   const Component = getWidgetComponent(widget.type)
-  const linked = widget.type.toUpperCase() === 'HTML' || widget.config.htmlAssetId || widget.config.scriptAssetId
+  const linked =
+    widget.type.toUpperCase() === 'HTML' ||
+    widget.config.htmlSource ||
+    widget.config.htmlAssetId ||
+    widget.config.scriptAssetId
   if (!Component && !linked) {
     return (
       <div className="flex h-full w-full items-center justify-center rounded border border-dashed border-amber-500/60 bg-amber-500/10 p-2 text-center text-xs text-amber-200">
