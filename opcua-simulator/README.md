@@ -60,7 +60,7 @@ quản lý môi trường của bạn). Xem `.env.example`.
 | `OPCUA_RESOURCE_PATH`    | `/FINE/Simulator`                   | Resource path của endpoint.                  |
 | `OPCUA_NAMESPACE_URI`    | `urn:fine-designer:opcua-simulator` | Namespace URI.                               |
 | `SIMULATION_INTERVAL_MS` | `1000`                              | Chu kỳ cập nhật mô phỏng (ms, > 0).          |
-| `SIMULATOR_TAG_COUNT`    | `0`                                 | Số node tải bổ sung (0..50000), xem dưới.    |
+| `SIMULATOR_TAG_COUNT`    | `0`                                 | Số node tải bổ sung (0..100000), xem dưới.   |
 
 Nếu cổng `4840` đang bị một OPC UA server khác chiếm, đổi cổng:
 

@@ -86,8 +86,12 @@ describe('buildEndpointUrl', () => {
       10000,
     );
     assert.throws(() => loadConfig({ SIMULATOR_TAG_COUNT: '-1' }), ConfigError);
+    assert.equal(
+      loadConfig({ SIMULATOR_TAG_COUNT: '100000' }).loadTagCount,
+      100000,
+    );
     assert.throws(
-      () => loadConfig({ SIMULATOR_TAG_COUNT: '50001' }),
+      () => loadConfig({ SIMULATOR_TAG_COUNT: '100001' }),
       ConfigError,
     );
   });

@@ -18,7 +18,7 @@
  *   meaningful when the PLC/simulator clock matches this machine.
  *
  * Options:
- *   --tags=10000            tags per subscription (max 10000)
+ *   --tags=10000            tags per subscription (max MAX_WATCHED_TAGS = 100000)
  *   --clients=20            WebSocket connections
  *   --duration=30           measured seconds (after warm-up)
  *   --warmup=5              seconds before measuring

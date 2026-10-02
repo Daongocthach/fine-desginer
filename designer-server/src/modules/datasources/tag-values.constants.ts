@@ -33,8 +33,12 @@ export const OPC_UA_READ_CONCURRENCY = 4;
  */
 export const TAG_POLL_LOCK_MS = 5_000;
 
-/** Most tag IDs one client may watch at once (HTTP request or WebSocket subscription). */
-export const MAX_WATCHED_TAGS = 10_000;
+/**
+ * Most tag IDs one client may watch at once (HTTP request or WebSocket
+ * subscription). Benchmarked for 1-2 clients at this size; many clients
+ * watching this many tags overload the push loop (see bench:tag-values).
+ */
+export const MAX_WATCHED_TAGS = 100_000;
 
 /** OPC UA subscription: how often the server publishes changes. */
 export const OPC_UA_PUBLISHING_INTERVAL_MS = 250;
@@ -78,7 +82,7 @@ export const TAG_WS_AUTH_TIMEOUT_MS = 5_000;
 export const TAG_WS_REVALIDATE_MS = 60_000;
 /** Deltas are skipped while this much is still queued for a slow client. */
 export const TAG_WS_MAX_BUFFERED_BYTES = 4 * 1024 * 1024;
-/** Largest client message (a subscription with 10k tag IDs is ~400 kB). */
-export const TAG_WS_MAX_PAYLOAD_BYTES = 1024 * 1024;
+/** Largest client message (a subscription with 100k tag IDs is ~4 MB). */
+export const TAG_WS_MAX_PAYLOAD_BYTES = 6 * 1024 * 1024;
 /** Subscriptions per connection. */
 export const TAG_WS_MAX_SUBSCRIPTIONS = 8;

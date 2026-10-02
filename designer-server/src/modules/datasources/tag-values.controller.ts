@@ -32,7 +32,7 @@ export class ProjectTagValuesController {
     private readonly writer: TagWriteService,
   ) {}
 
-  // POST because the tag list (up to 10k IDs) does not fit in a URL.
+  // POST because the tag list (up to 100k IDs) does not fit in a URL.
   @Post()
   @HttpCode(HttpStatus.OK)
   @ProjectAccess(ProjectPermission.VIEW, 'project')

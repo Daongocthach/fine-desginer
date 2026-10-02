@@ -998,8 +998,8 @@ server → {type:'error', id, code, message}          // BAD_REQUEST | FORBIDDEN
 client → {type:'unsubscribe', id}</pre>
         <ul>
           <li>
-            Origin phải thuộc <code>CORS_ORIGINS</code> hoặc cùng host; tối đa 8 subscription/kết nối, payload 1 MiB,
-            10 000 tag mỗi subscription, ping 30 s.
+            Origin phải thuộc <code>CORS_ORIGINS</code> hoặc cùng host; tối đa 8 subscription/kết nối, payload 6 MiB,
+            100 000 tag mỗi subscription (đã benchmark cho 1–2 client theo dõi đủ 100k tag), ping 30 s.
           </li>
           <li>
             Token kiểm tra như JwtStrategy; phiên được xác thực lại mỗi 60 s. Token hết hạn → đóng mã
@@ -1077,7 +1077,7 @@ client → {type:'unsubscribe', id}</pre>
               </tr>
               <tr>
                 <td>MAX_WATCHED_TAGS · TAG_WS_MAX_SUBSCRIPTIONS</td>
-                <td>10000 · 8</td>
+                <td>100000 · 8</td>
               </tr>
             </tbody>
           </table>

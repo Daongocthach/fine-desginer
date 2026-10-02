@@ -17,14 +17,14 @@ export interface SimulatorConfig {
   /** Chu kỳ cập nhật mô phỏng, tính bằng mili giây (> 0). */
   simulationIntervalMs: number;
   /**
-   * Số node tải bổ sung dưới FineSimulator.Load (0..50000), dùng để thử
+   * Số node tải bổ sung dưới FineSimulator.Load (0..100000), dùng để thử
    * hiệu năng với hàng nghìn tag. Mặc định 0 (không tạo).
    */
   loadTagCount: number;
 }
 
 /** Giới hạn trên của SIMULATOR_TAG_COUNT. */
-export const MAX_LOAD_TAG_COUNT = 50_000;
+export const MAX_LOAD_TAG_COUNT = 100_000;
 
 export const DEFAULT_CONFIG: SimulatorConfig = {
   host: '127.0.0.1',
