@@ -272,7 +272,12 @@ export class DatasourcesService {
     };
   }
 
-  async browse(id: string, parentNodeId?: string, recursive = false) {
+  async browse(
+    id: string,
+    parentNodeId?: string,
+    recursive = false,
+    page: { offset?: number; limit?: number; fresherThan?: number } = {},
+  ) {
     const datasource = await this.prisma.datasource.findUnique({
       where: { id },
       select: {
@@ -290,7 +295,23 @@ export class DatasourcesService {
 
     const config = this.opcUaClient.parseConfig(datasource.config);
     const nodeId = parentNodeId ?? 'ns=0;i=85';
-    const result = await this.opcUaClient.browse(config, nodeId, recursive);
+    if (recursive) {
+      const result = await this.opcUaClient.browse(config, nodeId, true);
+      return {
+        datasourceId: datasource.id,
+        nodeId,
+        parentNodeId: nodeId,
+        recursive,
+        truncated: result.truncated,
+        nodes: result.nodes,
+        total: result.nodes.length,
+        offset: 0,
+        nextCursor: null,
+      };
+    }
+    // Direct children are paged, so folders with tens of thousands of nodes
+    // can be listed completely (infinite scroll in the browser).
+    const result = await this.opcUaClient.browsePage(config, nodeId, page);
     return {
       datasourceId: datasource.id,
       nodeId,
@@ -298,7 +319,37 @@ export class DatasourcesService {
       recursive,
       truncated: result.truncated,
       nodes: result.nodes,
+      total: result.total,
+      offset: result.offset,
+      nextCursor: result.nextOffset,
+      loadedAt: result.loadedAt,
     };
+  }
+
+  /** Current values of OPC UA nodes, read straight from the connection (no tags involved). */
+  async readNodes(id: string, nodeIds: string[]) {
+    const config = await this.opcUaConfig(id);
+    const values = await this.opcUaClient.read(config, [...new Set(nodeIds)]);
+    return {
+      datasourceId: id,
+      readAt: new Date().toISOString(),
+      values,
+    };
+  }
+
+  /** Connection settings of an OPC UA datasource (404 when missing, 400 for other protocols). */
+  async opcUaConfig(id: string) {
+    const datasource = await this.prisma.datasource.findUnique({
+      where: { id },
+      select: { id: true, type: true, config: true },
+    });
+    if (!datasource) throw new NotFoundException('Datasource not found');
+    if (this.normalizeType(datasource.type) !== 'OPC_UA') {
+      throw new BadRequestException(
+        'Node reading is available only for OPC_UA datasources',
+      );
+    }
+    return this.opcUaClient.parseConfig(datasource.config);
   }
 
   private toResponse<T extends { config: Prisma.JsonValue }>(datasource: T) {

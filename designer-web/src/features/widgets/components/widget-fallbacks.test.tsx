@@ -1,7 +1,8 @@
-import { render, screen, within } from '@testing-library/react'
+import { fireEvent, render, screen, within } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
 import type { DesignerWidget } from '../types'
-import { AlarmListWidget, TagTableWidget } from './DataWidgets'
+import { AlarmListWidget, RealtimeTrendWidget, TagTableWidget } from './DataWidgets'
+import { ChartWidget } from './ChartWidget'
 import { IndustrialWidget } from './IndustrialWidgets'
 
 function widget(type: string, config: Record<string, unknown> = {}): DesignerWidget {
@@ -73,5 +74,93 @@ describe('widget fallback text', () => {
     expect(screen.getByText('Đang chạy')).toBeInTheDocument()
     rerender(<IndustrialWidget widget={widget('MOTOR', { label: 'M1', state: 'TRIP-42' })} />)
     expect(screen.getByText('TRIP-42')).toBeInTheDocument()
+  })
+
+  it('supports mini pagination with previous and next page buttons', () => {
+    const config = {
+      pagingMode: 'pagination',
+      pageSize: 2,
+      columns: [{ id: 'c1', label: 'Tên', kind: 'text' }],
+      rows: [
+        { id: 'r1', cells: { c1: { text: 'Row 1' } } },
+        { id: 'r2', cells: { c1: { text: 'Row 2' } } },
+        { id: 'r3', cells: { c1: { text: 'Row 3' } } },
+        { id: 'r4', cells: { c1: { text: 'Row 4' } } },
+      ],
+    }
+    render(<TagTableWidget widget={widget('TAG_TABLE', config)} />)
+    expect(screen.getByText('Row 1')).toBeInTheDocument()
+    expect(screen.getByText('Row 2')).toBeInTheDocument()
+    expect(screen.queryByText('Row 3')).not.toBeInTheDocument()
+    expect(screen.getByText('1 / 2 (4 hàng)')).toBeInTheDocument()
+
+    const nextBtn = screen.getByLabelText('Trang sau')
+    const prevBtn = screen.getByLabelText('Trang trước')
+    expect(prevBtn).toBeDisabled()
+    expect(nextBtn).toBeEnabled()
+
+    fireEvent.click(nextBtn)
+    expect(screen.queryByText('Row 1')).not.toBeInTheDocument()
+    expect(screen.getByText('Row 3')).toBeInTheDocument()
+    expect(screen.getByText('Row 4')).toBeInTheDocument()
+    expect(screen.getByText('2 / 2 (4 hàng)')).toBeInTheDocument()
+    expect(nextBtn).toBeDisabled()
+    expect(prevBtn).toBeEnabled()
+
+    fireEvent.click(prevBtn)
+    expect(screen.getByText('Row 1')).toBeInTheDocument()
+    expect(screen.getByText('1 / 2 (4 hàng)')).toBeInTheDocument()
+  })
+
+  it('supports infinite scroll mode and loads more on scroll', () => {
+    const config = {
+      pagingMode: 'infinite',
+      batchSize: 2,
+      columns: [{ id: 'c1', label: 'Tên', kind: 'text' }],
+      rows: [
+        { id: 'r1', cells: { c1: { text: 'Row 1' } } },
+        { id: 'r2', cells: { c1: { text: 'Row 2' } } },
+        { id: 'r3', cells: { c1: { text: 'Row 3' } } },
+        { id: 'r4', cells: { c1: { text: 'Row 4' } } },
+      ],
+    }
+    const { container } = render(<TagTableWidget widget={widget('TAG_TABLE', config)} />)
+    expect(screen.getByText('Row 1')).toBeInTheDocument()
+    expect(screen.getByText('Row 2')).toBeInTheDocument()
+    expect(screen.queryByText('Row 3')).not.toBeInTheDocument()
+    expect(screen.getByText('Đang tải thêm...')).toBeInTheDocument()
+
+    const scrollContainer = container.querySelector('.overflow-y-auto')!
+    Object.defineProperty(scrollContainer, 'scrollHeight', { value: 500, configurable: true })
+    Object.defineProperty(scrollContainer, 'clientHeight', { value: 200, configurable: true })
+    Object.defineProperty(scrollContainer, 'scrollTop', { value: 300, configurable: true })
+    fireEvent.scroll(scrollContainer)
+
+    expect(screen.getByText('Row 3')).toBeInTheDocument()
+    expect(screen.getByText('Row 4')).toBeInTheDocument()
+    expect(screen.getByText('Đã hiển thị 4 dòng')).toBeInTheDocument()
+  })
+
+  it('renders live tag values and live indicator in RealtimeTrendWidget', () => {
+    const trendWidget = widget('REALTIME_TREND', { title: 'Áp suất bình', unit: 'bar', min: 0, max: 10 })
+    const { rerender } = render(<RealtimeTrendWidget widget={trendWidget} />)
+    expect(screen.getByText('Áp suất bình')).toBeInTheDocument()
+    expect(screen.queryByText('LIVE')).not.toBeInTheDocument()
+
+    rerender(<RealtimeTrendWidget widget={trendWidget} value={6.5} />)
+    expect(screen.getByText('LIVE')).toBeInTheDocument()
+    expect(screen.getByText('6.5 bar')).toBeInTheDocument()
+  })
+
+  it('renders dynamic polyline in ChartWidget when bound to live values', () => {
+    const chart = widget('CHART', { min: 0, max: 100 })
+    const { container, rerender } = render(<ChartWidget widget={chart} />)
+    const initialPolyline = container.querySelector('polyline')?.getAttribute('points')
+    expect(initialPolyline).toBeTruthy()
+
+    rerender(<ChartWidget widget={chart} value={80} />)
+    const updatedPolyline = container.querySelector('polyline')?.getAttribute('points')
+    expect(updatedPolyline).toBeTruthy()
+    expect(updatedPolyline).not.toEqual(initialPolyline)
   })
 })

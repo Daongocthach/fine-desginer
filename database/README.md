@@ -87,6 +87,7 @@ psql -d fine_designer -f database/migrations/021_screen_documents_components_rel
 psql -d fine_designer -f database/migrations/022_add_agent_conversations.sql
 psql -d fine_designer -f database/migrations/023_add_project_runtime_auth.sql
 psql -d fine_designer -f database/migrations/024_add_release_builds.sql
+psql -d fine_designer -f database/migrations/025_add_tag_list_index.sql
 ```
 
 ### Bước 3: Chạy Seed (Nạp dữ liệu mẫu)

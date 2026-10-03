@@ -3,6 +3,8 @@ import {
   Controller,
   Delete,
   Get,
+  HttpCode,
+  HttpStatus,
   ParseBoolPipe,
   Param,
   ParseUUIDPipe,
@@ -20,6 +22,7 @@ import { Permissions } from '../../common/decorators/permissions.decorator';
 import { DatasourcesService } from './datasources.service';
 import { CreateDatasourceDto } from './dto/create-datasource.dto';
 import { BrowseOpcUaDto } from './dto/browse-opc-ua.dto';
+import { ReadOpcUaNodesDto } from './dto/read-opc-ua-nodes.dto';
 import { UpdateDatasourceDto } from './dto/update-datasource.dto';
 
 /** Global connections, shared by every project. */
@@ -53,13 +56,29 @@ export class DatasourcesController {
   @Get(':id/browse')
   @ApiOperation({
     summary: 'Browse direct children or all descendants of an OPC UA node',
+    description:
+      'Direct children are paged (cursor/limit, `nextCursor` in the response); recursive browsing returns at most 500 nodes.',
   })
   @Permissions('designer.access')
   browse(
     @Param('id', ParseUUIDPipe) id: string,
     @Query() query: BrowseOpcUaDto,
   ) {
-    return this.service.browse(id, query.nodeId, query.recursive);
+    return this.service.browse(id, query.nodeId, query.recursive, {
+      offset: query.cursor,
+      limit: query.limit,
+      fresherThan: query.fresherThan,
+    });
+  }
+  // POST because up to 1000 NodeIds do not fit in a URL; it only reads.
+  @Post(':id/read')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({
+    summary: 'Read current values of OPC UA nodes (browser preview, no tags)',
+  })
+  @Permissions('designer.access')
+  read(@Param('id', ParseUUIDPipe) id: string, @Body() dto: ReadOpcUaNodesDto) {
+    return this.service.readNodes(id, dto.nodeIds);
   }
   @Get(':id') findOne(@Param('id', ParseUUIDPipe) id: string) {
     return this.service.findOne(id);

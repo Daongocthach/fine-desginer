@@ -53,14 +53,15 @@ opc.tcp://localhost:4840/FINE/Simulator
 Đọc từ biến môi trường (không tự nạp file `.env`; đặt biến qua shell hoặc trình
 quản lý môi trường của bạn). Xem `.env.example`.
 
-| Biến                     | Mặc định                            | Ý nghĩa                                      |
-| ------------------------ | ----------------------------------- | -------------------------------------------- |
-| `OPCUA_HOST`             | `127.0.0.1`                         | Địa chỉ bind. Loopback để chỉ phục vụ local. |
-| `OPCUA_PORT`             | `4840`                              | Cổng TCP OPC UA (1..65535).                  |
-| `OPCUA_RESOURCE_PATH`    | `/FINE/Simulator`                   | Resource path của endpoint.                  |
-| `OPCUA_NAMESPACE_URI`    | `urn:fine-designer:opcua-simulator` | Namespace URI.                               |
-| `SIMULATION_INTERVAL_MS` | `1000`                              | Chu kỳ cập nhật mô phỏng (ms, > 0).          |
-| `SIMULATOR_TAG_COUNT`    | `0`                                 | Số node tải bổ sung (0..100000), xem dưới.   |
+| Biến                        | Mặc định                            | Ý nghĩa                                      |
+| --------------------------- | ----------------------------------- | -------------------------------------------- |
+| `OPCUA_HOST`                | `127.0.0.1`                         | Địa chỉ bind. Loopback để chỉ phục vụ local. |
+| `OPCUA_PORT`                | `4840`                              | Cổng TCP OPC UA (1..65535).                  |
+| `OPCUA_RESOURCE_PATH`       | `/FINE/Simulator`                   | Resource path của endpoint.                  |
+| `OPCUA_NAMESPACE_URI`       | `urn:fine-designer:opcua-simulator` | Namespace URI.                               |
+| `SIMULATION_INTERVAL_MS`    | `1000`                              | Chu kỳ cập nhật mô phỏng (ms, > 0).          |
+| `SIMULATOR_TAG_COUNT`       | `0`                                 | Số node tải bổ sung (0..100000), xem dưới.   |
+| `SIMULATOR_LOAD_GROUP_SIZE` | `500`                               | Node tải mỗi nhóm; `0` = không chia nhóm.    |
 
 Nếu cổng `4840` đang bị một OPC UA server khác chiếm, đổi cổng:
 
@@ -121,8 +122,11 @@ kết nối bằng OPC UA client thật để browse/read/write/subscribe.
 SIMULATOR_TAG_COUNT=10000 pnpm dev
 ```
 
-- Browse: `FineSimulator` → `Load` → `Group001`…`GroupNNN`, mỗi nhóm 500 node, nên
-  browse từng nhóm không vượt giới hạn 500 node/lần của Designer.
+- Browse: `FineSimulator` → `Load` → `Group001`…`GroupNNN`, mỗi nhóm
+  `SIMULATOR_LOAD_GROUP_SIZE` node (mặc định 500).
+- `SIMULATOR_LOAD_GROUP_SIZE=0`: không chia nhóm, mọi node nằm thẳng dưới `Load`
+  (Designer browse theo trang và cuộn vô hạn), ví dụ
+  `SIMULATOR_TAG_COUNT=50000 SIMULATOR_LOAD_GROUP_SIZE=0 pnpm dev`.
 - NodeId: `ns=<index>;s=FineSimulator.Load.Tag00001` … `Tag10000`.
 - Tag thứ i chỉ đổi giá trị mỗi `(i % 10) + 1` chu kỳ, nên mỗi chu kỳ chỉ một phần
   tag thay đổi.

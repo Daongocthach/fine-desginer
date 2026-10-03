@@ -15,6 +15,7 @@ import { validate } from 'class-validator';
 import { WebSocket, WebSocketServer, type RawData } from 'ws';
 import { Role } from '../../common/enums/role.enum';
 import type { AuthUser } from '../../common/interfaces/auth-user.interface';
+import { isWebSocketOriginAllowed } from '../../common/utils/ws-origin';
 import { PrismaService } from '../../database/prisma.service';
 import { JwtStrategy } from '../auth/jwt.strategy';
 import { RuntimeAccessService } from '../runtime/runtime-access.service';
@@ -177,25 +178,8 @@ export class TagValuesGateway
     );
   }
 
-  /**
-   * Browsers always send Origin on WebSocket requests and CORS does not apply,
-   * so only configured origins (or the same host) may connect. Clients
-   * without Origin are not browsers and still need a valid token.
-   */
   private originAllowed(request: IncomingMessage): boolean {
-    const origin = request.headers.origin;
-    if (!origin) return true;
-    const allowed = this.config
-      .get<string>('CORS_ORIGINS', 'http://localhost:5173')
-      .split(',')
-      .map((item) => item.trim())
-      .filter(Boolean);
-    if (allowed.includes('*') || allowed.includes(origin)) return true;
-    try {
-      return new URL(origin).host === request.headers.host;
-    } catch {
-      return false;
-    }
+    return isWebSocketOriginAllowed(request, this.config);
   }
 
   private connected(socket: WebSocket): void {

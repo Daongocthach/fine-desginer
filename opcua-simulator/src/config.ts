@@ -21,6 +21,11 @@ export interface SimulatorConfig {
    * hiệu năng với hàng nghìn tag. Mặc định 0 (không tạo).
    */
   loadTagCount: number;
+  /**
+   * Số node tải mỗi nhóm GroupNNN dưới Load. 0 = không chia nhóm, mọi node
+   * nằm thẳng dưới Load (để thử browse phân trang). Mặc định 500.
+   */
+  loadGroupSize: number;
 }
 
 /** Giới hạn trên của SIMULATOR_TAG_COUNT. */
@@ -33,6 +38,7 @@ export const DEFAULT_CONFIG: SimulatorConfig = {
   namespaceUri: 'urn:fine-designer:opcua-simulator',
   simulationIntervalMs: 1000,
   loadTagCount: 0,
+  loadGroupSize: 500,
 };
 
 export class ConfigError extends Error {
@@ -121,6 +127,17 @@ export function loadConfig(env: EnvSource = process.env): SimulatorConfig {
     );
   }
 
+  const loadGroupSize = parseInteger(
+    env.SIMULATOR_LOAD_GROUP_SIZE,
+    DEFAULT_CONFIG.loadGroupSize,
+    'SIMULATOR_LOAD_GROUP_SIZE',
+  );
+  if (loadGroupSize < 0 || loadGroupSize > MAX_LOAD_TAG_COUNT) {
+    throw new ConfigError(
+      `SIMULATOR_LOAD_GROUP_SIZE phải nằm trong khoảng 0..${MAX_LOAD_TAG_COUNT}, nhận được ${loadGroupSize}.`,
+    );
+  }
+
   return {
     host,
     port,
@@ -128,6 +145,7 @@ export function loadConfig(env: EnvSource = process.env): SimulatorConfig {
     namespaceUri,
     simulationIntervalMs,
     loadTagCount,
+    loadGroupSize,
   };
 }
 

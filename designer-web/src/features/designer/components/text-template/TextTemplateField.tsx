@@ -28,14 +28,12 @@ import {
   createTextTemplate,
   getTextTemplate,
   removeTemplateVariable,
-  resolveTextTemplate,
   setTemplateVariable,
   getParsedTextTemplate,
   TEXT_TEMPLATE_MAX_SOURCE_LENGTH,
   textTemplateIssues,
 } from '@/features/widgets/utils/text-template'
 import { FOCUS_TEXT_TEMPLATE_EVENT, type TextTemplateSampleId } from '../../constants/text-template.constants'
-import { useSimulatorTagValues } from '../../hooks/useSimulatorValues'
 import { useDesignerActions, useDesignerStore } from '../../stores/designer.store'
 import type { TagOption } from '../../utils/tag-picker.utils'
 import {
@@ -50,7 +48,6 @@ import {
 import { TagSearchCommand } from './TagSearchCommand'
 import { TextTemplateEditor, type TextTemplateEditorHandle, type TextTemplateRange } from './TextTemplateEditor'
 import { TextTemplateHelp } from './TextTemplateHelp'
-import { TextTemplatePreview } from './TextTemplatePreview'
 
 type PopoverState =
   { kind: 'token'; alias?: string; from: number; to: number } | { kind: 'insert' } | { kind: 'help' } | null
@@ -92,7 +89,6 @@ function TemplateContent({ widget, projectId }: TextTemplateFieldProps) {
   const { t } = useTranslation()
   const actions = useDesignerActions()
   const documentLocked = useDesignerStore((state) => state.documentLocked)
-  const snapshot = useSimulatorTagValues()
   const { tags, loading, error, retry } = useTemplateTags(projectId)
   const template = getTextTemplate(widget)
   const source = editorSourceOf(widget)
@@ -103,7 +99,6 @@ function TemplateContent({ widget, projectId }: TextTemplateFieldProps) {
     [template, source],
   )
   const boundAliases = useMemo(() => new Set((variables ?? []).map((variable) => variable.alias)), [variables])
-  const resolution = useMemo(() => resolveTextTemplate(base, snapshot), [base, snapshot])
   const issues = useMemo(() => textTemplateIssues(base), [base])
   const tagById = useMemo(() => new Map(tags.map((tag) => [tag.id, tag])), [tags])
 
@@ -291,10 +286,10 @@ function TemplateContent({ widget, projectId }: TextTemplateFieldProps) {
   return (
     <div className="flex min-w-0 flex-col gap-2">
       <div className="flex items-center justify-between gap-2">
-        <span id={labelId} className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
+        <span id={labelId} className="sr-only">
           {t('designer.textTemplate.content')}
         </span>
-        <div ref={buttonsRef} className="flex items-center gap-1">
+        <div ref={buttonsRef} className="ml-auto flex items-center gap-1">
           <Button
             ref={helpButtonRef}
             type="button"
@@ -432,7 +427,6 @@ function TemplateContent({ widget, projectId }: TextTemplateFieldProps) {
           )}
         </ul>
       )}
-      <TextTemplatePreview resolution={resolution} />
       {base.variables.length > 0 && (
         <p className="sr-only">
           {base.variables

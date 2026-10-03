@@ -101,3 +101,11 @@ export function tagPayloadFromNode(
     },
   }
 }
+
+/** Short text for a value returned by the connection (numbers, booleans, strings, arrays, structures). */
+export function formatNodeValue(value: unknown, maxLength = 80): string {
+  if (value === null || value === undefined) return '—'
+  if (typeof value === 'number') return Number.isInteger(value) ? String(value) : String(Number(value.toFixed(6)))
+  const text = typeof value === 'string' ? value : JSON.stringify(value)
+  return text.length > maxLength ? `${text.slice(0, maxLength - 1)}…` : text
+}

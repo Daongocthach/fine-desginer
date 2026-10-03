@@ -264,6 +264,7 @@ model Tag {
 
   @@unique([projectId, datasourceId, externalId], map: "uq_tags_project_datasource_external_id")
   @@index([projectId], map: "idx_tags_project_id")
+  @@index([projectId, datasourceId, name, id], map: "idx_tags_project_datasource_name")
   @@index([address], map: "idx_tags_address")
   @@index([config], map: "idx_tags_config_gin", type: Gin)
   @@index([datasourceId], map: "idx_tags_datasource_id")

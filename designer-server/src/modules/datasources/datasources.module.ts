@@ -5,6 +5,7 @@ import { RuntimeModule } from '../runtime/runtime.module';
 import { DatasourcesController } from './datasources.controller';
 import { RuntimeTagValuesController } from './runtime-tag-values.controller';
 import { DatasourcesService } from './datasources.service';
+import { NodeValuesGateway } from './node-values.gateway';
 import { OpcUaClientService } from './opc-ua-client.service';
 import { OpcUaSimulatorService } from './opc-ua-simulator.service';
 import { TagMetadataCache } from './tag-metadata-cache.service';
@@ -18,7 +19,11 @@ import { TagWriteService } from './tag-write.service';
 
 @Module({
   imports: [AuthModule, HmiModule, RuntimeModule],
-  controllers: [DatasourcesController, ProjectTagValuesController, RuntimeTagValuesController],
+  controllers: [
+    DatasourcesController,
+    ProjectTagValuesController,
+    RuntimeTagValuesController,
+  ],
   providers: [
     DatasourcesService,
     OpcUaClientService,
@@ -30,6 +35,7 @@ import { TagWriteService } from './tag-write.service';
     TagWriteService,
     TagValuesHub,
     TagValuesGateway,
+    NodeValuesGateway,
   ],
   exports: [TagMetadataCache],
 })

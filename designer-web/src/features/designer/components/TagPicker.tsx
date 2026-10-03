@@ -14,7 +14,13 @@ import { FormField } from '@/common/components/ui/form-field'
 import { fieldSurfaceClassName } from '@/common/components/ui/form-field.utils'
 import { Input } from '@/common/components/ui/input'
 import { cn } from '@/utils/cn'
-import { filterTags, getTagTypeCategory, type TagOption, type TagTypeCategory } from '../utils/tag-picker.utils'
+import {
+  filterTags,
+  getTagTypeCategory,
+  TAG_PICKER_MAX_RESULTS,
+  type TagOption,
+  type TagTypeCategory,
+} from '../utils/tag-picker.utils'
 
 export interface TagPickerProps {
   tags: readonly TagOption[]
@@ -64,19 +70,32 @@ export const TagPicker = memo(function TagPicker({
   const [open, setOpen] = useState(false)
   const [query, setQuery] = useState('')
   const [category, setCategory] = useState<TagTypeCategory>(defaultCategory)
+  // Rows shown; grows by one page per "show more", resets when the filter changes.
+  const [limit, setLimit] = useState(TAG_PICKER_MAX_RESULTS)
   const deferredQuery = useDeferredValue(query)
 
   const selected = useMemo(() => (value ? tags.find((tag) => tag.id === value) : undefined), [tags, value])
   const { items, total } = useMemo(
-    () => (open ? filterTags(tags, deferredQuery, category) : { items: [], total: 0 }),
-    [open, tags, deferredQuery, category],
+    () => (open ? filterTags(tags, deferredQuery, category, limit) : { items: [], total: 0 }),
+    [open, tags, deferredQuery, category, limit],
   )
+
+  const changeQuery = (next: string) => {
+    setQuery(next)
+    setLimit(TAG_PICKER_MAX_RESULTS)
+  }
+
+  const changeCategory = (next: TagTypeCategory) => {
+    setCategory(next)
+    setLimit(TAG_PICKER_MAX_RESULTS)
+  }
 
   const handleOpenChange = (next: boolean) => {
     setOpen(next)
     if (!next) {
       setQuery('')
       setCategory(defaultCategory)
+      setLimit(TAG_PICKER_MAX_RESULTS)
     }
   }
 
@@ -197,7 +216,7 @@ export const TagPicker = memo(function TagPicker({
                 type="button"
                 variant={isSelected ? 'default' : 'ghost'}
                 size="xs"
-                onClick={() => setCategory(cat)}
+                onClick={() => changeCategory(cat)}
                 className={cn(
                   'h-5.5 rounded-md px-2 text-[10px] font-medium transition-colors',
                   isSelected
@@ -222,7 +241,7 @@ export const TagPicker = memo(function TagPicker({
           <Input
             autoFocus
             value={query}
-            onChange={(event) => setQuery(event.target.value)}
+            onChange={(event) => changeQuery(event.target.value)}
             onKeyDown={handleSearchKeyDown}
             placeholder={t('designer.properties.searchTagPlaceholder')}
             aria-label={t('designer.properties.searchTagPlaceholder')}
@@ -234,7 +253,8 @@ export const TagPicker = memo(function TagPicker({
               type="button"
               variant="ghost"
               size="icon-xs"
-              onClick={() => setQuery('')}
+              onClick={() => changeQuery('')}
+              aria-label={t('common.clearSearch')}
               className="absolute right-1 top-2 h-5 w-5 text-muted-foreground hover:text-foreground"
             >
               <X size={12} />
@@ -298,8 +318,17 @@ export const TagPicker = memo(function TagPicker({
 
         {/* Footer with truncation notice */}
         {total > items.length && (
-          <div className="mt-2 border-t border-border/60 pt-1.5 text-center text-[10px] text-muted-foreground">
-            {t('designer.properties.tagResultsTruncated', { shown: items.length, total })}
+          <div className="mt-2 flex items-center justify-between gap-2 border-t border-border/60 pt-1.5 text-[10px] text-muted-foreground">
+            <span>{t('designer.properties.tagResultsTruncated', { shown: items.length, total })}</span>
+            <Button
+              type="button"
+              variant="ghost"
+              size="xs"
+              className="h-6 shrink-0 rounded-md px-2 text-[10px]"
+              onClick={() => setLimit((current) => current + TAG_PICKER_MAX_RESULTS)}
+            >
+              {t('designer.properties.showMoreTags', { count: Math.min(TAG_PICKER_MAX_RESULTS, total - items.length) })}
+            </Button>
           </div>
         )}
       </DropdownMenuContent>

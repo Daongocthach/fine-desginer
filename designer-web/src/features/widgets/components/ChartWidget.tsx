@@ -1,10 +1,49 @@
+import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { WidgetComponentProps } from '../types'
 
-export function ChartWidget({ widget }: WidgetComponentProps) {
+const SAMPLE_CHART_POINTS = [32, 25, 28, 12, 20, 8, 18, 10, 14]
+
+export function ChartWidget({ widget, value, values }: WidgetComponentProps) {
   const { t } = useTranslation()
-  const color = typeof widget.config.color === 'string' ? widget.config.color : '#2563eb'
-  const gridColor = typeof widget.config.gridColor === 'string' ? widget.config.gridColor : 'currentColor'
+  const config = widget.config
+  const color = typeof config.color === 'string' ? config.color : '#2563eb'
+  const gridColor = typeof config.gridColor === 'string' ? config.gridColor : 'currentColor'
+  const min = typeof config.min === 'number' && Number.isFinite(config.min) ? config.min : 0
+  const max = typeof config.max === 'number' && Number.isFinite(config.max) && config.max > min ? config.max : 100
+
+  const rawValue =
+    typeof value === 'number'
+      ? value
+      : typeof values?.value === 'number'
+        ? values.value
+        : typeof values?.series === 'number'
+          ? values.series
+          : typeof config.value === 'number'
+            ? config.value
+            : undefined
+
+  const [prevValue, setPrevValue] = useState<number | undefined>(undefined)
+  const [history, setHistory] = useState<number[]>([])
+
+  if (rawValue !== undefined && Number.isFinite(rawValue) && rawValue !== prevValue) {
+    setPrevValue(rawValue)
+    setHistory((prev) => [...prev, rawValue].slice(-20))
+  }
+
+  const isLive = rawValue !== undefined && Number.isFinite(rawValue)
+  const points = isLive && history.length > 0 ? history : SAMPLE_CHART_POINTS
+  const range = max > min ? max - min : 1
+
+  const polylinePoints = points
+    .map((val, idx) => {
+      const x = points.length > 1 ? (idx / (points.length - 1)) * 100 : 50
+      const clamped = Math.min(max, Math.max(min, val))
+      const y = 35 - ((clamped - min) / range) * 28 // y in [7, 35]
+      return `${x.toFixed(1)},${y.toFixed(1)}`
+    })
+    .join(' ')
+
   return (
     <div className="flex h-full w-full items-center justify-center rounded p-2 text-slate-300 dark:text-slate-700">
       <svg viewBox="0 0 100 40" className="h-full w-full" role="img" aria-label={t('widgets.sampleChart')}>
@@ -12,7 +51,7 @@ export function ChartWidget({ widget }: WidgetComponentProps) {
           <line key={y} x1="0" x2="100" y1={y} y2={y} stroke={gridColor} strokeWidth="0.5" />
         ))}
         <polyline
-          points="0,32 12,25 25,28 38,12 50,20 64,8 76,18 88,10 100,14"
+          points={polylinePoints}
           fill="none"
           stroke={color}
           strokeWidth="2"

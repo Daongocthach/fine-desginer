@@ -43,3 +43,94 @@ describe('ProjectsService connections', () => {
     expect(findMany).toHaveBeenCalledWith({ where: { projectId } });
   });
 });
+
+describe('ProjectsService tag list', () => {
+  const dsA = '20000000-0000-4000-8000-00000000000a';
+  const dsB = '20000000-0000-4000-8000-00000000000b';
+
+  it('summarizes tag counts per connection ordered by connection name', async () => {
+    const groupBy = jest.fn().mockResolvedValue([
+      { datasourceId: dsA, _count: { _all: 3 } },
+      { datasourceId: dsB, _count: { _all: 2 } },
+    ]);
+    const count = jest.fn();
+    const findMany = jest.fn().mockResolvedValue([
+      { id: dsA, name: 'Zeta PLC' },
+      { id: dsB, name: 'Alpha PLC' },
+    ]);
+    const service = new ProjectsService(
+      {
+        tag: { groupBy, count },
+        datasource: { findMany },
+      } as unknown as PrismaService,
+      {} as ProjectImagesService,
+    );
+
+    await expect(service.tagSummary(projectId, {})).resolves.toEqual({
+      total: 5,
+      matched: 5,
+      groups: [
+        { datasourceId: dsB, name: 'Alpha PLC', count: 2 },
+        { datasourceId: dsA, name: 'Zeta PLC', count: 3 },
+      ],
+    });
+    expect(groupBy.mock.calls[0][0].where).toEqual({ projectId });
+    // Without a search the matched count is the project total.
+    expect(count).not.toHaveBeenCalled();
+  });
+
+  it('filters the summary by name, type or connection and counts the project total', async () => {
+    const groupBy = jest.fn().mockResolvedValue([]);
+    const count = jest.fn().mockResolvedValue(42);
+    const findMany = jest.fn();
+    const service = new ProjectsService(
+      {
+        tag: { groupBy, count },
+        datasource: { findMany },
+      } as unknown as PrismaService,
+      {} as ProjectImagesService,
+    );
+
+    await expect(
+      service.tagSummary(projectId, { q: 'temp' }),
+    ).resolves.toEqual({ total: 42, matched: 0, groups: [] });
+    const contains = { contains: 'temp', mode: 'insensitive' };
+    expect(groupBy.mock.calls[0][0].where).toEqual({
+      projectId,
+      OR: [
+        { name: contains },
+        { dataType: contains },
+        { datasource: { name: contains } },
+      ],
+    });
+    expect(count).toHaveBeenCalledWith({ where: { projectId } });
+    expect(findMany).not.toHaveBeenCalled();
+  });
+
+  it('pages one connection without the config column', async () => {
+    const items = [{ id: 't1', name: 'A' }];
+    const findMany = jest.fn().mockReturnValue('find');
+    const count = jest.fn().mockReturnValue('count');
+    const $transaction = jest.fn().mockResolvedValue([items, 250]);
+    const service = new ProjectsService(
+      { tag: { findMany, count }, $transaction } as unknown as PrismaService,
+      {} as ProjectImagesService,
+    );
+
+    await expect(
+      service.tagPage(projectId, {
+        datasourceId: dsA,
+        offset: 200,
+        limit: 100,
+      }),
+    ).resolves.toEqual({ items, total: 250, offset: 200, limit: 100 });
+    const args = findMany.mock.calls[0][0];
+    expect(args.where).toEqual({ projectId, datasourceId: dsA });
+    expect(args.select.config).toBeUndefined();
+    expect(args.orderBy).toEqual([{ name: 'asc' }, { id: 'asc' }]);
+    expect(args.skip).toBe(200);
+    expect(args.take).toBe(100);
+    expect(count).toHaveBeenCalledWith({ where: args.where });
+    expect($transaction).toHaveBeenCalledWith(['find', 'count']);
+  });
+});

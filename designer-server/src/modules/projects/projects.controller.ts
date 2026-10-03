@@ -8,6 +8,7 @@ import {
   ParseUUIDPipe,
   Patch,
   Post,
+  Query,
   UploadedFile,
   UseInterceptors,
 } from '@nestjs/common';
@@ -20,6 +21,10 @@ import { ProjectAccess } from '../../common/decorators/project-access.decorator'
 import { ProjectPermission } from '../../common/enums/project-permission.enum';
 import { AuthUser } from '../../common/interfaces/auth-user.interface';
 import { CreateProjectDto } from './dto/create-project.dto';
+import {
+  ProjectTagPageQueryDto,
+  ProjectTagSearchQueryDto,
+} from './dto/project-tag-list.dto';
 import { UpdateProjectDto } from './dto/update-project.dto';
 import { ProjectsService } from './projects.service';
 import { PublishProjectDto } from '../hmi/dto/hmi.dto';
@@ -114,6 +119,24 @@ export class ProjectsController {
     @Param('id', ParseUUIDPipe) id: string,
   ) {
     return this.service.tags(id);
+  }
+  /** Tag counts per connection, optionally filtered by `q`. */
+  @Get(':id/tags/summary')
+  @ProjectAccess(ProjectPermission.VIEW, 'project')
+  tagSummary(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Query() query: ProjectTagSearchQueryDto,
+  ) {
+    return this.service.tagSummary(id, query);
+  }
+  /** A page of tags (list columns only), ordered by name. */
+  @Get(':id/tags/page')
+  @ProjectAccess(ProjectPermission.VIEW, 'project')
+  tagPage(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Query() query: ProjectTagPageQueryDto,
+  ) {
+    return this.service.tagPage(id, query);
   }
   @Get(':id/screens') @ProjectAccess(ProjectPermission.VIEW, 'project') screens(
     @Param('id', ParseUUIDPipe) id: string,

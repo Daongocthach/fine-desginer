@@ -41,7 +41,11 @@ async function main(): Promise<void> {
   console.log(`  Cập nhật mỗi   : ${config.simulationIntervalMs} ms`);
   if (config.loadTagCount > 0)
     console.log(
-      `  Node tải       : ${config.loadTagCount} (FineSimulator.Load.*)`,
+      `  Node tải       : ${config.loadTagCount} (FineSimulator.Load.*, ${
+        config.loadGroupSize > 0
+          ? `nhóm ${config.loadGroupSize} node`
+          : 'không chia nhóm'
+      })`,
     );
   console.log('Nhấn Ctrl+C để dừng.');
 

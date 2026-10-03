@@ -1,7 +1,10 @@
-import { api } from '@/services/api'
+import { api, withQuery } from '@/services/api'
 import type {
   Tag,
   TagBulkPayload,
+  TagListPage,
+  TagListPageParams,
+  TagListSummary,
   TagPayload,
   TagUpdatePayload,
   TagValueConsumer,
@@ -13,6 +16,22 @@ import type {
 
 export function listProjectTags(projectId: string, signal?: AbortSignal) {
   return api.get<Tag[]>(`/projects/${encodeURIComponent(projectId)}/tags`, { signal })
+}
+
+/** Tag counts per connection of a project, optionally filtered by `q`. */
+export function getProjectTagSummary(projectId: string, q?: string, signal?: AbortSignal) {
+  return api.get<TagListSummary>(withQuery(`/projects/${encodeURIComponent(projectId)}/tags/summary`, { q }), {
+    signal,
+  })
+}
+
+/** One page of a project's tags (list columns only), ordered by name. */
+export function listProjectTagPage(projectId: string, params: TagListPageParams, signal?: AbortSignal) {
+  const { q, datasourceId, offset, limit } = params
+  return api.get<TagListPage>(
+    withQuery(`/projects/${encodeURIComponent(projectId)}/tags/page`, { q, datasourceId, offset, limit }),
+    { signal },
+  )
 }
 
 export function createTag(payload: TagPayload) {

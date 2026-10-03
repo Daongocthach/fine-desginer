@@ -3,7 +3,7 @@ import { useDeferredValue, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Button } from '@/common/components/ui/button'
 import { Command, CommandEmpty, CommandInput, CommandItem, CommandList } from '@/common/components/ui/command'
-import type { TagOption } from '../../utils/tag-picker.utils'
+import { TAG_PICKER_MAX_RESULTS, type TagOption } from '../../utils/tag-picker.utils'
 import { searchTemplateTags } from '../../utils/text-template-field.utils'
 
 interface TagSearchCommandProps {
@@ -22,15 +22,21 @@ interface TagSearchCommandProps {
 export function TagSearchCommand({ tags, loading, error, onRetry, selectedTagId, onSelect }: TagSearchCommandProps) {
   const { t } = useTranslation()
   const [query, setQuery] = useState('')
+  // Rows shown; grows by one page per "show more", resets on a new query.
+  const [limit, setLimit] = useState(TAG_PICKER_MAX_RESULTS)
   const deferredQuery = useDeferredValue(query)
-  const { items, total } = useMemo(() => searchTemplateTags(tags, deferredQuery), [deferredQuery, tags])
+  const { items, total } = useMemo(() => searchTemplateTags(tags, deferredQuery, limit), [deferredQuery, limit, tags])
+  const changeQuery = (next: string) => {
+    setQuery(next)
+    setLimit(TAG_PICKER_MAX_RESULTS)
+  }
   return (
     <Command shouldFilter={false} loop label={t('designer.textTemplate.searchTagsLabel')} className="gap-2">
       <CommandInput
         // Opened on purpose (click, Alt+Enter, + Variable): searching starts at once.
         autoFocus
         value={query}
-        onValueChange={setQuery}
+        onValueChange={changeQuery}
         placeholder={t('designer.textTemplate.searchTags')}
         aria-label={t('designer.textTemplate.searchTagsLabel')}
       />
@@ -80,9 +86,20 @@ export function TagSearchCommand({ tags, loading, error, onRetry, selectedTagId,
             )
           })}
           {total > items.length && (
-            <p className="px-2 py-1.5 text-[11px] text-muted-foreground">
-              {t('designer.textTemplate.moreResults', { shown: items.length, total })}
-            </p>
+            <div className="flex items-center justify-between gap-2 px-2 py-1.5 text-[11px] text-muted-foreground">
+              <span>{t('designer.textTemplate.moreResults', { shown: items.length, total })}</span>
+              <Button
+                type="button"
+                variant="ghost"
+                size="xs"
+                className="shrink-0"
+                onClick={() => setLimit((current) => current + TAG_PICKER_MAX_RESULTS)}
+              >
+                {t('designer.properties.showMoreTags', {
+                  count: Math.min(TAG_PICKER_MAX_RESULTS, total - items.length),
+                })}
+              </Button>
+            </div>
           )}
         </CommandList>
       )}

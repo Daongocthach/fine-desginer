@@ -40,6 +40,7 @@ interface DesignerInspectorProps {
   onBulkBinding: () => void
   onRepeatForTags: () => void
   onSaveComponent: () => void
+  onOpenProjectSettings?: () => void
 }
 
 /**
@@ -60,6 +61,7 @@ export const DesignerInspector = memo(function DesignerInspector({
   onBulkBinding,
   onRepeatForTags,
   onSaveComponent,
+  onOpenProjectSettings,
 }: DesignerInspectorProps) {
   const actions = useDesignerActions()
   const screen = useDesignerStore(selectScreen)
@@ -75,7 +77,10 @@ export const DesignerInspector = memo(function DesignerInspector({
     else if (key === 'snapToGrid') actions.setGrid(undefined, Boolean(value))
     else if (key === 'showGrid') onShowGridChange(Boolean(value))
     else if (key === 'gridColor') onGridColorChange(String(value))
-    else if (isScreenPropertyKey(key)) {
+    else if (key === 'resolution' || key === 'width' || key === 'height') {
+      // Screen dimensions are configured globally in project settings.
+      return
+    } else if (isScreenPropertyKey(key)) {
       const next = applyScreenProperty(screen, key, value)
       if (next) actions.setScreen(next, { historyGroup: `screen:${key}` })
     }
@@ -118,6 +123,7 @@ export const DesignerInspector = memo(function DesignerInspector({
           gridColor={gridColor}
           snapToGrid={snapToGrid}
           onScreenChange={handleScreenChange}
+          onOpenProjectSettings={onOpenProjectSettings}
         />
       )}
     </div>

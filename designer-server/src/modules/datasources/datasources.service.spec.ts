@@ -12,6 +12,7 @@ describe('DatasourcesService', () => {
     testConnection: jest.fn(),
     read: jest.fn(),
     browse: jest.fn(),
+    browsePage: jest.fn(),
     release: jest.fn(),
   } as unknown as OpcUaClientService;
 
@@ -184,9 +185,13 @@ describe('DatasourcesService', () => {
       },
     ];
     jest.spyOn(opcUaClient, 'parseConfig').mockReturnValue(config as never);
-    jest.spyOn(opcUaClient, 'browse').mockResolvedValue({
+    jest.spyOn(opcUaClient, 'browsePage').mockResolvedValue({
       nodes,
+      offset: 200,
+      total: 50_000,
+      nextOffset: 400,
       truncated: false,
+      loadedAt: 1,
     });
     const service = new DatasourcesService(
       {
@@ -202,7 +207,10 @@ describe('DatasourcesService', () => {
     );
 
     await expect(
-      service.browse(datasourceId, 'ns=2;s=Devices'),
+      service.browse(datasourceId, 'ns=2;s=Devices', false, {
+        offset: 200,
+        limit: 200,
+      }),
     ).resolves.toEqual({
       datasourceId,
       nodeId: 'ns=2;s=Devices',
@@ -210,11 +218,15 @@ describe('DatasourcesService', () => {
       recursive: false,
       truncated: false,
       nodes,
+      total: 50_000,
+      offset: 200,
+      nextCursor: 400,
+      loadedAt: 1,
     });
-    expect(opcUaClient.browse).toHaveBeenCalledWith(
+    expect(opcUaClient.browsePage).toHaveBeenCalledWith(
       config,
       'ns=2;s=Devices',
-      false,
+      { offset: 200, limit: 200 },
     );
   });
 
@@ -234,6 +246,58 @@ describe('DatasourcesService', () => {
 
     await expect(service.browse(datasourceId)).rejects.toThrow(
       'Node browsing is available only for OPC_UA datasources',
+    );
+  });
+
+  it('reads node values straight from an OPC UA connection, once per NodeId', async () => {
+    const config = { endpoint: 'opc.tcp://localhost:4840' };
+    const values = [
+      {
+        nodeId: 'ns=2;s=Temperature',
+        value: 21.5,
+        quality: 'Good',
+        timestamp: '2026-10-03T00:00:00.000Z',
+      },
+    ];
+    jest.spyOn(opcUaClient, 'parseConfig').mockReturnValue(config as never);
+    jest.spyOn(opcUaClient, 'read').mockResolvedValue(values);
+    const service = new DatasourcesService(
+      {
+        datasource: {
+          findUnique: jest
+            .fn()
+            .mockResolvedValue({ id: datasourceId, type: 'OPC_UA', config }),
+        },
+      } as unknown as PrismaService,
+      opcUaClient,
+    );
+
+    await expect(
+      service.readNodes(datasourceId, [
+        'ns=2;s=Temperature',
+        'ns=2;s=Temperature',
+      ]),
+    ).resolves.toEqual(expect.objectContaining({ datasourceId, values }));
+    expect(opcUaClient.read).toHaveBeenCalledWith(config, [
+      'ns=2;s=Temperature',
+    ]);
+  });
+
+  it('rejects node reads for missing or non-OPC UA datasources', async () => {
+    const findUnique = jest
+      .fn()
+      .mockResolvedValueOnce(null)
+      .mockResolvedValueOnce({ id: datasourceId, type: 'MQTT', config: {} });
+    const service = new DatasourcesService(
+      { datasource: { findUnique } } as unknown as PrismaService,
+      opcUaClient,
+    );
+
+    await expect(service.readNodes(datasourceId, ['ns=2;s=A'])).rejects.toThrow(
+      'Datasource not found',
+    );
+    await expect(service.readNodes(datasourceId, ['ns=2;s=A'])).rejects.toThrow(
+      'Node reading is available only for OPC_UA datasources',
     );
   });
 });

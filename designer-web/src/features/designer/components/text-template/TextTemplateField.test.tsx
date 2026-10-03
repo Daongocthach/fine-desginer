@@ -102,17 +102,13 @@ function placeCaret(view: EditorView, anchor: number, head = anchor) {
   })
 }
 
-const preview = () => screen.getByTestId('text-template-preview').textContent
-
 describe('TextTemplateField', () => {
   it('starts from the static text, typed text creates a template, and Escape keeps {{ literal', () => {
     const { editor, widgetConfig } = setup(textWidget({ text: 'Giá {{x}}' }))
     expect(editor().state.doc.toString()).toBe('Giá \\{{x}}')
-    expect(preview()).toBe('Giá {{x}}')
     placeCaret(editor(), editor().state.doc.length)
     type(editor(), ' ok')
     expect(widgetConfig().textTemplate).toEqual({ version: 1, source: 'Giá \\{{x}} ok', variables: [] })
-    expect(preview()).toBe('Giá {{x}} ok')
   })
 
   it('inserts a variable at the caret, styles it and undoes the insert in one step', async () => {
@@ -162,7 +158,6 @@ describe('TextTemplateField', () => {
       textWidget({ textTemplate: { version: 1, source, variables: [{ alias: 'temp', tagId: 'tag-oven' }] } }),
       { 'tag-oven': reading(28), 'tag-room': reading(21.25) },
     )
-    expect(preview()).toBe('T: 28.0 / 28')
     placeCaret(editor(), 6)
     fireEvent.click(document.querySelector('[data-template-token]')!)
     const dialog = await screen.findByRole('dialog', { name: 'Biến: temp' })
@@ -174,7 +169,6 @@ describe('TextTemplateField', () => {
       source,
       variables: [{ alias: 'temp', tagId: 'tag-room' }],
     })
-    expect(preview()).toBe('T: 21.3 / 21.25')
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
     await waitFor(() => expect(editor().hasFocus).toBe(true))
     act(() => store.getState().actions.undo())
@@ -212,7 +206,6 @@ describe('TextTemplateField', () => {
     expect(screen.getByText('Thiếu dấu đóng }}.')).toBeInTheDocument()
     expect(editor().state.doc.toString()).toBe(source)
     expect(document.querySelector('[data-template-token="invalid"]')?.className).toContain('decoration-wavy')
-    expect(preview()).toBe('-- -- --')
   })
 
   it('copies help samples without editing, reports clipboard failures and inserts samples', async () => {
@@ -241,31 +234,6 @@ describe('TextTemplateField', () => {
       source: 'A{{temp | fixed:1}}',
       variables: [{ alias: 'temp', tagId: 'tag-oven' }],
     })
-  })
-
-  it('updates the preview from live values without touching the editor text or caret', () => {
-    const template = {
-      version: 1,
-      source: 'A {{a}} B {{b | fallback:"?"}}',
-      variables: [
-        { alias: 'a', tagId: 'tag-oven' },
-        { alias: 'b', tagId: 'tag-room' },
-      ],
-    }
-    const { editor, rerenderWithSnapshot, store } = setup(textWidget({ textTemplate: template }))
-    expect(preview()).toBe('A -- B ?')
-    expect(screen.getByText('Chưa có dữ liệu')).toBeInTheDocument()
-    placeCaret(editor(), 3)
-    const pastLength = store.getState().past.length
-    rerenderWithSnapshot({ 'tag-oven': reading(1) })
-    expect(preview()).toBe('A 1 B ?')
-    expect(screen.getByText('Thiếu dữ liệu 1/2 biến')).toBeInTheDocument()
-    rerenderWithSnapshot({ 'tag-oven': reading(2), 'tag-room': reading(3) })
-    expect(preview()).toBe('A 2 B 3')
-    expect(editor().state.doc.toString()).toBe(template.source)
-    expect(editor().state.selection.main.head).toBe(3)
-    expect(editor().hasFocus).toBe(true)
-    expect(store.getState().past.length).toBe(pastLength)
   })
 
   it('pastes plain text only and groups typing of one focus session into one undo step', () => {

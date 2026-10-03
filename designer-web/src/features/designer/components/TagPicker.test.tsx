@@ -57,4 +57,26 @@ describe('TagPicker', () => {
     expect(screen.getByText('Motor_Running')).toBeInTheDocument()
     expect(screen.queryByText('Motor_Speed')).not.toBeInTheDocument()
   })
+
+  it('pages through large tag lists with "show more" and resets on a new search', () => {
+    const many: TagOption[] = Array.from({ length: 250 }, (_, index) => ({
+      id: `t${index}`,
+      name: `Load_${String(index).padStart(3, '0')}`,
+      dataType: 'DOUBLE',
+    }))
+    renderWithProviders(<TagPicker tags={many} onChange={() => {}} label="Biến (Tag)" />)
+    fireEvent.pointerDown(screen.getByRole('button', { name: 'Biến (Tag)' }), { button: 0 })
+    const rows = () => screen.getAllByRole('menuitem')
+
+    expect(rows()).toHaveLength(100)
+    fireEvent.click(screen.getByRole('button', { name: 'Xem thêm 100' }))
+    expect(rows()).toHaveLength(200)
+    expect(screen.getByText('Load_199')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Xem thêm 50' }))
+    expect(rows()).toHaveLength(250)
+    expect(screen.queryByRole('button', { name: /Xem thêm/ })).not.toBeInTheDocument()
+
+    fireEvent.change(screen.getByLabelText('Tìm theo tên, địa chỉ, kiểu…'), { target: { value: 'Load_' } })
+    expect(rows()).toHaveLength(100)
+  })
 })

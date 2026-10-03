@@ -9,12 +9,12 @@ export function toScreenFormValues(
   screen: Screen | null,
   defaultSize: { width: number; height: number },
 ): ScreenFormValues {
-  const width = screen?.width ?? defaultSize.width
-  const height = screen?.height ?? defaultSize.height
+  const width = defaultSize.width || screen?.width || 1920
+  const height = defaultSize.height || screen?.height || 1080
   const preset = RESOLUTION_OPTIONS.find((option) => option.width === width && option.height === height)
   return {
     name: screen?.name ?? '',
-    resolutionName: screen?.config?.resolutionName || preset?.label || `${width} × ${height}`,
+    resolutionName: preset?.label || screen?.config?.resolutionName || `${width} × ${height}`,
     width,
     height,
     description: screen?.description || '',

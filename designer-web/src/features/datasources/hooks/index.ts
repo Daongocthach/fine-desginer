@@ -15,3 +15,4 @@ export {
 } from './useDatasources'
 export type { ConnectionStatusMap } from './useDatasources'
 export { useOpcUaBrowser } from './useOpcUaBrowser'
+export { OPC_UA_NODE_VALUES_MAX, OPC_UA_NODE_VALUES_REFRESH_MS, useOpcUaNodeValues } from './useOpcUaNodeValues'

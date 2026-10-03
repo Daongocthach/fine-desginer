@@ -5,7 +5,6 @@ import {
   Eye,
   EyeOff,
   ImagePlus,
-  Languages,
   Loader2,
   Lock,
   LockOpen,
@@ -13,28 +12,19 @@ import {
 } from 'lucide-react'
 import { useMemo, useRef, useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
-import type { TFunction } from 'i18next'
 import { DynamicIcon, iconNames, type IconName } from 'lucide-react/dynamic'
 import { resolveApiAssetUrl } from '@/services/api'
 import { Button } from '@/common/components/ui/button'
-import { Badge } from '@/common/components/ui/badge'
 import { ColorInput } from '@/common/components/ui/color-input'
 import { FormField } from '@/common/components/ui/form-field'
 import { Input } from '@/common/components/ui/input'
 import { NumberInput } from '@/common/components/ui/number-input'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/common/components/ui/select'
-import { useProjectTranslations } from '@/features/projects/hooks'
 import { cn } from '@/utils/cn'
 import { INSPECTOR_SCROLL_CLASS_NAME } from '../constants/designer.constants'
 import type { InspectorTab } from '../types'
 import { AutoLayoutSection } from './AutoLayoutSection'
-import {
-  InspectorCount,
-  InspectorHeader,
-  InspectorSection,
-  InspectorSubsection,
-  InspectorToggle,
-} from './InspectorSection'
+import { InspectorHeader, InspectorSection, InspectorToggle } from './InspectorSection'
 import { TextTemplateField } from './text-template/TextTemplateField'
 import { WidgetOperationPanel } from './WidgetOperationPanel'
 import type { DesignerWidget, WidgetConfig, WidgetPatch } from '@/features/widgets/types'
@@ -74,7 +64,6 @@ export function WidgetPropertyPanel({ tab, onDelete, onOpenCode, ...props }: Wid
     <div className="flex h-full min-h-0 w-full select-none flex-col bg-background text-xs text-foreground">
       <InspectorHeader
         title={widget.name || t(`designer.palette.items.${type}`, type)}
-        subtitle={type}
         actions={
           <>
             <IconToggle
@@ -138,19 +127,6 @@ function WidgetDesignPanel({
   const imageInputRef = useRef<HTMLInputElement>(null)
   const [uploadingImage, setUploadingImage] = useState(false)
   const [uploadError, setUploadError] = useState('')
-  const translationsQuery = useProjectTranslations(projectId)
-  const widgetTranslations = useMemo(
-    () =>
-      (translationsQuery.data ?? [])
-        .filter((translation) => translation.widgetId === widget.id)
-        .sort(
-          (left, right) =>
-            Number(right.language.isDefault) - Number(left.language.isDefault) ||
-            left.language.displayName.localeCompare(right.language.displayName) ||
-            left.property.localeCompare(right.property),
-        ),
-    [translationsQuery.data, widget.id],
-  )
   const [iconSearch, setIconSearch] = useState('')
   const filteredIconNames = useMemo(() => {
     const query = iconSearch.trim().toLowerCase()
@@ -363,6 +339,41 @@ function WidgetDesignPanel({
         </>
       )
     }
+    if (type === 'TAG_TABLE' || type === 'ALARM_LIST') {
+      const pagingMode = stringValue(config.pagingMode, 'all')
+      return (
+        <>
+          {text('title', t('designer.properties.title'))}
+          <Select value={pagingMode} onValueChange={(value) => onConfigChange({ pagingMode: value })}>
+            <SelectTrigger label={t('designer.properties.pagingMode')} className="h-8 text-xs">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent className="text-xs">
+              <SelectItem value="all">{t('designer.properties.pagingModes.all')}</SelectItem>
+              <SelectItem value="pagination">{t('designer.properties.pagingModes.pagination')}</SelectItem>
+              <SelectItem value="infinite">{t('designer.properties.pagingModes.infinite')}</SelectItem>
+            </SelectContent>
+          </Select>
+          {pagingMode === 'pagination' &&
+            num('pageSize', t('designer.properties.pageSize'), 5, { min: 1, max: 50, step: 1 })}
+          {pagingMode === 'infinite' &&
+            num('batchSize', t('designer.properties.batchSize'), 10, { min: 1, max: 50, step: 1 })}
+        </>
+      )
+    }
+    if (type === 'REALTIME_TREND' || type === 'CHART') {
+      return (
+        <>
+          {type === 'REALTIME_TREND' && text('title', t('designer.properties.title'))}
+          <div className="grid grid-cols-2 gap-2">
+            {text('unit', t('designer.properties.unit'))}
+            {num('value', t('designer.properties.value'), 0)}
+            {num('min', t('designer.properties.min'), 0)}
+            {num('max', t('designer.properties.max'), 100)}
+          </div>
+        </>
+      )
+    }
     if (isContainer || TITLED_LIST_TYPES.includes(type)) {
       return text('title', t('designer.properties.title'))
     }
@@ -567,116 +578,49 @@ function WidgetDesignPanel({
         <AutoLayoutSection widget={widget} widgets={widgets} onConfigChange={onConfigChange} />
       </InspectorSection>
 
-      {(content || widgetTranslations.length > 0) && (
+      {content && (
         <InspectorSection id="design.content" title={t('designer.inspector.groups.content')}>
           {content}
-          {widgetTranslations.length > 0 && (
-            <InspectorSection
-              id="design.translations"
-              level="nested"
-              defaultOpen={false}
-              title={t('designer.properties.translations')}
-              icon={<Languages size={13} aria-hidden="true" className="shrink-0 text-muted-foreground" />}
-              meta={
-                <InspectorCount
-                  count={widgetTranslations.length}
-                  label={t('designer.inspector.translationCount', { count: widgetTranslations.length })}
-                />
-              }
-            >
-              <div className="divide-y divide-border overflow-hidden rounded-xl border border-border">
-                {widgetTranslations.map((translation) => (
-                  <div key={translation.id} className="flex items-start gap-3 px-2.5 py-2">
-                    <div className="w-24 min-w-0 shrink-0">
-                      <div className="flex items-center gap-1">
-                        <span className="truncate font-medium" title={translation.language.displayName}>
-                          {translation.language.displayName}
-                        </span>
-                        {translation.language.isDefault && (
-                          <Badge variant="outline" size="sm" className="h-4 px-1 text-[8px] text-primary">
-                            {t('designer.properties.defaultLanguage')}
-                          </Badge>
-                        )}
-                      </div>
-                      <p className="truncate text-[9px] text-muted-foreground" title={translation.property}>
-                        {translationPropertyLabel(translation.property, t)}
-                      </p>
-                    </div>
-                    <p className="min-w-0 flex-1 break-words text-right text-xs" title={translation.value}>
-                      {translation.value}
-                    </p>
-                  </div>
-                ))}
-              </div>
-            </InspectorSection>
-          )}
         </InspectorSection>
       )}
 
       <InspectorSection id="design.appearance" title={t('designer.inspector.groups.appearance')}>
-        {typography && (
-          <InspectorSubsection
-            title={
-              type === 'ICON' ? t('designer.inspector.appearance.icon') : t('designer.inspector.appearance.typography')
-            }
-          >
-            {typography}
-          </InspectorSubsection>
-        )}
-        {colors && (
-          <InspectorSubsection title={t('designer.inspector.appearance.colors')}>{colors}</InspectorSubsection>
-        )}
-        <InspectorSubsection title={t('designer.inspector.appearance.background')}>
-          {color('background', t('designer.properties.background'), '#ffffff')}
-          {type === 'POPUP' &&
-            text('backdropColor', t('designer.properties.popupBackdropColor'), 'rgba(15, 23, 42, 0.55)', {
-              mono: true,
-            })}
-        </InspectorSubsection>
-        <InspectorSubsection title={t('designer.inspector.appearance.border')}>
-          <div className="grid grid-cols-2 gap-2">
-            {color('borderColor', t('designer.properties.border'), '#dbe3ef')}
-            {num('borderWidth', t('designer.properties.borderWidth'), 0, { min: 0 })}
-            {num('radius', t('designer.properties.cornerRadius'), isContainer ? 12 : type === 'ICON' ? 10 : 0, {
-              min: 0,
-            })}
+        <div className="space-y-3 divide-y divide-border/60">
+          {typography && <div className="space-y-2 pt-2 first:pt-0">{typography}</div>}
+          {colors && <div className="space-y-2 pt-2 first:pt-0">{colors}</div>}
+          <div className="space-y-3 pt-2 first:pt-0">
+            {color('background', t('designer.properties.background'), '#ffffff')}
+            {type === 'POPUP' &&
+              color('backdropColor', t('designer.properties.popupBackdropColor'), 'rgba(15, 23, 42, 0.55)')}
           </div>
-        </InspectorSubsection>
-        <InspectorSubsection title={t('designer.inspector.appearance.effects')}>
-          <NumberField
-            label={t('designer.properties.opacity')}
-            value={numberValue(config.opacity, 1)}
-            min={0}
-            max={1}
-            step={0.05}
-            onChange={(opacity) => onConfigChange({ opacity: Math.max(0, Math.min(1, opacity)) })}
-          />
-          {isContainer && (
-            <InspectorToggle
-              label={t('designer.properties.shadow')}
-              value={config.shadow !== false}
-              onChange={(shadow) => onConfigChange({ shadow })}
-            />
-          )}
-        </InspectorSubsection>
+          <div className="space-y-3 pt-2 first:pt-0">
+            <div className="grid grid-cols-2 gap-2">
+              {color('borderColor', t('designer.properties.border'), '#dbe3ef')}
+              {num('borderWidth', t('designer.properties.borderWidth'), 0, { min: 0 })}
+              {num('radius', t('designer.properties.cornerRadius'), isContainer ? 12 : type === 'ICON' ? 10 : 0, {
+                min: 0,
+              })}
+              <NumberField
+                label={t('designer.properties.opacity')}
+                value={numberValue(config.opacity, 1)}
+                min={0}
+                max={1}
+                step={0.05}
+                onChange={(opacity) => onConfigChange({ opacity: Math.max(0, Math.min(1, opacity)) })}
+              />
+            </div>
+            {isContainer && (
+              <InspectorToggle
+                label={t('designer.properties.shadow')}
+                value={config.shadow !== false}
+                onChange={(shadow) => onConfigChange({ shadow })}
+              />
+            )}
+          </div>
+        </div>
       </InspectorSection>
     </>
   )
-}
-
-function translationPropertyLabel(property: string, t: TFunction) {
-  const prop = property.split('.').at(-1) ?? ''
-  const keyMap: Record<string, string> = {
-    text: 'designer.properties.transPropText',
-    label: 'designer.properties.transPropLabel',
-    title: 'designer.properties.transPropTitle',
-    placeholder: 'designer.properties.transPropPlaceholder',
-    description: 'designer.properties.transPropDescription',
-    tooltip: 'designer.properties.transPropTooltip',
-    unit: 'designer.properties.transPropUnit',
-  }
-  const key = keyMap[prop]
-  return key ? t(key) : property
 }
 
 function IconToggle({

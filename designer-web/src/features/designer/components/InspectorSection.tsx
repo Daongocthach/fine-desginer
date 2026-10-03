@@ -1,6 +1,5 @@
 import { useId, type ReactNode } from 'react'
-import { ChevronRight } from 'lucide-react'
-import { Button } from '@/common/components/ui/button'
+import { ChevronDown, ChevronRight } from 'lucide-react'
 import { Switch } from '@/common/components/ui/switch'
 import { cn } from '@/utils/cn'
 import { useInspectorSection } from '../hooks/useInspectorSections'
@@ -12,6 +11,8 @@ interface InspectorSectionProps {
   icon?: ReactNode
   /** Short status shown next to the title (count, summary, dot); stays visible while collapsed. */
   meta?: ReactNode
+  /** Action element displayed on the right of the header row (e.g. an Add button). */
+  action?: ReactNode
   defaultOpen?: boolean
   /** `nested` is a collapsible block inside a group (e.g. translations inside Content). */
   level?: 'group' | 'nested'
@@ -29,6 +30,7 @@ export function InspectorSection({
   title,
   icon,
   meta,
+  action,
   defaultOpen = true,
   level = 'group',
   children,
@@ -42,32 +44,77 @@ export function InspectorSection({
       aria-labelledby={headingId}
       className={cn(nested ? 'rounded-xl border border-border' : 'border-b border-border last:border-b-0')}
     >
-      <h3 id={headingId} className="m-0">
-        <Button
-          type="button"
-          variant="ghost"
-          aria-expanded={open}
-          aria-controls={contentId}
-          onClick={() => setOpen(!open)}
-          className={cn(
-            'w-full min-w-0 justify-between gap-2 text-left font-semibold active:scale-100',
-            nested
-              ? 'h-8 rounded-xl px-2.5 text-xs text-foreground hover:bg-muted/60'
-              : 'h-10 rounded-none px-4 text-[11px] uppercase tracking-wide text-muted-foreground hover:bg-muted/50 hover:text-foreground',
-          )}
-        >
-          <span className="flex min-w-0 items-center gap-1.5">
-            <ChevronRight
-              size={13}
-              aria-hidden="true"
-              className={cn('shrink-0 transition-transform', open && 'rotate-90')}
-            />
-            {icon}
-            <span className="truncate">{title}</span>
-          </span>
-          {meta && <span className="flex min-w-0 shrink items-center gap-1 normal-case tracking-normal">{meta}</span>}
-        </Button>
-      </h3>
+      <div
+        className={cn(
+          'flex items-center justify-between transition-colors',
+          nested ? 'h-8 rounded-xl px-2.5 hover:bg-muted/60' : 'h-10 rounded-none px-4 hover:bg-muted/50',
+        )}
+      >
+        <h3 id={headingId} className="m-0 h-full min-w-0 flex-1">
+          <button
+            type="button"
+            aria-expanded={open}
+            aria-controls={contentId}
+            onClick={() => setOpen(!open)}
+            className={cn(
+              'flex h-full w-full min-w-0 items-center justify-between gap-2 text-left cursor-pointer outline-none',
+              nested
+                ? 'text-xs font-semibold text-foreground'
+                : 'text-[11px] font-bold uppercase tracking-wide text-foreground',
+            )}
+          >
+            <span className="flex min-w-0 items-center gap-1.5">
+              {nested && (
+                <ChevronRight
+                  size={13}
+                  aria-hidden="true"
+                  className={cn('shrink-0 transition-transform', open && 'rotate-90')}
+                />
+              )}
+              {icon}
+              <span className="truncate">{title}</span>
+            </span>
+            <span className="flex min-w-0 shrink items-center gap-2 font-normal">
+              {meta}
+              {!nested && !action && (
+                <ChevronDown
+                  size={14}
+                  aria-hidden="true"
+                  className={cn('shrink-0 text-muted-foreground transition-transform duration-200', open && 'rotate-180')}
+                />
+              )}
+            </span>
+          </button>
+        </h3>
+        {action && (
+          <div
+            className="flex shrink-0 items-center gap-2 pl-2"
+            onClick={(e) => {
+              e.stopPropagation()
+              if (!open) setOpen(true)
+            }}
+          >
+            {action}
+            {!nested && (
+              <button
+                type="button"
+                aria-label={open ? 'Collapse' : 'Expand'}
+                onClick={(e) => {
+                  e.stopPropagation()
+                  setOpen(!open)
+                }}
+                className="cursor-pointer text-muted-foreground hover:text-foreground"
+              >
+                <ChevronDown
+                  size={14}
+                  aria-hidden="true"
+                  className={cn('shrink-0 transition-transform duration-200', open && 'rotate-180')}
+                />
+              </button>
+            )}
+          </div>
+        )}
+      </div>
       {open && (
         <div id={contentId} className={cn('space-y-3', nested ? 'px-2.5 pb-2.5' : 'px-4 pb-4 pt-1')}>
           {children}
@@ -156,7 +203,7 @@ export function InspectorHeader({
   actions,
 }: {
   title: string
-  subtitle: string
+  subtitle?: string
   actions?: ReactNode
 }) {
   return (
@@ -165,7 +212,7 @@ export function InspectorHeader({
         <p className="truncate text-sm font-semibold" title={title}>
           {title}
         </p>
-        <p className="truncate font-mono text-[10px] text-primary">{subtitle}</p>
+        {subtitle && <p className="truncate font-mono text-[10px] text-primary">{subtitle}</p>}
       </div>
       {actions && <div className="flex shrink-0 items-center gap-0.5">{actions}</div>}
     </div>

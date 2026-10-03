@@ -17,6 +17,7 @@ import {
   UserIdentityInfo,
   UserTokenType,
   resolveNodeId,
+  type DataValue,
   type ReferenceDescription,
 } from 'node-opcua';
 import {
@@ -65,6 +66,36 @@ export interface OpcUaBrowseResult {
   truncated: boolean;
 }
 
+/** One page of a node's direct children. */
+export interface OpcUaBrowsePage {
+  nodes: OpcUaBrowseNode[];
+  offset: number;
+  /** Direct children of the parent (all pages). */
+  total: number;
+  /** Offset of the next page, or null on the last page. */
+  nextOffset: number | null;
+  /** The parent has more than BROWSE_MAX_CHILDREN children; the rest is not listed. */
+  truncated: boolean;
+  /** When the child list was browsed from the server (epoch ms). */
+  loadedAt: number;
+}
+
+interface CachedChildren {
+  references: ReferenceDescription[];
+  truncated: boolean;
+  loadedAt: number;
+}
+
+/** Nodes per browse page by default, and at most. */
+export const BROWSE_PAGE_DEFAULT = 200;
+export const BROWSE_PAGE_MAX = 1_000;
+/** A browsed child list is reused for later pages this long. */
+const BROWSE_CACHE_TTL_MS = 60_000;
+/** Child lists kept at once (least recently used dropped first). */
+const BROWSE_CACHE_MAX_FOLDERS = 50;
+/** Children listed per parent node, at most. */
+const BROWSE_MAX_CHILDREN = 200_000;
+
 interface PooledSession {
   client: OPCUAClient;
   session: ClientSession;
@@ -89,6 +120,11 @@ export class OpcUaClientService implements OnModuleDestroy {
   private readonly idleTimeoutMs = 10 * 60_000;
   private readonly pool = new Map<string, Promise<PooledSession>>();
   private readonly readLimits = new WeakMap<ClientSession, Promise<number>>();
+  /** Child lists of browsed nodes, per connection and parent (see browsePage). */
+  private readonly browseCache = new Map<
+    string,
+    { children: Promise<CachedChildren>; loadedAt: number; expiresAt: number }
+  >();
   private readonly idleTimer = setInterval(
     () => this.closeIdleSessions(),
     60_000,
@@ -429,77 +465,199 @@ export class OpcUaClientService implements OnModuleDestroy {
 
       if (queue.length > 0) truncated = true;
 
-      const variableIndexes = collected
-        .map(({ reference }, index) =>
-          reference.nodeClass === NodeClass.Variable ? index : -1,
-        )
-        .filter((index) => index >= 0);
-      const attributes = variableIndexes.length
-        ? await session.read(
-            variableIndexes.flatMap((index) => [
-              {
-                nodeId: collected[index].reference.nodeId,
-                attributeId: AttributeIds.DataType,
-              },
-              {
-                nodeId: collected[index].reference.nodeId,
-                attributeId: AttributeIds.UserAccessLevel,
-              },
-              {
-                nodeId: collected[index].reference.nodeId,
-                attributeId: AttributeIds.AccessLevel,
-              },
-            ]),
-          )
-        : [];
-      const variableAttributes = new Map<
-        number,
-        { dataTypeNodeId: string | null; accessLevel: number | null }
-      >();
-      variableIndexes.forEach((nodeIndex, attributeIndex) => {
-        const dataType = attributes[attributeIndex * 3];
-        const userAccess = attributes[attributeIndex * 3 + 1];
-        const access = attributes[attributeIndex * 3 + 2];
-        const userAccessLevel =
-          userAccess?.statusCode.isGood() &&
-          typeof userAccess.value?.value === 'number'
-            ? userAccess.value.value
-            : null;
-        const accessLevel =
-          access?.statusCode.isGood() && typeof access.value?.value === 'number'
-            ? access.value.value
-            : null;
-        variableAttributes.set(nodeIndex, {
-          dataTypeNodeId: dataType?.statusCode.isGood()
-            ? String(dataType.value?.value)
-            : null,
-          accessLevel: userAccessLevel ?? accessLevel,
-        });
-      });
+      return { truncated, nodes: await this.describeNodes(session, collected) };
+    });
+  }
 
+  /**
+   * One page of the direct children of `parentNodeId`. The whole child list is
+   * browsed once (following continuation points to the end) and cached for
+   * BROWSE_CACHE_TTL_MS, so later pages are a slice; continuation points are
+   * never kept across requests (they are per session, few and short-lived).
+   * Data type and access level are read only for the nodes of the page.
+   * `fresherThan` (epoch ms) re-browses when the cached list is older.
+   */
+  async browsePage(
+    config: OpcUaConnectionConfig,
+    parentNodeId: string,
+    { offset = 0, limit = BROWSE_PAGE_DEFAULT, fresherThan = 0 } = {},
+  ): Promise<OpcUaBrowsePage> {
+    try {
+      resolveNodeId(parentNodeId);
+    } catch {
+      throw new BadRequestException(`Invalid OPC UA NodeId: ${parentNodeId}`);
+    }
+    const pageSize = Math.min(BROWSE_PAGE_MAX, Math.max(1, limit));
+    return this.withSession(config, async (session) => {
+      const children = await this.cachedChildren(
+        session,
+        `${this.poolKey(config)}|${parentNodeId}`,
+        parentNodeId,
+        fresherThan,
+      );
+      const start = Math.min(Math.max(0, offset), children.references.length);
+      const end = Math.min(start + pageSize, children.references.length);
+      const page = children.references.slice(start, end).map((reference) => ({
+        reference,
+        path: [this.referenceLabel(reference)],
+      }));
       return {
-        truncated,
-        nodes: collected.map(({ reference, path }, index) => {
-          const variable = variableAttributes.get(index);
-          const accessLevel = variable?.accessLevel ?? null;
-          return {
-            nodeId: reference.nodeId.toString(),
-            browseName: reference.browseName.toString(),
-            displayName:
-              reference.displayName.text ?? reference.browseName.name ?? '',
-            nodeClass:
-              NodeClass[reference.nodeClass] ?? String(reference.nodeClass),
-            dataType: this.dataTypeName(variable?.dataTypeNodeId),
-            dataTypeNodeId: variable?.dataTypeNodeId ?? null,
-            accessLevel,
-            readable: accessLevel !== null && (accessLevel & 1) === 1,
-            writable: accessLevel !== null && (accessLevel & 2) === 2,
-            hasChildren:
-              reference.nodeClass === NodeClass.Object ||
-              reference.nodeClass === NodeClass.View,
-            path,
-          };
-        }),
+        nodes: await this.describeNodes(session, page),
+        offset: start,
+        total: children.references.length,
+        nextOffset: end < children.references.length ? end : null,
+        truncated: children.truncated,
+        loadedAt: children.loadedAt,
+      };
+    });
+  }
+
+  /** Every direct child reference of a node, from the cache when recent enough. */
+  private cachedChildren(
+    session: ClientSession,
+    key: string,
+    parentNodeId: string,
+    fresherThan: number,
+  ): Promise<CachedChildren> {
+    const now = Date.now();
+    for (const [cachedKey, entry] of this.browseCache)
+      if (entry.expiresAt <= now) this.browseCache.delete(cachedKey);
+    const cached = this.browseCache.get(key);
+    if (cached && cached.loadedAt >= fresherThan) {
+      // Refresh recency so the LRU bound drops the folders nobody looks at.
+      this.browseCache.delete(key);
+      this.browseCache.set(key, cached);
+      return cached.children;
+    }
+
+    const loadedAt = Date.now();
+    const children = this.browseAllChildren(session, parentNodeId).then(
+      (references) => ({ ...references, loadedAt }),
+    );
+    this.browseCache.set(key, {
+      children,
+      loadedAt,
+      expiresAt: loadedAt + BROWSE_CACHE_TTL_MS,
+    });
+    while (this.browseCache.size > BROWSE_CACHE_MAX_FOLDERS)
+      this.browseCache.delete(this.browseCache.keys().next().value!);
+    // A failed browse is not cached.
+    children.catch(() => {
+      if (this.browseCache.get(key)?.children === children)
+        this.browseCache.delete(key);
+    });
+    return children;
+  }
+
+  private async browseAllChildren(
+    session: ClientSession,
+    parentNodeId: string,
+  ): Promise<{ references: ReferenceDescription[]; truncated: boolean }> {
+    const references: ReferenceDescription[] = [];
+    const seen = new Set<string>();
+    let result = await session.browse(parentNodeId);
+    while (true) {
+      for (const reference of result.references ?? []) {
+        const nodeId = reference.nodeId.toString();
+        if (seen.has(nodeId)) continue;
+        seen.add(nodeId);
+        references.push(reference);
+      }
+      if (!result.continuationPoint?.length)
+        return { references, truncated: false };
+      if (references.length >= BROWSE_MAX_CHILDREN) {
+        await session.browseNext(result.continuationPoint, true);
+        return { references, truncated: true };
+      }
+      result = await session.browseNext(result.continuationPoint, false);
+    }
+  }
+
+  private referenceLabel(reference: ReferenceDescription): string {
+    return (
+      reference.displayName.text ??
+      reference.browseName.name ??
+      reference.nodeId.toString()
+    );
+  }
+
+  /** Browse nodes with data type and access level of their variables. */
+  private async describeNodes(
+    session: ClientSession,
+    collected: Array<{ reference: ReferenceDescription; path: string[] }>,
+  ): Promise<OpcUaBrowseNode[]> {
+    const variableIndexes = collected
+      .map(({ reference }, index) =>
+        reference.nodeClass === NodeClass.Variable ? index : -1,
+      )
+      .filter((index) => index >= 0);
+    const toRead = variableIndexes.flatMap((index) => [
+      {
+        nodeId: collected[index].reference.nodeId,
+        attributeId: AttributeIds.DataType,
+      },
+      {
+        nodeId: collected[index].reference.nodeId,
+        attributeId: AttributeIds.UserAccessLevel,
+      },
+      {
+        nodeId: collected[index].reference.nodeId,
+        attributeId: AttributeIds.AccessLevel,
+      },
+    ]);
+    // In chunks the server accepts (a 1000-node page needs 3000 attributes).
+    const attributes: DataValue[] = [];
+    if (toRead.length) {
+      const chunkSize = await this.nodesPerRead(session);
+      for (let start = 0; start < toRead.length; start += chunkSize)
+        attributes.push(
+          ...(await session.read(toRead.slice(start, start + chunkSize))),
+        );
+    }
+    const variableAttributes = new Map<
+      number,
+      { dataTypeNodeId: string | null; accessLevel: number | null }
+    >();
+    variableIndexes.forEach((nodeIndex, attributeIndex) => {
+      const dataType = attributes[attributeIndex * 3];
+      const userAccess = attributes[attributeIndex * 3 + 1];
+      const access = attributes[attributeIndex * 3 + 2];
+      const userAccessLevel =
+        userAccess?.statusCode.isGood() &&
+        typeof userAccess.value?.value === 'number'
+          ? userAccess.value.value
+          : null;
+      const accessLevel =
+        access?.statusCode.isGood() && typeof access.value?.value === 'number'
+          ? access.value.value
+          : null;
+      variableAttributes.set(nodeIndex, {
+        dataTypeNodeId: dataType?.statusCode.isGood()
+          ? String(dataType.value?.value)
+          : null,
+        accessLevel: userAccessLevel ?? accessLevel,
+      });
+    });
+
+    return collected.map(({ reference, path }, index) => {
+      const variable = variableAttributes.get(index);
+      const accessLevel = variable?.accessLevel ?? null;
+      return {
+        nodeId: reference.nodeId.toString(),
+        browseName: reference.browseName.toString(),
+        displayName:
+          reference.displayName.text ?? reference.browseName.name ?? '',
+        nodeClass:
+          NodeClass[reference.nodeClass] ?? String(reference.nodeClass),
+        dataType: this.dataTypeName(variable?.dataTypeNodeId),
+        dataTypeNodeId: variable?.dataTypeNodeId ?? null,
+        accessLevel,
+        readable: accessLevel !== null && (accessLevel & 1) === 1,
+        writable: accessLevel !== null && (accessLevel & 2) === 2,
+        hasChildren:
+          reference.nodeClass === NodeClass.Object ||
+          reference.nodeClass === NodeClass.View,
+        path,
       };
     });
   }

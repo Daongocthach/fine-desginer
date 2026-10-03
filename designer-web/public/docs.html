@@ -1006,6 +1006,29 @@ client → {type:'unsubscribe', id}</pre>
             <code>4401</code>.
           </li>
         </ul>
+        <h3>Giao thức WebSocket · <code>/api/datasource-nodes/ws</code> <span class="new">MỚI</span></h3>
+        <p>
+          Kênh riêng cho popup duyệt kết nối OPC UA: giá trị của node thô (chưa phải tag), không đi qua hub/cache tag.
+          <code>NodeValuesGateway</code>, FE <code>features/datasources/services/node-values-socket.service.ts</code>.
+        </p>
+        <pre>
+client → {type:'auth', token}                       // token designer, trong 5 s
+server → {type:'ready'}
+client → {type:'watch', id, datasourceId, nodeIds}  // ≤ 500 node, thay thế tập đang theo dõi
+server → {type:'values', id, values:[{nodeId, value, quality, timestamp}]}  // giá trị đầu + chỉ thay đổi, gộp 100 ms
+server → {type:'error', id?, code, message}         // BAD_REQUEST | NOT_FOUND | UNAVAILABLE | INTERNAL
+client → {type:'unwatch'}</pre>
+        <ul>
+          <li>
+            Cần quyền <code>designer.access</code> (hoặc ADMIN), thiếu quyền → đóng <code>4403</code>; token runtime bị
+            từ chối. Server tạo một OPC UA subscription mỗi kết nối; nếu server OPC UA không hỗ trợ thì đọc mỗi 1 s và chỉ
+            đẩy giá trị đổi.
+          </li>
+          <li>
+            FE chỉ watch các biến đang hiện trên cây ảo hoá (debounce 150 ms khi cuộn); socket không dùng được → tự
+            chuyển sang <code>POST /datasources/:id/read</code> mỗi 2 s.
+          </li>
+        </ul>
         <h3>Frontend</h3>
         <ul>
           <li>

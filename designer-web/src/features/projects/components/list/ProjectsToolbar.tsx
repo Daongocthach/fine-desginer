@@ -66,11 +66,11 @@ export function ProjectsToolbar({
   )
 
   return (
-    <div className="flex flex-col sm:flex-row items-stretch sm:items-end justify-between gap-3 shrink-0">
-      <SearchField value={search} onChange={onSearchChange} placeholder={t('projects.searchPlaceholder')} />
+    <div className="flex flex-col xl:flex-row items-stretch xl:items-end justify-between gap-3 shrink-0">
+      <div className="flex flex-1 items-end gap-2.5 flex-wrap">
+        <SearchField value={search} onChange={onSearchChange} placeholder={t('projects.searchPlaceholder')} />
 
-      <div className="flex items-end gap-2.5 flex-wrap">
-        <div className="w-[150px]">
+        <div className="w-[140px] shrink-0">
           <Select value={status} onValueChange={(value) => onStatusChange(value as ProjectStatusFilter)}>
             <SelectTrigger label={t('table.status')}>
               <SelectValue placeholder={t('projects.status.all')} />
@@ -83,7 +83,7 @@ export function ProjectsToolbar({
           </Select>
         </div>
 
-        <div className="w-[170px]">
+        <div className="w-[160px] shrink-0">
           <Select
             value={`${sort.field}-${sort.order}`}
             onValueChange={(value) => {
@@ -103,7 +103,9 @@ export function ProjectsToolbar({
             </SelectContent>
           </Select>
         </div>
+      </div>
 
+      <div className="flex items-end gap-2 flex-wrap sm:flex-nowrap shrink-0">
         <div className="flex h-9 items-center gap-0.5 rounded-xl border border-input bg-field p-[3px]" role="group">
           {viewButton('table', t('projects.viewTable'), List)}
           {viewButton('grid', t('projects.viewGrid'), LayoutGrid)}

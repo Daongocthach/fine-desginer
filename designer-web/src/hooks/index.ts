@@ -1,5 +1,8 @@
+export { useDebouncedValue } from './useDebouncedValue'
 export { PAGE_SIZE_OPTIONS, usePagination } from './usePagination'
 export type { PaginationState } from './usePagination'
 export { useSortState } from './useSortState'
 export type { SortOrder, SortState } from './useSortState'
 export { useStableCallback } from './useStableCallback'
+export { useVirtualRows } from './useVirtualRows'
+export type { VirtualRow, VirtualRowsOptions, VirtualRowsState } from './useVirtualRows'

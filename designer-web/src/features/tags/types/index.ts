@@ -1,4 +1,14 @@
-export type { Tag, TagBulkPayload, TagPayload, TagUpdatePayload } from './tag.types'
+export type {
+  Tag,
+  TagBulkPayload,
+  TagListGroup,
+  TagListItem,
+  TagListPage,
+  TagListPageParams,
+  TagListSummary,
+  TagPayload,
+  TagUpdatePayload,
+} from './tag.types'
 export type {
   TagValueConsumer,
   TagValueDelta,

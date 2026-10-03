@@ -86,11 +86,39 @@ export interface OpcUaBrowseResult {
   nodeId: string
   parentNodeId: string
   recursive: boolean
+  /** The parent has more children than the server lists. */
   truncated: boolean
   nodes: OpcUaBrowseNode[]
+  /** Direct children of the parent over all pages. */
+  total: number
+  offset: number
+  /** `cursor` of the next page, or null on the last page. */
+  nextCursor: number | null
+  loadedAt?: number
 }
 
 export interface BrowseOpcUaOptions {
   nodeId?: string
   recursive?: boolean
+  /** Offset of the first child (from `nextCursor`). */
+  cursor?: number
+  limit?: number
+  /** Re-browse the server when its cached child list is older (epoch ms). */
+  fresherThan?: number
+}
+
+/** Current value of one OPC UA node, as returned by the connection. */
+export interface OpcUaNodeValue {
+  nodeId: string
+  value: unknown
+  /** OPC UA status code name, e.g. `Good`, `BadNodeIdUnknown`. */
+  quality: string
+  timestamp: string
+}
+
+/** Response of `POST /datasources/:id/read`. */
+export interface OpcUaReadNodesResult {
+  datasourceId: string
+  readAt: string
+  values: OpcUaNodeValue[]
 }

@@ -15,24 +15,13 @@ import {
   DialogTitle,
 } from '@/common/components/ui/dialog'
 import { Input } from '@/common/components/ui/input'
-import {
-  Select,
-  SelectContent,
-  SelectGroup,
-  SelectItem,
-  SelectLabel,
-  SelectSeparator,
-  SelectTrigger,
-  SelectValue,
-} from '@/common/components/ui/select'
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/common/components/ui/select'
 import { Textarea } from '@/common/components/ui/textarea'
 import { getErrorMessage } from '@/services/api'
-import { RESOLUTION_OPTIONS, SCREEN_DESCRIPTION_MAX_LENGTH, SCREEN_NAME_MAX_LENGTH } from '../constants'
+import { SCREEN_DESCRIPTION_MAX_LENGTH, SCREEN_NAME_MAX_LENGTH } from '../constants'
 import { screenSchema, type ScreenFormValues } from '../schemas'
 import type { Screen, ScreenPayload } from '../types'
 import { DEFAULT_SCREEN_BACKGROUND, toScreenFormValues, toScreenPayload } from '../utils/screen.mapper'
-
-const RESOLUTION_CATEGORIES = ['desktop', 'tablet', 'mobile'] as const
 
 interface ScreenFormDialogProps {
   open: boolean
@@ -80,7 +69,6 @@ function ScreenForm({
     register,
     handleSubmit,
     setError,
-    setValue,
     formState: { errors, isSubmitting },
   } = useForm<ScreenFormValues>({
     resolver: zodResolver(screenSchema),
@@ -121,20 +109,12 @@ function ScreenForm({
       <Controller
         control={control}
         name="resolutionName"
-        render={({ field: { value, onChange, ref } }) => (
-          <Select
-            value={value}
-            onValueChange={(next) => {
-              onChange(next)
-              const preset = RESOLUTION_OPTIONS.find((option) => option.label === next)
-              if (preset) {
-                setValue('width', preset.width)
-                setValue('height', preset.height)
-              }
-            }}
-          >
+        render={({ field: { value, ref } }) => (
+          <Select value={value} disabled>
             <SelectTrigger
               ref={ref}
+              disabled
+              hint={t('screens.form.resolutionProjectHint')}
               label={
                 <span className="inline-flex items-center gap-1.5">
                   <Monitor size={13} aria-hidden="true" />
@@ -142,22 +122,10 @@ function ScreenForm({
                 </span>
               }
             >
-              <SelectValue />
+              <SelectValue>{value}</SelectValue>
             </SelectTrigger>
             <SelectContent>
-              {RESOLUTION_CATEGORIES.map((category, index) => (
-                <SelectGroup key={category}>
-                  {index > 0 && <SelectSeparator />}
-                  <SelectLabel className="px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
-                    {t(`screens.form.resolutionGroups.${category}`)}
-                  </SelectLabel>
-                  {RESOLUTION_OPTIONS.filter((option) => option.category === category).map((option) => (
-                    <SelectItem key={option.label} value={option.label}>
-                      {option.label}
-                    </SelectItem>
-                  ))}
-                </SelectGroup>
-              ))}
+              <SelectItem value={value}>{value}</SelectItem>
             </SelectContent>
           </Select>
         )}

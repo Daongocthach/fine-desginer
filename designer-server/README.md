@@ -1,6 +1,6 @@
 # FINE Designer Server
 
-NestJS backend for FINE Designer. This first version provides PostgreSQL persistence, Prisma CRUD APIs, JWT authentication, project authorization, and Swagger documentation. Live tag values are pushed over a WebSocket (`/api/tag-values/ws`) from OPC UA subscriptions. Gateway communication, alarms, trends, and history are intentionally out of scope.
+NestJS backend for FINE Designer. This first version provides PostgreSQL persistence, Prisma CRUD APIs, JWT authentication, project authorization, and Swagger documentation. Live tag values are pushed over a WebSocket (`/api/tag-values/ws`) from OPC UA subscriptions; the connection browser gets raw node values over a separate socket (`/api/datasource-nodes/ws`). Gateway communication, alarms, trends, and history are intentionally out of scope.
 
 ## Local setup
 

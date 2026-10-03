@@ -7,6 +7,7 @@ import type {
   DatasourceUpdatePayload,
   DatasourceUsage,
   OpcUaBrowseResult,
+  OpcUaReadNodesResult,
 } from '../types'
 
 /** Every global connection, with `_count.tags` over all projects. */
@@ -44,6 +45,19 @@ export function testDatasourceConnection(id: string, signal?: AbortSignal) {
   return api.post<ConnectionTestResult>(`/datasources/${id}/test-connection`, undefined, { signal })
 }
 
-export function browseOpcUa(id: string, { nodeId, recursive }: BrowseOpcUaOptions = {}, signal?: AbortSignal) {
-  return api.get<OpcUaBrowseResult>(withQuery(`/datasources/${id}/browse`, { nodeId, recursive }), { signal })
+/** Direct children of an OPC UA node, one page at a time (or descendants with `recursive`). */
+export function browseOpcUa(
+  id: string,
+  { nodeId, recursive, cursor, limit, fresherThan }: BrowseOpcUaOptions = {},
+  signal?: AbortSignal,
+) {
+  return api.get<OpcUaBrowseResult>(
+    withQuery(`/datasources/${id}/browse`, { nodeId, recursive, cursor, limit, fresherThan }),
+    { signal },
+  )
+}
+
+/** Current values of OPC UA nodes, read straight from the connection (no project tags). */
+export function readOpcUaNodes(id: string, nodeIds: readonly string[], signal?: AbortSignal) {
+  return api.post<OpcUaReadNodesResult>(`/datasources/${id}/read`, { nodeIds }, { signal })
 }

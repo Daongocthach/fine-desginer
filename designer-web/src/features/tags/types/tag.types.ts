@@ -37,3 +37,39 @@ export interface TagBulkPayload {
 }
 
 export type TagUpdatePayload = Omit<Partial<TagPayload>, 'projectId'>
+
+/** List columns of a tag, as returned by the paged tag list. */
+export type TagListItem = Pick<
+  Tag,
+  'id' | 'datasourceId' | 'externalId' | 'name' | 'address' | 'dataType' | 'access' | 'unit'
+>
+
+export interface TagListGroup {
+  datasourceId: string
+  name: string
+  count: number
+}
+
+/** `GET /projects/:id/tags/summary`: tag counts per connection, ordered by connection name. */
+export interface TagListSummary {
+  /** Tags of the project, regardless of the search. */
+  total: number
+  /** Tags matching the search. */
+  matched: number
+  groups: TagListGroup[]
+}
+
+export interface TagListPageParams {
+  q?: string
+  datasourceId?: string
+  offset: number
+  limit: number
+}
+
+/** `GET /projects/:id/tags/page`: tags ordered by name. */
+export interface TagListPage {
+  items: TagListItem[]
+  total: number
+  offset: number
+  limit: number
+}

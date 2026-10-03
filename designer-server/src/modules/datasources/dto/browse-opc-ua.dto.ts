@@ -1,12 +1,16 @@
 import { ApiPropertyOptional } from '@nestjs/swagger';
-import { Transform } from 'class-transformer';
+import { Transform, Type } from 'class-transformer';
 import {
   IsBoolean,
+  IsInt,
   IsOptional,
   IsString,
+  Max,
   MaxLength,
+  Min,
   MinLength,
 } from 'class-validator';
+import { BROWSE_PAGE_DEFAULT, BROWSE_PAGE_MAX } from '../opc-ua-client.service';
 
 export class BrowseOpcUaDto {
   @ApiPropertyOptional({
@@ -32,4 +36,38 @@ export class BrowseOpcUaDto {
     return value;
   })
   recursive?: boolean;
+
+  @ApiPropertyOptional({
+    description:
+      'Paged browse (not recursive): offset of the first child, from `nextCursor` of the previous page.',
+    default: 0,
+  })
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(0)
+  @Max(1_000_000)
+  cursor?: number;
+
+  @ApiPropertyOptional({
+    description: 'Paged browse: children per page.',
+    default: BROWSE_PAGE_DEFAULT,
+    maximum: BROWSE_PAGE_MAX,
+  })
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  @Max(BROWSE_PAGE_MAX)
+  limit?: number;
+
+  @ApiPropertyOptional({
+    description:
+      'Paged browse: re-browse the server when the cached child list was loaded before this time (epoch ms), e.g. after Refresh.',
+  })
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(0)
+  fresherThan?: number;
 }

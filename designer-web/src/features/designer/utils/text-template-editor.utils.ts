@@ -20,10 +20,12 @@ const boundAliasesField = StateField.define<ReadonlySet<string>>({
 export const TOKEN_ATTRIBUTE = 'data-template-token'
 
 export const TOKEN_CLASS = {
-  bound: 'cursor-pointer text-primary underline decoration-primary underline-offset-2',
+  bound:
+    'cursor-pointer text-primary bg-primary/10 rounded px-1 py-0.5 font-medium underline decoration-primary underline-offset-2 hover:bg-primary/20 transition-colors',
   unbound:
-    "cursor-pointer text-amber-700 underline decoration-amber-500 decoration-dashed underline-offset-2 dark:text-amber-300 after:ml-0.5 after:align-super after:text-[9px] after:font-bold after:content-['!']",
-  invalid: 'cursor-pointer text-destructive underline decoration-destructive decoration-wavy underline-offset-2',
+    "cursor-pointer text-amber-700 dark:text-amber-300 bg-amber-500/10 rounded px-1 py-0.5 font-medium underline decoration-amber-500 decoration-dashed underline-offset-2 after:ml-0.5 after:align-super after:text-[9px] after:font-bold after:content-['!'] hover:bg-amber-500/20 transition-colors",
+  invalid:
+    'cursor-pointer text-destructive bg-destructive/10 rounded px-1 py-0.5 font-medium underline decoration-destructive decoration-wavy underline-offset-2 hover:bg-destructive/20 transition-colors',
 } as const
 
 export type TokenState = keyof typeof TOKEN_CLASS

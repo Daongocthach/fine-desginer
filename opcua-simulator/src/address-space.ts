@@ -23,13 +23,22 @@ import type { Simulation } from './simulation.ts';
 /** Tên node hiển thị dưới object FineSimulator. */
 export const OBJECT_BROWSE_NAME = 'FineSimulator';
 
-/** Số node tải mỗi nhóm, để browse từng nhóm không vượt giới hạn của Designer. */
+/** Số node tải mỗi nhóm mặc định. */
 export const LOAD_GROUP_SIZE = 500;
 
-/** Tên nhóm và tag tải thứ `index` (0-based), ví dụ Group001 / Tag00001. */
-export function loadTagName(index: number): { group: string; tag: string } {
+/**
+ * Tên nhóm và tag tải thứ `index` (0-based), ví dụ Group001 / Tag00001.
+ * `group` là null khi `groupSize` = 0 (node nằm thẳng dưới Load).
+ */
+export function loadTagName(
+  index: number,
+  groupSize = LOAD_GROUP_SIZE,
+): { group: string | null; tag: string } {
   return {
-    group: `Group${String(Math.floor(index / LOAD_GROUP_SIZE) + 1).padStart(3, '0')}`,
+    group:
+      groupSize > 0
+        ? `Group${String(Math.floor(index / groupSize) + 1).padStart(3, '0')}`
+        : null,
     tag: `Tag${String(index + 1).padStart(5, '0')}`,
   };
 }
@@ -237,7 +246,7 @@ export function buildAddressSpace(
     'ProcessArea.Motor.Running',
   );
 
-  // Node tải: FineSimulator.Load.GroupNNN.TagNNNNN, NodeId s=FineSimulator.Load.TagNNNNN.
+  // Node tải: FineSimulator.Load[.GroupNNN].TagNNNNN, NodeId s=FineSimulator.Load.TagNNNNN.
   if (config.loadTagCount > 0) {
     const load = namespace.addObject({
       componentOf: rootObject,
@@ -246,15 +255,20 @@ export function buildAddressSpace(
     });
     const groups = new Map<string, UAObject>();
     for (let index = 0; index < config.loadTagCount; index += 1) {
-      const { group, tag } = loadTagName(index);
-      let groupObject = groups.get(group);
-      if (!groupObject) {
-        groupObject = namespace.addObject({
-          componentOf: load,
-          browseName: group,
-          nodeId: nodeIdString(`Load.${group}`),
-        });
-        groups.set(group, groupObject);
+      const { group, tag } = loadTagName(index, config.loadGroupSize);
+      let groupObject: UAObject = load;
+      if (group) {
+        const existing = groups.get(group);
+        if (existing) {
+          groupObject = existing;
+        } else {
+          groupObject = namespace.addObject({
+            componentOf: load,
+            browseName: group,
+            nodeId: nodeIdString(`Load.${group}`),
+          });
+          groups.set(group, groupObject);
+        }
       }
       addReadOnlyDouble(
         tag,

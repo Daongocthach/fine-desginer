@@ -112,6 +112,50 @@ describe('OPC UA server integration', () => {
     );
   });
 
+  it('SIMULATOR_LOAD_GROUP_SIZE=0 đặt node tải thẳng dưới Load, NodeId không đổi', async () => {
+    const flatConfig: SimulatorConfig = {
+      ...config,
+      port: randomPort + 1,
+      loadTagCount: 1200,
+      loadGroupSize: 0,
+    };
+    const flatServer = createServer(flatConfig);
+    await flatServer.initialize();
+    const flatNs = buildAddressSpace(flatServer, flatConfig, new Simulation());
+    await flatServer.start();
+    const flatClient = OPCUAClient.create({
+      endpointMustExist: false,
+      securityMode: MessageSecurityMode.None,
+      securityPolicy: SecurityPolicy.None,
+    });
+    try {
+      await flatClient.connect(
+        `opc.tcp://localhost:${flatConfig.port}${flatConfig.resourcePath}`,
+      );
+      const flatSession = await flatClient.createSession();
+      const names: string[] = [];
+      let page = await flatSession.browse(`ns=${flatNs};s=FineSimulator.Load`);
+      names.push(...(page.references ?? []).map((r) => r.browseName.name!));
+      while (page.continuationPoint?.length) {
+        page = await flatSession.browseNext(page.continuationPoint, false);
+        names.push(...(page.references ?? []).map((r) => r.browseName.name!));
+      }
+      assert.equal(names.length, 1200);
+      assert.ok(names.every((name) => name.startsWith('Tag')));
+      const [value] = await flatSession.read([
+        {
+          nodeId: `ns=${flatNs};s=FineSimulator.Load.Tag01200`,
+          attributeId: AttributeIds.Value,
+        },
+      ]);
+      assert.equal(value.statusCode.value, StatusCodes.Good.value);
+      await flatSession.close();
+    } finally {
+      await flatClient.disconnect();
+      await flatServer.shutdown();
+    }
+  });
+
   it('read được đủ bảy node', async () => {
     for (const name of [
       'Temperature',

@@ -82,7 +82,7 @@ const groupNames = () =>
 describe('WidgetPropertyPanel — Design', () => {
   it('orders Layout, Content, Appearance and has no nested tab bar or zIndex field', () => {
     renderPanel('design')
-    expect(groupNames()).toEqual(['Bố cục', 'Nội dung', 'Bản dịch', 'Giao diện'])
+    expect(groupNames()).toEqual(['Bố cục', 'Nội dung', 'Giao diện'])
     expect(screen.queryByRole('tablist')).not.toBeInTheDocument()
     expect(screen.queryByLabelText(/Lớp/)).not.toBeInTheDocument()
     expect(screen.queryByText('binding-panel')).not.toBeInTheDocument()
@@ -98,18 +98,11 @@ describe('WidgetPropertyPanel — Design', () => {
     fireEvent.change(screen.getByDisplayValue('Hello'), { target: { value: 'Bye' } })
     expect(onConfigChange).toHaveBeenCalledWith({ text: 'Bye' })
   })
+
   it('edits the content of TEXT widgets with the text template field', () => {
     renderPanel('design')
     expect(screen.getByText('text-template-field:w')).toBeInTheDocument()
     expect(screen.queryByDisplayValue('Hello')).not.toBeInTheDocument()
-  })
-
-  it('keeps translations in a collapsed block inside Content', () => {
-    renderPanel('design')
-    const toggle = screen.getByRole('button', { name: /Bản dịch/ })
-    expect(toggle).toHaveAttribute('aria-expanded', 'false')
-    fireEvent.click(toggle)
-    expect(screen.getByText('English')).toBeInTheDocument()
   })
 
   it('moves the disabled option of buttons out of Design', () => {
@@ -128,9 +121,15 @@ describe('WidgetPropertyPanel — Operation', () => {
   it('opens Data by default and keeps the other groups collapsed', () => {
     renderPanel('operation', makeWidget(), 'p1')
     // The collapsed access group summarises the real configuration (no restriction: every role).
-    expect(groupNames()).toEqual(['Dữ liệu', 'Sự kiện & hành động', 'Quyền truy cậpMọi role', 'Mã tùy chỉnh'])
+    expect(groupNames()).toEqual([
+      'Gán biến',
+      'Bản dịch',
+      'Sự kiện & hành động',
+      'Quyền truy cậpMọi role',
+      'Mã tùy chỉnh',
+    ])
     expect(expandedGroups()).toHaveLength(1)
-    expect(screen.getByText('binding-panel')).toBeInTheDocument()
+    expect(screen.getByText('text-template-field:w')).toBeInTheDocument()
     expect(screen.queryByText('actions-panel')).not.toBeInTheDocument()
     expect(screen.queryByText('code-panel')).not.toBeInTheDocument()
     expect(screen.queryByText('access-panel')).not.toBeInTheDocument()
@@ -138,20 +137,29 @@ describe('WidgetPropertyPanel — Operation', () => {
     expect(screen.getByRole('button', { name: 'Xóa widget' })).toBeInTheDocument()
   })
 
+  it('keeps translations in a collapsed block in Operation', () => {
+    renderPanel('operation', makeWidget(), 'p1')
+    const toggle = screen.getByRole('button', { name: /Bản dịch/ })
+    expect(toggle).toHaveAttribute('aria-expanded', 'false')
+    fireEvent.click(toggle)
+    expect(screen.getByText('English')).toBeInTheDocument()
+  })
+
   it('shows counts, the access summary and the code indicator on collapsed groups', () => {
     renderPanel(
       'operation',
       makeWidget({
+        type: 'GAUGE',
         bindings: [
           { tagId: 'a', property: 'value' },
-          { tagId: 'b', property: 'text' },
+          { tagId: 'b', property: 'color' },
         ],
         actions: [{ event: 'click', action: 'close-popup' }],
-        config: { text: 'Hello', access: { allowedRoleIds: ['r1'] }, scriptAssetId: 's1' },
+        config: { access: { allowedRoleIds: ['r1'] }, scriptAssetId: 's1' },
       }),
       'p1',
     )
-    expect(screen.getByRole('button', { name: /Dữ liệu.*2 liên kết dữ liệu/ })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /Gán biến.*2 liên kết dữ liệu/ })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: /Sự kiện & hành động.*1 hành động/ })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: /Quyền truy cập.*1\/2 role/ })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: /Mã tùy chỉnh.*Đã gắn mã/ })).toBeInTheDocument()

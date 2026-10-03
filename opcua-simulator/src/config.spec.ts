@@ -95,4 +95,15 @@ describe('buildEndpointUrl', () => {
       ConfigError,
     );
   });
+  it('đọc SIMULATOR_LOAD_GROUP_SIZE (0 = không chia nhóm)', () => {
+    assert.equal(loadConfig({}).loadGroupSize, 500);
+    assert.equal(
+      loadConfig({ SIMULATOR_LOAD_GROUP_SIZE: '0' }).loadGroupSize,
+      0,
+    );
+    assert.throws(
+      () => loadConfig({ SIMULATOR_LOAD_GROUP_SIZE: '-1' }),
+      ConfigError,
+    );
+  });
 });

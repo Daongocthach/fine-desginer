@@ -4,11 +4,12 @@ import { Check, ChevronDown, RefreshCw, X } from 'lucide-react'
 import { Badge } from '@/common/components/ui/badge'
 import { Button } from '@/common/components/ui/button'
 import { Dialog, DialogContent, DialogTitle } from '@/common/components/ui/dialog'
-import { ScrollArea } from '@/common/components/ui/scroll-area'
 import { useProjectTags } from '@/features/tags/hooks'
+import { getErrorMessage } from '@/services/api'
 import { useOpcUaBrowser } from '../hooks/useOpcUaBrowser'
+import { OPC_UA_NODE_VALUES_REFRESH_MS, useOpcUaNodeValues } from '../hooks/useOpcUaNodeValues'
 import type { Datasource, OpcUaBrowseNode } from '../types'
-import { isImportableVariable, ROOT_NODE_KEY, ROOT_OBJECTS_NODE } from '../utils/opc-ua.utils'
+import { isImportableVariable, isVariableNode, ROOT_NODE_KEY, ROOT_OBJECTS_NODE } from '../utils/opc-ua.utils'
 import { CreateTagFromNodeForm } from './opc-ua/CreateTagFromNodeForm'
 import { OpcUaNodeDetails } from './opc-ua/OpcUaNodeDetails'
 import { OpcUaTree } from './opc-ua/OpcUaTree'
@@ -20,7 +21,10 @@ interface OpcUaBrowserDialogProps {
   onClose: () => void
 }
 
-/** Browses an OPC UA connection and turns variables into project tags. */
+/**
+ * Browses an OPC UA connection and shows the values it returns. With
+ * `canCreateTag`, variables can also be turned into project tags.
+ */
 export function OpcUaBrowserDialog({ datasource, projectId, canCreateTag, onClose }: OpcUaBrowserDialogProps) {
   return (
     <Dialog open={datasource !== null} onOpenChange={(open) => !open && onClose()}>
@@ -60,6 +64,16 @@ function OpcUaBrowser({
     [datasource.id, tagsQuery.data],
   )
   const rootLoading = browser.loadingNodeIds.has(ROOT_NODE_KEY)
+
+  // Values are read only for the variables on screen (reported by the virtualized
+  // tree), plus the selected one.
+  const [visibleIds, setVisibleIds] = useState<string[]>([])
+  const readIds = useMemo(() => {
+    const selectedId = isVariableNode(selectedNode) && selectedNode.readable !== false ? [selectedNode.nodeId] : []
+    return [...new Set([...selectedId, ...visibleIds])]
+  }, [selectedNode, visibleIds])
+  const nodeValues = useOpcUaNodeValues(datasource.id, readIds)
+  const valueError = nodeValues.error ? getErrorMessage(nodeValues.error, t('ioBrowser.readError')) : undefined
 
   const refresh = () => {
     setSelectedNode(ROOT_OBJECTS_NODE)
@@ -134,20 +148,31 @@ function OpcUaBrowser({
               {browser.error}
             </div>
           )}
-          <ScrollArea className="min-h-0 flex-1 p-2">
-            <OpcUaTree
-              tree={browser}
-              objectsExpanded={objectsExpanded}
-              onToggleObjects={() => setObjectsExpanded((expanded) => !expanded)}
-              selectedNodeId={selectedNode.nodeId}
-              linkedNodeIds={linkedNodeIds}
-              onSelect={setSelectedNode}
-            />
-          </ScrollArea>
+          <OpcUaTree
+            className="flex-1 p-2"
+            tree={browser}
+            objectsExpanded={objectsExpanded}
+            onToggleObjects={() => setObjectsExpanded((expanded) => !expanded)}
+            selectedNodeId={selectedNode.nodeId}
+            linkedNodeIds={linkedNodeIds}
+            values={nodeValues.values}
+            onSelect={setSelectedNode}
+            onVisibleVariablesChange={setVisibleIds}
+          />
+          <div className="shrink-0 border-t border-border px-3 py-1.5 text-[11px] text-muted-foreground">
+            {nodeValues.transport === 'push'
+              ? t('ioBrowser.livePush')
+              : t('ioBrowser.liveRefresh', { seconds: OPC_UA_NODE_VALUES_REFRESH_MS / 1000 })}
+          </div>
         </div>
 
         <div className="min-h-0 flex-1 overflow-y-auto p-5 space-y-4 bg-muted/15">
-          <OpcUaNodeDetails node={selectedNode} />
+          <OpcUaNodeDetails
+            node={selectedNode}
+            showValue
+            value={nodeValues.values.get(selectedNode.nodeId)}
+            valueError={valueError}
+          />
           {isImportableVariable(selectedNode) && canCreateTag && (
             <div className="pt-2">
               {linkedNodeIds.has(selectedNode.nodeId) ? (

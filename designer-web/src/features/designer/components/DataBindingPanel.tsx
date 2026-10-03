@@ -1,4 +1,4 @@
-import { memo, useMemo, useState } from 'react'
+import { memo, useEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { ChevronLeft, ChevronRight, Link2, Plus, Search, SlidersHorizontal, Trash2 } from 'lucide-react'
 import { Badge } from '@/common/components/ui/badge'
@@ -13,6 +13,7 @@ import { TagPicker } from './TagPicker'
 import type { TagOption } from '../utils/tag-picker.utils'
 import { bindablePropertiesOf, defaultBindingProperty } from '../utils/binding.utils'
 import { tagBelongsToProject } from '@/features/widgets/utils/binding-values.utils'
+import { getTextTemplate } from '@/features/widgets/utils/text-template'
 import type { DesignerTag, DesignerWidget, WidgetBinding, WidgetBindingType } from '@/features/widgets/types'
 
 export interface DataBindingPanelProps {
@@ -25,6 +26,7 @@ export interface DataBindingPanelProps {
   className?: string
   /** Hide the title and count when a surrounding group already shows them. */
   showTitle?: boolean
+  onRegisterAdd?: (addFn: () => void) => void
 }
 
 const emptyTags: DesignerTag[] = []
@@ -40,6 +42,7 @@ export function DataBindingPanel({
   disabled = false,
   className,
   showTitle = true,
+  onRegisterAdd,
 }: DataBindingPanelProps) {
   const { t } = useTranslation()
   const tagsQuery = useProjectTags(projectId, !providedTags)
@@ -66,7 +69,14 @@ export function DataBindingPanel({
   const setFilter = (next: string) => setView({ widgetId, page: 0, filter: next })
   const setPage = (next: number) => setView({ ...currentView, widgetId, page: next })
 
-  const availableProperties = useMemo(() => (widget ? bindablePropertiesOf(widget) : []), [widget])
+  const availableProperties = useMemo(() => {
+    if (!widget) return []
+    const props = bindablePropertiesOf(widget)
+    if (widget.type.toUpperCase() === 'TEXT' || Boolean(getTextTemplate(widget))) {
+      return props.filter((p) => p !== 'text')
+    }
+    return props
+  }, [widget])
   const tagById = useMemo(() => new Map(tags.map((tag) => [tag.id, tag])), [tags])
   const filteredEntries = useMemo(() => {
     const entries = bindings.map((binding, index) => ({ binding, index }))
@@ -96,16 +106,8 @@ export function DataBindingPanel({
     updateBindings(bindings.filter((_, bindingIndex) => bindingIndex !== index))
   })
 
-  if (!widget) {
-    return (
-      <div className={className || 'space-y-1 text-xs text-muted-foreground'}>
-        <span className="font-semibold text-foreground">{t('designer.properties.binding')}</span>
-        <p className="text-[11px]">{t('designer.properties.selectWidgetForTags')}</p>
-      </div>
-    )
-  }
-
-  const addBinding = () => {
+  const addBinding = useStableCallback(() => {
+    if (!widget) return
     const firstTag = tags[0]
     if (!firstTag) return
     const usedProperties = new Set(bindings.map((b) => b.property))
@@ -122,13 +124,34 @@ export function DataBindingPanel({
     ])
     // Show the page holding the new row.
     setView({ widgetId, page: Math.floor(bindings.length / BINDINGS_PAGE_SIZE), filter: '' })
+  })
+
+  const prevCountRef = useRef(bindings.length)
+  useEffect(() => {
+    if (bindings.length > prevCountRef.current) {
+      setView({ widgetId, page: Math.floor((bindings.length - 1) / BINDINGS_PAGE_SIZE), filter: '' })
+    }
+    prevCountRef.current = bindings.length
+  }, [bindings.length, widgetId])
+
+  useEffect(() => {
+    onRegisterAdd?.(addBinding)
+  }, [addBinding, onRegisterAdd])
+
+  if (!widget) {
+    return (
+      <div className={className || 'space-y-1 text-xs text-muted-foreground'}>
+        <span className="font-semibold text-foreground">{t('designer.properties.binding')}</span>
+        <p className="text-[11px]">{t('designer.properties.selectWidgetForTags')}</p>
+      </div>
+    )
   }
 
   return (
     <section className={className || 'space-y-2.5'} aria-label={t('designer.properties.binding')}>
       {/* Header */}
-      <div className={showTitle ? 'flex items-center justify-between' : 'flex items-center justify-end'}>
-        {showTitle && (
+      {showTitle && (
+        <div className="flex items-center justify-between">
           <div className="flex items-center gap-1.5 text-xs font-semibold text-slate-800 dark:text-slate-200">
             <Link2 size={13} className="text-primary" />
             <span>{t('designer.properties.binding')}</span>
@@ -138,18 +161,18 @@ export function DataBindingPanel({
               </Badge>
             )}
           </div>
-        )}
-        <Button
-          type="button"
-          variant="outline"
-          size="xs"
-          onClick={addBinding}
-          disabled={disabled || loading || tags.length === 0}
-          className="h-6 gap-1 px-2 text-[11px]"
-        >
-          <Plus size={11} /> {t('common.add')}
-        </Button>
-      </div>
+          <Button
+            type="button"
+            variant="outline"
+            size="xs"
+            onClick={addBinding}
+            disabled={disabled || loading || tags.length === 0}
+            className="h-6 gap-1 px-2 text-[11px]"
+          >
+            <Plus size={11} /> {t('common.add')}
+          </Button>
+        </div>
+      )}
 
       {loading && (
         <p className="text-[11px] text-muted-foreground animate-pulse">{t('designer.properties.loadingTags')}</p>

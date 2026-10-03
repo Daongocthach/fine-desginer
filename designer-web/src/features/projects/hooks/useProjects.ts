@@ -1,4 +1,5 @@
 import { useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query'
+import { screenKeys } from '@/features/screens/screens.keys'
 import { projectKeys } from '../projects.keys'
 import {
   createProject,
@@ -38,6 +39,7 @@ export function useProjectPublication(projectId?: string) {
 /** Stores the server's copy of the project, then refreshes lists and nested project data. */
 function applySavedProject(queryClient: QueryClient, project: Project) {
   queryClient.setQueryData(projectKeys.detail(project.id), project)
+  void queryClient.invalidateQueries({ queryKey: screenKeys.project(project.id) })
   return queryClient.invalidateQueries({ queryKey: projectKeys.all })
 }
 

@@ -30,7 +30,7 @@ export function defaultBindingProperty(type?: string): string {
       return 'src'
     case 'CHART':
     case 'REALTIME_TREND':
-      return 'series'
+      return 'value'
     case 'PUMP':
     case 'MOTOR':
     case 'VALVE':
@@ -69,8 +69,8 @@ export function bindablePropertiesOf(widget: DesignerWidget): string[] {
     MOTOR: ['state', 'value', 'color', 'visible'],
     VALVE: ['state', 'value', 'color', 'visible'],
     FAN: ['state', 'value', 'color', 'visible'],
-    CHART: ['series', 'visible'],
-    REALTIME_TREND: ['series', 'visible'],
+    CHART: ['value', 'series', 'visible'],
+    REALTIME_TREND: ['value', 'series', 'visible'],
     IMAGE: ['src', 'opacity', 'visible'],
   }
   return byType[widget.type.toUpperCase()] ?? ['value', 'visible']

@@ -2,6 +2,8 @@ export {
   createTag,
   createTags,
   deleteTag,
+  getProjectTagSummary,
+  listProjectTagPage,
   listProjectTags,
   readTagValues,
   updateTag,

@@ -1,9 +1,8 @@
 import { useState } from 'react'
-import { Folder, Plus } from 'lucide-react'
+import { Folder } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { ListPagination } from '@/common/components/data-table'
 import { EmptyState, ErrorBanner, LoadingState } from '@/common/components/feedback'
-import { Button } from '@/common/components/ui/button'
 import { toast } from '@/common/components/ui/sonner'
 import { PERMISSIONS } from '@/features/auth/constants'
 import { usePermission } from '@/features/auth/hooks'
@@ -111,13 +110,6 @@ export default function ProjectsPage() {
             icon={Folder}
             title={t('projects.empty.title')}
             description={t('projects.empty.description')}
-            action={
-              openCreate && (
-                <Button type="button" onClick={openCreate} className="mt-4 gap-1.5 text-white" size="sm">
-                  <Plus size={15} /> {t('projects.empty.createBtn')}
-                </Button>
-              )
-            }
           />
         ) : list.viewMode === 'table' ? (
           <div className="flex-1 min-h-0 flex flex-col rounded-2xl border border-slate-200 bg-white dark:border-slate-800/80 dark:bg-[#0b1324] overflow-hidden shadow-sm">

@@ -305,6 +305,11 @@ export const DesignerWorkspace = memo(function DesignerWorkspace({ screenId }: {
     [setLeftSidebarOpen],
   )
 
+  const openProjectSettings = useCallback(() => {
+    setSidebarMode('settings')
+    setLeftSidebarOpen(true)
+  }, [setLeftSidebarOpen])
+
   return (
     <DesignerSimulatorProvider
       projectId={projectId}
@@ -454,7 +459,10 @@ export const DesignerWorkspace = memo(function DesignerWorkspace({ screenId }: {
             onResize={(width) => setPreference('rightSidebarWidth', width)}
           />
         )}
-        <div className={cn('z-20 h-full shrink-0', !rightSidebarOpen && 'hidden')} style={{ width: rightSidebarWidth }}>
+        <div
+          className={cn('relative z-30 h-full shrink-0', !rightSidebarOpen && 'hidden')}
+          style={{ width: rightSidebarWidth }}
+        >
           <DesignerRightSidebar
             onClose={() => setRightSidebarOpen(false)}
             renderInspector={(tab) => (
@@ -469,6 +477,7 @@ export const DesignerWorkspace = memo(function DesignerWorkspace({ screenId }: {
                 onBulkBinding={openBulkBinding}
                 onRepeatForTags={openTagArray}
                 onSaveComponent={openSaveSymbol}
+                onOpenProjectSettings={openProjectSettings}
               />
             )}
           />

@@ -9,6 +9,10 @@ import { redactDatasourceConfig } from '../../common/security/datasource-config'
 import { PrismaService } from '../../database/prisma.service';
 import { DEFAULT_RUNTIME_ROLES } from '../runtime/runtime.constants';
 import { CreateProjectDto } from './dto/create-project.dto';
+import {
+  ProjectTagPageQueryDto,
+  ProjectTagSearchQueryDto,
+} from './dto/project-tag-list.dto';
 import { UpdateProjectDto } from './dto/update-project.dto';
 import { ProjectImagesService } from './project-images.service';
 
@@ -220,6 +224,85 @@ export class ProjectsService {
 
   tags(id: string) {
     return this.prisma.tag.findMany({ where: { projectId: id } });
+  }
+
+  /**
+   * Tag counts per connection for the tag manager: the list is laid out from
+   * these counts and each connection's rows are then loaded page by page.
+   */
+  async tagSummary(id: string, query: ProjectTagSearchQueryDto) {
+    const where = this.tagListWhere(id, query.q);
+    const [counts, total] = await Promise.all([
+      this.prisma.tag.groupBy({
+        by: ['datasourceId'],
+        where,
+        _count: { _all: true },
+      }),
+      query.q
+        ? this.prisma.tag.count({ where: { projectId: id } })
+        : Promise.resolve(undefined),
+    ]);
+    const datasources = counts.length
+      ? await this.prisma.datasource.findMany({
+          where: { id: { in: counts.map((count) => count.datasourceId) } },
+          select: { id: true, name: true },
+        })
+      : [];
+    const names = new Map(datasources.map((item) => [item.id, item.name]));
+    const groups = counts
+      .map((count) => ({
+        datasourceId: count.datasourceId,
+        name: names.get(count.datasourceId) ?? '',
+        count: count._count._all,
+      }))
+      .sort(
+        (left, right) =>
+          left.name.localeCompare(right.name) ||
+          left.datasourceId.localeCompare(right.datasourceId),
+      );
+    const matched = groups.reduce((sum, group) => sum + group.count, 0);
+    return { total: total ?? matched, matched, groups };
+  }
+
+  /** One page of tags (list columns only), ordered by name. */
+  async tagPage(id: string, query: ProjectTagPageQueryDto) {
+    const where: Prisma.TagWhereInput = {
+      ...this.tagListWhere(id, query.q),
+      ...(query.datasourceId ? { datasourceId: query.datasourceId } : {}),
+    };
+    const [items, total] = await this.prisma.$transaction([
+      this.prisma.tag.findMany({
+        where,
+        select: {
+          id: true,
+          datasourceId: true,
+          externalId: true,
+          name: true,
+          address: true,
+          dataType: true,
+          access: true,
+          unit: true,
+        },
+        orderBy: [{ name: 'asc' }, { id: 'asc' }],
+        skip: query.offset,
+        take: query.limit,
+      }),
+      this.prisma.tag.count({ where }),
+    ]);
+    return { items, total, offset: query.offset, limit: query.limit };
+  }
+
+  private tagListWhere(projectId: string, q?: string): Prisma.TagWhereInput {
+    if (!q) return { projectId };
+    const contains = { contains: q, mode: Prisma.QueryMode.insensitive };
+    return {
+      projectId,
+      OR: [
+        { name: contains },
+        { dataType: contains },
+        { datasource: { name: contains } },
+      ],
+    };
   }
 
   screens(id: string) {

@@ -298,6 +298,7 @@ Quy định hành vi khi người dùng tương tác trên Widget (Click, Nhấn
    - `idx_widget_translations_project_locale` trên `widget_translations(project_id, locale)`
    - `idx_widget_translations_widget_id` trên `widget_translations(widget_id)`
    - `idx_tags_project_id` trên `tags(project_id)`
+   - `idx_tags_project_datasource_name` trên `tags(project_id, datasource_id, name, id)` phục vụ phân trang danh sách biến theo kết nối
    - `idx_tags_datasource_id` ON `tags(datasource_id)`
    - `idx_screens_project_id` ON `screens(project_id)`
    - `idx_widget_definitions_category_sort` ON `widget_definitions(category, sort_order)`

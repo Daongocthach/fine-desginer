@@ -9,4 +9,6 @@ export type {
   DatasourceUsage,
   OpcUaBrowseNode,
   OpcUaBrowseResult,
+  OpcUaNodeValue,
+  OpcUaReadNodesResult,
 } from './datasource.types'

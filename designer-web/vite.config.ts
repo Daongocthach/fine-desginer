@@ -3,8 +3,8 @@ import { defineConfig, type ProxyOptions } from 'vite'
 import react from '@vitejs/plugin-react'
 import tailwindcss from '@tailwindcss/vite'
 
-/** Hosts allowed through the ngrok tunnel. */
-const allowedHosts = ['staple-film-clinic.ngrok-free.dev', '.ngrok-free.dev']
+/** Hosts allowed through Cloudflare tunnel or ngrok. */
+const allowedHosts = ['.trycloudflare.com', 'staple-film-clinic.ngrok-free.dev', '.ngrok-free.dev']
 
 /** Backend proxy shared by `vite` (dev) and `vite preview` (production build). */
 const proxy: Record<string, ProxyOptions> = {

@@ -1,15 +1,27 @@
-import { RouterProvider } from 'react-router-dom'
+import { useSyncExternalStore } from 'react'
+import { matchPath, RouterProvider } from 'react-router-dom'
 import { Toaster } from '@/common/components/ui/sonner'
+import { ROUTE_PATTERNS } from '@/constants/routes'
 import { selectResolvedTheme, useThemeStore } from '@/providers/theme'
 import { AppProviders } from './AppProviders'
 import { router } from './router'
 
+function useIsDesignerPage() {
+  return useSyncExternalStore(
+    (callback) => router.subscribe(() => callback()),
+    () => Boolean(matchPath({ path: ROUTE_PATTERNS.designer, end: false }, router.state.location.pathname)),
+    () => false,
+  )
+}
+
 function AppContent() {
   const resolvedTheme = useThemeStore(selectResolvedTheme)
+  const isDesigner = useIsDesignerPage()
+
   return (
     <>
       <RouterProvider router={router} />
-      <Toaster richColors closeButton position="top-right" theme={resolvedTheme} />
+      <Toaster richColors closeButton position={isDesigner ? 'bottom-right' : 'top-right'} theme={resolvedTheme} />
     </>
   )
 }

@@ -1,5 +1,19 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { Activity, AlertTriangle, CheckCircle2, Cpu, Database, Eye, Layers, Search, Wifi, WifiOff } from 'lucide-react'
+import {
+  Activity,
+  CheckCircle2,
+  ChevronLeft,
+  ChevronRight,
+  ChevronsLeft,
+  ChevronsRight,
+  Cpu,
+  Database,
+  Eye,
+  Layers,
+  Search,
+  Wifi,
+  WifiOff,
+} from 'lucide-react'
 import { Badge } from '@/common/components/ui/badge'
 import { Button } from '@/common/components/ui/button'
 import { Card, CardContent } from '@/common/components/ui/card'
@@ -15,12 +29,24 @@ interface OpcUaDashboardProps extends Partial<WidgetComponentProps> {
   standaloneProjectId?: string
 }
 
-type AreaTab = 'A' | 'B' | 'C'
+type LegacyAreaTab = 'A' | 'B' | 'C'
 
-const AREA_CONFIG: Record<AreaTab, { name: string; range: string; count: number; startIdx: number; endIdx: number }> = {
+const LEGACY_AREA_CONFIG: Record<
+  LegacyAreaTab,
+  { name: string; range: string; count: number; startIdx: number; endIdx: number }
+> = {
   A: { name: 'Khu vực A', range: 'Tag0001 – Tag0334', count: 334, startIdx: 0, endIdx: 334 },
   B: { name: 'Khu vực B', range: 'Tag0335 – Tag0667', count: 333, startIdx: 334, endIdx: 667 },
   C: { name: 'Khu vực C', range: 'Tag0668 – Tag1000', count: 333, startIdx: 667, endIdx: 1000 },
+}
+
+function getTagGroup(tag: { name: string; address?: string; config?: unknown }): string {
+  const cfg = tag.config as Record<string, unknown> | undefined
+  if (typeof cfg?.group === 'string' && cfg.group) return cfg.group
+  if (typeof cfg?.area === 'string' && cfg.area) return cfg.area
+  const match = (tag.address || '').match(/Group(\d+)/i)
+  if (match) return `Group${match[1].padStart(3, '0')}`
+  return 'Chung'
 }
 
 export function OpcUaDashboardWidget({
@@ -32,61 +58,118 @@ export function OpcUaDashboardWidget({
 }: OpcUaDashboardProps) {
   const effectiveProjectId = standaloneProjectId || projectId || (widget?.config?.projectId as string | undefined)
 
-  // 1. Lấy danh sách metadata của 1.000 tag
+  // 1. Lấy danh sách metadata của tags
   const { data: projectTags = [], isLoading: isTagsLoading } = useProjectTags(
     effectiveProjectId,
     Boolean(effectiveProjectId),
   )
 
-  // Danh sách 1.000 tag ID ổn định
-  const allTagIds = useMemo(() => projectTags.map((t) => t.id), [projectTags])
+  // Phát hiện chế độ hiển thị: Legacy 3 tabs (1.000 tags cũ) hay Large-scale / Grouped (50k tags)
+  const isLegacy1000Mode = useMemo(() => {
+    if (projectTags.length === 0) return true
+    if (projectTags.length > 1000) return false
+    return projectTags.some((t) => {
+      const cfg = t.config as Record<string, unknown> | undefined
+      return cfg?.area === 'Khu vực A' || cfg?.area === 'Khu vực B' || cfg?.area === 'Khu vực C'
+    })
+  }, [projectTags])
 
-  // 2. Cơ chế polling duy nhất cho toàn bộ 1.000 tag (dùng chung cho cả 3 tab)
+  // Danh sách các Group duy nhất (nếu ở chế độ Large-scale)
+  const allGroups = useMemo(() => {
+    if (isLegacy1000Mode) return []
+    const set = new Set<string>()
+    for (const tag of projectTags) {
+      set.add(getTagGroup(tag))
+    }
+    return Array.from(set).sort((a, b) => a.localeCompare(b, undefined, { numeric: true }))
+  }, [projectTags, isLegacy1000Mode])
+
+  // State lọc và phân trang
+  const [legacyTab, setLegacyTab] = useState<LegacyAreaTab>('A')
+  const [selectedGroup, setSelectedGroup] = useState<string>('ALL')
+  const [search, setSearch] = useState('')
+  const [qualityFilter, setQualityFilter] = useState<'ALL' | 'GOOD' | 'BAD_OR_UNCERTAIN'>('ALL')
+  const [typeFilter, setTypeFilter] = useState<'ALL' | 'FLOAT' | 'DOUBLE' | 'BOOLEAN' | 'INTEGER' | 'STRING'>('ALL')
+  const [page, setPage] = useState(1)
+  const [pageSize, setPageSize] = useState(50)
+  const [pageInput, setPageInput] = useState('1')
+
+  // Phân bổ tag theo tab hoặc nhóm
+  const scopeTags = useMemo(() => {
+    if (isLegacy1000Mode) {
+      const sorted = [...projectTags].sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }))
+      const cfg = LEGACY_AREA_CONFIG[legacyTab]
+      return sorted.slice(cfg.startIdx, cfg.endIdx)
+    }
+
+    if (selectedGroup === 'ALL') {
+      return projectTags
+    }
+    return projectTags.filter((tag) => getTagGroup(tag) === selectedGroup)
+  }, [projectTags, isLegacy1000Mode, legacyTab, selectedGroup])
+
+  // Lọc tag theo Search, Data Type, Quality
+  const filteredTags = useMemo(() => {
+    const q = search.trim().toLowerCase()
+
+    return scopeTags.filter((tag) => {
+      // Tìm kiếm theo tên tag, địa chỉ NodeId hoặc nhóm
+      if (q) {
+        const nameMatch = tag.name.toLowerCase().includes(q)
+        const addrMatch = tag.address ? tag.address.toLowerCase().includes(q) : false
+        const groupMatch = getTagGroup(tag).toLowerCase().includes(q)
+        if (!nameMatch && !addrMatch && !groupMatch) return false
+      }
+
+      // Lọc theo kiểu dữ liệu
+      if (typeFilter !== 'ALL') {
+        const dt = (tag.dataType || '').toUpperCase()
+        if (typeFilter === 'FLOAT' && dt !== 'FLOAT' && dt !== 'DOUBLE') return false
+        if (typeFilter === 'DOUBLE' && dt !== 'DOUBLE') return false
+        if (typeFilter === 'BOOLEAN' && dt !== 'BOOLEAN') return false
+        if (typeFilter === 'INTEGER' && dt !== 'INTEGER' && dt !== 'INT32') return false
+        if (typeFilter === 'STRING' && dt !== 'STRING') return false
+      }
+
+      return true
+    })
+  }, [scopeTags, search, typeFilter])
+
+  // Phân trang
+  const totalPages = Math.max(1, Math.ceil(filteredTags.length / pageSize))
+  const safePage = Math.min(Math.max(1, page), totalPages)
+  const paginatedTags = useMemo(() => {
+    const start = (safePage - 1) * pageSize
+    return filteredTags.slice(start, start + pageSize)
+  }, [filteredTags, safePage, pageSize])
+
+  // 2. Cơ chế polling / subscription live values
+  // TỐI ƯU HIỆU NĂNG:
+  // - Nếu <= 1.000 tag: subscribe toàn bộ để đáp ứng benchmark cũ.
+  // - Nếu > 1.000 tag (ví dụ 50k tags): CHỈ subscribe các tag đang hiển thị trên trang hiện tại!
+  const watchedTagIds = useMemo(() => {
+    if (projectTags.length <= 1000) {
+      return projectTags.map((t) => t.id)
+    }
+    return paginatedTags.map((t) => t.id)
+  }, [projectTags, paginatedTags])
+
   const isConsumerRuntime = Boolean(runtime)
   const tagValuesQuery = useTagValues(effectiveProjectId, {
     mode: 'live',
-    enabled: !externalSnapshot && Boolean(effectiveProjectId) && allTagIds.length > 0,
+    enabled: !externalSnapshot && Boolean(effectiveProjectId) && watchedTagIds.length > 0,
     consumer: isConsumerRuntime ? 'runtime' : 'designer',
-    tagIds: allTagIds,
+    tagIds: watchedTagIds,
   })
 
-  // Ưu tiên snapshot truyền từ canvas Preview/Runtime, nếu không có thì lấy từ query độc lập
+  // Snapshot giá trị
   const rawValues = tagValuesQuery.data?.values
   const tagValues: TagValueSnapshot = useMemo(() => externalSnapshot ?? rawValues ?? {}, [externalSnapshot, rawValues])
   const hasErrors = Boolean(
     tagValuesQuery.isError || (tagValuesQuery.data?.errors && tagValuesQuery.data.errors.length > 0),
   )
 
-  // 3. Quản lý State của Dashboard
-  const [activeTab, setActiveTab] = useState<AreaTab>('A')
-  const [search, setSearch] = useState('')
-  const [qualityFilter, setQualityFilter] = useState<'ALL' | 'GOOD' | 'BAD_OR_UNCERTAIN'>('ALL')
-  const [typeFilter, setTypeFilter] = useState<'ALL' | 'FLOAT' | 'BOOLEAN' | 'INTEGER'>('ALL')
-  const [page, setPage] = useState(1)
-  const [pageSize, setPageSize] = useState(25)
-
-  const handleTabChange = (tab: AreaTab) => {
-    setActiveTab(tab)
-    setPage(1)
-  }
-  const handleSearchChange = (val: string) => {
-    setSearch(val)
-    setPage(1)
-  }
-  const handleTypeChange = (val: typeof typeFilter) => {
-    setTypeFilter(val)
-    setPage(1)
-  }
-  const handleQualityChange = (val: typeof qualityFilter) => {
-    setQualityFilter(val)
-    setPage(1)
-  }
-  const handlePageSizeChange = (val: number) => {
-    setPageSize(val)
-    setPage(1)
-  }
-
-  // 4. Theo dõi sự thay đổi giá trị để tạo hiệu ứng Highlight nhẹ (không nhấp nháy chói)
+  // Theo dõi giá trị thay đổi để nhấp nháy highlight
   const prevValuesRef = useRef<Record<string, unknown>>({})
   const [changedTags, setChangedTags] = useState<Set<string>>(new Set())
 
@@ -107,7 +190,7 @@ export function OpcUaDashboardWidget({
       }, 0)
       const clearTimer = setTimeout(() => {
         setChangedTags(new Set())
-      }, 900)
+      }, 800)
       return () => {
         clearTimeout(updateTimer)
         clearTimeout(clearTimer)
@@ -115,50 +198,18 @@ export function OpcUaDashboardWidget({
     }
   }, [tagValues])
 
-  // 5. Thống kê toàn cục trên thanh Header (1.000 tags)
-  const globalStats = useMemo(() => {
-    let receivedCount = 0
-    let badQualityCount = 0
-
-    for (const tag of projectTags) {
-      const reading = tagValues[tag.id]
-      if (reading !== undefined && reading.value !== null) {
-        receivedCount += 1
-        const q = String(reading.quality ?? '').toUpperCase()
-        if (q !== 'GOOD') {
-          badQualityCount += 1
-        }
-      }
-    }
-
-    return {
-      total: projectTags.length || 1000,
-      receivedCount,
-      badQualityCount,
-    }
-  }, [projectTags, tagValues])
-
-  // 6. Phân bổ tag theo 3 khu vực không trùng nhau
-  const areaTags = useMemo(() => {
-    const sorted = [...projectTags].sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }))
-    return {
-      A: sorted.slice(AREA_CONFIG.A.startIdx, AREA_CONFIG.A.endIdx),
-      B: sorted.slice(AREA_CONFIG.B.startIdx, AREA_CONFIG.B.endIdx),
-      C: sorted.slice(AREA_CONFIG.C.startIdx, AREA_CONFIG.C.endIdx),
-    }
-  }, [projectTags])
-
-  const currentAreaTags = areaTags[activeTab]
-
-  // 7. Thống kê KPI riêng cho Tab hiện tại
-  const tabKPIs = useMemo(() => {
+  // KPI thống kê
+  const kpiStats = useMemo(() => {
     let received = 0
-    let activeBoolean = 0
     let goodQuality = 0
+    let activeBoolean = 0
     let sumFloat = 0
     let countFloat = 0
 
-    for (const tag of currentAreaTags) {
+    // Tính trên scopeTags hoặc paginatedTags
+    const sampleSet = projectTags.length <= 1000 ? scopeTags : paginatedTags
+
+    for (const tag of sampleSet) {
       const reading = tagValues[tag.id]
       if (reading !== undefined && reading.value !== null) {
         received += 1
@@ -168,7 +219,7 @@ export function OpcUaDashboardWidget({
         if (tag.dataType === 'BOOLEAN' && reading.value === true) {
           activeBoolean += 1
         }
-        if (tag.dataType === 'FLOAT' && typeof reading.value === 'number') {
+        if ((tag.dataType === 'FLOAT' || tag.dataType === 'DOUBLE') && typeof reading.value === 'number') {
           sumFloat += reading.value
           countFloat += 1
         }
@@ -176,80 +227,65 @@ export function OpcUaDashboardWidget({
     }
 
     const avgFloat = countFloat > 0 ? (sumFloat / countFloat).toFixed(1) : '--'
-    const qualityRate = currentAreaTags.length > 0 ? Math.round((goodQuality / currentAreaTags.length) * 100) : 0
+    const qualityRate = received > 0 ? Math.round((goodQuality / received) * 100) : 100
 
     return {
-      total: currentAreaTags.length,
+      totalAll: projectTags.length,
+      scopeTotal: scopeTags.length,
+      filteredTotal: filteredTags.length,
       received,
       activeBoolean,
       qualityRate,
       avgFloat,
     }
-  }, [currentAreaTags, tagValues])
-
-  // 8. Lọc và Tìm kiếm trên tab hiện tại (không ảnh hưởng tới 1.000 tag đang polling)
-  const filteredTags = useMemo(() => {
-    const q = search.trim().toLowerCase()
-
-    return currentAreaTags.filter((tag) => {
-      // Tìm kiếm theo tên hoặc địa chỉ NodeId
-      if (q && !tag.name.toLowerCase().includes(q) && !tag.address.toLowerCase().includes(q)) {
-        return false
-      }
-
-      // Lọc theo kiểu dữ liệu
-      if (typeFilter !== 'ALL' && tag.dataType !== typeFilter) {
-        return false
-      }
-
-      // Lọc theo Quality
-      if (qualityFilter !== 'ALL') {
-        const reading = tagValues[tag.id]
-        const tagQ = String(reading?.quality ?? '').toUpperCase()
-        if (qualityFilter === 'GOOD' && tagQ !== 'GOOD') return false
-        if (qualityFilter === 'BAD_OR_UNCERTAIN' && (tagQ === 'GOOD' || !reading)) return false
-      }
-
-      return true
-    })
-  }, [currentAreaTags, search, typeFilter, qualityFilter, tagValues])
-
-  // Phân trang
-  const totalPages = Math.max(1, Math.ceil(filteredTags.length / pageSize))
-  const safePage = Math.min(Math.max(1, page), totalPages)
-  const paginatedTags = useMemo(() => {
-    const start = (safePage - 1) * pageSize
-    return filteredTags.slice(start, start + pageSize)
-  }, [filteredTags, safePage, pageSize])
+  }, [projectTags.length, scopeTags, paginatedTags, filteredTags.length, tagValues])
 
   // Trạng thái kết nối
-  const isConnected = globalStats.receivedCount > 0
+  const isConnected = Object.keys(tagValues).length > 0
   const isConnecting = (isTagsLoading || tagValuesQuery.isLoading) && !isConnected
+
+  const handlePageChange = (newPage: number) => {
+    const clamped = Math.min(Math.max(1, newPage), totalPages)
+    setPage(clamped)
+    setPageInput(String(clamped))
+  }
+
+  const handlePageInputBlurOrEnter = () => {
+    const num = parseInt(pageInput, 10)
+    if (!isNaN(num)) {
+      handlePageChange(num)
+    } else {
+      setPageInput(String(safePage))
+    }
+  }
 
   return (
     <div className="flex h-full w-full flex-col overflow-hidden bg-slate-950 text-slate-100 font-sans">
-      {/* 1. THANH ĐẦU TRANG (HEADER BAR) */}
+      {/* 1. THANH TIÊU ĐỀ & KẾT NỐI (HEADER) */}
       <header className="flex flex-wrap items-center justify-between gap-4 border-b border-slate-800 bg-slate-900/90 px-6 py-3.5 backdrop-blur-sm">
         <div className="flex items-center gap-3">
-          <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-blue-600/20 text-blue-400 border border-blue-500/30">
-            <Cpu size={20} className="animate-pulse" />
+          <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-blue-600/20 text-blue-400 border border-blue-500/30 shadow-inner">
+            <Cpu size={22} className="animate-pulse" />
           </div>
           <div>
-            <h1 className="text-base font-bold text-white tracking-wide">
-              {widget?.config?.title ? String(widget.config.title) : 'OPC UA Live Dashboard - 1000 Tags'}
+            <h1 className="text-base font-bold text-white tracking-wide flex items-center gap-2">
+              <span>{widget?.config?.title ? String(widget.config.title) : 'Bảng Giám Sát Tags OPC UA'}</span>
+              <Badge variant="outline" className="border-cyan-500/40 bg-cyan-950/40 text-cyan-300 font-mono text-xs">
+                {projectTags.length.toLocaleString()} Tags
+              </Badge>
             </h1>
-            <p className="text-xs text-slate-400">FINE Designer HMI Runtime · Chu kỳ lấy mẫu 2.0s</p>
+            <p className="text-xs text-slate-400">FINE Designer Industrial HMI · Tối ưu hiệu năng thời gian thực</p>
           </div>
         </div>
 
-        {/* Trạng thái kết nối & Chỉ số tổng quan */}
-        <div className="flex flex-wrap items-center gap-3">
+        {/* Trạng thái kết nối & Chỉ số nhanh */}
+        <div className="flex flex-wrap items-center gap-2.5">
           {/* Badge Trạng thái kết nối */}
           <div className="flex items-center gap-2 rounded-xl border border-slate-800 bg-slate-950/70 px-3 py-1.5 shadow-inner">
             {tagValuesQuery.isError ? (
               <>
                 <WifiOff size={14} className="text-rose-400" />
-                <span className="text-xs font-medium text-rose-400">Lỗi đọc dữ liệu</span>
+                <span className="text-xs font-medium text-rose-400">Lỗi kết nối</span>
               </>
             ) : isConnected ? (
               <>
@@ -257,182 +293,274 @@ export function OpcUaDashboardWidget({
                   <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
                   <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-emerald-500"></span>
                 </span>
-                <span className="text-xs font-medium text-emerald-400">Đã kết nối OPC UA</span>
+                <span className="text-xs font-medium text-emerald-400">OPC UA Sẵn sàng</span>
                 {hasErrors && (
                   <span className="ml-1 text-[11px] text-amber-400 font-mono">
-                    ({tagValuesQuery.data?.errors?.length ?? 1} lỗi đọc)
+                    ({tagValuesQuery.data?.errors?.length ?? 1} lỗi)
                   </span>
                 )}
               </>
             ) : isConnecting ? (
               <>
                 <Wifi size={14} className="text-amber-400 animate-pulse" />
-                <span className="text-xs font-medium text-amber-400">Đang chờ dữ liệu...</span>
+                <span className="text-xs font-medium text-amber-400">Đang nạp dữ liệu...</span>
               </>
             ) : (
               <>
-                <WifiOff size={14} className="text-rose-400" />
-                <span className="text-xs font-medium text-rose-400">Mất kết nối</span>
+                <WifiOff size={14} className="text-slate-400" />
+                <span className="text-xs font-medium text-slate-400">Chờ đọc</span>
               </>
             )}
           </div>
 
-          {/* Badge Tổng tag đang theo dõi */}
+          {/* Badge Tổng tag */}
           <div className="flex items-center gap-1.5 rounded-xl border border-slate-800 bg-slate-950/70 px-3 py-1.5 text-xs text-slate-300">
             <Eye size={13} className="text-blue-400" />
-            <span>Theo dõi:</span>
-            <strong className="text-white font-mono">{globalStats.total.toLocaleString()}</strong>
+            <span>Tổng:</span>
+            <strong className="text-white font-mono">{projectTags.length.toLocaleString()}</strong>
           </div>
 
-          {/* Badge Tag có dữ liệu */}
+          {/* Badge Đang xem */}
           <div className="flex items-center gap-1.5 rounded-xl border border-slate-800 bg-slate-950/70 px-3 py-1.5 text-xs text-slate-300">
-            <CheckCircle2 size={13} className="text-emerald-400" />
-            <span>Có dữ liệu:</span>
-            <strong className="text-emerald-400 font-mono">
-              {globalStats.receivedCount}/{globalStats.total}
-            </strong>
+            <Layers size={13} className="text-cyan-400" />
+            <span>Đang lọc:</span>
+            <strong className="text-cyan-300 font-mono">{filteredTags.length.toLocaleString()}</strong>
           </div>
 
-          {/* Badge Tag lỗi Quality */}
+          {/* Badge Đang poll live */}
           <div className="flex items-center gap-1.5 rounded-xl border border-slate-800 bg-slate-950/70 px-3 py-1.5 text-xs text-slate-300">
-            <AlertTriangle size={13} className={globalStats.badQualityCount > 0 ? 'text-rose-400' : 'text-slate-500'} />
-            <span>Lỗi Quality:</span>
-            <strong
-              className={globalStats.badQualityCount > 0 ? 'text-rose-400 font-mono' : 'text-slate-400 font-mono'}
-            >
-              {globalStats.badQualityCount}
-            </strong>
+            <Activity size={13} className="text-emerald-400" />
+            <span>Live poll:</span>
+            <strong className="text-emerald-400 font-mono">{watchedTagIds.length} tags</strong>
           </div>
         </div>
       </header>
 
-      {/* 2. THANH CHUYỂN TAB 3 KHU VỰC */}
-      <nav className="flex items-center justify-between border-b border-slate-800/80 bg-slate-900/40 px-6 pt-2">
-        <div className="flex gap-2">
-          {(['A', 'B', 'C'] as AreaTab[]).map((tabKey) => {
-            const config = AREA_CONFIG[tabKey]
-            const isActive = activeTab === tabKey
-            return (
-              <button
-                key={tabKey}
-                type="button"
-                onClick={() => handleTabChange(tabKey)}
-                className={`flex items-center gap-2.5 rounded-t-xl px-5 py-3 text-xs font-semibold transition-all border-t border-x ${
-                  isActive
-                    ? 'border-slate-700 bg-slate-950 text-blue-400 shadow-sm'
-                    : 'border-transparent text-slate-400 hover:bg-slate-850 hover:text-slate-200'
-                }`}
-              >
-                <Layers size={14} className={isActive ? 'text-blue-400' : 'text-slate-500'} />
-                <span>{config.name}</span>
-                <span className="text-[11px] font-normal text-slate-500">({config.range})</span>
-                <span
-                  className={`ml-1 rounded-full px-2 py-0.5 text-[10px] font-mono font-bold ${
-                    isActive ? 'bg-blue-500/20 text-blue-300' : 'bg-slate-800 text-slate-400'
+      {/* 2. THANH ĐIỀU HƯỚNG NHÓM (GROUPS HOẶC TABS) */}
+      <nav className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-800/80 bg-slate-900/40 px-6 py-2">
+        {isLegacy1000Mode ? (
+          // Chế độ 3 tab cũ cho 1.000 tags
+          <div className="flex gap-2">
+            {(['A', 'B', 'C'] as LegacyAreaTab[]).map((tabKey) => {
+              const cfg = LEGACY_AREA_CONFIG[tabKey]
+              const isActive = legacyTab === tabKey
+              return (
+                <button
+                  key={tabKey}
+                  type="button"
+                  onClick={() => {
+                    setLegacyTab(tabKey)
+                    setPage(1)
+                  }}
+                  className={`flex items-center gap-2 rounded-t-xl px-4 py-2.5 text-xs font-semibold transition-all border-t border-x ${
+                    isActive
+                      ? 'border-slate-700 bg-slate-950 text-blue-400 shadow-sm'
+                      : 'border-transparent text-slate-400 hover:bg-slate-850 hover:text-slate-200'
                   }`}
                 >
-                  {config.count}
-                </span>
-              </button>
-            )
-          })}
-        </div>
+                  <Layers size={13} className={isActive ? 'text-blue-400' : 'text-slate-500'} />
+                  <span>{cfg.name}</span>
+                  <span className="text-[11px] font-normal text-slate-500">({cfg.range})</span>
+                  <span
+                    className={`ml-1 rounded-full px-2 py-0.5 text-[10px] font-mono font-bold ${
+                      isActive ? 'bg-blue-500/20 text-blue-300' : 'bg-slate-800 text-slate-400'
+                    }`}
+                  >
+                    {cfg.count}
+                  </span>
+                </button>
+              )
+            })}
+          </div>
+        ) : (
+          // Chế độ Nhóm linh hoạt cho 50.000 tags
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="text-xs text-slate-400 flex items-center gap-1.5 font-medium">
+              <Layers size={14} className="text-cyan-400" />
+              <span>Phân nhóm:</span>
+            </span>
 
-        <div className="hidden sm:flex items-center gap-2 text-xs text-slate-400 pb-2">
+            {/* Nút Tất cả */}
+            <Button
+              type="button"
+              variant={selectedGroup === 'ALL' ? 'default' : 'outline'}
+              size="sm"
+              onClick={() => {
+                setSelectedGroup('ALL')
+                setPage(1)
+              }}
+              className={`h-8 rounded-xl text-xs ${
+                selectedGroup === 'ALL'
+                  ? 'bg-blue-600 text-white font-semibold shadow'
+                  : 'border-slate-700 bg-slate-900 text-slate-300 hover:bg-slate-800'
+              }`}
+            >
+              Tất cả 100 Nhóm ({projectTags.length.toLocaleString()})
+            </Button>
+
+            {/* Select chọn nhóm cụ thể */}
+            <Select
+              value={selectedGroup}
+              onValueChange={(val) => {
+                setSelectedGroup(val)
+                setPage(1)
+              }}
+            >
+              <SelectTrigger className="h-8 w-60 rounded-xl border-slate-700 bg-slate-900 text-xs text-slate-200">
+                <SelectValue placeholder="Chọn nhóm cụ thể..." />
+              </SelectTrigger>
+              <SelectContent className="max-h-72 border-slate-800 bg-slate-900 text-slate-200">
+                <SelectItem value="ALL">Tất cả nhóm ({projectTags.length.toLocaleString()} tags)</SelectItem>
+                {allGroups.map((grp) => (
+                  <SelectItem key={grp} value={grp}>
+                    {grp} (500 tags)
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+
+            {/* Phím tắt nhanh 5 nhóm đầu */}
+            <div className="hidden lg:flex items-center gap-1.5 ml-2">
+              {allGroups.slice(0, 5).map((grp) => (
+                <Button
+                  key={grp}
+                  type="button"
+                  variant={selectedGroup === grp ? 'secondary' : 'ghost'}
+                  size="sm"
+                  onClick={() => {
+                    setSelectedGroup(grp)
+                    setPage(1)
+                  }}
+                  className={`h-7 px-2.5 text-[11px] font-mono rounded-lg ${
+                    selectedGroup === grp
+                      ? 'bg-cyan-950 text-cyan-300 border border-cyan-700/60'
+                      : 'text-slate-400 hover:text-slate-200'
+                  }`}
+                >
+                  {grp}
+                </Button>
+              ))}
+              {allGroups.length > 5 && (
+                <span className="text-[11px] text-slate-500 font-mono">...+{allGroups.length - 5}</span>
+              )}
+            </div>
+          </div>
+        )}
+
+        <div className="flex items-center gap-2 text-xs text-slate-400">
           <Database size={13} className="text-slate-500" />
-          <span>Theo dõi liên tục cả 1.000 tag ở tầng nền</span>
+          <span>Lấy mẫu live trên trang hiển thị</span>
         </div>
       </nav>
 
-      {/* 3. NỘI DUNG CHÍNH CỦA TAB */}
-      <main className="flex-1 flex flex-col min-h-0 overflow-y-auto p-6 space-y-5">
-        {/* KPI Tổng quan của Khu vực */}
-        <section className="grid grid-cols-2 gap-4 md:grid-cols-5">
+      {/* 3. NỘI DUNG CHÍNH (KPI + TOOLBAR + TABLE) */}
+      <main className="flex-1 flex flex-col min-h-0 overflow-y-auto p-6 space-y-4">
+        {/* KPI Cards */}
+        <section className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-5">
           <Card className="rounded-xl border-slate-800 bg-slate-900/60 shadow-sm">
-            <CardContent className="p-4">
-              <span className="text-xs font-medium text-slate-400">Tổng tag khu vực</span>
+            <CardContent className="p-3.5">
+              <span className="text-xs font-medium text-slate-400">Tổng tag dự án</span>
               <div className="mt-1 flex items-baseline justify-between">
-                <span className="text-2xl font-bold font-mono text-white">{tabKPIs.total}</span>
+                <span className="text-2xl font-bold font-mono text-white">{kpiStats.totalAll.toLocaleString()}</span>
                 <Badge variant="outline" className="border-blue-500/30 text-blue-400 text-[10px]">
-                  {AREA_CONFIG[activeTab].name}
+                  50K TAGS
                 </Badge>
               </div>
             </CardContent>
           </Card>
 
           <Card className="rounded-xl border-slate-800 bg-slate-900/60 shadow-sm">
-            <CardContent className="p-4">
-              <span className="text-xs font-medium text-slate-400">Tag có dữ liệu sống</span>
+            <CardContent className="p-3.5">
+              <span className="text-xs font-medium text-slate-400">Tag đang xem</span>
               <div className="mt-1 flex items-baseline justify-between">
-                <span className="text-2xl font-bold font-mono text-emerald-400">{tabKPIs.received}</span>
-                <span className="text-xs font-mono text-slate-500">
-                  {tabKPIs.total > 0 ? Math.round((tabKPIs.received / tabKPIs.total) * 100) : 0}%
+                <span className="text-2xl font-bold font-mono text-cyan-300">
+                  {kpiStats.filteredTotal.toLocaleString()}
+                </span>
+                <span className="text-xs text-slate-500 font-mono">
+                  {Math.round((kpiStats.filteredTotal / (kpiStats.totalAll || 1)) * 100)}%
                 </span>
               </div>
             </CardContent>
           </Card>
 
           <Card className="rounded-xl border-slate-800 bg-slate-900/60 shadow-sm">
-            <CardContent className="p-4">
-              <span className="text-xs font-medium text-slate-400">Thiết bị đang BẬT</span>
+            <CardContent className="p-3.5">
+              <span className="text-xs font-medium text-slate-400">Thiết bị BẬT (trang này)</span>
               <div className="mt-1 flex items-baseline justify-between">
-                <span className="text-2xl font-bold font-mono text-emerald-300">{tabKPIs.activeBoolean}</span>
+                <span className="text-2xl font-bold font-mono text-emerald-300">{kpiStats.activeBoolean}</span>
                 <span className="text-xs text-slate-500">Boolean ON</span>
               </div>
             </CardContent>
           </Card>
 
           <Card className="rounded-xl border-slate-800 bg-slate-900/60 shadow-sm">
-            <CardContent className="p-4">
+            <CardContent className="p-3.5">
               <span className="text-xs font-medium text-slate-400">Tỷ lệ Quality Tốt</span>
               <div className="mt-1 flex items-baseline justify-between">
-                <span className="text-2xl font-bold font-mono text-emerald-400">{tabKPIs.qualityRate}%</span>
+                <span className="text-2xl font-bold font-mono text-emerald-400">{kpiStats.qualityRate}%</span>
                 <CheckCircle2 size={16} className="text-emerald-500" />
               </div>
             </CardContent>
           </Card>
 
           <Card className="rounded-xl border-slate-800 bg-slate-900/60 shadow-sm">
-            <CardContent className="p-4">
-              <span className="text-xs font-medium text-slate-400">Giá trị số trung bình</span>
+            <CardContent className="p-3.5">
+              <span className="text-xs font-medium text-slate-400">Giá trị trung bình</span>
               <div className="mt-1 flex items-baseline justify-between">
-                <span className="text-2xl font-bold font-mono text-amber-300">{tabKPIs.avgFloat}</span>
+                <span className="text-2xl font-bold font-mono text-amber-300">{kpiStats.avgFloat}</span>
                 <Activity size={16} className="text-amber-500/70" />
               </div>
             </CardContent>
           </Card>
         </section>
 
-        {/* Thanh công cụ tìm kiếm và lọc */}
+        {/* Thanh công cụ tìm kiếm và bộ lọc */}
         <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-800 bg-slate-900/50 p-3">
           <div className="flex flex-1 flex-wrap items-center gap-3 min-w-[280px]">
             {/* Ô tìm kiếm */}
-            <div className="relative flex-1 min-w-[200px] max-w-sm">
+            <div className="relative flex-1 min-w-[220px] max-w-md">
               <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-500" />
               <Input
                 type="text"
-                placeholder="Tìm tên tag hoặc NodeId..."
+                placeholder="Tìm theo tên Tag, NodeId, địa chỉ..."
                 value={search}
-                onChange={(e) => handleSearchChange(e.target.value)}
+                onChange={(e) => {
+                  setSearch(e.target.value)
+                  setPage(1)
+                }}
                 className="h-9 w-full rounded-xl border-slate-700 bg-slate-950 pl-9 text-xs text-white placeholder:text-slate-500"
               />
             </div>
 
             {/* Lọc Kiểu dữ liệu */}
-            <Select value={typeFilter} onValueChange={(val) => handleTypeChange(val as typeof typeFilter)}>
-              <SelectTrigger className="h-9 w-36 rounded-xl border-slate-700 bg-slate-950 text-xs text-slate-200">
+            <Select
+              value={typeFilter}
+              onValueChange={(val) => {
+                setTypeFilter(val as typeof typeFilter)
+                setPage(1)
+              }}
+            >
+              <SelectTrigger className="h-9 w-40 rounded-xl border-slate-700 bg-slate-950 text-xs text-slate-200">
                 <SelectValue placeholder="Kiểu dữ liệu" />
               </SelectTrigger>
               <SelectContent className="border-slate-800 bg-slate-900 text-slate-200">
                 <SelectItem value="ALL">Tất cả kiểu</SelectItem>
-                <SelectItem value="FLOAT">Số thực (Float)</SelectItem>
+                <SelectItem value="DOUBLE">Double (Số thực kép)</SelectItem>
+                <SelectItem value="FLOAT">Float (Số thực đơn)</SelectItem>
                 <SelectItem value="BOOLEAN">Boolean (Bật/Tắt)</SelectItem>
-                <SelectItem value="INTEGER">Số nguyên (Int)</SelectItem>
+                <SelectItem value="INTEGER">Integer (Số nguyên)</SelectItem>
+                <SelectItem value="STRING">String (Chuỗi)</SelectItem>
               </SelectContent>
             </Select>
 
             {/* Lọc Quality */}
-            <Select value={qualityFilter} onValueChange={(val) => handleQualityChange(val as typeof qualityFilter)}>
+            <Select
+              value={qualityFilter}
+              onValueChange={(val) => {
+                setQualityFilter(val as typeof qualityFilter)
+                setPage(1)
+              }}
+            >
               <SelectTrigger className="h-9 w-36 rounded-xl border-slate-700 bg-slate-950 text-xs text-slate-200">
                 <SelectValue placeholder="Quality" />
               </SelectTrigger>
@@ -446,55 +574,69 @@ export function OpcUaDashboardWidget({
 
           {/* Chọn số dòng mỗi trang */}
           <div className="flex items-center gap-2">
-            <span className="text-xs text-slate-400">Hiển thị:</span>
-            <Select value={String(pageSize)} onValueChange={(val) => handlePageSizeChange(Number(val))}>
-              <SelectTrigger className="h-8 w-20 rounded-xl border-slate-700 bg-slate-950 text-xs text-slate-200">
+            <span className="text-xs text-slate-400">Số dòng/trang:</span>
+            <Select
+              value={String(pageSize)}
+              onValueChange={(val) => {
+                setPageSize(Number(val))
+                setPage(1)
+              }}
+            >
+              <SelectTrigger className="h-8 w-24 rounded-xl border-slate-700 bg-slate-950 text-xs text-slate-200">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent className="border-slate-800 bg-slate-900 text-slate-200">
-                <SelectItem value="25">25</SelectItem>
-                <SelectItem value="50">50</SelectItem>
-                <SelectItem value="100">100</SelectItem>
+                <SelectItem value="25">25 dòng</SelectItem>
+                <SelectItem value="50">50 dòng</SelectItem>
+                <SelectItem value="100">100 dòng</SelectItem>
+                <SelectItem value="250">250 dòng</SelectItem>
+                <SelectItem value="500">500 dòng</SelectItem>
               </SelectContent>
             </Select>
           </div>
         </div>
 
-        {/* Bảng dữ liệu cập nhật liên tục */}
+        {/* BẢNG DỮ LIỆU HIỂN THỊ TAGS */}
         <div className="flex-1 rounded-xl border border-slate-800 bg-slate-900/40 overflow-hidden shadow-sm">
           <Table className="w-full text-xs">
             <TableHeader className="bg-slate-900/90 border-b border-slate-800 sticky top-0 z-10">
               <TableRow className="border-slate-800 hover:bg-transparent">
-                <TableHead className="w-28 text-slate-300 font-semibold">Tên Tag</TableHead>
-                <TableHead className="w-48 text-slate-300 font-semibold">Địa chỉ NodeId</TableHead>
-                <TableHead className="w-40 text-slate-300 font-semibold">Kiểu dữ liệu</TableHead>
-                <TableHead className="w-36 text-slate-300 font-semibold text-right">Giá trị hiển thị</TableHead>
-                <TableHead className="w-20 text-slate-300 font-semibold">Đơn vị</TableHead>
+                <TableHead className="w-16 text-slate-400 font-semibold text-center">#</TableHead>
+                <TableHead className="w-36 text-slate-300 font-semibold">Tên Tag</TableHead>
+                <TableHead className="w-64 text-slate-300 font-semibold">Địa chỉ NodeId</TableHead>
+                <TableHead className="w-32 text-slate-300 font-semibold">Nhóm</TableHead>
+                <TableHead className="w-32 text-slate-300 font-semibold">Kiểu dữ liệu</TableHead>
+                <TableHead className="w-40 text-slate-300 font-semibold text-right">Giá trị thời gian thực</TableHead>
+                <TableHead className="w-24 text-slate-300 font-semibold">Đơn vị</TableHead>
                 <TableHead className="w-28 text-slate-300 font-semibold text-center">Quality</TableHead>
-                <TableHead className="w-44 text-slate-300 font-semibold">Thời gian dữ liệu</TableHead>
+                <TableHead className="w-40 text-slate-300 font-semibold">Thời gian</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody className="divide-y divide-slate-800/60">
               {paginatedTags.length === 0 ? (
                 <TableRow>
-                  <TableCell colSpan={7} className="h-32 text-center text-slate-500">
-                    Không tìm thấy tag phù hợp với bộ lọc trong {AREA_CONFIG[activeTab].name}.
+                  <TableCell colSpan={9} className="h-32 text-center text-slate-500">
+                    Không tìm thấy tag phù hợp với bộ lọc hiện tại.
                   </TableCell>
                 </TableRow>
               ) : (
-                paginatedTags.map((tag) => {
+                paginatedTags.map((tag, idx) => {
                   const reading = tagValues[tag.id]
                   const hasValue = reading !== undefined && reading.value !== null
                   const isChanged = changedTags.has(tag.id)
                   const qualityStr = reading ? String(reading.quality) : 'Waiting'
                   const isGood = qualityStr.toUpperCase() === 'GOOD'
+                  const groupName = getTagGroup(tag)
 
                   // Format giá trị
                   let formattedValue = '--'
                   if (hasValue) {
                     if (tag.dataType === 'BOOLEAN') {
                       formattedValue = reading.value ? 'BẬT' : 'TẮT'
-                    } else if (tag.dataType === 'FLOAT' && typeof reading.value === 'number') {
+                    } else if (
+                      (tag.dataType === 'FLOAT' || tag.dataType === 'DOUBLE') &&
+                      typeof reading.value === 'number'
+                    ) {
                       formattedValue = reading.value.toFixed(2)
                     } else if (typeof reading.value === 'number') {
                       formattedValue = reading.value.toLocaleString()
@@ -522,6 +664,8 @@ export function OpcUaDashboardWidget({
                     }
                   }
 
+                  const rowNumber = (safePage - 1) * pageSize + idx + 1
+
                   return (
                     <TableRow
                       key={tag.id}
@@ -529,12 +673,32 @@ export function OpcUaDashboardWidget({
                         isChanged ? 'bg-blue-500/15 duration-200' : 'hover:bg-slate-850/60 duration-500'
                       }`}
                     >
+                      {/* Số thứ tự */}
+                      <TableCell className="font-mono text-center text-slate-500">{rowNumber}</TableCell>
+
                       {/* Tên Tag */}
-                      <TableCell className="font-mono font-bold text-white tracking-wider">{tag.name}</TableCell>
+                      <TableCell className="font-mono font-bold text-white tracking-wider">
+                        <span className="flex items-center gap-1.5">
+                          <span>{tag.name}</span>
+                          {isChanged && (
+                            <span className="h-1.5 w-1.5 rounded-full bg-cyan-400 animate-ping inline-block" />
+                          )}
+                        </span>
+                      </TableCell>
 
                       {/* Địa chỉ NodeId */}
-                      <TableCell className="font-mono text-slate-400 truncate max-w-[200px]" title={tag.address}>
+                      <TableCell className="font-mono text-slate-400 truncate max-w-[260px]" title={tag.address}>
                         {tag.address}
+                      </TableCell>
+
+                      {/* Nhóm */}
+                      <TableCell>
+                        <Badge
+                          variant="outline"
+                          className="text-[10px] font-mono border-slate-700 bg-slate-900/80 text-slate-300"
+                        >
+                          {groupName}
+                        </Badge>
                       </TableCell>
 
                       {/* Kiểu dữ liệu */}
@@ -542,11 +706,13 @@ export function OpcUaDashboardWidget({
                         <Badge
                           variant="secondary"
                           className={`text-[10px] font-mono px-2 py-0.5 rounded-md ${
-                            tag.dataType === 'FLOAT'
+                            tag.dataType === 'DOUBLE' || tag.dataType === 'FLOAT'
                               ? 'bg-blue-950 text-blue-300 border border-blue-800/50'
                               : tag.dataType === 'BOOLEAN'
                                 ? 'bg-purple-950 text-purple-300 border border-purple-800/50'
-                                : 'bg-amber-950 text-amber-300 border border-amber-800/50'
+                                : tag.dataType === 'INTEGER' || tag.dataType === 'INT32'
+                                  ? 'bg-amber-950 text-amber-300 border border-amber-800/50'
+                                  : 'bg-emerald-950 text-emerald-300 border border-emerald-800/50'
                           }`}
                         >
                           {tag.dataType}
@@ -567,14 +733,14 @@ export function OpcUaDashboardWidget({
                               {formattedValue}
                             </span>
                           ) : (
-                            <span className="text-slate-600 font-normal italic">Đang chờ...</span>
+                            <span className="text-slate-600 font-normal italic">Chờ đọc...</span>
                           )
                         ) : (
                           <span
                             className={
                               hasValue
                                 ? isChanged
-                                  ? 'text-amber-300 underline font-extrabold transition-all'
+                                  ? 'text-cyan-300 underline font-extrabold transition-all'
                                   : 'text-slate-100'
                                 : 'text-slate-600 font-normal italic'
                             }
@@ -608,7 +774,7 @@ export function OpcUaDashboardWidget({
                         )}
                       </TableCell>
 
-                      {/* Thời gian dữ liệu */}
+                      {/* Thời gian */}
                       <TableCell className="font-mono text-slate-400 text-xs">{formattedTime}</TableCell>
                     </TableRow>
                   )
@@ -618,46 +784,85 @@ export function OpcUaDashboardWidget({
           </Table>
         </div>
 
-        {/* Thanh phân trang */}
+        {/* 4. THANH PHÂN TRANG (PAGINATION CONTROLS) */}
         <div className="flex flex-wrap items-center justify-between gap-4 border-t border-slate-800/80 pt-3 text-xs text-slate-400">
           <div>
             Hiển thị{' '}
             <strong className="text-slate-200">
               {filteredTags.length > 0 ? (safePage - 1) * pageSize + 1 : 0} –{' '}
-              {Math.min(safePage * pageSize, filteredTags.length)}
+              {Math.min(safePage * pageSize, filteredTags.length).toLocaleString()}
             </strong>{' '}
-            trên tổng số <strong className="text-slate-200">{filteredTags.length}</strong> tag
-            {filteredTags.length !== currentAreaTags.length && (
-              <span>
-                {' '}
-                (lọc từ {currentAreaTags.length} tag của {AREA_CONFIG[activeTab].name})
-              </span>
+            trên tổng số <strong className="text-slate-200">{filteredTags.length.toLocaleString()}</strong> tags
+            {filteredTags.length !== projectTags.length && (
+              <span> (lọc từ {projectTags.length.toLocaleString()} tags)</span>
             )}
           </div>
 
           <div className="flex items-center gap-2">
+            {/* Về trang đầu */}
+            <Button
+              type="button"
+              variant="outline"
+              size="icon-xs"
+              disabled={safePage <= 1}
+              onClick={() => handlePageChange(1)}
+              title="Trang đầu"
+              className="h-8 w-8 rounded-xl border-slate-700 bg-slate-900 text-slate-300 hover:bg-slate-800 disabled:opacity-40"
+            >
+              <ChevronsLeft size={14} />
+            </Button>
+
+            {/* Trang trước */}
             <Button
               type="button"
               variant="outline"
               size="sm"
               disabled={safePage <= 1}
-              onClick={() => setPage((p) => Math.max(1, p - 1))}
+              onClick={() => handlePageChange(safePage - 1)}
               className="h-8 rounded-xl border-slate-700 bg-slate-900 text-xs text-slate-300 hover:bg-slate-800 disabled:opacity-40"
             >
-              Trang trước
+              <ChevronLeft size={14} className="mr-0.5" />
+              Trước
             </Button>
-            <span className="px-2 font-mono text-slate-300">
-              {safePage} / {totalPages}
-            </span>
+
+            {/* Ô nhập trang */}
+            <div className="flex items-center gap-1.5 px-1 font-mono text-slate-300">
+              <span>Trang</span>
+              <Input
+                type="text"
+                value={pageInput}
+                onChange={(e) => setPageInput(e.target.value)}
+                onBlur={handlePageInputBlurOrEnter}
+                onKeyDown={(e) => e.key === 'Enter' && handlePageInputBlurOrEnter()}
+                className="h-7 w-12 text-center rounded-lg border-slate-700 bg-slate-950 font-mono text-xs text-white p-0"
+              />
+              <span>/ {totalPages.toLocaleString()}</span>
+            </div>
+
+            {/* Trang sau */}
             <Button
               type="button"
               variant="outline"
               size="sm"
               disabled={safePage >= totalPages}
-              onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
+              onClick={() => handlePageChange(safePage + 1)}
               className="h-8 rounded-xl border-slate-700 bg-slate-900 text-xs text-slate-300 hover:bg-slate-800 disabled:opacity-40"
             >
-              Trang sau
+              Sau
+              <ChevronRight size={14} className="ml-0.5" />
+            </Button>
+
+            {/* Đến trang cuối */}
+            <Button
+              type="button"
+              variant="outline"
+              size="icon-xs"
+              disabled={safePage >= totalPages}
+              onClick={() => handlePageChange(totalPages)}
+              title="Trang cuối"
+              className="h-8 w-8 rounded-xl border-slate-700 bg-slate-900 text-slate-300 hover:bg-slate-800 disabled:opacity-40"
+            >
+              <ChevronsRight size={14} />
             </Button>
           </div>
         </div>
