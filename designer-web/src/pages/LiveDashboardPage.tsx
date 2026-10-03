@@ -66,7 +66,7 @@ export default function LiveDashboardPage() {
               size="sm"
               className="h-7 text-xs border-blue-700/60 bg-blue-900/40 text-blue-300 hover:bg-blue-800/50"
             >
-              <Link to={paths.runtime(projectId)}>
+              <Link reloadDocument to={paths.runtime(projectId)}>
                 <Play size={12} className="mr-1 text-emerald-400" />
                 <span>Runtime</span>
               </Link>

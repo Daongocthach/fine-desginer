@@ -26,3 +26,4 @@ yarn-error.log*
 
 # Vite build output
 /dist/
+/dist-runtime/

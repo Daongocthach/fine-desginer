@@ -18,6 +18,13 @@ const proxy: Record<string, ProxyOptions> = {
     target: 'http://localhost:3000',
     changeOrigin: true,
   },
+  // The server serves the Runtime build of the active release (/runtime/:projectId)
+  // and the static files of releases. FINE_RUNTIME_DEV=spa keeps /runtime/* in this
+  // dev server instead (to work on the runtime UI with hot reload).
+  [process.env.FINE_RUNTIME_DEV === 'spa' ? '^/runtime-(releases|template)/' : '^/runtime(/|-releases/|-template/)']: {
+    target: 'http://localhost:3000',
+    changeOrigin: true,
+  },
 }
 
 export default defineConfig({

@@ -1,6 +1,6 @@
 import type { ProjectPublication } from '@/features/projects/types'
 import type { TagValueMode, TagValueSnapshotResponse, TagWritePayload, TagWriteResult } from '@/features/tags/types'
-import { api, runtimeAuthRequest, runtimeRequest } from '@/services/api'
+import { api, runtimeAuthRequest, runtimeRequest, withQuery } from '@/services/api'
 import type {
   RuntimeAccessInfo,
   RuntimeAuthResponse,
@@ -36,8 +36,20 @@ export function runtimeLogout(projectId: string) {
   return runtimeAuthRequest<null>(projectId, '/auth/logout')
 }
 
-export function getRuntimePublication(projectId: string, credential: RuntimeCredential, signal?: AbortSignal) {
-  return runtimeRequest<ProjectPublication>(projectId, '/publication', { credential, signal })
+/**
+ * Active release for the viewer. With `releaseId` (the release this Runtime build
+ * or tab shows) the server answers 409 `RELEASE_OUTDATED` once another release is active.
+ */
+export function getRuntimePublication(
+  projectId: string,
+  credential: RuntimeCredential,
+  releaseId?: string,
+  signal?: AbortSignal,
+) {
+  return runtimeRequest<ProjectPublication>(projectId, withQuery('/publication', { releaseId }), {
+    credential,
+    signal,
+  })
 }
 
 export function getRuntimeState(projectId: string, credential: RuntimeCredential, signal?: AbortSignal) {
@@ -59,11 +71,17 @@ export function readRuntimeTagValues(
   })
 }
 
-export function writeRuntimeTagValue(projectId: string, credential: RuntimeCredential, payload: TagWritePayload) {
+/** `releaseId`: release shown by the tab; the server refuses the write once it is not active anymore. */
+export function writeRuntimeTagValue(
+  projectId: string,
+  credential: RuntimeCredential,
+  payload: TagWritePayload,
+  releaseId?: string,
+) {
   return runtimeRequest<TagWriteResult>(projectId, '/tag-values/write', {
     credential,
     method: 'POST',
-    body: { ...payload, consumer: 'runtime' },
+    body: { ...payload, consumer: 'runtime', ...(releaseId ? { releaseId } : {}) },
   })
 }
 
