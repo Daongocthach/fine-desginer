@@ -6,8 +6,10 @@ import {
   distributePatches,
   groupChanges,
   layerOrderPatches,
+  layerPlacementPatches,
   matchSizePatches,
   movePatches,
+  siblingLayerOrderPatches,
   togglePatches,
   topZIndex,
   ungroupChanges,
@@ -166,5 +168,59 @@ describe('topZIndex', () => {
   it('starts at 0 on an empty screen and can ignore the widget being moved', () => {
     expect(topZIndex([])).toBe(0)
     expect(topZIndex([widget('panel', { zIndex: 2 }), widget('moved', { zIndex: 9 })], 'moved')).toBe(3)
+  })
+})
+
+describe('layer tree order', () => {
+  /** Stack bottom-most first after applying the patches. */
+  function stackAfter(widgets: DesignerWidget[], patches: ReturnType<typeof layerPlacementPatches>) {
+    let state = createInitialDesignerState({ screen: { id: 's', width: 800, height: 600 }, widgets })
+    state = designerReducer(state, { type: 'apply-changes', changes: { patches } })
+    return {
+      state,
+      order: [...state.widgets].sort((left, right) => left.zIndex - right.zIndex).map((item) => item.id),
+    }
+  }
+  // Render order bottom → top: panel, a, b, title.
+  const tree = [
+    widget('panel', { type: 'PANEL', zIndex: 1 }),
+    widget('a', { parentWidgetId: 'panel', zIndex: 2 }),
+    widget('b', { parentWidgetId: 'panel', zIndex: 3 }),
+    widget('title', { zIndex: 5 }),
+  ]
+
+  it('moves a container in front of a sibling together with its children', () => {
+    const { order } = stackAfter(tree, siblingLayerOrderPatches(tree, 'panel', 'forward'))
+    expect(order).toEqual(['title', 'panel', 'a', 'b'])
+  })
+
+  it('steps a child among its siblings only, staying above its parent', () => {
+    expect(stackAfter(tree, siblingLayerOrderPatches(tree, 'b', 'backward')).order).toEqual([
+      'panel',
+      'b',
+      'a',
+      'title',
+    ])
+    expect(stackAfter(tree, siblingLayerOrderPatches(tree, 'b', 'back')).order).toEqual(['panel', 'b', 'a', 'title'])
+  })
+
+  it('returns no patches at the ends of the sibling list', () => {
+    expect(siblingLayerOrderPatches(tree, 'title', 'forward')).toEqual([])
+    expect(siblingLayerOrderPatches(tree, 'title', 'front')).toEqual([])
+    expect(siblingLayerOrderPatches(tree, 'a', 'back')).toEqual([])
+  })
+
+  it('reparents into a container in front of its children and refuses cycles', () => {
+    const into = layerPlacementPatches(tree, 'title', { parentWidgetId: 'panel', edge: 'top' })
+    const { state, order } = stackAfter(tree, into)
+    expect(order).toEqual(['panel', 'a', 'b', 'title'])
+    expect(state.widgets.find((item) => item.id === 'title')?.parentWidgetId).toBe('panel')
+    expect(layerPlacementPatches(tree, 'panel', { parentWidgetId: 'a', edge: 'top' })).toEqual([])
+  })
+
+  it('is one undo step', () => {
+    const { state } = stackAfter(tree, siblingLayerOrderPatches(tree, 'panel', 'front'))
+    const undone = designerReducer(state, { type: 'undo' })
+    expect(undone.widgets.map((item) => [item.id, item.zIndex])).toEqual(tree.map((item) => [item.id, item.zIndex]))
   })
 })

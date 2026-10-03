@@ -1,4 +1,18 @@
-import { ChevronDown, ChevronRight, Eye, EyeOff, Lock, Search, ShieldCheck, Unlock, X } from 'lucide-react'
+import {
+  ArrowDown,
+  ArrowUp,
+  BringToFront,
+  ChevronDown,
+  ChevronRight,
+  Eye,
+  EyeOff,
+  Lock,
+  Search,
+  SendToBack,
+  ShieldCheck,
+  Unlock,
+  X,
+} from 'lucide-react'
 import { useMemo, useState, type DragEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Button } from '@/common/components/ui/button'
@@ -7,7 +21,7 @@ import { isWidgetRoleRestricted } from '@/features/runtime/utils/widget-access.u
 import { cn } from '@/utils/cn'
 import { useShallow } from 'zustand/react/shallow'
 import { useDesignerActions, useDesignerStore } from '../stores/designer.store'
-import { topZIndex } from '../utils/widget-arrange.utils'
+import { layerPlacementPatches, siblingLayerOrderPatches, type LayerOrder } from '../utils/widget-arrange.utils'
 import type { DesignerWidget } from '@/features/widgets/types'
 
 type DropEdge = 'before' | 'after' | 'inside'
@@ -82,6 +96,17 @@ export function DesignerLayersPanel() {
   const { widgetsById, childrenByParentId, roots } = useMemo(() => buildLayerIndex(state.widgets), [state.widgets])
   const selectedIdSet = useMemo(() => new Set(state.selectedIds), [state.selectedIds])
   const childrenOf = (id: string) => childrenByParentId.get(id) ?? NO_CHILDREN
+  const singleSelected = state.selectedIds.length === 1 ? widgetsById.get(state.selectedIds[0]) : undefined
+  const orderAvailable = useMemo(() => {
+    const available = (order: LayerOrder) =>
+      singleSelected ? siblingLayerOrderPatches(state.widgets, singleSelected.id, order).length > 0 : false
+    return {
+      front: available('front'),
+      forward: available('forward'),
+      backward: available('backward'),
+      back: available('back'),
+    }
+  }, [singleSelected, state.widgets])
 
   const toggleCollapsed = (id: string) => {
     setCollapsed((current) => {
@@ -101,43 +126,33 @@ export function DesignerLayersPanel() {
     // Prevent cycle if dragging a container into its own descendant
     if (isDescendantOf(targetId, draggedId, widgetsById)) return
 
+    // The tree lists front-most first: "before" a row means in front of it. The dragged
+    // widget moves with its children, so a container never ends up above its own children.
+    const patches =
+      edge === 'inside'
+        ? layerPlacementPatches(state.widgets, dragged.id, { parentWidgetId: target.id, edge: 'top' })
+        : layerPlacementPatches(
+            state.widgets,
+            dragged.id,
+            edge === 'before'
+              ? { parentWidgetId: target.parentWidgetId ?? null, above: target.id }
+              : { parentWidgetId: target.parentWidgetId ?? null, below: target.id },
+          )
+    if (patches.length) actions.applyChanges({ patches })
     if (edge === 'inside') {
-      // Reparent into target container, on top so it renders above the parent.
-      const zIndex = topZIndex(state.widgets, dragged.id)
-      const updatedWidgets = state.widgets.map((w) =>
-        w.id === dragged.id ? { ...w, parentWidgetId: target.id, zIndex } : w,
-      )
-      actions.replaceWidgets(updatedWidgets)
       // Auto expand the target container so the dropped child is visible
       setCollapsed((prev) => {
         const next = new Set(prev)
         next.delete(target.id)
         return next
       })
-      return
     }
+  }
 
-    // Edge is 'before' or 'after'
-    const newParentId = target.parentWidgetId ?? null
-    const siblings = (newParentId ? childrenOf(newParentId) : roots).filter((w) => w.id !== dragged.id)
-    const targetIndex = siblings.findIndex((w) => w.id === target.id)
-    const insertIndex = targetIndex + (edge === 'after' ? 1 : 0)
-    siblings.splice(insertIndex, 0, { ...dragged, parentWidgetId: newParentId })
-
-    const highestZIndex = Math.max(...siblings.map((w) => w.zIndex), siblings.length - 1)
-    const zIndexMap = new Map(siblings.map((w, index) => [w.id, highestZIndex - index]))
-
-    actions.replaceWidgets(
-      state.widgets.map((w) => {
-        if (w.id === dragged.id) {
-          return { ...w, parentWidgetId: newParentId, zIndex: zIndexMap.get(w.id) ?? w.zIndex }
-        }
-        if (zIndexMap.has(w.id)) {
-          return { ...w, zIndex: zIndexMap.get(w.id) as number }
-        }
-        return w
-      }),
-    )
+  const arrangeSelected = (order: LayerOrder) => {
+    if (!singleSelected) return
+    const patches = siblingLayerOrderPatches(state.widgets, singleSelected.id, order)
+    if (patches.length) actions.applyChanges({ patches })
   }
 
   const endDrag = () => {
@@ -419,9 +434,9 @@ export function DesignerLayersPanel() {
   const isScreenRootCollapsed = search ? false : collapsed.has(SCREEN_ROOT_ID)
 
   return (
-    <div className="flex h-full flex-col bg-white dark:bg-[#080e1a]">
+    <div className="flex h-full flex-col bg-background">
       {/* Search Input */}
-      <div className="shrink-0 border-b border-slate-200/80 p-2.5 dark:border-slate-800/80">
+      <div className="shrink-0 border-b border-border p-2.5">
         <div className="relative">
           <Input
             value={search}
@@ -444,6 +459,41 @@ export function DesignerLayersPanel() {
             </Button>
           )}
         </div>
+        {singleSelected && (
+          <div
+            role="toolbar"
+            aria-label={t('designer.layers.orderToolbar', {
+              name: singleSelected.name || t(`designer.palette.items.${singleSelected.type}`, singleSelected.type),
+            })}
+            className="mt-2 flex items-center justify-between gap-2"
+          >
+            <span className="truncate text-[11px] font-medium text-muted-foreground">{t('designer.layers.order')}</span>
+            <div className="flex shrink-0 items-center gap-0.5">
+              {(
+                [
+                  { order: 'front', label: t('designer.canvas.bringToFront'), icon: BringToFront },
+                  { order: 'forward', label: t('designer.tools.bringForward'), icon: ArrowUp },
+                  { order: 'backward', label: t('designer.tools.sendBackward'), icon: ArrowDown },
+                  { order: 'back', label: t('designer.canvas.sendToBack'), icon: SendToBack },
+                ] as const
+              ).map(({ order, label, icon: Icon }) => (
+                <Button
+                  key={order}
+                  type="button"
+                  variant="ghost"
+                  size="icon-xs"
+                  aria-label={label}
+                  title={label}
+                  disabled={!orderAvailable[order]}
+                  onClick={() => arrangeSelected(order)}
+                  className="text-muted-foreground hover:text-foreground"
+                >
+                  <Icon size={14} />
+                </Button>
+              ))}
+            </div>
+          </div>
+        )}
       </div>
 
       {/* Tree Hierarchy Content */}

@@ -11,6 +11,8 @@ export interface WidgetAccessSectionProps {
   projectId?: string
   widget: DesignerWidget
   onConfigChange: (patch: WidgetConfig) => void
+  /** Hide the heading when a surrounding group already shows it. */
+  showTitle?: boolean
 }
 
 /**
@@ -18,7 +20,7 @@ export interface WidgetAccessSectionProps {
  * role to hide the widget (and its children) from it. The server removes
  * hidden widgets from the runtime, so their tags can't be read or written.
  */
-export function WidgetAccessSection({ projectId, widget, onConfigChange }: WidgetAccessSectionProps) {
+export function WidgetAccessSection({ projectId, widget, onConfigChange, showTitle = true }: WidgetAccessSectionProps) {
   const { t } = useTranslation()
   const rolesQuery = useRuntimeRoles(projectId)
   const roles = rolesQuery.data ?? []
@@ -28,15 +30,25 @@ export function WidgetAccessSection({ projectId, widget, onConfigChange }: Widge
 
   if (!projectId) return null
   return (
-    <section className="space-y-2.5" aria-labelledby={`widget-access-${widget.id}`}>
-      <div className="flex items-center justify-between gap-2">
-        <h3
-          id={`widget-access-${widget.id}`}
-          className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground"
-        >
-          <ShieldCheck size={13} aria-hidden="true" />
-          {t('runtime.widgetAccess.title')}
-        </h3>
+    <section
+      className="space-y-2.5"
+      aria-labelledby={showTitle ? `widget-access-${widget.id}` : undefined}
+      aria-label={showTitle ? undefined : t('runtime.widgetAccess.title')}
+    >
+      <div
+        className={
+          showTitle ? 'flex items-center justify-between gap-2' : 'flex items-center justify-end gap-2 empty:hidden'
+        }
+      >
+        {showTitle && (
+          <h3
+            id={`widget-access-${widget.id}`}
+            className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground"
+          >
+            <ShieldCheck size={13} aria-hidden="true" />
+            {t('runtime.widgetAccess.title')}
+          </h3>
+        )}
         {allowed && roles.length > 0 && (
           <Button
             type="button"

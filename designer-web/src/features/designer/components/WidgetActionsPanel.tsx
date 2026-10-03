@@ -49,9 +49,17 @@ interface WidgetActionsPanelProps {
   widget: DesignerWidget
   widgets: DesignerWidget[]
   onChange: (actions: WidgetAction[]) => void
+  /** Hide the heading when a surrounding group already shows it. */
+  showTitle?: boolean
 }
 
-export function WidgetActionsPanel({ projectId, widget, widgets, onChange }: WidgetActionsPanelProps) {
+export function WidgetActionsPanel({
+  projectId,
+  widget,
+  widgets,
+  onChange,
+  showTitle = true,
+}: WidgetActionsPanelProps) {
   const { t } = useTranslation()
   const screensQuery = useProjectScreens(projectId)
   const clickAction = findClickScreenAction(widget.actions)
@@ -139,7 +147,11 @@ export function WidgetActionsPanel({ projectId, widget, widgets, onChange }: Wid
 
   return (
     <section className="space-y-3">
-      <h3 className="border-b border-border pb-2 font-semibold text-foreground">{t('designer.properties.actions')}</h3>
+      {showTitle && (
+        <h3 className="border-b border-border pb-2 font-semibold text-foreground">
+          {t('designer.properties.actions')}
+        </h3>
+      )}
 
       <Select value={selectedActionType} onValueChange={setActionType} disabled={!projectId}>
         <SelectTrigger label={t('designer.properties.onClick')} className="h-8 text-xs">

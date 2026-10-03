@@ -5,6 +5,7 @@ import type {
   WidgetConfig,
   WidgetCreateInput,
 } from '@/features/widgets/types'
+import { escapeTemplateText, readTextTemplate } from '@/features/widgets/utils/text-template'
 import { createWidgetId } from '@/features/widgets/utils/widget-model.utils'
 import { defaultBindingProperty } from './binding.utils'
 import { boundsOf, isContainer, topLevelSelection } from './widget-arrange.utils'
@@ -125,6 +126,31 @@ function replaceInConfig(config: WidgetConfig, values: Record<string, string>): 
   return result
 }
 
+/**
+ * Text template of an inserted copy: like bindings, every linked variable
+ * targets `tag`; placeholder values are inserted as literal text.
+ */
+function instantiateTextTemplate(
+  original: WidgetConfig,
+  config: WidgetConfig,
+  values: Record<string, string> | null,
+  tag: InstantiateOptions['tag'],
+): WidgetConfig {
+  const template = readTextTemplate(original.textTemplate)
+  if (!template) return config
+  const escaped = values
+    ? Object.fromEntries(Object.entries(values).map(([key, value]) => [key, escapeTemplateText(value)]))
+    : null
+  return {
+    ...config,
+    textTemplate: {
+      ...template,
+      source: escaped ? replacePlaceholders(template.source, escaped) : template.source,
+      variables: template.variables.map((variable) => ({ ...variable, tagId: tag ? tag.id : variable.tagId })),
+    },
+  }
+}
+
 export interface InstantiateOptions {
   /** Every binding (and write action) of the copy targets this tag instead. */
   tag?: Pick<DesignerTag, 'id' | 'name' | 'address' | 'unit'>
@@ -155,7 +181,11 @@ export function instantiateSymbol(
     '{{index}}': options.index === undefined ? '' : String(options.index),
   }
   const replace = Boolean(tag) || options.index !== undefined
-  const hasBinding = definition.widgets.some((widget) => widget.bindings.some((binding) => binding.tagId))
+  const hasBinding = definition.widgets.some(
+    (widget) =>
+      widget.bindings.some((binding) => binding.tagId) ||
+      Boolean(readTextTemplate(widget.config?.textTemplate)?.variables.length),
+  )
   // Without any binding in the template, the tag goes to its first non-container widget.
   const autoBindId = tag && !hasBinding ? definition.widgets.find((widget) => !isContainer(widget))?.id : undefined
   return definition.widgets.map((widget) => {
@@ -181,7 +211,12 @@ export function instantiateSymbol(
       rotation: widget.rotation ?? 0,
       zIndex: baseZ + widget.zIndex,
       visible: widget.visible ?? true,
-      config: replace ? replaceInConfig(widget.config ?? {}, placeholders) : structuredClone(widget.config ?? {}),
+      config: instantiateTextTemplate(
+        widget.config ?? {},
+        replace ? replaceInConfig(widget.config ?? {}, placeholders) : structuredClone(widget.config ?? {}),
+        replace ? placeholders : null,
+        tag,
+      ),
       bindings,
       actions: (widget.actions ?? []).map((action) => {
         const isWrite = (action.action ?? action.type)?.toUpperCase() === 'WRITE_TAG'

@@ -1,4 +1,4 @@
-import { fireEvent, render, screen as view } from '@testing-library/react'
+import { act, fireEvent, render, screen as view, within } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
 import type { DesignerWidget } from '@/features/widgets/types'
 import { DesignerProvider, useDesignerStoreApi, type DesignerStoreApi } from '../stores/designer.store'
@@ -64,6 +64,42 @@ describe('DesignerLayersPanel', () => {
 
     expect(store().getState().selectedIds).toEqual(['Valve'])
     expect(view.getByRole('button', { name: 'Valve' })).toHaveAttribute('aria-pressed', 'true')
+  })
+
+  it('reorders the selected layer among its siblings and undoes it in one step', () => {
+    const store = renderLayers(widgets)
+    expect(view.queryByRole('toolbar')).not.toBeInTheDocument()
+    fireEvent.click(view.getByRole('button', { name: 'Valve' }))
+    const toolbar = view.getByRole('toolbar', { name: 'Thứ tự lớp của Valve' })
+    // Valve is already the front-most child of Panel.
+    expect(within(toolbar).getByRole('button', { name: 'Đưa lên đầu' })).toBeDisabled()
+    fireEvent.click(within(toolbar).getByRole('button', { name: 'Đưa xuống một lớp' }))
+    const names = () => view.getAllByRole('button', { pressed: false }).map((button) => button.textContent)
+    expect(names()).toEqual(['Panel', 'Pump label', 'Title'])
+    const zOf = (id: string) =>
+      store()
+        .getState()
+        .widgets.find((item) => item.id === id)?.zIndex ?? -1
+    // Children stay above their parent.
+    expect(Math.min(zOf('Valve'), zOf('Pump label'))).toBeGreaterThan(zOf('Panel'))
+    act(() => store().getState().actions.undo())
+    expect(zOf('Valve')).toBe(3)
+    expect(zOf('Pump label')).toBe(2)
+  })
+
+  it('brings a container to the front together with its children', () => {
+    const store = renderLayers(widgets)
+    fireEvent.click(view.getByRole('button', { name: 'Title' }))
+    fireEvent.click(view.getByRole('button', { name: 'Đưa lên đầu' }))
+    const zOf = (id: string) =>
+      store()
+        .getState()
+        .widgets.find((item) => item.id === id)?.zIndex ?? -1
+    expect(zOf('Title')).toBeGreaterThan(zOf('Valve'))
+    fireEvent.click(view.getByRole('button', { name: 'Panel' }))
+    fireEvent.click(view.getByRole('button', { name: 'Đưa lên đầu' }))
+    expect(zOf('Panel')).toBeGreaterThan(zOf('Title'))
+    expect(Math.min(zOf('Valve'), zOf('Pump label'))).toBeGreaterThan(zOf('Panel'))
   })
 
   it('does not hang on a parent cycle', () => {

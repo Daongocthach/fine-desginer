@@ -16,6 +16,11 @@ export interface DesignerScreen {
   designVersion?: number
 }
 
+/** Main tabs of the right sidebar. */
+export type RightSidebarTab = 'design' | 'operation' | 'layers'
+/** Tabs whose content is the inspector of the selection (or of the screen). */
+export type InspectorTab = Exclude<RightSidebarTab, 'layers'>
+
 /** A screen together with its widgets, e.g. one undo/redo history entry. */
 export interface DesignerSnapshot {
   screen: DesignerScreen | null

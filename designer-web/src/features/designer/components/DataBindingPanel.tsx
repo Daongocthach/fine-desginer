@@ -23,6 +23,8 @@ export interface DataBindingPanelProps {
   onChange?: (bindings: WidgetBinding[]) => void
   disabled?: boolean
   className?: string
+  /** Hide the title and count when a surrounding group already shows them. */
+  showTitle?: boolean
 }
 
 const emptyTags: DesignerTag[] = []
@@ -37,6 +39,7 @@ export function DataBindingPanel({
   onChange,
   disabled = false,
   className,
+  showTitle = true,
 }: DataBindingPanelProps) {
   const { t } = useTranslation()
   const tagsQuery = useProjectTags(projectId, !providedTags)
@@ -124,16 +127,18 @@ export function DataBindingPanel({
   return (
     <section className={className || 'space-y-2.5'} aria-label={t('designer.properties.binding')}>
       {/* Header */}
-      <div className="flex items-center justify-between">
-        <div className="flex items-center gap-1.5 text-xs font-semibold text-slate-800 dark:text-slate-200">
-          <Link2 size={13} className="text-primary" />
-          <span>{t('designer.properties.binding')}</span>
-          {bindings.length > 0 && (
-            <Badge variant="secondary" size="sm" className="h-4.5 px-1.5 text-[10px] font-mono">
-              {bindings.length}
-            </Badge>
-          )}
-        </div>
+      <div className={showTitle ? 'flex items-center justify-between' : 'flex items-center justify-end'}>
+        {showTitle && (
+          <div className="flex items-center gap-1.5 text-xs font-semibold text-slate-800 dark:text-slate-200">
+            <Link2 size={13} className="text-primary" />
+            <span>{t('designer.properties.binding')}</span>
+            {bindings.length > 0 && (
+              <Badge variant="secondary" size="sm" className="h-4.5 px-1.5 text-[10px] font-mono">
+                {bindings.length}
+              </Badge>
+            )}
+          </div>
+        )}
         <Button
           type="button"
           variant="outline"

@@ -28,6 +28,6 @@ export type {
   LayoutItemConfig,
   LayoutSizeMode,
 } from './auto-layout.types'
-export type { DesignerScreen, DesignerSnapshot } from './designer.types'
+export type { DesignerScreen, DesignerSnapshot, InspectorTab, RightSidebarTab } from './designer.types'
 export type { ProjectPresenceUser } from './presence.types'
 export type { ProjectSymbol, ProjectSymbolInput, SaveProjectSymbolInput } from './symbol.types'

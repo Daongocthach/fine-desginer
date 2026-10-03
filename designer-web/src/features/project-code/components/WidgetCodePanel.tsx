@@ -23,11 +23,14 @@ export function WidgetCodePanel({
   widget,
   onChange,
   onOpenCode,
+  embedded = false,
 }: {
   projectId?: string
   widget: DesignerWidget
   onChange: (patch: WidgetConfig) => void
   onOpenCode?: (id?: string) => void
+  /** Drop the frame and heading when a surrounding group already provides them. */
+  embedded?: boolean
 }) {
   const { t } = useTranslation()
   const query = useProjectCode(projectId)
@@ -49,8 +52,11 @@ export function WidgetCodePanel({
   const hasHtml = !!inlineHtml || !!linkedHtml
 
   return (
-    <section className="space-y-3 rounded-xl border border-border p-3">
-      <h3 className="font-semibold">{t('designer.properties.htmlAndScript')}</h3>
+    <section
+      className={embedded ? 'space-y-3' : 'space-y-3 rounded-xl border border-border p-3'}
+      aria-label={embedded ? t('designer.properties.htmlAndScript') : undefined}
+    >
+      {!embedded && <h3 className="font-semibold">{t('designer.properties.htmlAndScript')}</h3>}
       {query.error && (
         <p role="alert" className="text-destructive">
           {query.error.message}

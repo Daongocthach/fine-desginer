@@ -1,19 +1,14 @@
-import { WidgetCodePanel } from '@/features/project-code/components/WidgetCodePanel'
 import {
   AlignCenter,
   AlignLeft,
   AlignRight,
-  Code2,
   Eye,
   EyeOff,
   ImagePlus,
-  Link2,
+  Languages,
   Loader2,
   Lock,
   LockOpen,
-  MousePointerClick,
-  PanelRightClose,
-  SlidersHorizontal,
   Trash2,
 } from 'lucide-react'
 import { useMemo, useRef, useState, type ReactNode } from 'react'
@@ -28,17 +23,25 @@ import { FormField } from '@/common/components/ui/form-field'
 import { Input } from '@/common/components/ui/input'
 import { NumberInput } from '@/common/components/ui/number-input'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/common/components/ui/select'
-import { Switch } from '@/common/components/ui/switch'
 import { useProjectTranslations } from '@/features/projects/hooks'
 import { cn } from '@/utils/cn'
+import { INSPECTOR_SCROLL_CLASS_NAME } from '../constants/designer.constants'
+import type { InspectorTab } from '../types'
 import { AutoLayoutSection } from './AutoLayoutSection'
-import { DataBindingPanel } from './DataBindingPanel'
-import { TagTableEditor } from './TagTableEditor'
-import { WidgetAccessSection } from './WidgetAccessSection'
-import { WidgetActionsPanel } from './WidgetActionsPanel'
+import {
+  InspectorCount,
+  InspectorHeader,
+  InspectorSection,
+  InspectorSubsection,
+  InspectorToggle,
+} from './InspectorSection'
+import { TextTemplateField } from './text-template/TextTemplateField'
+import { WidgetOperationPanel } from './WidgetOperationPanel'
 import type { DesignerWidget, WidgetConfig, WidgetPatch } from '@/features/widgets/types'
 
 interface WidgetPropertyPanelProps {
+  /** Sidebar tab to show; the tab bar itself belongs to `DesignerRightSidebar`. */
+  tab: InspectorTab
   widget: DesignerWidget
   widgets: DesignerWidget[]
   onChange: (patch: WidgetPatch) => void
@@ -47,32 +50,92 @@ interface WidgetPropertyPanelProps {
   onImageUpload?: (file: File) => Promise<string>
   projectId?: string
   onOpenCode?: (id?: string) => void
-  onClose?: () => void
 }
 
-type PanelTab = 'design' | 'data' | 'actions' | 'code'
+type WidgetDesignPanelProps = Omit<WidgetPropertyPanelProps, 'tab' | 'onDelete' | 'onOpenCode'>
 
 const TEXT_TYPES = ['TEXT', 'BUTTON', 'PUSH_BUTTON', 'NAVIGATION_BUTTON', 'POPUP_BUTTON']
 const EQUIPMENT_TYPES = ['MOTOR', 'PUMP', 'VALVE', 'CONVEYOR', 'FAN', 'SENSOR', 'HEATER', 'CIRCUIT_BREAKER']
 const RANGE_TYPES = ['GAUGE', 'PROGRESS_BAR', 'TANK', 'SLIDER', 'NUMERIC_INPUT']
 const TITLED_LIST_TYPES = ['ALARM_LIST', 'TAG_TABLE', 'REALTIME_TREND']
 
-export function WidgetPropertyPanel({
+/**
+ * Inspector of one widget for the "Design" or "Operation" tab of the right
+ * sidebar. Both tabs share the fixed identity header (name, type, show/hide,
+ * lock, delete); the tab content scrolls below it.
+ */
+export function WidgetPropertyPanel({ tab, onDelete, onOpenCode, ...props }: WidgetPropertyPanelProps) {
+  const { t } = useTranslation()
+  const { widget, onChange } = props
+  const type = widget.type.toUpperCase()
+  const visible = widget.visible !== false
+  const locked = widget.locked === true
+  return (
+    <div className="flex h-full min-h-0 w-full select-none flex-col bg-background text-xs text-foreground">
+      <InspectorHeader
+        title={widget.name || t(`designer.palette.items.${type}`, type)}
+        subtitle={type}
+        actions={
+          <>
+            <IconToggle
+              active={!visible}
+              label={visible ? t('designer.layers.hideWidget') : t('designer.layers.showWidget')}
+              onClick={() => onChange({ visible: !visible })}
+            >
+              {visible ? <Eye size={14} /> : <EyeOff size={14} />}
+            </IconToggle>
+            <IconToggle
+              active={locked}
+              label={locked ? t('designer.layers.unlockWidget') : t('designer.layers.lockWidget')}
+              onClick={() => onChange({ locked: !locked })}
+            >
+              {locked ? <Lock size={14} /> : <LockOpen size={14} />}
+            </IconToggle>
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon"
+              className="h-7 w-7 text-destructive hover:bg-destructive/10 hover:text-destructive"
+              onClick={onDelete}
+              aria-label={t('designer.properties.deleteWidget')}
+              title={t('designer.properties.deleteWidget')}
+            >
+              <Trash2 size={14} />
+            </Button>
+          </>
+        }
+      />
+      <div className={INSPECTOR_SCROLL_CLASS_NAME}>
+        {tab === 'design' ? (
+          <WidgetDesignPanel {...props} />
+        ) : (
+          <WidgetOperationPanel
+            widget={widget}
+            widgets={props.widgets}
+            projectId={props.projectId}
+            onChange={onChange}
+            onConfigChange={props.onConfigChange}
+            onOpenCode={onOpenCode}
+          />
+        )}
+      </div>
+    </div>
+  )
+}
+
+/** "Design" tab: Layout → Content → Appearance. */
+function WidgetDesignPanel({
   widget,
   widgets,
   onChange,
   onConfigChange,
-  onDelete,
   onImageUpload,
   projectId,
-  onClose,
-  onOpenCode,
-}: WidgetPropertyPanelProps) {
+}: WidgetDesignPanelProps) {
   const { t } = useTranslation()
   const type = widget.type.toUpperCase()
   const config = widget.config
   const imageInputRef = useRef<HTMLInputElement>(null)
-  const [tab, setTab] = useState<PanelTab>('design')
   const [uploadingImage, setUploadingImage] = useState(false)
   const [uploadError, setUploadError] = useState('')
   const translationsQuery = useProjectTranslations(projectId)
@@ -94,8 +157,6 @@ export function WidgetPropertyPanel({
     return iconNames.filter((name) => !query || name.includes(query)).slice(0, 72)
   }, [iconSearch])
 
-  const visible = widget.visible !== false
-  const locked = widget.locked === true
   const isContainer = type === 'PANEL' || type === 'GROUP'
 
   async function uploadImage(file?: File) {
@@ -144,27 +205,24 @@ export function WidgetPropertyPanel({
     if (TEXT_TYPES.includes(type)) {
       return (
         <>
-          {text('text', type === 'TEXT' ? t('designer.properties.text') : t('designer.properties.buttonText'))}
+          {type === 'TEXT' ? (
+            <TextTemplateField widget={widget} projectId={projectId} />
+          ) : (
+            text('text', t('designer.properties.buttonText'))
+          )}
           {(type === 'BUTTON' || type === 'PUSH_BUTTON') && (
-            <>
-              <Select
-                value={stringValue(config.variant, 'primary')}
-                onValueChange={(variant) => onConfigChange({ variant })}
-              >
-                <SelectTrigger label={t('designer.properties.variant')} className="h-8 text-xs">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent className="text-xs">
-                  <SelectItem value="primary">{t('designer.properties.variantPrimary')}</SelectItem>
-                  <SelectItem value="secondary">{t('designer.properties.variantSecondary')}</SelectItem>
-                </SelectContent>
-              </Select>
-              <ToggleRow
-                label={t('designer.properties.disabled')}
-                value={config.disabled === true}
-                onChange={(disabled) => onConfigChange({ disabled })}
-              />
-            </>
+            <Select
+              value={stringValue(config.variant, 'primary')}
+              onValueChange={(variant) => onConfigChange({ variant })}
+            >
+              <SelectTrigger label={t('designer.properties.variant')} className="h-8 text-xs">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent className="text-xs">
+                <SelectItem value="primary">{t('designer.properties.variantPrimary')}</SelectItem>
+                <SelectItem value="secondary">{t('designer.properties.variantSecondary')}</SelectItem>
+              </SelectContent>
+            </Select>
           )}
         </>
       )
@@ -272,7 +330,7 @@ export function WidgetPropertyPanel({
       return (
         <>
           {text('label', t('designer.properties.label'))}
-          <ToggleRow
+          <InspectorToggle
             label={t('designer.properties.active')}
             value={config.state === 'on'}
             onChange={(active) => onConfigChange({ state: active ? 'on' : 'off' })}
@@ -311,8 +369,8 @@ export function WidgetPropertyPanel({
     return null
   }
 
-  /** Type-specific colours and typography. */
-  function renderStyle(): ReactNode {
+  /** Typography of text widgets and the glyph of icons. */
+  function renderTypography(): ReactNode {
     if (type === 'TEXT') {
       return (
         <>
@@ -356,20 +414,6 @@ export function WidgetPropertyPanel({
     if (type === 'BUTTON' || type === 'PUSH_BUTTON') {
       return color('textColor', t('designer.properties.textColor'), '#ffffff')
     }
-    if (type === 'POPUP') {
-      return (
-        <>
-          {text('backdropColor', t('designer.properties.popupBackdropColor'), 'rgba(15, 23, 42, 0.55)', {
-            mono: true,
-          })}
-          <ToggleRow
-            label={t('designer.properties.popupCloseOnBackdrop')}
-            value={config.closeOnBackdrop !== false}
-            onChange={(closeOnBackdrop) => onConfigChange({ closeOnBackdrop })}
-          />
-        </>
-      )
-    }
     if (type === 'ICON') {
       return (
         <div className="grid grid-cols-2 gap-2">
@@ -379,6 +423,11 @@ export function WidgetPropertyPanel({
         </div>
       )
     }
+    return null
+  }
+
+  /** Colours specific to the widget type, including on/off and running/stopped state colours. */
+  function renderColors(): ReactNode {
     if (type === 'RECTANGLE' || type === 'ELLIPSE' || type === 'LINE') {
       return (
         <div className="grid grid-cols-2 gap-2">
@@ -422,15 +471,6 @@ export function WidgetPropertyPanel({
           {color('iconBackground', t('designer.properties.iconBackground'), '#eff6ff')}
           {color('trendColor', t('designer.properties.trendColor'), '#059669')}
         </div>
-      )
-    }
-    if (isContainer) {
-      return (
-        <ToggleRow
-          label={t('designer.properties.shadow')}
-          value={config.shadow !== false}
-          onChange={(shadow) => onConfigChange({ shadow })}
-        />
       )
     }
     if (type === 'PROGRESS_BAR') {
@@ -484,230 +524,143 @@ export function WidgetPropertyPanel({
   }
 
   const content = renderContent()
-  const style = renderStyle()
-  const bindingCount = widget.bindings?.length ?? 0
-  const actionCount = widget.actions?.length ?? 0
-  const hasCode = typeof config.htmlAssetId === 'string' || typeof config.scriptAssetId === 'string'
-
-  const tabs: Array<{ id: PanelTab; label: string; icon: typeof Link2; count?: number; dot?: boolean }> = [
-    { id: 'design', label: t('designer.properties.panel.tabDesign'), icon: SlidersHorizontal },
-    { id: 'data', label: t('designer.properties.panel.tabData'), icon: Link2, count: bindingCount },
-    { id: 'actions', label: t('designer.properties.panel.tabActions'), icon: MousePointerClick, count: actionCount },
-    { id: 'code', label: t('designer.properties.panel.tabCode'), icon: Code2, dot: hasCode },
-  ]
+  const typography = renderTypography()
+  const colors = renderColors()
 
   return (
-    <aside className="z-20 flex h-full w-full shrink-0 select-none flex-col bg-background text-xs text-foreground">
-      <div className="flex items-center justify-between gap-2 border-b border-border bg-muted/40 px-3 py-2.5">
-        <div className="min-w-0">
-          <p className="truncate text-sm font-semibold" title={widget.name}>
-            {widget.name || t(`designer.palette.items.${type}`, type)}
-          </p>
-          <p className="font-mono text-[10px] text-primary">{type}</p>
+    <>
+      <InspectorSection id="design.layout" title={t('designer.inspector.groups.layout')}>
+        <div className="grid grid-cols-2 gap-2">
+          <NumberField
+            label={t('designer.properties.positionX')}
+            value={widget.x}
+            unit="px"
+            onChange={(x) => onChange({ x })}
+          />
+          <NumberField
+            label={t('designer.properties.positionY')}
+            value={widget.y}
+            unit="px"
+            onChange={(y) => onChange({ y })}
+          />
+          <NumberField
+            label={t('designer.properties.width')}
+            value={widget.width}
+            min={1}
+            unit="px"
+            onChange={(width) => onChange({ width })}
+          />
+          <NumberField
+            label={t('designer.properties.height')}
+            value={widget.height}
+            min={1}
+            unit="px"
+            onChange={(height) => onChange({ height })}
+          />
+          <NumberField
+            label={t('designer.properties.rotation')}
+            value={widget.rotation}
+            unit="°"
+            onChange={(rotation) => onChange({ rotation })}
+          />
         </div>
-        <div className="flex shrink-0 items-center gap-0.5">
-          <IconToggle
-            active={!visible}
-            label={visible ? t('designer.layers.hideWidget') : t('designer.layers.showWidget')}
-            onClick={() => onChange({ visible: !visible })}
-          >
-            {visible ? <Eye size={14} /> : <EyeOff size={14} />}
-          </IconToggle>
-          <IconToggle
-            active={locked}
-            label={locked ? t('designer.layers.unlockWidget') : t('designer.layers.lockWidget')}
-            onClick={() => onChange({ locked: !locked })}
-          >
-            {locked ? <Lock size={14} /> : <LockOpen size={14} />}
-          </IconToggle>
-          <Button
-            type="button"
-            variant="ghost"
-            size="icon"
-            className="h-7 w-7 text-destructive hover:bg-destructive/10 hover:text-destructive"
-            onClick={onDelete}
-            aria-label={t('designer.properties.deleteWidget')}
-            title={t('designer.properties.deleteWidget')}
-          >
-            <Trash2 size={14} />
-          </Button>
-          {onClose && (
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon"
-              className="h-7 w-7 text-muted-foreground"
-              onClick={onClose}
-              aria-label={t('designer.properties.close')}
-              title={t('designer.properties.close')}
+        <AutoLayoutSection widget={widget} widgets={widgets} onConfigChange={onConfigChange} />
+      </InspectorSection>
+
+      {(content || widgetTranslations.length > 0) && (
+        <InspectorSection id="design.content" title={t('designer.inspector.groups.content')}>
+          {content}
+          {widgetTranslations.length > 0 && (
+            <InspectorSection
+              id="design.translations"
+              level="nested"
+              defaultOpen={false}
+              title={t('designer.properties.translations')}
+              icon={<Languages size={13} aria-hidden="true" className="shrink-0 text-muted-foreground" />}
+              meta={
+                <InspectorCount
+                  count={widgetTranslations.length}
+                  label={t('designer.inspector.translationCount', { count: widgetTranslations.length })}
+                />
+              }
             >
-              <PanelRightClose size={15} />
-            </Button>
-          )}
-        </div>
-      </div>
-
-      <div
-        role="tablist"
-        aria-label={t('designer.properties.panel.tabsLabel')}
-        className="flex h-9 shrink-0 items-stretch border-b border-border px-1"
-      >
-        {tabs.map(({ id, label, icon: Icon, count, dot }) => (
-          <Button
-            key={id}
-            type="button"
-            role="tab"
-            id={`widget-tab-${id}`}
-            aria-selected={tab === id}
-            aria-controls={`widget-tabpanel-${id}`}
-            variant="ghost"
-            onClick={() => setTab(id)}
-            className={cn(
-              'h-full min-w-0 flex-1 gap-1 rounded-none border-b-2 px-1 text-[11px] font-semibold',
-              tab === id
-                ? 'border-primary text-primary hover:text-primary'
-                : 'border-transparent text-muted-foreground',
-            )}
-          >
-            <Icon size={12} className="shrink-0" />
-            <span className="truncate">{label}</span>
-            {count ? (
-              <span className="rounded-full bg-primary/15 px-1.5 text-[9px] leading-4 text-primary">{count}</span>
-            ) : dot ? (
-              <span className="size-1.5 shrink-0 rounded-full bg-primary" aria-hidden="true" />
-            ) : null}
-          </Button>
-        ))}
-      </div>
-
-      <div
-        role="tabpanel"
-        id={`widget-tabpanel-${tab}`}
-        aria-labelledby={`widget-tab-${tab}`}
-        className="min-h-0 flex-1 space-y-5 overflow-y-auto p-4 pb-8 sm:pb-10 [padding-bottom:max(2rem,calc(1rem+env(safe-area-inset-bottom,0px)))]"
-      >
-        {tab === 'design' && (
-          <>
-            {content && <Section title={t('designer.properties.content')}>{content}</Section>}
-
-            {style && <Section title={t('designer.properties.panel.style')}>{style}</Section>}
-
-            <Section title={t('designer.properties.panel.frame')}>
-              <div className="grid grid-cols-2 gap-2">
-                {color('background', t('designer.properties.background'), '#ffffff')}
-                {color('borderColor', t('designer.properties.border'), '#dbe3ef')}
-                {num('borderWidth', t('designer.properties.borderWidth'), 0, { min: 0 })}
-                {num('radius', t('designer.properties.cornerRadius'), isContainer ? 12 : type === 'ICON' ? 10 : 0, {
-                  min: 0,
-                })}
-              </div>
-              <NumberField
-                label={t('designer.properties.opacity')}
-                value={numberValue(config.opacity, 1)}
-                min={0}
-                max={1}
-                step={0.05}
-                onChange={(opacity) => onConfigChange({ opacity: Math.max(0, Math.min(1, opacity)) })}
-              />
-            </Section>
-
-            <Section title={t('designer.properties.panel.layout')}>
-              <div className="grid grid-cols-2 gap-2">
-                <NumberField
-                  label={t('designer.properties.positionX')}
-                  value={widget.x}
-                  unit="px"
-                  onChange={(x) => onChange({ x })}
-                />
-                <NumberField
-                  label={t('designer.properties.positionY')}
-                  value={widget.y}
-                  unit="px"
-                  onChange={(y) => onChange({ y })}
-                />
-                <NumberField
-                  label={t('designer.properties.width')}
-                  value={widget.width}
-                  min={1}
-                  unit="px"
-                  onChange={(width) => onChange({ width })}
-                />
-                <NumberField
-                  label={t('designer.properties.height')}
-                  value={widget.height}
-                  min={1}
-                  unit="px"
-                  onChange={(height) => onChange({ height })}
-                />
-                <NumberField
-                  label={t('designer.properties.rotation')}
-                  value={widget.rotation}
-                  unit="°"
-                  onChange={(rotation) => onChange({ rotation })}
-                />
-                <NumberField
-                  label={t('designer.properties.layer')}
-                  value={widget.zIndex}
-                  onChange={(zIndex) => onChange({ zIndex })}
-                />
-              </div>
-            </Section>
-
-            <AutoLayoutSection widget={widget} widgets={widgets} onConfigChange={onConfigChange} />
-
-            <WidgetAccessSection projectId={projectId} widget={widget} onConfigChange={onConfigChange} />
-          </>
-        )}
-
-        {tab === 'data' && (
-          <>
-            {type === 'TAG_TABLE' && <TagTableEditor widget={widget} projectId={projectId} onChange={onChange} />}
-            <DataBindingPanel projectId={projectId} widget={widget} onChange={(bindings) => onChange({ bindings })} />
-            {widgetTranslations.length > 0 && (
-              <Section title={t('designer.properties.translations')}>
-                <div className="divide-y divide-border overflow-hidden rounded-xl border border-border">
-                  {widgetTranslations.map((translation) => (
-                    <div key={translation.id} className="flex items-start gap-3 px-2.5 py-2">
-                      <div className="w-24 min-w-0 shrink-0">
-                        <div className="flex items-center gap-1">
-                          <span className="truncate font-medium" title={translation.language.displayName}>
-                            {translation.language.displayName}
-                          </span>
-                          {translation.language.isDefault && (
-                            <Badge variant="outline" size="sm" className="h-4 px-1 text-[8px] text-primary">
-                              {t('designer.properties.defaultLanguage')}
-                            </Badge>
-                          )}
-                        </div>
-                        <p className="truncate text-[9px] text-muted-foreground" title={translation.property}>
-                          {translationPropertyLabel(translation.property, t)}
-                        </p>
+              <div className="divide-y divide-border overflow-hidden rounded-xl border border-border">
+                {widgetTranslations.map((translation) => (
+                  <div key={translation.id} className="flex items-start gap-3 px-2.5 py-2">
+                    <div className="w-24 min-w-0 shrink-0">
+                      <div className="flex items-center gap-1">
+                        <span className="truncate font-medium" title={translation.language.displayName}>
+                          {translation.language.displayName}
+                        </span>
+                        {translation.language.isDefault && (
+                          <Badge variant="outline" size="sm" className="h-4 px-1 text-[8px] text-primary">
+                            {t('designer.properties.defaultLanguage')}
+                          </Badge>
+                        )}
                       </div>
-                      <p className="min-w-0 flex-1 break-words text-right text-xs" title={translation.value}>
-                        {translation.value}
+                      <p className="truncate text-[9px] text-muted-foreground" title={translation.property}>
+                        {translationPropertyLabel(translation.property, t)}
                       </p>
                     </div>
-                  ))}
-                </div>
-              </Section>
-            )}
-          </>
-        )}
+                    <p className="min-w-0 flex-1 break-words text-right text-xs" title={translation.value}>
+                      {translation.value}
+                    </p>
+                  </div>
+                ))}
+              </div>
+            </InspectorSection>
+          )}
+        </InspectorSection>
+      )}
 
-        {tab === 'actions' && (
-          <WidgetActionsPanel
-            projectId={projectId}
-            widget={widget}
-            widgets={widgets}
-            onChange={(actions) => onChange({ actions })}
+      <InspectorSection id="design.appearance" title={t('designer.inspector.groups.appearance')}>
+        {typography && (
+          <InspectorSubsection
+            title={
+              type === 'ICON' ? t('designer.inspector.appearance.icon') : t('designer.inspector.appearance.typography')
+            }
+          >
+            {typography}
+          </InspectorSubsection>
+        )}
+        {colors && (
+          <InspectorSubsection title={t('designer.inspector.appearance.colors')}>{colors}</InspectorSubsection>
+        )}
+        <InspectorSubsection title={t('designer.inspector.appearance.background')}>
+          {color('background', t('designer.properties.background'), '#ffffff')}
+          {type === 'POPUP' &&
+            text('backdropColor', t('designer.properties.popupBackdropColor'), 'rgba(15, 23, 42, 0.55)', {
+              mono: true,
+            })}
+        </InspectorSubsection>
+        <InspectorSubsection title={t('designer.inspector.appearance.border')}>
+          <div className="grid grid-cols-2 gap-2">
+            {color('borderColor', t('designer.properties.border'), '#dbe3ef')}
+            {num('borderWidth', t('designer.properties.borderWidth'), 0, { min: 0 })}
+            {num('radius', t('designer.properties.cornerRadius'), isContainer ? 12 : type === 'ICON' ? 10 : 0, {
+              min: 0,
+            })}
+          </div>
+        </InspectorSubsection>
+        <InspectorSubsection title={t('designer.inspector.appearance.effects')}>
+          <NumberField
+            label={t('designer.properties.opacity')}
+            value={numberValue(config.opacity, 1)}
+            min={0}
+            max={1}
+            step={0.05}
+            onChange={(opacity) => onConfigChange({ opacity: Math.max(0, Math.min(1, opacity)) })}
           />
-        )}
-
-        {tab === 'code' && (
-          <WidgetCodePanel projectId={projectId} widget={widget} onChange={onConfigChange} onOpenCode={onOpenCode} />
-        )}
-      </div>
-    </aside>
+          {isContainer && (
+            <InspectorToggle
+              label={t('designer.properties.shadow')}
+              value={config.shadow !== false}
+              onChange={(shadow) => onConfigChange({ shadow })}
+            />
+          )}
+        </InspectorSubsection>
+      </InspectorSection>
+    </>
   )
 }
 
@@ -724,15 +677,6 @@ function translationPropertyLabel(property: string, t: TFunction) {
   }
   const key = keyMap[prop]
   return key ? t(key) : property
-}
-
-function Section({ title, children }: { title: string; children: ReactNode }) {
-  return (
-    <section className="space-y-3">
-      <h3 className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">{title}</h3>
-      {children}
-    </section>
-  )
 }
 
 function IconToggle({
@@ -786,15 +730,6 @@ function NumberField({
 
 function ColorField({ label, value, onChange }: { label: string; value: string; onChange: (value: string) => void }) {
   return <ColorInput label={label} value={value} onValueChange={onChange} />
-}
-
-function ToggleRow({ label, value, onChange }: { label: string; value: boolean; onChange: (value: boolean) => void }) {
-  return (
-    <div className="flex items-center justify-between gap-3">
-      <span>{label}</span>
-      <Switch checked={value} onCheckedChange={onChange} aria-label={label} />
-    </div>
-  )
 }
 
 function stringValue(value: unknown, fallback = '') {

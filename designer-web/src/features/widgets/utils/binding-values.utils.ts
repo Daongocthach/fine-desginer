@@ -1,5 +1,6 @@
 import type { TagValueSnapshot } from '@/features/tags/types'
 import type { DesignerWidget, WidgetBinding, WidgetConfig } from '../types'
+import { getTextTemplate, resolveTextTemplate, textTemplateTagIds } from './text-template'
 
 function asConfig(binding: WidgetBinding): WidgetConfig {
   return binding.transform ?? binding.config ?? {}
@@ -95,16 +96,20 @@ export function applyTransform(value: unknown, binding: WidgetBinding): unknown 
  * are ignored so a disconnected simulator cannot break preview rendering.
  */
 export function resolveWidgetBindingValues(widget: DesignerWidget, snapshot: TagValueSnapshot = {}): WidgetConfig {
-  return (widget.bindings ?? []).reduce<WidgetConfig>((values, binding) => {
+  const values = (widget.bindings ?? []).reduce<WidgetConfig>((values, binding) => {
     if (!binding.property || !binding.tagId || binding.bindingType === 'WRITE' || !(binding.tagId in snapshot))
       return values
     values[binding.property] = applyTransform(snapshot[binding.tagId].value, binding)
     return values
   }, {})
+  // A text template is the text source: a legacy `text` binding does not override it.
+  const template = getTextTemplate(widget)
+  if (template) values.text = resolveTextTemplate(template, snapshot).text
+  return values
 }
 
 /**
- * Tag IDs that the given widgets read through their bindings (the same rule as
+ * Tag IDs that the given widgets read through their bindings and text templates (the same rule as
  * resolveWidgetBindingValues). Sorted and unique, so it is a stable query key
  * and the server only reads the tags that are actually on screen.
  */
@@ -115,6 +120,7 @@ export function boundTagIds(...widgetLists: Array<readonly DesignerWidget[] | un
       for (const binding of widget.bindings ?? []) {
         if (binding.property && binding.tagId && binding.bindingType !== 'WRITE') tagIds.add(binding.tagId)
       }
+      for (const tagId of textTemplateTagIds(getTextTemplate(widget))) tagIds.add(tagId)
       // Toggle and increment actions write relative to the current value, so they read it too.
       for (const action of widget.actions ?? []) {
         const name = (action.action ?? action.type)?.trim().toUpperCase()
@@ -152,18 +158,21 @@ export function sameBoundTagValues(
   next: TagValueSnapshot | undefined,
 ): boolean {
   if (previous === next) return true
-  for (const binding of widget.bindings ?? []) {
-    if (!binding.tagId || binding.bindingType === 'WRITE') continue
-    const before = previous?.[binding.tagId]
-    const after = next?.[binding.tagId]
-    if (
+  const changed = (tagId: string) => {
+    const before = previous?.[tagId]
+    const after = next?.[tagId]
+    return (
       Boolean(before) !== Boolean(after) ||
       !Object.is(before?.value, after?.value) ||
       before?.quality !== after?.quality ||
       before?.timestamp !== after?.timestamp
     )
-      return false
   }
+  for (const binding of widget.bindings ?? []) {
+    if (binding.tagId && binding.bindingType !== 'WRITE' && changed(binding.tagId)) return false
+  }
+  // Every tag of a text template counts, not only the first one.
+  for (const tagId of textTemplateTagIds(getTextTemplate(widget))) if (changed(tagId)) return false
   return true
 }
 

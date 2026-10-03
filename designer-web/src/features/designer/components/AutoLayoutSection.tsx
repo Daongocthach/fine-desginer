@@ -104,9 +104,9 @@ export function AutoLayoutSection({ widget, widgets, onConfigChange }: AutoLayou
     <>
       {container && (
         <section className="space-y-3">
-          <h3 className="border-b border-slate-200 pb-2 font-semibold text-slate-800 dark:border-slate-800 dark:text-slate-200">
+          <h4 className="border-t border-border pt-3 text-[11px] font-medium text-muted-foreground">
             {t('designer.autoLayout.title')}
-          </h3>
+          </h4>
           <Select value={layout?.mode ?? 'none'} onValueChange={setMode}>
             <SelectTrigger label={t('designer.autoLayout.mode')} className="h-8 text-xs">
               <SelectValue />
@@ -222,9 +222,9 @@ export function AutoLayoutSection({ widget, widgets, onConfigChange }: AutoLayou
       )}
       {showItem && (
         <section className="space-y-3">
-          <h3 className="border-b border-slate-200 pb-2 font-semibold text-slate-800 dark:border-slate-800 dark:text-slate-200">
+          <h4 className="border-t border-border pt-3 text-[11px] font-medium text-muted-foreground">
             {t('designer.autoLayout.itemTitle')}
-          </h3>
+          </h4>
           <p className="text-xs text-muted-foreground">
             {parentLayout ? t('designer.autoLayout.itemHintFlow') : t('designer.autoLayout.itemHintFree')}
           </p>

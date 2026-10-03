@@ -15,3 +15,4 @@ export {
 } from './widget-actions.utils'
 export { createWidgetId, isPopupWidget, normalizeWidget, normalizeWidgetType } from './widget-model.utils'
 export { widgetNumber, widgetText } from './widget-values.utils'
+export * from './text-template'

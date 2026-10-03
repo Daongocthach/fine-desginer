@@ -199,6 +199,105 @@ export function layerOrderPatches(
   return next.flatMap((widget, zIndex) => (widget.zIndex === zIndex ? [] : [{ id: widget.id, patch: { zIndex } }]))
 }
 
+/** Where a widget goes in the layer tree: in front of / behind a sibling, or front-most / back-most in a parent. */
+export type LayerPlacement =
+  | { parentWidgetId: string | null; above: string }
+  | { parentWidgetId: string | null; below: string }
+  | { parentWidgetId: string | null; edge: 'top' | 'bottom' }
+
+/** Widgets bottom-most first; ties keep the document order. */
+function stackOrder(widgets: readonly DesignerWidget[]): DesignerWidget[] {
+  return widgets
+    .map((widget, index) => ({ widget, index }))
+    .sort((left, right) => left.widget.zIndex - right.widget.zIndex || left.index - right.index)
+    .map(({ widget }) => widget)
+}
+
+/**
+ * Moves a widget, together with everything nested inside it, to `placement`
+ * in the layer tree (as the layers panel shows it). Widgets render flat, so
+ * the moved block stays contiguous, lands above the whole subtree of the
+ * sibling it passes and never below its parent; the relative order of every
+ * other widget is kept. Layers are renumbered 0..n-1 like `layerOrderPatches`.
+ * Returns no patches when the move is impossible (parent cycle, unknown ids)
+ * or changes nothing.
+ */
+export function layerPlacementPatches(
+  widgets: readonly DesignerWidget[],
+  id: string,
+  placement: LayerPlacement,
+): WidgetBatchPatch[] {
+  const widget = widgets.find((item) => item.id === id)
+  if (!widget) return []
+  const parentId = placement.parentWidgetId
+  const block = withDescendantIds(widgets, [id])
+  if (parentId !== null && (block.has(parentId) || !widgets.some((item) => item.id === parentId))) return []
+  const stack = stackOrder(widgets)
+  const rest = stack.filter((item) => !block.has(item.id))
+  const moved = stack.filter((item) => block.has(item.id))
+  const positionOf = new Map(rest.map((item, index) => [item.id, index]))
+  const subtreePositions = (rootIds: readonly string[]) =>
+    [...withDescendantIds(widgets, rootIds)].flatMap((memberId) => {
+      const position = positionOf.get(memberId)
+      return position === undefined ? [] : [position]
+    })
+  const parentPosition = parentId === null ? -1 : (positionOf.get(parentId) ?? -1)
+  const siblingIds = rest.filter((item) => (item.parentWidgetId ?? null) === parentId).map((item) => item.id)
+
+  let insertAt: number
+  if ('above' in placement || 'below' in placement) {
+    const targetId = 'above' in placement ? placement.above : placement.below
+    if (!siblingIds.includes(targetId)) return []
+    const positions = subtreePositions([targetId])
+    insertAt = 'above' in placement ? Math.max(...positions) + 1 : Math.min(...positions)
+  } else if (siblingIds.length > 0) {
+    const positions = subtreePositions(siblingIds)
+    insertAt = placement.edge === 'top' ? Math.max(...positions) + 1 : Math.min(...positions)
+  } else {
+    insertAt = parentId === null ? (placement.edge === 'top' ? rest.length : 0) : parentPosition + 1
+  }
+  insertAt = Math.max(insertAt, parentPosition + 1)
+
+  const next = [...rest.slice(0, insertAt), ...moved, ...rest.slice(insertAt)]
+  const parentChanged = (widget.parentWidgetId ?? null) !== parentId
+  return next.flatMap((item, zIndex) => {
+    const reparent = item.id === id && parentChanged
+    if (item.zIndex === zIndex && !reparent) return []
+    return [{ id: item.id, patch: reparent ? { zIndex, parentWidgetId: parentId } : { zIndex } }]
+  })
+}
+
+/**
+ * Patches of one layer-order step of a widget among its siblings (same
+ * parent): `forward`/`backward` pass the next sibling, `front`/`back` go to
+ * the ends. Empty when the widget is already there.
+ */
+export function siblingLayerOrderPatches(
+  widgets: readonly DesignerWidget[],
+  id: string,
+  order: LayerOrder,
+): WidgetBatchPatch[] {
+  const widget = widgets.find((item) => item.id === id)
+  if (!widget) return []
+  const parentWidgetId = widget.parentWidgetId ?? null
+  const siblings = stackOrder(widgets).filter((item) => (item.parentWidgetId ?? null) === parentWidgetId)
+  const index = siblings.findIndex((item) => item.id === id)
+  if (order === 'forward' || order === 'front') {
+    if (index === siblings.length - 1) return []
+    return layerPlacementPatches(
+      widgets,
+      id,
+      order === 'forward' ? { parentWidgetId, above: siblings[index + 1].id } : { parentWidgetId, edge: 'top' },
+    )
+  }
+  if (index === 0) return []
+  return layerPlacementPatches(
+    widgets,
+    id,
+    order === 'backward' ? { parentWidgetId, below: siblings[index - 1].id } : { parentWidgetId, edge: 'bottom' },
+  )
+}
+
 /**
  * Wraps the selection in a new transparent GROUP that exactly encloses it.
  * The group joins the common parent of the selection (if all share one) and is

@@ -1,8 +1,9 @@
-import { useCallback } from 'react'
+import { useCallback, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { toast } from '@/common/components/ui/sonner'
 import { PROJECT_REFRESH_MS } from '@/features/projects/constants'
-import { useProject, usePublishProject, useUpdateProject } from '@/features/projects/hooks'
+import { useProject, usePublishProject, useReleaseBuild, useUpdateProject } from '@/features/projects/hooks'
+import type { ProjectRelease } from '@/features/projects/types'
 import { getErrorMessage } from '@/services/api'
 
 /**
@@ -35,11 +36,29 @@ export function useDesignerProject(projectId: string | undefined) {
     [project, t, updateProjectAsync],
   )
 
+  // Publishing queues a build; success is reported only once the release is READY.
+  const [releaseId, setReleaseId] = useState<string>()
+  const notifyBuild = useCallback(
+    (release: ProjectRelease) => {
+      if (release.status === 'READY') toast.success(t('designer.page.buildReady', { version: release.version }))
+      else
+        toast.error(
+          t('designer.page.buildFailed', {
+            version: release.version,
+            message: release.buildError ?? t('errors.generic'),
+          }),
+        )
+    },
+    [t],
+  )
+  const build = useReleaseBuild(projectId, releaseId, notifyBuild)
+
   const publish = useCallback(async () => {
     if (!project) return
     try {
       const published = await publishProjectAsync(project.id)
-      toast.success(t('designer.page.published', { version: published.publishedVersion }))
+      setReleaseId(published.release.id)
+      toast.info(t('designer.page.publishQueued', { version: published.release.version }))
     } catch (error) {
       toast.error(getErrorMessage(error, t('designer.page.publishError')))
     }
@@ -50,6 +69,6 @@ export function useDesignerProject(projectId: string | undefined) {
     toggleStatus,
     publish,
     statusPending: updateProject.isPending,
-    publishPending: publishProject.isPending,
+    publishPending: publishProject.isPending || build.pending,
   }
 }

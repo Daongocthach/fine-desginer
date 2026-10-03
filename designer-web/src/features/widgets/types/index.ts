@@ -1,3 +1,17 @@
+export type {
+  ParsedTextTemplate,
+  TextTemplateArg,
+  TextTemplateConfig,
+  TextTemplateFilter,
+  TextTemplateIssue,
+  TextTemplateIssueCode,
+  TextTemplatePlaceholderSegment,
+  TextTemplateResolution,
+  TextTemplateSegment,
+  TextTemplateStatus,
+  TextTemplateTextSegment,
+  TextTemplateVariable,
+} from './text-template.types'
 export type { WidgetComponent, WidgetComponentProps } from './widget-component.types'
 export type {
   DesignerTag,

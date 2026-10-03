@@ -1,0 +1,201 @@
+import { describe, expect, it, vi } from 'vitest'
+import { act, fireEvent, screen, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { renderWithProviders } from '@/test/render'
+import type { DesignerWidget, WidgetAction } from '@/features/widgets/types'
+import { DesignerProvider, useDesignerStoreApi, type DesignerStoreApi } from '../stores/designer.store'
+import { DesignerInspector } from './DesignerInspector'
+import { DesignerRightSidebar } from './DesignerRightSidebar'
+
+vi.mock('@/features/screens/hooks', () => ({ useUploadScreenImage: () => ({ mutateAsync: vi.fn() }) }))
+vi.mock('@/features/projects/hooks', () => ({
+  useProjectTranslations: () => ({ data: [], isLoading: false, error: null }),
+}))
+vi.mock('@/features/runtime/hooks/useRuntimeAdmin', () => ({
+  useRuntimeRoles: () => ({ data: [], isLoading: false, isError: false }),
+}))
+vi.mock('./AutoLayoutSection', () => ({ AutoLayoutSection: () => null }))
+vi.mock('./WidgetAccessSection', () => ({ WidgetAccessSection: () => null }))
+vi.mock('@/features/project-code/components/WidgetCodePanel', () => ({ WidgetCodePanel: () => null }))
+vi.mock('./DataBindingPanel', () => ({
+  DataBindingPanel: ({ widget }: { widget: DesignerWidget }) => <p>bindings of {widget.name}</p>,
+}))
+// Stands in for a panel with a draft that is committed on blur (like the write-value field).
+vi.mock('./WidgetActionsPanel', () => ({
+  WidgetActionsPanel: ({ onChange }: { onChange: (actions: WidgetAction[]) => void }) => (
+    <input
+      aria-label="draft"
+      defaultValue=""
+      onBlur={(event) => onChange([{ event: 'click', action: 'write-tag', config: { value: event.target.value } }])}
+    />
+  ),
+}))
+
+function widget(id: string, overrides: Partial<DesignerWidget> = {}): DesignerWidget {
+  return {
+    id,
+    type: 'TEXT',
+    name: id,
+    x: 10,
+    y: 10,
+    width: 40,
+    height: 20,
+    rotation: 0,
+    zIndex: 0,
+    config: { text: id },
+    ...overrides,
+  }
+}
+
+function renderSidebar(widgets = [widget('A', { zIndex: 1 }), widget('B', { zIndex: 2 })]) {
+  let store!: DesignerStoreApi
+  function Grab() {
+    store = useDesignerStoreApi()
+    return null
+  }
+  renderWithProviders(
+    <DesignerProvider initial={{ screen: { id: 's1', name: 'Main', width: 800, height: 600 }, widgets }}>
+      <Grab />
+      <DesignerRightSidebar
+        onClose={() => {}}
+        renderInspector={(tab) => (
+          <DesignerInspector
+            tab={tab}
+            screenId="s1"
+            showGrid
+            gridColor="#94a3b8"
+            onShowGridChange={() => {}}
+            onGridColorChange={() => {}}
+            onOpenCode={() => {}}
+            onBulkBinding={() => {}}
+            onRepeatForTags={() => {}}
+            onSaveComponent={() => {}}
+          />
+        )}
+      />
+    </DesignerProvider>,
+  )
+  return () => store
+}
+
+const tab = (name: string) => screen.getByRole('tab', { name })
+const groupTitles = () => screen.getAllByRole('heading', { level: 3 }).map((heading) => heading.textContent)
+
+describe('DesignerRightSidebar', () => {
+  it('has exactly the Design, Operation and Layers tabs and one close button', () => {
+    renderSidebar()
+    expect(screen.getAllByRole('tablist')).toHaveLength(1)
+    expect(screen.getAllByRole('tab').map((item) => item.textContent)).toEqual(['Thiết kế', 'Vận hành', 'Lớp'])
+    expect(tab('Thiết kế')).toHaveAttribute('aria-selected', 'true')
+    expect(screen.getByRole('tabpanel')).toHaveAccessibleName('Thiết kế')
+    expect(screen.getAllByRole('button', { name: 'Đóng thanh thuộc tính' })).toHaveLength(1)
+  })
+
+  it('moves between tabs with the arrow, Home and End keys', () => {
+    renderSidebar()
+    tab('Thiết kế').focus()
+    fireEvent.keyDown(tab('Thiết kế'), { key: 'ArrowRight' })
+    expect(tab('Vận hành')).toHaveAttribute('aria-selected', 'true')
+    expect(tab('Vận hành')).toHaveFocus()
+    fireEvent.keyDown(tab('Vận hành'), { key: 'End' })
+    expect(tab('Lớp')).toHaveAttribute('aria-selected', 'true')
+    fireEvent.keyDown(tab('Lớp'), { key: 'Home' })
+    expect(tab('Thiết kế')).toHaveAttribute('aria-selected', 'true')
+  })
+
+  it('shows the screen without a selection and a hint in Operation', () => {
+    renderSidebar()
+    expect(groupTitles()).toEqual(['Thông tin', 'Kích thước', 'Nền', 'Lưới và bắt dính'])
+    fireEvent.click(tab('Vận hành'))
+    expect(screen.getByText('Chưa chọn đối tượng')).toBeInTheDocument()
+    expect(screen.queryByRole('heading', { level: 3 })).not.toBeInTheDocument()
+  })
+
+  it('keeps the active tab and open groups when the selection changes', () => {
+    const store = renderSidebar()
+    fireEvent.click(tab('Vận hành'))
+    act(() => store().getState().actions.select(['A']))
+    expect(screen.getByText('bindings of A')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: /Sự kiện & hành động/ }))
+
+    act(() => store().getState().actions.select(['B']))
+    expect(tab('Vận hành')).toHaveAttribute('aria-selected', 'true')
+    expect(screen.getByText('bindings of B')).toBeInTheDocument()
+    expect(screen.queryByText('bindings of A')).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /Sự kiện & hành động/ })).toHaveAttribute('aria-expanded', 'true')
+
+    fireEvent.click(tab('Thiết kế'))
+    fireEvent.click(screen.getByRole('button', { name: /Giao diện/ }))
+    fireEvent.click(tab('Vận hành'))
+    fireEvent.click(tab('Thiết kế'))
+    expect(screen.getByRole('button', { name: /Giao diện/ })).toHaveAttribute('aria-expanded', 'false')
+    expect(screen.getByRole('button', { name: /Bố cục/ })).toHaveAttribute('aria-expanded', 'true')
+  })
+
+  it('keeps bulk editing in Design and asks for one widget in Operation', () => {
+    const store = renderSidebar()
+    act(() => store().getState().actions.select(['A', 'B']))
+    expect(screen.getByRole('heading', { name: 'Đã chọn 2' })).toBeInTheDocument()
+    fireEvent.click(tab('Vận hành'))
+    expect(screen.getByText('Đang chọn 2 widget')).toBeInTheDocument()
+    expect(screen.queryByText(/bindings of/)).not.toBeInTheDocument()
+  })
+
+  it('falls back to the screen when the selected widget is deleted', () => {
+    const store = renderSidebar()
+    act(() => store().getState().actions.select(['A']))
+    fireEvent.click(screen.getByRole('button', { name: 'Xóa widget' }))
+    expect(
+      store()
+        .getState()
+        .widgets.map((item) => item.id),
+    ).toEqual(['B'])
+    expect(groupTitles()[0]).toBe('Thông tin')
+    fireEvent.click(tab('Vận hành'))
+    expect(screen.getByText('Chưa chọn đối tượng')).toBeInTheDocument()
+  })
+
+  it('edits the selected widget through the store as one undo step', () => {
+    const store = renderSidebar()
+    act(() => store().getState().actions.select(['A']))
+    const x = screen.getByLabelText('X')
+    fireEvent.change(x, { target: { value: '15' } })
+    fireEvent.change(x, { target: { value: '150' } })
+    expect(
+      store()
+        .getState()
+        .widgets.find((item) => item.id === 'A')?.x,
+    ).toBe(150)
+    fireEvent.blur(x)
+    act(() => store().getState().actions.undo())
+    expect(
+      store()
+        .getState()
+        .widgets.find((item) => item.id === 'A')?.x,
+    ).toBe(10)
+  })
+
+  it('commits a pending draft before switching tabs', async () => {
+    const user = userEvent.setup()
+    const store = renderSidebar()
+    act(() => store().getState().actions.select(['A']))
+    await user.click(tab('Vận hành'))
+    await user.click(screen.getByRole('button', { name: /Sự kiện & hành động/ }))
+    await user.type(screen.getByRole('textbox', { name: 'draft' }), '42')
+    await user.click(tab('Thiết kế'))
+    expect(
+      store()
+        .getState()
+        .widgets.find((item) => item.id === 'A')?.actions,
+    ).toEqual([{ event: 'click', action: 'write-tag', config: { value: '42' } }])
+  })
+
+  it('selects from the layer tree without leaving the Layers tab', () => {
+    const store = renderSidebar()
+    fireEvent.click(tab('Lớp'))
+    const panel = screen.getByRole('tabpanel')
+    fireEvent.click(within(panel).getByRole('button', { name: 'A' }))
+    expect(store().getState().selectedIds).toEqual(['A'])
+    expect(tab('Lớp')).toHaveAttribute('aria-selected', 'true')
+  })
+})

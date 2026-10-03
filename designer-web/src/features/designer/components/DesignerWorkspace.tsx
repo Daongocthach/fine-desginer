@@ -1,4 +1,4 @@
-import { memo, useCallback, useMemo, useRef, useState, type KeyboardEvent } from 'react'
+import { memo, useCallback, useMemo, useRef, useState } from 'react'
 import { PanelLeftOpen, PanelRightOpen } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import {
@@ -14,11 +14,9 @@ import {
 import { Button } from '@/common/components/ui/button'
 import { toast } from '@/common/components/ui/sonner'
 import type { Project } from '@/features/projects/types'
-import { useUploadScreenImage } from '@/features/screens/hooks'
 import { useProjectTags } from '@/features/tags/hooks'
 import { getErrorMessage } from '@/services/api'
 import type { SavedScreenDesign } from '@/features/screens/types'
-import type { DesignerWidget } from '@/features/widgets/types'
 import { DesignerLayout } from '@/layouts/DesignerLayout'
 import { selectCurrentUser, useAuthStore } from '@/providers/auth/authStore'
 import { cn } from '@/utils/cn'
@@ -36,175 +34,27 @@ import { useDesignerSimulator } from '../hooks/useDesignerSimulator'
 import { useEditingLocale } from '../hooks/useEditingLocale'
 import { useKeyboardShortcuts } from '../hooks/useKeyboardShortcuts'
 import { useProjectPresence } from '../hooks/useProjectPresence'
-import {
-  selectGridSize,
-  selectPrimarySelectedId,
-  selectScreen,
-  selectSelectedIds,
-  selectSelectedWidget,
-  selectSnapToGrid,
-  selectWidgetCount,
-  selectWidgets,
-} from '../stores/designer.selectors'
+import { selectPrimarySelectedId, selectScreen, selectWidgetCount } from '../stores/designer.selectors'
 import { useDesignerActions, useDesignerStore, useDesignerStoreApi } from '../stores/designer.store'
 import { toDesignerScreen, toSavedDesignWidgets } from '../utils/design-payload.utils'
-import { applyScreenProperty, isScreenPropertyKey } from '../utils/screen-properties.utils'
 import { BulkBindingDialog } from './BulkBindingDialog'
 import { DesignerAgentPanel } from './DesignerAgentPanel'
 import { DesignerCanvas } from './DesignerCanvas'
+import { DesignerInspector } from './DesignerInspector'
 import { DesignerHeader } from './DesignerHeader'
 import { DesignerProjectSidebar, type ProjectSidebarTab } from './DesignerProjectSidebar'
 import { DesignerRightSidebar } from './DesignerRightSidebar'
 import { DesignerSidebar, type PalettePointerDrop } from './DesignerSidebar'
 import { DesignerSimulatorProvider } from './DesignerSimulatorProvider'
-import { MultiWidgetPropertyPanel } from './MultiWidgetPropertyPanel'
-import { PropertyPanel } from './PropertyPanel'
 import { SaveSymbolDialog } from './SaveSymbolDialog'
 import { ShortcutsDialog } from './ShortcutsDialog'
 import { SidebarResizer } from './SidebarResizer'
 import { ProjectTemplatesTab } from './sidebar/ProjectTemplatesTab'
 import { TagArrayDialog } from './TagArrayDialog'
-import { WidgetPropertyPanel } from './WidgetPropertyPanel'
 
 /** Tab on the screen edge that reopens a collapsed sidebar. */
 const EDGE_TOGGLE_CLASS_NAME =
   'absolute top-3 z-30 h-9 w-7 rounded-none border border-border bg-background/95 text-muted-foreground shadow-md transition-all hover:w-8 hover:bg-accent hover:text-foreground'
-
-/** Enter and Escape close the current undo step of the inspector (see DesignerInspector). */
-function endHistoryGroupOnKey(event: KeyboardEvent, end: () => void) {
-  if (event.key === 'Enter' || event.key === 'Escape') end()
-}
-
-/** Undo-step key: consecutive edits of the same fields of one target form one step. */
-function historyGroupOf(prefix: string, id: string, patch: object) {
-  return `${prefix}:${id}:${Object.keys(patch).sort().join(',')}`
-}
-
-interface DesignerInspectorProps {
-  screenId: string
-  showGrid: boolean
-  gridColor: string
-  onShowGridChange: (show: boolean) => void
-  onGridColorChange: (color: string) => void
-  onOpenCode: (id?: string) => void
-  onBulkBinding: () => void
-  onRepeatForTags: () => void
-  onSaveComponent: () => void
-}
-
-/**
- * The right-hand design panel: properties of the selected widget, or of the
- * screen. It subscribes to the selection itself, so selecting or editing does
- * not re-render the rest of the editor. Typing into one field is one undo step
- * that ends when focus leaves the field, on Enter/Escape, or when the
- * selection changes.
- */
-const DesignerInspector = memo(function DesignerInspector({
-  screenId,
-  showGrid,
-  gridColor,
-  onShowGridChange,
-  onGridColorChange,
-  onOpenCode,
-  onBulkBinding,
-  onRepeatForTags,
-  onSaveComponent,
-}: DesignerInspectorProps) {
-  const actions = useDesignerActions()
-  const screen = useDesignerStore(selectScreen)
-  const selectedWidget = useDesignerStore(selectSelectedWidget)
-  const multipleSelected = useDesignerStore((state) => selectSelectedIds(state).length > 1)
-  const gridSize = useDesignerStore(selectGridSize)
-  const snapToGrid = useDesignerStore(selectSnapToGrid)
-
-  const handleScreenChange = (key: string, value: string | number | boolean) => {
-    if (!screen) return
-    if (key === 'gridSize') actions.setGrid(Number(value), undefined)
-    else if (key === 'snapToGrid') actions.setGrid(undefined, Boolean(value))
-    else if (key === 'showGrid') onShowGridChange(Boolean(value))
-    else if (key === 'gridColor') onGridColorChange(String(value))
-    else if (isScreenPropertyKey(key)) {
-      const next = applyScreenProperty(screen, key, value)
-      if (next) actions.setScreen(next, { historyGroup: `screen:${key}` })
-    }
-  }
-
-  return (
-    <div
-      className="contents"
-      onBlurCapture={actions.endHistoryGroup}
-      onKeyDownCapture={(event) => endHistoryGroupOnKey(event, actions.endHistoryGroup)}
-    >
-      {multipleSelected ? (
-        <MultiWidgetPropertyPanel
-          onBulkBinding={onBulkBinding}
-          onRepeatForTags={onRepeatForTags}
-          onSaveComponent={onSaveComponent}
-        />
-      ) : selectedWidget ? (
-        <SelectedWidgetPanel
-          widget={selectedWidget}
-          screenId={screenId}
-          projectId={screen?.projectId}
-          onOpenCode={onOpenCode}
-        />
-      ) : (
-        <PropertyPanel
-          embedded
-          screenName={screen?.name}
-          description={screen?.description ?? ''}
-          backgroundColor={screen?.background || '#ffffff'}
-          screenWidth={screen?.width}
-          screenHeight={screen?.height}
-          showGrid={showGrid}
-          gridSize={gridSize}
-          gridColor={gridColor}
-          snapToGrid={snapToGrid}
-          onScreenChange={handleScreenChange}
-        />
-      )}
-    </div>
-  )
-})
-
-function SelectedWidgetPanel({
-  widget,
-  screenId,
-  projectId,
-  onOpenCode,
-}: {
-  widget: DesignerWidget
-  screenId: string
-  projectId?: string
-  onOpenCode: (id?: string) => void
-}) {
-  const { t } = useTranslation()
-  const actions = useDesignerActions()
-  // Only the property panel needs the full list (parents, popups, bindings).
-  const widgets = useDesignerStore(selectWidgets)
-  const uploadImage = useUploadScreenImage()
-  return (
-    <WidgetPropertyPanel
-      onOpenCode={onOpenCode}
-      widget={widget}
-      widgets={widgets}
-      projectId={projectId}
-      onChange={(patch) =>
-        actions.updateWidget(widget.id, patch, { historyGroup: historyGroupOf('widget', widget.id, patch) })
-      }
-      onConfigChange={(patch) =>
-        actions.updateWidgetConfig(widget.id, patch, { historyGroup: historyGroupOf('config', widget.id, patch) })
-      }
-      onDelete={() => actions.removeWidgets([widget.id])}
-      onImageUpload={async (file) => {
-        const result = await uploadImage.mutateAsync({ id: screenId, image: file })
-        actions.updateWidgetConfig(widget.id, { src: result.url })
-        toast.success(t('designer.properties.imageUploadSuccess'))
-        return result.url
-      }}
-    />
-  )
-}
 
 /**
  * The editor of one screen: header, project sidebar, canvas and property
@@ -607,8 +457,9 @@ export const DesignerWorkspace = memo(function DesignerWorkspace({ screenId }: {
         <div className={cn('z-20 h-full shrink-0', !rightSidebarOpen && 'hidden')} style={{ width: rightSidebarWidth }}>
           <DesignerRightSidebar
             onClose={() => setRightSidebarOpen(false)}
-            designPanel={
+            renderInspector={(tab) => (
               <DesignerInspector
+                tab={tab}
                 screenId={screenId}
                 showGrid={showGrid}
                 gridColor={gridColor}
@@ -619,7 +470,7 @@ export const DesignerWorkspace = memo(function DesignerWorkspace({ screenId }: {
                 onRepeatForTags={openTagArray}
                 onSaveComponent={openSaveSymbol}
               />
-            }
+            )}
           />
         </div>
       </DesignerLayout>

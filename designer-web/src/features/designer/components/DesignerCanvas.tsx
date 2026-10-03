@@ -56,6 +56,8 @@ import {
   type DistanceGuide,
 } from '../utils/smart-guides.utils'
 import { DESIGNER_TAG_MIME, DESIGNER_WIDGET_MIME } from '../constants/palette.constants'
+import { FOCUS_TEXT_TEMPLATE_EVENT } from '../constants/text-template.constants'
+import { getTextTemplate } from '@/features/widgets/utils/text-template'
 import type { PalettePointerDrop } from './DesignerSidebar'
 import { CanvasContextMenu } from './CanvasContextMenu'
 import { CanvasRulers, RULER_SIZE } from './CanvasRulers'
@@ -1394,6 +1396,14 @@ export function DesignerCanvas({
     event.stopPropagation()
     actions.select([widget.id])
     onWidgetSelect?.(widget.id)
+    // A text template is edited in the property panel; the inline input would overwrite it with plain text.
+    if (getTextTemplate(widget)) {
+      const widgetId = widget.id
+      window.requestAnimationFrame(() =>
+        window.dispatchEvent(new CustomEvent(FOCUS_TEXT_TEMPLATE_EVENT, { detail: { widgetId } })),
+      )
+      return
+    }
     setEditingWidgetId(widget.id)
   }
 

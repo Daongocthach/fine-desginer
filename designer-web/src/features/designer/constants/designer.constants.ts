@@ -23,3 +23,7 @@ export const GESTURE_SAVE_POLL_MS = 250
 
 /** Initial canvas grid line color. */
 export const DEFAULT_GRID_COLOR = '#94a3b8'
+
+/** Scroll area of a right-sidebar tab: the only scroller below the fixed tab bar and header. */
+export const INSPECTOR_SCROLL_CLASS_NAME =
+  'min-h-0 flex-1 overflow-y-auto pb-8 [padding-bottom:max(2rem,calc(1rem+env(safe-area-inset-bottom,0px)))]'

@@ -11,6 +11,13 @@ export const TRANSLATABLE_CONFIG_KEYS = new Set([
   'unit',
 ])
 
+/** Config paths translated although their key is not in `TRANSLATABLE_CONFIG_KEYS` (same list as the API). */
+export const TRANSLATABLE_CONFIG_PATHS = new Set(['textTemplate.source'])
+
+function isTranslatablePath(path: string[]): boolean {
+  return TRANSLATABLE_CONFIG_PATHS.has(path.join('.'))
+}
+
 export interface TranslatableValue {
   property: string
   value: string
@@ -33,7 +40,7 @@ export function extractTranslatableValues(value: unknown, path: string[] = []): 
 
   return Object.entries(value).flatMap(([key, child]) => {
     const childPath = [...path, key]
-    if (typeof child === 'string' && TRANSLATABLE_CONFIG_KEYS.has(key)) {
+    if (typeof child === 'string' && (TRANSLATABLE_CONFIG_KEYS.has(key) || isTranslatablePath(childPath))) {
       return [{ property: childPath.join('.'), value: child }]
     }
     return child !== null && typeof child === 'object' ? extractTranslatableValues(child, childPath) : []

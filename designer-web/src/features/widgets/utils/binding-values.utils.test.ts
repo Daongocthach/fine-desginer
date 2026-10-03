@@ -1,7 +1,12 @@
 import { describe, expect, it } from 'vitest'
 import type { TagValueSnapshot } from '@/features/tags/types'
 import type { DesignerWidget } from '../types'
-import { resolveWidgetBindingValue, sameBoundTagValues } from './binding-values.utils'
+import {
+  boundTagIds,
+  resolveWidgetBindingValue,
+  resolveWidgetBindingValues,
+  sameBoundTagValues,
+} from './binding-values.utils'
 
 const widget: DesignerWidget = {
   id: 'w1',
@@ -42,5 +47,56 @@ describe('binding values', () => {
     expect(sameBoundTagValues(widget, before, { ...before, t1: reading(1, 'b') })).toBe(false)
     expect(sameBoundTagValues(widget, before, { ...before, t1: reading(1, 'a', 'Bad') })).toBe(false)
     expect(sameBoundTagValues(widget, before, { t2: reading(2) })).toBe(false)
+  })
+})
+
+describe('text template bindings', () => {
+  const templateWidget: DesignerWidget = {
+    ...widget,
+    id: 'w2',
+    config: {
+      text: 'static',
+      textTemplate: {
+        version: 1,
+        source: '{{a}} / {{b | fixed:1}} / {{c}} / {{a}}',
+        variables: [
+          { alias: 'a', tagId: 'ta' },
+          { alias: 'b', tagId: 'tb' },
+          { alias: 'c', tagId: 'tc' },
+          { alias: 'unused', tagId: 'tu' },
+        ],
+      },
+    },
+    bindings: [
+      { property: 'text', tagId: 't1' },
+      { property: 'color', tagId: 'tcolor' },
+    ],
+  }
+
+  it('subscribes every used template tag once, plus the other bindings', () => {
+    expect(boundTagIds([templateWidget])).toEqual(['t1', 'ta', 'tb', 'tc', 'tcolor'])
+  })
+
+  it('re-renders when the second or third template tag changes', () => {
+    const before: TagValueSnapshot = { ta: reading(1), tb: reading(2), tc: reading(3), tu: reading(0) }
+    expect(sameBoundTagValues(templateWidget, before, { ...before, tu: reading(5) })).toBe(true)
+    expect(sameBoundTagValues(templateWidget, before, { ...before, tb: reading(5) })).toBe(false)
+    expect(sameBoundTagValues(templateWidget, before, { ...before, tc: reading(3, 'b') })).toBe(false)
+  })
+
+  it('uses the template as text; a legacy text binding does not override it', () => {
+    const values = resolveWidgetBindingValues(templateWidget, {
+      t1: reading('legacy'),
+      ta: reading(1),
+      tb: reading(2),
+      tcolor: reading('#f00'),
+    })
+    expect(values).toEqual({ text: '1 / 2.0 / -- / 1', color: '#f00' })
+  })
+
+  it('ignores templates on other widget types and keeps legacy text', () => {
+    const button = { ...templateWidget, type: 'BUTTON' }
+    expect(resolveWidgetBindingValues(button, { t1: reading('legacy') }).text).toBe('legacy')
+    expect(boundTagIds([button])).toEqual(['t1', 'tcolor'])
   })
 })
