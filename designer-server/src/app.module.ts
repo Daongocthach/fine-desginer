@@ -17,6 +17,7 @@ import { DesignerAgentModule } from './modules/designer-agent/designer-agent.mod
 import { HmiModule } from './modules/hmi/hmi.module';
 import { ProjectMembersModule } from './modules/project-members/project-members.module';
 import { ProjectsModule } from './modules/projects/projects.module';
+import { ReleasePackagesModule } from './modules/release-packages/release-packages.module';
 import { RuntimeModule } from './modules/runtime/runtime.module';
 import { ScreensModule } from './modules/screens/screens.module';
 import { TagsModule } from './modules/tags/tags.module';
@@ -37,6 +38,7 @@ import { WidgetsModule } from './modules/widgets/widgets.module';
     UsersModule,
     HmiModule,
     ProjectsModule,
+    ReleasePackagesModule,
     ProjectMembersModule,
     RuntimeModule,
     DatasourcesModule,

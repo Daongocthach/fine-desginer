@@ -16,11 +16,9 @@ import * as request from 'supertest';
 import { AppModule } from '../src/app.module';
 import { HttpExceptionFilter } from '../src/common/filters/http-exception.filter';
 import { PrismaService } from '../src/database/prisma.service';
+import { ReleaseBuildWorker } from '../src/modules/release-packages/release-build-worker.service';
 import type { DocNode, ScreenDocument, TemplateComponentSource } from '../src/hmi-core';
 
-process.env.REDIS_URL = '';
-// A developer server or simulator may already own the OPC UA port.
-process.env.OPC_UA_SIMULATOR_ENABLED = 'false';
 const enabled = process.env.HMI_E2E === '1' && /@(localhost|127\.0\.0\.1)[:/]/.test(process.env.DATABASE_URL ?? '');
 const maybe = enabled ? describe : describe.skip;
 
@@ -78,6 +76,13 @@ maybe('HMI documents, components and releases (e2e, real database)', () => {
     return res.body.accessToken as string;
   }
 
+  /** Publishes and runs the queued Runtime build (the worker is driven by the test). */
+  async function publishAndBuild(body: Record<string, unknown>) {
+    const res = await asEngineer(http().post(`/api/projects/${ids.project}/publish`).send(body)).expect(202);
+    const worker = app.get(ReleaseBuildWorker);
+    for (let id = await worker.claim(); id; id = await worker.claim()) await worker.run(id);
+    return res;
+  }
   async function getDocument(screenId: string) {
     const res = await asEngineer(http().get(`/api/screens/${screenId}/document`)).expect(200);
     return res.body as { document: ScreenDocument; revision: number; converted: boolean };
@@ -203,7 +208,7 @@ maybe('HMI documents, components and releases (e2e, real database)', () => {
   it('requires published component versions to publish a release', async () => {
     const refused = await asEngineer(http().post(`/api/projects/${ids.project}/publish`).send({})).expect(400);
     expect(JSON.stringify(refused.body)).toMatch(/draft/);
-    const published = await asEngineer(http().post(`/api/projects/${ids.project}/publish`).send({ publishDraftComponents: true })).expect(201);
+    const published = await publishAndBuild({ publishDraftComponents: true });
     firstRelease = published.body.release.id;
     const version = await prisma.componentVersion.findFirstOrThrow({ where: { definitionId: componentId, version: 1 } });
     expect(version.status).toBe('PUBLISHED');
@@ -230,7 +235,7 @@ maybe('HMI documents, components and releases (e2e, real database)', () => {
     const running = await asEngineer(http().get(`/api/projects/${ids.project}/publication`)).expect(200);
     expect(running.body.snapshot.documents[ids.screen].nodes[N.p2].props.label).toBe(N.p2);
 
-    const second = await asEngineer(http().post(`/api/projects/${ids.project}/publish`).send({ note: 'second' })).expect(201);
+    const second = await publishAndBuild({ note: 'second' });
     const now = await asEngineer(http().get(`/api/projects/${ids.project}/publication`)).expect(200);
     expect(now.body.id).toBe(second.body.release.id);
     expect(now.body.snapshot.documents[ids.screen].nodes[N.p2].props.label).toBe('changed in draft');

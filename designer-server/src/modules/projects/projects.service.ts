@@ -258,9 +258,9 @@ export class ProjectsService {
       },
       _count: { select: { members: true, screens: true, tags: true } },
       publications: {
-        select: { version: true },
+        select: { id: true, version: true, status: true, createdAt: true },
         orderBy: { sequence: 'desc' },
-        take: 1,
+        take: 20,
       },
       activePublication: { select: { version: true } },
     } satisfies Prisma.ProjectInclude;
@@ -279,8 +279,14 @@ export class ProjectsService {
       ...result,
       tagsCount,
       defaultScreenId: screens[0]?.id ?? null,
-      publishedVersion: activePublication?.version ?? publications[0]?.version ?? null,
+      // Version runtime serves: the activated release, else the latest servable one.
+      publishedVersion:
+        activePublication?.version ??
+        publications.find((release) => ['READY', 'LEGACY'].includes(release.status))?.version ??
+        null,
       latestVersion: publications[0]?.version ?? null,
+      /** Latest release with its build status (QUEUED/BUILDING while a publish is in progress). */
+      latestRelease: publications[0] ?? null,
       accessPermission:
         user.role === Role.ADMIN || user.id === project.ownerId
           ? 'ADMIN'

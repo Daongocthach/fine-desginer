@@ -3,9 +3,16 @@ import {
   Get,
   Header,
   NotFoundException,
+  ParseUUIDPipe,
+  Query,
   UseGuards,
 } from '@nestjs/common';
-import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
+import {
+  ApiBearerAuth,
+  ApiOperation,
+  ApiQuery,
+  ApiTags,
+} from '@nestjs/swagger';
 import { Public } from '../../common/decorators/public.decorator';
 import { PrismaService } from '../../database/prisma.service';
 import { RuntimeAccessService } from './runtime-access.service';
@@ -35,8 +42,18 @@ export class RuntimeController {
     summary:
       "Active release, without the widgets the viewer's role may not see",
   })
-  publication(@CurrentRuntimeViewer() viewer: RuntimeViewer) {
-    return this.access.publication(viewer);
+  @ApiQuery({
+    name: 'releaseId',
+    required: false,
+    description:
+      'Release the Runtime build belongs to; 409 RELEASE_OUTDATED when another release is active',
+  })
+  publication(
+    @CurrentRuntimeViewer() viewer: RuntimeViewer,
+    @Query('releaseId', new ParseUUIDPipe({ optional: true }))
+    releaseId?: string,
+  ) {
+    return this.access.publication(viewer, releaseId);
   }
 
   @Get('state')

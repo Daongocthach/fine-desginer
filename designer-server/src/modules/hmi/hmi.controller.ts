@@ -179,10 +179,26 @@ export class ProjectLibraryController {
     return this.releases.list(projectId);
   }
 
+  /** Release with its build status (QUEUED, BUILDING, READY, FAILED or LEGACY); polled after publishing. */
+  @Get('releases/:releaseId')
+  @ProjectAccess(ProjectPermission.VIEW, 'project')
+  getRelease(@Param('projectId', ParseUUIDPipe) projectId: string, @Param('releaseId', ParseUUIDPipe) releaseId: string) {
+    return this.releases.get(projectId, releaseId);
+  }
+
+  /** Rollback / roll forward to a READY (or LEGACY) release. */
   @Post('releases/:releaseId/activate')
   @HttpCode(200)
   @ProjectAccess(ProjectPermission.ADMIN, 'project')
   activate(@Param('projectId', ParseUUIDPipe) projectId: string, @Param('releaseId', ParseUUIDPipe) releaseId: string) {
     return this.releases.activate(projectId, releaseId);
+  }
+
+  /** Queues the dist build of a LEGACY or FAILED release. */
+  @Post('releases/:releaseId/build')
+  @HttpCode(202)
+  @ProjectAccess(ProjectPermission.ADMIN, 'project')
+  rebuild(@Param('projectId', ParseUUIDPipe) projectId: string, @Param('releaseId', ParseUUIDPipe) releaseId: string) {
+    return this.releases.rebuild(projectId, releaseId);
   }
 }

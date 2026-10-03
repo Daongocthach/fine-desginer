@@ -3,6 +3,7 @@ import {
   Controller,
   Delete,
   Get,
+  HttpCode,
   Param,
   ParseUUIDPipe,
   Patch,
@@ -53,8 +54,13 @@ export class ProjectsController {
   ) {
     return this.service.update(id, dto, user);
   }
-  /** Creates an immutable release of all screen documents and activates it. */
+  /**
+   * Creates an immutable release of all screen documents and queues its
+   * Runtime build. `release.status` is QUEUED; the release becomes active when
+   * its build is READY (poll GET /projects/:id/releases/:releaseId).
+   */
   @Post(':id/publish')
+  @HttpCode(202)
   @ProjectAccess(ProjectPermission.ADMIN, 'project')
   async publish(
     @Param('id', ParseUUIDPipe) id: string,

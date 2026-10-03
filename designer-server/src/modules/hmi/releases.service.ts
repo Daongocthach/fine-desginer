@@ -1,4 +1,4 @@
-import { BadRequestException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { AuthUser } from '../../common/interfaces/auth-user.interface';
 import { PrismaService } from '../../database/prisma.service';
@@ -6,8 +6,49 @@ import { collectReferences, convertLegacyScreen, type ComponentVersionRecord, ty
 import { ComponentLibraryService, hasPermission } from './component-library.service';
 import { DocumentsService } from './documents.service';
 import { invalid } from './hmi-errors';
+import { ReleaseBuildSignal } from './release-build-signal';
+import { collectPackageData } from './release-package-data';
 
 export const RELEASE_FORMAT = 2;
+
+export type ReleaseStatus = 'QUEUED' | 'BUILDING' | 'READY' | 'FAILED' | 'LEGACY';
+/** Releases runtime may serve; LEGACY ones are served with the shared Runtime template. */
+export const SERVABLE_STATUSES: string[] = ['READY', 'LEGACY'];
+export const PENDING_STATUSES: string[] = ['QUEUED', 'BUILDING'];
+
+/** Release (job) fields returned to the designer; never the snapshot or package data. */
+export const RELEASE_SELECT = {
+  id: true,
+  projectId: true,
+  sequence: true,
+  version: true,
+  format: true,
+  note: true,
+  createdById: true,
+  createdAt: true,
+  status: true,
+  buildAttempts: true,
+  buildError: true,
+  buildQueuedAt: true,
+  buildStartedAt: true,
+  buildFinishedAt: true,
+  runtimeVersion: true,
+  artifactSize: true,
+} satisfies Prisma.ProjectPublicationSelect;
+type ReleaseRow = Prisma.ProjectPublicationGetPayload<{ select: typeof RELEASE_SELECT }>;
+
+/** What runtime receives: the snapshot, without the package data used for export. */
+const PUBLIC_RELEASE_SELECT = {
+  id: true,
+  projectId: true,
+  sequence: true,
+  version: true,
+  format: true,
+  note: true,
+  status: true,
+  createdAt: true,
+  snapshot: true,
+} satisfies Prisma.ProjectPublicationSelect;
 
 export interface ReleaseSnapshotV2 {
   format: 2;
@@ -39,10 +80,16 @@ export class ReleasesService {
     private readonly prisma: PrismaService,
     private readonly documents: DocumentsService,
     private readonly components: ComponentLibraryService,
+    private readonly signal: ReleaseBuildSignal = new ReleaseBuildSignal(),
   ) {}
 
+  /**
+   * Validates the project and fixes an immutable snapshot plus everything its
+   * build needs, then queues the build. The release becomes active only when
+   * its dist is READY (see ReleaseBuildWorker).
+   */
   async publish(projectId: string, user: AuthUser, options: { publishDraftComponents?: boolean; note?: string } = {}) {
-    return this.prisma.$transaction(
+    const release = await this.prisma.$transaction(
       async (tx) => {
         // Serialize publishes of one project.
         await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${projectId}))`;
@@ -129,7 +176,15 @@ export class ReleasesService {
           translations: JSON.parse(JSON.stringify(translations)) as unknown[],
           codeAssets: JSON.parse(JSON.stringify(project.codeAssets)) as unknown[],
         };
-        const publishedAt = new Date();
+        // Everything the build and the package need is fixed here, in the same
+        // transaction as the snapshot; the build never reads the draft.
+        const packageData = await collectPackageData(tx, projectId, snapshot);
+        const createdAt = new Date();
+        // A newer publish supersedes older pending builds: they may still finish but never activate.
+        await tx.projectPublication.updateMany({
+          where: { projectId, status: { in: PENDING_STATUSES }, activateOnReady: true },
+          data: { activateOnReady: false },
+        });
         const publication = await tx.projectPublication.create({
           data: {
             projectId,
@@ -139,45 +194,119 @@ export class ReleasesService {
             note: options.note?.trim().slice(0, 500) || null,
             createdById: user.id,
             snapshot: snapshot as unknown as Prisma.InputJsonValue,
-            createdAt: publishedAt,
+            packageData: packageData as unknown as Prisma.InputJsonValue,
+            status: 'QUEUED',
+            activateOnReady: true,
+            buildQueuedAt: createdAt,
+            createdAt,
           },
+          select: RELEASE_SELECT,
         });
-        await tx.project.update({ where: { id: projectId }, data: { publishedAt, activePublicationId: publication.id } });
-        return { id: publication.id, sequence, version: publication.version, format: RELEASE_FORMAT, createdAt: publishedAt.toISOString(), active: true };
+        // Runtime keeps serving the current release until this build is READY.
+        return publication;
       },
       { timeout: 60_000, isolationLevel: Prisma.TransactionIsolationLevel.ReadCommitted },
     );
+    this.signal.notify();
+    return this.toRelease(release, false);
+  }
+
+  /** Release (= build job) of a project. */
+  async get(projectId: string, releaseId: string) {
+    const [release, activeId] = await Promise.all([
+      this.prisma.projectPublication.findFirst({ where: { id: releaseId, projectId }, select: RELEASE_SELECT }),
+      this.activeId(projectId),
+    ]);
+    if (!release) throw new NotFoundException('Release not found');
+    return this.toRelease(release, release.id === activeId);
+  }
+
+  /**
+   * Queues the build of a release that has no dist: LEGACY releases (published
+   * before release builds) and FAILED ones. READY releases are immutable.
+   */
+  async rebuild(projectId: string, releaseId: string) {
+    const release = await this.prisma.$transaction(async (tx) => {
+      await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${projectId}))`;
+      const current = await tx.projectPublication.findFirst({ where: { id: releaseId, projectId }, select: { id: true, status: true, sequence: true } });
+      if (!current) throw new NotFoundException('Release not found');
+      if (current.status !== 'LEGACY' && current.status !== 'FAILED')
+        throw new ConflictException({ message: `A ${current.status} release cannot be built again`, code: 'RELEASE_NOT_REBUILDABLE' });
+      // A failed latest publish activates once built; an older or legacy release only gets its dist.
+      const newer = await tx.projectPublication.count({ where: { projectId, sequence: { gt: current.sequence } } });
+      return tx.projectPublication.update({
+        where: { id: releaseId },
+        data: {
+          status: 'QUEUED',
+          activateOnReady: current.status === 'FAILED' && newer === 0,
+          buildAttempts: 0,
+          buildError: null,
+          buildQueuedAt: new Date(),
+          buildStartedAt: null,
+          buildFinishedAt: null,
+          buildLeaseUntil: null,
+          buildWorker: null,
+        },
+        select: RELEASE_SELECT,
+      });
+    });
+    this.signal.notify();
+    return this.toRelease(release, release.id === (await this.activeId(projectId)));
+  }
+
+  private toRelease(release: ReleaseRow, active: boolean) {
+    return {
+      ...release,
+      artifactSize: release.artifactSize === null ? null : Number(release.artifactSize),
+      active,
+      exportable: release.status === 'READY',
+    };
+  }
+
+  /** Id of the release runtime serves: the activated one, else the latest servable release. */
+  async activeId(projectId: string): Promise<string | null> {
+    const project = await this.prisma.project.findUnique({ where: { id: projectId }, select: { activePublicationId: true } });
+    if (!project) throw new NotFoundException('Project not found');
+    if (project.activePublicationId) return project.activePublicationId;
+    const latest = await this.prisma.projectPublication.findFirst({
+      where: { projectId, status: { in: SERVABLE_STATUSES } },
+      orderBy: { sequence: 'desc' },
+      select: { id: true },
+    });
+    return latest?.id ?? null;
   }
 
   async list(projectId: string) {
-    const [project, releases] = await Promise.all([
-      this.prisma.project.findUniqueOrThrow({ where: { id: projectId }, select: { activePublicationId: true } }),
-      this.prisma.projectPublication.findMany({
-        where: { projectId },
-        orderBy: { sequence: 'desc' },
-        select: { id: true, sequence: true, version: true, format: true, note: true, createdById: true, createdAt: true },
-        take: 100,
-      }),
+    const [activeId, releases] = await Promise.all([
+      this.activeId(projectId),
+      this.prisma.projectPublication.findMany({ where: { projectId }, orderBy: { sequence: 'desc' }, select: RELEASE_SELECT, take: 100 }),
     ]);
-    const activeId = project.activePublicationId ?? releases[0]?.id;
-    return releases.map((release) => ({ ...release, active: release.id === activeId }));
+    return releases.map((release) => this.toRelease(release, release.id === activeId));
   }
 
-  /** Rollback / roll forward: makes an existing release the one served to runtime. */
+  /**
+   * Rollback / roll forward: makes an existing READY (or LEGACY) release the one
+   * served to runtime. Pending builds no longer activate when they finish, so a
+   * rollback is not undone by an older job.
+   */
   async activate(projectId: string, releaseId: string) {
-    const release = await this.prisma.projectPublication.findFirst({ where: { id: releaseId, projectId }, select: { id: true, version: true } });
-    if (!release) throw new NotFoundException('Release not found');
-    await this.prisma.project.update({ where: { id: projectId }, data: { activePublicationId: release.id } });
-    return { id: release.id, version: release.version, active: true };
+    const release = await this.prisma.$transaction(async (tx) => {
+      await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${projectId}))`;
+      const found = await tx.projectPublication.findFirst({ where: { id: releaseId, projectId }, select: { id: true, version: true, status: true } });
+      if (!found) throw new NotFoundException('Release not found');
+      if (!SERVABLE_STATUSES.includes(found.status))
+        throw new ConflictException({ message: `Only a READY release can be activated (this one is ${found.status})`, code: 'RELEASE_NOT_READY' });
+      await tx.projectPublication.updateMany({ where: { projectId, status: { in: PENDING_STATUSES } }, data: { activateOnReady: false } });
+      await tx.project.update({ where: { id: projectId }, data: { activePublicationId: found.id } });
+      return found;
+    });
+    return { id: release.id, version: release.version, status: release.status, active: true };
   }
 
-  /** The release served to runtime: the activated one, or the latest. */
+  /** The release served to runtime: the activated one, or the latest servable one. */
   async active(projectId: string) {
-    const project = await this.prisma.project.findUnique({ where: { id: projectId }, select: { activePublicationId: true } });
-    if (!project) throw new NotFoundException('Project not found');
-    const publication = project.activePublicationId
-      ? await this.prisma.projectPublication.findUnique({ where: { id: project.activePublicationId } })
-      : await this.prisma.projectPublication.findFirst({ where: { projectId }, orderBy: { sequence: 'desc' } });
+    const id = await this.activeId(projectId);
+    const publication = id ? await this.prisma.projectPublication.findUnique({ where: { id }, select: PUBLIC_RELEASE_SELECT }) : null;
     if (!publication) throw new BadRequestException('Project has not been published');
     return { ...publication, snapshot: await this.withScreenOwnership(publication.projectId, publication.snapshot) };
   }

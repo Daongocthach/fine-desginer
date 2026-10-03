@@ -10,6 +10,7 @@ import { mkdirSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { AppModule } from './app.module';
 import { HttpExceptionFilter } from './common/filters/http-exception.filter';
+import { RuntimeSiteService } from './modules/release-packages/runtime-site.service';
 async function bootstrap() {
   const app = await NestFactory.create<NestExpressApplication>(AppModule, {
     bodyParser: false,
@@ -34,6 +35,8 @@ async function bootstrap() {
     immutable: true,
     maxAge: '1y',
   });
+  // Runtime entry and release/template static files (outside /api).
+  app.use(app.get(RuntimeSiteService).router());
   app.setGlobalPrefix('api');
   const rawCors = config.get<string>('CORS_ORIGINS', 'http://localhost:5173');
   const allowedOrigins = rawCors

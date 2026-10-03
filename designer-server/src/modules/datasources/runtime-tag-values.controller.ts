@@ -73,6 +73,9 @@ export class RuntimeTagValuesController {
   ) {
     if (!viewer.canWrite)
       throw new ForbiddenException('Your role cannot write tags');
+    const { releaseId, ...write } = dto;
+    // An old tab must not write with the rules of a release it does not show.
+    await this.access.assertActiveRelease(viewer.projectId, releaseId);
     const allowed = await this.access.tagAccess(viewer);
     if (allowed && !allowed.writableTagIds.has(dto.tagId))
       throw new ForbiddenException(
@@ -80,7 +83,7 @@ export class RuntimeTagValuesController {
       );
     return this.writer.write(
       viewer.projectId,
-      { ...dto, consumer: 'runtime' },
+      { ...write, consumer: 'runtime' },
       viewer.userId,
     );
   }

@@ -143,8 +143,54 @@ export function validateEnvironment(config: Record<string, unknown>) {
   ) {
     throw new Error('CORS_ORIGINS cannot contain a wildcard in production');
   }
+  const integer = (key: string, fallback: number, min: number, max: number) => {
+    const value = Number(config[key] ?? fallback);
+    if (!Number.isInteger(value) || value < min || value > max)
+      throw new Error(`${key} must be an integer between ${min} and ${max}`);
+    return value;
+  };
+  const directory = (key: string, fallback: string) => {
+    const value = String(config[key] ?? fallback).trim();
+    if (!value || value.includes('\0'))
+      throw new Error(`${key} must be a directory path`);
+    return value;
+  };
+  const releaseWorkerEnabled = String(
+    config.RELEASE_WORKER_ENABLED ?? 'true',
+  ).toLowerCase();
+  if (!['true', 'false'].includes(releaseWorkerEnabled))
+    throw new Error('RELEASE_WORKER_ENABLED must be true or false');
   return {
     ...config,
+    // Release builds and project packages (see README "Publish, export, import").
+    RELEASE_STORAGE_DIR: directory('RELEASE_STORAGE_DIR', 'storage/releases'),
+    RELEASE_WORK_DIR: directory('RELEASE_WORK_DIR', 'storage/work'),
+    RUNTIME_TEMPLATE_DIR: directory(
+      'RUNTIME_TEMPLATE_DIR',
+      '../designer-web/dist-runtime',
+    ),
+    RELEASE_WORKER_ENABLED: releaseWorkerEnabled === 'true',
+    RELEASE_BUILD_CONCURRENCY: integer('RELEASE_BUILD_CONCURRENCY', 1, 1, 4),
+    RELEASE_BUILD_TIMEOUT_MS: integer(
+      'RELEASE_BUILD_TIMEOUT_MS',
+      120_000,
+      5_000,
+      1_800_000,
+    ),
+    RELEASE_BUILD_MAX_ATTEMPTS: integer('RELEASE_BUILD_MAX_ATTEMPTS', 2, 1, 5),
+    PROJECT_IMPORT_MAX_BYTES: integer(
+      'PROJECT_IMPORT_MAX_BYTES',
+      100 * 1024 * 1024,
+      1024 * 1024,
+      2 * 1024 * 1024 * 1024,
+    ),
+    PROJECT_IMPORT_MAX_FILES: integer('PROJECT_IMPORT_MAX_FILES', 5000, 10, 100_000),
+    PROJECT_IMPORT_MAX_UNCOMPRESSED_BYTES: integer(
+      'PROJECT_IMPORT_MAX_UNCOMPRESSED_BYTES',
+      500 * 1024 * 1024,
+      1024 * 1024,
+      4 * 1024 * 1024 * 1024,
+    ),
     AI_BASE_URL: aiUrl.toString().replace(/\/$/, ''),
     AI_TIMEOUT_MS: aiTimeout,
     AI_VISION_MODELS: aiVisionModels,
