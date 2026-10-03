@@ -79,6 +79,20 @@ Số lượng màn hình và tags không được lưu lặp trên `projects`: c
 
 Mỗi lần xuất bản tạo một snapshot JSONB bất biến của màn hình, widget, binding/action, bản dịch và project code. `sequence` tăng đơn điệu trong từng project; tên phiên bản được sinh từ `1.0.0`, sau đó tăng patch (`1.0.1`, `1.0.2`, ...). Cặp `(project_id, sequence)` và `(project_id, version)` là duy nhất. Xóa project sẽ `CASCADE` xóa lịch sử xuất bản.
 
+Từ migration 024, mỗi phiên bản đồng thời là một build job của bộ FE Runtime:
+
+| Cột | Ý nghĩa |
+| --- | --- |
+| `status` | `QUEUED` → `BUILDING` → `READY` \| `FAILED`. `LEGACY`: phiên bản xuất bản trước khi có build Runtime (backfill cho dữ liệu cũ), vẫn được phục vụ bằng Runtime template dùng chung. CHECK constraint giới hạn 5 giá trị này. |
+| `activate_on_ready` | Kích hoạt khi build `READY`. Bị xóa khi có lần xuất bản mới hơn hoặc rollback, để job cũ không ghi đè phiên bản đang chạy. |
+| `build_attempts`, `build_error` | Số lần chạy và lỗi build (đã loại bỏ đường dẫn máy chủ). |
+| `build_queued_at`, `build_started_at`, `build_finished_at` | Thời điểm của job. |
+| `build_lease_until`, `build_worker` | Lease của worker đang build; lease hết hạn (server dừng) thì job được xếp lại hoặc chuyển `FAILED` sau lần thử cuối. |
+| `runtime_version`, `artifact_checksum`, `artifact_size` | Phiên bản Runtime đã dùng, sha256 của `manifest.json` và dung lượng gói. |
+| `package_data` | Dữ liệu chốt cùng snapshot để build/xuất gói (tag, tên kết nối, vai trò runtime, metadata asset). Không bao giờ trả cho runtime; không chứa credential, tài khoản hay thành viên. |
+
+`projects.active_publication_id` chỉ trỏ tới phiên bản `READY`/`LEGACY`; khi null, runtime dùng phiên bản `READY`/`LEGACY` mới nhất. Index `idx_project_publications_status_queued (status, build_queued_at)` phục vụ worker lấy job. Tệp build nằm ngoài database: `<RELEASE_STORAGE_DIR>/<project_id>/<publication_id>/`.
+
 > **Quy tắc xóa (ON DELETE RESTRICT)**: Khi một tài khoản người dùng bị xóa, nếu người đó vẫn đang sở hữu dự án thì PostgreSQL sẽ chặn lệnh xóa để bảo vệ dự án SCADA không bị mất mát dữ liệu vô ý. Quản trị viên cần chuyển quyền sở hữu dự án sang người khác trước khi xóa tài khoản.
 
 #### 2.2.1. Bảng `project_languages` (Ngôn ngữ dự án)
@@ -324,6 +338,15 @@ backfilling. The migration also registers the `HTML` widget catalog entry.
 HTML can also be written directly on a widget: `config.htmlSource` (string, max
 100 000 characters) and `config.htmlFileName` (display name, max 150). Inline HTML
 takes precedence over `htmlAssetId` and is validated by the API only (no schema change).
+
+TEXT widgets can store a text template in `config.textTemplate`
+(`{ version: 1, source, variables: [{ alias, tagId }] }`; source max 4 000 characters,
+at most 50 variables). Like the code references, `tagId` values are JSON references,
+not foreign keys: the API rejects tags of another project, a deleted tag stays as a
+stale link (rendered as missing data), and runtime role access treats the tags as
+read-only references. `textTemplate.source`
+is translatable (`widget_translations.property = 'textTemplate.source'`). No schema
+change or backfill; widgets without a template keep their legacy `text` and bindings.
 
 ### Project symbols (migration 020)
 

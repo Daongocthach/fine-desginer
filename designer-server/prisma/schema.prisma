@@ -168,10 +168,28 @@ model ProjectPublication {
   note      String?  @db.VarChar(500)
   createdById String? @map("created_by") @db.Uuid
   snapshot  Json
+  /// Build job of the release: QUEUED | BUILDING | READY | FAILED; LEGACY = published before release builds (no dist).
+  status          String    @default("QUEUED") @db.VarChar(20)
+  /// Make the release active when its build is READY (cleared by a newer publish or a rollback).
+  activateOnReady Boolean   @default(false) @map("activate_on_ready")
+  buildAttempts   Int       @default(0) @map("build_attempts")
+  buildError      String?   @map("build_error") @db.VarChar(2000)
+  buildQueuedAt   DateTime? @map("build_queued_at") @db.Timestamptz(6)
+  buildStartedAt  DateTime? @map("build_started_at") @db.Timestamptz(6)
+  buildFinishedAt DateTime? @map("build_finished_at") @db.Timestamptz(6)
+  buildLeaseUntil DateTime? @map("build_lease_until") @db.Timestamptz(6)
+  buildWorker     String?   @map("build_worker") @db.VarChar(100)
+  runtimeVersion  String?   @map("runtime_version") @db.VarChar(100)
+  /// sha256 of manifest.json of the built package.
+  artifactChecksum String?  @map("artifact_checksum") @db.VarChar(64)
+  artifactSize    BigInt?   @map("artifact_size")
+  /// Non-runtime data needed to build/export the release; never served to runtime.
+  packageData     Json?     @map("package_data")
   project   Project  @relation("ProjectPublications", fields: [projectId], references: [id], onDelete: Cascade, onUpdate: NoAction)
   activeFor Project[] @relation("ActivePublication")
   createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
 
+  @@index([status, buildQueuedAt], map: "idx_project_publications_status_queued")
   @@unique([projectId, sequence], map: "uq_project_publications_project_sequence")
   @@unique([projectId, version], map: "uq_project_publications_project_version")
   @@index([projectId, createdAt], map: "idx_project_publications_project_created")

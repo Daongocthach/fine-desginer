@@ -72,7 +72,18 @@ erDiagram
         uuid project_id FK
         integer sequence
         varchar version
+        integer format
         jsonb snapshot
+        varchar status "QUEUED|BUILDING|READY|FAILED|LEGACY"
+        boolean activate_on_ready
+        integer build_attempts
+        varchar build_error
+        timestamptz build_lease_until
+        varchar build_worker
+        varchar runtime_version
+        varchar artifact_checksum
+        bigint artifact_size
+        jsonb package_data
         timestamptz created_at
     }
 
