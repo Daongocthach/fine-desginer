@@ -10,6 +10,9 @@ export const TRANSLATABLE_CONFIG_KEYS = new Set([
   'unit',
 ]);
 
+/** Config paths translated although their key is not in `TRANSLATABLE_CONFIG_KEYS` (TEXT widget templates). */
+export const TRANSLATABLE_CONFIG_PATHS = new Set(['textTemplate.source']);
+
 export interface TranslatableValue {
   property: string;
   value: string;
@@ -29,7 +32,11 @@ export function extractTranslatableValues(
   const result: TranslatableValue[] = [];
   for (const [key, child] of Object.entries(value)) {
     const childPath = [...path, key];
-    if (typeof child === 'string' && TRANSLATABLE_CONFIG_KEYS.has(key)) {
+    if (
+      typeof child === 'string' &&
+      (TRANSLATABLE_CONFIG_KEYS.has(key) ||
+        TRANSLATABLE_CONFIG_PATHS.has(childPath.join('.')))
+    ) {
       result.push({ property: childPath.join('.'), value: child });
     } else if (child !== null && typeof child === 'object') {
       result.push(...extractTranslatableValues(child, childPath));
@@ -97,7 +104,10 @@ export function hasSamePlaceholders(source: string, translated: string) {
 
 export function isTranslatableProperty(property: string) {
   const leaf = property.split('.').at(-1) ?? '';
-  return TRANSLATABLE_CONFIG_KEYS.has(leaf);
+  return (
+    TRANSLATABLE_CONFIG_KEYS.has(leaf) ||
+    TRANSLATABLE_CONFIG_PATHS.has(property)
+  );
 }
 
 export function normalizeLocale(locale: string) {

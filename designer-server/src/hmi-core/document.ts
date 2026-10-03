@@ -16,6 +16,7 @@ import {
   type ScreenDocument,
   type ScreenMeta,
 } from './types';
+import { textTemplateTagIds } from './text-template';
 import { checkUrl } from './url-policy';
 
 export const MAX_DOCUMENT_NODES = 5000;
@@ -474,6 +475,8 @@ export function collectReferences(nodes: Readonly<Record<NodeId, DocNode>>): Doc
       tagIds.add(binding.tagId);
       if (binding.mode !== 'read') writable.add(binding.tagId);
     }
+    // Text templates only read their tags.
+    for (const tagId of textTemplateTagIds(node.props)) tagIds.add(tagId);
     for (const action of node.actions ?? []) {
       if (action.type === 'writeTag' && action.target) {
         tagIds.add(action.target);
@@ -494,11 +497,12 @@ export function collectReferences(nodes: Readonly<Record<NodeId, DocNode>>): Doc
   };
 }
 
-/** Tags a renderer must subscribe to: read bindings plus relative write targets. */
+/** Tags a renderer must subscribe to: read bindings, text templates and relative write targets. */
 export function collectReadTagIds(nodes: Readonly<Record<NodeId, DocNode>>): string[] {
   const ids = new Set<string>();
   for (const node of Object.values(nodes)) {
     for (const binding of Object.values(node.bindings ?? {})) if (binding?.tagId && binding.mode !== 'write') ids.add(binding.tagId);
+    for (const tagId of textTemplateTagIds(node.props)) ids.add(tagId);
     for (const action of node.actions ?? []) {
       const mode = action.config?.mode;
       if (action.type === 'writeTag' && action.target && (mode === 'toggle' || mode === 'increment')) ids.add(action.target);

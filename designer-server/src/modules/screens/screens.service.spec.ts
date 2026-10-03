@@ -470,6 +470,69 @@ describe('ScreensService', () => {
     ).rejects.toThrow('Widget binding tag must belong to the same project');
     expect(deleteMany).not.toHaveBeenCalled();
   });
+
+  describe('text templates', () => {
+    const tagId = '60000000-0000-4000-8000-000000000003';
+    const template = (variables: unknown) => ({
+      textTemplate: { version: 1, source: 'T: {{temp}}', variables },
+    });
+    const run = (
+      config: Record<string, unknown>,
+      tags: Array<{ id: string; projectId: string }>,
+    ) => {
+      const deleteMany = jest.fn();
+      const transaction = jest.fn().mockImplementation((callback) =>
+        callback({
+          screenDocumentRow: documentRow,
+          screen: {
+            findUnique: jest.fn().mockResolvedValue({
+              projectId: 'project-1',
+              project: { languages: [{ locale: 'vi', isDefault: true }] },
+            }),
+            update: jest.fn().mockResolvedValue({ id: screenId }),
+          },
+          widget: { findMany: jest.fn().mockResolvedValue([]), deleteMany },
+          widgetDefinition: {
+            findMany: jest.fn().mockResolvedValue([
+              { type: 'TEXT', defaultWidth: 100, defaultHeight: 40, defaultConfig: {} },
+            ]),
+          },
+          tag: { findMany: jest.fn().mockResolvedValue(tags) },
+        }),
+      );
+      const service = new ScreensService({
+        $transaction: transaction,
+      } as unknown as PrismaService);
+      const promise = service.saveDesign(screenId, {
+        widgets: [{ id: parentId, name: 'Temperature', type: 'TEXT', config }],
+      });
+      return { promise, transaction, deleteMany };
+    };
+
+    it('rejects a malformed template before opening a transaction', async () => {
+      const { promise, transaction } = run(
+        template([{ alias: '1bad', tagId: 'not-a-uuid' }]),
+        [],
+      );
+      await expect(promise).rejects.toThrow(
+        /Invalid text template on widget Temperature: .*alias is invalid; .*tagId must be a UUID/,
+      );
+      expect(transaction).not.toHaveBeenCalled();
+    });
+
+    it('rejects template tags of another project but tolerates deleted tags', async () => {
+      const foreign = run(template([{ alias: 'temp', tagId }]), [
+        { id: tagId, projectId: 'project-2' },
+      ]);
+      await expect(foreign.promise).rejects.toThrow(
+        'Text template tag must belong to the same project',
+      );
+      expect(foreign.deleteMany).not.toHaveBeenCalled();
+      // A deleted tag leaves a stale link that must not block autosave.
+      const missing = run(template([{ alias: 'temp', tagId }]), []);
+      await expect(missing.promise).rejects.not.toThrow(/Text template/);
+    });
+  });
 });
 
 describe('ScreensService localization', () => {

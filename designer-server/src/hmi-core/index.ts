@@ -16,3 +16,4 @@ export * from './commands';
 export * from './builtins';
 export * from './legacy-converter';
 export * from './summary';
+export * from './text-template';

@@ -48,6 +48,52 @@ describe('WidgetsService', () => {
     );
   });
 
+  it('rejects text template tags of another project', async () => {
+    const tagId = '60000000-0000-4000-8000-000000000009';
+    const create = jest.fn();
+    const prisma = {
+      widgetDefinition: {
+        findUnique: jest
+          .fn()
+          .mockResolvedValue({
+            ...definition,
+            type: 'TEXT',
+            defaultConfig: {},
+          }),
+      },
+      screen: {
+        findUniqueOrThrow: jest.fn().mockResolvedValue({ projectId: 'p1' }),
+      },
+      tag: {
+        findMany: jest.fn().mockResolvedValue([{ id: tagId, projectId: 'p2' }]),
+      },
+      widget: { create },
+    } as unknown as PrismaService;
+    const service = new WidgetsService(prisma);
+    await expect(
+      service.create({
+        screenId: '10000000-0000-4000-8000-000000000001',
+        name: 'Temperature',
+        type: 'TEXT',
+        config: {
+          textTemplate: {
+            version: 1,
+            source: '{{t}}',
+            variables: [{ alias: 't', tagId }],
+          },
+        },
+      }),
+    ).rejects.toThrow('Text template tag must belong to the same project');
+    await expect(
+      service.create({
+        screenId: '10000000-0000-4000-8000-000000000001',
+        name: 'Temperature',
+        type: 'TEXT',
+        config: { textTemplate: { version: 1, source: 1, variables: [] } },
+      }),
+    ).rejects.toThrow(BadRequestException);
+    expect(create).not.toHaveBeenCalled();
+  });
   it('rejects an inactive widget type', async () => {
     const prisma = {
       widgetDefinition: {

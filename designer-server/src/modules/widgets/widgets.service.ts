@@ -1,3 +1,7 @@
+import {
+  assertTextTemplateShape,
+  assertTextTemplateTags,
+} from '../../common/validation/text-template';
 import { validateWidgetCode } from '../../common/validation/widget-code';
 import {
   BadRequestException,
@@ -49,6 +53,7 @@ export class WidgetsService {
     }
 
     await this.validateCode(dto.screenId, dto.config ?? {});
+    await this.validateTextTemplate(dto.screenId, dto.config);
     return this.prisma.widget.create({
       data: {
         screenId: dto.screenId,
@@ -141,6 +146,7 @@ export class WidgetsService {
       ...this.jsonObject(current.config),
       ...(dto.config ?? {}),
     });
+    await this.validateTextTemplate(current.screenId, dto.config);
     return this.prisma.widget.update({
       where: { id },
       data,
@@ -170,6 +176,20 @@ export class WidgetsService {
       select: { projectId: true },
     });
     await validateWidgetCode(this.prisma, screen.projectId, config);
+  }
+
+  /** Same text template rules as the screen design save. */
+  private async validateTextTemplate(
+    screenId: string,
+    config: Record<string, unknown> | undefined,
+  ) {
+    if (config?.textTemplate === undefined) return;
+    assertTextTemplateShape(config);
+    const screen = await this.prisma.screen.findUniqueOrThrow({
+      where: { id: screenId },
+      select: { projectId: true },
+    });
+    await assertTextTemplateTags(this.prisma, screen.projectId, [config]);
   }
 
   private async requireActiveDefinition(type: string) {

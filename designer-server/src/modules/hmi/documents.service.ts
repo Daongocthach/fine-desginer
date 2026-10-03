@@ -12,6 +12,7 @@ import {
   isUuid,
   LEGACY_NATIVE_TYPES,
   SCREEN_DOCUMENT_SCHEMA_VERSION,
+  textTemplateProblems,
   validateDocument,
   type ComponentVersionRecord,
   type ConversionReport,
@@ -132,6 +133,8 @@ export class DocumentsService {
       }
     }
     for (const node of Object.values(document.nodes)) {
+      for (const problem of textTemplateProblems(node.props?.textTemplate))
+        issues.push({ path: `nodes.${node.id}.props.textTemplate`, message: problem, severity: 'error' });
       if (node.props && CODE_KEYS.some((key) => node.props?.[key] !== undefined)) {
         try {
           await validateWidgetCode(db, projectId, node.props as Record<string, unknown>);
@@ -187,6 +190,29 @@ export class DocumentsService {
       },
       { timeout: 30_000 },
     );
+  }
+
+  /**
+   * First document of a screen created by a project import, inside the
+   * import's transaction: same validation and projection as a save. Returns
+   * the warnings (missing tags...); errors abort the import.
+   */
+  async importDocument(tx: Tx, projectId: string, screenId: string, input: ScreenDocument, userId: string) {
+    const screen = await tx.screen.findUniqueOrThrow({ where: { id: screenId }, select: { width: true, height: true } });
+    const document: ScreenDocument = {
+      ...input,
+      schemaVersion: SCREEN_DOCUMENT_SCHEMA_VERSION,
+      revision: 1,
+      screen: { ...input.screen, width: screen.width, height: screen.height },
+    };
+    const checked = await this.check(projectId, { ...document, revision: 0 }, tx);
+    if (checked.issues.some((issue) => issue.severity === 'error')) throw invalid('An imported screen is invalid', checked.issues);
+    await tx.screenDocumentRow.create({
+      data: { screenId, document: document as unknown as Prisma.InputJsonValue, revision: 1, schemaVersion: SCREEN_DOCUMENT_SCHEMA_VERSION, updatedById: userId },
+    });
+    await tx.screen.update({ where: { id: screenId }, data: { background: document.screen.background ?? null } });
+    await this.project(tx, projectId, screenId, undefined, document, checked.records);
+    return checked.issues.filter((issue) => issue.severity === 'warning');
   }
 
   /**

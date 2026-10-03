@@ -1,3 +1,7 @@
+import {
+  assertTextTemplateShape,
+  assertTextTemplateTags,
+} from '../../common/validation/text-template';
 import { validateWidgetCode } from '../../common/validation/widget-code';
 import {
   BadRequestException,
@@ -225,6 +229,12 @@ export class ScreensService {
           );
         }
       }
+
+      await assertTextTemplateTags(
+        tx,
+        current.projectId,
+        widgets.map((widget) => widget.config),
+      );
 
       if (bindings.length > 0) {
         const tags = await tx.tag.findMany({
@@ -664,6 +674,7 @@ export class ScreensService {
       }
       ids.add(widget.id);
       this.assertValidPosition(widget);
+      assertTextTemplateShape(widget.config, widget.name);
     }
 
     for (const widget of widgets) {

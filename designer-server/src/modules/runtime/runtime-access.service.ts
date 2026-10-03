@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { ConflictException, Injectable } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import type { LegacyWidget } from '../../hmi-core';
 import { ReleasesService } from '../hmi/releases.service';
@@ -37,11 +37,28 @@ export class RuntimeAccessService {
 
   constructor(private readonly releases: ReleasesService) {}
 
-  async publication(viewer: RuntimeViewer) {
+  /**
+   * Active release for the viewer. `releaseId` is the release a Runtime build
+   * belongs to: when another release became active meanwhile, the client must
+   * reload instead of silently receiving another design (409 RELEASE_OUTDATED).
+   */
+  async publication(viewer: RuntimeViewer, releaseId?: string) {
     const publication = await this.releases.active(viewer.projectId);
+    if (releaseId && releaseId !== publication.id) throw releaseOutdated(publication.id);
     if (viewer.unrestricted) return publication;
     const view = this.view(publication.id, publication.snapshot, viewer.roleId);
     return { ...publication, snapshot: view.snapshot };
+  }
+
+  /**
+   * Writes from a runtime built for `releaseId` are only accepted while that
+   * release is active, so an old tab never writes with the rules of a newer
+   * release (or of a rollback target).
+   */
+  async assertActiveRelease(projectId: string, releaseId: string | undefined) {
+    if (!releaseId) return;
+    const activeId = await this.releases.activeId(projectId);
+    if (activeId !== releaseId) throw releaseOutdated(activeId);
   }
 
   /** Readable/writable tags of a restricted viewer; undefined for unrestricted viewers (no limit). */
@@ -70,6 +87,15 @@ export class RuntimeAccessService {
     this.cache.set(key, view);
     return view;
   }
+}
+
+/** The client runs a release that is no longer active (publish or rollback happened). */
+export function releaseOutdated(activeReleaseId: string | null) {
+  return new ConflictException({
+    message: 'A different release of this project is active; reload the runtime',
+    code: 'RELEASE_OUTDATED',
+    activeReleaseId,
+  });
 }
 
 export function buildRoleView(
