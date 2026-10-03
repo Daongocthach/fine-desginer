@@ -1,11 +1,5 @@
 import { useCallback } from 'react'
-import {
-  keepPreviousData,
-  useQueries,
-  useQuery,
-  useQueryClient,
-  type QueryObserverResult,
-} from '@tanstack/react-query'
+import { keepPreviousData, useQueries, useQuery, useQueryClient, type QueryObserverResult } from '@tanstack/react-query'
 import { getProjectTagSummary, listProjectTagPage } from '../services'
 import { tagKeys } from '../tags.keys'
 import type { TagListPage, TagListSummary } from '../types'

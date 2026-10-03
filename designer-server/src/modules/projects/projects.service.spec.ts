@@ -91,9 +91,9 @@ describe('ProjectsService tag list', () => {
       {} as ProjectImagesService,
     );
 
-    await expect(
-      service.tagSummary(projectId, { q: 'temp' }),
-    ).resolves.toEqual({ total: 42, matched: 0, groups: [] });
+    await expect(service.tagSummary(projectId, { q: 'temp' })).resolves.toEqual(
+      { total: 42, matched: 0, groups: [] },
+    );
     const contains = { contains: 'temp', mode: 'insensitive' };
     expect(groupBy.mock.calls[0][0].where).toEqual({
       projectId,

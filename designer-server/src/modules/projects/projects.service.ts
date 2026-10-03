@@ -355,7 +355,8 @@ export class ProjectsService {
     }>,
     user: AuthUser,
   ) {
-    const { members, screens, publications, activePublication, ...result } = project;
+    const { members, screens, publications, activePublication, ...result } =
+      project;
     const tagsCount = project._count.tags;
     const userMembership = members.find((m) => m.userId === user.id);
     return {
@@ -365,7 +366,9 @@ export class ProjectsService {
       // Version runtime serves: the activated release, else the latest servable one.
       publishedVersion:
         activePublication?.version ??
-        publications.find((release) => ['READY', 'LEGACY'].includes(release.status))?.version ??
+        publications.find((release) =>
+          ['READY', 'LEGACY'].includes(release.status),
+        )?.version ??
         null,
       latestVersion: publications[0]?.version ?? null,
       /** Latest release with its build status (QUEUED/BUILDING while a publish is in progress). */

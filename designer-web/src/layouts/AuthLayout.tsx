@@ -57,12 +57,24 @@ export function AuthLayout({ heading, children }: AuthLayoutProps) {
       </main>
 
       <footer className="login-page-footer">
-        <span className="footer-copyright">{t('auth.footer.copyright', { year })}</span>
-        <div className="footer-links">
-          <a href="#privacy">{t('auth.footer.privacy')}</a>
-          <a href="#terms">{t('auth.footer.terms')}</a>
-          <a href="#support">{t('auth.footer.support')}</a>
-        </div>
+        <nav className="footer-links" aria-label={t('auth.footer.support')}>
+          <a href="#privacy" className="footer-link">
+            {t('auth.footer.privacy')}
+          </a>
+          <span className="footer-dot" aria-hidden="true">
+            •
+          </span>
+          <a href="#terms" className="footer-link">
+            {t('auth.footer.terms')}
+          </a>
+          <span className="footer-dot" aria-hidden="true">
+            •
+          </span>
+          <a href="#support" className="footer-link">
+            {t('auth.footer.support')}
+          </a>
+        </nav>
+        <p className="footer-copyright">{t('auth.footer.copyright', { year })}</p>
       </footer>
     </div>
   )

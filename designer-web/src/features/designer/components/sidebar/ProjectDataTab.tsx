@@ -419,3 +419,114 @@ export function ProjectDataTab({ projectId, canEdit = false }: ProjectDataTabPro
           </div>
         </section>
 
+        <aside className="min-h-0 overflow-y-auto bg-slate-50/50 dark:bg-[#09101d]">
+          {selectedTag ? (
+            <div>
+              <div className="flex items-start justify-between gap-3 border-b border-border bg-background px-5 py-4">
+                <div className="min-w-0">
+                  <p className="text-[11px] font-medium text-muted-foreground">{t('designer.dataTab.detailTitle')}</p>
+                  <h3 className="mt-1 truncate text-base font-semibold" title={selectedTag.name}>
+                    {selectedTag.name}
+                  </h3>
+                </div>
+                {canEdit && (
+                  <div className="flex shrink-0 items-center gap-2">
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      onClick={() => setRenamingTag(selectedTag)}
+                      className="h-8"
+                    >
+                      <Pencil size={14} aria-hidden="true" />
+                      {t('designer.dataTab.renameTag')}
+                    </Button>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      onClick={() => setDeletingTag(selectedTag)}
+                      className="h-8 border-destructive/40 text-destructive hover:bg-destructive/10 hover:text-destructive"
+                    >
+                      <Trash2 size={14} aria-hidden="true" />
+                      {t('designer.dataTab.deleteTag')}
+                    </Button>
+                  </div>
+                )}
+              </div>
+              <DetailSection title={t('designer.dataTab.sections.general')}>
+                <DetailRow label={t('designer.dataTab.fields.name')} value={selectedTag.name} />
+                <DetailRow label={t('designer.dataTab.fields.type')} value={selectedTag.type} />
+                <DetailRow label={t('designer.dataTab.fields.access')} value={selectedTag.access || '—'} />
+                <DetailRow label={t('designer.dataTab.fields.unit')} value={selectedTag.unit || '—'} />
+              </DetailSection>
+              <DetailSection title={t('designer.dataTab.sections.source')}>
+                <DetailRow label={t('designer.dataTab.fields.connection')} value={selectedTag.source} />
+                <DetailRow label={t('designer.dataTab.fields.address')} value={selectedTag.address || '—'} mono />
+                <DetailRow label={t('designer.dataTab.fields.externalId')} value={selectedTag.externalId || '—'} mono />
+              </DetailSection>
+            </div>
+          ) : (
+            <div className="grid h-full place-items-center px-6 text-center text-xs text-muted-foreground">
+              {t('designer.dataTab.selectHint')}
+            </div>
+          )}
+        </aside>
+      </div>
+
+      <RenameTagDialog projectId={projectId} tag={renamingTag} onClose={() => setRenamingTag(null)} />
+
+      <AlertDialog open={Boolean(deletingTag)} onOpenChange={(open) => !open && setDeletingTag(null)}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle className="text-destructive">{t('designer.dataTab.deleteDialog.title')}</AlertDialogTitle>
+            <AlertDialogDescription>
+              {t('designer.dataTab.deleteDialog.description', { name: deletingTag?.name ?? '' })}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={deleteTag.isPending}>{t('common.cancel')}</AlertDialogCancel>
+            <AlertDialogAction
+              disabled={deleteTag.isPending}
+              onClick={(event) => {
+                event.preventDefault()
+                void removeTag()
+              }}
+              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+            >
+              {deleteTag.isPending ? t('common.deleting') : t('designer.dataTab.deleteTag')}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+    </div>
+  )
+}
+
+function DetailSection({ title, children }: { title: string; children: ReactNode }) {
+  return (
+    <section className="border-b border-border bg-background px-5 py-4">
+      <h4 className="mb-3 flex items-center justify-between text-[11px] font-bold tracking-wide text-cyan-700 uppercase dark:text-cyan-400">
+        {title}
+        <ChevronDown size={14} />
+      </h4>
+      <dl className="space-y-3">{children}</dl>
+    </section>
+  )
+}
+
+function DetailRow({ label, value, mono = false }: { label: string; value: string; mono?: boolean }) {
+  return (
+    <div>
+      <dt className="mb-1 text-[11px] text-muted-foreground">{label}</dt>
+      <dd
+        className={cn(
+          'min-h-9 break-words rounded-md border border-border bg-muted/30 px-3 py-2 text-xs',
+          mono && 'font-mono',
+        )}
+      >
+        {value}
+      </dd>
+    </div>
+  )
+}
