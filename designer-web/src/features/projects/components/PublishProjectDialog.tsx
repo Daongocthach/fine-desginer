@@ -1,3 +1,4 @@
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { Upload } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import {
@@ -10,29 +11,67 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from '@/common/components/ui/alert-dialog'
+import { Button } from '@/common/components/ui/button'
 import { toast } from '@/common/components/ui/sonner'
 import { getErrorMessage } from '@/services/api'
+import { useReleaseBuild } from '../hooks/useProjectReleases'
 import { usePublishProject } from '../hooks/useProjects'
-import type { Project } from '../types'
+import type { Project, ProjectRelease } from '../types'
+import { ReleaseBuildProgress } from './releases/ReleaseBuildProgress'
 
-/** Confirms snapshotting the current design as a new runtime version. */
+/**
+ * Fixes the current design as a new release and follows its Runtime build.
+ * Success is reported only when the build is READY; closing the dialog while
+ * it builds keeps it running in the background.
+ */
 export function PublishProjectDialog({ project, onClose }: { project: Project | null; onClose: () => void }) {
   const { t } = useTranslation()
   const publishProject = usePublishProject()
+  // The build is followed even after the dialog is closed ("run in background").
+  const [tracked, setTracked] = useState<{ projectId: string; releaseId: string } | null>(null)
+  const name = project?.name ?? ''
+  const open = useRef(false)
+  useEffect(() => {
+    open.current = Boolean(project)
+  }, [project])
+  const notify = useCallback(
+    (release: ProjectRelease) => {
+      // A build that finished in the background does not reappear when the dialog opens again.
+      if (!open.current) setTracked(null)
+      if (release.status === 'READY') toast.success(t('projects.toast.buildReady', { version: release.version }))
+      else
+        toast.error(
+          t('projects.toast.buildFailed', {
+            version: release.version,
+            message: release.buildError ?? t('errors.generic'),
+          }),
+        )
+    },
+    [t],
+  )
+  const build = useReleaseBuild(tracked?.projectId, tracked?.releaseId, notify)
+  // Only the build of the project this dialog shows.
+  const releaseId = tracked && tracked.projectId === project?.id ? tracked.releaseId : undefined
+  const release = releaseId ? build.release : undefined
 
+  const close = () => {
+    if (!build.pending) setTracked(null)
+    publishProject.reset()
+    onClose()
+  }
   const confirm = async () => {
     if (!project) return
     try {
       const published = await publishProject.mutateAsync(project.id)
-      toast.success(t('projects.toast.published', { name: project.name, version: published.publishedVersion }))
-      onClose()
+      setTracked({ projectId: project.id, releaseId: published.release.id })
+      toast.info(t('projects.toast.publishQueued', { name: project.name, version: published.release.version }))
     } catch (error) {
       toast.error(getErrorMessage(error, t('projects.toast.publishFailed')))
     }
   }
 
   return (
-    <AlertDialog open={Boolean(project)} onOpenChange={(open) => !open && !publishProject.isPending && onClose()}>
+    <AlertDialog open={Boolean(project)} onOpenChange={(open) => !open && !publishProject.isPending && close()}>
       <AlertDialogContent>
         <AlertDialogHeader>
           <div className="mb-1 flex items-center gap-2.5">
@@ -44,21 +83,32 @@ export function PublishProjectDialog({ project, onClose }: { project: Project | 
             </span>
             <AlertDialogTitle>{t('projects.publishModal.title')}</AlertDialogTitle>
           </div>
-          <AlertDialogDescription>
-            {t('projects.publishModal.description', { name: project?.name ?? '' })}
-          </AlertDialogDescription>
+          <AlertDialogDescription>{t('projects.publishModal.description', { name })}</AlertDialogDescription>
         </AlertDialogHeader>
+        {release ? (
+          <ReleaseBuildProgress release={release} />
+        ) : (
+          <p className="text-xs text-muted-foreground">{t('projects.publishModal.hint')}</p>
+        )}
         <AlertDialogFooter>
-          <AlertDialogCancel disabled={publishProject.isPending}>{t('common.cancel')}</AlertDialogCancel>
-          <AlertDialogAction
-            disabled={publishProject.isPending}
-            onClick={(event) => {
-              event.preventDefault()
-              void confirm()
-            }}
-          >
-            {publishProject.isPending ? t('projects.publishModal.publishing') : t('projects.publishModal.confirm')}
-          </AlertDialogAction>
+          {releaseId ? (
+            <Button type="button" variant={build.pending ? 'outline' : 'default'} onClick={close}>
+              {build.pending ? t('projects.publishModal.background') : t('projects.publishModal.close')}
+            </Button>
+          ) : (
+            <>
+              <AlertDialogCancel disabled={publishProject.isPending}>{t('common.cancel')}</AlertDialogCancel>
+              <AlertDialogAction
+                disabled={publishProject.isPending}
+                onClick={(event) => {
+                  event.preventDefault()
+                  void confirm()
+                }}
+              >
+                {publishProject.isPending ? t('projects.publishModal.publishing') : t('projects.publishModal.confirm')}
+              </AlertDialogAction>
+            </>
+          )}
         </AlertDialogFooter>
       </AlertDialogContent>
     </AlertDialog>

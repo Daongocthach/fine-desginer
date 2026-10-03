@@ -1,6 +1,7 @@
 export {
   ApiError,
   createCancelledSessionError,
+  extractErrorCode,
   extractErrorMessages,
   getErrorMessage,
   isAbortError,
@@ -14,6 +15,7 @@ export {
   httpStream,
   refreshSession,
   resolveApiAssetUrl,
+  setAssetUrlRewriter,
   setSessionExpiredListener,
   withQuery,
 } from './http-client'

@@ -3,6 +3,7 @@ import type { Screen } from '@/features/screens/types'
 import type { DesignerWidget } from '@/features/widgets/types'
 import type { UserRole, UserStatus } from '@/types/user.types'
 import type { ProjectLanguage, WidgetTranslation } from './project-localization.types'
+import type { ProjectRelease, ProjectReleaseSummary } from './release.types'
 
 export type ProjectStatusType = 'STOPPED' | 'RUNNING'
 
@@ -17,7 +18,10 @@ export interface Project {
   ownerId: string
   status: ProjectStatusType
   publishedAt: string | null
+  /** Version runtime serves (null until a release is READY). */
   publishedVersion: string | null
+  /** Latest release with its build status; QUEUED/BUILDING while a publish runs. */
+  latestRelease?: ProjectReleaseSummary | null
   screenWidth: number
   screenHeight: number
   createdAt: string
@@ -47,6 +51,9 @@ export interface ProjectPublication {
     codeAssets: CodeAsset[]
   }
 }
+
+/** Publishing queues a build: the release becomes active only when it is READY. */
+export type PublishProjectResponse = Project & { release: ProjectRelease }
 
 export interface ProjectPayload {
   name: string

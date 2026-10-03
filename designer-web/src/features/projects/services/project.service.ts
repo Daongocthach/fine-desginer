@@ -1,5 +1,5 @@
 import { api } from '@/services/api'
-import type { Project, ProjectPayload, ProjectPublication } from '../types'
+import type { Project, ProjectPayload, ProjectPublication, PublishProjectResponse } from '../types'
 
 export function listProjects(signal?: AbortSignal) {
   return api.get<Project[]>('/projects', { signal })
@@ -17,9 +17,12 @@ export function updateProject(id: string, payload: Partial<ProjectPayload>) {
   return api.patch<Project>(`/projects/${id}`, payload)
 }
 
-/** Snapshots the current design as a new version for runtime. */
+/**
+ * Snapshots the current design as a new release and queues its Runtime build.
+ * `release.status` is QUEUED: runtime keeps the current release until it is READY.
+ */
 export function publishProject(id: string) {
-  return api.post<Project>(`/projects/${id}/publish`)
+  return api.post<PublishProjectResponse>(`/projects/${id}/publish`)
 }
 
 export function getProjectPublication(id: string, signal?: AbortSignal) {

@@ -4,6 +4,9 @@ export const projectKeys = {
   detail: (projectId: string) => [...projectKeys.all, 'detail', projectId] as const,
   /** Published snapshot served to runtime. */
   publication: (projectId: string) => [...projectKeys.detail(projectId), 'publication'] as const,
+  /** Releases (build jobs) of a project. */
+  releases: (projectId: string) => [...projectKeys.detail(projectId), 'releases'] as const,
+  release: (projectId: string, releaseId: string) => [...projectKeys.releases(projectId), releaseId] as const,
   members: (projectId: string) => [...projectKeys.detail(projectId), 'members'] as const,
   memberCandidates: (projectId: string, username?: string) =>
     [...projectKeys.detail(projectId), 'member-candidates', ...(username ? [username] : [])] as const,

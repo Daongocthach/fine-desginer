@@ -168,9 +168,23 @@ export function withQuery(path: string, params: Record<string, QueryValue>): str
   return suffix ? `${path}?${suffix}` : path
 }
 
+type AssetUrlRewriter = (path: string) => string | undefined
+
+let assetUrlRewriter: AssetUrlRewriter | null = null
+
+/**
+ * Lets the Runtime build load the media of its own release (`/runtime-releases/...`)
+ * instead of `/uploads/...`, so a tab never mixes files of two releases.
+ */
+export function setAssetUrlRewriter(rewriter: AssetUrlRewriter | null) {
+  assetUrlRewriter = rewriter
+}
+
 /** Absolute URL for a server asset path such as `/uploads/...`; external, blob and data URLs are kept. */
 export function resolveApiAssetUrl(path?: string | null): string | undefined {
   if (!path) return undefined
   if (/^(https?:|blob:|data:)/i.test(path)) return path
+  const rewritten = assetUrlRewriter?.(path)
+  if (rewritten) return new URL(rewritten, window.location.origin).toString()
   return new URL(path, new URL(API_URL, window.location.origin).origin).toString()
 }

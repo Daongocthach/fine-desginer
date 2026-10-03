@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { renderHookWithProviders } from '@/test/render'
 import { projectKeys } from '../projects.keys'
 import * as services from '../services'
-import type { Project } from '../types'
+import type { Project, ProjectRelease } from '../types'
 import { useDeleteProject, usePublishProject } from './useProjects'
 
 vi.mock('../services', () => ({
@@ -14,8 +14,9 @@ vi.mock('../services', () => ({
 const project = { id: 'p1', name: 'Line 1', publishedVersion: 'v2' } as Project
 
 describe('project mutations', () => {
-  it('publishing stores the project and refreshes its publication for runtime', async () => {
-    vi.mocked(services.publishProject).mockResolvedValue(project)
+  it('publishing stores the project and the queued release, and refreshes project data', async () => {
+    const release = { id: 'r1', projectId: 'p1', version: '1.0.1', status: 'QUEUED', active: false } as ProjectRelease
+    vi.mocked(services.publishProject).mockResolvedValue({ ...project, release })
     const { result, queryClient } = renderHookWithProviders(() => usePublishProject())
     queryClient.setQueryData(projectKeys.publication('p1'), { version: 'v1' })
     queryClient.setQueryData(projectKeys.list(), [])
@@ -25,6 +26,8 @@ describe('project mutations', () => {
     })
 
     expect(queryClient.getQueryData(projectKeys.detail('p1'))).toEqual(project)
+    // The build is followed through the release query; nothing claims it is live yet.
+    expect(queryClient.getQueryData(projectKeys.release('p1', 'r1'))).toEqual(release)
     expect(queryClient.getQueryState(projectKeys.publication('p1'))?.isInvalidated).toBe(true)
     expect(queryClient.getQueryState(projectKeys.list())?.isInvalidated).toBe(true)
   })

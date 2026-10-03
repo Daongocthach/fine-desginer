@@ -50,8 +50,16 @@ export async function toApiError(response: Response, fallback: string): Promise<
   const messages = extractErrorMessages(body)
   return new ApiError(messages.length > 0 ? messages.join(', ') : fallback, {
     status: response.status,
+    code: extractErrorCode(body),
     details: messages,
   })
+}
+
+/** Machine-readable error code (`{ code }` or the NestJS shape `{ message: { code } }`), e.g. `RELEASE_OUTDATED`. */
+export function extractErrorCode(body: unknown): string | undefined {
+  if (!isRecord(body)) return undefined
+  if (typeof body.code === 'string') return body.code
+  return isRecord(body.message) && typeof body.message.code === 'string' ? body.message.code : undefined
 }
 
 /** True for aborted requests and for requests discarded because they belonged to a previous session. */

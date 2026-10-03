@@ -1,4 +1,4 @@
-import { LayoutGrid, List, Plus, RefreshCw } from 'lucide-react'
+import { FileUp, LayoutGrid, List, Plus, RefreshCw } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { SearchField } from '@/common/components/SearchField'
 import { Button } from '@/common/components/ui/button'
@@ -27,6 +27,8 @@ interface ProjectsToolbarProps {
   onRefresh: () => void
   /** Shown only for users allowed to create projects. */
   onCreate?: () => void
+  /** Import a project package; shown only for users allowed to create projects. */
+  onImport?: () => void
 }
 
 export function ProjectsToolbar({
@@ -41,6 +43,7 @@ export function ProjectsToolbar({
   refreshing,
   onRefresh,
   onCreate,
+  onImport,
 }: ProjectsToolbarProps) {
   const { t } = useTranslation()
   const viewButton = (mode: ProjectViewMode, label: string, Icon: typeof List) => (
@@ -118,6 +121,12 @@ export function ProjectsToolbar({
           <RefreshCw size={16} className={refreshing ? 'animate-spin' : undefined} />
         </Button>
 
+        {onImport && (
+          <Button type="button" variant="outline" onClick={onImport} className="gap-2">
+            <FileUp size={16} aria-hidden="true" />
+            <span>{t('projects.import.button')}</span>
+          </Button>
+        )}
         {onCreate && (
           <Button type="button" onClick={onCreate} className="gap-2 font-semibold shadow-sm">
             <Plus size={18} className="stroke-[2.5]" />

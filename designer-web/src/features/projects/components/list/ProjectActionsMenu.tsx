@@ -1,5 +1,5 @@
 import { Link } from 'react-router-dom'
-import { Activity, Eye, MoreHorizontal, Pencil, Play, Square, Trash2, Upload, UserCog } from 'lucide-react'
+import { Activity, Eye, History, MoreHorizontal, Pencil, Play, Square, Trash2, Upload, UserCog } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { Button } from '@/common/components/ui/button'
 import {
@@ -70,7 +70,7 @@ export function ProjectActionsMenu({ project, onAction }: { project: Project; on
         <DropdownMenuSeparator />
         {project.publishedAt && (
           <DropdownMenuItem asChild className="flex cursor-pointer items-center gap-2.5">
-            <Link to={paths.runtime(project.id)}>
+            <Link reloadDocument to={paths.runtime(project.id)}>
               <Eye size={14} />
               <span>{t('projects.actions.openPublished')}</span>
             </Link>
@@ -82,6 +82,13 @@ export function ProjectActionsMenu({ project, onAction }: { project: Project; on
         >
           <Upload size={14} />
           <span>{t('projects.actions.publish')}</span>
+        </DropdownMenuItem>
+        <DropdownMenuItem
+          onClick={() => onAction('releases', project)}
+          className="flex items-center gap-2.5 cursor-pointer"
+        >
+          <History size={14} />
+          <span>{t('projects.actions.releases')}</span>
         </DropdownMenuItem>
         <DropdownMenuSeparator />
         <DropdownMenuItem

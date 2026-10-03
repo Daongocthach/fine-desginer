@@ -23,3 +23,11 @@ export {
   updateProject,
   uploadProjectThumbnail,
 } from './project.service'
+export { cancelProjectImport, commitProjectImport, inspectProjectImport } from './project-import.service'
+export {
+  activateProjectRelease,
+  downloadProjectRelease,
+  getProjectRelease,
+  listProjectReleases,
+  rebuildProjectRelease,
+} from './release.service'

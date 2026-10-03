@@ -24,7 +24,7 @@ Không giới thiệu thêm dependency/kiến trúc nếu thay đổi không th�
 1. Dùng npm trong package này; không tạo lockfile của pnpm, Yarn hoặc Bun.
 2. Đọc target page/feature và các file lân cận trước khi sao chép pattern.
 3. Cấu hình và source hiện tại được ưu tiên hơn README nếu chúng không khớp.
-4. Không sửa `dist/`, `node_modules/` hoặc `tsconfig.tsbuildinfo`.
+4. Không sửa `dist/`, `dist-runtime/`, `node_modules/` hoặc `tsconfig.tsbuildinfo`.
 
 ## Commands
 
@@ -34,6 +34,7 @@ Chạy trong `designer-web/`:
 npm install
 npm run dev          # http://localhost:5173, proxy /api và /uploads sang http://localhost:3000
 npm run build        # tsc -b && vite build
+npm run build:runtime # FE Runtime riêng → dist-runtime/ (template cho build theo release)
 npm run preview
 npm run type-check
 npm run lint
@@ -54,6 +55,7 @@ npm run validate     # type-check + lint + format:check
 
 ```text
 src/app/                  main.tsx (entry), App.tsx, AppProviders.tsx, router.tsx
+src/runtime/              entry của FE Runtime riêng (runtime.html, vite.runtime.config.ts); không import UI designer
 src/pages/                page cấp route (default export, lazy-load), chỉ ghép feature
 src/layouts/              AuthLayout, DashboardLayout (+ dashboard/), DesignerLayout
 src/providers/

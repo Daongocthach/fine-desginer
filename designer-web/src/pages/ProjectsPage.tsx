@@ -9,11 +9,13 @@ import { PERMISSIONS } from '@/features/auth/constants'
 import { usePermission } from '@/features/auth/hooks'
 import { useProjectList, useProjects, type Project } from '@/features/projects'
 import { DeleteProjectDialog } from '@/features/projects/components/DeleteProjectDialog'
+import { ImportProjectDialog } from '@/features/projects/components/import/ImportProjectDialog'
 import { ProjectFormDialog } from '@/features/projects/components/ProjectFormDialog'
 import { ProjectMembersDialog } from '@/features/projects/components/ProjectMembersDialog'
 import { ProjectStatusDialog } from '@/features/projects/components/ProjectStatusDialog'
 import { PublishProjectDialog } from '@/features/projects/components/PublishProjectDialog'
 import type { ProjectAction } from '@/features/projects/components/list/project-actions'
+import { ProjectReleasesDialog } from '@/features/projects/components/releases/ProjectReleasesDialog'
 import { ProjectsGrid } from '@/features/projects/components/list/ProjectsGrid'
 import { ProjectsTable } from '@/features/projects/components/list/ProjectsTable'
 import { ProjectsToolbar } from '@/features/projects/components/list/ProjectsToolbar'
@@ -28,10 +30,20 @@ interface DialogState {
   members: Project | null
   status: Project | null
   publish: Project | null
+  releases: Project | null
+  importing: boolean
   remove: Project | null
 }
 
-const CLOSED: DialogState = { form: null, members: null, status: null, publish: null, remove: null }
+const CLOSED: DialogState = {
+  form: null,
+  members: null,
+  status: null,
+  publish: null,
+  releases: null,
+  importing: false,
+  remove: null,
+}
 
 export default function ProjectsPage() {
   const { t } = useTranslation()
@@ -44,8 +56,9 @@ export default function ProjectsPage() {
   const refreshing = projectsQuery.isFetching && !projectsQuery.isLoading
 
   const openDialog = (patch: Partial<DialogState>) => setDialogs({ ...CLOSED, ...patch })
-  const closeDialog = (name: keyof DialogState) => setDialogs((current) => ({ ...current, [name]: null }))
+  const closeDialog = (name: keyof DialogState) => setDialogs((current) => ({ ...current, [name]: CLOSED[name] }))
   const openCreate = canCreate ? () => openDialog({ form: { project: null } }) : undefined
+  const openImport = canCreate ? () => openDialog({ importing: true }) : undefined
 
   const handleAction = (action: ProjectAction, project: Project) => {
     switch (action) {
@@ -57,6 +70,8 @@ export default function ProjectsPage() {
         return openDialog({ status: project })
       case 'publish':
         return openDialog({ publish: project })
+      case 'releases':
+        return openDialog({ releases: project })
       case 'delete':
         return openDialog({ remove: project })
     }
@@ -86,6 +101,7 @@ export default function ProjectsPage() {
           refreshing={projectsQuery.isLoading || refreshing}
           onRefresh={() => void refresh()}
           onCreate={openCreate}
+          onImport={openImport}
         />
 
         {projectsQuery.isLoading ? (
@@ -135,6 +151,8 @@ export default function ProjectsPage() {
       {dialogs.members && <ProjectMembersDialog project={dialogs.members} onClose={() => closeDialog('members')} />}
       <ProjectStatusDialog project={dialogs.status} onClose={() => closeDialog('status')} />
       <PublishProjectDialog project={dialogs.publish} onClose={() => closeDialog('publish')} />
+      <ProjectReleasesDialog project={dialogs.releases} onClose={() => closeDialog('releases')} />
+      <ImportProjectDialog open={dialogs.importing} onClose={() => closeDialog('importing')} />
       <DeleteProjectDialog project={dialogs.remove} onClose={() => closeDialog('remove')} />
     </DashboardLayout>
   )

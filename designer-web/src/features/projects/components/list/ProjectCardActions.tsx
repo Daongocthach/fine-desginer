@@ -1,5 +1,5 @@
 import { Link } from 'react-router-dom'
-import { Activity, Eye, Pencil, Play, Square, Trash2, Upload, UserCog } from 'lucide-react'
+import { Activity, Eye, History, Pencil, Play, Square, Trash2, Upload, UserCog } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { Button } from '@/common/components/ui/button'
 import { paths } from '@/constants/routes'
@@ -81,6 +81,7 @@ export function ProjectCardActions({ project, onAction }: { project: Project; on
           title={t('projects.actions.openPublished')}
         >
           <Link
+            reloadDocument
             to={paths.runtime(project.id)}
             aria-label={t('projects.actions.openPublishedNamed', { name: project.name })}
           >
@@ -98,6 +99,17 @@ export function ProjectCardActions({ project, onAction }: { project: Project; on
         aria-label={t('projects.actions.publishNamed', { name: project.name })}
       >
         <Upload size={14} />
+      </Button>
+      <Button
+        type="button"
+        variant="ghost"
+        size="icon"
+        onClick={() => onAction('releases', project)}
+        className={neutralClassName}
+        title={t('projects.actions.releases')}
+        aria-label={t('projects.actions.releasesNamed', { name: project.name })}
+      >
+        <History size={14} />
       </Button>
       <Button
         type="button"

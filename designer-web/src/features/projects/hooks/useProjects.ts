@@ -57,12 +57,18 @@ export function useUpdateProject() {
   })
 }
 
-/** Publishing replaces the runtime snapshot, so the publication query is refreshed too. */
+/**
+ * Publishing queues a release build; the response carries the release (QUEUED)
+ * to follow with `useReleaseBuild`. Runtime keeps the current release until it is READY.
+ */
 export function usePublishProject() {
   const queryClient = useQueryClient()
   return useMutation({
     mutationFn: (id: string) => publishProject(id),
-    onSuccess: (project) => applySavedProject(queryClient, project),
+    onSuccess: ({ release, ...project }) => {
+      queryClient.setQueryData(projectKeys.release(project.id, release.id), release)
+      return applySavedProject(queryClient, project)
+    },
   })
 }
 

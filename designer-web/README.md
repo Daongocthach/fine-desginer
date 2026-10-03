@@ -15,16 +15,25 @@ Mở `http://localhost:5173`. Backend chạy ở cổng `3000`; dev server proxy
 
 ## Scripts
 
-| Lệnh                 | Mục đích                                 |
-| -------------------- | ---------------------------------------- |
-| `npm run dev`        | Dev server                               |
-| `npm run build`      | Type-check (`tsc -b`) và build bằng Vite |
-| `npm run preview`    | Chạy bản build                           |
-| `npm test`           | Chạy test một lần (Vitest + jsdom)       |
-| `npm run test:watch` | Test ở chế độ watch                      |
-| `npm run validate`   | Type-check, ESLint và Prettier check     |
-| `npm run lint:fix`   | Sửa lỗi ESLint tự động                   |
-| `npm run format`     | Format bằng Prettier                     |
+| Lệnh                    | Mục đích                                 |
+| ----------------------- | ---------------------------------------- |
+| `npm run dev`           | Dev server                               |
+| `npm run build`         | Type-check (`tsc -b`) và build bằng Vite |
+| `npm run build:runtime` | Build FE Runtime riêng (`dist-runtime/`) |
+| `npm run preview`       | Chạy bản build                           |
+| `npm test`              | Chạy test một lần (Vitest + jsdom)       |
+| `npm run test:watch`    | Test ở chế độ watch                      |
+| `npm run validate`      | Type-check, ESLint và Prettier check     |
+| `npm run lint:fix`      | Sửa lỗi ESLint tự động                   |
+| `npm run format`        | Format bằng Prettier                     |
+
+## Runtime build riêng
+
+`npm run build:runtime` build target Runtime (`runtime.html` → `src/runtime/main.tsx`) vào `dist-runtime/`: chỉ màn hình vận hành, phiên runtime/designer và renderer widget, không có giao diện Designer, editor hay quản trị. Server dùng thư mục này làm template (`RUNTIME_TEMPLATE_DIR`) và tạo một bản dist cho mỗi phiên bản khi Publish; xem `designer-server/README.md`.
+
+- Server phục vụ `/runtime/:projectId[/...]` (bản đang active), `/runtime-releases/...` và `/runtime-template/...`. Khi triển khai, định tuyến các đường dẫn này tới server như `/api` và `/uploads`.
+- Dev server proxy các đường dẫn này sang backend. Để sửa giao diện runtime với hot reload trong app designer, chạy `FINE_RUNTIME_DEV=spa npm run dev` (giữ `/runtime/*` trong dev server).
+- Tab runtime gắn với phiên bản đã tải: khi có phiên bản mới hoặc rollback, tab hiển thị thông báo tải lại; ghi tag từ tab cũ bị server từ chối (`RELEASE_OUTDATED`).
 
 ## Route chính
 
