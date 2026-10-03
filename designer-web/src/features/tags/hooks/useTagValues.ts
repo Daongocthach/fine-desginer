@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/react-query'
+import { ApiError } from '@/services/api/api-error'
 import { readTagValues, tagValuesSocket } from '../services'
 import type { TagValuesSocket } from '../services/tag-values-socket.service'
 import { tagValueKeys } from '../tags.keys'
@@ -86,6 +87,7 @@ export function useTagValues(
   const socketStatus = useSyncExternalStore(socket.onStatus, socket.getStatus)
   const [refusedKey, setRefusedKey] = useState<string | null>(null)
   const refused = refusedKey === requestKey
+  const backoffs = useRef(new Map<string, { failures: number; until: number }>())
 
   useEffect(() => {
     if (!active || !visible || refused || !projectId) return
@@ -106,14 +108,51 @@ export function useTagValues(
 
   // A hidden page does not poll either; the query refetches when it is shown again.
   const polling = active && visible && (refused || socketStatus === 'unavailable')
+  useEffect(() => {
+    if (!polling) void queryClient.cancelQueries({ queryKey, exact: true })
+  }, [polling, queryClient, queryKey])
   return useQuery({
     queryKey,
-    queryFn: ({ signal }) => read(projectId ?? '', tagIdsRef.current, mode, consumer, signal),
-    enabled: polling,
+    queryFn: async ({ signal }) => {
+      const backoff = backoffs.current.get(requestKey) ?? { failures: 0, until: 0 }
+      backoffs.current.set(requestKey, backoff)
+      // Preserve the cooldown across focus, visibility changes and manual refetches.
+      const delay = backoff.until - Date.now()
+      if (delay > 0) await waitForCooldown(delay, signal)
+      try {
+        const snapshot = await read(projectId ?? '', tagIdsRef.current, mode, consumer, signal)
+        backoff.failures = 0
+        backoff.until = 0
+        return snapshot
+      } catch (error) {
+        if (!signal.aborted) {
+          backoff.failures += 1
+          const delay = Math.min(60_000, TAG_VALUES_REFETCH_MS * 2 ** Math.min(backoff.failures, 5))
+          backoff.until =
+            Date.now() +
+            Math.max(
+              delay,
+              error instanceof ApiError && error.status === 429 ? 60_000 : 0,
+              error instanceof ApiError ? (error.retryAfterMs ?? 0) : 0,
+            )
+        }
+        throw error
+      }
+    },
+    enabled: (query) => polling && !isPermanentReadError(query.state.error),
     // Keep showing the last values while the tag list changes (screen or popup
     // switch), but never for a disabled hook.
     placeholderData: active ? keepPreviousData : undefined,
-    refetchInterval: polling ? TAG_VALUES_REFETCH_MS : false,
+    refetchInterval: (query) => {
+      if (!polling) return false
+      const error = query.state.error
+      // These requests cannot succeed by retrying the same credentials/payload.
+      if (isPermanentReadError(error)) return false
+      return Math.max(TAG_VALUES_REFETCH_MS, (backoffs.current.get(requestKey)?.until ?? 0) - Date.now())
+    },
+    refetchOnWindowFocus: false,
+    refetchOnReconnect: false,
+    refetchOnMount: false,
     refetchIntervalInBackground: false,
     staleTime: 1_500,
     retry: false,
@@ -132,4 +171,23 @@ export function tagIdsDigest(tagIds: readonly string[]): string {
     hash = Math.imul(hash, 0x01000193)
   }
   return `${tagIds.length}:${(hash >>> 0).toString(36)}`
+}
+
+function waitForCooldown(delay: number, signal: AbortSignal): Promise<void> {
+  return new Promise((resolve, reject) => {
+    const abort = () => {
+      clearTimeout(timer)
+      reject(signal.reason ?? new DOMException('Aborted', 'AbortError'))
+    }
+    const timer = setTimeout(() => {
+      signal.removeEventListener('abort', abort)
+      resolve()
+    }, delay)
+    if (signal.aborted) abort()
+    else signal.addEventListener('abort', abort, { once: true })
+  })
+}
+
+function isPermanentReadError(error: unknown): boolean {
+  return error instanceof ApiError && [400, 401, 403, 404, 422].includes(error.status ?? 0)
 }

@@ -1,5 +1,6 @@
 import { act, waitFor } from '@testing-library/react'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { ApiError } from '@/services/api/api-error'
 import { renderHookWithProviders } from '@/test/render'
 import * as services from '../services'
 import type { TagValuesSocketStatus, TagValuesSubscriptionHandlers } from '../services'
@@ -60,6 +61,8 @@ describe('useTagValues', () => {
     })
   })
 
+  afterEach(() => vi.useRealTimers())
+
   it('shows pushed snapshots and changes without polling', async () => {
     const { result } = render()
     expect(socket.api.subscribe).toHaveBeenCalledWith(
@@ -105,6 +108,61 @@ describe('useTagValues', () => {
     act(() => socket.setStatus('open'))
     await new Promise((resolve) => setTimeout(resolve, 2_100))
 
+    expect(services.readTagValues).toHaveBeenCalledTimes(1)
+  })
+
+  it('backs off repeated failures and resumes normal polling after success', async () => {
+    vi.useFakeTimers()
+    socket.state.status = 'unavailable'
+    vi.mocked(services.readTagValues)
+      .mockRejectedValueOnce(new ApiError('offline'))
+      .mockRejectedValueOnce(new ApiError('offline'))
+    render()
+    await act(() => vi.advanceTimersByTimeAsync(0))
+    expect(services.readTagValues).toHaveBeenCalledTimes(1)
+    await act(() => vi.advanceTimersByTimeAsync(3999))
+    expect(services.readTagValues).toHaveBeenCalledTimes(1)
+    await act(() => vi.advanceTimersByTimeAsync(1))
+    expect(services.readTagValues).toHaveBeenCalledTimes(2)
+    await act(() => vi.advanceTimersByTimeAsync(8000))
+    expect(services.readTagValues).toHaveBeenCalledTimes(3)
+    await act(() => vi.advanceTimersByTimeAsync(2000))
+    expect(services.readTagValues).toHaveBeenCalledTimes(4)
+  })
+
+  it.each([undefined, 90_000])('respects rate-limit cooldown %s', async (retryAfterMs) => {
+    vi.useFakeTimers()
+    socket.state.status = 'unavailable'
+    vi.mocked(services.readTagValues).mockRejectedValueOnce(new ApiError('limited', { status: 429, retryAfterMs }))
+    render()
+    await act(() => vi.advanceTimersByTimeAsync(0))
+    const delay = retryAfterMs ?? 60_000
+    await act(() => vi.advanceTimersByTimeAsync(delay - 1))
+    expect(services.readTagValues).toHaveBeenCalledTimes(1)
+    await act(() => vi.advanceTimersByTimeAsync(1))
+    expect(services.readTagValues).toHaveBeenCalledTimes(2)
+  })
+
+  it.each([400, 401, 403, 404, 422])('stops polling for HTTP %s', async (status) => {
+    vi.useFakeTimers()
+    socket.state.status = 'unavailable'
+    vi.mocked(services.readTagValues).mockRejectedValue(new ApiError('rejected', { status }))
+    render()
+    await act(() => vi.advanceTimersByTimeAsync(180_000))
+    expect(services.readTagValues).toHaveBeenCalledTimes(1)
+  })
+
+  it('cancels a cooldown refetch when the socket recovers', async () => {
+    vi.useFakeTimers()
+    socket.state.status = 'unavailable'
+    vi.mocked(services.readTagValues).mockRejectedValueOnce(new ApiError('limited', { status: 429 }))
+    const { result } = render()
+    await act(() => vi.advanceTimersByTimeAsync(1))
+    act(() => {
+      void result.current.refetch()
+    })
+    act(() => socket.setStatus('open'))
+    await act(() => vi.advanceTimersByTimeAsync(120_000))
     expect(services.readTagValues).toHaveBeenCalledTimes(1)
   })
 

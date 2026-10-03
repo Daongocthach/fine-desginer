@@ -2,6 +2,7 @@ import i18n from '@/i18n/config'
 
 export interface ApiErrorOptions {
   status?: number
+  retryAfterMs?: number
   code?: string
   /** Individual messages returned by the server, e.g. one per failed validation rule. */
   details?: string[]
@@ -11,12 +12,14 @@ export interface ApiErrorOptions {
 /** Error thrown by the HTTP client. `message` is always safe to show to the user. */
 export class ApiError extends Error {
   readonly status?: number
+  readonly retryAfterMs?: number
   readonly code?: string
   readonly details: string[]
 
-  constructor(message: string, { status, code, details = [], cause }: ApiErrorOptions = {}) {
+  constructor(message: string, { status, code, details = [], cause, retryAfterMs }: ApiErrorOptions = {}) {
     super(message, cause === undefined ? undefined : { cause })
     this.name = 'ApiError'
+    this.retryAfterMs = retryAfterMs
     this.status = status
     this.code = code
     this.details = details
@@ -50,6 +53,7 @@ export async function toApiError(response: Response, fallback: string): Promise<
   const messages = extractErrorMessages(body)
   return new ApiError(messages.length > 0 ? messages.join(', ') : fallback, {
     status: response.status,
+    retryAfterMs: parseRetryAfter(response.headers.get('Retry-After')),
     code: extractErrorCode(body),
     details: messages,
   })
@@ -75,4 +79,13 @@ export function getErrorMessage(error: unknown, fallback: string): string {
 /** Rejection used when a response arrives after the session it was sent for has ended. */
 export function createCancelledSessionError(): DOMException {
   return new DOMException(i18n.t('errors.sessionCancelled'), 'AbortError')
+}
+
+/** Retry-After accepts seconds or an HTTP date. Ignore malformed values. */
+function parseRetryAfter(value: string | null): number | undefined {
+  if (!value?.trim()) return undefined
+  const seconds = Number(value)
+  if (Number.isFinite(seconds)) return seconds >= 0 ? seconds * 1000 : undefined
+  const date = Date.parse(value)
+  return Number.isFinite(date) ? Math.max(0, date - Date.now()) : undefined
 }
