@@ -1,6 +1,17 @@
 import { memo, useMemo, type KeyboardEvent } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Boxes, LayoutGrid, Link2, Trash2 } from 'lucide-react'
+import {
+  AlignCenterHorizontal,
+  AlignCenterVertical,
+  AlignEndHorizontal,
+  AlignEndVertical,
+  AlignStartHorizontal,
+  AlignStartVertical,
+  Boxes,
+  LayoutGrid,
+  Link2,
+  Trash2,
+} from 'lucide-react'
 import { useShallow } from 'zustand/react/shallow'
 import { Badge } from '@/common/components/ui/badge'
 import { Button } from '@/common/components/ui/button'
@@ -8,8 +19,10 @@ import { ColorInput } from '@/common/components/ui/color-input'
 import { Input } from '@/common/components/ui/input'
 import { Switch } from '@/common/components/ui/switch'
 import type { WidgetConfig, WidgetPatch } from '@/features/widgets/types'
+import { useDesignerCommands } from '../hooks/useDesignerCommands'
 import { useDesignerStore, useDesignerStoreApi } from '../stores/designer.store'
 import { sharedConfigFields } from '../utils/multi-edit.utils'
+import { FigmaIconButton } from './FigmaField'
 
 interface MultiWidgetPropertyPanelProps {
   onBulkBinding?: () => void
@@ -46,6 +59,8 @@ export const MultiWidgetPropertyPanel = memo(function MultiWidgetPropertyPanel({
     for (const widget of selected) counts.set(widget.type, (counts.get(widget.type) ?? 0) + 1)
     return [...counts.entries()].sort((left, right) => right[1] - left[1])
   }, [selected])
+
+  const { align } = useDesignerCommands()
 
   const patchAll = (patch: WidgetPatch) =>
     store.getState().actions.applyChanges({
@@ -117,8 +132,37 @@ export const MultiWidgetPropertyPanel = memo(function MultiWidgetPropertyPanel({
         ))}
       </div>
 
-      <section className="space-y-2" aria-label={t('designer.multiEdit.layout')}>
-        <h3 className="font-semibold text-foreground">{t('designer.multiEdit.layout')}</h3>
+      <section className="space-y-2.5" aria-label={t('designer.multiEdit.layout')}>
+        <div className="flex items-center justify-between">
+          <h3 className="font-semibold text-foreground">{t('designer.multiEdit.layout')}</h3>
+        </div>
+        <div className="flex items-center justify-between rounded-md border border-input/60 bg-field/40 p-0.5">
+          <FigmaIconButton title={t('designer.properties.alignLeft', 'Căn trái')} onClick={() => align('left')}>
+            <AlignStartHorizontal size={14} />
+          </FigmaIconButton>
+          <FigmaIconButton
+            title={t('designer.properties.alignCenterHorizontal', 'Căn giữa ngang')}
+            onClick={() => align('hcenter')}
+          >
+            <AlignCenterHorizontal size={14} />
+          </FigmaIconButton>
+          <FigmaIconButton title={t('designer.properties.alignRight', 'Căn phải')} onClick={() => align('right')}>
+            <AlignEndHorizontal size={14} />
+          </FigmaIconButton>
+          <div className="mx-0.5 h-3.5 w-px bg-border/60 shrink-0" />
+          <FigmaIconButton title={t('designer.properties.alignTop', 'Căn trên')} onClick={() => align('top')}>
+            <AlignStartVertical size={14} />
+          </FigmaIconButton>
+          <FigmaIconButton
+            title={t('designer.properties.alignCenterVertical', 'Căn giữa dọc')}
+            onClick={() => align('vcenter')}
+          >
+            <AlignCenterVertical size={14} />
+          </FigmaIconButton>
+          <FigmaIconButton title={t('designer.properties.alignBottom', 'Căn dưới')} onClick={() => align('bottom')}>
+            <AlignEndVertical size={14} />
+          </FigmaIconButton>
+        </div>
         <div className="grid grid-cols-2 gap-2">
           {geometryField('x', 'X')}
           {geometryField('y', 'Y')}

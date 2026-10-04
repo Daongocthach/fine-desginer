@@ -77,8 +77,7 @@ export const DesignerInspector = memo(function DesignerInspector({
     else if (key === 'snapToGrid') actions.setGrid(undefined, Boolean(value))
     else if (key === 'showGrid') onShowGridChange(Boolean(value))
     else if (key === 'gridColor') onGridColorChange(String(value))
-    else if (key === 'resolution' || key === 'width' || key === 'height') {
-      // Screen dimensions are configured globally in project settings.
+    else if (key === 'resolution') {
       return
     } else if (isScreenPropertyKey(key)) {
       const next = applyScreenProperty(screen, key, value)

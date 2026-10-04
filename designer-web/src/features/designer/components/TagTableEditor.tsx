@@ -3,11 +3,19 @@ import { useTranslation } from 'react-i18next'
 import { ArrowDown, ArrowUp, ChevronDown, ChevronRight, Link2, Plus, Trash2, Unlink, X } from 'lucide-react'
 import { Badge } from '@/common/components/ui/badge'
 import { Button } from '@/common/components/ui/button'
+import { Checkbox } from '@/common/components/ui/checkbox'
 import { Input } from '@/common/components/ui/input'
+import { Label } from '@/common/components/ui/label'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/common/components/ui/select'
-import { useProjectTags } from '@/features/tags/hooks'
+import { useProjectTagSummary, useProjectTags } from '@/features/tags/hooks'
 import { tagBelongsToProject } from '@/features/widgets/utils/binding-values.utils'
 import {
+  TAG_LIST_COLUMNS,
+  TAG_LIST_MAX_PAGE_SIZE,
+  tagListSettings,
+  tagTableRowSource,
+  type TagListColumn,
+  type TagTableRowSource,
   TAG_TABLE_MAX_COLUMNS,
   TAG_TABLE_MAX_ROWS,
   bindCell,
@@ -35,10 +43,123 @@ interface TagTableEditorProps {
 }
 
 /**
+ * Rows of a status table: hand-made rows whose cells are text or tags, or a tag
+ * list (one row per project tag, paged by the server; see `tagListSettings`).
+ */
+export function TagTableEditor({ widget, projectId, onChange }: TagTableEditorProps) {
+  const { t } = useTranslation()
+  const rowSource = tagTableRowSource(widget.config)
+  return (
+    <div className="space-y-3">
+      <Select
+        value={rowSource}
+        onValueChange={(value) => onChange({ config: { ...widget.config, rowSource: value as TagTableRowSource } })}
+      >
+        <SelectTrigger label={t('designer.properties.tagTable.rowSource')} className="h-8 text-xs">
+          <SelectValue />
+        </SelectTrigger>
+        <SelectContent>
+          <SelectItem value="cells">{t('designer.properties.tagTable.rowSourceCells')}</SelectItem>
+          <SelectItem value="tags">{t('designer.properties.tagTable.rowSourceTags')}</SelectItem>
+        </SelectContent>
+      </Select>
+      {rowSource === 'tags' ? (
+        <TagListSourceEditor widget={widget} projectId={projectId} onChange={onChange} />
+      ) : (
+        <CellTableEditor widget={widget} projectId={projectId} onChange={onChange} />
+      )}
+    </div>
+  )
+}
+
+const ALL_CONNECTIONS = '__all__'
+
+/** Filter and columns of a tag list table; never loads the project's whole tag list. */
+function TagListSourceEditor({ widget, projectId, onChange }: TagTableEditorProps) {
+  const { t } = useTranslation()
+  const settings = tagListSettings(widget.config)
+  const q = settings.q ?? ''
+  const connections = useProjectTagSummary(projectId, '')
+  const matches = useProjectTagSummary(projectId, q)
+  const matched = settings.datasourceId
+    ? (matches.data?.groups.find((group) => group.datasourceId === settings.datasourceId)?.count ?? 0)
+    : matches.data?.matched
+  const update = (patch: WidgetPatch['config']) => onChange({ config: { ...widget.config, ...patch } })
+  const toggleColumn = (column: TagListColumn, checked: boolean) => {
+    const next = TAG_LIST_COLUMNS.filter((item) => (item === column ? checked : settings.columns.includes(item)))
+    if (next.length) update({ tagColumns: next })
+  }
+
+  return (
+    <div className="space-y-3">
+      <Input
+        key={`filter:${q}`}
+        label={t('designer.properties.tagTable.tagFilter')}
+        hint={t('designer.properties.tagTable.tagFilterHint')}
+        placeholder={t('designer.properties.tagTable.tagFilterPlaceholder')}
+        defaultValue={q}
+        maxLength={200}
+        onBlur={(event) => {
+          const value = event.target.value.trim()
+          if (value !== q) update({ tagFilter: value })
+        }}
+        className="h-8 text-xs"
+      />
+      <Select
+        value={settings.datasourceId ?? ALL_CONNECTIONS}
+        onValueChange={(value) => update({ tagDatasourceId: value === ALL_CONNECTIONS ? '' : value })}
+      >
+        <SelectTrigger label={t('designer.properties.tagTable.tagConnection')} className="h-8 text-xs">
+          <SelectValue />
+        </SelectTrigger>
+        <SelectContent>
+          <SelectItem value={ALL_CONNECTIONS}>{t('designer.properties.tagTable.allConnections')}</SelectItem>
+          {(connections.data?.groups ?? []).map((group) => (
+            <SelectItem key={group.datasourceId} value={group.datasourceId}>
+              {group.name || group.datasourceId} ({group.count.toLocaleString()})
+            </SelectItem>
+          ))}
+        </SelectContent>
+      </Select>
+      {matched !== undefined && (
+        <p role="status" className="text-[11px] text-muted-foreground">
+          {t('designer.properties.tagTable.tagMatches', { count: matched })}
+        </p>
+      )}
+      <fieldset className="space-y-1.5">
+        <legend className="mb-1 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+          {t('designer.properties.tagTable.columns')}
+        </legend>
+        {TAG_LIST_COLUMNS.map((column) => {
+          const id = `${widget.id}-tag-column-${column}`
+          const checked = settings.columns.includes(column)
+          return (
+            <div key={column} className="flex items-center gap-2">
+              <Checkbox
+                id={id}
+                checked={checked}
+                disabled={checked && settings.columns.length <= 1}
+                onCheckedChange={(value) => toggleColumn(column, value === true)}
+              />
+              <Label htmlFor={id} className="text-xs font-normal">
+                {t(`widgets.tagTable.tagColumns.${column}`)}
+              </Label>
+            </div>
+          )
+        })}
+      </fieldset>
+      <p className="text-[10px] leading-4 text-muted-foreground">
+        {t('designer.properties.tagTable.tagListHint', { max: TAG_LIST_MAX_PAGE_SIZE })}
+      </p>
+    </div>
+  )
+}
+
+/**
  * Columns, rows and cells of a status table. Each cell holds static text or a
  * tag; tag cells are stored as `cell_<row>_<column>` bindings of the widget.
  */
-export function TagTableEditor({ widget, projectId, onChange }: TagTableEditorProps) {
+function CellTableEditor({ widget, projectId, onChange }: TagTableEditorProps) {
   const { t } = useTranslation()
   const tagsQuery = useProjectTags(projectId)
   const allTags = tagsQuery.data ?? NO_TAGS

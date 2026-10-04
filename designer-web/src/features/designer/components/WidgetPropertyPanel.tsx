@@ -1,21 +1,32 @@
 import {
   AlignCenter,
+  AlignCenterHorizontal,
+  AlignCenterVertical,
+  AlignEndHorizontal,
+  AlignEndVertical,
   AlignLeft,
   AlignRight,
+  AlignStartHorizontal,
+  AlignStartVertical,
+  ChevronDown,
   Eye,
   EyeOff,
+  FlipHorizontal,
+  FlipVertical,
   ImagePlus,
+  Link,
   Loader2,
   Lock,
   LockOpen,
+  RotateCw,
   Trash2,
+  Unlink,
 } from 'lucide-react'
 import { useMemo, useRef, useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { DynamicIcon, iconNames, type IconName } from 'lucide-react/dynamic'
 import { resolveApiAssetUrl } from '@/services/api'
 import { Button } from '@/common/components/ui/button'
-import { ColorInput } from '@/common/components/ui/color-input'
 import { FormField } from '@/common/components/ui/form-field'
 import { Input } from '@/common/components/ui/input'
 import { NumberInput } from '@/common/components/ui/number-input'
@@ -24,6 +35,7 @@ import { cn } from '@/utils/cn'
 import { INSPECTOR_SCROLL_CLASS_NAME } from '../constants/designer.constants'
 import type { InspectorTab } from '../types'
 import { AutoLayoutSection } from './AutoLayoutSection'
+import { FigmaColorPill, FigmaIconButton, FigmaNumberField } from './FigmaField'
 import { InspectorHeader, InspectorSection, InspectorToggle } from './InspectorSection'
 import { TextTemplateField } from './text-template/TextTemplateField'
 import { WidgetOperationPanel } from './WidgetOperationPanel'
@@ -134,6 +146,45 @@ function WidgetDesignPanel({
   }, [iconSearch])
 
   const isContainer = type === 'PANEL' || type === 'GROUP'
+
+  const [ratioLocked, setRatioLocked] = useState(false)
+  const aspectRatio = useMemo(() => {
+    if (widget.width > 0 && widget.height > 0) {
+      return widget.width / widget.height
+    }
+    return 1
+  }, [widget.width, widget.height])
+
+  const handleWidthChange = (width: number) => {
+    if (ratioLocked && aspectRatio > 0) {
+      const nextHeight = Math.max(1, Math.round(width / aspectRatio))
+      onChange({ width, height: nextHeight })
+    } else {
+      onChange({ width })
+    }
+  }
+
+  const handleHeightChange = (height: number) => {
+    if (ratioLocked && aspectRatio > 0) {
+      const nextWidth = Math.max(1, Math.round(height * aspectRatio))
+      onChange({ height, width: nextWidth })
+    } else {
+      onChange({ height })
+    }
+  }
+
+  const handleAlign = (mode: 'left' | 'hcenter' | 'right' | 'top' | 'vcenter' | 'bottom') => {
+    const parent = widget.parentWidgetId ? widgets.find((w) => w.id === widget.parentWidgetId) : undefined
+    const bounds = parent ?? { x: 0, y: 0, width: 1920, height: 1080 }
+    let { x, y } = widget
+    if (mode === 'left') x = bounds.x
+    if (mode === 'hcenter') x = Math.round(bounds.x + (bounds.width - widget.width) / 2)
+    if (mode === 'right') x = bounds.x + bounds.width - widget.width
+    if (mode === 'top') y = bounds.y
+    if (mode === 'vcenter') y = Math.round(bounds.y + (bounds.height - widget.height) / 2)
+    if (mode === 'bottom') y = bounds.y + bounds.height - widget.height
+    onChange({ x, y })
+  }
 
   async function uploadImage(file?: File) {
     if (!file || !onImageUpload) return
@@ -314,6 +365,15 @@ function WidgetDesignPanel({
         </>
       )
     }
+    if (type === 'CHECKBOX' || type === 'RADIO') {
+      return (
+        <InspectorToggle
+          label={t('designer.properties.active')}
+          value={config.value === true}
+          onChange={(checked) => onConfigChange({ value: checked })}
+        />
+      )
+    }
     if (type === 'NUMERIC_VALUE') {
       return (
         <>
@@ -383,12 +443,23 @@ function WidgetDesignPanel({
   /** Typography of text widgets and the glyph of icons. */
   function renderTypography(): ReactNode {
     if (type === 'TEXT') {
+      const currentFontSize = numberValue(config.fontSize, 16)
       return (
-        <>
-          <div className="grid grid-cols-2 gap-2">
-            {num('fontSize', t('designer.properties.fontSize'), 16, { min: 1 })}
-            {color('color', t('designer.properties.textColor'), '#f8fafc')}
-          </div>
+        <div className="space-y-2.5">
+          {/* Cỡ chữ: input + cụm chọn font size cùng 1 dòng */}
+          <FontSizeField
+            label={t('designer.properties.fontSize')}
+            value={currentFontSize}
+            onChange={(fontSize) => onConfigChange({ fontSize })}
+          />
+
+          {/* Màu chữ: luôn luôn 1 dòng riêng vì có mã hex */}
+          <ColorField
+            label={t('designer.properties.textColor')}
+            value={stringValue(config.color ?? config.textColor, '#f8fafc')}
+            onChange={(val) => onConfigChange({ color: val, textColor: val })}
+          />
+
           <FormField label={t('designer.properties.textAlign')}>
             <div className="grid grid-cols-3 overflow-hidden rounded-xl border border-input bg-field shadow-xs">
               {[
@@ -419,18 +490,143 @@ function WidgetDesignPanel({
               })}
             </div>
           </FormField>
-        </>
+        </div>
       )
     }
-    if (type === 'BUTTON' || type === 'PUSH_BUTTON') {
-      return color('textColor', t('designer.properties.textColor'), '#ffffff')
+    if (
+      type === 'BUTTON' ||
+      type === 'PUSH_BUTTON' ||
+      type === 'NAVIGATION_BUTTON' ||
+      type === 'POPUP_BUTTON' ||
+      type === 'TOGGLE_BUTTON' ||
+      type === 'ROCKER_BUTTON'
+    ) {
+      const currentFontSize = numberValue(config.fontSize, 14)
+      return (
+        <div className="space-y-2.5">
+          {/* Cỡ chữ: input + cụm chọn font size cùng 1 dòng */}
+          <FontSizeField
+            label={t('designer.properties.fontSize', 'Cỡ chữ')}
+            value={currentFontSize}
+            onChange={(fontSize) => onConfigChange({ fontSize })}
+          />
+
+          {/* Màu chữ: luôn luôn 1 dòng riêng vì có mã hex */}
+          <ColorField
+            label={t('designer.properties.textColor', 'Màu chữ')}
+            value={stringValue(config.textColor ?? config.color, '#ffffff')}
+            onChange={(val) => onConfigChange({ textColor: val, color: val })}
+          />
+        </div>
+      )
+    }
+    if (type === 'NUMERIC_VALUE') {
+      const currentFontSize = numberValue(config.fontSize, 24)
+      return (
+        <div className="space-y-2.5">
+          {/* Cỡ chữ giá trị: input + cụm chọn font size cùng 1 dòng */}
+          <FontSizeField
+            label={t('designer.properties.valueFontSize', 'Cỡ chữ giá trị')}
+            value={currentFontSize}
+            onChange={(fontSize) => onConfigChange({ fontSize })}
+          />
+
+          {/* Màu chữ giá trị: luôn luôn 1 dòng riêng vì có mã hex */}
+          <ColorField
+            label={t('designer.properties.valueColor', 'Màu chữ giá trị')}
+            value={stringValue(config.textColor, '#0f172a')}
+            onChange={(val) => onConfigChange({ textColor: val })}
+          />
+
+          {/* Màu nhãn: luôn luôn 1 dòng riêng vì có mã hex */}
+          <ColorField
+            label={t('designer.properties.labelColor', 'Màu nhãn')}
+            value={stringValue(config.labelColor, '#64748b')}
+            onChange={(val) => onConfigChange({ labelColor: val })}
+          />
+        </div>
+      )
+    }
+    if (TITLED_LIST_TYPES.includes(type)) {
+      const currentFontSize = numberValue(config.fontSize, 13)
+      return (
+        <div className="space-y-2.5">
+          {/* Cỡ chữ: input + cụm chọn font size cùng 1 dòng */}
+          <FontSizeField
+            label={t('designer.properties.fontSize', 'Cỡ chữ')}
+            value={currentFontSize}
+            onChange={(fontSize) => onConfigChange({ fontSize })}
+          />
+
+          {/* Màu tiêu đề: luôn luôn 1 dòng riêng vì có mã hex */}
+          <ColorField
+            label={t('designer.properties.titleColor', 'Màu tiêu đề')}
+            value={stringValue(config.titleColor, '#0f172a')}
+            onChange={(val) => onConfigChange({ titleColor: val })}
+          />
+
+          {/* Màu chữ nội dung: luôn luôn 1 dòng riêng vì có mã hex */}
+          <ColorField
+            label={t('designer.properties.contentColor', 'Màu chữ nội dung')}
+            value={stringValue(config.textColor, '#334155')}
+            onChange={(val) => onConfigChange({ textColor: val })}
+          />
+        </div>
+      )
+    }
+    if (type === 'GAUGE') {
+      return (
+        <div className="space-y-2.5">
+          {/* Màu chữ số: luôn luôn 1 dòng riêng vì có mã hex */}
+          <ColorField
+            label={t('designer.properties.textColor', 'Màu chữ số')}
+            value={stringValue(config.textColor, '#e2e8f0')}
+            onChange={(val) => onConfigChange({ textColor: val })}
+          />
+        </div>
+      )
+    }
+    if (type === 'INDICATOR' || type === 'LED') {
+      return (
+        <div className="space-y-2.5">
+          <FontSizeField
+            label={t('designer.properties.fontSize', 'Cỡ chữ')}
+            value={numberValue(config.fontSize, 13)}
+            onChange={(fontSize) => onConfigChange({ fontSize })}
+          />
+          <ColorField
+            label={t('designer.properties.textColor', 'Màu chữ')}
+            value={stringValue(config.textColor, '#e2e8f0')}
+            onChange={(val) => onConfigChange({ textColor: val })}
+          />
+        </div>
+      )
+    }
+    if (type === 'TEXT_INPUT' || type === 'NUMERIC_INPUT' || type === 'SELECT') {
+      return (
+        <div className="space-y-2.5">
+          <FontSizeField
+            label={t('designer.properties.fontSize', 'Cỡ chữ')}
+            value={numberValue(config.fontSize, 14)}
+            onChange={(fontSize) => onConfigChange({ fontSize })}
+          />
+          <ColorField
+            label={t('designer.properties.textColor', 'Màu chữ')}
+            value={stringValue(config.textColor, '#0f172a')}
+            onChange={(val) => onConfigChange({ textColor: val })}
+          />
+        </div>
+      )
     }
     if (type === 'ICON') {
       return (
-        <div className="grid grid-cols-2 gap-2">
+        <div className="space-y-2">
+          {/* Màu biểu tượng: 1 dòng riêng vì có mã hex */}
           {color('color', t('designer.properties.color'), '#2563eb')}
-          {num('size', t('designer.properties.size'), Math.min(widget.width, widget.height) * 0.55, { min: 12 })}
-          {num('strokeWidth', t('designer.properties.strokeWidth'), 2, { min: 0.5, max: 4, step: 0.25 })}
+          <div className="grid grid-cols-2 gap-2">
+            {num('size', t('designer.properties.size'), Math.min(widget.width, widget.height) * 0.55, { min: 12 })}
+            {num('strokeWidth', t('designer.properties.strokeWidth'), 2, { min: 0.5, max: 4, step: 0.25 })}
+          </div>
         </div>
       )
     }
@@ -441,9 +637,11 @@ function WidgetDesignPanel({
   function renderColors(): ReactNode {
     if (type === 'RECTANGLE' || type === 'ELLIPSE' || type === 'LINE') {
       return (
-        <div className="grid grid-cols-2 gap-2">
-          {type !== 'LINE' && color('fill', t('designer.properties.fill'), '#1e293b')}
-          {color('stroke', t('designer.properties.strokeColor'), '#64748b')}
+        <div className="space-y-2">
+          <div className="grid grid-cols-2 gap-2">
+            {type !== 'LINE' && color('fill', t('designer.properties.fill'), '#1e293b')}
+            {color('stroke', t('designer.properties.strokeColor'), '#64748b')}
+          </div>
           {num('strokeWidth', t('designer.properties.strokeWidth'), 1, { min: 1 })}
         </div>
       )
@@ -461,7 +659,6 @@ function WidgetDesignPanel({
         <div className="grid grid-cols-2 gap-2">
           {color('color', t('designer.properties.valueBar'), '#60a5fa')}
           {color('trackColor', t('designer.properties.trackColor'), '#334155')}
-          {color('textColor', t('designer.properties.textColor'), '#e2e8f0')}
         </div>
       )
     }
@@ -476,8 +673,6 @@ function WidgetDesignPanel({
     if (type === 'NUMERIC_VALUE') {
       return (
         <div className="grid grid-cols-2 gap-2">
-          {color('textColor', t('designer.properties.valueColor'), '#0f172a')}
-          {color('labelColor', t('designer.properties.labelColor'), '#64748b')}
           {color('iconColor', t('designer.properties.iconColor'), '#2563eb')}
           {color('iconBackground', t('designer.properties.iconBackground'), '#eff6ff')}
           {color('trendColor', t('designer.properties.trendColor'), '#059669')}
@@ -505,9 +700,7 @@ function WidgetDesignPanel({
       const headerKey = type === 'REALTIME_TREND' ? 'gridColor' : 'headerBackground'
       return (
         <div className="grid grid-cols-2 gap-2">
-          {color('titleColor', t('designer.properties.titleColor'), '#0f172a')}
           {color(headerKey, t('designer.properties.headerOrGrid'), '#e2e8f0')}
-          {color('textColor', t('designer.properties.contentColor'), '#334155')}
           {type === 'ALARM_LIST' && color('iconColor', t('designer.properties.alarmIcon'), '#f59e0b')}
         </div>
       )
@@ -541,40 +734,132 @@ function WidgetDesignPanel({
   return (
     <>
       <InspectorSection id="design.layout" title={t('designer.inspector.groups.layout')}>
-        <div className="grid grid-cols-2 gap-2">
-          <NumberField
-            label={t('designer.properties.positionX')}
-            value={widget.x}
-            unit="px"
-            onChange={(x) => onChange({ x })}
-          />
-          <NumberField
-            label={t('designer.properties.positionY')}
-            value={widget.y}
-            unit="px"
-            onChange={(y) => onChange({ y })}
-          />
-          <NumberField
-            label={t('designer.properties.width')}
-            value={widget.width}
-            min={1}
-            unit="px"
-            onChange={(width) => onChange({ width })}
-          />
-          <NumberField
-            label={t('designer.properties.height')}
-            value={widget.height}
-            min={1}
-            unit="px"
-            onChange={(height) => onChange({ height })}
-          />
-          <NumberField
-            label={t('designer.properties.rotation')}
-            value={widget.rotation}
-            unit="°"
-            onChange={(rotation) => onChange({ rotation })}
-          />
+        {/* Alignment */}
+        <div className="space-y-1">
+          <span className="text-[11px] font-medium text-muted-foreground select-none">
+            {t('designer.properties.alignment', 'Căn chỉnh')}
+          </span>
+          <div className="flex items-center justify-between rounded-md border border-input/60 bg-field/40 p-0.5">
+            <FigmaIconButton title={t('designer.properties.alignLeft', 'Căn trái')} onClick={() => handleAlign('left')}>
+              <AlignStartHorizontal size={14} />
+            </FigmaIconButton>
+            <FigmaIconButton
+              title={t('designer.properties.alignCenterHorizontal', 'Căn giữa ngang')}
+              onClick={() => handleAlign('hcenter')}
+            >
+              <AlignCenterHorizontal size={14} />
+            </FigmaIconButton>
+            <FigmaIconButton
+              title={t('designer.properties.alignRight', 'Căn phải')}
+              onClick={() => handleAlign('right')}
+            >
+              <AlignEndHorizontal size={14} />
+            </FigmaIconButton>
+            <div className="mx-0.5 h-3.5 w-px bg-border/60 shrink-0" />
+            <FigmaIconButton title={t('designer.properties.alignTop', 'Căn trên')} onClick={() => handleAlign('top')}>
+              <AlignStartVertical size={14} />
+            </FigmaIconButton>
+            <FigmaIconButton
+              title={t('designer.properties.alignCenterVertical', 'Căn giữa dọc')}
+              onClick={() => handleAlign('vcenter')}
+            >
+              <AlignCenterVertical size={14} />
+            </FigmaIconButton>
+            <FigmaIconButton
+              title={t('designer.properties.alignBottom', 'Căn dưới')}
+              onClick={() => handleAlign('bottom')}
+            >
+              <AlignEndVertical size={14} />
+            </FigmaIconButton>
+          </div>
         </div>
+
+        {/* Position */}
+        <div className="space-y-1">
+          <span className="text-[11px] font-medium text-muted-foreground select-none">
+            {t('designer.properties.position', 'Tọa độ')}
+          </span>
+          <div className="grid grid-cols-2 gap-2">
+            <FigmaNumberField prefix="X" ariaLabel="X" value={widget.x} unit="px" onChange={(x) => onChange({ x })} />
+            <FigmaNumberField prefix="Y" ariaLabel="Y" value={widget.y} unit="px" onChange={(y) => onChange({ y })} />
+          </div>
+        </div>
+
+        {/* Dimensions */}
+        <div className="space-y-1">
+          <span className="text-[11px] font-medium text-muted-foreground select-none">
+            {t('designer.properties.dimensions', 'Kích thước')}
+          </span>
+          <div className="flex items-center gap-1.5">
+            <div className="grid flex-1 grid-cols-2 gap-2">
+              <FigmaNumberField
+                prefix="W"
+                ariaLabel="Width"
+                value={widget.width}
+                min={1}
+                unit="px"
+                onChange={(width) => handleWidthChange(width)}
+              />
+              <FigmaNumberField
+                prefix="H"
+                ariaLabel="Height"
+                value={widget.height}
+                min={1}
+                unit="px"
+                onChange={(height) => handleHeightChange(height)}
+              />
+            </div>
+            <FigmaIconButton
+              title={
+                ratioLocked
+                  ? t('designer.properties.unlockRatio', 'Mở khóa tỷ lệ')
+                  : t('designer.properties.lockRatio', 'Khóa tỷ lệ')
+              }
+              active={ratioLocked}
+              onClick={() => setRatioLocked(!ratioLocked)}
+            >
+              {ratioLocked ? <Link size={13} /> : <Unlink size={13} />}
+            </FigmaIconButton>
+          </div>
+        </div>
+
+        {/* Rotation */}
+        <div className="space-y-1">
+          <span className="text-[11px] font-medium text-muted-foreground select-none">
+            {t('designer.properties.rotation', 'Góc xoay')}
+          </span>
+          <div className="flex items-center gap-1.5">
+            <FigmaNumberField
+              prefix="∠"
+              ariaLabel="Rotation"
+              value={widget.rotation || 0}
+              unit="°"
+              onChange={(rotation) => onChange({ rotation })}
+              className="flex-1"
+            />
+            <div className="flex items-center gap-0.5 shrink-0 rounded-md border border-input/60 bg-field/40 p-0.5">
+              <FigmaIconButton
+                title={t('designer.properties.rotate90', 'Xoay 90°')}
+                onClick={() => onChange({ rotation: ((widget.rotation || 0) + 90) % 360 })}
+              >
+                <RotateCw size={13} />
+              </FigmaIconButton>
+              <FigmaIconButton
+                title={t('designer.properties.flipHorizontal', 'Lật ngang')}
+                onClick={() => onChange({ rotation: ((widget.rotation || 0) + 180) % 360 })}
+              >
+                <FlipHorizontal size={13} />
+              </FigmaIconButton>
+              <FigmaIconButton
+                title={t('designer.properties.flipVertical', 'Lật dọc')}
+                onClick={() => onChange({ rotation: (360 - (widget.rotation || 0)) % 360 })}
+              >
+                <FlipVertical size={13} />
+              </FigmaIconButton>
+            </div>
+          </div>
+        </div>
+
         <AutoLayoutSection widget={widget} widgets={widgets} onConfigChange={onConfigChange} />
       </InspectorSection>
 
@@ -584,39 +869,73 @@ function WidgetDesignPanel({
         </InspectorSection>
       )}
 
+      {typography && (
+        <InspectorSection id="design.typography" title={t('designer.properties.typography', 'Kiểu chữ')}>
+          {typography}
+        </InspectorSection>
+      )}
+
       <InspectorSection id="design.appearance" title={t('designer.inspector.groups.appearance')}>
-        <div className="space-y-3 divide-y divide-border/60">
-          {typography && <div className="space-y-2 pt-2 first:pt-0">{typography}</div>}
-          {colors && <div className="space-y-2 pt-2 first:pt-0">{colors}</div>}
-          <div className="space-y-3 pt-2 first:pt-0">
-            {color('background', t('designer.properties.background'), '#ffffff')}
-            {type === 'POPUP' &&
-              color('backdropColor', t('designer.properties.popupBackdropColor'), 'rgba(15, 23, 42, 0.55)')}
+        <div className="space-y-3">
+          {/* Bo góc (Corner radius) - dòng riêng */}
+          <div className="space-y-1">
+            <span className="text-[11px] font-medium text-muted-foreground select-none">
+              {t('designer.properties.cornerRadius', 'Bo góc')}
+            </span>
+            <FigmaNumberField
+              prefix="⛶"
+              ariaLabel={t('designer.properties.cornerRadius')}
+              value={numberValue(config.radius, isContainer ? 12 : type === 'ICON' ? 10 : 0)}
+              min={0}
+              unit="px"
+              onChange={(radius) => onConfigChange({ radius: Math.max(0, radius) })}
+            />
           </div>
-          <div className="space-y-3 pt-2 first:pt-0">
-            <div className="grid grid-cols-2 gap-2">
-              {color('borderColor', t('designer.properties.border'), '#dbe3ef')}
-              {num('borderWidth', t('designer.properties.borderWidth'), 0, { min: 0 })}
-              {num('radius', t('designer.properties.cornerRadius'), isContainer ? 12 : type === 'ICON' ? 10 : 0, {
-                min: 0,
-              })}
-              <NumberField
-                label={t('designer.properties.opacity')}
-                value={numberValue(config.opacity, 1)}
-                min={0}
-                max={1}
-                step={0.05}
-                onChange={(opacity) => onConfigChange({ opacity: Math.max(0, Math.min(1, opacity)) })}
-              />
+
+          {/* Màu tô / Nền: màu và opacity cùng 1 row */}
+          <div className="space-y-1.5 border-t border-border/60 pt-2">
+            <span className="text-[11px] font-semibold text-foreground select-none">
+              {t('designer.properties.fill', 'Màu tô / Nền')}
+            </span>
+            <FigmaColorPill
+              color={stringValue(config.background, '#ffffff')}
+              opacity={numberValue(config.opacity, 1)}
+              onChangeColor={(background) => onConfigChange({ background })}
+              onChangeOpacity={(opacity) => onConfigChange({ opacity })}
+            />
+            {type === 'POPUP' && (
+              <div className="pt-1.5 space-y-1">
+                <span className="text-[11px] font-medium text-muted-foreground select-none">
+                  {t('designer.properties.popupBackdropColor', 'Màu nền tối popup')}
+                </span>
+                <FigmaColorPill
+                  color={stringValue(config.backdropColor, 'rgba(15, 23, 42, 0.55)')}
+                  onChangeColor={(backdropColor) => onConfigChange({ backdropColor })}
+                />
+              </div>
+            )}
+          </div>
+
+          {/* Specific colors */}
+          {colors && (
+            <div className="space-y-2 border-t border-border/60 pt-2">
+              <span className="text-[11px] font-semibold text-foreground select-none">
+                {t('designer.properties.widgetColors', 'Màu thành phần')}
+              </span>
+              {colors}
             </div>
-            {isContainer && (
+          )}
+
+          {/* Container shadow */}
+          {isContainer && (
+            <div className="border-t border-border/60 pt-2">
               <InspectorToggle
                 label={t('designer.properties.shadow')}
                 value={config.shadow !== false}
                 onChange={(shadow) => onConfigChange({ shadow })}
               />
-            )}
-          </div>
+            </div>
+          )}
         </div>
       </InspectorSection>
     </>
@@ -672,8 +991,85 @@ function NumberField({
   )
 }
 
-function ColorField({ label, value, onChange }: { label: string; value: string; onChange: (value: string) => void }) {
-  return <ColorInput label={label} value={value} onValueChange={onChange} />
+const FONT_SIZE_PRESETS = [8, 9, 10, 11, 12, 13, 14, 15, 16, 18, 20, 24, 28, 32, 36, 40, 48, 56, 64, 72, 96]
+
+function FontSizeField({
+  value,
+  onChange,
+  label,
+}: {
+  value: number
+  onChange: (value: number) => void
+  label: string
+}) {
+  return (
+    <div className="space-y-1">
+      <span className="text-[11px] font-medium text-muted-foreground select-none">{label}</span>
+      <div className="flex items-center gap-1.5">
+        <FigmaNumberField
+          prefix="T"
+          ariaLabel={label}
+          value={value}
+          min={6}
+          max={256}
+          unit="px"
+          onChange={onChange}
+          className="flex-1"
+        />
+        <div className="relative w-24 shrink-0">
+          <select
+            value={FONT_SIZE_PRESETS.includes(value) ? value : ''}
+            onChange={(e) => {
+              const val = Number(e.target.value)
+              if (val) onChange(val)
+            }}
+            className="h-7.5 w-full appearance-none rounded-md border border-input/60 bg-field/40 pl-2.5 pr-6 text-xs font-medium text-foreground outline-none transition hover:bg-muted/40 focus:border-primary/60 focus:ring-1 focus:ring-primary/20 cursor-pointer"
+            aria-label={label}
+          >
+            <option value="" disabled hidden>
+              {`${value} px`}
+            </option>
+            {FONT_SIZE_PRESETS.map((sz) => (
+              <option key={sz} value={sz} className="bg-popover text-popover-foreground">
+                {sz} px
+              </option>
+            ))}
+          </select>
+          <ChevronDown
+            size={12}
+            className="pointer-events-none absolute right-2 top-1/2 -translate-y-1/2 text-muted-foreground"
+          />
+        </div>
+      </div>
+    </div>
+  )
+}
+
+function ColorField({
+  label,
+  value,
+  onChange,
+  opacity,
+  onChangeOpacity,
+}: {
+  label: string
+  value: string
+  onChange: (value: string) => void
+  opacity?: number
+  onChangeOpacity?: (opacity: number) => void
+}) {
+  return (
+    <div className="space-y-1">
+      {label && <span className="text-[11px] font-medium text-muted-foreground select-none">{label}</span>}
+      <FigmaColorPill
+        ariaLabel={label}
+        color={value}
+        opacity={opacity}
+        onChangeColor={onChange}
+        onChangeOpacity={onChangeOpacity}
+      />
+    </div>
+  )
 }
 
 function stringValue(value: unknown, fallback = '') {

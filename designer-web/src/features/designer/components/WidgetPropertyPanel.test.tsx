@@ -82,7 +82,7 @@ const groupNames = () =>
 describe('WidgetPropertyPanel — Design', () => {
   it('orders Layout, Content, Appearance and has no nested tab bar or zIndex field', () => {
     renderPanel('design')
-    expect(groupNames()).toEqual(['Bố cục', 'Nội dung', 'Giao diện'])
+    expect(groupNames()).toEqual(['Bố cục', 'Nội dung', 'Kiểu chữ', 'Giao diện'])
     expect(screen.queryByRole('tablist')).not.toBeInTheDocument()
     expect(screen.queryByLabelText(/Lớp/)).not.toBeInTheDocument()
     expect(screen.queryByText('binding-panel')).not.toBeInTheDocument()
