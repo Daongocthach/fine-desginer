@@ -6,6 +6,7 @@ import { PROJECT_REFRESH_MS } from '@/features/projects/constants'
 import type { TagValuesSource } from '@/features/tags/hooks'
 import { tagValuesSocket } from '@/features/tags/services/tag-values-socket.service'
 import type { TagWritePayload } from '@/features/tags/types'
+import type { TagListTableData } from '@/features/widgets/types'
 import { getErrorMessage } from '@/services/api'
 import { isReleaseOutdated } from '../utils/runtime-release.utils'
 import { runtimeKeys } from '../runtime.keys'
@@ -13,6 +14,7 @@ import {
   getRuntimeAccess,
   getRuntimePublication,
   getRuntimeState,
+  getRuntimeTagListPage,
   readRuntimeTagValues,
   writeRuntimeTagValue,
 } from '../services/runtime.service'
@@ -77,6 +79,28 @@ export function useRuntimeTagSource(credential: RuntimeCredential): TagValuesSou
         readRuntimeTagValues(projectId, credential, tagIds, mode, signal),
     }),
     [credential],
+  )
+}
+
+/**
+ * Rows and live values of tag list tables on the runtime page: pages come from
+ * the runtime API (the table filter of the active release, checked against the
+ * viewer's role) and values from the runtime tag source.
+ */
+export function useRuntimeTagListData(
+  credential: RuntimeCredential,
+  viewerKey: string,
+  source: TagValuesSource,
+  liveEnabled: boolean,
+): TagListTableData {
+  return useMemo(
+    () => ({
+      key: `runtime:${credential}:${viewerKey}`,
+      page: (projectId, { widgetId, offset, limit }, signal) =>
+        getRuntimeTagListPage(projectId, credential, { widgetId, offset, limit }, signal),
+      live: { enabled: liveEnabled, consumer: 'runtime', source },
+    }),
+    [credential, liveEnabled, source, viewerKey],
   )
 }
 

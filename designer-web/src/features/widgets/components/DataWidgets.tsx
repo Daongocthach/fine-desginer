@@ -2,9 +2,18 @@ import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { ChevronLeft, ChevronRight, TriangleAlert } from 'lucide-react'
 import type { WidgetComponentProps } from '../types'
+import { useTagListTable } from '../hooks/useTagListTable'
 import { useWidgetLocale } from '../hooks/useWidgetLocale'
 import { widgetText as text } from '../utils/widget-values.utils'
-import { cellBinding, cellBindingProperty, tagTableModel } from '../utils/tag-table.utils'
+import {
+  cellBindingIndex,
+  cellBindingProperty,
+  formatTagReading,
+  tagListSettings,
+  tagTableModel,
+  tagTableRowSource,
+  type TagListColumn,
+} from '../utils/tag-table.utils'
 
 type Row = Record<string, unknown>
 interface Column {
@@ -15,6 +24,16 @@ interface Column {
 }
 
 const ALIGN_CLASS = { left: 'text-left', center: 'text-center', right: 'text-right' } as const
+
+interface RemotePaging {
+  page: number
+  pageSize: number
+  /** Rows on all pages. */
+  total: number
+  onPageChange: (page: number) => void
+  /** Shown instead of rows while loading, on error or when there is nothing to list. */
+  status?: string
+}
 
 export function AlarmListWidget({ widget }: WidgetComponentProps) {
   const { t } = useTranslation()
@@ -71,15 +90,77 @@ export function AlarmInfoWidget({ widget }: WidgetComponentProps) {
   )
 }
 
-export function TagTableWidget({ widget, values, tagSnapshot }: WidgetComponentProps) {
+export function TagTableWidget(props: WidgetComponentProps) {
+  return tagTableRowSource(props.widget.config) === 'tags' ? <TagListTable {...props} /> : <CellTagTable {...props} />
+}
+
+const TAG_LIST_ALIGN: Partial<Record<TagListColumn, Column['align']>> = { value: 'right', quality: 'center' }
+
+/** Tag list mode: one row per project tag, loaded and read live one page at a time. */
+function TagListTable({ widget, projectId }: WidgetComponentProps) {
+  const { t } = useTranslation()
+  const locale = useWidgetLocale()
+  const settings = tagListSettings(widget.config)
+  const [page, setPage] = useState(1)
+  const { items, total, loading, error, values } = useTagListTable(widget.id, projectId, settings, page)
+  const dimmed = new Set<string>()
+  const rows = items.map((item, index) => {
+    const reading = values[item.id]
+    const quality = reading?.quality
+    if (quality && quality.toLowerCase() !== 'good') dimmed.add(`${index}:value`)
+    const cells: Row = {}
+    for (const column of settings.columns) {
+      if (column === 'value') cells.value = reading ? formatTagReading(reading.value) : undefined
+      else if (column === 'quality') cells.quality = quality
+      else if (column === 'updatedAt')
+        cells.updatedAt = reading?.timestamp ? new Date(reading.timestamp).toLocaleTimeString(locale) : undefined
+      else if (column === 'unit') cells.unit = item.unit ?? ''
+      else cells[column] = item[column] ?? ''
+    }
+    return cells
+  })
+  const totalPages = Math.max(1, Math.ceil(total / settings.pageSize))
+  return (
+    <TableFrame
+      title={text(widget.config.title, t('widgets.fallback.tagList'))}
+      columns={settings.columns.map((column) => ({
+        key: column,
+        label: t(`widgets.tagTable.tagColumns.${column}`),
+        align: TAG_LIST_ALIGN[column] ?? 'left',
+      }))}
+      rows={rows}
+      dimmed={dimmed}
+      config={widget.config}
+      remote={{
+        page: Math.min(page, totalPages),
+        pageSize: settings.pageSize,
+        total,
+        onPageChange: setPage,
+        status: error
+          ? t('widgets.tagTable.loadError')
+          : loading
+            ? t('widgets.tagTable.loading')
+            : !projectId
+              ? t('widgets.tagTable.noProject')
+              : total === 0
+                ? t('widgets.tagTable.noTags')
+                : undefined,
+      }}
+    />
+  )
+}
+
+function CellTagTable({ widget, values, tagSnapshot }: WidgetComponentProps) {
   const { t } = useTranslation()
   const model = tagTableModel(widget.config, t)
+  // One lookup per cell instead of scanning every binding (tables have up to 800 cells).
+  const bindingIndex = cellBindingIndex(widget.bindings)
   const dimmed = new Set<string>()
   const rows = model.rows.map((row, index) => {
     const cells: Row = {}
     for (const column of model.columns) {
       const property = cellBindingProperty(row.id, column.id)
-      const binding = cellBinding(widget.bindings, row.id, column.id)
+      const binding = bindingIndex.get(property)
       const staticText = row.cells[column.id]?.text
       if (binding?.tagId && values && property in values) {
         cells[column.id] = values[property]
@@ -107,109 +188,7 @@ export function TagTableWidget({ widget, values, tagSnapshot }: WidgetComponentP
   )
 }
 
-const SAMPLE_TREND_POINTS = [20, 35, 25, 45, 60, 40, 55, 70, 65, 80, 75, 85]
-
-export function RealtimeTrendWidget({ widget, value, values }: WidgetComponentProps) {
-  const { t } = useTranslation()
-  const config = widget.config
-  const color = text(config.color, '#2563eb')
-  const title = text(config.title, t('widgets.fallback.productionTrend'))
-  const hasCustomTextColor = typeof config.textColor === 'string'
-  const hasCustomSecondary = typeof config.secondaryTextColor === 'string'
-  const hasCustomGrid = typeof config.gridColor === 'string'
-
-  const min = typeof config.min === 'number' && Number.isFinite(config.min) ? config.min : 0
-  const max = typeof config.max === 'number' && Number.isFinite(config.max) && config.max > min ? config.max : 100
-  const unit = typeof config.unit === 'string' ? config.unit : ''
-
-  const rawValue =
-    typeof value === 'number'
-      ? value
-      : typeof values?.value === 'number'
-        ? values.value
-        : typeof values?.series === 'number'
-          ? values.series
-          : typeof config.value === 'number'
-            ? config.value
-            : undefined
-
-  const [prevValue, setPrevValue] = useState<number | undefined>(undefined)
-  const [history, setHistory] = useState<number[]>([])
-
-  if (rawValue !== undefined && Number.isFinite(rawValue) && rawValue !== prevValue) {
-    setPrevValue(rawValue)
-    setHistory((prev) => [...prev, rawValue].slice(-30))
-  }
-
-  const isLive = rawValue !== undefined && Number.isFinite(rawValue)
-  const points = isLive && history.length > 0 ? history : SAMPLE_TREND_POINTS
-  const range = max > min ? max - min : 1
-
-  const polylineCoords = points.map((val, idx) => {
-    const x = points.length > 1 ? (idx / (points.length - 1)) * 400 : 200
-    const clamped = Math.min(max, Math.max(min, val))
-    const y = 120 - ((clamped - min) / range) * 90
-    return { x, y }
-  })
-  const polylinePoints = polylineCoords.map(({ x, y }) => `${x.toFixed(1)},${y.toFixed(1)}`).join(' ')
-  const lastCoord = polylineCoords[polylineCoords.length - 1]
-
-  return (
-    <div
-      className="flex h-full w-full flex-col rounded-xl p-4 shadow-xs text-slate-800 dark:text-slate-100"
-      style={{ color: hasCustomTextColor ? text(config.textColor) : undefined }}
-    >
-      <div className="mb-3 flex items-center justify-between gap-2">
-        <div className="flex items-center gap-2 min-w-0">
-          <strong className="truncate">{title}</strong>
-          {isLive && (
-            <span className="flex items-center gap-1 rounded-full bg-emerald-500/10 px-1.5 py-0.5 text-[10px] font-medium text-emerald-600 dark:text-emerald-400">
-              <span className="h-1.5 w-1.5 rounded-full bg-emerald-500 animate-pulse" />
-              LIVE
-            </span>
-          )}
-        </div>
-        <div className="flex items-center gap-2 shrink-0">
-          {isLive ? (
-            <span className="font-mono text-xs font-bold text-slate-900 dark:text-white">
-              {rawValue}
-              {unit ? ` ${unit}` : ''}
-            </span>
-          ) : (
-            <span
-              className="text-[10px] text-slate-500 dark:text-slate-400"
-              style={{ color: hasCustomSecondary ? text(config.secondaryTextColor) : undefined }}
-            >
-              {t('widgets.trend.lastHour')}
-            </span>
-          )}
-        </div>
-      </div>
-      <svg viewBox="0 0 400 140" className="min-h-0 flex-1">
-        <g
-          stroke={hasCustomGrid ? text(config.gridColor) : 'currentColor'}
-          className={hasCustomGrid ? '' : 'text-slate-200 dark:text-slate-800'}
-          strokeWidth="1"
-        >
-          {[20, 50, 80, 110].map((y) => (
-            <line key={y} x1="0" x2="400" y1={y} y2={y} />
-          ))}
-        </g>
-        <polyline
-          points={polylinePoints}
-          fill="none"
-          stroke={color}
-          strokeWidth="3"
-          vectorEffect="non-scaling-stroke"
-        />
-        {isLive && lastCoord && (
-          <circle cx={lastCoord.x} cy={lastCoord.y} r="4" fill={color} className="animate-ping opacity-75" />
-        )}
-        {isLive && lastCoord && <circle cx={lastCoord.x} cy={lastCoord.y} r="3.5" fill={color} />}
-      </svg>
-    </div>
-  )
-}
+export { LineChartWidget, RealtimeTrendWidget } from './LineChartWidget'
 
 function TableFrame({
   title,
@@ -218,6 +197,7 @@ function TableFrame({
   alarm = false,
   dimmed,
   config,
+  remote,
 }: {
   title: string
   columns: Column[]
@@ -226,7 +206,25 @@ function TableFrame({
   /** Cells (`rowIndex:columnKey`) whose reading is not good quality. */
   dimmed?: ReadonlySet<string>
   config: Record<string, unknown>
+  /** Server-side paging: `rows` is the current page only. */
+  remote?: RemotePaging
 }) {
+  if (remote) {
+    return (
+      <TableFrameBody
+        title={title}
+        columns={columns}
+        rows={rows}
+        alarm={alarm}
+        dimmed={dimmed}
+        config={config}
+        pagingMode="pagination"
+        pageSize={remote.pageSize}
+        batchSize={remote.pageSize}
+        remote={remote}
+      />
+    )
+  }
   const pagingMode =
     config.pagingMode === 'pagination' ? 'pagination' : config.pagingMode === 'infinite' ? 'infinite' : 'all'
   const pageSize = Math.max(
@@ -272,6 +270,7 @@ function TableFrameBody({
   pagingMode,
   pageSize,
   batchSize,
+  remote,
 }: {
   title: string
   columns: Column[]
@@ -282,6 +281,7 @@ function TableFrameBody({
   pagingMode: 'all' | 'pagination' | 'infinite'
   pageSize: number
   batchSize: number
+  remote?: RemotePaging
 }) {
   const { t } = useTranslation()
   const hasCustomHeaderBg = typeof config.headerBackground === 'string'
@@ -290,11 +290,20 @@ function TableFrameBody({
   const hasCustomTitleColor = typeof config.titleColor === 'string'
   const hasCustomDivider = typeof config.dividerColor === 'string'
 
-  const [page, setPage] = useState(1)
+  const [localPage, setLocalPage] = useState(1)
   const [infiniteCount, setInfiniteCount] = useState(batchSize)
 
-  const totalPages = Math.max(1, Math.ceil(rows.length / pageSize))
-  const currentPage = Math.min(page, totalPages)
+  // With a custom text color the pager follows it, so it stays readable on dark screens.
+  const pagerButtonClass = `flex h-5 w-5 items-center justify-center rounded border cursor-pointer transition-colors disabled:cursor-not-allowed disabled:opacity-30 ${
+    hasCustomTextColor
+      ? 'border-current/40 bg-transparent hover:bg-current/10'
+      : 'border-slate-200 bg-white hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-800 dark:hover:bg-slate-700'
+  }`
+  const rowCount = remote ? remote.total : rows.length
+  const totalPages = Math.max(1, Math.ceil(rowCount / pageSize))
+  const currentPage = Math.min(remote ? remote.page : localPage, totalPages)
+  const setPage = (update: (page: number) => number) =>
+    remote ? remote.onPageChange(update(currentPage)) : setLocalPage(update)
 
   const handleScroll = (event: React.UIEvent<HTMLDivElement>) => {
     if (pagingMode !== 'infinite') return
@@ -304,19 +313,24 @@ function TableFrameBody({
     }
   }
 
-  const visibleRows =
-    pagingMode === 'pagination'
+  const visibleRows = remote
+    ? rows
+    : pagingMode === 'pagination'
       ? rows.slice((currentPage - 1) * pageSize, currentPage * pageSize)
       : pagingMode === 'infinite'
         ? rows.slice(0, Math.min(rows.length, infiniteCount))
         : rows
 
-  const startIndex = pagingMode === 'pagination' ? (currentPage - 1) * pageSize : 0
+  // Remote rows are the page itself, so `dimmed` uses indexes within the page.
+  const startIndex = !remote && pagingMode === 'pagination' ? (currentPage - 1) * pageSize : 0
 
   return (
     <div
       className="flex h-full w-full flex-col overflow-hidden rounded-xl p-3 sm:p-4 shadow-xs text-slate-700 dark:text-slate-300"
-      style={{ color: hasCustomTextColor ? text(config.textColor) : undefined }}
+      style={{
+        color: hasCustomTextColor ? text(config.textColor) : undefined,
+        fontSize: typeof config.fontSize === 'number' ? config.fontSize : undefined,
+      }}
     >
       <div
         className="mb-2.5 flex shrink-0 items-center gap-2 text-sm font-semibold text-slate-900 dark:text-white"
@@ -365,6 +379,14 @@ function TableFrameBody({
             })}
           </tbody>
         </table>
+        {remote?.status && (
+          <div
+            role="status"
+            className={`py-3 text-center text-[11px] ${hasCustomTextColor ? 'opacity-70' : 'text-slate-400 dark:text-slate-500'}`}
+          >
+            {remote.status}
+          </div>
+        )}
 
         {pagingMode === 'infinite' && (
           <div className="py-2 text-center text-[10px] text-slate-400 dark:text-slate-500">
@@ -378,12 +400,19 @@ function TableFrameBody({
       </div>
 
       {pagingMode === 'pagination' && (
-        <div className="mt-2.5 flex shrink-0 items-center justify-between border-t border-slate-200/80 pt-2 text-[10px] text-slate-500 dark:border-slate-800/80 dark:text-slate-400">
+        <div
+          className={`mt-2.5 flex shrink-0 items-center justify-between border-t pt-2 text-[10px] ${hasCustomTextColor ? '' : 'text-slate-500 dark:text-slate-400'} ${hasCustomDivider ? '' : 'border-slate-200/80 dark:border-slate-800/80'}`}
+          // A custom text color (e.g. light text on a dark screen) applies to the pager too.
+          style={{
+            color: hasCustomTextColor ? text(config.textColor) : undefined,
+            borderColor: hasCustomDivider ? text(config.dividerColor) : undefined,
+          }}
+        >
           <span className="truncate">
             {t('widgets.table.pageSummary', {
               current: currentPage,
               total: totalPages,
-              count: rows.length,
+              count: rowCount,
             })}
           </span>
           <div className="flex items-center gap-1 shrink-0">
@@ -394,13 +423,15 @@ function TableFrameBody({
                 e.stopPropagation()
                 setPage((p) => Math.max(1, p - 1))
               }}
-              className="flex h-5 w-5 items-center justify-center rounded border border-slate-200 bg-white hover:bg-slate-100 disabled:opacity-30 dark:border-slate-700 dark:bg-slate-800 dark:hover:bg-slate-700 cursor-pointer disabled:cursor-not-allowed transition-colors"
+              className={pagerButtonClass}
               aria-label={t('widgets.table.prevPage')}
               title={t('widgets.table.prevPage')}
             >
               <ChevronLeft size={12} />
             </button>
-            <span className="px-1.5 font-mono font-medium text-slate-700 dark:text-slate-300">
+            <span
+              className={`px-1.5 font-mono font-medium ${hasCustomTextColor ? '' : 'text-slate-700 dark:text-slate-300'}`}
+            >
               {currentPage} / {totalPages}
             </span>
             <button
@@ -410,7 +441,7 @@ function TableFrameBody({
                 e.stopPropagation()
                 setPage((p) => Math.min(totalPages, p + 1))
               }}
-              className="flex h-5 w-5 items-center justify-center rounded border border-slate-200 bg-white hover:bg-slate-100 disabled:opacity-30 dark:border-slate-700 dark:bg-slate-800 dark:hover:bg-slate-700 cursor-pointer disabled:cursor-not-allowed transition-colors"
+              className={pagerButtonClass}
               aria-label={t('widgets.table.nextPage')}
               title={t('widgets.table.nextPage')}
             >

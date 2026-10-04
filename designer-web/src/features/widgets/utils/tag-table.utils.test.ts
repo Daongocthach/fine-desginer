@@ -2,7 +2,13 @@ import { describe, expect, it } from 'vitest'
 import i18n from '@/i18n/config'
 import type { WidgetBinding } from '../types'
 import {
+  DEFAULT_TAG_LIST_COLUMNS,
+  TAG_LIST_MAX_PAGE_SIZE,
   bindCell,
+  cellBindingIndex,
+  formatTagReading,
+  tagListSettings,
+  tagTableRowSource,
   cellBindingProperty,
   cellFormat,
   parseCellBindingProperty,
@@ -87,5 +93,39 @@ describe('cell bindings', () => {
       rows: [{ id: 'r1', cells: {} }],
     }
     expect(pruneCellBindings(bindings, model).map((binding) => binding.property)).toEqual(['visible', 'cell_r1_v1'])
+  })
+})
+
+describe('tag list mode settings', () => {
+  it('defaults to manual cells', () => {
+    expect(tagTableRowSource({})).toBe('cells')
+    expect(tagTableRowSource({ rowSource: 'tags' })).toBe('tags')
+  })
+
+  it('normalizes the filter, connection, columns and page size', () => {
+    expect(
+      tagListSettings({
+        tagFilter: '  Tag0 ',
+        tagDatasourceId: 'nope',
+        tagColumns: ['value', 'bogus', 'name'],
+        pageSize: 500,
+      }),
+    ).toEqual({ q: 'Tag0', columns: ['name', 'value'], pageSize: TAG_LIST_MAX_PAGE_SIZE })
+    expect(tagListSettings({}).columns).toEqual(DEFAULT_TAG_LIST_COLUMNS)
+  })
+
+  it('formats readings', () => {
+    expect(formatTagReading(12.3456)).toBe('12.35')
+    expect(formatTagReading(7)).toBe('7')
+    expect(formatTagReading(true)).toBe('true')
+    expect(formatTagReading(undefined)).toBe('—')
+  })
+
+  it('indexes cell bindings by property, keeping the first', () => {
+    const index = cellBindingIndex([
+      { property: 'cell_r1_c1', tagId: 'a' },
+      { property: 'cell_r1_c1', tagId: 'b' },
+    ])
+    expect(index.get('cell_r1_c1')?.tagId).toBe('a')
   })
 })

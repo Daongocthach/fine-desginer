@@ -188,6 +188,77 @@ export function cellBinding(bindings: readonly WidgetBinding[] | undefined, rowI
   return bindings?.find((binding) => binding.property === property)
 }
 
+/** Cell bindings by binding property, for tables with many bound cells (one lookup per cell). */
+export function cellBindingIndex(bindings: readonly WidgetBinding[] | undefined): Map<string, WidgetBinding> {
+  const index = new Map<string, WidgetBinding>()
+  for (const binding of bindings ?? []) {
+    if (binding.property && !index.has(binding.property)) index.set(binding.property, binding)
+  }
+  return index
+}
+
+/**
+ * Tag list mode (`config.rowSource === 'tags'`): one row per project tag that
+ * matches `tagFilter` (tag list search: name, data type or connection name)
+ * and, when set, belongs to the connection `tagDatasourceId`. Rows are loaded
+ * page by page from the server and only the tags of the page on screen are
+ * read live, so the table scales to any number of tags. The server applies
+ * the same rules (designer-server `widget-access.ts`).
+ */
+export type TagTableRowSource = 'cells' | 'tags'
+
+export const TAG_LIST_COLUMNS = ['name', 'address', 'dataType', 'unit', 'value', 'quality', 'updatedAt'] as const
+export type TagListColumn = (typeof TAG_LIST_COLUMNS)[number]
+export const DEFAULT_TAG_LIST_COLUMNS: readonly TagListColumn[] = ['name', 'dataType', 'unit', 'value', 'quality']
+/** Rows per page of a tag list table (server limit of the runtime tag page). */
+export const TAG_LIST_MAX_PAGE_SIZE = 100
+export const TAG_LIST_DEFAULT_PAGE_SIZE = 20
+const TAG_FILTER_MAX_LENGTH = 200
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+
+export interface TagListSettings {
+  q?: string
+  datasourceId?: string
+  columns: TagListColumn[]
+  pageSize: number
+}
+
+export function tagTableRowSource(config: WidgetConfig): TagTableRowSource {
+  return config.rowSource === 'tags' ? 'tags' : 'cells'
+}
+
+export function tagListSettings(config: WidgetConfig): TagListSettings {
+  const q = typeof config.tagFilter === 'string' ? config.tagFilter.trim().slice(0, TAG_FILTER_MAX_LENGTH) : ''
+  const datasourceId =
+    typeof config.tagDatasourceId === 'string' && UUID_RE.test(config.tagDatasourceId)
+      ? config.tagDatasourceId
+      : undefined
+  const columns = Array.isArray(config.tagColumns)
+    ? TAG_LIST_COLUMNS.filter((column) => (config.tagColumns as unknown[]).includes(column))
+    : []
+  const pageSize =
+    typeof config.pageSize === 'number' && Number.isFinite(config.pageSize)
+      ? Math.max(1, Math.min(TAG_LIST_MAX_PAGE_SIZE, Math.floor(config.pageSize)))
+      : TAG_LIST_DEFAULT_PAGE_SIZE
+  return {
+    ...(q ? { q } : {}),
+    ...(datasourceId ? { datasourceId } : {}),
+    columns: columns.length ? columns : [...DEFAULT_TAG_LIST_COLUMNS],
+    pageSize,
+  }
+}
+
+/** Display text of a live reading: numbers with at most `decimals` decimals. */
+export function formatTagReading(value: unknown, decimals = 2): string {
+  if (value === undefined || value === null) return '—'
+  if (typeof value === 'number') {
+    if (!Number.isFinite(value)) return String(value)
+    return Number.isInteger(value) ? String(value) : String(Number(value.toFixed(decimals)))
+  }
+  if (typeof value === 'object') return JSON.stringify(value)
+  return String(value)
+}
+
 /** Bindings after binding `tagId` to a cell (keeping the transform when it is retargeted). */
 export function bindCell(
   bindings: readonly WidgetBinding[],

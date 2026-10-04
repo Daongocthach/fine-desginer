@@ -12,6 +12,12 @@ export type {
   TextTemplateTextSegment,
   TextTemplateVariable,
 } from './text-template.types'
+export type {
+  TagListTableData,
+  TagListTableItem,
+  TagListTablePage,
+  TagListTablePageRequest,
+} from './tag-list-table.types'
 export type { WidgetComponent, WidgetComponentProps } from './widget-component.types'
 export type {
   DesignerTag,

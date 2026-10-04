@@ -47,6 +47,19 @@ export function SelectWidget({ widget, value }: WidgetComponentProps) {
   )
 }
 
+export function RadioWidget({ widget, value }: WidgetComponentProps) {
+  const checked = value === true || widget.config.value === true
+  return (
+    <div className="flex h-full w-full items-center justify-center">
+      <span
+        className={`grid h-5 w-5 place-items-center rounded-full border ${checked ? 'border-blue-600' : 'border-slate-400 bg-white dark:bg-slate-900'}`}
+      >
+        {checked ? <span className="h-2.5 w-2.5 rounded-full bg-blue-600" /> : null}
+      </span>
+    </div>
+  )
+}
+
 export function RadioGroupWidget({ widget, value }: WidgetComponentProps) {
   const config = widget.config
   const options = optionList(config.options)
@@ -68,16 +81,14 @@ export function RadioGroupWidget({ widget, value }: WidgetComponentProps) {
 }
 
 export function CheckboxWidget({ widget, value }: WidgetComponentProps) {
-  const { t } = useTranslation()
   const checked = value === true || widget.config.value === true
   return (
-    <div className="flex h-full w-full items-center gap-2 text-sm text-slate-700 dark:text-slate-200">
+    <div className="flex h-full w-full items-center justify-center">
       <span
         className={`grid h-5 w-5 place-items-center rounded border ${checked ? 'border-blue-600 bg-blue-600 text-white' : 'border-slate-400 bg-white dark:bg-slate-900'}`}
       >
         {checked ? '✓' : null}
       </span>
-      <span className="truncate">{text(widget.config.label, t('designer.palette.items.CHECKBOX'))}</span>
     </div>
   )
 }

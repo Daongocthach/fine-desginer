@@ -13,6 +13,7 @@ import { useTagValues } from '@/features/tags/hooks'
 import type { TagValueSnapshot } from '@/features/tags/types'
 import { RuntimeWidgetCanvas } from '@/features/widgets/components/RuntimeWidgetCanvas'
 import { usePopupStack } from '@/features/widgets/hooks/usePopupStack'
+import { TagListTableContext } from '@/features/widgets/hooks/useTagListTable'
 import type { DesignerWidget } from '@/features/widgets/types'
 import { boundTagIds } from '@/features/widgets/utils/binding-values.utils'
 import { isPopupWidget } from '@/features/widgets/utils/widget-model.utils'
@@ -23,6 +24,7 @@ import {
   useRuntimeAccess,
   useRuntimePublication,
   useRuntimeState,
+  useRuntimeTagListData,
   useRuntimeTagSource,
   useRuntimeTagWriter,
 } from '../hooks/useRuntimeData'
@@ -245,6 +247,8 @@ function RuntimeView({ projectId, credential, viewerKey, releaseId, onLoaded }: 
     source: tagSource,
   })
   const tagValues = tagValuesQuery.data?.values ?? NO_VALUES
+  // Tag list tables read their own page of tags; keyed by release so a reload never mixes filters.
+  const tagListData = useRuntimeTagListData(credential, `${viewerKey}:${publication?.id ?? ''}`, tagSource, liveEnabled)
   const snapshotProjectId = snapshot?.project.id
   const { clear: clearPopups } = popups
   const loadedId = publication?.id
@@ -296,47 +300,49 @@ function RuntimeView({ projectId, credential, viewerKey, releaseId, onLoaded }: 
 
   return (
     <RuntimeCodeContext.Provider value={snapshot.codeAssets}>
-      <main className="h-screen h-dvh max-h-dvh overflow-auto bg-black text-foreground">
-        {(writeOutdated || hasNewerRelease(project.activePublicationId, publication.id)) && <RuntimeReleaseNotice />}
-        <section className="min-h-full min-w-full">
-          <div
-            className="relative shrink-0 origin-top-left overflow-hidden"
-            style={{ width: screen.width, height: screen.height, backgroundColor: screen.background || '#ffffff' }}
-          >
-            <RuntimeWidgetCanvas
-              widgets={widgets}
-              width={screen.width}
-              height={screen.height}
-              projectId={screen.projectId}
+      <TagListTableContext.Provider value={tagListData}>
+        <main className="h-screen h-dvh max-h-dvh overflow-auto bg-black text-foreground">
+          {(writeOutdated || hasNewerRelease(project.activePublicationId, publication.id)) && <RuntimeReleaseNotice />}
+          <section className="min-h-full min-w-full">
+            <div
+              className="relative shrink-0 origin-top-left overflow-hidden"
+              style={{ width: screen.width, height: screen.height, backgroundColor: screen.background || '#ffffff' }}
+            >
+              <RuntimeWidgetCanvas
+                widgets={widgets}
+                width={screen.width}
+                height={screen.height}
+                projectId={screen.projectId}
+                locale={runtimeLocale}
+                projectLanguages={languages}
+                values={tagValues}
+                popupStack={popups.stack}
+                onLocaleChange={changeLocale}
+                onNavigate={navigateToScreen}
+                onOpenPopup={popups.open}
+                onClosePopup={popups.close}
+                onWriteTag={writeTag}
+              />
+            </div>
+          </section>
+          {!activePopupIsWidget && (
+            <RuntimePopupDialog
+              popupScreenId={popups.activeId}
+              projectId={project.id}
               locale={runtimeLocale}
-              projectLanguages={languages}
+              languages={languages}
+              translations={translations}
               values={tagValues}
-              popupStack={popups.stack}
               onLocaleChange={changeLocale}
               onNavigate={navigateToScreen}
               onOpenPopup={popups.open}
-              onClosePopup={popups.close}
-              onWriteTag={writeTag}
+              onClose={popups.close}
+              screens={snapshot.screens}
+              widgetsByScreen={snapshot.widgetsByScreen}
             />
-          </div>
-        </section>
-        {!activePopupIsWidget && (
-          <RuntimePopupDialog
-            popupScreenId={popups.activeId}
-            projectId={project.id}
-            locale={runtimeLocale}
-            languages={languages}
-            translations={translations}
-            values={tagValues}
-            onLocaleChange={changeLocale}
-            onNavigate={navigateToScreen}
-            onOpenPopup={popups.open}
-            onClose={popups.close}
-            screens={snapshot.screens}
-            widgetsByScreen={snapshot.widgetsByScreen}
-          />
-        )}
-      </main>
+          )}
+        </main>
+      </TagListTableContext.Provider>
     </RuntimeCodeContext.Provider>
   )
 }

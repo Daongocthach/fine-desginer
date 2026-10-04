@@ -1,6 +1,7 @@
 import { HtmlWidget } from './HtmlWidget'
 import { ButtonWidget } from './ButtonWidget'
-import { ChartWidget } from './ChartWidget'
+import { BarChartWidget } from './BarChartWidget'
+import { LineChartWidget } from './LineChartWidget'
 import { GaugeWidget } from './GaugeWidget'
 import { ImageWidget, ImageChangerWidget } from './ImageWidget'
 import { IndicatorWidget } from './IndicatorWidget'
@@ -21,6 +22,7 @@ import {
   NavigationButtonWidget,
   NumericInputWidget,
   RadioGroupWidget,
+  RadioWidget,
   RockerButtonWidget,
   SelectWidget,
   SliderWidget,
@@ -28,7 +30,7 @@ import {
   TextInputWidget,
   ToggleButtonWidget,
 } from './ControlWidgets'
-import { AlarmInfoWidget, AlarmListWidget, RealtimeTrendWidget, TagTableWidget } from './DataWidgets'
+import { AlarmInfoWidget, AlarmListWidget, TagTableWidget } from './DataWidgets'
 import { IndustrialWidget, PipeWidget, TankWidget } from './IndustrialWidgets'
 import { LanguageSelectorWidget } from './LanguageSelectorWidget'
 import { OpcUaDashboardWidget } from './OpcUaDashboardWidget'
@@ -57,8 +59,8 @@ export const widgetRegistry: Record<string, WidgetComponent> = {
   led: IndicatorWidget,
   GAUGE: GaugeWidget,
   gauge: GaugeWidget,
-  CHART: ChartWidget,
-  chart: ChartWidget,
+  CHART: BarChartWidget,
+  chart: BarChartWidget,
   NUMERIC_VALUE: NumericValueWidget,
   ICON: IconWidget,
   POPUP: PopupWidget,
@@ -75,6 +77,8 @@ export const widgetRegistry: Record<string, WidgetComponent> = {
   NUMERIC_INPUT: NumericInputWidget,
   TEXT_INPUT: TextInputWidget,
   SELECT: SelectWidget,
+  RADIO: RadioWidget,
+  radio: RadioWidget,
   RADIO_GROUP: RadioGroupWidget,
   CHECKBOX: CheckboxWidget,
   ROCKER_BUTTON: RockerButtonWidget,
@@ -82,7 +86,7 @@ export const widgetRegistry: Record<string, WidgetComponent> = {
   NAVIGATION_BUTTON: NavigationButtonWidget,
   POPUP_BUTTON: NavigationButtonWidget,
   LANGUAGE_SELECTOR: LanguageSelectorWidget,
-  REALTIME_TREND: RealtimeTrendWidget,
+  REALTIME_TREND: LineChartWidget,
   ALARM_LIST: AlarmListWidget,
   ALARM_INFO: AlarmInfoWidget,
   TAG_TABLE: TagTableWidget,

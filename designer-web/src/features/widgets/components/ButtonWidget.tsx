@@ -21,6 +21,7 @@ export function ButtonWidget({ widget }: WidgetComponentProps) {
         background:
           typeof config.background === 'string' ? config.background : variant === 'primary' ? '#2563eb' : '#1e293b',
         color: typeof config.textColor === 'string' ? config.textColor : '#ffffff',
+        fontSize: typeof config.fontSize === 'number' ? config.fontSize : undefined,
         borderColor:
           typeof config.borderColor === 'string'
             ? config.borderColor

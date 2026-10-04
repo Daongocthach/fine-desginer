@@ -1,5 +1,6 @@
 import type { ProjectPublication } from '@/features/projects/types'
 import type { TagValueMode, TagValueSnapshotResponse, TagWritePayload, TagWriteResult } from '@/features/tags/types'
+import type { TagListTablePage } from '@/features/widgets/types'
 import { api, runtimeAuthRequest, runtimeRequest, withQuery } from '@/services/api'
 import type {
   RuntimeAccessInfo,
@@ -71,6 +72,15 @@ export function readRuntimeTagValues(
   })
 }
 
+/** One page of the tags of a tag list table; the server applies the table's filter from the active release. */
+export function getRuntimeTagListPage(
+  projectId: string,
+  credential: RuntimeCredential,
+  params: { widgetId: string; offset: number; limit: number },
+  signal?: AbortSignal,
+) {
+  return runtimeRequest<TagListTablePage>(projectId, withQuery('/tags/page', params), { credential, signal })
+}
 /** `releaseId`: release shown by the tab; the server refuses the write once it is not active anymore. */
 export function writeRuntimeTagValue(
   projectId: string,

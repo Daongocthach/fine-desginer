@@ -1,8 +1,9 @@
 import { fireEvent, render, screen, within } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
 import type { DesignerWidget } from '../types'
-import { AlarmListWidget, RealtimeTrendWidget, TagTableWidget } from './DataWidgets'
-import { ChartWidget } from './ChartWidget'
+import { AlarmListWidget, TagTableWidget } from './DataWidgets'
+import { LineChartWidget } from './LineChartWidget'
+import { BarChartWidget } from './BarChartWidget'
 import { IndustrialWidget } from './IndustrialWidgets'
 
 function widget(type: string, config: Record<string, unknown> = {}): DesignerWidget {
@@ -141,24 +142,24 @@ describe('widget fallback text', () => {
     expect(screen.getByText('Đã hiển thị 4 dòng')).toBeInTheDocument()
   })
 
-  it('renders live tag values and live indicator in RealtimeTrendWidget', () => {
+  it('renders live tag values and live indicator in LineChartWidget', () => {
     const trendWidget = widget('REALTIME_TREND', { title: 'Áp suất bình', unit: 'bar', min: 0, max: 10 })
-    const { rerender } = render(<RealtimeTrendWidget widget={trendWidget} />)
+    const { rerender } = render(<LineChartWidget widget={trendWidget} />)
     expect(screen.getByText('Áp suất bình')).toBeInTheDocument()
     expect(screen.queryByText('LIVE')).not.toBeInTheDocument()
 
-    rerender(<RealtimeTrendWidget widget={trendWidget} value={6.5} />)
+    rerender(<LineChartWidget widget={trendWidget} value={6.5} />)
     expect(screen.getByText('LIVE')).toBeInTheDocument()
     expect(screen.getByText('6.5 bar')).toBeInTheDocument()
   })
 
-  it('renders dynamic polyline in ChartWidget when bound to live values', () => {
+  it('renders dynamic polyline in BarChartWidget when bound to live values', () => {
     const chart = widget('CHART', { min: 0, max: 100 })
-    const { container, rerender } = render(<ChartWidget widget={chart} />)
+    const { container, rerender } = render(<BarChartWidget widget={chart} />)
     const initialPolyline = container.querySelector('polyline')?.getAttribute('points')
     expect(initialPolyline).toBeTruthy()
 
-    rerender(<ChartWidget widget={chart} value={80} />)
+    rerender(<BarChartWidget widget={chart} value={80} />)
     const updatedPolyline = container.querySelector('polyline')?.getAttribute('points')
     expect(updatedPolyline).toBeTruthy()
     expect(updatedPolyline).not.toEqual(initialPolyline)

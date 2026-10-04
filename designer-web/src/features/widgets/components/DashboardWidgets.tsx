@@ -66,7 +66,10 @@ export function NumericValueWidget({ widget, value }: WidgetComponentProps) {
         >
           {label}
         </p>
-        <p className="truncate text-2xl font-bold tracking-tight">
+        <p
+          className="truncate text-2xl font-bold tracking-tight"
+          style={{ fontSize: typeof config.fontSize === 'number' ? config.fontSize : undefined }}
+        >
           {formatted}
           {unit && <span className="ml-1 text-base text-slate-500 dark:text-slate-400">{unit}</span>}
         </p>

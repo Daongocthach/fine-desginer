@@ -16,7 +16,10 @@ export function IndicatorWidget({ widget, value }: WidgetComponentProps) {
   return (
     <div
       className="flex h-full w-full items-center gap-2 px-2"
-      style={{ color: typeof config.textColor === 'string' ? config.textColor : color }}
+      style={{
+        color: typeof config.textColor === 'string' ? config.textColor : color,
+        fontSize: typeof config.fontSize === 'number' ? config.fontSize : undefined,
+      }}
     >
       <span
         className="inline-block rounded-full"

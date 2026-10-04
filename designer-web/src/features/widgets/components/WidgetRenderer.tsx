@@ -158,8 +158,13 @@ function WidgetRendererComponent({
       style: {
         background: typeof config.background === 'string' ? config.background : undefined,
         borderColor: typeof config.borderColor === 'string' ? config.borderColor : undefined,
-        borderStyle: typeof config.borderColor === 'string' ? 'solid' : undefined,
-        borderWidth: typeof config.borderWidth === 'number' ? config.borderWidth : undefined,
+        borderStyle:
+          typeof config.borderStyle === 'string'
+            ? config.borderStyle
+            : typeof config.borderColor === 'string'
+              ? 'solid'
+              : undefined,
+        borderWidth: config.strokeHidden ? 0 : typeof config.borderWidth === 'number' ? config.borderWidth : undefined,
         borderRadius: typeof config.radius === 'number' ? config.radius : undefined,
         opacity: typeof config.opacity === 'number' ? config.opacity : undefined,
         overflow: 'hidden',
