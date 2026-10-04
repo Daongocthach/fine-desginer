@@ -1,9 +1,20 @@
-import { ConflictException, Injectable } from '@nestjs/common';
+import {
+  ConflictException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
 import { Prisma } from '@prisma/client';
+import { PrismaService } from '../../database/prisma.service';
 import type { LegacyWidget } from '../../hmi-core';
 import { ReleasesService } from '../hmi/releases.service';
+import { TAG_LIST_ORDER, tagListWhere } from '../projects/tag-list-query';
 import type { RuntimeViewer } from './runtime-viewer.interface';
-import { filterWidgetsForRole, widgetTagReferences } from './widget-access';
+import {
+  filterWidgetsForRole,
+  tagListScopes,
+  widgetTagReferences,
+  type TagListScope,
+} from './widget-access';
 
 interface SnapshotShape {
   screens?: Array<{ id: string; width?: number; height?: number }>;
@@ -20,6 +31,17 @@ export interface RoleView {
   readableTagIds: Set<string>;
   /** Tags the role's widgets write, limited to the release's writable tags. */
   writableTagIds: Set<string>;
+  /**
+   * Tag list tables the role sees, by widget id: their tags are readable too,
+   * resolved against the database on demand (see `readableTagIds`).
+   */
+  tagScopes: Map<string, TagListScope>;
+}
+
+export interface TagListPageQuery {
+  widgetId: string;
+  offset: number;
+  limit: number;
 }
 
 const CACHE_LIMIT = 200;
@@ -35,7 +57,10 @@ export class RuntimeAccessService {
   /** Keyed by release id and role, so a new release or rollback is a new entry. */
   private readonly cache = new Map<string, RoleView>();
 
-  constructor(private readonly releases: ReleasesService) {}
+  constructor(
+    private readonly releases: ReleasesService,
+    private readonly prisma: PrismaService,
+  ) {}
 
   /**
    * Active release for the viewer. `releaseId` is the release a Runtime build
@@ -64,14 +89,87 @@ export class RuntimeAccessService {
   /** Readable/writable tags of a restricted viewer; undefined for unrestricted viewers (no limit). */
   async tagAccess(
     viewer: RuntimeViewer,
-  ): Promise<Pick<RoleView, 'readableTagIds' | 'writableTagIds'> | undefined> {
+  ): Promise<
+    | Pick<RoleView, 'readableTagIds' | 'writableTagIds' | 'tagScopes'>
+    | undefined
+  > {
     if (viewer.unrestricted) return undefined;
     const publication = await this.releases
       .active(viewer.projectId)
       .catch(() => null);
     if (!publication)
-      return { readableTagIds: new Set(), writableTagIds: new Set() };
+      return {
+        readableTagIds: new Set(),
+        writableTagIds: new Set(),
+        tagScopes: new Map(),
+      };
     return this.view(publication.id, publication.snapshot, viewer.roleId);
+  }
+
+  /**
+   * The requested tags the viewer may read: tags of the widgets its role sees,
+   * plus tags listed by a tag list table it sees. Others are dropped.
+   */
+  async readableTagIds(
+    viewer: RuntimeViewer,
+    tagIds: readonly string[],
+  ): Promise<string[]> {
+    const allowed = await this.tagAccess(viewer);
+    if (!allowed) return [...tagIds];
+    const kept: string[] = [];
+    const rest: string[] = [];
+    for (const id of tagIds)
+      (allowed.readableTagIds.has(id) ? kept : rest).push(id);
+    if (!rest.length || !allowed.tagScopes.size) return kept;
+    // Deduplicated: several tables with the same filter are one condition.
+    const scopes = new Map<string, Prisma.TagWhereInput>();
+    for (const scope of allowed.tagScopes.values()) {
+      const key = `${scope.datasourceId ?? ''}\n${scope.q ?? ''}`;
+      if (!scopes.has(key))
+        scopes.set(
+          key,
+          tagListWhere(viewer.projectId, scope.q, scope.datasourceId),
+        );
+    }
+    const listed = await this.prisma.tag.findMany({
+      where: { id: { in: rest }, OR: [...scopes.values()] },
+      select: { id: true },
+    });
+    return [...kept, ...listed.map((tag) => tag.id)];
+  }
+
+  /**
+   * One page of the tags a tag list table of the active release shows. The
+   * table must be visible to the viewer's role; its filter comes from the
+   * release, never from the client.
+   */
+  async tagListPage(viewer: RuntimeViewer, query: TagListPageQuery) {
+    const publication = await this.releases.active(viewer.projectId);
+    const scopes = viewer.unrestricted
+      ? allTagScopes(publication.snapshot)
+      : this.view(publication.id, publication.snapshot, viewer.roleId)
+          .tagScopes;
+    const scope = scopes.get(query.widgetId);
+    if (!scope) throw new NotFoundException('Tag list table not found');
+    const where = tagListWhere(viewer.projectId, scope.q, scope.datasourceId);
+    const [items, total] = await this.prisma.$transaction([
+      this.prisma.tag.findMany({
+        where,
+        select: {
+          id: true,
+          name: true,
+          dataType: true,
+          unit: true,
+          access: true,
+          address: scope.columns.includes('address'),
+        },
+        orderBy: TAG_LIST_ORDER,
+        skip: query.offset,
+        take: query.limit,
+      }),
+      this.prisma.tag.count({ where }),
+    ]);
+    return { items, total, offset: query.offset, limit: query.limit };
   }
 
   private view(
@@ -112,6 +210,7 @@ export function buildRoleView(
   const writable = new Set<string>();
   const visibleWidgetIds = new Set<string>();
   const widgetsByScreen: Record<string, LegacyWidget[]> = {};
+  const tagScopes = new Map<string, TagListScope>();
 
   for (const [screenId, rows] of Object.entries(source.widgetsByScreen ?? {})) {
     const visible = filterWidgetsForRole(
@@ -120,6 +219,7 @@ export function buildRoleView(
     );
     widgetsByScreen[screenId] = visible;
     visible.forEach((row) => visibleWidgetIds.add(row.id));
+    for (const [id, scope] of tagListScopes(visible)) tagScopes.set(id, scope);
     const references = widgetTagReferences(
       screens.get(screenId) ?? { id: screenId },
       visible,
@@ -148,5 +248,16 @@ export function buildRoleView(
     snapshot: filtered as unknown as Prisma.JsonValue,
     readableTagIds: readable,
     writableTagIds: writable,
+    tagScopes,
   };
+}
+
+/** Tag list tables of every screen of a release (unrestricted viewers). */
+function allTagScopes(snapshot: Prisma.JsonValue): Map<string, TagListScope> {
+  const source = (snapshot ?? {}) as SnapshotShape;
+  return tagListScopes(
+    Object.values(source.widgetsByScreen ?? {}).flatMap((rows) =>
+      Array.isArray(rows) ? rows : [],
+    ),
+  );
 }

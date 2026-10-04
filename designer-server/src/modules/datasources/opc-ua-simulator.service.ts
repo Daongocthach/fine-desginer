@@ -158,6 +158,13 @@ export class OpcUaSimulatorService implements OnModuleInit, OnModuleDestroy {
       nodeId: 'ns=1;s=Live',
     });
     this.installLiveTags(namespace, liveFolder);
+
+    const loadFolder = namespace.addObject({
+      organizedBy: device,
+      browseName: 'Load',
+      nodeId: 'ns=1;s=FineSimulator.Load',
+    });
+    this.installLoadTags(namespace, loadFolder);
   }
 
   private installLiveTags(
@@ -325,6 +332,105 @@ export class OpcUaSimulatorService implements OnModuleInit, OnModuleDestroy {
               new Variant({
                 dataType: DataType.UInt32,
                 value: getIntValue(),
+              }),
+          },
+        });
+      }
+    }
+  }
+
+  private installLoadTags(
+    namespace: ReturnType<
+      NonNullable<OPCUAServer['engine']['addressSpace']>['getOwnNamespace']
+    >,
+    parent: Parameters<typeof namespace.addVariable>[0]['componentOf'],
+    count = 50_000,
+  ) {
+    const groups = new Map<string, any>();
+    for (let i = 1; i <= count; i++) {
+      const padIndex = String(i).padStart(5, '0');
+      const groupNum = Math.floor((i - 1) / 500) + 1;
+      const groupName = `Group${String(groupNum).padStart(3, '0')}`;
+      let groupObj = groups.get(groupName);
+      if (!groupObj) {
+        groupObj = namespace.addObject({
+          componentOf: parent,
+          browseName: groupName,
+          nodeId: `ns=1;s=FineSimulator.Load.${groupName}`,
+        });
+        groups.set(groupName, groupObj);
+      }
+
+      const browseName = `Tag${padIndex}`;
+      const nodeId = `ns=1;s=FineSimulator.Load.Tag${padIndex}`;
+
+      if (i <= 30000) {
+        const isDouble = i % 2 === 0;
+        const period = 5000 + (i % 20) * 500;
+        const min = 10 + (i % 50);
+        const max = min + 50 + (i % 100);
+        namespace.addVariable({
+          componentOf: groupObj,
+          browseName,
+          nodeId,
+          dataType: isDouble ? 'Double' : 'Float',
+          minimumSamplingInterval: 100,
+          value: {
+            get: () =>
+              new Variant({
+                dataType: isDouble ? DataType.Double : DataType.Float,
+                value:
+                  Math.round(
+                    this.sine(min, max, period, (i * 17) % 360) * 100,
+                  ) / 100,
+              }),
+          },
+        });
+      } else if (i <= 40000) {
+        namespace.addVariable({
+          componentOf: groupObj,
+          browseName,
+          nodeId,
+          dataType: 'Int32',
+          minimumSamplingInterval: 100,
+          value: {
+            get: () =>
+              new Variant({
+                dataType: DataType.Int32,
+                value:
+                  (Math.floor((Date.now() - this.startedAt) / 1000) + i) %
+                  10000,
+              }),
+          },
+        });
+      } else if (i <= 48000) {
+        const period = 3000 + (i % 10) * 1000;
+        namespace.addVariable({
+          componentOf: groupObj,
+          browseName,
+          nodeId,
+          dataType: 'Boolean',
+          minimumSamplingInterval: 100,
+          value: {
+            get: () =>
+              new Variant({
+                dataType: DataType.Boolean,
+                value: Math.floor(Date.now() / period) % 2 === 0,
+              }),
+          },
+        });
+      } else {
+        namespace.addVariable({
+          componentOf: groupObj,
+          browseName,
+          nodeId,
+          dataType: 'String',
+          minimumSamplingInterval: 100,
+          value: {
+            get: () =>
+              new Variant({
+                dataType: DataType.String,
+                value: `STATUS_OK_${i}`,
               }),
           },
         });

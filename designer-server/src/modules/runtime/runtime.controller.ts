@@ -15,6 +15,7 @@ import {
 } from '@nestjs/swagger';
 import { Public } from '../../common/decorators/public.decorator';
 import { PrismaService } from '../../database/prisma.service';
+import { RuntimeTagListQueryDto } from './dto/runtime-tag-list.dto';
 import { RuntimeAccessService } from './runtime-access.service';
 import {
   CurrentRuntimeViewer,
@@ -54,6 +55,19 @@ export class RuntimeController {
     releaseId?: string,
   ) {
     return this.access.publication(viewer, releaseId);
+  }
+
+  @Get('tags/page')
+  @Header('Cache-Control', 'no-store')
+  @ApiOperation({
+    summary:
+      'One page of the tags a tag list table (TAG_TABLE, rowSource "tags") of the active release shows',
+  })
+  tagPage(
+    @CurrentRuntimeViewer() viewer: RuntimeViewer,
+    @Query() query: RuntimeTagListQueryDto,
+  ) {
+    return this.access.tagListPage(viewer, query);
   }
 
   @Get('state')

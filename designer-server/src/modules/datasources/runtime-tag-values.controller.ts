@@ -49,10 +49,7 @@ export class RuntimeTagValuesController {
     @CurrentRuntimeViewer() viewer: RuntimeViewer,
     @Body() dto: ReadTagValuesDto,
   ) {
-    const allowed = await this.access.tagAccess(viewer);
-    const tagIds = allowed
-      ? dto.tagIds.filter((id) => allowed.readableTagIds.has(id))
-      : dto.tagIds;
+    const tagIds = await this.access.readableTagIds(viewer, dto.tagIds);
     return this.values.read(viewer.projectId, {
       tagIds,
       mode: 'live',

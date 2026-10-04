@@ -15,6 +15,7 @@ import {
 } from './dto/project-tag-list.dto';
 import { UpdateProjectDto } from './dto/update-project.dto';
 import { ProjectImagesService } from './project-images.service';
+import { TAG_LIST_ORDER, tagListWhere } from './tag-list-query';
 
 @Injectable()
 export class ProjectsService {
@@ -231,7 +232,7 @@ export class ProjectsService {
    * these counts and each connection's rows are then loaded page by page.
    */
   async tagSummary(id: string, query: ProjectTagSearchQueryDto) {
-    const where = this.tagListWhere(id, query.q);
+    const where = tagListWhere(id, query.q);
     const [counts, total] = await Promise.all([
       this.prisma.tag.groupBy({
         by: ['datasourceId'],
@@ -266,10 +267,7 @@ export class ProjectsService {
 
   /** One page of tags (list columns only), ordered by name. */
   async tagPage(id: string, query: ProjectTagPageQueryDto) {
-    const where: Prisma.TagWhereInput = {
-      ...this.tagListWhere(id, query.q),
-      ...(query.datasourceId ? { datasourceId: query.datasourceId } : {}),
-    };
+    const where = tagListWhere(id, query.q, query.datasourceId);
     const [items, total] = await this.prisma.$transaction([
       this.prisma.tag.findMany({
         where,
@@ -283,26 +281,13 @@ export class ProjectsService {
           access: true,
           unit: true,
         },
-        orderBy: [{ name: 'asc' }, { id: 'asc' }],
+        orderBy: TAG_LIST_ORDER,
         skip: query.offset,
         take: query.limit,
       }),
       this.prisma.tag.count({ where }),
     ]);
     return { items, total, offset: query.offset, limit: query.limit };
-  }
-
-  private tagListWhere(projectId: string, q?: string): Prisma.TagWhereInput {
-    if (!q) return { projectId };
-    const contains = { contains: q, mode: Prisma.QueryMode.insensitive };
-    return {
-      projectId,
-      OR: [
-        { name: contains },
-        { dataType: contains },
-        { datasource: { name: contains } },
-      ],
-    };
   }
 
   screens(id: string) {

@@ -353,9 +353,7 @@ export class TagValuesGateway
       connection.runtime,
     );
     if (!viewer || !this.runtimeAccess) return false;
-    const allowed = await this.runtimeAccess.tagAccess(viewer);
-    if (allowed)
-      dto.tagIds = dto.tagIds.filter((id) => allowed.readableTagIds.has(id));
+    dto.tagIds = await this.runtimeAccess.readableTagIds(viewer, dto.tagIds);
     dto.consumer = 'runtime';
     dto.mode = 'live';
     return true;

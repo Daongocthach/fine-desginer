@@ -1,6 +1,14 @@
+import { NotFoundException } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
-import { buildRoleView } from './runtime-access.service';
-import { filterWidgetsForRole, widgetAllowed } from './widget-access';
+import type { PrismaService } from '../../database/prisma.service';
+import type { ReleasesService } from '../hmi/releases.service';
+import { buildRoleView, RuntimeAccessService } from './runtime-access.service';
+import type { RuntimeViewer } from './runtime-viewer.interface';
+import {
+  filterWidgetsForRole,
+  tagListScope,
+  widgetAllowed,
+} from './widget-access';
 
 const OPERATOR = '00000000-0000-4000-8000-0000000000a1';
 const VIEWER = '00000000-0000-4000-8000-0000000000a2';
@@ -141,5 +149,138 @@ describe('buildRoleView', () => {
       [TAG_READ, TAG_WRITE, TAG_PANEL].sort(),
     );
     expect([...view.writableTagIds]).toEqual([TAG_WRITE]);
+  });
+});
+
+describe('tag list tables', () => {
+  const PROJECT = '00000000-0000-4000-8000-0000000000c1';
+  const DS = '00000000-0000-4000-8000-0000000000d1';
+  const LISTED = '00000000-0000-4000-8000-0000000000b9';
+  const OTHER = '00000000-0000-4000-8000-0000000000b8';
+  const table = (id: string, config: Record<string, unknown>) =>
+    widget(id, { type: 'TAG_TABLE', config: { rowSource: 'tags', ...config } });
+  const snapshot = {
+    format: 2,
+    screens: [{ id: 'screen', width: 800, height: 600 }],
+    widgetsByScreen: {
+      screen: [
+        widget('value', {
+          bindings: [
+            { property: 'text', tagId: TAG_READ, bindingType: 'READ' },
+          ],
+        }),
+        table('list', { tagFilter: ' Tag0 ', tagDatasourceId: DS }),
+        table('secret', {
+          tagFilter: 'Secret',
+          access: { allowedRoleIds: [OPERATOR] },
+        }),
+      ],
+    },
+  } as unknown as Prisma.JsonValue;
+
+  function service(found: string[] = []) {
+    const releases = {
+      active: jest.fn().mockResolvedValue({ id: 'release', snapshot }),
+    } as unknown as ReleasesService;
+    const findMany = jest
+      .fn()
+      .mockResolvedValue(found.map((id) => ({ id, name: id })));
+    const count = jest.fn().mockResolvedValue(found.length);
+    const prisma = {
+      tag: { findMany, count },
+      $transaction: (queries: Promise<unknown>[]) => Promise.all(queries),
+    } as unknown as PrismaService;
+    return { access: new RuntimeAccessService(releases, prisma), findMany };
+  }
+  const viewer = (roleId: string | null, unrestricted = false) =>
+    ({ projectId: PROJECT, roleId, unrestricted }) as unknown as RuntimeViewer;
+
+  it('reads the filter of tag list mode only', () => {
+    expect(tagListScope({ type: 'TAG_TABLE', config: {} })).toBeUndefined();
+    expect(
+      tagListScope({
+        type: 'TAG_TABLE',
+        config: {
+          rowSource: 'tags',
+          tagFilter: ' x ',
+          tagDatasourceId: 'not-a-uuid',
+          tagColumns: ['name', 'bogus', 'address'],
+        },
+      }),
+    ).toEqual({ q: 'x', columns: ['name', 'address'] });
+  });
+
+  it('lists the tables a role sees', () => {
+    expect([
+      ...buildRoleView('release', snapshot, VIEWER).tagScopes.keys(),
+    ]).toEqual(['list']);
+    expect([
+      ...buildRoleView('release', snapshot, OPERATOR).tagScopes.keys(),
+    ]).toEqual(['list', 'secret']);
+  });
+
+  it('accepts listed tags with the table filter and drops the others', async () => {
+    const { access, findMany } = service([LISTED]);
+    await expect(
+      access.readableTagIds(viewer(VIEWER), [TAG_READ, LISTED, OTHER]),
+    ).resolves.toEqual([TAG_READ, LISTED]);
+    expect(findMany).toHaveBeenCalledWith({
+      where: {
+        id: { in: [LISTED, OTHER] },
+        OR: [
+          expect.objectContaining({
+            projectId: PROJECT,
+            datasourceId: DS,
+          }),
+        ],
+      },
+      select: { id: true },
+    });
+  });
+
+  it('does not query when every tag is bound', async () => {
+    const { access, findMany } = service();
+    await expect(
+      access.readableTagIds(viewer(VIEWER), [TAG_READ]),
+    ).resolves.toEqual([TAG_READ]);
+    expect(findMany).not.toHaveBeenCalled();
+  });
+
+  it('pages the tags of a visible table and refuses hidden ones', async () => {
+    const { access, findMany } = service([LISTED]);
+    await expect(
+      access.tagListPage(viewer(VIEWER), {
+        widgetId: 'list',
+        offset: 20,
+        limit: 20,
+      }),
+    ).resolves.toEqual({
+      items: [{ id: LISTED, name: LISTED }],
+      total: 1,
+      offset: 20,
+      limit: 20,
+    });
+    expect(findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        skip: 20,
+        take: 20,
+        select: expect.objectContaining({ address: false }),
+      }),
+    );
+    await expect(
+      access.tagListPage(viewer(VIEWER), {
+        widgetId: 'secret',
+        offset: 0,
+        limit: 20,
+      }),
+    ).rejects.toBeInstanceOf(NotFoundException);
+    // Designer accounts see every table.
+    await expect(
+      access.tagListPage(viewer(null, true), {
+        widgetId: 'secret',
+        offset: 0,
+        limit: 20,
+      }),
+    ).resolves.toMatchObject({ total: 1 });
   });
 });
