@@ -1,7 +1,7 @@
 import type { TFunction } from 'i18next'
 import type { WidgetConfig } from '@/features/widgets/types'
 import { normalizeWidget } from '@/features/widgets/utils/widget-model.utils'
-import { DEFAULT_PALETTE } from '../constants/palette.constants'
+import { DEFAULT_PALETTE, EXTENDED_PALETTE_ITEMS } from '../constants/palette.constants'
 import type { LayoutTemplateKey } from '../constants/layout-templates.constants'
 import type { AutoLayoutConfig, LayoutItemConfig } from '../types/auto-layout.types'
 import { applyAutoLayout } from './auto-layout.utils'
@@ -47,7 +47,8 @@ const FILL: LayoutItemConfig = { width: 'fill', height: 'fill' }
 const TRANSPARENT: WidgetConfig = { background: 'transparent', borderColor: 'transparent', radius: 0, shadow: false }
 
 function defaultsOf(type: string, t: TFunction): WidgetConfig {
-  const item = DEFAULT_PALETTE.find((entry) => entry.type === type)
+  const item =
+    DEFAULT_PALETTE.find((entry) => entry.type === type) ?? EXTENDED_PALETTE_ITEMS.find((entry) => entry.type === type)
   return structuredClone(localizeWidgetDefaults(type, item?.defaultConfig, t) ?? {})
 }
 

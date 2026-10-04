@@ -11,7 +11,6 @@ import { createPortal } from 'react-dom'
 import { useTranslation } from 'react-i18next'
 import {
   Activity,
-  Bell,
   ChartSpline,
   ChevronDown,
   ChevronRight,
@@ -19,7 +18,6 @@ import {
   Cog,
   Fan,
   Flame,
-  Gauge,
   Image as ImageIcon,
   LayoutGrid,
   PanelLeftClose,
@@ -69,8 +67,6 @@ export interface DesignerSidebarProps {
   onWidgetDragStart?: (event: DragEvent<HTMLButtonElement>, item: DesignerPaletteItem) => void
   /** Optional shortcut for inserting a component without dragging. */
   onWidgetClick?: (item: DesignerPaletteItem) => void
-  /** Widget types inserted last (newest first), shown as "Recent" above the categories. */
-  recentTypes?: readonly string[]
   /** Saved project components, shown as "Components" above the categories. */
   symbolItems?: readonly DesignerPaletteItem[]
   /** Repeat-for-tags or delete of a saved component. */
@@ -107,7 +103,7 @@ function WidgetVisualPreview({ item }: { item: DesignerPaletteItem }) {
   const Icon = item.icon ?? Blocks
 
   if (item.icon) {
-    return <Icon size={14} strokeWidth={1.75} aria-hidden="true" />
+    return <Icon size={16} strokeWidth={1.75} aria-hidden="true" />
   }
 
   switch (type) {
@@ -147,15 +143,6 @@ function WidgetVisualPreview({ item }: { item: DesignerPaletteItem }) {
           </div>
         </div>
       )
-    case 'SLIDER':
-      return (
-        <div className="flex h-5 w-14 items-center">
-          <div className="relative h-1 w-full rounded-full bg-slate-200 dark:bg-slate-700">
-            <div className="h-full w-3/5 rounded-full bg-blue-500" />
-            <div className="absolute top-1/2 left-3/5 h-2.5 w-2.5 -translate-x-1/2 -translate-y-1/2 rounded-full border border-blue-600 bg-white shadow-xs" />
-          </div>
-        </div>
-      )
     case 'NAVIGATION_BUTTON':
       return (
         <div className="flex h-5 w-14 items-center justify-between rounded border border-slate-200 bg-white px-1.5 text-[8px] font-medium text-slate-800 shadow-2xs dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200">
@@ -174,15 +161,6 @@ function WidgetVisualPreview({ item }: { item: DesignerPaletteItem }) {
           </div>
         </div>
       )
-    case 'GAUGE':
-      return (
-        <div className="relative flex h-6 w-9 items-center justify-center">
-          <Gauge size={20} className="text-blue-500 dark:text-blue-400" />
-          <span className="absolute -bottom-0.5 font-mono text-[6.5px] font-bold text-slate-700 dark:text-slate-300">
-            72%
-          </span>
-        </div>
-      )
     case 'TANK':
       return (
         <div className="relative h-6 w-5 overflow-hidden rounded-b-md border border-slate-400 bg-slate-100 shadow-2xs dark:border-slate-600 dark:bg-slate-800">
@@ -198,13 +176,6 @@ function WidgetVisualPreview({ item }: { item: DesignerPaletteItem }) {
           <div className="h-2 w-full rounded-full border border-slate-400 bg-gradient-to-r from-sky-400 via-sky-200 to-sky-400 shadow-2xs dark:border-slate-600" />
         </div>
       )
-    case 'INDICATOR':
-      return (
-        <div className="flex items-center gap-1 rounded-full border border-emerald-500/30 bg-emerald-50 px-1.5 py-0.5 text-[7.5px] font-semibold text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-400">
-          <span className="h-1.5 w-1.5 rounded-full bg-emerald-500 animate-pulse" />
-          {t('designer.palette.preview.run')}
-        </div>
-      )
     case 'LED':
       return (
         <div className="flex h-5 w-5 items-center justify-center rounded-full bg-emerald-500 shadow-xs shadow-emerald-500 ring-2 ring-emerald-300 dark:ring-emerald-800">
@@ -216,16 +187,6 @@ function WidgetVisualPreview({ item }: { item: DesignerPaletteItem }) {
         <div className="flex items-center gap-1 rounded border border-slate-200 bg-slate-100 px-1 py-0.5 font-mono text-[7.5px] font-bold text-slate-800 shadow-2xs dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200">
           <Clock3 size={9} className="text-blue-500" />
           <span>12:45</span>
-        </div>
-      )
-    case 'NUMERIC_VALUE':
-      return (
-        <div className="flex h-5 w-14 items-center justify-between rounded border border-slate-200 bg-white px-1 shadow-2xs dark:border-slate-700 dark:bg-slate-800">
-          <div className="flex flex-col text-left">
-            <span className="text-[5.5px] font-medium leading-none text-slate-400">KPI</span>
-            <span className="text-[8.5px] font-bold leading-tight text-blue-600 dark:text-blue-400">1,248</span>
-          </div>
-          <span className="text-[6.5px] font-bold text-emerald-500">↗</span>
         </div>
       )
     case 'CHART':
@@ -240,13 +201,6 @@ function WidgetVisualPreview({ item }: { item: DesignerPaletteItem }) {
       return (
         <div className="flex h-5 w-11 items-center justify-center text-blue-600 dark:text-blue-400">
           <ChartSpline size={18} />
-        </div>
-      )
-    case 'ALARM_LIST':
-      return (
-        <div className="flex h-5 w-14 items-center justify-center gap-1 rounded border border-rose-200 bg-rose-50 px-1 text-[7.5px] font-semibold text-rose-700 dark:border-rose-900 dark:bg-rose-950/60 dark:text-rose-300">
-          <Bell size={9} className="text-rose-500" />
-          <span>{t('designer.palette.preview.alarms')}</span>
         </div>
       )
     case 'TAG_TABLE':
@@ -378,7 +332,6 @@ export function DesignerSidebar({
   onWidgetDragStart,
   onWidgetClick,
   onWidgetPointerDrop,
-  recentTypes,
   symbolItems,
   onSymbolAction,
   validateJson,
@@ -436,8 +389,6 @@ export function DesignerSidebar({
           return t('designer.palette.categoryData')
         case 'industrial':
           return t('designer.palette.categoryIndustrial')
-        case 'recent':
-          return t('designer.palette.categoryRecent')
         case 'components':
           return t('designer.palette.categoryComponents')
         case 'widgets':
@@ -477,20 +428,12 @@ export function DesignerSidebar({
         !query || `${item.label} ${item.category ?? ''} ${item.description ?? ''}`.toLowerCase().includes(query),
     )
     if (components.length) groups.components = components
-    if (!query && recentTypes?.length) {
-      const byType = new Map(paletteItems.map((item) => [item.type.toUpperCase(), item]))
-      const recent = recentTypes.flatMap((type) => {
-        const item = byType.get(type.toUpperCase())
-        return item ? [item] : []
-      })
-      if (recent.length) groups.recent = recent
-    }
     return filtered.reduce<Record<string, DesignerPaletteItem[]>>((result, item) => {
       const category = item.category || 'Widgets'
       ;(result[category] ||= []).push(item)
       return result
     }, groups)
-  }, [getCategoryLabel, getWidgetDescription, paletteItems, recentTypes, search, symbolItems, t])
+  }, [getCategoryLabel, getWidgetDescription, paletteItems, search, symbolItems, t])
 
   const setMode = (nextMode: DesignerSidebarMode) => {
     setInternalMode(nextMode)
@@ -621,9 +564,9 @@ export function DesignerSidebar({
       {mode === 'widgets' || mode === 'components' || !jsonValue || !onJsonSave ? (
         <div className="flex min-h-0 flex-1 flex-col">
           <div className="shrink-0 border-b border-slate-200 bg-slate-50 dark:border-slate-800 dark:bg-[#09101d]">
-            <div className="flex h-8 items-center gap-2 border-b border-slate-200 px-2 dark:border-slate-800">
-              <Blocks size={15} className="text-sky-500" aria-hidden="true" />
-              <p className="font-semibold text-slate-800 dark:text-slate-100">{t('designer.sidebar.widgetList')}</p>
+            <div className="flex h-8.5 items-center gap-2 border-b border-slate-200 px-2.5 dark:border-slate-800">
+              <Blocks size={16} className="text-sky-500" aria-hidden="true" />
+              <p className="text-sm font-bold text-slate-800 dark:text-slate-100">{t('designer.sidebar.widgetList')}</p>
             </div>
 
             <div className="relative p-1.5">
@@ -666,7 +609,7 @@ export function DesignerSidebar({
                 )}
               </div>
             ) : (
-              <div role="tree" aria-label={t('designer.sidebar.widgetsLabel')}>
+              <div role="tree" aria-label={t('designer.sidebar.widgetsLabel')} className="space-y-1.5 px-2">
                 {Object.entries(groupedItems).map(([category, items]) => {
                   const collapsed = !search && collapsedCategories.has(category)
                   return (
@@ -675,22 +618,30 @@ export function DesignerSidebar({
                       aria-label={getCategoryLabel(category)}
                       role="treeitem"
                       aria-expanded={!collapsed}
+                      className="transition-colors"
                     >
+                      {/* Title / Category Header */}
                       <button
                         type="button"
                         onClick={() => toggleCategory(category)}
-                        className="flex h-7 w-full items-center gap-1 px-1 text-left font-bold text-slate-900 transition hover:bg-slate-100 dark:text-slate-100 dark:hover:bg-slate-800"
+                        className="flex h-8 w-full items-center gap-1.5 rounded-md px-1 text-left hover:bg-slate-100/70 dark:hover:bg-slate-800/50 transition-colors"
                       >
-                        {collapsed ? <ChevronRight size={12} /> : <ChevronDown size={12} />}
-                        <Blocks size={15} className="text-slate-500 dark:text-slate-400" />
-                        <span className="min-w-0 flex-1 truncate font-bold text-slate-900 dark:text-slate-100">
+                        <span className="flex size-4.5 items-center justify-center text-slate-400">
+                          {collapsed ? <ChevronRight size={14} /> : <ChevronDown size={14} />}
+                        </span>
+                        <span className="min-w-0 flex-1 truncate text-sm font-bold text-slate-800 dark:text-slate-100">
                           {getCategoryLabel(category)}
+                        </span>
+                        <span className="ml-auto pr-1 text-xs font-mono font-medium text-muted-foreground">
+                          {items.length}
                         </span>
                       </button>
 
+                      {/* Level 1 List with Tree Line & Connector Dots */}
                       {!collapsed && (
-                        <div role="group">
-                          {items.map((item) => {
+                        <div role="group" className="relative mt-0.5">
+                          {items.map((item, index) => {
+                            const isLast = index === items.length - 1
                             const localizedLabel = getWidgetLabel(item)
                             const localizedItem = item.symbolId
                               ? item
@@ -699,62 +650,86 @@ export function DesignerSidebar({
                                   label: localizedLabel,
                                   defaultConfig: localizeWidgetDefaults(item.type, item.defaultConfig, t),
                                 }
-                            const button = (
-                              <button
-                                key={item.symbolId ?? item.type}
-                                type="button"
-                                role="treeitem"
-                                draggable={!disabled}
-                                disabled={disabled}
-                                onDragStart={(event) => handleDragStart(event, localizedItem)}
-                                onPointerDown={(event) => handlePointerDown(event, localizedItem)}
-                                onPointerMove={handlePointerMove}
-                                onPointerUp={(event) => finishPointerInteraction(event)}
-                                onPointerCancel={(event) => finishPointerInteraction(event, true)}
-                                onClick={() => handleWidgetClick(localizedItem)}
-                                title={
-                                  getWidgetDescription(item) ||
-                                  t('designer.sidebar.dragWidgetHint', { label: localizedLabel })
-                                }
-                                className="group flex h-7 w-full touch-pan-y cursor-grab items-center gap-1.5 px-6 text-left transition hover:bg-sky-50 active:cursor-grabbing disabled:cursor-not-allowed disabled:opacity-50 dark:hover:bg-sky-950/40"
-                              >
-                                <span className="flex h-5 w-5 shrink-0 items-center justify-center overflow-hidden text-slate-600 dark:text-slate-300">
-                                  <WidgetVisualPreview item={item} />
-                                </span>
-                                <span className="min-w-0 flex-1 truncate text-[11px] text-slate-700 group-hover:text-sky-700 dark:text-slate-200 dark:group-hover:text-sky-300">
-                                  {localizedLabel}
-                                </span>
-                              </button>
-                            )
                             const symbolId = item.symbolId
-                            if (!symbolId || !onSymbolAction) return button
                             return (
-                              <div key={symbolId} className="group/symbol relative flex items-center">
-                                {button}
-                                <div className="absolute right-1 hidden items-center gap-0.5 group-hover/symbol:flex group-focus-within/symbol:flex">
-                                  <Button
-                                    type="button"
-                                    variant="ghost"
-                                    size="icon-xs"
-                                    className="h-6 w-6"
-                                    aria-label={t('designer.tagArray.openFor', { name: item.label })}
-                                    title={t('designer.tagArray.open')}
-                                    onClick={() => onSymbolAction(symbolId, 'repeat')}
-                                  >
-                                    <LayoutGrid size={12} />
-                                  </Button>
-                                  <Button
-                                    type="button"
-                                    variant="ghost"
-                                    size="icon-xs"
-                                    className="h-6 w-6 text-muted-foreground hover:text-destructive"
-                                    aria-label={t('designer.symbols.deleteNamed', { name: item.label })}
-                                    title={t('designer.symbols.delete')}
-                                    onClick={() => onSymbolAction(symbolId, 'delete')}
-                                  >
-                                    <Trash2 size={12} />
-                                  </Button>
-                                </div>
+                              <div
+                                key={symbolId ?? item.type}
+                                className="group/item relative flex w-full items-center py-0.5"
+                              >
+                                {/* Tree vertical line segment - stops at dot for last item */}
+                                <span
+                                  aria-hidden="true"
+                                  className={cn(
+                                    'pointer-events-none absolute left-[11px] w-px bg-slate-200 dark:bg-slate-700/80',
+                                    isLast ? 'top-0 h-1/2' : 'inset-y-0',
+                                  )}
+                                />
+
+                                {/* Tree branch horizontal connector */}
+                                <span
+                                  aria-hidden="true"
+                                  className="pointer-events-none absolute left-[11px] top-1/2 h-px w-2.5 -translate-y-1/2 bg-slate-200 dark:bg-slate-700/80"
+                                />
+
+                                {/* Tree dot */}
+                                <span
+                                  aria-hidden="true"
+                                  className="pointer-events-none absolute left-[8.5px] top-1/2 size-1.5 -translate-y-1/2 rounded-full border border-background bg-slate-300 transition-all duration-150 group-hover/item:scale-125 group-hover/item:bg-primary group-hover/item:ring-2 group-hover/item:ring-primary/20 dark:bg-slate-600"
+                                />
+
+                                {/* Item Button */}
+                                <button
+                                  type="button"
+                                  role="treeitem"
+                                  draggable={!disabled}
+                                  disabled={disabled}
+                                  onDragStart={(event) => handleDragStart(event, localizedItem)}
+                                  onPointerDown={(event) => handlePointerDown(event, localizedItem)}
+                                  onPointerMove={handlePointerMove}
+                                  onPointerUp={(event) => finishPointerInteraction(event)}
+                                  onPointerCancel={(event) => finishPointerInteraction(event, true)}
+                                  onClick={() => handleWidgetClick(localizedItem)}
+                                  title={
+                                    getWidgetDescription(item) ||
+                                    t('designer.sidebar.dragWidgetHint', { label: localizedLabel })
+                                  }
+                                  className="relative ml-5 flex h-8 w-[calc(100%-20px)] touch-pan-y cursor-grab items-center gap-2 rounded-md px-1.5 text-left transition-colors hover:bg-slate-100 dark:hover:bg-slate-800/60 active:cursor-grabbing disabled:cursor-not-allowed disabled:opacity-50"
+                                >
+                                  <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md border border-input/60 bg-muted/40 overflow-hidden text-slate-600 transition-colors group-hover/item:border-primary/40 group-hover/item:bg-primary/5 dark:text-slate-300">
+                                    <WidgetVisualPreview item={item} />
+                                  </span>
+                                  <span className="min-w-0 flex-1 truncate text-xs font-medium text-slate-700 transition-colors group-hover/item:text-primary dark:text-slate-200 dark:group-hover/item:text-primary">
+                                    {localizedLabel}
+                                  </span>
+                                </button>
+
+                                {/* Symbol actions if symbol */}
+                                {symbolId && onSymbolAction && (
+                                  <div className="absolute right-1 hidden items-center gap-0.5 group-hover/item:flex group-focus-within/item:flex">
+                                    <Button
+                                      type="button"
+                                      variant="ghost"
+                                      size="icon-xs"
+                                      className="h-6 w-6"
+                                      aria-label={t('designer.tagArray.openFor', { name: item.label })}
+                                      title={t('designer.tagArray.open')}
+                                      onClick={() => onSymbolAction(symbolId, 'repeat')}
+                                    >
+                                      <LayoutGrid size={12} />
+                                    </Button>
+                                    <Button
+                                      type="button"
+                                      variant="ghost"
+                                      size="icon-xs"
+                                      className="h-6 w-6 text-muted-foreground hover:text-destructive"
+                                      aria-label={t('designer.symbols.deleteNamed', { name: item.label })}
+                                      title={t('designer.symbols.delete')}
+                                      onClick={() => onSymbolAction(symbolId, 'delete')}
+                                    >
+                                      <Trash2 size={12} />
+                                    </Button>
+                                  </div>
+                                )}
                               </div>
                             )
                           })}

@@ -66,7 +66,7 @@ export function SidebarResizer({ side, width, min, max, label, onResize }: Sideb
       onPointerCancel={onPointerUp}
       onKeyDown={onKeyDown}
       className={cn(
-        'relative z-30 w-1 shrink-0 cursor-col-resize touch-none bg-border/60 outline-none transition-colors hover:bg-primary/50 focus-visible:bg-primary',
+        'relative z-20 w-1 shrink-0 cursor-col-resize touch-none bg-border/60 outline-none transition-colors hover:bg-primary/50 focus-visible:bg-primary',
         side === 'left' ? '-ml-px' : '-mr-px',
       )}
     />

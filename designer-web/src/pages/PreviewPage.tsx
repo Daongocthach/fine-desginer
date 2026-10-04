@@ -14,8 +14,8 @@ import type { TagValueSnapshot } from '@/features/tags/types'
 import { LiveDataStatusBadge } from '@/features/widgets/components/LiveDataStatusBadge'
 import { RuntimeWidgetCanvas } from '@/features/widgets/components/RuntimeWidgetCanvas'
 import { usePopupStack } from '@/features/widgets/hooks/usePopupStack'
-import { useScreenWidgets } from '@/features/widgets/hooks'
-import type { DesignerWidget } from '@/features/widgets/types'
+import { DESIGNER_TAG_LIST_DATA, TagListTableContext, useScreenWidgets } from '@/features/widgets/hooks'
+import type { DesignerWidget, TagListTableData } from '@/features/widgets/types'
 import { boundTagIds } from '@/features/widgets/utils/binding-values.utils'
 import { isPopupWidget } from '@/features/widgets/utils/widget-model.utils'
 import { getErrorMessage } from '@/services/api'
@@ -24,6 +24,12 @@ const NO_VALUES: TagValueSnapshot = {}
 const NO_WIDGETS: DesignerWidget[] = []
 const NO_LANGUAGES: ProjectLanguage[] = []
 const NO_TRANSLATIONS: WidgetTranslation[] = []
+/** Tag list tables of the saved design: project tag pages with live values. */
+const PREVIEW_TAG_LIST_DATA: TagListTableData = {
+  ...DESIGNER_TAG_LIST_DATA,
+  key: 'preview',
+  live: { enabled: true, consumer: 'designer' },
+}
 
 /** Runs the last saved design of a screen with live values, in a chosen project language (`?lang=`). */
 export default function PreviewPage() {
@@ -98,79 +104,81 @@ export default function PreviewPage() {
     )
 
   return (
-    <main className="flex h-screen h-dvh max-h-dvh flex-col overflow-hidden bg-background text-foreground">
-      <header className="flex h-[calc(3rem+env(safe-area-inset-top,0px))] shrink-0 items-center gap-3 border-b border-border bg-card px-4 pt-[env(safe-area-inset-top,0px)] text-card-foreground">
-        <Button
-          asChild
-          variant="ghost"
-          size="icon"
-          aria-label={t('preview.backToDesigner')}
-          title={t('preview.backToDesigner')}
-        >
-          <Link to={paths.designer(screen.id)}>
-            <ArrowLeft size={18} />
-          </Link>
-        </Button>
-        <div className="min-w-0 flex-1">
-          <h1 className="truncate text-sm font-bold text-foreground">{screen.name}</h1>
-          <span className="text-[11px] text-muted-foreground">{t('preview.savedDesign')}</span>
-        </div>
-        <LiveDataStatusBadge
-          values={tagValues}
-          error={tagValuesQuery.error}
-          partialErrors={tagValuesQuery.data?.errors ?? []}
-          fetching={tagValuesQuery.isFetching}
-          updatedAt={tagValuesQuery.dataUpdatedAt}
-        />
-        <Button
-          type="button"
-          variant="ghost"
-          size="icon"
-          aria-label={t('preview.fullscreen')}
-          title={t('preview.fullscreen')}
-          onClick={() => void document.documentElement.requestFullscreen?.()}
-        >
-          <Maximize2 size={17} />
-        </Button>
-      </header>
-      <section className="flex-1 overflow-auto p-6 pb-[max(1.5rem,calc(1.5rem+env(safe-area-inset-bottom,0px)))]">
-        <div className="flex min-h-full min-w-full items-center justify-center">
-          <div
-            className="relative shrink-0 overflow-hidden border border-border shadow-2xl"
-            style={{ width: screen.width, height: screen.height, backgroundColor: screen.background || '#ffffff' }}
+    <TagListTableContext.Provider value={PREVIEW_TAG_LIST_DATA}>
+      <main className="flex h-screen h-dvh max-h-dvh flex-col overflow-hidden bg-background text-foreground">
+        <header className="flex h-[calc(3rem+env(safe-area-inset-top,0px))] shrink-0 items-center gap-3 border-b border-border bg-card px-4 pt-[env(safe-area-inset-top,0px)] text-card-foreground">
+          <Button
+            asChild
+            variant="ghost"
+            size="icon"
+            aria-label={t('preview.backToDesigner')}
+            title={t('preview.backToDesigner')}
           >
-            <RuntimeWidgetCanvas
-              widgets={widgets}
-              width={screen.width}
-              height={screen.height}
-              projectId={screen.projectId}
-              locale={previewLocale}
-              projectLanguages={languages}
-              values={tagValues}
-              popupStack={popups.stack}
-              onLocaleChange={changeLocale}
-              onNavigate={navigateToScreen}
-              onOpenPopup={popups.open}
-              onClosePopup={popups.close}
-              onWriteTag={writeTag}
-            />
+            <Link to={paths.designer(screen.id)}>
+              <ArrowLeft size={18} />
+            </Link>
+          </Button>
+          <div className="min-w-0 flex-1">
+            <h1 className="truncate text-sm font-bold text-foreground">{screen.name}</h1>
+            <span className="text-[11px] text-muted-foreground">{t('preview.savedDesign')}</span>
           </div>
-        </div>
-      </section>
-      {!activePopupIsWidget && (
-        <RuntimePopupDialog
-          popupScreenId={popups.activeId}
-          projectId={screen.projectId}
-          locale={previewLocale}
-          languages={languages}
-          translations={translations}
-          values={tagValues}
-          onLocaleChange={changeLocale}
-          onNavigate={navigateToScreen}
-          onOpenPopup={popups.open}
-          onClose={popups.close}
-        />
-      )}
-    </main>
+          <LiveDataStatusBadge
+            values={tagValues}
+            error={tagValuesQuery.error}
+            partialErrors={tagValuesQuery.data?.errors ?? []}
+            fetching={tagValuesQuery.isFetching}
+            updatedAt={tagValuesQuery.dataUpdatedAt}
+          />
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon"
+            aria-label={t('preview.fullscreen')}
+            title={t('preview.fullscreen')}
+            onClick={() => void document.documentElement.requestFullscreen?.()}
+          >
+            <Maximize2 size={17} />
+          </Button>
+        </header>
+        <section className="flex-1 overflow-auto p-6 pb-[max(1.5rem,calc(1.5rem+env(safe-area-inset-bottom,0px)))]">
+          <div className="flex min-h-full min-w-full items-center justify-center">
+            <div
+              className="relative shrink-0 overflow-hidden border border-border shadow-2xl"
+              style={{ width: screen.width, height: screen.height, backgroundColor: screen.background || '#ffffff' }}
+            >
+              <RuntimeWidgetCanvas
+                widgets={widgets}
+                width={screen.width}
+                height={screen.height}
+                projectId={screen.projectId}
+                locale={previewLocale}
+                projectLanguages={languages}
+                values={tagValues}
+                popupStack={popups.stack}
+                onLocaleChange={changeLocale}
+                onNavigate={navigateToScreen}
+                onOpenPopup={popups.open}
+                onClosePopup={popups.close}
+                onWriteTag={writeTag}
+              />
+            </div>
+          </div>
+        </section>
+        {!activePopupIsWidget && (
+          <RuntimePopupDialog
+            popupScreenId={popups.activeId}
+            projectId={screen.projectId}
+            locale={previewLocale}
+            languages={languages}
+            translations={translations}
+            values={tagValues}
+            onLocaleChange={changeLocale}
+            onNavigate={navigateToScreen}
+            onOpenPopup={popups.open}
+            onClose={popups.close}
+          />
+        )}
+      </main>
+    </TagListTableContext.Provider>
   )
 }

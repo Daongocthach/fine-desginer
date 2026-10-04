@@ -106,11 +106,7 @@ export default function ProjectsPage() {
         {projectsQuery.isLoading ? (
           <LoadingState message={t('projects.loading')} />
         ) : list.visible.length === 0 ? (
-          <EmptyState
-            icon={Folder}
-            title={t('projects.empty.title')}
-            description={t('projects.empty.description')}
-          />
+          <EmptyState icon={Folder} title={t('projects.empty.title')} description={t('projects.empty.description')} />
         ) : list.viewMode === 'table' ? (
           <div className="flex-1 min-h-0 flex flex-col rounded-2xl border border-slate-200 bg-white dark:border-slate-800/80 dark:bg-[#0b1324] overflow-hidden shadow-sm">
             <ProjectsTable

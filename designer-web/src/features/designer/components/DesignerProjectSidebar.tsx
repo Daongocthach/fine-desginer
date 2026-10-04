@@ -17,6 +17,7 @@ import {
   Settings2,
   ShieldCheck,
 } from 'lucide-react'
+import { Button } from '@/common/components/ui/button'
 import type { Project } from '@/features/projects/types'
 import { ProjectLocalizationPanel } from '@/features/projects/components/localization/ProjectLocalizationPanel'
 import { useProject } from '@/features/projects/hooks'
@@ -203,16 +204,28 @@ export function DesignerProjectSidebar({
   return (
     <aside
       className={cn(
-        'flex h-full w-full shrink-0 border-r border-border bg-background text-xs text-foreground shadow-xs',
+        'relative flex h-full w-full shrink-0 border-r border-border bg-background text-xs text-foreground shadow-xs',
       )}
     >
+      <Button
+        type="button"
+        variant="ghost"
+        size="icon"
+        onClick={onClose}
+        className="absolute left-full top-1 z-30 h-9 w-7 rounded-none rounded-r-md border border-l-0 border-border bg-background/95 text-muted-foreground shadow-md transition-all hover:w-8 hover:bg-accent hover:text-foreground"
+        aria-label={t('designer.sidebar.collapseSidebar')}
+        title={t('designer.sidebar.collapseSidebar')}
+      >
+        <PanelLeftClose size={15} />
+      </Button>
+
       {/* Navigation Rail */}
       <nav
-        className="flex w-[76px] shrink-0 flex-col items-center justify-between border-r border-slate-200/80 bg-slate-50/75 pt-2.5 pb-6 sm:pb-8 px-1 dark:border-slate-800/80 dark:bg-[#070d18] overflow-y-auto scrollbar-none [padding-bottom:max(1.5rem,env(safe-area-inset-bottom,0px)+0.75rem)]"
+        className="flex w-[86px] shrink-0 flex-col items-center border-r border-slate-200/80 bg-slate-50/75 pt-3 pb-6 sm:pb-8 px-1.5 dark:border-slate-800/80 dark:bg-[#070d18] overflow-y-auto scrollbar-none [padding-bottom:max(1.5rem,env(safe-area-inset-bottom,0px)+0.75rem)]"
         aria-label={t('designer.sidebar.projectTabsAria')}
       >
         {/* Main Tools Group */}
-        <div className="flex w-full flex-col items-center gap-1">
+        <div className="flex w-full flex-col items-center gap-1.5">
           {TABS.map((item) => {
             const Icon = item.icon
             const isActive =
@@ -240,38 +253,19 @@ export function DesignerProjectSidebar({
                 title={label}
                 aria-label={label}
                 className={cn(
-                  'relative flex w-full flex-col items-center justify-center rounded-xl py-2 px-1 transition-all gap-1 cursor-pointer',
+                  'relative flex w-full flex-col items-center justify-center rounded-xl py-2.5 px-1 transition-all gap-1.5 cursor-pointer min-h-[56px]',
                   isActive
                     ? 'bg-blue-600 text-white shadow-xs font-semibold'
                     : 'text-slate-500 hover:bg-slate-200/70 hover:text-slate-900 dark:text-slate-400 dark:hover:bg-slate-800/80 dark:hover:text-white',
                 )}
               >
-                <Icon size={17} className="shrink-0" />
-                <span className="w-full text-center text-[9.5px] font-medium leading-tight tracking-tight break-words [word-break:break-word] hyphens-auto px-0.5">
+                <Icon size={20} className="shrink-0" />
+                <span className="w-full text-center text-[10.5px] font-medium leading-tight tracking-tight break-words [word-break:break-word] hyphens-auto px-0.5">
                   {shortLabel}
                 </span>
               </button>
             )
           })}
-        </div>
-
-        {/* Bottom Actions: Collapse */}
-        <div className="mt-auto flex w-full flex-col items-center gap-1 pt-1">
-          <div className="my-1 h-px w-8 bg-slate-200/80 dark:bg-slate-800/80" />
-
-          {/* Collapse Button */}
-          <button
-            type="button"
-            onClick={onClose}
-            className="flex w-full cursor-pointer flex-col items-center justify-center gap-1 rounded-xl px-1 py-2 text-slate-400 transition-colors hover:bg-slate-200/70 hover:text-slate-700 dark:hover:bg-slate-800 dark:hover:text-slate-200"
-            aria-label={t('designer.sidebar.collapseSidebar')}
-            title={t('designer.sidebar.collapseSidebar')}
-          >
-            <PanelLeftClose size={17} className="shrink-0" />
-            <span className="w-full px-0.5 text-center text-[9.5px] font-medium leading-tight tracking-tight break-words [word-break:break-word]">
-              {t('designer.sidebar.collapse')}
-            </span>
-          </button>
         </div>
       </nav>
 

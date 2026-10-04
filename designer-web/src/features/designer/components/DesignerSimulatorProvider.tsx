@@ -1,5 +1,7 @@
 import { useCallback, useMemo, useState, type PropsWithChildren } from 'react'
 import { useTagValues } from '@/features/tags/hooks'
+import { DESIGNER_TAG_LIST_DATA, TagListTableContext } from '@/features/widgets/hooks/useTagListTable'
+import type { TagListTableData } from '@/features/widgets/types'
 import {
   applyForcedValues,
   NO_SIMULATOR_VALUES,
@@ -68,10 +70,23 @@ export function DesignerSimulatorProvider({
         ? 'loading'
         : 'connected'
 
+  // Tag list tables are not bound to their tags: they read the page on screen
+  // themselves, with the same rules as the bound tags above.
+  const liveTagList = active && projectStopped
+  const tagListData = useMemo<TagListTableData>(
+    () =>
+      liveTagList
+        ? { ...DESIGNER_TAG_LIST_DATA, live: { enabled: true, consumer: 'designer' } }
+        : DESIGNER_TAG_LIST_DATA,
+    [liveTagList],
+  )
+
   return (
     <SimulatorStatusContext.Provider value={status}>
       <SimulatorOverridesContext.Provider value={overrides}>
-        <SimulatorValuesContext.Provider value={tagValues}>{children}</SimulatorValuesContext.Provider>
+        <TagListTableContext.Provider value={tagListData}>
+          <SimulatorValuesContext.Provider value={tagValues}>{children}</SimulatorValuesContext.Provider>
+        </TagListTableContext.Provider>
       </SimulatorOverridesContext.Provider>
     </SimulatorStatusContext.Provider>
   )

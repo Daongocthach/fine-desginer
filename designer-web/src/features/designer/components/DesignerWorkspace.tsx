@@ -54,7 +54,7 @@ import { TagArrayDialog } from './TagArrayDialog'
 
 /** Tab on the screen edge that reopens a collapsed sidebar. */
 const EDGE_TOGGLE_CLASS_NAME =
-  'absolute top-3 z-30 h-9 w-7 rounded-none border border-border bg-background/95 text-muted-foreground shadow-md transition-all hover:w-8 hover:bg-accent hover:text-foreground'
+  'absolute top-1 z-30 h-9 w-7 rounded-none border border-border bg-background/95 text-muted-foreground shadow-md transition-all hover:w-8 hover:bg-accent hover:text-foreground'
 
 /**
  * The editor of one screen: header, project sidebar, canvas and property
@@ -81,7 +81,6 @@ export const DesignerWorkspace = memo(function DesignerWorkspace({ screenId }: {
   const rightSidebarOpen = useDesignerPreferences((prefs) => prefs.rightSidebarOpen)
   const leftSidebarWidth = useDesignerPreferences((prefs) => prefs.leftSidebarWidth)
   const rightSidebarWidth = useDesignerPreferences((prefs) => prefs.rightSidebarWidth)
-  const recentWidgetTypes = useDesignerPreferences((prefs) => prefs.recentWidgetTypes)
   const setPreference = useDesignerPreferences((prefs) => prefs.setPreference)
   const setShowGrid = useCallback((value: boolean) => setPreference('showGrid', value), [setPreference])
   const setGridColor = useCallback((value: string) => setPreference('gridColor', value), [setPreference])
@@ -341,7 +340,7 @@ export const DesignerWorkspace = memo(function DesignerWorkspace({ screenId }: {
         }
       >
         <div
-          className={cn('h-full shrink-0', !leftSidebarOpen && 'hidden')}
+          className={cn('relative z-30 h-full shrink-0', !leftSidebarOpen && 'hidden')}
           style={{ width: sidebarMode === 'agent' ? Math.max(leftSidebarWidth, 480) : leftSidebarWidth }}
         >
           {screen?.projectId && (
@@ -368,7 +367,6 @@ export const DesignerWorkspace = memo(function DesignerWorkspace({ screenId }: {
                   className="w-full border-r-0"
                   hideModeTabs
                   selectedWidgetId={primarySelectedId}
-                  recentTypes={recentWidgetTypes}
                   symbolItems={symbolItems}
                   onSymbolAction={handleSymbolAction}
                   onWidgetClick={(item) => {

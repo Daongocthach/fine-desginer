@@ -14,7 +14,6 @@ import {
   Container,
   Fan,
   Flame,
-  Gauge,
   Group,
   Hash,
   Image as ImageIcon,
@@ -24,13 +23,11 @@ import {
   Minus,
   MousePointerClick,
   ListFilter,
-  ListChecks,
   MoveHorizontal,
   PanelTop,
   PanelsTopLeft,
   RadioTower,
   RotateCw,
-  SlidersHorizontal,
   Square,
   TableProperties,
   ToggleRight,
@@ -65,14 +62,19 @@ export interface DesignerPaletteItem {
 /** Widget type of palette items that stand for a saved project component. */
 export const SYMBOL_PALETTE_TYPE = '__SYMBOL__'
 
+/**
+ * Streamlined palette: Essential widgets focused on modern dashboard monitoring,
+ * basic control, status display, and charts/data.
+ */
 export const DEFAULT_PALETTE: readonly DesignerPaletteItem[] = [
+  // Basic
   {
-    type: 'HTML',
-    label: 'HTML',
+    type: 'PANEL',
+    label: 'Panel / Card',
     category: 'Basic',
-    icon: Code2,
-    defaultSize: { width: 320, height: 180 },
-    defaultConfig: {},
+    icon: PanelTop,
+    defaultSize: { width: 420, height: 260 },
+    defaultConfig: { background: '#ffffff', borderColor: '#dbe3ef', radius: 12, shadow: true },
   },
   {
     type: 'TEXT',
@@ -83,20 +85,127 @@ export const DEFAULT_PALETTE: readonly DesignerPaletteItem[] = [
     defaultConfig: { text: 'Text', fontSize: 16, color: '#0f172a', align: 'center' },
   },
   {
-    type: 'NUMERIC_VALUE',
-    label: 'KPI Card',
-    category: 'Basic',
-    icon: BarChart3,
-    defaultSize: { width: 250, height: 112 },
-    defaultConfig: { label: 'Production Count', value: 1248, trend: '+12%', icon: 'chart' },
-  },
-  {
     type: 'IMAGE',
     label: 'Image',
     category: 'Basic',
     icon: ImageIcon,
     defaultSize: { width: 320, height: 180 },
     defaultConfig: { src: '', objectFit: 'contain' },
+  },
+
+  // Controls
+  {
+    type: 'BUTTON',
+    label: 'Button',
+    category: 'Controls',
+    icon: MousePointerClick,
+    defaultSize: { width: 150, height: 48 },
+    defaultConfig: { text: 'Button', variant: 'primary' },
+  },
+  {
+    type: 'SWITCH',
+    label: 'Switch',
+    category: 'Controls',
+    icon: ToggleRight,
+    defaultSize: { width: 130, height: 48 },
+    defaultConfig: { label: 'Enable', value: true },
+  },
+  {
+    type: 'NUMERIC_INPUT',
+    label: 'Numeric Input',
+    category: 'Controls',
+    icon: Hash,
+    defaultSize: { width: 160, height: 44 },
+    defaultConfig: { value: 50, unit: '%' },
+  },
+  {
+    type: 'TEXT_INPUT',
+    label: 'Text Input',
+    category: 'Controls',
+    icon: TextCursorInput,
+    defaultSize: { width: 220, height: 44 },
+    defaultConfig: { value: '', placeholder: 'Enter value' },
+  },
+  {
+    type: 'SELECT',
+    label: 'Select Box',
+    category: 'Controls',
+    icon: ListFilter,
+    defaultSize: { width: 220, height: 44 },
+    defaultConfig: {
+      value: 'auto',
+      options: [
+        { label: 'Automatic', value: 'auto' },
+        { label: 'Manual', value: 'manual' },
+      ],
+    },
+  },
+  {
+    type: 'RADIO',
+    label: 'Radio',
+    category: 'Controls',
+    icon: CircleDot,
+    defaultSize: { width: 40, height: 40 },
+    defaultConfig: { value: true },
+  },
+  {
+    type: 'CHECKBOX',
+    label: 'Checkbox',
+    category: 'Controls',
+    icon: CheckSquare2,
+    defaultSize: { width: 40, height: 40 },
+    defaultConfig: { value: true },
+  },
+
+  // Display
+  {
+    type: 'PROGRESS_BAR',
+    label: 'Progress Bar',
+    category: 'Display',
+    icon: ChartNoAxesColumnIncreasing,
+    defaultSize: { width: 240, height: 52 },
+    defaultConfig: { label: 'Efficiency', value: 87, unit: '%', color: '#2563eb' },
+  },
+
+  // Data
+  {
+    type: 'CHART',
+    label: 'Bar Chart',
+    category: 'Data',
+    icon: BarChart3,
+    defaultSize: { width: 460, height: 260 },
+    defaultConfig: { color: '#2563eb' },
+  },
+  {
+    type: 'REALTIME_TREND',
+    label: 'Line Chart',
+    category: 'Data',
+    icon: ChartSpline,
+    defaultSize: { width: 500, height: 260 },
+    defaultConfig: { title: 'Production Trend', color: '#2563eb' },
+  },
+  {
+    type: 'TAG_TABLE',
+    label: 'Table',
+    category: 'Data',
+    icon: TableProperties,
+    defaultSize: { width: 420, height: 240 },
+    defaultConfig: { title: 'Table' },
+  },
+]
+
+/**
+ * Extended widgets: specialized industrial / legacy items kept for layout templates
+ * and backward compatibility.
+ */
+export const EXTENDED_PALETTE_ITEMS: readonly DesignerPaletteItem[] = [
+  {
+    type: 'HTML',
+    label: 'HTML',
+    category: 'Basic',
+    icon: Code2,
+    defaultSize: { width: 320, height: 180 },
+    defaultConfig: {},
   },
   {
     type: 'IMAGE_CHANGER',
@@ -138,15 +247,6 @@ export const DEFAULT_PALETTE: readonly DesignerPaletteItem[] = [
     defaultSize: { width: 220, height: 2 },
     defaultConfig: { stroke: '#dbe3ef', strokeWidth: 2 },
   },
-
-  {
-    type: 'PANEL',
-    label: 'Panel / Card',
-    category: 'Layout',
-    icon: PanelTop,
-    defaultSize: { width: 420, height: 260 },
-    defaultConfig: { background: '#ffffff', borderColor: '#dbe3ef', radius: 12, shadow: true },
-  },
   {
     type: 'POPUP',
     label: 'Popup',
@@ -172,15 +272,6 @@ export const DEFAULT_PALETTE: readonly DesignerPaletteItem[] = [
     icon: Group,
     defaultSize: { width: 420, height: 260 },
     defaultConfig: { background: 'transparent', borderColor: '#94a3b8', radius: 8, shadow: false },
-  },
-
-  {
-    type: 'BUTTON',
-    label: 'Button',
-    category: 'Controls',
-    icon: MousePointerClick,
-    defaultSize: { width: 150, height: 48 },
-    defaultConfig: { text: 'Button', variant: 'primary' },
   },
   {
     type: 'POPUP_BUTTON',
@@ -208,80 +299,12 @@ export const DEFAULT_PALETTE: readonly DesignerPaletteItem[] = [
     defaultConfig: { textOn: 'Running', textOff: 'Stopped', value: true },
   },
   {
-    type: 'SWITCH',
-    label: 'Switch',
-    category: 'Controls',
-    icon: ToggleRight,
-    defaultSize: { width: 130, height: 48 },
-    defaultConfig: { label: 'Enable', value: true },
-  },
-  {
-    type: 'NUMERIC_INPUT',
-    label: 'Numeric Input',
-    category: 'Controls',
-    icon: Hash,
-    defaultSize: { width: 160, height: 44 },
-    defaultConfig: { value: 50, unit: '%' },
-  },
-  {
-    type: 'TEXT_INPUT',
-    label: 'Text Input',
-    category: 'Controls',
-    icon: TextCursorInput,
-    defaultSize: { width: 220, height: 44 },
-    defaultConfig: { value: '', placeholder: 'Enter value' },
-  },
-  {
-    type: 'SELECT',
-    label: 'Select Box',
-    category: 'Controls',
-    icon: ListFilter,
-    defaultSize: { width: 220, height: 44 },
-    defaultConfig: {
-      value: 'auto',
-      options: [
-        { label: 'Automatic', value: 'auto' },
-        { label: 'Manual', value: 'manual' },
-      ],
-    },
-  },
-  {
-    type: 'RADIO_GROUP',
-    label: 'Radio Group',
-    category: 'Controls',
-    icon: ListChecks,
-    defaultSize: { width: 260, height: 48 },
-    defaultConfig: {
-      value: 'auto',
-      options: [
-        { label: 'Auto', value: 'auto' },
-        { label: 'Manual', value: 'manual' },
-      ],
-    },
-  },
-  {
-    type: 'CHECKBOX',
-    label: 'Checkbox',
-    category: 'Controls',
-    icon: CheckSquare2,
-    defaultSize: { width: 150, height: 40 },
-    defaultConfig: { label: 'Enabled', value: true },
-  },
-  {
     type: 'ROCKER_BUTTON',
     label: 'Rocker Button',
     category: 'Controls',
     icon: CircleDot,
     defaultSize: { width: 180, height: 48 },
     defaultConfig: { value: 50, step: 1, unit: '%' },
-  },
-  {
-    type: 'SLIDER',
-    label: 'Slider',
-    category: 'Controls',
-    icon: SlidersHorizontal,
-    defaultSize: { width: 220, height: 48 },
-    defaultConfig: { min: 0, max: 100, value: 50 },
   },
   {
     type: 'NAVIGATION_BUTTON',
@@ -299,15 +322,6 @@ export const DEFAULT_PALETTE: readonly DesignerPaletteItem[] = [
     defaultSize: { width: 52, height: 52 },
     defaultConfig: { color: '#2563eb', iconSize: 22 },
   },
-
-  {
-    type: 'INDICATOR',
-    label: 'Status Badge',
-    category: 'Display',
-    icon: Activity,
-    defaultSize: { width: 125, height: 40 },
-    defaultConfig: { label: 'Running', state: 'on', colorOn: '#10b981' },
-  },
   {
     type: 'LED',
     label: 'LED',
@@ -315,22 +329,6 @@ export const DEFAULT_PALETTE: readonly DesignerPaletteItem[] = [
     icon: Lightbulb,
     defaultSize: { width: 80, height: 60 },
     defaultConfig: { label: 'Status', state: 'on' },
-  },
-  {
-    type: 'PROGRESS_BAR',
-    label: 'Progress Bar',
-    category: 'Display',
-    icon: ChartNoAxesColumnIncreasing,
-    defaultSize: { width: 240, height: 52 },
-    defaultConfig: { label: 'Efficiency', value: 87, unit: '%', color: '#2563eb' },
-  },
-  {
-    type: 'GAUGE',
-    label: 'Gauge',
-    category: 'Display',
-    icon: Gauge,
-    defaultSize: { width: 180, height: 130 },
-    defaultConfig: { min: 0, max: 100, value: 72, unit: '%' },
   },
   {
     type: 'LINEAR_GAUGE',
@@ -372,31 +370,6 @@ export const DEFAULT_PALETTE: readonly DesignerPaletteItem[] = [
     defaultSize: { width: 200, height: 44 },
     defaultConfig: {},
   },
-
-  {
-    type: 'CHART',
-    label: 'Chart',
-    category: 'Data',
-    icon: BarChart3,
-    defaultSize: { width: 460, height: 260 },
-    defaultConfig: { color: '#2563eb' },
-  },
-  {
-    type: 'REALTIME_TREND',
-    label: 'Realtime Trend',
-    category: 'Data',
-    icon: ChartSpline,
-    defaultSize: { width: 500, height: 260 },
-    defaultConfig: { title: 'Production Trend', color: '#2563eb' },
-  },
-  {
-    type: 'ALARM_LIST',
-    label: 'Alarm List',
-    category: 'Data',
-    icon: Bell,
-    defaultSize: { width: 500, height: 240 },
-    defaultConfig: { title: 'Active Alarms' },
-  },
   {
     type: 'ALARM_INFO',
     label: 'Alarm Info',
@@ -405,15 +378,6 @@ export const DEFAULT_PALETTE: readonly DesignerPaletteItem[] = [
     defaultSize: { width: 420, height: 120 },
     defaultConfig: { title: 'Active alarm', severity: 'High', message: 'Alarm details', source: 'Source' },
   },
-  {
-    type: 'TAG_TABLE',
-    label: 'Status Table',
-    category: 'Data',
-    icon: TableProperties,
-    defaultSize: { width: 420, height: 240 },
-    defaultConfig: { title: 'Machine Status' },
-  },
-
   {
     type: 'MOTOR',
     label: 'Motor',
