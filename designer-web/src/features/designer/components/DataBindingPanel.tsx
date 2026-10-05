@@ -1,15 +1,23 @@
 import { memo, useEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { ChevronLeft, ChevronRight, Link2, Plus, Search, SlidersHorizontal, Trash2 } from 'lucide-react'
-import { Badge } from '@/common/components/ui/badge'
+import { Check, ChevronLeft, ChevronRight, MoreVertical, Plus, Search, SlidersHorizontal, Trash2 } from 'lucide-react'
 import { Button } from '@/common/components/ui/button'
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/common/components/ui/dialog'
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuSub,
+  DropdownMenuSubContent,
+  DropdownMenuSubTrigger,
+  DropdownMenuTrigger,
+} from '@/common/components/ui/dropdown-menu'
 import { Input } from '@/common/components/ui/input'
 import { useStableCallback } from '@/hooks/useStableCallback'
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/common/components/ui/select'
 import { useProjectTags } from '@/features/tags/hooks'
 import { useSimulatorOverrides, useSimulatorStatus } from '../hooks/useSimulatorValues'
 import { BindingTransformEditor } from './BindingTransformEditor'
-import { TagPicker } from './TagPicker'
 import type { TagOption } from '../utils/tag-picker.utils'
 import { bindablePropertiesOf, defaultBindingProperty } from '../utils/binding.utils'
 import { tagBelongsToProject } from '@/features/widgets/utils/binding-values.utils'
@@ -41,7 +49,7 @@ export function DataBindingPanel({
   onChange,
   disabled = false,
   className,
-  showTitle = true,
+  showTitle = false,
   onRegisterAdd,
 }: DataBindingPanelProps) {
   const { t } = useTranslation()
@@ -62,12 +70,15 @@ export function DataBindingPanel({
 
   const widgetId = widget?.id
   const bindings = widget?.bindings ?? emptyBindings
-  // Paging and filter belong to the selected widget; switching widgets starts over.
   const [view, setView] = useState<{ widgetId?: string; page: number; filter: string }>({ page: 0, filter: '' })
   const currentView = view.widgetId === widgetId ? view : { widgetId, page: 0, filter: '' }
   const filter = currentView.filter
   const setFilter = (next: string) => setView({ widgetId, page: 0, filter: next })
   const setPage = (next: number) => setView({ ...currentView, widgetId, page: next })
+
+  const [addDialogOpen, setAddDialogOpen] = useState(false)
+  const [addFilter, setAddFilter] = useState('')
+  const [transformIndex, setTransformIndex] = useState<number | null>(null)
 
   const availableProperties = useMemo(() => {
     if (!widget) return []
@@ -77,18 +88,21 @@ export function DataBindingPanel({
     }
     return props
   }, [widget])
+
   const tagById = useMemo(() => new Map(tags.map((tag) => [tag.id, tag])), [tags])
+
   const filteredEntries = useMemo(() => {
     const entries = bindings.map((binding, index) => ({ binding, index }))
     const needle = filter.trim().toLowerCase()
     if (!needle) return entries
     return entries.filter(({ binding }) => {
       const tag = binding.tagId ? tagById.get(binding.tagId) : undefined
-      return [binding.property, binding.bindingType, tag?.name, tag?.address].some((text) =>
+      return [binding.property, binding.bindingType, tag?.name, tag?.dataType, tag?.address].some((text) =>
         text?.toLowerCase().includes(needle),
       )
     })
   }, [bindings, filter, tagById])
+
   const pageCount = Math.max(1, Math.ceil(filteredEntries.length / BINDINGS_PAGE_SIZE))
   const safePage = Math.min(currentView.page, pageCount - 1)
   const pageEntries = filteredEntries.slice(safePage * BINDINGS_PAGE_SIZE, (safePage + 1) * BINDINGS_PAGE_SIZE)
@@ -96,34 +110,38 @@ export function DataBindingPanel({
   const updateBindings = (next: WidgetBinding[]) =>
     onChange?.(next.map((binding) => ({ ...binding, widgetId: widgetId ?? binding.widgetId })))
 
-  // Stable identities keep memoized rows from re-rendering on every panel render.
   const updateBinding = useStableCallback((index: number, patch: Partial<WidgetBinding>) => {
     updateBindings(
       bindings.map((binding, bindingIndex) => (bindingIndex === index ? { ...binding, ...patch } : binding)),
     )
   })
+
   const removeBinding = useStableCallback((index: number) => {
     updateBindings(bindings.filter((_, bindingIndex) => bindingIndex !== index))
   })
 
-  const addBinding = useStableCallback(() => {
+  const addBindingForTag = useStableCallback((tagId: string) => {
     if (!widget) return
-    const firstTag = tags[0]
-    if (!firstTag) return
     const usedProperties = new Set(bindings.map((b) => b.property))
     const nextProp = availableProperties.find((p) => !usedProperties.has(p)) ?? defaultBindingProperty(widget.type)
     updateBindings([
       ...bindings,
       {
         widgetId: widget.id,
-        tagId: firstTag.id,
+        tagId,
         property: nextProp,
         bindingType: 'READ',
         transform: {},
       },
     ])
-    // Show the page holding the new row.
     setView({ widgetId, page: Math.floor(bindings.length / BINDINGS_PAGE_SIZE), filter: '' })
+  })
+
+  const addBinding = useStableCallback(() => {
+    if (!widget) return
+    const firstTag = tags[0]
+    if (!firstTag) return
+    addBindingForTag(firstTag.id)
   })
 
   const prevCountRef = useRef(bindings.length)
@@ -138,6 +156,12 @@ export function DataBindingPanel({
     onRegisterAdd?.(addBinding)
   }, [addBinding, onRegisterAdd])
 
+  const filteredAddTags = useMemo(() => {
+    const q = addFilter.trim().toLowerCase()
+    if (!q) return tags
+    return tags.filter((tag) => tag.name.toLowerCase().includes(q) || tag.address?.toLowerCase().includes(q))
+  }, [addFilter, tags])
+
   if (!widget) {
     return (
       <div className={className || 'space-y-1 text-xs text-muted-foreground'}>
@@ -148,32 +172,12 @@ export function DataBindingPanel({
   }
 
   return (
-    <section className={className || 'space-y-2.5'} aria-label={t('designer.properties.binding')}>
-      {/* Header */}
+    <div className={className || 'space-y-3'} aria-label={t('designer.properties.binding')}>
       {showTitle && (
-        <div className="flex items-center justify-between">
-          <div className="flex items-center gap-1.5 text-xs font-semibold text-slate-800 dark:text-slate-200">
-            <Link2 size={13} className="text-primary" />
-            <span>{t('designer.properties.binding')}</span>
-            {bindings.length > 0 && (
-              <Badge variant="secondary" size="sm" className="h-4.5 px-1.5 text-[10px] font-mono">
-                {bindings.length}
-              </Badge>
-            )}
-          </div>
-          <Button
-            type="button"
-            variant="outline"
-            size="xs"
-            onClick={addBinding}
-            disabled={disabled || loading || tags.length === 0}
-            className="h-6 gap-1 px-2 text-[11px]"
-          >
-            <Plus size={11} /> {t('common.add')}
-          </Button>
+        <div>
+          <span className="text-base font-bold text-foreground">Gán dữ liệu</span>
         </div>
       )}
-
       {loading && (
         <p className="text-[11px] text-muted-foreground animate-pulse">{t('designer.properties.loadingTags')}</p>
       )}
@@ -185,178 +189,222 @@ export function DataBindingPanel({
           {error}
         </p>
       )}
-      {!loading && tags.length === 0 && (
-        <p className="rounded-md border border-dashed border-border/80 p-2.5 text-center text-[11px] text-muted-foreground">
-          {t('designer.properties.noAvailableTags')}
-        </p>
-      )}
 
-      {/* Empty State */}
-      {!loading && tags.length > 0 && bindings.length === 0 && (
-        <Button
-          type="button"
-          variant="outline"
-          size="sm"
-          onClick={addBinding}
-          disabled={disabled || loading}
-          className="w-full h-8 border-dashed border-border/80 text-muted-foreground hover:text-primary hover:border-primary/50 hover:bg-primary/5 gap-1.5 text-xs font-normal"
-        >
-          <Plus size={12} /> {t('designer.properties.addBinding')}
-        </Button>
-      )}
-
-      {/* Bindings List: paged, so a widget with 1000 bindings mounts only one page of rows. */}
-      {bindings.length > 0 && (
-        <div className="space-y-1.5">
-          {bindings.length > BINDINGS_PAGE_SIZE && (
+      {/* Table of variables */}
+      <div className="rounded-xl border border-border/80 bg-card overflow-hidden shadow-xs">
+        {/* Table Search Toolbar */}
+        <div className="p-2 border-b border-border/70 bg-muted/20">
+          <div className="relative">
+            <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground pointer-events-none" />
             <Input
               value={filter}
               onChange={(event) => setFilter(event.target.value)}
-              placeholder={t('designer.properties.searchBindingPlaceholder')}
+              placeholder="Tìm kiếm biến..."
               aria-label={t('designer.properties.searchBindingPlaceholder')}
-              startIcon={<Search size={13} />}
-              className="h-7 rounded-lg text-xs"
+              className="h-8 pl-8 pr-2.5 text-xs rounded-lg border-border/70 bg-background focus-visible:bg-background"
             />
-          )}
-          {pageEntries.map(({ binding, index }) => (
-            <BindingRow
-              key={binding.id ?? `${binding.tagId}-${binding.property}-${index}`}
-              binding={binding}
-              index={index}
-              tags={tags}
-              availableProperties={availableProperties}
-              disabled={disabled}
-              onUpdate={updateBinding}
-              onRemove={removeBinding}
-            />
-          ))}
-          {filteredEntries.length === 0 && (
-            <p className="px-1 text-[11px] text-muted-foreground">{t('designer.properties.noMatchingTags')}</p>
-          )}
-          {pageCount > 1 && (
-            <div className="flex items-center justify-between gap-2 pt-0.5 text-[11px] text-muted-foreground">
+          </div>
+        </div>
+
+        {/* Table Header */}
+        <div className="grid grid-cols-[1fr_84px_36px] items-center border-b border-border/70 bg-muted/40 px-3.5 py-2 text-xs font-semibold text-muted-foreground select-none">
+          <div>Tên biến</div>
+          <div>Kiểu dữ liệu</div>
+          <div></div>
+        </div>
+
+        {/* Table Body */}
+        {pageEntries.length > 0 ? (
+          <div className="divide-y divide-border/40 max-h-[320px] overflow-y-auto">
+            {pageEntries.map(({ binding, index }) => (
+              <BindingTableRow
+                key={binding.id ?? `${binding.tagId}-${binding.property}-${index}`}
+                binding={binding}
+                index={index}
+                tags={tags}
+                tagById={tagById}
+                availableProperties={availableProperties}
+                disabled={disabled}
+                onUpdate={updateBinding}
+                onRemove={removeBinding}
+                onOpenTransform={(idx) => setTransformIndex(idx)}
+              />
+            ))}
+          </div>
+        ) : (
+          <div className="py-8 text-center text-xs text-muted-foreground px-4 space-y-2">
+            <p>
+              {filteredEntries.length === 0 && bindings.length > 0
+                ? t('designer.properties.noMatchingTags')
+                : 'Chưa có biến nào được liên kết.'}
+            </p>
+            {tags.length > 0 && bindings.length === 0 && (
               <Button
                 type="button"
                 variant="outline"
-                size="icon-xs"
-                aria-label={t('pagination.previous')}
-                title={t('pagination.previous')}
-                disabled={safePage === 0}
-                onClick={() => setPage(safePage - 1)}
+                size="sm"
+                onClick={() => setAddDialogOpen(true)}
+                disabled={disabled}
+                className="text-xs h-7 gap-1"
               >
-                <ChevronLeft size={13} />
+                <Plus size={12} /> {t('designer.properties.addBinding')}
               </Button>
-              <span className="font-mono">
-                {t('pagination.showingSimple', {
-                  from: safePage * BINDINGS_PAGE_SIZE + 1,
-                  to: Math.min((safePage + 1) * BINDINGS_PAGE_SIZE, filteredEntries.length),
-                  total: filteredEntries.length,
-                })}
-              </span>
-              <Button
-                type="button"
-                variant="outline"
-                size="icon-xs"
-                aria-label={t('pagination.next')}
-                title={t('pagination.next')}
-                disabled={safePage >= pageCount - 1}
-                onClick={() => setPage(safePage + 1)}
-              >
-                <ChevronRight size={13} />
-              </Button>
-            </div>
-          )}
+            )}
+          </div>
+        )}
+      </div>
+
+      {/* Pagination Controls */}
+      {pageCount > 1 && (
+        <div className="flex items-center justify-between gap-2 pt-0.5 text-[11px] text-muted-foreground">
+          <Button
+            type="button"
+            variant="outline"
+            size="icon-xs"
+            aria-label={t('pagination.previous')}
+            title={t('pagination.previous')}
+            disabled={safePage === 0}
+            onClick={() => setPage(safePage - 1)}
+          >
+            <ChevronLeft size={13} />
+          </Button>
+          <span className="font-mono">
+            {t('pagination.showingSimple', {
+              from: safePage * BINDINGS_PAGE_SIZE + 1,
+              to: Math.min((safePage + 1) * BINDINGS_PAGE_SIZE, filteredEntries.length),
+              total: filteredEntries.length,
+            })}
+          </span>
+          <Button
+            type="button"
+            variant="outline"
+            size="icon-xs"
+            aria-label={t('pagination.next')}
+            title={t('pagination.next')}
+            disabled={safePage >= pageCount - 1}
+            onClick={() => setPage(safePage + 1)}
+          >
+            <ChevronRight size={13} />
+          </Button>
         </div>
       )}
-    </section>
+
+      {/* Add Variable Dialog */}
+      <Dialog open={addDialogOpen} onOpenChange={setAddDialogOpen}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>Thêm biến liên kết</DialogTitle>
+          </DialogHeader>
+          <div className="space-y-3 pt-2">
+            <div className="relative">
+              <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+              <Input
+                value={addFilter}
+                onChange={(e) => setAddFilter(e.target.value)}
+                placeholder="Tìm kiếm biến trong dự án..."
+                className="h-9 pl-9 text-xs"
+              />
+            </div>
+            <div className="max-h-60 overflow-y-auto divide-y divide-border/40 rounded-lg border border-border/70">
+              {filteredAddTags.length > 0 ? (
+                filteredAddTags.map((tag) => (
+                  <button
+                    key={tag.id}
+                    type="button"
+                    onClick={() => {
+                      addBindingForTag(tag.id)
+                      setAddDialogOpen(false)
+                    }}
+                    className="w-full flex items-center justify-between px-3 py-2 text-xs hover:bg-accent/60 text-left transition-colors"
+                  >
+                    <div>
+                      <p className="font-medium text-foreground">{tag.name}</p>
+                      <p className="text-[10px] text-muted-foreground font-mono">{tag.address ?? ''}</p>
+                    </div>
+                    <span className="text-[11px] font-mono text-muted-foreground">{tag.dataType ?? 'Float'}</span>
+                  </button>
+                ))
+              ) : (
+                <p className="p-4 text-center text-xs text-muted-foreground">Không tìm thấy biến phù hợp</p>
+              )}
+            </div>
+          </div>
+        </DialogContent>
+      </Dialog>
+
+      {/* Transform Editor Dialog */}
+      <Dialog open={transformIndex !== null} onOpenChange={(open) => !open && setTransformIndex(null)}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>{t('designer.binding.transform')}</DialogTitle>
+          </DialogHeader>
+          {transformIndex !== null && bindings[transformIndex] && (
+            <div className="pt-2">
+              <BindingTransformEditor
+                transform={bindings[transformIndex].transform ?? bindings[transformIndex].config ?? {}}
+                disabled={disabled}
+                onChange={(next) => updateBinding(transformIndex, { transform: next, config: next })}
+              />
+            </div>
+          )}
+        </DialogContent>
+      </Dialog>
+    </div>
   )
 }
 
-interface BindingRowProps {
+interface BindingTableRowProps {
   binding: WidgetBinding
   index: number
   tags: readonly TagOption[]
+  tagById: Map<string, TagOption>
   availableProperties: string[]
   disabled: boolean
   onUpdate: (index: number, patch: Partial<WidgetBinding>) => void
   onRemove: (index: number) => void
+  onOpenTransform: (index: number) => void
 }
 
-const BindingRow = memo(function BindingRow({
+const BindingTableRow = memo(function BindingTableRow({
   binding,
   index,
-  tags,
+  tagById,
   availableProperties,
   disabled,
   onUpdate,
   onRemove,
-}: BindingRowProps) {
+  onOpenTransform,
+}: BindingTableRowProps) {
   const { t } = useTranslation()
-  const transform = binding.transform ?? binding.config ?? {}
-  const hasTransform = Object.keys(transform).length > 0
-  const [showTransform, setShowTransform] = useState(false)
+  const tag = binding.tagId ? tagById.get(binding.tagId) : undefined
+  const tagName = tag?.name ?? binding.tagId ?? '—'
+  const dataType = tag?.dataType ?? 'Float'
   const simulatorStatus = useSimulatorStatus()
   const overrides = useSimulatorOverrides()
   const forced = binding.tagId ? overrides.values[binding.tagId] : undefined
+
   return (
-    <div className="space-y-2 rounded-xl border border-border/70 bg-slate-50/70 p-2.5 transition-colors hover:border-slate-300 dark:border-slate-800/80 dark:bg-slate-900/50 dark:hover:border-slate-700">
-      {/* Row 1: property, mode, transform toggle and delete */}
-      <div className="flex items-end gap-1.5">
-        <Select
-          value={binding.property ?? ''}
-          onValueChange={(property) => onUpdate(index, { property })}
-          disabled={disabled}
-        >
-          <SelectTrigger
-            label={t('designer.properties.bindingPropertyShort')}
-            containerClassName="min-w-0 flex-1"
-            className="h-7 rounded-lg px-2 text-xs font-medium"
-          >
-            <SelectValue placeholder={t('designer.properties.bindingProperty')} />
-          </SelectTrigger>
-          <SelectContent className="text-xs">
-            {!availableProperties.includes(binding.property ?? '') && binding.property && (
-              <SelectItem value={binding.property}>{binding.property}</SelectItem>
-            )}
-            {availableProperties.map((property) => (
-              <SelectItem key={property} value={property}>
-                {property}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
+    <div className="group relative grid grid-cols-[1fr_84px_36px] items-center px-3.5 py-2 text-xs hover:bg-muted/30 transition-colors">
+      {/* Tên biến */}
+      <div className="min-w-0 pr-2">
+        <span className="font-medium text-foreground truncate block text-xs" title={tagName}>
+          {tagName}
+        </span>
+        {binding.property && (
+          <span className="text-[10px] text-muted-foreground block truncate">
+            {binding.property} • {binding.bindingType ?? 'READ'}
+          </span>
+        )}
+      </div>
 
-        <Select
-          value={binding.bindingType ?? 'READ'}
-          onValueChange={(bindingType) => onUpdate(index, { bindingType: bindingType as WidgetBindingType })}
-          disabled={disabled}
-        >
-          <SelectTrigger
-            label={t('designer.properties.bindingModeShort')}
-            containerClassName="w-[100px] shrink-0"
-            className="h-7 rounded-lg px-2 text-[11px] font-medium"
-          >
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent className="text-xs">
-            <SelectItem value="READ">{t('designer.properties.bindingRead')}</SelectItem>
-            <SelectItem value="WRITE">{t('designer.properties.bindingWrite')}</SelectItem>
-            <SelectItem value="TWO_WAY">{t('designer.properties.bindingTwoWay')}</SelectItem>
-          </SelectContent>
-        </Select>
+      {/* Kiểu dữ liệu */}
+      <div className="text-muted-foreground truncate text-xs font-mono">
+        {dataType}
+      </div>
 
-        <Button
-          type="button"
-          variant={showTransform || hasTransform ? 'secondary' : 'ghost'}
-          size="icon-xs"
-          aria-label={t('designer.binding.transform')}
-          aria-pressed={showTransform}
-          title={t('designer.binding.transform')}
-          onClick={() => setShowTransform((open) => !open)}
-          className="h-7 w-7 shrink-0"
-        >
-          <SlidersHorizontal size={13} />
-        </Button>
+      {/* Hành động */}
+      <div className="flex items-center justify-end">
+        {/* Hidden/hover delete button for accessibility and quick delete */}
         <Button
           type="button"
           variant="ghost"
@@ -365,66 +413,102 @@ const BindingRow = memo(function BindingRow({
           title={t('designer.properties.deleteBinding')}
           onClick={() => onRemove(index)}
           disabled={disabled}
-          className="h-7 w-7 shrink-0 text-muted-foreground hover:bg-rose-50 hover:text-destructive dark:hover:bg-rose-950/40"
+          className="h-6 w-6 text-muted-foreground hover:bg-rose-50 hover:text-destructive dark:hover:bg-rose-950/40 opacity-0 group-hover:opacity-100 transition-opacity absolute right-9"
         >
-          <Trash2 size={13} />
+          <Trash2 size={12} />
         </Button>
-      </div>
 
-      {/* Row 2: tag. Searchable: a Radix Select with 1000+ items freezes the editor. */}
-      <TagPicker
-        tags={tags}
-        value={binding.tagId}
-        onChange={(tagId) => onUpdate(index, { tagId })}
-        onClear={() => onUpdate(index, { tagId: undefined })}
-        label={t('designer.properties.bindingTag')}
-        disabled={disabled}
-      />
-      {simulatorStatus !== 'idle' && binding.tagId && binding.bindingType !== 'WRITE' && (
-        <div className="flex items-end gap-1.5">
-          <Input
-            key={`${binding.tagId}:${String(forced ?? '')}`}
-            label={t('designer.binding.forceValue')}
-            hint={t('designer.binding.forceValueHint')}
-            labelClassName="text-[10px]"
-            containerClassName="min-w-0 flex-1"
-            defaultValue={forced === undefined ? '' : String(forced)}
-            placeholder="42 · true"
-            onKeyDown={(event) => {
-              if (event.key === 'Enter') event.currentTarget.blur()
-            }}
-            onBlur={(event) => {
-              const text = event.target.value.trim()
-              const tagId = binding.tagId as string
-              if (!text) return overrides.setValue(tagId, undefined)
-              const numeric = Number(text)
-              overrides.setValue(
-                tagId,
-                text === 'true' ? true : text === 'false' ? false : Number.isFinite(numeric) ? numeric : text,
-              )
-            }}
-            className="h-7 rounded-lg px-2 text-xs"
-          />
-          {forced !== undefined && (
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
             <Button
               type="button"
-              variant="outline"
-              size="xs"
-              className="h-7 shrink-0 px-2 text-[10px]"
-              onClick={() => overrides.setValue(binding.tagId as string, undefined)}
+              variant="ghost"
+              size="icon-xs"
+              disabled={disabled}
+              className="h-7 w-7 text-muted-foreground hover:text-foreground"
             >
-              {t('designer.binding.releaseForce')}
+              <MoreVertical size={14} />
             </Button>
-          )}
-        </div>
-      )}
-      {showTransform && (
-        <BindingTransformEditor
-          transform={transform}
-          disabled={disabled}
-          onChange={(next) => onUpdate(index, { transform: next, config: next })}
-        />
-      )}
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="end" className="w-52 text-xs">
+            {/* Thuộc tính */}
+            <DropdownMenuSub>
+              <DropdownMenuSubTrigger>
+                <span>Thuộc tính:</span>
+                <span className="ml-1.5 font-semibold text-primary truncate max-w-24">{binding.property}</span>
+              </DropdownMenuSubTrigger>
+              <DropdownMenuSubContent className="text-xs max-h-48 overflow-y-auto">
+                {availableProperties.map((prop) => (
+                  <DropdownMenuItem key={prop} onClick={() => onUpdate(index, { property: prop })}>
+                    {prop === binding.property && <Check className="mr-1.5 h-3.5 w-3.5 text-primary" />}
+                    {prop}
+                  </DropdownMenuItem>
+                ))}
+              </DropdownMenuSubContent>
+            </DropdownMenuSub>
+
+            {/* Chế độ */}
+            <DropdownMenuSub>
+              <DropdownMenuSubTrigger>
+                <span>Chế độ:</span>
+                <span className="ml-1.5 font-semibold text-primary">{binding.bindingType ?? 'READ'}</span>
+              </DropdownMenuSubTrigger>
+              <DropdownMenuSubContent className="text-xs">
+                <DropdownMenuItem onClick={() => onUpdate(index, { bindingType: 'READ' })}>
+                  {binding.bindingType === 'READ' && <Check className="mr-1.5 h-3.5 w-3.5 text-primary" />}
+                  {t('designer.properties.bindingRead')}
+                </DropdownMenuItem>
+                <DropdownMenuItem onClick={() => onUpdate(index, { bindingType: 'WRITE' })}>
+                  {binding.bindingType === 'WRITE' && <Check className="mr-1.5 h-3.5 w-3.5 text-primary" />}
+                  {t('designer.properties.bindingWrite')}
+                </DropdownMenuItem>
+                <DropdownMenuItem onClick={() => onUpdate(index, { bindingType: 'TWO_WAY' })}>
+                  {binding.bindingType === 'TWO_WAY' && <Check className="mr-1.5 h-3.5 w-3.5 text-primary" />}
+                  {t('designer.properties.bindingTwoWay')}
+                </DropdownMenuItem>
+              </DropdownMenuSubContent>
+            </DropdownMenuSub>
+
+            {/* Chuyển đổi dữ liệu */}
+            <DropdownMenuItem onClick={() => onOpenTransform(index)}>
+              <SlidersHorizontal className="mr-1.5 h-3.5 w-3.5" />
+              {t('designer.binding.transform')}
+            </DropdownMenuItem>
+
+            {/* Simulator Force Value */}
+            {simulatorStatus !== 'idle' && binding.tagId && binding.bindingType !== 'WRITE' && (
+              <DropdownMenuItem
+                onClick={() => {
+                  const val = prompt(t('designer.binding.forceValue'), String(forced ?? ''))
+                  if (val !== null) {
+                    const trimmed = val.trim()
+                    if (!trimmed) {
+                      overrides.setValue(binding.tagId as string, undefined)
+                    } else {
+                      const num = Number(trimmed)
+                      overrides.setValue(
+                        binding.tagId as string,
+                        trimmed === 'true' ? true : trimmed === 'false' ? false : Number.isFinite(num) ? num : trimmed,
+                      )
+                    }
+                  }
+                }}
+              >
+                {t('designer.binding.forceValue')}
+              </DropdownMenuItem>
+            )}
+
+            <DropdownMenuSeparator />
+            <DropdownMenuItem
+              className="text-destructive focus:text-destructive"
+              onClick={() => onRemove(index)}
+            >
+              <Trash2 className="mr-1.5 h-3.5 w-3.5" />
+              {t('designer.properties.deleteBinding')}
+            </DropdownMenuItem>
+          </DropdownMenuContent>
+        </DropdownMenu>
+      </div>
     </div>
   )
 })
