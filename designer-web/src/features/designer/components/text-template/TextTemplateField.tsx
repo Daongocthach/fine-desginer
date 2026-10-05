@@ -1,6 +1,7 @@
-import { Info, Link2, MoreHorizontal, Plus, TriangleAlert } from 'lucide-react'
+import { Braces, Info, Link2, MoreHorizontal, TriangleAlert } from 'lucide-react'
 import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
+import { cn } from '@/utils/cn'
 import { Button } from '@/common/components/ui/button'
 import {
   AlertDialog,
@@ -34,23 +35,30 @@ import {
   textTemplateIssues,
 } from '@/features/widgets/utils/text-template'
 import { FOCUS_TEXT_TEMPLATE_EVENT, type TextTemplateSampleId } from '../../constants/text-template.constants'
+import { useInspectorSection } from '../../hooks/useInspectorSections'
 import { useDesignerActions, useDesignerStore } from '../../stores/designer.store'
 import type { TagOption } from '../../utils/tag-picker.utils'
 import {
   convertLegacyTextBinding,
   editorSourceOf,
   legacyTextBinding,
+  placeholderDecimals,
   replaceSourceRange,
+  setPlaceholderDecimals,
   staticTextConfig,
   textTemplateSampleAlias,
   type LegacyConversionChange,
 } from '../../utils/text-template-field.utils'
+import { TagTokenDetails } from '../inspector/TagTokenDetails'
 import { TagSearchCommand } from './TagSearchCommand'
 import { TextTemplateEditor, type TextTemplateEditorHandle, type TextTemplateRange } from './TextTemplateEditor'
 import { TextTemplateHelp } from './TextTemplateHelp'
 
 type PopoverState =
-  { kind: 'token'; alias?: string; from: number; to: number } | { kind: 'insert' } | { kind: 'help' } | null
+  | { kind: 'token'; alias?: string; from: number; to: number; mode?: 'details' | 'search' }
+  | { kind: 'insert'; anchor?: 'button' | 'token' }
+  | { kind: 'help' }
+  | null
 
 const MAX_LISTED_ISSUES = 3
 
@@ -98,9 +106,16 @@ function TemplateContent({ widget, projectId }: TextTemplateFieldProps) {
     // `source` only matters while there is no template yet.
     [template, source],
   )
-  const boundAliases = useMemo(() => new Set((variables ?? []).map((variable) => variable.alias)), [variables])
-  const issues = useMemo(() => textTemplateIssues(base), [base])
   const tagById = useMemo(() => new Map(tags.map((tag) => [tag.id, tag])), [tags])
+  // Linked tokens read `{tag name}` in the editor.
+  const boundAliases = useMemo(
+    () =>
+      new Map(
+        (variables ?? []).map((variable) => [variable.alias, tagById.get(variable.tagId)?.name ?? variable.alias]),
+      ),
+    [tagById, variables],
+  )
+  const issues = useMemo(() => textTemplateIssues(base), [base])
 
   const editorRef = useRef<TextTemplateEditorHandle>(null)
   const hostRef = useRef<HTMLDivElement>(null)
@@ -111,6 +126,8 @@ function TemplateContent({ widget, projectId }: TextTemplateFieldProps) {
   const pendingCursorRef = useRef<number | null>(null)
   const [popover, setPopover] = useState<PopoverState>(null)
   const [notice, setNotice] = useState<string | null>(null)
+  const [, setContentSectionOpen] = useInspectorSection('design.content', true)
+  const [highlighted, setHighlighted] = useState(false)
 
   const labelId = useId()
   const issuesId = useId()
@@ -125,6 +142,10 @@ function TemplateContent({ widget, projectId }: TextTemplateFieldProps) {
       const current = popoverRef.current
       const fallback = hostRef.current?.getBoundingClientRect() ?? new DOMRect()
       if (current?.kind === 'token') return editorRef.current?.rangeRect(current) ?? fallback
+      if (current?.kind === 'insert' && current.anchor === 'token') {
+        const token = hostRef.current?.querySelector('[data-template-insert]')
+        if (token) return token.getBoundingClientRect()
+      }
       if (current?.kind === 'insert') return insertButtonRef.current?.getBoundingClientRect() ?? fallback
       if (current?.kind === 'help') return helpButtonRef.current?.getBoundingClientRect() ?? fallback
       return fallback
@@ -141,14 +162,38 @@ function TemplateContent({ widget, projectId }: TextTemplateFieldProps) {
   }, [source])
 
   useEffect(() => {
+    let timer: number | undefined
     const focusEditor = (event: Event) => {
       if ((event as CustomEvent<{ widgetId?: string }>).detail?.widgetId !== widget.id) return
-      editorRef.current?.focus()
-      editorRef.current?.setSelection(Number.MAX_SAFE_INTEGER)
+
+      // Ensure the Design -> Content section is open
+      setContentSectionOpen(true)
+
+      // Highlight the content field with a soft visual ring
+      setHighlighted(true)
+      window.clearTimeout(timer)
+      timer = window.setTimeout(() => setHighlighted(false), 2000)
+
+      // Smoothly scroll the content section / field into view in the inspector
+      const scrollToField = () => {
+        const sectionEl =
+          hostRef.current?.closest('[data-inspector-section]') ||
+          hostRef.current?.closest('section') ||
+          hostRef.current
+        sectionEl?.scrollIntoView({ behavior: 'smooth', block: 'center' })
+        editorRef.current?.focus()
+        editorRef.current?.setSelection(Number.MAX_SAFE_INTEGER)
+      }
+
+      scrollToField()
+      window.requestAnimationFrame(scrollToField)
     }
     window.addEventListener(FOCUS_TEXT_TEMPLATE_EVENT, focusEditor)
-    return () => window.removeEventListener(FOCUS_TEXT_TEMPLATE_EVENT, focusEditor)
-  }, [widget.id])
+    return () => {
+      window.removeEventListener(FOCUS_TEXT_TEMPLATE_EVENT, focusEditor)
+      window.clearTimeout(timer)
+    }
+  }, [setContentSectionOpen, widget.id])
 
   /** Typing: one undo step per focus session of the editor. */
   const handleSourceChange = (next: string) => {
@@ -218,6 +263,14 @@ function TemplateContent({ widget, projectId }: TextTemplateFieldProps) {
 
   const togglePopover = (kind: 'insert' | 'help') => setPopover((current) => (current?.kind === kind ? null : { kind }))
 
+  const changeDecimals = (decimals: number | null) => {
+    if (popover?.kind !== 'token') return
+    const next = setPlaceholderDecimals(source, popover.from, decimals)
+    if (next === null) return
+    commit({ ...base, source: next })
+    setPopover(null)
+  }
+
   const tokenAlias = popover?.kind === 'token' ? popover.alias : undefined
   const tokenTagId = tokenAlias ? base.variables.find((variable) => variable.alias === tokenAlias)?.tagId : undefined
   const tokenUses = tokenAlias ? templateAliasCount(source, tokenAlias) : 0
@@ -232,10 +285,25 @@ function TemplateContent({ widget, projectId }: TextTemplateFieldProps) {
     popoverContent = <TextTemplateHelp onInsert={insertSample} />
   } else if (popover?.kind === 'insert') {
     popoverContent = (
-      <div className="flex flex-col gap-2">
-        <p className="text-[13px] font-semibold">{t('designer.textTemplate.addVariableLabel')}</p>
-        <TagSearchCommand tags={tags} loading={loading} error={error} onRetry={retry} onSelect={insertVariable} />
-      </div>
+      <TagSearchCommand tags={tags} loading={loading} error={error} onRetry={retry} onSelect={insertVariable} />
+    )
+  } else if (popover?.kind === 'token' && tokenAlias && tokenTagId && popover.mode !== 'search') {
+    popoverContent = (
+      <TagTokenDetails
+        tagId={tokenTagId}
+        tag={tagById.get(tokenTagId)}
+        decimals={placeholderDecimals(source, popover.from)}
+        onDecimalsChange={changeDecimals}
+        disabled={documentLocked}
+        onChangeTag={() => setPopover({ ...popover, mode: 'search' })}
+        onUnbind={() => unlinkAlias(tokenAlias)}
+      >
+        {tokenUses > 1 && (
+          <p className="text-[11px] text-muted-foreground">
+            {t('designer.textTemplate.sharedAlias', { alias: tokenAlias })}
+          </p>
+        )}
+      </TagTokenDetails>
     )
   } else if (popover?.kind === 'token') {
     popoverContent = (
@@ -285,11 +353,11 @@ function TemplateContent({ widget, projectId }: TextTemplateFieldProps) {
 
   return (
     <div className="flex min-w-0 flex-col gap-2">
-      <div className="flex items-center justify-between gap-2">
-        <span id={labelId} className="sr-only">
+      <div className="flex h-6 items-center justify-between gap-2">
+        <span id={labelId} className="text-[11px] text-muted-foreground select-none">
           {t('designer.textTemplate.content')}
         </span>
-        <div ref={buttonsRef} className="ml-auto flex items-center gap-1">
+        <div ref={buttonsRef} className="ml-auto flex items-center gap-0.5">
           <Button
             ref={helpButtonRef}
             type="button"
@@ -307,8 +375,10 @@ function TemplateContent({ widget, projectId }: TextTemplateFieldProps) {
           <Button
             ref={insertButtonRef}
             type="button"
-            variant="outline"
-            size="xs"
+            variant="ghost"
+            size="icon-xs"
+            className="h-6 w-6 text-primary hover:text-primary"
+            title={t('designer.textTemplate.addVariableLabel')}
             aria-label={t('designer.textTemplate.addVariableLabel')}
             aria-haspopup="dialog"
             aria-expanded={popover?.kind === 'insert'}
@@ -317,8 +387,7 @@ function TemplateContent({ widget, projectId }: TextTemplateFieldProps) {
             onMouseDown={(event) => event.preventDefault()}
             onClick={() => togglePopover('insert')}
           >
-            <Plus className="size-3.5" aria-hidden="true" />
-            {t('designer.textTemplate.addVariable')}
+            <Braces className="size-3.5" aria-hidden="true" />
           </Button>
           {template && (
             <DropdownMenu modal={false}>
@@ -343,7 +412,13 @@ function TemplateContent({ widget, projectId }: TextTemplateFieldProps) {
       </div>
       <Popover open={popover !== null} onOpenChange={(open) => !open && setPopover(null)}>
         <PopoverAnchor virtualRef={virtualAnchor} />
-        <div ref={hostRef} className="min-w-0">
+        <div
+          ref={hostRef}
+          className={cn(
+            'min-w-0 rounded-lg transition-all duration-300',
+            highlighted && 'ring-2 ring-blue-500/80 ring-offset-2 ring-offset-background bg-blue-50/20 dark:bg-blue-950/20',
+          )}
+        >
           <TextTemplateEditor
             ref={editorRef}
             value={source}
@@ -355,6 +430,9 @@ function TemplateContent({ widget, projectId }: TextTemplateFieldProps) {
             invalid={issues.some((issue) => issue.code !== 'unbound')}
             onChange={handleSourceChange}
             onTokenActivate={openToken}
+            onInsertActivate={() => {
+              if (!documentLocked) setPopover({ kind: 'insert', anchor: 'token' })
+            }}
             onUndo={actions.undo}
             onRedo={actions.redo}
             onFocus={() => {
@@ -363,7 +441,10 @@ function TemplateContent({ widget, projectId }: TextTemplateFieldProps) {
           />
         </div>
         <PopoverContent
-          className="w-80"
+          className={cn(
+            popover?.kind === 'help' ? 'w-[420px]' : 'w-[380px]',
+            'p-3.5 shadow-xl rounded-xl border border-border/80 bg-popover text-popover-foreground',
+          )}
           side="bottom"
           aria-label={
             popover?.kind === 'help'
@@ -464,6 +545,17 @@ function LegacyTextContent({ widget, projectId }: TextTemplateFieldProps) {
   const conversion = convertLegacyTextBinding(binding, tag, widget.config.text)
   const [confirming, setConfirming] = useState(false)
 
+  useEffect(() => {
+    const focusLegacy = (event: Event) => {
+      if ((event as CustomEvent<{ widgetId?: string }>).detail?.widgetId !== widget.id) return
+      const target = document.getElementById(`legacy-text-input-${widget.id}`)
+      target?.scrollIntoView({ behavior: 'smooth', block: 'center' })
+      target?.focus()
+    }
+    window.addEventListener(FOCUS_TEXT_TEMPLATE_EVENT, focusLegacy)
+    return () => window.removeEventListener(FOCUS_TEXT_TEMPLATE_EVENT, focusLegacy)
+  }, [widget.id])
+
   const convert = () => {
     setConfirming(false)
     actions.endHistoryGroup()
@@ -482,6 +574,7 @@ function LegacyTextContent({ widget, projectId }: TextTemplateFieldProps) {
   return (
     <div className="flex min-w-0 flex-col gap-2">
       <Input
+        id={`legacy-text-input-${widget.id}`}
         label={t('designer.properties.text')}
         value={typeof widget.config.text === 'string' ? widget.config.text : ''}
         onChange={(event) =>

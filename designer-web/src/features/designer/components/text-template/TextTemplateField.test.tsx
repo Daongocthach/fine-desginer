@@ -28,6 +28,9 @@ beforeAll(() => {
   Range.prototype.getClientRects ??= () => [] as unknown as DOMRectList
   Range.prototype.getBoundingClientRect ??= () => new DOMRect()
   Element.prototype.scrollIntoView ??= () => undefined
+  // Radix Select uses pointer capture.
+  Element.prototype.hasPointerCapture ??= () => false
+  Element.prototype.releasePointerCapture ??= () => undefined
   globalThis.ResizeObserver ??= class {
     observe() {}
     unobserve() {}
@@ -159,9 +162,15 @@ describe('TextTemplateField', () => {
       { 'tag-oven': reading(28), 'tag-room': reading(21.25) },
     )
     placeCaret(editor(), 6)
+    // Linked tokens read {tag name}.
+    expect(document.querySelector('[data-template-token]')).toHaveTextContent('{Nhiệt độ lò}')
     fireEvent.click(document.querySelector('[data-template-token]')!)
     const dialog = await screen.findByRole('dialog', { name: 'Biến: temp' })
     expect(within(dialog).getByText('Áp dụng cho tất cả vị trí dùng biến temp')).toBeInTheDocument()
+    // The token menu shows the live value and data type before changing the tag.
+    expect(within(dialog).getByText('28')).toBeInTheDocument()
+    expect(within(dialog).getByText('Double')).toBeInTheDocument()
+    await user.click(within(dialog).getByRole('button', { name: 'Đổi tag' }))
     expect(within(dialog).getByRole('option', { name: /Nhiệt độ lò/ })).toHaveAttribute('aria-current', 'true')
     await user.click(within(dialog).getByText('Nhiệt độ phòng'))
     expect(widgetConfig().textTemplate).toEqual({
@@ -182,6 +191,40 @@ describe('TextTemplateField', () => {
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
     await waitFor(() => expect(editor().hasFocus).toBe(true))
     expect(editor().state.selection.main.head).toBe(8)
+  })
+
+  it('sets the decimals of a token from its Format menu', async () => {
+    const user = userEvent.setup()
+    const { widgetConfig } = setup(
+      textWidget({
+        textTemplate: {
+          version: 1,
+          source: 'T: {{temp | fallback:"--"}} °C',
+          variables: [{ alias: 'temp', tagId: 'tag-oven' }],
+        },
+      }),
+    )
+    fireEvent.click(document.querySelector('[data-template-token]')!)
+    const dialog = await screen.findByRole('dialog', { name: 'Biến: temp' })
+    await user.click(within(dialog).getByRole('combobox', { name: 'Định dạng' }))
+    await user.click(await screen.findByRole('option', { name: '1 số thập phân' }))
+    expect(widgetConfig().textTemplate).toMatchObject({ source: 'T: {{temp | fixed:1 | fallback:"--"}} °C' })
+  })
+
+  it('inserts a variable from the inline { + } token at the caret', async () => {
+    const user = userEvent.setup()
+    const { editor, widgetConfig } = setup(textWidget({ text: '' }))
+    type(editor(), 'Nhiệt độ:  °C')
+    placeCaret(editor(), 'Nhiệt độ: '.length)
+    const plus = document.querySelector('[data-template-insert]')!
+    expect(plus).toHaveTextContent('{ + }')
+    fireEvent.mouseDown(plus)
+    fireEvent.click(plus)
+    await user.click(await screen.findByText('Nhiệt độ lò'))
+    expect(widgetConfig().textTemplate).toMatchObject({
+      source: 'Nhiệt độ: {{nhiet_do_lo}} °C',
+      variables: [{ alias: 'nhiet_do_lo', tagId: 'tag-oven' }],
+    })
   })
 
   it('unlinks a variable but keeps its syntax, which then shows as unlinked', async () => {

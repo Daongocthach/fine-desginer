@@ -3,6 +3,7 @@ import {
   aliasForTag,
   createTextTemplate,
   escapeTemplateText,
+  getParsedTextTemplate,
   getTextTemplate,
   TEXT_TEMPLATE_FIXED_MAX,
   TEXT_TEMPLATE_MAX_SOURCE_LENGTH,
@@ -137,4 +138,31 @@ export function convertLegacyTextBinding(
         .join(placeholder)
     : placeholder
   return { template: createTextTemplate(source, [{ alias, tagId: tag.id }]), changes }
+}
+
+/** Placeholder of `source` that starts at `from`, if any. */
+export function placeholderStartingAt(source: string, from: number) {
+  return getParsedTextTemplate(source).placeholders.find((placeholder) => placeholder.from === from)
+}
+
+/** Decimal places set by the `fixed` filter of a placeholder; `null` without one. */
+export function placeholderDecimals(source: string, from: number): number | null {
+  const fixed = placeholderStartingAt(source, from)?.filters.find((filter) => filter.name === 'fixed')
+  const digits = fixed?.args[0]?.value
+  return digits !== undefined && /^\d+$/.test(digits) ? Number(digits) : null
+}
+
+/**
+ * Source after setting the decimal places of the placeholder at `from`
+ * (`null` removes `fixed`). The other filters keep their text and order.
+ */
+export function setPlaceholderDecimals(source: string, from: number, decimals: number | null): string | null {
+  const placeholder = placeholderStartingAt(source, from)
+  if (!placeholder?.alias || !placeholder.closed) return null
+  const others = placeholder.filters
+    .filter((filter) => filter.name !== 'fixed')
+    .map((filter) => source.slice(filter.from, filter.to))
+  const filters = [...(decimals === null ? [] : [`fixed:${decimals}`]), ...others]
+  const next = `{{${[placeholder.alias, ...filters].join(' | ')}}}`
+  return replaceSourceRange(source, placeholder.from, placeholder.to, next)?.source ?? null
 }
