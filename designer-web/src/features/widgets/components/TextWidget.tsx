@@ -1,5 +1,6 @@
 import { useTranslation } from 'react-i18next'
 import type { WidgetComponentProps } from '../types'
+import { widgetFontStyle } from '../utils/widget-values.utils'
 
 export function TextWidget({ widget, value }: WidgetComponentProps) {
   const { t } = useTranslation()
@@ -8,6 +9,10 @@ export function TextWidget({ widget, value }: WidgetComponentProps) {
   const fontSize = typeof config.fontSize === 'number' ? config.fontSize : 16
   const colorStr = typeof config.color === 'string' && config.color !== '#f8fafc' ? config.color : undefined
   const align = config.align === 'left' || config.align === 'right' ? config.align : 'center'
+  const verticalAlign =
+    config.verticalAlign === 'top' ? 'flex-start' : config.verticalAlign === 'bottom' ? 'flex-end' : 'center'
+  const wrap = config.wrap !== false
+  const ellipsis = config.textOverflow === 'ellipsis'
 
   return (
     <div
@@ -16,17 +21,27 @@ export function TextWidget({ widget, value }: WidgetComponentProps) {
         color: colorStr,
         background: typeof config.background === 'string' ? config.background : undefined,
         fontSize,
+        ...widgetFontStyle(config),
         textAlign: align,
         width: '100%',
         height: '100%',
         overflow: 'hidden',
         display: 'flex',
-        alignItems: 'center',
+        alignItems: verticalAlign,
         justifyContent: align === 'left' ? 'flex-start' : align === 'right' ? 'flex-end' : 'center',
-        whiteSpace: 'pre-wrap',
+        whiteSpace: wrap ? 'pre-wrap' : 'pre',
       }}
     >
-      {String(text)}
+      {ellipsis ? (
+        <span
+          className="min-w-0 max-w-full overflow-hidden text-ellipsis"
+          style={{ whiteSpace: wrap ? 'pre-wrap' : 'pre' }}
+        >
+          {String(text)}
+        </span>
+      ) : (
+        String(text)
+      )}
     </div>
   )
 }

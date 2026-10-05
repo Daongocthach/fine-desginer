@@ -2,11 +2,23 @@ import { useTranslation } from 'react-i18next'
 import { resolveApiAssetUrl } from '@/services/api'
 import type { WidgetComponentProps } from '../types'
 
-export function ImageWidget({ widget }: WidgetComponentProps) {
+const OBJECT_POSITIONS = new Set(['center', 'top', 'bottom', 'left', 'right'])
+
+export function ImageWidget({ widget, values }: WidgetComponentProps) {
   const { t } = useTranslation()
   const config = widget.config
-  const src = typeof config.src === 'string' ? resolveApiAssetUrl(config.src) : undefined
-  const objectFit = config.objectFit === 'cover' || config.objectFit === 'fill' ? config.objectFit : 'contain'
+  // A `src` binding (dynamic image) wins over the static source.
+  const boundSrc = typeof values?.src === 'string' && values.src ? values.src : undefined
+  const rawSrc = boundSrc ?? (typeof config.src === 'string' ? config.src : undefined)
+  const src = rawSrc ? resolveApiAssetUrl(rawSrc) : undefined
+  const objectFit =
+    config.objectFit === 'cover' || config.objectFit === 'fill' || config.objectFit === 'none'
+      ? config.objectFit
+      : 'contain'
+  const objectPosition =
+    typeof config.objectPosition === 'string' && OBJECT_POSITIONS.has(config.objectPosition)
+      ? config.objectPosition
+      : undefined
   if (!src)
     return (
       <div className="widget-placeholder flex h-full w-full items-center justify-center">
@@ -17,7 +29,7 @@ export function ImageWidget({ widget }: WidgetComponentProps) {
     <img
       src={src}
       alt={typeof config.alt === 'string' ? config.alt : (widget.name ?? t('designer.palette.items.IMAGE'))}
-      style={{ width: '100%', height: '100%', objectFit }}
+      style={{ width: '100%', height: '100%', objectFit, objectPosition }}
     />
   )
 }

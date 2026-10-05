@@ -14,6 +14,7 @@ import {
   type WriteTagActionConfig,
 } from '../utils/widget-actions.utils'
 import { primaryBindingValue, resolveWidgetBindingValues, sameBoundTagValues } from '../utils/binding-values.utils'
+import { widgetShadow } from '../utils/widget-values.utils'
 import { getWidgetComponent } from './widget-registry'
 import type { DesignerWidget } from '../types'
 import type { TagValueSnapshot } from '@/features/tags/types'
@@ -167,7 +168,8 @@ function WidgetRendererComponent({
         borderWidth: config.strokeHidden ? 0 : typeof config.borderWidth === 'number' ? config.borderWidth : undefined,
         borderRadius: typeof config.radius === 'number' ? config.radius : undefined,
         opacity: typeof config.opacity === 'number' ? config.opacity : undefined,
-        overflow: 'hidden',
+        boxShadow: widgetShadow(config.shadowSize),
+        overflow: config.overflow === 'visible' ? 'visible' : 'hidden',
       },
     },
     createElement(WidgetLocaleContext.Provider, { value: locale }, content),

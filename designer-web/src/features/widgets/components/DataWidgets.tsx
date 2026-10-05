@@ -364,7 +364,11 @@ function TableFrameBody({
                 <tr
                   key={originalIndex}
                   className={`border-t ${hasCustomDivider ? '' : 'border-slate-200 dark:border-slate-800/80'}`}
-                  style={{ borderColor: hasCustomDivider ? text(config.dividerColor) : undefined }}
+                  style={{
+                    borderColor: hasCustomDivider ? text(config.dividerColor) : undefined,
+                    // Striped rows: a light tint on every other row.
+                    background: config.striped === true && index % 2 === 1 ? 'rgba(148, 163, 184, 0.10)' : undefined,
+                  }}
                 >
                   {columns.map((column) => (
                     <td

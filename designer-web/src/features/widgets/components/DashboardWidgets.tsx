@@ -5,7 +5,7 @@ import type { LucideIcon } from 'lucide-react'
 import { DynamicIcon, iconNames, type IconName } from 'lucide-react/dynamic'
 import type { WidgetComponentProps } from '../types'
 import { useWidgetLocale } from '../hooks/useWidgetLocale'
-import { widgetNumber as number, widgetText as text } from '../utils/widget-values.utils'
+import { formatWidgetNumber, widgetNumber as number, widgetText as text } from '../utils/widget-values.utils'
 
 const icons: Record<string, LucideIcon> = {
   activity: Activity,
@@ -108,12 +108,14 @@ export function PanelWidget({ widget }: WidgetComponentProps) {
       } ${hasCustomBorder ? '' : 'border border-slate-200 dark:border-slate-800'}`}
       style={{
         background: hasCustomBg ? text(config.background) : undefined,
-        border: hasCustomBorder ? `${number(config.borderWidth, 1)}px solid ${text(config.borderColor)}` : undefined,
+        border: hasCustomBorder
+          ? `${number(config.borderWidth, 1)}px ${text(config.borderStyle, 'solid')} ${text(config.borderColor)}`
+          : undefined,
         borderRadius: number(config.radius, 12),
         boxShadow: config.shadow === false ? 'none' : undefined,
       }}
     >
-      {config.title ? (
+      {config.title || config.description ? (
         <div
           className={`border-b px-4 py-3 text-sm font-semibold ${
             hasCustomTitleColor ? '' : 'text-slate-900 dark:text-white'
@@ -123,7 +125,10 @@ export function PanelWidget({ widget }: WidgetComponentProps) {
             borderColor: hasCustomDivider ? text(config.dividerColor) : undefined,
           }}
         >
-          {String(config.title)}
+          {config.title ? String(config.title) : null}
+          {config.description ? (
+            <p className="mt-0.5 text-xs font-normal opacity-70">{String(config.description)}</p>
+          ) : null}
         </div>
       ) : null}
     </div>
@@ -162,6 +167,39 @@ export function ProgressBarWidget({ widget, value }: WidgetComponentProps) {
   const percentage = Math.max(0, Math.min(100, ((current - min) / Math.max(1, max - min)) * 100))
   const hasCustomTextColor = typeof config.textColor === 'string'
   const hasCustomTrack = typeof config.trackColor === 'string'
+  const showValue = config.showValue !== false
+  const valueText = `${formatWidgetNumber(current, config.decimals)}${text(config.unit, '%')}`
+  const barSize = Math.max(2, number(config.barHeight, 10))
+  const barRadius = number(config.barRadius, 999)
+
+  if (config.orientation === 'vertical') {
+    return (
+      <div
+        className="flex h-full w-full flex-col items-center gap-1.5 py-1 text-xs text-slate-700 dark:text-slate-300"
+        style={{ color: hasCustomTextColor ? text(config.textColor) : undefined }}
+      >
+        {showValue && <strong className="font-mono text-slate-900 dark:text-slate-100">{valueText}</strong>}
+        <div
+          className="relative min-h-0 flex-1 overflow-hidden bg-slate-200 dark:bg-slate-700/80"
+          style={{
+            width: barSize,
+            borderRadius: barRadius,
+            background: hasCustomTrack ? text(config.trackColor) : undefined,
+          }}
+        >
+          <div
+            className="absolute inset-x-0 bottom-0 transition-[height]"
+            style={{
+              height: `${percentage}%`,
+              borderRadius: barRadius,
+              backgroundColor: text(config.color, '#2563eb'),
+            }}
+          />
+        </div>
+        <span className="max-w-full truncate">{text(config.label, t('widgets.fallback.progress'))}</span>
+      </div>
+    )
+  }
 
   return (
     <div
@@ -170,18 +208,19 @@ export function ProgressBarWidget({ widget, value }: WidgetComponentProps) {
     >
       <div className="flex justify-between">
         <span>{text(config.label, t('widgets.fallback.progress'))}</span>
-        <strong className="font-mono text-slate-900 dark:text-slate-100">
-          {current}
-          {text(config.unit, '%')}
-        </strong>
+        {showValue && <strong className="font-mono text-slate-900 dark:text-slate-100">{valueText}</strong>}
       </div>
       <div
-        className="h-2.5 overflow-hidden rounded-full bg-slate-200 dark:bg-slate-700/80"
-        style={{ background: hasCustomTrack ? text(config.trackColor) : undefined }}
+        className="overflow-hidden bg-slate-200 dark:bg-slate-700/80"
+        style={{
+          height: barSize,
+          borderRadius: barRadius,
+          background: hasCustomTrack ? text(config.trackColor) : undefined,
+        }}
       >
         <div
-          className="h-full rounded-full transition-[width]"
-          style={{ width: `${percentage}%`, backgroundColor: text(config.color, '#2563eb') }}
+          className="h-full transition-[width]"
+          style={{ width: `${percentage}%`, borderRadius: barRadius, backgroundColor: text(config.color, '#2563eb') }}
         />
       </div>
     </div>

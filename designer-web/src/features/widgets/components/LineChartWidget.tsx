@@ -14,8 +14,13 @@ export function LineChartWidget({ widget, value, values }: WidgetComponentProps)
   const hasCustomSecondary = typeof config.secondaryTextColor === 'string'
   const hasCustomGrid = typeof config.gridColor === 'string'
 
-  const min = typeof config.min === 'number' && Number.isFinite(config.min) ? config.min : 0
-  const max = typeof config.max === 'number' && Number.isFinite(config.max) && config.max > min ? config.max : 100
+  const configMin = typeof config.min === 'number' && Number.isFinite(config.min) ? config.min : 0
+  const configMax =
+    typeof config.max === 'number' && Number.isFinite(config.max) && config.max > configMin ? config.max : 100
+  const maxPoints =
+    typeof config.maxPoints === 'number' && config.maxPoints >= 2 ? Math.min(1000, Math.floor(config.maxPoints)) : 30
+  const lineWidth = typeof config.lineWidth === 'number' && config.lineWidth > 0 ? config.lineWidth : 3
+  const showGrid = config.showGrid !== false
   const unit = typeof config.unit === 'string' ? config.unit : ''
 
   const rawValue =
@@ -34,11 +39,13 @@ export function LineChartWidget({ widget, value, values }: WidgetComponentProps)
 
   if (rawValue !== undefined && Number.isFinite(rawValue) && rawValue !== prevValue) {
     setPrevValue(rawValue)
-    setHistory((prev) => [...prev, rawValue].slice(-30))
+    setHistory((prev) => [...prev, rawValue].slice(-maxPoints))
   }
 
   const isLive = rawValue !== undefined && Number.isFinite(rawValue)
   const points = isLive && history.length > 0 ? history : SAMPLE_TREND_POINTS
+  const min = config.autoScale === true ? Math.min(...points) : configMin
+  const max = config.autoScale === true ? Math.max(...points) : configMax
   const range = max > min ? max - min : 1
 
   const polylineCoords = points.map((val, idx) => {
@@ -90,17 +97,17 @@ export function LineChartWidget({ widget, value, values }: WidgetComponentProps)
           className={hasCustomGrid ? '' : 'text-slate-200 dark:text-slate-800'}
           strokeWidth="1"
         >
-          {[20, 50, 80, 110].map((y) => (
-            <line key={y} x1="0" x2="400" y1={y} y2={y} />
-          ))}
+          {showGrid && [20, 50, 80, 110].map((y) => <line key={y} x1="0" x2="400" y1={y} y2={y} />)}
         </g>
         <polyline
           points={polylinePoints}
           fill="none"
           stroke={color}
-          strokeWidth="3"
+          strokeWidth={lineWidth}
           vectorEffect="non-scaling-stroke"
         />
+        {config.showPoints === true &&
+          polylineCoords.map(({ x, y }, idx) => <circle key={idx} cx={x} cy={y} r="2.5" fill={color} />)}
         {isLive && lastCoord && (
           <circle cx={lastCoord.x} cy={lastCoord.y} r="4" fill={color} className="animate-ping opacity-75" />
         )}

@@ -9,8 +9,11 @@ export function BarChartWidget({ widget, value, values }: WidgetComponentProps) 
   const config = widget.config
   const color = typeof config.color === 'string' ? config.color : '#2563eb'
   const gridColor = typeof config.gridColor === 'string' ? config.gridColor : 'currentColor'
-  const min = typeof config.min === 'number' && Number.isFinite(config.min) ? config.min : 0
-  const max = typeof config.max === 'number' && Number.isFinite(config.max) && config.max > min ? config.max : 100
+  const configMin = typeof config.min === 'number' && Number.isFinite(config.min) ? config.min : 0
+  const configMax =
+    typeof config.max === 'number' && Number.isFinite(config.max) && config.max > configMin ? config.max : 100
+  const showGrid = config.showGrid !== false
+  const bars = config.chartType === 'bar'
 
   const rawValue =
     typeof value === 'number'
@@ -33,30 +36,49 @@ export function BarChartWidget({ widget, value, values }: WidgetComponentProps) 
 
   const isLive = rawValue !== undefined && Number.isFinite(rawValue)
   const points = isLive && history.length > 0 ? history : SAMPLE_CHART_POINTS
+  // Auto scale fits the Y axis to the points shown.
+  const min = config.autoScale === true ? Math.min(...points) : configMin
+  const max = config.autoScale === true ? Math.max(...points) : configMax
   const range = max > min ? max - min : 1
+  const yOf = (val: number) => 35 - ((Math.min(max, Math.max(min, val)) - min) / range) * 28 // y in [7, 35]
 
   const polylinePoints = points
     .map((val, idx) => {
       const x = points.length > 1 ? (idx / (points.length - 1)) * 100 : 50
-      const clamped = Math.min(max, Math.max(min, val))
-      const y = 35 - ((clamped - min) / range) * 28 // y in [7, 35]
-      return `${x.toFixed(1)},${y.toFixed(1)}`
+      return `${x.toFixed(1)},${yOf(val).toFixed(1)}`
     })
     .join(' ')
 
   return (
     <div className="flex h-full w-full items-center justify-center rounded p-2 text-slate-300 dark:text-slate-700">
       <svg viewBox="0 0 100 40" className="h-full w-full" role="img" aria-label={t('widgets.sampleChart')}>
-        {[10, 20, 30].map((y) => (
-          <line key={y} x1="0" x2="100" y1={y} y2={y} stroke={gridColor} strokeWidth="0.5" />
-        ))}
-        <polyline
-          points={polylinePoints}
-          fill="none"
-          stroke={color}
-          strokeWidth="2"
-          vectorEffect="non-scaling-stroke"
-        />
+        {showGrid &&
+          [10, 20, 30].map((y) => <line key={y} x1="0" x2="100" y1={y} y2={y} stroke={gridColor} strokeWidth="0.5" />)}
+        {bars ? (
+          points.map((val, idx) => {
+            const slot = 100 / points.length
+            const y = yOf(val)
+            return (
+              <rect
+                key={idx}
+                x={idx * slot + slot * 0.15}
+                y={y}
+                width={slot * 0.7}
+                height={38 - y}
+                fill={color}
+                rx="0.6"
+              />
+            )
+          })
+        ) : (
+          <polyline
+            points={polylinePoints}
+            fill="none"
+            stroke={color}
+            strokeWidth="2"
+            vectorEffect="non-scaling-stroke"
+          />
+        )}
       </svg>
     </div>
   )
