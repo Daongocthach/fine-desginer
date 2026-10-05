@@ -58,10 +58,10 @@ import {
 import { DESIGNER_TAG_MIME, DESIGNER_WIDGET_MIME } from '../constants/palette.constants'
 import { FOCUS_TEXT_TEMPLATE_EVENT } from '../constants/text-template.constants'
 import { getTextTemplate } from '@/features/widgets/utils/text-template'
+import { extractImageFiles, uploadAndCreateImageWidgets } from '../utils/designer-image.utils'
 import type { PalettePointerDrop } from './DesignerSidebar'
 import { CanvasContextMenu } from './CanvasContextMenu'
 import { CanvasRulers, RULER_SIZE } from './CanvasRulers'
-import { CanvasSelectionToolbar } from './CanvasSelectionToolbar'
 import { CanvasWidget, type ResizeHandle } from './CanvasWidget'
 import { SmartGuidesOverlay } from './SmartGuidesOverlay'
 import type { DesignerWidget } from '@/features/widgets/types'
@@ -87,6 +87,7 @@ interface DesignerCanvasProps {
   onLocaleChange?: (locale: string) => void
   onWidgetSelect?: (widgetId: string) => void
   palettePointerDrop?: PalettePointerDrop | null
+  zoomTarget?: { id: number; widgetId: string } | null
   /** Live values; defaults to the simulator values of `DesignerSimulatorProvider`. */
   tagValues?: TagValueSnapshot
   /** Editing commands; enables the selection toolbar and the context menu. */
@@ -385,6 +386,7 @@ export function DesignerCanvas({
   onLocaleChange,
   onWidgetSelect,
   palettePointerDrop,
+  zoomTarget,
   tagValues: tagValuesProp,
   commands,
   tags,
@@ -559,6 +561,59 @@ export function DesignerCanvas({
     })
     return () => window.cancelAnimationFrame(frame)
   }, [centerCanvas, state.zoom])
+
+  const zoomToWidget = useCallback(
+    (widgetId: string) => {
+      const scrollport = scrollportRef.current
+      const canvas = canvasRef.current
+      if (!scrollport || !canvas) return
+
+      const target = state.widgets.find((w) => w.id === widgetId)
+      if (!target) return
+
+      const targetCenterX = target.x + target.width / 2
+      const targetCenterY = target.y + target.height / 2
+
+      const PADDING = 120
+      const availableWidth = Math.max(100, scrollport.clientWidth - PADDING)
+      const availableHeight = Math.max(100, scrollport.clientHeight - PADDING)
+      const fitZoom = Math.min(
+        availableWidth / Math.max(target.width, 24),
+        availableHeight / Math.max(target.height, 24),
+      )
+
+      const targetZoom = Math.min(
+        Math.max(1, state.zoom),
+        Math.max(MIN_ZOOM, Math.min(MAX_ZOOM, Math.round(fitZoom * 100) / 100)),
+      )
+
+      const viewportRect = scrollport.getBoundingClientRect()
+      const anchor: ZoomAnchor = {
+        canvasX: targetCenterX,
+        canvasY: targetCenterY,
+        clientX: viewportRect.left + scrollport.clientWidth / 2,
+        clientY: viewportRect.top + scrollport.clientHeight / 2,
+      }
+
+      if (targetZoom !== state.zoom) {
+        zoomAnchorRef.current = anchor
+        actions.setZoom(targetZoom)
+      } else {
+        scrollToAnchor(scrollport, canvas, anchor, state.zoom)
+        window.requestAnimationFrame(() => {
+          scrollToAnchor(scrollport, canvas, anchor, state.zoom)
+        })
+      }
+    },
+    [actions, state.widgets, state.zoom],
+  )
+
+  const processedZoomTargetRef = useRef<number | null>(null)
+  useEffect(() => {
+    if (!zoomTarget || processedZoomTargetRef.current === zoomTarget.id) return
+    processedZoomTargetRef.current = zoomTarget.id
+    zoomToWidget(zoomTarget.widgetId)
+  }, [zoomTarget, zoomToWidget])
 
   useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent) => {
@@ -1397,7 +1452,7 @@ export function DesignerCanvas({
     actions.select([widget.id])
     onWidgetSelect?.(widget.id)
     // A text template is edited in the property panel; the inline input would overwrite it with plain text.
-    if (getTextTemplate(widget)) {
+    if (getTextTemplate(widget) || widget.bindings?.some((b) => b.property === 'text' && b.tagId)) {
       const widgetId = widget.id
       window.requestAnimationFrame(() =>
         window.dispatchEvent(new CustomEvent(FOCUS_TEXT_TEMPLATE_EVENT, { detail: { widgetId } })),
@@ -1569,8 +1624,42 @@ export function DesignerCanvas({
     if (created.length) actions.applyChanges({ add: created })
   }
 
+  const handleInsertImageFiles = useCallback(
+    async (files: File[], clientPoint?: { clientX: number; clientY: number }) => {
+      const screen = state.screen
+      if (!screen || files.length === 0) return
+      let dropPoint: { x: number; y: number } | undefined
+      if (clientPoint && canvasRef.current) {
+        const rect = canvasRef.current.getBoundingClientRect()
+        dropPoint = {
+          x: (clientPoint.clientX - rect.left) / state.zoom,
+          y: (clientPoint.clientY - rect.top) / state.zoom,
+        }
+      }
+      await uploadAndCreateImageWidgets({
+        files,
+        dropPoint,
+        screenId: screen.id,
+        screenWidth: screen.width,
+        screenHeight: screen.height,
+        widgets: state.widgets,
+        snapToGrid: state.snapToGrid,
+        gridSize: state.gridSize,
+        actions,
+        t,
+      })
+    },
+    [actions, state.gridSize, state.screen, state.snapToGrid, state.widgets, state.zoom, t],
+  )
+
   function handleDrop(event: DragEvent<HTMLDivElement>) {
     event.preventDefault()
+    const imageFiles = extractImageFiles(event.dataTransfer)
+    if (imageFiles.length > 0) {
+      event.stopPropagation()
+      void handleInsertImageFiles(imageFiles, { clientX: event.clientX, clientY: event.clientY })
+      return
+    }
     const tagPayload = parseTagDragPayload(event.dataTransfer.getData(DESIGNER_TAG_MIME))
     if (tagPayload) {
       dropTags(tagPayload.tagIds, event.clientX, event.clientY)
@@ -1680,14 +1769,6 @@ export function DesignerCanvas({
 
   return (
     <section className="relative flex min-w-0 flex-1 flex-col overflow-hidden bg-muted">
-      {commands && !runtime && (
-        <CanvasSelectionToolbar
-          commands={commands}
-          onBulkBinding={onBulkBinding}
-          onRepeatForTags={onRepeatForTags}
-          onSaveComponent={onSaveComponent}
-        />
-      )}
       <div
         className="absolute bottom-12 left-1/2 z-40 flex -translate-x-1/2 items-center gap-1 rounded-xl border border-border bg-background/95 p-1.5 shadow-lg"
         onPointerDown={(event) => event.stopPropagation()}
@@ -1822,6 +1903,11 @@ export function DesignerCanvas({
           onPointerUp={handleViewportPointerUp}
           onPointerCancel={handleViewportPointerUp}
           onContextMenu={openCanvasContextMenu}
+          onDragOver={(event) => {
+            event.preventDefault()
+            event.dataTransfer.dropEffect = 'copy'
+          }}
+          onDrop={handleDrop}
           style={showRulers && screen ? { paddingTop: RULER_SIZE, paddingLeft: RULER_SIZE } : undefined}
         >
           <div

@@ -1,6 +1,7 @@
-import { memo, useCallback, useMemo, useRef, useState } from 'react'
+import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { PanelLeftOpen, PanelRightOpen } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
+import { FOCUS_TEXT_TEMPLATE_EVENT } from '../constants/text-template.constants'
 import {
   AlertDialog,
   AlertDialogAction,
@@ -43,6 +44,7 @@ import { DesignerCanvas } from './DesignerCanvas'
 import { DesignerInspector } from './DesignerInspector'
 import { DesignerHeader } from './DesignerHeader'
 import { DesignerProjectSidebar, type ProjectSidebarTab } from './DesignerProjectSidebar'
+import { extractImageFiles, uploadAndCreateImageWidgets } from '../utils/designer-image.utils'
 import { DesignerRightSidebar } from './DesignerRightSidebar'
 import { DesignerSidebar, type PalettePointerDrop } from './DesignerSidebar'
 import { DesignerSimulatorProvider } from './DesignerSimulatorProvider'
@@ -100,6 +102,13 @@ export const DesignerWorkspace = memo(function DesignerWorkspace({ screenId }: {
       ),
     [setPreference],
   )
+  useEffect(() => {
+    const handleFocusTemplate = () => {
+      setRightSidebarOpen(true)
+    }
+    window.addEventListener(FOCUS_TEXT_TEMPLATE_EVENT, handleFocusTemplate)
+    return () => window.removeEventListener(FOCUS_TEXT_TEMPLATE_EVENT, handleFocusTemplate)
+  }, [setRightSidebarOpen])
   const [sidebarMode, setSidebarMode] = useState<ProjectSidebarTab>('widgets')
   const [shortcutsOpen, setShortcutsOpen] = useState(false)
   const [bulkBindingOpen, setBulkBindingOpen] = useState(false)
@@ -115,6 +124,13 @@ export const DesignerWorkspace = memo(function DesignerWorkspace({ screenId }: {
   const [projectName, setProjectName] = useState<string>()
   const [palettePointerDrop, setPalettePointerDrop] = useState<PalettePointerDrop | null>(null)
   const palettePointerDropIdRef = useRef(0)
+  const [zoomTarget, setZoomTarget] = useState<{ id: number; widgetId: string } | null>(null)
+  const zoomTargetIdRef = useRef(0)
+
+  const handleZoomToWidget = useCallback((widgetId: string) => {
+    zoomTargetIdRef.current += 1
+    setZoomTarget({ id: zoomTargetIdRef.current, widgetId })
+  }, [])
 
   const onlineUsers = useProjectPresence(projectId, currentUser)
   const { project, toggleStatus, publish, statusPending, publishPending } = useDesignerProject(projectId)
@@ -248,6 +264,34 @@ export const DesignerWorkspace = memo(function DesignerWorkspace({ screenId }: {
     [symbols],
   )
 
+  const handlePaste = useCallback(
+    (event?: ClipboardEvent) => {
+      if (event?.clipboardData) {
+        const imageFiles = extractImageFiles(event.clipboardData)
+        if (imageFiles.length > 0) {
+          event.preventDefault()
+          const { screen: currentScreen, widgets, snapToGrid, gridSize } = store.getState()
+          if (!currentScreen) return
+          void uploadAndCreateImageWidgets({
+            files: imageFiles,
+            screenId: currentScreen.id,
+            screenWidth: currentScreen.width,
+            screenHeight: currentScreen.height,
+            widgets,
+            snapToGrid,
+            gridSize,
+            actions,
+            t,
+          })
+          return
+        }
+      }
+      event?.preventDefault()
+      commands.paste()
+    },
+    [actions, commands, store, t],
+  )
+
   useKeyboardShortcuts({
     onUndo: commands.undo,
     onRedo: commands.redo,
@@ -257,7 +301,7 @@ export const DesignerWorkspace = memo(function DesignerWorkspace({ screenId }: {
     onZoomReset: commands.zoomReset,
     onDuplicate: commands.duplicate,
     onCopy: commands.copy,
-    onPaste: commands.paste,
+    onPaste: handlePaste,
     onSelectAll: commands.selectAll,
     onClearSelection: commands.clearSelection,
     onNudge: commands.nudge,
@@ -424,6 +468,7 @@ export const DesignerWorkspace = memo(function DesignerWorkspace({ screenId }: {
           localeSwitchPending={switchDisabled}
           onLocaleChange={changeLocale}
           palettePointerDrop={palettePointerDrop}
+          zoomTarget={zoomTarget}
           commands={commands}
           tags={tagsQuery.data}
           onBulkBinding={openBulkBinding}
@@ -463,6 +508,7 @@ export const DesignerWorkspace = memo(function DesignerWorkspace({ screenId }: {
         >
           <DesignerRightSidebar
             onClose={() => setRightSidebarOpen(false)}
+            onZoomToWidget={handleZoomToWidget}
             renderInspector={(tab) => (
               <DesignerInspector
                 tab={tab}

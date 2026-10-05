@@ -10,7 +10,7 @@ export interface KeyboardShortcutHandlers {
   onZoomReset?: () => void
   onDuplicate?: () => void
   onCopy?: () => void
-  onPaste?: () => void
+  onPaste?: (event?: ClipboardEvent) => void
   onSelectAll?: () => void
   onClearSelection?: () => void
   onNudge?: (dx: number, dy: number) => void
@@ -87,7 +87,10 @@ function handleShortcut(event: KeyboardEvent, handlers: KeyboardShortcutHandlers
   if (!modifier && !event.altKey && (event.key === '?' || (event.shiftKey && event.code === 'Slash')))
     return run(handlers.onShowShortcuts)
   if (!modifier && (event.key === 'Delete' || event.key === 'Backspace')) return run(handlers.onDelete)
-  if (modifier && key === 'v' && !event.shiftKey && !event.altKey) return run(handlers.onPaste)
+  if (modifier && key === 'v' && !event.shiftKey && !event.altKey) {
+    // Allow the native 'paste' event to fire so event.clipboardData is accessible
+    return
+  }
   if (modifier && key === 'z') return run(event.shiftKey ? handlers.onRedo : handlers.onUndo)
   if (modifier && key === 'y' && !event.shiftKey) return run(handlers.onRedo)
   if (modifier && key === 'd') return run(handlers.onDuplicate)
@@ -120,7 +123,16 @@ export function useKeyboardShortcuts(handlers: KeyboardShortcutHandlers) {
 
   useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent) => handleShortcut(event, handlersRef.current)
+    const handlePaste = (event: ClipboardEvent) => {
+      if (isEditableTarget(event.target)) return
+      handlersRef.current.onPaste?.(event)
+    }
+
     window.addEventListener('keydown', handleKeyDown, { capture: true })
-    return () => window.removeEventListener('keydown', handleKeyDown, { capture: true })
+    window.addEventListener('paste', handlePaste, { capture: true })
+    return () => {
+      window.removeEventListener('keydown', handleKeyDown, { capture: true })
+      window.removeEventListener('paste', handlePaste, { capture: true })
+    }
   }, [])
 }

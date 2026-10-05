@@ -143,7 +143,49 @@ export function DesignerHeader({
         </div>
       </div>
 
-      <div className="flex shrink-0 items-center gap-2">
+      <div className="flex shrink-0 items-center gap-3">
+        {/* Simulation */}
+        {onToggleSimulator && (
+          <div className="flex items-center">
+            <Button
+              type="button"
+              variant={simulatorEnabled ? 'default' : 'outline'}
+              size="sm"
+              onClick={onToggleSimulator}
+              className={cn(
+                'h-8 gap-1.5 px-2.5 text-xs font-medium transition-colors',
+                simulatorEnabled
+                  ? 'bg-emerald-600 text-white hover:bg-emerald-500 dark:bg-emerald-600 dark:hover:bg-emerald-500'
+                  : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-100 hover:text-slate-900 dark:border-slate-800 dark:bg-[#0c1424] dark:text-slate-300 dark:hover:bg-slate-850 dark:hover:text-white',
+              )}
+              title={simulatorEnabled ? t('designerHeader.simulatorOff') : t('designerHeader.simulatorOn')}
+              aria-label={simulatorEnabled ? t('designerHeader.simulatorOff') : t('designerHeader.simulatorOn')}
+              aria-pressed={simulatorEnabled}
+            >
+              <Radio
+                size={14}
+                className={cn(
+                  simulatorEnabled && simulatorStatus === 'loading' && 'animate-pulse',
+                  simulatorEnabled ? 'text-white' : 'text-slate-500 dark:text-slate-400',
+                )}
+              />
+              <span>{t('designerHeader.simulator')}</span>
+              <span
+                className={cn(
+                  'h-1.5 w-1.5 rounded-full',
+                  simulatorStatus === 'error'
+                    ? 'bg-rose-400'
+                    : simulatorEnabled && simulatorStatus === 'connected'
+                      ? 'bg-emerald-200'
+                      : simulatorEnabled
+                        ? 'bg-emerald-300'
+                        : 'bg-slate-400 dark:bg-slate-500',
+                )}
+              />
+            </Button>
+          </div>
+        )}
+
         {/* 1. Cloud Save Status / Publication Dropdown */}
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
@@ -204,6 +246,9 @@ export function DesignerHeader({
             )}
           </DropdownMenuContent>
         </DropdownMenu>
+
+        {/* Divider */}
+        <div className="h-4 w-[1px] bg-slate-200/90 dark:bg-slate-700/80" aria-hidden="true" />
 
         {/* 2. User Avatar */}
         <DropdownMenu>
@@ -376,30 +421,6 @@ export function DesignerHeader({
 
             {(canControlProject || projectId || onPublish) && <DropdownMenuSeparator />}
 
-            {/* Mô phỏng */}
-            {onToggleSimulator && (
-              <DropdownMenuItem
-                onClick={onToggleSimulator}
-                className="flex items-center justify-between px-2.5 py-2 text-xs cursor-pointer"
-              >
-                <span className="flex items-center gap-2">
-                  <Radio
-                    size={14}
-                    className={
-                      simulatorEnabled
-                        ? simulatorStatus === 'loading'
-                          ? 'animate-pulse text-primary'
-                          : 'text-primary'
-                        : 'text-slate-400'
-                    }
-                  />
-                  <span>{t('designerHeader.simulator')}</span>
-                </span>
-                <Badge variant={simulatorEnabled ? 'default' : 'secondary'} className="h-5 px-1.5 text-[10px]">
-                  {simulatorEnabled ? t('designerHeader.stateOn') : t('designerHeader.stateOff')}
-                </Badge>
-              </DropdownMenuItem>
-            )}
 
             <DropdownMenuItem
               disabled={!screenId}
