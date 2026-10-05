@@ -5,7 +5,7 @@ import { Input } from '@/common/components/ui/input'
 import { toast } from '@/common/components/ui/sonner'
 import { INSPECTOR_SCROLL_CLASS_NAME } from '../constants/designer.constants'
 import { FigmaColorPill, FigmaNumberField } from './FigmaField'
-import { InspectorHeader, InspectorSection, InspectorToggle } from './InspectorSection'
+import { InspectorSection, InspectorToggle } from './InspectorSection'
 
 interface PropertyPanelProps {
   screenName?: string
@@ -44,7 +44,6 @@ export function PropertyPanel({
 
   return (
     <div className="flex h-full min-h-0 w-full select-none flex-col bg-background text-xs text-foreground">
-      <InspectorHeader title={screenName || t('designer.properties.screen')} />
       <div className={INSPECTOR_SCROLL_CLASS_NAME}>
         <InspectorSection id="screen.general" title={t('designer.properties.screen')}>
           <div className="space-y-3">
@@ -141,10 +140,7 @@ export function PropertyPanel({
                 <span className="text-[11px] font-medium text-muted-foreground select-none">
                   {t('designer.properties.gridColor', 'Màu lưới')}
                 </span>
-                <FigmaColorPill
-                  color={gridColor}
-                  onChangeColor={(value) => handleField('gridColor', value)}
-                />
+                <FigmaColorPill color={gridColor} onChangeColor={(value) => handleField('gridColor', value)} />
               </div>
             </div>
             <InspectorToggle

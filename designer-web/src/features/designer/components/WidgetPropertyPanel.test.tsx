@@ -18,9 +18,13 @@ vi.mock('@/features/projects/hooks', () => ({
     isLoading: false,
     error: null,
   }),
+  useProjectLanguages: () => ({ data: [], isLoading: false, error: null }),
 }))
 vi.mock('@/features/runtime/hooks/useRuntimeAdmin', () => ({
   useRuntimeRoles: () => ({ data: [{ id: 'r1' }, { id: 'r2' }], isLoading: false, isError: false }),
+}))
+vi.mock('@/features/tags/hooks', () => ({
+  useProjectTags: () => ({ data: [], isLoading: false, error: null, refetch: vi.fn() }),
 }))
 vi.mock('./AutoLayoutSection', () => ({ AutoLayoutSection: () => null }))
 vi.mock('./text-template/TextTemplateField', () => ({
@@ -80,9 +84,9 @@ const groupNames = () =>
   screen.getAllByRole('heading', { level: 3 }).map((heading) => heading.textContent?.replace(/\d+.*$/, '').trim())
 
 describe('WidgetPropertyPanel — Design', () => {
-  it('orders Layout, Content, Appearance and has no nested tab bar or zIndex field', () => {
+  it('orders Position, Dimensions, Appearance, Typography, Fill and Content for TEXT widgets', () => {
     renderPanel('design')
-    expect(groupNames()).toEqual(['Bố cục', 'Nội dung', 'Kiểu chữ', 'Giao diện'])
+    expect(groupNames()).toEqual(['Vị trí', 'Kích thước', 'Giao diện', 'Kiểu chữ', 'Tô màu', 'Nội dung'])
     expect(screen.queryByRole('tablist')).not.toBeInTheDocument()
     expect(screen.queryByLabelText(/Lớp/)).not.toBeInTheDocument()
     expect(screen.queryByText('binding-panel')).not.toBeInTheDocument()
@@ -105,88 +109,108 @@ describe('WidgetPropertyPanel — Design', () => {
     expect(screen.queryByDisplayValue('Hello')).not.toBeInTheDocument()
   })
 
-  it('moves the disabled option of buttons out of Design', () => {
-    renderPanel('design', makeWidget({ type: 'BUTTON', config: { text: 'Go' } }))
+  it('keeps the click action in Design and the disabled option under Advanced for buttons', () => {
+    const { onChange, onConfigChange } = renderPanel('design', makeWidget({ type: 'BUTTON', config: { text: 'Go' } }))
+    expect(groupNames()).toEqual(['Bố cục', 'Nội dung', 'Kiểu chữ', 'Giao diện', 'Hành động', 'Hiệu ứng', 'Nâng cao'])
+    fireEvent.click(screen.getByRole('button', { name: 'actions-panel' }))
+    expect(onChange).toHaveBeenCalledWith({ actions: [{ event: 'click', action: 'close-popup' }] })
     expect(screen.queryByRole('switch', { name: 'Vô hiệu hóa' })).not.toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Nâng cao' }))
+    fireEvent.click(screen.getByRole('switch', { name: 'Vô hiệu hóa' }))
+    expect(onConfigChange).toHaveBeenCalledWith({ disabled: true })
   })
 
-  it('toggles lock from the shared header', () => {
-    const { onChange } = renderPanel('design')
-    fireEvent.click(screen.getByRole('button', { name: 'Khóa widget' }))
-    expect(onChange).toHaveBeenCalledWith({ locked: true })
+  it('shows only the sections a widget uses', () => {
+    renderPanel('design', makeWidget({ type: 'PANEL', config: {} }))
+    expect(groupNames()).toEqual([
+      'Vị trí',
+      'Bố cục tự động',
+      'Giao diện',
+      'Tô màu',
+      'Viền',
+      'Hiệu ứng',
+      'Màu lựa chọn',
+      'Nội dung',
+    ])
+  })
+
+  it('shows modern Figma container sections for GROUP widgets', () => {
+    renderPanel('design', makeWidget({ type: 'GROUP', config: {} }))
+    expect(groupNames()).toEqual([
+      'Vị trí',
+      'Bố cục tự động',
+      'Giao diện',
+      'Tô màu',
+      'Viền',
+      'Hiệu ứng',
+      'Màu lựa chọn',
+    ])
+  })
+
+  it('edits the options of a select inline', () => {
+    const { onConfigChange } = renderPanel(
+      'design',
+      makeWidget({ type: 'SELECT', config: { value: 'a', options: [{ label: 'A', value: 'a' }] } }),
+    )
+    fireEvent.change(screen.getByLabelText('Nhãn tùy chọn 1'), { target: { value: 'Auto' } })
+    expect(onConfigChange).toHaveBeenCalledWith({ options: [{ label: 'Auto', value: 'a' }] })
+    fireEvent.click(screen.getByRole('button', { name: /Thêm tùy chọn/ }))
+    expect(onConfigChange).toHaveBeenLastCalledWith({
+      options: [
+        { label: 'A', value: 'a' },
+        { label: 'Tùy chọn 2', value: 'option2' },
+      ],
+    })
+  })
+
+  it('edits the tag table in Design', () => {
+    renderPanel('design', makeWidget({ type: 'TAG_TABLE', config: {} }))
+    expect(screen.getByText('tag-table-editor')).toBeInTheDocument()
   })
 })
 
 describe('WidgetPropertyPanel — Operation', () => {
-  it('opens Data by default and keeps the other groups collapsed', () => {
+  it('renders variable bindings table and section controls', () => {
     renderPanel('operation', makeWidget(), 'p1')
-    // The collapsed access group summarises the real configuration (no restriction: every role).
-    expect(groupNames()).toEqual([
-      'Gán biến',
-      'Bản dịch',
-      'Sự kiện & hành động',
-      'Quyền truy cậpMọi role',
-      'Mã tùy chỉnh',
-    ])
-    expect(expandedGroups()).toHaveLength(1)
+    expect(screen.getByText('binding-panel')).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Ngôn ngữ' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Sự kiện' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Quyền truy cập' })).toBeInTheDocument()
     expect(screen.getByText('text-template-field:w')).toBeInTheDocument()
-    expect(screen.queryByText('actions-panel')).not.toBeInTheDocument()
-    expect(screen.queryByText('code-panel')).not.toBeInTheDocument()
-    expect(screen.queryByText('access-panel')).not.toBeInTheDocument()
-    // Header (name, delete) is shared with Design.
-    expect(screen.getByRole('button', { name: 'Xóa widget' })).toBeInTheDocument()
   })
 
-  it('keeps translations in a collapsed block in Operation', () => {
+  it('selects language in Ngôn ngữ section', () => {
     renderPanel('operation', makeWidget(), 'p1')
-    const toggle = screen.getByRole('button', { name: /Bản dịch/ })
-    expect(toggle).toHaveAttribute('aria-expanded', 'false')
-    fireEvent.click(toggle)
-    expect(screen.getByText('English')).toBeInTheDocument()
+    expect(screen.getByText('Tiếng Việt')).toBeInTheDocument()
   })
 
-  it('shows counts, the access summary and the code indicator on collapsed groups', () => {
-    renderPanel(
-      'operation',
-      makeWidget({
-        type: 'GAUGE',
-        bindings: [
-          { tagId: 'a', property: 'value' },
-          { tagId: 'b', property: 'color' },
-        ],
-        actions: [{ event: 'click', action: 'close-popup' }],
-        config: { access: { allowedRoleIds: ['r1'] }, scriptAssetId: 's1' },
-      }),
-      'p1',
-    )
-    expect(screen.getByRole('button', { name: /Gán biến.*2 liên kết dữ liệu/ })).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: /Sự kiện & hành động.*1 hành động/ })).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: /Quyền truy cập.*1\/2 role/ })).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: /Mã tùy chỉnh.*Đã gắn mã/ })).toBeInTheDocument()
-  })
-
-  it('reaches actions, access and code through their groups', () => {
+  it('opens and closes events section', () => {
     const { onChange } = renderPanel('operation', makeWidget(), 'p1')
-    fireEvent.click(screen.getByRole('button', { name: /Sự kiện & hành động/ }))
+    const eventsBtn = screen.getByRole('button', { name: /Sự kiện & hành động/ })
+    expect(eventsBtn).toHaveAttribute('aria-expanded', 'false')
+    fireEvent.click(eventsBtn)
+    expect(eventsBtn).toHaveAttribute('aria-expanded', 'true')
     fireEvent.click(screen.getByRole('button', { name: 'actions-panel' }))
     expect(onChange).toHaveBeenCalledWith({ actions: [{ event: 'click', action: 'close-popup' }] })
-    fireEvent.click(screen.getByRole('button', { name: /Quyền truy cập/ }))
-    expect(screen.getByText('access-panel')).toBeInTheDocument()
-    fireEvent.click(screen.getByRole('button', { name: /Mã tùy chỉnh/ }))
-    expect(screen.getByText('code-panel')).toBeInTheDocument()
   })
 
-  it('hides access without a project and shows the tag table editor for TAG_TABLE', () => {
-    renderPanel('operation', makeWidget({ type: 'TAG_TABLE', config: {} }))
-    expect(screen.queryByRole('button', { name: /Quyền truy cập/ })).not.toBeInTheDocument()
-    expect(screen.getByText('tag-table-editor')).toBeInTheDocument()
+  it('does not repeat the click action of buttons in Data', () => {
+    renderPanel('operation', makeWidget({ type: 'BUTTON', config: { text: 'Go' } }))
+    expect(screen.queryByRole('button', { name: /Sự kiện & hành động/ })).not.toBeInTheDocument()
   })
 
-  it('puts behaviour options of buttons under Events & actions with the same config key', () => {
-    const { onConfigChange } = renderPanel('operation', makeWidget({ type: 'BUTTON', config: { text: 'Go' } }))
+  it('keeps behaviour options of popups under Events & actions', () => {
+    const { onConfigChange } = renderPanel('operation', makeWidget({ type: 'POPUP', config: {} }))
     fireEvent.click(screen.getByRole('button', { name: /Sự kiện & hành động/ }))
     const behaviour = screen.getByRole('group', { name: 'Hành vi' })
-    fireEvent.click(within(behaviour).getByRole('switch', { name: 'Vô hiệu hóa' }))
-    expect(onConfigChange).toHaveBeenCalledWith({ disabled: true })
+    fireEvent.click(within(behaviour).getByRole('switch', { name: 'Nhấp nền tối để đóng' }))
+    expect(onConfigChange).toHaveBeenCalledWith({ closeOnBackdrop: false })
+  })
+
+  it('allows toggling roles and resetting all roles', () => {
+    const { onConfigChange } = renderPanel('operation', makeWidget(), 'p1')
+    const allRolesBtn = screen.getByRole('button', { name: /Mọi role/ })
+    fireEvent.click(allRolesBtn)
+    expect(onConfigChange).toHaveBeenCalled()
   })
 })

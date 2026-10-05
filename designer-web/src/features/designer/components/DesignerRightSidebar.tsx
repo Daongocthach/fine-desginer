@@ -1,11 +1,13 @@
-import { useState, type ReactNode } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { PanelRightClose } from 'lucide-react'
 import { Button } from '@/common/components/ui/button'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/common/components/ui/tabs'
+import { FOCUS_TEXT_TEMPLATE_EVENT } from '../constants/text-template.constants'
 import { InspectorSectionsContext, useInspectorSectionsState } from '../hooks/useInspectorSections'
 import type { InspectorTab, RightSidebarTab } from '../types'
 import { DesignerLayersPanel } from './DesignerLayersPanel'
+import { InspectorSelectionHeader } from './inspector/InspectorSelectionHeader'
 
 const TAB_ORDER: RightSidebarTab[] = ['design', 'operation', 'layers']
 
@@ -19,13 +21,23 @@ const TAB_ORDER: RightSidebarTab[] = ['design', 'operation', 'layers']
 export function DesignerRightSidebar({
   renderInspector,
   onClose,
+  onZoomToWidget,
 }: {
   /** Content of the Design and Operation tabs for the current selection. */
   renderInspector: (tab: InspectorTab) => ReactNode
   onClose: () => void
+  onZoomToWidget?: (widgetId: string) => void
 }) {
   const { t } = useTranslation()
   const [tab, setTab] = useState<RightSidebarTab>('design')
+
+  useEffect(() => {
+    const handleFocusTemplate = () => {
+      setTab('design')
+    }
+    window.addEventListener(FOCUS_TEXT_TEMPLATE_EVENT, handleFocusTemplate)
+    return () => window.removeEventListener(FOCUS_TEXT_TEMPLATE_EVENT, handleFocusTemplate)
+  }, [])
   const sections = useInspectorSectionsState()
   const labels: Record<RightSidebarTab, string> = {
     design: t('designer.rightSidebar.design'),
@@ -49,30 +61,33 @@ export function DesignerRightSidebar({
         <Tabs
           value={tab}
           onValueChange={(value) => setTab(value as RightSidebarTab)}
-          className="min-h-0 flex-1 overflow-hidden"
+          className="min-h-0 flex-1 overflow-hidden flex flex-col"
         >
-          <div className="@container flex h-11 shrink-0 items-center border-b border-border bg-muted/40 px-1">
-            <TabsList aria-label={t('designer.rightSidebar.tabsLabel')} className="h-full min-w-0 flex-1">
+          <div className="flex h-11 shrink-0 items-center border-b border-border bg-background">
+            <TabsList aria-label={t('designer.rightSidebar.tabsLabel')} className="grid grid-cols-3 h-full w-full p-0 bg-transparent rounded-none">
               {TAB_ORDER.map((id) => (
                 <TabsTrigger
                   key={id}
                   value={id}
                   title={labels[id]}
-                  className="h-full min-w-0 flex-1 border-b-2 px-1 py-0.5 text-[11px] font-semibold leading-tight whitespace-normal break-words text-center data-[state=active]:border-primary data-[state=active]:text-primary data-[state=inactive]:border-transparent data-[state=inactive]:text-muted-foreground data-[state=inactive]:hover:text-foreground"
+                  className="relative h-full w-full rounded-none border-b-2 border-transparent px-2 py-0 text-xs font-medium text-muted-foreground transition-colors hover:text-foreground data-[state=active]:border-primary data-[state=active]:text-primary data-[state=active]:font-semibold data-[state=active]:shadow-none bg-transparent"
                 >
-                  <span className="break-words text-center leading-tight [word-break:break-word]">{labels[id]}</span>
+                  {labels[id]}
                 </TabsTrigger>
               ))}
             </TabsList>
           </div>
-          <TabsContent value="design" className="min-h-0 flex-1 overflow-hidden">
-            {renderInspector('design')}
+          <TabsContent value="design" className="min-h-0 flex-1 overflow-hidden mt-0 flex flex-col">
+            <InspectorSelectionHeader onSwitchTab={(targetTab) => setTab(targetTab)} />
+            <div className="min-h-0 flex-1 overflow-hidden">
+              {renderInspector('design')}
+            </div>
           </TabsContent>
-          <TabsContent value="operation" className="min-h-0 flex-1 overflow-hidden">
+          <TabsContent value="operation" className="min-h-0 flex-1 overflow-hidden mt-0">
             {renderInspector('operation')}
           </TabsContent>
-          <TabsContent value="layers" className="min-h-0 flex-1 overflow-hidden">
-            <DesignerLayersPanel />
+          <TabsContent value="layers" className="min-h-0 flex-1 overflow-hidden mt-0">
+            <DesignerLayersPanel onZoomToWidget={onZoomToWidget} />
           </TabsContent>
         </Tabs>
       </InspectorSectionsContext.Provider>

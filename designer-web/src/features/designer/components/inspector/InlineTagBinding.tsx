@@ -1,0 +1,141 @@
+import { useMemo, useState } from 'react'
+import { useTranslation } from 'react-i18next'
+import { Button } from '@/common/components/ui/button'
+import { Popover, PopoverContent, PopoverTrigger } from '@/common/components/ui/popover'
+import { useProjectTags } from '@/features/tags/hooks'
+import type { DesignerWidget, WidgetBinding, WidgetBindingType, WidgetConfig } from '@/features/widgets/types'
+import { tagBelongsToProject } from '@/features/widgets/utils/binding-values.utils'
+import { cn } from '@/utils/cn'
+import { TAG_TOKEN_CLASS_NAME } from '../../constants/inspector.constants'
+import { bindTag } from '../../utils/binding.utils'
+import { TagSearchCommand } from '../text-template/TagSearchCommand'
+import { PropRow, SegmentedControl } from './InspectorControls'
+import { TagTokenDetails } from './TagTokenDetails'
+
+interface InlineTagBindingProps {
+  widget: DesignerWidget
+  /** Widget property fed by the tag, e.g. `value`. */
+  property: string
+  label: string
+  projectId?: string
+  onBindingsChange: (bindings: WidgetBinding[]) => void
+  /** Offer read / write / two-way (inputs and switches). */
+  showMode?: boolean
+  /** Static value shown before the token while nothing is bound (e.g. `50`). */
+  fallback?: string
+}
+
+/**
+ * Binds one widget property to a tag from the Design tab: `{ + }` while
+ * unbound, `{Tag0001}` once bound. Clicking the token opens the tag search or
+ * the token menu (current value, data type, change, format, unbind).
+ */
+export function InlineTagBinding({
+  widget,
+  property,
+  label,
+  projectId,
+  onBindingsChange,
+  showMode,
+  fallback,
+}: InlineTagBindingProps) {
+  const { t } = useTranslation()
+  const [open, setOpen] = useState(false)
+  const [searching, setSearching] = useState(false)
+  const query = useProjectTags(projectId)
+  const tags = useMemo(
+    () => (query.data ?? []).filter((tag) => tagBelongsToProject(tag, projectId)),
+    [projectId, query.data],
+  )
+  const binding = (widget.bindings ?? []).find((item) => item.property === property && item.tagId)
+  const tag = binding ? (tags.find((item) => item.id === binding.tagId) ?? binding.tag) : undefined
+  const transform = (binding?.transform ?? binding?.config ?? {}) as WidgetConfig
+  const decimals = typeof transform.decimals === 'number' ? transform.decimals : null
+
+  const updateBinding = (patch: Partial<WidgetBinding>) => {
+    if (!binding) return
+    onBindingsChange((widget.bindings ?? []).map((item) => (item === binding ? { ...item, ...patch } : item)))
+  }
+
+  const tokenText = binding ? `{${tag?.name ?? binding.tagId}}` : '{ + }'
+  return (
+    <PropRow label={label}>
+      <Popover
+        open={open}
+        onOpenChange={(next) => {
+          setOpen(next)
+          if (!next) setSearching(false)
+        }}
+      >
+        <div className="flex h-7 min-w-0 flex-1 items-center gap-1 rounded-md border border-input/60 bg-field/40 px-2 text-xs">
+          {!binding && fallback && <span className="truncate text-muted-foreground">{fallback}</span>}
+          <PopoverTrigger asChild>
+            <Button
+              type="button"
+              variant="ghost"
+              aria-label={
+                binding
+                  ? t('designer.inspector.token.boundTo', { property: label, tag: tag?.name ?? binding.tagId })
+                  : t('designer.inspector.token.bind', { property: label })
+              }
+              className={cn(
+                TAG_TOKEN_CLASS_NAME,
+                'h-auto min-w-0 truncate p-0 text-xs hover:bg-transparent active:scale-100',
+              )}
+            >
+              <span className="truncate">{tokenText}</span>
+            </Button>
+          </PopoverTrigger>
+        </div>
+        <PopoverContent className="w-72" side="left" align="start" aria-label={label}>
+          {binding?.tagId && !searching ? (
+            <TagTokenDetails
+              tagId={binding.tagId}
+              tag={tag}
+              decimals={decimals}
+              onDecimalsChange={(next) => {
+                const rest: WidgetConfig = { ...transform }
+                delete rest.decimals
+                updateBinding({ transform: next === null ? rest : { ...rest, decimals: next }, config: undefined })
+              }}
+              onChangeTag={() => setSearching(true)}
+              onUnbind={() => {
+                onBindingsChange((widget.bindings ?? []).filter((item) => item !== binding))
+                setOpen(false)
+              }}
+            >
+              {showMode && (
+                <SegmentedControl<WidgetBindingType>
+                  label={t('designer.properties.bindingModeShort')}
+                  value={binding.bindingType ?? 'READ'}
+                  options={[
+                    { value: 'READ', label: t('designer.inspector.token.read') },
+                    { value: 'WRITE', label: t('designer.inspector.token.write') },
+                    { value: 'TWO_WAY', label: t('designer.inspector.token.twoWay') },
+                  ]}
+                  onChange={(bindingType) => updateBinding({ bindingType })}
+                />
+              )}
+            </TagTokenDetails>
+          ) : (
+            <div className="flex flex-col gap-2">
+              <p className="text-[13px] font-semibold">{t('designer.textTemplate.chooseTag')}</p>
+              <TagSearchCommand
+                tags={tags}
+                loading={query.isLoading}
+                error={query.error ? t('designer.textTemplate.loadTagsError') : null}
+                onRetry={() => void query.refetch()}
+                selectedTagId={binding?.tagId}
+                onSelect={(picked) => {
+                  onBindingsChange(bindTag(widget, picked.id, property, showMode ? 'TWO_WAY' : 'READ'))
+                  setOpen(false)
+                  setSearching(false)
+                }}
+              />
+            </div>
+          )}
+        </PopoverContent>
+      </Popover>
+    </PropRow>
+  )
+}

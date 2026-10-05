@@ -1,5 +1,5 @@
 import { useId, type ReactNode } from 'react'
-import { ChevronDown, ChevronRight } from 'lucide-react'
+import { ChevronRight } from 'lucide-react'
 import { Switch } from '@/common/components/ui/switch'
 import { cn } from '@/utils/cn'
 import { useInspectorSection } from '../hooks/useInspectorSections'
@@ -41,6 +41,8 @@ export function InspectorSection({
   const nested = level === 'nested'
   return (
     <section
+      id={`inspector-section-${id}`}
+      data-inspector-section={id}
       aria-labelledby={headingId}
       className={cn(
         nested ? 'rounded-lg border border-border/70 bg-muted/20' : 'border-b border-border/60 last:border-b-0',
@@ -49,7 +51,7 @@ export function InspectorSection({
       <div
         className={cn(
           'flex items-center justify-between transition-colors',
-          nested ? 'h-7 rounded-lg px-2 hover:bg-muted/50' : 'h-8.5 px-3 hover:bg-muted/40',
+          nested ? 'h-7 rounded-lg px-2 hover:bg-muted/50' : 'h-8 px-3 hover:bg-muted/30',
         )}
       >
         <h3 id={headingId} className="m-0 h-full min-w-0 flex-1">
@@ -60,33 +62,24 @@ export function InspectorSection({
             onClick={() => setOpen(!open)}
             className={cn(
               'flex h-full w-full min-w-0 items-center justify-between gap-1.5 text-left cursor-pointer outline-none select-none',
-              nested ? 'text-xs font-medium text-foreground' : 'text-[13px] font-bold text-foreground tracking-normal',
+              nested
+                ? 'text-xs font-medium text-foreground'
+                : 'text-[11px] font-semibold text-foreground tracking-normal',
             )}
           >
-            <span className="flex min-w-0 items-center gap-1.5">
-              {nested && (
-                <ChevronRight
-                  size={12}
-                  aria-hidden="true"
-                  className={cn('shrink-0 text-muted-foreground/70 transition-transform', open && 'rotate-90')}
-                />
-              )}
+            <span className="flex min-w-0 items-center gap-1">
+              <ChevronRight
+                size={12}
+                aria-hidden="true"
+                className={cn(
+                  'shrink-0 text-muted-foreground/70 transition-transform duration-150',
+                  open && 'rotate-90',
+                )}
+              />
               {icon}
               <span className="truncate">{title}</span>
             </span>
-            <span className="flex min-w-0 shrink items-center gap-1.5 font-normal">
-              {meta}
-              {!nested && !action && (
-                <ChevronDown
-                  size={14}
-                  aria-hidden="true"
-                  className={cn(
-                    'shrink-0 text-muted-foreground/70 transition-transform duration-200',
-                    !open && '-rotate-90',
-                  )}
-                />
-              )}
-            </span>
+            <span className="flex min-w-0 shrink items-center gap-1.5 font-normal">{meta}</span>
           </button>
         </h3>
         {action && (
@@ -98,28 +91,11 @@ export function InspectorSection({
             }}
           >
             {action}
-            {!nested && (
-              <button
-                type="button"
-                aria-label={open ? 'Collapse' : 'Expand'}
-                onClick={(e) => {
-                  e.stopPropagation()
-                  setOpen(!open)
-                }}
-                className="cursor-pointer rounded p-0.5 text-muted-foreground/70 transition-colors hover:text-foreground"
-              >
-                <ChevronDown
-                  size={13}
-                  aria-hidden="true"
-                  className={cn('shrink-0 transition-transform duration-200', !open && '-rotate-90')}
-                />
-              </button>
-            )}
           </div>
         )}
       </div>
       {open && (
-        <div id={contentId} className={cn('space-y-2.5', nested ? 'px-2 pb-2' : 'px-3 pb-3 pt-0.5')}>
+        <div id={contentId} className={cn(nested ? 'space-y-2.5 px-2 pb-2' : 'space-y-1.5 px-3 pb-3')}>
           {children}
         </div>
       )}

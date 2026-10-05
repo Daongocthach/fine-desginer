@@ -9,17 +9,12 @@ import {
   AlignStartHorizontal,
   AlignStartVertical,
   ChevronDown,
-  Eye,
-  EyeOff,
   FlipHorizontal,
   FlipVertical,
   ImagePlus,
   Link,
   Loader2,
-  Lock,
-  LockOpen,
   RotateCw,
-  Trash2,
   Unlink,
 } from 'lucide-react'
 import { useMemo, useRef, useState, type ReactNode } from 'react'
@@ -36,7 +31,9 @@ import { INSPECTOR_SCROLL_CLASS_NAME } from '../constants/designer.constants'
 import type { InspectorTab } from '../types'
 import { AutoLayoutSection } from './AutoLayoutSection'
 import { FigmaColorPill, FigmaIconButton, FigmaNumberField } from './FigmaField'
-import { InspectorHeader, InspectorSection, InspectorToggle } from './InspectorSection'
+import { InspectorSection, InspectorToggle } from './InspectorSection'
+import { WidgetDesignPanel } from './inspector/WidgetDesignPanel'
+import { CONTEXTUAL_DESIGN_TYPES } from '../utils/inspector.utils'
 import { TextTemplateField } from './text-template/TextTemplateField'
 import { WidgetOperationPanel } from './WidgetOperationPanel'
 import type { DesignerWidget, WidgetConfig, WidgetPatch } from '@/features/widgets/types'
@@ -62,53 +59,22 @@ const RANGE_TYPES = ['GAUGE', 'PROGRESS_BAR', 'TANK', 'SLIDER', 'NUMERIC_INPUT']
 const TITLED_LIST_TYPES = ['ALARM_LIST', 'TAG_TABLE', 'REALTIME_TREND']
 
 /**
- * Inspector of one widget for the "Design" or "Operation" tab of the right
- * sidebar. Both tabs share the fixed identity header (name, type, show/hide,
- * lock, delete); the tab content scrolls below it.
+ * Inspector of one widget for the "Design" or "Data" tab of the right
+ * sidebar. The identity row (name, show/hide, lock, ⋮) sits above the tabs
+ * (`InspectorSelectionHeader`); the tab content scrolls here.
  */
-export function WidgetPropertyPanel({ tab, onDelete, onOpenCode, ...props }: WidgetPropertyPanelProps) {
-  const { t } = useTranslation()
+export function WidgetPropertyPanel({ tab, onOpenCode, ...props }: WidgetPropertyPanelProps) {
   const { widget, onChange } = props
   const type = widget.type.toUpperCase()
-  const visible = widget.visible !== false
-  const locked = widget.locked === true
   return (
     <div className="flex h-full min-h-0 w-full select-none flex-col bg-background text-xs text-foreground">
-      <InspectorHeader
-        title={widget.name || t(`designer.palette.items.${type}`, type)}
-        actions={
-          <>
-            <IconToggle
-              active={!visible}
-              label={visible ? t('designer.layers.hideWidget') : t('designer.layers.showWidget')}
-              onClick={() => onChange({ visible: !visible })}
-            >
-              {visible ? <Eye size={14} /> : <EyeOff size={14} />}
-            </IconToggle>
-            <IconToggle
-              active={locked}
-              label={locked ? t('designer.layers.unlockWidget') : t('designer.layers.lockWidget')}
-              onClick={() => onChange({ locked: !locked })}
-            >
-              {locked ? <Lock size={14} /> : <LockOpen size={14} />}
-            </IconToggle>
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon"
-              className="h-7 w-7 text-destructive hover:bg-destructive/10 hover:text-destructive"
-              onClick={onDelete}
-              aria-label={t('designer.properties.deleteWidget')}
-              title={t('designer.properties.deleteWidget')}
-            >
-              <Trash2 size={14} />
-            </Button>
-          </>
-        }
-      />
       <div className={INSPECTOR_SCROLL_CLASS_NAME}>
         {tab === 'design' ? (
-          <WidgetDesignPanel {...props} />
+          CONTEXTUAL_DESIGN_TYPES.has(type) ? (
+            <WidgetDesignPanel {...props} />
+          ) : (
+            <LegacyDesignPanel {...props} />
+          )
         ) : (
           <WidgetOperationPanel
             widget={widget}
@@ -124,8 +90,8 @@ export function WidgetPropertyPanel({ tab, onDelete, onOpenCode, ...props }: Wid
   )
 }
 
-/** "Design" tab: Layout → Content → Appearance. */
-function WidgetDesignPanel({
+/** "Design" tab of widget types without a contextual panel: Layout → Content → Appearance. */
+function LegacyDesignPanel({
   widget,
   widgets,
   onChange,
@@ -939,33 +905,6 @@ function WidgetDesignPanel({
         </div>
       </InspectorSection>
     </>
-  )
-}
-
-function IconToggle({
-  active,
-  label,
-  onClick,
-  children,
-}: {
-  active: boolean
-  label: string
-  onClick: () => void
-  children: ReactNode
-}) {
-  return (
-    <Button
-      type="button"
-      variant="ghost"
-      size="icon"
-      aria-label={label}
-      aria-pressed={active}
-      title={label}
-      onClick={onClick}
-      className={cn('h-7 w-7', active ? 'bg-primary/10 text-primary hover:text-primary' : 'text-muted-foreground')}
-    >
-      {children}
-    </Button>
   )
 }
 

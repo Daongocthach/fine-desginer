@@ -10,7 +10,6 @@ import {
   Boxes,
   LayoutGrid,
   Link2,
-  Trash2,
 } from 'lucide-react'
 import { useShallow } from 'zustand/react/shallow'
 import { Badge } from '@/common/components/ui/badge'
@@ -104,26 +103,6 @@ export const MultiWidgetPropertyPanel = memo(function MultiWidgetPropertyPanel({
 
   return (
     <div className="flex h-full flex-col overflow-y-auto p-3 text-xs">
-      <div className="mb-3 flex items-center justify-between gap-2">
-        <h2 className="text-sm font-semibold text-foreground">
-          {t('designer.tools.selectedCount', { count: selected.length })}
-        </h2>
-        <Button
-          type="button"
-          variant="ghost"
-          size="icon-xs"
-          aria-label={t('designer.canvas.delete')}
-          title={t('designer.canvas.delete')}
-          className="text-muted-foreground hover:text-destructive"
-          onClick={() =>
-            store
-              .getState()
-              .actions.removeWidgets(selected.filter((widget) => !widget.locked).map((widget) => widget.id))
-          }
-        >
-          <Trash2 size={14} />
-        </Button>
-      </div>
       <div className="mb-4 flex flex-wrap gap-1">
         {typeCounts.map(([type, count]) => (
           <Badge key={type} variant="secondary" size="sm" className="font-mono text-[10px]">

@@ -10,6 +10,7 @@ import { DesignerRightSidebar } from './DesignerRightSidebar'
 vi.mock('@/features/screens/hooks', () => ({ useUploadScreenImage: () => ({ mutateAsync: vi.fn() }) }))
 vi.mock('@/features/projects/hooks', () => ({
   useProjectTranslations: () => ({ data: [], isLoading: false, error: null }),
+  useProjectLanguages: () => ({ data: [], isLoading: false, error: null }),
 }))
 vi.mock('@/features/runtime/hooks/useRuntimeAdmin', () => ({
   useRuntimeRoles: () => ({ data: [], isLoading: false, isError: false }),
@@ -21,7 +22,7 @@ vi.mock('./DataBindingPanel', () => ({
   DataBindingPanel: ({ widget }: { widget: DesignerWidget }) => <p>bindings of {widget.name}</p>,
 }))
 vi.mock('./text-template/TextTemplateField', () => ({
-  TextTemplateField: ({ widget }: { widget: DesignerWidget }) => <p>bindings of {widget.name}</p>,
+  TextTemplateField: ({ widget }: { widget: DesignerWidget }) => <p>template of {widget.name}</p>,
 }))
 // Stands in for a panel with a draft that is committed on blur (like the write-value field).
 vi.mock('./WidgetActionsPanel', () => ({
@@ -152,10 +153,12 @@ describe('DesignerRightSidebar', () => {
     expect(screen.queryByText(/bindings of/)).not.toBeInTheDocument()
   })
 
-  it('falls back to the screen when the selected widget is deleted', () => {
+  it('falls back to the screen when the selected widget is deleted from the ⋮ menu', async () => {
+    const user = userEvent.setup()
     const store = renderSidebar()
     act(() => store().getState().actions.select(['A']))
-    fireEvent.click(screen.getByRole('button', { name: 'Xóa widget' }))
+    await user.click(screen.getByRole('button', { name: 'Tùy chọn khác' }))
+    await user.click(await screen.findByRole('menuitem', { name: /Xóa widget/ }))
     expect(
       store()
         .getState()
@@ -164,6 +167,29 @@ describe('DesignerRightSidebar', () => {
     expect(screen.getByLabelText('Tên màn hình')).toBeInTheDocument()
     fireEvent.click(tab('Dữ liệu'))
     expect(screen.getByText('Chưa chọn đối tượng')).toBeInTheDocument()
+  })
+
+  it('shows the selection on top: renames, hides and locks the widget', () => {
+    const store = renderSidebar()
+    expect(screen.getByRole('heading', { name: 'Main' })).toBeInTheDocument()
+    act(() => store().getState().actions.select(['A']))
+    const name = screen.getByRole('textbox', { name: 'Tên widget' })
+    fireEvent.change(name, { target: { value: 'Motor Start' } })
+    expect(store().getState().widgets[0].name).toBe('A')
+    fireEvent.keyDown(name, { key: 'Enter' })
+    fireEvent.blur(name)
+    expect(
+      store()
+        .getState()
+        .widgets.find((item) => item.id === 'A')?.name,
+    ).toBe('Motor Start')
+    fireEvent.click(screen.getByRole('button', { name: 'Ẩn widget' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Khóa widget' }))
+    expect(
+      store()
+        .getState()
+        .widgets.find((item) => item.id === 'A'),
+    ).toMatchObject({ visible: false, locked: true })
   })
 
   it('edits the selected widget through the store as one undo step', () => {
