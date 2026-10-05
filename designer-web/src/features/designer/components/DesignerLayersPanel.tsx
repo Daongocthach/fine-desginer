@@ -2,87 +2,255 @@ import {
   ArrowDown,
   ArrowUp,
   BringToFront,
+  CheckSquare2,
   ChevronDown,
   ChevronRight,
-  Eye,
-  EyeOff,
-  Lock,
+  Circle,
+  CircleDot,
+  Cog,
+  Container,
+  Fan,
+  Folder,
+  Gauge,
+  Image as ImageIcon,
+  MoreVertical,
+  RadioTower,
+  RotateCw,
   Search,
   SendToBack,
-  ShieldCheck,
-  Unlock,
+  Type,
   X,
 } from 'lucide-react'
-import { useMemo, useState, type DragEvent } from 'react'
+import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState, type DragEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Button } from '@/common/components/ui/button'
+import { DropdownMenu, DropdownMenuContent, DropdownMenuTrigger } from '@/common/components/ui/dropdown-menu'
 import { Input } from '@/common/components/ui/input'
-import { isWidgetRoleRestricted } from '@/features/runtime/utils/widget-access.utils'
+import { useVirtualRows } from '@/hooks'
 import { cn } from '@/utils/cn'
 import { useShallow } from 'zustand/react/shallow'
+import { useDesignerCommands } from '../hooks/useDesignerCommands'
 import { useDesignerActions, useDesignerStore } from '../stores/designer.store'
+import { SelectionMenuItems } from './inspector/InspectorSelectionHeader'
 import { layerPlacementPatches, siblingLayerOrderPatches, type LayerOrder } from '../utils/widget-arrange.utils'
-import type { DesignerWidget } from '@/features/widgets/types'
+import {
+  SCREEN_ROOT_ID,
+  buildLayerIndex,
+  filterLayerRoots,
+  flattenLayerTree,
+  isDescendantOf,
+  type LayerTreeRow,
+} from '../utils/layer-tree.utils'
 
 type DropEdge = 'before' | 'after' | 'inside'
 
-const SCREEN_ROOT_ID = '__screen-root__'
+/** Every row slot is 34 px: an h-8 (32 px) row plus a 2 px gap. Must match the classes below. */
+const ROW_HEIGHT = 34
+const rowHeight = () => ROW_HEIGHT
+/** Horizontal indent per tree level, in px. */
+const LEVEL_INDENT = 28
+const NO_COLLAPSED: ReadonlySet<string> = new Set()
 
-function isContainerWidget(widget: DesignerWidget): boolean {
-  const type = (widget.type || '').toUpperCase()
+/** x position (px) of the vertical guide line of indent `level` (1-based). */
+const guideX = (level: number) => level * LEVEL_INDENT - LEVEL_INDENT / 2
+
+/**
+ * Vertical guides of the ancestors plus this row's own branch (├ or └).
+ * Root widgets (depth 1) sit directly under the screen row and draw no guides.
+ */
+function TreeGuides({ depth, guides, isLast }: { depth: number; guides: readonly boolean[]; isLast: boolean }) {
+  if (depth <= 1) return null
+  const line = 'pointer-events-none absolute w-px bg-slate-200 dark:bg-slate-700/80'
   return (
-    type === 'GROUP' ||
-    type === 'FRAME' ||
-    type === 'PANEL' ||
-    type === 'CONTAINER' ||
-    type === 'POPUP' ||
-    Boolean(widget.config?.layer)
+    <>
+      {guides.map((continues, level) =>
+        continues && level > 0 ? (
+          <span key={level} aria-hidden="true" className={cn(line, 'inset-y-0')} style={{ left: guideX(level + 1) }} />
+        ) : null,
+      )}
+      <span
+        aria-hidden="true"
+        className={cn(line, 'top-0', isLast ? 'h-4' : 'bottom-0')}
+        style={{ left: guideX(depth) }}
+      />
+      {/* Branch at the vertical centre of the 32 px row (top-4 = 16 px). */}
+      <span
+        aria-hidden="true"
+        className="pointer-events-none absolute top-4 h-px w-3 bg-slate-200 dark:bg-slate-700/80"
+        style={{ left: guideX(depth) }}
+      />
+    </>
   )
 }
 
-function isDescendantOf(
-  checkId: string,
-  ancestorId: string,
-  widgetsById: ReadonlyMap<string, DesignerWidget>,
-): boolean {
-  let current = widgetsById.get(checkId)
-  const visited = new Set<string>()
-  while (current?.parentWidgetId && !visited.has(current.id)) {
-    if (current.parentWidgetId === ancestorId) return true
-    visited.add(current.id)
-    current = widgetsById.get(current.parentWidgetId)
+/**
+ * Strips leading uppercase type code prefix if present (e.g. "REALTIME_TREND  Xu hướng nhiệt độ" -> "Xu hướng nhiệt độ")
+ * to display only the clean widget name.
+ */
+function cleanLayerName(displayName: string): string {
+  const match = displayName.match(/^[A-Z0-9_]{3,}\s+(.+)$/)
+  return match ? match[1].trim() : displayName
+}
+
+/** Colored icon corresponding to the widget type matching the FINE Designer visual specs. */
+function LayerTypeIcon({ type, isContainer }: { type: string; isContainer?: boolean }) {
+  const t = (type || '').toUpperCase()
+
+  if (isContainer || t === 'GROUP' || t === 'FRAME' || t === 'PANEL' || t === 'CONTAINER' || t === 'POPUP') {
+    return <Folder className="h-4 w-4 shrink-0 text-blue-600 dark:text-blue-400" strokeWidth={1.8} />
   }
-  return false
-}
 
-const NO_CHILDREN: DesignerWidget[] = []
+  switch (t) {
+    case 'TEXT':
+    case 'TEXT_INPUT':
+    case 'NUMERIC_INPUT':
+    case 'NUMERIC_VALUE':
+      return <Type className="h-4 w-4 shrink-0 text-blue-600 dark:text-blue-400" strokeWidth={2} />
 
-interface LayerIndex {
-  widgetsById: Map<string, DesignerWidget>
-  /** Children of each widget, front-most first. */
-  childrenByParentId: Map<string, DesignerWidget[]>
-  roots: DesignerWidget[]
-}
+    case 'IMAGE':
+    case 'IMAGE_CHANGER':
+      return <ImageIcon className="h-4 w-4 shrink-0 text-blue-600 dark:text-blue-400" strokeWidth={1.8} />
 
-/** Parent/child lookups built once per widget list instead of filtering all widgets for every tree node. */
-function buildLayerIndex(widgets: readonly DesignerWidget[]): LayerIndex {
-  const widgetsById = new Map(widgets.map((widget) => [widget.id, widget]))
-  const childrenByParentId = new Map<string, DesignerWidget[]>()
-  const roots: DesignerWidget[] = []
-  for (const widget of widgets) {
-    if (!widget.parentWidgetId) {
-      roots.push(widget)
-      continue
-    }
-    const siblings = childrenByParentId.get(widget.parentWidgetId)
-    if (siblings) siblings.push(widget)
-    else childrenByParentId.set(widget.parentWidgetId, [widget])
+    case 'LINE':
+    case 'RECTANGLE':
+      return (
+        <svg
+          className="h-4 w-4 shrink-0 text-blue-600 dark:text-blue-400"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="2"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        >
+          <rect width="18" height="18" x="3" y="3" rx="2" />
+        </svg>
+      )
+
+    case 'ELLIPSE':
+    case 'CIRCLE':
+      return <Circle className="h-4 w-4 shrink-0 text-blue-600 dark:text-blue-400" strokeWidth={1.8} />
+
+    case 'PROGRESS_BAR':
+      return (
+        <svg
+          className="h-4 w-4 shrink-0 text-blue-600 dark:text-blue-400"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="2"
+        >
+          <rect x="3" y="7" width="18" height="10" rx="5" />
+        </svg>
+      )
+
+    case 'SWITCH':
+    case 'TOGGLE_BUTTON':
+      return (
+        <svg className="h-4 w-4 shrink-0 text-emerald-500 fill-emerald-500" viewBox="0 0 24 24">
+          <rect x="2" y="6" width="20" height="12" rx="6" />
+          <circle cx="8" cy="12" r="4" fill="white" />
+        </svg>
+      )
+
+    case 'BUTTON':
+    case 'PUSH_BUTTON':
+    case 'POPUP_BUTTON':
+    case 'ROCKER_BUTTON':
+    case 'NAVIGATION_BUTTON':
+      return (
+        <svg
+          className="h-4 w-4 shrink-0 text-blue-600 dark:text-blue-400"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="2"
+        >
+          <rect x="3" y="5" width="18" height="14" rx="4" />
+        </svg>
+      )
+
+    case 'REALTIME_TREND':
+    case 'CHART':
+      return (
+        <svg
+          className="h-4 w-4 shrink-0 text-blue-600 dark:text-blue-400"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="2"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        >
+          <polyline points="22 7 13.5 15.5 8.5 10.5 2 17" />
+          <polyline points="16 7 22 7 22 13" />
+        </svg>
+      )
+
+    case 'TAG_TABLE':
+    case 'TABLE':
+      return (
+        <svg
+          className="h-4 w-4 shrink-0 text-blue-600 dark:text-blue-400"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="2"
+        >
+          <rect x="3" y="4" width="18" height="16" rx="3" />
+          <line x1="3" y1="9" x2="21" y2="9" />
+          <line x1="3" y1="14" x2="21" y2="14" />
+        </svg>
+      )
+
+    case 'MOTOR':
+      return <Cog className="h-4 w-4 shrink-0 text-blue-600 dark:text-blue-400" strokeWidth={1.8} />
+
+    case 'PUMP':
+      return <RotateCw className="h-4 w-4 shrink-0 text-blue-600 dark:text-blue-400" strokeWidth={1.8} />
+
+    case 'VALVE':
+      return <RadioTower className="h-4 w-4 shrink-0 text-blue-600 dark:text-blue-400" strokeWidth={1.8} />
+
+    case 'FAN':
+      return <Fan className="h-4 w-4 shrink-0 text-blue-600 dark:text-blue-400" strokeWidth={1.8} />
+
+    case 'TANK':
+      return <Container className="h-4 w-4 shrink-0 text-blue-600 dark:text-blue-400" strokeWidth={1.8} />
+
+    case 'GAUGE':
+    case 'LINEAR_GAUGE':
+      return <Gauge className="h-4 w-4 shrink-0 text-blue-600 dark:text-blue-400" strokeWidth={1.8} />
+
+    case 'CHECKBOX':
+      return <CheckSquare2 className="h-4 w-4 shrink-0 text-blue-600 dark:text-blue-400" strokeWidth={1.8} />
+
+    case 'RADIO':
+    case 'RADIO_GROUP':
+      return <CircleDot className="h-4 w-4 shrink-0 text-blue-600 dark:text-blue-400" strokeWidth={1.8} />
+
+    default:
+      return (
+        <svg
+          className="h-4 w-4 shrink-0 text-blue-600 dark:text-blue-400"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="2"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        >
+          <rect width="18" height="18" x="3" y="3" rx="2" />
+        </svg>
+      )
   }
-  for (const [parentId, children] of childrenByParentId) childrenByParentId.set(parentId, sortLayers(children))
-  return { widgetsById, childrenByParentId, roots: sortLayers(roots) }
 }
 
-export function DesignerLayersPanel() {
+export interface DesignerLayersPanelProps {
+  onZoomToWidget?: (widgetId: string) => void
+}
+
+export function DesignerLayersPanel({ onZoomToWidget }: DesignerLayersPanelProps = {}) {
   const { t } = useTranslation()
   const state = useDesignerStore(
     useShallow((s) => ({ screen: s.screen, selectedIds: s.selectedIds, widgets: s.widgets })),
@@ -92,11 +260,113 @@ export function DesignerLayersPanel() {
   const [collapsed, setCollapsed] = useState<Set<string>>(new Set())
   const [draggedId, setDraggedId] = useState<string | null>(null)
   const [dropTarget, setDropTarget] = useState<{ id: string; edge: DropEdge } | null>(null)
+  const [renamingId, setRenamingId] = useState<string | null>(null)
+  const [menuFor, setMenuFor] = useState<string | null>(null)
+  const commands = useDesignerCommands()
 
-  const { widgetsById, childrenByParentId, roots } = useMemo(() => buildLayerIndex(state.widgets), [state.widgets])
+  /** Opens the row menu for `id`, selecting it first unless it is part of the selection. */
+  const openMenu = (id: string) => {
+    if (!state.selectedIds.includes(id)) actions.select([id])
+    setMenuFor(id)
+  }
+
+  const layerIndex = useMemo(() => buildLayerIndex(state.widgets), [state.widgets])
+  const { widgetsById } = layerIndex
   const selectedIdSet = useMemo(() => new Set(state.selectedIds), [state.selectedIds])
-  const childrenOf = (id: string) => childrenByParentId.get(id) ?? NO_CHILDREN
-  const singleSelected = state.selectedIds.length === 1 ? widgetsById.get(state.selectedIds[0]) : undefined
+  const primarySelectedId = state.selectedIds[0]
+  const selectedWidget = primarySelectedId ? widgetsById.get(primarySelectedId) : undefined
+  const singleSelected = state.selectedIds.length === 1 ? selectedWidget : undefined
+
+  // Expand ancestors during render whenever selection changes to a widget
+  const [prevSelectedId, setPrevSelectedId] = useState<string | undefined>(primarySelectedId)
+  if (primarySelectedId !== prevSelectedId) {
+    setPrevSelectedId(primarySelectedId)
+    if (selectedWidget) {
+      const ancestors = new Set<string>()
+      let curr = selectedWidget.parentWidgetId ? widgetsById.get(selectedWidget.parentWidgetId) : undefined
+      while (curr) {
+        ancestors.add(curr.id)
+        curr = curr.parentWidgetId ? widgetsById.get(curr.parentWidgetId) : undefined
+      }
+
+      setCollapsed((prev) => {
+        let changed = false
+        const next = new Set(prev)
+        if (next.has(SCREEN_ROOT_ID)) {
+          next.delete(SCREEN_ROOT_ID)
+          changed = true
+        }
+        for (const ancestorId of ancestors) {
+          if (next.has(ancestorId)) {
+            next.delete(ancestorId)
+            changed = true
+          }
+        }
+        return changed ? next : prev
+      })
+    }
+  }
+
+  // Typing stays responsive on large screens: the tree is re-filtered at lower priority.
+  const deferredSearch = useDeferredValue(search)
+  const searching = deferredSearch.trim().length > 0
+  const { rows, indexById } = useMemo(
+    () =>
+      flattenLayerTree(layerIndex, filterLayerRoots(layerIndex, deferredSearch), searching ? NO_COLLAPSED : collapsed),
+    [collapsed, deferredSearch, layerIndex, searching],
+  )
+  const isScreenRootCollapsed = !searching && collapsed.has(SCREEN_ROOT_ID)
+  const showEmptyMessage = !isScreenRootCollapsed && rows.length === 1
+
+  // Only the rows in view are mounted, so thousands of widgets scroll like thirty.
+  const {
+    scrollRef,
+    onScroll,
+    totalHeight,
+    rows: windowRows,
+    scrollToIndex,
+  } = useVirtualRows({ count: rows.length, rowHeight, overscan: 10 })
+  const listRef = useRef<HTMLDivElement | null>(null)
+  const setListRef = useCallback(
+    (node: HTMLDivElement | null) => {
+      listRef.current = node
+      scrollRef(node)
+    },
+    [scrollRef],
+  )
+
+  // Scroll the selected layer into view, then focus it once it is mounted.
+  const selectedRowIndex = primarySelectedId ? indexById.get(primarySelectedId) : undefined
+  useEffect(() => {
+    if (selectedRowIndex === undefined) return
+    scrollToIndex(selectedRowIndex)
+  }, [scrollToIndex, selectedRowIndex])
+  const focusedSelectionRef = useRef<string | undefined>(undefined)
+  useEffect(() => {
+    if (!primarySelectedId || focusedSelectionRef.current === primarySelectedId) return
+    const button = listRef.current?.querySelector<HTMLButtonElement>(
+      `[data-layer-id="${CSS.escape(primarySelectedId)}"] [data-layer-button]`,
+    )
+    if (!button) return
+    focusedSelectionRef.current = primarySelectedId
+    button.focus({ preventScroll: true })
+  })
+
+  // A dragged row can scroll out of the window and unmount, so its own dragend never fires.
+  useEffect(() => {
+    if (!draggedId) return
+    const reset = () => {
+      setDraggedId(null)
+      setDropTarget(null)
+    }
+    document.addEventListener('dragend', reset)
+    document.addEventListener('drop', reset)
+    return () => {
+      document.removeEventListener('dragend', reset)
+      document.removeEventListener('drop', reset)
+    }
+  }, [draggedId])
+
   const orderAvailable = useMemo(() => {
     const available = (order: LayerOrder) =>
       singleSelected ? siblingLayerOrderPatches(state.widgets, singleSelected.id, order).length > 0 : false
@@ -160,44 +430,11 @@ export function DesignerLayersPanel() {
     setDropTarget(null)
   }
 
-  // Filter roots and their children based on search query
-  const filteredRoots = useMemo(() => {
-    const q = search.trim().toLowerCase()
-    if (!q) return roots
-
-    // A widget matches when its name or any descendant matches; each widget is checked once.
-    const matches = new Map<string, boolean>()
-    const matchesQuery = (widget: DesignerWidget): boolean => {
-      const known = matches.get(widget.id)
-      if (known !== undefined) return known
-      matches.set(widget.id, false) // Guards against parent cycles in malformed documents.
-      const result =
-        (widget.name || widget.type).toLowerCase().includes(q) ||
-        (childrenByParentId.get(widget.id) ?? NO_CHILDREN).some(matchesQuery)
-      matches.set(widget.id, result)
-      return result
-    }
-
-    return roots.filter(matchesQuery)
-  }, [childrenByParentId, roots, search])
-
-  const renderWidgetNode = (
-    widget: DesignerWidget,
-    depth = 0,
-    ancestors: ReadonlySet<string> = new Set(),
-    isLast = false,
-    isFirst = false,
-  ) => {
-    // Malformed documents may contain parent cycles; never render a widget inside itself.
-    if (ancestors.has(widget.id)) return null
-    const children = childrenOf(widget.id)
-    const isContainer = isContainerWidget(widget)
-    const hasChildren = children.length > 0
-    const isCollapsed = search ? false : collapsed.has(widget.id)
+  const renderWidgetRow = (row: Extract<LayerTreeRow, { kind: 'widget' }>) => {
+    const { widget, depth, isContainer, hasChildren, collapsed: isCollapsed } = row
     const isSelected = selectedIdSet.has(widget.id)
     const isDragging = draggedId === widget.id
-    const isRoot = depth === 0
-    const displayName = widget.name || t(`designer.palette.items.${widget.type}`, widget.type)
+    const displayName = cleanLayerName(widget.name || t(`designer.palette.items.${widget.type}`, widget.type))
 
     const handleDragOver = (event: DragEvent<HTMLDivElement>) => {
       if (!draggedId || draggedId === widget.id) return
@@ -226,20 +463,13 @@ export function DesignerLayersPanel() {
     }
 
     return (
-      <div key={widget.id} className="relative select-none">
-        {/* Continuous vertical line connecting non-last item to the next sibling */}
-        {!isRoot && !isLast && (
-          <span
-            aria-hidden="true"
-            className={cn(
-              'absolute -left-[17px] -bottom-1 w-0.5 bg-slate-200/90 dark:bg-slate-800 pointer-events-none',
-              isFirst ? '-top-1.5' : '-top-1',
-            )}
-          />
-        )}
+      <div className="relative h-full select-none" data-layer-id={widget.id}>
+        <TreeGuides depth={depth} guides={row.guides} isLast={row.isLast} />
 
         {/* Widget Row */}
         <div
+          id={`layer-node-${widget.id}`}
+          style={{ marginLeft: depth * LEVEL_INDENT }}
           draggable
           onDragStart={(event) => {
             event.dataTransfer.effectAllowed = 'move'
@@ -253,15 +483,19 @@ export function DesignerLayersPanel() {
             endDrag()
           }}
           onDragEnd={endDrag}
+          onContextMenu={(event) => {
+            event.preventDefault()
+            openMenu(widget.id)
+          }}
+          onClick={(e) => {
+            actions.select([widget.id], e.shiftKey || e.ctrlKey || e.metaKey)
+            onZoomToWidget?.(widget.id)
+          }}
           className={cn(
-            'group relative flex w-full items-center justify-between gap-1.5 rounded-lg py-1.5 px-2 text-left transition-colors cursor-pointer',
-            isRoot
-              ? isSelected
-                ? 'bg-blue-50/90 text-blue-950 dark:bg-[#102347] dark:text-blue-100 font-semibold shadow-2xs'
-                : 'text-slate-800 hover:bg-slate-100/70 dark:text-slate-200 dark:hover:bg-slate-850/50'
-              : isSelected
-                ? 'bg-blue-50/70 text-blue-950 dark:bg-[#102347]/60 dark:text-blue-100 font-medium'
-                : 'text-slate-700 hover:bg-slate-100/60 dark:text-slate-300 dark:hover:bg-slate-850/50',
+            'group relative flex h-8 items-center justify-between gap-1.5 rounded-lg px-2 text-left transition-colors cursor-pointer',
+            isSelected
+              ? 'bg-blue-50/90 text-blue-950 dark:bg-blue-950/60 dark:text-blue-100 font-medium'
+              : 'text-slate-700 hover:bg-slate-100/70 dark:text-slate-300 dark:hover:bg-slate-850/50',
             isDragging && 'opacity-40',
             dropTarget?.id === widget.id &&
               dropTarget.edge === 'before' &&
@@ -274,164 +508,201 @@ export function DesignerLayersPanel() {
               'ring-2 ring-blue-500 bg-blue-50/70 dark:bg-blue-900/40',
           )}
         >
-          {/* Vertical line for the last item: stops right at the row center (bottom-1/2) */}
-          {!isRoot && isLast && (
-            <span
-              aria-hidden="true"
-              className={cn(
-                'absolute -left-[17px] bottom-1/2 w-0.5 bg-slate-200/90 dark:bg-slate-800 pointer-events-none',
-                isFirst ? '-top-1.5' : '-top-1',
-              )}
-            />
-          )}
-
-          {/* Connector line for Level >= 1 */}
-          {!isRoot && (
-            <span className="absolute -left-[17px] top-1/2 -translate-y-1/2 flex items-center pointer-events-none">
-              <span className="h-px w-2.5 bg-slate-300 dark:bg-slate-700" />
-              <span className="h-2 w-2 rounded-full border border-white shadow-2xs bg-blue-500 ring-1 ring-blue-400/40 dark:border-[#080e1a]" />
-            </span>
-          )}
-
-          {/* Left: Chevron toggle for containers or widgets with children */}
-          {hasChildren || isContainer ? (
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon-xs"
-              onClick={(e) => {
-                e.stopPropagation()
-                toggleCollapsed(widget.id)
-              }}
-              className="h-5 w-5 shrink-0 rounded-md text-muted-foreground hover:text-foreground"
-              title={isCollapsed ? t('designer.layers.expandGroup') : t('designer.layers.collapseGroup')}
-              aria-label={isCollapsed ? t('designer.layers.expandGroup') : t('designer.layers.collapseGroup')}
-              aria-expanded={!isCollapsed}
-            >
-              {isCollapsed ? <ChevronRight size={14} /> : <ChevronDown size={14} />}
-            </Button>
-          ) : isRoot ? (
-            <span className="w-5 shrink-0" />
-          ) : null}
-
-          {/* Item Name: Chỉ hiển thị tên, KHÔNG có icon gì hết */}
-          <Button
-            type="button"
-            variant="ghost"
-            size="xs"
-            onClick={(e) => {
-              actions.select([widget.id], e.shiftKey || e.ctrlKey || e.metaKey)
-            }}
-            aria-pressed={isSelected}
-            className={cn(
-              'h-auto min-w-0 flex-1 justify-start rounded-md p-0 text-left font-normal hover:bg-transparent active:scale-100',
-              !isRoot && !hasChildren && !isContainer && 'pl-0.5',
-            )}
-          >
-            <span
-              className={cn(
-                'truncate text-xs',
-                isRoot ? 'tracking-tight font-medium' : 'font-medium text-[#0f2b5c] dark:text-sky-200',
-              )}
-            >
-              {displayName}
-            </span>
-          </Button>
-
-          {/* Right side: Lock và Eye icons (giữ như hiện tại, KHÔNG phải chevron) */}
-          <div className="flex items-center gap-0.5 shrink-0 opacity-80 group-hover:opacity-100">
-            {isWidgetRoleRestricted(widget.config) && (
-              <span
-                className="flex h-6 w-6 items-center justify-center text-blue-600 dark:text-blue-400"
-                role="img"
-                aria-label={t('runtime.widgetAccess.layerRestricted', { name: displayName })}
-                title={t('runtime.widgetAccess.layerRestrictedShort')}
+          {/* Left: Chevron toggle + Widget Type Icon + Name */}
+          <div className="flex items-center gap-1.5 min-w-0 flex-1">
+            {hasChildren || isContainer ? (
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon-xs"
+                onClick={(e) => {
+                  e.stopPropagation()
+                  toggleCollapsed(widget.id)
+                }}
+                className="h-5 w-5 shrink-0 rounded-md text-slate-400 hover:text-slate-700 dark:text-slate-500 dark:hover:text-slate-200"
+                title={isCollapsed ? t('designer.layers.expandGroup') : t('designer.layers.collapseGroup')}
+                aria-label={isCollapsed ? t('designer.layers.expandGroup') : t('designer.layers.collapseGroup')}
+                aria-expanded={!isCollapsed}
               >
-                <ShieldCheck size={13} />
-              </span>
+                {isCollapsed ? <ChevronRight size={14} /> : <ChevronDown size={14} />}
+              </Button>
+            ) : null}
+
+            {/* Widget Icon by Type */}
+            <LayerTypeIcon type={widget.type} isContainer={isContainer} />
+
+            {/* Item Name */}
+            {renamingId === widget.id ? (
+              <LayerNameInput
+                initial={widget.name ?? ''}
+                placeholder={displayName}
+                label={t('designer.inspector.header.widgetName')}
+                onDone={(name) => {
+                  setRenamingId(null)
+                  if (name !== null && name.trim() !== (widget.name ?? ''))
+                    actions.updateWidget(widget.id, { name: name.trim() || undefined })
+                }}
+              />
+            ) : (
+              <Button
+                type="button"
+                data-layer-button
+                variant="ghost"
+                size="xs"
+                onDoubleClick={(e) => {
+                  e.stopPropagation()
+                  setRenamingId(widget.id)
+                }}
+                onKeyDown={(e) => {
+                  if (e.key === 'F2') return
+                  e.preventDefault()
+                  setRenamingId(widget.id)
+                }}
+                onClick={(e) => {
+                  e.stopPropagation()
+                  actions.select([widget.id], e.shiftKey || e.ctrlKey || e.metaKey)
+                  onZoomToWidget?.(widget.id)
+                }}
+                onFocus={() => {
+                  if (!selectedIdSet.has(widget.id)) {
+                    actions.select([widget.id])
+                    onZoomToWidget?.(widget.id)
+                  }
+                }}
+                aria-pressed={isSelected}
+                className="h-auto min-w-0 flex-1 justify-start rounded-md p-0 text-left font-normal hover:bg-transparent active:scale-100"
+              >
+                <span
+                  className={cn(
+                    'truncate text-[11px] font-semibold leading-tight',
+                    isSelected
+                      ? 'text-blue-950 dark:text-blue-100'
+                      : 'text-slate-800 dark:text-slate-200',
+                  )}
+                >
+                  {displayName}
+                </span>
+              </Button>
             )}
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon-xs"
-              aria-label={
-                widget.visible === false
-                  ? t('designer.layers.showWidgetNamed', { name: displayName })
-                  : t('designer.layers.hideWidgetNamed', { name: displayName })
-              }
-              title={widget.visible === false ? t('designer.layers.showWidget') : t('designer.layers.hideWidget')}
-              onClick={(e) => {
-                e.stopPropagation()
-                actions.updateWidget(widget.id, { visible: widget.visible === false })
-              }}
-              className={cn(
-                'h-6 w-6 rounded-md text-muted-foreground hover:text-foreground',
-                widget.visible === false && 'text-muted-foreground/60',
-              )}
+          </div>
+
+          {/* Right side: 3-dot dropdown menu (⋮) */}
+          <div className="flex items-center shrink-0">
+            <DropdownMenu
+              open={menuFor === widget.id}
+              modal={false}
+              onOpenChange={(open) => setMenuFor(open ? widget.id : null)}
             >
-              {widget.visible === false ? <EyeOff size={13} /> : <Eye size={13} />}
-            </Button>
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon-xs"
-              aria-label={
-                widget.locked
-                  ? t('designer.layers.unlockWidgetNamed', { name: displayName })
-                  : t('designer.layers.lockWidgetNamed', { name: displayName })
-              }
-              title={widget.locked ? t('designer.layers.unlockWidget') : t('designer.layers.lockWidget')}
-              onClick={(e) => {
-                e.stopPropagation()
-                actions.updateWidget(widget.id, { locked: !widget.locked })
-              }}
-              className={cn(
-                'h-6 w-6 rounded-md',
-                widget.locked
-                  ? 'text-amber-500 hover:text-amber-600 dark:text-amber-400'
-                  : 'text-muted-foreground hover:text-foreground',
-              )}
-            >
-              {widget.locked ? <Lock size={13} /> : <Unlock size={13} />}
-            </Button>
+              <DropdownMenuTrigger asChild>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon-xs"
+                  aria-label={t('designer.layers.moreActions', { name: displayName })}
+                  onClick={(e) => {
+                    e.stopPropagation()
+                    openMenu(widget.id)
+                  }}
+                  className={cn(
+                    'h-6 w-6 rounded-md text-slate-400 hover:text-slate-700 dark:text-slate-500 dark:hover:text-slate-200',
+                    menuFor === widget.id ? 'text-foreground bg-accent' : '',
+                  )}
+                >
+                  <MoreVertical size={14} />
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end" className="w-52" onClick={(e) => e.stopPropagation()}>
+                <SelectionMenuItems commands={commands} onRename={() => setRenamingId(widget.id)} />
+              </DropdownMenuContent>
+            </DropdownMenu>
           </div>
         </div>
-
-        {/* Children Branch with Tree Line */}
-        {!isCollapsed && (hasChildren || isContainer) && (
-          <div className="relative mt-1 ml-3.5 pl-4 space-y-1">
-            {children.length === 0 ? (
-              <div className="relative flex items-center py-1 select-none">
-                <span
-                  aria-hidden="true"
-                  className="absolute -left-[17px] -top-1 bottom-1/2 w-0.5 bg-slate-200/90 dark:bg-slate-800 pointer-events-none"
-                />
-                <span className="absolute -left-[17px] top-1/2 -translate-y-1/2 flex items-center pointer-events-none">
-                  <span className="h-px w-2.5 bg-slate-300 dark:bg-slate-700" />
-                  <span className="h-1.5 w-1.5 rounded-full border border-slate-300 bg-slate-200 dark:border-slate-700 dark:bg-slate-800" />
-                </span>
-                <span className="text-[11px] italic text-slate-400 dark:text-slate-500 pl-0.5">
-                  {t('designer.layers.noChildWidgets')}
-                </span>
-              </div>
-            ) : (
-              children.map((child, index) =>
-                renderWidgetNode(
-                  child,
-                  depth + 1,
-                  new Set([...ancestors, widget.id]),
-                  index === children.length - 1,
-                  index === 0,
-                ),
-              )
-            )}
-          </div>
-        )}
       </div>
     )
   }
 
-  const isScreenRootCollapsed = search ? false : collapsed.has(SCREEN_ROOT_ID)
+  const renderScreenRow = () => (
+    <div
+      className={cn(
+        'group relative flex h-8 w-full items-center justify-between gap-1.5 rounded-lg px-2 text-left transition-colors cursor-pointer',
+        'hover:bg-slate-100/70 dark:hover:bg-slate-850/50 text-slate-800 dark:text-slate-200',
+      )}
+      onClick={actions.clearSelection}
+    >
+      <div className="flex items-center gap-2 min-w-0 flex-1">
+        <Button
+          type="button"
+          variant="ghost"
+          size="icon-xs"
+          onClick={(e) => {
+            e.stopPropagation()
+            toggleCollapsed(SCREEN_ROOT_ID)
+          }}
+          aria-expanded={!isScreenRootCollapsed}
+          className="h-5 w-5 shrink-0 rounded-md text-slate-400 hover:text-slate-700 dark:text-slate-500 dark:hover:text-slate-200"
+          aria-label={isScreenRootCollapsed ? t('designer.layers.expandScreen') : t('designer.layers.collapseScreen')}
+          title={isScreenRootCollapsed ? t('designer.layers.expandScreen') : t('designer.layers.collapseScreen')}
+        >
+          {isScreenRootCollapsed ? <ChevronRight size={14} /> : <ChevronDown size={14} />}
+        </Button>
+        {/* Screen Monitor Icon: Blue outline rounded square */}
+        <svg
+          className="h-4 w-4 shrink-0 text-blue-600 dark:text-blue-400"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="2"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        >
+          <rect width="18" height="18" x="3" y="3" rx="3" />
+        </svg>
+        <Button
+          type="button"
+          variant="ghost"
+          size="xs"
+          onClick={(e) => {
+            e.stopPropagation()
+            actions.clearSelection()
+          }}
+          className="block h-auto min-w-0 flex-1 truncate rounded-md p-0 text-left text-[11px] font-semibold text-slate-800 dark:text-slate-200 hover:bg-transparent active:scale-100"
+          title={state.screen?.name || t('designer.properties.screen')}
+        >
+          Screen - {state.screen?.name || 'Trang 1'}
+        </Button>
+      </div>
+      <div className="flex items-center shrink-0">
+        <Button
+          type="button"
+          variant="ghost"
+          size="icon-xs"
+          onClick={(e) => {
+            e.stopPropagation()
+            actions.clearSelection()
+          }}
+          className="h-6 w-6 rounded-md text-slate-400 hover:text-slate-700 dark:text-slate-500 dark:hover:text-slate-200"
+        >
+          <MoreVertical size={14} />
+        </Button>
+      </div>
+    </div>
+  )
+
+  const renderRow = (row: LayerTreeRow) => {
+    if (row.kind === 'screen') return renderScreenRow()
+    if (row.kind === 'widget') return renderWidgetRow(row)
+    return (
+      <div className="relative h-full select-none">
+        <TreeGuides depth={row.depth} guides={row.guides} isLast />
+        <div
+          className="flex h-8 items-center pl-1 text-[11px] italic text-slate-400 dark:text-slate-500"
+          style={{ marginLeft: row.depth * LEVEL_INDENT }}
+        >
+          {t('designer.layers.noChildWidgets')}
+        </div>
+      </div>
+    )
+  }
 
   return (
     <div className="flex h-full flex-col bg-background">
@@ -443,8 +714,8 @@ export function DesignerLayersPanel() {
             onChange={(e) => setSearch(e.target.value)}
             placeholder={t('designer.layers.searchPlaceholder')}
             aria-label={t('designer.layers.searchPlaceholder')}
-            startIcon={<Search size={13} />}
-            className="h-8 pl-8 pr-8 text-xs"
+            startIcon={<Search size={14} className="text-slate-400" />}
+            className="h-8 pl-8 pr-8 text-xs rounded-lg border-slate-200 dark:border-slate-800"
           />
           {search && (
             <Button
@@ -497,62 +768,66 @@ export function DesignerLayersPanel() {
       </div>
 
       {/* Tree Hierarchy Content */}
-      <div className="min-h-0 flex-1 overflow-y-auto px-3 pt-3 pb-8 sm:pb-10 font-sans [padding-bottom:max(2rem,calc(1rem+env(safe-area-inset-bottom,0px)))]">
-        <div className="space-y-1.5">
-          <div className="select-none">
-            <div className="flex w-full items-center gap-1.5 rounded-md bg-slate-100/80 px-2 py-2 text-slate-900 dark:bg-[#10203a] dark:text-slate-100">
-              <Button
-                type="button"
-                variant="ghost"
-                size="icon-xs"
-                onClick={() => toggleCollapsed(SCREEN_ROOT_ID)}
-                aria-expanded={!isScreenRootCollapsed}
-                className="h-5 w-5 shrink-0 rounded-md text-muted-foreground hover:text-foreground"
-                aria-label={
-                  isScreenRootCollapsed ? t('designer.layers.expandScreen') : t('designer.layers.collapseScreen')
-                }
-                title={isScreenRootCollapsed ? t('designer.layers.expandScreen') : t('designer.layers.collapseScreen')}
-              >
-                {isScreenRootCollapsed ? <ChevronRight size={14} /> : <ChevronDown size={14} />}
-              </Button>
-              <Button
-                type="button"
-                variant="ghost"
-                size="xs"
-                onClick={actions.clearSelection}
-                className="block h-auto min-w-0 flex-1 truncate rounded-md p-0 text-left text-xs font-semibold tracking-tight hover:bg-transparent active:scale-100"
-                title={state.screen?.name || t('designer.properties.screen')}
-              >
-                {state.screen?.name || t('designer.properties.screen')}
-              </Button>
-              <span
-                className="min-w-6 shrink-0 rounded-full bg-white/90 px-1.5 py-0.5 text-center text-[10px] font-semibold tabular-nums text-slate-600 shadow-xs dark:bg-slate-800 dark:text-slate-300"
-                title={t('designer.layers.widgetCount', { count: state.widgets.length })}
-              >
-                {state.widgets.length}
-              </span>
+      <div
+        ref={setListRef}
+        onScroll={onScroll}
+        className="mt-3 min-h-0 flex-1 overflow-y-auto px-3 pb-8 sm:pb-10 font-sans [padding-bottom:max(2rem,calc(1rem+env(safe-area-inset-bottom,0px)))]"
+      >
+        {/* Only the rows in view are mounted; the spacer keeps the full scroll height. */}
+        <div className="relative w-full" style={{ height: totalHeight }}>
+          {windowRows.map(({ index, top }) => (
+            <div key={rows[index].key} className="absolute inset-x-0" style={{ top, height: ROW_HEIGHT }}>
+              {renderRow(rows[index])}
             </div>
-
-            {!isScreenRootCollapsed && (
-              <div className="relative mt-1.5 ml-3.5 space-y-1 pl-4">
-                {filteredRoots.length === 0 ? (
-                  <div className="py-6 pr-2 text-center text-xs text-slate-400">
-                    {search ? t('designer.layers.noMatchForQuery', { search }) : t('designer.layers.noWidgetsOnScreen')}
-                  </div>
-                ) : (
-                  filteredRoots.map((widget, index) =>
-                    renderWidgetNode(widget, 1, new Set(), index === filteredRoots.length - 1, index === 0),
-                  )
-                )}
-              </div>
-            )}
-          </div>
+          ))}
         </div>
+        {showEmptyMessage && (
+          <div className="py-6 pr-2 text-center text-xs text-slate-400">
+            {searching
+              ? t('designer.layers.noMatchForQuery', { search: deferredSearch })
+              : t('designer.layers.noWidgetsOnScreen')}
+          </div>
+        )}
       </div>
     </div>
   )
 }
 
-function sortLayers(widgets: readonly DesignerWidget[]): DesignerWidget[] {
-  return [...widgets].sort((a, b) => b.zIndex - a.zIndex)
+/** Inline rename of a layer: Enter or blur saves, Escape cancels (`null`). */
+function LayerNameInput({
+  initial,
+  placeholder,
+  label,
+  onDone,
+}: {
+  initial: string
+  placeholder: string
+  label: string
+  onDone: (name: string | null) => void
+}) {
+  const [value, setValue] = useState(initial)
+  const [done, setDone] = useState(false)
+  const finish = (name: string | null) => {
+    if (done) return
+    setDone(true)
+    onDone(name)
+  }
+  return (
+    <input
+      autoFocus
+      aria-label={label}
+      value={value}
+      placeholder={placeholder}
+      onFocus={(event) => event.currentTarget.select()}
+      onChange={(event) => setValue(event.target.value)}
+      onClick={(event) => event.stopPropagation()}
+      onKeyDown={(event) => {
+        event.stopPropagation()
+        if (event.key === 'Enter') finish(value)
+        if (event.key === 'Escape') finish(null)
+      }}
+      onBlur={() => finish(value)}
+      className="h-6 min-w-0 flex-1 rounded-md border border-primary bg-field px-1.5 text-[11px] font-semibold text-foreground outline-none"
+    />
+  )
 }

@@ -1,5 +1,5 @@
 import { act, fireEvent, render, screen as view, within } from '@testing-library/react'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import type { DesignerWidget } from '@/features/widgets/types'
 import { DesignerProvider, useDesignerStoreApi, type DesignerStoreApi } from '../stores/designer.store'
 import { DesignerLayersPanel } from './DesignerLayersPanel'
@@ -20,7 +20,7 @@ function widget(id: string, overrides: Partial<DesignerWidget> = {}): DesignerWi
   }
 }
 
-function renderLayers(widgets: DesignerWidget[]) {
+function renderLayers(widgets: DesignerWidget[], onZoomToWidget?: (widgetId: string) => void) {
   let store!: DesignerStoreApi
   function Grab() {
     store = useDesignerStoreApi()
@@ -29,7 +29,7 @@ function renderLayers(widgets: DesignerWidget[]) {
   render(
     <DesignerProvider initial={{ screen: { id: 's1', name: 'Main', width: 800, height: 600 }, widgets }}>
       <Grab />
-      <DesignerLayersPanel />
+      <DesignerLayersPanel onZoomToWidget={onZoomToWidget} />
     </DesignerProvider>,
   )
   return () => store
@@ -106,5 +106,81 @@ describe('DesignerLayersPanel', () => {
     renderLayers([widget('a', { parentWidgetId: 'b' }), widget('b', { parentWidgetId: 'a' }), widget('c')])
     fireEvent.change(view.getByRole('textbox'), { target: { value: 'zzz' } })
     expect(view.queryByRole('button', { name: 'c' })).not.toBeInTheDocument()
+  })
+
+  it('calls onZoomToWidget when clicking a layer', () => {
+    const onZoom = vi.fn()
+    renderLayers(widgets, onZoom)
+    fireEvent.click(view.getByRole('button', { name: 'Valve' }))
+    expect(onZoom).toHaveBeenCalledWith('Valve')
+  })
+
+  it('mounts only the rows in view for a screen with thousands of widgets', () => {
+    const many = Array.from({ length: 5_000 }, (_, index) => widget(`W${index}`, { zIndex: 5_000 - index }))
+    const store = renderLayers(many)
+    expect(view.getByRole('button', { name: 'W0' })).toBeInTheDocument()
+    expect(view.queryByRole('button', { name: 'W4999' })).not.toBeInTheDocument()
+    expect(view.getAllByRole('button', { pressed: false }).length).toBeLessThan(60)
+
+    // Selecting a widget far down (e.g. on the canvas) scrolls its row into the window.
+    act(() => store().getState().actions.select(['W4000']))
+    expect(view.getByRole('button', { name: 'W4000' })).toHaveAttribute('aria-pressed', 'true')
+  })
+
+  it('auto-expands a collapsed parent when child widget is selected in store', () => {
+    const store = renderLayers(widgets)
+    // Collapse the parent 'Panel'
+    fireEvent.click(view.getByRole('button', { name: 'Thu gọn nhóm' }))
+    expect(view.queryByRole('button', { name: 'Valve' })).not.toBeInTheDocument()
+
+    // Select the child 'Valve' in the store
+    act(() => {
+      store().getState().actions.select(['Valve'])
+    })
+
+    // Now Valve should be rendered and visible
+    expect(view.getByRole('button', { name: 'Valve' })).toBeInTheDocument()
+  })
+})
+
+describe('DesignerLayersPanel row actions', () => {
+  it('renames a layer in place: Enter saves, Escape cancels', () => {
+    const store = renderLayers([widget('Title'), widget('Other', { zIndex: 1 })])
+    fireEvent.doubleClick(view.getByRole('button', { name: 'Title' }))
+    const input = view.getByRole('textbox', { name: 'Tên widget' })
+    fireEvent.change(input, { target: { value: 'Header' } })
+    fireEvent.keyDown(input, { key: 'Enter' })
+    expect(
+      store()
+        .getState()
+        .widgets.find((item) => item.id === 'Title')?.name,
+    ).toBe('Header')
+
+    fireEvent.doubleClick(view.getByRole('button', { name: 'Other' }))
+    const second = view.getByRole('textbox', { name: 'Tên widget' })
+    fireEvent.change(second, { target: { value: 'Nope' } })
+    fireEvent.keyDown(second, { key: 'Escape' })
+    expect(
+      store()
+        .getState()
+        .widgets.find((item) => item.id === 'Other')?.name,
+    ).toBe('Other')
+  })
+
+  it('selects the row and opens its menu on right click', async () => {
+    const store = renderLayers([widget('Title')])
+    fireEvent.contextMenu(view.getByRole('button', { name: 'Title' }))
+    expect(store().getState().selectedIds).toEqual(['Title'])
+    expect(await view.findByRole('menuitem', { name: /Nhân bản/ })).toBeInTheDocument()
+    expect(view.getByRole('menuitem', { name: /Đổi tên/ })).toBeInTheDocument()
+  })
+
+  it('displays clean widget name without uppercase type prefix and shows only 3-dot button', () => {
+    renderLayers([widget('w1', { name: 'REALTIME_TREND  Xu hướng nhiệt độ' })])
+    // The clean name should be displayed without the REALTIME_TREND prefix
+    expect(view.getByRole('button', { name: 'Xu hướng nhiệt độ' })).toBeInTheDocument()
+    // The row contains only 3-dot menu button on the right
+    expect(view.getByRole('button', { name: 'Thao tác với Xu hướng nhiệt độ' })).toBeInTheDocument()
+    expect(view.queryByRole('button', { name: /Ẩn|Hiện|Khóa|Mở khóa/ })).not.toBeInTheDocument()
   })
 })
