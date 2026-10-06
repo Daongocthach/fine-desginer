@@ -202,9 +202,9 @@ function screenWidgets(screen, index, pages, tags) {
         textWidget(
           screen.id,
           panelId,
-          `Tên ${tag.name}`,
+          tag.name,
           { x: x + 12, y: rowY, width: 120, height: rowHeight },
-          { text: tag.name, fontSize: 12, color: COLORS.name, align: 'left' },
+          { text: tag.name, fontSize: 11, fontWeight: 600, color: COLORS.name, align: 'left' },
         ),
       );
       const value = textWidget(
