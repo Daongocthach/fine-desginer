@@ -109,7 +109,7 @@ export const DEFAULT_PALETTE: readonly DesignerPaletteItem[] = [
     category: 'Symbol',
     icon: Shapes,
     defaultSize: { width: 64, height: 64 },
-    defaultConfig: { iconSet: 'lucide', icon: 'activity', color: '#2563eb', size: 32, strokeWidth: 2 },
+    defaultConfig: { iconSet: 'lucide', icon: 'activity', color: '#2563eb', strokeWidth: 2 },
   },
   {
     paletteId: 'ICON_SCADA',

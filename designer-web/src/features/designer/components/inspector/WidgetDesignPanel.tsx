@@ -9,10 +9,13 @@ import { configBoolean, configNumber, configString, readOptions } from '../../ut
 import { InspectorSection } from '../InspectorSection'
 import { DynamicIcon, type IconName } from 'lucide-react/dynamic'
 import {
+  DEFAULT_SCADA_TINT,
+  iconSetOf,
+  scadaMaskStyle,
   scadaSymbol,
   scadaSymbolHeight,
+  scadaSymbolTintable,
   scadaSymbolUrl,
-  iconSetOf,
   type IconSet,
 } from '@/features/widgets/utils/scada-symbols.utils'
 import { IconPickerDialog } from '../IconPickerDialog'
@@ -89,9 +92,9 @@ export function WidgetDesignPanel(props: WidgetDesignPanelProps) {
       return <InputDesign {...props} layout={layout()} effects={effects} />
     case 'RADIO':
     case 'RADIO_GROUP':
-      return <RadioDesign {...props} layout={layout()} effects={effects} />
     case 'CHECKBOX':
-      return <CheckboxDesign {...props} layout={layout()} effects={effects} />
+    case 'CHECKBOX_GROUP':
+      return <SelectionControlDesign {...props} layout={layout()} effects={effects} />
     case 'PROGRESS_BAR':
       return <ProgressDesign {...props} layout={layout()} effects={effects} />
     case 'CHART':
@@ -198,10 +201,13 @@ function IconDesign({ widget, widgets, onChange, onConfigChange }: TypeDesignPro
                 <span
                   aria-hidden="true"
                   className="block h-9 w-9"
-                  style={scadaMaskStyle(scadaSymbolUrl(current) ?? '', configString(config, 'color', DEFAULT_SCADA_TINT))}
+                  style={scadaMaskStyle(
+                    scadaSymbolUrl(current) ?? '',
+                    configString(config, 'color', DEFAULT_SCADA_TINT),
+                  )}
                 />
               ) : (
-                <img src={scadaSymbolUrl(current)} alt="" className="h-9 w-9 object-contain" />
+                <img src={scadaSymbolUrl(current)} alt="" className="h-9 w-9 rounded bg-white object-contain" />
               )
             ) : (
               <DynamicIcon name={current as IconName} size={18} />
@@ -245,11 +251,14 @@ function IconDesign({ widget, widgets, onChange, onConfigChange }: TypeDesignPro
             />
             <NumberControl
               label={t('designer.properties.size')}
-              value={configNumber(config, 'size', Math.round(Math.min(widget.width, widget.height) * 0.55))}
+              value={Math.round(Math.min(widget.width, widget.height))}
               min={8}
               max={512}
               unit="px"
-              onChange={(size) => onConfigChange({ size })}
+              onChange={(size) => {
+                onChange({ width: size, height: size })
+                onConfigChange({ size })
+              }}
             />
             <NumberControl
               label={t('designer.properties.strokeWidth')}
@@ -711,13 +720,22 @@ function InputDesign({ widget, onConfigChange, onChange, projectId, layout, effe
   )
 }
 
-function RadioDesign({ widget, onConfigChange, onChange, projectId, layout, effects }: TypeDesignProps) {
+function SelectionControlDesign({ widget, onConfigChange, onChange, projectId, layout, effects }: TypeDesignProps) {
   const { t } = useTranslation()
   const config = widget.config
   const options = readOptions(config.options)
+  const isRadio = widget.type.toUpperCase().includes('RADIO')
+
   return (
     <>
       {layout}
+      <Section id="content" title={t('designer.inspector.groups.content')}>
+        <TextControl
+          label={t('designer.properties.label')}
+          value={configString(config, 'label')}
+          onChange={(label) => onConfigChange({ label })}
+        />
+      </Section>
       <Section id="options" title={t('designer.inspector.groups.options')}>
         <OptionListEditor options={options} onChange={(next) => onConfigChange({ options: next })} />
         {options.length > 0 && (
@@ -771,87 +789,40 @@ function RadioDesign({ widget, onConfigChange, onChange, projectId, layout, effe
         onConfigChange={onConfigChange}
         options={{ fill: false, border: false, radius: false }}
       >
+        <NumberControl
+          label={t('designer.properties.size')}
+          value={Math.round(Math.min(widget.width, widget.height))}
+          min={10}
+          max={512}
+          unit="px"
+          onChange={(boxSize) => {
+            onChange({ width: boxSize, height: boxSize })
+            onConfigChange({ boxSize, size: boxSize })
+          }}
+        />
         <ColorControl
           label={t('designer.inspector.fields.activeColor')}
-          value={configString(config, 'activeColor', '#2563eb')}
-          onChange={(activeColor) => onConfigChange({ activeColor })}
+          value={configString(config, 'activeColor', configString(config, 'checkedColor', '#2563eb'))}
+          onChange={(activeColor) => onConfigChange({ activeColor, checkedColor: activeColor })}
         />
         <ColorControl
           label={t('designer.inspector.fields.inactiveColor')}
-          value={configString(config, 'inactiveColor', '#94a3b8')}
-          onChange={(inactiveColor) => onConfigChange({ inactiveColor })}
-        />
-        <ColorControl
-          label={t('designer.properties.labelColor')}
-          value={configString(config, 'labelColor', '#334155')}
-          onChange={(labelColor) => onConfigChange({ labelColor })}
-        />
-      </AppearanceSection>
-      {effects}
-    </>
-  )
-}
-
-function CheckboxDesign({ widget, onConfigChange, onChange, projectId, layout, effects }: TypeDesignProps) {
-  const { t } = useTranslation()
-  const config = widget.config
-  return (
-    <>
-      {layout}
-      <Section id="content" title={t('designer.inspector.groups.content')}>
-        <TextControl
-          label={t('designer.properties.label')}
-          value={configString(config, 'label')}
-          onChange={(label) => onConfigChange({ label })}
-        />
-      </Section>
-      <Section id="data" title={t('designer.inspector.groups.designData')}>
-        <InlineTagBinding
-          widget={widget}
-          property="value"
-          label={t('designer.properties.bindingTag')}
-          projectId={projectId}
-          showMode
-          onBindingsChange={(bindings) => onChange({ bindings })}
-        />
-        <ToggleControl
-          label={t('designer.inspector.fields.checked')}
-          value={config.value === true}
-          onChange={(value) => onConfigChange({ value })}
-        />
-      </Section>
-      <AppearanceSection
-        widget={widget}
-        onConfigChange={onConfigChange}
-        options={{ fill: false, border: false, radius: false }}
-      >
-        <ColorControl
-          label={t('designer.inspector.fields.checkedColor')}
-          value={configString(config, 'checkedColor', '#2563eb')}
-          onChange={(checkedColor) => onConfigChange({ checkedColor })}
-        />
-        <ColorControl
-          label={t('designer.inspector.fields.uncheckedColor')}
-          value={configString(config, 'uncheckedColor', '#94a3b8')}
-          onChange={(uncheckedColor) => onConfigChange({ uncheckedColor })}
+          value={configString(config, 'inactiveColor', configString(config, 'uncheckedColor', '#94a3b8'))}
+          onChange={(inactiveColor) => onConfigChange({ inactiveColor, uncheckedColor: inactiveColor })}
         />
         <ColorControl
           label={t('designer.inspector.fields.checkColor')}
-          value={configString(config, 'checkColor', '#ffffff')}
-          onChange={(checkColor) => onConfigChange({ checkColor })}
+          value={configString(
+            config,
+            'checkColor',
+            configString(config, 'dotColor', isRadio ? configString(config, 'activeColor', '#2563eb') : '#ffffff'),
+          )}
+          onChange={(checkColor) => onConfigChange({ checkColor, dotColor: checkColor })}
         />
         <ColorControl
           label={t('designer.properties.labelColor')}
           value={configString(config, 'labelColor', '#334155')}
           onChange={(labelColor) => onConfigChange({ labelColor })}
-        />
-        <NumberControl
-          label={t('designer.properties.size')}
-          value={configNumber(config, 'boxSize', 20)}
-          min={10}
-          max={64}
-          unit="px"
-          onChange={(boxSize) => onConfigChange({ boxSize })}
         />
       </AppearanceSection>
       {effects}

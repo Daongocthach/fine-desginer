@@ -169,15 +169,25 @@ export function IconWidget({ widget }: WidgetComponentProps) {
   }
   const requestedIcon = text(config.icon, 'activity')
   const iconName = (iconNameSet.has(requestedIcon) ? requestedIcon : 'activity') as IconName
-  const size = Math.max(8, number(config.size, Math.min(widget.width, widget.height) * 0.55))
   return (
-    <div className="grid h-full w-full place-items-center" style={{ color: text(config.color, '#2563eb') }}>
+    <div
+      className="flex h-full w-full items-center justify-center p-1"
+      style={{ color: text(config.color, '#2563eb') }}
+    >
       <DynamicIcon
         name={iconName}
-        size={size}
+        size="100%"
+        className="aspect-square max-h-full max-w-full w-full h-auto select-none pointer-events-none"
+        style={{ width: '100%', height: 'auto', maxWidth: '100%', maxHeight: '100%' }}
         strokeWidth={number(config.strokeWidth, 2)}
         absoluteStrokeWidth={config.absoluteStrokeWidth === true}
-        fallback={() => <Activity size={size} />}
+        fallback={() => (
+          <Activity
+            size="100%"
+            className="aspect-square max-h-full max-w-full w-full h-auto select-none pointer-events-none"
+            style={{ width: '100%', height: 'auto', maxWidth: '100%', maxHeight: '100%' }}
+          />
+        )}
       />
     </div>
   )

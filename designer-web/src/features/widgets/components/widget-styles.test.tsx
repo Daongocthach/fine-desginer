@@ -46,4 +46,51 @@ describe('widget styles shared by designer, preview and runtime', () => {
     rerender(<WidgetRenderer widget={widget('ICON', { iconSet: 'scada', symbol: 'not-a-symbol' })} />)
     expect(screen.getByText('Không tìm thấy ký hiệu')).toBeInTheDocument()
   })
+
+  it('tints one-color P&ID symbols with the widget color', () => {
+    renderWithProviders(
+      <WidgetRenderer widget={widget('ICON', { iconSet: 'scada', symbol: 'pid-valveax', color: '#ff0000' })} />,
+    )
+    const symbol = screen.getByRole('img', { name: 'Valve ax' })
+    expect(symbol).toHaveStyle({ backgroundColor: '#ff0000' })
+  })
+
+  it('scales Lucide icon to max width of frame with auto height and centered', () => {
+    const { container } = renderWithProviders(
+      <WidgetRenderer widget={widget('ICON', { iconSet: 'lucide', icon: 'activity' })} />,
+    )
+    const svg = container.querySelector('svg')
+    expect(svg).toBeInTheDocument()
+    expect(svg).toHaveClass('aspect-square')
+    expect(svg).toHaveClass('max-h-full')
+    expect(svg).toHaveClass('max-w-full')
+    expect(svg).toHaveClass('w-full')
+    expect(svg).toHaveClass('h-auto')
+  })
+
+  it('scales CHECKBOX to max width of frame with auto height and centered', () => {
+    const { container } = renderWithProviders(
+      <WidgetRenderer widget={widget('CHECKBOX', { value: true })} />,
+    )
+    const svg = container.querySelector('svg')
+    expect(svg).toBeInTheDocument()
+    expect(svg).toHaveClass('aspect-square')
+    expect(svg).toHaveClass('max-h-full')
+    expect(svg).toHaveClass('max-w-full')
+    expect(svg).toHaveClass('w-full')
+    expect(svg).toHaveClass('h-auto')
+  })
+
+  it('scales RADIO to max width of frame with auto height and centered', () => {
+    const { container } = renderWithProviders(
+      <WidgetRenderer widget={widget('RADIO', { value: true })} />,
+    )
+    const svg = container.querySelector('svg')
+    expect(svg).toBeInTheDocument()
+    expect(svg).toHaveClass('aspect-square')
+    expect(svg).toHaveClass('max-h-full')
+    expect(svg).toHaveClass('max-w-full')
+    expect(svg).toHaveClass('w-full')
+    expect(svg).toHaveClass('h-auto')
+  })
 })

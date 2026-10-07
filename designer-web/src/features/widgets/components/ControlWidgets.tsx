@@ -70,21 +70,53 @@ function RadioDot({
   size,
   active,
   inactive,
+  dotColor,
 }: {
   checked: boolean
-  size: number
+  size?: number | string
   active: string
   inactive: string
+  dotColor?: string
 }) {
+  if (size !== undefined) {
+    const numSize = typeof size === 'number' ? size : 20
+    return (
+      <svg
+        viewBox="0 0 100 100"
+        className="shrink-0 select-none pointer-events-none"
+        style={{ width: numSize, height: numSize }}
+        aria-hidden="true"
+      >
+        <circle
+          cx="50"
+          cy="50"
+          r="44"
+          className="fill-white dark:fill-slate-900"
+          stroke={checked ? active : inactive}
+          strokeWidth="8"
+        />
+        {checked ? <circle cx="50" cy="50" r="24" fill={dotColor || active} /> : null}
+      </svg>
+    )
+  }
+
   return (
-    <span
-      className="grid shrink-0 place-items-center rounded-full border bg-white dark:bg-slate-900"
-      style={{ width: size, height: size, borderColor: checked ? active : inactive }}
+    <svg
+      viewBox="0 0 100 100"
+      className="aspect-square max-h-full max-w-full w-full h-auto shrink-0 select-none pointer-events-none"
+      style={{ width: '100%', height: 'auto', maxWidth: '100%', maxHeight: '100%' }}
+      aria-hidden="true"
     >
-      {checked ? (
-        <span className="rounded-full" style={{ width: size / 2, height: size / 2, background: active }} />
-      ) : null}
-    </span>
+      <circle
+        cx="50"
+        cy="50"
+        r="44"
+        className="fill-white dark:fill-slate-900"
+        stroke={checked ? active : inactive}
+        strokeWidth="8"
+      />
+      {checked ? <circle cx="50" cy="50" r="24" fill={dotColor || active} /> : null}
+    </svg>
   )
 }
 
@@ -93,14 +125,29 @@ export function RadioWidget({ widget, value }: WidgetComponentProps) {
   // A radio with options is a radio group (label + value per option).
   if (optionList(config.options).length > 0) return <RadioGroupWidget widget={widget} value={value} />
   const checked = value === true || config.value === true
+  const active = text(config.activeColor ?? config.checkedColor, '#2563eb')
+  const inactive = text(config.inactiveColor ?? config.uncheckedColor, '#94a3b8')
+  const dotColor = text(config.checkColor ?? config.dotColor, active)
+  const hasLabel = Boolean(config.label)
+
   return (
-    <div className="flex h-full w-full items-center justify-center">
-      <RadioDot
-        checked={checked}
-        size={20}
-        active={text(config.activeColor, '#2563eb')}
-        inactive={text(config.inactiveColor, '#94a3b8')}
-      />
+    <div
+      className={`flex h-full w-full items-center justify-center ${hasLabel ? 'gap-2 px-2' : 'p-1'} text-sm text-slate-700 dark:text-slate-200`}
+      style={{ color: typeof config.labelColor === 'string' ? config.labelColor : undefined }}
+    >
+      <div
+        className={`flex items-center justify-center shrink-0 ${
+          hasLabel ? 'aspect-square max-h-full h-full w-auto' : 'aspect-square max-h-full max-w-full w-full h-auto'
+        }`}
+        style={
+          hasLabel
+            ? { height: '100%', width: 'auto', maxHeight: '100%' }
+            : { width: '100%', height: 'auto', maxWidth: '100%', maxHeight: '100%' }
+        }
+      >
+        <RadioDot checked={checked} active={active} inactive={inactive} dotColor={dotColor} />
+      </div>
+      {hasLabel ? <span className="truncate">{text(config.label)}</span> : null}
     </div>
   )
 }
@@ -111,55 +158,153 @@ export function RadioGroupWidget({ widget, value }: WidgetComponentProps) {
   const selected = String(value ?? config.value ?? options[0]?.value ?? '')
   const vertical = config.orientation === 'vertical'
   const gap = number(config.gap, 16)
+  const size = Math.max(10, number(config.boxSize ?? config.size, 16))
+  const active = text(config.activeColor ?? config.checkedColor, '#2563eb')
+  const inactive = text(config.inactiveColor ?? config.uncheckedColor, '#94a3b8')
+  const dotColor = text(config.checkColor ?? config.dotColor, active)
+
   return (
-    <div
-      className={`flex h-full w-full text-sm text-slate-700 dark:text-slate-200 ${
-        vertical ? 'flex-col justify-center' : 'flex-wrap items-center'
-      }`}
-      style={{
-        gap: vertical ? gap / 2 : `${gap / 2}px ${gap}px`,
-        color: typeof config.labelColor === 'string' ? config.labelColor : undefined,
-      }}
-    >
-      {options.map((option) => (
-        <span key={option.value} className="flex items-center gap-1.5">
-          <RadioDot
-            checked={selected === option.value}
-            size={16}
-            active={text(config.activeColor, '#2563eb')}
-            inactive={text(config.inactiveColor, '#94a3b8')}
-          />
-          {option.label}
-        </span>
-      ))}
+    <div className="flex h-full w-full flex-col justify-center">
+      {config.label ? (
+        <span className="mb-1 text-xs font-medium text-slate-500 dark:text-slate-400">{text(config.label)}</span>
+      ) : null}
+      <div
+        className={`flex h-full w-full text-sm text-slate-700 dark:text-slate-200 ${
+          vertical ? 'flex-col justify-center' : 'flex-wrap items-center'
+        }`}
+        style={{
+          gap: vertical ? gap / 2 : `${gap / 2}px ${gap}px`,
+          color: typeof config.labelColor === 'string' ? config.labelColor : undefined,
+        }}
+      >
+        {options.map((option) => (
+          <span key={option.value} className="flex items-center gap-1.5">
+            <RadioDot
+              checked={selected === option.value}
+              size={size}
+              active={active}
+              inactive={inactive}
+              dotColor={dotColor}
+            />
+            {option.label}
+          </span>
+        ))}
+      </div>
+    </div>
+  )
+}
+
+export function CheckboxGroupWidget({ widget, value }: WidgetComponentProps) {
+  const config = widget.config
+  const options = optionList(config.options)
+  const selectedValues = Array.isArray(value)
+    ? value.map(String)
+    : Array.isArray(config.value)
+      ? config.value.map(String)
+      : typeof value === 'string' && value.includes(',')
+        ? value.split(',').map((s) => s.trim())
+        : [String(value ?? config.value ?? options[0]?.value ?? '')]
+  const vertical = config.orientation === 'vertical'
+  const gap = number(config.gap, 16)
+  const size = Math.max(10, number(config.boxSize ?? config.size, 16))
+  const checkedColor = text(config.checkedColor ?? config.activeColor, '#2563eb')
+  const uncheckedColor = text(config.uncheckedColor ?? config.inactiveColor, '#94a3b8')
+  const checkColor = text(config.checkColor ?? config.dotColor, '#ffffff')
+
+  return (
+    <div className="flex h-full w-full flex-col justify-center">
+      {config.label ? (
+        <span className="mb-1 text-xs font-medium text-slate-500 dark:text-slate-400">{text(config.label)}</span>
+      ) : null}
+      <div
+        className={`flex h-full w-full text-sm text-slate-700 dark:text-slate-200 ${
+          vertical ? 'flex-col justify-center' : 'flex-wrap items-center'
+        }`}
+        style={{
+          gap: vertical ? gap / 2 : `${gap / 2}px ${gap}px`,
+          color: typeof config.labelColor === 'string' ? config.labelColor : undefined,
+        }}
+      >
+        {options.map((option) => {
+          const checked = selectedValues.includes(option.value)
+          return (
+            <span key={option.value} className="flex items-center gap-1.5">
+              <span
+                className="grid shrink-0 place-items-center rounded border bg-white dark:bg-slate-900"
+                style={{
+                  width: size,
+                  height: size,
+                  fontSize: size * 0.7,
+                  borderColor: checked ? checkedColor : uncheckedColor,
+                  background: checked ? checkedColor : undefined,
+                  color: checkColor,
+                }}
+              >
+                {checked ? '✓' : null}
+              </span>
+              {option.label}
+            </span>
+          )
+        })}
+      </div>
     </div>
   )
 }
 
 export function CheckboxWidget({ widget, value }: WidgetComponentProps) {
   const config = widget.config
+  if (optionList(config.options).length > 0) return <CheckboxGroupWidget widget={widget} value={value} />
   const checked = value === true || config.value === true
-  const size = Math.max(10, number(config.boxSize, 20))
-  const checkedColor = text(config.checkedColor, '#2563eb')
+  const checkedColor = text(config.checkedColor ?? config.activeColor, '#2563eb')
+  const uncheckedColor = text(config.uncheckedColor ?? config.inactiveColor, '#94a3b8')
+  const checkColor = text(config.checkColor ?? config.dotColor, '#ffffff')
+  const hasLabel = Boolean(config.label)
+
   return (
     <div
-      className="flex h-full w-full items-center justify-center gap-2 text-sm text-slate-700 dark:text-slate-200"
+      className={`flex h-full w-full items-center justify-center ${hasLabel ? 'gap-2 px-2' : 'p-1'} text-sm text-slate-700 dark:text-slate-200`}
       style={{ color: typeof config.labelColor === 'string' ? config.labelColor : undefined }}
     >
-      <span
-        className="grid shrink-0 place-items-center rounded border bg-white dark:bg-slate-900"
-        style={{
-          width: size,
-          height: size,
-          fontSize: size * 0.7,
-          borderColor: checked ? checkedColor : text(config.uncheckedColor, '#94a3b8'),
-          background: checked ? checkedColor : undefined,
-          color: text(config.checkColor, '#ffffff'),
-        }}
+      <div
+        className={`flex items-center justify-center shrink-0 ${
+          hasLabel ? 'aspect-square max-h-full h-full w-auto' : 'aspect-square max-h-full max-w-full w-full h-auto'
+        }`}
+        style={
+          hasLabel
+            ? { height: '100%', width: 'auto', maxHeight: '100%' }
+            : { width: '100%', height: 'auto', maxWidth: '100%', maxHeight: '100%' }
+        }
       >
-        {checked ? '✓' : null}
-      </span>
-      {config.label ? <span className="truncate">{text(config.label)}</span> : null}
+        <svg
+          viewBox="0 0 100 100"
+          className="aspect-square max-h-full max-w-full w-full h-auto select-none pointer-events-none"
+          style={{ width: '100%', height: 'auto', maxWidth: '100%', maxHeight: '100%' }}
+          aria-hidden="true"
+        >
+          <rect
+            x="6"
+            y="6"
+            width="88"
+            height="88"
+            rx="18"
+            fill={checked ? checkedColor : 'currentColor'}
+            className={checked ? '' : 'fill-white dark:fill-slate-900'}
+            stroke={checked ? checkedColor : uncheckedColor}
+            strokeWidth="8"
+          />
+          {checked ? (
+            <path
+              d="M26 50 L42 66 L74 34"
+              fill="none"
+              stroke={checkColor}
+              strokeWidth="11"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            />
+          ) : null}
+        </svg>
+      </div>
+      {hasLabel ? <span className="truncate">{text(config.label)}</span> : null}
     </div>
   )
 }
