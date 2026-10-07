@@ -26,6 +26,7 @@ export type WidgetType =
   | 'RADIO'
   | 'RADIO_GROUP'
   | 'CHECKBOX'
+  | 'CHECKBOX_GROUP'
   | 'ROCKER_BUTTON'
   | 'PROGRESS_BAR'
   | 'LINEAR_GAUGE'

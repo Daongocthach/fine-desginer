@@ -51,6 +51,7 @@ export const CONTEXTUAL_DESIGN_TYPES: ReadonlySet<string> = new Set([
   'RADIO',
   'RADIO_GROUP',
   'CHECKBOX',
+  'CHECKBOX_GROUP',
   'PROGRESS_BAR',
   'CHART',
   'REALTIME_TREND',

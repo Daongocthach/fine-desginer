@@ -18,6 +18,7 @@ import {
   QualityDisplayWidget,
 } from './DashboardWidgets'
 import {
+  CheckboxGroupWidget,
   CheckboxWidget,
   NavigationButtonWidget,
   NumericInputWidget,
@@ -83,6 +84,8 @@ export const widgetRegistry: Record<string, WidgetComponent> = {
   radio: RadioWidget,
   RADIO_GROUP: RadioGroupWidget,
   CHECKBOX: CheckboxWidget,
+  checkbox: CheckboxWidget,
+  CHECKBOX_GROUP: CheckboxGroupWidget,
   ROCKER_BUTTON: RockerButtonWidget,
   SLIDER: SliderWidget,
   NAVIGATION_BUTTON: NavigationButtonWidget,

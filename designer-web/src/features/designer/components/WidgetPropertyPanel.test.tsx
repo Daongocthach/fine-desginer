@@ -177,6 +177,57 @@ describe('WidgetPropertyPanel — Design', () => {
     renderPanel('design', makeWidget({ type: 'TAG_TABLE', config: {} }))
     expect(screen.getByText('tag-table-editor')).toBeInTheDocument()
   })
+
+  it('renders identical property sections for RADIO and CHECKBOX widgets', () => {
+    const radio = renderPanel('design', makeWidget({ type: 'RADIO', config: { label: 'Radio 1' } }))
+    const radioSections = groupNames()
+    expect(radioSections).toEqual(['Vị trí', 'Kích thước', 'Nội dung', 'Tùy chọn', 'Dữ liệu', 'Giao diện', 'Hiệu ứng'])
+
+    // Radio controls check
+    expect(screen.getByLabelText('Nhãn')).toHaveValue('Radio 1')
+    expect(screen.getByLabelText('Kích cỡ')).toBeInTheDocument()
+    expect(screen.getByLabelText('Màu chọn')).toBeInTheDocument()
+    expect(screen.getByLabelText('Màu chưa chọn')).toBeInTheDocument()
+    expect(screen.getByLabelText('Màu dấu tích')).toBeInTheDocument()
+    expect(screen.getByLabelText('Màu nhãn')).toBeInTheDocument()
+
+    // Test editing size synchronizes boxSize and size
+    fireEvent.change(screen.getByLabelText('Kích cỡ'), { target: { value: '24' } })
+    expect(radio.onConfigChange).toHaveBeenCalledWith({ boxSize: 24, size: 24 })
+
+    // Test editing active color synchronizes activeColor and checkedColor
+    fireEvent.change(screen.getByLabelText('Màu chọn'), { target: { value: '#ff0000' } })
+    expect(radio.onConfigChange).toHaveBeenCalledWith({ activeColor: '#ff0000', checkedColor: '#ff0000' })
+
+    // Test editing check/dot color synchronizes checkColor and dotColor
+    fireEvent.change(screen.getByLabelText('Màu dấu tích'), { target: { value: '#00ff00' } })
+    expect(radio.onConfigChange).toHaveBeenCalledWith({ checkColor: '#00ff00', dotColor: '#00ff00' })
+  })
+
+  it('renders identical property sections for CHECKBOX widgets', () => {
+    const checkbox = renderPanel('design', makeWidget({ type: 'CHECKBOX', config: { label: 'Check 1' } }))
+    const checkboxSections = groupNames()
+
+    expect(checkboxSections).toEqual([
+      'Vị trí',
+      'Kích thước',
+      'Nội dung',
+      'Tùy chọn',
+      'Dữ liệu',
+      'Giao diện',
+      'Hiệu ứng',
+    ])
+
+    expect(screen.getByLabelText('Nhãn')).toHaveValue('Check 1')
+    expect(screen.getByLabelText('Kích cỡ')).toBeInTheDocument()
+    expect(screen.getByLabelText('Màu chọn')).toBeInTheDocument()
+    expect(screen.getByLabelText('Màu chưa chọn')).toBeInTheDocument()
+    expect(screen.getByLabelText('Màu dấu tích')).toBeInTheDocument()
+    expect(screen.getByLabelText('Màu nhãn')).toBeInTheDocument()
+
+    fireEvent.change(screen.getByLabelText('Kích cỡ'), { target: { value: '28' } })
+    expect(checkbox.onConfigChange).toHaveBeenCalledWith({ boxSize: 28, size: 28 })
+  })
 })
 
 describe('WidgetPropertyPanel — Operation', () => {

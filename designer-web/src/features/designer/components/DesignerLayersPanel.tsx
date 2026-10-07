@@ -223,6 +223,7 @@ function LayerTypeIcon({ type, isContainer }: { type: string; isContainer?: bool
       return <Gauge className="h-4 w-4 shrink-0 text-blue-600 dark:text-blue-400" strokeWidth={1.8} />
 
     case 'CHECKBOX':
+    case 'CHECKBOX_GROUP':
       return <CheckSquare2 className="h-4 w-4 shrink-0 text-blue-600 dark:text-blue-400" strokeWidth={1.8} />
 
     case 'RADIO':
