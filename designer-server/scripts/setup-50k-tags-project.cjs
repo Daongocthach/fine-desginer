@@ -138,35 +138,6 @@ async function main() {
     where: { username: 'operator' },
   });
 
-  // 2. Tìm hoặc tạo Datasource
-  let datasource = await prisma.datasource.findFirst({
-    where: {
-      OR: [
-        { externalId: 'opc_ua-1790305145182' },
-        { name: 'OPC UA Simulator' },
-      ],
-    },
-  });
-
-  if (!datasource) {
-    datasource = await prisma.datasource.create({
-      data: {
-        externalId: 'opc_ua-simulator',
-        name: 'OPC UA Simulator',
-        type: 'OPC_UA',
-        status: 'ACTIVE',
-        config: {
-          endpoint: 'opc.tcp://localhost:4840/FINE/Simulator',
-          securityMode: 'None',
-          securityPolicy: 'None',
-          authentication: { type: 'anonymous' },
-        },
-      },
-    });
-    console.log(`✓ Đã tạo Datasource mới: ${datasource.name} (${datasource.id})`);
-  } else {
-    console.log(`✓ Sử dụng Datasource hiện có: ${datasource.name} (${datasource.id})`);
-  }
 
   // 3. Tìm hoặc tạo Project
   let project = await prisma.project.findFirst({
@@ -241,6 +212,37 @@ async function main() {
     console.log(`✓ Đã thiết lập ngôn ngữ, thành viên và runtime roles.`);
   } else {
     console.log(`✓ Tái sử dụng Project hiện có: ${project.name} (${project.id}, code: ${project.code})`);
+  }
+  // Connections belong to one project.
+  let datasource = await prisma.datasource.findFirst({
+    where: {
+      projectId: project.id,
+      OR: [
+        { externalId: 'opc_ua-1790305145182' },
+        { name: 'OPC UA Simulator' },
+      ],
+    },
+  });
+
+  if (!datasource) {
+    datasource = await prisma.datasource.create({
+      data: {
+        projectId: project.id,
+        externalId: 'opc_ua-simulator',
+        name: 'OPC UA Simulator',
+        type: 'OPC_UA',
+        status: 'ACTIVE',
+        config: {
+          endpoint: 'opc.tcp://localhost:4840/FINE/Simulator',
+          securityMode: 'None',
+          securityPolicy: 'None',
+          authentication: { type: 'anonymous' },
+        },
+      },
+    });
+    console.log(`✓ Đã tạo Datasource mới: ${datasource.name} (${datasource.id})`);
+  } else {
+    console.log(`✓ Sử dụng Datasource hiện có: ${datasource.name} (${datasource.id})`);
   }
 
   // 3.1 Tìm hoặc tạo Screen Main và gắn Widget Bảng hiển thị tags

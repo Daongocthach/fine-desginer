@@ -16,7 +16,7 @@ export const OPC_UA_BROWSE_PAGE_SIZE = 200
  * can never land in the tree of another connection; mount the consumer with
  * `key={datasourceId}`. `loadMore(parent)` requests the next page of a parent.
  */
-export function useOpcUaBrowser(datasourceId: string) {
+export function useOpcUaBrowser(projectId: string, datasourceId: string) {
   const { t } = useTranslation()
   const queryClient = useQueryClient()
   const [expandedNodeIds, setExpandedNodeIds] = useState<string[]>([])
@@ -36,9 +36,10 @@ export function useOpcUaBrowser(datasourceId: string) {
   )
   const results = useQueries({
     queries: pages.map(({ parentKey, page }) => ({
-      queryKey: [...datasourceKeys.browse(datasourceId, parentKey), page, fresherThan],
+      queryKey: [...datasourceKeys.browse(projectId, datasourceId, parentKey), page, fresherThan],
       queryFn: ({ signal }: { signal: AbortSignal }) =>
         browseOpcUa(
+          projectId,
           datasourceId,
           {
             nodeId: parentKey === ROOT_NODE_KEY ? undefined : parentKey,
@@ -101,8 +102,8 @@ export function useOpcUaBrowser(datasourceId: string) {
     setExpandedNodeIds([])
     setPageCounts({})
     setFresherThan(Date.now())
-    queryClient.removeQueries({ queryKey: datasourceKeys.browseAll(datasourceId) })
-  }, [datasourceId, queryClient])
+    queryClient.removeQueries({ queryKey: datasourceKeys.browseAll(projectId, datasourceId) })
+  }, [datasourceId, projectId, queryClient])
 
   // Stable while the data they read is unchanged, so consumers can memoize on them.
   const isExpanded = useCallback((nodeId: string) => expandedNodeIds.includes(nodeId), [expandedNodeIds])

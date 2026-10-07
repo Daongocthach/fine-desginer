@@ -1,13 +1,17 @@
+/** Every key includes the project: connections of one project are never cached under another. */
 export const datasourceKeys = {
   all: ['datasources'] as const,
-  list: () => [...datasourceKeys.all, 'list'] as const,
   project: (projectId: string) => [...datasourceKeys.all, 'project', projectId] as const,
-  usage: (id: string) => [...datasourceKeys.all, 'usage', id] as const,
-  statuses: () => [...datasourceKeys.all, 'statuses'] as const,
-  statusesOf: (sortedIds: readonly string[]) => [...datasourceKeys.statuses(), ...sortedIds] as const,
+  list: (projectId: string) => [...datasourceKeys.project(projectId), 'list'] as const,
+  usage: (projectId: string, id: string) => [...datasourceKeys.project(projectId), 'usage', id] as const,
+  statuses: (projectId: string) => [...datasourceKeys.project(projectId), 'statuses'] as const,
+  statusesOf: (projectId: string, sortedIds: readonly string[]) =>
+    [...datasourceKeys.statuses(projectId), ...sortedIds] as const,
   /** OPC UA address space of one connection; `nodeId` is empty for the Objects root. */
-  browseAll: (id: string) => [...datasourceKeys.all, 'browse', id] as const,
-  browse: (id: string, nodeId: string) => [...datasourceKeys.browseAll(id), nodeId] as const,
+  browseAll: (projectId: string, id: string) => [...datasourceKeys.project(projectId), 'browse', id] as const,
+  browse: (projectId: string, id: string, nodeId: string) =>
+    [...datasourceKeys.browseAll(projectId, id), nodeId] as const,
   /** Live values of browsed OPC UA nodes; `nodeKey` identifies the node set. */
-  nodeValues: (id: string, nodeKey: string) => [...datasourceKeys.all, 'node-values', id, nodeKey] as const,
+  nodeValues: (projectId: string, id: string, nodeKey: string) =>
+    [...datasourceKeys.project(projectId), 'node-values', id, nodeKey] as const,
 }

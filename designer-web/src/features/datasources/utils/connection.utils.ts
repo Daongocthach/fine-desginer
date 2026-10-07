@@ -1,4 +1,3 @@
-import type { SortOrder } from '@/hooks/useSortState'
 import { CONNECTION_PROTOCOL_IDS, CONNECTION_PROTOCOLS, type ConnectionProtocol } from '../constants'
 import type { Datasource } from '../types'
 
@@ -50,39 +49,4 @@ export function hasDuplicateEndpoint(others: readonly Datasource[], endpoint: st
     const configured = connectionEndpoint(item)
     return configured !== undefined && normalizeEndpoint(configured) === normalized
   })
-}
-
-export type ConnectionSortField = 'name' | 'type' | 'endpoint' | 'projectCount' | 'tags'
-
-/** Search by name or endpoint, then sort. Returns a new array. */
-export function filterAndSortConnections(
-  datasources: readonly Datasource[],
-  search: string,
-  field: ConnectionSortField,
-  order: SortOrder,
-): Datasource[] {
-  const query = search.trim().toLowerCase()
-  const result = query
-    ? datasources.filter(
-        (datasource) =>
-          datasource.name.toLowerCase().includes(query) ||
-          (connectionEndpoint(datasource) ?? '').toLowerCase().includes(query),
-      )
-    : [...datasources]
-
-  const compare = (a: Datasource, b: Datasource) => {
-    switch (field) {
-      case 'type':
-        return a.type.localeCompare(b.type)
-      case 'projectCount':
-        return (a.projectCount ?? 0) - (b.projectCount ?? 0)
-      case 'tags':
-        return (a._count?.tags ?? 0) - (b._count?.tags ?? 0)
-      case 'endpoint':
-        return (connectionEndpoint(a) ?? '').localeCompare(connectionEndpoint(b) ?? '')
-      default:
-        return a.name.localeCompare(b.name)
-    }
-  }
-  return result.sort((a, b) => (order === 'asc' ? compare(a, b) : -compare(a, b)))
 }

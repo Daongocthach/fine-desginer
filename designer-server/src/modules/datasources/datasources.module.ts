@@ -37,6 +37,6 @@ import { TagWriteService } from './tag-write.service';
     TagValuesGateway,
     NodeValuesGateway,
   ],
-  exports: [TagMetadataCache],
+  exports: [TagMetadataCache, DatasourcesService],
 })
 export class DatasourcesModule {}

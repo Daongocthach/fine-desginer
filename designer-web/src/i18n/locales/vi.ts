@@ -335,9 +335,10 @@ export const vi = {
       codeHint: 'Để trống để tạo tự động.',
       mappingTitle: 'Ánh xạ kết nối',
       mappingDescription:
-        'Chọn kết nối của hệ thống này cho từng kết nối trong gói. Thông tin xác thực không được nhập.',
+        'Kết nối thuộc riêng từng project: tạo kết nối mới trong project được nhập cho từng kết nối của gói, hoặc để chưa cấu hình. Thông tin xác thực không được nhập; cấu hình endpoint sau khi nhập.',
       mappingLabel: '{{name}} ({{type}}) · {{count}} tag',
       unconfigured: 'Để chưa cấu hình',
+      createConnection: 'Tạo kết nối mới trong project',
       unconfiguredWarning: 'Tag của kết nối chưa cấu hình sẽ không được tạo; binding tới chúng cần được cấu hình lại.',
       warningsTitle: 'Cảnh báo',
       confirm: 'Nhập dự án',
@@ -1250,7 +1251,7 @@ export const vi = {
     },
     templates: {
       headerTitle: 'HỆ THỐNG BƠM & BỒN NƯỚC',
-      headerSubtitle: 'Nhà máy xử lý nước công nghiệp',
+      headerSubtitle: 'FinePro Automation',
       connectionPlaceholder: 'Chưa liên kết',
       operator: 'Người vận hành',
       theme: 'Giao diện mẫu',
@@ -1638,6 +1639,8 @@ export const vi = {
       imagePreviewAlt: 'Xem trước hình ảnh',
       uploadingImage: 'Đang tải ảnh…',
       uploadImageFromDevice: 'Tải ảnh từ máy',
+      presetImages: 'Ảnh có sẵn',
+      presetImagesHint: 'Chọn nhanh logo hoặc biểu tượng mẫu',
       uploadImageFailed: 'Không thể tải ảnh lên.',
       imageUploadSuccess: 'Đã tải ảnh lên. Thiết kế sẽ tự động lưu.',
       imageTooLarge: 'Kích thước file ảnh không được vượt quá 5 MB.',
@@ -2689,7 +2692,7 @@ export const vi = {
     form: {
       createTitle: 'Thêm kết nối {{protocol}}',
       editTitle: 'Sửa kết nối {{protocol}}',
-      description: 'Kết nối dùng chung cho mọi project. Mỗi project tự tạo biến của mình từ kết nối này.',
+      description: 'Kết nối thuộc riêng project này; project khác không xem hoặc dùng được.',
       protocol: 'Giao thức',
       name: 'Tên kết nối',
       endpoint: 'Endpoint',
@@ -2713,14 +2716,14 @@ export const vi = {
     delete: {
       title: 'Xóa kết nối “{{name}}”?',
       description:
-        'Kết nối bị xóa khỏi mọi project. Toàn bộ biến tạo từ kết nối này và các binding của widget đến những biến đó cũng bị xóa. Không thể hoàn tác.',
+        'Kết nối bị xóa khỏi project này cùng toàn bộ biến tạo từ nó và binding của widget đến các biến đó. Không thể hoàn tác.',
       checkingUsage: 'Đang kiểm tra phạm vi ảnh hưởng…',
       usageError: 'Không thể tải phạm vi ảnh hưởng.',
       usageSummary: 'Sẽ xóa {{tags}} biến và {{bindings}} binding trong {{projects}} project:',
       projectUsage: '{{tags}} biến · {{bindings}} binding',
       running: 'đang chạy',
       published: 'đã publish',
-      noUsage: 'Chưa có project nào tạo biến từ kết nối này.',
+      noUsage: 'Project chưa tạo biến từ kết nối này.',
       stopRunningFirst: 'Dừng các project đang chạy trước khi xóa kết nối: {{projects}}.',
       publishedWarning:
         'Có project đã publish dùng kết nối này. Màn hình đã publish sẽ mất binding đến các biến bị xóa.',

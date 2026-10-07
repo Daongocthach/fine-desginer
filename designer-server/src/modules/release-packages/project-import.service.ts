@@ -118,19 +118,27 @@ export class ProjectImportService implements OnModuleInit, OnModuleDestroy {
   async commit(importId: string, dto: CommitProjectImportDto, user: AuthUser) {
     const session = await this.load(importId, user);
     const { data } = session;
-    const targets = await this.prisma.datasource.findMany({ select: { id: true } });
-    const targetIds = new Set(targets.map((target) => target.id));
-    const choices = new Map((dto.datasourceMappings ?? []).map((mapping) => [mapping.sourceId.toLowerCase(), mapping.targetId?.toLowerCase() ?? null]));
+    // The imported project is new and owns no connection yet: a package
+    // connection is either created in it or left unconfigured.
+    const choices = new Map((dto.datasourceMappings ?? []).map((mapping) => [mapping.sourceId.toLowerCase(), mapping]));
     const mapping = new Map<string, string | null>();
+    const created: Array<{ id: string; name: string; type: string; externalId: string }> = [];
+    const usedNames = new Set<string>();
     for (const datasource of data.datasources) {
       if (!data.tags.some((tag) => tag.datasourceId === datasource.id)) continue;
-      if (!choices.has(datasource.id))
+      const choice = choices.get(datasource.id.toLowerCase());
+      if (!choice)
         throw new BadRequestException({ message: `Choose a connection for "${datasource.name}" or leave it unconfigured`, code: 'IMPORT_MAPPING_REQUIRED' });
-      const target = choices.get(datasource.id) ?? null;
-      if (target && !targetIds.has(target)) throw new BadRequestException({ message: `Connection ${target} does not exist`, code: 'IMPORT_MAPPING_INVALID' });
-      mapping.set(datasource.id, target);
+      if (choice.targetId)
+        throw new BadRequestException({ message: `Connection ${choice.targetId} does not exist in the imported project`, code: 'IMPORT_MAPPING_INVALID' });
+      if (choice.createConnection !== true) {
+        mapping.set(datasource.id, null);
+        continue;
+      }
+      const id = randomUUID();
+      mapping.set(datasource.id, id);
+      created.push({ id, name: uniqueConnectionName(datasource.name, usedNames), type: datasource.type.trim().toUpperCase(), externalId: datasource.externalId ?? '' });
     }
-
     const projectId = randomUUID();
     const projectUploads = join(this.storage.uploadRoot, 'projects', projectId);
     const presetIds = new Map<string, string>();
@@ -232,6 +240,11 @@ export class ProjectImportService implements OnModuleInit, OnModuleDestroy {
             });
           }
 
+          // Connections first: tags reference them through (project_id, datasource_id).
+          if (created.length)
+            await tx.datasource.createMany({
+              data: created.map((datasource) => ({ ...datasource, projectId, status: 'ACTIVE', config: {} })),
+            });
           if (remapped.tags.length)
             await tx.tag.createMany({
               data: remapped.tags.map((tag) => ({
@@ -364,7 +377,6 @@ export class ProjectImportService implements OnModuleInit, OnModuleDestroy {
 
   private async preview(session: ImportSession) {
     const { data, manifest } = session;
-    const targets = await this.prisma.datasource.findMany({ select: { id: true, name: true, type: true, status: true }, orderBy: { name: 'asc' } });
     const dryRun = remapProjectPackage(data, { datasources: new Map(), urls: new Map() });
     return {
       importId: session.id,
@@ -395,13 +407,8 @@ export class ProjectImportService implements OnModuleInit, OnModuleDestroy {
           name: datasource.name,
           type: datasource.type,
           tagCount: data.tags.filter((tag) => tag.datasourceId === datasource.id).length,
-          suggestedTargetId:
-            targets.find((target) => target.id === datasource.id)?.id ??
-            targets.find((target) => target.name === datasource.name && target.type === datasource.type)?.id ??
-            null,
         }))
         .filter((datasource) => datasource.tagCount > 0),
-      targets,
       warnings: dryRun.warnings.filter((warning) => warning.code !== 'DATASOURCE_UNMAPPED'),
     };
   }
@@ -417,4 +424,17 @@ export class ProjectImportService implements OnModuleInit, OnModuleDestroy {
       }
     }
   }
+}
+
+/** Name unique within the imported project (same normalization as the connection API). */
+function uniqueConnectionName(name: string, used: Set<string>): string {
+  const key = (value: string) => value.normalize('NFKC').trim().toLowerCase();
+  const base = name.trim() || 'Connection';
+  let candidate = base.slice(0, 200);
+  for (let index = 2; used.has(key(candidate)); index += 1) {
+    const suffix = ` (${index})`;
+    candidate = `${base.slice(0, 200 - suffix.length)}${suffix}`;
+  }
+  used.add(key(candidate));
+  return candidate;
 }

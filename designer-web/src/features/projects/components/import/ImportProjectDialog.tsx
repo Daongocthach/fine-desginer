@@ -25,6 +25,7 @@ import { PROJECT_CODE_MAX_LENGTH, PROJECT_NAME_MAX_LENGTH } from '../../constant
 import { useCancelProjectImport, useCommitProjectImport, useInspectProjectImport } from '../../hooks/useProjectImport'
 import {
   projectImportSchema,
+  CREATE_DATASOURCE,
   UNMAPPED_DATASOURCE,
   type ProjectImportFormValues,
 } from '../../schemas/project-import.schema'
@@ -259,12 +260,8 @@ function ImportReview({
                         <SelectValue />
                       </SelectTrigger>
                       <SelectContent>
+                        <SelectItem value={CREATE_DATASOURCE}>{t('projects.import.createConnection')}</SelectItem>
                         <SelectItem value={UNMAPPED_DATASOURCE}>{t('projects.import.unconfigured')}</SelectItem>
-                        {preview.targets.map((target) => (
-                          <SelectItem key={target.id} value={target.id}>
-                            {target.name} ({target.type})
-                          </SelectItem>
-                        ))}
                       </SelectContent>
                     </Select>
                   )}

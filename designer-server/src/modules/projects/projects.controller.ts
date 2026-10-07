@@ -109,12 +109,6 @@ export class ProjectsController {
   ) {
     return this.service.remove(id);
   }
-  /** Every global connection, with the number of this project's tags on it. */
-  @Get(':id/datasources')
-  @ProjectAccess(ProjectPermission.VIEW, 'project')
-  datasources(@Param('id', ParseUUIDPipe) id: string) {
-    return this.service.datasources(id);
-  }
   @Get(':id/tags') @ProjectAccess(ProjectPermission.VIEW, 'project') tags(
     @Param('id', ParseUUIDPipe) id: string,
   ) {

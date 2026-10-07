@@ -13,8 +13,9 @@ import {
 export const NODE_WS_MAX_NODES = 500;
 
 /**
- * `{type:'watch', id, datasourceId, nodeIds}` on the node value socket:
- * replaces the watched nodes of the connection. An empty list keeps the
+ * `{type:'watch', id, projectId, datasourceId, nodeIds}` on the node value
+ * socket: replaces the watched nodes of the connection, which must belong to
+ * `projectId`. An empty list keeps the
  * connection open without watching anything.
  */
 export class WatchNodeValuesDto {
@@ -23,6 +24,9 @@ export class WatchNodeValuesDto {
   @Min(0)
   id: number;
 
+  /** Project owning the connection; the user must be a member. */
+  @IsUUID()
+  projectId: string;
   @IsUUID()
   datasourceId: string;
 

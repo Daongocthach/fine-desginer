@@ -16,6 +16,7 @@ import { WebSocket, WebSocketServer, type RawData } from 'ws';
 import { Role } from '../../common/enums/role.enum';
 import type { AuthUser } from '../../common/interfaces/auth-user.interface';
 import { isWebSocketOriginAllowed } from '../../common/utils/ws-origin';
+import { PrismaService } from '../../database/prisma.service';
 import { JwtStrategy } from '../auth/jwt.strategy';
 import { DatasourcesService } from './datasources.service';
 import { WatchNodeValuesDto } from './dto/watch-node-values.dto';
@@ -36,7 +37,7 @@ export const NODE_VALUES_WS_PATH = '/api/datasource-nodes/ws';
 export const NODE_WS_CLOSE_UNAUTHORIZED = 4401;
 /** Close code when the user may not browse connections. */
 export const NODE_WS_CLOSE_FORBIDDEN = 4403;
-/** Permission needed, as for GET /datasources/:id/browse. */
+/** Permission needed, as for GET /projects/:projectId/datasources/:id/browse. */
 const REQUIRED_PERMISSION = 'designer.access';
 /** Changes are batched into one message this often. */
 const FLUSH_MS = 100;
@@ -71,6 +72,7 @@ class Watch {
   closed = false;
 
   constructor(
+    readonly projectId: string,
     readonly datasourceId: string,
     readonly config: OpcUaConnectionConfig,
     public id: number,
@@ -109,14 +111,15 @@ class Connection {
  * Protocol (JSON text frames):
  * 1. `{type:'auth', token}` within 5 s (designer access token, never in the
  *    URL). The server answers `ready`; it may be sent again with a new token.
- * 2. `{type:'watch', id, datasourceId, nodeIds}` (≤ 500) replaces the watched
+ * 2. `{type:'watch', id, projectId, datasourceId, nodeIds}` (≤ 500) replaces the watched
  *    nodes. The server pushes `{type:'values', id, values}` with the current
  *    value of newly watched nodes, then changes only (OPC UA subscription;
  *    polled every second when the server does not support subscriptions).
  * 3. `{type:'unwatch'}` stops watching.
  *
  * Access: a valid, unrevoked designer session with `designer.access` (as
- * browse), re-checked every minute. Runtime account tokens are refused.
+ * browse) and membership of the connection's project, re-checked every
+ * minute. Runtime account tokens are refused.
  */
 @Injectable()
 export class NodeValuesGateway
@@ -139,6 +142,7 @@ export class NodeValuesGateway
     private readonly jwtStrategy: JwtStrategy,
     private readonly datasources: DatasourcesService,
     private readonly opcUa: OpcUaClientService,
+    private readonly prisma: PrismaService,
   ) {}
 
   onApplicationBootstrap(): void {
@@ -335,11 +339,32 @@ export class NodeValuesGateway
       );
       return;
     }
-    if (!canBrowse(connection.user))
+    if (!canBrowse(connection.user)) {
       connection.socket.close(
         NODE_WS_CLOSE_FORBIDDEN,
         'Insufficient permission',
       );
+      return;
+    }
+    const watch = connection.watch;
+    if (watch && !(await this.canView(connection.user, watch.projectId))) {
+      await this.stopWatch(connection);
+      connection.send({
+        type: 'error',
+        id: watch.id,
+        code: 'FORBIDDEN',
+        message: 'Insufficient project permission',
+      });
+    }
+  }
+  /** System ADMIN or any membership of the project (as the tag value socket). */
+  private async canView(user: AuthUser, projectId: string): Promise<boolean> {
+    if (user.role === Role.ADMIN) return true;
+    const membership = await this.prisma.projectMember.findUnique({
+      where: { projectId_userId: { projectId, userId: user.id } },
+      select: { permission: true },
+    });
+    return Boolean(membership);
   }
 
   private async watch(
@@ -364,20 +389,37 @@ export class NodeValuesGateway
       return;
     }
 
+    if (!(await this.canView(connection.user!, dto.projectId))) {
+      await this.stopWatch(connection);
+      connection.send({
+        type: 'error',
+        id: dto.id,
+        code: 'FORBIDDEN',
+        message: 'Insufficient project permission',
+      });
+      return;
+    }
     let watch = connection.watch;
-    if (watch && watch.datasourceId !== dto.datasourceId) {
+    if (
+      watch &&
+      (watch.projectId !== dto.projectId ||
+        watch.datasourceId !== dto.datasourceId)
+    ) {
       await this.stopWatch(connection);
       watch = undefined;
     }
     if (!watch) {
       let config: OpcUaConnectionConfig;
       try {
-        config = await this.datasources.opcUaConfig(dto.datasourceId);
+        config = await this.datasources.opcUaConfig(
+          dto.projectId,
+          dto.datasourceId,
+        );
       } catch (error) {
         connection.send(errorMessage(dto.id, error));
         return;
       }
-      watch = new Watch(dto.datasourceId, config, dto.id);
+      watch = new Watch(dto.projectId, dto.datasourceId, config, dto.id);
       connection.watch = watch;
     }
     watch.id = dto.id;

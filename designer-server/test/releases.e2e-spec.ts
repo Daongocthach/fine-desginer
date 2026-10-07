@@ -134,7 +134,7 @@ maybe('Release builds, runtime serving, export and import (e2e, real database)',
     await prisma.projectMember.create({ data: { projectId: ids.project, userId: ids.viewer, permission: 'VIEW' } });
     ids.datasource = (
       await prisma.datasource.create({
-        data: { externalId: `rel-e2e-${suffix}`, name: `Release e2e PLC ${suffix}`, type: 'OPC_UA', config: { endpointUrl: 'opc.tcp://127.0.0.1:1/none', password: 'secret-pw-e2e' } },
+        data: { projectId: ids.project, externalId: `rel-e2e-${suffix}`, name: `Release e2e PLC ${suffix}`, type: 'OPC_UA', config: { endpointUrl: 'opc.tcp://127.0.0.1:1/none', password: 'secret-pw-e2e' } },
       })
     ).id;
     ids.tag = (
@@ -340,12 +340,18 @@ maybe('Release builds, runtime serving, export and import (e2e, real database)',
     const preview = (await as('admin', http().post('/api/project-imports').attach('file', exported, 'package.zip')).expect(200)).body;
     const before = readdirSync(join(fixtures.root, 'uploads', 'projects')).sort();
     const existingCode = (await prisma.project.findUniqueOrThrow({ where: { id: ids.project } })).code;
-    const mappings = preview.datasources.map((datasource: { id: string }) => ({ sourceId: datasource.id, targetId: ids.datasource }));
+    const mappings = preview.datasources.map((datasource: { id: string }) => ({ sourceId: datasource.id, createConnection: true }));
     await as('admin', http().post(`/api/project-imports/${preview.importId}/commit`).send({ name: `Failed import ${suffix}`, code: existingCode, datasourceMappings: mappings })).expect(409);
     expect(await prisma.project.count({ where: { name: `Failed import ${suffix}` } })).toBe(0);
     expect(readdirSync(join(fixtures.root, 'uploads', 'projects')).sort()).toEqual(before);
     // Missing mapping is refused before anything is written.
     await as('admin', http().post(`/api/project-imports/${preview.importId}/commit`).send({ name: 'x', datasourceMappings: [] })).expect(400);
+    // A connection of another project can never be reused by the imported project.
+    const reuse = await as('admin', http().post(`/api/project-imports/${preview.importId}/commit`).send({
+      name: 'x',
+      datasourceMappings: preview.datasources.map((datasource: { id: string }) => ({ sourceId: datasource.id, targetId: ids.datasource, createConnection: true })),
+    })).expect(400);
+    expect(reuse.body.message).toMatchObject({ code: 'IMPORT_MAPPING_INVALID' });
     await as('viewer', http().post(`/api/project-imports/${preview.importId}/commit`).send({ name: 'x', datasourceMappings: mappings })).expect(404);
     await as('admin', http().delete(`/api/project-imports/${preview.importId}`)).expect(200);
   });
@@ -353,7 +359,8 @@ maybe('Release builds, runtime serving, export and import (e2e, real database)',
   it('imports a package as a new, stopped, unpublished project with remapped references', async () => {
     const preview = (await as('admin', http().post('/api/project-imports').attach('file', exported, 'package.zip')).expect(200)).body;
     expect(preview.package.release.version).toBe('1.0.0');
-    expect(preview.datasources).toEqual([expect.objectContaining({ id: ids.datasource, tagCount: 1, suggestedTargetId: ids.datasource })]);
+    expect(preview.datasources).toEqual([expect.objectContaining({ id: ids.datasource, tagCount: 1 })]);
+    expect(preview).not.toHaveProperty('targets');
     const result = (
       await as('viewer', http().post('/api/project-imports').attach('file', exported, 'package.zip')).expect(200)
     ).body;
@@ -361,7 +368,7 @@ maybe('Release builds, runtime serving, export and import (e2e, real database)',
 
     const committed = await as('admin', http().post(`/api/project-imports/${preview.importId}/commit`).send({
       name: `Imported ${suffix}`,
-      datasourceMappings: [{ sourceId: ids.datasource, targetId: ids.datasource }],
+      datasourceMappings: [{ sourceId: ids.datasource, createConnection: true }],
     })).expect(201);
     ids.imported = committed.body.project.id;
     expect(committed.body.warnings.map((warning: { code: string }) => warning.code)).not.toContain('DATASOURCE_UNMAPPED');
@@ -383,7 +390,9 @@ maybe('Release builds, runtime serving, export and import (e2e, real database)',
     const logo = Object.values(nodes).find((node) => node.name === 'Logo')!;
     const [tag] = project.tags;
     expect(tag.id).not.toBe(ids.tag);
-    expect(tag.datasourceId).toBe(ids.datasource);
+    // The connection is created in the imported project, never shared with the source.
+    expect(tag.datasourceId).not.toBe(ids.datasource);
+    expect(await prisma.datasource.findUniqueOrThrow({ where: { id: tag.datasourceId } })).toMatchObject({ projectId: ids.imported, config: {} });
     expect(motor.bindings?.running?.tagId).toBe(tag.id);
     expect(motor.actions?.[0].target).toBe(tag.id);
     const [asset] = project.assets;

@@ -54,7 +54,7 @@ function OpcUaBrowser({
   onClose,
 }: OpcUaBrowserDialogProps & { datasource: Datasource }) {
   const { t } = useTranslation()
-  const browser = useOpcUaBrowser(datasource.id)
+  const browser = useOpcUaBrowser(projectId, datasource.id)
   const [selectedNode, setSelectedNode] = useState<OpcUaBrowseNode>(ROOT_OBJECTS_NODE)
   const [objectsExpanded, setObjectsExpanded] = useState(true)
   const tagsQuery = useProjectTags(projectId)
@@ -72,7 +72,7 @@ function OpcUaBrowser({
     const selectedId = isVariableNode(selectedNode) && selectedNode.readable !== false ? [selectedNode.nodeId] : []
     return [...new Set([...selectedId, ...visibleIds])]
   }, [selectedNode, visibleIds])
-  const nodeValues = useOpcUaNodeValues(datasource.id, readIds)
+  const nodeValues = useOpcUaNodeValues(projectId, datasource.id, readIds)
   const valueError = nodeValues.error ? getErrorMessage(nodeValues.error, t('ioBrowser.readError')) : undefined
 
   const refresh = () => {

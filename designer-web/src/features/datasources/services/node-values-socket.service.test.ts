@@ -80,13 +80,19 @@ describe('NodeValuesSocket', () => {
 
   it('authenticates first, then watches and delivers pushed values', () => {
     const onValues = vi.fn()
-    socket.watch('ds-1', ['n1', 'n2'], { onValues, onError: vi.fn() })
+    socket.watch('p1', 'ds-1', ['n1', 'n2'], { onValues, onError: vi.fn() })
     expect(socket.getStatus()).toBe('connecting')
     last().open()
     expect(last().sent).toEqual([{ type: 'auth', token: 'token-1' }])
     last().receive({ type: 'ready' })
     expect(socket.getStatus()).toBe('open')
-    expect(last().sent[1]).toEqual({ type: 'watch', id: 1, datasourceId: 'ds-1', nodeIds: ['n1', 'n2'] })
+    expect(last().sent[1]).toEqual({
+      type: 'watch',
+      id: 1,
+      projectId: 'p1',
+      datasourceId: 'ds-1',
+      nodeIds: ['n1', 'n2'],
+    })
 
     last().receive({ type: 'values', id: 1, values: [reading('n1', 5)] })
     expect(onValues).toHaveBeenCalledWith([reading('n1', 5)])
@@ -95,12 +101,12 @@ describe('NodeValuesSocket', () => {
   it('replaces the watch on the same connection and drops values of the old one', () => {
     const first = vi.fn()
     const second = vi.fn()
-    socket.watch('ds-1', ['n1'], { onValues: first, onError: vi.fn() })
+    socket.watch('p1', 'ds-1', ['n1'], { onValues: first, onError: vi.fn() })
     last().open()
     last().receive({ type: 'ready' })
-    socket.watch('ds-1', ['n2'], { onValues: second, onError: vi.fn() })
+    socket.watch('p1', 'ds-1', ['n2'], { onValues: second, onError: vi.fn() })
     expect(FakeSocket.instances).toHaveLength(1)
-    expect(last().sent.at(-1)).toEqual({ type: 'watch', id: 2, datasourceId: 'ds-1', nodeIds: ['n2'] })
+    expect(last().sent.at(-1)).toEqual({ type: 'watch', id: 2, projectId: 'p1', datasourceId: 'ds-1', nodeIds: ['n2'] })
 
     last().receive({ type: 'values', id: 1, values: [reading('n1', 1)] })
     last().receive({ type: 'values', id: 2, values: [reading('n2', 2)] })
@@ -109,7 +115,7 @@ describe('NodeValuesSocket', () => {
   })
 
   it('unwatches on stop and closes the idle connection later', () => {
-    const stop = socket.watch('ds-1', ['n1'], { onValues: vi.fn(), onError: vi.fn() })
+    const stop = socket.watch('p1', 'ds-1', ['n1'], { onValues: vi.fn(), onError: vi.fn() })
     last().open()
     last().receive({ type: 'ready' })
     stop()
@@ -124,7 +130,7 @@ describe('NodeValuesSocket', () => {
       signIn('token-2')
       return Promise.resolve() as never
     })
-    socket.watch('ds-1', ['n1'], { onValues: vi.fn(), onError: vi.fn() })
+    socket.watch('p1', 'ds-1', ['n1'], { onValues: vi.fn(), onError: vi.fn() })
     last().open()
     last().close(4401)
     await vi.advanceTimersByTimeAsync(0)
@@ -135,7 +141,7 @@ describe('NodeValuesSocket', () => {
   })
 
   it('stays unavailable without reconnecting when the user may not browse connections', () => {
-    socket.watch('ds-1', ['n1'], { onValues: vi.fn(), onError: vi.fn() })
+    socket.watch('p1', 'ds-1', ['n1'], { onValues: vi.fn(), onError: vi.fn() })
     last().open()
     last().close(4403)
     expect(socket.getStatus()).toBe('unavailable')
@@ -145,7 +151,7 @@ describe('NodeValuesSocket', () => {
 
   it('reports watch errors and falls back to unavailable while the socket is down', () => {
     const onError = vi.fn()
-    socket.watch('ds-1', ['n1'], { onValues: vi.fn(), onError })
+    socket.watch('p1', 'ds-1', ['n1'], { onValues: vi.fn(), onError })
     last().open()
     last().receive({ type: 'ready' })
     last().receive({ type: 'error', id: 1, code: 'NOT_FOUND', message: 'Datasource not found' })

@@ -464,3 +464,20 @@ Frontend (Vitest — `npm test`, `npm run validate`):
 - Atomic per-project uniqueness (advisory lock or `name_key` unique index) — pre-existing race, not required for isolation.
 - Admin tool to move or copy a connection between projects — explicitly out of scope.
 - Hard removal of the `connections.manage` permission row — kept now to stay non-destructive.
+- Rewriting legacy ids inside draft component versions (needs app-level checksum recompute); the alias already covers every read path.
+
+## 12. Responses to design review (revision 2)
+
+1. HIGH, TAG_TABLE `tagDatasourceId` not rewritten: addressed. Step 6b rewrites mutable drafts of each copying project (`widgets.config`, `screens.config`, `screen_documents.document`). Immutable data takes option (b): new table `datasource_legacy_ids` (SQL §2.1/§2.3 steps 9–10, Prisma `DatasourceLegacyId` §2.5) resolved inside the shared `tagListWhere` (§3.4). The designer tag page, runtime tag-list page and runtime whitelist all get it with no caller change. Option (a) was rejected after checking `release-builder.service.ts`: the package embeds `snapshot`/`package_data`-derived files, and `artifactChecksum` covers them through the manifest. Draft component versions are also left to the alias, because their `checksum` is a TypeScript-computed concurrency token. §2.4, the §9 fixture and the unit/e2e tests are extended.
+2. MEDIUM, import `createConnection`: addressed in §3.7. The changes are:
+   - Ids are pre-generated before `remapProjectPackage`.
+   - `tx.datasource.createMany` runs before `tx.tag.createMany` in the same transaction.
+   - Precedence is explicit: `targetId` non-null → 400, else `createConnection` → create, else unmapped.
+   - `walk()` has a `tagDatasourceId` key rule: mapped → new id; unmapped or unknown → `''`.
+   - Specs are added in §9.
+3. NIT, create body `projectId`: kept 400. §3.3 states that this supersedes FR-3.4, and an e2e assertion is added.
+4. NIT, `canView` timing: §3.5 now gives the per-message order (DTO → `canView` → replace on project/datasource change → `opcUaConfig(projectId, datasourceId)`).
+5. NIT, guard UUID check for ADMIN: reworded in §3.1.
+6. NIT, OPERATOR owners: `useCanManageConnections` returns false for role OPERATOR. A test case is added.
+7. NIT, placeholder language literals: inlined in §2.3 step 2, together with the runtime role literals.
+8. NIT, stale `package_data` ids: accepted and documented in §10. They resolve at runtime through the alias, and no config is exposed.

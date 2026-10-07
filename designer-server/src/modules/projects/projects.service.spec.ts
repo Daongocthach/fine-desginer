@@ -1,36 +1,35 @@
 import { PrismaService } from '../../database/prisma.service';
+import { DatasourcesService } from '../datasources/datasources.service';
 import { ProjectImagesService } from './project-images.service';
 import { ProjectsService } from './projects.service';
 
 const projectId = '10000000-0000-4000-8000-000000000001';
 
 describe('ProjectsService connections', () => {
-  it('lists every global connection with only this project tag count, redacted', async () => {
-    const findMany = jest.fn().mockResolvedValue([
-      {
-        id: 'd',
-        config: { endpoint: 'opc.tcp://plc', password: 'secret' },
-        _count: { tags: 2 },
-      },
-    ]);
+  it('releases the deleted project own connections after the cascade', async () => {
+    const connections = [{ id: 'd', config: { endpoint: 'opc.tcp://plc' } }];
+    const findMany = jest.fn().mockResolvedValue(connections);
+    const remove = jest
+      .fn()
+      .mockResolvedValue({ id: projectId, thumbnailUrl: null });
+    const releaseConnections = jest.fn().mockResolvedValue(undefined);
     const service = new ProjectsService(
-      { datasource: { findMany } } as unknown as PrismaService,
-      {} as ProjectImagesService,
+      {
+        datasource: { findMany },
+        project: { delete: remove },
+      } as unknown as PrismaService,
+      {
+        remove: jest.fn().mockResolvedValue(undefined),
+      } as unknown as ProjectImagesService,
+      { releaseConnections } as unknown as DatasourcesService,
     );
-
-    await expect(service.datasources(projectId)).resolves.toEqual([
-      { id: 'd', config: { endpoint: 'opc.tcp://plc' }, _count: { tags: 2 } },
-    ]);
-    expect(findMany.mock.calls[0][0]).toEqual(
-      expect.objectContaining({
-        include: {
-          _count: { select: { tags: { where: { projectId } } } },
-        },
-      }),
-    );
-    expect(findMany.mock.calls[0][0].where).toBeUndefined();
+    await service.remove(projectId);
+    expect(findMany).toHaveBeenCalledWith({
+      where: { projectId },
+      select: { id: true, config: true },
+    });
+    expect(releaseConnections).toHaveBeenCalledWith(connections, projectId);
   });
-
   it('lists only the project own tags', async () => {
     const findMany = jest.fn().mockResolvedValue([]);
     const service = new ProjectsService(
@@ -125,7 +124,12 @@ describe('ProjectsService tag list', () => {
       }),
     ).resolves.toEqual({ items, total: 250, offset: 200, limit: 100 });
     const args = findMany.mock.calls[0][0];
-    expect(args.where).toEqual({ projectId, datasourceId: dsA });
+    expect(args.where).toEqual({
+      projectId,
+      datasource: {
+        OR: [{ id: dsA }, { legacyIds: { some: { legacyId: dsA } } }],
+      },
+    });
     expect(args.select.config).toBeUndefined();
     expect(args.orderBy).toEqual([{ name: 'asc' }, { id: 'asc' }]);
     expect(args.skip).toBe(200);

@@ -1,10 +1,27 @@
-import { ConflictException } from '@nestjs/common';
+import { ConflictException, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '../../database/prisma.service';
 import { DatasourcesService } from './datasources.service';
 import { OpcUaClientService } from './opc-ua-client.service';
+import { TagMetadataCache } from './tag-metadata-cache.service';
 import { TagValueStore } from './tag-value-store.service';
 
 const datasourceId = '30000000-0000-4000-8000-000000000001';
+const projectA = '10000000-0000-4000-8000-00000000000a';
+const projectB = '10000000-0000-4000-8000-00000000000b';
+
+/**
+ * Prisma mock whose `datasource.findFirst` only returns `row` for its owner,
+ * like the real `where: { id, projectId }` filter.
+ */
+function ownedFindFirst(row: Record<string, unknown> | null, owner = projectA) {
+  return jest.fn(({ where }: { where: { id: string; projectId: string } }) =>
+    Promise.resolve(
+      row && where.id === datasourceId && where.projectId === owner
+        ? row
+        : null,
+    ),
+  );
+}
 
 describe('DatasourcesService', () => {
   const opcUaClient = {
@@ -15,14 +32,88 @@ describe('DatasourcesService', () => {
     browsePage: jest.fn(),
     release: jest.fn(),
   } as unknown as OpcUaClientService;
+  const project = {
+    findUnique: jest.fn().mockResolvedValue({ id: projectA }),
+  };
 
   beforeEach(() => {
     jest.clearAllMocks();
   });
 
-  it('rejects a duplicate connection name across the system', async () => {
+  it('lists only the connections of the requested project', async () => {
+    const findMany = jest.fn().mockResolvedValue([
+      {
+        id: datasourceId,
+        projectId: projectA,
+        name: 'Line 1',
+        config: {
+          endpoint: 'opc.tcp://plc:4840',
+          authentication: { type: 'username', username: 'u', password: 's' },
+        },
+        _count: { tags: 2 },
+      },
+    ]);
+    const service = new DatasourcesService(
+      { project, datasource: { findMany } } as unknown as PrismaService,
+      opcUaClient,
+    );
+
+    const result = await service.findAll(projectA);
+
+    expect(findMany).toHaveBeenCalledWith(
+      expect.objectContaining({ where: { projectId: projectA } }),
+    );
+    expect(result).toHaveLength(1);
+    expect(result[0]).not.toHaveProperty('projectCount');
+    expect(JSON.stringify(result)).not.toContain('"s"');
+  });
+
+  it('answers 404 when listing connections of a missing project', async () => {
     const service = new DatasourcesService(
       {
+        project: { findUnique: jest.fn().mockResolvedValue(null) },
+        datasource: { findMany: jest.fn() },
+      } as unknown as PrismaService,
+      opcUaClient,
+    );
+    await expect(service.findAll(projectA)).rejects.toThrow(
+      'Project not found',
+    );
+  });
+
+  it('creates the connection in the route project', async () => {
+    const create = jest
+      .fn()
+      .mockImplementation(({ data }: { data: unknown }) =>
+        Promise.resolve({ id: datasourceId, ...(data as object) }),
+      );
+    const findMany = jest.fn().mockResolvedValue([]);
+    const service = new DatasourcesService(
+      { project, datasource: { findMany, create } } as unknown as PrismaService,
+      opcUaClient,
+    );
+
+    await service.create(projectA, {
+      externalId: 'line-1',
+      name: 'Line 1',
+      type: 'opc_ua',
+      config: { endpoint: 'opc.tcp://localhost:4840' },
+    });
+
+    expect(create.mock.calls[0][0].data).toEqual(
+      expect.objectContaining({ projectId: projectA, type: 'OPC_UA' }),
+    );
+    expect(findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: expect.objectContaining({ projectId: projectA }),
+      }),
+    );
+  });
+
+  it('rejects a duplicate connection name within the project', async () => {
+    const service = new DatasourcesService(
+      {
+        project,
         datasource: {
           findMany: jest.fn().mockResolvedValue([
             {
@@ -38,7 +129,7 @@ describe('DatasourcesService', () => {
     );
 
     await expect(
-      service.create({
+      service.create(projectA, {
         externalId: 'line-2',
         name: '  LINE 1  ',
         type: 'OPC_UA',
@@ -47,9 +138,10 @@ describe('DatasourcesService', () => {
     ).rejects.toThrow('Connection name already exists');
   });
 
-  it('rejects a duplicate endpoint across communication protocols', async () => {
+  it('rejects a duplicate endpoint within the project across protocols', async () => {
     const service = new DatasourcesService(
       {
+        project,
         datasource: {
           findMany: jest.fn().mockResolvedValue([
             {
@@ -65,7 +157,7 @@ describe('DatasourcesService', () => {
     );
 
     await expect(
-      service.create({
+      service.create(projectA, {
         externalId: 'broker-2',
         name: 'Broker 2',
         type: 'MQTT',
@@ -74,8 +166,59 @@ describe('DatasourcesService', () => {
     ).rejects.toThrow('Connection endpoint already exists');
   });
 
+  it('hides connections of another project behind 404 on every id route', async () => {
+    const row = {
+      id: datasourceId,
+      projectId: projectA,
+      name: 'Line 1',
+      type: 'OPC_UA',
+      status: 'ACTIVE',
+      config: { endpoint: 'opc.tcp://plc:4840' },
+      _count: { tags: 1 },
+    };
+    const update = jest.fn();
+    const del = jest.fn();
+    const service = new DatasourcesService(
+      {
+        project,
+        datasource: {
+          findFirst: ownedFindFirst(row),
+          findMany: jest.fn().mockResolvedValue([]),
+          update,
+          delete: del,
+        },
+        tag: { findMany: jest.fn().mockResolvedValue([]) },
+      } as unknown as PrismaService,
+      opcUaClient,
+    );
+
+    const calls: Array<() => Promise<unknown>> = [
+      () => service.findOne(projectB, datasourceId),
+      () => service.update(projectB, datasourceId, { name: 'X' }),
+      () => service.remove(projectB, datasourceId, true),
+      () => service.usage(projectB, datasourceId),
+      () => service.testConnection(projectB, datasourceId),
+      () => service.browse(projectB, datasourceId),
+      () => service.readNodes(projectB, datasourceId, ['ns=2;s=A']),
+      () => service.opcUaConfig(projectB, datasourceId),
+    ];
+    for (const call of calls) {
+      await expect(call()).rejects.toBeInstanceOf(NotFoundException);
+    }
+    expect(update).not.toHaveBeenCalled();
+    expect(del).not.toHaveBeenCalled();
+    expect(opcUaClient.testConnection).not.toHaveBeenCalled();
+    expect(opcUaClient.browsePage).not.toHaveBeenCalled();
+    expect(opcUaClient.read).not.toHaveBeenCalled();
+
+    // The owner still reaches it.
+    await expect(service.findOne(projectA, datasourceId)).resolves.toEqual(
+      expect.objectContaining({ id: datasourceId }),
+    );
+  });
+
   it('reports a simulator as ready without attempting a network connection', async () => {
-    const findUnique = jest.fn().mockResolvedValue({
+    const findFirst = ownedFindFirst({
       id: datasourceId,
       name: 'Local simulator',
       type: 'simulator',
@@ -83,13 +226,11 @@ describe('DatasourcesService', () => {
       _count: { tags: 3 },
     });
     const service = new DatasourcesService(
-      {
-        datasource: { findUnique },
-      } as unknown as PrismaService,
+      { datasource: { findFirst } } as unknown as PrismaService,
       opcUaClient,
     );
 
-    const result = await service.testConnection(datasourceId);
+    const result = await service.testConnection(projectA, datasourceId);
 
     expect(result).toEqual(
       expect.objectContaining({
@@ -101,8 +242,10 @@ describe('DatasourcesService', () => {
         tagCount: 3,
       }),
     );
-    expect(findUnique).toHaveBeenCalledWith(
-      expect.objectContaining({ where: { id: datasourceId } }),
+    expect(findFirst).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { id: datasourceId, projectId: projectA },
+      }),
     );
   });
 
@@ -110,7 +253,7 @@ describe('DatasourcesService', () => {
     const service = new DatasourcesService(
       {
         datasource: {
-          findUnique: jest.fn().mockResolvedValue({
+          findFirst: ownedFindFirst({
             id: datasourceId,
             name: 'PLC',
             type: 'MODBUS_TCP',
@@ -122,7 +265,9 @@ describe('DatasourcesService', () => {
       opcUaClient,
     );
 
-    await expect(service.testConnection(datasourceId)).resolves.toEqual(
+    await expect(
+      service.testConnection(projectA, datasourceId),
+    ).resolves.toEqual(
       expect.objectContaining({
         connected: false,
         supported: false,
@@ -144,7 +289,7 @@ describe('DatasourcesService', () => {
     const service = new DatasourcesService(
       {
         datasource: {
-          findUnique: jest.fn().mockResolvedValue({
+          findFirst: ownedFindFirst({
             id: datasourceId,
             name: 'OPC UA simulator',
             type: 'OPC_UA',
@@ -157,7 +302,9 @@ describe('DatasourcesService', () => {
       opcUaClient,
     );
 
-    await expect(service.testConnection(datasourceId)).resolves.toEqual(
+    await expect(
+      service.testConnection(projectA, datasourceId),
+    ).resolves.toEqual(
       expect.objectContaining({
         connected: true,
         supported: true,
@@ -196,7 +343,7 @@ describe('DatasourcesService', () => {
     const service = new DatasourcesService(
       {
         datasource: {
-          findUnique: jest.fn().mockResolvedValue({
+          findFirst: ownedFindFirst({
             id: datasourceId,
             type: 'OPC_UA',
             config,
@@ -207,7 +354,7 @@ describe('DatasourcesService', () => {
     );
 
     await expect(
-      service.browse(datasourceId, 'ns=2;s=Devices', false, {
+      service.browse(projectA, datasourceId, 'ns=2;s=Devices', false, {
         offset: 200,
         limit: 200,
       }),
@@ -234,7 +381,7 @@ describe('DatasourcesService', () => {
     const service = new DatasourcesService(
       {
         datasource: {
-          findUnique: jest.fn().mockResolvedValue({
+          findFirst: ownedFindFirst({
             id: datasourceId,
             type: 'SIMULATOR',
             config: {},
@@ -244,7 +391,7 @@ describe('DatasourcesService', () => {
       opcUaClient,
     );
 
-    await expect(service.browse(datasourceId)).rejects.toThrow(
+    await expect(service.browse(projectA, datasourceId)).rejects.toThrow(
       'Node browsing is available only for OPC_UA datasources',
     );
   });
@@ -264,16 +411,18 @@ describe('DatasourcesService', () => {
     const service = new DatasourcesService(
       {
         datasource: {
-          findUnique: jest
-            .fn()
-            .mockResolvedValue({ id: datasourceId, type: 'OPC_UA', config }),
+          findFirst: ownedFindFirst({
+            id: datasourceId,
+            type: 'OPC_UA',
+            config,
+          }),
         },
       } as unknown as PrismaService,
       opcUaClient,
     );
 
     await expect(
-      service.readNodes(datasourceId, [
+      service.readNodes(projectA, datasourceId, [
         'ns=2;s=Temperature',
         'ns=2;s=Temperature',
       ]),
@@ -284,21 +433,49 @@ describe('DatasourcesService', () => {
   });
 
   it('rejects node reads for missing or non-OPC UA datasources', async () => {
-    const findUnique = jest
+    const findFirst = jest
       .fn()
       .mockResolvedValueOnce(null)
       .mockResolvedValueOnce({ id: datasourceId, type: 'MQTT', config: {} });
     const service = new DatasourcesService(
-      { datasource: { findUnique } } as unknown as PrismaService,
+      { datasource: { findFirst } } as unknown as PrismaService,
       opcUaClient,
     );
 
-    await expect(service.readNodes(datasourceId, ['ns=2;s=A'])).rejects.toThrow(
-      'Datasource not found',
+    await expect(
+      service.readNodes(projectA, datasourceId, ['ns=2;s=A']),
+    ).rejects.toThrow('Datasource not found');
+    await expect(
+      service.readNodes(projectA, datasourceId, ['ns=2;s=A']),
+    ).rejects.toThrow('Node reading is available only for OPC_UA datasources');
+  });
+
+  it('releases connections of a deleted project and never throws', async () => {
+    const release = jest
+      .fn()
+      .mockRejectedValueOnce(new Error('boom'))
+      .mockResolvedValue(undefined);
+    const tagValues = { clear: jest.fn().mockResolvedValue(undefined) };
+    const tagMetadata = { invalidate: jest.fn() };
+    const service = new DatasourcesService(
+      {} as PrismaService,
+      { release } as unknown as OpcUaClientService,
+      tagValues as unknown as TagValueStore,
+      tagMetadata as unknown as TagMetadataCache,
     );
-    await expect(service.readNodes(datasourceId, ['ns=2;s=A'])).rejects.toThrow(
-      'Node reading is available only for OPC_UA datasources',
-    );
+
+    await expect(
+      service.releaseConnections(
+        [
+          { id: 'a', config: { endpoint: 'x' } },
+          { id: 'b', config: { endpoint: 'y' } },
+        ],
+        projectA,
+      ),
+    ).resolves.toBeUndefined();
+    expect(release).toHaveBeenCalledTimes(2);
+    expect(tagValues.clear).toHaveBeenCalledWith('b');
+    expect(tagMetadata.invalidate).toHaveBeenCalledWith(projectA);
   });
 });
 
@@ -308,6 +485,7 @@ describe('DatasourcesService credential handling', () => {
   } as unknown as OpcUaClientService;
   const current = {
     id: datasourceId,
+    projectId: projectA,
     name: 'Line 1',
     type: 'OPC_UA',
     config: {
@@ -316,12 +494,13 @@ describe('DatasourcesService credential handling', () => {
     },
   };
 
-  function serviceWithUpdate(update: jest.Mock) {
+  function serviceWithUpdate(update: jest.Mock, findMany = jest.fn()) {
+    findMany.mockResolvedValue([]);
     return new DatasourcesService(
       {
         datasource: {
-          findUniqueOrThrow: jest.fn().mockResolvedValue(current),
-          findMany: jest.fn().mockResolvedValue([]),
+          findFirst: ownedFindFirst(current),
+          findMany,
           update,
         },
       } as unknown as PrismaService,
@@ -331,7 +510,7 @@ describe('DatasourcesService credential handling', () => {
 
   it('keeps stored secrets when the endpoint is unchanged', async () => {
     const update = jest.fn().mockResolvedValue(current);
-    await serviceWithUpdate(update).update(datasourceId, {
+    await serviceWithUpdate(update).update(projectA, datasourceId, {
       config: {
         endpoint: 'opc.tcp://plc-a:4840',
         authentication: { type: 'username', username: 'u' },
@@ -344,7 +523,7 @@ describe('DatasourcesService credential handling', () => {
 
   it('drops stored secrets when the endpoint changes', async () => {
     const update = jest.fn().mockResolvedValue(current);
-    await serviceWithUpdate(update).update(datasourceId, {
+    await serviceWithUpdate(update).update(projectA, datasourceId, {
       config: {
         endpoint: 'opc.tcp://attacker:4840',
         authentication: { type: 'username', username: 'u' },
@@ -355,9 +534,22 @@ describe('DatasourcesService credential handling', () => {
     ).toBeUndefined();
   });
 
+  it('checks uniqueness against the project only, excluding itself', async () => {
+    const update = jest.fn().mockResolvedValue(current);
+    const findMany = jest.fn();
+    await serviceWithUpdate(update, findMany).update(projectA, datasourceId, {
+      name: 'Line 2',
+    });
+    expect(findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { projectId: projectA, id: { not: datasourceId } },
+      }),
+    );
+  });
+
   it('releases the shared OPC UA session when the config changes', async () => {
     const update = jest.fn().mockResolvedValue(current);
-    await serviceWithUpdate(update).update(datasourceId, {
+    await serviceWithUpdate(update).update(projectA, datasourceId, {
       config: { endpoint: 'opc.tcp://plc-b:4840' },
     });
     expect(opcUaClient.release).toHaveBeenCalledWith(current.config);
@@ -368,7 +560,7 @@ describe('DatasourcesService credential handling', () => {
     const service = new DatasourcesService(
       {
         datasource: {
-          findUniqueOrThrow: jest.fn().mockResolvedValue(current),
+          findFirst: ownedFindFirst(current),
           findMany: jest.fn().mockResolvedValue([]),
           update: jest.fn().mockResolvedValue(current),
         },
@@ -377,7 +569,7 @@ describe('DatasourcesService credential handling', () => {
       tagValues as unknown as TagValueStore,
     );
 
-    await service.update(datasourceId, {
+    await service.update(projectA, datasourceId, {
       config: { endpoint: 'opc.tcp://plc-b:4840' },
     });
 
@@ -387,127 +579,93 @@ describe('DatasourcesService credential handling', () => {
 
 describe('DatasourcesService delete', () => {
   function deleteService(
-    projects: Array<{ name: string; status: string; publishedAt: Date | null }>,
+    project: { name: string; status: string; publishedAt: Date | null },
+    tagCount = 1,
   ) {
     const release = jest.fn().mockResolvedValue(undefined);
     const del = jest
       .fn()
       .mockResolvedValue({ id: datasourceId, config: { endpoint: 'x' } });
+    const tagFindMany = jest.fn().mockResolvedValue(
+      Array.from({ length: tagCount }, () => ({
+        projectId: projectA,
+        project,
+        _count: { bindings: 1 },
+      })),
+    );
     const service = new DatasourcesService(
       {
         datasource: {
           delete: del,
-          findUnique: jest
-            .fn()
-            .mockResolvedValue({ id: datasourceId, name: 'Line 1' }),
+          findFirst: ownedFindFirst({ id: datasourceId, name: 'Line 1' }),
         },
-        tag: {
-          findMany: jest.fn().mockResolvedValue(
-            projects.map((project, index) => ({
-              projectId: `p${index}`,
-              project,
-              _count: { bindings: 1 },
-            })),
-          ),
-        },
+        tag: { findMany: tagFindMany },
       } as unknown as PrismaService,
       { release } as unknown as OpcUaClientService,
     );
-    return { service, del, release };
+    return { service, del, release, tagFindMany };
   }
 
-  it('deletes the connection even when several stopped projects use it', async () => {
-    const { service, del, release } = deleteService([
-      { name: 'A', status: 'STOPPED', publishedAt: null },
-      { name: 'B', status: 'STOPPED', publishedAt: null },
-    ]);
-    await service.remove(datasourceId);
+  it('deletes a connection of a stopped project', async () => {
+    const { service, del, release, tagFindMany } = deleteService({
+      name: 'A',
+      status: 'STOPPED',
+      publishedAt: null,
+    });
+    await service.remove(projectA, datasourceId);
     expect(del).toHaveBeenCalledWith({ where: { id: datasourceId } });
     expect(release).toHaveBeenCalledWith({ endpoint: 'x' });
+    expect(tagFindMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { datasourceId, projectId: projectA },
+      }),
+    );
   });
 
-  it('refuses to delete a connection a running project uses, even with force', async () => {
-    const { service, del } = deleteService([
-      { name: 'A', status: 'RUNNING', publishedAt: new Date() },
-    ]);
-    await expect(service.remove(datasourceId, true)).rejects.toBeInstanceOf(
-      ConflictException,
-    );
+  it('refuses to delete a connection of a running project, even with force', async () => {
+    const { service, del } = deleteService({
+      name: 'A',
+      status: 'RUNNING',
+      publishedAt: new Date(),
+    });
+    await expect(
+      service.remove(projectA, datasourceId, true),
+    ).rejects.toBeInstanceOf(ConflictException);
     expect(del).not.toHaveBeenCalled();
   });
 
   it('deletes a connection of a published project only with force', async () => {
-    const { service, del } = deleteService([
-      { name: 'A', status: 'STOPPED', publishedAt: new Date() },
-    ]);
-    await expect(service.remove(datasourceId)).rejects.toBeInstanceOf(
+    const { service, del } = deleteService({
+      name: 'A',
+      status: 'STOPPED',
+      publishedAt: new Date(),
+    });
+    await expect(service.remove(projectA, datasourceId)).rejects.toBeInstanceOf(
       ConflictException,
     );
     expect(del).not.toHaveBeenCalled();
-    await service.remove(datasourceId, true);
+    await service.remove(projectA, datasourceId, true);
     expect(del).toHaveBeenCalledTimes(1);
   });
 
-  it('groups the tags and bindings a delete would remove by project', async () => {
-    const service = new DatasourcesService(
-      {
-        datasource: {
-          findUnique: jest
-            .fn()
-            .mockResolvedValue({ id: datasourceId, name: 'Line 1' }),
-        },
-        tag: {
-          findMany: jest.fn().mockResolvedValue([
-            {
-              projectId: 'p2',
-              project: { name: 'B', status: 'RUNNING', publishedAt: null },
-              _count: { bindings: 1 },
-            },
-            {
-              projectId: 'p1',
-              project: {
-                name: 'A',
-                status: 'STOPPED',
-                publishedAt: new Date(),
-              },
-              _count: { bindings: 2 },
-            },
-            {
-              projectId: 'p1',
-              project: {
-                name: 'A',
-                status: 'STOPPED',
-                publishedAt: new Date(),
-              },
-              _count: { bindings: 0 },
-            },
-          ]),
-        },
-      } as unknown as PrismaService,
-      {} as OpcUaClientService,
+  it('counts the tags and bindings a delete would remove', async () => {
+    const { service } = deleteService(
+      { name: 'A', status: 'STOPPED', publishedAt: new Date() },
+      3,
     );
-
-    await expect(service.usage(datasourceId)).resolves.toEqual({
+    await expect(service.usage(projectA, datasourceId)).resolves.toEqual({
       datasourceId,
       name: 'Line 1',
       tagCount: 3,
       bindingCount: 3,
       projects: [
         {
-          id: 'p1',
+          id: projectA,
           name: 'A',
           status: 'STOPPED',
           published: true,
-          tagCount: 2,
-          bindingCount: 2,
-        },
-        {
-          id: 'p2',
-          name: 'B',
-          status: 'RUNNING',
-          published: false,
-          tagCount: 1,
-          bindingCount: 1,
+          tagCount: 3,
+          bindingCount: 3,
         },
       ],
     });

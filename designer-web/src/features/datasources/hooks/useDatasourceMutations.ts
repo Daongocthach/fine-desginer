@@ -22,16 +22,17 @@ export function toConnectionTestOutcome(result: ConnectionTestResult): Connectio
 }
 
 /** Tests a connection that already exists. Never rejects: a failed test is reported as an outcome. */
-export async function runConnectionTest(id: string): Promise<ConnectionTestOutcome> {
+export async function runConnectionTest(projectId: string, id: string): Promise<ConnectionTestOutcome> {
   try {
-    return toConnectionTestOutcome(await testDatasourceConnection(id))
+    return toConnectionTestOutcome(await testDatasourceConnection(projectId, id))
   } catch (error) {
     return { kind: 'failed', message: getErrorMessage(error, i18n.t('errors.generic')) }
   }
 }
 
-function invalidateConnections(queryClient: QueryClient) {
-  return queryClient.invalidateQueries({ queryKey: datasourceKeys.all })
+/** Only the project's own connection queries; other projects are untouched. */
+function invalidateConnections(queryClient: QueryClient, projectId: string) {
+  return queryClient.invalidateQueries({ queryKey: datasourceKeys.project(projectId) })
 }
 
 /**
@@ -39,37 +40,38 @@ function invalidateConnections(queryClient: QueryClient) {
  * connection could not be created; a failing test is returned in `test` so the
  * UI can say "created, but the test failed" instead of inviting a duplicate.
  */
-export function useCreateDatasource() {
+export function useCreateDatasource(projectId: string) {
   const queryClient = useQueryClient()
   return useMutation({
     mutationFn: async (payload: DatasourcePayload): Promise<CreatedDatasourceResult> => {
-      const datasource = await createDatasource(payload)
-      return { datasource, test: await runConnectionTest(datasource.id) }
+      const datasource = await createDatasource(projectId, payload)
+      return { datasource, test: await runConnectionTest(projectId, datasource.id) }
     },
-    onSuccess: () => invalidateConnections(queryClient),
+    onSuccess: () => invalidateConnections(queryClient, projectId),
   })
 }
 
-export function useUpdateDatasource() {
+export function useUpdateDatasource(projectId: string) {
   const queryClient = useQueryClient()
   return useMutation({
-    mutationFn: ({ id, payload }: { id: string; payload: DatasourceUpdatePayload }) => updateDatasource(id, payload),
-    onSuccess: () => invalidateConnections(queryClient),
+    mutationFn: ({ id, payload }: { id: string; payload: DatasourceUpdatePayload }) =>
+      updateDatasource(projectId, id, payload),
+    onSuccess: () => invalidateConnections(queryClient, projectId),
   })
 }
 
 /**
- * Deletes the connection for all projects. Its tags and their widget bindings
- * go with it, so tag, tag-value, widget, screen and project caches are refreshed.
+ * Deletes a connection of the project. Its tags and their widget bindings go
+ * with it, so tag, tag-value, widget, screen and project caches are refreshed.
  */
-export function useDeleteDatasource() {
+export function useDeleteDatasource(projectId: string) {
   const queryClient = useQueryClient()
   return useMutation({
-    mutationFn: ({ id, force = false }: { id: string; force?: boolean }) => deleteDatasource(id, force),
+    mutationFn: ({ id, force = false }: { id: string; force?: boolean }) => deleteDatasource(projectId, id, force),
     onSuccess: async (_datasource, { id }) => {
-      queryClient.removeQueries({ queryKey: datasourceKeys.usage(id) })
+      queryClient.removeQueries({ queryKey: datasourceKeys.usage(projectId, id) })
       await Promise.all([
-        invalidateConnections(queryClient),
+        invalidateConnections(queryClient, projectId),
         queryClient.invalidateQueries({ queryKey: tagKeys.all }),
         queryClient.invalidateQueries({ queryKey: tagValueKeys.all }),
         queryClient.invalidateQueries({ queryKey: projectKeys.all }),

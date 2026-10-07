@@ -12,6 +12,7 @@ const fakeSocket = vi.hoisted(() => ({
   onStatus: () => () => undefined,
   getStatus: () => fakeSocket.status,
   watch: (
+    _projectId: string,
     _datasourceId: string,
     nodeIds: readonly string[],
     handlers: { onValues: (values: unknown[]) => void },
@@ -66,7 +67,7 @@ beforeEach(() => {
   fakeSocket.watched = []
   vi.mocked(readOpcUaNodes).mockClear()
   vi.mocked(browseOpcUa).mockReset()
-  vi.mocked(browseOpcUa).mockImplementation((_id, options = {}) => {
+  vi.mocked(browseOpcUa).mockImplementation((_projectId, _id, options = {}) => {
     const parent = options.nodeId ?? 'ns=0;i=85'
     // Root: two variables and a flat folder with 50k children, served by page.
     const all =
@@ -91,7 +92,7 @@ beforeEach(() => {
       nextCursor: end < total ? end : null,
     })
   })
-  vi.mocked(readOpcUaNodes).mockImplementation((_id, nodeIds) =>
+  vi.mocked(readOpcUaNodes).mockImplementation((_projectId, _id, nodeIds) =>
     Promise.resolve({
       datasourceId: 'ds-1',
       readAt: '2026-10-03T00:00:00.000Z',
@@ -132,7 +133,12 @@ describe('OpcUaBrowserDialog (read-only)', () => {
     )
     const tree = await screen.findByRole('tree')
     await waitFor(() =>
-      expect(readOpcUaNodes).toHaveBeenCalledWith('ds-1', ['ns=2;s=Running', 'ns=2;s=Temperature'], expect.anything()),
+      expect(readOpcUaNodes).toHaveBeenCalledWith(
+        'p1',
+        'ds-1',
+        ['ns=2;s=Running', 'ns=2;s=Temperature'],
+        expect.anything(),
+      ),
     )
     await waitFor(() => expect(within(tree).getByText('21.5')).toBeInTheDocument())
     expect(screen.getByText('Giá trị đọc trực tiếp từ kết nối, cập nhật mỗi 2 giây.')).toBeInTheDocument()
@@ -155,6 +161,7 @@ describe('OpcUaBrowserDialog (read-only)', () => {
     expect(within(tree).getByText((50_000).toLocaleString())).toBeInTheDocument()
     expect(within(tree).getAllByRole('treeitem').length).toBeLessThan(60)
     expect(browseOpcUa).toHaveBeenLastCalledWith(
+      'p1',
       'ds-1',
       expect.objectContaining({ nodeId: 'ns=2;s=Load', cursor: 0, limit: 200 }),
       expect.anything(),
@@ -164,6 +171,7 @@ describe('OpcUaBrowserDialog (read-only)', () => {
     fireEvent.scroll(tree, { target: { scrollTop: 34 * 200 } })
     await waitFor(() =>
       expect(browseOpcUa).toHaveBeenCalledWith(
+        'p1',
         'ds-1',
         expect.objectContaining({ nodeId: 'ns=2;s=Load', cursor: 200 }),
         expect.anything(),

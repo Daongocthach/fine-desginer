@@ -95,7 +95,7 @@ export async function collectPackageData(db: Db, projectId: string, snapshot: un
   ]);
   const datasourceIds = [...new Set(tags.map((tag) => tag.datasourceId))];
   const datasources = datasourceIds.length
-    ? await db.datasource.findMany({ where: { id: { in: datasourceIds } }, select: { id: true, name: true, type: true, externalId: true }, orderBy: { name: 'asc' } })
+    ? await db.datasource.findMany({ where: { projectId, id: { in: datasourceIds } }, select: { id: true, name: true, type: true, externalId: true }, orderBy: { name: 'asc' } })
     : [];
   return {
     version: 1,

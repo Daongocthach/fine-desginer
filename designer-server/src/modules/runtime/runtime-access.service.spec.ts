@@ -335,7 +335,10 @@ describe('tag list tables', () => {
         OR: [
           expect.objectContaining({
             projectId: PROJECT,
-            datasourceId: DS,
+            // Own connection or its pre-028 shared id (release snapshots).
+            datasource: {
+              OR: [{ id: DS }, { legacyIds: { some: { legacyId: DS } } }],
+            },
           }),
         ],
       },

@@ -18,15 +18,6 @@ export interface ImportDatasource {
   name: string
   type: string
   tagCount: number
-  /** Connection of this server with the same id, or the same name and type. */
-  suggestedTargetId: string | null
-}
-
-export interface ImportTargetDatasource {
-  id: string
-  name: string
-  type: string
-  status: string
 }
 
 /** Validated package waiting for the user's choices (kept by the server for one hour). */
@@ -54,14 +45,14 @@ export interface ProjectImportPreview {
     runtimeRoles: number
   }
   datasources: ImportDatasource[]
-  targets: ImportTargetDatasource[]
   warnings: ImportWarning[]
 }
 
 export interface ProjectImportCommitPayload {
   name: string
   code?: string
-  datasourceMappings: Array<{ sourceId: string; targetId: string | null }>
+  /** Each package connection is created in the new project or left unconfigured (`targetId: null`). */
+  datasourceMappings: Array<{ sourceId: string; createConnection: true } | { sourceId: string; targetId: null }>
 }
 
 export interface ProjectImportResult {

@@ -64,7 +64,7 @@ export function ProjectCommunicationTab({ projectId }: ProjectCommunicationTabPr
   const datasourcesQuery = useProjectDatasources(projectId)
   const projectDatasources = useMemo(() => datasourcesQuery.data ?? [], [datasourcesQuery.data])
   const datasourceIds = useMemo(() => projectDatasources.map((datasource) => datasource.id), [projectDatasources])
-  const connectionStatusesQuery = useDatasourceConnectionStatuses(datasourceIds)
+  const connectionStatusesQuery = useDatasourceConnectionStatuses(projectId, datasourceIds)
   const loading = datasourcesQuery.isFetching || connectionStatusesQuery.isFetching
   const [search, setSearch] = useState('')
   const [formState, setFormState] = useState<{ protocol: ConnectionProtocol; datasource: Datasource | null } | null>(
@@ -75,7 +75,7 @@ export function ProjectCommunicationTab({ projectId }: ProjectCommunicationTabPr
   const [collapsedGroups, setCollapsedGroups] = useState<Record<string, boolean>>({})
   const [browserModalOpen, setBrowserModalOpen] = useState(false)
   const [activeItem, setActiveItem] = useState<CommChildItem | null>(null)
-  const canManageConnections = useCanManageConnections()
+  const canManageConnections = useCanManageConnections(projectId)
 
   const openCreateConnection = (protocol: ConnectionProtocol) => setFormState({ protocol, datasource: null })
   const openEditConnection = (datasource: Datasource) =>
@@ -183,6 +183,7 @@ export function ProjectCommunicationTab({ projectId }: ProjectCommunicationTabPr
 
       <ConnectionFormDialog
         open={Boolean(formState)}
+        projectId={projectId}
         protocol={formState?.protocol}
         datasource={formState?.datasource}
         existing={projectDatasources}
@@ -190,6 +191,7 @@ export function ProjectCommunicationTab({ projectId }: ProjectCommunicationTabPr
       />
 
       <DeleteConnectionDialog
+        projectId={projectId}
         datasource={deletingDatasource}
         onClose={() => setDeletingDatasource(null)}
         onDeleted={(deleted) => {

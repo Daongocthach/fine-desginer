@@ -41,6 +41,8 @@ export function nodeValuesSocketUrl(apiUrl = API_URL, location: Pick<Location, '
 
 interface Watch {
   id: number
+  /** Project owning the connection; the server checks membership. */
+  projectId: string
   datasourceId: string
   nodeIds: readonly string[]
   handlers: NodeValuesWatchHandlers
@@ -82,8 +84,13 @@ export class NodeValuesSocket {
   getStatus = () => this.currentStatus
 
   /** Watches `nodeIds` of a connection (replacing any earlier watch); returns the stop function. */
-  watch(datasourceId: string, nodeIds: readonly string[], handlers: NodeValuesWatchHandlers): () => void {
-    const watch: Watch = { id: this.nextId++, datasourceId, nodeIds, handlers }
+  watch(
+    projectId: string,
+    datasourceId: string,
+    nodeIds: readonly string[],
+    handlers: NodeValuesWatchHandlers,
+  ): () => void {
+    const watch: Watch = { id: this.nextId++, projectId, datasourceId, nodeIds, handlers }
     this.current = watch
     clearTimeout(this.idleTimer)
     if (this.ready) this.sendWatch(watch)
@@ -235,8 +242,8 @@ export class NodeValuesSocket {
     this.send({ type: 'auth', token })
   }
 
-  private sendWatch({ id, datasourceId, nodeIds }: Watch) {
-    this.send({ type: 'watch', id, datasourceId, nodeIds })
+  private sendWatch({ id, projectId, datasourceId, nodeIds }: Watch) {
+    this.send({ type: 'watch', id, projectId, datasourceId, nodeIds })
   }
 
   private send(message: Record<string, unknown>) {

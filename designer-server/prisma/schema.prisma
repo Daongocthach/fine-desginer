@@ -150,6 +150,7 @@ model Project {
   runtimeRoles         ProjectRuntimeRole[] @relation("ProjectRuntimeRoles")
   runtimeUsers         ProjectRuntimeUser[]
   databaseConnections  ProjectDatabaseConnection[]
+  datasources          Datasource[]
   createdAt       DateTime            @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt       DateTime            @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
 
@@ -228,22 +229,42 @@ model ProjectLanguage {
   @@map("project_languages")
 }
 
-/// Global connection (OPC UA, simulator...). Not owned by a project; projects
-/// create their own tags on it. Deleting it cascades to tags and bindings.
+/// Connection (OPC UA, simulator...) owned by one project. Only that project's
+/// tags may use it (composite FK on tags). Deleting the project or the
+/// connection cascades to its tags and their bindings.
 model Datasource {
-  id         String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  externalId String   @map("external_id") @db.VarChar(255)
-  name       String   @db.VarChar(200)
-  type       String   @db.VarChar(50)
-  status     String   @default("ACTIVE") @db.VarChar(50)
-  config     Json     @default("{}")
+  id         String               @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  projectId  String               @map("project_id") @db.Uuid
+  externalId String               @map("external_id") @db.VarChar(255)
+  name       String               @db.VarChar(200)
+  type       String               @db.VarChar(50)
+  status     String               @default("ACTIVE") @db.VarChar(50)
+  config     Json                 @default("{}")
+  project    Project              @relation(fields: [projectId], references: [id], onDelete: Cascade, onUpdate: NoAction)
   tags       Tag[]
-  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt  DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+  legacyIds  DatasourceLegacyId[]
+  createdAt  DateTime             @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt  DateTime             @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
 
+  @@unique([projectId, id], map: "uq_datasources_project_id_id")
+  @@index([projectId, name, id], map: "idx_datasources_project_name")
   @@index([externalId], map: "idx_datasources_external_id")
-  @@index([name], map: "idx_datasources_name")
   @@map("datasources")
+}
+
+/// Former id of a shared connection, still referenced by immutable data
+/// (release snapshots, component versions) of `projectId`; resolves to the
+/// project's own copy. Written only by migration 028.
+model DatasourceLegacyId {
+  projectId    String     @map("project_id") @db.Uuid
+  legacyId     String     @map("legacy_id") @db.Uuid
+  datasourceId String     @map("datasource_id") @db.Uuid
+  datasource   Datasource @relation(fields: [projectId, datasourceId], references: [projectId, id], onDelete: Cascade, onUpdate: NoAction, map: "datasource_legacy_ids_datasource_fkey")
+  createdAt    DateTime   @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  @@id([projectId, legacyId], map: "datasource_legacy_ids_pkey")
+  @@index([projectId, datasourceId], map: "idx_datasource_legacy_ids_datasource")
+  @@map("datasource_legacy_ids")
 }
 
 model Tag {
@@ -258,7 +279,7 @@ model Tag {
   unit         String?         @db.VarChar(50)
   config       Json            @default("{}")
   project      Project         @relation(fields: [projectId], references: [id], onDelete: Cascade, onUpdate: NoAction)
-  datasource   Datasource      @relation(fields: [datasourceId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  datasource   Datasource      @relation(fields: [projectId, datasourceId], references: [projectId, id], onDelete: Cascade, onUpdate: NoAction, map: "tags_project_id_datasource_id_fkey")
   bindings     WidgetBinding[]
   createdAt    DateTime        @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt    DateTime        @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)

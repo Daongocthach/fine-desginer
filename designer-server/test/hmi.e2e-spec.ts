@@ -111,7 +111,7 @@ maybe('HMI documents, components and releases (e2e, real database)', () => {
     ids.project = project.id;
     ids.screen = (await prisma.screen.create({ data: { projectId: project.id, name: 'Main', isStartup: true, width: 1280, height: 720 } })).id;
     ids.screen2 = (await prisma.screen.create({ data: { projectId: project.id, name: 'Second', width: 1280, height: 720 } })).id;
-    const datasource = await prisma.datasource.create({ data: { externalId: `hmi-e2e-${suffix}`, name: `HMI e2e ${suffix}`, type: 'OPC_UA', config: { endpointUrl: 'opc.tcp://127.0.0.1:1/none' } } });
+    const datasource = await prisma.datasource.create({ data: { projectId: project.id, externalId: `hmi-e2e-${suffix}`, name: `HMI e2e ${suffix}`, type: 'OPC_UA', config: { endpointUrl: 'opc.tcp://127.0.0.1:1/none' } } });
     ids.datasource = datasource.id;
     ids.tag = (await prisma.tag.create({ data: { projectId: project.id, datasourceId: datasource.id, externalId: 'ns=1;s=Pump1.Run', name: 'Pump1.Run', address: 'ns=1;s=Pump1.Run', dataType: 'Boolean', access: 'READ_WRITE' } })).id;
     ids.roTag = (await prisma.tag.create({ data: { projectId: project.id, datasourceId: datasource.id, externalId: 'ns=1;s=Tank.Level', name: 'Tank.Level', address: 'ns=1;s=Tank.Level', dataType: 'Double', access: 'READ_WRITE' } })).id;

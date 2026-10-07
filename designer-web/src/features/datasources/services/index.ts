@@ -3,7 +3,6 @@ export {
   createDatasource,
   deleteDatasource,
   getDatasourceUsage,
-  listDatasources,
   listProjectDatasources,
   readOpcUaNodes,
   testDatasourceConnection,

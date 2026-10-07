@@ -2,7 +2,6 @@ export { toConnectionFormValues, toCreateDatasourcePayload, toUpdateDatasourcePa
 export {
   connectionEndpoint,
   connectionProtocol,
-  filterAndSortConnections,
   hasDuplicateEndpoint,
   hasDuplicateName,
   isConnectionProtocol,
@@ -10,7 +9,6 @@ export {
   normalizeEndpoint,
   protocolLabel,
 } from './connection.utils'
-export type { ConnectionSortField } from './connection.utils'
 export {
   canBrowseNode,
   isImportableVariable,

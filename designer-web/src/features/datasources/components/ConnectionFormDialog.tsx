@@ -34,18 +34,20 @@ import { isConnectionProtocol } from '../utils/connection.utils'
 
 interface ConnectionFormDialogProps {
   open: boolean
+  /** Project owning the connection. */
+  projectId: string
   /** Protocol preselected for a new connection. */
   protocol?: ConnectionProtocol
   /** Allow choosing the protocol when creating. */
   protocolSelectable?: boolean
   /** Connection being edited; omit to create. */
   datasource?: Datasource | null
-  /** Every existing global connection, used for duplicate checks. */
+  /** Every existing connection of the project, used for duplicate checks. */
   existing: readonly Datasource[]
   onClose: () => void
 }
 
-/** Creates or edits a global connection. Names and endpoints are unique system-wide. */
+/** Creates or edits a connection of the project. Names and endpoints are unique within the project. */
 export function ConnectionFormDialog({ open, onClose, ...props }: ConnectionFormDialogProps) {
   return (
     <Dialog open={open} onOpenChange={(next) => !next && onClose()}>
@@ -73,6 +75,7 @@ function notifyCreated(t: TFunction, test: ConnectionTestOutcome) {
 }
 
 function ConnectionForm({
+  projectId,
   protocol: initialProtocol = 'OPC_UA',
   protocolSelectable = false,
   datasource,
@@ -82,8 +85,8 @@ function ConnectionForm({
   const { t } = useTranslation()
   const fieldError = useFieldError()
   const editing = Boolean(datasource)
-  const createDatasource = useCreateDatasource()
-  const updateDatasource = useUpdateDatasource()
+  const createDatasource = useCreateDatasource(projectId)
+  const updateDatasource = useUpdateDatasource(projectId)
   const others = useMemo(() => existing.filter((item) => item.id !== datasource?.id), [datasource?.id, existing])
   const schema = useMemo(() => createConnectionSchema(others), [others])
   const {

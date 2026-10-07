@@ -99,8 +99,12 @@ export function remapProjectPackage(pkg: ProjectPackage, options: RemapOptions):
     if (output.includes('/uploads/')) for (const [from, to] of urlEntries) if (output.includes(from)) output = output.split(from).join(to);
     return output;
   };
+  // TAG_TABLE connection filters: a mapped connection becomes its target, an
+  // unmapped or unknown one becomes '' (all connections of the project).
+  const datasourceTargets = new Map([...options.datasources].map(([source, target]) => [source.toLowerCase(), target]));
   const walk = (value: unknown, key?: string, depth = 0): unknown => {
     if (depth > 60) throw packageError('Data is nested too deeply', 'PACKAGE_INVALID_DATA');
+    if (key === 'tagDatasourceId' && typeof value === 'string' && value) return datasourceTargets.get(value.toLowerCase()) ?? '';
     if (typeof value === 'string') return key && CODE_TEXT_KEYS.has(key) ? value : remapString(value);
     if (Array.isArray(value)) return value.map((item) => walk(item, undefined, depth + 1));
     if (value && typeof value === 'object')

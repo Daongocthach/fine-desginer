@@ -6,6 +6,7 @@ import { HttpAdapterHost } from '@nestjs/core';
 import { JwtService } from '@nestjs/jwt';
 import { DataType, OPCUAServer, Variant } from 'node-opcua';
 import { WebSocket } from 'ws';
+import { PrismaService } from '../../database/prisma.service';
 import { JwtStrategy } from '../auth/jwt.strategy';
 import { DatasourcesService } from './datasources.service';
 import {
@@ -19,6 +20,9 @@ import { OpcUaClientService } from './opc-ua-client.service';
 /** Against a real node-opcua server, through a real WebSocket. */
 const OPC_PORT = 47_000 + Math.floor(Math.random() * 1_000);
 const datasourceId = '30000000-0000-4000-8000-000000000001';
+/** The designer is a member of projectId only; the connection belongs to it. */
+const projectId = '10000000-0000-4000-8000-000000000001';
+const otherProjectId = '10000000-0000-4000-8000-000000000002';
 const node = (index: number) => `ns=1;s=Node.${index}`;
 const designer = {
   id: 'u1',
@@ -64,8 +68,8 @@ describe('NodeValuesGateway', () => {
     ),
   };
   const datasources = {
-    opcUaConfig: jest.fn((id: string) =>
-      id === datasourceId
+    opcUaConfig: jest.fn((project: string, id: string) =>
+      project === projectId && id === datasourceId
         ? Promise.resolve(
             opcUa.parseConfig({
               endpoint: `opc.tcp://127.0.0.1:${OPC_PORT}/UA/Nodes`,
@@ -73,6 +77,18 @@ describe('NodeValuesGateway', () => {
           )
         : Promise.reject(new NotFoundException('Datasource not found')),
     ),
+  };
+  const prisma = {
+    projectMember: {
+      findUnique: jest.fn(
+        ({ where }: { where: { projectId_userId: { projectId: string } } }) =>
+          Promise.resolve(
+            where.projectId_userId.projectId === projectId
+              ? { permission: 'VIEW' }
+              : null,
+          ),
+      ),
+    },
   };
   let gateway: NodeValuesGateway;
 
@@ -116,6 +132,7 @@ describe('NodeValuesGateway', () => {
       jwtStrategy as unknown as JwtStrategy,
       datasources as unknown as DatasourcesService,
       opcUa,
+      prisma as unknown as PrismaService,
     );
     gateway.onApplicationBootstrap();
   });
@@ -172,7 +189,13 @@ describe('NodeValuesGateway', () => {
   it('closes connections that watch before authenticating or with a bad token', async () => {
     const first = open();
     await first.opened;
-    first.send({ type: 'watch', id: 1, datasourceId, nodeIds: [node(0)] });
+    first.send({
+      type: 'watch',
+      id: 1,
+      projectId,
+      datasourceId,
+      nodeIds: [node(0)],
+    });
     expect(await first.closed).toBe(NODE_WS_CLOSE_UNAUTHORIZED);
 
     const second = open();
@@ -197,6 +220,7 @@ describe('NodeValuesGateway', () => {
     client.send({
       type: 'watch',
       id: 7,
+      projectId,
       datasourceId,
       nodeIds: [node(0), node(1)],
     });
@@ -216,7 +240,13 @@ describe('NodeValuesGateway', () => {
 
     // Replacing the list: the new node's current value arrives, old ones stop.
     client.messages.length = 0;
-    client.send({ type: 'watch', id: 8, datasourceId, nodeIds: [node(5)] });
+    client.send({
+      type: 'watch',
+      id: 8,
+      projectId,
+      datasourceId,
+      nodeIds: [node(5)],
+    });
     await until(() => latest(client.messages).get(node(5))?.value === 5);
     values[0] = 43;
     await new Promise((resolve) => setTimeout(resolve, 600));
@@ -230,7 +260,13 @@ describe('NodeValuesGateway', () => {
     await client.opened;
     client.send({ type: 'auth', token: 'valid' });
     values[2] = 3;
-    client.send({ type: 'watch', id: 1, datasourceId, nodeIds: [node(2)] });
+    client.send({
+      type: 'watch',
+      id: 1,
+      projectId,
+      datasourceId,
+      nodeIds: [node(2)],
+    });
     await until(() => latest(client.messages).get(node(2))?.value === 3);
     const pushes = () => client.messages.filter((m) => m.type === 'values');
     const before = pushes().length;
@@ -248,6 +284,7 @@ describe('NodeValuesGateway', () => {
     client.send({
       type: 'watch',
       id: 3,
+      projectId,
       datasourceId: '30000000-0000-4000-8000-000000000999',
       nodeIds: [node(0)],
     });
@@ -261,6 +298,37 @@ describe('NodeValuesGateway', () => {
     );
     expect(errors[1]).toEqual(
       expect.objectContaining({ id: 4, code: 'BAD_REQUEST' }),
+    );
+    client.socket.close();
+  });
+  it('refuses watches on projects the user is not a member of, and foreign connections', async () => {
+    const client = open();
+    await client.opened;
+    client.send({ type: 'auth', token: 'valid' });
+    // Not a member of the other project.
+    client.send({
+      type: 'watch',
+      id: 5,
+      projectId: otherProjectId,
+      datasourceId,
+      nodeIds: [node(0)],
+    });
+    // Missing projectId.
+    client.send({ type: 'watch', id: 6, datasourceId, nodeIds: [node(0)] });
+    await until(
+      () => client.messages.filter((m) => m.type === 'error').length === 2,
+    );
+    const errors = client.messages.filter((m) => m.type === 'error');
+    expect(errors[0]).toEqual(
+      expect.objectContaining({ id: 5, code: 'FORBIDDEN' }),
+    );
+    expect(errors[1]).toEqual(
+      expect.objectContaining({ id: 6, code: 'BAD_REQUEST' }),
+    );
+    expect(client.messages.some((m) => m.type === 'values')).toBe(false);
+    expect(datasources.opcUaConfig).not.toHaveBeenCalledWith(
+      otherProjectId,
+      datasourceId,
     );
     client.socket.close();
   });

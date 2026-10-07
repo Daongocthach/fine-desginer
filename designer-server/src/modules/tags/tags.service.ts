@@ -11,7 +11,7 @@ import { CreateTagDto } from './dto/create-tag.dto';
 import { CreateTagItemDto, CreateTagsDto } from './dto/create-tags.dto';
 import { UpdateTagDto } from './dto/update-tag.dto';
 
-/** Tags belong to one project and read/write through a global connection. */
+/** Tags belong to one project and read/write through a connection of that project. */
 @Injectable()
 export class TagsService {
   constructor(
@@ -27,7 +27,7 @@ export class TagsService {
     });
   }
   async create(dto: CreateTagDto) {
-    await this.validateDatasource(dto.datasourceId);
+    await this.validateDatasource(dto.projectId, dto.datasourceId);
     try {
       const tag = await this.prisma.tag.create({
         data: this.tagData(dto.projectId, dto.datasourceId, dto),
@@ -39,7 +39,7 @@ export class TagsService {
     }
   }
   async createBulk(dto: CreateTagsDto) {
-    await this.validateDatasource(dto.datasourceId);
+    await this.validateDatasource(dto.projectId, dto.datasourceId);
     try {
       const tags = await this.prisma.$transaction(
         dto.tags.map((tag) =>
@@ -58,7 +58,13 @@ export class TagsService {
     return this.prisma.tag.findUniqueOrThrow({ where: { id } });
   }
   async update(id: string, dto: UpdateTagDto) {
-    if (dto.datasourceId) await this.validateDatasource(dto.datasourceId);
+    if (dto.datasourceId) {
+      const { projectId } = await this.prisma.tag.findUniqueOrThrow({
+        where: { id },
+        select: { projectId: true },
+      });
+      await this.validateDatasource(projectId, dto.datasourceId);
+    }
     const { metadata, ...data } = dto;
     if (data.name !== undefined) data.name = data.name.trim();
     try {
@@ -124,11 +130,19 @@ export class TagsService {
         'A tag with this OPC UA NodeId already exists in the project for this connection',
       );
     }
+    // Composite FK tags(project_id, datasource_id): a connection of another project.
+    if (
+      error instanceof Prisma.PrismaClientKnownRequestError &&
+      error.code === 'P2003'
+    ) {
+      throw new BadRequestException('Datasource not found');
+    }
     throw error;
   }
-  private async validateDatasource(id: string) {
-    const row = await this.prisma.datasource.findUnique({
-      where: { id },
+  /** Tags may only use a connection of their own project. */
+  private async validateDatasource(projectId: string, id: string) {
+    const row = await this.prisma.datasource.findFirst({
+      where: { id, projectId },
       select: { id: true },
     });
     if (!row) throw new BadRequestException('Datasource not found');

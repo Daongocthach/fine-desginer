@@ -18,21 +18,29 @@ import { useDatasourceUsage } from '../hooks/useDatasources'
 import type { Datasource, DatasourceUsage } from '../types'
 
 interface DeleteConnectionDialogProps {
+  /** Project owning the connection. */
+  projectId: string
   datasource: Datasource | null
   onClose: () => void
   onDeleted?: (datasource: Datasource) => void
 }
 
 /**
- * Deleting a connection removes it for every project, together with all tags
+ * Deleting a connection removes it from its project, together with all tags
  * created from it and every widget binding on those tags. The user must type
  * the connection name to confirm.
  */
-export function DeleteConnectionDialog({ datasource, onClose, onDeleted }: DeleteConnectionDialogProps) {
+export function DeleteConnectionDialog({ projectId, datasource, onClose, onDeleted }: DeleteConnectionDialogProps) {
   return (
     <AlertDialog open={Boolean(datasource)} onOpenChange={(open) => !open && onClose()}>
       {datasource && (
-        <DeleteConnectionContent key={datasource.id} datasource={datasource} onClose={onClose} onDeleted={onDeleted} />
+        <DeleteConnectionContent
+          key={datasource.id}
+          projectId={projectId}
+          datasource={datasource}
+          onClose={onClose}
+          onDeleted={onDeleted}
+        />
       )}
     </AlertDialog>
   )
@@ -74,14 +82,15 @@ function UsageSummary({ usage }: { usage: DatasourceUsage }) {
 }
 
 function DeleteConnectionContent({
+  projectId,
   datasource,
   onClose,
   onDeleted,
 }: DeleteConnectionDialogProps & { datasource: Datasource }) {
   const { t } = useTranslation()
   const [confirmation, setConfirmation] = useState('')
-  const usage = useDatasourceUsage(datasource.id)
-  const deleteDatasource = useDeleteDatasource()
+  const usage = useDatasourceUsage(projectId, datasource.id)
+  const deleteDatasource = useDeleteDatasource(projectId)
   const confirmed = confirmation.trim() === datasource.name.trim()
   const projects = usage.data?.projects ?? []
   const running = projects.filter((project) => project.status === 'RUNNING')

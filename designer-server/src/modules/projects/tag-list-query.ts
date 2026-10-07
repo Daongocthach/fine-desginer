@@ -12,7 +12,16 @@ export function tagListWhere(
   datasourceId?: string,
 ): Prisma.TagWhereInput {
   const where: Prisma.TagWhereInput = { projectId };
-  if (datasourceId) where.datasourceId = datasourceId;
+  // A connection of the project, or the former shared id of one of its
+  // connections (migration 028) still stored in release snapshots/components.
+  // Aliases are keyed by project, so this never reaches another project.
+  if (datasourceId)
+    where.datasource = {
+      OR: [
+        { id: datasourceId },
+        { legacyIds: { some: { legacyId: datasourceId } } },
+      ],
+    };
   if (q) {
     const contains = { contains: q, mode: Prisma.QueryMode.insensitive };
     where.OR = [

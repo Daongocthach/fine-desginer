@@ -6,6 +6,7 @@ import { toConnectionFormValues, toCreateDatasourcePayload, toUpdateDatasourcePa
 const existing: Datasource[] = [
   {
     id: 'ds-1',
+    projectId: 'p1',
     externalId: 'opc_ua-1',
     name: 'Line 1',
     type: 'OPC_UA',

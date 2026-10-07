@@ -7,7 +7,6 @@ import { ProtectedRoute } from '@/features/auth/components/ProtectedRoute'
 import { PERMISSIONS } from '@/features/auth/constants'
 import RouteErrorPage from '@/pages/RouteErrorPage'
 
-const connectionsPage = lazy(() => import('@/pages/ConnectionsPage'))
 const designerPage = lazy(() => import('@/pages/DesignerPage'))
 const deviceInfoPage = lazy(() => import('@/pages/DeviceInfoPage'))
 const feedbackPage = lazy(() => import('@/pages/FeedbackPage'))
@@ -75,10 +74,8 @@ export const router = createBrowserRouter([
             element: <PermissionRoute permissions={[PERMISSIONS.rolesManage]} />,
             children: [{ path: ROUTES.roles, element: lazyRoute(rolesPage, {}) }],
           },
-          {
-            element: <PermissionRoute permissions={[PERMISSIONS.connectionsManage]} />,
-            children: [{ path: ROUTES.connections, element: lazyRoute(connectionsPage, {}) }],
-          },
+          // Connections now belong to a project (designer Communication tab).
+          { path: ROUTES.connections, element: <Navigate to={ROUTES.projects} replace /> },
           { path: ROUTES.apiDocs, element: lazyRoute(placeholderPage, { pageKey: 'api-docs' }) },
           { path: ROUTES.systemHealth, element: lazyRoute(systemHealthPage, {}) },
           { path: ROUTES.auditLogs, element: lazyRoute(placeholderPage, { pageKey: 'audit-logs' }) },

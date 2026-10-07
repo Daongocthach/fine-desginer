@@ -203,12 +203,13 @@ async function main() {
       create: { ...screen, projectId: project.id },
     });
   }
-  // Connections are global; the demo project owns the tags created on it.
+  // Connections belong to one project; only its tags may use them.
   const datasource = await prisma.datasource.upsert({
     where: { id: '30000000-0000-4000-8000-000000000001' },
     update: {},
     create: {
       id: '30000000-0000-4000-8000-000000000001',
+      projectId: project.id,
       externalId: 'plc-line-1',
       name: 'PLC Line 1',
       type: 'MODBUS_TCP',

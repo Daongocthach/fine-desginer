@@ -5,6 +5,8 @@ import { PROJECT_CODE_MAX_LENGTH, PROJECT_CODE_PATTERN, PROJECT_NAME_MAX_LENGTH 
 
 /** Select value meaning "leave this connection unconfigured". */
 export const UNMAPPED_DATASOURCE = '__none__'
+/** Select value meaning "create the connection in the imported project". */
+export const CREATE_DATASOURCE = '__create__'
 
 /** Mirrors CommitProjectImportDto; `mappings` is keyed by the package's connection id. */
 export const projectImportSchema = z.object({

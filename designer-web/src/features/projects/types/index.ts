@@ -22,7 +22,6 @@ export type {
 } from './project.types'
 export type {
   ImportDatasource,
-  ImportTargetDatasource,
   ImportWarning,
   ImportWarningCode,
   ProjectImportCommitPayload,

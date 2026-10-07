@@ -1,9 +1,11 @@
 /**
- * A global connection (OPC UA, simulator...). It is not owned by a project;
- * projects create their own tags on it.
+ * A connection (OPC UA, simulator...) owned by one project. Only that project
+ * sees it and may create tags on it.
  */
 export interface Datasource {
   id: string
+  /** Owning project. */
+  projectId: string
   externalId: string
   name: string
   type: string
@@ -11,10 +13,8 @@ export interface Datasource {
   config?: Record<string, unknown> | null
   createdAt?: string
   updatedAt?: string
-  /** From `/datasources`: all tags. From `/projects/:id/datasources`: that project's tags only. */
+  /** Tags of the project created on this connection. */
   _count?: { tags: number }
-  /** Number of projects with tags on this connection (only from `/datasources`). */
-  projectCount?: number
 }
 
 export interface DatasourcePayload {
@@ -26,7 +26,7 @@ export interface DatasourcePayload {
 
 export type DatasourceUpdatePayload = Partial<DatasourcePayload>
 
-/** What deleting a connection removes, grouped by project. */
+/** What deleting a connection removes (only its own project). */
 export interface DatasourceUsage {
   datasourceId: string
   name: string
@@ -44,7 +44,7 @@ export interface DatasourceUsage {
   }>
 }
 
-/** Response of `POST /datasources/:id/test-connection`. */
+/** Response of `POST /projects/:projectId/datasources/:id/test-connection`. */
 export interface ConnectionTestResult {
   connected: boolean
   /** False when the server cannot test this protocol yet. */

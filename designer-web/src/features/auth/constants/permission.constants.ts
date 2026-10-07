@@ -4,7 +4,6 @@ export const PERMISSIONS = {
   designerAccess: 'designer.access',
   usersManage: 'users.manage',
   rolesManage: 'roles.manage',
-  connectionsManage: 'connections.manage',
 } as const
 
 export type PermissionCode = (typeof PERMISSIONS)[keyof typeof PERMISSIONS]

@@ -338,9 +338,10 @@ export const en: TranslationResource = {
       codeHint: 'Leave empty to generate one.',
       mappingTitle: 'Connection mapping',
       mappingDescription:
-        'Choose a connection of this system for each connection of the package. Credentials are never imported.',
+        'Connections belong to one project: create a new connection in the imported project for each connection of the package, or leave it unconfigured. Credentials are never imported; set the endpoint after importing.',
       mappingLabel: '{{name}} ({{type}}) · {{count}} tags',
       unconfigured: 'Leave unconfigured',
+      createConnection: 'Create a new connection in the project',
       unconfiguredWarning: 'Tags of an unconfigured connection are not created; their bindings must be set up again.',
       warningsTitle: 'Warnings',
       confirm: 'Import project',
@@ -1255,7 +1256,7 @@ export const en: TranslationResource = {
     },
     templates: {
       headerTitle: 'PUMP & WATER TANK SYSTEM',
-      headerSubtitle: 'Industrial water treatment plant',
+      headerSubtitle: 'FinePro Automation',
       connectionPlaceholder: 'Not bound',
       operator: 'Operator',
       theme: 'Template theme',
@@ -1640,6 +1641,8 @@ export const en: TranslationResource = {
       imagePreviewAlt: 'Widget preview',
       uploadingImage: 'Uploading image…',
       uploadImageFromDevice: 'Upload from device',
+      presetImages: 'Preset images',
+      presetImagesHint: 'Quickly select preset logos or icons',
       uploadImageFailed: 'Failed to upload image.',
       imageUploadSuccess: 'Image uploaded. Design will be saved automatically.',
       imageTooLarge: 'Image file size must not exceed 5 MB.',
@@ -2695,7 +2698,7 @@ export const en: TranslationResource = {
     form: {
       createTitle: 'Add {{protocol}} connection',
       editTitle: 'Edit {{protocol}} connection',
-      description: 'Connections are shared by every project. Each project creates its own tags from a connection.',
+      description: 'This connection belongs to this project only; other projects cannot see or use it.',
       protocol: 'Protocol',
       name: 'Connection name',
       endpoint: 'Endpoint',
@@ -2719,14 +2722,14 @@ export const en: TranslationResource = {
     delete: {
       title: 'Delete connection “{{name}}”?',
       description:
-        'The connection is removed from every project, together with all tags created from it and the widget bindings to those tags. This cannot be undone.',
+        'The connection is removed from this project, together with all tags created from it and the widget bindings to those tags. This cannot be undone.',
       checkingUsage: 'Checking what will be affected…',
       usageError: 'Unable to load what will be affected.',
       usageSummary: '{{tags}} tags and {{bindings}} bindings in {{projects}} projects will be deleted:',
       projectUsage: '{{tags}} tags · {{bindings}} bindings',
       running: 'running',
       published: 'published',
-      noUsage: 'No project has created tags from this connection.',
+      noUsage: 'This project has not created tags from this connection.',
       stopRunningFirst: 'Stop the running projects before deleting the connection: {{projects}}.',
       publishedWarning:
         'Published projects use this connection. Their published screens will lose the bindings to the deleted tags.',

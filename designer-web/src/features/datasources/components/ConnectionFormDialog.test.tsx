@@ -20,11 +20,20 @@ vi.mock('@/common/components/ui/sonner', () => ({
 }))
 
 const existing: Datasource[] = [
-  { id: 'ds-1', externalId: 'mqtt-1', name: 'Broker', type: 'MQTT', config: { endpoint: 'mqtt://broker:1883' } },
+  {
+    id: 'ds-1',
+    projectId: 'p1',
+    externalId: 'mqtt-1',
+    name: 'Broker',
+    type: 'MQTT',
+    config: { endpoint: 'mqtt://broker:1883' },
+  },
 ]
 
 function renderDialog(onClose = vi.fn()) {
-  renderWithProviders(<ConnectionFormDialog open protocolSelectable existing={existing} onClose={onClose} />)
+  renderWithProviders(
+    <ConnectionFormDialog open projectId="p1" protocolSelectable existing={existing} onClose={onClose} />,
+  )
   return { onClose, user: userEvent.setup() }
 }
 
@@ -32,6 +41,7 @@ describe('ConnectionFormDialog', () => {
   beforeEach(() => {
     vi.mocked(services.createDatasource).mockResolvedValue({
       id: 'ds-2',
+      projectId: 'p1',
       externalId: 'opc_ua-2',
       name: 'OPC UA Simulator',
       type: 'OPC_UA',

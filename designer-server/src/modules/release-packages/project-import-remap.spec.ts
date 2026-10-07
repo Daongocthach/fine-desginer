@@ -148,4 +148,24 @@ describe('remapProjectPackage', () => {
     broken.components[0].id = S1;
     expect(() => remapProjectPackage(broken, { datasources: new Map(), urls: new Map() })).toThrow(/used by a screen and a component/);
   });
+
+  it('points TAG_TABLE connection filters at the new connection, or all connections when unmapped', () => {
+    const input = pkg();
+    const doc = input.documents[S1];
+    doc.nodes[N1] = { ...doc.nodes[N1], props: { ...doc.nodes[N1].props, tagDatasourceId: DS.toUpperCase() } };
+    doc.nodes[N2] = { ...doc.nodes[N2], props: { ...doc.nodes[N2].props, tagDatasourceId: DS2 } };
+    input.screens[0].config = { tagDatasourceId: id(777) };
+    const result = remapProjectPackage(input, {
+      datasources: new Map([
+        [DS, id(900)],
+        [DS2, null],
+      ]),
+      urls: new Map(),
+      newId,
+    });
+    const nodes = result.documents[result.ids.get(S1)!].nodes;
+    expect(nodes[result.ids.get(N1)!].props?.tagDatasourceId).toBe(id(900));
+    expect(nodes[result.ids.get(N2)!].props?.tagDatasourceId).toBe('');
+    expect(result.screens[0].config).toEqual({ tagDatasourceId: '' });
+  });
 });

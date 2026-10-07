@@ -97,10 +97,11 @@ BEGIN
     ON CONFLICT (project_id, user_id) DO UPDATE
     SET permission = EXCLUDED.permission;
 
-    -- 4. Create global connection (not owned by a project)
-    INSERT INTO datasources (id, external_id, name, type, status, config)
+    -- 4. Create the project's connection (connections belong to one project)
+    INSERT INTO datasources (id, project_id, external_id, name, type, status, config)
     VALUES (
         'd0000000-0000-0000-0000-000000000001',
+        v_project_id,
         'PLC_Line_01',
         'PLC_Line_01',
         'OPC_UA',

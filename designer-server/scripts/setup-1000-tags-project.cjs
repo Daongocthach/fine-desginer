@@ -154,29 +154,6 @@ async function main() {
   });
   console.log(`✓ WidgetDefinition '${WIDGET_DEF_TYPE}' đã sẵn sàng`);
 
-  // 3. Tìm hoặc tạo Datasource
-  let datasource = await prisma.datasource.findFirst({
-    where: { externalId: DATASOURCE_EXTERNAL_ID },
-  });
-  if (!datasource) {
-    datasource = await prisma.datasource.create({
-      data: {
-        externalId: DATASOURCE_EXTERNAL_ID,
-        name: DATASOURCE_NAME,
-        type: 'OPC_UA',
-        status: 'ACTIVE',
-        config: {
-          endpoint: 'opc.tcp://localhost:4840/FINE/Simulator',
-          securityMode: 'None',
-          securityPolicy: 'None',
-          authentication: { type: 'anonymous' },
-        },
-      },
-    });
-    console.log(`✓ Tạo mới Datasource: ${datasource.name} (${datasource.id})`);
-  } else {
-    console.log(`✓ Tái sử dụng Datasource: ${datasource.name} (${datasource.id})`);
-  }
 
   // 4. Tìm hoặc tạo Project
   let project = await prisma.project.findFirst({
@@ -219,6 +196,30 @@ async function main() {
     });
   } else {
     console.log(`✓ Tái sử dụng Project: ${project.name} (${project.id})`);
+  }
+  // Connections belong to one project.
+  let datasource = await prisma.datasource.findFirst({
+    where: { projectId: project.id, externalId: DATASOURCE_EXTERNAL_ID },
+  });
+  if (!datasource) {
+    datasource = await prisma.datasource.create({
+      data: {
+        projectId: project.id,
+        externalId: DATASOURCE_EXTERNAL_ID,
+        name: DATASOURCE_NAME,
+        type: 'OPC_UA',
+        status: 'ACTIVE',
+        config: {
+          endpoint: 'opc.tcp://localhost:4840/FINE/Simulator',
+          securityMode: 'None',
+          securityPolicy: 'None',
+          authentication: { type: 'anonymous' },
+        },
+      },
+    });
+    console.log(`✓ Tạo mới Datasource: ${datasource.name} (${datasource.id})`);
+  } else {
+    console.log(`✓ Tái sử dụng Datasource: ${datasource.name} (${datasource.id})`);
   }
 
   // 5. Kiểm tra và tạo 1.000 Tags

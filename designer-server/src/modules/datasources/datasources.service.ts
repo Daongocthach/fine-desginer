@@ -2,6 +2,7 @@ import {
   BadRequestException,
   ConflictException,
   Injectable,
+  Logger,
   NotFoundException,
   Optional,
 } from '@nestjs/common';
@@ -27,34 +28,33 @@ export interface UsageProject {
 }
 @Injectable()
 export class DatasourcesService {
+  private readonly logger = new Logger(DatasourcesService.name);
   constructor(
     private readonly prisma: PrismaService,
     private readonly opcUaClient: OpcUaClientService,
     @Optional() private readonly tagValues?: TagValueStore,
     @Optional() private readonly tagMetadata?: TagMetadataCache,
   ) {}
-  /** Every global connection, with how many tags and projects use it. */
-  async findAll() {
+  /** Connections of one project, with how many tags use each. */
+  async findAll(projectId: string) {
+    await this.assertProject(projectId);
     const datasources = await this.prisma.datasource.findMany({
+      where: { projectId },
       include: { _count: { select: { tags: true } } },
-      orderBy: { name: 'asc' },
+      orderBy: [{ name: 'asc' }, { id: 'asc' }],
     });
-    const projectCounts = await this.projectCounts(
-      datasources.map(({ id }) => id),
-    );
-    return datasources.map((datasource) => ({
-      ...this.toResponse(datasource),
-      projectCount: projectCounts.get(datasource.id) ?? 0,
-    }));
+    return datasources.map((datasource) => this.toResponse(datasource));
   }
-  async create(dto: CreateDatasourceDto) {
+  async create(projectId: string, dto: CreateDatasourceDto) {
+    await this.assertProject(projectId);
     const name = dto.name.trim();
     const type = this.normalizeType(dto.type);
     const config = dto.config ?? {};
-    await this.assertConnectionUnique(name, config);
+    await this.assertConnectionUnique(projectId, name, config);
 
     const created = await this.prisma.datasource.create({
       data: {
+        projectId,
         name,
         externalId: dto.externalId.trim(),
         type,
@@ -63,16 +63,11 @@ export class DatasourcesService {
     });
     return this.toResponse(created);
   }
-  async findOne(id: string) {
-    const datasource = await this.prisma.datasource.findUniqueOrThrow({
-      where: { id },
-    });
-    return this.toResponse(datasource);
+  async findOne(projectId: string, id: string) {
+    return this.toResponse(await this.findOwnedRow(projectId, id));
   }
-  async update(id: string, dto: UpdateDatasourceDto) {
-    const current = await this.prisma.datasource.findUniqueOrThrow({
-      where: { id },
-    });
+  async update(projectId: string, id: string, dto: UpdateDatasourceDto) {
+    const current = await this.findOwnedRow(projectId, id);
 
     const name = dto.name?.trim() ?? current.name;
     const type = dto.type ? this.normalizeType(dto.type) : current.type;
@@ -83,7 +78,7 @@ export class DatasourcesService {
         ? dto.config
         : mergeDatasourceConfig(current.config, dto.config)
       : current.config;
-    await this.assertConnectionUnique(name, config, id);
+    await this.assertConnectionUnique(projectId, name, config, id);
 
     const updated = await this.prisma.datasource.update({
       where: { id },
@@ -101,20 +96,20 @@ export class DatasourcesService {
       await this.opcUaClient.release(current.config);
     // Stored values may come from the previous endpoint or type.
     await this.tagValues?.clear(id);
-    this.tagMetadata?.invalidate();
+    this.tagMetadata?.invalidate(projectId);
     return this.toResponse(updated);
   }
 
   /**
-   * Deletes the connection for every project. The database cascades the
-   * delete to all tags created from it and to the widget bindings on them.
+   * Deletes a connection of the project. The database cascades the delete to
+   * the tags created from it and to the widget bindings on them.
    *
-   * Refused while a project using it is running, since its runtime would lose
-   * its data mid-operation. Refused for published projects unless `force` is
-   * set, because their published screens would lose their bindings.
+   * Refused while the project is running, since its runtime would lose its
+   * data mid-operation. Refused for a published project unless `force` is
+   * set, because its published screens would lose their bindings.
    */
-  async remove(id: string, force = false) {
-    const { projects } = await this.usage(id);
+  async remove(projectId: string, id: string, force = false) {
+    const { projects } = await this.usage(projectId, id);
     const running = projects.filter((project) => project.status === 'RUNNING');
     if (running.length) {
       throw new ConflictException({
@@ -139,20 +134,40 @@ export class DatasourcesService {
     const deleted = await this.prisma.datasource.delete({ where: { id } });
     await this.opcUaClient.release(deleted.config);
     await this.tagValues?.clear(id);
-    this.tagMetadata?.invalidate();
+    this.tagMetadata?.invalidate(projectId);
     return this.toResponse(deleted);
   }
 
-  /** What a delete would remove, grouped by project. */
-  async usage(id: string) {
-    const datasource = await this.prisma.datasource.findUnique({
-      where: { id },
-      select: { id: true, name: true },
+  /**
+   * Frees sessions and cached values of connections that were already deleted
+   * (e.g. by a project delete cascade). Never throws: the delete is committed.
+   */
+  async releaseConnections(
+    rows: { id: string; config: Prisma.JsonValue }[],
+    projectId: string,
+  ): Promise<void> {
+    for (const row of rows) {
+      try {
+        await this.opcUaClient.release(row.config);
+        await this.tagValues?.clear(row.id);
+      } catch (error) {
+        this.logger.warn(
+          `Releasing connection ${row.id} failed: ${error instanceof Error ? error.message : String(error)}`,
+        );
+      }
+    }
+    this.tagMetadata?.invalidate(projectId);
+  }
+
+  /** What a delete would remove (the owning project's tags and bindings). */
+  async usage(projectId: string, id: string) {
+    const datasource = await this.findOwned(projectId, id, {
+      id: true,
+      name: true,
     });
-    if (!datasource) throw new NotFoundException('Datasource not found');
 
     const tags = await this.prisma.tag.findMany({
-      where: { datasourceId: id },
+      where: { datasourceId: id, projectId },
       select: {
         projectId: true,
         project: {
@@ -187,31 +202,15 @@ export class DatasourcesService {
     };
   }
 
-  private async projectCounts(ids: string[]) {
-    if (!ids.length) return new Map<string, number>();
-    const rows = await this.prisma.tag.groupBy({
-      by: ['datasourceId', 'projectId'],
-      where: { datasourceId: { in: ids } },
+  async testConnection(projectId: string, id: string) {
+    const datasource = await this.findOwned(projectId, id, {
+      id: true,
+      name: true,
+      type: true,
+      status: true,
+      config: true,
+      _count: { select: { tags: true } },
     });
-    const counts = new Map<string, number>();
-    for (const row of rows)
-      counts.set(row.datasourceId, (counts.get(row.datasourceId) ?? 0) + 1);
-    return counts;
-  }
-
-  async testConnection(id: string) {
-    const datasource = await this.prisma.datasource.findUnique({
-      where: { id },
-      select: {
-        id: true,
-        name: true,
-        type: true,
-        status: true,
-        config: true,
-        _count: { select: { tags: true } },
-      },
-    });
-    if (!datasource) throw new NotFoundException('Datasource not found');
 
     const checkedAt = new Date().toISOString();
     if (this.normalizeType(datasource.type) === 'SIMULATOR') {
@@ -273,20 +272,17 @@ export class DatasourcesService {
   }
 
   async browse(
+    projectId: string,
     id: string,
     parentNodeId?: string,
     recursive = false,
     page: { offset?: number; limit?: number; fresherThan?: number } = {},
   ) {
-    const datasource = await this.prisma.datasource.findUnique({
-      where: { id },
-      select: {
-        id: true,
-        type: true,
-        config: true,
-      },
+    const datasource = await this.findOwned(projectId, id, {
+      id: true,
+      type: true,
+      config: true,
     });
-    if (!datasource) throw new NotFoundException('Datasource not found');
     if (this.normalizeType(datasource.type) !== 'OPC_UA') {
       throw new BadRequestException(
         'Node browsing is available only for OPC_UA datasources',
@@ -327,8 +323,8 @@ export class DatasourcesService {
   }
 
   /** Current values of OPC UA nodes, read straight from the connection (no tags involved). */
-  async readNodes(id: string, nodeIds: string[]) {
-    const config = await this.opcUaConfig(id);
+  async readNodes(projectId: string, id: string, nodeIds: string[]) {
+    const config = await this.opcUaConfig(projectId, id);
     const values = await this.opcUaClient.read(config, [...new Set(nodeIds)]);
     return {
       datasourceId: id,
@@ -337,19 +333,53 @@ export class DatasourcesService {
     };
   }
 
-  /** Connection settings of an OPC UA datasource (404 when missing, 400 for other protocols). */
-  async opcUaConfig(id: string) {
-    const datasource = await this.prisma.datasource.findUnique({
-      where: { id },
-      select: { id: true, type: true, config: true },
+  /** Connection settings of an OPC UA datasource of the project (404 when missing or foreign, 400 for other protocols). */
+  async opcUaConfig(projectId: string, id: string) {
+    const datasource = await this.findOwned(projectId, id, {
+      id: true,
+      type: true,
+      config: true,
     });
-    if (!datasource) throw new NotFoundException('Datasource not found');
     if (this.normalizeType(datasource.type) !== 'OPC_UA') {
       throw new BadRequestException(
         'Node reading is available only for OPC_UA datasources',
       );
     }
     return this.opcUaClient.parseConfig(datasource.config);
+  }
+
+  /**
+   * A connection of the project. A connection of another project is reported
+   * as missing (404), so its existence is never revealed.
+   */
+  private async findOwned<S extends Prisma.DatasourceSelect>(
+    projectId: string,
+    id: string,
+    select: S,
+  ): Promise<Prisma.DatasourceGetPayload<{ select: S }>> {
+    const datasource = await this.prisma.datasource.findFirst({
+      where: { id, projectId },
+      select,
+    });
+    if (!datasource) throw new NotFoundException('Datasource not found');
+    return datasource as Prisma.DatasourceGetPayload<{ select: S }>;
+  }
+
+  /** Full row of a connection of the project (404 otherwise). */
+  private async findOwnedRow(projectId: string, id: string) {
+    const datasource = await this.prisma.datasource.findFirst({
+      where: { id, projectId },
+    });
+    if (!datasource) throw new NotFoundException('Datasource not found');
+    return datasource;
+  }
+
+  private async assertProject(projectId: string): Promise<void> {
+    const project = await this.prisma.project.findUnique({
+      where: { id: projectId },
+      select: { id: true },
+    });
+    if (!project) throw new NotFoundException('Project not found');
   }
 
   private toResponse<T extends { config: Prisma.JsonValue }>(datasource: T) {
@@ -359,14 +389,15 @@ export class DatasourcesService {
     };
   }
 
-  /** Connections are global, so names and endpoints are unique system-wide. */
+  /** Names and endpoints are unique within the project. */
   private async assertConnectionUnique(
+    projectId: string,
     name: string,
     config: unknown,
     excludeId?: string,
   ): Promise<void> {
     const existingConnections = await this.prisma.datasource.findMany({
-      where: { id: excludeId ? { not: excludeId } : undefined },
+      where: { projectId, id: excludeId ? { not: excludeId } : undefined },
       select: { name: true, type: true, config: true },
     });
 

@@ -1,6 +1,6 @@
 import type { ComponentType, ReactNode } from 'react'
 import { NavLink } from 'react-router-dom'
-import { Activity, Cable, Folder, Settings, ShieldCheck, Users } from 'lucide-react'
+import { Activity, Folder, Settings, ShieldCheck, Users } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { ROUTES } from '@/constants/routes'
 import { PERMISSIONS } from '@/features/auth/constants'
@@ -47,7 +47,6 @@ export function DashboardNav({ onNavigate }: { onNavigate: () => void }) {
   const user = useAuthStore(selectCurrentUser)
   const canManageUsers = hasGrantedPermission(user, PERMISSIONS.usersManage)
   const canManageRoles = hasGrantedPermission(user, PERMISSIONS.rolesManage)
-  const canManageConnections = hasGrantedPermission(user, PERMISSIONS.connectionsManage)
 
   return (
     <nav className="p-4 space-y-6 flex-1" aria-label={t('nav.main')}>
@@ -55,14 +54,11 @@ export function DashboardNav({ onNavigate }: { onNavigate: () => void }) {
         <NavItem to={ROUTES.projects} icon={Folder} label={t('nav.projects')} onNavigate={onNavigate} />
       </NavSection>
 
-      {(canManageUsers || canManageRoles || canManageConnections) && (
+      {(canManageUsers || canManageRoles) && (
         <NavSection title={t('nav.administration')}>
           {canManageUsers && <NavItem to={ROUTES.users} icon={Users} label={t('nav.users')} onNavigate={onNavigate} />}
           {canManageRoles && (
             <NavItem to={ROUTES.roles} icon={ShieldCheck} label={t('nav.roles')} onNavigate={onNavigate} />
-          )}
-          {canManageConnections && (
-            <NavItem to={ROUTES.connections} icon={Cable} label={t('nav.connections')} onNavigate={onNavigate} />
           )}
         </NavSection>
       )}

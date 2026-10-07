@@ -166,7 +166,7 @@ function generateLoadTag(projectId, datasourceId, i) {
   };
 }
 
-async function setupProject(cfg, admin, engineer, operator, datasource) {
+async function setupProject(cfg, admin, engineer, operator) {
   console.log(`\n======================================================`);
   console.log(`  BẮT ĐẦU THIẾT LẬP: ${cfg.name} (${cfg.totalTags.toLocaleString()} Tags)`);
   console.log(`======================================================`);
@@ -204,6 +204,34 @@ async function setupProject(cfg, admin, engineer, operator, datasource) {
     console.log(`✓ Tái sử dụng Project: ${project.name} (${project.id}, Code: ${project.code})`);
   }
 
+  // Connection of this project (connections belong to one project).
+  let datasource = await prisma.datasource.findFirst({
+    where: {
+      projectId: project.id,
+      OR: [
+        { externalId: 'opc_ua-1790305145182' },
+        { name: 'OPC UA Simulator' },
+      ],
+    },
+  });
+
+  if (!datasource) {
+    datasource = await prisma.datasource.create({
+      data: {
+        projectId: project.id,
+        externalId: 'opc_ua-simulator',
+        name: 'OPC UA Simulator',
+        type: 'OPC_UA',
+        status: 'ACTIVE',
+        config: {
+          endpoint: 'opc.tcp://localhost:4840/FINE/Simulator',
+          securityMode: 'None',
+          securityPolicy: 'None',
+          authentication: { type: 'anonymous' },
+        },
+      },
+    });
+  }
   // 2. Cấu hình ngôn ngữ dự án
   await prisma.projectLanguage.createMany({
     data: [
@@ -298,35 +326,9 @@ async function main() {
   const engineer = await prisma.user.findFirst({ where: { username: 'engineer' } });
   const operator = await prisma.user.findFirst({ where: { username: 'operator' } });
 
-  // Tìm Datasource OPC UA Simulator
-  let datasource = await prisma.datasource.findFirst({
-    where: {
-      OR: [
-        { externalId: 'opc_ua-1790305145182' },
-        { name: 'OPC UA Simulator' },
-      ],
-    },
-  });
-
-  if (!datasource) {
-    datasource = await prisma.datasource.create({
-      data: {
-        externalId: 'opc_ua-simulator',
-        name: 'OPC UA Simulator',
-        type: 'OPC_UA',
-        status: 'ACTIVE',
-        config: {
-          endpoint: 'opc.tcp://localhost:4840/FINE/Simulator',
-          securityMode: 'None',
-          securityPolicy: 'None',
-          authentication: { type: 'anonymous' },
-        },
-      },
-    });
-  }
 
   for (const cfg of PROJECTS_CONFIG) {
-    await setupProject(cfg, admin, engineer, operator, datasource);
+    await setupProject(cfg, admin, engineer, operator);
   }
 
   const durationSec = ((Date.now() - startedAt) / 1000).toFixed(2);

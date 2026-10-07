@@ -22,6 +22,7 @@ const EMPTY_VALUES: ReadonlyMap<string, OpcUaNodeValue> = new Map()
  * while `enabled` is false. Mount with `key={datasourceId}`.
  */
 export function useOpcUaNodeValues(
+  projectId: string,
   datasourceId: string,
   nodeIds: readonly string[],
   enabled = true,
@@ -44,7 +45,7 @@ export function useOpcUaNodeValues(
 
   useEffect(() => {
     if (!active) return
-    return socket.watch(datasourceId, watchedKey.split('\n'), {
+    return socket.watch(projectId, datasourceId, watchedKey.split('\n'), {
       onValues: (values) => {
         setPushError(null)
         setPushed((current) => {
@@ -55,16 +56,19 @@ export function useOpcUaNodeValues(
       },
       onError: ({ code, message }) =>
         setPushError(
-          new ApiError(message, { code, status: code === 'NOT_FOUND' ? 404 : code === 'BAD_REQUEST' ? 400 : 502 }),
+          new ApiError(message, {
+            code,
+            status: code === 'NOT_FOUND' ? 404 : code === 'BAD_REQUEST' ? 400 : code === 'FORBIDDEN' ? 403 : 502,
+          }),
         ),
     })
-  }, [active, datasourceId, socket, watchedKey])
+  }, [active, datasourceId, projectId, socket, watchedKey])
 
   // HTTP polling only while the socket cannot be used.
   const polling = active && status === 'unavailable'
   const query = useQuery({
-    queryKey: datasourceKeys.nodeValues(datasourceId, watchedKey),
-    queryFn: ({ signal }) => readOpcUaNodes(datasourceId, watchedKey.split('\n'), signal),
+    queryKey: datasourceKeys.nodeValues(projectId, datasourceId, watchedKey),
+    queryFn: ({ signal }) => readOpcUaNodes(projectId, datasourceId, watchedKey.split('\n'), signal),
     enabled: polling,
     placeholderData: keepPreviousData,
     refetchInterval: (current) => (current.state.error ? false : OPC_UA_NODE_VALUES_REFRESH_MS),

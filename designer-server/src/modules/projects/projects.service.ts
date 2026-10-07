@@ -2,11 +2,12 @@ import {
   BadRequestException,
   ConflictException,
   Injectable,
+  Optional,
 } from '@nestjs/common';
 import { Prisma, Role } from '@prisma/client';
 import { AuthUser } from '../../common/interfaces/auth-user.interface';
-import { redactDatasourceConfig } from '../../common/security/datasource-config';
 import { PrismaService } from '../../database/prisma.service';
+import { DatasourcesService } from '../datasources/datasources.service';
 import { DEFAULT_RUNTIME_ROLES } from '../runtime/runtime.constants';
 import { CreateProjectDto } from './dto/create-project.dto';
 import {
@@ -22,6 +23,7 @@ export class ProjectsService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly projectImages: ProjectImagesService,
+    @Optional() private readonly datasources?: DatasourcesService,
   ) {}
 
   async findAll(user: AuthUser) {
@@ -203,24 +205,19 @@ export class ProjectsService {
     return this.findOne(id, user);
   }
 
-  /** Connections are global and survive; the project's tags cascade. */
+  /**
+   * The project's connections, tags and bindings cascade in the database;
+   * their OPC UA sessions and cached values are released afterwards.
+   */
   async remove(id: string) {
+    const connections = await this.prisma.datasource.findMany({
+      where: { projectId: id },
+      select: { id: true, config: true },
+    });
     const deleted = await this.prisma.project.delete({ where: { id } });
     await this.projectImages.remove(deleted.thumbnailUrl, id);
+    await this.datasources?.releaseConnections(connections, id);
     return deleted;
-  }
-
-  async datasources(id: string) {
-    const datasources = await this.prisma.datasource.findMany({
-      include: {
-        _count: { select: { tags: { where: { projectId: id } } } },
-      },
-      orderBy: { name: 'asc' },
-    });
-    return datasources.map((datasource) => ({
-      ...datasource,
-      config: redactDatasourceConfig(datasource.config),
-    }));
   }
 
   tags(id: string) {
@@ -245,7 +242,10 @@ export class ProjectsService {
     ]);
     const datasources = counts.length
       ? await this.prisma.datasource.findMany({
-          where: { id: { in: counts.map((count) => count.datasourceId) } },
+          where: {
+            projectId: id,
+            id: { in: counts.map((count) => count.datasourceId) },
+          },
           select: { id: true, name: true },
         })
       : [];
