@@ -1,0 +1,70 @@
+{
+  "verdict": "CHANGES_REQUESTED",
+  "findings": [
+    {
+      "id": 1,
+      "severity": "HIGH",
+      "title": "Migration 028 does not rewrite TAG_TABLE config.tagDatasourceId references",
+      "location": "design.md §2.3 steps 5-6, §2.4, §9",
+      "problem": "Widgets/screen documents/component sources/publication snapshots of copying projects keep old_id (now owned by the first project); runtime-access tagListScopes(snapshot) + tagListWhere(projectId, q, datasourceId) returns no rows, so tag tables in P2..Pn break in designer and runtime.",
+      "fix": "Add step 6b rewriting old_id -> new_id per copying project in widgets.config, screen document JSON, component versions; for publications choose (a) rewrite snapshot/package_data (confirm dist does not embed snapshot) or (b) persisted datasource_legacy_ids alias table resolved in RuntimeAccessService. Extend migration fixture and tests."
+    },
+    {
+      "id": 2,
+      "severity": "MEDIUM",
+      "title": "Import createConnection: id ordering and tagDatasourceId remap unspecified",
+      "location": "design.md §3.7",
+      "problem": "remapProjectPackage runs before the transaction and needs target ids; walk() does not remap datasource ids so imported TAG_TABLE nodes keep the source id; precedence of targetId vs createConnection implicit.",
+      "fix": "Pre-generate ids before remap; register datasource ids in remap so walk rewrites tagDatasourceId (clear for unmapped); create datasources in tx before tag.createMany; state precedence targetId non-null -> 400, else createConnection -> create, else unmapped; add spec test."
+    },
+    {
+      "id": 3,
+      "severity": "NIT",
+      "title": "Create body projectId rejected (400) vs requirement 'ignored'",
+      "location": "design.md §3.3, §5",
+      "problem": "Conflicts with FR-3.4 wording.",
+      "fix": "Keep 400, document it supersedes FR-3.4, add e2e assertion."
+    },
+    {
+      "id": 4,
+      "severity": "NIT",
+      "title": "NodeValuesGateway canView timing ambiguous",
+      "location": "design.md §3.5",
+      "problem": "Unclear whether canView runs on every watch message or only when a Watch is created.",
+      "fix": "Specify order per message: DTO -> canView -> replace watch if projectId/datasourceId differ -> opcUaConfig(projectId, datasourceId)."
+    },
+    {
+      "id": 5,
+      "severity": "NIT",
+      "title": "Guard UUID check does not apply to ADMIN",
+      "location": "design.md §3.1",
+      "problem": "ProjectAccessGuard returns true for ADMIN before uuid().",
+      "fix": "Reword: ParseUUIDPipe validates for everyone; guard check only for non-admins."
+    },
+    {
+      "id": 6,
+      "severity": "NIT",
+      "title": "useCanManageConnections vs guard for OPERATOR owners",
+      "location": "design.md §4.3",
+      "problem": "accessPermission returns ADMIN for owner before OPERATOR downgrade; guard downgrades to VIEW.",
+      "fix": "Return false for OPERATOR role in the hook; add test."
+    },
+    {
+      "id": 7,
+      "severity": "NIT",
+      "title": "Placeholder project language literals not listed",
+      "location": "design.md §2.3 step 2",
+      "problem": "Refers to ProjectsService.create values instead of listing them.",
+      "fix": "Inline locale/display_name/is_default values."
+    },
+    {
+      "id": 8,
+      "severity": "NIT",
+      "title": "Old release package_data of copying projects reference original datasource id",
+      "location": "design.md §10",
+      "problem": "Stale id reference (no config leak).",
+      "fix": "Covered by Finding 1 option (a) or document as accepted."
+    }
+  ],
+  "reviewDoc": "/Users/finepro/Workspace/fine-designer/.agents/tasks/project-scoped-datasources/design-review.md"
+}

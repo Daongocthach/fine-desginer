@@ -1,6 +1,6 @@
 # Design — Project-scoped communication connections (Datasource)
 
-Source requirements: `requirements.md` (same folder). No `design-review.json` existed; this is the first design pass.
+Source requirements: `requirements.md` (same folder). Revision 2: addresses `design-review.md` (1 HIGH, 1 MEDIUM, 6 NIT); responses are in §12.
 
 ## 1. Overview
 
@@ -10,7 +10,7 @@ Every `Datasource` row (OPC UA, simulator, Modbus…) gets a mandatory owner `pr
 2. Backend: all connection endpoints move under `projects/:projectId/datasources`, guarded by the existing global `ProjectAccessGuard` + `@ProjectAccess(…, 'project')`, and every service query filters by `{ id, projectId }`. A connection outside the route project returns `404 Datasource not found` (also for system ADMIN).
 3. Frontend: every API wrapper, hook, query key and the node-values socket take `projectId`; the global `/connections` page, nav item and `listDatasources` disappear. Management lives only in the designer's Communication tab.
 
-Existing shared connections are migrated by migration `028_project_scoped_datasources` (raw SQL set + identical Prisma runtime migration): the original row stays with the earliest-created project that has tags on it, each other using project gets a full copy with a new id and its tags are repointed, unused connections go to the earliest-created project. Nothing is deleted.
+Existing shared connections are migrated by migration `028_project_scoped_datasources` (raw SQL set + identical Prisma runtime migration): the original row stays with the earliest-created project that has tags on it, each other using project gets a full copy with a new id and its tags are repointed, unused connections go to the earliest-created project. Mutable drafts of a copying project (widget config, screen documents, draft component versions, screen config) have the old id rewritten to the copy; immutable data (publication snapshots, `package_data`, published component versions, built release packages) keeps the old id, which a persisted per-project alias table `datasource_legacy_ids` resolves to the project's copy in the shared tag-list query. Nothing is deleted.
 
 Technology stack (locked, unchanged): PostgreSQL 17 (docker-compose), Prisma 6, NestJS 11 + class-validator, Jest/Supertest (`pnpm` in `designer-server`); React + TypeScript + Vite + TanStack Query + shadcn/ui + Tailwind, Vitest (`npm` in `designer-web`). No new dependencies.
 
@@ -37,7 +37,21 @@ Technology stack (locked, unchanged): PostgreSQL 17 (docker-compose), Prisma 6, 
 | `tags_project_id_datasource_id_fkey` | `FOREIGN KEY (project_id, datasource_id) REFERENCES datasources(project_id, id) ON DELETE CASCADE ON UPDATE NO ACTION` |
 | `idx_tags_datasource_id`, `idx_tags_project_datasource_name`, `uq_tags_project_datasource_external_id` | unchanged (the latter two lead with `project_id, datasource_id`, so cascades from `datasources` are indexed) |
 
-Cascade paths after the change: `projects → datasources → tags → widget_bindings` and `projects → tags` (existing). Postgres accepts both paths.
+`datasource_legacy_ids` (new, filled only by migration 028; read-only for the application):
+
+| Column / object | Definition |
+|---|---|
+| `project_id` | `UUID NOT NULL` — project that owns the copy |
+| `legacy_id` | `UUID NOT NULL` — id of the original shared connection, still referenced by immutable data of `project_id` |
+| `datasource_id` | `UUID NOT NULL` — the project's copy |
+| `created_at` | `TIMESTAMPTZ(6) NOT NULL DEFAULT CURRENT_TIMESTAMP` |
+| `datasource_legacy_ids_pkey` | `PRIMARY KEY (project_id, legacy_id)` — one alias per project, so resolution is unambiguous |
+| `datasource_legacy_ids_datasource_fkey` | `FOREIGN KEY (project_id, datasource_id) REFERENCES datasources(project_id, id) ON DELETE CASCADE ON UPDATE NO ACTION` — the alias can only point at a connection of the same project; deleting the copy or the project removes the alias |
+| `idx_datasource_legacy_ids_datasource` | `INDEX (project_id, datasource_id)` — indexes the FK for cascades and the tag-list relation filter |
+
+`legacy_id` deliberately has no FK: the original row belongs to another project and may be deleted later; the alias must still resolve the project's own old references.
+
+Cascade paths after the change: `projects → datasources → tags → widget_bindings`, `projects → datasources → datasource_legacy_ids` and `projects → tags` (existing). Postgres accepts these paths.
 
 ### 2.2 Uniqueness decision
 
@@ -62,12 +76,15 @@ The whole logic is a single `DO $$ … $$;` PL/pgSQL block. A `DO` statement is 
 
 Algorithm (in this order, inside the block):
 
-0. Skip guard: if `datasources.project_id` exists with `is_nullable = 'NO'` and constraint `tags_project_id_datasource_id_fkey` exists → `RAISE NOTICE '028 already applied'; RETURN;`.
+0. Skip guard: if `datasources.project_id` exists with `is_nullable = 'NO'`, constraint `tags_project_id_datasource_id_fkey` exists and table `datasource_legacy_ids` exists → `RAISE NOTICE '028 already applied'; RETURN;`.
 1. `ALTER TABLE datasources ADD COLUMN IF NOT EXISTS project_id UUID;`
 2. Zero-project edge case: if any `datasources.project_id IS NULL` row exists and `projects` is empty:
    - owner := `SELECT id FROM users ORDER BY (role = 'ADMIN') DESC, created_at, id LIMIT 1`; if none → `RAISE EXCEPTION 'Migration 028: connections exist but no user can own a project for them. Create a user, then re-run.'` (whole block rolls back, nothing changed).
    - Insert a placeholder project `name = 'Kết nối đã chuyển đổi'`, `description = 'Tạo bởi migration 028 để giữ các kết nối dùng chung khi chưa có project nào.'`, `owner_id = owner` (code/status/sizes from column defaults).
-   - Insert `project_members (project_id, user_id, permission) = (new, owner, 'ADMIN')`, the four `project_languages` (`vi` default, `en`, `zh-TW`, `zh-CN`, same values as `ProjectsService.create`) and the three default `project_runtime_roles` (`VIEWER`, `OPERATOR`, `SUPERVISOR`, same values as migration 023). No screen (screens are optional for a project).
+   - Insert `project_members (project_id, user_id, permission) = (new, owner, 'ADMIN')`.
+   - Insert `project_languages (project_id, locale, display_name, is_default)` (copied from `ProjectsService.create`): `('vi', 'Tiếng Việt', true)`, `('en', 'English', false)`, `('zh-TW', '繁體中文', false)`, `('zh-CN', '简体中文', false)`.
+   - Insert `project_runtime_roles (project_id, code, name, can_write, sort_order)` (copied from `DEFAULT_RUNTIME_ROLES` in `runtime.constants.ts`, also used by migration 023): `('VIEWER', 'Viewer', false, 10)`, `('OPERATOR', 'Operator', true, 20)`, `('SUPERVISOR', 'Supervisor', true, 30)`. The implementer copies the exact column list (incl. `runtime_default_role_id` handling) from migration 023's backfill, not from memory.
+   - No screen (screens are optional for a project).
 3. Usage of unowned connections:
    ```sql
    CREATE TEMP TABLE m028_usage ON COMMIT DROP AS
@@ -90,26 +107,56 @@ Algorithm (in this order, inside the block):
    `gen_random_uuid()` is required (not an md5-derived uuid): `ProjectAccessGuard.uuid()` rejects ids whose version/variant nibbles are not RFC-4122.
 6. Repoint each copying project's tags: `UPDATE tags t SET datasource_id = c.new_id FROM m028_copies c WHERE t.datasource_id = c.old_id AND t.project_id = c.project_id;`  
    `widget_bindings` reference tag ids, which do not change, so bindings need no update. `uq_tags_project_datasource_external_id` stays valid because all tags of one project move together from `old_id` to the same `new_id`.
+6b. Rewrite connection ids inside the mutable drafts of each copying project (TAG_TABLE `config.tagDatasourceId`; ids are UUIDs, so a text replace of `old_id` is unambiguous). Only rows of `c.project_id` are touched, so the first project's references stay `old_id`:
+   ```sql
+   -- legacy widget rows (derived projection; trigger widgets_validate_code only re-checks code refs, which are unchanged)
+   UPDATE widgets w SET config = jsonb_set(w.config, '{tagDatasourceId}', to_jsonb(c.new_id::text))
+   FROM screens s, m028_copies c
+   WHERE w.screen_id = s.id AND s.project_id = c.project_id
+     AND w.config->>'tagDatasourceId' = c.old_id::text;
+   -- screen config (walked by import remap the same way)
+   UPDATE screens s SET config = replace(s.config::text, c.old_id::text, c.new_id::text)::jsonb
+   FROM m028_copies c
+   WHERE s.project_id = c.project_id AND s.config::text LIKE '%' || c.old_id::text || '%';
+   -- draft screen documents (revision is not changed; a stale open tab that saves old_id is still resolved by the alias, step 10)
+   UPDATE screen_documents d SET document = replace(d.document::text, c.old_id::text, c.new_id::text)::jsonb
+   FROM screens s, m028_copies c
+   WHERE d.screen_id = s.id AND s.project_id = c.project_id
+     AND d.document::text LIKE '%' || c.old_id::text || '%';
+   ```
+   Not rewritten (resolved by the alias, step 10, see §2.4): `project_publications.snapshot` / `package_data`, built release packages, and all `component_versions`. PUBLISHED versions are blocked by `trg_component_versions_immutable`; DRAFT versions are skipped too because `component_versions.checksum` (= `checksum(source)` computed in TypeScript) would no longer match a SQL-rewritten source and is used by `ComponentLibraryService` as the draft's concurrency token. Since the component's next save writes whatever the editor sends, the alias keeps old ids working indefinitely.
 7. Unused connections: `UPDATE datasources SET project_id = (SELECT id FROM projects ORDER BY created_at, id LIMIT 1) WHERE project_id IS NULL;`
-8. Assertions (any failure → `RAISE EXCEPTION`, full rollback): no `datasources.project_id IS NULL`; no tag where `tags.project_id <> datasources.project_id`.
-9. Constraints/indexes, each guarded by a `pg_constraint` / `IF [NOT] EXISTS` check: `SET NOT NULL`; add `datasources_project_id_fkey`; `CREATE UNIQUE INDEX IF NOT EXISTS uq_datasources_project_id_id`; `CREATE INDEX IF NOT EXISTS idx_datasources_project_name`; `DROP INDEX IF EXISTS idx_datasources_name`; `ALTER TABLE tags DROP CONSTRAINT IF EXISTS tags_datasource_id_fkey`; add `tags_project_id_datasource_id_fkey`.
-10. Retire the system permission without deleting it: `UPDATE permissions SET description = 'Không còn dùng: kết nối thuộc từng project và được quản lý theo quyền project (migration 028).', updated_at = CURRENT_TIMESTAMP WHERE code = 'connections.manage';` (row and `role_permissions` kept).
+8. Assertions (any failure → `RAISE EXCEPTION`, full rollback): no `datasources.project_id IS NULL`; no tag where `tags.project_id <> datasources.project_id`. (After step 10: row count of `datasource_legacy_ids` inserted this run = row count of `m028_copies`.)
+9. Constraints/indexes, each guarded by a `pg_constraint` / `IF [NOT] EXISTS` check: `SET NOT NULL`; add `datasources_project_id_fkey`; `CREATE UNIQUE INDEX IF NOT EXISTS uq_datasources_project_id_id`; `CREATE INDEX IF NOT EXISTS idx_datasources_project_name`; `DROP INDEX IF EXISTS idx_datasources_name`; `ALTER TABLE tags DROP CONSTRAINT IF EXISTS tags_datasource_id_fkey`; add `tags_project_id_datasource_id_fkey`; `CREATE TABLE IF NOT EXISTS datasource_legacy_ids (…)` with the PK, FK and index of §2.1 (created after `uq_datasources_project_id_id`, which its FK references).
+10. Aliases for the copies (the temp table `m028_copies` still exists; `ON COMMIT DROP`):
+   ```sql
+   INSERT INTO datasource_legacy_ids (project_id, legacy_id, datasource_id)
+   SELECT project_id, old_id, new_id FROM m028_copies
+   ON CONFLICT (project_id, legacy_id) DO NOTHING;
+   ```
+11. Retire the system permission without deleting it: `UPDATE permissions SET description = 'Không còn dùng: kết nối thuộc từng project và được quản lý theo quyền project (migration 028).', updated_at = CURRENT_TIMESTAMP WHERE code = 'connections.manage';` (row and `role_permissions` kept).
 
 ### 2.4 Migration decision and rationale
 
 Decision: the recommended default, with "earliest-created project" (`projects.created_at`, tie-break `projects.id`) as the deterministic owner rule both for the original row of a shared connection and for connections without tags.
 
-- Why keep the original row for one project instead of copying for all: existing ids stay valid for the project with the oldest history (release `package_data` and package exports reference datasource ids/names). Release snapshots of other projects reference tag ids only; tags resolve their connection live from `tags.datasource_id`, so those projects follow their copy automatically.
+- Why keep the original row for one project instead of copying for all: existing ids stay valid for the project with the oldest history (release `package_data` and package exports reference datasource ids/names). Bindings of other projects reference tag ids and follow the copy through `tags.datasource_id`; their TAG_TABLE connection filters are handled as described below.
 - Why "earliest-created" rather than "most tags": it depends on immutable data only, so the result does not change if the migration is evaluated at a different moment, and it is trivially explainable to an operator.
 - Why unused connections go to the earliest project rather than being copied into every project: copying N unused connections into M projects multiplies clutter and every project would still "see" connections it never chose. One owner keeps them recoverable (an admin can recreate them elsewhere) with no data loss.
 - Zero-project edge case: a placeholder project keeps the rows reachable through the normal UI without modelling an extra table (an archive table would either drift from `schema.prisma` or be dropped by the next `prisma migrate dev`). If not even a user exists, the migration aborts with a clear message and changes nothing.
 
-Non-destructive: the migration contains no `DELETE`/`TRUNCATE`; it only adds a column, inserts rows (copies, placeholder project), updates `tags.datasource_id` within the same project, replaces one FK with a stricter one, and drops one redundant index. Row counts of `tags` and `widget_bindings` are unchanged; `datasources` count grows by the number of copies (+0 rows deleted).
+References to connection ids outside `tags` (TAG_TABLE `config.tagDatasourceId`): two mechanisms, chosen per kind of data.
+
+- Mutable drafts (widgets, screens, screen documents) are rewritten to the copy (step 6b), so new edits and new publishes carry the project's own id.
+- Immutable data keeps `old_id` and is resolved through `datasource_legacy_ids` (step 10, §3.4). Rewriting it was rejected (review option (a)): the release builder writes `project/documents.json`, `components.json`, `tags.json`, `datasources.json` from `snapshot`/`package_data` into the package and `artifactChecksum` is the sha256 of the manifest of those files, so a rewrite would make the DB disagree with the stored artifact; published component versions are blocked by a trigger by design. The alias keeps publications, artifacts and component history byte-identical.
+- The alias cannot leak: it is keyed by `project_id`, its FK forces `datasource_id` into the same project, and the tag query it feeds is still filtered by the viewer's `projectId`. For the first project `old_id` is its real connection; for P2 the alias maps `old_id` to P2's copy.
+
+Non-destructive: the migration contains no `DELETE`/`TRUNCATE`; it only adds a column and a table, inserts rows (copies, aliases, placeholder project), updates `tags.datasource_id` and draft JSON (`old_id` → `new_id`) within the same project, replaces one FK with a stricter one, and drops one redundant index. Row counts of `tags`, `widgets`, `screen_documents`, `component_versions`, `project_publications` and `widget_bindings` are unchanged; `datasources` grows by the number of copies (+0 rows deleted).
 
 Idempotent-safe:
 
 - Atomic: one `DO` block, so a failure leaves the database exactly as before; there are no partial states to re-run from.
-- Re-run after success: step 0 returns immediately. Even without step 0, every data step is restricted to `project_id IS NULL` rows (none exist after success) and every DDL step is guarded, so a second run is a no-op.
+- Re-run after success: step 0 returns immediately. Even without step 0, every data step is restricted to `project_id IS NULL` rows (none exist after success), so `m028_usage`/`m028_copies` are empty and steps 4–6b and 10 touch nothing; the alias insert additionally uses `ON CONFLICT DO NOTHING`; every DDL step is guarded. A second run is a no-op.
 - Empty database (fresh install / Prisma shadow DB): no rows → steps 2–7 do nothing; DDL still runs, so the shadow DB matches `schema.prisma` (no drift).
 - Prisma tracks the migration in `_prisma_migrations`, so `migrate deploy` runs it once; the raw SQL set may be replayed manually and is covered by the points above.
 
@@ -131,6 +178,7 @@ model Datasource {
   config     Json     @default("{}")
   project    Project  @relation(fields: [projectId], references: [id], onDelete: Cascade, onUpdate: NoAction)
   tags       Tag[]
+  legacyIds  DatasourceLegacyId[]
   createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt  DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
 
@@ -138,6 +186,23 @@ model Datasource {
   @@index([projectId, name, id], map: "idx_datasources_project_name")
   @@index([externalId], map: "idx_datasources_external_id")
   @@map("datasources")
+}
+```
+
+```prisma
+/// Former id of a shared connection, still referenced by immutable data
+/// (release snapshots, published components) of `projectId`; resolves to the
+/// project's own copy. Written only by migration 028.
+model DatasourceLegacyId {
+  projectId    String     @map("project_id") @db.Uuid
+  legacyId     String     @map("legacy_id") @db.Uuid
+  datasourceId String     @map("datasource_id") @db.Uuid
+  datasource   Datasource @relation(fields: [projectId, datasourceId], references: [projectId, id], onDelete: Cascade, onUpdate: NoAction, map: "datasource_legacy_ids_datasource_fkey")
+  createdAt    DateTime   @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  @@id([projectId, legacyId], map: "datasource_legacy_ids_pkey")
+  @@index([projectId, datasourceId], map: "idx_datasource_legacy_ids_datasource")
+  @@map("datasource_legacy_ids")
 }
 ```
 
@@ -150,7 +215,7 @@ Consistency check (mandatory in implementation, on a throwaway local DB only): `
 
 - `designer-server/prisma/seed.ts`: the demo datasource upsert sets `projectId: project.id`; comment updated.
 - `database/seeds/001_demo_data.sql`: `INSERT INTO datasources (id, project_id, …) VALUES (…, v_project_id, …)` (the project is inserted before, `v_project_id` already set); comment "global connection" updated. Seeds are not run.
-- `database/docs/database-schema.md` §2.4 rewritten ("Kết nối theo project"): column, FK, cascade, composite FK from tags, per-project application-level uniqueness, indexes list (§ indexes: replace `idx_datasources_name` with `idx_datasources_project_name`, add `uq_datasources_project_id_id`); `tags.datasource_id` row notes the composite FK.
+- `database/docs/database-schema.md` §2.4 rewritten ("Kết nối theo project"): column, FK, cascade, composite FK from tags, per-project application-level uniqueness, indexes list (§ indexes: replace `idx_datasources_name` with `idx_datasources_project_name`, add `uq_datasources_project_id_id`); `tags.datasource_id` row notes the composite FK; new subsection for `datasource_legacy_ids` (purpose, PK, FK, written only by 028).
 - `database/docs/erd.md`: `PROJECTS ||--o{ DATASOURCES : "owns (CASCADE)"`, `project_id FK` in `DATASOURCES`, section 3 rewritten (ownership, composite FK, migration 028 strategy).
 - `database/README.md`: add the `028_project_scoped_datasources.sql` line after 027.
 
@@ -174,7 +239,7 @@ Enforcement: the global `ProjectAccessGuard` (registered as `APP_GUARD`) with `@
 | `GET /:id/browse` | VIEW | `designer.access` (kept) | `browse(projectId, id, …)` |
 | `POST /:id/read` | VIEW | `designer.access` (kept) | `readNodes(projectId, id, nodeIds)` |
 
-`@Permissions('connections.manage')` is removed everywhere. Both params use `ParseUUIDPipe` (400 on malformed ids; the guard also rejects non-RFC-4122 `:id`/`:projectId` with 400 `Invalid UUID`). Swagger: `@ApiTags('Datasources')`, summaries updated to "project connection".
+`@Permissions('connections.manage')` is removed everywhere. `ParseUUIDPipe` validates both params for every caller (400 on malformed ids); the guard's RFC-4122 check (400 `Invalid UUID`) additionally applies to non-admins only, because `ProjectAccessGuard.canActivate` returns early for ADMIN. Swagger: `@ApiTags('Datasources')`, summaries updated to "project connection".
 
 ### 3.2 Not-found vs forbidden convention
 
@@ -187,7 +252,7 @@ Enforcement: the global `ProjectAccessGuard` (registered as `APP_GUARD`) with `@
 All lookups use a private `findOwned(projectId, id, select)` = `prisma.datasource.findFirst({ where: { id, projectId }, select })`, throwing `NotFoundException('Datasource not found')`. `findUniqueOrThrow` is no longer used.
 
 - `findAll(projectId)`: `assertProject`; `findMany({ where: { projectId }, include: { _count: { select: { tags: true } } }, orderBy: [{ name: 'asc' }, { id: 'asc' }] })` → `toResponse` (redacted config). `projectCount` is dropped from the response. Response gains `projectId`; `_count.tags` keeps its meaning for the Communication tab (this project's tags = all tags now).
-- `create(projectId, dto)`: `assertProject`; `assertConnectionUnique(projectId, name, config)`; `create({ data: { projectId, … } })`. `CreateDatasourceDto` does not declare `projectId`, so a client-supplied `projectId` is rejected by the global `ValidationPipe` (`forbidNonWhitelisted`) with 400; ownership can only come from the route. (Stricter than "ignore"; consistent with the global pipe.)
+- `create(projectId, dto)`: `assertProject`; `assertConnectionUnique(projectId, name, config)`; `create({ data: { projectId, … } })`. `CreateDatasourceDto` does not declare `projectId`, so a client-supplied `projectId` is rejected by the global `ValidationPipe` (`forbidNonWhitelisted`) with 400; ownership can only come from the route. This intentionally supersedes FR-3.4's "ignores": rejecting is stricter, gives the client a clear signal and matches the global pipe; nothing is created. Asserted in e2e (§9).
 - `update(projectId, id, dto)`: `findOwned` (full row) → unchanged merge logic → `assertConnectionUnique(projectId, name, config, id)` → `update({ where: { id } })` (`projectId` is immutable, so the owned check cannot go stale).
 - `remove(projectId, id, force)`: `usage(projectId, id)` → running/published guards on the single owning project (same 409 codes/messages) → `delete({ where: { id } })` → `opcUaClient.release(config)`, `tagValues.clear(id)`, `tagMetadata.invalidate(projectId)`.
 - `usage(projectId, id)`: `findOwned`; tags `where: { datasourceId: id, projectId }`. Response shape unchanged (`projects` has 0 or 1 entry), so `DeleteConnectionDialog` keeps working.
@@ -203,16 +268,29 @@ All lookups use a private `findOwned(projectId, id, select)` = `prisma.datasourc
 - `update(id, dto)`: when `dto.datasourceId` is set, load `tag.projectId` via `prisma.tag.findUniqueOrThrow({ where: { id }, select: { projectId: true } })`, then validate. Missing tag behaves as today (P2025 → existing filter mapping; non-admins already get 404 from the guard).
 - The composite FK is the backstop: a race that bypasses the check produces P2003, mapped in `handleCreateError` to the same `400 Datasource not found`.
 
-`tag-list-query.ts`, `hmi/tag-search.service.ts`, `runtime/runtime-access.service.ts`: no code change; they filter tags by `projectId`, so a foreign `datasourceId` yields an empty result (asserted by tests). `ProjectsService.tagSummary`: the datasource-name lookup adds `projectId: id` to its `where` (defense in depth).
+`projects/tag-list-query.ts` `tagListWhere(projectId, q, datasourceId)` — the single filter shared by the designer tag page (`ProjectsService.tagPage`), the runtime tag-list page and the runtime tag whitelist (`RuntimeAccessService`) — resolves legacy aliases. The `datasourceId` condition changes from `where.datasourceId = datasourceId` to:
+
+```ts
+if (datasourceId)
+  where.datasource = {
+    OR: [{ id: datasourceId }, { legacyIds: { some: { legacyId: datasourceId } } }],
+  };
+```
+
+The function stays synchronous (no extra query, no change to callers). `where.projectId` is unchanged, so the result is still only the viewer project's tags: a foreign id that is neither the project's connection nor one of its aliases yields an empty result. Because aliases have `project_id` in their PK and FK, `legacyIds.some` on a tag's datasource can only match aliases of the tag's own project. The `q` search keeps its own `where.OR` (no key collision: the new condition is on `where.datasource`). Query cost: the relation filter becomes a semi-join on `datasources` (≤ a few rows per project, `uq_datasources_project_id_id` + `idx_datasource_legacy_ids_datasource`); `idx_tags_project_datasource_name` still serves `project_id` + order.
+
+`hmi/tag-search.service.ts`: no change (no datasource filter). `runtime/runtime-access.service.ts` and `runtime/widget-access.ts`: no code change; they get alias resolution through `tagListWhere`. `ProjectsService.tagSummary`: the datasource-name lookup adds `projectId: id` to its `where` (defense in depth).
 
 ### 3.5 Live values and OPC UA
 
 `NodeValuesGateway` (`/api/datasource-nodes/ws`):
 
 - `WatchNodeValuesDto` gains `@IsUUID() projectId: string` (required). Missing/invalid → existing `BAD_REQUEST` error message.
-- Before resolving the config: `canView(user, projectId)` — same rule as `TagValuesGateway.canView` (ADMIN, or any membership; inject `PrismaService`). Failure → `{ type: 'error', id, code: 'FORBIDDEN', message: 'Insufficient project permission' }`, watch not started, socket stays open (same as tag gateway). Not logged (client error).
-- Config via `datasources.opcUaConfig(projectId, datasourceId)`; foreign/unknown id → `{ code: 'NOT_FOUND', message: 'Datasource not found' }` via existing `errorMessage`.
-- `Watch` stores `projectId`; a watch is replaced when `projectId` or `datasourceId` changes.
+- Order on every `watch` message (not only when a new `Watch` is created):
+  1. Validate the DTO (missing/invalid → `BAD_REQUEST`).
+  2. `canView(user, dto.projectId)` — same rule as `TagValuesGateway.canView` (ADMIN, or any membership; inject `PrismaService`). Failure → `{ type: 'error', id, code: 'FORBIDDEN', message: 'Insufficient project permission' }`; an existing watch for this subscription id is stopped; socket stays open (same as tag gateway). Not logged (client error).
+  3. If an existing watch has a different `projectId` or `datasourceId`, stop it (it becomes "no watch").
+  4. If there is no watch: resolve the config with `datasources.opcUaConfig(dto.projectId, dto.datasourceId)` and create the `Watch` (storing `projectId`); foreign/unknown id → `{ code: 'NOT_FOUND', message: 'Datasource not found' }` via existing `errorMessage`. Otherwise update the node ids of the existing watch as today.
 - `revalidate` (periodic) additionally re-checks `canView(user, watch.projectId)`; on loss it stops the watch and sends the `FORBIDDEN` error. The existing `designer.access` socket gate is unchanged.
 
 `TagValuesGateway`, `ProjectTagValuesController`, `RuntimeTagValuesController`, `TagWriteService`, `TagValueCollector`: unchanged. They resolve connections only through tags of an authorized project, and the composite FK guarantees those connections belong to the same project.
@@ -228,7 +306,16 @@ All lookups use a private `findOwned(projectId, id, select)` = `prisma.datasourc
 Project import always creates a new project, which owns no connections, so mapping to existing connections would necessarily cross projects. New contract:
 
 - `DatasourceMappingDto`: `sourceId` (UUID, required); `createConnection?: boolean` (`@IsOptional() @IsBoolean()`); `targetId?: string | null` kept for a clear error.
-- Commit rules for every package connection that has tags: a mapping entry is required (`400 IMPORT_MAPPING_REQUIRED`, unchanged); a non-null `targetId` → `400 IMPORT_MAPPING_INVALID` `Connection <id> does not exist in the imported project`; `createConnection: true` → inside the import transaction `tx.datasource.create({ data: { projectId, name, type, externalId, status: 'ACTIVE', config: {} } })` from the package metadata (packages never carry config/secrets) and its tags are mapped to the new id; otherwise (`targetId: null`) tags are skipped with the existing `DATASOURCE_UNMAPPED` warning. Package names that collide after `NFKC+trim+lower` get a ` (2)`, ` (3)`… suffix (max 200 chars).
+- Commit (`ProjectImportService.commit`), for every package connection that has tags. A mapping entry is required (`400 IMPORT_MAPPING_REQUIRED`, unchanged). Precedence per entry:
+  1. `targetId` non-null → `400 IMPORT_MAPPING_INVALID` `Connection <id> does not exist in the imported project`, regardless of `createConnection`.
+  2. Else `createConnection === true` → create.
+  3. Else → unmapped (tags skipped with the existing `DATASOURCE_UNMAPPED` warning).
+  The global `prisma.datasource.findMany` / `targetIds` set is removed.
+- Ordering (the remap runs before the transaction and needs the target ids):
+  1. Before `remapProjectPackage`, for each "create" entry pre-generate `const newId = randomUUID()` and `mapping.set(sourceId, newId)`; collect `created: { id: newId, name, type, externalId }[]` from the package metadata (packages never carry config/secrets). Names that collide after `NFKC + trim + lowercase` (same normalization as `assertConnectionUnique`) get a ` (2)`, ` (3)`… suffix, truncated to 200 chars before the suffix.
+  2. `remapProjectPackage(data, { datasources: mapping, urls, presetIds })` (unchanged signature). Tags of mapped connections get `datasourceId = newId` (existing code).
+  3. Inside the existing `$transaction`, after `tx.project.create` and before `tx.tag.createMany`: `if (created.length) await tx.datasource.createMany({ data: created.map((d) => ({ ...d, projectId, status: 'ACTIVE', config: {} })) })`. The composite FK requires this order. Any failure rolls back project, connections and tags together (existing transaction).
+- `tagDatasourceId` in screens: `remapProjectPackage`'s `walk(value, key)` gets one key rule, applied before the generic string rewrite: when `key === 'tagDatasourceId'` and the value is a non-empty string, return `datasourceTargets.get(value.toLowerCase()) ?? ''`, where `datasourceTargets` is built once at the top of `remapProjectPackage` as `new Map([...options.datasources].map(([source, target]) => [source.toLowerCase(), target]))` (commit's mapping keys keep the package's casing, which the existing tag loop relies on). A mapped (created) connection becomes its new id; an unmapped connection, or an id that is not a package connection at all (e.g. a stale reference), becomes `''` (= "all connections", which `tagListScope` already treats as no filter). Connection ids are not registered in `ids`/`kinds`, so the generic exact-UUID rewrite and the custom-code scan are unaffected. `walk` already covers documents, `screen.config`, component version sources and tag config.
 - Preview: `targets` is removed; `datasources[].suggestedTargetId` is removed. The preview no longer queries `prisma.datasource` at all (no cross-project listing).
 - Export: `hmi/release-package-data.ts` adds `projectId` to the `db.datasource.findMany` filter (defense in depth; output unchanged for valid data).
 
@@ -268,7 +355,7 @@ Mutations invalidate `datasourceKeys.project(projectId)` only. `useDeleteDatasou
 - `useDatasourceUsage(projectId, id)`, `useDatasourceConnectionStatuses(projectId, ids)`, `runConnectionTest(projectId, id)`.
 - `useCreateDatasource(projectId)`, `useUpdateDatasource(projectId)`, `useDeleteDatasource(projectId)`.
 - `useOpcUaBrowser(projectId, datasourceId)`, `useOpcUaNodeValues(projectId, datasourceId, nodeIds)`.
-- `useCanManageConnections(projectId)`: `const { data } = useProject(projectId); return data?.accessPermission === 'EDIT' || data?.accessPermission === 'ADMIN'`. `accessPermission` is computed by the server (ADMIN role/owner → ADMIN, OPERATOR → VIEW), matching `ProjectAccessGuard`. No reference to `connections.manage`.
+- `useCanManageConnections(projectId)`: `const role = useAuthStore((s) => s.user?.role); const { data } = useProject(projectId); if (role === ROLES.operator) return false; return data?.accessPermission === 'EDIT' || data?.accessPermission === 'ADMIN'`. The OPERATOR check mirrors `ProjectAccessGuard.effectivePermission` (OPERATOR → VIEW), because `ProjectsService.accessPermission` returns `ADMIN` for an owner before any role downgrade. UX only; the server is the boundary. No reference to `connections.manage`.
 - `node-values-socket.service.ts`: `watch(projectId, datasourceId, nodeIds, handlers)`; the `watch` message includes `projectId`; a `FORBIDDEN` error is surfaced through `handlers.onError` like other errors.
 
 ### 4.4 UI
@@ -290,7 +377,7 @@ Mutations invalidate `datasourceKeys.project(projectId)` only. `useDeleteDatasou
 | WS watch `projectId` | required UUID | `BAD_REQUEST` error message |
 | WS watch `datasourceId`, `nodeIds` | unchanged (UUID, ≤ 500 strings of 1–512 chars) | `BAD_REQUEST` |
 | Import mapping `createConnection` | optional boolean | 400 |
-| Import mapping `targetId` | optional UUID or null; any non-null value | 400 `IMPORT_MAPPING_INVALID` |
+| Import mapping `targetId` | optional UUID or null; any non-null value (checked before `createConnection`) | 400 `IMPORT_MAPPING_INVALID` |
 | Tag `datasourceId` | UUID, must belong to the tag's project | 400 `Datasource not found` |
 
 ## 6. Error handling
@@ -320,6 +407,8 @@ Mutations invalidate `datasourceKeys.project(projectId)` only. `useDeleteDatasou
 | A request only sees its route project's connections | `DatasourcesService` (`{ id, projectId }` filters) | ADMIN bypasses the guard, so the query must scope |
 | Caller may act on the project | `ProjectAccessGuard` | existing, centralized |
 | Per-project name/endpoint uniqueness | `DatasourcesService` | needs JSON/URL normalization (§2.2) |
+| A legacy alias resolves only to a connection of its own project | DB (PK `(project_id, legacy_id)` + composite FK) + `tagListWhere` (tag `projectId` filter) | alias rows are migration data; the query can never cross projects |
+| Immutable release data is never rewritten | migration 028 (does not touch publications/component versions) + existing trigger | artifacts carry checksums; history must stay byte-identical |
 | Live node values only for own project | `NodeValuesGateway` | WS is outside HTTP guards |
 | Frontend cache isolation | `datasourceKeys` include `projectId` | UX only; never a security boundary |
 
@@ -327,7 +416,7 @@ Mutations invalidate `datasourceKeys.project(projectId)` only. `useDeleteDatasou
 
 Database: `database/migrations/028_project_scoped_datasources.sql` (new), `database/seeds/001_demo_data.sql`, `database/docs/database-schema.md`, `database/docs/erd.md`, `database/README.md`.
 
-Server: `prisma/schema.prisma`, `prisma/migrations/20261012000000_project_scoped_datasources/migration.sql` (new), `prisma/seed.ts`; `src/modules/datasources/{datasources.controller.ts, datasources.service.ts, datasources.module.ts, node-values.gateway.ts, dto/watch-node-values.dto.ts}`; `src/modules/projects/{projects.controller.ts, projects.service.ts, projects.module.ts}`; `src/modules/tags/tags.service.ts`; `src/modules/release-packages/{project-import.service.ts, dto/project-import.dto.ts}`; `src/modules/hmi/release-package-data.ts`; specs listed in §9; `test/hmi.e2e-spec.ts`, `test/releases.e2e-spec.ts` (fixtures add `projectId`; import test uses `createConnection`).
+Server: `prisma/schema.prisma`, `prisma/migrations/20261012000000_project_scoped_datasources/migration.sql` (new), `prisma/seed.ts`; `src/modules/datasources/{datasources.controller.ts, datasources.service.ts, datasources.module.ts, node-values.gateway.ts, dto/watch-node-values.dto.ts}`; `src/modules/projects/{projects.controller.ts, projects.service.ts, projects.module.ts}`; `src/modules/tags/tags.service.ts`; `src/modules/projects/tag-list-query.ts` (alias resolution); `src/modules/release-packages/{project-import.service.ts, project-import-remap.ts, dto/project-import.dto.ts}`; `src/modules/hmi/release-package-data.ts`; specs listed in §9; `test/hmi.e2e-spec.ts`, `test/releases.e2e-spec.ts` (fixtures add `projectId`; import test uses `createConnection`).
 
 Web: `src/features/datasources/{datasources.keys.ts, services/datasource.service.ts, services/node-values-socket.service.ts, hooks/*.ts, components/{ConnectionFormDialog,DeleteConnectionDialog,OpcUaBrowserDialog}.tsx, types/datasource.types.ts, utils/connection.utils.ts, index files}`; delete `components/ConnectionsTable.tsx`, `hooks/useConnectionList.ts`, `src/pages/ConnectionsPage.tsx`; `src/features/designer/components/sidebar/ProjectCommunicationTab.tsx`; `src/features/tags/hooks/useTags.ts`; `src/app/router.tsx`; `src/layouts/dashboard/DashboardNav.tsx`; `src/features/auth/constants/permission.constants.ts`; `src/features/projects/{components/import/ImportProjectDialog.tsx, utils/project-import.mapper.ts, types/project-import.types.ts}`; `src/i18n/locales/{vi,en,zh}.ts`; affected tests.
 
@@ -340,18 +429,21 @@ Backend unit (Jest, mocked Prisma — `pnpm test`):
 - `project-access.guard.spec.ts`: `projects/:projectId/datasources/:id` resolves to `params.projectId` even when `body.projectId` differs.
 - `tags.service.spec.ts` (new/extended): create/bulk/update with a foreign `datasourceId` → 400 and no write; P2003 → 400.
 - `node-values.gateway.spec.ts`: watch without membership → `FORBIDDEN`; foreign datasource → `NOT_FOUND`; own project + own datasource → values; revalidate after membership removal stops the watch; missing `projectId` → `BAD_REQUEST`.
-- `project-import` spec: preview has no `targets`; `targetId` non-null → `IMPORT_MAPPING_INVALID`; `createConnection` creates a connection with the new `projectId`; colliding names get suffixes.
+- `project-import` spec: preview has no `targets` and does not call `prisma.datasource.findMany`; `targetId` non-null → `IMPORT_MAPPING_INVALID` even with `createConnection: true`; `createConnection` → `tx.datasource.createMany` called with the pre-generated id and the new `projectId` before `tx.tag.createMany` (call order asserted), tags carry that id; a failing `tx.tag.createMany` rejects the whole transaction (mocked `$transaction` propagates, no files left); colliding names get suffixes.
+- `project-import-remap.spec.ts`: a TAG_TABLE document node, a `screen.config` and a component version source with `tagDatasourceId = DS` (mapped to `id(900)`) end up with `id(900)`; with `DS2` (mapped `null`) and with an id that is not a package connection they end up `''`; mixed-case source ids resolve; other UUID strings are unchanged.
+- `tag-list-query.spec.ts` (new): with `datasourceId`, the where is `{ projectId, datasource: { OR: [{ id }, { legacyIds: { some: { legacyId: id } } }] } }`; combined with `q` both `OR`s are present.
+- `runtime-access.service.spec.ts`: a snapshot TAG_TABLE scope with `tagDatasourceId = old_id` passes the alias-aware where to `tag.findMany` for `tagListPage` and the whitelist (the existing spec builds scopes from `table('list', { tagDatasourceId: DS })`; extend its expectation).
 - `projects.service` spec: `remove` releases connections of the deleted project only.
 
-Backend e2e (Supertest, real local test DB via `pnpm test:e2e`; new `test/datasources.e2e-spec.ts`): users `memberA` (EDIT on A), `viewerA` (VIEW on A), `memberB`, ADMIN; connections `dsA`, `dsB`. Asserts AC7–13 and AC16: list of A excludes `dsB`; every `projects/A/datasources/dsB*` route → 404 for `memberA` and ADMIN; `memberB` on `projects/A/…` → 403; `viewerA` create/update/delete → 403; `/api/datasources` → 404; "OPC 1" in A and B → 201/201, second in A → 409; `POST /api/tags` in A with `dsB` → 400; `projects/A/tags/page?datasourceId=dsB` → empty; deleting project A removes `dsA` and its tags/bindings while `dsB` remains. Existing `hmi`/`releases` e2e suites updated and run.
+Backend e2e (Supertest, real local test DB via `pnpm test:e2e`; new `test/datasources.e2e-spec.ts`): users `memberA` (EDIT on A), `viewerA` (VIEW on A), `memberB`, ADMIN; connections `dsA`, `dsB`. Asserts AC7–13 and AC16: list of A excludes `dsB`; every `projects/A/datasources/dsB*` route → 404 for `memberA` and ADMIN; `memberB` on `projects/A/…` → 403; `viewerA` create/update/delete → 403; `/api/datasources` → 404; "OPC 1" in A and B → 201/201, second in A → 409; `POST /api/tags` in A with `dsB` → 400; `projects/A/tags/page?datasourceId=dsB` → empty; `POST projects/A/datasources` with body `{ …valid, projectId: B }` → 400 and the list of A and B is unchanged; an alias row `(A, legacy, dsA)` inserted by the fixture makes `projects/A/tags/page?datasourceId=legacy` return A's tags while `projects/B/tags/page?datasourceId=legacy` returns none; deleting project A removes `dsA` and its tags/bindings while `dsB` remains. Existing `hmi`/`releases` e2e suites updated and run.
 
-Migration (throwaway DB only, never a shared environment): create a scratch database on the local docker Postgres, apply migrations 001–027, load a fixture (projects P1 older than P2 and P3; connection C with tags in P1 and P2 and bindings in both; connection U with no tags; connection with tags in P3 only), apply 028, then assert: C owned by P1, a copy owned by P2 with identical name/type/config/external_id, P2 tags point to the copy, tag/binding counts unchanged, U owned by P1, no NULL `project_id`, no deleted rows; apply 028 a second time → `NOTICE 028 already applied` and identical state. Repeat on an empty database, and on a database with connections but no projects (placeholder project created). Also run the Prisma drift check from §2.5. The fixture/assert SQL lives only in the implementer's scratch session; results are reported, not committed as executed claims.
+Migration (throwaway DB only, never a shared environment): create a scratch database on the local docker Postgres, apply migrations 001–027, load a fixture (projects P1 older than P2 and P3; connection C with tags in P1 and P2 and bindings in both; connection U with no tags; connection with tags in P3 only), apply 028, then assert: C owned by P1, a copy owned by P2 with identical name/type/config/external_id, P2 tags point to the copy, tag/binding counts unchanged, U owned by P1; TAG_TABLE references: P1 and P2 each have a widget row, a screen document node, a PUBLISHED and a DRAFT component version and a publication snapshot with `tagDatasourceId = C` — after 028 P2's widget row and document say the copy id, P2's component versions and snapshot are byte-identical (and P2's `package_data`), `datasource_legacy_ids` has exactly `(P2, C, copy)`, and every P1 reference is unchanged; no NULL `project_id`, no deleted rows; apply 028 a second time → `NOTICE 028 already applied` and identical state. Repeat on an empty database, and on a database with connections but no projects (placeholder project created). Also run the Prisma drift check from §2.5. The fixture/assert SQL lives only in the implementer's scratch session; results are reported, not committed as executed claims.
 
 Frontend (Vitest — `npm test`, `npm run validate`):
 
 - `datasource.service` test: every function hits `/projects/<id>/datasources…`; grep check that no `'/datasources` literal without the project prefix remains.
 - `useDatasourceMutations.test.tsx` / new hook test: data for project A and B cached under different keys; switching `projectId` never returns A's list for B; a mutation in A does not invalidate B's keys.
-- `useCanManageConnections` test: EDIT/ADMIN → true, VIEW → false, independent of user permissions.
+- `useCanManageConnections` test: EDIT/ADMIN → true, VIEW → false, independent of user permissions; OPERATOR user who owns the project (`accessPermission: 'ADMIN'`) → false.
 - `node-values-socket.service.test.ts`: watch message carries `projectId`.
 - `project-import.mapper.test.ts`: default `create` → `createConnection: true`; `unmapped` → `targetId: null`.
 - Router test or assertion: `/connections` redirects to `/projects`; i18n validation keeps key sets equal.
@@ -362,7 +454,9 @@ Frontend (Vitest — `npm test`, `npm run validate`):
 - Project with legacy duplicate-name connections after migration: listed normally; renaming either one passes the uniqueness check only once the names differ (pre-existing behaviour).
 - ADMIN viewing project B's designer: sees only B's connections (route-scoped), never a global list.
 - Open browser tab after deploy still calling `/api/datasources`: gets 404 and shows the existing error state until reload.
-- Release built before migration referencing the original datasource id in `package_data` of P2: export metadata names it; runtime unaffected (tags resolve live).
+- Release of P2 built before the migration: `snapshot`, `package_data` and the built package keep `old_id` (accepted, review finding 8). Runtime tag tables resolve it through the alias. Exported metadata (`datasources.json`: id, name, type, externalId) names `old_id` with the same name/type/externalId as P2's copy; no config is exposed. Re-importing that package is self-consistent (its tags and documents both say `old_id`, mapped by the import like any package connection). Legacy releases with `package_data = null` collect live tags (copy id) while documents say `old_id`; on import those tag tables fall back to "all connections" (`''`) — no data leak, only a looser filter.
+- TAG_TABLE inside a component version of P2 edited in the designer: the source still says `old_id`; the table shows the right tags (alias), but the connection `Select` of `TagTableEditor` (built from `tagSummary` groups, which use real ids) shows no selected item until the user picks a connection, which writes the copy id. Accepted: cosmetic, self-healing on next edit.
+- Deleting P2's copy cascades its alias row; deleting the original C (P1) does not affect P2's alias (no FK on `legacy_id`).
 - Deleting a connection while a node-values watch is open on it: the watch keeps its last config until the client changes it (pre-existing behaviour, same project only).
 
 ## 11. Backlog

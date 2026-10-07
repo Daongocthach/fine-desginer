@@ -562,14 +562,21 @@ export function DateTimeWidget({ widget }: WidgetComponentProps) {
   const now = useNow(!configured)
   const hasCustomTextColor = typeof config.textColor === 'string'
   const hasCustomIconColor = typeof config.iconColor === 'string'
+  const fontSize = typeof config.fontSize === 'number' ? config.fontSize : undefined
 
   return (
     <div
-      className="flex h-full w-full items-center justify-center gap-2 font-mono text-sm text-slate-700 dark:text-slate-300"
-      style={{ color: hasCustomTextColor ? text(config.textColor) : undefined }}
+      className={cn(
+        'flex h-full w-full items-center justify-center gap-2 font-mono text-slate-700 dark:text-slate-300',
+        !fontSize && 'text-sm',
+      )}
+      style={{
+        color: hasCustomTextColor ? text(config.textColor) : undefined,
+        fontSize,
+      }}
     >
       <Clock3
-        size={16}
+        size={fontSize ? Math.round(fontSize * 1.1) : 16}
         className={hasCustomIconColor ? '' : 'text-slate-500 dark:text-slate-400'}
         style={{ color: hasCustomIconColor ? text(config.iconColor) : undefined }}
       />

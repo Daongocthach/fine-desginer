@@ -47,7 +47,7 @@ function buildShell(key: LayoutTemplateKey, t: TFunction, theme: LayoutTemplateT
       config: {
         text: t(`designer.templates.content.pumpTank.${text}`),
         icon: glyph,
-        fontSize: 15,
+        fontSize: 22,
         align: 'left',
         fontWeight: index === 0 ? 600 : 400,
         background: index === 0 ? '#2185ed' : colors.surface,
@@ -72,56 +72,52 @@ function buildShell(key: LayoutTemplateKey, t: TFunction, theme: LayoutTemplateT
   }
   const brand = box(
     'Brand',
-    { mode: 'flex', direction: 'row', align: 'center', gap: 10 },
-    { ...FILL, minWidth: 150, grow: 1 },
+    { mode: 'flex', direction: 'row', align: 'center', gap: 12 },
+    { ...FILL, minWidth: 180, grow: 0 },
     [
-      icon('droplets', '#38bdf8', 36),
-      { ...label('Logo', 'SCADA', 26), config: { ...label('Logo', 'SCADA', 26).config, fontWeight: 700 } },
+      icon('droplets', '#38bdf8', 42),
+      { ...label('Logo', 'SCADA', 32), config: { ...label('Logo', 'SCADA', 32).config, fontWeight: 700 } },
     ],
   )
   const title = box(
     'System title',
-    { mode: 'flex', direction: 'column', gap: 2 },
-    { ...FILL, minWidth: 250, grow: 3 },
+    { mode: 'flex', direction: 'column', gap: 3 },
+    { ...FILL, minWidth: 280, grow: 1 },
     [
       {
-        ...label('Title', t('designer.templates.headerTitle'), 19),
-        config: { ...label('Title', t('designer.templates.headerTitle'), 19).config, fontWeight: 700 },
+        ...label('Title', t('designer.templates.headerTitle'), 28),
+        item: { ...FILL, grow: 1.2 },
+        config: { ...label('Title', t('designer.templates.headerTitle'), 28).config, fontWeight: 700 },
       },
-      label('Subtitle', t('designer.templates.headerSubtitle'), 13, colors.muted),
+      {
+        ...label('Subtitle', t('designer.templates.headerSubtitle'), 19, colors.muted),
+        item: { ...FILL, grow: 0.8 },
+      },
     ],
   )
-  const connections = ['PLC (Modbus TCP)', 'OPC UA Server', 'Database (SQL)'].map((name) =>
-    box(name, { mode: 'flex', direction: 'row', gap: 8, align: 'center' }, { ...FILL, minWidth: 138 }, [
-      icon('circle', '#22c55e', 16),
-      box(`${name} status`, { mode: 'flex', direction: 'column', gap: 2 }, FILL, [
-        label(name, name, 12),
-        label('Status placeholder', t('designer.templates.connectionPlaceholder'), 12, '#22c55e'),
-      ]),
-    ]),
+  const alarm = box(
+    'Alarm',
+    { mode: 'flex', direction: 'row', gap: 10, align: 'center' },
+    { ...FILL, minWidth: 140, grow: 0 },
+    [icon('bell', '#f05265', 36), label('Alarms', t('designer.templates.content.navAlarms'), 20, '#f05265')],
   )
-  const alarm = box('Alarm', { mode: 'flex', direction: 'row', gap: 8, align: 'center' }, { ...FILL, minWidth: 110 }, [
-    icon('bell', '#f05265', 28),
-    label('Alarms', t('designer.templates.content.navAlarms'), 13, '#f05265'),
-  ])
   const clock: TemplateNode = {
     type: 'DATETIME',
     name: 'Clock',
-    item: { ...FILL, minWidth: 180 },
-    config: { textColor: colors.text, iconColor: colors.muted },
+    item: { ...FILL, minWidth: 240, grow: 0 },
+    config: { fontSize: 20, textColor: colors.text, iconColor: colors.muted },
   }
   const account = box(
     'Account',
-    { mode: 'flex', direction: 'row', gap: 8, align: 'center' },
-    { ...FILL, minWidth: 130 },
-    [icon('circle-user-round', colors.muted, 30), label('Operator', t('designer.templates.operator'), 13)],
+    { mode: 'flex', direction: 'row', gap: 10, align: 'center' },
+    { ...FILL, minWidth: 160, grow: 0 },
+    [icon('circle-user-round', colors.muted, 38), label('Operator', t('designer.templates.operator'), 20)],
   )
   // Fill-height rows wrap at narrow widths; no pixel-sized text containers.
   return surface(
     box('App header', { mode: 'flex', direction: 'row', wrap: true, gap: 12, padding: 16 }, { width: 'fill' }, [
       brand,
       title,
-      ...connections,
       alarm,
       clock,
       account,
