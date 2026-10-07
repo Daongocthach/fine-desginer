@@ -116,7 +116,9 @@ export class ScreensService {
       // The document owns the background; keep it in sync (new revision) so
       // the screen row and the document never disagree.
       if (dto.background !== undefined) {
-        const row = await tx.screenDocumentRow.findUnique({ where: { screenId: id } });
+        const row = await tx.screenDocumentRow.findUnique({
+          where: { screenId: id },
+        });
         if (row) {
           const document = row.document as Prisma.JsonObject;
           const screen = (document.screen ?? {}) as Prisma.JsonObject;
@@ -124,7 +126,11 @@ export class ScreensService {
             where: { screenId: id },
             data: {
               revision: row.revision + 1,
-              document: { ...document, revision: row.revision + 1, screen: { ...screen, background: updated.background } } as Prisma.InputJsonValue,
+              document: {
+                ...document,
+                revision: row.revision + 1,
+                screen: { ...screen, background: updated.background },
+              } as Prisma.InputJsonValue,
             },
           });
         }
@@ -282,12 +288,13 @@ export class ScreensService {
         }
         const previous = previousById.get(widget.id);
         const previousConfig = this.jsonObject(previous?.config ?? {});
-        const canonicalBase = {
-          ...this.jsonObject(definition.defaultConfig),
-          ...(!editingDefault && previous?.type === widget.type
+        // The designer always sends the full config, so catalog defaults are
+        // not merged here: a key the user removed must stay removed. New
+        // widgets from other clients get defaults via POST /widgets.
+        const canonicalBase =
+          !editingDefault && previous?.type === widget.type
             ? previousConfig
-            : {}),
-        };
+            : {};
         const persistedConfig = structuredClone({
           ...canonicalBase,
           ...(widget.config ?? {}),
@@ -523,7 +530,11 @@ export class ScreensService {
         background: screen.background,
       },
       screen.widgets.map(
-        (widget) => ({ ...widget, createdAt: widget.createdAt }) as unknown as LegacyWidget,
+        (widget) =>
+          ({
+            ...widget,
+            createdAt: widget.createdAt,
+          }) as unknown as LegacyWidget,
       ),
     );
     const current = await tx.screenDocumentRow.findUnique({
@@ -533,7 +544,10 @@ export class ScreensService {
     if (current) {
       // Keep the root id so document clients see the same tree identity.
       const previousRoot = (current.document as { rootId?: unknown }).rootId;
-      if (typeof previousRoot === 'string' && previousRoot !== document.rootId) {
+      if (
+        typeof previousRoot === 'string' &&
+        previousRoot !== document.rootId
+      ) {
         const root = document.nodes[document.rootId];
         delete document.nodes[document.rootId];
         document.nodes[previousRoot] = { ...root, id: previousRoot };

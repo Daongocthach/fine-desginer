@@ -164,15 +164,13 @@ describe('ScreensService', () => {
       callback({
         screenDocumentRow: documentRow,
         screen: {
-          findUnique: jest
-            .fn()
-            .mockResolvedValue({
-              projectId: 'project-1',
-              designVersion: 1,
-              project: {
-                languages: [{ locale: 'vi', isDefault: true }],
-              },
-            }),
+          findUnique: jest.fn().mockResolvedValue({
+            projectId: 'project-1',
+            designVersion: 1,
+            project: {
+              languages: [{ locale: 'vi', isDefault: true }],
+            },
+          }),
           findUniqueOrThrow,
           update,
         },
@@ -242,7 +240,8 @@ describe('ScreensService', () => {
           parentWidgetId: null,
           width: 160,
           height: 40,
-          config: { color: '#fff' },
+          // Catalog defaults are not merged into a saved design.
+          config: {},
         }),
       ]),
     });
@@ -250,6 +249,142 @@ describe('ScreensService', () => {
       where: { id: childId },
       data: { parentWidgetId: parentId },
     });
+  });
+
+  it('saves the submitted config as is: removed default keys stay removed, RADIO is accepted', async () => {
+    const createMany = jest.fn().mockResolvedValue({ count: 2 });
+    const radioId = '50000000-0000-4000-8000-000000000005';
+    const transaction = jest.fn().mockImplementation((callback) =>
+      callback({
+        screenDocumentRow: documentRow,
+        screen: {
+          findUnique: jest.fn().mockResolvedValue({
+            projectId: 'project-1',
+            designVersion: 1,
+            project: { languages: [{ locale: 'vi', isDefault: true }] },
+          }),
+          findUniqueOrThrow: jest.fn().mockResolvedValue({
+            id: screenId,
+            projectId: 'project-1',
+            type: 'PAGE',
+            isStartup: false,
+            project: { screenWidth: 1920, screenHeight: 1080 },
+            widgets: [],
+          }),
+          update: jest.fn().mockResolvedValue({ id: screenId }),
+        },
+        widgetDefinition: {
+          findMany: jest.fn().mockResolvedValue([
+            {
+              type: 'TEXT',
+              defaultWidth: 180,
+              defaultHeight: 40,
+              defaultConfig: { text: 'Text', fontSize: 16, color: '#f8fafc' },
+            },
+            {
+              type: 'RADIO',
+              defaultWidth: 160,
+              defaultHeight: 40,
+              defaultConfig: { label: 'Option', value: false },
+            },
+          ]),
+        },
+        widget: {
+          // The saved widget still carries the leaked default color.
+          findMany: jest.fn().mockResolvedValue([
+            {
+              id: parentId,
+              type: 'TEXT',
+              config: { text: 'Old', color: '#f8fafc' },
+              translations: [],
+            },
+          ]),
+          deleteMany: jest.fn().mockResolvedValue({ count: 1 }),
+          createMany,
+          update: jest.fn().mockResolvedValue({}),
+        },
+        widgetTranslation: {
+          createMany: jest.fn(),
+          updateMany: jest.fn(),
+          upsert: jest.fn(),
+        },
+      }),
+    );
+    const service = new ScreensService({
+      $transaction: transaction,
+    } as unknown as PrismaService);
+
+    await service.saveDesign(screenId, {
+      expectedVersion: 1,
+      widgets: [
+        {
+          id: parentId,
+          name: 'Title',
+          type: 'TEXT',
+          position: { x: 0, y: 0 },
+          config: { text: 'New' },
+        },
+        {
+          id: radioId,
+          name: 'Mode',
+          type: 'RADIO',
+          position: { x: 0, y: 50 },
+          config: { label: 'Auto', value: true },
+        },
+      ],
+    });
+
+    const rows = (
+      createMany.mock.calls[0][0] as {
+        data: Array<{ id: string; type: string; config: unknown }>;
+      }
+    ).data;
+    expect(rows.find((row) => row.id === parentId)?.config).toEqual({
+      text: 'New',
+    });
+    expect(rows.find((row) => row.id === radioId)).toEqual(
+      expect.objectContaining({
+        type: 'RADIO',
+        width: 160,
+        height: 40,
+        config: { label: 'Auto', value: true },
+      }),
+    );
+  });
+
+  it('rejects a widget type without an active catalog row', async () => {
+    const transaction = jest.fn().mockImplementation((callback) =>
+      callback({
+        screenDocumentRow: documentRow,
+        screen: {
+          findUnique: jest.fn().mockResolvedValue({
+            projectId: 'project-1',
+            designVersion: 1,
+            project: { languages: [{ locale: 'vi', isDefault: true }] },
+          }),
+          update: jest.fn().mockResolvedValue({ id: screenId }),
+        },
+        widgetDefinition: { findMany: jest.fn().mockResolvedValue([]) },
+        widget: { findMany: jest.fn().mockResolvedValue([]) },
+      }),
+    );
+    const service = new ScreensService({
+      $transaction: transaction,
+    } as unknown as PrismaService);
+
+    await expect(
+      service.saveDesign(screenId, {
+        expectedVersion: 1,
+        widgets: [
+          {
+            id: childId,
+            name: 'Mode',
+            type: 'RADIO',
+            position: { x: 0, y: 0 },
+          },
+        ],
+      }),
+    ).rejects.toThrow('Active widget definition not found: RADIO');
   });
 
   it('rejects a design containing a parent cycle before opening a transaction', async () => {
@@ -289,19 +424,23 @@ describe('ScreensService', () => {
       callback({
         screenDocumentRow: documentRow,
         screen: {
-          findUnique: jest
-            .fn()
-            .mockResolvedValue({
-              projectId: 'project-1',
-              designVersion: 1,
-              project: {
-                languages: [{ locale: 'vi', isDefault: true }],
-              },
-            }),
+          findUnique: jest.fn().mockResolvedValue({
+            projectId: 'project-1',
+            designVersion: 1,
+            project: {
+              languages: [{ locale: 'vi', isDefault: true }],
+            },
+          }),
           update: jest.fn().mockResolvedValue({ id: screenId }),
           findUniqueOrThrow: jest
             .fn()
-            .mockResolvedValue({ id: screenId, width: 1920, height: 1080, background: null, widgets: [] }),
+            .mockResolvedValue({
+              id: screenId,
+              width: 1920,
+              height: 1080,
+              background: null,
+              widgets: [],
+            }),
         },
         widgetDefinition: {
           findMany: jest.fn().mockResolvedValue([
@@ -420,15 +559,13 @@ describe('ScreensService', () => {
       callback({
         screenDocumentRow: documentRow,
         screen: {
-          findUnique: jest
-            .fn()
-            .mockResolvedValue({
-              projectId: 'project-1',
-              designVersion: 1,
-              project: {
-                languages: [{ locale: 'vi', isDefault: true }],
-              },
-            }),
+          findUnique: jest.fn().mockResolvedValue({
+            projectId: 'project-1',
+            designVersion: 1,
+            project: {
+              languages: [{ locale: 'vi', isDefault: true }],
+            },
+          }),
           update: jest.fn().mockResolvedValue({ id: screenId }),
         },
         widget: { findMany: jest.fn().mockResolvedValue([]) },
@@ -493,9 +630,16 @@ describe('ScreensService', () => {
           },
           widget: { findMany: jest.fn().mockResolvedValue([]), deleteMany },
           widgetDefinition: {
-            findMany: jest.fn().mockResolvedValue([
-              { type: 'TEXT', defaultWidth: 100, defaultHeight: 40, defaultConfig: {} },
-            ]),
+            findMany: jest
+              .fn()
+              .mockResolvedValue([
+                {
+                  type: 'TEXT',
+                  defaultWidth: 100,
+                  defaultHeight: 40,
+                  defaultConfig: {},
+                },
+              ]),
           },
           tag: { findMany: jest.fn().mockResolvedValue(tags) },
         }),
@@ -559,7 +703,13 @@ describe('ScreensService localization', () => {
           update: jest.fn().mockResolvedValue({ id: screenId }),
           findUniqueOrThrow: jest
             .fn()
-            .mockResolvedValue({ id: screenId, width: 1920, height: 1080, background: null, widgets: [] }),
+            .mockResolvedValue({
+              id: screenId,
+              width: 1920,
+              height: 1080,
+              background: null,
+              widgets: [],
+            }),
         },
         widgetDefinition: {
           findMany: jest.fn().mockResolvedValue([
