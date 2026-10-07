@@ -15,6 +15,7 @@ import {
   widgetTagReferences,
   type TagListScope,
 } from './widget-access';
+import { collectWriteLimits, type WriteLimits } from './write-limits';
 
 interface SnapshotShape {
   screens?: Array<{ id: string; width?: number; height?: number }>;
@@ -36,6 +37,8 @@ export interface RoleView {
    * resolved against the database on demand (see `readableTagIds`).
    */
   tagScopes: Map<string, TagListScope>;
+  /** Write limits of the tags the role's widgets write (see `write-limits.ts`). */
+  writeLimits: WriteLimits;
 }
 
 export interface TagListPageQuery {
@@ -56,6 +59,8 @@ const CACHE_LIMIT = 200;
 export class RuntimeAccessService {
   /** Keyed by release id and role, so a new release or rollback is a new entry. */
   private readonly cache = new Map<string, RoleView>();
+  /** Write limits of unrestricted viewers (every widget), keyed by release id. */
+  private readonly unrestrictedLimits = new Map<string, WriteLimits>();
 
   constructor(
     private readonly releases: ReleasesService,
@@ -69,7 +74,8 @@ export class RuntimeAccessService {
    */
   async publication(viewer: RuntimeViewer, releaseId?: string) {
     const publication = await this.releases.active(viewer.projectId);
-    if (releaseId && releaseId !== publication.id) throw releaseOutdated(publication.id);
+    if (releaseId && releaseId !== publication.id)
+      throw releaseOutdated(publication.id);
     if (viewer.unrestricted) return publication;
     const view = this.view(publication.id, publication.snapshot, viewer.roleId);
     return { ...publication, snapshot: view.snapshot };
@@ -104,6 +110,27 @@ export class RuntimeAccessService {
         tagScopes: new Map(),
       };
     return this.view(publication.id, publication.snapshot, viewer.roleId);
+  }
+
+  /**
+   * Write limits from the widgets of the active release the viewer sees
+   * (every widget for unrestricted viewers). No active release: no limits.
+   */
+  async writeLimits(viewer: RuntimeViewer): Promise<WriteLimits> {
+    const publication = await this.releases
+      .active(viewer.projectId)
+      .catch(() => null);
+    if (!publication) return new Map();
+    if (!viewer.unrestricted)
+      return this.view(publication.id, publication.snapshot, viewer.roleId)
+        .writeLimits;
+    const cached = this.unrestrictedLimits.get(publication.id);
+    if (cached) return cached;
+    const limits = collectWriteLimits(allWidgets(publication.snapshot));
+    if (this.unrestrictedLimits.size >= CACHE_LIMIT)
+      this.unrestrictedLimits.clear();
+    this.unrestrictedLimits.set(publication.id, limits);
+    return limits;
   }
 
   /**
@@ -190,7 +217,8 @@ export class RuntimeAccessService {
 /** The client runs a release that is no longer active (publish or rollback happened). */
 export function releaseOutdated(activeReleaseId: string | null) {
   return new ConflictException({
-    message: 'A different release of this project is active; reload the runtime',
+    message:
+      'A different release of this project is active; reload the runtime',
     code: 'RELEASE_OUTDATED',
     activeReleaseId,
   });
@@ -211,6 +239,7 @@ export function buildRoleView(
   const visibleWidgetIds = new Set<string>();
   const widgetsByScreen: Record<string, LegacyWidget[]> = {};
   const tagScopes = new Map<string, TagListScope>();
+  const visibleWidgets: LegacyWidget[] = [];
 
   for (const [screenId, rows] of Object.entries(source.widgetsByScreen ?? {})) {
     const visible = filterWidgetsForRole(
@@ -218,6 +247,7 @@ export function buildRoleView(
       roleId,
     );
     widgetsByScreen[screenId] = visible;
+    visibleWidgets.push(...visible);
     visible.forEach((row) => visibleWidgetIds.add(row.id));
     for (const [id, scope] of tagListScopes(visible)) tagScopes.set(id, scope);
     const references = widgetTagReferences(
@@ -249,15 +279,19 @@ export function buildRoleView(
     readableTagIds: readable,
     writableTagIds: writable,
     tagScopes,
+    writeLimits: collectWriteLimits(visibleWidgets),
   };
+}
+
+/** Widgets of every screen of a release (unrestricted viewers). */
+function allWidgets(snapshot: Prisma.JsonValue): LegacyWidget[] {
+  const source = (snapshot ?? {}) as SnapshotShape;
+  return Object.values(source.widgetsByScreen ?? {}).flatMap((rows) =>
+    Array.isArray(rows) ? rows : [],
+  );
 }
 
 /** Tag list tables of every screen of a release (unrestricted viewers). */
 function allTagScopes(snapshot: Prisma.JsonValue): Map<string, TagListScope> {
-  const source = (snapshot ?? {}) as SnapshotShape;
-  return tagListScopes(
-    Object.values(source.widgetsByScreen ?? {}).flatMap((rows) =>
-      Array.isArray(rows) ? rows : [],
-    ),
-  );
+  return tagListScopes(allWidgets(snapshot));
 }

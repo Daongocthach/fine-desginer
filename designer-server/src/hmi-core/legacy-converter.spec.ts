@@ -83,6 +83,22 @@ describe('convertLegacyScreen', () => {
   });
 });
 
+describe('RADIO and CHECKBOX_GROUP widgets', () => {
+  it('convert as known legacy input widgets', () => {
+    const widgets: LegacyWidget[] = [
+      { id: 'bbbbbbbb-0000-4000-8000-000000000001', type: 'RADIO', x: 0, y: 0, width: 160, height: 40, config: { label: 'Option', value: false } },
+      { id: 'bbbbbbbb-0000-4000-8000-000000000002', type: 'CHECKBOX_GROUP', x: 0, y: 50, width: 260, height: 48, config: { value: [], options: [{ label: 'A', value: 'a' }] } },
+    ];
+    const { document, report } = convertLegacyScreen({ id: SCREEN, width: 400, height: 200 }, widgets);
+    expect(report.unknownTypes).toEqual([]);
+    expect(report.warnings.map((warning) => warning.code)).not.toContain('UNKNOWN_TYPE');
+    expect(document.nodes['bbbbbbbb-0000-4000-8000-000000000001'].component).toEqual({ id: 'builtin:legacy.RADIO', version: 1 });
+    expect(document.nodes['bbbbbbbb-0000-4000-8000-000000000002'].component).toEqual({ id: 'builtin:legacy.CHECKBOX_GROUP', version: 1 });
+    const errors = validateDocument(document, { resolver: createResolver() }).filter((issue) => issue.severity === 'error');
+    expect(errors).toEqual([]);
+  });
+});
+
 describe('convertLegacySymbol', () => {
   it('builds a composite source without bindings', () => {
     const source = convertLegacySymbol({ width: 100, height: 50, widgets: [{ ...fixture[1], parentWidgetId: null, x: 0, y: 0 }] }, 'Pump symbol');

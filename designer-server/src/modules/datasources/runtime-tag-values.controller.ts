@@ -17,6 +17,7 @@ import {
   RuntimeViewerGuard,
 } from '../runtime/runtime-viewer.guard';
 import type { RuntimeViewer } from '../runtime/runtime-viewer.interface';
+import { assertWithinWriteLimits } from '../runtime/write-limits';
 import { ReadTagValuesDto } from './dto/read-tag-values.dto';
 import { WriteTagValueDto } from './dto/write-tag-value.dto';
 import { TagValuesService } from './tag-values.service';
@@ -25,6 +26,7 @@ import { TagWriteService } from './tag-write.service';
 /**
  * Live tag values for the runtime page. Restricted viewers only read the tags
  * of the widgets their role sees and only write the tags those widgets write.
+ * Numeric writes stay within the min/max of those widgets (every viewer).
  * The consumer is always `runtime` (project must be RUNNING).
  */
 @ApiTags('Runtime')
@@ -78,6 +80,11 @@ export class RuntimeTagValuesController {
       throw new ForbiddenException(
         'No widget visible to your role writes this tag',
       );
+    assertWithinWriteLimits(
+      await this.access.writeLimits(viewer),
+      dto.tagId,
+      dto.value,
+    );
     return this.writer.write(
       viewer.projectId,
       { ...write, consumer: 'runtime' },

@@ -152,6 +152,111 @@ describe('buildRoleView', () => {
   });
 });
 
+describe('runtime write access', () => {
+  const PROJECT = '00000000-0000-4000-8000-0000000000c1';
+  const SWITCH_TAG = '00000000-0000-4000-8000-0000000000e1';
+  const LAMP_TAG = '00000000-0000-4000-8000-0000000000e2';
+  const RADIO_TAG = '00000000-0000-4000-8000-0000000000e3';
+  const CHECKS_TAG = '00000000-0000-4000-8000-0000000000e4';
+  const SETPOINT = '00000000-0000-4000-8000-0000000000e5';
+  const write = (property: string, tagId: string, bindingType: string) => ({
+    property,
+    tagId,
+    bindingType,
+  });
+  const snapshot = {
+    format: 2,
+    screens: [{ id: 'screen', width: 800, height: 600 }],
+    writableTagIds: [SWITCH_TAG, LAMP_TAG, RADIO_TAG, CHECKS_TAG, SETPOINT],
+    widgetsByScreen: {
+      screen: [
+        widget('switch', {
+          type: 'SWITCH',
+          bindings: [write('value', SWITCH_TAG, 'TWO_WAY')],
+        }),
+        widget('lamp', {
+          type: 'SWITCH',
+          bindings: [write('value', LAMP_TAG, 'READ')],
+        }),
+        widget('radio', {
+          type: 'RADIO_GROUP',
+          bindings: [write('value', RADIO_TAG, 'WRITE')],
+        }),
+        widget('checks', {
+          type: 'CHECKBOX_GROUP',
+          bindings: [write('value', CHECKS_TAG, 'TWO_WAY')],
+        }),
+        widget('setpoint', {
+          type: 'NUMERIC_INPUT',
+          config: { min: 0, max: 100 },
+          bindings: [write('value', SETPOINT, 'TWO_WAY')],
+        }),
+        widget('wide', {
+          type: 'NUMERIC_INPUT',
+          config: { min: 0, max: 1000, access: { allowedRoleIds: [OPERATOR] } },
+          bindings: [write('value', SETPOINT, 'TWO_WAY')],
+        }),
+      ],
+    },
+  } as unknown as Prisma.JsonValue;
+
+  it('counts write and two-way bindings as written tags, not read ones', () => {
+    const view = buildRoleView('release', snapshot, VIEWER);
+    expect([...view.writableTagIds].sort()).toEqual(
+      [SWITCH_TAG, RADIO_TAG, CHECKS_TAG, SETPOINT].sort(),
+    );
+    expect(view.writableTagIds.has(LAMP_TAG)).toBe(false);
+    expect(view.readableTagIds.has(LAMP_TAG)).toBe(true);
+  });
+
+  it('derives the write limits from the widgets the role sees', () => {
+    expect(
+      buildRoleView('release', snapshot, VIEWER).writeLimits.get(SETPOINT),
+    ).toEqual({ min: 0, max: 100 });
+    expect(
+      buildRoleView('release', snapshot, OPERATOR).writeLimits.get(SETPOINT),
+    ).toEqual({ min: 0, max: 1000 });
+    expect(
+      buildRoleView('release', snapshot, VIEWER).writeLimits.get(SWITCH_TAG),
+    ).toBeNull();
+  });
+
+  function service(active: () => Promise<unknown>) {
+    const releases = {
+      active: jest.fn(active),
+    } as unknown as ReleasesService;
+    return {
+      access: new RuntimeAccessService(releases, {} as PrismaService),
+      releases,
+    };
+  }
+  const viewer = (roleId: string | null, unrestricted = false) =>
+    ({ projectId: PROJECT, roleId, unrestricted }) as unknown as RuntimeViewer;
+
+  it('limits restricted viewers by their widgets and unrestricted viewers by every widget', async () => {
+    const { access, releases } = service(() =>
+      Promise.resolve({ id: 'release', snapshot }),
+    );
+    expect((await access.writeLimits(viewer(VIEWER))).get(SETPOINT)).toEqual({
+      min: 0,
+      max: 100,
+    });
+    const all = await access.writeLimits(viewer(null, true));
+    expect(all.get(SETPOINT)).toEqual({ min: 0, max: 1000 });
+    // Cached per release.
+    expect(await access.writeLimits(viewer(null, true))).toBe(all);
+    expect(releases.active).toHaveBeenCalledWith(PROJECT);
+  });
+
+  it('has no limits without an active release', async () => {
+    const { access } = service(() =>
+      Promise.reject(new NotFoundException('No release')),
+    );
+    expect((await access.writeLimits(viewer(VIEWER))).size).toBe(0);
+    expect((await access.writeLimits(viewer(null, true))).size).toBe(0);
+  });
+});
+
 describe('tag list tables', () => {
   const PROJECT = '00000000-0000-4000-8000-0000000000c1';
   const DS = '00000000-0000-4000-8000-0000000000d1';
