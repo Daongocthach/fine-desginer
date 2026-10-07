@@ -221,12 +221,15 @@ Các trang màn hình tổng quan, trang chi tiết hoặc cửa sổ popup đi�
 | `icon` | VARCHAR(100) | | NULL | Tên icon phía frontend |
 | `default_width` | DOUBLE PRECISION | NOT NULL, > 0 | `100` | Chiều rộng mặc định khi kéo vào Canvas |
 | `default_height` | DOUBLE PRECISION | NOT NULL, > 0 | `100` | Chiều cao mặc định khi kéo vào Canvas |
-| `default_config` | JSONB | NOT NULL | `'{}'::jsonb` | Properties mặc định của loại Widget |
+| `default_config` | JSONB | NOT NULL | `'{}'::jsonb` | Properties mặc định của loại Widget (xem ghi chú bên dưới) |
 | `property_schema` | JSONB | NOT NULL | `'{}'::jsonb` | Metadata để Inspector dựng Design, Binding, Actions và States |
 | `is_active` | BOOLEAN | NOT NULL | `true` | Có cho phép tạo instance mới hay không |
 | `sort_order` | INTEGER | NOT NULL, >= 0 | `0` | Thứ tự trong Widget Library |
 | `created_at` | TIMESTAMPTZ | NOT NULL | `CURRENT_TIMESTAMP` | Thời điểm tạo |
 | `updated_at` | TIMESTAMPTZ | NOT NULL | `CURRENT_TIMESTAMP` | Thời điểm cập nhật |
+
+- `default_config` chỉ được merge vào config khi tạo widget qua `POST /widgets` (và khi đổi `type` qua `PATCH /widgets/:id`) và khi AI agent tạo widget. `PUT /screens/:id/design` lưu nguyên config do Designer gửi (palette FE đã chứa giá trị mặc định), nên key người dùng xoá không bị chèn lại.
+- Migration `026_widget_catalog_radio_and_default_cleanup.sql` thêm `RADIO` (giữ cho màn hình cũ) và `CHECKBOX_GROUP`, đồng bộ `CHECKBOX`/`CHART` với palette và bỏ các key mặc định rò hoặc không renderer nào đọc (`TEXT.color`, `ICON.icon`/`color`, `TAG_TABLE.pageSize`, `DATETIME.format`, `REALTIME_TREND.refreshRateMs`, `ALARM_LIST.showAcknowledged`). `widgets.config` đã lưu không bị sửa.
 
 ---
 
