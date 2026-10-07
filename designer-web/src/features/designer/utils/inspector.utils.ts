@@ -56,4 +56,5 @@ export const CONTEXTUAL_DESIGN_TYPES: ReadonlySet<string> = new Set([
   'CHART',
   'REALTIME_TREND',
   'TAG_TABLE',
+  'DATA_TABLE',
 ])

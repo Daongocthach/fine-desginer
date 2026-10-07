@@ -15,11 +15,11 @@ import {
 } from 'lucide-react'
 import type { ProjectSidebarTab } from '../types/designer.types'
 
-export type ProjectNavItemId = ProjectSidebarTab | 'database'
+export type ProjectNavItemId = ProjectSidebarTab
 
 export interface ProjectNavItemDef {
   id: ProjectNavItemId
-  kind: 'tab' | 'dialog' | 'route'
+  kind: 'tab' | 'dialog'
   labelKey: string
   shortLabelKey: string
   icon: LucideIcon
@@ -56,7 +56,7 @@ export const PROJECT_NAV_ITEMS: readonly ProjectNavItemDef[] = [
   },
   {
     id: 'database',
-    kind: 'route',
+    kind: 'tab',
     labelKey: 'designer.sidebar.databaseLabel',
     shortLabelKey: 'designer.sidebar.database',
     icon: DatabaseZap,

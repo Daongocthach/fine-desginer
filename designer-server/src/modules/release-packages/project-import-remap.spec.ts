@@ -168,4 +168,14 @@ describe('remapProjectPackage', () => {
     expect(nodes[result.ids.get(N2)!].props?.tagDatasourceId).toBe('');
     expect(result.screens[0].config).toEqual({ tagDatasourceId: '' });
   });
+  it('clears DATA_TABLE connections and keeps their SQL as written', () => {
+    const input = pkg();
+    const doc = input.documents[S1];
+    const sql = `SELECT * FROM files WHERE path LIKE '/uploads/%' AND id = '${N1}'`;
+    doc.nodes[N1] = { ...doc.nodes[N1], props: { ...doc.nodes[N1].props, dataConnectionId: DS, dataQuery: sql } };
+    const result = remapProjectPackage(input, { datasources: new Map(), urls: new Map(), newId });
+    const node = result.documents[result.ids.get(S1)!].nodes[result.ids.get(N1)!];
+    expect(node.props?.dataConnectionId).toBe('');
+    expect(node.props?.dataQuery).toBe(sql);
+  });
 });

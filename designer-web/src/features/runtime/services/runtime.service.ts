@@ -1,3 +1,4 @@
+import type { DatabaseQueryResult } from '@/features/database-connections/types'
 import type { ProjectPublication } from '@/features/projects/types'
 import type { TagValueMode, TagValueSnapshotResponse, TagWritePayload, TagWriteResult } from '@/features/tags/types'
 import type { TagListTablePage } from '@/features/widgets/types'
@@ -81,6 +82,23 @@ export function getRuntimeTagListPage(
 ) {
   return runtimeRequest<TagListTablePage>(projectId, withQuery('/tags/page', params), { credential, signal })
 }
+/**
+ * Rows of a DATA_TABLE widget of the active release. The server runs the query
+ * stored in the release (never one from the client) and shares the result
+ * between viewers for a few seconds.
+ */
+export function getRuntimeDataTable(
+  projectId: string,
+  credential: RuntimeCredential,
+  widgetId: string,
+  signal?: AbortSignal,
+) {
+  return runtimeRequest<DatabaseQueryResult>(projectId, `/data-tables/${encodeURIComponent(widgetId)}`, {
+    credential,
+    signal,
+  })
+}
+
 /** `releaseId`: release shown by the tab; the server refuses the write once it is not active anymore. */
 export function writeRuntimeTagValue(
   projectId: string,

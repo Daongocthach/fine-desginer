@@ -6,7 +6,7 @@ import { PROJECT_REFRESH_MS } from '@/features/projects/constants'
 import type { TagValuesSource } from '@/features/tags/hooks'
 import { tagValuesSocket } from '@/features/tags/services/tag-values-socket.service'
 import type { TagWritePayload } from '@/features/tags/types'
-import type { TagListTableData, TagWriteValue } from '@/features/widgets/types'
+import type { DataTableSource, TagListTableData, TagWriteValue } from '@/features/widgets/types'
 import { getErrorMessage } from '@/services/api'
 import { isReleaseOutdated } from '../utils/runtime-release.utils'
 import { runtimeKeys } from '../runtime.keys'
@@ -14,6 +14,7 @@ import {
   getRuntimeAccess,
   getRuntimePublication,
   getRuntimeState,
+  getRuntimeDataTable,
   getRuntimeTagListPage,
   readRuntimeTagValues,
   writeRuntimeTagValue,
@@ -101,6 +102,17 @@ export function useRuntimeTagListData(
       live: { enabled: liveEnabled, consumer: 'runtime', source },
     }),
     [credential, liveEnabled, source, viewerKey],
+  )
+}
+
+/** DATA_TABLE rows of the active release; the server runs the release's query. */
+export function useRuntimeDataTableSource(credential: RuntimeCredential, viewerKey: string): DataTableSource {
+  return useMemo(
+    () => ({
+      key: `runtime:${credential}:${viewerKey}`,
+      fetch: (projectId, { widgetId }, signal) => getRuntimeDataTable(projectId, credential, widgetId, signal),
+    }),
+    [credential, viewerKey],
   )
 }
 

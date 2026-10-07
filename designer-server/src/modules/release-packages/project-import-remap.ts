@@ -54,7 +54,8 @@ export interface RemappedProject {
 const UUID_IN_TEXT_RE = /[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}/gi;
 const ASSET_REF_RE = /asset:([0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12})/gi;
 /** Free-form code: never rewritten, only scanned for source ids and URLs. */
-const CODE_TEXT_KEYS = new Set(['htmlSource']);
+// DATA_TABLE SQL is user text too: never rewritten.
+const CODE_TEXT_KEYS = new Set(['htmlSource', 'dataQuery']);
 
 /**
  * Gives every entity of a package a new id and rewrites the references in the
@@ -105,6 +106,9 @@ export function remapProjectPackage(pkg: ProjectPackage, options: RemapOptions):
   const walk = (value: unknown, key?: string, depth = 0): unknown => {
     if (depth > 60) throw packageError('Data is nested too deeply', 'PACKAGE_INVALID_DATA');
     if (key === 'tagDatasourceId' && typeof value === 'string' && value) return datasourceTargets.get(value.toLowerCase()) ?? '';
+    // Database connections (and their credentials) are not in packages: a
+    // DATA_TABLE loses its connection and must be pointed at one of the target.
+    if (key === 'dataConnectionId' && typeof value === 'string') return '';
     if (typeof value === 'string') return key && CODE_TEXT_KEYS.has(key) ? value : remapString(value);
     if (Array.isArray(value)) return value.map((item) => walk(item, undefined, depth + 1));
     if (value && typeof value === 'object')

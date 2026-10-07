@@ -6,8 +6,8 @@ import { DEFAULT_PALETTE } from './palette.constants'
 /**
  * Widget types with an active `widget_definitions` row; saving any other type
  * fails with 404. Sources: database/migrations 003 (core catalog), 007 (HTML),
- * 012 (advanced catalog), 016 (LANGUAGE_SELECTOR), 018 (POPUP) and 026
- * (RADIO, CHECKBOX_GROUP).
+ * 012 (advanced catalog), 016 (LANGUAGE_SELECTOR), 018 (POPUP), 026
+ * (RADIO, CHECKBOX_GROUP) and 029 (DATA_TABLE).
  */
 const ACTIVE_DB_WIDGET_TYPES = new Set([
   // 003
@@ -67,6 +67,13 @@ const ACTIVE_DB_WIDGET_TYPES = new Set([
   // 026
   'RADIO',
   'CHECKBOX_GROUP',
+  // 029
+  'DATA_TABLE',
+  // 030
+  'AREA_CHART',
+  'PIE_CHART',
+  'DONUT_CHART',
+  'SCATTER_CHART',
 ])
 
 const itemOf = (type: string) => DEFAULT_PALETTE.find((item) => item.type === type)

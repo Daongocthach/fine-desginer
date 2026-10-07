@@ -6,12 +6,57 @@ import {
   TEST_QUERY,
 } from '../database-connections.constants';
 import { ResolvedDatabaseConfig } from '../database-connection-config.utils';
+import type { RawQueryResult } from '../query/query-result';
 import { BaseTestSession } from './base-test-session';
 import {
   DatabaseAdapter,
   DatabaseTestSession,
   ErrorLike,
 } from './database-adapter.interface';
+
+/** Generic column type by tedious data type name. */
+const SQL_SERVER_COLUMN_TYPES: Record<string, string> = {
+  TinyInt: 'number',
+  SmallInt: 'number',
+  Int: 'number',
+  IntN: 'number',
+  BigInt: 'number',
+  Float: 'number',
+  FloatN: 'number',
+  Real: 'number',
+  Decimal: 'number',
+  DecimalN: 'number',
+  Numeric: 'number',
+  NumericN: 'number',
+  Money: 'number',
+  MoneyN: 'number',
+  SmallMoney: 'number',
+  Bit: 'boolean',
+  BitN: 'boolean',
+  Date: 'date',
+  Time: 'time',
+  DateTime: 'datetime',
+  DateTimeN: 'datetime',
+  DateTime2: 'datetime',
+  DateTimeOffset: 'datetime',
+  SmallDateTime: 'datetime',
+  Char: 'string',
+  NChar: 'string',
+  VarChar: 'string',
+  NVarChar: 'string',
+  Text: 'string',
+  NText: 'string',
+  UniqueIdentifier: 'string',
+  Xml: 'string',
+  Binary: 'binary',
+  VarBinary: 'binary',
+  Image: 'binary',
+};
+
+interface ColumnMetadataLike {
+  colName: string;
+  type?: { name?: string };
+}
 
 class SqlServerTestSession extends BaseTestSession {
   private readonly connection: Connection;
@@ -130,6 +175,72 @@ class SqlServerTestSession extends BaseTestSession {
       });
       this.connection.execSql(request);
     });
+  }
+
+  /**
+   * SQL Server has no read-only transaction: the query runs in a transaction
+   * that is always rolled back, and the connection's user should only have
+   * read permissions. Only the first result set is read.
+   */
+  async query(sql: string, maxRows: number): Promise<RawQueryResult> {
+    if (this.connError) throw this.connError;
+    await new Promise<void>((resolve, reject) => {
+      this.connection.beginTransaction(
+        (err) => (err ? reject(err) : resolve()),
+        'fine_data_table',
+      );
+    });
+    try {
+      return await new Promise<RawQueryResult>((resolve, reject) => {
+        const rows: unknown[][] = [];
+        let columns: RawQueryResult['columns'] = [];
+        let resultSets = 0;
+        let truncated = false;
+        const request = new Request(sql, (err) => {
+          if (err && !(truncated && (err as { code?: string }).code === 'ECANCEL')) {
+            return reject(err);
+          }
+          resolve({ columns, rows, truncated });
+        });
+        request.on('columnMetadata', (metadata: unknown) => {
+          resultSets++;
+          if (resultSets > 1) return;
+          const list = (
+            Array.isArray(metadata) ? metadata : Object.values(metadata as object)
+          ) as ColumnMetadataLike[];
+          columns = list.map((column) => ({
+            name: column.colName,
+            type: column.type?.name
+              ? SQL_SERVER_COLUMN_TYPES[column.type.name]
+              : undefined,
+          }));
+        });
+        request.on('row', (values: Array<{ value: unknown }>) => {
+          if (truncated || resultSets > 1) return;
+          if (rows.length < maxRows) {
+            rows.push(values.map((column) => column.value));
+            return;
+          }
+          truncated = true;
+          this.connection.cancel();
+        });
+        this.connection.execSql(request);
+      });
+    } finally {
+      // Bounded: a destroyed connection may never call back.
+      await new Promise<void>((resolve) => {
+        const timer = setTimeout(resolve, 1000);
+        try {
+          this.connection.rollbackTransaction(() => {
+            clearTimeout(timer);
+            resolve();
+          });
+        } catch {
+          clearTimeout(timer);
+          resolve();
+        }
+      });
+    }
   }
 
   close(): Promise<void> {

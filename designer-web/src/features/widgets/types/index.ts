@@ -12,6 +12,7 @@ export type {
   TextTemplateTextSegment,
   TextTemplateVariable,
 } from './text-template.types'
+export type { DataTableRequest, DataTableSource } from './data-table.types'
 export type {
   TagListTableData,
   TagListTableItem,
@@ -32,3 +33,11 @@ export type {
   WidgetPosition,
   WidgetType,
 } from './widget.types'
+export type {
+  ChartGeneralConfig,
+  ChartSeriesConfig,
+  ChartSeriesStrokeStyle,
+  BarChartOrientation,
+  BarChartMode,
+  AreaChartMode,
+} from './chart.types'

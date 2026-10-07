@@ -1,39 +1,27 @@
-import { screen, waitFor } from '@testing-library/react'
+import { screen } from '@testing-library/react'
 import { Route, Routes } from 'react-router-dom'
-import { describe, expect, it, vi } from 'vitest'
-import { getProject } from '@/features/projects/services'
-import { listDatabaseConnections } from '@/features/database-connections/services'
-import type { Project } from '@/features/projects/types'
-import { deferred, renderWithProviders } from '@/test/render'
+import { beforeEach, describe, expect, it } from 'vitest'
+import { useDesignerPreferences } from '@/features/designer/stores/designer-preferences.store'
+import { renderWithProviders } from '@/test/render'
 import ProjectDatabasePage from './ProjectDatabasePage'
 
-vi.mock('@/features/projects/services', () => ({ getProject: vi.fn() }))
-vi.mock('@/features/database-connections/services', () => ({ listDatabaseConnections: vi.fn() }))
+describe('ProjectDatabasePage', () => {
+  beforeEach(() => {
+    useDesignerPreferences.getState().setPreference('leftSidebarTab', 'widgets')
+    useDesignerPreferences.getState().setPreference('leftSidebarOpen', false)
+  })
 
-describe('ProjectDatabasePage loading', () => {
-  it('starts loading connections before project metadata finishes and hides them if access fails', async () => {
-    const project = deferred<Project>()
-    vi.mocked(getProject).mockReturnValue(project.promise)
-    vi.mocked(listDatabaseConnections).mockResolvedValue({ items: [], total: 0, offset: 0, limit: 20 })
-
+  it('opens the Database panel of the designer sidebar and redirects to the project', async () => {
     renderWithProviders(
       <Routes>
         <Route path="/projects/:projectId/database" element={<ProjectDatabasePage />} />
+        <Route path="/projects/:projectId" element={<p>project-opened</p>} />
       </Routes>,
       { route: '/projects/project-1/database' },
     )
 
-    await waitFor(() => {
-      expect(getProject).toHaveBeenCalled()
-      expect(listDatabaseConnections).toHaveBeenCalledWith(
-        'project-1',
-        expect.objectContaining({ offset: 0 }),
-        expect.any(AbortSignal),
-      )
-    })
-    expect(screen.queryByRole('heading', { level: 1 })).not.toBeInTheDocument()
-    project.reject(new Error('Access denied'))
-    expect(await screen.findByRole('alert')).toBeInTheDocument()
-    expect(screen.queryByRole('heading', { level: 1 })).not.toBeInTheDocument()
+    expect(await screen.findByText('project-opened')).toBeInTheDocument()
+    expect(useDesignerPreferences.getState().leftSidebarTab).toBe('database')
+    expect(useDesignerPreferences.getState().leftSidebarOpen).toBe(true)
   })
 })

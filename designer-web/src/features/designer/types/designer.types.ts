@@ -23,6 +23,7 @@ export type ProjectSidebarTab =
   | 'templates'
   | 'screens'
   | 'communication'
+  | 'database'
   | 'tags'
   | 'code'
   | 'alarms'

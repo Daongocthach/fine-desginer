@@ -11,4 +11,13 @@ export const widgetKeys = {
     offset: number,
     limit: number,
   ) => [...widgetKeys.all, 'tag-list', dataKey, projectId, widgetId, q, datasourceId, offset, limit] as const,
+  /** Rows of a DATA_TABLE; `sourceKey` is the session/source (see `DataTableSource.key`). */
+  dataTable: (
+    sourceKey: string,
+    projectId: string,
+    widgetId: string,
+    connectionId: string,
+    query: string,
+    maxRows: number,
+  ) => [...widgetKeys.all, 'data-table', sourceKey, projectId, widgetId, connectionId, query, maxRows] as const,
 }

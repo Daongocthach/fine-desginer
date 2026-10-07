@@ -1,5 +1,6 @@
 import { Module } from '@nestjs/common';
 import { AuthModule } from '../auth/auth.module';
+import { DatabaseConnectionsModule } from '../database-connections/database-connections.module';
 import { HmiModule } from '../hmi/hmi.module';
 import { RuntimeAccessService } from './runtime-access.service';
 import { RuntimeAdminController } from './runtime-admin.controller';
@@ -12,7 +13,7 @@ import { RuntimeViewerService } from './runtime-viewer.service';
 
 /** Per-project runtime accounts, roles and role-filtered runtime data. */
 @Module({
-  imports: [AuthModule, HmiModule],
+  imports: [AuthModule, HmiModule, DatabaseConnectionsModule],
   controllers: [
     RuntimeAuthController,
     RuntimeController,

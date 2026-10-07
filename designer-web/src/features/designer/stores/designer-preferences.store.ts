@@ -31,6 +31,7 @@ const VALID_SIDEBAR_TABS = new Set<string>([
   'templates',
   'screens',
   'communication',
+  'database',
   'tags',
   'data',
   'code',

@@ -3,6 +3,7 @@ import {
   Get,
   Header,
   NotFoundException,
+  Param,
   ParseUUIDPipe,
   Query,
   UseGuards,
@@ -68,6 +69,19 @@ export class RuntimeController {
     @Query() query: RuntimeTagListQueryDto,
   ) {
     return this.access.tagListPage(viewer, query);
+  }
+
+  @Get('data-tables/:widgetId')
+  @Header('Cache-Control', 'no-store')
+  @ApiOperation({
+    summary:
+      'Rows of a DATA_TABLE widget of the active release (query and connection come from the release)',
+  })
+  dataTable(
+    @CurrentRuntimeViewer() viewer: RuntimeViewer,
+    @Param('widgetId', ParseUUIDPipe) widgetId: string,
+  ) {
+    return this.access.dataTable(viewer, widgetId);
   }
 
   @Get('state')

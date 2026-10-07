@@ -1,17 +1,43 @@
 import * as net from 'node:net';
-import mysql, { Connection } from 'mysql2';
+import mysql, { Connection, type FieldPacket } from 'mysql2';
 import {
   DRIVER_TIMEOUT_GRACE_MS,
   QUERY_TIMEOUT_MS,
   TEST_QUERY,
 } from '../database-connections.constants';
 import { ResolvedDatabaseConfig } from '../database-connection-config.utils';
+import type { RawQueryResult } from '../query/query-result';
 import { BaseTestSession } from './base-test-session';
 import {
   DatabaseAdapter,
   DatabaseTestSession,
   ErrorLike,
 } from './database-adapter.interface';
+
+/** Generic column type by MySQL protocol type code. */
+const MYSQL_COLUMN_TYPES: Record<number, string> = {
+  0: 'number',
+  1: 'number',
+  2: 'number',
+  3: 'number',
+  4: 'number',
+  5: 'number',
+  8: 'number',
+  9: 'number',
+  13: 'number',
+  246: 'number',
+  7: 'datetime',
+  12: 'datetime',
+  10: 'date',
+  14: 'date',
+  11: 'time',
+  15: 'string',
+  247: 'string',
+  248: 'string',
+  253: 'string',
+  254: 'string',
+  245: 'json',
+};
 
 class MySqlTestSession extends BaseTestSession {
   private readonly conn: Connection;
@@ -38,6 +64,10 @@ class MySqlTestSession extends BaseTestSession {
       connectTimeout: config.connectTimeoutMs + DRIVER_TIMEOUT_GRACE_MS,
       enableKeepAlive: false,
       multipleStatements: false,
+      // JSON-safe values: big numbers and dates stay as MySQL text.
+      supportBigNumbers: true,
+      bigNumberStrings: true,
+      dateStrings: true,
       flags: ['-LOCAL_FILES'],
     });
 
@@ -83,6 +113,60 @@ class MySqlTestSession extends BaseTestSession {
           resolve();
         },
       );
+    });
+  }
+
+  async query(sql: string, maxRows: number): Promise<RawQueryResult> {
+    if (this.connError) throw this.connError;
+    await new Promise<void>((resolve, reject) => {
+      this.conn.query(
+        { sql: 'START TRANSACTION READ ONLY', timeout: QUERY_TIMEOUT_MS },
+        (err) => (err ? reject(err) : resolve()),
+      );
+    });
+    return new Promise<RawQueryResult>((resolve, reject) => {
+      const rows: unknown[][] = [];
+      let fields: FieldPacket[] = [];
+      let settled = false;
+      const finish = (truncated: boolean) => {
+        if (settled) return;
+        settled = true;
+        resolve({
+          columns: fields.map((field) => ({
+            name: field.name,
+            type:
+              field.type === undefined ? undefined : MYSQL_COLUMN_TYPES[field.type],
+          })),
+          rows,
+          truncated,
+        });
+      };
+      const query = this.conn.query({
+        sql,
+        timeout: QUERY_TIMEOUT_MS,
+        rowsAsArray: true,
+      });
+      query
+        .on('fields', (packets: FieldPacket[]) => {
+          fields = packets;
+        })
+        .on('result', (row: unknown) => {
+          if (settled) return;
+          if (rows.length < maxRows) {
+            rows.push(row as unknown[]);
+            return;
+          }
+          // One row more than allowed: stop reading. The session is dropped,
+          // which also ends the read-only transaction.
+          finish(true);
+          this.destroy();
+        })
+        .on('error', (err: Error) => {
+          if (settled) return;
+          settled = true;
+          reject(err);
+        })
+        .on('end', () => finish(false));
     });
   }
 

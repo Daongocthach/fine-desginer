@@ -4,6 +4,7 @@ import { DatabaseConnectionTestService } from './database-connection-test.servic
 import { DatabaseConnectionsController } from './database-connections.controller';
 import { DatabaseConnectionsService } from './database-connections.service';
 import { DatabaseCredentialsService } from './database-credentials.service';
+import { DatabaseQueryService } from './query/database-query.service';
 import { TestConcurrencyLimiter } from './test-concurrency-limiter';
 
 @Module({
@@ -14,6 +15,9 @@ import { TestConcurrencyLimiter } from './test-concurrency-limiter';
     DatabaseConnectionTestService,
     TestConcurrencyLimiter,
     databaseAdaptersProvider,
+    DatabaseQueryService,
   ],
+  // DATA_TABLE widgets of a release run their query for runtime viewers.
+  exports: [DatabaseQueryService],
 })
 export class DatabaseConnectionsModule {}

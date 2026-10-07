@@ -30,6 +30,10 @@ export function defaultBindingProperty(type?: string): string {
       return 'src'
     case 'CHART':
     case 'REALTIME_TREND':
+    case 'AREA_CHART':
+    case 'PIE_CHART':
+    case 'DONUT_CHART':
+    case 'SCATTER_CHART':
       return 'value'
     case 'PUMP':
     case 'MOTOR':
@@ -93,6 +97,10 @@ export const BINDABLE_PROPERTIES: Readonly<Record<string, readonly string[]>> = 
   ICON: ['color', 'visible'],
   CHART: ['value', 'series', 'visible'],
   REALTIME_TREND: ['value', 'series', 'value2', 'visible'],
+  AREA_CHART: ['value', 'series', 'visible'],
+  PIE_CHART: ['value', 'series', 'visible'],
+  DONUT_CHART: ['value', 'series', 'visible'],
+  SCATTER_CHART: ['value', 'series', 'visible'],
   ALARM_LIST: ['rows', 'visible'],
   IMAGE: ['src', 'opacity', 'visible'],
 }

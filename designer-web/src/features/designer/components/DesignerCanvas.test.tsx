@@ -69,6 +69,7 @@ describe('DesignerCanvas', () => {
     ])
     const revision = store.getState().documentRevision
 
+    fireEvent.doubleClick(element('child'))
     pointer('pointerdown', element('child'), 0, 0)
     pointer('pointermove', window, 50, 0)
     pointer('pointermove', window, 1000, 1000)
@@ -85,6 +86,7 @@ describe('DesignerCanvas', () => {
       widget('child', { parentWidgetId: 'panel', x: 110, y: 110, zIndex: 1 }),
     ])
 
+    fireEvent.doubleClick(element('child'))
     pointer('pointerdown', element('child'), 0, 0)
     pointer('pointermove', window, 10, 0)
     // The parent grows while the pointer is down (e.g. a remote reload).
@@ -98,6 +100,7 @@ describe('DesignerCanvas', () => {
   it('restores the widget when the pointer is cancelled', () => {
     const { store, element } = renderCanvas([widget('a', { x: 10, y: 10 })])
 
+    fireEvent.doubleClick(element('a'))
     pointer('pointerdown', element('a'), 0, 0)
     pointer('pointermove', window, 100, 100)
     expect((element('a') as HTMLElement).style.left).toBe('110px')
@@ -251,6 +254,7 @@ describe('DesignerCanvas', () => {
   it('clamps dragged widgets to main screen bounds', () => {
     const { store, element } = renderCanvas([widget('top-level', { x: 100, y: 100, width: 80, height: 40 })])
 
+    fireEvent.doubleClick(element('top-level'))
     // Drag far to top-left (negative coordinates)
     pointer('pointerdown', element('top-level'), 100, 100)
     pointer('pointermove', window, -500, -500)
@@ -272,9 +276,8 @@ describe('DesignerCanvas', () => {
   it('clamps resized widgets to main screen bounds', () => {
     const { store, element } = renderCanvas([widget('top-level', { x: 700, y: 500, width: 80, height: 80 })])
 
-    // Click widget to select it
-    pointer('pointerdown', element('top-level'), 710, 510)
-    pointer('pointerup', element('top-level'), 710, 510)
+    // Double-click widget to focus it and reveal resize handles
+    fireEvent.doubleClick(element('top-level'))
 
     // Resize via SE handle far beyond bottom-right
     const handleSE = element('top-level').querySelector('button[aria-label="Đổi kích thước góc dưới bên phải"]')!
@@ -383,6 +386,25 @@ describe('DesignerCanvas', () => {
     pointer('pointerdown', canvasSurface, 500, 500)
     expect(element('panel').className).not.toContain('outline-dashed')
     expect(store.getState().selectedIds).toEqual([])
+  })
+
+  it('only selects widgets completely inside the dragged marquee box, excluding partially intersecting widgets', () => {
+    const { store, container } = renderCanvas([
+      // w1: fully inside the box [100, 100] -> [250, 250]
+      widget('w1', { type: 'BUTTON', x: 120, y: 120, width: 60, height: 40 }),
+      // w2: partially intersecting the box (extends past x=250)
+      widget('w2', { type: 'BUTTON', x: 220, y: 120, width: 80, height: 40 }),
+      // w3: completely outside
+      widget('w3', { type: 'BUTTON', x: 300, y: 300, width: 60, height: 40 }),
+    ])
+
+    const canvasSurface = container.querySelector('[role="region"]')!
+    pointer('pointerdown', canvasSurface, 100, 100)
+    pointer('pointermove', window, 250, 250)
+    pointer('pointerup', window, 250, 250)
+
+    // Only w1 should be selected; w2 (partially outside) and w3 (outside) must not be selected
+    expect(store.getState().selectedIds).toEqual(['w1'])
   })
 })
 

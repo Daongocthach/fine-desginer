@@ -19,6 +19,7 @@ export const ROUTES = {
   privacy: '/settings/privacy',
   deviceInfo: '/settings/device-info',
   profile: '/profile',
+  scadaDemo: '/scada-demo',
 } as const
 
 /** Route patterns registered in the router. */

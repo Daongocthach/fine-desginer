@@ -4,36 +4,38 @@ import type { WidgetComponentProps } from '../types'
 import { widgetText as text } from '../utils/widget-values.utils'
 import { ChartNoData, SampleDataBadge } from './SampleData'
 import { useWidgetSampleMode } from '../hooks/useWidgetSampleMode'
+import { normalizeChartSeries } from '../utils/chart-series.utils'
+import { cn } from '@/utils/cn'
 
-interface TrendPoint {
+interface SeriesPoint {
   t: number
-  v1: number | undefined
-  v2: number | undefined
+  values: Record<string, number | undefined>
 }
 
-const SAMPLE_POINTS_1 = [20, 35, 25, 45, 60, 40, 55, 70, 65, 80, 75, 85]
-const SAMPLE_POINTS_2 = [15, 25, 30, 35, 50, 45, 40, 60, 58, 70, 68, 72]
+const SAMPLE_TIMESTAMPS = Array.from({ length: 12 }, (_, i) => i * 3000)
+const SAMPLE_SERIES_VALUES: number[][] = [
+  [20, 35, 25, 45, 60, 40, 55, 70, 65, 80, 75, 85],
+  [15, 25, 30, 35, 50, 45, 40, 60, 58, 70, 68, 72],
+  [10, 18, 22, 28, 32, 38, 42, 50, 48, 55, 60, 64],
+  [5, 12, 15, 20, 25, 30, 35, 40, 45, 48, 50, 52],
+]
 
 export function LineChartWidget({ widget, value, values, runtime }: WidgetComponentProps) {
   const { t } = useTranslation()
   const config = widget.config
   const sampleAllowed = useWidgetSampleMode(runtime)
 
-  const linesConfig =
-    Array.isArray(config.lines) && config.lines.length > 0
-      ? (config.lines as Array<{ label?: string; color?: string }>)
-      : null
-  const line1Color = linesConfig?.[0]?.color || text(config.color, '#2563eb')
-  const line2Color = linesConfig?.[1]?.color || '#16a34a'
-  const line1Label = linesConfig?.[0]?.label || t('widgets.trend.series1', 'Lưu lượng vào')
-  const line2Label = linesConfig?.[1]?.label || t('widgets.trend.series2', 'Lưu lượng ra')
+  // Normalize series configuration
+  const seriesConfig = useMemo(() => normalizeChartSeries(widget), [widget])
 
-  const hasTwoLines = linesConfig ? linesConfig.length >= 2 : false
   const showHeader = config.showHeader !== false
-  const showLegend = config.showLegend !== false && hasTwoLines
+  const showLegend = config.showLegend !== false && seriesConfig.length > 1
   const showTimeAxis = config.showTimeAxis !== false
+  const showGrid = config.showGrid !== false
+  const isArea = widget.type.toUpperCase() === 'AREA_CHART'
+  const isStackedArea = isArea && config.areaMode === 'stacked'
 
-  const title = text(config.title, t('widgets.fallback.productionTrend'))
+  const title = text(config.title, t('widgets.fallback.productionTrend', 'Xu hướng sản xuất'))
   const hasCustomTextColor = typeof config.textColor === 'string'
   const hasCustomGrid = typeof config.gridColor === 'string'
 
@@ -42,76 +44,204 @@ export function LineChartWidget({ widget, value, values, runtime }: WidgetCompon
     typeof config.max === 'number' && Number.isFinite(config.max) && config.max > configMin ? config.max : 100
   const maxPoints =
     typeof config.maxPoints === 'number' && config.maxPoints >= 2 ? Math.min(1000, Math.floor(config.maxPoints)) : 30
-  const lineWidth = typeof config.lineWidth === 'number' && config.lineWidth > 0 ? config.lineWidth : 2.5
-  const showGrid = config.showGrid !== false
+  const defaultLineWidth = typeof config.lineWidth === 'number' && config.lineWidth > 0 ? config.lineWidth : 2.5
   const unit = typeof config.unit === 'string' ? config.unit : ''
 
-  const rawVal1 =
-    typeof value === 'number'
-      ? value
-      : typeof values?.value === 'number'
-        ? values.value
-        : typeof values?.series === 'number'
-          ? values.series
-          : typeof config.value === 'number'
-            ? config.value
-            : undefined
+  // Local state for hiding/showing series in preview/runtime
+  const [hiddenSeries, setHiddenSeries] = useState<Record<string, boolean>>({})
+  const [hoveredIndex, setHoveredIndex] = useState<number | null>(null)
 
-  const rawVal2 = typeof values?.value2 === 'number' ? values.value2 : undefined
+  // Collect current live values for each series
+  const currentReadings = useMemo(() => {
+    const map: Record<string, number | undefined> = {}
+    seriesConfig.forEach((s, idx) => {
+      let val: unknown = undefined
+      if (values && s.id in values) {
+        val = values[s.id]
+      } else if (idx === 0) {
+        val =
+          typeof value === 'number'
+            ? value
+            : typeof values?.value === 'number'
+              ? values.value
+              : typeof values?.series === 'number'
+                ? values.series
+                : typeof config.value === 'number'
+                  ? config.value
+                  : undefined
+      } else if (idx === 1 && typeof values?.value2 === 'number') {
+        val = values.value2
+      }
 
-  const [history, setHistory] = useState<TrendPoint[]>([])
-  const [prevPoint, setPrevPoint] = useState<{ v1?: number; v2?: number }>({})
+      if (typeof val === 'number' && Number.isFinite(val)) {
+        map[s.id] = val
+      } else {
+        map[s.id] = undefined
+      }
+    })
+    return map
+  }, [seriesConfig, values, value, config.value])
 
-  if ((rawVal1 !== undefined && rawVal1 !== prevPoint.v1) || (rawVal2 !== undefined && rawVal2 !== prevPoint.v2)) {
-    setPrevPoint({ v1: rawVal1, v2: rawVal2 })
-    setHistory((prev) => [...prev, { t: Date.now(), v1: rawVal1, v2: rawVal2 }].slice(-maxPoints))
+  const [prevReadings, setPrevReadings] = useState<Record<string, number | undefined>>({})
+  const [history, setHistory] = useState<SeriesPoint[]>([])
+
+  // Check if any reading changed and accumulate history during render
+  let hasChanged = false
+  for (const s of seriesConfig) {
+    if (currentReadings[s.id] !== prevReadings[s.id]) {
+      hasChanged = true
+      break
+    }
   }
 
-  const isLive =
-    (rawVal1 !== undefined && Number.isFinite(rawVal1)) || (rawVal2 !== undefined && Number.isFinite(rawVal2))
+  if (hasChanged) {
+    setPrevReadings(currentReadings)
+    const hasAnyLive = Object.values(currentReadings).some((v) => v !== undefined)
+    if (hasAnyLive) {
+      setHistory((prev) => [...prev, { t: Date.now(), values: { ...currentReadings } }].slice(-maxPoints))
+    }
+  }
+
+  const isLive = Object.values(currentReadings).some((v) => v !== undefined && Number.isFinite(v))
   const sample = !isLive && history.length === 0
   const noData = !sampleAllowed && sample
+
   // Build points for rendering
-  const renderedPoints = useMemo(() => {
+  const renderedPoints: SeriesPoint[] = useMemo(() => {
     if (sample && sampleAllowed) {
-      // Use fixed offsets from an arbitrary origin so rendering is pure/idempotent
-      return SAMPLE_POINTS_1.map((v1, idx) => ({
-        t: idx * 3000,
-        v1,
-        v2: hasTwoLines ? SAMPLE_POINTS_2[idx] : undefined,
-      }))
+      return SAMPLE_TIMESTAMPS.map((t, idx) => {
+        const pointValues: Record<string, number | undefined> = {}
+        seriesConfig.forEach((s, sIdx) => {
+          const sampleArr = SAMPLE_SERIES_VALUES[sIdx % SAMPLE_SERIES_VALUES.length]
+          pointValues[s.id] = sampleArr[idx]
+        })
+        return { t, values: pointValues }
+      })
     }
     return history
-  }, [sample, sampleAllowed, history, hasTwoLines])
+  }, [sample, sampleAllowed, history, seriesConfig])
 
-  const allValues = renderedPoints
-    .flatMap((p) => [p.v1, p.v2])
-    .filter((v): v is number => typeof v === 'number' && Number.isFinite(v))
-  const min = config.autoScale === true && allValues.length > 0 ? Math.min(...allValues) : configMin
-  const max = config.autoScale === true && allValues.length > 0 ? Math.max(...allValues) : configMax
-  const range = max > min ? max - min : 1
+  // Active series (configured as visible and not hidden by user toggle)
+  const activeSeries = useMemo(() => {
+    return seriesConfig.filter((s) => s.visible !== false && !hiddenSeries[s.id])
+  }, [seriesConfig, hiddenSeries])
 
-  const buildPolyline = (key: 'v1' | 'v2') => {
-    if (renderedPoints.length === 0) return ''
-    return renderedPoints
-      .map((p, idx) => {
-        const val = p[key]
-        if (val === undefined || !Number.isFinite(val)) return null
-        const x = renderedPoints.length > 1 ? (idx / (renderedPoints.length - 1)) * 400 : 200
-        const clamped = Math.min(max, Math.max(min, val))
-        const y = 120 - ((clamped - min) / range) * 90
-        return `${x.toFixed(1)},${y.toFixed(1)}`
-      })
-      .filter(Boolean)
-      .join(' ')
+  // Calculate min and max
+  const { min, max, range } = useMemo(() => {
+    if (renderedPoints.length === 0) return { min: configMin, max: configMax, range: configMax - configMin || 1 }
+
+    const allNums: number[] = []
+    renderedPoints.forEach((p) => {
+      if (isStackedArea) {
+        let sum = 0
+        activeSeries.forEach((s) => {
+          const v = p.values[s.id]
+          if (typeof v === 'number' && Number.isFinite(v)) sum += Math.max(0, v)
+        })
+        allNums.push(sum)
+      } else {
+        activeSeries.forEach((s) => {
+          const v = p.values[s.id]
+          if (typeof v === 'number' && Number.isFinite(v)) allNums.push(v)
+        })
+      }
+    })
+
+    if (allNums.length === 0) return { min: configMin, max: configMax, range: configMax - configMin || 1 }
+
+    const calculatedMin = config.autoScale === true ? Math.min(...allNums) : configMin
+    const calculatedMax = config.autoScale === true ? Math.max(...allNums) : configMax
+
+    // Handle single point or equal min/max
+    const finalMin = calculatedMin === calculatedMax ? calculatedMin - 1 : calculatedMin
+    const finalMax = calculatedMin === calculatedMax ? calculatedMax + 1 : calculatedMax
+    const r = finalMax - finalMin || 1
+
+    return { min: finalMin, max: finalMax, range: r }
+  }, [renderedPoints, config.autoScale, configMin, configMax, activeSeries, isStackedArea])
+
+  const getX = (idx: number, total: number) => {
+    if (total <= 1) return 200
+    return (idx / (total - 1)) * 400
   }
 
-  const polyline1 = buildPolyline('v1')
-  const polyline2 = hasTwoLines ? buildPolyline('v2') : ''
+  // Generate paths for each active series
+  const seriesPaths = useMemo(() => {
+    if (renderedPoints.length === 0) return []
+
+    const getY = (val: number) => {
+      const clamped = Math.min(max, Math.max(min, val))
+      return 120 - ((clamped - min) / range) * 90
+    }
+
+    // For stacked area, compute baseline accumulation
+    const baselines: number[][] = renderedPoints.map(() => [])
+
+    return activeSeries.map((s, sIdx) => {
+      const lineWidth = s.lineWidth ?? defaultLineWidth
+      const segments: Array<Array<{ x: number; y: number; val: number }>> = []
+      let currentSegment: Array<{ x: number; y: number; val: number }> = []
+
+      renderedPoints.forEach((p, pIdx) => {
+        const rawVal = p.values[s.id]
+        if (rawVal === undefined || !Number.isFinite(rawVal)) {
+          if (currentSegment.length > 0) {
+            segments.push(currentSegment)
+            currentSegment = []
+          }
+        } else {
+          const x = getX(pIdx, renderedPoints.length)
+          let val = rawVal
+          if (isStackedArea) {
+            const prevBase = sIdx > 0 ? baselines[pIdx][sIdx - 1] : 0
+            val = prevBase + Math.max(0, rawVal)
+            baselines[pIdx][sIdx] = val
+          }
+          const y = getY(val)
+          currentSegment.push({ x, y, val })
+        }
+      })
+      if (currentSegment.length > 0) {
+        segments.push(currentSegment)
+      }
+
+      const polyline = segments
+        .map((seg) => seg.map((pt) => `${pt.x.toFixed(1)},${pt.y.toFixed(1)}`).join(' '))
+        .filter(Boolean)
+
+      // Generate area polygon if area chart
+      let areaPaths: string[] = []
+      if (isArea) {
+        areaPaths = segments.map((seg) => {
+          if (seg.length === 0) return ''
+          const topCoords = seg.map((pt) => `${pt.x.toFixed(1)},${pt.y.toFixed(1)}`).join(' L ')
+          const firstX = seg[0].x.toFixed(1)
+          const lastX = seg[seg.length - 1].x.toFixed(1)
+          const bottomY = getY(Math.max(0, min)).toFixed(1)
+          return `M ${firstX},${bottomY} L ${topCoords} L ${lastX},${bottomY} Z`
+        })
+      }
+
+      return {
+        series: s,
+        lineWidth,
+        segments,
+        polyline,
+        areaPaths,
+      }
+    })
+  }, [activeSeries, renderedPoints, defaultLineWidth, isArea, isStackedArea, min, max, range])
+
+  const toggleSeries = (id: string) => {
+    setHiddenSeries((prev) => ({ ...prev, [id]: !prev[id] }))
+  }
+
+  // Hovered data point for tooltip
+  const hoveredPoint = hoveredIndex !== null && renderedPoints[hoveredIndex] ? renderedPoints[hoveredIndex] : null
 
   return (
     <div
-      className="flex h-full w-full flex-col rounded-xl p-3 shadow-xs text-slate-800 dark:text-slate-100"
+      className="flex h-full w-full flex-col rounded-xl p-3 shadow-xs text-slate-800 dark:text-slate-100 select-none"
       style={{
         color: hasCustomTextColor ? text(config.textColor) : undefined,
         fontSize: typeof config.fontSize === 'number' ? config.fontSize : undefined,
@@ -130,9 +260,9 @@ export function LineChartWidget({ widget, value, values, runtime }: WidgetCompon
           </div>
           <div className="flex items-center gap-2 shrink-0">
             {sample && sampleAllowed && <SampleDataBadge className="" />}
-            {isLive ? (
+            {isLive && seriesConfig.length === 1 && currentReadings[seriesConfig[0].id] !== undefined ? (
               <span className="font-mono text-xs font-bold text-slate-900 dark:text-white">
-                {rawVal1}
+                {currentReadings[seriesConfig[0].id]}
                 {unit ? ` ${unit}` : ''}
               </span>
             ) : null}
@@ -141,17 +271,27 @@ export function LineChartWidget({ widget, value, values, runtime }: WidgetCompon
       )}
 
       {showLegend && (
-        <div className="mb-1 flex items-center justify-end gap-3 text-[11px] font-medium">
-          <div className="flex items-center gap-1.5">
-            <span className="h-2 w-2 rounded-full" style={{ backgroundColor: line1Color }} />
-            <span>{line1Label}</span>
-            {rawVal1 !== undefined && <span className="font-mono font-bold">({rawVal1})</span>}
-          </div>
-          <div className="flex items-center gap-1.5">
-            <span className="h-2 w-2 rounded-full" style={{ backgroundColor: line2Color }} />
-            <span>{line2Label}</span>
-            {rawVal2 !== undefined && <span className="font-mono font-bold">({rawVal2})</span>}
-          </div>
+        <div className="mb-1 flex flex-wrap items-center justify-end gap-3 text-[11px] font-medium">
+          {seriesConfig.map((s) => {
+            const isHidden = hiddenSeries[s.id] || s.visible === false
+            const curVal = currentReadings[s.id]
+            return (
+              <button
+                key={s.id}
+                type="button"
+                onClick={() => toggleSeries(s.id)}
+                className={cn(
+                  'flex items-center gap-1.5 cursor-pointer transition-opacity',
+                  isHidden && 'opacity-40 line-through',
+                )}
+                title={isHidden ? t('common.show', 'Hiện') : t('common.hide', 'Ẩn')}
+              >
+                <span className="h-2 w-2 rounded-full shrink-0" style={{ backgroundColor: s.color }} />
+                <span className="truncate max-w-[120px]">{s.name}</span>
+                {curVal !== undefined && <span className="font-mono font-bold">({curVal})</span>}
+              </button>
+            )
+          })}
         </div>
       )}
 
@@ -164,7 +304,29 @@ export function LineChartWidget({ widget, value, values, runtime }: WidgetCompon
               <SampleDataBadge />
             </div>
           )}
-          <svg viewBox="0 0 400 130" className="min-h-0 flex-1 w-full overflow-visible">
+
+          {/* Tooltip display */}
+          {hoveredPoint && (
+            <div className="absolute top-1 left-2 z-20 rounded bg-slate-900/90 px-2 py-1 text-[10px] text-white backdrop-blur shadow pointer-events-none">
+              <div className="text-[9px] text-slate-400 mb-0.5">{new Date(hoveredPoint.t).toLocaleTimeString()}</div>
+              {activeSeries.map((s) => {
+                const val = hoveredPoint.values[s.id]
+                return (
+                  <div key={s.id} className="flex items-center gap-1.5">
+                    <span className="h-1.5 w-1.5 rounded-full" style={{ backgroundColor: s.color }} />
+                    <span className="text-slate-300">{s.name}:</span>
+                    <span className="font-mono font-bold">{val !== undefined ? `${val} ${unit}` : '—'}</span>
+                  </div>
+                )
+              })}
+            </div>
+          )}
+
+          <svg
+            viewBox="0 0 400 130"
+            className="min-h-0 flex-1 w-full overflow-visible"
+            onMouseLeave={() => setHoveredIndex(null)}
+          >
             <g
               stroke={hasCustomGrid ? text(config.gridColor) : 'currentColor'}
               className={hasCustomGrid ? '' : 'text-slate-200 dark:text-slate-800'}
@@ -172,25 +334,79 @@ export function LineChartWidget({ widget, value, values, runtime }: WidgetCompon
             >
               {showGrid && [20, 50, 80, 110].map((y) => <line key={y} x1="0" x2="400" y1={y} y2={y} />)}
             </g>
-            {polyline1 && (
-              <polyline
-                points={polyline1}
-                fill="none"
-                stroke={line1Color}
-                strokeWidth={lineWidth}
-                vectorEffect="non-scaling-stroke"
-              />
+
+            {/* Render Area fills if area chart */}
+            {isArea &&
+              seriesPaths.map(({ series, areaPaths }) =>
+                areaPaths.map((d, dIdx) => (
+                  <path
+                    key={`${series.id}_area_${dIdx}`}
+                    d={d}
+                    fill={series.color}
+                    fillOpacity={0.25}
+                    vectorEffect="non-scaling-stroke"
+                  />
+                )),
+              )}
+
+            {/* Render Polylines */}
+            {seriesPaths.map(({ series, lineWidth, polyline }) =>
+              polyline.map((pts, pIdx) => (
+                <polyline
+                  key={`${series.id}_line_${pIdx}`}
+                  points={pts}
+                  fill="none"
+                  stroke={series.color}
+                  strokeWidth={lineWidth}
+                  strokeDasharray={
+                    series.lineStyle === 'dashed' ? '5,4' : series.lineStyle === 'dotted' ? '2,2' : undefined
+                  }
+                  vectorEffect="non-scaling-stroke"
+                />
+              )),
             )}
-            {polyline2 && (
-              <polyline
-                points={polyline2}
-                fill="none"
-                stroke={line2Color}
-                strokeWidth={lineWidth}
-                vectorEffect="non-scaling-stroke"
-              />
+
+            {/* Render Data Points if enabled or hovered */}
+            {seriesPaths.map(({ series, segments }) =>
+              segments.map((seg, segIdx) =>
+                seg.map((pt, ptIdx) => {
+                  const shouldShow =
+                    series.showPoints || config.showPoints || hoveredIndex === ptIdx || renderedPoints.length < 15
+                  if (!shouldShow) return null
+                  return (
+                    <circle
+                      key={`${series.id}_dot_${segIdx}_${ptIdx}`}
+                      cx={pt.x}
+                      cy={pt.y}
+                      r={hoveredIndex === ptIdx ? 3.5 : 2}
+                      fill={series.color}
+                      stroke="#ffffff"
+                      strokeWidth="1"
+                    />
+                  )
+                }),
+              ),
             )}
+
+            {/* Interactive hover columns for tooltip */}
+            {renderedPoints.map((_, idx) => {
+              const x = getX(idx, renderedPoints.length)
+              const width = 400 / Math.max(1, renderedPoints.length)
+              return (
+                <rect
+                  key={idx}
+                  x={x - width / 2}
+                  y={0}
+                  width={width}
+                  height={130}
+                  fill="transparent"
+                  className="cursor-crosshair"
+                  onMouseEnter={() => setHoveredIndex(idx)}
+                />
+              )
+            })}
           </svg>
+
           {showTimeAxis && renderedPoints.length > 0 && (
             <div className="mt-1 flex items-center justify-between text-[9px] font-mono text-slate-400">
               <span>{new Date(renderedPoints[0].t).toLocaleTimeString()}</span>
@@ -207,3 +423,4 @@ export function LineChartWidget({ widget, value, values, runtime }: WidgetCompon
 }
 
 export const RealtimeTrendWidget = LineChartWidget
+export const AreaChartWidget = LineChartWidget

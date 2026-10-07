@@ -73,6 +73,7 @@ vi.mock('../hooks/useRuntimeData', () => ({
   useRuntimeTagSource: () => 'poll',
   useRuntimeTagWriter: () => vi.fn().mockResolvedValue(true),
   useRuntimeTagListData: () => ({}),
+  useRuntimeDataTableSource: () => ({}),
 }))
 
 vi.mock('@/features/tags/hooks', () => ({

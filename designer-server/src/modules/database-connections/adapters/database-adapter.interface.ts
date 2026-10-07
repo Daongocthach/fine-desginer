@@ -3,10 +3,17 @@ import {
   DatabaseType,
 } from '../database-connections.constants';
 import { ResolvedDatabaseConfig } from '../database-connection-config.utils';
+import type { RawQueryResult } from '../query/query-result';
 
 export interface DatabaseTestSession {
   connect(): Promise<void>;
   ping(): Promise<void>;
+  /**
+   * Runs one already validated SELECT read-only (read-only transaction, or a
+   * transaction rolled back on SQL Server) and reads at most `maxRows` rows;
+   * `truncated` tells whether more were available.
+   */
+  query(sql: string, maxRows: number): Promise<RawQueryResult>;
   close(): Promise<void>;
   destroy(): void;
   isClosed(): boolean;

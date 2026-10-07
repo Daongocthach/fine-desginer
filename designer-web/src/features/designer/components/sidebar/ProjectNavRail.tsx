@@ -1,10 +1,7 @@
 import { useTranslation } from 'react-i18next'
 import { Button } from '@/common/components/ui/button'
 import { cn } from '@/utils/cn'
-import {
-  PROJECT_NAV_ITEMS,
-  ProjectNavItemId,
-} from '../../constants/project-nav.constants'
+import { PROJECT_NAV_ITEMS, ProjectNavItemId } from '../../constants/project-nav.constants'
 
 export interface ProjectNavRailProps {
   isItemActive: (id: ProjectNavItemId) => boolean
@@ -34,7 +31,6 @@ export function ProjectNavRail({ isItemActive, onSelect }: ProjectNavRailProps) 
               onClick={() => onSelect(item.id)}
               title={label}
               aria-label={label}
-              aria-current={item.kind === 'route' && active ? 'page' : undefined}
               className={cn(
                 'relative flex h-auto w-full flex-col items-center justify-center rounded-xl py-2.5 px-1 whitespace-normal transition-all gap-1.5 cursor-pointer min-h-[56px]',
                 active

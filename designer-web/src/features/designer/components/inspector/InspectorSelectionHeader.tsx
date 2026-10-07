@@ -101,7 +101,7 @@ export function InspectorSelectionHeader({
         <div className="flex shrink-0 items-center">
           <SelectionMenu onSaveSymbol={() => setSaveSymbolOpen(true)} />
           {/* Keep test automation and operation access available */}
-          {type !== 'TAG_TABLE' && (
+          {type !== 'TAG_TABLE' && type !== 'DATA_TABLE' && (
             <>
               <button
                 type="button"

@@ -1,6 +1,7 @@
 import { NotFoundException } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import type { PrismaService } from '../../database/prisma.service';
+import type { DatabaseQueryService } from '../database-connections/query/database-query.service';
 import type { ReleasesService } from '../hmi/releases.service';
 import { buildRoleView, RuntimeAccessService } from './runtime-access.service';
 import type { RuntimeViewer } from './runtime-viewer.interface';
@@ -226,7 +227,11 @@ describe('runtime write access', () => {
       active: jest.fn(active),
     } as unknown as ReleasesService;
     return {
-      access: new RuntimeAccessService(releases, {} as PrismaService),
+      access: new RuntimeAccessService(
+        releases,
+        {} as PrismaService,
+        {} as DatabaseQueryService,
+      ),
       releases,
     };
   }
@@ -295,7 +300,11 @@ describe('tag list tables', () => {
       tag: { findMany, count },
       $transaction: (queries: Promise<unknown>[]) => Promise.all(queries),
     } as unknown as PrismaService;
-    return { access: new RuntimeAccessService(releases, prisma), findMany };
+    return { access: new RuntimeAccessService(
+        releases,
+        prisma,
+        {} as DatabaseQueryService,
+      ), findMany };
   }
   const viewer = (roleId: string | null, unrestricted = false) =>
     ({ projectId: PROJECT, roleId, unrestricted }) as unknown as RuntimeViewer;

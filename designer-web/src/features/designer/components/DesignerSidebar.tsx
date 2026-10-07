@@ -204,6 +204,7 @@ function WidgetVisualPreview({ item }: { item: DesignerPaletteItem }) {
         </div>
       )
     case 'TAG_TABLE':
+    case 'DATA_TABLE':
       return (
         <div className="flex h-5 w-11 flex-col justify-center gap-0.5 rounded border border-slate-200 bg-white p-0.5 shadow-2xs dark:border-slate-700 dark:bg-slate-800">
           <div className="h-1 w-full rounded-2xs bg-blue-500/40" />

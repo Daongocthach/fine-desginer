@@ -1,3 +1,4 @@
+import type { RawQueryResult } from '../query/query-result';
 import { DatabaseTestSession } from './database-adapter.interface';
 
 export abstract class BaseTestSession implements DatabaseTestSession {
@@ -11,6 +12,7 @@ export abstract class BaseTestSession implements DatabaseTestSession {
 
   abstract connect(): Promise<void>;
   abstract ping(): Promise<void>;
+  abstract query(sql: string, maxRows: number): Promise<RawQueryResult>;
   abstract close(): Promise<void>;
   abstract destroy(): void;
 

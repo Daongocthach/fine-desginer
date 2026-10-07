@@ -1,18 +1,52 @@
 import * as net from 'node:net';
 import { Duplex } from 'node:stream';
-import { Client } from 'pg';
+import { Client, types, type QueryConfig } from 'pg';
 import {
   DRIVER_TIMEOUT_GRACE_MS,
   QUERY_TIMEOUT_MS,
   TEST_QUERY,
 } from '../database-connections.constants';
 import { ResolvedDatabaseConfig } from '../database-connection-config.utils';
+import type { RawQueryResult } from '../query/query-result';
 import { BaseTestSession } from './base-test-session';
 import {
   DatabaseAdapter,
   DatabaseTestSession,
   ErrorLike,
 } from './database-adapter.interface';
+
+/** Date/time types stay as PostgreSQL text: no time zone conversion on the server. */
+const TEXT_TYPE_OIDS = new Set([1082, 1083, 1114, 1184, 1266]);
+
+/** Generic column type by type OID (see pg_type). */
+const PG_COLUMN_TYPES: Record<number, string> = {
+  16: 'boolean',
+  20: 'number',
+  21: 'number',
+  23: 'number',
+  26: 'number',
+  700: 'number',
+  701: 'number',
+  1700: 'number',
+  790: 'number',
+  18: 'string',
+  19: 'string',
+  25: 'string',
+  1042: 'string',
+  1043: 'string',
+  2950: 'string',
+  1082: 'date',
+  1083: 'time',
+  1266: 'time',
+  1114: 'datetime',
+  1184: 'datetime',
+  114: 'json',
+  3802: 'json',
+  17: 'binary',
+};
+
+/** Cursor name of the DATA_TABLE query inside its read-only transaction. */
+const QUERY_CURSOR = 'fine_data_table';
 
 class PostgresTestSession extends BaseTestSession {
   private readonly client: Client;
@@ -36,6 +70,12 @@ class PostgresTestSession extends BaseTestSession {
       statement_timeout: QUERY_TIMEOUT_MS,
       application_name: 'FINE Designer connection test',
       keepAlive: false,
+      types: {
+        getTypeParser: ((oid: number, format?: 'text' | 'binary') =>
+          TEXT_TYPE_OIDS.has(oid)
+            ? (value: string) => value
+            : types.getTypeParser(oid, format)) as typeof types.getTypeParser,
+      },
     });
 
     const conn = (this.client as unknown as { connection?: { stream?: Duplex } })
@@ -74,6 +114,34 @@ class PostgresTestSession extends BaseTestSession {
   async ping(): Promise<void> {
     if (this.clientError) throw this.clientError;
     await this.client.query(TEST_QUERY);
+  }
+
+  async query(sql: string, maxRows: number): Promise<RawQueryResult> {
+    if (this.clientError) throw this.clientError;
+    await this.client.query('BEGIN READ ONLY');
+    try {
+      // A cursor only accepts SELECT/VALUES (no data-modifying WITH), and the
+      // extended protocol refuses more than one statement.
+      await this.client.query({
+        text: `DECLARE ${QUERY_CURSOR} NO SCROLL CURSOR FOR ${sql}`,
+        queryMode: 'extended',
+      } as QueryConfig);
+      const result = await this.client.query({
+        text: `FETCH FORWARD ${maxRows + 1} FROM ${QUERY_CURSOR}`,
+        rowMode: 'array',
+      });
+      const rows = result.rows as unknown[][];
+      return {
+        columns: result.fields.map((field) => ({
+          name: field.name,
+          type: PG_COLUMN_TYPES[field.dataTypeID],
+        })),
+        rows: rows.slice(0, maxRows),
+        truncated: rows.length > maxRows,
+      };
+    } finally {
+      await this.client.query('ROLLBACK').catch(() => undefined);
+    }
   }
 
   async close(): Promise<void> {

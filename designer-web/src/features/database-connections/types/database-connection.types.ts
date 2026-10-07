@@ -95,3 +95,58 @@ export interface DatabaseConnectionTestResult {
   errorCode?: DatabaseTestErrorCode
   message: string
 }
+
+/** Error codes of a DATA_TABLE query (designer preview and runtime). */
+export const DATABASE_QUERY_ERROR_CODES = [
+  'INVALID_QUERY',
+  'QUERY_TIMEOUT',
+  'QUERY_FAILED',
+  'QUERY_BUSY',
+  'CONNECTION_NOT_FOUND',
+  'INVALID_CONFIG',
+  'AUTH_FAILED',
+  'CONNECTION_REFUSED',
+  'HOST_NOT_FOUND',
+  'CONNECT_TIMEOUT',
+  'DATABASE_NOT_FOUND',
+  'TLS_ERROR',
+  'CONNECTION_FAILED',
+] as const
+
+export type DatabaseQueryErrorCode = (typeof DATABASE_QUERY_ERROR_CODES)[number]
+
+export type DatabaseQueryColumnType = 'number' | 'string' | 'boolean' | 'date' | 'time' | 'datetime' | 'json' | 'binary'
+
+export interface DatabaseQueryColumn {
+  /** Unique key of the column in every row. */
+  key: string
+  /** Column name as the database returned it. */
+  name: string
+  type?: DatabaseQueryColumnType
+  /** Binary column: its cells are null. */
+  binary?: boolean
+}
+
+export type DatabaseQueryCell = string | number | boolean | null
+
+export interface DatabaseQueryPayload {
+  query: string
+  maxRows?: number
+}
+
+/** Result of a DATA_TABLE query; failures are `success: false` with an `errorCode`. */
+export interface DatabaseQueryResult {
+  success: boolean
+  columns: DatabaseQueryColumn[]
+  rows: Record<string, DatabaseQueryCell>[]
+  rowCount: number
+  truncated: boolean
+  durationMs: number
+  executedAt: string
+  errorCode?: DatabaseQueryErrorCode
+  message?: string
+  /** Designer only: why the query was refused, or the database's message. */
+  detail?: string
+  /** Runtime only: when the server read the (possibly shared) result. */
+  fetchedAt?: string
+}

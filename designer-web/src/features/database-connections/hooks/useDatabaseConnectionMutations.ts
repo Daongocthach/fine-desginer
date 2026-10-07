@@ -4,12 +4,14 @@ import { databaseConnectionKeys } from '../database-connections.keys'
 import {
   createDatabaseConnection,
   deleteDatabaseConnection,
+  executeDatabaseQuery,
   testDraftDatabaseConnection,
   testSavedDatabaseConnection,
   updateDatabaseConnection,
 } from '../services'
 import {
   CreateDatabaseConnectionPayload,
+  DatabaseQueryPayload,
   DraftDatabaseConnectionTestPayload,
   SavedDatabaseConnectionTestPayload,
   UpdateDatabaseConnectionPayload,
@@ -109,6 +111,15 @@ export function useDatabaseConnectionFormTest(projectId: string) {
       }
       return testSavedDatabaseConnection(projectId, params.id, params.payload)
     },
+    gcTime: 0,
+  })
+}
+
+/** "Run & load columns" of a DATA_TABLE in the inspector. */
+export function useExecuteDatabaseQuery(projectId: string) {
+  return useMutation({
+    mutationFn: ({ connectionId, payload }: { connectionId: string; payload: DatabaseQueryPayload }) =>
+      executeDatabaseQuery(projectId, connectionId, payload),
     gcTime: 0,
   })
 }

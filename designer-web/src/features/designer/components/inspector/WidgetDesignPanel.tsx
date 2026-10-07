@@ -1,5 +1,5 @@
 import { ImagePlus, Loader2 } from 'lucide-react'
-import { useRef, useState, type ReactNode } from 'react'
+import { useRef, useState, useMemo, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Button } from '@/common/components/ui/button'
 import { resolveApiAssetUrl } from '@/services/api'
@@ -24,6 +24,7 @@ import { IconPickerDialog } from '../IconPickerDialog'
 import { ScreenTargetSelect } from './ScreenTargetSelect'
 import { TextTemplateField } from '../text-template/TextTemplateField'
 import { WidgetActionsPanel } from '../WidgetActionsPanel'
+import { DataTableDesign } from './DataTableDesign'
 import { AdvancedSection, AppearanceSection, EffectsSection, LayoutSection, TypographySection } from './DesignSections'
 import {
   AppearanceSectionModern,
@@ -48,6 +49,9 @@ import {
 } from './InspectorControls'
 import { OptionListEditor } from './OptionListEditor'
 import { PRESET_IMAGES } from '../../constants/preset-images.constants'
+import { ChartSeriesListEditor } from './ChartSeriesListEditor'
+import { normalizeChartSeries, syncSeriesBindings } from '@/features/widgets/utils/chart-series.utils'
+import type { ChartSeriesConfig, BarChartOrientation, BarChartMode, AreaChartMode } from '@/features/widgets/types/chart.types'
 
 export interface WidgetDesignPanelProps {
   widget: DesignerWidget
@@ -102,9 +106,29 @@ export function WidgetDesignPanel(props: WidgetDesignPanelProps) {
       return <ProgressDesign {...props} layout={layout()} effects={effects} />
     case 'CHART':
     case 'REALTIME_TREND':
+    case 'AREA_CHART':
+    case 'PIE_CHART':
+    case 'DONUT_CHART':
+    case 'SCATTER_CHART':
       return <ChartDesign {...props} layout={layout()} effects={effects} />
     case 'TAG_TABLE':
       return <TableDesign {...props} layout={layout()} effects={effects} />
+    case 'DATA_TABLE':
+      return props.projectId ? (
+        <DataTableDesign
+          key={widget.id}
+          widget={widget}
+          projectId={props.projectId}
+          onConfigChange={onConfigChange}
+          layout={layout()}
+          appearance={
+            <AppearanceSection widget={widget} onConfigChange={onConfigChange} options={{ radiusFallback: 0 }} />
+          }
+          effects={effects}
+        />
+      ) : (
+        layout()
+      )
     default:
       return null
   }
@@ -1178,81 +1202,120 @@ function ProgressDesign({ widget, onConfigChange, onChange, projectId, layout, e
 function ChartDesign({ widget, onConfigChange, onChange, projectId, layout, effects }: TypeDesignProps) {
   const { t } = useTranslation()
   const config = widget.config
-  const trend = widget.type.toUpperCase() === 'REALTIME_TREND'
+  const type = widget.type.toUpperCase()
+  const isTrend = type === 'REALTIME_TREND' || type === 'AREA_CHART'
+  const isBar = type === 'CHART'
+  const isPie = type === 'PIE_CHART' || type === 'DONUT_CHART'
+  const isDonut = type === 'DONUT_CHART'
   const autoScale = configBoolean(config, 'autoScale', false)
-  const binding = (
-    <InlineTagBinding
-      widget={widget}
-      property="value"
-      label={t('designer.inspector.fields.tag')}
-      projectId={projectId}
-      onBindingsChange={(bindings) => onChange({ bindings })}
-    />
-  )
+
+  const series = useMemo(() => normalizeChartSeries(widget), [widget])
+
+  const handleSeriesChange = (newSeries: ChartSeriesConfig[]) => {
+    // 1. Update widget config with new series
+    onConfigChange({ series: newSeries })
+    // 2. Synchronize tag bindings on the widget
+    const newBindings = syncSeriesBindings(widget.bindings ?? [], newSeries, widget.id)
+    onChange({ bindings: newBindings })
+  }
+
   return (
     <>
       {layout}
-      {trend ? (
-        <Section id="series" title={t('designer.inspector.groups.series')}>
-          {binding}
-          <TextControl
-            label={t('designer.inspector.fields.name')}
-            value={configString(config, 'title')}
-            onChange={(title) => onConfigChange({ title })}
-          />
-          <ColorControl
-            label={t('designer.properties.color')}
-            value={configString(config, 'color', '#2563eb')}
-            onChange={(color) => onConfigChange({ color })}
-          />
-          <TextControl
-            label={t('designer.properties.unit')}
-            value={configString(config, 'unit')}
-            onChange={(unit) => onConfigChange({ unit })}
-          />
-          <NumberControl
-            label={t('designer.inspector.fields.lineWidth')}
-            value={configNumber(config, 'lineWidth', 3)}
-            min={1}
-            max={10}
-            onChange={(lineWidth) => onConfigChange({ lineWidth })}
-          />
+      <Section id="series" title={t('designer.inspector.groups.series', 'Chuỗi dữ liệu')} defaultOpen={true}>
+        <ChartSeriesListEditor
+          series={series}
+          onChange={handleSeriesChange}
+          projectId={projectId}
+          chartType={type}
+        />
+      </Section>
+
+      <Section id="general" title={t('designer.inspector.groups.display', 'Thuộc tính chung')} defaultOpen={false}>
+        <TextControl
+          label={t('designer.properties.title', 'Tiêu đề')}
+          value={configString(config, 'title')}
+          onChange={(title) => onConfigChange({ title })}
+        />
+        <TextControl
+          label={t('designer.properties.unit', 'Đơn vị')}
+          value={configString(config, 'unit')}
+          onChange={(unit) => onConfigChange({ unit })}
+        />
+        <ToggleControl
+          label={t('designer.inspector.fields.showHeader', 'Hiển thị tiêu đề')}
+          value={configBoolean(config, 'showHeader', true)}
+          onChange={(showHeader) => onConfigChange({ showHeader })}
+        />
+        <ToggleControl
+          label={t('designer.inspector.fields.showLegend', 'Hiển thị chú giải')}
+          value={configBoolean(config, 'showLegend', true)}
+          onChange={(showLegend) => onConfigChange({ showLegend })}
+        />
+        {!isPie && (
           <ToggleControl
-            label={t('designer.inspector.fields.showHeader', 'Hiển thị thanh tiêu đề')}
-            value={configBoolean(config, 'showHeader', true)}
-            onChange={(showHeader) => onConfigChange({ showHeader })}
-          />
-          <ToggleControl
-            label={t('designer.inspector.fields.showLegend', 'Hiển thị chú giải (Legend)')}
-            value={configBoolean(config, 'showLegend', true)}
-            onChange={(showLegend) => onConfigChange({ showLegend })}
-          />
-          <ToggleControl
-            label={t('designer.inspector.fields.showTimeAxis', 'Hiển thị trục thời gian')}
-            value={configBoolean(config, 'showTimeAxis', true)}
-            onChange={(showTimeAxis) => onConfigChange({ showTimeAxis })}
-          />
-        </Section>
-      ) : (
-        <Section id="data" title={t('designer.inspector.groups.designData')}>
-          {binding}
-        </Section>
-      )}
-      <Section id="chart" title={t('designer.inspector.groups.chart')}>
-        {!trend && (
-          <SegmentedControl
-            label={t('designer.inspector.fields.chartType')}
-            value={configString(config, 'chartType', 'line')}
-            options={[
-              { value: 'line', label: t('designer.inspector.chartTypes.line') },
-              { value: 'bar', label: t('designer.inspector.chartTypes.bar') },
-            ]}
-            onChange={(chartType) => onConfigChange({ chartType })}
+            label={t('designer.inspector.fields.showGrid', 'Hiển thị lưới')}
+            value={configBoolean(config, 'showGrid', true)}
+            onChange={(showGrid) => onConfigChange({ showGrid })}
           />
         )}
-        {trend && (
+      </Section>
+
+      {/* Chart-type specific settings */}
+      {isBar && (
+        <Section id="barConfig" title={t('designer.inspector.chartTypes.bar', 'Tùy chọn cột')} defaultOpen={false}>
+          <SegmentedControl<BarChartOrientation>
+            label={t('designer.inspector.fields.direction', 'Hướng cột')}
+            value={(config.orientation as BarChartOrientation) || 'vertical'}
+            options={[
+              { value: 'vertical', label: t('designer.inspector.direction.vertical', 'Dọc') },
+              { value: 'horizontal', label: t('designer.inspector.direction.horizontal', 'Ngang') },
+            ]}
+            onChange={(orientation) => onConfigChange({ orientation })}
+          />
+          <SegmentedControl<BarChartMode>
+            label={t('designer.inspector.fields.barMode', 'Chế độ')}
+            value={(config.barMode as BarChartMode) || 'grouped'}
+            options={[
+              { value: 'grouped', label: t('designer.inspector.barModes.grouped', 'Nhóm') },
+              { value: 'stacked', label: t('designer.inspector.barModes.stacked', 'Chồng') },
+            ]}
+            onChange={(barMode) => onConfigChange({ barMode })}
+          />
+        </Section>
+      )}
+
+      {type === 'AREA_CHART' && (
+        <Section id="areaConfig" title={t('designer.palette.items.AREA_CHART', 'Tùy chọn miền')} defaultOpen={false}>
+          <SegmentedControl<AreaChartMode>
+            label={t('designer.inspector.fields.barMode', 'Chế độ')}
+            value={(config.areaMode as AreaChartMode) || 'standard'}
+            options={[
+              { value: 'standard', label: t('designer.inspector.areaModes.standard', 'Thường') },
+              { value: 'stacked', label: t('designer.inspector.areaModes.stacked', 'Chồng') },
+            ]}
+            onChange={(areaMode) => onConfigChange({ areaMode })}
+          />
+        </Section>
+      )}
+
+      {isDonut && (
+        <Section id="donutConfig" title={t('designer.palette.items.DONUT_CHART', 'Tùy chọn vành khuyên')} defaultOpen={false}>
+          <NumberControl
+            label={t('designer.inspector.fields.holeSize', 'Kích thước lỗ')}
+            value={configNumber(config, 'donutHoleSize', 0.6)}
+            min={0.1}
+            max={0.9}
+            step={0.05}
+            onChange={(donutHoleSize) => onConfigChange({ donutHoleSize })}
+          />
+        </Section>
+      )}
+
+      {isTrend && (
+        <Section id="trendConfig" title={t('designer.inspector.groups.chart', 'Bộ đệm thời gian')} defaultOpen={false}>
           <SelectControl
-            label={t('designer.inspector.fields.points')}
+            label={t('designer.inspector.fields.points', 'Số điểm lưu')}
             value={String(configNumber(config, 'maxPoints', 30))}
             options={['30', '60', '120', '300'].map((value) => ({
               value,
@@ -1260,54 +1323,51 @@ function ChartDesign({ widget, onConfigChange, onChange, projectId, layout, effe
             }))}
             onChange={(value) => onConfigChange({ maxPoints: Number(value) })}
           />
-        )}
-        <ToggleControl
-          label={t('designer.inspector.fields.showGrid')}
-          value={configBoolean(config, 'showGrid', true)}
-          onChange={(showGrid) => onConfigChange({ showGrid })}
-        />
-        {trend && (
           <ToggleControl
-            label={t('designer.inspector.fields.showPoints')}
+            label={t('designer.inspector.fields.showTimeAxis', 'Trục thời gian')}
+            value={configBoolean(config, 'showTimeAxis', true)}
+            onChange={(showTimeAxis) => onConfigChange({ showTimeAxis })}
+          />
+          <ToggleControl
+            label={t('designer.inspector.fields.showPoints', 'Hiển thị điểm')}
             value={configBoolean(config, 'showPoints', false)}
             onChange={(showPoints) => onConfigChange({ showPoints })}
           />
-        )}
-      </Section>
-      <Section id="axis" title={t('designer.inspector.groups.axis')}>
-        <ToggleControl
-          label={t('designer.inspector.fields.autoScale')}
-          value={autoScale}
-          onChange={(next) => onConfigChange({ autoScale: next })}
-        />
-        {!autoScale && (
-          <>
-            <NumberControl
-              label={t('designer.inspector.fields.yMin')}
-              value={configNumber(config, 'min', 0)}
-              onChange={(min) => onConfigChange({ min })}
-            />
-            <NumberControl
-              label={t('designer.inspector.fields.yMax')}
-              value={configNumber(config, 'max', 100)}
-              onChange={(max) => onConfigChange({ max })}
-            />
-          </>
-        )}
-      </Section>
+        </Section>
+      )}
+
+      {!isPie && (
+        <Section id="axis" title={t('designer.inspector.groups.axis', 'Trục tọa độ')} defaultOpen={false}>
+          <ToggleControl
+            label={t('designer.inspector.fields.autoScale', 'Tự động co giãn')}
+            value={autoScale}
+            onChange={(next) => onConfigChange({ autoScale: next })}
+          />
+          {!autoScale && (
+            <>
+              <NumberControl
+                label={t('designer.inspector.fields.yMin', 'Tối thiểu (Min)')}
+                value={configNumber(config, 'min', 0)}
+                onChange={(min) => onConfigChange({ min })}
+              />
+              <NumberControl
+                label={t('designer.inspector.fields.yMax', 'Tối đa (Max)')}
+                value={configNumber(config, 'max', 100)}
+                onChange={(max) => onConfigChange({ max })}
+              />
+            </>
+          )}
+        </Section>
+      )}
+
       <AppearanceSection widget={widget} onConfigChange={onConfigChange} defaultOpen={false}>
-        {!trend && (
+        {!isPie && (
           <ColorControl
-            label={t('designer.properties.color')}
-            value={configString(config, 'color', '#2563eb')}
-            onChange={(color) => onConfigChange({ color })}
+            label={t('designer.properties.gridColor', 'Màu lưới')}
+            value={configString(config, 'gridColor', '#e2e8f0')}
+            onChange={(gridColor) => onConfigChange({ gridColor })}
           />
         )}
-        <ColorControl
-          label={t('designer.properties.gridColor')}
-          value={configString(config, 'gridColor', '#e2e8f0')}
-          onChange={(gridColor) => onConfigChange({ gridColor })}
-        />
       </AppearanceSection>
       {effects}
     </>

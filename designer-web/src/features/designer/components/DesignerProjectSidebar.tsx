@@ -32,6 +32,7 @@ import { readProjectPanelIntent } from '../utils/project-nav.utils'
 
 import { ProjectScreensTab } from './sidebar/ProjectScreensTab'
 import { ProjectCommunicationTab } from './sidebar/ProjectCommunicationTab'
+import { DatabaseConnectionsSidebarPanel } from '@/features/database-connections/components/DatabaseConnectionsSidebarPanel'
 import { ProjectDataTab } from './sidebar/ProjectDataTab'
 import { ProjectCodeTab } from './sidebar/ProjectCodeTab'
 import { ProjectAlarmsTab } from './sidebar/ProjectAlarmsTab'
@@ -227,7 +228,6 @@ export function DesignerProjectSidebar({
       {/* Navigation Rail */}
       <ProjectNavRail
         isItemActive={(id) => {
-          if (id === 'database') return false
           if (id === 'languages') return localizationOpen
           if (id === 'tags') return dataManagerOpen
           if (id === 'access') return accessOpen
@@ -238,11 +238,7 @@ export function DesignerProjectSidebar({
           )
         }}
         onSelect={(id) => {
-          if (id === 'database') {
-            navigate(paths.projectDatabase(projectId), {
-              state: { returnScreenId: screenId, returnProjectId: projectId },
-            })
-          } else if (id === 'languages') {
+          if (id === 'languages') {
             setLocalizationDialogOpen(true)
           } else if (id === 'tags') {
             setDataManagerOpen(true)
@@ -277,6 +273,8 @@ export function DesignerProjectSidebar({
             />
           ) : tab === 'communication' ? (
             <ProjectCommunicationTab projectId={projectId} />
+          ) : tab === 'database' ? (
+            <DatabaseConnectionsSidebarPanel projectId={projectId} canManage={project?.accessPermission === 'ADMIN'} />
           ) : tab === 'tags' || tab === 'data' ? (
             <ProjectDataTab projectId={projectId} canEdit={Boolean(project && project.accessPermission !== 'VIEW')} />
           ) : tab === 'code' ? (

@@ -1319,10 +1319,10 @@ export function DesignerCanvas({
         (widget) =>
           widget.visible !== false &&
           (!current.containerScopeId || widget.id !== current.containerScopeId) &&
-          widget.x < current.x + current.width &&
-          widget.x + widget.width > current.x &&
-          widget.y < current.y + current.height &&
-          widget.y + widget.height > current.y,
+          widget.x >= current.x &&
+          widget.y >= current.y &&
+          widget.x + widget.width <= current.x + current.width &&
+          widget.y + widget.height <= current.y + current.height,
       )
       .map((widget) => widget.id)
     if (current.width < MARQUEE_TAP_SIZE && current.height < MARQUEE_TAP_SIZE) {
@@ -1780,6 +1780,7 @@ export function DesignerCanvas({
 
     // Inline-editable Text/Button widget
     if (isTextOrButton) {
+      setFocusedContainerId(widget.id)
       actions.select([widget.id])
       onWidgetSelect?.(widget.id)
       // A text template is edited in the property panel; the inline input would overwrite it with plain text.
@@ -2370,7 +2371,7 @@ export function DesignerCanvas({
                   )}
                   {marquee && (
                     <div
-                      className="pointer-events-none absolute z-[9999] border border-primary bg-primary/15"
+                      className="pointer-events-none absolute z-[50000] border border-primary bg-primary/15"
                       style={{ left: marquee.x, top: marquee.y, width: marquee.width, height: marquee.height }}
                     />
                   )}

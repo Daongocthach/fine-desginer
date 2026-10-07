@@ -68,7 +68,8 @@ export function WidgetOperationPanel({
   return (
     <div className="p-3.5 space-y-4">
       {/* 1. Data binding */}
-      {type !== 'TAG_TABLE' && (
+      {/* Tables read their rows themselves (tag list, database query). */}
+      {type !== 'TAG_TABLE' && type !== 'DATA_TABLE' && (
         <div className="space-y-3">
           <h3 className="text-sm font-bold text-foreground">{t('designer.operation.dataBinding')}</h3>
 

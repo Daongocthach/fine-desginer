@@ -219,6 +219,30 @@ const GROUPS: Record<SvgIconCategory, PresetSource[]> = {
     ],
     ['silo', 'Silo', 'storage bin', '<path d="M6 21V8a6 4 0 0 1 12 0v13M6 12h12M6 16h12M4 21h16"/>'],
     ['compressor', 'Compressor', 'blower', '<circle cx="12" cy="12" r="8"/><path d="m8 7.5 10 2.5M8 16.5 18 14"/>'],
+    [
+      'scada-motor-pump',
+      'SCADA Motor Pump',
+      'pump motor centrifugal scada industrial 3d',
+      '<rect x="2" y="19" width="20" height="2" rx="1"/><rect x="13" y="10" width="8" height="7" rx="1"/><path d="M15 10V8h4v2M13 12h8M13 15h8"/><circle cx="7" cy="13" r="4"/><path d="M7 9V5h3v2M1 13h2M11 13h2"/>',
+    ],
+    [
+      'scada-water-tank',
+      'SCADA Water Tank',
+      'tank water storage cylinder vessel clean',
+      '<path d="M5 6a7 3 0 0 1 14 0v14a7 3 0 0 1-14 0Z"/><path d="M5 6a7 3 0 0 0 14 0M12 2v2M8 11h8v7a3 3 0 0 1-3 3h-2a3 3 0 0 1-3-3Z"/><path d="M6 10h1M6 13h1M6 16h1"/>',
+    ],
+    [
+      'scada-water-basin',
+      'SCADA Water Basin',
+      'basin water reservoir tank raw concrete',
+      '<rect x="3" y="5" width="16" height="15" rx="1"/><path d="M2 19h18M6 8v10M5 10h2M5 13h2M5 16h2M6 6h2v2H6Z"/><path d="M19 14h3M21 12v4"/><path d="M8 15c2-1 4 1 6 0s3-1 5 0"/>',
+    ],
+    [
+      'scada-pressure-gauge',
+      'SCADA Pressure Gauge',
+      'gauge pressure dial meter pt201 pt bar',
+      '<circle cx="12" cy="11" r="8"/><path d="M12 19v3M10 22h4M12 11l4-4M8 15a5 5 0 0 1 0-7"/>',
+    ],
   ],
   electrical: [
     ['bolt', 'Bolt', 'electric power lightning', '<path d="M13 2 4 14h7l-1 8 9-12h-7Z"/>'],

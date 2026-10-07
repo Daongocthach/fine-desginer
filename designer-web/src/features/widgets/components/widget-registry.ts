@@ -1,7 +1,9 @@
 import { HtmlWidget } from './HtmlWidget'
 import { ButtonWidget } from './ButtonWidget'
 import { BarChartWidget } from './BarChartWidget'
-import { LineChartWidget } from './LineChartWidget'
+import { LineChartWidget, AreaChartWidget } from './LineChartWidget'
+import { PieChartWidget, DonutChartWidget } from './PieChartWidget'
+import { ScatterChartWidget } from './ScatterChartWidget'
 import { GaugeWidget } from './GaugeWidget'
 import { ImageWidget, ImageChangerWidget } from './ImageWidget'
 import { IndicatorWidget } from './IndicatorWidget'
@@ -32,6 +34,7 @@ import {
   ToggleButtonWidget,
 } from './ControlWidgets'
 import { AlarmInfoWidget, AlarmListWidget, TagTableWidget } from './DataWidgets'
+import { DataTableWidget } from './DataTableWidget'
 import { IndustrialWidget, PipeWidget, TankWidget } from './IndustrialWidgets'
 import { LanguageSelectorWidget } from './LanguageSelectorWidget'
 import { OpcUaDashboardWidget } from './OpcUaDashboardWidget'
@@ -92,9 +95,14 @@ export const widgetRegistry: Record<string, WidgetComponent> = {
   POPUP_BUTTON: NavigationButtonWidget,
   LANGUAGE_SELECTOR: LanguageSelectorWidget,
   REALTIME_TREND: LineChartWidget,
+  AREA_CHART: AreaChartWidget,
+  PIE_CHART: PieChartWidget,
+  DONUT_CHART: DonutChartWidget,
+  SCATTER_CHART: ScatterChartWidget,
   ALARM_LIST: AlarmListWidget,
   ALARM_INFO: AlarmInfoWidget,
   TAG_TABLE: TagTableWidget,
+  DATA_TABLE: DataTableWidget,
   OPC_UA_DASHBOARD: OpcUaDashboardWidget,
   MOTOR: IndustrialWidget,
   PUMP: IndustrialWidget,

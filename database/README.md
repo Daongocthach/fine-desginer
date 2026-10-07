@@ -58,6 +58,8 @@ Danh mục SQL hiện có:
 - `026_widget_catalog_radio_and_default_cleanup.sql`
 - `027_add_project_database_connections.sql`
 - `028_project_scoped_datasources.sql`
+- `029_add_data_table_widget.sql`
+- `030_add_chart_widgets.sql`
 
 ## Các nhóm dữ liệu
 

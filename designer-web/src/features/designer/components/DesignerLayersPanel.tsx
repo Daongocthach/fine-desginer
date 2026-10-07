@@ -172,6 +172,10 @@ function LayerTypeIcon({ type, isContainer }: { type: string; isContainer?: bool
 
     case 'REALTIME_TREND':
     case 'CHART':
+    case 'AREA_CHART':
+    case 'PIE_CHART':
+    case 'DONUT_CHART':
+    case 'SCATTER_CHART':
       return (
         <svg
           className="h-4 w-4 shrink-0 text-blue-600 dark:text-blue-400"
@@ -188,6 +192,7 @@ function LayerTypeIcon({ type, isContainer }: { type: string; isContainer?: bool
       )
 
     case 'TAG_TABLE':
+    case 'DATA_TABLE':
     case 'TABLE':
       return (
         <svg

@@ -1,3 +1,9 @@
+export {
+  DataTableSourceContext,
+  DESIGNER_DATA_TABLE_SOURCE,
+  PREVIEW_DATA_TABLE_SOURCE,
+  useDataTableRows,
+} from './useDataTableRows'
 export { useScreenWidgets } from './useScreenWidgets'
 export { DESIGNER_TAG_LIST_DATA, TagListTableContext, useTagListTable } from './useTagListTable'
 export { useWidgetLocale, WidgetLocaleContext } from './useWidgetLocale'

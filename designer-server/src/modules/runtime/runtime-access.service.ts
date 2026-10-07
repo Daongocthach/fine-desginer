@@ -6,12 +6,18 @@ import {
 import { Prisma } from '@prisma/client';
 import { PrismaService } from '../../database/prisma.service';
 import type { LegacyWidget } from '../../hmi-core';
+import {
+  DatabaseQueryService,
+  type DatabaseQueryOutcome,
+} from '../database-connections/query/database-query.service';
 import { ReleasesService } from '../hmi/releases.service';
 import { TAG_LIST_ORDER, tagListWhere } from '../projects/tag-list-query';
 import type { RuntimeViewer } from './runtime-viewer.interface';
 import {
+  dataTableScopes,
   filterWidgetsForRole,
   tagListScopes,
+  type DataTableScope,
   widgetTagReferences,
   type TagListScope,
 } from './widget-access';
@@ -37,6 +43,8 @@ export interface RoleView {
    * resolved against the database on demand (see `readableTagIds`).
    */
   tagScopes: Map<string, TagListScope>;
+  /** DATA_TABLE widgets the role sees, by widget id, with the query they run. */
+  dataTables: Map<string, DataTableScope>;
   /** Write limits of the tags the role's widgets write (see `write-limits.ts`). */
   writeLimits: WriteLimits;
 }
@@ -48,6 +56,21 @@ export interface TagListPageQuery {
 }
 
 const CACHE_LIMIT = 200;
+/**
+ * A DATA_TABLE result is shared by every viewer of the release for this long,
+ * so many open runtimes polling one table run one query on the database.
+ */
+export const DATA_TABLE_CACHE_TTL_MS = 5000;
+const DATA_TABLE_CACHE_LIMIT = 500;
+
+export type RuntimeDataTableResult = Omit<DatabaseQueryOutcome, 'detail'> & {
+  fetchedAt: string;
+};
+
+interface DataTableCacheEntry {
+  expiresAt: number;
+  promise: Promise<RuntimeDataTableResult>;
+}
 
 /**
  * The active release as one runtime role sees it. Hidden widgets (and their
@@ -62,9 +85,13 @@ export class RuntimeAccessService {
   /** Write limits of unrestricted viewers (every widget), keyed by release id. */
   private readonly unrestrictedLimits = new Map<string, WriteLimits>();
 
+  /** DATA_TABLE results by release and widget (shared by all viewers). */
+  private readonly dataTableCache = new Map<string, DataTableCacheEntry>();
+
   constructor(
     private readonly releases: ReleasesService,
     private readonly prisma: PrismaService,
+    private readonly queries: DatabaseQueryService,
   ) {}
 
   /**
@@ -199,6 +226,59 @@ export class RuntimeAccessService {
     return { items, total, offset: query.offset, limit: query.limit };
   }
 
+  /**
+   * Rows of a DATA_TABLE widget of the active release. The widget must be
+   * visible to the viewer's role; its connection and query come from the
+   * release, never from the client. Results are cached briefly per release
+   * and widget, and concurrent requests share one query.
+   */
+  async dataTable(
+    viewer: RuntimeViewer,
+    widgetId: string,
+  ): Promise<RuntimeDataTableResult> {
+    const publication = await this.releases.active(viewer.projectId);
+    const scopes = viewer.unrestricted
+      ? dataTableScopes(allWidgets(publication.snapshot))
+      : this.view(publication.id, publication.snapshot, viewer.roleId)
+          .dataTables;
+    const scope = scopes.get(widgetId);
+    if (!scope) throw new NotFoundException('Data table not found');
+
+    const key = `${publication.id}:${widgetId}`;
+    const now = Date.now();
+    const cached = this.dataTableCache.get(key);
+    if (cached && cached.expiresAt > now) return cached.promise;
+
+    const promise = this.queries
+      .executeForRuntime({
+        projectId: viewer.projectId,
+        connectionId: scope.connectionId,
+        sql: scope.query,
+        maxRows: scope.maxRows,
+      })
+      .then(({ detail: _detail, ...outcome }) => ({
+        ...outcome,
+        fetchedAt: new Date().toISOString(),
+      }));
+    if (this.dataTableCache.size >= DATA_TABLE_CACHE_LIMIT) {
+      for (const [entryKey, entry] of this.dataTableCache)
+        if (entry.expiresAt <= now) this.dataTableCache.delete(entryKey);
+      if (this.dataTableCache.size >= DATA_TABLE_CACHE_LIMIT)
+        this.dataTableCache.clear();
+    }
+    const entry: DataTableCacheEntry = {
+      expiresAt: now + DATA_TABLE_CACHE_TTL_MS,
+      promise,
+    };
+    this.dataTableCache.set(key, entry);
+    // Unexpected errors (e.g. credentials unavailable) are not cached.
+    promise.catch(() => {
+      if (this.dataTableCache.get(key) === entry)
+        this.dataTableCache.delete(key);
+    });
+    return promise;
+  }
+
   private view(
     publicationId: string,
     snapshot: Prisma.JsonValue,
@@ -239,6 +319,7 @@ export function buildRoleView(
   const visibleWidgetIds = new Set<string>();
   const widgetsByScreen: Record<string, LegacyWidget[]> = {};
   const tagScopes = new Map<string, TagListScope>();
+  const dataTables = new Map<string, DataTableScope>();
   const visibleWidgets: LegacyWidget[] = [];
 
   for (const [screenId, rows] of Object.entries(source.widgetsByScreen ?? {})) {
@@ -250,6 +331,8 @@ export function buildRoleView(
     visibleWidgets.push(...visible);
     visible.forEach((row) => visibleWidgetIds.add(row.id));
     for (const [id, scope] of tagListScopes(visible)) tagScopes.set(id, scope);
+    for (const [id, scope] of dataTableScopes(visible))
+      dataTables.set(id, scope);
     const references = widgetTagReferences(
       screens.get(screenId) ?? { id: screenId },
       visible,
@@ -279,6 +362,7 @@ export function buildRoleView(
     readableTagIds: readable,
     writableTagIds: writable,
     tagScopes,
+    dataTables,
     writeLimits: collectWriteLimits(visibleWidgets),
   };
 }

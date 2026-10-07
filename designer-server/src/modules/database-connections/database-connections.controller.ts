@@ -40,13 +40,21 @@ import {
   DatabaseConnectionResponseDto,
   DatabaseConnectionTestResponseDto,
 } from './dto/database-connection-response.dto';
+import {
+  DatabaseQueryResponseDto,
+  ExecuteDatabaseQueryDto,
+} from './dto/database-query.dto';
+import { DatabaseQueryService } from './query/database-query.service';
 
 @ApiTags('Database connections')
 @ApiBearerAuth()
 @UseGuards(ProjectAccessGuard)
 @Controller('projects/:projectId/database-connections')
 export class DatabaseConnectionsController {
-  constructor(private readonly service: DatabaseConnectionsService) {}
+  constructor(
+    private readonly service: DatabaseConnectionsService,
+    private readonly queries: DatabaseQueryService,
+  ) {}
 
   @Get()
   @ProjectAccess(ProjectPermission.VIEW, 'project')
@@ -169,5 +177,30 @@ export class DatabaseConnectionsController {
     @CurrentUser() user: AuthUser,
   ): Promise<DatabaseConnectionTestResponseDto> {
     return this.service.testSaved(projectId, connectionId, dto ?? {}, user.id);
+  }
+
+  @Post(':connectionId/query')
+  @HttpCode(200)
+  @ProjectAccess(ProjectPermission.EDIT, 'project')
+  @UseGuards(UserThrottlerGuard)
+  @Throttle({ default: { limit: 120, ttl: 60_000 } })
+  @ApiOperation({
+    summary: 'Run a DATA_TABLE query on a saved connection (designer preview)',
+    description:
+      'One read-only SELECT. Runs in a read-only transaction (rolled back on SQL Server) with a timeout and a row cap; failures are a 200 response with success false and an errorCode.',
+  })
+  @ApiOkResponse({ type: DatabaseQueryResponseDto })
+  query(
+    @Param('projectId', ParseUUIDPipe) projectId: string,
+    @Param('connectionId', ParseUUIDPipe) connectionId: string,
+    @Body() dto: ExecuteDatabaseQueryDto,
+  ): Promise<DatabaseQueryResponseDto> {
+    return this.queries.execute({
+      projectId,
+      connectionId,
+      sql: dto.query,
+      maxRows: dto.maxRows,
+      includeDetail: true,
+    });
   }
 }

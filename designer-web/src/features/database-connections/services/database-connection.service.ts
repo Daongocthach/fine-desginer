@@ -5,6 +5,8 @@ import {
   DatabaseConnectionListParams,
   DatabaseConnectionPage,
   DatabaseConnectionTestResult,
+  DatabaseQueryPayload,
+  DatabaseQueryResult,
   DraftDatabaseConnectionTestPayload,
   SavedDatabaseConnectionTestPayload,
   UpdateDatabaseConnectionPayload,
@@ -65,4 +67,14 @@ export function testSavedDatabaseConnection(
     `${base(projectId)}/${id}/test`,
     payload,
   )
+}
+
+/** Runs a DATA_TABLE query on a saved connection (designer preview, EDIT permission). */
+export function executeDatabaseQuery(
+  projectId: string,
+  id: string,
+  payload: DatabaseQueryPayload,
+  signal?: AbortSignal,
+): Promise<DatabaseQueryResult> {
+  return api.post<DatabaseQueryResult>(`${base(projectId)}/${id}/query`, payload, { signal })
 }

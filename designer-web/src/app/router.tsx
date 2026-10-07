@@ -29,6 +29,7 @@ const screenManagerPage = lazy(() => import('@/pages/ScreenManagerPage'))
 const settingsPage = lazy(() => import('@/pages/SettingsPage'))
 const systemHealthPage = lazy(() => import('@/pages/SystemHealthPage'))
 const usersPage = lazy(() => import('@/pages/UsersPage'))
+const scadaDemoPage = lazy(() => import('@/pages/ScadaDemoPage'))
 
 function lazyRoute<TProps extends object>(Page: LazyExoticComponent<ComponentType<TProps>>, props: TProps) {
   return (
@@ -86,8 +87,10 @@ export const router = createBrowserRouter([
           { path: ROUTES.privacy, element: lazyRoute(legalDocumentPage, { documentKey: 'privacy' }) },
           { path: ROUTES.deviceInfo, element: lazyRoute(deviceInfoPage, {}) },
           { path: ROUTES.profile, element: lazyRoute(profilePage, {}) },
+          { path: ROUTES.scadaDemo, element: lazyRoute(scadaDemoPage, {}) },
         ],
       },
+      { path: ROUTES.scadaDemo, element: lazyRoute(scadaDemoPage, {}) },
       // The runtime page decides access itself from the project's runtime mode
       // (designer accounts, the project's runtime accounts, or public).
       { path: ROUTE_PATTERNS.runtime, element: lazyRoute(runtimePage, {}) },
