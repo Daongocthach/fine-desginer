@@ -55,7 +55,39 @@ describe('widget fallback text', () => {
     const cells = within(row).getAllByRole('cell')
     // The pressure tag has no reading yet, so its static text is the placeholder.
     expect(cells.map((cell) => cell.textContent)).toEqual(['Lò 1', '850 °C', 'chưa có'])
-    expect(cells[1]).toHaveClass('text-right', 'opacity-50')
+    // Value columns align right inside the cell's Text box; a bad-quality reading is dimmed.
+    expect(cells[1]).toHaveClass('opacity-50')
+    expect(cells[1].firstElementChild?.firstElementChild).toHaveStyle({ textAlign: 'right' })
+    // Every cell carries its stable key, so the designer can select it.
+    expect(cells.map((cell) => cell.getAttribute('data-table-cell'))).toEqual(['b:r1:c1', 'b:r1:v1', 'b:r1:v2'])
+    expect(screen.getAllByRole('columnheader')[0]).toHaveAttribute('data-table-cell', 'h:c1')
+  })
+  it('draws each cell as a Text box with the table defaults and the cell overrides', () => {
+    const config = {
+      columns: [
+        { id: 'c1', label: 'Thiết bị', kind: 'text' },
+        { id: 'v1', label: 'Giá trị', kind: 'value', width: 90 },
+      ],
+      rows: [{ id: 'r1', cells: { c1: { text: 'Lò 1' }, v1: { text: '1' } } }],
+      fontSize: 14,
+      headerColor: '#123456',
+      cellStyles: {
+        'b:r1:c1': { fontWeight: 700, color: '#ff0000', align: 'center' },
+        'h:v1': { fontStyle: 'italic' },
+      },
+    }
+    render(<TagTableWidget widget={widget('TAG_TABLE', config)} />)
+    const [header] = screen.getAllByRole('columnheader')
+    expect(header.firstElementChild?.firstElementChild).toHaveStyle({ color: '#123456', fontWeight: '600' })
+    const [cell, value] = within(screen.getAllByRole('row')[1]).getAllByRole('cell')
+    expect(cell.firstElementChild?.firstElementChild).toHaveStyle({
+      color: '#ff0000',
+      fontWeight: '700',
+      fontSize: '14px',
+      textAlign: 'center',
+    })
+    expect(value.firstElementChild?.firstElementChild).toHaveStyle({ fontWeight: '400', textAlign: 'right' })
+    expect(document.querySelectorAll('col')[1]).toHaveStyle({ width: '90px' })
   })
 
   it('keeps reading configured rows by field while the headers are translated', () => {

@@ -1,5 +1,4 @@
-import { useMemo, useState } from 'react'
-import type { TFunction } from 'i18next'
+import { useState } from 'react'
 import { ChevronDown, Code2, GripVertical } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { Button } from '@/common/components/ui/button'
@@ -13,12 +12,7 @@ import { clearWidgetRoles, toggleWidgetRole, widgetAllowedRoleIds } from '@/feat
 import type { DesignerWidget, WidgetConfig, WidgetPatch } from '@/features/widgets/types'
 import { cn } from '@/utils/cn'
 import { DataBindingPanel } from './DataBindingPanel'
-import {
-  InspectorDot,
-  InspectorSection,
-  InspectorSubsection,
-  InspectorToggle,
-} from './InspectorSection'
+import { InspectorDot, InspectorSection, InspectorSubsection, InspectorToggle } from './InspectorSection'
 import { useInspectorSection } from '../hooks/useInspectorSections'
 import { TextTemplateField } from './text-template/TextTemplateField'
 import { WidgetActionsPanel } from './WidgetActionsPanel'
@@ -57,18 +51,19 @@ export function WidgetOperationPanel({
 
   // Languages
   const languagesQuery = useProjectLanguages(projectId)
-  const languages = languagesQuery.data && languagesQuery.data.length > 0
-    ? languagesQuery.data
-    : [
-        { id: 'vi', locale: 'vi', displayName: 'Tiếng Việt', isDefault: true },
-        { id: 'en', locale: 'en', displayName: 'English', isDefault: false },
-      ]
+  const languages =
+    languagesQuery.data && languagesQuery.data.length > 0
+      ? languagesQuery.data
+      : [
+          { id: 'vi', locale: 'vi', displayName: 'Tiếng Việt', isDefault: true },
+          { id: 'en', locale: 'en', displayName: 'English', isDefault: false },
+        ]
   const [selectedLanguage, setSelectedLanguage] = useState('vi')
   const activeLangName = languages.find((l) => l.locale === selectedLanguage)?.displayName ?? 'Tiếng Việt'
 
   // Roles
   const rolesQuery = useRuntimeRoles(projectId)
-  const roles = (rolesQuery.data && rolesQuery.data.length > 0) ? rolesQuery.data : DEFAULT_ROLES
+  const roles = rolesQuery.data && rolesQuery.data.length > 0 ? rolesQuery.data : DEFAULT_ROLES
   const roleIds = roles.map((role) => role.id)
   const allowed = widgetAllowedRoleIds(config)
 
@@ -150,7 +145,9 @@ export function WidgetOperationPanel({
           </Button>
           {eventsOpen && (
             <div className="pt-2">
-              {behavior && <InspectorSubsection title={t('designer.inspector.behavior')}>{behavior}</InspectorSubsection>}
+              {behavior && (
+                <InspectorSubsection title={t('designer.inspector.behavior')}>{behavior}</InspectorSubsection>
+              )}
               <WidgetActionsPanel
                 projectId={projectId}
                 widget={widget}

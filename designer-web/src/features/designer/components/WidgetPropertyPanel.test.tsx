@@ -79,14 +79,22 @@ function renderPanel(tab: 'design' | 'operation', widget = makeWidget(), project
   return { onChange, onConfigChange }
 }
 
-const expandedGroups = () => screen.getAllByRole('button', { expanded: true })
 const groupNames = () =>
   screen.getAllByRole('heading', { level: 3 }).map((heading) => heading.textContent?.replace(/\d+.*$/, '').trim())
 
 describe('WidgetPropertyPanel — Design', () => {
-  it('orders Position, Dimensions, Appearance, Typography, Fill and Content for TEXT widgets', () => {
+  it('orders Position, Dimensions, Appearance, Typography, frame sections and Content for TEXT widgets', () => {
     renderPanel('design')
-    expect(groupNames()).toEqual(['Vị trí', 'Kích thước', 'Giao diện', 'Kiểu chữ', 'Tô màu', 'Nội dung'])
+    expect(groupNames()).toEqual([
+      'Vị trí',
+      'Kích thước',
+      'Giao diện',
+      'Kiểu chữ',
+      'Tô màu',
+      'Viền',
+      'Hiệu ứng',
+      'Nội dung',
+    ])
     expect(screen.queryByRole('tablist')).not.toBeInTheDocument()
     expect(screen.queryByLabelText(/Lớp/)).not.toBeInTheDocument()
     expect(screen.queryByText('binding-panel')).not.toBeInTheDocument()
@@ -103,6 +111,16 @@ describe('WidgetPropertyPanel — Design', () => {
     expect(onConfigChange).toHaveBeenCalledWith({ text: 'Bye' })
   })
 
+  it('flips with a real mirror and aligns within the screen size', () => {
+    const { onChange, onConfigChange } = renderPanel('design', makeWidget({ type: 'BUTTON', config: { text: 'Go' } }))
+    fireEvent.click(screen.getByRole('button', { name: 'Lật ngang' }))
+    expect(onConfigChange).toHaveBeenCalledWith({ flipX: true })
+    expect(onChange).not.toHaveBeenCalledWith(expect.objectContaining({ rotation: expect.anything() }))
+    fireEvent.click(screen.getByRole('button', { name: 'Căn phải' }))
+    // Outside a designer store the screen falls back to 1920 px wide.
+    expect(onChange).toHaveBeenLastCalledWith({ x: 1920 - 100, y: expect.any(Number) })
+  })
+
   it('edits the content of TEXT widgets with the text template field', () => {
     renderPanel('design')
     expect(screen.getByText('text-template-field:w')).toBeInTheDocument()
@@ -111,7 +129,16 @@ describe('WidgetPropertyPanel — Design', () => {
 
   it('keeps the click action in Design and the disabled option under Advanced for buttons', () => {
     const { onChange, onConfigChange } = renderPanel('design', makeWidget({ type: 'BUTTON', config: { text: 'Go' } }))
-    expect(groupNames()).toEqual(['Bố cục', 'Nội dung', 'Kiểu chữ', 'Giao diện', 'Hành động', 'Hiệu ứng', 'Nâng cao'])
+    expect(groupNames()).toEqual([
+      'Vị trí',
+      'Kích thước',
+      'Nội dung',
+      'Kiểu chữ',
+      'Giao diện',
+      'Hành động',
+      'Hiệu ứng',
+      'Nâng cao',
+    ])
     fireEvent.click(screen.getByRole('button', { name: 'actions-panel' }))
     expect(onChange).toHaveBeenCalledWith({ actions: [{ event: 'click', action: 'close-popup' }] })
     expect(screen.queryByRole('switch', { name: 'Vô hiệu hóa' })).not.toBeInTheDocument()
@@ -122,29 +149,12 @@ describe('WidgetPropertyPanel — Design', () => {
 
   it('shows only the sections a widget uses', () => {
     renderPanel('design', makeWidget({ type: 'PANEL', config: {} }))
-    expect(groupNames()).toEqual([
-      'Vị trí',
-      'Bố cục tự động',
-      'Giao diện',
-      'Tô màu',
-      'Viền',
-      'Hiệu ứng',
-      'Màu lựa chọn',
-      'Nội dung',
-    ])
+    expect(groupNames()).toEqual(['Vị trí', 'Bố cục tự động', 'Giao diện', 'Tô màu', 'Viền', 'Hiệu ứng', 'Nội dung'])
   })
 
   it('shows modern Figma container sections for GROUP widgets', () => {
     renderPanel('design', makeWidget({ type: 'GROUP', config: {} }))
-    expect(groupNames()).toEqual([
-      'Vị trí',
-      'Bố cục tự động',
-      'Giao diện',
-      'Tô màu',
-      'Viền',
-      'Hiệu ứng',
-      'Màu lựa chọn',
-    ])
+    expect(groupNames()).toEqual(['Vị trí', 'Bố cục tự động', 'Giao diện', 'Tô màu', 'Viền', 'Hiệu ứng'])
   })
 
   it('edits the options of a select inline', () => {

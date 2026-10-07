@@ -51,7 +51,7 @@ export function InspectorSection({
       <div
         className={cn(
           'flex items-center justify-between transition-colors',
-          nested ? 'h-7 rounded-lg px-2 hover:bg-muted/50' : 'h-8 px-3 hover:bg-muted/30',
+          nested ? 'h-7 rounded-lg px-2 hover:bg-muted/50' : 'h-9 px-3.5 hover:bg-muted/30',
         )}
       >
         <h3 id={headingId} className="m-0 h-full min-w-0 flex-1">
@@ -63,13 +63,13 @@ export function InspectorSection({
             className={cn(
               'flex h-full w-full min-w-0 items-center justify-between gap-1.5 text-left cursor-pointer outline-none select-none',
               nested
-                ? 'text-xs font-medium text-foreground'
-                : 'text-[11px] font-semibold text-foreground tracking-normal',
+                ? 'text-xs font-semibold text-foreground'
+                : 'text-[13px] font-semibold text-foreground tracking-normal',
             )}
           >
-            <span className="flex min-w-0 items-center gap-1">
+            <span className="flex min-w-0 items-center gap-1.5">
               <ChevronRight
-                size={12}
+                size={13}
                 aria-hidden="true"
                 className={cn(
                   'shrink-0 text-muted-foreground/70 transition-transform duration-150',
@@ -95,7 +95,7 @@ export function InspectorSection({
         )}
       </div>
       {open && (
-        <div id={contentId} className={cn(nested ? 'space-y-2.5 px-2 pb-2' : 'space-y-1.5 px-3 pb-3')}>
+        <div id={contentId} className={cn(nested ? 'space-y-2.5 px-2 pb-2' : 'space-y-2.5 px-3.5 pb-3.5 pt-1')}>
           {children}
         </div>
       )}
@@ -169,7 +169,7 @@ export function InspectorToggle({
 }) {
   return (
     <div className="flex items-center justify-between gap-3">
-      <span>{label}</span>
+      <span className="text-xs font-semibold text-foreground select-none">{label}</span>
       <Switch checked={value} onCheckedChange={onChange} aria-label={label} />
     </div>
   )

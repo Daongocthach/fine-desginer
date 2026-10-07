@@ -1,0 +1,53 @@
+import { DEFAULT_SCADA_SYMBOL, SCADA_SYMBOLS, type ScadaSymbol } from '../constants/scada-symbols.constants'
+import type { WidgetConfig } from '../types'
+
+/**
+ * Asset URLs of the bundled SCADA symbols. `?url` makes Vite emit each SVG as
+ * a hashed file in both the designer and the runtime build (no hotlinking,
+ * nothing inlined in the JS bundle).
+ */
+const SYMBOL_URLS = import.meta.glob<string>('../../../assets/scada-symbols/*.svg', {
+  query: '?url',
+  import: 'default',
+  eager: true,
+})
+
+const URL_BY_ID = new Map(
+  Object.entries(SYMBOL_URLS).map(([path, url]) => [path.slice(path.lastIndexOf('/') + 1, -'.svg'.length), url]),
+)
+const SYMBOL_BY_ID = new Map(SCADA_SYMBOLS.map((symbol) => [symbol.id, symbol]))
+
+/** Icon sets of the ICON widget: Lucide glyphs (tintable) or SCADA symbols (fixed colors). */
+export type IconSet = 'lucide' | 'scada'
+
+export function iconSetOf(config: WidgetConfig): IconSet {
+  return config.iconSet === 'scada' ? 'scada' : 'lucide'
+}
+
+export function scadaSymbol(id: unknown): ScadaSymbol | undefined {
+  return typeof id === 'string' ? SYMBOL_BY_ID.get(id) : undefined
+}
+
+export function scadaSymbolUrl(id: unknown): string | undefined {
+  return typeof id === 'string' ? URL_BY_ID.get(id) : undefined
+}
+
+/** P&ID line symbols are one color and follow the widget color; the others keep their own colors. */
+export function scadaSymbolTintable(id: unknown): boolean {
+  return scadaSymbol(id)?.style === 'pid'
+}
+
+export const DEFAULT_SCADA_TINT = '#334155'
+
+/** CSS that draws a one-color symbol as a mask filled with `color` (keeps the aspect ratio). */
+export function scadaMaskStyle(url: string, color: string) {
+  const mask = `url("${url}") center / contain no-repeat`
+  return { backgroundColor: color, mask, WebkitMask: mask }
+}
+
+/** Height that keeps the symbol's aspect ratio for `width`. */
+export function scadaSymbolHeight(id: unknown, width: number): number {
+  const symbol = scadaSymbol(id) ?? scadaSymbol(DEFAULT_SCADA_SYMBOL)
+  if (!symbol || symbol.width <= 0) return width
+  return Math.max(8, Math.round((width * symbol.height) / symbol.width))
+}

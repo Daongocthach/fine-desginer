@@ -575,9 +575,7 @@ export function DesignerLayersPanel({ onZoomToWidget }: DesignerLayersPanelProps
                 <span
                   className={cn(
                     'truncate text-[11px] font-semibold leading-tight',
-                    isSelected
-                      ? 'text-blue-950 dark:text-blue-100'
-                      : 'text-slate-800 dark:text-slate-200',
+                    isSelected ? 'text-blue-950 dark:text-blue-100' : 'text-slate-800 dark:text-slate-200',
                   )}
                 >
                   {displayName}

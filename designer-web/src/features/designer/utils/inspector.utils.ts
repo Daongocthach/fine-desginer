@@ -40,6 +40,7 @@ export const CONTEXTUAL_DESIGN_TYPES: ReadonlySet<string> = new Set([
   'FRAME',
   'CONTAINER',
   'TEXT',
+  'ICON',
   'IMAGE',
   'BUTTON',
   'PUSH_BUTTON',

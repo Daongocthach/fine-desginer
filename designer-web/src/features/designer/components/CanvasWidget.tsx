@@ -7,6 +7,8 @@ import { WidgetRenderer } from '@/features/widgets/components/WidgetRenderer'
 import type { DesignerWidget } from '@/features/widgets/types'
 import { sameBoundTagValues } from '@/features/widgets/utils/binding-values.utils'
 
+import { calculateRotationSnap, type RotationGuide } from '../utils/smart-guides.utils'
+
 export type ResizeHandle = 'n' | 'ne' | 'e' | 'se' | 's' | 'sw' | 'w' | 'nw'
 
 const RESIZE_HANDLES: Array<{
@@ -71,6 +73,8 @@ export interface CanvasWidgetProps {
   renderedWidget: DesignerWidget
   zIndex: number
   selected: boolean
+  /** Key of the table cell selected inside this widget (each cell is a Text widget). */
+  selectedCellKey?: string
   editing: boolean
   /** Hand tool: the wrapper inherits the grab cursor of the viewport. */
   handActive: boolean
@@ -90,6 +94,8 @@ export interface CanvasWidgetProps {
   onInlineEditEnd: () => void
   /** Commits a rotation gesture of the rotate handle (degrees, clockwise). */
   onRotateCommit?: (widgetId: string, rotation: number) => void
+  /** Broadcasts active rotation guide during rotation gesture */
+  onRotateGuideChange?: (guideState: { guide: RotationGuide; cx: number; cy: number; radius: number } | null) => void
   /**
    * Skip rendering work while the widget is outside the viewport
    * (`content-visibility: auto`). Used on screens with many widgets.
@@ -97,19 +103,12 @@ export interface CanvasWidgetProps {
   cull?: boolean
 }
 
-/** Rotation snaps to this step while Shift is held. */
-const ROTATION_SNAP_DEGREES = 15
-
-function normalizeDegrees(value: number): number {
-  const rounded = Math.round(value)
-  return ((rounded % 360) + 360) % 360
-}
-
 function CanvasWidgetComponent({
   widget,
   renderedWidget,
   zIndex,
   selected,
+  selectedCellKey,
   editing,
   handActive,
   values,
@@ -126,14 +125,20 @@ function CanvasWidgetComponent({
   onInlineTextChange,
   onInlineEditEnd,
   onRotateCommit,
+  onRotateGuideChange,
   cull = false,
 }: CanvasWidgetProps) {
   const { t } = useTranslation()
   const popupWidget = widget.type.toUpperCase() === 'POPUP'
   const wrapperRef = useRef<HTMLDivElement>(null)
-  const rotationRef = useRef<{ pointerId: number; cx: number; cy: number; startAngle: number; current: number } | null>(
-    null,
-  )
+  const rotationRef = useRef<{
+    pointerId: number
+    cx: number
+    cy: number
+    startAngle: number
+    current: number
+    radius: number
+  } | null>(null)
 
   // The rotate gesture writes the wrapper transform directly and commits once on release.
   const beginRotate = (event: ReactPointerEvent<HTMLButtonElement>) => {
@@ -143,6 +148,7 @@ function CanvasWidgetComponent({
     const rect = wrapperRef.current.getBoundingClientRect()
     const cx = rect.left + rect.width / 2
     const cy = rect.top + rect.height / 2
+    const radius = Math.hypot(rect.width, rect.height) / 2
     event.currentTarget.setPointerCapture(event.pointerId)
     rotationRef.current = {
       pointerId: event.pointerId,
@@ -150,21 +156,43 @@ function CanvasWidgetComponent({
       cy,
       startAngle: Math.atan2(event.clientY - cy, event.clientX - cx) - (widget.rotation * Math.PI) / 180,
       current: widget.rotation,
+      radius,
     }
   }
   const moveRotate = (event: ReactPointerEvent<HTMLButtonElement>) => {
     const gesture = rotationRef.current
     if (!gesture || gesture.pointerId !== event.pointerId || !wrapperRef.current) return
-    const angle = Math.atan2(event.clientY - gesture.cy, event.clientX - gesture.cx) - gesture.startAngle
-    let degrees = normalizeDegrees((angle * 180) / Math.PI)
-    if (event.shiftKey) degrees = normalizeDegrees(Math.round(degrees / ROTATION_SNAP_DEGREES) * ROTATION_SNAP_DEGREES)
+    const rawRad = Math.atan2(event.clientY - gesture.cy, event.clientX - gesture.cx) - gesture.startAngle
+    const rawDeg = (rawRad * 180) / Math.PI
+    const snapResult = calculateRotationSnap({
+      rawAngle: rawDeg,
+      shiftKey: event.shiftKey,
+    })
+    const degrees = snapResult.rotation
     gesture.current = degrees
     wrapperRef.current.style.transform = `rotate(${degrees}deg)`
+
+    if (onRotateGuideChange) {
+      if (snapResult.guide) {
+        // Calculate canvas center coordinates from widget props
+        const canvasCx = widget.x + widget.width / 2
+        const canvasCy = widget.y + widget.height / 2
+        onRotateGuideChange({
+          guide: snapResult.guide,
+          cx: canvasCx,
+          cy: canvasCy,
+          radius: gesture.radius,
+        })
+      } else {
+        onRotateGuideChange(null)
+      }
+    }
   }
   const endRotate = (event: ReactPointerEvent<HTMLButtonElement>, cancelled = false) => {
     const gesture = rotationRef.current
     if (!gesture || gesture.pointerId !== event.pointerId) return
     rotationRef.current = null
+    onRotateGuideChange?.(null)
     if (event.currentTarget.hasPointerCapture(event.pointerId))
       event.currentTarget.releasePointerCapture(event.pointerId)
     if (cancelled || gesture.current === widget.rotation) {
@@ -202,9 +230,17 @@ function CanvasWidgetComponent({
         contentVisibility: cull && !selected ? 'auto' : undefined,
       }}
       className={
-        selected ? 'outline outline-2 outline-primary' : 'hover:outline hover:outline-1 hover:outline-primary/60'
+        selected
+          ? selectedCellKey
+            ? // The table stays marked (dashed) while one of its cells is the edited object.
+              'outline outline-1 outline-dashed outline-primary/70'
+            : 'outline outline-2 outline-primary'
+          : 'hover:outline hover:outline-1 hover:outline-primary/60'
       }
     >
+      {selectedCellKey && (
+        <style>{`[data-widget-id="${widget.id}"] [data-table-cell="${selectedCellKey}"]{outline:2px solid var(--primary);outline-offset:-2px;background-color:color-mix(in srgb, var(--primary) 8%, transparent)}`}</style>
+      )}
       {editing ? (
         <input
           autoFocus

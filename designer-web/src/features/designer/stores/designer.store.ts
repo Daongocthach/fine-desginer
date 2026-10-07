@@ -38,6 +38,10 @@ export interface DesignerActions {
   applyChanges: (changes: DesignerChangeSet) => void
   select: (ids: string[], append?: boolean) => void
   clearSelection: () => void
+  /** Selects one cell of a table widget (the table becomes the single selected widget). */
+  selectTableCell: (widgetId: string, key: string) => void
+  /** Leaves the selected table cell; the table stays selected. */
+  clearTableCell: () => void
   setZoom: (zoom: number) => void
   setPan: (pan: { x: number; y: number }) => void
   setGrid: (gridSize?: number, snapToGrid?: boolean) => void
@@ -88,6 +92,8 @@ export function createDesignerStore(initial?: Partial<DesignerSnapshot>): Design
         applyChanges: (changes) => dispatch({ type: 'apply-changes', changes }),
         select: (ids, append) => dispatch({ type: 'select', ids, append }),
         clearSelection: () => dispatch({ type: 'clear-selection' }),
+        selectTableCell: (widgetId, key) => dispatch({ type: 'select-table-cell', widgetId, key }),
+        clearTableCell: () => dispatch({ type: 'clear-table-cell' }),
         setZoom: (zoom) => dispatch({ type: 'set-zoom', zoom }),
         setPan: (pan) => dispatch({ type: 'set-pan', pan }),
         setGrid: (gridSize, snapToGrid) => dispatch({ type: 'set-grid', gridSize, snapToGrid }),
@@ -127,6 +133,18 @@ export function useDesignerStoreApi(): DesignerStoreApi {
  */
 export function useDesignerStore<T>(selector: (state: DesignerStore) => T): T {
   return useStore(useDesignerStoreApi(), selector)
+}
+
+let detachedStore: DesignerStoreApi | null = null
+
+/**
+ * Like `useDesignerStore`, but outside a `DesignerProvider` (e.g. a property
+ * panel rendered on its own) it reads an empty store instead of throwing.
+ */
+export function useOptionalDesignerStore<T>(selector: (state: DesignerStore) => T): T {
+  const store = useContext(DesignerStoreContext)
+  detachedStore ??= createDesignerStore()
+  return useStore(store ?? detachedStore, selector)
 }
 
 const selectActions = (state: DesignerStore) => state.actions

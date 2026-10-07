@@ -170,6 +170,11 @@ function WidgetRendererComponent({
         opacity: typeof config.opacity === 'number' ? config.opacity : undefined,
         boxShadow: widgetShadow(config.shadowSize),
         overflow: config.overflow === 'visible' ? 'visible' : 'hidden',
+        // A real mirror of the content (not a rotation); the same in designer, preview and runtime.
+        transform:
+          config.flipX === true || config.flipY === true
+            ? `scale(${config.flipX === true ? -1 : 1}, ${config.flipY === true ? -1 : 1})`
+            : undefined,
       },
     },
     createElement(WidgetLocaleContext.Provider, { value: locale }, content),

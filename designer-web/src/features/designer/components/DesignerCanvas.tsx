@@ -48,6 +48,8 @@ import { layoutItemPatchForResize, readAutoLayout } from '../utils/auto-layout.u
 import { boundsOf, topZIndex } from '../utils/widget-arrange.utils'
 import { formatShortcut } from '../utils/shortcut.utils'
 import { useDesignerActions, useDesignerStore } from '../stores/designer.store'
+import { selectSelectedCell } from '../stores/designer.selectors'
+import { tableCellKeyAt } from '../utils/table-cell.utils'
 import {
   calculateDistanceGuides,
   calculateSmartResize,
@@ -55,10 +57,12 @@ import {
   type AlignmentGuide,
   type DistanceGuide,
 } from '../utils/smart-guides.utils'
+import type { ActiveRotationGuideState } from './SmartGuidesOverlay'
 import { DESIGNER_TAG_MIME, DESIGNER_WIDGET_MIME } from '../constants/palette.constants'
 import { FOCUS_TEXT_TEMPLATE_EVENT } from '../constants/text-template.constants'
 import { getTextTemplate } from '@/features/widgets/utils/text-template'
 import { extractImageFiles, uploadAndCreateImageWidgets } from '../utils/designer-image.utils'
+import { useThemeStore } from '@/providers/theme'
 import type { PalettePointerDrop } from './DesignerSidebar'
 import { CanvasContextMenu } from './CanvasContextMenu'
 import { CanvasRulers, RULER_SIZE } from './CanvasRulers'
@@ -413,6 +417,7 @@ export function DesignerCanvas({
       zoom: s.zoom,
     })),
   )
+  const selectedCell = useDesignerStore(selectSelectedCell)
   const actions = useDesignerActions()
   const canvasRef = useRef<HTMLDivElement>(null)
   /** Zoom-sized box around the canvas; receives the transient pinch transform. */
@@ -441,6 +446,7 @@ export function DesignerCanvas({
   const rememberWidgetType = useDesignerPreferences((prefs) => prefs.rememberWidgetType)
   const [activeAlignmentGuides, setActiveAlignmentGuides] = useState<AlignmentGuide[]>(NO_ALIGNMENT_GUIDES)
   const [activeDistanceGuides, setActiveDistanceGuides] = useState<DistanceGuide[]>(NO_DISTANCE_GUIDES)
+  const [activeRotationGuide, setActiveRotationGuide] = useState<ActiveRotationGuideState | null>(null)
   const [altPressed, setAltPressed] = useState(false)
   const [hoveredWidgetId, setHoveredWidgetId] = useState<string | null>(null)
   const screen = state.screen
@@ -1134,6 +1140,16 @@ export function DesignerCanvas({
       beginPan(event, false)
       return
     }
+    // A cell of a table is a Text widget inside it: pressing one selects the cell
+    // (not the table) and never starts a drag or a runtime action.
+    const cellKey = tableCellKeyAt(event, widget)
+    if (cellKey && event.button === 0 && !event.shiftKey && !runtime) {
+      event.preventDefault()
+      event.stopPropagation()
+      actions.selectTableCell(widget.id, cellKey)
+      onWidgetSelect?.(widget.id)
+      return
+    }
     beginInteraction(event, widget, 'move')
   }
 
@@ -1467,19 +1483,20 @@ export function DesignerCanvas({
       const canvas = canvasRef.current
       if (!payload.type || !screen || !canvas) return
       const rect = canvas.getBoundingClientRect()
-      if (clientX < rect.left || clientX > rect.right || clientY < rect.top || clientY > rect.bottom) return
+      const clampedClientX = rect.width > 0 ? Math.max(rect.left, Math.min(rect.right, clientX)) : clientX
+      const clampedClientY = rect.height > 0 ? Math.max(rect.top, Math.min(rect.bottom, clientY)) : clientY
       if (payload.symbolId) {
         onSymbolInsert?.(payload.symbolId, {
-          x: (clientX - rect.left) / state.zoom,
-          y: (clientY - rect.top) / state.zoom,
+          x: Math.max(0, Math.min(screen.width, (clampedClientX - rect.left) / state.zoom)),
+          y: Math.max(0, Math.min(screen.height, (clampedClientY - rect.top) / state.zoom)),
         })
         return
       }
 
       let width = payload.defaultSize?.width ?? 120
       let height = payload.defaultSize?.height ?? 80
-      const rawX = (clientX - rect.left) / state.zoom - width / 2
-      const rawY = (clientY - rect.top) / state.zoom - height / 2
+      const rawX = Math.max(0, Math.min(screen.width - width, (clampedClientX - rect.left) / state.zoom - width / 2))
+      const rawY = Math.max(0, Math.min(screen.height - height, (clampedClientY - rect.top) / state.zoom - height / 2))
 
       let x: number
       let y: number
@@ -1560,7 +1577,7 @@ export function DesignerCanvas({
   const insertionPoint = useCallback(() => {
     const canvas = canvasRef.current
     const scrollport = scrollportRef.current
-    if (!canvas || !scrollport) return null
+    if (!canvas) return null
     const rect = canvas.getBoundingClientRect()
     const selected =
       state.selectedIds.length === 1 ? state.widgets.find((widget) => widget.id === state.selectedIds[0]) : undefined
@@ -1569,6 +1586,9 @@ export function DesignerCanvas({
         clientX: rect.left + (selected.x + selected.width / 2) * state.zoom,
         clientY: rect.top + (selected.y + selected.height / 2) * state.zoom,
       }
+    }
+    if (!scrollport) {
+      return { clientX: rect.left + rect.width / 2, clientY: rect.top + rect.height / 2 }
     }
     const view = scrollport.getBoundingClientRect()
     const left = Math.max(rect.left, view.left)
@@ -1654,9 +1674,9 @@ export function DesignerCanvas({
 
   function handleDrop(event: DragEvent<HTMLDivElement>) {
     event.preventDefault()
+    event.stopPropagation()
     const imageFiles = extractImageFiles(event.dataTransfer)
     if (imageFiles.length > 0) {
-      event.stopPropagation()
       void handleInsertImageFiles(imageFiles, { clientX: event.clientX, clientY: event.clientY })
       return
     }
@@ -1691,9 +1711,15 @@ export function DesignerCanvas({
     [actions],
   )
   const onRotateCommit = useCallback(
-    (widgetId: string, rotation: number) => actions.updateWidget(widgetId, { rotation }),
+    (widgetId: string, rotation: number) => {
+      setActiveRotationGuide(null)
+      actions.updateWidget(widgetId, { rotation })
+    },
     [actions],
   )
+  const onRotateGuideChange = useCallback((guideState: ActiveRotationGuideState | null) => {
+    setActiveRotationGuide(guideState)
+  }, [])
   const onInlineEditEnd = useCallback(() => {
     actions.endHistoryGroup()
     setEditingWidgetId(null)
@@ -1721,6 +1747,7 @@ export function DesignerCanvas({
             renderedWidget={shownPopups.get(widget.id) ?? widget}
             zIndex={focusedPopupLayer ? 10001 + (popupWidget ? 0 : widget.zIndex + 1) : widget.zIndex}
             selected={selectedIdSet.has(widget.id)}
+            selectedCellKey={selectedCell?.widgetId === widget.id ? selectedCell.key : undefined}
             editing={editingWidgetId === widget.id}
             handActive={handActive}
             values={tagValues}
@@ -1736,6 +1763,7 @@ export function DesignerCanvas({
             onHoverChange={onWidgetHoverChange}
             onInlineTextChange={onInlineTextChange}
             onRotateCommit={runtime ? undefined : onRotateCommit}
+            onRotateGuideChange={runtime ? undefined : onRotateGuideChange}
             cull={cull}
             onInlineEditEnd={onInlineEditEnd}
           />
@@ -1752,6 +1780,7 @@ export function DesignerCanvas({
       onLocaleChange,
       onResizeStart,
       onRotateCommit,
+      onRotateGuideChange,
       onWidgetContextMenu,
       onWidgetDoubleClick,
       onWidgetHoverChange,
@@ -1761,6 +1790,7 @@ export function DesignerCanvas({
       projectLanguages,
       runtime,
       selectedIdSet,
+      selectedCell,
       shownPopups,
       state.widgets,
       tagValues,
@@ -1973,6 +2003,7 @@ export function DesignerCanvas({
                       canvasHeight={screen.height}
                       alignmentGuides={activeAlignmentGuides}
                       distanceGuides={activeDistanceGuides.length > 0 ? activeDistanceGuides : altDistanceGuides}
+                      activeRotationGuide={activeRotationGuide}
                     />
                   )}
                   {marquee && (
@@ -2155,6 +2186,15 @@ function defaultConfig(type: string): Record<string, unknown> {
       return { label: i18n.t('widgets.fallback.status'), state: 'off' }
     case 'GAUGE':
       return { min: 0, max: 100, value: 50, unit: '%' }
+    case 'ICON': {
+      const theme = useThemeStore.getState().theme
+      const isDark =
+        theme === 'dark' ||
+        (theme === 'system' &&
+          typeof window !== 'undefined' &&
+          window.matchMedia('(prefers-color-scheme: dark)').matches)
+      return { icon: 'activity', color: isDark ? '#f8fafc' : '#0f172a', background: 'transparent' }
+    }
     default:
       return {}
   }

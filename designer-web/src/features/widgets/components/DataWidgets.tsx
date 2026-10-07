@@ -5,10 +5,16 @@ import type { WidgetComponentProps } from '../types'
 import { useTagListTable } from '../hooks/useTagListTable'
 import { useWidgetLocale } from '../hooks/useWidgetLocale'
 import { widgetText as text } from '../utils/widget-values.utils'
+import { TextBox } from './TextWidget'
+import { resolveTextStyle } from '../utils/text-style.utils'
 import {
   cellBindingIndex,
   cellBindingProperty,
   formatTagReading,
+  tableCellDefaults,
+  tableCellKey,
+  tableCellOverrides,
+  tableLayout,
   tagListSettings,
   tagTableModel,
   tagTableRowSource,
@@ -21,9 +27,14 @@ interface Column {
   key: string
   label: string
   align?: 'left' | 'center' | 'right'
+  /** Fixed width in px. */
+  width?: number
+  /** Cell key of the header cell (see `tableCellKey`); cells without a key use the table defaults. */
+  headerKey?: string
 }
 
-const ALIGN_CLASS = { left: 'text-left', center: 'text-center', right: 'text-right' } as const
+/** Cell key of a body cell, by the row index in `rows` and the column key. */
+type BodyCellKey = (rowIndex: number, columnKey: string) => string | undefined
 
 interface RemotePaging {
   page: number
@@ -127,10 +138,13 @@ function TagListTable({ widget, projectId }: WidgetComponentProps) {
         key: column,
         label: t(`widgets.tagTable.tagColumns.${column}`),
         align: TAG_LIST_ALIGN[column] ?? 'left',
+        headerKey: tableCellKey({ kind: 'tagHeader', column }),
       }))}
       rows={rows}
       dimmed={dimmed}
       config={widget.config}
+      // One template per column styles every row of the tag list.
+      bodyKey={(_, column) => tableCellKey({ kind: 'tagBody', column: column as TagListColumn })}
       remote={{
         page: Math.min(page, totalPages),
         pageSize: settings.pageSize,
@@ -180,10 +194,16 @@ function CellTagTable({ widget, values, tagSnapshot }: WidgetComponentProps) {
         key: column.id,
         label: column.label,
         align: column.align ?? (column.kind === 'value' ? 'right' : 'left'),
+        width: column.width,
+        headerKey: tableCellKey({ kind: 'header', columnId: column.id }),
       }))}
       rows={rows}
       dimmed={dimmed}
       config={widget.config}
+      bodyKey={(rowIndex, columnId) => {
+        const row = model.rows[rowIndex]
+        return row ? tableCellKey({ kind: 'body', rowId: row.id, columnId }) : undefined
+      }}
     />
   )
 }
@@ -198,6 +218,7 @@ function TableFrame({
   dimmed,
   config,
   remote,
+  bodyKey,
 }: {
   title: string
   columns: Column[]
@@ -208,6 +229,7 @@ function TableFrame({
   config: Record<string, unknown>
   /** Server-side paging: `rows` is the current page only. */
   remote?: RemotePaging
+  bodyKey?: BodyCellKey
 }) {
   if (remote) {
     return (
@@ -218,6 +240,7 @@ function TableFrame({
         alarm={alarm}
         dimmed={dimmed}
         config={config}
+        bodyKey={bodyKey}
         pagingMode="pagination"
         pageSize={remote.pageSize}
         batchSize={remote.pageSize}
@@ -253,6 +276,7 @@ function TableFrame({
       alarm={alarm}
       dimmed={dimmed}
       config={config}
+      bodyKey={bodyKey}
       pagingMode={pagingMode}
       pageSize={pageSize}
       batchSize={batchSize}
@@ -271,6 +295,7 @@ function TableFrameBody({
   pageSize,
   batchSize,
   remote,
+  bodyKey,
 }: {
   title: string
   columns: Column[]
@@ -282,13 +307,14 @@ function TableFrameBody({
   pageSize: number
   batchSize: number
   remote?: RemotePaging
+  bodyKey?: BodyCellKey
 }) {
   const { t } = useTranslation()
   const hasCustomHeaderBg = typeof config.headerBackground === 'string'
-  const hasCustomHeaderColor = typeof config.headerColor === 'string'
   const hasCustomTextColor = typeof config.textColor === 'string'
   const hasCustomTitleColor = typeof config.titleColor === 'string'
   const hasCustomDivider = typeof config.dividerColor === 'string'
+  const layout = tableLayout(config)
 
   const [localPage, setLocalPage] = useState(1)
   const [infiniteCount, setInfiniteCount] = useState(batchSize)
@@ -326,11 +352,8 @@ function TableFrameBody({
 
   return (
     <div
-      className="flex h-full w-full flex-col overflow-hidden rounded-xl p-3 sm:p-4 shadow-xs text-slate-700 dark:text-slate-300"
-      style={{
-        color: hasCustomTextColor ? text(config.textColor) : undefined,
-        fontSize: typeof config.fontSize === 'number' ? config.fontSize : undefined,
-      }}
+      className="flex h-full w-full flex-col overflow-hidden p-3 text-slate-700 sm:p-4 dark:text-slate-300"
+      style={{ color: hasCustomTextColor ? text(config.textColor) : undefined }}
     >
       <div
         className="mb-2.5 flex shrink-0 items-center gap-2 text-sm font-semibold text-slate-900 dark:text-white"
@@ -341,19 +364,28 @@ function TableFrameBody({
       </div>
 
       <div onScroll={handleScroll} className="min-h-0 flex-1 overflow-x-auto overflow-y-auto">
-        <table className="w-full table-fixed text-left text-[11px]">
+        <table className="w-full table-fixed border-collapse text-left">
+          <colgroup>
+            {columns.map((column) => (
+              <col key={column.key} style={column.width ? { width: column.width } : undefined} />
+            ))}
+          </colgroup>
           <thead className="sticky top-0 z-10">
             <tr
               className={hasCustomHeaderBg ? '' : 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-400'}
-              style={{
-                background: hasCustomHeaderBg ? text(config.headerBackground) : undefined,
-                color: hasCustomHeaderColor ? text(config.headerColor) : undefined,
-              }}
+              style={{ background: hasCustomHeaderBg ? text(config.headerBackground) : undefined }}
             >
-              {columns.map((column) => (
-                <th key={column.key} className={`px-2 py-2 font-medium ${ALIGN_CLASS[column.align ?? 'left']}`}>
-                  {column.label}
-                </th>
+              {columns.map((column, columnIndex) => (
+                <TableCell
+                  key={column.key}
+                  header
+                  cellKey={column.headerKey}
+                  text={column.label}
+                  config={config}
+                  align={column.align}
+                  layout={layout}
+                  first={columnIndex === 0}
+                />
               ))}
             </tr>
           </thead>
@@ -363,20 +395,28 @@ function TableFrameBody({
               return (
                 <tr
                   key={originalIndex}
-                  className={`border-t ${hasCustomDivider ? '' : 'border-slate-200 dark:border-slate-800/80'}`}
+                  className={
+                    layout.gridLines === 'none'
+                      ? ''
+                      : `border-t ${hasCustomDivider ? '' : 'border-slate-200 dark:border-slate-800/80'}`
+                  }
                   style={{
                     borderColor: hasCustomDivider ? text(config.dividerColor) : undefined,
                     // Striped rows: a light tint on every other row.
                     background: config.striped === true && index % 2 === 1 ? 'rgba(148, 163, 184, 0.10)' : undefined,
                   }}
                 >
-                  {columns.map((column) => (
-                    <td
+                  {columns.map((column, columnIndex) => (
+                    <TableCell
                       key={column.key}
-                      className={`truncate px-2 py-2 ${ALIGN_CLASS[column.align ?? 'left']} ${dimmed?.has(`${originalIndex}:${column.key}`) ? 'opacity-50' : ''}`}
-                    >
-                      {formatCell(row[column.key])}
-                    </td>
+                      cellKey={bodyKey?.(originalIndex, column.key)}
+                      text={formatCell(row[column.key])}
+                      config={config}
+                      align={column.align}
+                      layout={layout}
+                      first={columnIndex === 0}
+                      dimmed={dimmed?.has(`${originalIndex}:${column.key}`)}
+                    />
                   ))}
                 </tr>
               )
@@ -455,6 +495,53 @@ function TableFrameBody({
         </div>
       )}
     </div>
+  )
+}
+
+/**
+ * One table cell: a Text widget (`TextBox`) styled by the table defaults and
+ * the cell's own overrides. `data-table-cell` lets the designer select it.
+ */
+function TableCell({
+  header = false,
+  cellKey,
+  text: content,
+  config,
+  align = 'left',
+  layout,
+  first,
+  dimmed,
+}: {
+  header?: boolean
+  cellKey?: string
+  text: string
+  config: Record<string, unknown>
+  align?: Column['align']
+  layout: ReturnType<typeof tableLayout>
+  first: boolean
+  dimmed?: boolean
+}) {
+  const style = resolveTextStyle(
+    cellKey ? tableCellOverrides(config, cellKey) : {},
+    tableCellDefaults(config, header, align),
+  )
+  const Cell = header ? 'th' : 'td'
+  return (
+    <Cell
+      data-table-cell={cellKey}
+      className={`p-0 align-middle ${dimmed ? 'opacity-50' : ''}`}
+      style={{
+        background: style.background,
+        borderLeft:
+          layout.gridLines === 'all' && !first
+            ? `1px solid ${typeof config.dividerColor === 'string' ? config.dividerColor : 'rgba(148, 163, 184, 0.35)'}`
+            : undefined,
+      }}
+    >
+      <div style={{ height: header ? layout.headerHeight : layout.rowHeight, padding: `0 ${layout.cellPadding}px` }}>
+        <TextBox style={{ ...style, background: undefined }} text={content} inheritColor />
+      </div>
+    </Cell>
   )
 }
 

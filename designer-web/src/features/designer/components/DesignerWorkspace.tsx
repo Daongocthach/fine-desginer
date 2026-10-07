@@ -53,6 +53,8 @@ import { ShortcutsDialog } from './ShortcutsDialog'
 import { SidebarResizer } from './SidebarResizer'
 import { ProjectTemplatesTab } from './sidebar/ProjectTemplatesTab'
 import { TagArrayDialog } from './TagArrayDialog'
+import { IconPickerDialog } from './IconPickerDialog'
+import { iconSetOf, scadaSymbolHeight, type IconSet } from '@/features/widgets/utils/scada-symbols.utils'
 
 /** Tab on the screen edge that reopens a collapsed sidebar. */
 const EDGE_TOGGLE_CLASS_NAME =
@@ -109,7 +111,11 @@ export const DesignerWorkspace = memo(function DesignerWorkspace({ screenId }: {
     window.addEventListener(FOCUS_TEXT_TEMPLATE_EVENT, handleFocusTemplate)
     return () => window.removeEventListener(FOCUS_TEXT_TEMPLATE_EVENT, handleFocusTemplate)
   }, [setRightSidebarOpen])
-  const [sidebarMode, setSidebarMode] = useState<ProjectSidebarTab>('widgets')
+  const sidebarMode = useDesignerPreferences((prefs) => prefs.leftSidebarTab)
+  const setSidebarMode = useCallback(
+    (tab: ProjectSidebarTab) => setPreference('leftSidebarTab', tab),
+    [setPreference],
+  )
   const [shortcutsOpen, setShortcutsOpen] = useState(false)
   const [bulkBindingOpen, setBulkBindingOpen] = useState(false)
   const [saveSymbolOpen, setSaveSymbolOpen] = useState(false)
@@ -121,6 +127,7 @@ export const DesignerWorkspace = memo(function DesignerWorkspace({ screenId }: {
     template: null,
   })
   const [symbolToDelete, setSymbolToDelete] = useState<{ id: string; name: string } | null>(null)
+  const [iconPicker, setIconPicker] = useState<{ open: boolean; source: IconSet }>({ open: false, source: 'lucide' })
   const [projectName, setProjectName] = useState<string>()
   const [palettePointerDrop, setPalettePointerDrop] = useState<PalettePointerDrop | null>(null)
   const palettePointerDropIdRef = useRef(0)
@@ -345,13 +352,13 @@ export const DesignerWorkspace = memo(function DesignerWorkspace({ screenId }: {
       setSidebarMode('code')
       setLeftSidebarOpen(true)
     },
-    [setLeftSidebarOpen],
+    [setLeftSidebarOpen, setSidebarMode],
   )
 
   const openProjectSettings = useCallback(() => {
     setSidebarMode('settings')
     setLeftSidebarOpen(true)
-  }, [setLeftSidebarOpen])
+  }, [setLeftSidebarOpen, setSidebarMode])
 
   return (
     <DesignerSimulatorProvider
@@ -414,6 +421,10 @@ export const DesignerWorkspace = memo(function DesignerWorkspace({ screenId }: {
                   symbolItems={symbolItems}
                   onSymbolAction={handleSymbolAction}
                   onWidgetClick={(item) => {
+                    if (item.type.toUpperCase() === 'ICON') {
+                      setIconPicker({ open: true, source: iconSetOf(item.defaultConfig ?? {}) })
+                      return
+                    }
                     palettePointerDropIdRef.current += 1
                     setPalettePointerDrop({ id: palettePointerDropIdRef.current, item })
                   }}
@@ -536,6 +547,32 @@ export const DesignerWorkspace = memo(function DesignerWorkspace({ screenId }: {
         projectId={projectId}
       />
       <SaveSymbolDialog open={saveSymbolOpen} onOpenChange={setSaveSymbolOpen} projectId={projectId} />
+      <IconPickerDialog
+        open={iconPicker.open}
+        source={iconPicker.source}
+        onOpenChange={(open) => setIconPicker((current) => ({ ...current, open }))}
+        onSelect={(selection) => {
+          palettePointerDropIdRef.current += 1
+          const item =
+            selection.iconSet === 'scada'
+              ? {
+                  type: 'ICON',
+                  label: t('designer.palette.items.SCADA_ICONS'),
+                  defaultSize: { width: 120, height: scadaSymbolHeight(selection.symbol, 120) },
+                  defaultConfig: { iconSet: 'scada', symbol: selection.symbol },
+                }
+              : {
+                  type: 'ICON',
+                  label: t('designer.palette.items.LUCIDE_ICONS'),
+                  defaultSize: {
+                    width: Math.max(selection.config.size, 48),
+                    height: Math.max(selection.config.size, 48),
+                  },
+                  defaultConfig: { iconSet: 'lucide', icon: selection.icon, ...selection.config },
+                }
+          setPalettePointerDrop({ id: palettePointerDropIdRef.current, item })
+        }}
+      />
       <AlertDialog open={Boolean(symbolToDelete)} onOpenChange={(open) => !open && setSymbolToDelete(null)}>
         <AlertDialogContent>
           <AlertDialogHeader>

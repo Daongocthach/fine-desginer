@@ -16,6 +16,22 @@ export interface DesignerScreen {
   designVersion?: number
 }
 
+/** Main tabs of the left (project) sidebar. */
+export type ProjectSidebarTab =
+  | 'widgets'
+  | 'components'
+  | 'templates'
+  | 'screens'
+  | 'communication'
+  | 'tags'
+  | 'code'
+  | 'alarms'
+  | 'languages'
+  | 'access'
+  | 'settings'
+  | 'agent'
+  | 'data'
+
 /** Main tabs of the right sidebar. */
 export type RightSidebarTab = 'design' | 'operation' | 'layers'
 /** Tabs whose content is the inspector of the selection (or of the screen). */

@@ -22,7 +22,7 @@ import type { TagOption } from '../utils/tag-picker.utils'
 import { bindablePropertiesOf, defaultBindingProperty } from '../utils/binding.utils'
 import { tagBelongsToProject } from '@/features/widgets/utils/binding-values.utils'
 import { getTextTemplate } from '@/features/widgets/utils/text-template'
-import type { DesignerTag, DesignerWidget, WidgetBinding, WidgetBindingType } from '@/features/widgets/types'
+import type { DesignerTag, DesignerWidget, WidgetBinding } from '@/features/widgets/types'
 
 export interface DataBindingPanelProps {
   projectId?: string
@@ -398,9 +398,7 @@ const BindingTableRow = memo(function BindingTableRow({
       </div>
 
       {/* Kiểu dữ liệu */}
-      <div className="text-muted-foreground truncate text-xs font-mono">
-        {dataType}
-      </div>
+      <div className="text-muted-foreground truncate text-xs font-mono">{dataType}</div>
 
       {/* Hành động */}
       <div className="flex items-center justify-end">
@@ -499,10 +497,7 @@ const BindingTableRow = memo(function BindingTableRow({
             )}
 
             <DropdownMenuSeparator />
-            <DropdownMenuItem
-              className="text-destructive focus:text-destructive"
-              onClick={() => onRemove(index)}
-            >
+            <DropdownMenuItem className="text-destructive focus:text-destructive" onClick={() => onRemove(index)}>
               <Trash2 className="mr-1.5 h-3.5 w-3.5" />
               {t('designer.properties.deleteBinding')}
             </DropdownMenuItem>

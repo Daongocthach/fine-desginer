@@ -352,6 +352,14 @@ export function DesignerSidebar({
   const [collapsedCategories, setCollapsedCategories] = useState<Set<string>>(new Set())
   const pointerInteractionRef = useRef<PalettePointerInteraction | null>(null)
   const suppressNextClickRef = useRef(false)
+  const dragSessionRef = useRef<{
+    item: DesignerPaletteItem
+    startX: number
+    startY: number
+    startTime: number
+    movedFar: boolean
+  } | null>(null)
+  const lastClickTimestampRef = useRef(0)
   // Touch drags have no native drag image; this ghost follows the finger. It is
   // moved with a transform from a frame callback, so dragging costs no renders.
   const [dragGhostItem, setDragGhostItem] = useState<DesignerPaletteItem | null>(null)
@@ -389,6 +397,8 @@ export function DesignerSidebar({
           return t('designer.palette.categoryData')
         case 'industrial':
           return t('designer.palette.categoryIndustrial')
+        case 'symbol':
+          return t('designer.palette.categorySymbol')
         case 'components':
           return t('designer.palette.categoryComponents')
         case 'widgets':
@@ -403,6 +413,7 @@ export function DesignerSidebar({
 
   const getWidgetLabel = (item: DesignerPaletteItem) => {
     if (item.symbolId) return item.label
+    if (item.labelKey) return t(item.labelKey)
     return t(`designer.palette.items.${item.type}`, item.label)
   }
 
@@ -415,7 +426,7 @@ export function DesignerSidebar({
     const query = search.trim().toLowerCase()
     const filtered = paletteItems.filter((item) => {
       if (!query) return true
-      const translatedLabel = t(`designer.palette.items.${item.type}`, item.label)
+      const translatedLabel = item.labelKey ? t(item.labelKey) : t(`designer.palette.items.${item.type}`, item.label)
       const translatedCat = getCategoryLabel(item.category || '')
       return `${item.label} ${translatedLabel} ${item.type} ${item.category ?? ''} ${translatedCat} ${getWidgetDescription(item) ?? ''}`
         .toLowerCase()
@@ -449,13 +460,69 @@ export function DesignerSidebar({
     })
   }
 
-  const handleDragStart = (event: DragEvent<HTMLButtonElement>, item: DesignerPaletteItem) => {
-    event.dataTransfer.setData(DESIGNER_WIDGET_MIME, getDragPayload(item))
-    // Keep application/json for compatibility with the canvas drop handler.
-    event.dataTransfer.setData('application/json', getDragPayload(item))
-    event.dataTransfer.effectAllowed = 'copy'
-    onWidgetDragStart?.(event, item)
-  }
+  const triggerWidgetClick = useCallback(
+    (item: DesignerPaletteItem, timeStamp?: number) => {
+      const now = timeStamp ?? Date.now()
+      if (now - lastClickTimestampRef.current < 250) return
+      lastClickTimestampRef.current = now
+      onWidgetClick?.(item)
+    },
+    [onWidgetClick],
+  )
+
+  const handleDragStart = useCallback(
+    (event: DragEvent<HTMLButtonElement>, item: DesignerPaletteItem) => {
+      dragSessionRef.current = {
+        item,
+        startX: event.clientX,
+        startY: event.clientY,
+        startTime: event.timeStamp,
+        movedFar: false,
+      }
+      event.dataTransfer.setData(DESIGNER_WIDGET_MIME, getDragPayload(item))
+      // Keep application/json for compatibility with the canvas drop handler.
+      event.dataTransfer.setData('application/json', getDragPayload(item))
+      event.dataTransfer.effectAllowed = 'copy'
+      onWidgetDragStart?.(event, item)
+    },
+    [onWidgetDragStart],
+  )
+
+  const handleDrag = useCallback((event: DragEvent<HTMLButtonElement>) => {
+    const session = dragSessionRef.current
+    if (session && (event.clientX !== 0 || event.clientY !== 0)) {
+      if (Math.hypot(event.clientX - session.startX, event.clientY - session.startY) >= 8) {
+        session.movedFar = true
+      }
+    }
+  }, [])
+
+  const handleDragEnd = useCallback(
+    (event: DragEvent<HTMLButtonElement>, item: DesignerPaletteItem) => {
+      const session = dragSessionRef.current
+      dragSessionRef.current = null
+      if (!session) return
+
+      if (event.clientX !== 0 || event.clientY !== 0) {
+        if (Math.hypot(event.clientX - session.startX, event.clientY - session.startY) >= 8) {
+          session.movedFar = true
+        }
+      }
+
+      if (event.dataTransfer?.dropEffect === 'copy' || event.dataTransfer?.dropEffect === 'move') {
+        session.movedFar = true
+      }
+
+      // If the mouse did not move far during the drag gesture and was not dropped on a valid drop target,
+      // this was a click intent where the browser initiated an HTML5 drag and suppressed the native click event.
+      const isClickIntent =
+        !session.movedFar && (event.dataTransfer?.dropEffect === 'none' || !event.dataTransfer?.dropEffect)
+      if (isClickIntent) {
+        triggerWidgetClick(item, event.timeStamp)
+      }
+    },
+    [triggerWidgetClick],
+  )
 
   const handlePointerDown = (event: ReactPointerEvent<HTMLButtonElement>, item: DesignerPaletteItem) => {
     if (
@@ -504,6 +571,9 @@ export function DesignerSidebar({
     if (event.currentTarget.hasPointerCapture(event.pointerId)) {
       event.currentTarget.releasePointerCapture(event.pointerId)
     }
+    if (!cancelled && !interaction.dragging) {
+      triggerWidgetClick(interaction.item)
+    }
     if (!cancelled && interaction.dragging) {
       event.preventDefault()
       suppressNextClickRef.current = true
@@ -516,7 +586,7 @@ export function DesignerSidebar({
       suppressNextClickRef.current = false
       return
     }
-    onWidgetClick?.(item)
+    triggerWidgetClick(item)
   }
 
   return (
@@ -653,7 +723,7 @@ export function DesignerSidebar({
                             const symbolId = item.symbolId
                             return (
                               <div
-                                key={symbolId ?? item.type}
+                                key={symbolId ?? item.paletteId ?? item.type}
                                 className="group/item relative flex w-full items-center py-0.5"
                               >
                                 {/* Tree vertical line segment - stops at dot for last item */}
@@ -684,6 +754,8 @@ export function DesignerSidebar({
                                   draggable={!disabled}
                                   disabled={disabled}
                                   onDragStart={(event) => handleDragStart(event, localizedItem)}
+                                  onDrag={handleDrag}
+                                  onDragEnd={(event) => handleDragEnd(event, localizedItem)}
                                   onPointerDown={(event) => handlePointerDown(event, localizedItem)}
                                   onPointerMove={handlePointerMove}
                                   onPointerUp={(event) => finishPointerInteraction(event)}
@@ -695,10 +767,10 @@ export function DesignerSidebar({
                                   }
                                   className="relative ml-5 flex h-8 w-[calc(100%-20px)] touch-pan-y cursor-grab items-center gap-2 rounded-md px-1.5 text-left transition-colors hover:bg-slate-100 dark:hover:bg-slate-800/60 active:cursor-grabbing disabled:cursor-not-allowed disabled:opacity-50"
                                 >
-                                  <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md border border-input/60 bg-muted/40 overflow-hidden text-slate-600 transition-colors group-hover/item:border-primary/40 group-hover/item:bg-primary/5 dark:text-slate-300">
+                                  <span className="pointer-events-none flex h-6 w-6 shrink-0 items-center justify-center rounded-md border border-input/60 bg-muted/40 overflow-hidden text-slate-600 transition-colors group-hover/item:border-primary/40 group-hover/item:bg-primary/5 dark:text-slate-300">
                                     <WidgetVisualPreview item={item} />
                                   </span>
-                                  <span className="min-w-0 flex-1 truncate text-xs font-medium text-slate-700 transition-colors group-hover/item:text-primary dark:text-slate-200 dark:group-hover/item:text-primary">
+                                  <span className="pointer-events-none min-w-0 flex-1 truncate text-xs font-medium text-slate-700 transition-colors group-hover/item:text-primary dark:text-slate-200 dark:group-hover/item:text-primary">
                                     {localizedLabel}
                                   </span>
                                 </button>

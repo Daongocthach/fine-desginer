@@ -1,47 +1,41 @@
 import { useTranslation } from 'react-i18next'
 import type { WidgetComponentProps } from '../types'
-import { widgetFontStyle } from '../utils/widget-values.utils'
+import { resolveTextStyle, textBoxStyle, type TextStyle } from '../utils/text-style.utils'
+
+/** The text box drawn by a TEXT widget and by every table cell. */
+export function TextBox({
+  style,
+  text,
+  inheritColor = false,
+}: {
+  style: TextStyle
+  text: string
+  /** Without a color of its own, inherit it (table cells) instead of using the theme text color. */
+  inheritColor?: boolean
+}) {
+  return (
+    <div
+      className={style.color || inheritColor ? undefined : 'text-slate-900 dark:text-slate-100'}
+      style={textBoxStyle(style)}
+    >
+      {style.ellipsis ? (
+        <span
+          className="block min-w-0 max-w-full overflow-hidden text-ellipsis"
+          style={{ whiteSpace: style.wrap ? 'pre-wrap' : 'pre' }}
+        >
+          {text}
+        </span>
+      ) : (
+        text
+      )}
+    </div>
+  )
+}
 
 export function TextWidget({ widget, value }: WidgetComponentProps) {
   const { t } = useTranslation()
   const config = widget.config
   const text = value ?? config.text ?? config.label ?? t('designer.palette.items.TEXT')
-  const fontSize = typeof config.fontSize === 'number' ? config.fontSize : 16
-  const colorStr = typeof config.color === 'string' && config.color !== '#f8fafc' ? config.color : undefined
-  const align = config.align === 'left' || config.align === 'right' ? config.align : 'center'
-  const verticalAlign =
-    config.verticalAlign === 'top' ? 'flex-start' : config.verticalAlign === 'bottom' ? 'flex-end' : 'center'
-  const wrap = config.wrap !== false
-  const ellipsis = config.textOverflow === 'ellipsis'
-
-  return (
-    <div
-      className="text-slate-900 dark:text-slate-100"
-      style={{
-        color: colorStr,
-        background: typeof config.background === 'string' ? config.background : undefined,
-        fontSize,
-        ...widgetFontStyle(config),
-        textAlign: align,
-        width: '100%',
-        height: '100%',
-        overflow: 'hidden',
-        display: 'flex',
-        alignItems: verticalAlign,
-        justifyContent: align === 'left' ? 'flex-start' : align === 'right' ? 'flex-end' : 'center',
-        whiteSpace: wrap ? 'pre-wrap' : 'pre',
-      }}
-    >
-      {ellipsis ? (
-        <span
-          className="min-w-0 max-w-full overflow-hidden text-ellipsis"
-          style={{ whiteSpace: wrap ? 'pre-wrap' : 'pre' }}
-        >
-          {String(text)}
-        </span>
-      ) : (
-        String(text)
-      )}
-    </div>
-  )
+  // The widget frame (WidgetRenderer) already paints `background`; the text box stays transparent.
+  return <TextBox style={{ ...resolveTextStyle(config), background: undefined }} text={String(text)} />
 }

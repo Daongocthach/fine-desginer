@@ -1,10 +1,15 @@
-import { Check, Database, Hash, Loader2, Sparkles, ToggleLeft, TriangleAlert, Type } from 'lucide-react'
+import { Check, Database, Hash, Loader2, ToggleLeft, TriangleAlert, Type } from 'lucide-react'
 import { useDeferredValue, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Button } from '@/common/components/ui/button'
 import { Command, CommandEmpty, CommandInput, CommandItem, CommandList } from '@/common/components/ui/command'
 import { cn } from '@/utils/cn'
-import { getTagTypeCategory, TAG_PICKER_MAX_RESULTS, type TagOption, type TagTypeCategory } from '../../utils/tag-picker.utils'
+import {
+  getTagTypeCategory,
+  TAG_PICKER_MAX_RESULTS,
+  type TagOption,
+  type TagTypeCategory,
+} from '../../utils/tag-picker.utils'
 import { searchTemplateTags } from '../../utils/text-template-field.utils'
 
 interface TagSearchCommandProps {
@@ -149,7 +154,10 @@ export function TagSearchCommand({ tags, loading, error, onRetry, selectedTagId,
           <span>{t('designer.textTemplate.loadingTags')}</span>
         </div>
       ) : error ? (
-        <div className="flex flex-col items-center justify-center gap-2.5 rounded-lg border border-destructive/20 bg-destructive/5 p-4 text-center" role="alert">
+        <div
+          className="flex flex-col items-center justify-center gap-2.5 rounded-lg border border-destructive/20 bg-destructive/5 p-4 text-center"
+          role="alert"
+        >
           <div className="flex items-center gap-1.5 text-xs font-medium text-destructive">
             <TriangleAlert className="size-4 shrink-0" aria-hidden="true" />
             <span>{error}</span>
@@ -200,9 +208,7 @@ export function TagSearchCommand({ tags, loading, error, onRetry, selectedTagId,
                       {tag.name}
                     </span>
                     {tag.address && (
-                      <span className="truncate font-mono text-[10px] text-muted-foreground">
-                        {tag.address}
-                      </span>
+                      <span className="truncate font-mono text-[10px] text-muted-foreground">{tag.address}</span>
                     )}
                   </div>
                 </div>

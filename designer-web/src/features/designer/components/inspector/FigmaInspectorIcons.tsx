@@ -1,17 +1,5 @@
 import type { SVGProps } from 'react'
 
-/** Style library preset icon (4 small circles arranged 2x2) */
-export function StyleLibraryIcon(props: SVGProps<SVGSVGElement>) {
-  return (
-    <svg width="14" height="14" viewBox="0 0 16 16" fill="currentColor" {...props}>
-      <circle cx="5" cy="5" r="1.5" />
-      <circle cx="11" cy="5" r="1.5" />
-      <circle cx="5" cy="11" r="1.5" />
-      <circle cx="11" cy="11" r="1.5" />
-    </svg>
-  )
-}
-
 /** Hexagon with center dot for variables / tokens */
 export function VariableHexagonIcon(props: SVGProps<SVGSVGElement>) {
   return (
@@ -114,71 +102,6 @@ export function AlignBottomIcon(props: SVGProps<SVGSVGElement>) {
       <rect x="2" y="12.5" width="12" height="1.5" rx="0.5" />
       <rect x="4" y="3.5" width="3" height="7" rx="0.5" />
       <rect x="9" y="6" width="3" height="4.5" rx="0.5" />
-    </svg>
-  )
-}
-
-/** Resize: Auto width (|→) */
-export function ResizeAutoWidthIcon(props: SVGProps<SVGSVGElement>) {
-  return (
-    <svg
-      width="14"
-      height="14"
-      viewBox="0 0 16 16"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="1.5"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      {...props}
-    >
-      <line x1="3" y1="3" x2="3" y2="13" />
-      <line x1="6" y1="8" x2="13" y2="8" />
-      <polyline points="10 5 13 8 10 11" />
-    </svg>
-  )
-}
-
-/** Resize: Auto height (|=|) */
-export function ResizeAutoHeightIcon(props: SVGProps<SVGSVGElement>) {
-  return (
-    <svg
-      width="14"
-      height="14"
-      viewBox="0 0 16 16"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="1.5"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      {...props}
-    >
-      <line x1="3" y1="3" x2="3" y2="13" />
-      <line x1="13" y1="3" x2="13" y2="13" />
-      <line x1="6" y1="6.5" x2="10" y2="6.5" />
-      <line x1="6" y1="9.5" x2="10" y2="9.5" />
-    </svg>
-  )
-}
-
-/** Resize: Fixed size ([≡]) */
-export function ResizeFixedIcon(props: SVGProps<SVGSVGElement>) {
-  return (
-    <svg
-      width="14"
-      height="14"
-      viewBox="0 0 16 16"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="1.2"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      {...props}
-    >
-      <rect x="2.5" y="2.5" width="11" height="11" rx="1.5" />
-      <line x1="5.5" y1="5.5" x2="10.5" y2="5.5" />
-      <line x1="5.5" y1="8" x2="10.5" y2="8" />
-      <line x1="5.5" y1="10.5" x2="8.5" y2="10.5" />
     </svg>
   )
 }
@@ -452,26 +375,6 @@ export function StrokeWidthIcon(props: SVGProps<SVGSVGElement>) {
   )
 }
 
-/** Constraints icon */
-export function ConstraintsIcon(props: SVGProps<SVGSVGElement>) {
-  return (
-    <svg
-      width="14"
-      height="14"
-      viewBox="0 0 16 16"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="1.2"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      {...props}
-    >
-      <rect x="2.5" y="2.5" width="11" height="11" rx="1.5" />
-      <rect x="6" y="6" width="4" height="4" fill="currentColor" rx="0.5" />
-    </svg>
-  )
-}
-
 /** Auto layout flow icon in header */
 export function AutoLayoutFlowIcon(props: SVGProps<SVGSVGElement>) {
   return (
@@ -520,4 +423,3 @@ export function FramePresetsIcon(props: SVGProps<SVGSVGElement>) {
     </svg>
   )
 }
-

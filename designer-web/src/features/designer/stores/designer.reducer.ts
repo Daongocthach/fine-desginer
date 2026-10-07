@@ -9,6 +9,11 @@ export type DesignerSaveState = 'idle' | 'dirty' | 'saving' | 'saved' | 'error'
 
 export interface DesignerState extends DesignerSnapshot {
   selectedIds: string[]
+  /**
+   * Cell of a table selected inside the table (each cell is a Text widget).
+   * Set only while that table is the single selected widget.
+   */
+  selectedCell: DesignerSelectedCell | null
   zoom: number
   pan: { x: number; y: number }
   gridSize: number
@@ -37,6 +42,12 @@ export interface DesignerState extends DesignerSnapshot {
    * save started for an older document can never mark a newer one as saved.
    */
   documentRevision: number
+}
+
+export interface DesignerSelectedCell {
+  widgetId: string
+  /** Stable cell key of the table (see `tableCellKey`). */
+  key: string
 }
 
 /** Options of an undoable edit. */
@@ -79,6 +90,8 @@ export type DesignerAction =
   | { type: 'remove-widgets'; ids: string[] }
   | { type: 'select'; ids: string[]; append?: boolean }
   | { type: 'clear-selection' }
+  | { type: 'select-table-cell'; widgetId: string; key: string }
+  | { type: 'clear-table-cell' }
   | { type: 'set-zoom'; zoom: number }
   | { type: 'set-pan'; pan: { x: number; y: number } }
   | { type: 'set-grid'; gridSize?: number; snapToGrid?: boolean }
@@ -94,6 +107,7 @@ export function createInitialDesignerState(snapshot: Partial<DesignerSnapshot> =
     screen: snapshot.screen ?? null,
     widgets: normalizeAndConstrainWidgets(snapshot.widgets ?? [], snapshot.screen ?? null),
     selectedIds: [],
+    selectedCell: null,
     zoom: 1,
     pan: { x: 0, y: 0 },
     gridSize: DEFAULT_GRID_SIZE,
@@ -252,6 +266,34 @@ const LOCKED_DOCUMENT_ACTIONS = new Set<DesignerAction['type']>([
 
 /** Pure designer state transitions. Returns `state` itself when nothing changes. */
 export function designerReducer(state: DesignerState, action: DesignerAction): DesignerState {
+  if (action.type === 'select-table-cell') {
+    if (!state.widgets.some((widget) => widget.id === action.widgetId)) return state
+    if (
+      state.selectedCell?.widgetId === action.widgetId &&
+      state.selectedCell.key === action.key &&
+      sameIds(state.selectedIds, [action.widgetId])
+    )
+      return state
+    return {
+      ...state,
+      selectedIds: [action.widgetId],
+      selectedCell: { widgetId: action.widgetId, key: action.key },
+      historyGroup: null,
+    }
+  }
+  if (action.type === 'clear-table-cell') {
+    return state.selectedCell ? { ...state, selectedCell: null, historyGroup: null } : state
+  }
+  const next = reduceDocument(state, action)
+  // A cell selection only lives while its table is the single selected widget.
+  const cell = next.selectedCell
+  if (cell && (next.selectedIds.length !== 1 || next.selectedIds[0] !== cell.widgetId)) {
+    return { ...next, selectedCell: null }
+  }
+  return next
+}
+
+function reduceDocument(state: DesignerState, action: DesignerAction): DesignerState {
   if (state.documentLocked && LOCKED_DOCUMENT_ACTIONS.has(action.type)) return state
   switch (action.type) {
     case 'load':
@@ -375,8 +417,10 @@ export function designerReducer(state: DesignerState, action: DesignerAction): D
       const known = new Set(state.widgets.map((widget) => widget.id))
       const ids = action.ids.filter((id) => known.has(id))
       const selectedIds = action.append ? [...new Set([...state.selectedIds, ...ids])] : ids
-      // Edits of another widget start a new undo step.
-      return sameIds(state.selectedIds, selectedIds) ? state : { ...state, selectedIds, historyGroup: null }
+      // Edits of another widget start a new undo step; selecting a widget leaves the cell of a table.
+      return sameIds(state.selectedIds, selectedIds) && !state.selectedCell
+        ? state
+        : { ...state, selectedIds, selectedCell: null, historyGroup: null }
     }
     case 'clear-selection':
       return state.selectedIds.length === 0 ? state : { ...state, selectedIds: [], historyGroup: null }

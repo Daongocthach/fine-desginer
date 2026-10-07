@@ -2,7 +2,6 @@ import {
   ArrowDown,
   ArrowUp,
   BringToFront,
-  ChevronDown,
   Copy,
   CopyPlus,
   Eye,
@@ -12,7 +11,6 @@ import {
   Lock,
   LockOpen,
   MoreHorizontal,
-  MoreVertical,
   SendToBack,
   Trash2,
   Ungroup,
@@ -21,13 +19,7 @@ import { useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useShallow } from 'zustand/react/shallow'
 import { Button } from '@/common/components/ui/button'
-import {
-  ComponentSymbolIcon,
-  ContrastHalfIcon,
-  FramePresetsIcon,
-  StyleLibraryIcon,
-  VariableHexagonIcon,
-} from './FigmaInspectorIcons'
+import { ComponentSymbolIcon, VariableHexagonIcon } from './FigmaInspectorIcons'
 import { SaveSymbolDialog } from '../SaveSymbolDialog'
 import {
   DropdownMenu,
@@ -37,7 +29,6 @@ import {
   DropdownMenuShortcut,
   DropdownMenuTrigger,
 } from '@/common/components/ui/dropdown-menu'
-import { cn } from '@/utils/cn'
 import { useDesignerCommands } from '../../hooks/useDesignerCommands'
 import { useDesignerActions, useDesignerStore, useDesignerStoreApi } from '../../stores/designer.store'
 import { groupChanges, ungroupChanges } from '../../utils/widget-arrange.utils'
@@ -69,7 +60,7 @@ export function InspectorSelectionHeader({
   if (count === 0) {
     return (
       <HeaderFrame>
-        <h2 className="min-w-0 flex-1 truncate text-sm font-bold text-foreground" title={screenName}>
+        <h2 className="min-w-0 flex-1 truncate text-sm font-semibold text-foreground" title={screenName}>
           {screenName || t('designer.properties.screen')}
         </h2>
       </HeaderFrame>
@@ -79,7 +70,7 @@ export function InspectorSelectionHeader({
   if (!widget) {
     return (
       <HeaderFrame>
-        <h2 className="min-w-0 flex-1 truncate text-sm font-bold text-foreground">
+        <h2 className="min-w-0 flex-1 truncate text-sm font-semibold text-foreground">
           {t('designer.tools.selectedCount', { count })}
         </h2>
         <SelectionMenu />
@@ -94,14 +85,10 @@ export function InspectorSelectionHeader({
   const visible = widget.visible !== false
   const locked = widget.locked === true
 
-  const handleApplyPreset = (width: number, height: number) => {
-    actions.updateWidget(widget.id, { width, height })
-  }
-
   return (
     <>
       <HeaderFrame>
-        <div className="flex min-w-0 flex-1 items-center gap-1">
+        <div className="flex min-w-0 flex-1 items-center">
           <NameField
             // A new widget starts a fresh draft.
             key={widget.id}
@@ -110,138 +97,26 @@ export function InspectorSelectionHeader({
             label={t('designer.inspector.header.widgetName')}
             onCommit={(name) => actions.updateWidget(widget.id, { name: name.trim() || undefined })}
           />
-          {isContainer && (
-            <DropdownMenu>
-              <DropdownMenuTrigger asChild>
-                <button
-                  type="button"
-                  title="Kích thước khung lưu sẵn"
-                  className="flex h-6 w-5 -ml-1 items-center justify-center rounded text-muted-foreground hover:bg-muted/60 hover:text-foreground cursor-pointer transition-colors"
-                >
-                  <ChevronDown size={13} />
-                </button>
-              </DropdownMenuTrigger>
-              <DropdownMenuContent align="start" className="w-48 text-xs">
-                <DropdownMenuItem onClick={() => handleApplyPreset(1440, 900)}>
-                  Desktop (1440 × 900)
-                </DropdownMenuItem>
-                <DropdownMenuItem onClick={() => handleApplyPreset(1280, 800)}>
-                  MacBook (1280 × 800)
-                </DropdownMenuItem>
-                <DropdownMenuItem onClick={() => handleApplyPreset(768, 1024)}>
-                  Tablet (768 × 1024)
-                </DropdownMenuItem>
-                <DropdownMenuItem onClick={() => handleApplyPreset(375, 667)}>
-                  Mobile (375 × 667)
-                </DropdownMenuItem>
-                <DropdownMenuItem onClick={() => handleApplyPreset(420, 260)}>
-                  Card chuẩn (420 × 260)
-                </DropdownMenuItem>
-              </DropdownMenuContent>
-            </DropdownMenu>
-          )}
         </div>
-        <div className="flex shrink-0 items-center gap-0.5">
-          {isContainer ? (
-            <>
-              <HeaderToggle
-                active={false}
-                label={t('designer.properties.stylePresets', 'Thư viện kiểu')}
-                onClick={() => {}}
-              >
-                <StyleLibraryIcon />
-              </HeaderToggle>
-              <HeaderToggle
-                active={false}
-                label={t('designer.symbols.saveTitle', 'Lưu component')}
-                onClick={() => setSaveSymbolOpen(true)}
-              >
-                <ComponentSymbolIcon />
-              </HeaderToggle>
-              <HeaderToggle
-                active={false}
-                label={t('designer.properties.contrastTheme', 'Giao diện tương phản')}
-                onClick={() => {}}
-              >
-                <ContrastHalfIcon />
-              </HeaderToggle>
-              <DropdownMenu>
-                <DropdownMenuTrigger asChild>
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="icon-xs"
-                    aria-label="Khung presets"
-                    className="h-7 w-7 text-muted-foreground hover:text-foreground hover:bg-muted/60 transition-colors"
-                  >
-                    <div className="flex items-center gap-0.5">
-                      <FramePresetsIcon />
-                      <ChevronDown size={10} className="-ml-0.5" />
-                    </div>
-                  </Button>
-                </DropdownMenuTrigger>
-                <DropdownMenuContent align="end" className="w-48 text-xs">
-                  <DropdownMenuItem onClick={() => handleApplyPreset(1440, 900)}>
-                    Desktop (1440 × 900)
-                  </DropdownMenuItem>
-                  <DropdownMenuItem onClick={() => handleApplyPreset(1280, 800)}>
-                    MacBook (1280 × 800)
-                  </DropdownMenuItem>
-                  <DropdownMenuItem onClick={() => handleApplyPreset(768, 1024)}>
-                    Tablet (768 × 1024)
-                  </DropdownMenuItem>
-                  <DropdownMenuItem onClick={() => handleApplyPreset(375, 667)}>
-                    Mobile (375 × 667)
-                  </DropdownMenuItem>
-                </DropdownMenuContent>
-              </DropdownMenu>
-              {/* Keep test automation and operation access available */}
-              <button
-                type="button"
-                aria-label={t('designer.properties.binding', 'Liên kết biến')}
-                onClick={() => onSwitchTab?.('operation')}
-                className="sr-only"
-              >
-                <Link2 size={15} />
-              </button>
-              <button
-                type="button"
-                aria-label={t('designer.properties.browseTags', 'Duyệt danh sách biến')}
-                onClick={() => onSwitchTab?.('operation')}
-                className="sr-only"
-              >
-                <VariableHexagonIcon />
-              </button>
-              <div className="sr-only">
-                <SelectionMenu />
-              </div>
-            </>
-          ) : (
-            <>
-              <HeaderToggle
-                active={false}
-                label={t('designer.symbols.saveTitle', 'Lưu component')}
-                onClick={() => setSaveSymbolOpen(true)}
-              >
-                <ComponentSymbolIcon />
-              </HeaderToggle>
-              <HeaderToggle
-                active={false}
-                label={t('designer.properties.binding', 'Liên kết biến')}
-                onClick={() => onSwitchTab?.('operation')}
-              >
-                <Link2 size={15} />
-              </HeaderToggle>
-              <HeaderToggle
-                active={false}
-                label={t('designer.properties.browseTags', 'Duyệt danh sách biến')}
-                onClick={() => onSwitchTab?.('operation')}
-              >
-                <VariableHexagonIcon />
-              </HeaderToggle>
-              <SelectionMenu />
-            </>
-          )}
+        <div className="flex shrink-0 items-center">
+          <SelectionMenu onSaveSymbol={() => setSaveSymbolOpen(true)} />
+          {/* Keep test automation and operation access available */}
+          <button
+            type="button"
+            aria-label={t('designer.properties.binding', 'Liên kết biến')}
+            onClick={() => onSwitchTab?.('operation')}
+            className="sr-only"
+          >
+            <Link2 size={15} />
+          </button>
+          <button
+            type="button"
+            aria-label={t('designer.properties.browseTags', 'Duyệt danh sách biến')}
+            onClick={() => onSwitchTab?.('operation')}
+            className="sr-only"
+          >
+            <VariableHexagonIcon />
+          </button>
           <button
             type="button"
             aria-label={visible ? t('designer.layers.hideWidget') : t('designer.layers.showWidget')}
@@ -262,18 +137,14 @@ export function InspectorSelectionHeader({
           </button>
         </div>
       </HeaderFrame>
-      <SaveSymbolDialog
-        open={saveSymbolOpen}
-        onOpenChange={setSaveSymbolOpen}
-        projectId={projectId}
-      />
+      <SaveSymbolDialog open={saveSymbolOpen} onOpenChange={setSaveSymbolOpen} projectId={projectId} />
     </>
   )
 }
 
 function HeaderFrame({ children }: { children: ReactNode }) {
   return (
-    <div className="flex h-10 shrink-0 items-center gap-1 border-b border-border/60 bg-background pl-3 pr-1.5">
+    <div className="flex h-10 shrink-0 items-center justify-between gap-1 border-b border-border/60 bg-background px-3.5">
       {children}
     </div>
   )
@@ -291,16 +162,30 @@ function NameField({
   onCommit: (value: string) => void
 }) {
   const [draft, setDraft] = useState<string | null>(null)
+  const isDefault = !value
+  const display = draft !== null ? draft : value || placeholder
+
   const commit = () => {
-    if (draft !== null && draft !== value) onCommit(draft)
+    if (draft !== null) {
+      const trimmed = draft.trim()
+      if (trimmed === placeholder || trimmed === '') {
+        onCommit('')
+      } else if (trimmed !== value) {
+        onCommit(trimmed)
+      }
+    }
     setDraft(null)
   }
+
   return (
     <input
       aria-label={label}
       title={label}
-      value={draft ?? value}
+      value={display}
       placeholder={placeholder}
+      onFocus={(event) => {
+        if (isDefault) event.target.select()
+      }}
       onChange={(event) => setDraft(event.target.value)}
       onBlur={commit}
       onKeyDown={(event) => {
@@ -311,40 +196,13 @@ function NameField({
           requestAnimationFrame(() => (event.target as HTMLInputElement).blur())
         }
       }}
-      className="h-8 min-w-0 flex-1 truncate rounded-md border border-transparent bg-transparent px-1.5 -ml-1 text-sm font-bold text-foreground outline-none transition-colors placeholder:text-foreground hover:border-border focus:border-primary focus:bg-field"
+      className="h-8 min-w-0 flex-1 truncate rounded-md border border-transparent bg-transparent px-1 -ml-1 text-sm font-semibold text-foreground outline-none transition-colors placeholder:text-foreground placeholder:font-semibold hover:border-border focus:border-primary focus:bg-field"
     />
   )
 }
 
-function HeaderToggle({
-  active,
-  label,
-  onClick,
-  children,
-}: {
-  active: boolean
-  label: string
-  onClick: () => void
-  children: ReactNode
-}) {
-  return (
-    <Button
-      type="button"
-      variant="ghost"
-      size="icon-xs"
-      aria-label={label}
-      aria-pressed={active}
-      title={label}
-      onClick={onClick}
-      className={cn('h-7.5 w-7.5 rounded-md', active ? 'text-primary hover:text-primary' : 'text-muted-foreground')}
-    >
-      {children}
-    </Button>
-  )
-}
-
 /** "⋯" menu with the commands of the current selection. */
-function SelectionMenu() {
+function SelectionMenu({ onSaveSymbol }: { onSaveSymbol?: () => void } = {}) {
   const { t } = useTranslation()
   const commands = useDesignerCommands()
   return (
@@ -356,13 +214,13 @@ function SelectionMenu() {
           size="icon-xs"
           aria-label={t('designer.inspector.header.more')}
           title={t('designer.inspector.header.more')}
-          className="h-7.5 w-7.5 rounded-md text-muted-foreground"
+          className="h-7 w-7 rounded-md text-muted-foreground hover:text-foreground hover:bg-muted/60 transition-colors"
         >
           <MoreHorizontal size={15} />
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="w-52">
-        <SelectionMenuItems commands={commands} />
+        <SelectionMenuItems commands={commands} onSaveSymbol={onSaveSymbol} />
       </DropdownMenuContent>
     </DropdownMenu>
   )
@@ -372,9 +230,11 @@ function SelectionMenu() {
 export function SelectionMenuItems({
   commands,
   onRename,
+  onSaveSymbol,
 }: {
   commands: ReturnType<typeof useDesignerCommands>
   onRename?: () => void
+  onSaveSymbol?: () => void
 }) {
   const { t } = useTranslation()
   const store = useDesignerStoreApi()
@@ -387,6 +247,11 @@ export function SelectionMenuItems({
   return (
     <>
       {onRename && <DropdownMenuItem onSelect={onRename}>{t('designer.inspector.header.rename')}</DropdownMenuItem>}
+      {onSaveSymbol && (
+        <DropdownMenuItem onSelect={onSaveSymbol}>
+          <ComponentSymbolIcon /> {t('designer.symbols.saveTitle', 'Lưu component')}
+        </DropdownMenuItem>
+      )}
       <DropdownMenuItem onSelect={commands.duplicate}>
         <CopyPlus /> {t('designer.canvas.duplicate')}
         <DropdownMenuShortcut>⌘D</DropdownMenuShortcut>

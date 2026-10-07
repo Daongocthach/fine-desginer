@@ -12,9 +12,9 @@ import {
   Clock3,
   Cog,
   Container,
+  Factory,
   Fan,
   Flame,
-  Group,
   Hash,
   Image as ImageIcon,
   ImageDown,
@@ -28,7 +28,9 @@ import {
   PanelsTopLeft,
   RadioTower,
   RotateCw,
+  Shapes,
   Square,
+  SquareDashed,
   TableProperties,
   ToggleRight,
   TextCursorInput,
@@ -47,6 +49,10 @@ export const DESIGNER_TAG_MIME = 'application/x-fine-tag'
 export interface DesignerPaletteItem {
   type: string
   label: string
+  /** Unique id when several items insert the same widget type (e.g. the two Symbol sources). */
+  paletteId?: string
+  /** i18n key of the label (takes precedence over `designer.palette.items.<type>`). */
+  labelKey?: string
   description?: string
   /** i18n key of the description; translated at render time (takes precedence over `description`). */
   descriptionKey?: string
@@ -74,7 +80,7 @@ export const DEFAULT_PALETTE: readonly DesignerPaletteItem[] = [
     category: 'Basic',
     icon: PanelTop,
     defaultSize: { width: 420, height: 260 },
-    defaultConfig: { background: '#ffffff', borderColor: '#dbe3ef', radius: 12, shadow: true },
+    defaultConfig: { background: '#ffffff', borderColor: '#dbe3ef', borderWidth: 1, radius: 12, shadowSize: 'sm' },
   },
   {
     type: 'TEXT',
@@ -82,7 +88,7 @@ export const DEFAULT_PALETTE: readonly DesignerPaletteItem[] = [
     category: 'Basic',
     icon: Type,
     defaultSize: { width: 180, height: 40 },
-    defaultConfig: { text: 'Text', fontSize: 16, color: '#0f172a', align: 'center' },
+    defaultConfig: { text: 'Text', fontSize: 16, fontWeight: 400, align: 'center', verticalAlign: 'middle' },
   },
   {
     type: 'IMAGE',
@@ -91,6 +97,30 @@ export const DEFAULT_PALETTE: readonly DesignerPaletteItem[] = [
     icon: ImageIcon,
     defaultSize: { width: 320, height: 180 },
     defaultConfig: { src: '', objectFit: 'contain' },
+  },
+
+  // Symbol: one ICON widget type, two sources (tintable Lucide glyphs, fixed-color SCADA symbols).
+  {
+    paletteId: 'ICON_LUCIDE',
+    type: 'ICON',
+    label: 'Lucide Icons',
+    labelKey: 'designer.palette.items.LUCIDE_ICONS',
+    descriptionKey: 'designer.palette.descriptions.LUCIDE_ICONS',
+    category: 'Symbol',
+    icon: Shapes,
+    defaultSize: { width: 64, height: 64 },
+    defaultConfig: { iconSet: 'lucide', icon: 'activity', color: '#2563eb', size: 32, strokeWidth: 2 },
+  },
+  {
+    paletteId: 'ICON_SCADA',
+    type: 'ICON',
+    label: 'SCADA Icons',
+    labelKey: 'designer.palette.items.SCADA_ICONS',
+    descriptionKey: 'designer.palette.descriptions.SCADA_ICONS',
+    category: 'Symbol',
+    icon: Factory,
+    defaultSize: { width: 120, height: 120 },
+    defaultConfig: { iconSet: 'scada', symbol: 'centrifugal-pump' },
   },
 
   // Controls
@@ -216,14 +246,6 @@ export const EXTENDED_PALETTE_ITEMS: readonly DesignerPaletteItem[] = [
     defaultConfig: { src: '', value: 'off', states: [] },
   },
   {
-    type: 'ICON',
-    label: 'Icon',
-    category: 'Basic',
-    icon: Activity,
-    defaultSize: { width: 52, height: 52 },
-    defaultConfig: { icon: 'activity', color: '#2563eb', background: '#eff6ff' },
-  },
-  {
     type: 'RECTANGLE',
     label: 'Rectangle',
     category: 'Basic',
@@ -269,9 +291,9 @@ export const EXTENDED_PALETTE_ITEMS: readonly DesignerPaletteItem[] = [
     type: 'GROUP',
     label: 'Group Frame',
     category: 'Layout',
-    icon: Group,
+    icon: SquareDashed,
     defaultSize: { width: 420, height: 260 },
-    defaultConfig: { background: 'transparent', borderColor: '#94a3b8', radius: 8, shadow: false },
+    defaultConfig: { background: 'transparent', borderColor: '#94a3b8', borderWidth: 1, radius: 8 },
   },
   {
     type: 'POPUP_BUTTON',

@@ -1,5 +1,6 @@
 import type { TFunction } from 'i18next'
 import type { WidgetBinding, WidgetConfig } from '../types'
+import { pickTextStyle, TEXT_STYLE_KEYS, type TextStyle } from './text-style.utils'
 
 /**
  * Data model of the TAG_TABLE (status table) widget.
@@ -10,6 +11,12 @@ import type { WidgetBinding, WidgetConfig } from '../types'
  * `cellBindingProperty`), so polling, transforms, the simulator and the screen
  * document handle cell bindings like any other binding. `label` and `text`
  * leaves are project-localizable (e.g. `columns.0.label`, `rows.1.cells.c2.text`).
+ *
+ * Every header and body cell is drawn as a Text widget (`TextBox`). The table
+ * holds the defaults (header/body colors, font size, padding, row height,
+ * lines); `config.cellStyles[<cell key>]` keeps the text style a single cell
+ * overrides. Cell keys are built from the stable row/column ids (see
+ * `tableCellKey`), so reordering rows or columns keeps every override and binding.
  */
 export type TagTableColumnKind = 'text' | 'value'
 export type TagTableAlign = 'left' | 'center' | 'right'
@@ -20,6 +27,8 @@ export interface TagTableColumn {
   /** Value columns are right aligned and get the tag when a row is added from a tag. */
   kind: TagTableColumnKind
   align?: TagTableAlign
+  /** Fixed width in px; columns without one share the remaining width. */
+  width?: number
 }
 
 export interface TagTableCell {
@@ -110,11 +119,16 @@ function parseColumns(value: unknown): TagTableColumn[] {
     seen.add(item.id)
     const kind: TagTableColumnKind = item.kind === 'value' ? 'value' : 'text'
     const align = item.align === 'left' || item.align === 'center' || item.align === 'right' ? item.align : undefined
+    const width =
+      typeof item.width === 'number' && Number.isFinite(item.width) && item.width >= 16
+        ? Math.min(2000, Math.round(item.width))
+        : undefined
     columns.push({
       id: item.id,
       label: typeof item.label === 'string' ? item.label : '',
       kind,
       ...(align ? { align } : {}),
+      ...(width ? { width } : {}),
     })
     if (columns.length >= TAG_TABLE_MAX_COLUMNS) break
   }
@@ -314,4 +328,158 @@ export function moveItem<T>(items: readonly T[], index: number, offset: -1 | 1):
   const next = [...items]
   ;[next[index], next[target]] = [next[target], next[index]]
   return next
+}
+
+/* -------------------------------------------------------------------------
+ * Cells as Text widgets: keys, defaults and per-cell overrides
+ * ------------------------------------------------------------------------- */
+
+/**
+ * A cell of the table: a header or body cell of a hand-made table, or the
+ * header / column template of a tag list (the template styles every row).
+ */
+export type TableCellRef =
+  | { kind: 'header'; columnId: string }
+  | { kind: 'body'; rowId: string; columnId: string }
+  | { kind: 'tagHeader'; column: TagListColumn }
+  | { kind: 'tagBody'; column: TagListColumn }
+
+export function tableCellKey(ref: TableCellRef): string {
+  switch (ref.kind) {
+    case 'header':
+      return `h:${ref.columnId}`
+    case 'body':
+      return `b:${ref.rowId}:${ref.columnId}`
+    case 'tagHeader':
+      return `th:${ref.column}`
+    case 'tagBody':
+      return `tb:${ref.column}`
+  }
+}
+
+const TAG_COLUMN_SET = new Set<string>(TAG_LIST_COLUMNS)
+
+export function parseTableCellKey(key: string | null | undefined): TableCellRef | undefined {
+  if (!key) return undefined
+  const [prefix, first, second] = key.split(':')
+  if (prefix === 'h' && first && ID_RE.test(first) && second === undefined) return { kind: 'header', columnId: first }
+  if (prefix === 'b' && first && second && ID_RE.test(first) && ID_RE.test(second))
+    return { kind: 'body', rowId: first, columnId: second }
+  if ((prefix === 'th' || prefix === 'tb') && first && TAG_COLUMN_SET.has(first) && second === undefined)
+    return { kind: prefix === 'th' ? 'tagHeader' : 'tagBody', column: first as TagListColumn }
+  return undefined
+}
+
+/** True when the cell still exists in the table (rows/columns may have been removed). */
+export function tableCellExists(config: WidgetConfig, ref: TableCellRef, t: TFunction): boolean {
+  if (ref.kind === 'tagHeader' || ref.kind === 'tagBody') {
+    return tagTableRowSource(config) === 'tags' && tagListSettings(config).columns.includes(ref.column)
+  }
+  if (tagTableRowSource(config) !== 'cells') return false
+  const model = tagTableModel(config, t)
+  if (!model.columns.some((column) => column.id === ref.columnId)) return false
+  return ref.kind === 'header' || model.rows.some((row) => row.id === ref.rowId)
+}
+
+export const TABLE_DEFAULTS = {
+  fontSize: 12,
+  rowHeight: 32,
+  cellPadding: 8,
+  gridLines: 'rows',
+} as const
+
+export type TableGridLines = 'rows' | 'all' | 'none'
+
+export interface TableLayout {
+  rowHeight: number
+  headerHeight: number
+  cellPadding: number
+  gridLines: TableGridLines
+}
+
+function clampNumber(value: unknown, min: number, max: number, fallback: number) {
+  return typeof value === 'number' && Number.isFinite(value) ? Math.max(min, Math.min(max, value)) : fallback
+}
+
+export function tableLayout(config: WidgetConfig): TableLayout {
+  const rowHeight = clampNumber(config.rowHeight, 16, 200, TABLE_DEFAULTS.rowHeight)
+  return {
+    rowHeight,
+    headerHeight: clampNumber(config.headerHeight, 16, 200, rowHeight),
+    cellPadding: clampNumber(config.cellPadding, 0, 48, TABLE_DEFAULTS.cellPadding),
+    gridLines: config.gridLines === 'all' || config.gridLines === 'none' ? config.gridLines : 'rows',
+  }
+}
+
+/** Text style a cell gets from the table (header or body defaults and the column alignment). */
+export function tableCellDefaults(
+  config: WidgetConfig,
+  header: boolean,
+  align: TagTableAlign = 'left',
+): Partial<TextStyle> {
+  const fontSize = clampNumber(config.fontSize, 6, 200, TABLE_DEFAULTS.fontSize)
+  const color = header ? config.headerColor : config.textColor
+  return {
+    fontSize: header ? clampNumber(config.headerFontSize, 6, 200, fontSize) : fontSize,
+    fontWeight: header ? 600 : 400,
+    align,
+    verticalAlign: 'middle',
+    wrap: false,
+    ellipsis: true,
+    color: typeof color === 'string' ? color : undefined,
+  }
+}
+
+function cellStyleMap(config: WidgetConfig): Record<string, WidgetConfig> {
+  const raw = config.cellStyles
+  if (!isRecord(raw)) return {}
+  const result: Record<string, WidgetConfig> = {}
+  for (const [key, value] of Object.entries(raw)) {
+    if (isRecord(value)) result[key] = pickTextStyle(value)
+  }
+  return result
+}
+
+/** Text style keys a cell overrides (empty when it uses the table defaults). */
+export function tableCellOverrides(config: WidgetConfig, key: string): WidgetConfig {
+  return cellStyleMap(config)[key] ?? {}
+}
+
+/**
+ * `cellStyles` after merging `patch` into one cell; `undefined` values remove
+ * an override so the cell follows the table again.
+ */
+export function withTableCellStyle(config: WidgetConfig, key: string, patch: WidgetConfig): WidgetConfig {
+  const styles = cellStyleMap(config)
+  const next: WidgetConfig = { ...(styles[key] ?? {}) }
+  for (const name of TEXT_STYLE_KEYS) {
+    if (!(name in patch)) continue
+    if (patch[name] === undefined) delete next[name]
+    else next[name] = patch[name]
+  }
+  if (Object.keys(next).length) styles[key] = next
+  else delete styles[key]
+  return styles
+}
+
+/** `cellStyles` without the overrides of `key` (the cell goes back to the table defaults). */
+export function withoutTableCellStyle(config: WidgetConfig, key: string): WidgetConfig {
+  const styles = cellStyleMap(config)
+  delete styles[key]
+  return styles
+}
+
+/** `cellStyles` keeping only cells that still exist in `model` (tag list templates are kept). */
+export function pruneCellStyles(config: WidgetConfig, model: TagTableModel): WidgetConfig {
+  const rowIds = new Set(model.rows.map((row) => row.id))
+  const columnIds = new Set(model.columns.map((column) => column.id))
+  const result: WidgetConfig = {}
+  for (const [key, value] of Object.entries(cellStyleMap(config))) {
+    const ref = parseTableCellKey(key)
+    if (!ref) continue
+    if (ref.kind === 'header' && !columnIds.has(ref.columnId)) continue
+    if (ref.kind === 'body' && (!rowIds.has(ref.rowId) || !columnIds.has(ref.columnId))) continue
+    result[key] = value
+  }
+  return result
 }

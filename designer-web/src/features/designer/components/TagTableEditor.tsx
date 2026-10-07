@@ -1,10 +1,11 @@
 import { useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { ArrowDown, ArrowUp, ChevronDown, ChevronRight, Link2, Plus, Trash2, Unlink, X } from 'lucide-react'
+import { ArrowDown, ArrowUp, ChevronDown, ChevronRight, Link2, Plus, Trash2 } from 'lucide-react'
 import { Badge } from '@/common/components/ui/badge'
 import { Button } from '@/common/components/ui/button'
 import { Checkbox } from '@/common/components/ui/checkbox'
 import { Input } from '@/common/components/ui/input'
+import { NumberInput } from '@/common/components/ui/number-input'
 import { Label } from '@/common/components/ui/label'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/common/components/ui/select'
 import { useProjectTagSummary, useProjectTags } from '@/features/tags/hooks'
@@ -20,18 +21,17 @@ import {
   TAG_TABLE_MAX_ROWS,
   bindCell,
   cellBinding,
-  cellFormat,
   moveItem,
   newTableId,
   pruneCellBindings,
-  setCellFormat,
+  pruneCellStyles,
   tagTableConfig,
   tagTableModel,
-  unbindCell,
   type TagTableColumnKind,
   type TagTableModel,
 } from '@/features/widgets/utils/tag-table.utils'
 import type { DesignerTag, DesignerWidget, WidgetBinding, WidgetPatch } from '@/features/widgets/types'
+import { TableCellContent } from './TableCellContent'
 import { TagPicker } from './TagPicker'
 
 const NO_TAGS: DesignerTag[] = []
@@ -168,12 +168,11 @@ function CellTableEditor({ widget, projectId, onChange }: TagTableEditorProps) {
   const model = tagTableModel(widget.config, t)
   const bindings = widget.bindings ?? []
   const [openRowId, setOpenRowId] = useState<string>()
-  /** Cell whose tag picker is open before a tag is chosen. */
-  const [pickingCell, setPickingCell] = useState<string>()
 
   const commit = (next: TagTableModel, nextBindings: WidgetBinding[] = bindings) =>
     onChange({
-      config: { ...widget.config, ...tagTableConfig(next) },
+      // Removing a row or column also drops the bindings and text styles of its cells.
+      config: { ...widget.config, ...tagTableConfig(next), cellStyles: pruneCellStyles(widget.config, next) },
       bindings: pruneCellBindings(nextBindings, next),
     })
 
@@ -270,6 +269,24 @@ function CellTableEditor({ widget, projectId, onChange }: TagTableEditorProps) {
                 <SelectItem value="value">{t('designer.properties.tagTable.kindValue')}</SelectItem>
               </SelectContent>
             </Select>
+            <NumberInput
+              label={t('designer.properties.tagTable.columnWidth')}
+              placeholder={t('designer.inspector.fields.auto')}
+              value={column.width ?? ''}
+              min={0}
+              max={2000}
+              unit="px"
+              containerClassName="w-20 shrink-0"
+              className="h-8 text-xs"
+              onValueChange={(width) =>
+                commit({
+                  ...model,
+                  columns: model.columns.map((item) =>
+                    item.id === column.id ? { ...item, width: width && width >= 16 ? width : undefined } : item,
+                  ),
+                })
+              }
+            />
             <Button
               type="button"
               variant="ghost"
@@ -404,91 +421,19 @@ function CellTableEditor({ widget, projectId, onChange }: TagTableEditorProps) {
 
               {open && (
                 <div className="space-y-2.5 border-t border-border px-2 py-2">
-                  {model.columns.map((column, columnIndex) => {
-                    const label = columnName(columnIndex, column.label)
-                    const binding = cellBinding(bindings, row.id, column.id)
-                    const cellKey = `${row.id}:${column.id}`
-                    if (binding?.tagId || pickingCell === cellKey) {
-                      const tag = binding?.tagId ? tagById.get(binding.tagId) : undefined
-                      return (
-                        <div key={column.id} className="space-y-1.5 rounded-md bg-muted/40 p-1.5">
-                          <div className="flex items-end gap-1">
-                            <TagPicker
-                              tags={tags}
-                              value={binding?.tagId}
-                              label={t('designer.properties.tagTable.cellTag', { column: label })}
-                              className="min-w-0 flex-1"
-                              onChange={(tagId) => {
-                                setPickingCell(undefined)
-                                commit(model, bindCell(bindings, widget.id, row.id, column.id, tagId))
-                              }}
-                            />
-                            <Button
-                              type="button"
-                              variant="ghost"
-                              size="icon-xs"
-                              className="mb-1"
-                              onClick={() => {
-                                setPickingCell(undefined)
-                                if (binding) commit(model, unbindCell(bindings, row.id, column.id))
-                              }}
-                              aria-label={
-                                binding
-                                  ? t('designer.properties.tagTable.unbindTag', { column: label })
-                                  : t('common.cancel')
-                              }
-                              title={
-                                binding
-                                  ? t('designer.properties.tagTable.unbindTag', { column: label })
-                                  : t('common.cancel')
-                              }
-                            >
-                              {binding ? <Unlink size={12} /> : <X size={12} />}
-                            </Button>
-                          </div>
-                          {binding && (
-                            <Input
-                              key={`${cellKey}:${cellFormat(binding)}`}
-                              label={t('designer.properties.tagTable.format')}
-                              hint={
-                                tag?.unit
-                                  ? t('designer.properties.tagTable.formatHintUnit', { unit: tag.unit })
-                                  : undefined
-                              }
-                              placeholder={t('designer.properties.tagTable.formatPlaceholder')}
-                              defaultValue={cellFormat(binding)}
-                              onBlur={(event) =>
-                                commit(model, setCellFormat(bindings, row.id, column.id, event.target.value))
-                              }
-                              className="h-8 text-xs"
-                            />
-                          )}
-                        </div>
-                      )
-                    }
-                    return (
-                      <div key={column.id} className="flex items-end gap-1">
-                        <Input
-                          label={label}
-                          value={row.cells[column.id]?.text ?? ''}
-                          onChange={(event) => setCellText(row.id, column.id, event.target.value)}
-                          containerClassName="min-w-0 flex-1"
-                          className="h-8 text-xs"
-                        />
-                        <Button
-                          type="button"
-                          variant="ghost"
-                          size="icon-xs"
-                          className="mb-1"
-                          onClick={() => setPickingCell(cellKey)}
-                          aria-label={t('designer.properties.tagTable.bindTag', { column: label })}
-                          title={t('designer.properties.tagTable.bindTag', { column: label })}
-                        >
-                          <Link2 size={12} />
-                        </Button>
-                      </div>
-                    )
-                  })}
+                  {model.columns.map((column, columnIndex) => (
+                    <TableCellContent
+                      key={column.id}
+                      widget={widget}
+                      projectId={projectId}
+                      rowId={row.id}
+                      columnId={column.id}
+                      label={columnName(columnIndex, column.label)}
+                      text={row.cells[column.id]?.text ?? ''}
+                      onTextChange={(text) => setCellText(row.id, column.id, text)}
+                      onBindingsChange={(next) => commit(model, next)}
+                    />
+                  ))}
                 </div>
               )}
             </div>

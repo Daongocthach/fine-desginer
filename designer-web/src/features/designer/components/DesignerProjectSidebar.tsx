@@ -35,20 +35,9 @@ import { ProjectCodeTab } from './sidebar/ProjectCodeTab'
 import { ProjectAlarmsTab } from './sidebar/ProjectAlarmsTab'
 import { ProjectSettingsTab } from './sidebar/ProjectSettingsTab'
 
-export type ProjectSidebarTab =
-  | 'widgets'
-  | 'components'
-  | 'templates'
-  | 'screens'
-  | 'communication'
-  | 'tags'
-  | 'data'
-  | 'code'
-  | 'alarms'
-  | 'agent'
-  | 'languages'
-  | 'access'
-  | 'settings'
+import type { ProjectSidebarTab } from '../types/designer.types'
+
+export type { ProjectSidebarTab }
 
 interface TabDef {
   id: ProjectSidebarTab

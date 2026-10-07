@@ -62,7 +62,7 @@ export function TextControl({
         onKeyDown={(event) => {
           if (event.key === 'Enter') event.currentTarget.blur()
         }}
-        className={cn('h-7 rounded-md px-2 text-xs', mono && 'font-mono')}
+        className={cn('h-8.5 rounded-lg border-input/80 bg-field/70 px-2.5 text-xs', mono && 'font-mono')}
       />
     </PropRow>
   )
@@ -98,7 +98,6 @@ export function NumberControl({
         step={step}
         unit={unit}
         onChange={onChange}
-        className="h-7"
       />
     </PropRow>
   )
@@ -149,7 +148,10 @@ export function CompactSelect<T extends string>({
   const encode = (item: string) => (item === '' ? '__none' : item)
   return (
     <Select value={encode(value)} onValueChange={(next) => onChange((next === '__none' ? '' : next) as T)}>
-      <SelectTrigger aria-label={label} className={cn('h-7 min-w-0 rounded-md px-2 text-xs', className)}>
+      <SelectTrigger
+        aria-label={label}
+        className={cn('h-8.5 min-w-0 rounded-lg border-input/80 bg-field/70 px-2.5 text-xs', className)}
+      >
         <SelectValue placeholder={placeholder} />
       </SelectTrigger>
       <SelectContent className="text-xs">
@@ -184,7 +186,7 @@ export function ColorControl({
         opacity={opacity}
         onChangeColor={onChange}
         onChangeOpacity={onOpacityChange}
-        className="min-w-0 flex-1 [&>div]:h-7"
+        className="min-w-0 flex-1"
       />
     </PropRow>
   )

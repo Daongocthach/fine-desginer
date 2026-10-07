@@ -5,6 +5,7 @@ import type { DesignerStore } from './designer.store'
 export const selectScreen = (state: DesignerStore) => state.screen
 export const selectWidgets = (state: DesignerStore) => state.widgets
 export const selectSelectedIds = (state: DesignerStore) => state.selectedIds
+export const selectSelectedCell = (state: DesignerStore) => state.selectedCell
 export const selectZoom = (state: DesignerStore) => state.zoom
 export const selectGridSize = (state: DesignerStore) => state.gridSize
 export const selectSnapToGrid = (state: DesignerStore) => state.snapToGrid

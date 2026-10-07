@@ -5,6 +5,13 @@ import type { LucideIcon } from 'lucide-react'
 import { DynamicIcon, iconNames, type IconName } from 'lucide-react/dynamic'
 import type { WidgetComponentProps } from '../types'
 import { useWidgetLocale } from '../hooks/useWidgetLocale'
+import {
+  DEFAULT_SCADA_TINT,
+  iconSetOf,
+  scadaMaskStyle,
+  scadaSymbol,
+  scadaSymbolUrl,
+} from '../utils/scada-symbols.utils'
 import { formatWidgetNumber, widgetNumber as number, widgetText as text } from '../utils/widget-values.utils'
 
 const icons: Record<string, LucideIcon> = {
@@ -106,14 +113,9 @@ export function PanelWidget({ widget }: WidgetComponentProps) {
       className={`h-full w-full overflow-hidden ${
         hasCustomBg ? '' : 'bg-white dark:bg-slate-900/90'
       } ${hasCustomBorder ? '' : 'border border-slate-200 dark:border-slate-800'}`}
-      style={{
-        background: hasCustomBg ? text(config.background) : undefined,
-        border: hasCustomBorder
-          ? `${number(config.borderWidth, 1)}px ${text(config.borderStyle, 'solid')} ${text(config.borderColor)}`
-          : undefined,
-        borderRadius: number(config.radius, 12),
-        boxShadow: config.shadow === false ? 'none' : undefined,
-      }}
+      // Custom background, border and shadow are painted once by the widget frame (WidgetRenderer);
+      // this layer only adds the theme defaults when they are not set.
+      style={{ borderRadius: number(config.radius, 12) }}
     >
       {config.title || config.description ? (
         <div
@@ -136,23 +138,46 @@ export function PanelWidget({ widget }: WidgetComponentProps) {
 }
 
 export function IconWidget({ widget }: WidgetComponentProps) {
+  const { t } = useTranslation()
   const config = widget.config
+  // The widget frame (WidgetRenderer) paints background, border and radius.
+  if (iconSetOf(config) === 'scada') {
+    const url = scadaSymbolUrl(config.symbol)
+    const symbol = scadaSymbol(config.symbol)
+    if (url && symbol?.style === 'pid') {
+      return (
+        <div
+          role="img"
+          aria-label={text(config.alt, symbol.title)}
+          className="h-full w-full"
+          style={scadaMaskStyle(url, text(config.color, DEFAULT_SCADA_TINT))}
+        />
+      )
+    }
+    return url ? (
+      <img
+        src={url}
+        alt={text(config.alt, symbol?.title ?? '')}
+        draggable={false}
+        className="pointer-events-none h-full w-full select-none object-contain"
+      />
+    ) : (
+      <div className="grid h-full w-full place-items-center text-[10px] text-muted-foreground">
+        {t('widgets.symbolMissing')}
+      </div>
+    )
+  }
   const requestedIcon = text(config.icon, 'activity')
   const iconName = (iconNameSet.has(requestedIcon) ? requestedIcon : 'activity') as IconName
+  const size = Math.max(8, number(config.size, Math.min(widget.width, widget.height) * 0.55))
   return (
-    <div
-      className="grid h-full w-full place-items-center"
-      style={{
-        color: text(config.color, '#2563eb'),
-        background: text(config.background, 'transparent'),
-        borderRadius: number(config.radius, 10),
-      }}
-    >
+    <div className="grid h-full w-full place-items-center" style={{ color: text(config.color, '#2563eb') }}>
       <DynamicIcon
         name={iconName}
-        size={Math.max(12, number(config.size, Math.min(widget.width, widget.height) * 0.55))}
+        size={size}
         strokeWidth={number(config.strokeWidth, 2)}
-        fallback={() => <Activity size={Math.max(12, Math.min(widget.width, widget.height) * 0.55)} />}
+        absoluteStrokeWidth={config.absoluteStrokeWidth === true}
+        fallback={() => <Activity size={size} />}
       />
     </div>
   )

@@ -1,11 +1,19 @@
 import { useTranslation } from 'react-i18next'
-import type { AlignmentGuide, DistanceGuide } from '../utils/smart-guides.utils'
+import type { AlignmentGuide, DistanceGuide, RotationGuide } from '../utils/smart-guides.utils'
+
+export interface ActiveRotationGuideState {
+  guide: RotationGuide
+  cx: number
+  cy: number
+  radius: number
+}
 
 interface SmartGuidesOverlayProps {
   canvasWidth: number
   canvasHeight: number
   alignmentGuides: AlignmentGuide[]
   distanceGuides: DistanceGuide[]
+  activeRotationGuide?: ActiveRotationGuideState | null
 }
 
 export function SmartGuidesOverlay({
@@ -13,9 +21,10 @@ export function SmartGuidesOverlay({
   canvasHeight,
   alignmentGuides,
   distanceGuides,
+  activeRotationGuide,
 }: SmartGuidesOverlayProps) {
   const { t } = useTranslation()
-  if (alignmentGuides.length === 0 && distanceGuides.length === 0) {
+  if (alignmentGuides.length === 0 && distanceGuides.length === 0 && !activeRotationGuide) {
     return null
   }
 
@@ -137,6 +146,39 @@ export function SmartGuidesOverlay({
             </g>
           )
         })}
+
+        {/* Active Rotation Guide Lines */}
+        {activeRotationGuide &&
+          (() => {
+            const { cx, cy, radius, guide } = activeRotationGuide
+            const isCardinal = guide.kind === 'cardinal'
+            const strokeColor = isCardinal ? '#f43f5e' : '#3b82f6'
+            const guideRad = ((guide.angle - 90) * Math.PI) / 180
+            const lineLen = Math.max(radius + 50, 120)
+            const x1 = cx - Math.cos(guideRad) * lineLen
+            const y1 = cy - Math.sin(guideRad) * lineLen
+            const x2 = cx + Math.cos(guideRad) * lineLen
+            const y2 = cy + Math.sin(guideRad) * lineLen
+
+            return (
+              <g key="active-rotation-guide" className="opacity-95 drop-shadow-[0_0_2px_rgba(0,0,0,0.3)]">
+                {/* Center pivot point indicator */}
+                <circle cx={cx} cy={cy} r={3} fill={strokeColor} />
+                <circle
+                  cx={cx}
+                  cy={cy}
+                  r={radius}
+                  fill="none"
+                  stroke={strokeColor}
+                  strokeWidth={1}
+                  strokeDasharray="3 3"
+                  opacity={0.4}
+                />
+                {/* Alignment guide ray passing through center */}
+                <line x1={x1} y1={y1} x2={x2} y2={y2} stroke={strokeColor} strokeWidth={1.5} strokeDasharray="5 3" />
+              </g>
+            )
+          })()}
       </svg>
 
       {/* Alignment Center badges */}
@@ -153,6 +195,31 @@ export function SmartGuidesOverlay({
             {guide.type === 'vertical' ? t('designer.canvas.guideCenterX') : t('designer.canvas.guideCenterY')}
           </div>
         ))}
+
+      {/* Rotation Angle Badge */}
+      {activeRotationGuide &&
+        (() => {
+          const { cx, cy, radius, guide } = activeRotationGuide
+          const isCardinal = guide.kind === 'cardinal'
+          const rad = ((guide.angle - 90) * Math.PI) / 180
+          const badgeDist = radius + 28
+          const badgeX = cx + Math.cos(rad) * badgeDist
+          const badgeY = cy + Math.sin(rad) * badgeDist
+
+          return (
+            <div
+              key="rotation-angle-badge"
+              style={{ left: badgeX, top: badgeY }}
+              className={`pointer-events-none absolute -translate-x-1/2 -translate-y-1/2 select-none whitespace-nowrap rounded px-1.5 py-0.5 font-mono text-[10px] font-bold leading-none shadow-md ${
+                isCardinal
+                  ? 'border border-rose-300 bg-rose-500 text-white ring-1 ring-rose-400/50'
+                  : 'border border-blue-300 bg-blue-600 text-white ring-1 ring-blue-400/50'
+              }`}
+            >
+              {guide.label ?? `${guide.angle}°`}
+            </div>
+          )
+        })()}
 
       {/* Distance Numeric Badges */}
       {distanceGuides.map((guide) => {

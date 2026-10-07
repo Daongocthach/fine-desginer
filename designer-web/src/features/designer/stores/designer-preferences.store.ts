@@ -1,10 +1,12 @@
 import { create } from 'zustand'
 import { storage, STORAGE_KEYS } from '@/utils/storage'
 import { DEFAULT_GRID_COLOR } from '../constants/designer.constants'
+import type { ProjectSidebarTab } from '../types/designer.types'
 
 /** Editor layout and view preferences of this browser; shared by every screen. */
 export interface DesignerPreferences {
   leftSidebarOpen: boolean
+  leftSidebarTab: ProjectSidebarTab
   rightSidebarOpen: boolean
   leftSidebarWidth: number
   rightSidebarWidth: number
@@ -23,8 +25,29 @@ export const SIDEBAR_WIDTH_LIMITS = {
 
 const RECENT_LIMIT = 6
 
+const VALID_SIDEBAR_TABS = new Set<string>([
+  'widgets',
+  'components',
+  'templates',
+  'screens',
+  'communication',
+  'tags',
+  'data',
+  'code',
+  'alarms',
+  'agent',
+  'languages',
+  'access',
+  'settings',
+])
+
+function parseSidebarTab(value: unknown): ProjectSidebarTab {
+  return typeof value === 'string' && VALID_SIDEBAR_TABS.has(value) ? (value as ProjectSidebarTab) : 'widgets'
+}
+
 const DEFAULT_PREFERENCES: DesignerPreferences = {
   leftSidebarOpen: true,
+  leftSidebarTab: 'widgets',
   rightSidebarOpen: true,
   leftSidebarWidth: SIDEBAR_WIDTH_LIMITS.left.default,
   rightSidebarWidth: SIDEBAR_WIDTH_LIMITS.right.default,
@@ -56,6 +79,7 @@ export function parseDesignerPreferences(raw: string | null): DesignerPreference
     typeof parsed[key] === 'boolean' ? (parsed[key] as boolean) : (DEFAULT_PREFERENCES[key] as boolean)
   return {
     leftSidebarOpen: bool('leftSidebarOpen'),
+    leftSidebarTab: parseSidebarTab(parsed.leftSidebarTab),
     rightSidebarOpen: bool('rightSidebarOpen'),
     leftSidebarWidth: clamp(
       parsed.leftSidebarWidth,

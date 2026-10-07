@@ -175,9 +175,7 @@ export function TextTemplateHelp({ onInsert }: TextTemplateHelpProps) {
                 {t(`designer.textTemplate.samples.${id}.description`)}
               </p>
               <div className="mt-2 flex items-center justify-between rounded-lg bg-slate-900 dark:bg-slate-950 px-2.5 py-1.5 border border-slate-800 shadow-inner">
-                <code className="block break-all font-mono text-[11px] text-sky-300 select-all">
-                  {syntax}
-                </code>
+                <code className="block break-all font-mono text-[11px] text-sky-300 select-all">{syntax}</code>
               </div>
             </li>
           )

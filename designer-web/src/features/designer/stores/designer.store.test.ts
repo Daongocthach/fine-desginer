@@ -233,4 +233,30 @@ describe('designer store', () => {
 
     expect(listener).not.toHaveBeenCalled()
   })
+
+  it('keeps a table cell selected only while its table is the single selection', () => {
+    const store = storeWith([widget('t', { type: 'TAG_TABLE' }), widget('b')])
+    const { actions } = store.getState()
+    actions.selectTableCell('t', 'h:c1')
+    expect(store.getState()).toMatchObject({ selectedIds: ['t'], selectedCell: { widgetId: 't', key: 'h:c1' } })
+
+    // Editing the table (e.g. a cell style) keeps the cell; undo keeps it too.
+    actions.updateWidgetConfig('t', { cellStyles: { 'h:c1': { fontWeight: 700 } } })
+    actions.undo()
+    expect(store.getState().selectedCell).toEqual({ widgetId: 't', key: 'h:c1' })
+
+    // Selecting the table itself (its frame) leaves the cell.
+    actions.select(['t'])
+    expect(store.getState().selectedCell).toBeNull()
+
+    actions.selectTableCell('t', 'h:c1')
+    actions.select(['b'])
+    expect(store.getState()).toMatchObject({ selectedIds: ['b'], selectedCell: null })
+
+    actions.selectTableCell('t', 'h:c1')
+    actions.removeWidgets(['t'])
+    expect(store.getState().selectedCell).toBeNull()
+    actions.selectTableCell('missing', 'h:c1')
+    expect(store.getState().selectedCell).toBeNull()
+  })
 })

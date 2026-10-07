@@ -1,34 +1,40 @@
 import {
   ChevronDown,
-  ChevronUp,
-  Droplet,
-  Eye,
-  EyeOff,
+  ChevronRight,
   FlipHorizontal,
   FlipVertical,
-  Italic,
   Maximize2,
-  Minus,
-  Plus,
+  RotateCcw,
+  X,
   RotateCw,
-  Scan,
-  SlidersHorizontal,
 } from 'lucide-react'
-import { useId, useMemo, useRef, useState, type ReactNode } from 'react'
+import { useId, useMemo, useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Button } from '@/common/components/ui/button'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/common/components/ui/select'
-import { Switch } from '@/common/components/ui/switch'
 import type { DesignerWidget, WidgetConfig, WidgetPatch } from '@/features/widgets/types'
-import { cn } from '@/utils/cn'
 import {
-  INSPECTOR_FONT_FAMILIES,
-  INSPECTOR_FONT_WEIGHTS,
-} from '../../constants/inspector.constants'
-import { configBoolean, configNumber, configString } from '../../utils/inspector.utils'
+  resolveTextStyle,
+  type TextAlign,
+  type TextStyle,
+  type TextVerticalAlign,
+} from '@/features/widgets/utils/text-style.utils'
+import { cn } from '@/utils/cn'
+import { FigmaColorPill } from '../FigmaField'
+import { SegmentedControl, ToggleControl } from './InspectorControls'
+import { INSPECTOR_FONT_FAMILIES, INSPECTOR_FONT_WEIGHTS } from '../../constants/inspector.constants'
+import { configNumber, configString } from '../../utils/inspector.utils'
 import { useInspectorSection } from '../../hooks/useInspectorSections'
-import type { AutoLayoutAlign, AutoLayoutConfig, AutoLayoutJustify, AutoLayoutPadding, LayoutItemConfig, LayoutSizeMode } from '../../types/auto-layout.types'
-import { resolvePadding } from '../../utils/auto-layout.utils'
+import type {
+  AutoLayoutAlign,
+  AutoLayoutConfig,
+  AutoLayoutJustify,
+  LayoutItemConfig,
+  LayoutSizeMode,
+} from '../../types/auto-layout.types'
+import { readAutoLayout, resolvePadding } from '../../utils/auto-layout.utils'
+import { useOptionalDesignerStore } from '../../stores/designer.store'
+import { selectScreen } from '../../stores/designer.selectors'
 import {
   AlignCenterHIcon,
   AlignCenterVIcon,
@@ -37,7 +43,6 @@ import {
   AlignRightIcon,
   AlignTopIcon,
   AutoLayoutFlowIcon,
-  ConstraintsIcon,
   CornerRadiusIcon,
   FlexColumnIcon,
   FlexRowIcon,
@@ -50,12 +55,8 @@ import {
   OpacityCheckerIcon,
   PaddingHorizontalIcon,
   PaddingVerticalIcon,
-  ResizeAutoHeightIcon,
-  ResizeAutoWidthIcon,
-  ResizeFixedIcon,
   ReverseDirectionIcon,
   StrokeWidthIcon,
-  StyleLibraryIcon,
 } from './FigmaInspectorIcons'
 
 /* -------------------------------------------------------------------------
@@ -84,35 +85,29 @@ export function InspectorSectionModern({
   const contentId = useId()
 
   return (
-    <section aria-labelledby={headingId} className="border-b border-border/60 px-3.5 py-3 last:border-b-0">
-      <div className="flex items-center justify-between gap-1 select-none">
-        <h3 id={headingId} className="m-0 text-[13px] font-semibold text-foreground flex-1">
+    <section aria-labelledby={headingId} className="border-b border-border/60 last:border-b-0">
+      <div className="flex h-9 items-center justify-between px-3.5 select-none hover:bg-muted/30 transition-colors">
+        <h3 id={headingId} className="m-0 h-full min-w-0 flex-1">
           <button
             type="button"
             aria-expanded={open}
             aria-controls={contentId}
             aria-label={ariaLabel}
             onClick={() => setOpen(!open)}
-            className="flex items-center w-full text-left font-semibold text-foreground cursor-pointer outline-none select-none"
+            className="flex h-full w-full min-w-0 items-center gap-1.5 text-left text-[13px] font-semibold text-foreground cursor-pointer outline-none select-none"
           >
-            <span>{title}</span>
+            <ChevronRight
+              size={13}
+              aria-hidden="true"
+              className={cn('shrink-0 text-muted-foreground/70 transition-transform duration-150', open && 'rotate-90')}
+            />
+            <span className="truncate">{title}</span>
           </button>
         </h3>
-        <div className="flex items-center gap-1 shrink-0">
-          {actions}
-          <button
-            type="button"
-            aria-hidden="true"
-            tabIndex={-1}
-            onClick={() => setOpen(!open)}
-            className="flex h-6 w-6 items-center justify-center rounded text-muted-foreground hover:bg-muted/60 hover:text-foreground cursor-pointer transition-colors"
-          >
-            {open ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
-          </button>
-        </div>
+        {actions && <div className="flex items-center gap-1 shrink-0 pl-1.5">{actions}</div>}
       </div>
       {open && (
-        <div id={contentId} className="mt-2.5 space-y-2.5">
+        <div id={contentId} className="space-y-2.5 px-3.5 pb-3.5 pt-1">
           {children}
         </div>
       )}
@@ -235,15 +230,27 @@ export interface PositionSectionProps {
   widget: DesignerWidget
   widgets: DesignerWidget[]
   onChange: (patch: WidgetPatch) => void
-  onFocusWidget?: () => void
+  onConfigChange?: (patch: WidgetConfig) => void
 }
 
-export function PositionSection({ widget, widgets, onChange, onFocusWidget }: PositionSectionProps) {
-  const { t } = useTranslation()
+type AlignMode = 'left' | 'hcenter' | 'right' | 'top' | 'vcenter' | 'bottom'
 
-  const align = (mode: 'left' | 'hcenter' | 'right' | 'top' | 'vcenter' | 'bottom') => {
-    const parent = widget.parentWidgetId ? widgets.find((item) => item.id === widget.parentWidgetId) : undefined
-    const bounds = parent ?? { x: 0, y: 0, width: 1920, height: 1080 }
+/**
+ * Position of a widget: align it within its parent (or the screen), X/Y in
+ * screen pixels, rotation and flip. Children of an auto-layout container are
+ * placed by the layout, and locked widgets cannot move.
+ */
+export function PositionSection({ widget, widgets, onChange, onConfigChange }: PositionSectionProps) {
+  const { t } = useTranslation()
+  const screen = useOptionalDesignerStore(selectScreen)
+  const parent = widget.parentWidgetId ? widgets.find((item) => item.id === widget.parentWidgetId) : undefined
+  const managedByLayout = Boolean(parent && readAutoLayout(parent.config))
+  const fixed = widget.locked === true || managedByLayout
+  const bounds = parent ?? { x: 0, y: 0, width: screen?.width ?? 1920, height: screen?.height ?? 1080 }
+  const flipX = widget.config.flipX === true
+  const flipY = widget.config.flipY === true
+
+  const align = (mode: AlignMode) => {
     let { x, y } = widget
     if (mode === 'left') x = bounds.x
     if (mode === 'hcenter') x = Math.round(bounds.x + (bounds.width - widget.width) / 2)
@@ -253,156 +260,134 @@ export function PositionSection({ widget, widgets, onChange, onFocusWidget }: Po
     if (mode === 'bottom') y = bounds.y + bounds.height - widget.height
     onChange({ x, y })
   }
+  const alignButtons: Array<{ mode: AlignMode; label: string; icon: ReactNode }> = [
+    { mode: 'left', label: t('designer.properties.alignLeft'), icon: <AlignLeftIcon /> },
+    { mode: 'hcenter', label: t('designer.properties.alignCenterHorizontal'), icon: <AlignCenterHIcon /> },
+    { mode: 'right', label: t('designer.properties.alignRight'), icon: <AlignRightIcon /> },
+    { mode: 'top', label: t('designer.properties.alignTop'), icon: <AlignTopIcon /> },
+    { mode: 'vcenter', label: t('designer.properties.alignCenterVertical'), icon: <AlignCenterVIcon /> },
+    { mode: 'bottom', label: t('designer.properties.alignBottom'), icon: <AlignBottomIcon /> },
+  ]
+  const toggleClass = (active: boolean) =>
+    cn(
+      'h-7 flex-1 rounded-md px-0 text-muted-foreground',
+      active && 'bg-primary/10 text-primary hover:bg-primary/15 hover:text-primary',
+    )
 
   return (
     <InspectorSectionModern
       id="design.layout"
-      title={t('designer.inspector.groups.position', 'Vị trí')}
-      ariaLabel={`${t('designer.inspector.groups.position', 'Vị trí')} - ${t('designer.inspector.groups.layout', 'Bố cục')}`}
-      actions={
-        <button
-          type="button"
-          onClick={onFocusWidget}
-          title={t('designer.canvas.focusWidget', 'Tiêu điểm widget')}
-          className="flex h-6 w-6 items-center justify-center rounded text-muted-foreground hover:bg-muted/60 hover:text-foreground cursor-pointer transition-colors"
-        >
-          <Scan size={14} />
-        </button>
-      }
+      title={t('designer.inspector.groups.position')}
+      ariaLabel={`${t('designer.inspector.groups.position')} - ${t('designer.inspector.groups.layout')}`}
     >
-      {/* Căn chỉnh */}
       <div>
-        <label className="mb-1 block text-[11px] font-medium text-muted-foreground select-none">
-          {t('designer.properties.alignment', 'Căn chỉnh')}
-        </label>
+        <span className="mb-1 block text-[11px] font-medium text-muted-foreground select-none">
+          {parent ? t('designer.inspector.alignInParent') : t('designer.inspector.alignInScreen')}
+        </span>
+        <div className="grid grid-cols-6 gap-0.5 rounded-lg border border-input/70 bg-field/40 p-0.5">
+          {alignButtons.map((item) => (
+            <Button
+              key={item.mode}
+              type="button"
+              variant="ghost"
+              size="icon-xs"
+              disabled={fixed}
+              onClick={() => align(item.mode)}
+              title={item.label}
+              aria-label={item.label}
+              className="h-7 w-full rounded-md text-muted-foreground"
+            >
+              {item.icon}
+            </Button>
+          ))}
+        </div>
+        {managedByLayout && (
+          <p className="mt-1 text-[10px] text-muted-foreground">{t('designer.inspector.managedByLayout')}</p>
+        )}
+      </div>
+
+      <div>
+        <span className="mb-1 block text-[11px] font-medium text-muted-foreground select-none">
+          {t('designer.properties.position')}
+        </span>
         <div className="grid grid-cols-2 gap-2">
-          {/* Căn ngang */}
-          <div className="flex h-8 items-center justify-between rounded-lg border border-input/70 bg-field/40 p-0.5">
-            <button
-              type="button"
-              onClick={() => align('left')}
-              title={t('designer.properties.alignLeft', 'Căn trái')}
-              className="flex h-7 flex-1 items-center justify-center rounded-md text-blue-600 bg-blue-50 dark:bg-blue-950/60 dark:text-blue-400 border border-blue-200/60 font-semibold shadow-2xs hover:bg-blue-100/50 cursor-pointer transition-all"
-            >
-              <AlignLeftIcon />
-            </button>
-            <button
-              type="button"
-              onClick={() => align('hcenter')}
-              title={t('designer.properties.alignCenterHorizontal', 'Căn giữa ngang')}
-              className="flex h-7 flex-1 items-center justify-center rounded-md text-muted-foreground hover:bg-muted/60 hover:text-foreground cursor-pointer transition-all"
-            >
-              <AlignCenterHIcon />
-            </button>
-            <button
-              type="button"
-              onClick={() => align('right')}
-              title={t('designer.properties.alignRight', 'Căn phải')}
-              className="flex h-7 flex-1 items-center justify-center rounded-md text-muted-foreground hover:bg-muted/60 hover:text-foreground cursor-pointer transition-all"
-            >
-              <AlignRightIcon />
-            </button>
-          </div>
-          {/* Căn dọc */}
-          <div className="flex h-8 items-center justify-between rounded-lg border border-input/70 bg-field/40 p-0.5">
-            <button
-              type="button"
-              onClick={() => align('top')}
-              title={t('designer.properties.alignTop', 'Căn trên')}
-              className="flex h-7 flex-1 items-center justify-center rounded-md text-muted-foreground hover:bg-muted/60 hover:text-foreground cursor-pointer transition-all"
-            >
-              <AlignTopIcon />
-            </button>
-            <button
-              type="button"
-              onClick={() => align('vcenter')}
-              title={t('designer.properties.alignCenterVertical', 'Căn giữa dọc')}
-              className="flex h-7 flex-1 items-center justify-center rounded-md text-muted-foreground hover:bg-muted/60 hover:text-foreground cursor-pointer transition-all"
-            >
-              <AlignCenterVIcon />
-            </button>
-            <button
-              type="button"
-              onClick={() => align('bottom')}
-              title={t('designer.properties.alignBottom', 'Căn dưới')}
-              className="flex h-7 flex-1 items-center justify-center rounded-md text-muted-foreground hover:bg-muted/60 hover:text-foreground cursor-pointer transition-all"
-            >
-              <AlignBottomIcon />
-            </button>
-          </div>
+          <ModernNumberField
+            prefix="X"
+            ariaLabel={t('designer.properties.positionX')}
+            value={widget.x}
+            unit="px"
+            disabled={fixed}
+            onChange={(x) => onChange({ x })}
+          />
+          <ModernNumberField
+            prefix="Y"
+            ariaLabel={t('designer.properties.positionY')}
+            value={widget.y}
+            unit="px"
+            disabled={fixed}
+            onChange={(y) => onChange({ y })}
+          />
         </div>
       </div>
 
-      {/* Vị trí X, Y */}
       <div>
-        <label className="mb-1 block text-[11px] font-medium text-muted-foreground select-none">
-          {t('designer.properties.position', 'Vị trí')}
-        </label>
-        <div className="flex items-center gap-1.5">
-          <div className="grid flex-1 grid-cols-2 gap-2">
-            <ModernNumberField
-              prefix="X"
-              ariaLabel="X"
-              value={widget.x}
-              unit="px"
-              onChange={(x) => onChange({ x })}
-            />
-            <ModernNumberField
-              prefix="Y"
-              ariaLabel="Y"
-              value={widget.y}
-              unit="px"
-              onChange={(y) => onChange({ y })}
-            />
-          </div>
-          <button
-            type="button"
-            title={t('designer.properties.constraints', 'Ràng buộc / Cố định')}
-            className="flex h-8.5 w-8.5 shrink-0 items-center justify-center rounded-lg border border-input/70 bg-field/50 text-blue-600 dark:text-blue-400 hover:text-foreground hover:bg-muted/60 transition-colors cursor-pointer"
-          >
-            <ConstraintsIcon />
-          </button>
-        </div>
-      </div>
-
-      {/* Góc xoay */}
-      <div>
-        <label className="mb-1 block text-[11px] font-medium text-muted-foreground select-none">
-          {t('designer.properties.rotation', 'Góc xoay')}
-        </label>
+        <span className="mb-1 block text-[11px] font-medium text-muted-foreground select-none">
+          {t('designer.properties.rotation')}
+        </span>
         <div className="grid grid-cols-2 gap-2">
           <ModernNumberField
             prefix="∠"
-            ariaLabel="Rotation"
+            ariaLabel={t('designer.properties.rotation')}
             value={widget.rotation || 0}
+            min={-360}
+            max={360}
             unit="°"
+            disabled={widget.locked === true}
             onChange={(rotation) => onChange({ rotation })}
           />
-          <div className="flex h-8.5 items-center justify-between rounded-lg border border-input/70 bg-field/40 p-0.5">
-            <button
+          <div className="flex h-8.5 items-center gap-0.5 rounded-lg border border-input/70 bg-field/40 p-0.5">
+            <Button
               type="button"
+              variant="ghost"
+              size="icon-xs"
+              disabled={widget.locked === true}
               onClick={() => onChange({ rotation: ((widget.rotation || 0) + 90) % 360 })}
-              title={t('designer.properties.rotate90', 'Xoay 90°')}
-              className="flex h-7 flex-1 items-center justify-center rounded-md text-muted-foreground hover:bg-muted/60 hover:text-foreground cursor-pointer transition-all"
+              title={t('designer.properties.rotate90')}
+              aria-label={t('designer.properties.rotate90')}
+              className={toggleClass(false)}
             >
               <RotateCw size={13} />
-            </button>
-            <button
-              type="button"
-              onClick={() => onChange({ rotation: ((widget.rotation || 0) + 180) % 360 })}
-              title={t('designer.properties.flipHorizontal', 'Lật ngang')}
-              className="flex h-7 flex-1 items-center justify-center rounded-md text-muted-foreground hover:bg-muted/60 hover:text-foreground cursor-pointer transition-all"
-            >
-              <FlipHorizontal size={13} />
-            </button>
-            <button
-              type="button"
-              onClick={() => onChange({ rotation: (360 - (widget.rotation || 0)) % 360 })}
-              title={t('designer.properties.flipVertical', 'Lật dọc')}
-              className="flex h-7 flex-1 items-center justify-center rounded-md text-muted-foreground hover:bg-muted/60 hover:text-foreground cursor-pointer transition-all"
-            >
-              <FlipVertical size={13} />
-            </button>
+            </Button>
+            {onConfigChange && (
+              <>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon-xs"
+                  disabled={widget.locked === true}
+                  aria-pressed={flipX}
+                  onClick={() => onConfigChange({ flipX: !flipX })}
+                  title={t('designer.properties.flipHorizontal')}
+                  aria-label={t('designer.properties.flipHorizontal')}
+                  className={toggleClass(flipX)}
+                >
+                  <FlipHorizontal size={13} />
+                </Button>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon-xs"
+                  disabled={widget.locked === true}
+                  aria-pressed={flipY}
+                  onClick={() => onConfigChange({ flipY: !flipY })}
+                  title={t('designer.properties.flipVertical')}
+                  aria-label={t('designer.properties.flipVertical')}
+                  className={toggleClass(flipY)}
+                >
+                  <FlipVertical size={13} />
+                </Button>
+              </>
+            )}
           </div>
         </div>
       </div>
@@ -420,7 +405,7 @@ export interface DimensionsSectionProps {
   onConfigChange: (patch: WidgetConfig) => void
 }
 
-export function DimensionsSection({ widget, onChange, onConfigChange }: DimensionsSectionProps) {
+export function DimensionsSection({ widget, onChange }: DimensionsSectionProps) {
   const { t } = useTranslation()
   const [ratioLocked, setRatioLocked] = useState(false)
   const ratio = useMemo(
@@ -428,96 +413,38 @@ export function DimensionsSection({ widget, onChange, onConfigChange }: Dimensio
     [widget.width, widget.height],
   )
 
-  const resizeMode = configString(widget.config, 'textAutoResize', 'auto-height')
-
   const setWidth = (width: number) =>
     onChange(ratioLocked ? { width, height: Math.max(1, Math.round(width / ratio)) } : { width })
   const setHeight = (height: number) =>
     onChange(ratioLocked ? { height, width: Math.max(1, Math.round(height * ratio)) } : { height })
 
-  const handleResizeMode = (mode: 'auto-width' | 'auto-height' | 'fixed') => {
-    onConfigChange({
-      textAutoResize: mode,
-      wrap: mode !== 'auto-width',
-    })
-  }
+  const isTextWidget = widget.type.toUpperCase() === 'TEXT'
 
   return (
-    <InspectorSectionModern
-      id="design.dimensions"
-      title={t('designer.properties.dimensions', 'Kích thước')}
-    >
-      {/* Thay đổi kích thước */}
-      <div>
-        <label className="mb-1 block text-[11px] font-medium text-muted-foreground select-none">
-          {t('designer.inspector.fields.resizing', 'Thay đổi kích thước')}
-        </label>
-        <div className="flex h-8 items-center rounded-lg border border-input/70 bg-field/40 p-0.5">
-          <button
-            type="button"
-            onClick={() => handleResizeMode('auto-width')}
-            title={t('designer.inspector.fields.autoWidth', 'Tự động chiều rộng')}
-            className={cn(
-              'flex h-7 flex-1 items-center justify-center rounded-md cursor-pointer transition-all',
-              resizeMode === 'auto-width'
-                ? 'bg-blue-50 text-blue-600 dark:bg-blue-950/60 dark:text-blue-400 border border-blue-200/60 font-semibold shadow-2xs'
-                : 'text-muted-foreground hover:bg-muted/60 hover:text-foreground',
-            )}
-          >
-            <ResizeAutoWidthIcon />
-          </button>
-          <button
-            type="button"
-            onClick={() => handleResizeMode('auto-height')}
-            title={t('designer.inspector.fields.autoHeight', 'Tự động chiều cao')}
-            className={cn(
-              'flex h-7 flex-1 items-center justify-center rounded-md cursor-pointer transition-all',
-              resizeMode === 'auto-height'
-                ? 'bg-blue-50 text-blue-600 dark:bg-blue-950/60 dark:text-blue-400 border border-blue-200/60 font-semibold shadow-2xs'
-                : 'text-muted-foreground hover:bg-muted/60 hover:text-foreground',
-            )}
-          >
-            <ResizeAutoHeightIcon />
-          </button>
-          <button
-            type="button"
-            onClick={() => handleResizeMode('fixed')}
-            title={t('designer.inspector.fields.fixedSize', 'Kích thước cố định')}
-            className={cn(
-              'flex h-7 flex-1 items-center justify-center rounded-md cursor-pointer transition-all',
-              resizeMode === 'fixed'
-                ? 'bg-blue-50 text-blue-600 dark:bg-blue-950/60 dark:text-blue-400 border border-blue-200/60 font-semibold shadow-2xs'
-                : 'text-muted-foreground hover:bg-muted/60 hover:text-foreground',
-            )}
-          >
-            <ResizeFixedIcon />
-          </button>
-        </div>
-      </div>
-
+    <InspectorSectionModern id="design.dimensions" title={t('designer.properties.dimensions', 'Kích thước')}>
       {/* Kích thước W, H & lock */}
       <div>
-        <label className="mb-1 block text-[11px] font-medium text-muted-foreground select-none">
-          {t('designer.properties.dimensions', 'Kích thước')}
-        </label>
+        {isTextWidget && (
+          <label className="mb-1 block text-[11px] font-medium text-muted-foreground select-none">
+            {t('designer.properties.dimensions', 'Kích thước')}
+          </label>
+        )}
         <div className="flex items-center gap-1.5">
           <div className="grid flex-1 grid-cols-2 gap-2">
             <ModernNumberField
               prefix="W"
-              ariaLabel="Width"
+              ariaLabel={t('designer.properties.width')}
               value={widget.width}
               min={1}
-              badge={resizeMode === 'auto-width' ? t('designer.inspector.fields.auto', 'Tự động') : undefined}
-              unit={resizeMode !== 'auto-width' ? 'px' : undefined}
+              unit="px"
               onChange={setWidth}
             />
             <ModernNumberField
               prefix="H"
-              ariaLabel="Height"
+              ariaLabel={t('designer.properties.height')}
               value={widget.height}
               min={1}
               unit="px"
-              badge={resizeMode === 'auto-height' ? t('designer.inspector.fields.stretch', 'Co giãn') : undefined}
               onChange={setHeight}
             />
           </div>
@@ -555,11 +482,7 @@ export interface AutoLayoutSectionModernProps {
   onConfigChange: (patch: WidgetConfig) => void
 }
 
-export function AutoLayoutSectionModern({
-  widget,
-  onChange,
-  onConfigChange,
-}: AutoLayoutSectionModernProps) {
+export function AutoLayoutSectionModern({ widget, onChange, onConfigChange }: AutoLayoutSectionModernProps) {
   const { t } = useTranslation()
   const config = widget.config
   const layout = (config.autoLayout as AutoLayoutConfig | null) || {
@@ -581,7 +504,6 @@ export function AutoLayoutSectionModern({
   const wrap = layout.wrap || false
   const gap = layout.gap ?? 0
   const padding = resolvePadding(layout.padding)
-  const clipContent = configBoolean(config, 'clipContent', true)
 
   const [individualPadding, setIndividualPadding] = useState(false)
   const [ratioLocked, setRatioLocked] = useState(false)
@@ -613,18 +535,54 @@ export function AutoLayoutSectionModern({
   const currentRow = layout.align === 'end' ? 2 : layout.align === 'center' ? 1 : 0
   const currentCol = layout.justify === 'end' ? 2 : layout.justify === 'center' ? 1 : 0
 
+  // Without `config.autoLayout` the children are placed freely: offer to turn it on instead of
+  // showing settings that are not applied.
+  if (!readAutoLayout(config)) {
+    return (
+      <InspectorSectionModern id="design.autoLayout" title={t('designer.inspector.groups.autoLayout')}>
+        <p className="text-[11px] leading-relaxed text-muted-foreground">{t('designer.autoLayout.noneHint')}</p>
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          className="w-full gap-1.5"
+          onClick={() =>
+            onConfigChange({
+              autoLayout: {
+                mode: 'flex',
+                direction: 'row',
+                gap: 8,
+                padding: 0,
+                align: 'start',
+                justify: 'start',
+                wrap: false,
+              },
+            })
+          }
+        >
+          <AutoLayoutFlowIcon />
+          {t('designer.autoLayout.enable')}
+        </Button>
+      </InspectorSectionModern>
+    )
+  }
+
   return (
     <InspectorSectionModern
       id="design.autoLayout"
-      title={t('designer.inspector.groups.autoLayout', 'Bố cục tự động')}
+      title={t('designer.inspector.groups.autoLayout')}
       actions={
-        <button
+        <Button
           type="button"
-          title={t('designer.autoLayout.title', 'Bố cục tự động')}
-          className="flex h-6 w-6 items-center justify-center rounded text-blue-600 dark:text-blue-400 hover:bg-muted/60 cursor-pointer transition-colors"
+          variant="ghost"
+          size="icon-xs"
+          onClick={() => onConfigChange({ autoLayout: undefined })}
+          title={t('designer.autoLayout.disable')}
+          aria-label={t('designer.autoLayout.disable')}
+          className="h-6 w-6 text-muted-foreground"
         >
-          <AutoLayoutFlowIcon />
-        </button>
+          <X size={13} />
+        </Button>
       }
     >
       {/* Hướng */}
@@ -690,7 +648,9 @@ export function AutoLayoutSectionModern({
           <button
             type="button"
             onClick={() => setLayout({ wrap: !wrap })}
-            title="Đảo chiều / Tự xuống dòng"
+            title={t('designer.inspector.fields.wrapChildren')}
+            aria-label={t('designer.inspector.fields.wrapChildren')}
+            aria-pressed={wrap}
             className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-input/70 bg-field/50 text-muted-foreground hover:text-foreground hover:bg-muted/60 transition-colors cursor-pointer"
           >
             <ReverseDirectionIcon />
@@ -715,10 +675,7 @@ export function AutoLayoutSectionModern({
                 onChange={(e) => setWidth(Math.max(1, parseInt(e.target.value) || 1))}
                 className="w-12 bg-transparent font-mono text-xs text-foreground focus:outline-none [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
               />
-              <Select
-                value={widthMode}
-                onValueChange={(val) => setSizeMode('width', val as LayoutSizeMode)}
-              >
+              <Select value={widthMode} onValueChange={(val) => setSizeMode('width', val as LayoutSizeMode)}>
                 <SelectTrigger className="ml-auto h-6 border-0 bg-transparent p-0 text-[11px] font-medium text-muted-foreground hover:text-foreground focus:ring-0 shadow-none">
                   <SelectValue />
                 </SelectTrigger>
@@ -738,10 +695,7 @@ export function AutoLayoutSectionModern({
                 onChange={(e) => setHeight(Math.max(1, parseInt(e.target.value) || 1))}
                 className="w-12 bg-transparent font-mono text-xs text-foreground focus:outline-none [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
               />
-              <Select
-                value={heightMode}
-                onValueChange={(val) => setSizeMode('height', val as LayoutSizeMode)}
-              >
+              <Select value={heightMode} onValueChange={(val) => setSizeMode('height', val as LayoutSizeMode)}>
                 <SelectTrigger className="ml-auto h-6 border-0 bg-transparent p-0 text-[11px] font-medium text-muted-foreground hover:text-foreground focus:ring-0 shadow-none">
                   <SelectValue />
                 </SelectTrigger>
@@ -755,10 +709,16 @@ export function AutoLayoutSectionModern({
           <button
             type="button"
             onClick={() => setRatioLocked(!ratioLocked)}
-            title={ratioLocked ? t('designer.properties.unlockRatio', 'Mở khóa tỷ lệ') : t('designer.properties.lockRatio', 'Khóa tỷ lệ')}
+            title={
+              ratioLocked
+                ? t('designer.properties.unlockRatio', 'Mở khóa tỷ lệ')
+                : t('designer.properties.lockRatio', 'Khóa tỷ lệ')
+            }
             className={cn(
               'flex h-8.5 w-8.5 shrink-0 items-center justify-center rounded-lg border border-input/70 bg-field/50 transition-colors cursor-pointer',
-              ratioLocked ? 'bg-blue-50 text-blue-600 dark:bg-blue-950/60 dark:text-blue-400 border-blue-200/60' : 'text-muted-foreground hover:text-foreground hover:bg-muted/60',
+              ratioLocked
+                ? 'bg-blue-50 text-blue-600 dark:bg-blue-950/60 dark:text-blue-400 border-blue-200/60'
+                : 'text-muted-foreground hover:text-foreground hover:bg-muted/60',
             )}
           >
             <Maximize2 size={13} />
@@ -813,7 +773,9 @@ export function AutoLayoutSectionModern({
           </label>
           <div className="flex items-center gap-1.5">
             <div className="flex flex-1 h-8.5 items-center rounded-lg border border-input/80 bg-field/70 px-2 transition-colors hover:border-input focus-within:border-primary focus-within:bg-field">
-              <span className="mr-1.5 text-muted-foreground shrink-0"><GapIcon /></span>
+              <span className="mr-1.5 text-muted-foreground shrink-0">
+                <GapIcon />
+              </span>
               <input
                 type="number"
                 value={gap}
@@ -826,13 +788,6 @@ export function AutoLayoutSectionModern({
                 <ChevronDown size={12} />
               </div>
             </div>
-            <button
-              type="button"
-              title="Cài đặt khoảng cách nâng cao"
-              className="flex h-8.5 w-8.5 shrink-0 items-center justify-center rounded-lg border border-input/70 bg-field/50 text-muted-foreground hover:text-foreground hover:bg-muted/60 transition-colors cursor-pointer"
-            >
-              <SlidersHorizontal size={13} />
-            </button>
           </div>
         </div>
       </div>
@@ -847,7 +802,7 @@ export function AutoLayoutSectionModern({
             <div className="grid flex-1 grid-cols-2 gap-2">
               <ModernNumberField
                 prefix={<PaddingHorizontalIcon />}
-                ariaLabel="Horizontal padding"
+                ariaLabel={t('designer.inspector.fields.paddingHorizontal')}
                 value={padding.left}
                 min={0}
                 unit="px"
@@ -859,7 +814,7 @@ export function AutoLayoutSectionModern({
               />
               <ModernNumberField
                 prefix={<PaddingVerticalIcon />}
-                ariaLabel="Vertical padding"
+                ariaLabel={t('designer.inspector.fields.paddingVertical')}
                 value={padding.top}
                 min={0}
                 unit="px"
@@ -873,7 +828,8 @@ export function AutoLayoutSectionModern({
             <button
               type="button"
               onClick={() => setIndividualPadding(true)}
-              title="Đệm từng phía"
+              title={t('designer.inspector.fields.individualPadding')}
+              aria-label={t('designer.inspector.fields.individualPadding')}
               className="flex h-8.5 w-8.5 shrink-0 items-center justify-center rounded-lg border border-input/70 bg-field/50 text-muted-foreground hover:text-foreground hover:bg-muted/60 transition-colors cursor-pointer"
             >
               <IndividualSidesIcon />
@@ -912,27 +868,10 @@ export function AutoLayoutSectionModern({
               onClick={() => setIndividualPadding(false)}
               className="text-[10px] text-primary hover:underline cursor-pointer"
             >
-              Thu gọn đệm
+              {t('designer.inspector.fields.collapsePadding')}
             </button>
           </div>
         )}
-      </div>
-
-      {/* Cắt nội dung */}
-      <div className="flex items-center gap-2 pt-0.5">
-        <input
-          id="clipContentCheckbox"
-          type="checkbox"
-          checked={clipContent}
-          onChange={(e) => onConfigChange({ clipContent: e.target.checked })}
-          className="h-3.5 w-3.5 rounded border-input text-primary focus:ring-primary/25 cursor-pointer"
-        />
-        <label
-          htmlFor="clipContentCheckbox"
-          className="text-xs font-medium text-foreground select-none cursor-pointer"
-        >
-          {t('designer.inspector.fields.clipContent', 'Cắt nội dung')}
-        </label>
       </div>
     </InspectorSectionModern>
   )
@@ -948,42 +887,14 @@ export interface AppearanceSectionModernProps {
   onConfigChange: (patch: WidgetConfig) => void
 }
 
-export function AppearanceSectionModern({ widget, onChange, onConfigChange }: AppearanceSectionModernProps) {
+export function AppearanceSectionModern({ widget, onConfigChange }: AppearanceSectionModernProps) {
   const { t } = useTranslation()
   const config = widget.config
   const opacityPct = Math.round(configNumber(config, 'opacity', 1) * 100)
   const radius = configNumber(config, 'radius', 0)
-  const visible = widget.visible !== false
-  const [individualCorners, setIndividualCorners] = useState(false)
 
   return (
-    <InspectorSectionModern
-      id="design.appearance"
-      title={t('designer.properties.appearance', 'Giao diện')}
-      actions={
-        <div className="flex items-center gap-0.5">
-          <button
-            type="button"
-            onClick={() => onChange({ visible: !visible })}
-            title={visible ? 'Ẩn' : 'Hiện'}
-            aria-label={visible ? 'Ẩn' : 'Hiện'}
-            className={cn(
-              'flex h-6 w-6 items-center justify-center rounded cursor-pointer transition-colors',
-              !visible ? 'text-destructive hover:bg-destructive/10' : 'text-muted-foreground hover:bg-muted/60 hover:text-foreground',
-            )}
-          >
-            {visible ? <Eye size={14} /> : <EyeOff size={14} />}
-          </button>
-          <button
-            type="button"
-            title={t('designer.properties.effects', 'Hiệu ứng')}
-            className="flex h-6 w-6 items-center justify-center rounded text-muted-foreground hover:bg-muted/60 hover:text-foreground cursor-pointer transition-colors"
-          >
-            <Droplet size={14} />
-          </button>
-        </div>
-      }
-    >
+    <InspectorSectionModern id="design.appearance" title={t('designer.properties.appearance')}>
       <div className="grid grid-cols-2 gap-2">
         {/* Độ mờ */}
         <div>
@@ -1014,51 +925,94 @@ export function AppearanceSectionModern({ widget, onChange, onConfigChange }: Ap
               unit="px"
               onChange={(r) => onConfigChange({ radius: Math.max(0, r) })}
             />
-            <button
-              type="button"
-              onClick={() => setIndividualCorners(!individualCorners)}
-              title={t('designer.properties.individualCorners', 'Bo góc độc lập')}
-              className={cn(
-                'flex h-8.5 w-8.5 shrink-0 items-center justify-center rounded-lg border border-input/70 bg-field/50 transition-colors cursor-pointer',
-                individualCorners
-                  ? 'bg-blue-50 text-blue-600 dark:bg-blue-950/60 dark:text-blue-400 border-blue-200/60'
-                  : 'text-muted-foreground hover:text-foreground hover:bg-muted/60',
-              )}
-            >
-              <IndividualSidesIcon />
-            </button>
           </div>
         </div>
       </div>
-      {individualCorners && (
-        <div className="grid grid-cols-4 gap-1.5 pt-1">
-          <ModernNumberField
-            prefix="⌜"
-            value={radius}
-            min={0}
-            onChange={(r) => onConfigChange({ radius: Math.max(0, r) })}
-          />
-          <ModernNumberField
-            prefix="⌝"
-            value={radius}
-            min={0}
-            onChange={(r) => onConfigChange({ radius: Math.max(0, r) })}
-          />
-          <ModernNumberField
-            prefix="⌟"
-            value={radius}
-            min={0}
-            onChange={(r) => onConfigChange({ radius: Math.max(0, r) })}
-          />
-          <ModernNumberField
-            prefix="⌞"
-            value={radius}
-            min={0}
-            onChange={(r) => onConfigChange({ radius: Math.max(0, r) })}
-          />
-        </div>
-      )}
     </InspectorSectionModern>
+  )
+}
+
+/* -------------------------------------------------------------------------
+ * Color helpers: a color with opacity is stored as `#RRGGBBAA` (valid CSS),
+ * `transparent` is a fully transparent color.
+ * ------------------------------------------------------------------------- */
+
+function splitColor(value: string): { hex: string; alpha: number } {
+  const raw = value.trim()
+  if (raw === 'transparent') return { hex: '#FFFFFF', alpha: 0 }
+  const short = /^#([0-9a-f]{3})$/i.exec(raw)
+  if (short) return { hex: `#${short[1].replace(/./g, (c) => c + c)}`.toUpperCase(), alpha: 1 }
+  const long = /^#([0-9a-f]{6})([0-9a-f]{2})?$/i.exec(raw)
+  if (long) return { hex: `#${long[1]}`.toUpperCase(), alpha: long[2] ? parseInt(long[2], 16) / 255 : 1 }
+  const rgba = /^rgba?\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)\s*(?:,\s*([\d.]+)\s*)?\)$/i.exec(raw)
+  if (rgba) {
+    const hex = rgba
+      .slice(1, 4)
+      .map((part) =>
+        Math.max(0, Math.min(255, Number(part)))
+          .toString(16)
+          .padStart(2, '0'),
+      )
+      .join('')
+    return {
+      hex: `#${hex}`.toUpperCase(),
+      alpha: rgba[4] === undefined ? 1 : Math.max(0, Math.min(1, Number(rgba[4]))),
+    }
+  }
+  return { hex: '#000000', alpha: 1 }
+}
+
+function joinColor(hex: string, alpha: number): string {
+  if (alpha >= 1) return hex
+  if (alpha <= 0) return 'transparent'
+  return `${hex}${Math.round(alpha * 255)
+    .toString(16)
+    .padStart(2, '0')}`.toUpperCase()
+}
+
+/** Color row with opacity; `onClear` removes the value so the widget default applies again. */
+export function ColorWithAlphaField({
+  label,
+  value,
+  fallback,
+  onChange,
+  onClear,
+}: {
+  label: string
+  value: string | undefined
+  fallback: string
+  onChange: (color: string) => void
+  onClear?: () => void
+}) {
+  const { t } = useTranslation()
+  const { hex, alpha } = splitColor(value ?? fallback)
+  return (
+    <div>
+      <span className="mb-1 block text-[11px] font-medium text-muted-foreground select-none">{label}</span>
+      <div className="flex items-center gap-1.5">
+        <FigmaColorPill
+          ariaLabel={label}
+          color={hex}
+          opacity={alpha}
+          onChangeColor={(next) => onChange(joinColor(next.toUpperCase(), alpha === 0 ? 1 : alpha))}
+          onChangeOpacity={(next) => onChange(joinColor(hex, next))}
+          className="min-w-0 flex-1"
+        />
+        {onClear && value !== undefined && (
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon-xs"
+            onClick={onClear}
+            aria-label={t('designer.inspector.resetValue', { name: label })}
+            title={t('designer.inspector.resetValue', { name: label })}
+            className="h-8.5 w-8 shrink-0 text-muted-foreground"
+          >
+            <RotateCcw size={13} />
+          </Button>
+        )}
+      </div>
+    </div>
   )
 }
 
@@ -1067,414 +1021,192 @@ export function AppearanceSectionModern({ widget, onChange, onConfigChange }: Ap
  * ------------------------------------------------------------------------- */
 
 export interface TypographySectionModernProps {
-  widget: DesignerWidget
+  /** Config holding the text style keys (a TEXT widget config or a table cell override). */
+  config: WidgetConfig
+  /** Values used when a key is not set (table defaults for cells). */
+  fallback?: Partial<TextStyle>
   onConfigChange: (patch: WidgetConfig) => void
+  id?: string
 }
 
-export function TypographySectionModern({ widget, onConfigChange }: TypographySectionModernProps) {
-  const { t } = useTranslation()
-  const config = widget.config
-  const fontFamily = configString(config, 'fontFamily', 'Inter')
-  const fontWeight = configNumber(config, 'fontWeight', 700)
-  const fontSize = configNumber(config, 'fontSize', 120)
-  const lineHeightPct = Math.round(configNumber(config, 'lineHeight', 1.2) * 100)
-  const letterSpacing = configNumber(config, 'letterSpacing', -0.02)
-  const align = configString(config, 'align', 'left')
-  const verticalAlign = configString(config, 'verticalAlign', 'top')
-  const [showAdvanced, setShowAdvanced] = useState(false)
+const DEFAULT_FONT = '__default'
 
+/** Text style of a TEXT widget or a table cell; every value matches what `TextBox` draws. */
+export function TypographySectionModern({
+  config,
+  fallback,
+  onConfigChange,
+  id = 'design.typography',
+}: TypographySectionModernProps) {
+  const { t } = useTranslation()
+  const style = resolveTextStyle(config, fallback)
+  const alignOptions: Array<{ value: TextAlign; label: string; icon: ReactNode }> = [
+    { value: 'left', label: t('designer.properties.alignLeft'), icon: <AlignLeftIcon /> },
+    { value: 'center', label: t('designer.properties.alignCenter'), icon: <AlignCenterHIcon /> },
+    { value: 'right', label: t('designer.properties.alignRight'), icon: <AlignRightIcon /> },
+  ]
+  const verticalOptions: Array<{ value: TextVerticalAlign; label: string; icon: ReactNode }> = [
+    { value: 'top', label: t('designer.properties.alignTop'), icon: <AlignTopIcon /> },
+    { value: 'middle', label: t('designer.properties.alignCenterVertical'), icon: <AlignCenterVIcon /> },
+    { value: 'bottom', label: t('designer.properties.alignBottom'), icon: <AlignBottomIcon /> },
+  ]
+  const fontLabel = t('designer.inspector.fields.fontFamily')
+  const weightLabel = t('designer.inspector.fields.fontWeight')
   return (
-    <InspectorSectionModern
-      id="design.typography"
-      title={t('designer.properties.typography', 'Kiểu chữ')}
-      actions={
-        <button
-          type="button"
-          title={t('designer.properties.stylePresets', 'Thư viện kiểu chữ')}
-          className="flex h-6 w-6 items-center justify-center rounded text-muted-foreground hover:bg-muted/60 hover:text-foreground cursor-pointer transition-colors"
-        >
-          <StyleLibraryIcon />
-        </button>
-      }
-    >
-      {/* Phông chữ */}
+    <InspectorSectionModern id={id} title={t('designer.properties.typography')}>
       <div>
-        <Select value={fontFamily} onValueChange={(val) => onConfigChange({ fontFamily: val })}>
-          <SelectTrigger className="h-8.5 rounded-lg border-input/80 bg-field/70 text-xs">
-            <SelectValue placeholder="Inter" />
+        <span className="mb-1 block text-[11px] font-medium text-muted-foreground select-none">{fontLabel}</span>
+        <Select
+          value={style.fontFamily || DEFAULT_FONT}
+          onValueChange={(value) => onConfigChange({ fontFamily: value === DEFAULT_FONT ? '' : value })}
+        >
+          <SelectTrigger aria-label={fontLabel} className="h-8.5 rounded-lg border-input/80 bg-field/70 text-xs">
+            <SelectValue />
           </SelectTrigger>
           <SelectContent className="text-xs">
             {INSPECTOR_FONT_FAMILIES.map((font) => (
-              <SelectItem key={font.value || 'Inter'} value={font.value || 'Inter'}>
-                {font.label}
+              <SelectItem key={font.value || DEFAULT_FONT} value={font.value || DEFAULT_FONT}>
+                {font.value ? font.label : t('designer.inspector.fields.fontDefault')}
               </SelectItem>
             ))}
           </SelectContent>
         </Select>
       </div>
 
-      {/* Độ đậm & Cỡ chữ */}
       <div className="grid grid-cols-2 gap-2">
         <Select
-          value={String(fontWeight)}
-          onValueChange={(val) => onConfigChange({ fontWeight: Number(val) })}
+          value={String(style.fontWeight)}
+          onValueChange={(value) => onConfigChange({ fontWeight: Number(value) })}
         >
-          <SelectTrigger className="h-8.5 rounded-lg border-input/80 bg-field/70 text-xs">
-            <SelectValue placeholder={t('designer.inspector.fontWeights.w700', 'Đậm')} />
+          <SelectTrigger aria-label={weightLabel} className="h-8.5 rounded-lg border-input/80 bg-field/70 text-xs">
+            <SelectValue />
           </SelectTrigger>
           <SelectContent className="text-xs">
-            {INSPECTOR_FONT_WEIGHTS.map((w) => (
-              <SelectItem key={w} value={String(w)}>
-                {t(`designer.inspector.fontWeights.w${w}`, String(w))}
+            {INSPECTOR_FONT_WEIGHTS.map((weight) => (
+              <SelectItem key={weight} value={String(weight)}>
+                {t(`designer.inspector.fontWeights.w${weight}`)}
               </SelectItem>
             ))}
           </SelectContent>
         </Select>
         <ModernNumberField
-          ariaLabel={t('designer.properties.fontSize', 'Cỡ chữ')}
-          value={fontSize}
+          ariaLabel={t('designer.properties.fontSize')}
+          value={style.fontSize}
           min={1}
+          max={400}
           unit="px"
-          onChange={(size) => onConfigChange({ fontSize: size })}
+          onChange={(fontSize) => onConfigChange({ fontSize })}
         />
       </div>
 
-      {/* Chiều cao dòng & Khoảng cách chữ */}
       <div className="grid grid-cols-2 gap-2">
         <div>
-          <label className="mb-1 block text-[11px] font-medium text-muted-foreground select-none">
-            {t('designer.inspector.fields.lineHeight', 'Chiều cao dòng')}
-          </label>
+          <span className="mb-1 block text-[11px] font-medium text-muted-foreground select-none">
+            {t('designer.inspector.fields.lineHeight')}
+          </span>
           <ModernNumberField
             prefix={<LineHeightIcon />}
-            ariaLabel={t('designer.inspector.fields.lineHeight', 'Chiều cao dòng')}
-            value={lineHeightPct}
-            min={10}
-            max={500}
+            ariaLabel={t('designer.inspector.fields.lineHeight')}
+            value={Math.round(style.lineHeight * 100)}
+            min={50}
+            max={400}
+            step={5}
             unit="%"
-            onChange={(val) => onConfigChange({ lineHeight: val / 100 })}
+            onChange={(value) => onConfigChange({ lineHeight: value / 100 })}
           />
         </div>
         <div>
-          <label className="mb-1 block text-[11px] font-medium text-muted-foreground select-none">
-            {t('designer.inspector.fields.letterSpacing', 'Khoảng cách chữ')}
-          </label>
+          <span className="mb-1 block text-[11px] font-medium text-muted-foreground select-none">
+            {t('designer.inspector.fields.letterSpacing')}
+          </span>
           <ModernNumberField
             prefix={<LetterSpacingIcon />}
-            ariaLabel={t('designer.inspector.fields.letterSpacing', 'Khoảng cách chữ')}
-            value={letterSpacing}
-            step={0.01}
-            unit="%"
-            onChange={(val) => onConfigChange({ letterSpacing: val })}
+            ariaLabel={t('designer.inspector.fields.letterSpacing')}
+            value={style.letterSpacing}
+            min={-20}
+            max={100}
+            step={0.5}
+            unit="px"
+            onChange={(letterSpacing) => onConfigChange({ letterSpacing })}
           />
         </div>
       </div>
 
-      {/* Căn chỉnh Text */}
-      <div>
-        <label className="mb-1 block text-[11px] font-medium text-muted-foreground select-none">
-          {t('designer.properties.alignment', 'Căn chỉnh')}
-        </label>
-        <div className="flex items-center gap-1.5">
-          <div className="grid flex-1 grid-cols-2 gap-2">
-            {/* Căn ngang chữ */}
-            <div className="flex h-8 items-center justify-between rounded-lg border border-input/70 bg-field/40 p-0.5">
-              <button
-                type="button"
-                onClick={() => onConfigChange({ align: 'left' })}
-                title={t('designer.properties.alignLeft', 'Căn trái')}
-                className={cn(
-                  'flex h-7 flex-1 items-center justify-center rounded-md cursor-pointer transition-all',
-                  align === 'left'
-                    ? 'bg-blue-50 text-blue-600 dark:bg-blue-950/60 dark:text-blue-400 border border-blue-200/60 font-semibold shadow-2xs'
-                    : 'text-muted-foreground hover:bg-muted/60 hover:text-foreground',
-                )}
-              >
-                <AlignLeftIcon />
-              </button>
-              <button
-                type="button"
-                onClick={() => onConfigChange({ align: 'center' })}
-                title={t('designer.properties.alignCenter', 'Căn giữa')}
-                className={cn(
-                  'flex h-7 flex-1 items-center justify-center rounded-md cursor-pointer transition-all',
-                  align === 'center'
-                    ? 'bg-blue-50 text-blue-600 dark:bg-blue-950/60 dark:text-blue-400 border border-blue-200/60 font-semibold shadow-2xs'
-                    : 'text-muted-foreground hover:bg-muted/60 hover:text-foreground',
-                )}
-              >
-                <AlignCenterHIcon />
-              </button>
-              <button
-                type="button"
-                onClick={() => onConfigChange({ align: 'right' })}
-                title={t('designer.properties.alignRight', 'Căn phải')}
-                className={cn(
-                  'flex h-7 flex-1 items-center justify-center rounded-md cursor-pointer transition-all',
-                  align === 'right'
-                    ? 'bg-blue-50 text-blue-600 dark:bg-blue-950/60 dark:text-blue-400 border border-blue-200/60 font-semibold shadow-2xs'
-                    : 'text-muted-foreground hover:bg-muted/60 hover:text-foreground',
-                )}
-              >
-                <AlignRightIcon />
-              </button>
-            </div>
-            {/* Căn dọc chữ */}
-            <div className="flex h-8 items-center justify-between rounded-lg border border-input/70 bg-field/40 p-0.5">
-              <button
-                type="button"
-                onClick={() => onConfigChange({ verticalAlign: 'top' })}
-                title={t('designer.properties.alignTop', 'Căn trên')}
-                className={cn(
-                  'flex h-7 flex-1 items-center justify-center rounded-md cursor-pointer transition-all',
-                  verticalAlign === 'top'
-                    ? 'bg-blue-50 text-blue-600 dark:bg-blue-950/60 dark:text-blue-400 border border-blue-200/60 font-semibold shadow-2xs'
-                    : 'text-muted-foreground hover:bg-muted/60 hover:text-foreground',
-                )}
-              >
-                <AlignTopIcon />
-              </button>
-              <button
-                type="button"
-                onClick={() => onConfigChange({ verticalAlign: 'middle' })}
-                title={t('designer.properties.alignCenterVertical', 'Căn giữa dọc')}
-                className={cn(
-                  'flex h-7 flex-1 items-center justify-center rounded-md cursor-pointer transition-all',
-                  verticalAlign === 'middle' || verticalAlign === 'center'
-                    ? 'bg-blue-50 text-blue-600 dark:bg-blue-950/60 dark:text-blue-400 border border-blue-200/60 font-semibold shadow-2xs'
-                    : 'text-muted-foreground hover:bg-muted/60 hover:text-foreground',
-                )}
-              >
-                <AlignCenterVIcon />
-              </button>
-              <button
-                type="button"
-                onClick={() => onConfigChange({ verticalAlign: 'bottom' })}
-                title={t('designer.properties.alignBottom', 'Căn dưới')}
-                className={cn(
-                  'flex h-7 flex-1 items-center justify-center rounded-md cursor-pointer transition-all',
-                  verticalAlign === 'bottom'
-                    ? 'bg-blue-50 text-blue-600 dark:bg-blue-950/60 dark:text-blue-400 border border-blue-200/60 font-semibold shadow-2xs'
-                    : 'text-muted-foreground hover:bg-muted/60 hover:text-foreground',
-                )}
-              >
-                <AlignBottomIcon />
-              </button>
-            </div>
-          </div>
-          <button
-            type="button"
-            onClick={() => setShowAdvanced(!showAdvanced)}
-            title={t('designer.inspector.groups.advanced', 'Nâng cao')}
-            className={cn(
-              'flex h-8.5 w-8.5 shrink-0 items-center justify-center rounded-lg border border-input/70 bg-field/50 transition-colors cursor-pointer',
-              showAdvanced
-                ? 'bg-blue-50 text-blue-600 dark:bg-blue-950/60 dark:text-blue-400 border-blue-200/60'
-                : 'text-muted-foreground hover:text-foreground hover:bg-muted/60',
-            )}
-          >
-            <SlidersHorizontal size={14} />
-          </button>
-        </div>
+      <div className="grid grid-cols-2 gap-2">
+        <SegmentedControl
+          label={t('designer.properties.textAlign')}
+          value={style.align}
+          options={alignOptions}
+          hideLabel
+          onChange={(align) => onConfigChange({ align })}
+        />
+        <SegmentedControl
+          label={t('designer.inspector.fields.verticalAlign')}
+          value={style.verticalAlign}
+          options={verticalOptions}
+          hideLabel
+          onChange={(verticalAlign) => onConfigChange({ verticalAlign })}
+        />
       </div>
 
-      {showAdvanced && (
-        <div className="space-y-2 rounded-lg border border-border/70 bg-muted/20 p-2.5">
-          <div className="flex items-center justify-between">
-            <span className="text-[11px] font-medium text-foreground">
-              {t('designer.inspector.fields.italic', 'In nghiêng')}
-            </span>
-            <button
-              type="button"
-              onClick={() =>
-                onConfigChange({ fontStyle: config.fontStyle === 'italic' ? 'normal' : 'italic' })
-              }
-              className={cn(
-                'flex h-6 w-6 items-center justify-center rounded border text-xs cursor-pointer',
-                config.fontStyle === 'italic'
-                  ? 'border-primary bg-primary/10 text-primary'
-                  : 'border-input text-muted-foreground',
-              )}
-            >
-              <Italic size={13} />
-            </button>
-          </div>
-          <div className="flex items-center justify-between">
-            <span className="text-[11px] font-medium text-foreground">
-              {t('designer.inspector.fields.wrap', 'Tự xuống dòng')}
-            </span>
-            <Switch
-              checked={configBoolean(config, 'wrap', true)}
-              onCheckedChange={(wrap) => onConfigChange({ wrap })}
-              className="origin-right scale-75"
-            />
-          </div>
-        </div>
-      )}
+      <ColorWithAlphaField
+        label={t('designer.properties.textColor')}
+        value={typeof config.color === 'string' ? config.color : undefined}
+        fallback={fallback?.color ?? '#0F172A'}
+        onChange={(color) => onConfigChange({ color })}
+        onClear={() => onConfigChange({ color: undefined })}
+      />
+
+      <div className="space-y-1">
+        <ToggleControl
+          label={t('designer.inspector.fields.italic')}
+          value={style.italic}
+          onChange={(italic) => onConfigChange({ fontStyle: italic ? 'italic' : 'normal' })}
+        />
+        <ToggleControl
+          label={t('designer.inspector.fields.wrap')}
+          value={style.wrap}
+          onChange={(wrap) => onConfigChange({ wrap })}
+        />
+        <ToggleControl
+          label={t('designer.inspector.fields.ellipsis')}
+          value={style.ellipsis}
+          onChange={(ellipsis) => onConfigChange({ textOverflow: ellipsis ? 'ellipsis' : 'clip' })}
+        />
+      </div>
     </InspectorSectionModern>
   )
 }
 
 /* -------------------------------------------------------------------------
- * SECTION 5: Tô màu (Fill Color)
+ * SECTION 5: Tô màu (Fill / background of the widget frame)
  * ------------------------------------------------------------------------- */
 
 export interface FillSectionModernProps {
   widget: DesignerWidget
   onConfigChange: (patch: WidgetConfig) => void
-  configKey?: 'background' | 'color' | 'textColor' | 'fill'
   defaultColor?: string
 }
 
-export function FillSectionModern({ widget, onConfigChange, configKey, defaultColor }: FillSectionModernProps) {
+/** `config.background`, painted once by the widget frame (`WidgetRenderer`). */
+export function FillSectionModern({ widget, onConfigChange, defaultColor = '#FFFFFF' }: FillSectionModernProps) {
   const { t } = useTranslation()
-  const config = widget.config
-  const isContainer = ['PANEL', 'GROUP', 'FRAME', 'CONTAINER'].includes(widget.type.toUpperCase())
-  const targetKey = configKey ?? (isContainer ? 'background' : 'color')
-  const fallback = defaultColor ?? (isContainer ? '#FFFFFF' : '#000000')
-  const rawColor = configString(config, targetKey, isContainer ? fallback : configString(config, 'textColor', fallback))
-  const isTransparent = rawColor === 'transparent'
-  const color = isTransparent ? '#FFFFFF' : rawColor
-  const colorInputRef = useRef<HTMLInputElement>(null)
-  const [fillHidden, setFillHidden] = useState(isTransparent)
-  const [hexInput, setHexInput] = useState(color.replace(/^#/, '').toUpperCase())
-
-  const formattedHex = color.replace(/^#/, '').toUpperCase()
-
-  const handleColorChange = (newColor: string) => {
-    setHexInput(newColor.replace(/^#/, '').toUpperCase())
-    if (isContainer && targetKey === 'background') {
-      onConfigChange({ background: newColor })
-    } else {
-      onConfigChange({ [targetKey]: newColor, ...(targetKey === 'color' ? { textColor: newColor } : {}) })
-    }
-  }
-
-  const toggleHide = () => {
-    if (fillHidden) {
-      setFillHidden(false)
-      handleColorChange(color)
-    } else {
-      setFillHidden(true)
-      if (isContainer && targetKey === 'background') {
-        onConfigChange({ background: 'transparent' })
-      } else {
-        onConfigChange({ [targetKey]: 'transparent', ...(targetKey === 'color' ? { textColor: 'transparent' } : {}) })
-      }
-    }
-  }
-
-  const handleRemove = () => {
-    if (isContainer && targetKey === 'background') {
-      onConfigChange({ background: 'transparent' })
-    } else {
-      handleColorChange('#000000')
-    }
-  }
-
+  const background = typeof widget.config.background === 'string' ? widget.config.background : undefined
   return (
-    <InspectorSectionModern
-      id="design.fill"
-      title={t('designer.inspector.groups.fill', 'Tô màu')}
-      actions={
-        <div className="flex items-center gap-0.5">
-          <button
-            type="button"
-            title={t('designer.properties.colorPresets', 'Bảng màu lưu sẵn')}
-            className="flex h-6 w-6 items-center justify-center rounded text-muted-foreground hover:bg-muted/60 hover:text-foreground cursor-pointer transition-colors"
-          >
-            <StyleLibraryIcon />
-          </button>
-          <button
-            type="button"
-            onClick={() => handleColorChange(fallback)}
-            title={t('designer.properties.addFill', 'Thêm màu tô')}
-            className="flex h-6 w-6 items-center justify-center rounded text-muted-foreground hover:bg-muted/60 hover:text-foreground cursor-pointer transition-colors"
-          >
-            <Plus size={14} />
-          </button>
-        </div>
-      }
-    >
-      <div className="flex items-center gap-1.5">
-        {/* Fill Pill Container */}
-        <div className="flex flex-1 items-center rounded-lg border border-input/80 bg-field/70 px-2.5 h-8.5 transition-colors hover:border-input focus-within:border-primary focus-within:bg-field focus-within:ring-1 focus-within:ring-primary/25">
-          {/* Swatch */}
-          <button
-            type="button"
-            onClick={() => colorInputRef.current?.click()}
-            className="relative size-4.5 shrink-0 rounded-md border border-black/25 dark:border-white/20 shadow-2xs cursor-pointer overflow-hidden transition-transform hover:scale-105"
-            style={{ backgroundColor: isTransparent ? 'transparent' : color }}
-            title="Chọn màu"
-          >
-            <input
-              ref={colorInputRef}
-              type="color"
-              value={color.startsWith('#') ? color : '#' + color}
-              onChange={(e) => handleColorChange(e.target.value)}
-              className="absolute inset-0 opacity-0 cursor-pointer pointer-events-none"
-              tabIndex={-1}
-            />
-          </button>
-
-          {/* Hex Input */}
-          <span className="ml-2 font-mono text-xs text-muted-foreground select-none">#</span>
-          <input
-            type="text"
-            value={hexInput}
-            onChange={(e) => {
-              const clean = e.target.value.replace(/[^0-9a-fA-F]/g, '').slice(0, 6).toUpperCase()
-              setHexInput(clean)
-              if (clean.length === 6 || clean.length === 3) {
-                handleColorChange('#' + clean)
-              }
-            }}
-            onBlur={() => {
-              setHexInput(formattedHex)
-            }}
-            placeholder="000000"
-            className="w-16 bg-transparent font-mono text-xs font-medium uppercase text-foreground outline-none"
-          />
-
-          {/* Vertical Divider */}
-          <span className="mx-2 h-4 w-px bg-border/60 shrink-0" aria-hidden="true" />
-
-          {/* Opacity % */}
-          <div className="flex items-center ml-auto font-mono text-xs text-foreground">
-            <span>{fillHidden ? '0' : '100'}</span>
-            <span className="ml-1 text-[11px] text-muted-foreground select-none">%</span>
-          </div>
-        </div>
-
-        {/* Eye Toggle Button */}
-        <button
-          type="button"
-          onClick={toggleHide}
-          title={fillHidden ? 'Hiện màu' : 'Ẩn màu'}
-          className={cn(
-            'flex h-8.5 w-8 shrink-0 items-center justify-center rounded-lg border border-input/70 bg-field/50 transition-colors cursor-pointer',
-            fillHidden ? 'text-destructive hover:bg-destructive/10' : 'text-muted-foreground hover:text-foreground hover:bg-muted/60',
-          )}
-        >
-          {fillHidden ? <EyeOff size={14} /> : <Eye size={14} />}
-        </button>
-
-        {/* Minus Remove Button */}
-        <button
-          type="button"
-          onClick={handleRemove}
-          title="Xóa màu"
-          className="flex h-8.5 w-8 shrink-0 items-center justify-center rounded-lg border border-input/70 bg-field/50 text-muted-foreground hover:text-foreground hover:bg-muted/60 transition-colors cursor-pointer"
-        >
-          <Minus size={14} />
-        </button>
-      </div>
+    <InspectorSectionModern id="design.fill" title={t('designer.inspector.groups.fill')}>
+      <ColorWithAlphaField
+        label={t('designer.inspector.fields.fill')}
+        value={background}
+        fallback={background === undefined ? 'transparent' : defaultColor}
+        onChange={(color) => onConfigChange({ background: color })}
+        onClear={() => onConfigChange({ background: undefined })}
+      />
     </InspectorSectionModern>
   )
 }
 
 /* -------------------------------------------------------------------------
- * SECTION: Viền (Stroke / Border)
+ * SECTION: Viền (Stroke / Border of the widget frame)
  * ------------------------------------------------------------------------- */
 
 export interface StrokeSectionModernProps {
@@ -1482,180 +1214,55 @@ export interface StrokeSectionModernProps {
   onConfigChange: (patch: WidgetConfig) => void
 }
 
+const BORDER_STYLES = ['solid', 'dashed', 'dotted'] as const
+
 export function StrokeSectionModern({ widget, onConfigChange }: StrokeSectionModernProps) {
   const { t } = useTranslation()
   const config = widget.config
-  const borderColor = configString(config, 'borderColor', '#000000')
-  const borderWidth = configNumber(config, 'borderWidth', 1)
-  const borderPosition = configString(config, 'borderAlign', 'inside')
-  const colorInputRef = useRef<HTMLInputElement>(null)
-  const [strokeHidden, setStrokeHidden] = useState(borderWidth === 0)
-  const [hexInput, setHexInput] = useState(borderColor.replace(/^#/, '').toUpperCase())
-
-  const formattedHex = borderColor.replace(/^#/, '').toUpperCase()
-
-  const handleColorChange = (newColor: string) => {
-    setHexInput(newColor.replace(/^#/, '').toUpperCase())
-    onConfigChange({ borderColor: newColor, borderWidth: borderWidth || 1 })
-  }
-
+  const borderColor = typeof config.borderColor === 'string' ? config.borderColor : undefined
+  const borderWidth = configNumber(config, 'borderWidth', borderColor ? 1 : 0)
+  const borderStyle = configString(config, 'borderStyle', 'solid')
+  const styleLabel = t('designer.inspector.fields.borderStyle')
   return (
-    <InspectorSectionModern
-      id="design.stroke"
-      title={t('designer.inspector.groups.stroke', 'Viền')}
-      actions={
-        <div className="flex items-center gap-0.5">
-          <button
-            type="button"
-            title={t('designer.properties.colorPresets', 'Bảng màu lưu sẵn')}
-            className="flex h-6 w-6 items-center justify-center rounded text-muted-foreground hover:bg-muted/60 hover:text-foreground cursor-pointer transition-colors"
-          >
-            <StyleLibraryIcon />
-          </button>
-          <button
-            type="button"
-            onClick={() => onConfigChange({ borderWidth: 1, borderColor: '#000000' })}
-            title={t('designer.properties.addStroke', 'Thêm viền')}
-            className="flex h-6 w-6 items-center justify-center rounded text-muted-foreground hover:bg-muted/60 hover:text-foreground cursor-pointer transition-colors"
-          >
-            <Plus size={14} />
-          </button>
-        </div>
-      }
-    >
-      {/* Stroke Pill */}
-      <div className="flex items-center gap-1.5">
-        <div className="flex flex-1 items-center rounded-lg border border-input/80 bg-field/70 px-2.5 h-8.5 transition-colors hover:border-input focus-within:border-primary focus-within:bg-field focus-within:ring-1 focus-within:ring-primary/25">
-          {/* Swatch */}
-          <button
-            type="button"
-            onClick={() => colorInputRef.current?.click()}
-            className="relative size-4.5 shrink-0 rounded-md border border-black/25 dark:border-white/20 shadow-2xs cursor-pointer overflow-hidden transition-transform hover:scale-105"
-            style={{ backgroundColor: borderColor }}
-            title="Chọn màu viền"
-          >
-            <input
-              ref={colorInputRef}
-              type="color"
-              value={borderColor.startsWith('#') ? borderColor : '#' + borderColor}
-              onChange={(e) => handleColorChange(e.target.value)}
-              className="absolute inset-0 opacity-0 cursor-pointer pointer-events-none"
-              tabIndex={-1}
-            />
-          </button>
-
-          {/* Hex Input */}
-          <span className="ml-2 font-mono text-xs text-muted-foreground select-none">#</span>
-          <input
-            type="text"
-            value={hexInput}
-            onChange={(e) => {
-              const clean = e.target.value.replace(/[^0-9a-fA-F]/g, '').slice(0, 6).toUpperCase()
-              setHexInput(clean)
-              if (clean.length === 6 || clean.length === 3) {
-                handleColorChange('#' + clean)
-              }
-            }}
-            onBlur={() => {
-              setHexInput(formattedHex)
-            }}
-            placeholder="000000"
-            className="w-16 bg-transparent font-mono text-xs font-medium uppercase text-foreground outline-none"
-          />
-
-          {/* Vertical Divider */}
-          <span className="mx-2 h-4 w-px bg-border/60 shrink-0" aria-hidden="true" />
-
-          {/* Opacity % */}
-          <div className="flex items-center ml-auto font-mono text-xs text-foreground">
-            <span>{strokeHidden ? '0' : '100'}</span>
-            <span className="ml-1 text-[11px] text-muted-foreground select-none">%</span>
-          </div>
-        </div>
-
-        {/* Eye Toggle */}
-        <button
-          type="button"
-          onClick={() => {
-            const nextHidden = !strokeHidden
-            setStrokeHidden(nextHidden)
-            onConfigChange({ borderWidth: nextHidden ? 0 : 1 })
-          }}
-          title={strokeHidden ? 'Hiện viền' : 'Ẩn viền'}
-          className={cn(
-            'flex h-8.5 w-8 shrink-0 items-center justify-center rounded-lg border border-input/70 bg-field/50 transition-colors cursor-pointer',
-            strokeHidden ? 'text-destructive hover:bg-destructive/10' : 'text-muted-foreground hover:text-foreground hover:bg-muted/60',
-          )}
-        >
-          {strokeHidden ? <EyeOff size={14} /> : <Eye size={14} />}
-        </button>
-
-        {/* Minus Remove */}
-        <button
-          type="button"
-          onClick={() => {
-            setStrokeHidden(true)
-            onConfigChange({ borderWidth: 0 })
-          }}
-          title="Xóa viền"
-          className="flex h-8.5 w-8 shrink-0 items-center justify-center rounded-lg border border-input/70 bg-field/50 text-muted-foreground hover:text-foreground hover:bg-muted/60 transition-colors cursor-pointer"
-        >
-          <Minus size={14} />
-        </button>
-      </div>
-
-      {/* Row 2: Vị trí & Độ dày */}
-      <div className="grid grid-cols-2 gap-2 pt-1">
+    <InspectorSectionModern id="design.stroke" title={t('designer.inspector.groups.stroke')}>
+      <ColorWithAlphaField
+        label={t('designer.inspector.fields.border')}
+        value={borderColor}
+        fallback="#CBD5E1"
+        onChange={(color) => onConfigChange({ borderColor: color, borderWidth: borderWidth || 1, strokeHidden: false })}
+        onClear={() => onConfigChange({ borderColor: undefined, borderWidth: undefined, borderStyle: undefined })}
+      />
+      <div className="grid grid-cols-2 gap-2">
         <div>
-          <label className="mb-1 block text-[11px] font-medium text-muted-foreground select-none">
-            {t('designer.inspector.fields.strokePosition', 'Vị trí')}
-          </label>
-          <Select
-            value={borderPosition}
-            onValueChange={(val) => onConfigChange({ borderAlign: val })}
-          >
-            <SelectTrigger className="h-8.5 rounded-lg border-input/80 bg-field/70 text-xs">
-              <SelectValue placeholder={t('designer.inspector.fields.inside', 'Bên trong')} />
+          <span className="mb-1 block text-[11px] font-medium text-muted-foreground select-none">
+            {t('designer.inspector.fields.strokeWidth')}
+          </span>
+          <ModernNumberField
+            prefix={<StrokeWidthIcon />}
+            ariaLabel={t('designer.inspector.fields.strokeWidth')}
+            value={borderWidth}
+            min={0}
+            max={50}
+            unit="px"
+            onChange={(next) =>
+              onConfigChange({ borderWidth: next, ...(next > 0 && !borderColor ? { borderColor: '#CBD5E1' } : {}) })
+            }
+          />
+        </div>
+        <div>
+          <span className="mb-1 block text-[11px] font-medium text-muted-foreground select-none">{styleLabel}</span>
+          <Select value={borderStyle} onValueChange={(value) => onConfigChange({ borderStyle: value })}>
+            <SelectTrigger aria-label={styleLabel} className="h-8.5 rounded-lg border-input/80 bg-field/70 text-xs">
+              <SelectValue />
             </SelectTrigger>
             <SelectContent className="text-xs">
-              <SelectItem value="inside">{t('designer.inspector.fields.inside', 'Bên trong')}</SelectItem>
-              <SelectItem value="center">{t('designer.inspector.fields.center', 'Ở giữa')}</SelectItem>
-              <SelectItem value="outside">{t('designer.inspector.fields.outside', 'Bên ngoài')}</SelectItem>
+              {BORDER_STYLES.map((item) => (
+                <SelectItem key={item} value={item}>
+                  {t(`designer.inspector.borderStyles.${item}`)}
+                </SelectItem>
+              ))}
             </SelectContent>
           </Select>
-        </div>
-
-        <div>
-          <label className="mb-1 block text-[11px] font-medium text-muted-foreground select-none">
-            {t('designer.inspector.fields.strokeWidth', 'Độ dày')}
-          </label>
-          <div className="flex items-center gap-1">
-            <div className="flex flex-1 h-8.5 items-center rounded-lg border border-input/80 bg-field/70 px-2 transition-colors hover:border-input focus-within:border-primary focus-within:bg-field">
-              <span className="mr-1.5 text-muted-foreground shrink-0"><StrokeWidthIcon /></span>
-              <input
-                type="number"
-                min={0}
-                value={borderWidth}
-                onChange={(e) => onConfigChange({ borderWidth: Math.max(0, parseInt(e.target.value) || 0) })}
-                className="w-full bg-transparent font-mono text-xs text-foreground focus:outline-none [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
-              />
-              <ChevronDown size={12} className="text-muted-foreground shrink-0 ml-0.5" />
-            </div>
-            <button
-              type="button"
-              title="Cài đặt nét viền"
-              className="flex h-8.5 w-7 shrink-0 items-center justify-center rounded-lg border border-input/70 bg-field/50 text-muted-foreground hover:text-foreground hover:bg-muted/60 transition-colors cursor-pointer"
-            >
-              <SlidersHorizontal size={13} />
-            </button>
-            <button
-              type="button"
-              title="Viền từng cạnh"
-              className="flex h-8.5 w-7 shrink-0 items-center justify-center rounded-lg border border-input/70 bg-field/50 text-muted-foreground hover:text-foreground hover:bg-muted/60 transition-colors cursor-pointer"
-            >
-              <IndividualSidesIcon />
-            </button>
-          </div>
         </div>
       </div>
     </InspectorSectionModern>
@@ -1663,7 +1270,7 @@ export function StrokeSectionModern({ widget, onConfigChange }: StrokeSectionMod
 }
 
 /* -------------------------------------------------------------------------
- * SECTION: Hiệu ứng (Effects)
+ * SECTION: Hiệu ứng (Effects: `config.shadowSize`, painted by the widget frame)
  * ------------------------------------------------------------------------- */
 
 export interface EffectsSectionModernProps {
@@ -1671,120 +1278,19 @@ export interface EffectsSectionModernProps {
   onConfigChange: (patch: WidgetConfig) => void
 }
 
+const SHADOW_SIZES = ['none', 'sm', 'md', 'lg'] as const
+
 export function EffectsSectionModern({ widget, onConfigChange }: EffectsSectionModernProps) {
   const { t } = useTranslation()
-  const config = widget.config
-  const hasShadow = config.shadow !== false
-  const [effectHidden, setEffectHidden] = useState(false)
-
+  const value = configString(widget.config, 'shadowSize', 'none')
   return (
-    <InspectorSectionModern
-      id="design.effects"
-      title={t('designer.inspector.groups.effects', 'Hiệu ứng')}
-      actions={
-        <button
-          type="button"
-          onClick={() => onConfigChange({ shadow: true })}
-          title={t('designer.properties.addEffect', 'Thêm hiệu ứng')}
-          className="flex h-6 w-6 items-center justify-center rounded text-muted-foreground hover:bg-muted/60 hover:text-foreground cursor-pointer transition-colors"
-        >
-          <Plus size={14} />
-        </button>
-      }
-    >
-      {hasShadow ? (
-        <div className="flex items-center gap-1.5">
-          <div className="flex flex-1 items-center rounded-lg border border-input/80 bg-field/70 px-2.5 h-8.5 text-xs text-foreground">
-            <Droplet size={13} className="mr-2 text-muted-foreground shrink-0" />
-            <span className="font-medium">{t('designer.properties.dropShadow', 'Đổ bóng')}</span>
-            <span className="ml-auto font-mono text-[11px] text-muted-foreground">0 4 12 #000000/10</span>
-          </div>
-          <button
-            type="button"
-            onClick={() => setEffectHidden(!effectHidden)}
-            title={effectHidden ? 'Hiện hiệu ứng' : 'Ẩn hiệu ứng'}
-            className={cn(
-              'flex h-8.5 w-8 shrink-0 items-center justify-center rounded-lg border border-input/70 bg-field/50 transition-colors cursor-pointer',
-              effectHidden ? 'text-destructive hover:bg-destructive/10' : 'text-muted-foreground hover:text-foreground hover:bg-muted/60',
-            )}
-          >
-            {effectHidden ? <EyeOff size={14} /> : <Eye size={14} />}
-          </button>
-          <button
-            type="button"
-            onClick={() => onConfigChange({ shadow: false })}
-            title="Xóa hiệu ứng"
-            className="flex h-8.5 w-8 shrink-0 items-center justify-center rounded-lg border border-input/70 bg-field/50 text-muted-foreground hover:text-foreground hover:bg-muted/60 transition-colors cursor-pointer"
-          >
-            <Minus size={14} />
-          </button>
-        </div>
-      ) : (
-        <div className="text-[11px] text-muted-foreground/80 py-1">
-          {t('designer.properties.noEffects', 'Chưa có hiệu ứng nào')}
-        </div>
-      )}
-    </InspectorSectionModern>
-  )
-}
-
-/* -------------------------------------------------------------------------
- * SECTION: Màu lựa chọn (Selection Colors)
- * ------------------------------------------------------------------------- */
-
-export interface SelectionColorsModernProps {
-  widget: DesignerWidget
-  widgets?: readonly DesignerWidget[]
-  onConfigChange: (patch: WidgetConfig) => void
-}
-
-export function SelectionColorsModern({ widget, widgets = [] }: SelectionColorsModernProps) {
-  const { t } = useTranslation()
-  const config = widget.config
-
-  const colors = useMemo(() => {
-    const list: string[] = []
-    const add = (c: unknown) => {
-      if (typeof c === 'string' && c.startsWith('#') && !list.includes(c.toUpperCase())) {
-        list.push(c.toUpperCase())
-      }
-    }
-    add(config.background || '#FFFFFF')
-    add(config.borderColor || '#000000')
-    add(config.color)
-    add(config.textColor)
-    const children = widgets.filter((w) => w.parentWidgetId === widget.id)
-    for (const child of children) {
-      add(child.config.background)
-      add(child.config.borderColor)
-      add(child.config.color)
-      add(child.config.textColor)
-    }
-    const defaults = ['#FFFFFF', '#0F382C', '#10B981', '#000000']
-    for (const d of defaults) {
-      if (!list.includes(d)) list.push(d)
-    }
-    return list
-  }, [config, widget.id, widgets])
-
-  return (
-    <InspectorSectionModern
-      id="design.selectionColors"
-      title={t('designer.inspector.groups.selectionColors', 'Màu lựa chọn')}
-    >
-      <div className="flex items-center gap-2 py-0.5">
-        {colors.slice(0, 4).map((c, i) => (
-          <div
-            key={c + i}
-            className="size-6 rounded-full border border-black/20 dark:border-white/20 shadow-2xs cursor-pointer transition-transform hover:scale-110"
-            style={{ backgroundColor: c }}
-            title={c}
-          />
-        ))}
-        <span className="text-xs font-mono font-medium text-muted-foreground select-none">
-          +18
-        </span>
-      </div>
+    <InspectorSectionModern id="design.effects" title={t('designer.inspector.groups.effects')}>
+      <SegmentedControl
+        label={t('designer.properties.dropShadow')}
+        value={(SHADOW_SIZES as readonly string[]).includes(value) ? value : 'none'}
+        options={SHADOW_SIZES.map((size) => ({ value: size, label: t(`designer.inspector.shadows.${size}`) }))}
+        onChange={(shadowSize) => onConfigChange({ shadowSize })}
+      />
     </InspectorSectionModern>
   )
 }

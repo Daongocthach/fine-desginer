@@ -64,7 +64,10 @@ export function DesignerRightSidebar({
           className="min-h-0 flex-1 overflow-hidden flex flex-col"
         >
           <div className="flex h-11 shrink-0 items-center border-b border-border bg-background">
-            <TabsList aria-label={t('designer.rightSidebar.tabsLabel')} className="grid grid-cols-3 h-full w-full p-0 bg-transparent rounded-none">
+            <TabsList
+              aria-label={t('designer.rightSidebar.tabsLabel')}
+              className="grid grid-cols-3 h-full w-full p-0 bg-transparent rounded-none"
+            >
               {TAB_ORDER.map((id) => (
                 <TabsTrigger
                   key={id}
@@ -79,9 +82,7 @@ export function DesignerRightSidebar({
           </div>
           <TabsContent value="design" className="min-h-0 flex-1 overflow-hidden mt-0 flex flex-col">
             <InspectorSelectionHeader onSwitchTab={(targetTab) => setTab(targetTab)} />
-            <div className="min-h-0 flex-1 overflow-hidden">
-              {renderInspector('design')}
-            </div>
+            <div className="min-h-0 flex-1 overflow-hidden">{renderInspector('design')}</div>
           </TabsContent>
           <TabsContent value="operation" className="min-h-0 flex-1 overflow-hidden mt-0">
             {renderInspector('operation')}

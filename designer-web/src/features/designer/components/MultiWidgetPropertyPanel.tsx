@@ -5,8 +5,10 @@ import {
   AlignCenterVertical,
   AlignEndHorizontal,
   AlignEndVertical,
+  AlignHorizontalDistributeCenter,
   AlignStartHorizontal,
   AlignStartVertical,
+  AlignVerticalDistributeCenter,
   Boxes,
   LayoutGrid,
   Link2,
@@ -59,7 +61,8 @@ export const MultiWidgetPropertyPanel = memo(function MultiWidgetPropertyPanel({
     return [...counts.entries()].sort((left, right) => right[1] - left[1])
   }, [selected])
 
-  const { align } = useDesignerCommands()
+  const { align, distribute } = useDesignerCommands()
+  const selectedCount = useDesignerStore((state) => state.selectedIds.length)
 
   const patchAll = (patch: WidgetPatch) =>
     store.getState().actions.applyChanges({
@@ -140,6 +143,24 @@ export const MultiWidgetPropertyPanel = memo(function MultiWidgetPropertyPanel({
           </FigmaIconButton>
           <FigmaIconButton title={t('designer.properties.alignBottom', 'Căn dưới')} onClick={() => align('bottom')}>
             <AlignEndVertical size={14} />
+          </FigmaIconButton>
+          <div className="mx-0.5 h-3.5 w-px bg-border/60 shrink-0" />
+          {/* Distributing needs at least three widgets (the outer two stay in place). */}
+          <FigmaIconButton
+            title={t('designer.tools.distributeHorizontal')}
+            aria-label={t('designer.tools.distributeHorizontal')}
+            disabled={selectedCount < 3}
+            onClick={() => distribute('horizontal')}
+          >
+            <AlignHorizontalDistributeCenter size={14} />
+          </FigmaIconButton>
+          <FigmaIconButton
+            title={t('designer.tools.distributeVertical')}
+            aria-label={t('designer.tools.distributeVertical')}
+            disabled={selectedCount < 3}
+            onClick={() => distribute('vertical')}
+          >
+            <AlignVerticalDistributeCenter size={14} />
           </FigmaIconButton>
         </div>
         <div className="grid grid-cols-2 gap-2">

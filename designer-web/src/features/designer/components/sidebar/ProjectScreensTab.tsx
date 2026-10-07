@@ -1,6 +1,7 @@
-import { useMemo, useState } from 'react'
+import { useCallback, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useNavigate } from 'react-router-dom'
+import { useQueryClient } from '@tanstack/react-query'
 import { CopyPlus, Layers3, LayoutTemplate, Pencil, Plus, RefreshCw, Search, Trash2, X } from 'lucide-react'
 import {
   AlertDialog,
@@ -14,6 +15,10 @@ import {
 } from '@/common/components/ui/alert-dialog'
 import { toast } from '@/common/components/ui/sonner'
 import { useDeleteScreen, useDuplicateScreen } from '@/features/screens/hooks'
+import { screenKeys } from '@/features/screens/screens.keys'
+import { getScreen } from '@/features/screens/services'
+import { widgetKeys } from '@/features/widgets/widgets.keys'
+import { listScreenWidgets } from '@/features/widgets/services'
 import { getErrorMessage } from '@/services/api'
 import { Button } from '@/common/components/ui/button'
 import { Input } from '@/common/components/ui/input'
@@ -44,6 +49,21 @@ export function ProjectScreensTab({
   const [screenToDelete, setScreenToDelete] = useState<Screen | null>(null)
   const duplicateScreen = useDuplicateScreen()
   const deleteScreen = useDeleteScreen()
+  const queryClient = useQueryClient()
+
+  const handlePrefetch = useCallback(
+    (targetScreenId: string) => {
+      void queryClient.prefetchQuery({
+        queryKey: screenKeys.detail(targetScreenId),
+        queryFn: ({ signal }) => getScreen(targetScreenId, signal),
+      })
+      void queryClient.prefetchQuery({
+        queryKey: widgetKeys.screen(targetScreenId),
+        queryFn: ({ signal }) => listScreenWidgets(targetScreenId, signal),
+      })
+    },
+    [queryClient],
+  )
 
   const duplicate = (screen: Screen) =>
     duplicateScreen.mutate(
@@ -168,6 +188,8 @@ export function ProjectScreensTab({
                     variant="ghost"
                     className="h-9 min-w-0 flex-1 justify-start gap-2 rounded-md px-2 text-xs font-medium"
                     onClick={() => navigate(paths.designer(screen.id))}
+                    onMouseEnter={() => handlePrefetch(screen.id)}
+                    onFocus={() => handlePrefetch(screen.id)}
                     aria-current={active ? 'page' : undefined}
                     title={screen.name}
                   >

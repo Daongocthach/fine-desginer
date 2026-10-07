@@ -1,22 +1,5 @@
-import {
-  AlignCenterHorizontal,
-  AlignCenterVertical,
-  AlignEndHorizontal,
-  AlignEndVertical,
-  AlignStartHorizontal,
-  AlignStartVertical,
-  AlignCenter,
-  AlignLeft,
-  AlignRight,
-  ArrowDownToLine,
-  ArrowUpToLine,
-  FoldVertical,
-  Italic,
-  Link,
-  RotateCw,
-  Unlink,
-} from 'lucide-react'
-import { useMemo, useState, type ReactNode } from 'react'
+import { AlignCenter, AlignLeft, AlignRight, ArrowDownToLine, ArrowUpToLine, FoldVertical, Italic } from 'lucide-react'
+import { type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { DesignerWidget, WidgetConfig, WidgetPatch } from '@/features/widgets/types'
 import {
@@ -26,7 +9,7 @@ import {
   WIDGET_SHADOW_SIZES,
 } from '../../constants/inspector.constants'
 import { configNumber, configString } from '../../utils/inspector.utils'
-import { AutoLayoutSection } from '../AutoLayoutSection'
+import { DimensionsSection, PositionSection } from './FigmaDesignSections'
 import { FigmaIconButton, FigmaNumberField } from '../FigmaField'
 import { InspectorSection } from '../InspectorSection'
 import {
@@ -44,7 +27,10 @@ interface SectionProps {
   onConfigChange: (patch: WidgetConfig) => void
 }
 
-/** X / Y / W / H / rotation and alignment inside the parent (or the screen). */
+/**
+ * Position (align, X/Y, rotation, flip) and size of a widget: the same shared
+ * sections for every widget type, plus optional type-specific layout rows.
+ */
 export function LayoutSection({
   widget,
   widgets,
@@ -58,105 +44,16 @@ export function LayoutSection({
   children?: ReactNode
 }) {
   const { t } = useTranslation()
-  const [ratioLocked, setRatioLocked] = useState(false)
-  const ratio = useMemo(
-    () => (widget.width > 0 && widget.height > 0 ? widget.width / widget.height : 1),
-    [widget.width, widget.height],
-  )
-  const setWidth = (width: number) =>
-    onChange(ratioLocked ? { width, height: Math.max(1, Math.round(width / ratio)) } : { width })
-  const setHeight = (height: number) =>
-    onChange(ratioLocked ? { height, width: Math.max(1, Math.round(height * ratio)) } : { height })
-
-  const align = (mode: 'left' | 'hcenter' | 'right' | 'top' | 'vcenter' | 'bottom') => {
-    const parent = widget.parentWidgetId ? widgets.find((item) => item.id === widget.parentWidgetId) : undefined
-    const bounds = parent ?? { x: 0, y: 0, width: 1920, height: 1080 }
-    let { x, y } = widget
-    if (mode === 'left') x = bounds.x
-    if (mode === 'hcenter') x = Math.round(bounds.x + (bounds.width - widget.width) / 2)
-    if (mode === 'right') x = bounds.x + bounds.width - widget.width
-    if (mode === 'top') y = bounds.y
-    if (mode === 'vcenter') y = Math.round(bounds.y + (bounds.height - widget.height) / 2)
-    if (mode === 'bottom') y = bounds.y + bounds.height - widget.height
-    onChange({ x, y })
-  }
-  const alignButtons = [
-    { mode: 'left', label: t('designer.properties.alignLeft'), icon: AlignStartVertical },
-    { mode: 'hcenter', label: t('designer.properties.alignCenterHorizontal'), icon: AlignCenterVertical },
-    { mode: 'right', label: t('designer.properties.alignRight'), icon: AlignEndVertical },
-    { mode: 'top', label: t('designer.properties.alignTop'), icon: AlignStartHorizontal },
-    { mode: 'vcenter', label: t('designer.properties.alignCenterVertical'), icon: AlignCenterHorizontal },
-    { mode: 'bottom', label: t('designer.properties.alignBottom'), icon: AlignEndHorizontal },
-  ] as const
-
   return (
-    <InspectorSection id="design.layout" title={t('designer.inspector.groups.layout')}>
-      <div
-        role="toolbar"
-        aria-label={t('designer.properties.alignment')}
-        className="flex items-center justify-between rounded-md bg-muted/50 p-0.5"
-      >
-        {alignButtons.map(({ mode, label, icon: Icon }) => (
-          <FigmaIconButton key={mode} title={label} aria-label={label} onClick={() => align(mode)} className="h-6 w-7">
-            <Icon size={14} />
-          </FigmaIconButton>
-        ))}
-      </div>
-      <PropPair>
-        <FigmaNumberField prefix="X" ariaLabel="X" value={widget.x} onChange={(x) => onChange({ x })} className="h-7" />
-        <FigmaNumberField prefix="Y" ariaLabel="Y" value={widget.y} onChange={(y) => onChange({ y })} className="h-7" />
-      </PropPair>
-      <div className="flex items-center gap-1.5">
-        <div className="grid flex-1 grid-cols-2 gap-1.5">
-          <FigmaNumberField
-            prefix="W"
-            ariaLabel="Width"
-            value={widget.width}
-            min={1}
-            onChange={setWidth}
-            className="h-7"
-          />
-          <FigmaNumberField
-            prefix="H"
-            ariaLabel="Height"
-            value={widget.height}
-            min={1}
-            onChange={setHeight}
-            className="h-7"
-          />
-        </div>
-        <FigmaIconButton
-          title={ratioLocked ? t('designer.properties.unlockRatio') : t('designer.properties.lockRatio')}
-          aria-label={ratioLocked ? t('designer.properties.unlockRatio') : t('designer.properties.lockRatio')}
-          aria-pressed={ratioLocked}
-          active={ratioLocked}
-          onClick={() => setRatioLocked(!ratioLocked)}
-          className="h-7 w-7"
-        >
-          {ratioLocked ? <Link size={13} /> : <Unlink size={13} />}
-        </FigmaIconButton>
-      </div>
-      <div className="flex items-center gap-1.5">
-        <FigmaNumberField
-          prefix="∠"
-          ariaLabel="Rotation"
-          value={widget.rotation || 0}
-          unit="°"
-          onChange={(rotation) => onChange({ rotation })}
-          className="h-7 flex-1"
-        />
-        <FigmaIconButton
-          title={t('designer.properties.rotate90')}
-          aria-label={t('designer.properties.rotate90')}
-          onClick={() => onChange({ rotation: ((widget.rotation || 0) + 90) % 360 })}
-          className="h-7 w-7"
-        >
-          <RotateCw size={13} />
-        </FigmaIconButton>
-      </div>
-      {children}
-      <AutoLayoutSection widget={widget} widgets={widgets} onConfigChange={onConfigChange} />
-    </InspectorSection>
+    <>
+      <PositionSection widget={widget} widgets={widgets} onChange={onChange} onConfigChange={onConfigChange} />
+      <DimensionsSection widget={widget} onChange={onChange} onConfigChange={onConfigChange} />
+      {children && (
+        <InspectorSection id="design.layout.extra" title={t('designer.inspector.groups.layout')}>
+          {children}
+        </InspectorSection>
+      )}
+    </>
   )
 }
 
@@ -359,7 +256,7 @@ export function AppearanceSection({
               max={20}
               unit="px"
               onChange={(value) => onConfigChange({ borderWidth: value })}
-              className="h-7 flex-1"
+              className="flex-1"
             />
             <CompactSelect
               label={t('designer.inspector.fields.borderStyle')}
@@ -411,21 +308,5 @@ export function AdvancedSection({ children }: { children: ReactNode }) {
     <InspectorSection id="design.advanced" title={t('designer.inspector.groups.advanced')} defaultOpen={false}>
       {children}
     </InspectorSection>
-  )
-}
-
-/** Visible / hidden overflow of the widget frame. */
-export function OverflowControl({ widget, onConfigChange }: SectionProps) {
-  const { t } = useTranslation()
-  return (
-    <SegmentedControl
-      label={t('designer.inspector.fields.overflow')}
-      value={configString(widget.config, 'overflow', 'hidden')}
-      options={[
-        { value: 'hidden', label: t('designer.inspector.overflow.hidden') },
-        { value: 'visible', label: t('designer.inspector.overflow.visible') },
-      ]}
-      onChange={(overflow) => onConfigChange({ overflow })}
-    />
   )
 }

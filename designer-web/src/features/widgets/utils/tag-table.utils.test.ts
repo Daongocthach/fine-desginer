@@ -17,7 +17,16 @@ import {
   tagTableConfig,
   tagTableModel,
   unbindCell,
+  parseTableCellKey,
+  pruneCellStyles,
+  tableCellDefaults,
+  tableCellExists,
+  tableCellKey,
+  tableCellOverrides,
+  withTableCellStyle,
+  withoutTableCellStyle,
 } from './tag-table.utils'
+import { resolveTextStyle } from './text-style.utils'
 
 const t = i18n.t.bind(i18n)
 
@@ -127,5 +136,83 @@ describe('tag list mode settings', () => {
       { property: 'cell_r1_c1', tagId: 'b' },
     ])
     expect(index.get('cell_r1_c1')?.tagId).toBe('a')
+  })
+})
+
+describe('table cells as Text widgets', () => {
+  const config = {
+    columns: [
+      { id: 'c1', label: 'Name', kind: 'text' },
+      { id: 'v1', label: 'Value', kind: 'value', width: 80 },
+    ],
+    rows: [
+      { id: 'r1', cells: { c1: { text: 'Pump' } } },
+      { id: 'r2', cells: { c1: { text: 'Fan' } } },
+    ],
+  }
+
+  it('builds stable cell keys from row and column ids', () => {
+    expect(tableCellKey({ kind: 'header', columnId: 'c1' })).toBe('h:c1')
+    expect(tableCellKey({ kind: 'body', rowId: 'r2', columnId: 'v1' })).toBe('b:r2:v1')
+    expect(tableCellKey({ kind: 'tagBody', column: 'value' })).toBe('tb:value')
+    expect(parseTableCellKey('b:r2:v1')).toEqual({ kind: 'body', rowId: 'r2', columnId: 'v1' })
+    expect(parseTableCellKey('th:quality')).toEqual({ kind: 'tagHeader', column: 'quality' })
+    expect(parseTableCellKey('b:r-1:v1')).toBeUndefined()
+    expect(parseTableCellKey('tb:secret')).toBeUndefined()
+  })
+
+  it('keeps column widths and knows which cells exist', () => {
+    expect(tagTableModel(config, t).columns[1].width).toBe(80)
+    expect(tableCellExists(config, { kind: 'body', rowId: 'r2', columnId: 'v1' }, t)).toBe(true)
+    expect(tableCellExists(config, { kind: 'body', rowId: 'r9', columnId: 'v1' }, t)).toBe(false)
+    expect(tableCellExists(config, { kind: 'tagBody', column: 'value' }, t)).toBe(false)
+  })
+
+  it('stores only the overrides of a cell and resets them', () => {
+    const styles = withTableCellStyle(config, 'b:r1:c1', { fontWeight: 700, color: '#ff0000', ignored: 1 })
+    expect(styles).toEqual({ 'b:r1:c1': { fontWeight: 700, color: '#ff0000' } })
+    const next = { ...config, cellStyles: styles }
+    expect(tableCellOverrides(next, 'b:r1:c1')).toEqual({ fontWeight: 700, color: '#ff0000' })
+    // `undefined` removes one override; removing the last one removes the cell entry.
+    expect(withTableCellStyle(next, 'b:r1:c1', { color: undefined })).toEqual({ 'b:r1:c1': { fontWeight: 700 } })
+    expect(withoutTableCellStyle(next, 'b:r1:c1')).toEqual({})
+  })
+
+  it('resolves a cell style from the table defaults and the overrides', () => {
+    const table = { ...config, fontSize: 14, headerColor: '#123456' }
+    expect(resolveTextStyle({}, tableCellDefaults(table, true, 'right'))).toMatchObject({
+      fontSize: 14,
+      fontWeight: 600,
+      align: 'right',
+      color: '#123456',
+      ellipsis: true,
+    })
+    expect(resolveTextStyle({ fontSize: 20, align: 'center' }, tableCellDefaults(table, false))).toMatchObject({
+      fontSize: 20,
+      fontWeight: 400,
+      align: 'center',
+    })
+  })
+
+  it('drops the styles of removed rows and columns but keeps the rest', () => {
+    const next = {
+      ...config,
+      cellStyles: {
+        'h:c1': { fontWeight: 700 },
+        'b:r2:c1': { color: '#000' },
+        'h:gone': { color: '#111' },
+        'tb:value': { fontSize: 9 },
+      },
+    }
+    const model = tagTableModel({ ...next, rows: [config.rows[0]] }, t)
+    expect(pruneCellStyles(next, model)).toEqual({ 'h:c1': { fontWeight: 700 }, 'tb:value': { fontSize: 9 } })
+  })
+
+  it('keeps cell styles and bindings when rows are reordered', () => {
+    const next = { ...config, cellStyles: { 'b:r2:c1': { color: '#000' } } }
+    const model = tagTableModel(next, t)
+    const reordered = { ...next, ...tagTableConfig({ ...model, rows: [...model.rows].reverse() }) }
+    expect(tableCellOverrides(reordered, 'b:r2:c1')).toEqual({ color: '#000' })
+    expect(pruneCellStyles(reordered, tagTableModel(reordered, t))).toEqual(next.cellStyles)
   })
 })

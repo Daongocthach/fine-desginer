@@ -121,4 +121,63 @@ describe('DesignerCanvas', () => {
     act(() => store.getState().actions.undo())
     expect(store.getState().widgets[0].config.text).toBe('')
   })
+
+  it('inserts widget when palettePointerDrop updates after mount', () => {
+    let store!: DesignerStoreApi
+    function Grab() {
+      store = useDesignerStoreApi()
+      return null
+    }
+    const { rerender } = render(
+      <QueryClientProvider client={createTestQueryClient()}>
+        <DesignerProvider initial={{ screen, widgets: [] }}>
+          <Grab />
+          <DesignerCanvas showGrid={false} palettePointerDrop={null} />
+        </DesignerProvider>
+      </QueryClientProvider>,
+    )
+    expect(store.getState().widgets.length).toBe(0)
+
+    rerender(
+      <QueryClientProvider client={createTestQueryClient()}>
+        <DesignerProvider initial={{ screen, widgets: [] }}>
+          <Grab />
+          <DesignerCanvas
+            showGrid={false}
+            palettePointerDrop={{
+              id: 1,
+              item: { type: 'BUTTON', label: 'Button' },
+            }}
+          />
+        </DesignerProvider>
+      </QueryClientProvider>,
+    )
+    expect(store.getState().widgets.length).toBe(1)
+  })
+
+  it('selects a table cell without dragging the table', () => {
+    const table = widget('table', {
+      type: 'TAG_TABLE',
+      x: 50,
+      y: 50,
+      width: 300,
+      height: 200,
+      config: {
+        columns: [{ id: 'c1', label: 'Name', kind: 'text' }],
+        rows: [{ id: 'r1', cells: { c1: { text: 'Pump' } } }],
+      },
+    })
+    const { store, element } = renderCanvas([table])
+    const cell = element('table').querySelector('[data-table-cell="b:r1:c1"]')!
+
+    pointer('pointerdown', cell, 60, 60)
+    pointer('pointermove', window, 200, 200)
+    pointer('pointerup', window, 200, 200)
+
+    expect(store.getState().selectedIds).toEqual(['table'])
+    expect(store.getState().selectedCell).toEqual({ widgetId: 'table', key: 'b:r1:c1' })
+    expect(store.getState().widgets[0]).toMatchObject({ x: 50, y: 50 })
+    expect(store.getState().past).toHaveLength(0)
+    expect(element('table').querySelector('style')?.textContent).toContain('[data-table-cell="b:r1:c1"]')
+  })
 })

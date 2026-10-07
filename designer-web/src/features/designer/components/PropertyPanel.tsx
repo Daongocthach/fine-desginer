@@ -55,7 +55,7 @@ export function PropertyPanel({
                 value={screenName}
                 aria-label={t('designer.properties.screenName')}
                 onChange={(e) => handleField('screenName', e.target.value)}
-                className="h-7.5 text-xs font-medium"
+                className="h-8.5 rounded-lg border-input/80 bg-field/70 px-2.5 text-xs font-normal"
               />
             </div>
 
@@ -87,7 +87,7 @@ export function PropertyPanel({
         </InspectorSection>
 
         {/* Màu tô / Nền: màu và opacity cùng 1 row */}
-        <InspectorSection id="screen.background" title={t('designer.properties.fill', 'Màu tô / Nền')}>
+        <InspectorSection id="screen.background" title={t('designer.properties.fill', 'Màu tô (Fill)')}>
           <div className="space-y-1">
             <span className="text-[11px] font-medium text-muted-foreground select-none">
               {t('designer.properties.background', 'Màu nền')}
@@ -104,7 +104,7 @@ export function PropertyPanel({
                 variant="outline"
                 size="icon"
                 onClick={() => toast.info(t('designer.properties.chooseImageHint'))}
-                className="h-7.5 w-7.5 shrink-0 rounded-md border-input/60 bg-field/40 text-muted-foreground hover:bg-muted/40 hover:text-foreground"
+                className="h-8.5 w-8.5 shrink-0 rounded-lg border border-input/80 bg-field/70 text-muted-foreground hover:bg-muted/60 hover:text-foreground"
                 title={t('designer.properties.backgroundImage')}
                 aria-label={t('designer.properties.backgroundImage')}
               >

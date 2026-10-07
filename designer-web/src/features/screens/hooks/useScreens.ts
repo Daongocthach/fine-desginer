@@ -40,6 +40,13 @@ export function useCreateScreen() {
   return useMutation({
     mutationFn: (payload: ScreenPayload) => createScreen(payload),
     onSuccess: (screen) => {
+      queryClient.setQueryData(screenKeys.detail(screen.id), screen)
+      queryClient.setQueryData(widgetKeys.screen(screen.id), [])
+      queryClient.setQueryData<Screen[]>(screenKeys.project(screen.projectId), (old) => {
+        if (!old) return [screen]
+        if (old.some((item) => item.id === screen.id)) return old
+        return [...old, screen]
+      })
       void queryClient.invalidateQueries({ queryKey: screenKeys.project(screen.projectId) })
       void queryClient.invalidateQueries({ queryKey: projectKeys.all })
     },
@@ -116,7 +123,7 @@ export function useDuplicateScreen() {
         config: source.config,
       })
       const idMap = new Map(widgets.map((widget) => [widget.id, createWidgetId()]))
-      await saveScreenDesign(copy.id, {
+      const savedDesign = await saveScreenDesign(copy.id, {
         widgets: widgets.map((widget) => ({
           id: idMap.get(widget.id),
           name: widget.name || widget.type,
@@ -153,9 +160,16 @@ export function useDuplicateScreen() {
             })),
         })),
       })
+      queryClient.setQueryData(screenKeys.detail(copy.id), copy)
+      queryClient.setQueryData(widgetKeys.screen(copy.id), savedDesign.widgets)
       return copy
     },
     onSuccess: (screen) => {
+      queryClient.setQueryData<Screen[]>(screenKeys.project(screen.projectId), (old) => {
+        if (!old) return [screen]
+        if (old.some((item) => item.id === screen.id)) return old
+        return [...old, screen]
+      })
       void queryClient.invalidateQueries({ queryKey: screenKeys.project(screen.projectId) })
       void queryClient.invalidateQueries({ queryKey: projectKeys.all })
     },

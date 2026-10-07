@@ -44,7 +44,7 @@ const TITLE_OFFSET = 56
 
 const FILL: LayoutItemConfig = { width: 'fill', height: 'fill' }
 
-const TRANSPARENT: WidgetConfig = { background: 'transparent', borderColor: 'transparent', radius: 0, shadow: false }
+const TRANSPARENT: WidgetConfig = { background: 'transparent', borderColor: 'transparent', radius: 0 }
 
 function defaultsOf(type: string, t: TFunction): WidgetConfig {
   const item =
@@ -91,7 +91,7 @@ function card(
       background: COLORS.card,
       borderColor: COLORS.border,
       radius: 12,
-      shadow: true,
+      shadowSize: 'sm',
       ...(title ? { title } : {}),
     },
     layout: {
@@ -135,7 +135,7 @@ function page(t: TFunction, body: TemplateNode, title: string): TemplateNode {
   return {
     type: 'PANEL',
     name: 'Page',
-    config: { background: COLORS.page, borderColor: COLORS.page, radius: 0, shadow: false },
+    config: { background: COLORS.page, borderColor: COLORS.page, radius: 0 },
     layout: { mode: 'flex', direction: 'column', gap: 0 },
     item: FILL,
     children: [headerBar(t, title), body, statusBar(t)],
@@ -147,7 +147,7 @@ function headerBar(t: TFunction, title: string): TemplateNode {
     type: 'PANEL',
     name: 'Header',
     height: 64,
-    config: { background: COLORS.header, borderColor: COLORS.header, radius: 0, shadow: false },
+    config: { background: COLORS.header, borderColor: COLORS.header, radius: 0 },
     layout: { mode: 'flex', direction: 'row', align: 'center', gap: 16, padding: { left: 24, right: 24 } },
     item: { width: 'fill' },
     children: [
@@ -167,7 +167,7 @@ function statusBar(t: TFunction): TemplateNode {
     type: 'PANEL',
     name: 'Status bar',
     height: 36,
-    config: { background: COLORS.status, borderColor: COLORS.status, radius: 0, shadow: false },
+    config: { background: COLORS.status, borderColor: COLORS.status, radius: 0 },
     layout: { mode: 'flex', direction: 'row', align: 'center', gap: 16, padding: { left: 24, right: 24 } },
     item: { width: 'fill' },
     children: [
@@ -352,7 +352,7 @@ function controlPanel(t: TFunction): TemplateNode {
           background: COLORS.card,
           borderColor: COLORS.border,
           radius: 12,
-          shadow: true,
+          shadowSize: 'sm',
           title: t('designer.templates.content.process'),
         },
       },

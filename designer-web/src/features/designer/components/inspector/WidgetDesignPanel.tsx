@@ -4,27 +4,30 @@ import { useTranslation } from 'react-i18next'
 import { Button } from '@/common/components/ui/button'
 import { resolveApiAssetUrl } from '@/services/api'
 import type { DesignerWidget, WidgetBinding, WidgetConfig, WidgetPatch } from '@/features/widgets/types'
+import { TABLE_DEFAULTS, tableLayout } from '@/features/widgets/utils/tag-table.utils'
 import { configBoolean, configNumber, configString, readOptions } from '../../utils/inspector.utils'
 import { InspectorSection } from '../InspectorSection'
+import { DynamicIcon, type IconName } from 'lucide-react/dynamic'
+import {
+  scadaSymbol,
+  scadaSymbolHeight,
+  scadaSymbolUrl,
+  iconSetOf,
+  type IconSet,
+} from '@/features/widgets/utils/scada-symbols.utils'
+import { IconPickerDialog } from '../IconPickerDialog'
 import { TagTableEditor } from '../TagTableEditor'
 import { TextTemplateField } from '../text-template/TextTemplateField'
 import { WidgetActionsPanel } from '../WidgetActionsPanel'
-import {
-  AdvancedSection,
-  AppearanceSection,
-  EffectsSection,
-  LayoutSection,
-  OverflowControl,
-  TypographySection,
-} from './DesignSections'
+import { AdvancedSection, AppearanceSection, EffectsSection, LayoutSection, TypographySection } from './DesignSections'
 import {
   AppearanceSectionModern,
   AutoLayoutSectionModern,
+  ColorWithAlphaField,
   DimensionsSection,
   EffectsSectionModern,
   FillSectionModern,
   PositionSection,
-  SelectionColorsModern,
   StrokeSectionModern,
   TypographySectionModern,
 } from './FigmaDesignSections'
@@ -69,6 +72,8 @@ export function WidgetDesignPanel(props: WidgetDesignPanelProps) {
     case 'FRAME':
     case 'CONTAINER':
       return <PanelDesign {...props} layout={layout()} effects={effects} />
+    case 'ICON':
+      return <IconDesign {...props} layout={layout()} effects={effects} />
     case 'TEXT':
       return <TextDesign {...props} layout={layout()} effects={effects} />
     case 'IMAGE':
@@ -132,13 +137,12 @@ function PanelDesign({ widget, widgets, onChange, onConfigChange }: TypeDesignPr
   const config = widget.config
   return (
     <>
-      <PositionSection widget={widget} widgets={widgets} onChange={onChange} />
+      <PositionSection widget={widget} widgets={widgets} onChange={onChange} onConfigChange={onConfigChange} />
       <AutoLayoutSectionModern widget={widget} widgets={widgets} onChange={onChange} onConfigChange={onConfigChange} />
       <AppearanceSectionModern widget={widget} onChange={onChange} onConfigChange={onConfigChange} />
       <FillSectionModern widget={widget} onConfigChange={onConfigChange} />
       <StrokeSectionModern widget={widget} onConfigChange={onConfigChange} />
       <EffectsSectionModern widget={widget} onConfigChange={onConfigChange} />
-      <SelectionColorsModern widget={widget} widgets={widgets} onConfigChange={onConfigChange} />
       {isCard && (
         <Section id="content" title={t('designer.inspector.groups.content')} defaultOpen={false}>
           <TextControl
@@ -157,15 +161,155 @@ function PanelDesign({ widget, widgets, onChange, onConfigChange }: TypeDesignPr
   )
 }
 
+/** Symbol (ICON widget): a tintable Lucide glyph or a fixed-color SCADA symbol. */
+function IconDesign({ widget, widgets, onChange, onConfigChange }: TypeDesignProps) {
+  const { t } = useTranslation()
+  const config = widget.config
+  const iconSet = iconSetOf(config)
+  const [picker, setPicker] = useState<IconSet | null>(null)
+  const scada = iconSet === 'scada'
+  const symbol = scadaSymbol(config.symbol)
+  const current = scada ? configString(config, 'symbol') : configString(config, 'icon', 'activity')
+  const currentLabel = scada ? (symbol?.title ?? current) : current
+  return (
+    <>
+      <PositionSection widget={widget} widgets={widgets} onChange={onChange} onConfigChange={onConfigChange} />
+      <DimensionsSection widget={widget} onChange={onChange} onConfigChange={onConfigChange} />
+      <Section id="symbol" title={t('designer.inspector.groups.symbol')} defaultOpen>
+        <SegmentedControl
+          label={t('designer.properties.symbolSource')}
+          value={iconSet}
+          options={[
+            { value: 'lucide', label: t('designer.palette.items.LUCIDE_ICONS') },
+            { value: 'scada', label: t('designer.palette.items.SCADA_ICONS') },
+          ]}
+          onChange={(next) => next !== iconSet && setPicker(next)}
+        />
+        <Button
+          type="button"
+          variant="outline"
+          className="h-auto w-full justify-start gap-2 rounded-xl px-2.5 py-1.5 text-xs"
+          onClick={() => setPicker(iconSet)}
+          aria-label={t('designer.properties.chooseSymbolNamed', { name: currentLabel })}
+        >
+          <span className="flex size-10 shrink-0 items-center justify-center rounded-lg border border-border/80 bg-background">
+            {scada ? (
+              scadaSymbolTintable(current) ? (
+                <span
+                  aria-hidden="true"
+                  className="block h-9 w-9"
+                  style={scadaMaskStyle(scadaSymbolUrl(current) ?? '', configString(config, 'color', DEFAULT_SCADA_TINT))}
+                />
+              ) : (
+                <img src={scadaSymbolUrl(current)} alt="" className="h-9 w-9 object-contain" />
+              )
+            ) : (
+              <DynamicIcon name={current as IconName} size={18} />
+            )}
+          </span>
+          <span className="min-w-0 flex-1 truncate text-left font-mono">{currentLabel}</span>
+          <span className="shrink-0 text-[11px] text-muted-foreground">{t('designer.properties.replaceSymbol')}</span>
+        </Button>
+        {scada ? (
+          <>
+            {scadaSymbolTintable(config.symbol) ? (
+              // One-color P&ID symbols are drawn as a mask in this color.
+              <ColorWithAlphaField
+                label={t('designer.properties.symbolColor')}
+                value={typeof config.color === 'string' ? config.color : undefined}
+                fallback={DEFAULT_SCADA_TINT}
+                onChange={(color) => onConfigChange({ color })}
+                onClear={() => onConfigChange({ color: undefined })}
+              />
+            ) : (
+              <InspectorHint>{t('designer.properties.scadaFixedColors')}</InspectorHint>
+            )}
+            <Button
+              type="button"
+              variant="ghost"
+              size="xs"
+              className="w-full"
+              disabled={widget.locked === true}
+              onClick={() => onChange({ height: scadaSymbolHeight(config.symbol, widget.width) })}
+            >
+              {t('designer.properties.restoreAspectRatio')}
+            </Button>
+          </>
+        ) : (
+          <>
+            <ColorWithAlphaField
+              label={t('designer.properties.iconColor')}
+              value={typeof config.color === 'string' ? config.color : undefined}
+              fallback="#2563EB"
+              onChange={(color) => onConfigChange({ color })}
+            />
+            <NumberControl
+              label={t('designer.properties.size')}
+              value={configNumber(config, 'size', Math.round(Math.min(widget.width, widget.height) * 0.55))}
+              min={8}
+              max={512}
+              unit="px"
+              onChange={(size) => onConfigChange({ size })}
+            />
+            <NumberControl
+              label={t('designer.properties.strokeWidth')}
+              value={configNumber(config, 'strokeWidth', 2)}
+              min={0.25}
+              max={6}
+              step={0.25}
+              onChange={(strokeWidth) => onConfigChange({ strokeWidth })}
+            />
+            <ToggleControl
+              label={t('designer.palette.iconDialog.absoluteStrokeWidth')}
+              value={configBoolean(config, 'absoluteStrokeWidth', false)}
+              onChange={(absoluteStrokeWidth) => onConfigChange({ absoluteStrokeWidth })}
+            />
+          </>
+        )}
+      </Section>
+      <AppearanceSectionModern widget={widget} onChange={onChange} onConfigChange={onConfigChange} />
+      <FillSectionModern widget={widget} onConfigChange={onConfigChange} />
+      <StrokeSectionModern widget={widget} onConfigChange={onConfigChange} />
+      <EffectsSectionModern widget={widget} onConfigChange={onConfigChange} />
+      <IconPickerDialog
+        open={picker !== null}
+        source={picker ?? iconSet}
+        mode="replace"
+        current={picker === iconSet ? current : undefined}
+        initialConfig={{
+          color: typeof config.color === 'string' ? config.color : undefined,
+          strokeWidth: typeof config.strokeWidth === 'number' ? config.strokeWidth : undefined,
+          size: typeof config.size === 'number' ? config.size : undefined,
+          absoluteStrokeWidth: config.absoluteStrokeWidth === true,
+        }}
+        onOpenChange={(open) => !open && setPicker(null)}
+        onSelect={(selection) => {
+          if (selection.iconSet === 'scada') {
+            // Same position and width; the height follows the new symbol's proportions.
+            onChange({
+              height: scadaSymbolHeight(selection.symbol, widget.width),
+              config: { ...config, iconSet: 'scada', symbol: selection.symbol },
+            })
+          } else {
+            onConfigChange({ iconSet: 'lucide', icon: selection.icon, ...selection.config })
+          }
+        }}
+      />
+    </>
+  )
+}
+
 function TextDesign({ widget, widgets, onChange, onConfigChange, projectId }: TypeDesignProps) {
   const { t } = useTranslation()
   return (
     <>
-      <PositionSection widget={widget} widgets={widgets} onChange={onChange} />
+      <PositionSection widget={widget} widgets={widgets} onChange={onChange} onConfigChange={onConfigChange} />
       <DimensionsSection widget={widget} onChange={onChange} onConfigChange={onConfigChange} />
       <AppearanceSectionModern widget={widget} onChange={onChange} onConfigChange={onConfigChange} />
-      <TypographySectionModern widget={widget} onConfigChange={onConfigChange} />
+      <TypographySectionModern config={widget.config} onConfigChange={onConfigChange} />
       <FillSectionModern widget={widget} onConfigChange={onConfigChange} />
+      <StrokeSectionModern widget={widget} onConfigChange={onConfigChange} />
+      <EffectsSectionModern widget={widget} onConfigChange={onConfigChange} />
       <Section id="content" title={t('designer.inspector.groups.content')} defaultOpen={true}>
         <TextTemplateField widget={widget} projectId={projectId} />
       </Section>
@@ -993,6 +1137,59 @@ function TableDesign({ widget, onConfigChange, onChange, projectId, layout, effe
           label={t('designer.inspector.fields.stripedRows')}
           value={configBoolean(config, 'striped', false)}
           onChange={(striped) => onConfigChange({ striped })}
+        />
+      </Section>
+      <Section id="tableCells" title={t('designer.inspector.groups.tableCells')}>
+        <InspectorHint>{t('designer.tableCell.selectHint')}</InspectorHint>
+        <NumberControl
+          label={t('designer.properties.tagTable.rowHeight')}
+          value={tableLayout(config).rowHeight}
+          min={16}
+          max={200}
+          unit="px"
+          onChange={(rowHeight) => onConfigChange({ rowHeight })}
+        />
+        <NumberControl
+          label={t('designer.properties.tagTable.headerHeight')}
+          value={tableLayout(config).headerHeight}
+          min={16}
+          max={200}
+          unit="px"
+          onChange={(headerHeight) => onConfigChange({ headerHeight })}
+        />
+        <NumberControl
+          label={t('designer.properties.tagTable.cellPadding')}
+          value={tableLayout(config).cellPadding}
+          min={0}
+          max={48}
+          unit="px"
+          onChange={(cellPadding) => onConfigChange({ cellPadding })}
+        />
+        <SelectControl
+          label={t('designer.properties.tagTable.gridLines')}
+          value={tableLayout(config).gridLines}
+          options={[
+            { value: 'rows', label: t('designer.properties.tagTable.gridLinesRows') },
+            { value: 'all', label: t('designer.properties.tagTable.gridLinesAll') },
+            { value: 'none', label: t('designer.properties.tagTable.gridLinesNone') },
+          ]}
+          onChange={(gridLines) => onConfigChange({ gridLines })}
+        />
+        <NumberControl
+          label={t('designer.properties.tagTable.headerFontSize')}
+          value={configNumber(config, 'headerFontSize', configNumber(config, 'fontSize', TABLE_DEFAULTS.fontSize))}
+          min={6}
+          max={200}
+          unit="px"
+          onChange={(headerFontSize) => onConfigChange({ headerFontSize })}
+        />
+        <NumberControl
+          label={t('designer.properties.tagTable.bodyFontSize')}
+          value={configNumber(config, 'fontSize', TABLE_DEFAULTS.fontSize)}
+          min={6}
+          max={200}
+          unit="px"
+          onChange={(fontSize) => onConfigChange({ fontSize })}
         />
       </Section>
       <AppearanceSection widget={widget} onConfigChange={onConfigChange} options={{ radiusFallback: 0 }}>

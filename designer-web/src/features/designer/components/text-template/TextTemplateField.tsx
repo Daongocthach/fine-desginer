@@ -177,9 +177,7 @@ function TemplateContent({ widget, projectId }: TextTemplateFieldProps) {
       // Smoothly scroll the content section / field into view in the inspector
       const scrollToField = () => {
         const sectionEl =
-          hostRef.current?.closest('[data-inspector-section]') ||
-          hostRef.current?.closest('section') ||
-          hostRef.current
+          hostRef.current?.closest('[data-inspector-section]') || hostRef.current?.closest('section') || hostRef.current
         sectionEl?.scrollIntoView({ behavior: 'smooth', block: 'center' })
         editorRef.current?.focus()
         editorRef.current?.setSelection(Number.MAX_SAFE_INTEGER)
@@ -416,7 +414,8 @@ function TemplateContent({ widget, projectId }: TextTemplateFieldProps) {
           ref={hostRef}
           className={cn(
             'min-w-0 rounded-lg transition-all duration-300',
-            highlighted && 'ring-2 ring-blue-500/80 ring-offset-2 ring-offset-background bg-blue-50/20 dark:bg-blue-950/20',
+            highlighted &&
+              'ring-2 ring-blue-500/80 ring-offset-2 ring-offset-background bg-blue-50/20 dark:bg-blue-950/20',
           )}
         >
           <TextTemplateEditor

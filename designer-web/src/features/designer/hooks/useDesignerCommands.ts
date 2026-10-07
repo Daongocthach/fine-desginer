@@ -96,7 +96,9 @@ export function useDesignerCommands() {
   }, [copyName, store, t])
 
   const deleteSelection = useCallback(() => {
-    const { selectedIds, widgets, actions } = store.getState()
+    const { selectedIds, selectedCell, widgets, actions } = store.getState()
+    // Delete inside a table cell must not remove the whole table; Escape first goes back to the table.
+    if (selectedCell) return
     const removable = selectedIds.filter((id) => !widgets.find((widget) => widget.id === id)?.locked)
     if (removable.length > 0) actions.removeWidgets(removable)
   }, [store])
@@ -110,7 +112,12 @@ export function useDesignerCommands() {
     if (widgets.length > 0) actions.select(widgets.map((widget) => widget.id))
   }, [store])
 
-  const clearSelection = useCallback(() => store.getState().actions.clearSelection(), [store])
+  /** Escape: a selected table cell goes back to its table, otherwise the selection is cleared. */
+  const clearSelection = useCallback(() => {
+    const { selectedCell, actions } = store.getState()
+    if (selectedCell) actions.clearTableCell()
+    else actions.clearSelection()
+  }, [store])
 
   /** Moves the selected, unlocked widgets (with their children) as one undo step per key-repeat burst. */
   const nudge = useCallback(

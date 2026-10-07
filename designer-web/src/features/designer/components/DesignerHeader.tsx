@@ -153,23 +153,23 @@ export function DesignerHeader({
               size="sm"
               onClick={onToggleSimulator}
               className={cn(
-                'h-8 gap-1.5 px-2.5 text-xs font-medium transition-colors',
+                'h-7 gap-1.5 rounded-full px-2 text-[10.5px] font-medium transition-all shadow-none',
                 simulatorEnabled
-                  ? 'bg-emerald-600 text-white hover:bg-emerald-500 dark:bg-emerald-600 dark:hover:bg-emerald-500'
-                  : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-100 hover:text-slate-900 dark:border-slate-800 dark:bg-[#0c1424] dark:text-slate-300 dark:hover:bg-slate-850 dark:hover:text-white',
+                  ? 'border-emerald-600 bg-emerald-600 text-white hover:bg-emerald-500 hover:border-emerald-500 dark:bg-emerald-600 dark:hover:bg-emerald-500'
+                  : 'border-slate-200 bg-white text-slate-600 hover:border-slate-300 hover:bg-slate-50 hover:text-slate-900 dark:border-slate-700 dark:bg-[#0c1424] dark:text-slate-300 dark:hover:border-slate-600 dark:hover:bg-slate-800 dark:hover:text-white',
               )}
               title={simulatorEnabled ? t('designerHeader.simulatorOff') : t('designerHeader.simulatorOn')}
               aria-label={simulatorEnabled ? t('designerHeader.simulatorOff') : t('designerHeader.simulatorOn')}
               aria-pressed={simulatorEnabled}
             >
               <Radio
-                size={14}
+                size={12}
                 className={cn(
                   simulatorEnabled && simulatorStatus === 'loading' && 'animate-pulse',
-                  simulatorEnabled ? 'text-white' : 'text-slate-500 dark:text-slate-400',
+                  simulatorEnabled ? 'text-white' : 'text-slate-400 dark:text-slate-500',
                 )}
               />
-              <span>{t('designerHeader.simulator')}</span>
+              <span className="text-sm leading-none">{t('designerHeader.simulator')}</span>
               <span
                 className={cn(
                   'h-1.5 w-1.5 rounded-full',
@@ -179,7 +179,7 @@ export function DesignerHeader({
                       ? 'bg-emerald-200'
                       : simulatorEnabled
                         ? 'bg-emerald-300'
-                        : 'bg-slate-400 dark:bg-slate-500',
+                        : 'bg-slate-300 dark:bg-slate-600',
                 )}
               />
             </Button>
@@ -420,7 +420,6 @@ export function DesignerHeader({
             )}
 
             {(canControlProject || projectId || onPublish) && <DropdownMenuSeparator />}
-
 
             <DropdownMenuItem
               disabled={!screenId}
