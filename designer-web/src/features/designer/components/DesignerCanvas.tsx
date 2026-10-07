@@ -1405,17 +1405,23 @@ export function DesignerCanvas({
       return
     }
 
-    // Double-click focused widget mode: dragging on it starts marquee selection
-    if (tool === 'pointer' && !event.shiftKey && focusedContainerId === widget.id) {
+    const isFocused = focusedContainerId === widget.id
+    const isSelected = state.selectedIds.includes(widget.id)
+    const hasChildren = state.widgets.some((w) => w.parentWidgetId === widget.id)
+    const isContainerWidget = isContainerType(widget.type) || hasChildren
+
+    // If this is a focused container, dragging on its interior marquee-selects children inside
+    if (tool === 'pointer' && !event.shiftKey && isFocused && isContainerWidget) {
       event.stopPropagation()
       beginMarquee(event, widget.id)
       return
     }
 
-    if (focusedContainerId && focusedContainerId !== widget.id) {
-      if (!isInsideContainer(state.widgets, widget.id, focusedContainerId)) {
-        setFocusedContainerId(null)
-      }
+    // A widget can only be moved if it is focused via double-click,
+    // or if it is part of an active multi-selection (selectedIds.length > 1)
+    if (tool === 'pointer' && (isFocused || (isSelected && state.selectedIds.length > 1))) {
+      beginInteraction(event, widget, 'move')
+      return
     }
 
     // A cell of a table is a Text widget inside it: pressing one selects the cell
@@ -1428,6 +1434,21 @@ export function DesignerCanvas({
       onWidgetSelect?.(widget.id)
       return
     }
+
+    // If clicking outside an active focused container hierarchy, clear focusedContainerId
+    if (focusedContainerId && focusedContainerId !== widget.id && !isInsideContainer(state.widgets, widget.id, focusedContainerId)) {
+      setFocusedContainerId(null)
+      actions.clearSelection()
+    }
+
+    // In mouse/pointer mode, clicking on an unfocused widget does NOT focus/move it!
+    // Instead, it starts marquee selection so the user can drag a selection region!
+    if (tool === 'pointer') {
+      event.stopPropagation()
+      beginMarquee(event)
+      return
+    }
+
     beginInteraction(event, widget, 'move')
   }
 
@@ -2054,9 +2075,10 @@ export function DesignerCanvas({
             selected={selectedIdSet.has(widget.id)}
             selectedCellKey={selectedCell?.widgetId === widget.id ? selectedCell.key : undefined}
             editing={editingWidgetId === widget.id}
+            focused={focusedContainerId === widget.id}
             focusedContainer={focusedContainerId === widget.id}
             handActive={handActive}
-            showResizeHandles={state.selectedIds.length <= 1 && focusedContainerId !== widget.id}
+            showResizeHandles={focusedContainerId === widget.id}
             values={tagValues}
             projectId={projectId}
             runtime={runtime}

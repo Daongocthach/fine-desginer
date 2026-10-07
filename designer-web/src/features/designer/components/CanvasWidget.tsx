@@ -76,6 +76,8 @@ export interface CanvasWidgetProps {
   /** Key of the table cell selected inside this widget (each cell is a Text widget). */
   selectedCellKey?: string
   editing: boolean
+  /** Double-click focused mode, allowing moving/resizing or container marquee selection. */
+  focused?: boolean
   /** Double-click focused container mode, allowing marquee drag across inner widgets. */
   focusedContainer?: boolean
   /** Hand tool: the wrapper inherits the grab cursor of the viewport. */
@@ -115,6 +117,7 @@ function CanvasWidgetComponent({
   selected,
   selectedCellKey,
   editing,
+  focused = false,
   focusedContainer = false,
   handActive,
   values,
@@ -138,6 +141,13 @@ function CanvasWidgetComponent({
 }: CanvasWidgetProps) {
   const { t } = useTranslation()
   const popupWidget = widget.type.toUpperCase() === 'POPUP'
+  const isContainerWidget =
+    widget.type.toUpperCase() === 'GROUP' ||
+    widget.type.toUpperCase() === 'FRAME' ||
+    widget.type.toUpperCase() === 'PANEL' ||
+    widget.type.toUpperCase() === 'CONTAINER' ||
+    widget.type.toUpperCase() === 'POPUP'
+  const isFocused = Boolean(focused || focusedContainer)
   const wrapperRef = useRef<HTMLDivElement>(null)
   const rotationRef = useRef<{
     pointerId: number
@@ -234,12 +244,22 @@ function CanvasWidgetComponent({
         height: widget.height,
         transform: `rotate(${popupWidget ? 0 : widget.rotation}deg)`,
         zIndex,
-        cursor: handActive ? 'inherit' : widget.locked ? 'not-allowed' : focusedContainer ? 'crosshair' : 'default',
+        cursor: handActive
+          ? 'inherit'
+          : widget.locked
+          ? 'not-allowed'
+          : isFocused
+          ? isContainerWidget
+            ? 'crosshair'
+            : 'move'
+          : 'default',
         contentVisibility: cull && !selected ? 'auto' : undefined,
       }}
       className={
-        focusedContainer
-          ? 'outline outline-2 outline-dashed outline-primary ring-2 ring-primary/20'
+        isFocused
+          ? isContainerWidget
+            ? 'outline outline-2 outline-dashed outline-primary ring-2 ring-primary/20'
+            : 'outline outline-2 outline-primary ring-2 ring-primary/20'
           : selected
           ? selectedCellKey
             ? // The table stays marked (dashed) while one of its cells is the edited object.
@@ -248,7 +268,7 @@ function CanvasWidgetComponent({
           : 'hover:outline hover:outline-1 hover:outline-primary/60'
       }
     >
-      {focusedContainer && (
+      {isFocused && isContainerWidget && (
         <span className="pointer-events-none absolute -top-5 left-0 z-30 rounded bg-primary px-1.5 py-0.5 text-[10px] font-medium text-primary-foreground shadow-sm">
           {widget.name || widget.type}
         </span>
