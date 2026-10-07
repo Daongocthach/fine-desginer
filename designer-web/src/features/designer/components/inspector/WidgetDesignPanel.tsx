@@ -18,9 +18,10 @@ import {
   scadaSymbolUrl,
   type IconSet,
 } from '@/features/widgets/utils/scada-symbols.utils'
+import { DEFAULT_SVG_ICON_COLOR, svgIconHeight, svgIconUrl } from '@/features/widgets/utils/svg-icon.utils'
+import { svgIconPreset } from '@/features/widgets/constants/svg-icons.constants'
 import { IconPickerDialog } from '../IconPickerDialog'
 import { ScreenTargetSelect } from './ScreenTargetSelect'
-import { TagTableEditor } from '../TagTableEditor'
 import { TextTemplateField } from '../text-template/TextTemplateField'
 import { WidgetActionsPanel } from '../WidgetActionsPanel'
 import { AdvancedSection, AppearanceSection, EffectsSection, LayoutSection, TypographySection } from './DesignSections'
@@ -251,10 +252,26 @@ function IconDesign({ widget, widgets, onChange, onConfigChange }: TypeDesignPro
   const config = widget.config
   const iconSet = iconSetOf(config)
   const [picker, setPicker] = useState<IconSet | null>(null)
+  const [svgView, setSvgView] = useState<'library' | 'code'>('library')
   const scada = iconSet === 'scada'
+  const svg = iconSet === 'svg'
   const symbol = scadaSymbol(config.symbol)
-  const current = scada ? configString(config, 'symbol') : configString(config, 'icon', 'activity')
-  const currentLabel = scada ? (symbol?.title ?? current) : current
+  const svgCode = configString(config, 'svg')
+  const current = scada
+    ? configString(config, 'symbol')
+    : svg
+      ? configString(config, 'svgPreset')
+      : configString(config, 'icon', 'activity')
+  const currentLabel = scada
+    ? (symbol?.title ?? current)
+    : svg
+      ? (svgIconPreset(current)?.title ?? t('designer.properties.svgCustom'))
+      : current
+  const svgPreviewUrl = svg ? svgIconUrl(svgCode, config.color) : undefined
+  const openPicker = (source: IconSet, view: 'library' | 'code' = 'library') => {
+    setSvgView(view)
+    setPicker(source)
+  }
   return (
     <>
       <PositionSection widget={widget} widgets={widgets} onChange={onChange} onConfigChange={onConfigChange} />
@@ -266,18 +283,21 @@ function IconDesign({ widget, widgets, onChange, onConfigChange }: TypeDesignPro
           options={[
             { value: 'lucide', label: t('designer.palette.items.LUCIDE_ICONS') },
             { value: 'scada', label: t('designer.palette.items.SCADA_ICONS') },
+            { value: 'svg', label: t('designer.palette.items.SVG_ICONS') },
           ]}
-          onChange={(next) => next !== iconSet && setPicker(next)}
+          onChange={(next) => next !== iconSet && openPicker(next)}
         />
         <Button
           type="button"
           variant="outline"
           className="h-auto w-full justify-start gap-2 rounded-xl px-2.5 py-1.5 text-xs"
-          onClick={() => setPicker(iconSet)}
+          onClick={() => openPicker(iconSet)}
           aria-label={t('designer.properties.chooseSymbolNamed', { name: currentLabel })}
         >
           <span className="flex size-10 shrink-0 items-center justify-center rounded-lg border border-border/80 bg-background">
-            {scada ? (
+            {svg ? (
+              svgPreviewUrl && <img src={svgPreviewUrl} alt="" className="h-8 w-8 object-contain" />
+            ) : scada ? (
               scadaSymbolTintable(current) ? (
                 <span
                   aria-hidden="true"
@@ -297,7 +317,36 @@ function IconDesign({ widget, widgets, onChange, onConfigChange }: TypeDesignPro
           <span className="min-w-0 flex-1 truncate text-left font-mono">{currentLabel}</span>
           <span className="shrink-0 text-[11px] text-muted-foreground">{t('designer.properties.replaceSymbol')}</span>
         </Button>
-        {scada ? (
+        {svg ? (
+          <>
+            <Button
+              type="button"
+              variant="outline"
+              size="xs"
+              className="w-full"
+              onClick={() => openPicker('svg', 'code')}
+            >
+              {t('designer.properties.editSvgCode')}
+            </Button>
+            <ColorWithAlphaField
+              label={t('designer.properties.iconColor')}
+              value={typeof config.color === 'string' ? config.color : undefined}
+              fallback={DEFAULT_SVG_ICON_COLOR}
+              onChange={(color) => onConfigChange({ color })}
+            />
+            <InspectorHint>{t('designer.properties.svgColorHint')}</InspectorHint>
+            <Button
+              type="button"
+              variant="ghost"
+              size="xs"
+              className="w-full"
+              disabled={widget.locked === true}
+              onClick={() => onChange({ height: svgIconHeight(svgCode, widget.width) })}
+            >
+              {t('designer.properties.restoreAspectRatio')}
+            </Button>
+          </>
+        ) : scada ? (
           <>
             {scadaSymbolTintable(config.symbol) ? (
               // One-color P&ID symbols are drawn as a mask in this color.
@@ -366,6 +415,8 @@ function IconDesign({ widget, widgets, onChange, onConfigChange }: TypeDesignPro
         source={picker ?? iconSet}
         mode="replace"
         current={picker === iconSet ? current : undefined}
+        initialSvg={svg ? svgCode : undefined}
+        initialView={svgView}
         initialConfig={{
           color: typeof config.color === 'string' ? config.color : undefined,
           strokeWidth: typeof config.strokeWidth === 'number' ? config.strokeWidth : undefined,
@@ -374,7 +425,19 @@ function IconDesign({ widget, widgets, onChange, onConfigChange }: TypeDesignPro
         }}
         onOpenChange={(open) => !open && setPicker(null)}
         onSelect={(selection) => {
-          if (selection.iconSet === 'scada') {
+          if (selection.iconSet === 'svg') {
+            // Same position and width; the height follows the new icon's proportions.
+            onChange({
+              height: svgIconHeight(selection.svg, widget.width),
+              config: {
+                ...config,
+                iconSet: 'svg',
+                svg: selection.svg,
+                svgPreset: selection.preset,
+                color: selection.color,
+              },
+            })
+          } else if (selection.iconSet === 'scada') {
             // Same position and width; the height follows the new symbol's proportions.
             onChange({
               height: scadaSymbolHeight(selection.symbol, widget.width),
@@ -1251,45 +1314,39 @@ function ChartDesign({ widget, onConfigChange, onChange, projectId, layout, effe
   )
 }
 
-function TableDesign({ widget, onConfigChange, onChange, projectId, layout, effects }: TypeDesignProps) {
+function TableDesign({ widget, onConfigChange, layout, effects }: TypeDesignProps) {
   const { t } = useTranslation()
   const config = widget.config
   const pagingMode = configString(config, 'pagingMode', 'all')
-  const tagsMode = config.rowSource === 'tags'
   return (
     <>
       {layout}
-      <Section id="data" title={t('designer.inspector.groups.designData')}>
-        <TagTableEditor widget={widget} projectId={projectId} onChange={onChange} />
-      </Section>
       <Section id="table" title={t('designer.inspector.groups.table')}>
         <TextControl
           label={t('designer.properties.title')}
           value={configString(config, 'title')}
           onChange={(title) => onConfigChange({ title })}
         />
-        {!tagsMode && (
-          <SelectControl
-            label={t('designer.properties.pagingMode')}
-            value={pagingMode}
-            options={[
-              { value: 'all', label: t('designer.properties.pagingModes.all') },
-              { value: 'pagination', label: t('designer.properties.pagingModes.pagination') },
-              { value: 'infinite', label: t('designer.properties.pagingModes.infinite') },
-            ]}
-            onChange={(value) => onConfigChange({ pagingMode: value })}
-          />
-        )}
-        {(tagsMode || pagingMode === 'pagination') && (
+        <SelectControl
+          label={t('designer.properties.pagingMode')}
+          value={pagingMode}
+          options={[
+            { value: 'all', label: t('designer.properties.pagingModes.all') },
+            { value: 'pagination', label: t('designer.properties.pagingModes.pagination') },
+            { value: 'infinite', label: t('designer.properties.pagingModes.infinite') },
+          ]}
+          onChange={(value) => onConfigChange({ pagingMode: value })}
+        />
+        {pagingMode === 'pagination' && (
           <NumberControl
             label={t('designer.properties.pageSize')}
-            value={configNumber(config, 'pageSize', tagsMode ? 20 : 5)}
+            value={configNumber(config, 'pageSize', 5)}
             min={1}
             max={100}
             onChange={(pageSize) => onConfigChange({ pageSize })}
           />
         )}
-        {!tagsMode && pagingMode === 'infinite' && (
+        {pagingMode === 'infinite' && (
           <NumberControl
             label={t('designer.properties.batchSize')}
             value={configNumber(config, 'batchSize', 10)}

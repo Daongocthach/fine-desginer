@@ -60,6 +60,7 @@ import { ProjectTemplatesTab } from './sidebar/ProjectTemplatesTab'
 import { TagArrayDialog } from './TagArrayDialog'
 import { IconPickerDialog } from './IconPickerDialog'
 import { iconSetOf, scadaSymbolHeight, type IconSet } from '@/features/widgets/utils/scada-symbols.utils'
+import { svgIconHeight } from '@/features/widgets/utils/svg-icon.utils'
 
 /** Tab on the screen edge that reopens a collapsed sidebar. */
 const EDGE_TOGGLE_CLASS_NAME =
@@ -309,6 +310,7 @@ export const DesignerWorkspace = memo(function DesignerWorkspace({ screenId }: {
     onZoomIn: commands.zoomIn,
     onZoomOut: commands.zoomOut,
     onZoomReset: commands.zoomReset,
+    onAdjustFontSize: commands.adjustFontSize,
     onDuplicate: commands.duplicate,
     onCopy: commands.copy,
     onPaste: handlePaste,
@@ -557,22 +559,34 @@ export const DesignerWorkspace = memo(function DesignerWorkspace({ screenId }: {
         onSelect={(selection) => {
           palettePointerDropIdRef.current += 1
           const item =
-            selection.iconSet === 'scada'
+            selection.iconSet === 'svg'
               ? {
                   type: 'ICON',
-                  label: t('designer.palette.items.SCADA_ICONS'),
-                  defaultSize: { width: 120, height: scadaSymbolHeight(selection.symbol, 120) },
-                  defaultConfig: { iconSet: 'scada', symbol: selection.symbol },
-                }
-              : {
-                  type: 'ICON',
-                  label: t('designer.palette.items.LUCIDE_ICONS'),
-                  defaultSize: {
-                    width: Math.max(selection.config.size, 48),
-                    height: Math.max(selection.config.size, 48),
+                  label: t('designer.palette.items.SVG_ICONS'),
+                  defaultSize: { width: 64, height: svgIconHeight(selection.svg, 64) },
+                  defaultConfig: {
+                    iconSet: 'svg',
+                    svg: selection.svg,
+                    svgPreset: selection.preset,
+                    color: selection.color,
                   },
-                  defaultConfig: { iconSet: 'lucide', icon: selection.icon, ...selection.config },
                 }
+              : selection.iconSet === 'scada'
+                ? {
+                    type: 'ICON',
+                    label: t('designer.palette.items.SCADA_ICONS'),
+                    defaultSize: { width: 120, height: scadaSymbolHeight(selection.symbol, 120) },
+                    defaultConfig: { iconSet: 'scada', symbol: selection.symbol },
+                  }
+                : {
+                    type: 'ICON',
+                    label: t('designer.palette.items.LUCIDE_ICONS'),
+                    defaultSize: {
+                      width: Math.max(selection.config.size, 48),
+                      height: Math.max(selection.config.size, 48),
+                    },
+                    defaultConfig: { iconSet: 'lucide', icon: selection.icon, ...selection.config },
+                  }
           setPalettePointerDrop({ id: palettePointerDropIdRef.current, item })
         }}
       />

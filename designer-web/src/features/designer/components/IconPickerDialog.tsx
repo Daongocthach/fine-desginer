@@ -17,6 +17,7 @@ import { scadaMaskStyle, scadaSymbolUrl, type IconSet } from '@/features/widgets
 import { cn } from '@/utils/cn'
 import { selectResolvedTheme, useThemeStore } from '@/providers/theme'
 import lucideCategoriesJson from '../constants/lucide-categories.json'
+import { SvgIconPickerBody, type SvgIconSelection } from './SvgIconPickerBody'
 
 export interface IconCustomizerConfig {
   color: string
@@ -25,9 +26,11 @@ export interface IconCustomizerConfig {
   absoluteStrokeWidth: boolean
 }
 
-/** What the user picked: a tintable Lucide glyph with its look, or a SCADA symbol (fixed colors). */
+/** What the user picked: a tintable Lucide glyph with its look, a SCADA symbol (fixed colors) or SVG code. */
 export type IconPickerSelection =
-  { iconSet: 'lucide'; icon: string; config: IconCustomizerConfig } | { iconSet: 'scada'; symbol: string }
+  | { iconSet: 'lucide'; icon: string; config: IconCustomizerConfig }
+  | { iconSet: 'scada'; symbol: string }
+  | SvgIconSelection
 
 export interface IconPickerDialogProps {
   open: boolean
@@ -40,6 +43,10 @@ export interface IconPickerDialogProps {
   /** Icon or symbol id currently used (marked in the grid). */
   current?: string
   initialConfig?: Partial<IconCustomizerConfig>
+  /** SVG source: code shown first in the editor. */
+  initialSvg?: string
+  /** SVG source: open the preset library or the code editor. */
+  initialView?: 'library' | 'code'
 }
 
 interface PickerItem {
@@ -107,7 +114,21 @@ export function IconPickerDialog(props: IconPickerDialogProps) {
   return (
     <Dialog open={props.open} onOpenChange={props.onOpenChange}>
       {/* A fresh body per opening and source: the customizer starts from the widget look each time. */}
-      {props.open && <IconPickerBody key={props.source ?? 'lucide'} {...props} />}
+      {props.open &&
+        (props.source === 'svg' ? (
+          <SvgIconPickerBody
+            key={`svg-${props.initialView ?? 'library'}`}
+            onOpenChange={props.onOpenChange}
+            onSelect={props.onSelect}
+            mode={props.mode ?? 'insert'}
+            current={props.current}
+            initialColor={props.initialConfig?.color}
+            initialSvg={props.initialSvg}
+            initialView={props.initialView}
+          />
+        ) : (
+          <IconPickerBody key={props.source ?? 'lucide'} {...props} />
+        ))}
     </Dialog>
   )
 }

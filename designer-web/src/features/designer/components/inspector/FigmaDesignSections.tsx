@@ -1052,6 +1052,7 @@ export function TypographySectionModern({
   ]
   const fontLabel = t('designer.inspector.fields.fontFamily')
   const weightLabel = t('designer.inspector.fields.fontWeight')
+  const sizeLabel = t('designer.properties.fontSize')
   return (
     <InspectorSectionModern id={id} title={t('designer.properties.typography')}>
       <div>
@@ -1074,29 +1075,35 @@ export function TypographySectionModern({
       </div>
 
       <div className="grid grid-cols-2 gap-2">
-        <Select
-          value={String(style.fontWeight)}
-          onValueChange={(value) => onConfigChange({ fontWeight: Number(value) })}
-        >
-          <SelectTrigger aria-label={weightLabel} className="h-8.5 rounded-lg border-input/80 bg-field/70 text-xs">
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent className="text-xs">
-            {INSPECTOR_FONT_WEIGHTS.map((weight) => (
-              <SelectItem key={weight} value={String(weight)}>
-                {t(`designer.inspector.fontWeights.w${weight}`)}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
-        <ModernNumberField
-          ariaLabel={t('designer.properties.fontSize')}
-          value={style.fontSize}
-          min={1}
-          max={400}
-          unit="px"
-          onChange={(fontSize) => onConfigChange({ fontSize })}
-        />
+        <div>
+          <span className="mb-1 block text-[11px] font-medium text-muted-foreground select-none">{weightLabel}</span>
+          <Select
+            value={String(style.fontWeight)}
+            onValueChange={(value) => onConfigChange({ fontWeight: Number(value) })}
+          >
+            <SelectTrigger aria-label={weightLabel} className="h-8.5 rounded-lg border-input/80 bg-field/70 text-xs">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent className="text-xs">
+              {INSPECTOR_FONT_WEIGHTS.map((weight) => (
+                <SelectItem key={weight} value={String(weight)}>
+                  {t(`designer.inspector.fontWeights.w${weight}`)}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
+        <div>
+          <span className="mb-1 block text-[11px] font-medium text-muted-foreground select-none">{sizeLabel}</span>
+          <ModernNumberField
+            ariaLabel={sizeLabel}
+            value={style.fontSize}
+            min={1}
+            max={400}
+            unit="px"
+            onChange={(fontSize) => onConfigChange({ fontSize })}
+          />
+        </div>
       </div>
 
       <div className="grid grid-cols-2 gap-2">
@@ -1162,6 +1169,30 @@ export function TypographySectionModern({
           label={t('designer.inspector.fields.italic')}
           value={style.italic}
           onChange={(italic) => onConfigChange({ fontStyle: italic ? 'italic' : 'normal' })}
+        />
+        <ToggleControl
+          label={t('designer.inspector.fields.underline')}
+          value={style.underline}
+          onChange={(underline) => {
+            const isLineThrough = style.strikethrough
+            const parts = [underline && 'underline', isLineThrough && 'line-through'].filter(Boolean)
+            onConfigChange({
+              textDecoration: parts.length > 0 ? parts.join(' ') : 'none',
+              underline,
+            })
+          }}
+        />
+        <ToggleControl
+          label={t('designer.inspector.fields.strikethrough')}
+          value={style.strikethrough}
+          onChange={(strikethrough) => {
+            const isUnderline = style.underline
+            const parts = [isUnderline && 'underline', strikethrough && 'line-through'].filter(Boolean)
+            onConfigChange({
+              textDecoration: parts.length > 0 ? parts.join(' ') : 'none',
+              strikethrough,
+            })
+          }}
         />
         <ToggleControl
           label={t('designer.inspector.fields.wrap')}

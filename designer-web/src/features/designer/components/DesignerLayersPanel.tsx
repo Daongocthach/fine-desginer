@@ -278,6 +278,10 @@ export function DesignerLayersPanel({ onZoomToWidget }: DesignerLayersPanelProps
   const selectedWidget = primarySelectedId ? widgetsById.get(primarySelectedId) : undefined
   const singleSelected = state.selectedIds.length === 1 ? selectedWidget : undefined
 
+  if (renamingId && !selectedIdSet.has(renamingId)) {
+    setRenamingId(null)
+  }
+
   // Expand ancestors during render whenever selection changes to a widget
   const [prevSelectedId, setPrevSelectedId] = useState<string | undefined>(primarySelectedId)
   if (primarySelectedId !== prevSelectedId) {
@@ -495,7 +499,7 @@ export function DesignerLayersPanel({ onZoomToWidget }: DesignerLayersPanelProps
           className={cn(
             'group relative flex h-8 items-center justify-between gap-1.5 rounded-lg px-2 text-left transition-colors cursor-pointer',
             isSelected
-              ? 'bg-blue-50/90 text-blue-950 dark:bg-blue-950/60 dark:text-blue-100 font-medium'
+              ? 'bg-blue-100 text-blue-950 dark:bg-blue-900/60 dark:text-blue-50 font-medium'
               : 'text-slate-700 hover:bg-slate-100/70 dark:text-slate-300 dark:hover:bg-slate-850/50',
             isDragging && 'opacity-40',
             dropTarget?.id === widget.id &&
@@ -552,12 +556,16 @@ export function DesignerLayersPanel({ onZoomToWidget }: DesignerLayersPanelProps
                 size="xs"
                 onDoubleClick={(e) => {
                   e.stopPropagation()
+                  actions.select([widget.id])
                   setRenamingId(widget.id)
                 }}
                 onKeyDown={(e) => {
-                  if (e.key === 'F2') return
-                  e.preventDefault()
-                  setRenamingId(widget.id)
+                  if (e.key === 'F2') {
+                    e.preventDefault()
+                    e.stopPropagation()
+                    actions.select([widget.id])
+                    setRenamingId(widget.id)
+                  }
                 }}
                 onClick={(e) => {
                   e.stopPropagation()
@@ -792,7 +800,7 @@ export function DesignerLayersPanel({ onZoomToWidget }: DesignerLayersPanelProps
   )
 }
 
-/** Inline rename of a layer: Enter or blur saves, Escape cancels (`null`). */
+/** Inline rename of a layer: Enter, blur or click outside saves, Escape cancels (`null`). */
 function LayerNameInput({
   initial,
   placeholder,
@@ -805,14 +813,33 @@ function LayerNameInput({
   onDone: (name: string | null) => void
 }) {
   const [value, setValue] = useState(initial)
-  const [done, setDone] = useState(false)
-  const finish = (name: string | null) => {
-    if (done) return
-    setDone(true)
-    onDone(name)
-  }
+  const inputRef = useRef<HTMLInputElement>(null)
+  const doneRef = useRef(false)
+
+  const finish = useCallback(
+    (name: string | null) => {
+      if (doneRef.current) return
+      doneRef.current = true
+      onDone(name)
+    },
+    [onDone],
+  )
+
+  useEffect(() => {
+    const handlePointerDown = (event: PointerEvent) => {
+      if (inputRef.current && !inputRef.current.contains(event.target as Node)) {
+        finish(inputRef.current.value)
+      }
+    }
+    window.addEventListener('pointerdown', handlePointerDown, { capture: true })
+    return () => {
+      window.removeEventListener('pointerdown', handlePointerDown, { capture: true })
+    }
+  }, [finish])
+
   return (
     <input
+      ref={inputRef}
       autoFocus
       aria-label={label}
       value={value}
@@ -825,7 +852,7 @@ function LayerNameInput({
         if (event.key === 'Enter') finish(value)
         if (event.key === 'Escape') finish(null)
       }}
-      onBlur={() => finish(value)}
+      onBlur={() => finish(inputRef.current ? inputRef.current.value : value)}
       className="h-6 min-w-0 flex-1 rounded-md border border-primary bg-field px-1.5 text-[11px] font-semibold text-foreground outline-none"
     />
   )

@@ -8,6 +8,7 @@ export interface KeyboardShortcutHandlers {
   onZoomIn?: () => void
   onZoomOut?: () => void
   onZoomReset?: () => void
+  onAdjustFontSize?: (delta: number) => void
   onDuplicate?: () => void
   onCopy?: () => void
   onPaste?: (event?: ClipboardEvent) => void
@@ -41,9 +42,12 @@ const ALIGN_KEYS: Record<string, AlignMode> = {
 const NUDGE_STEP = 1
 const NUDGE_LARGE_STEP = 10
 
+let lastPasteEventTime = 0
+
 function isEditableTarget(target: EventTarget | null): boolean {
   if (!target || !(target instanceof HTMLElement)) return false
   if (target.isContentEditable) return true
+  if (target.closest?.('[contenteditable="true"]')) return true
   const tagName = target.tagName.toUpperCase()
   return tagName === 'INPUT' || tagName === 'TEXTAREA' || tagName === 'SELECT'
 }
@@ -56,9 +60,10 @@ function handleShortcut(event: KeyboardEvent, handlers: KeyboardShortcutHandlers
     handler?.()
   }
 
-  // Save and zoom also work while typing in a field.
+  // Save and zoom also work while typing in a field, except inline text editing where +/- resizes font.
   if (modifier && key === 's' && !event.shiftKey && !event.altKey) return run(handlers.onSave)
-  if (modifier && !event.altKey) {
+  const isInlineInput = event.target instanceof HTMLElement && event.target.dataset.inlineTextEdit === 'true'
+  if (modifier && !event.altKey && !isInlineInput) {
     if (event.key === '=' || event.key === '+' || event.code === 'Equal' || event.code === 'NumpadAdd')
       return run(handlers.onZoomIn)
     if (event.key === '-' || event.key === '_' || event.code === 'Minus' || event.code === 'NumpadSubtract')
@@ -68,6 +73,14 @@ function handleShortcut(event: KeyboardEvent, handlers: KeyboardShortcutHandlers
 
   // Editable elements keep their native undo/redo, clipboard, arrows and selection.
   if (isEditableTarget(event.target)) return
+
+  // Font size adjustment for selected widgets: Ctrl + Shift + > / <
+  if (modifier && event.shiftKey && (event.key === '>' || event.key === '.')) {
+    return run(() => handlers.onAdjustFontSize?.(2))
+  }
+  if (modifier && event.shiftKey && (event.key === '<' || event.key === ',')) {
+    return run(() => handlers.onAdjustFontSize?.(-2))
+  }
 
   if (modifier && key === 'c' && !event.shiftKey && !event.altKey) return run(handlers.onCopy)
   if (modifier && key === 'x' && !event.shiftKey && !event.altKey) return run(handlers.onCut)
@@ -88,7 +101,15 @@ function handleShortcut(event: KeyboardEvent, handlers: KeyboardShortcutHandlers
     return run(handlers.onShowShortcuts)
   if (!modifier && (event.key === 'Delete' || event.key === 'Backspace')) return run(handlers.onDelete)
   if (modifier && key === 'v' && !event.shiftKey && !event.altKey) {
-    // Allow the native 'paste' event to fire so event.clipboardData is accessible
+    // Allow the native 'paste' event to fire so event.clipboardData is accessible.
+    // If the browser does not dispatch 'paste' for non-editable targets (e.g. Safari on macOS),
+    // fallback to triggering onPaste directly after a short tick.
+    const triggerTime = Date.now()
+    setTimeout(() => {
+      if (lastPasteEventTime < triggerTime) {
+        handlers.onPaste?.()
+      }
+    }, 30)
     return
   }
   if (modifier && key === 'z') return run(event.shiftKey ? handlers.onRedo : handlers.onUndo)
@@ -124,6 +145,7 @@ export function useKeyboardShortcuts(handlers: KeyboardShortcutHandlers) {
   useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent) => handleShortcut(event, handlersRef.current)
     const handlePaste = (event: ClipboardEvent) => {
+      lastPasteEventTime = Date.now()
       if (isEditableTarget(event.target)) return
       handlersRef.current.onPaste?.(event)
     }

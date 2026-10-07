@@ -194,6 +194,12 @@ describe('buildLayoutTemplate', () => {
             expect(widget.height).toBeGreaterThanOrEqual(Number(widget.config?.fontSize))
           }
         }
+        const logo = definition.widgets.find((w) => w.type === 'IMAGE' && w.name === 'FinePro Automation')
+        expect(logo?.config?.src).toBe(
+          theme === 'dark'
+            ? '/images/finepro-automation-logo-dark.png'
+            : '/images/finepro-automation-logo-light.png',
+        )
       }
     }
   })

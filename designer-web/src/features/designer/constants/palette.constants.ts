@@ -14,6 +14,7 @@ import {
   Container,
   Factory,
   Fan,
+  FileCode,
   Flame,
   Hash,
   Image as ImageIcon,
@@ -41,6 +42,7 @@ import {
   Zap,
 } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
+import { DEFAULT_SVG_ICON_PRESET, svgIconPreset } from '@/features/widgets/constants/svg-icons.constants'
 
 export const DESIGNER_WIDGET_MIME = 'application/x-fine-widget'
 /** Drag payload type of tags dragged from the tag list (see `TagDragPayload`). */
@@ -99,7 +101,7 @@ export const DEFAULT_PALETTE: readonly DesignerPaletteItem[] = [
     defaultConfig: { src: '', objectFit: 'contain' },
   },
 
-  // Symbol: one ICON widget type, two sources (tintable Lucide glyphs, fixed-color SCADA symbols).
+  // Symbol: one ICON widget type, three sources (tintable Lucide glyphs, fixed-color SCADA symbols, SVG code).
   {
     paletteId: 'ICON_LUCIDE',
     type: 'ICON',
@@ -121,6 +123,22 @@ export const DEFAULT_PALETTE: readonly DesignerPaletteItem[] = [
     icon: Factory,
     defaultSize: { width: 120, height: 120 },
     defaultConfig: { iconSet: 'scada', symbol: 'centrifugal-pump' },
+  },
+  {
+    paletteId: 'ICON_SVG',
+    type: 'ICON',
+    label: 'SVG Icons',
+    labelKey: 'designer.palette.items.SVG_ICONS',
+    descriptionKey: 'designer.palette.descriptions.SVG_ICONS',
+    category: 'Symbol',
+    icon: FileCode,
+    defaultSize: { width: 64, height: 64 },
+    defaultConfig: {
+      iconSet: 'svg',
+      svg: svgIconPreset(DEFAULT_SVG_ICON_PRESET)?.svg ?? '',
+      svgPreset: DEFAULT_SVG_ICON_PRESET,
+      color: '#2563eb',
+    },
   },
 
   // Controls

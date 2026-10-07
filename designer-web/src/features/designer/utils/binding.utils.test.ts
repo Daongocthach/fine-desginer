@@ -19,7 +19,7 @@ describe('bindablePropertiesOf', () => {
     expect(bindablePropertiesOf(widget('ICON'))).toEqual(['color', 'visible'])
     expect(bindablePropertiesOf(widget('LINEAR_GAUGE'))).toEqual(['value', 'color', 'visible'])
     expect(bindablePropertiesOf(widget('BUTTON'))).toEqual(['text', 'disabled', 'value', 'visible'])
-    expect(bindablePropertiesOf(widget('NAVIGATION_BUTTON'))).toEqual(['text', 'disabled', 'visible'])
+    expect(bindablePropertiesOf(widget('NAVIGATION_BUTTON'))).toEqual(['text', 'disabled', 'badge', 'visible'])
     for (const type of ['SLIDER', 'NUMERIC_INPUT', 'TEXT_INPUT', 'SELECT', 'RADIO_GROUP', 'CHECKBOX', 'ROCKER_BUTTON'])
       expect(bindablePropertiesOf(widget(type))).toEqual(['value', 'disabled', 'visible'])
     for (const type of ['SWITCH', 'TOGGLE_BUTTON'])

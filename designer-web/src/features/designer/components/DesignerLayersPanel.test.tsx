@@ -183,4 +183,46 @@ describe('DesignerLayersPanel row actions', () => {
     expect(view.getByRole('button', { name: 'Thao tác với Xu hướng nhiệt độ' })).toBeInTheDocument()
     expect(view.queryByRole('button', { name: /Ẩn|Hiện|Khóa|Mở khóa/ })).not.toBeInTheDocument()
   })
+
+  it('does not open rename on standard shortcuts like Ctrl/Cmd+C, but opens on F2', () => {
+    renderLayers([widget('Title')])
+    const rowButton = view.getByRole('button', { name: 'Title' })
+
+    // Pressing 'c' or 'Control' or 'Meta' does NOT trigger rename
+    fireEvent.keyDown(rowButton, { key: 'c', ctrlKey: true })
+    expect(view.queryByRole('textbox', { name: 'Tên widget' })).not.toBeInTheDocument()
+
+    fireEvent.keyDown(rowButton, { key: 'Control' })
+    expect(view.queryByRole('textbox', { name: 'Tên widget' })).not.toBeInTheDocument()
+
+    // Pressing F2 does trigger rename
+    fireEvent.keyDown(rowButton, { key: 'F2' })
+    expect(view.getByRole('textbox', { name: 'Tên widget' })).toBeInTheDocument()
+  })
+
+  it('saves and closes rename on outside pointerdown click', () => {
+    const store = renderLayers([widget('Title')])
+    fireEvent.doubleClick(view.getByRole('button', { name: 'Title' }))
+    const input = view.getByRole('textbox', { name: 'Tên widget' })
+    fireEvent.change(input, { target: { value: 'Renamed' } })
+
+    // Simulate clicking outside anywhere on document
+    fireEvent.pointerDown(document.body)
+    expect(view.queryByRole('textbox', { name: 'Tên widget' })).not.toBeInTheDocument()
+    expect(
+      store()
+        .getState()
+        .widgets.find((item) => item.id === 'Title')?.name,
+    ).toBe('Renamed')
+  })
+
+  it('cancels rename when selecting another widget', () => {
+    const store = renderLayers([widget('Title'), widget('Other', { zIndex: 1 })])
+    fireEvent.doubleClick(view.getByRole('button', { name: 'Title' }))
+    expect(view.getByRole('textbox', { name: 'Tên widget' })).toBeInTheDocument()
+
+    // Change selection in store
+    act(() => store().getState().actions.select(['Other']))
+    expect(view.queryByRole('textbox', { name: 'Tên widget' })).not.toBeInTheDocument()
+  })
 })

@@ -1,5 +1,5 @@
 import type { DesignerWidget } from '@/features/widgets/types'
-import { readAutoLayout } from './auto-layout.utils'
+import { readAutoLayout, readLayoutItem } from './auto-layout.utils'
 
 /** Existing templates predate the persisted key; recognize their root names too. */
 function templateKey(widget: DesignerWidget): unknown {
@@ -21,7 +21,7 @@ export function applyTemplateInsets(widgets: DesignerWidget[], screenHeight?: nu
     if (key !== 'leftSidebar' && key !== 'rightSidebar') return widget
     const height = screenHeight ?? widget.height
     const targetY = Math.min(height, top)
-    const targetHeight = Math.max(0, height - targetY)
+    const availableHeight = Math.max(0, height - targetY)
 
     // Legacy full-screen container with grid auto-layout
     const layout = readAutoLayout(widget.config)
@@ -38,10 +38,18 @@ export function applyTemplateInsets(widgets: DesignerWidget[], screenHeight?: nu
       }
     }
 
-    // Modern standalone sidebar panel
+    // Modern standalone sidebar panel:
+    // If the sidebar height was manually resized (layoutItem.height === 'fixed'), respect user's custom height
+    // (capped at remaining screen height). Otherwise (initial fit), fit full available height.
+    const item = readLayoutItem(widget.config)
+    const targetHeight = item.height === 'fixed'
+      ? Math.min(widget.height, availableHeight)
+      : availableHeight
+
     if (widget.y === targetY && widget.height === targetHeight) return widget
     changed = true
     return { ...widget, y: targetY, height: targetHeight }
   })
   return changed ? next : widgets
 }
+

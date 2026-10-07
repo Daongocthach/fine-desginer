@@ -47,6 +47,21 @@ describe('widget styles shared by designer, preview and runtime', () => {
     expect(screen.getByText('Không tìm thấy ký hiệu')).toBeInTheDocument()
   })
 
+  it('draws SVG code as a cleaned image in the widget color and reports invalid code', () => {
+    const svg = '<svg viewBox="0 0 24 24" onload="x()"><circle cx="12" cy="12" r="8" fill="currentColor"/></svg>'
+    const { rerender } = renderWithProviders(
+      <WidgetRenderer
+        widget={widget('ICON', { iconSet: 'svg', svg, svgPreset: 'custom', alt: 'Dot', color: '#00ff00' })}
+      />,
+    )
+    const src = decodeURIComponent(screen.getByRole('img', { name: 'Dot' }).getAttribute('src') ?? '')
+    expect(src).toMatch(/^data:image\/svg\+xml/)
+    expect(src).toContain('fill="#00ff00"')
+    expect(src).not.toContain('onload')
+    rerender(<WidgetRenderer widget={widget('ICON', { iconSet: 'svg', svg: '<div>' })} />)
+    expect(screen.getByText('Mã SVG không hợp lệ')).toBeInTheDocument()
+  })
+
   it('tints one-color P&ID symbols with the widget color', () => {
     renderWithProviders(
       <WidgetRenderer widget={widget('ICON', { iconSet: 'scada', symbol: 'pid-valveax', color: '#ff0000' })} />,

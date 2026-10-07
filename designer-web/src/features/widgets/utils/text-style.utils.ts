@@ -14,6 +14,8 @@ export interface TextStyle {
   fontSize: number
   fontWeight: number
   italic: boolean
+  underline: boolean
+  strikethrough: boolean
   /** Unitless multiple of the font size. */
   lineHeight: number
   /** Pixels. */
@@ -33,6 +35,10 @@ export const TEXT_STYLE_KEYS = [
   'fontSize',
   'fontWeight',
   'fontStyle',
+  'textDecoration',
+  'underline',
+  'strikethrough',
+  'strike',
   'lineHeight',
   'letterSpacing',
   'align',
@@ -81,6 +87,20 @@ export function resolveTextStyle(config: WidgetConfig, fallback: Partial<TextSty
     fontSize: finiteNumber(config.fontSize) ?? fallback.fontSize ?? TEXT_STYLE_DEFAULTS.fontSize,
     fontWeight: finiteNumber(config.fontWeight) ?? fallback.fontWeight ?? TEXT_STYLE_DEFAULTS.fontWeight,
     italic: config.fontStyle === 'italic' ? true : config.fontStyle === 'normal' ? false : (fallback.italic ?? false),
+    underline:
+      typeof config.textDecoration === 'string'
+        ? config.textDecoration.includes('underline')
+        : typeof config.underline === 'boolean'
+          ? config.underline
+          : (fallback.underline ?? false),
+    strikethrough:
+      typeof config.textDecoration === 'string'
+        ? config.textDecoration.includes('line-through')
+        : typeof config.strikethrough === 'boolean'
+          ? config.strikethrough
+          : typeof config.strike === 'boolean'
+            ? config.strike
+            : (fallback.strikethrough ?? false),
     lineHeight: finiteNumber(config.lineHeight) ?? fallback.lineHeight ?? TEXT_STYLE_DEFAULTS.lineHeight,
     letterSpacing: finiteNumber(config.letterSpacing) ?? fallback.letterSpacing ?? TEXT_STYLE_DEFAULTS.letterSpacing,
     align: align ?? fallback.align ?? TEXT_STYLE_DEFAULTS.align,
@@ -106,6 +126,10 @@ const ITEMS: Record<TextVerticalAlign, CSSProperties['alignItems']> = {
 
 /** CSS of the text box (flex container filling its parent). */
 export function textBoxStyle(style: TextStyle): CSSProperties {
+  const decorations: string[] = []
+  if (style.underline) decorations.push('underline')
+  if (style.strikethrough) decorations.push('line-through')
+  const textDecoration = decorations.length > 0 ? decorations.join(' ') : undefined
   return {
     color: style.color,
     background: style.background,
@@ -113,6 +137,7 @@ export function textBoxStyle(style: TextStyle): CSSProperties {
     fontSize: style.fontSize,
     fontWeight: style.fontWeight,
     fontStyle: style.italic ? 'italic' : undefined,
+    textDecoration,
     lineHeight: style.lineHeight,
     letterSpacing: style.letterSpacing ? `${style.letterSpacing}px` : undefined,
     textAlign: style.align,

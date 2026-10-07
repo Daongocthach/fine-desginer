@@ -101,22 +101,26 @@ export function InspectorSelectionHeader({
         <div className="flex shrink-0 items-center">
           <SelectionMenu onSaveSymbol={() => setSaveSymbolOpen(true)} />
           {/* Keep test automation and operation access available */}
-          <button
-            type="button"
-            aria-label={t('designer.properties.binding', 'Liên kết biến')}
-            onClick={() => onSwitchTab?.('operation')}
-            className="sr-only"
-          >
-            <Link2 size={15} />
-          </button>
-          <button
-            type="button"
-            aria-label={t('designer.properties.browseTags', 'Duyệt danh sách biến')}
-            onClick={() => onSwitchTab?.('operation')}
-            className="sr-only"
-          >
-            <VariableHexagonIcon />
-          </button>
+          {type !== 'TAG_TABLE' && (
+            <>
+              <button
+                type="button"
+                aria-label={t('designer.properties.binding', 'Liên kết biến')}
+                onClick={() => onSwitchTab?.('operation')}
+                className="sr-only"
+              >
+                <Link2 size={15} />
+              </button>
+              <button
+                type="button"
+                aria-label={t('designer.properties.browseTags', 'Duyệt danh sách biến')}
+                onClick={() => onSwitchTab?.('operation')}
+                className="sr-only"
+              >
+                <VariableHexagonIcon />
+              </button>
+            </>
+          )}
           <button
             type="button"
             aria-label={visible ? t('designer.layers.hideWidget') : t('designer.layers.showWidget')}

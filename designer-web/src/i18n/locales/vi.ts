@@ -955,6 +955,7 @@ export const vi = {
         POPUP_BUTTON: 'Nút mở popup',
         LUCIDE_ICONS: 'Lucide Icons',
         SCADA_ICONS: 'SCADA Icons',
+        SVG_ICONS: 'SVG Icons',
       },
       descriptions: {
         POPUP: 'Container ẩn mặc định, hiện với lớp nền tối khi được mở',
@@ -962,6 +963,7 @@ export const vi = {
         ICON: 'Biểu tượng vector từ thư viện Lucide',
         LUCIDE_ICONS: 'Biểu tượng nét Lucide, đổi được màu, cỡ và độ dày nét.',
         SCADA_ICONS: 'Ký hiệu thiết bị công nghiệp: 3D, phẳng và P&ID (bơm, bồn, van, ống, điện, năng lượng…).',
+        SVG_ICONS: 'Biểu tượng mã SVG: chọn từ bộ có sẵn hoặc tự viết/dán mã SVG, đổi màu được.',
       },
       iconDialog: {
         title: 'Chọn biểu tượng Lucide',
@@ -999,6 +1001,34 @@ export const vi = {
           buildings: 'Công trình',
         },
         scadaSearchPlaceholder: 'Tìm ký hiệu (vd: bơm, tank, valve, pipe…)',
+        svgTitle: 'Chọn SVG Icon',
+        svgDescription: 'Chọn một biểu tượng có sẵn hoặc tự viết mã SVG để chèn vào màn hình.',
+        svgView: 'Nguồn SVG',
+        svgLibrary: 'Thư viện',
+        svgCustomCode: 'Tự viết mã',
+        svgColorHint: 'Màu này thay cho currentColor trong mã SVG.',
+        svgSearchPlaceholder: 'Tìm biểu tượng (vd: pump, valve, alarm, fan…)',
+        svgCode: 'Mã SVG',
+        svgCodeHint:
+          'Dán hoặc viết mã <svg>…</svg> (tối đa {{max}} ký tự). Dùng currentColor cho fill/stroke để đổi màu theo widget. Script, sự kiện và liên kết ngoài sẽ bị loại bỏ.',
+        svgPreview: 'Xem trước',
+        svgUseCode: 'Dùng mã này',
+        svgCategories: {
+          general: 'Chung',
+          status: 'Trạng thái',
+          process: 'Quá trình',
+          electrical: 'Điện',
+          hvac: 'Nhiệt và môi trường',
+          safety: 'An toàn',
+          navigation: 'Điều hướng',
+          data: 'Dữ liệu và hệ thống',
+        },
+        svgErrors: {
+          empty: 'Hãy nhập mã SVG.',
+          tooLarge: 'Mã SVG vượt quá {{max}} ký tự.',
+          invalid: 'Mã SVG không hợp lệ (lỗi cú pháp XML).',
+          notSvg: 'Phần tử gốc phải là <svg>.',
+        },
         scadaStyle: 'Kiểu ký hiệu',
         scadaStylesHint: '3D và Phẳng giữ màu gốc. P&ID là nét một màu, đổi màu được theo widget.',
         scadaStyles: {
@@ -1058,6 +1088,7 @@ export const vi = {
       groupSelect: 'Chọn & di chuyển',
       groupArrange: 'Sắp xếp',
       groupView: 'Hiển thị',
+      groupText: 'Định dạng chữ',
       save: 'Lưu ngay',
       selectAll: 'Chọn tất cả',
       addToSelection: 'Thêm/bớt khỏi vùng chọn',
@@ -1068,6 +1099,16 @@ export const vi = {
       zoomReset: 'Về 100%',
       toggleLeft: 'Ẩn/hiện thanh bên trái',
       toggleRight: 'Ẩn/hiện thanh thuộc tính',
+      increaseFontSize: 'Tăng cỡ chữ',
+      decreaseFontSize: 'Giảm cỡ chữ',
+      bold: 'Chữ đậm',
+      italic: 'Chữ nghiêng',
+      underline: 'Gạch chân',
+      strikethrough: 'Gạch ngang',
+      alignLeft: 'Căn trái',
+      alignCenter: 'Căn giữa',
+      alignRight: 'Căn phải',
+      toggleCase: 'Chuyển hoa / thường',
     },
     binding: {
       transform: 'Biến đổi giá trị',
@@ -1781,6 +1822,9 @@ export const vi = {
       scadaFixedColors: 'Ký hiệu SCADA giữ màu gốc; chỉ chỉnh khung, độ mờ và kích thước.',
       restoreAspectRatio: 'Khôi phục tỷ lệ gốc',
       symbolColor: 'Màu ký hiệu',
+      svgCustom: 'SVG tùy chỉnh',
+      editSvgCode: 'Sửa mã SVG',
+      svgColorHint: 'Màu áp dụng cho các phần dùng currentColor trong mã SVG.',
     },
     operation: {
       dataBinding: 'Gán dữ liệu',
@@ -1839,6 +1883,8 @@ export const vi = {
         fontWeight: 'Độ đậm',
         verticalAlign: 'Căn dọc',
         italic: 'In nghiêng',
+        underline: 'Gạch chân',
+        strikethrough: 'Gạch ngang',
         lineHeight: 'Chiều cao dòng',
         letterSpacing: 'Khoảng cách chữ',
         overflow: 'Tràn nội dung',
@@ -3171,6 +3217,7 @@ export const vi = {
       },
     },
     symbolMissing: 'Không tìm thấy ký hiệu',
+    svgInvalid: 'Mã SVG không hợp lệ',
   },
   liveData: {
     writeSuccess: 'Đã ghi {{value}}',
@@ -3343,8 +3390,7 @@ export const vi = {
     loadError: 'Không tải được danh sách kết nối',
     empty: {
       title: 'Dự án chưa có kết nối database',
-      description:
-        'Thêm kết nối để lưu cấu hình và kiểm tra truy cập tới database bên ngoài.',
+      description: 'Thêm kết nối để lưu cấu hình và kiểm tra truy cập tới database bên ngoài.',
       noMatchTitle: 'Không có kết nối phù hợp',
       noMatchDescription: 'Thử từ khóa khác hoặc xóa ô tìm kiếm.',
     },
@@ -3375,27 +3421,21 @@ export const vi = {
       name: 'Tên kết nối',
       type: 'Loại database',
       host: 'Máy chủ (host)',
-      hostHint:
-        'Tên máy hoặc địa chỉ IP, không kèm giao thức, cổng hay đường dẫn',
+      hostHint: 'Tên máy hoặc địa chỉ IP, không kèm giao thức, cổng hay đường dẫn',
       port: 'Cổng',
       databaseName: 'Tên database',
       username: 'Username',
-      usernameHint:
-        'Chỉ hỗ trợ đăng nhập bằng username/password; chưa hỗ trợ Windows Integrated Authentication',
+      usernameHint: 'Chỉ hỗ trợ đăng nhập bằng username/password; chưa hỗ trợ Windows Integrated Authentication',
       password: 'Mật khẩu',
       passwordSaved: 'Đã lưu mật khẩu',
-      passwordSavedHint:
-        'Để trống để giữ mật khẩu hiện tại. Chưa hỗ trợ đổi thành mật khẩu rỗng.',
+      passwordSavedHint: 'Để trống để giữ mật khẩu hiện tại. Chưa hỗ trợ đổi thành mật khẩu rỗng.',
       showPassword: 'Hiện mật khẩu',
       hidePassword: 'Ẩn mật khẩu',
       tls: 'Sử dụng TLS',
-      tlsHint:
-        'Mã hóa kết nối. Nếu máy chủ không hỗ trợ TLS, kiểm tra sẽ thất bại thay vì kết nối không mã hóa.',
+      tlsHint: 'Mã hóa kết nối. Nếu máy chủ không hỗ trợ TLS, kiểm tra sẽ thất bại thay vì kết nối không mã hóa.',
       tlsVerify: 'Xác minh chứng chỉ máy chủ',
-      tlsVerifyHint:
-        'Chỉ kết nối khi chứng chỉ hợp lệ và khớp với máy chủ.',
-      tlsNoVerifyHint:
-        'Chấp nhận chứng chỉ tự ký; kết nối vẫn được mã hóa nhưng không chống được giả mạo máy chủ.',
+      tlsVerifyHint: 'Chỉ kết nối khi chứng chỉ hợp lệ và khớp với máy chủ.',
+      tlsNoVerifyHint: 'Chấp nhận chứng chỉ tự ký; kết nối vẫn được mã hóa nhưng không chống được giả mạo máy chủ.',
       advanced: 'Cấu hình nâng cao',
       connectTimeout: 'Thời gian chờ kết nối (giây)',
       connectTimeoutHint:
@@ -3429,12 +3469,10 @@ export const vi = {
     testErrors: {
       INVALID_CONFIG: 'Cấu hình kết nối không hợp lệ',
       AUTH_FAILED: 'Sai username hoặc mật khẩu',
-      CONNECTION_REFUSED:
-        'Máy chủ từ chối kết nối (kiểm tra cổng và dịch vụ)',
+      CONNECTION_REFUSED: 'Máy chủ từ chối kết nối (kiểm tra cổng và dịch vụ)',
       HOST_NOT_FOUND: 'Không tìm thấy máy chủ',
       CONNECT_TIMEOUT: 'Hết thời gian chờ kết nối',
-      DATABASE_NOT_FOUND:
-        'Database không tồn tại hoặc không được phép truy cập',
+      DATABASE_NOT_FOUND: 'Database không tồn tại hoặc không được phép truy cập',
       TLS_ERROR: 'Lỗi TLS (chứng chỉ hoặc cấu hình mã hóa)',
       TEST_TIMEOUT: 'Lần kiểm tra vượt quá thời gian cho phép',
       CONNECTION_FAILED: 'Không kết nối được tới database',
@@ -3443,12 +3481,9 @@ export const vi = {
       PROJECT_NOT_FOUND: 'Không tìm thấy dự án',
       DATABASE_CONNECTION_NOT_FOUND: 'Kết nối không còn tồn tại',
       DATABASE_CONNECTION_NAME_TAKEN: 'Tên kết nối đã tồn tại trong dự án',
-      DATABASE_CREDENTIALS_UNREADABLE:
-        'Không đọc được mật khẩu đã lưu; hãy nhập lại mật khẩu và lưu',
-      DATABASE_CREDENTIALS_KEY_MISSING:
-        'Máy chủ chưa cấu hình khóa mã hóa cho kết nối database',
-      DATABASE_TEST_BUSY:
-        'Đang có quá nhiều lần kiểm tra; thử lại sau ít phút',
+      DATABASE_CREDENTIALS_UNREADABLE: 'Không đọc được mật khẩu đã lưu; hãy nhập lại mật khẩu và lưu',
+      DATABASE_CREDENTIALS_KEY_MISSING: 'Máy chủ chưa cấu hình khóa mã hóa cho kết nối database',
+      DATABASE_TEST_BUSY: 'Đang có quá nhiều lần kiểm tra; thử lại sau ít phút',
       forbidden: 'Bạn không có quyền thực hiện thao tác này',
       rateLimited: 'Bạn đã kiểm tra quá nhiều lần; thử lại sau một phút',
     },

@@ -122,6 +122,73 @@ describe('DesignerCanvas', () => {
     expect(store.getState().widgets[0].config.text).toBe('')
   })
 
+  it('toggles font weight, italic, and underline using keyboard shortcuts while inline editing', () => {
+    const { store, element, getByRole } = renderCanvas([
+      widget('a', { config: { text: 'Hello', fontWeight: 400, fontStyle: 'normal' } }),
+    ])
+
+    fireEvent.doubleClick(element('a'))
+    const input = getByRole('textbox')
+
+    // Bold shortcut (Ctrl+B)
+    fireEvent.keyDown(input, { key: 'b', ctrlKey: true })
+    expect(store.getState().widgets[0].config.fontWeight).toBe(700)
+
+    // Bold shortcut again toggles back to 400
+    fireEvent.keyDown(input, { key: 'b', ctrlKey: true })
+    expect(store.getState().widgets[0].config.fontWeight).toBe(400)
+
+    // Italic shortcut (Ctrl+I)
+    fireEvent.keyDown(input, { key: 'i', ctrlKey: true })
+    expect(store.getState().widgets[0].config.fontStyle).toBe('italic')
+
+    // Italic shortcut again toggles to normal
+    fireEvent.keyDown(input, { key: 'i', ctrlKey: true })
+    expect(store.getState().widgets[0].config.fontStyle).toBe('normal')
+
+    // Underline shortcut (Ctrl+U)
+    fireEvent.keyDown(input, { key: 'u', ctrlKey: true })
+    expect(store.getState().widgets[0].config.textDecoration).toBe('underline')
+    expect(store.getState().widgets[0].config.underline).toBe(true)
+
+    // Underline shortcut again toggles to none
+    fireEvent.keyDown(input, { key: 'u', ctrlKey: true })
+    expect(store.getState().widgets[0].config.textDecoration).toBe('none')
+    expect(store.getState().widgets[0].config.underline).toBe(false)
+
+    // Font size increase (Ctrl+=)
+    fireEvent.keyDown(input, { key: '=', ctrlKey: true })
+    expect(store.getState().widgets[0].config.fontSize).toBe(18)
+
+    // Font size decrease (Ctrl+-)
+    fireEvent.keyDown(input, { key: '-', ctrlKey: true })
+    expect(store.getState().widgets[0].config.fontSize).toBe(16)
+
+    // Strikethrough (Ctrl+Shift+X)
+    fireEvent.keyDown(input, { key: 'x', ctrlKey: true, shiftKey: true })
+    expect(store.getState().widgets[0].config.textDecoration).toBe('line-through')
+
+    // Align left (Ctrl+Shift+L)
+    fireEvent.keyDown(input, { key: 'l', ctrlKey: true, shiftKey: true })
+    expect(store.getState().widgets[0].config.align).toBe('left')
+
+    // Align center (Ctrl+Shift+E)
+    fireEvent.keyDown(input, { key: 'e', ctrlKey: true, shiftKey: true })
+    expect(store.getState().widgets[0].config.align).toBe('center')
+
+    // Align right (Ctrl+Shift+R)
+    fireEvent.keyDown(input, { key: 'r', ctrlKey: true, shiftKey: true })
+    expect(store.getState().widgets[0].config.align).toBe('right')
+
+    // Toggle wrap (Ctrl+Shift+W)
+    fireEvent.keyDown(input, { key: 'w', ctrlKey: true, shiftKey: true })
+    expect(store.getState().widgets[0].config.wrap).toBe(false)
+
+    // Toggle case (Ctrl+Shift+K)
+    fireEvent.keyDown(input, { key: 'k', ctrlKey: true, shiftKey: true })
+    expect(store.getState().widgets[0].config.text).toBe('HELLO')
+  })
+
   it('inserts widget when palettePointerDrop updates after mount', () => {
     let store!: DesignerStoreApi
     function Grab() {
@@ -222,4 +289,100 @@ describe('DesignerCanvas', () => {
       height: screen.height - 500,
     })
   })
+
+  it('scales multiple selected widgets together when dragging selection resize handles', () => {
+    const w1 = widget('w1', { x: 100, y: 100, width: 100, height: 100 })
+    const w2 = widget('w2', { x: 200, y: 100, width: 100, height: 100 })
+    const { container, store } = renderCanvas([w1, w2])
+
+    // Select both widgets
+    act(() => {
+      store.getState().actions.select(['w1', 'w2'])
+    })
+
+    // Find selection bounds overlay and its SE handle
+    const selectionBoundsEl = container.querySelector('[data-selection-bounds="true"]')!
+    expect(selectionBoundsEl).toBeTruthy()
+
+    // Bounding box spans x: 100 to 300 (width 200), y: 100 to 200 (height 100)
+    const handleSE = selectionBoundsEl.querySelector('button[aria-label="Đổi kích thước góc dưới bên phải"]')!
+    expect(handleSE).toBeTruthy()
+
+    // Drag SE handle from 300, 200 to 500, 300 (+200 dx, +100 dy -> width becomes 400 (scaleX = 2), height becomes 200 (scaleY = 2))
+    pointer('pointerdown', handleSE, 300, 200)
+    pointer('pointermove', window, 500, 300)
+    pointer('pointerup', window, 500, 300)
+
+    // Verify w1 and w2 were scaled proportionally
+    // w1: orig x: 100, y: 100, width: 100, height: 100 -> new x: 100, y: 100, width: 200, height: 200
+    // w2: orig x: 200, y: 100, width: 100, height: 100 -> new x: 300, y: 100, width: 200, height: 200
+    const stateWidgets = store.getState().widgets
+    expect(stateWidgets.find((w) => w.id === 'w1')).toMatchObject({
+      x: 100,
+      y: 100,
+      width: 200,
+      height: 200,
+    })
+    expect(stateWidgets.find((w) => w.id === 'w2')).toMatchObject({
+      x: 300,
+      y: 100,
+      width: 200,
+      height: 200,
+    })
+  })
+
+  it('clears widget selection and exits inline editing immediately when clicking outside', () => {
+    const { store, container, queryByRole, getByRole, element } = renderCanvas([
+      widget('txt', { type: 'TEXT', x: 20, y: 20, width: 80, height: 30 }),
+      widget('btn', { type: 'BUTTON', x: 120, y: 20, width: 80, height: 30 }),
+    ])
+
+    // 1. Selecting widget and clicking outside on canvas
+    act(() => {
+      store.getState().actions.select(['txt'])
+    })
+    expect(store.getState().selectedIds).toEqual(['txt'])
+
+    const canvasSurface = container.querySelector('[role="region"]')!
+    // Pointerdown outside on empty canvas immediately unselects
+    pointer('pointerdown', canvasSurface, 400, 400)
+    expect(store.getState().selectedIds).toEqual([])
+
+    // 2. Double click to start inline edit on text widget
+    fireEvent.doubleClick(element('txt'))
+    expect(getByRole('textbox')).toBeTruthy()
+
+    // Pointerdown outside on empty canvas immediately closes inline editing and clears selection
+    pointer('pointerdown', canvasSurface, 400, 400)
+    expect(queryByRole('textbox')).toBeNull()
+    expect(store.getState().selectedIds).toEqual([])
+  })
+
+  it('focuses container widget on double click and allows marquee drag to select multiple widgets inside', () => {
+    const { store, container, element } = renderCanvas([
+      widget('panel', { type: 'PANEL', x: 50, y: 50, width: 300, height: 200 }),
+      widget('c1', { parentWidgetId: 'panel', x: 70, y: 70, width: 60, height: 40 }),
+      widget('c2', { parentWidgetId: 'panel', x: 150, y: 70, width: 60, height: 40 }),
+    ])
+
+    // Double-click container focuses it
+    fireEvent.doubleClick(element('panel'))
+    expect(element('panel').className).toContain('outline-dashed')
+
+    // Drag marquee starting on the focused container across c1 and c2
+    pointer('pointerdown', element('panel'), 60, 60)
+    pointer('pointermove', window, 220, 120)
+    pointer('pointerup', window, 220, 120)
+
+    // Child widgets c1 and c2 are selected, while the focused container panel itself is excluded
+    expect(store.getState().selectedIds).toEqual(expect.arrayContaining(['c1', 'c2']))
+    expect(store.getState().selectedIds).not.toContain('panel')
+
+    // Clicking outside on the canvas immediately loses focus and selection
+    const canvasSurface = container.querySelector('[role="region"]')!
+    pointer('pointerdown', canvasSurface, 500, 500)
+    expect(element('panel').className).not.toContain('outline-dashed')
+    expect(store.getState().selectedIds).toEqual([])
+  })
 })
+

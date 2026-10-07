@@ -424,7 +424,9 @@ function reduceDocument(state: DesignerState, action: DesignerAction): DesignerS
         : { ...state, selectedIds, selectedCell: null, historyGroup: null }
     }
     case 'clear-selection':
-      return state.selectedIds.length === 0 ? state : { ...state, selectedIds: [], historyGroup: null }
+      return state.selectedIds.length === 0 && !state.selectedCell
+        ? state
+        : { ...state, selectedIds: [], selectedCell: null, historyGroup: null }
     case 'set-zoom': {
       const zoom = clampZoom(action.zoom)
       return zoom === state.zoom ? state : { ...state, zoom }

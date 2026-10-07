@@ -50,10 +50,18 @@ export function widgetShadow(size: unknown): string | undefined {
 
 /** Text style keys shared by text-like widgets (font family, weight, style, spacing). */
 export function widgetFontStyle(config: Record<string, unknown>) {
+  const isUnderline =
+    typeof config.textDecoration === 'string' ? config.textDecoration.includes('underline') : config.underline === true
+  const isLineThrough =
+    typeof config.textDecoration === 'string'
+      ? config.textDecoration.includes('line-through')
+      : config.strikethrough === true || config.strike === true
+  const decorations = [isUnderline && 'underline', isLineThrough && 'line-through'].filter(Boolean)
   return {
     fontFamily: typeof config.fontFamily === 'string' && config.fontFamily ? config.fontFamily : undefined,
     fontWeight: typeof config.fontWeight === 'number' ? config.fontWeight : undefined,
     fontStyle: config.fontStyle === 'italic' ? ('italic' as const) : undefined,
+    textDecoration: decorations.length > 0 ? (decorations.join(' ') as 'underline') : undefined,
     lineHeight: typeof config.lineHeight === 'number' ? config.lineHeight : undefined,
     letterSpacing: typeof config.letterSpacing === 'number' ? config.letterSpacing : undefined,
   }

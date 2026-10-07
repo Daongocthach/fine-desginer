@@ -1,5 +1,5 @@
 import { cn } from '@/utils/cn'
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Activity, BarChart3, Bell, Box, Clock3, Factory, Gauge, Settings, TriangleAlert, Zap } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
@@ -8,6 +8,8 @@ import type { WidgetComponentProps } from '../types'
 import { useWidgetLocale } from '../hooks/useWidgetLocale'
 import { scadaTintColor, iconSetOf, scadaMaskStyle, scadaSymbol, scadaSymbolUrl } from '../utils/scada-symbols.utils'
 import { formatWidgetNumber, widgetNumber as number, widgetText as text } from '../utils/widget-values.utils'
+import { svgIconUrl } from '../utils/svg-icon.utils'
+import { svgIconPreset } from '../constants/svg-icons.constants'
 
 const icons: Record<string, LucideIcon> = {
   activity: Activity,
@@ -421,6 +423,15 @@ export function IconWidget({ widget }: WidgetComponentProps) {
   const { t } = useTranslation()
   const config = widget.config
   // The widget frame (WidgetRenderer) paints background, border and radius.
+  if (iconSetOf(config) === 'svg') {
+    return (
+      <SvgCodeIcon
+        svg={config.svg}
+        color={config.color}
+        alt={text(config.alt, svgIconPreset(config.svgPreset)?.title ?? '')}
+      />
+    )
+  }
   if (iconSetOf(config) === 'scada') {
     const url = scadaSymbolUrl(config.symbol)
     const symbol = scadaSymbol(config.symbol)
@@ -451,7 +462,7 @@ export function IconWidget({ widget }: WidgetComponentProps) {
   const iconName = (iconNameSet.has(requestedIcon) ? requestedIcon : 'activity') as IconName
   return (
     <div
-      className="flex h-full w-full items-center justify-center p-1"
+      className="relative flex h-full w-full items-center justify-center p-1"
       style={{ color: text(config.color, '#2563eb') }}
     >
       <DynamicIcon
@@ -469,6 +480,30 @@ export function IconWidget({ widget }: WidgetComponentProps) {
           />
         )}
       />
+      {Boolean(config.badgeDot) && (
+        <span
+          className="pointer-events-none absolute top-1 right-1 h-2.5 w-2.5 rounded-full"
+          style={{ backgroundColor: text(config.badgeColor, '#ef4444') }}
+        />
+      )}
+    </div>
+  )
+}
+
+/** SVG code of an ICON widget, cleaned and drawn as an image (never as live markup). */
+function SvgCodeIcon({ svg, color, alt }: { svg: unknown; color: unknown; alt: string }) {
+  const { t } = useTranslation()
+  const url = useMemo(() => svgIconUrl(svg, color), [svg, color])
+  return url ? (
+    <img
+      src={url}
+      alt={alt}
+      draggable={false}
+      className="pointer-events-none h-full w-full select-none object-contain"
+    />
+  ) : (
+    <div className="grid h-full w-full place-items-center text-[10px] text-muted-foreground">
+      {t('widgets.svgInvalid')}
     </div>
   )
 }
@@ -563,6 +598,48 @@ export function DateTimeWidget({ widget }: WidgetComponentProps) {
   const hasCustomTextColor = typeof config.textColor === 'string'
   const hasCustomIconColor = typeof config.iconColor === 'string'
   const fontSize = typeof config.fontSize === 'number' ? config.fontSize : undefined
+
+  if (config.layout === 'stacked' || config.format === 'stacked') {
+    const d = new Date(now)
+    const hours = String(d.getHours()).padStart(2, '0')
+    const minutes = String(d.getMinutes()).padStart(2, '0')
+    const seconds = String(d.getSeconds()).padStart(2, '0')
+    const timeStr = configured || `${hours}:${minutes}:${seconds}`
+    const dateStr = `${d.getDate()}/${d.getMonth() + 1}/${d.getFullYear()}`
+    const iconBg = typeof config.iconBackground === 'string' ? config.iconBackground : undefined
+    const dateColor = typeof config.dateColor === 'string' ? config.dateColor : undefined
+
+    return (
+      <div className="flex h-full w-full select-none items-center gap-2.5">
+        <div
+          className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full"
+          style={{
+            backgroundColor: iconBg ?? 'rgba(56, 189, 248, 0.15)',
+            color: hasCustomIconColor ? text(config.iconColor) : '#38bdf8',
+          }}
+        >
+          <Clock3 size={18} />
+        </div>
+        <div className="flex flex-col justify-center leading-tight">
+          <span
+            className="font-mono text-sm font-bold tracking-tight text-slate-900 dark:text-white"
+            style={{
+              color: hasCustomTextColor ? text(config.textColor) : undefined,
+              fontSize: fontSize ?? 15,
+            }}
+          >
+            {timeStr}
+          </span>
+          <span
+            className="font-mono text-[11px] text-slate-500 dark:text-slate-400"
+            style={{ color: dateColor }}
+          >
+            {dateStr}
+          </span>
+        </div>
+      </div>
+    )
+  }
 
   return (
     <div

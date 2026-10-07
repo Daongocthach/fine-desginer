@@ -85,4 +85,11 @@ describe('TableCellPanel', () => {
     renderPanel('b:r9:c1')
     expect(screen.getByText('Ô này không còn trong bảng.')).toBeInTheDocument()
   })
+
+  it('renders typography labels for font weight, font size, and underline toggle', () => {
+    renderPanel('b:r1:c1')
+    expect(screen.getByText('Độ đậm')).toBeInTheDocument()
+    expect(screen.getByText('Cỡ chữ')).toBeInTheDocument()
+    expect(screen.getByText('Gạch chân')).toBeInTheDocument()
+  })
 })

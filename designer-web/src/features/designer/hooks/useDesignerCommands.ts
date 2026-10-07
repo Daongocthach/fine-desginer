@@ -198,11 +198,29 @@ export function useDesignerCommands() {
   const undo = useCallback(() => store.getState().actions.undo(), [store])
   const redo = useCallback(() => store.getState().actions.redo(), [store])
 
+  const adjustFontSize = useCallback(
+    (delta: number) => {
+      const { selectedIds, widgets, actions } = store.getState()
+      for (const id of selectedIds) {
+        const widget = widgets.find((w) => w.id === id)
+        if (!widget) continue
+        const currentSize =
+          typeof widget.config.fontSize === 'number' && Number.isFinite(widget.config.fontSize)
+            ? widget.config.fontSize
+            : 16
+        const nextSize = Math.min(400, Math.max(6, Math.round(currentSize + delta)))
+        actions.updateWidgetConfig(id, { fontSize: nextSize })
+      }
+    },
+    [store],
+  )
+
   return useMemo(
     () => ({
       zoomIn,
       zoomOut,
       zoomReset,
+      adjustFontSize,
       duplicate,
       copy,
       cut,
@@ -223,6 +241,7 @@ export function useDesignerCommands() {
       redo,
     }),
     [
+      adjustFontSize,
       align,
       arrange,
       clearSelection,

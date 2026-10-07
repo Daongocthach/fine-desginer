@@ -85,4 +85,52 @@ describe('IconPickerDialog', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Compressor reci' }))
     expect(handleSelect).toHaveBeenCalledWith({ iconSet: 'scada', symbol: 'pid-compreci' })
   })
+
+  it('picks a built-in SVG code icon with the chosen color', () => {
+    const handleSelect = vi.fn()
+    render(
+      <IconPickerDialog
+        open
+        source="svg"
+        current="pump"
+        initialConfig={{ color: '#ff0000' }}
+        onOpenChange={vi.fn()}
+        onSelect={handleSelect}
+      />,
+    )
+    expect(screen.getByRole('button', { name: 'Pump' })).toHaveAttribute('aria-pressed', 'true')
+    fireEvent.click(screen.getByRole('button', { name: /^An toàn/ }))
+    expect(screen.queryByRole('button', { name: 'Pump' })).not.toBeInTheDocument()
+    fireEvent.change(screen.getByPlaceholderText(/Tìm biểu tượng/i), { target: { value: 'hat' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Hard hat' }))
+    expect(handleSelect).toHaveBeenCalledWith({
+      iconSet: 'svg',
+      svg: expect.stringContaining('<svg'),
+      preset: 'hard-hat',
+      color: '#ff0000',
+    })
+  })
+
+  it('inserts cleaned custom SVG code and blocks invalid code', () => {
+    const handleSelect = vi.fn()
+    render(<IconPickerDialog open source="svg" initialView="code" onOpenChange={vi.fn()} onSelect={handleSelect} />)
+    const code = screen.getByLabelText('Mã SVG')
+    const use = screen.getByRole('button', { name: 'Dùng mã này' })
+
+    fireEvent.change(code, { target: { value: '<svg><path d="M0 0"></svg>' } })
+    expect(screen.getByRole('alert')).toHaveTextContent('Mã SVG không hợp lệ')
+    expect(use).toBeDisabled()
+
+    fireEvent.change(code, {
+      target: {
+        value: '<svg viewBox="0 0 10 10" onload="x()"><circle cx="5" cy="5" r="4" fill="currentColor"/></svg>',
+      },
+    })
+    expect(use).toBeEnabled()
+    fireEvent.click(use)
+    const selection = handleSelect.mock.calls[0][0]
+    expect(selection).toMatchObject({ iconSet: 'svg', preset: undefined })
+    expect(selection.svg).toContain('xmlns="http://www.w3.org/2000/svg"')
+    expect(selection.svg).not.toContain('onload')
+  })
 })

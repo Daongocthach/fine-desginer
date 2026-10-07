@@ -957,6 +957,7 @@ export const en: TranslationResource = {
         POPUP_BUTTON: 'Popup button',
         LUCIDE_ICONS: 'Lucide Icons',
         SCADA_ICONS: 'SCADA Icons',
+        SVG_ICONS: 'SVG Icons',
       },
       descriptions: {
         POPUP: 'Container hidden by default, shown over a dark backdrop when opened',
@@ -965,6 +966,7 @@ export const en: TranslationResource = {
         LUCIDE_ICONS: 'Lucide line icons with adjustable color, size and stroke.',
         SCADA_ICONS:
           'Industrial equipment symbols in 3D, flat and P&ID styles (pumps, tanks, valves, pipes, electrical, energy…).',
+        SVG_ICONS: 'SVG code icons: pick a built-in icon or write/paste your own SVG code, with adjustable color.',
       },
       iconDialog: {
         title: 'Choose a Lucide Icon',
@@ -1002,6 +1004,34 @@ export const en: TranslationResource = {
           buildings: 'Buildings',
         },
         scadaSearchPlaceholder: 'Search symbols (e.g. pump, tank, valve, pipe…)',
+        svgTitle: 'Choose an SVG Icon',
+        svgDescription: 'Pick a built-in icon or write your own SVG code to insert into the screen.',
+        svgView: 'SVG source',
+        svgLibrary: 'Library',
+        svgCustomCode: 'Write code',
+        svgColorHint: 'This color replaces currentColor in the SVG code.',
+        svgSearchPlaceholder: 'Search icons (e.g. pump, valve, alarm, fan…)',
+        svgCode: 'SVG code',
+        svgCodeHint:
+          'Paste or write <svg>…</svg> code (up to {{max}} characters). Use currentColor for fill/stroke to follow the widget color. Scripts, event handlers and external links are removed.',
+        svgPreview: 'Preview',
+        svgUseCode: 'Use this code',
+        svgCategories: {
+          general: 'General',
+          status: 'Status',
+          process: 'Process',
+          electrical: 'Electrical',
+          hvac: 'HVAC and environment',
+          safety: 'Safety',
+          navigation: 'Navigation',
+          data: 'Data and systems',
+        },
+        svgErrors: {
+          empty: 'Enter SVG code.',
+          tooLarge: 'SVG code exceeds {{max}} characters.',
+          invalid: 'Invalid SVG code (XML syntax error).',
+          notSvg: 'The root element must be <svg>.',
+        },
         scadaStyle: 'Symbol style',
         scadaStylesHint:
           '3D and Flat keep their own colors. P&ID symbols are one-color lines that follow the widget color.',
@@ -1062,6 +1092,7 @@ export const en: TranslationResource = {
       groupSelect: 'Select & move',
       groupArrange: 'Arrange',
       groupView: 'View',
+      groupText: 'Text formatting',
       save: 'Save now',
       selectAll: 'Select all',
       addToSelection: 'Add to or remove from selection',
@@ -1072,6 +1103,16 @@ export const en: TranslationResource = {
       zoomReset: 'Zoom to 100%',
       toggleLeft: 'Show/hide left sidebar',
       toggleRight: 'Show/hide properties sidebar',
+      increaseFontSize: 'Increase font size',
+      decreaseFontSize: 'Decrease font size',
+      bold: 'Bold',
+      italic: 'Italic',
+      underline: 'Underline',
+      strikethrough: 'Strikethrough',
+      alignLeft: 'Align left',
+      alignCenter: 'Align center',
+      alignRight: 'Align right',
+      toggleCase: 'Toggle uppercase / lowercase',
     },
     binding: {
       transform: 'Value transform',
@@ -1783,6 +1824,9 @@ export const en: TranslationResource = {
       scadaFixedColors: 'SCADA symbols keep their own colors; only the frame, opacity and size change.',
       restoreAspectRatio: 'Restore original proportions',
       symbolColor: 'Symbol color',
+      svgCustom: 'Custom SVG',
+      editSvgCode: 'Edit SVG code',
+      svgColorHint: 'Applies to the parts of the SVG code that use currentColor.',
     },
     operation: {
       dataBinding: 'Data binding',
@@ -1841,6 +1885,8 @@ export const en: TranslationResource = {
         fontWeight: 'Weight',
         verticalAlign: 'Vertical alignment',
         italic: 'Italic',
+        underline: 'Underline',
+        strikethrough: 'Strikethrough',
         lineHeight: 'Line height',
         letterSpacing: 'Letter spacing',
         overflow: 'Overflow',
@@ -3177,6 +3223,7 @@ export const en: TranslationResource = {
       },
     },
     symbolMissing: 'Symbol not found',
+    svgInvalid: 'Invalid SVG code',
   },
   liveData: {
     writeSuccess: 'Wrote {{value}}',
@@ -3349,8 +3396,7 @@ export const en: TranslationResource = {
     loadError: 'Could not load the connection list',
     empty: {
       title: 'This project has no database connections yet',
-      description:
-        'Add a connection to store its settings and test access to an external database.',
+      description: 'Add a connection to store its settings and test access to an external database.',
       noMatchTitle: 'No matching connections',
       noMatchDescription: 'Try another keyword or clear the search.',
     },
@@ -3377,13 +3423,11 @@ export const en: TranslationResource = {
     form: {
       createTitle: 'Add connection',
       editTitle: 'Edit connection',
-      description:
-        'Configure a connection to an external database for this project.',
+      description: 'Configure a connection to an external database for this project.',
       name: 'Connection name',
       type: 'Database type',
       host: 'Host',
-      hostHint:
-        'Hostname or IP address, without protocol, port or path',
+      hostHint: 'Hostname or IP address, without protocol, port or path',
       port: 'Port',
       databaseName: 'Database name',
       username: 'Username',
@@ -3391,16 +3435,14 @@ export const en: TranslationResource = {
         'Only username/password sign-in is supported; Windows Integrated Authentication is not supported yet',
       password: 'Password',
       passwordSaved: 'Password saved',
-      passwordSavedHint:
-        'Leave empty to keep the current password. Changing to an empty password is not supported.',
+      passwordSavedHint: 'Leave empty to keep the current password. Changing to an empty password is not supported.',
       showPassword: 'Show password',
       hidePassword: 'Hide password',
       tls: 'Use TLS',
       tlsHint:
         'Encrypts the connection. If the server does not support TLS, the test fails instead of connecting unencrypted.',
       tlsVerify: 'Verify server certificate',
-      tlsVerifyHint:
-        'Connect only when the certificate is valid and matches the server.',
+      tlsVerifyHint: 'Connect only when the certificate is valid and matches the server.',
       tlsNoVerifyHint:
         'Accepts self-signed certificates; the connection is still encrypted but does not protect against server impersonation.',
       advanced: 'Advanced settings',
@@ -3436,12 +3478,10 @@ export const en: TranslationResource = {
     testErrors: {
       INVALID_CONFIG: 'The connection settings are invalid',
       AUTH_FAILED: 'Incorrect username or password',
-      CONNECTION_REFUSED:
-        'The server refused the connection (check the port and service)',
+      CONNECTION_REFUSED: 'The server refused the connection (check the port and service)',
       HOST_NOT_FOUND: 'Host not found',
       CONNECT_TIMEOUT: 'The connection timed out',
-      DATABASE_NOT_FOUND:
-        'The database does not exist or access is not allowed',
+      DATABASE_NOT_FOUND: 'The database does not exist or access is not allowed',
       TLS_ERROR: 'TLS error (certificate or encryption settings)',
       TEST_TIMEOUT: 'The test took longer than allowed',
       CONNECTION_FAILED: 'Could not connect to the database',
@@ -3449,12 +3489,9 @@ export const en: TranslationResource = {
     errors: {
       PROJECT_NOT_FOUND: 'Project not found',
       DATABASE_CONNECTION_NOT_FOUND: 'The connection no longer exists',
-      DATABASE_CONNECTION_NAME_TAKEN:
-        'A connection with this name already exists in the project',
-      DATABASE_CREDENTIALS_UNREADABLE:
-        'The saved password cannot be read; enter the password again and save',
-      DATABASE_CREDENTIALS_KEY_MISSING:
-        'The server has no encryption key configured for database connections',
+      DATABASE_CONNECTION_NAME_TAKEN: 'A connection with this name already exists in the project',
+      DATABASE_CREDENTIALS_UNREADABLE: 'The saved password cannot be read; enter the password again and save',
+      DATABASE_CREDENTIALS_KEY_MISSING: 'The server has no encryption key configured for database connections',
       DATABASE_TEST_BUSY: 'Too many tests are running; try again shortly',
       forbidden: 'You do not have permission to do this',
       rateLimited: 'Too many test requests; try again in a minute',

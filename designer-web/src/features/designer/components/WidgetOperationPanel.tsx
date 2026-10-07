@@ -68,49 +68,51 @@ export function WidgetOperationPanel({
   return (
     <div className="p-3.5 space-y-4">
       {/* 1. Data binding */}
-      <div className="space-y-3">
-        <h3 className="text-sm font-bold text-foreground">{t('designer.operation.dataBinding')}</h3>
+      {type !== 'TAG_TABLE' && (
+        <div className="space-y-3">
+          <h3 className="text-sm font-bold text-foreground">{t('designer.operation.dataBinding')}</h3>
 
-        {/* Same text template input as on the Design tab */}
-        <div className="space-y-1.5">
-          <TextTemplateField widget={widget} projectId={projectId} />
-        </div>
-
-        {/* Bindings */}
-        <DataBindingPanel
-          projectId={projectId}
-          widget={widget}
-          showTitle={false}
-          onChange={(bindings) => onChange({ bindings })}
-        />
-
-        {/* Strict Data & Sample Value */}
-        {(STRICT_DATA_TYPES as readonly string[]).includes(type) && (
-          <div className="pt-2 border-t border-border/40 space-y-2">
-            <InspectorToggle
-              label={t('designer.properties.strictData', 'Chỉ hiển thị dữ liệu thực (hiện “—” khi chưa có)')}
-              value={config.strictData === true}
-              onChange={(strictData) => onConfigChange({ strictData })}
-            />
-            {['NUMERIC_VALUE', 'TANK', 'PUMP'].includes(type) && (
-              <Input
-                label={t('designer.properties.sampleValue', 'Giá trị mẫu (chỉ designer/preview)')}
-                value={config.sampleValue !== undefined ? String(config.sampleValue) : ''}
-                onChange={(e) => {
-                  const val = e.target.value.trim()
-                  if (!val) {
-                    onConfigChange({ sampleValue: undefined })
-                  } else {
-                    const num = Number(val)
-                    onConfigChange({ sampleValue: Number.isFinite(num) ? num : val })
-                  }
-                }}
-                className="h-8 text-xs"
-              />
-            )}
+          {/* Same text template input as on the Design tab */}
+          <div className="space-y-1.5">
+            <TextTemplateField widget={widget} projectId={projectId} />
           </div>
-        )}
-      </div>
+
+          {/* Bindings */}
+          <DataBindingPanel
+            projectId={projectId}
+            widget={widget}
+            showTitle={false}
+            onChange={(bindings) => onChange({ bindings })}
+          />
+
+          {/* Strict Data & Sample Value */}
+          {(STRICT_DATA_TYPES as readonly string[]).includes(type) && (
+            <div className="pt-2 border-t border-border/40 space-y-2">
+              <InspectorToggle
+                label={t('designer.properties.strictData', 'Chỉ hiển thị dữ liệu thực (hiện “—” khi chưa có)')}
+                value={config.strictData === true}
+                onChange={(strictData) => onConfigChange({ strictData })}
+              />
+              {['NUMERIC_VALUE', 'TANK', 'PUMP'].includes(type) && (
+                <Input
+                  label={t('designer.properties.sampleValue', 'Giá trị mẫu (chỉ designer/preview)')}
+                  value={config.sampleValue !== undefined ? String(config.sampleValue) : ''}
+                  onChange={(e) => {
+                    const val = e.target.value.trim()
+                    if (!val) {
+                      onConfigChange({ sampleValue: undefined })
+                    } else {
+                      const num = Number(val)
+                      onConfigChange({ sampleValue: Number.isFinite(num) ? num : val })
+                    }
+                  }}
+                  className="h-8 text-xs"
+                />
+              )}
+            </div>
+          )}
+        </div>
+      )}
 
       {/* 2. Events */}
       {!designOwnsClick && (

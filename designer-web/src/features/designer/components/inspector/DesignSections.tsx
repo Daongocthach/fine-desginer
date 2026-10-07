@@ -94,24 +94,34 @@ export function TypographySection({ widget, onConfigChange, options }: SectionPr
       )}
       <div className="grid grid-cols-[1fr_1fr] gap-1.5">
         {options.weight !== false ? (
-          <CompactSelect
-            label={t('designer.inspector.fields.fontWeight')}
-            value={String(configNumber(config, 'fontWeight', 400))}
-            options={INSPECTOR_FONT_WEIGHTS.map((weight) => ({
-              value: String(weight),
-              label: t(`designer.inspector.fontWeights.w${weight}`),
-            }))}
-            onChange={(weight) => onConfigChange({ fontWeight: Number(weight) })}
-          />
+          <div>
+            <span className="mb-1 block text-[11px] font-medium text-muted-foreground select-none">
+              {t('designer.inspector.fields.fontWeight')}
+            </span>
+            <CompactSelect
+              label={t('designer.inspector.fields.fontWeight')}
+              value={String(configNumber(config, 'fontWeight', 400))}
+              options={INSPECTOR_FONT_WEIGHTS.map((weight) => ({
+                value: String(weight),
+                label: t(`designer.inspector.fontWeights.w${weight}`),
+              }))}
+              onChange={(weight) => onConfigChange({ fontWeight: Number(weight) })}
+            />
+          </div>
         ) : (
           <span />
         )}
-        <CompactSelect
-          label={t('designer.properties.fontSize')}
-          value={String(size)}
-          options={sizeOptions}
-          onChange={(fontSize) => onConfigChange({ fontSize: Number(fontSize) })}
-        />
+        <div>
+          <span className="mb-1 block text-[11px] font-medium text-muted-foreground select-none">
+            {t('designer.properties.fontSize')}
+          </span>
+          <CompactSelect
+            label={t('designer.properties.fontSize')}
+            value={String(size)}
+            options={sizeOptions}
+            onChange={(fontSize) => onConfigChange({ fontSize: Number(fontSize) })}
+          />
+        </div>
       </div>
       <ColorControl
         label={t('designer.properties.textColor')}

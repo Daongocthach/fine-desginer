@@ -173,9 +173,10 @@ describe('WidgetPropertyPanel — Design', () => {
     })
   })
 
-  it('edits the tag table in Design', () => {
+  it('renders table design sections without data section in Design', () => {
     renderPanel('design', makeWidget({ type: 'TAG_TABLE', config: {} }))
-    expect(screen.getByText('tag-table-editor')).toBeInTheDocument()
+    expect(screen.queryByText('tag-table-editor')).not.toBeInTheDocument()
+    expect(groupNames()).toEqual(['Vị trí', 'Kích thước', 'Bảng', 'Ô và đường kẻ', 'Giao diện', 'Hiệu ứng'])
   })
 
   it('renders identical property sections for RADIO and CHECKBOX widgets', () => {
@@ -241,8 +242,17 @@ describe('WidgetPropertyPanel — Operation', () => {
 
   it('has no local language select (the design language is chosen on the canvas)', () => {
     renderPanel('operation', makeWidget(), 'p1')
-    expect(screen.queryByRole('heading', { name: 'Ngôn ngữ' })).not.toBeInTheDocument()
+    expect(
+      (screen as unknown as { queryByHeading?: (name: string) => Element | null }).queryByHeading?.('Ngôn ngữ') ??
+        screen.queryByRole('heading', { name: 'Ngôn ngữ' }),
+    ).not.toBeInTheDocument()
     expect(screen.queryByText('Tiếng Việt')).not.toBeInTheDocument()
+  })
+
+  it('does not render data binding section for TAG_TABLE in Operation', () => {
+    renderPanel('operation', makeWidget({ type: 'TAG_TABLE', config: {} }), 'p1')
+    expect(screen.queryByRole('heading', { name: 'Gán dữ liệu' })).not.toBeInTheDocument()
+    expect(screen.queryByText('binding-panel')).not.toBeInTheDocument()
   })
 
   it('opens and closes events section', () => {

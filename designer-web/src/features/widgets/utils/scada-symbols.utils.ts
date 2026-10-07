@@ -17,11 +17,14 @@ const URL_BY_ID = new Map(
 )
 const SYMBOL_BY_ID = new Map(SCADA_SYMBOLS.map((symbol) => [symbol.id, symbol]))
 
-/** Icon sets of the ICON widget: Lucide glyphs (tintable) or SCADA symbols (fixed colors). */
-export type IconSet = 'lucide' | 'scada'
+/**
+ * Icon sets of the ICON widget: Lucide glyphs (tintable), SCADA symbols (fixed
+ * colors) or SVG code (built-in presets or code written by the user).
+ */
+export type IconSet = 'lucide' | 'scada' | 'svg'
 
 export function iconSetOf(config: WidgetConfig): IconSet {
-  return config.iconSet === 'scada' ? 'scada' : 'lucide'
+  return config.iconSet === 'scada' || config.iconSet === 'svg' ? config.iconSet : 'lucide'
 }
 
 export function scadaSymbol(id: unknown): ScadaSymbol | undefined {

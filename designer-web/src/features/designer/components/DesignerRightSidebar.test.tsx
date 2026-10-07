@@ -101,6 +101,13 @@ describe('DesignerRightSidebar', () => {
     expect(onClose).toHaveBeenCalledTimes(1)
   })
 
+  it('hides the Operation (Dữ liệu) tab when a TAG_TABLE widget is selected', () => {
+    const getStore = renderSidebar([widget('T', { type: 'TAG_TABLE' })])
+    act(() => getStore().getState().actions.select(['T']))
+    expect(screen.getAllByRole('tab').map((item) => item.textContent)).toEqual(['Thiết kế', 'Lớp'])
+    expect(screen.queryByRole('tab', { name: 'Dữ liệu' })).not.toBeInTheDocument()
+  })
+
   it('moves between tabs with the arrow, Home and End keys', () => {
     renderSidebar()
     tab('Thiết kế').focus()

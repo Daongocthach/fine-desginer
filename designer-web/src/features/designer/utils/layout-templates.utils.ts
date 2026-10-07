@@ -27,7 +27,7 @@ function buildShell(key: LayoutTemplateKey, t: TFunction, theme: LayoutTemplateT
   const surface = (node: TemplateNode): TemplateNode => ({
     ...node,
     type: 'PANEL',
-    config: { background: colors.surface, borderColor: colors.border, radius: 0 },
+    config: { background: colors.surface, borderColor: colors.border, radius: key === 'appHeader' ? 12 : 0 },
   })
   if (key !== 'appHeader') {
     const entries = [
@@ -67,16 +67,20 @@ function buildShell(key: LayoutTemplateKey, t: TFunction, theme: LayoutTemplateT
   const brand = box(
     'Brand',
     { mode: 'flex', direction: 'row', align: 'center', gap: 12 },
-    { ...FILL, minWidth: 320, grow: 0 },
+    { ...FILL, minWidth: 200, grow: 0 },
     [
       {
         type: 'IMAGE',
-        name: 'Logo image',
-        width: 44,
-        height: 44,
-        config: { src: '/images/fine-logo.png', objectFit: 'contain' },
+        name: 'FinePro Automation',
+        width: 170,
+        height: 54,
+        config: {
+          src: dark
+            ? '/images/finepro-automation-logo-dark.png'
+            : '/images/finepro-automation-logo-light.png',
+          objectFit: 'contain',
+        },
       },
-      { ...label('Logo', 'FinePro Automation', 26), config: { ...label('Logo', 'FinePro Automation', 26).config, fontWeight: 700 } },
     ],
   )
   const title = box(
@@ -95,32 +99,80 @@ function buildShell(key: LayoutTemplateKey, t: TFunction, theme: LayoutTemplateT
       },
     ],
   )
-  const alarm = box(
-    'Alarm',
-    { mode: 'flex', direction: 'row', gap: 10, align: 'center' },
-    { ...FILL, minWidth: 140, grow: 0 },
-    [icon('bell', '#f05265', 36), label('Alarms', t('designer.templates.content.navAlarms'), 20, '#f05265')],
-  )
   const clock: TemplateNode = {
     type: 'DATETIME',
     name: 'Clock',
-    item: { ...FILL, minWidth: 240, grow: 0 },
-    config: { fontSize: 20, textColor: colors.text, iconColor: colors.muted },
+    width: 135,
+    height: 44,
+    item: { width: 'fixed', height: 'fixed' },
+    config: {
+      layout: 'stacked',
+      fontSize: 15,
+      textColor: colors.text,
+      dateColor: colors.muted,
+      iconColor: '#38bdf8',
+      iconBackground: dark ? '#133863' : '#e0f2fe',
+    },
   }
-  const account = box(
-    'Account',
-    { mode: 'flex', direction: 'row', gap: 10, align: 'center' },
-    { ...FILL, minWidth: 160, grow: 0 },
-    [icon('circle-user-round', colors.muted, 38), label('Operator', t('designer.templates.operator'), 20)],
+  const divider = (name: string): TemplateNode => ({
+    type: 'PANEL',
+    name,
+    width: 1,
+    height: 32,
+    item: { width: 'fixed', height: 'fixed' },
+    config: {
+      background: dark ? '#1e3852' : '#cbd5e1',
+      borderColor: 'transparent',
+      radius: 0,
+    },
+  })
+  const alarm: TemplateNode = {
+    type: 'ICON',
+    name: 'Alarms',
+    width: 42,
+    height: 42,
+    item: { width: 'fixed', height: 'fixed' },
+    config: {
+      iconSet: 'lucide',
+      icon: 'bell',
+      color: '#f87171',
+      strokeWidth: 2,
+      radius: 9999,
+      background: dark ? '#361b24' : '#fee2e2',
+      borderColor: dark ? '#4d1e2e' : '#fca5a5',
+      badgeDot: true,
+      badgeColor: '#ef4444',
+    },
+  }
+  const account: TemplateNode = {
+    type: 'ICON',
+    name: 'Account',
+    width: 42,
+    height: 42,
+    item: { width: 'fixed', height: 'fixed' },
+    config: {
+      iconSet: 'lucide',
+      icon: 'user',
+      color: dark ? '#93c5fd' : '#2563eb',
+      strokeWidth: 2,
+      radius: 9999,
+      background: dark ? '#132c4a' : '#e0f2fe',
+      borderColor: dark ? '#1e3f66' : '#bae6fd',
+    },
+  }
+  const headerRight = box(
+    'Header right',
+    { mode: 'flex', direction: 'row', align: 'center', gap: 10 },
+    { ...FILL, minWidth: 270, grow: 0 },
+    [clock, divider('Divider 1'), alarm, divider('Divider 2'), account],
+    { height: 48 },
   )
   // Fill-height rows wrap at narrow widths; no pixel-sized text containers.
   return surface(
-    box('App header', { mode: 'flex', direction: 'row', wrap: true, gap: 12, padding: 16 }, { width: 'fill' }, [
+    box('App header', { mode: 'flex', direction: 'row', align: 'center', wrap: true, gap: 12, padding: 16 }, { width: 'fill' }, [
       brand,
       title,
-      alarm,
-      clock,
-      account,
+      headerRight,
     ]),
   )
 }

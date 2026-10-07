@@ -58,4 +58,39 @@ describe('template header insets', () => {
     const header = state.widgets.find((widget) => widget.name === 'App header')!
     expect(state.widgets.find((widget) => widget.name === 'Sidebar')?.y).toBe(header.height)
   })
+  it('preserves user resized height when layoutItem.height is fixed', () => {
+    let state = designerReducer(initial(), {
+      type: 'apply-changes',
+      changes: {
+        add: [...template('appHeader'), ...template('leftSidebar')],
+      },
+    })
+    const header = state.widgets.find((widget) => widget.name === 'App header')!
+    const sidebar = state.widgets.find((widget) => widget.name === 'Sidebar')!
+    expect(sidebar.height).toBe(screen.height - header.height)
+
+    // User manually resizes sidebar height to 500px (Canvas sets layoutItem.height = 'fixed')
+    state = designerReducer(state, {
+      type: 'apply-changes',
+      changes: {
+        patches: [
+          {
+            id: sidebar.id,
+            patch: { height: 500 },
+            config: { layoutItem: { width: 'fixed', height: 'fixed' } },
+          },
+        ],
+      },
+    })
+    const resizedSidebar = state.widgets.find((widget) => widget.id === sidebar.id)!
+    expect(resizedSidebar.height).toBe(500)
+    expect(resizedSidebar.y).toBe(header.height)
+
+    // Moving or updating header should still respect the resized sidebar height
+    state = designerReducer(state, { type: 'update-widget', id: header.id, patch: { height: 120 } })
+    const updatedSidebar = state.widgets.find((widget) => widget.id === sidebar.id)!
+    expect(updatedSidebar.height).toBe(500)
+    expect(updatedSidebar.y).toBe(120)
+  })
 })
+

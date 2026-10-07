@@ -71,6 +71,33 @@ const SHORTCUT_GROUPS: Array<{ titleKey: string; items: Array<{ labelKey: string
       { labelKey: 'designer.shortcuts.open', keys: [['?']] },
     ],
   },
+  {
+    titleKey: 'designer.shortcuts.groupText',
+    items: [
+      {
+        labelKey: 'designer.shortcuts.increaseFontSize',
+        keys: [
+          ['mod', '+'],
+          ['mod', 'shift', '>'],
+        ],
+      },
+      {
+        labelKey: 'designer.shortcuts.decreaseFontSize',
+        keys: [
+          ['mod', '−'],
+          ['mod', 'shift', '<'],
+        ],
+      },
+      { labelKey: 'designer.shortcuts.bold', keys: [['mod', 'B']] },
+      { labelKey: 'designer.shortcuts.italic', keys: [['mod', 'I']] },
+      { labelKey: 'designer.shortcuts.underline', keys: [['mod', 'U']] },
+      { labelKey: 'designer.shortcuts.strikethrough', keys: [['mod', 'shift', 'X']] },
+      { labelKey: 'designer.shortcuts.alignLeft', keys: [['mod', 'shift', 'L']] },
+      { labelKey: 'designer.shortcuts.alignCenter', keys: [['mod', 'shift', 'E']] },
+      { labelKey: 'designer.shortcuts.alignRight', keys: [['mod', 'shift', 'R']] },
+      { labelKey: 'designer.shortcuts.toggleCase', keys: [['mod', 'shift', 'K']] },
+    ],
+  },
 ]
 
 /** Reference of every designer keyboard shortcut, with the modifier names of the current OS. */

@@ -3,8 +3,11 @@ import { useTranslation } from 'react-i18next'
 import { PanelRightClose } from 'lucide-react'
 import { Button } from '@/common/components/ui/button'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/common/components/ui/tabs'
+import { cn } from '@/utils/cn'
 import { FOCUS_TEXT_TEMPLATE_EVENT } from '../constants/text-template.constants'
 import { InspectorSectionsContext, useInspectorSectionsState } from '../hooks/useInspectorSections'
+import { selectSelectedWidget } from '../stores/designer.selectors'
+import { useDesignerStore } from '../stores/designer.store'
 import type { InspectorTab, RightSidebarTab } from '../types'
 import { DesignerLayersPanel } from './DesignerLayersPanel'
 import { InspectorSelectionHeader } from './inspector/InspectorSelectionHeader'
@@ -30,6 +33,10 @@ export function DesignerRightSidebar({
 }) {
   const { t } = useTranslation()
   const [tab, setTab] = useState<RightSidebarTab>('design')
+  const selectedWidget = useDesignerStore(selectSelectedWidget)
+  const isTableWidget = selectedWidget?.type.toUpperCase() === 'TAG_TABLE'
+  const tabOrder = isTableWidget ? TAB_ORDER.filter((id) => id !== 'operation') : TAB_ORDER
+  const effectiveTab = isTableWidget && tab === 'operation' ? 'design' : tab
 
   useEffect(() => {
     const handleFocusTemplate = () => {
@@ -59,16 +66,19 @@ export function DesignerRightSidebar({
       </Button>
       <InspectorSectionsContext.Provider value={sections}>
         <Tabs
-          value={tab}
+          value={effectiveTab}
           onValueChange={(value) => setTab(value as RightSidebarTab)}
           className="min-h-0 flex-1 overflow-hidden flex flex-col"
         >
           <div className="flex h-11 shrink-0 items-center border-b border-border bg-background">
             <TabsList
               aria-label={t('designer.rightSidebar.tabsLabel')}
-              className="grid grid-cols-3 h-full w-full p-0 bg-transparent rounded-none"
+              className={cn(
+                'grid h-full w-full p-0 bg-transparent rounded-none',
+                tabOrder.length === 2 ? 'grid-cols-2' : 'grid-cols-3',
+              )}
             >
-              {TAB_ORDER.map((id) => (
+              {tabOrder.map((id) => (
                 <TabsTrigger
                   key={id}
                   value={id}
@@ -84,9 +94,11 @@ export function DesignerRightSidebar({
             <InspectorSelectionHeader onSwitchTab={(targetTab) => setTab(targetTab)} />
             <div className="min-h-0 flex-1 overflow-hidden">{renderInspector('design')}</div>
           </TabsContent>
-          <TabsContent value="operation" className="min-h-0 flex-1 overflow-hidden mt-0">
-            {renderInspector('operation')}
-          </TabsContent>
+          {tabOrder.includes('operation') && (
+            <TabsContent value="operation" className="min-h-0 flex-1 overflow-hidden mt-0">
+              {renderInspector('operation')}
+            </TabsContent>
+          )}
           <TabsContent value="layers" className="min-h-0 flex-1 overflow-hidden mt-0">
             <DesignerLayersPanel onZoomToWidget={onZoomToWidget} />
           </TabsContent>

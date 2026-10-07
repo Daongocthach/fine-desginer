@@ -51,4 +51,14 @@ describe('useDesignerCommands with a selected table cell', () => {
     act(() => result.current.commands.deleteSelection())
     expect(result.current.store.getState().widgets).toHaveLength(0)
   })
+
+  it('adjusts the font size of selected widgets', () => {
+    const { result } = setup()
+    act(() => result.current.store.getState().actions.select(['t']))
+    act(() => result.current.commands.adjustFontSize(4))
+    expect(result.current.store.getState().widgets[0].config.fontSize).toBe(20)
+
+    act(() => result.current.commands.adjustFontSize(-2))
+    expect(result.current.store.getState().widgets[0].config.fontSize).toBe(18)
+  })
 })
