@@ -182,9 +182,7 @@ describe('DesignerCanvas', () => {
   })
 
   it('clamps dragged widgets to main screen bounds', () => {
-    const { store, element } = renderCanvas([
-      widget('top-level', { x: 100, y: 100, width: 80, height: 40 }),
-    ])
+    const { store, element } = renderCanvas([widget('top-level', { x: 100, y: 100, width: 80, height: 40 })])
 
     // Drag far to top-left (negative coordinates)
     pointer('pointerdown', element('top-level'), 100, 100)
@@ -205,9 +203,7 @@ describe('DesignerCanvas', () => {
   })
 
   it('clamps resized widgets to main screen bounds', () => {
-    const { store, element } = renderCanvas([
-      widget('top-level', { x: 700, y: 500, width: 80, height: 80 }),
-    ])
+    const { store, element } = renderCanvas([widget('top-level', { x: 700, y: 500, width: 80, height: 80 })])
 
     // Click widget to select it
     pointer('pointerdown', element('top-level'), 710, 510)
@@ -227,5 +223,3 @@ describe('DesignerCanvas', () => {
     })
   })
 })
-
-

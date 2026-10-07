@@ -15,12 +15,21 @@ import {
   writeTagActionValue,
   type WriteTagActionConfig,
 } from '../utils/widget-actions.utils'
-import { primaryBindingValue, resolveWidgetBindingValues, sameBoundTagValues } from '../utils/binding-values.utils'
+import { TriangleAlert } from 'lucide-react'
+import { STALE_AFTER_MS } from '../constants/live-data.constants'
+import { useLiveDataStale } from '../hooks/useLiveDataStale'
+import {
+  primaryBindingValue,
+  resolveWidgetBindingValues,
+  sameBoundTagValues,
+  widgetDataQuality,
+} from '../utils/binding-values.utils'
 import { findWriteBinding, isBindingWritable, isWritableControl, toTagWriteValue } from '../utils/binding-write.utils'
 import { isActiveState, widgetShadow } from '../utils/widget-values.utils'
 import { getWidgetComponent } from './widget-registry'
 import type { DesignerWidget, TagWriter, WidgetComponentProps, WidgetConfig } from '../types'
 import type { TagValueSnapshot } from '@/features/tags/types'
+import { cn } from '@/utils/cn'
 
 interface WidgetRendererProps {
   widget: DesignerWidget
@@ -54,6 +63,7 @@ function WidgetRendererComponent({
 }: WidgetRendererProps) {
   const { t } = useTranslation()
   // Hooks stay above every early return below.
+  const isGlobalStale = useLiveDataStale()
   const requestWrite = useWidgetWriteGuard()
   const writeBinding = findWriteBinding(widget)
   const writeTagId = writeBinding?.tagId
@@ -72,7 +82,9 @@ function WidgetRendererComponent({
       </div>
     )
   }
-  const boundValues = resolveWidgetBindingValues(widget, values)
+  const boundValues = resolveWidgetBindingValues(widget, values, {
+    requireUsableQuality: widget.config.strictData === true,
+  })
   // A bound `visible` hides the widget at runtime; the designer keeps it, faded, so it is not lost.
   const boundHidden = 'visible' in boundValues && !isActiveState(boundValues.visible)
   if (boundHidden && runtime) return null
@@ -220,9 +232,49 @@ function WidgetRendererComponent({
     },
     createElement(WidgetLocaleContext.Provider, { value: locale }, content),
   )
-  return boundHidden
+  const baseElement = boundHidden
     ? createElement('div', { className: 'h-full w-full opacity-40', 'data-bound-hidden': 'true' }, frame)
     : frame
+
+  if (!runtime) return baseElement
+
+  const quality = widgetDataQuality(widget, values)
+  // Priority: bad > noValue > stale > ok
+  const effectiveQuality =
+    quality === 'bad' ? 'bad' : quality === 'noValue' ? 'noValue' : isGlobalStale ? 'stale' : 'ok'
+
+  if (effectiveQuality === 'ok') return baseElement
+
+  const qualityTitle =
+    effectiveQuality === 'bad'
+      ? t('liveData.widgetBadQuality')
+      : effectiveQuality === 'noValue'
+        ? t('liveData.widgetNoValue')
+        : t('liveData.widgetStale', { seconds: STALE_AFTER_MS / 1000 })
+
+  const qualityClass = cn(
+    'relative h-full w-full',
+    effectiveQuality === 'bad' && 'outline-dashed outline-2 outline-amber-500 rounded-sm',
+    effectiveQuality === 'noValue' && 'opacity-50',
+    effectiveQuality === 'stale' && 'opacity-60',
+  )
+
+  return createElement(
+    'div',
+    {
+      className: qualityClass,
+      'data-quality': effectiveQuality,
+      title: qualityTitle,
+    },
+    baseElement,
+    effectiveQuality === 'bad' &&
+      createElement(
+        'div',
+        { className: 'pointer-events-none absolute right-0.5 top-0.5 z-50 text-amber-500', 'aria-hidden': 'true' },
+        createElement(TriangleAlert, { size: 12 }),
+      ),
+    createElement('span', { className: 'sr-only' }, qualityTitle),
+  )
 }
 
 /**

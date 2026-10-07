@@ -4,8 +4,7 @@ import { Badge } from '@/common/components/ui/badge'
 import type { TagValueSnapshot } from '@/features/tags/types'
 import { getErrorMessage } from '@/services/api'
 
-/** Values not confirmed by the server for this long are shown as stale. */
-const STALE_AFTER_MS = 5_000
+import { STALE_AFTER_MS } from '../constants/live-data.constants'
 
 interface LiveDataStatusBadgeProps {
   values: TagValueSnapshot
@@ -21,13 +20,22 @@ interface LiveDataStatusBadgeProps {
    * source timestamp while still being current.
    */
   updatedAt: number
+  /** Called whenever the staleness status changes */
+  onStaleChange?: (stale: boolean) => void
 }
 
 /**
  * Health of the live values: connecting, live, stale, bad quality or interrupted.
  * The badge owns the clock that detects stale values, so only it re-renders every second.
  */
-export function LiveDataStatusBadge({ values, error, partialErrors, fetching, updatedAt }: LiveDataStatusBadgeProps) {
+export function LiveDataStatusBadge({
+  values,
+  error,
+  partialErrors,
+  fetching,
+  updatedAt,
+  onStaleChange,
+}: LiveDataStatusBadgeProps) {
   const { t } = useTranslation()
   const [now, setNow] = useState(() => Date.now())
   useEffect(() => {
@@ -39,6 +47,10 @@ export function LiveDataStatusBadge({ values, error, partialErrors, fetching, up
   const hasBadQuality = readings.some((reading) => !reading.quality.toUpperCase().startsWith('GOOD'))
   const hasStaleValues = readings.length > 0 && updatedAt > 0 && now - updatedAt > STALE_AFTER_MS
   const degraded = Boolean(error || partialErrors.length || hasBadQuality || hasStaleValues)
+
+  useEffect(() => {
+    onStaleChange?.(hasStaleValues)
+  }, [hasStaleValues, onStaleChange])
 
   const title = error
     ? getErrorMessage(error, t('liveData.interrupted'))

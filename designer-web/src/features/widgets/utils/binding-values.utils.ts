@@ -95,11 +95,21 @@ export function applyTransform(value: unknown, binding: WidgetBinding): unknown 
  * Convert a tag snapshot into widget property values. Invalid or missing tags
  * are ignored so a disconnected simulator cannot break preview rendering.
  */
-export function resolveWidgetBindingValues(widget: DesignerWidget, snapshot: TagValueSnapshot = {}): WidgetConfig {
+export function resolveWidgetBindingValues(
+  widget: DesignerWidget,
+  snapshot: TagValueSnapshot = {},
+  options?: { requireUsableQuality?: boolean },
+): WidgetConfig {
   const values = (widget.bindings ?? []).reduce<WidgetConfig>((values, binding) => {
     if (!binding.property || !binding.tagId || binding.bindingType === 'WRITE' || !(binding.tagId in snapshot))
       return values
-    values[binding.property] = applyTransform(snapshot[binding.tagId].value, binding)
+    const reading = snapshot[binding.tagId]
+    if (options?.requireUsableQuality && reading) {
+      const q = typeof reading.quality === 'string' ? reading.quality.trim().toUpperCase() : ''
+      const isBad = !q.startsWith('GOOD') && !q.startsWith('UNCERTAIN')
+      if (isBad) return values
+    }
+    values[binding.property] = applyTransform(reading.value, binding)
     return values
   }, {})
   // A text template is the text source: a legacy `text` binding does not override it.
@@ -185,4 +195,39 @@ export function tagBelongsToProject(tag: { projectId?: string }, projectId?: str
   if (!projectId) return true
   // Responses without project metadata are already scoped by the project tags endpoint.
   return !tag.projectId || tag.projectId === projectId
+}
+
+/**
+ * Evaluates the data quality of a widget from its read bindings and text template tags:
+ * - 'bad': at least one bound tag reading has a quality not starting with 'GOOD' (case-insensitive)
+ * - 'noValue': at least one bound tag is missing from the snapshot or its value is null/undefined
+ * - 'ok': all bound tags have valid values with GOOD quality, or the widget has no read bindings.
+ */
+export function widgetDataQuality(widget: DesignerWidget, snapshot: TagValueSnapshot = {}): 'ok' | 'bad' | 'noValue' {
+  const readTagIds = new Set<string>()
+  for (const binding of widget.bindings ?? []) {
+    if (binding.tagId && binding.bindingType !== 'WRITE') {
+      readTagIds.add(binding.tagId)
+    }
+  }
+  for (const tagId of textTemplateTagIds(getTextTemplate(widget))) {
+    readTagIds.add(tagId)
+  }
+
+  if (readTagIds.size === 0) return 'ok'
+
+  let hasNoValue = false
+  for (const tagId of readTagIds) {
+    const reading = snapshot[tagId]
+    if (!reading || reading.value === null || reading.value === undefined) {
+      hasNoValue = true
+      continue
+    }
+    const quality = reading.quality ? String(reading.quality).toUpperCase() : ''
+    if (!quality.startsWith('GOOD')) {
+      return 'bad'
+    }
+  }
+
+  return hasNoValue ? 'noValue' : 'ok'
 }

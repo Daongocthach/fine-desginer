@@ -13,12 +13,14 @@ import { useTagValues } from '@/features/tags/hooks'
 import type { TagValueSnapshot } from '@/features/tags/types'
 import { RuntimeWidgetCanvas } from '@/features/widgets/components/RuntimeWidgetCanvas'
 import { WidgetWriteGuardProvider } from '@/features/widgets/components/WidgetWriteGuardProvider'
+import { LiveDataStaleProvider } from '@/features/widgets/hooks/useLiveDataStale'
 import { usePopupStack } from '@/features/widgets/hooks/usePopupStack'
 import { TagListTableContext } from '@/features/widgets/hooks/useTagListTable'
 import type { DesignerWidget } from '@/features/widgets/types'
 import { boundTagIds } from '@/features/widgets/utils/binding-values.utils'
 import { isPopupWidget } from '@/features/widgets/utils/widget-model.utils'
-import { selectIsAuthenticated, selectIsAuthLoading, useAuthStore } from '@/providers/auth/authStore'
+import { selectCurrentUser, selectIsAuthenticated, selectIsAuthLoading, useAuthStore } from '@/providers/auth/authStore'
+import { WidgetViewerContext } from '@/features/widgets/hooks'
 import { getErrorMessage } from '@/services/api'
 import { storage, STORAGE_KEYS } from '@/utils/storage'
 import {
@@ -197,6 +199,15 @@ interface RuntimeViewProps {
  * instead of replacing the design on screen.
  */
 function RuntimeView({ projectId, credential, viewerKey, releaseId, onLoaded }: RuntimeViewProps) {
+  const designerUser = useAuthStore(selectCurrentUser)
+  const runtimeUser = useRuntimeSessionStore((s) => s.user)
+  const viewerName =
+    credential === 'designer'
+      ? designerUser?.displayName || designerUser?.username || null
+      : runtimeUser?.displayName || runtimeUser?.username || null
+
+  const viewerContextValue = useMemo(() => ({ name: viewerName }), [viewerName])
+
   const { t } = useTranslation()
   const { screenId } = useParams<{ screenId?: string }>()
   const navigate = useNavigate()
@@ -251,6 +262,7 @@ function RuntimeView({ projectId, credential, viewerKey, releaseId, onLoaded }: 
   const tagValues = tagValuesQuery.data?.values ?? NO_VALUES
   // Tag list tables read their own page of tags; keyed by release so a reload never mixes filters.
   const tagListData = useRuntimeTagListData(credential, `${viewerKey}:${publication?.id ?? ''}`, tagSource, liveEnabled)
+  const [stale, setStale] = useState(false)
   const snapshotProjectId = snapshot?.project.id
   const { clear: clearPopups } = popups
   const loadedId = publication?.id
@@ -304,59 +316,68 @@ function RuntimeView({ projectId, credential, viewerKey, releaseId, onLoaded }: 
     <RuntimeCodeContext.Provider value={snapshot.codeAssets}>
       <TagListTableContext.Provider value={tagListData}>
         <WidgetWriteGuardProvider>
-          <main className="h-screen h-dvh max-h-dvh overflow-auto bg-black text-foreground">
-            {(writeOutdated || hasNewerRelease(project.activePublicationId, publication.id)) && (
-              <RuntimeReleaseNotice />
-            )}
-            {liveEnabled && (
-              <RuntimeLiveStatus
-                values={tagValues}
-                error={tagValuesQuery.error}
-                partialErrors={tagValuesQuery.data?.errors ?? []}
-                fetching={tagValuesQuery.isFetching}
-                updatedAt={tagValuesQuery.dataUpdatedAt}
-              />
-            )}
-            <section className="min-h-full min-w-full">
-              <div
-                className="relative shrink-0 origin-top-left overflow-hidden"
-                style={{ width: screen.width, height: screen.height, backgroundColor: screen.background || '#ffffff' }}
-              >
-                <RuntimeWidgetCanvas
-                  widgets={widgets}
-                  width={screen.width}
-                  height={screen.height}
-                  projectId={screen.projectId}
-                  locale={runtimeLocale}
-                  projectLanguages={languages}
-                  values={tagValues}
-                  popupStack={popups.stack}
-                  onLocaleChange={changeLocale}
-                  onNavigate={navigateToScreen}
-                  onOpenPopup={popups.open}
-                  onClosePopup={popups.close}
-                  onWriteTag={writeTag}
-                />
-              </div>
-            </section>
-            {!activePopupIsWidget && (
-              <RuntimePopupDialog
-                popupScreenId={popups.activeId}
-                projectId={project.id}
-                locale={runtimeLocale}
-                languages={languages}
-                translations={translations}
-                values={tagValues}
-                onLocaleChange={changeLocale}
-                onNavigate={navigateToScreen}
-                onOpenPopup={popups.open}
-                onClose={popups.close}
-                onWriteTag={writeTag}
-                screens={snapshot.screens}
-                widgetsByScreen={snapshot.widgetsByScreen}
-              />
-            )}
-          </main>
+          <WidgetViewerContext.Provider value={viewerContextValue}>
+            <LiveDataStaleProvider stale={stale}>
+              <main className="h-screen h-dvh max-h-dvh overflow-auto bg-black text-foreground">
+                {(writeOutdated || hasNewerRelease(project.activePublicationId, publication.id)) && (
+                  <RuntimeReleaseNotice />
+                )}
+                {liveEnabled && (
+                  <RuntimeLiveStatus
+                    values={tagValues}
+                    error={tagValuesQuery.error}
+                    partialErrors={tagValuesQuery.data?.errors ?? []}
+                    fetching={tagValuesQuery.isFetching}
+                    updatedAt={tagValuesQuery.dataUpdatedAt}
+                    onStaleChange={setStale}
+                  />
+                )}
+                <section className="min-h-full min-w-full">
+                  <div
+                    className="relative shrink-0 origin-top-left overflow-hidden"
+                    style={{
+                      width: screen.width,
+                      height: screen.height,
+                      backgroundColor: screen.background || '#ffffff',
+                    }}
+                  >
+                    <RuntimeWidgetCanvas
+                      widgets={widgets}
+                      width={screen.width}
+                      height={screen.height}
+                      projectId={screen.projectId}
+                      locale={runtimeLocale}
+                      projectLanguages={languages}
+                      values={tagValues}
+                      popupStack={popups.stack}
+                      onLocaleChange={changeLocale}
+                      onNavigate={navigateToScreen}
+                      onOpenPopup={popups.open}
+                      onClosePopup={popups.close}
+                      onWriteTag={writeTag}
+                    />
+                  </div>
+                </section>
+                {!activePopupIsWidget && (
+                  <RuntimePopupDialog
+                    popupScreenId={popups.activeId}
+                    projectId={project.id}
+                    locale={runtimeLocale}
+                    languages={languages}
+                    translations={translations}
+                    values={tagValues}
+                    onLocaleChange={changeLocale}
+                    onNavigate={navigateToScreen}
+                    onOpenPopup={popups.open}
+                    onClose={popups.close}
+                    onWriteTag={writeTag}
+                    screens={snapshot.screens}
+                    widgetsByScreen={snapshot.widgetsByScreen}
+                  />
+                )}
+              </main>
+            </LiveDataStaleProvider>
+          </WidgetViewerContext.Provider>
         </WidgetWriteGuardProvider>
       </TagListTableContext.Provider>
     </RuntimeCodeContext.Provider>

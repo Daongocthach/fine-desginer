@@ -1,12 +1,14 @@
-import type { CSSProperties } from 'react'
+import { useEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 import { DynamicIcon, iconNames, type IconName } from 'lucide-react/dynamic'
+import { cn } from '@/utils/cn'
+import { RUNTIME_FOCUS_CLASS, RUNTIME_HIT_TARGET_CLASS } from '../constants/runtime-controls.constants'
 import type { WidgetComponentProps } from '../types'
 import { widgetFontStyle } from '../utils/widget-values.utils'
 
 const ICON_NAMES = new Set<string>(iconNames)
 
-export function ButtonWidget({ widget }: WidgetComponentProps) {
+export function ButtonWidget({ widget, onValueChange, writePending }: WidgetComponentProps) {
   const { t } = useTranslation()
   const config = widget.config
   const label =
@@ -28,6 +30,55 @@ export function ButtonWidget({ widget }: WidgetComponentProps) {
   const icon = typeof config.icon === 'string' && ICON_NAMES.has(config.icon) ? (config.icon as IconName) : undefined
   const fontSize = typeof config.fontSize === 'number' ? config.fontSize : undefined
   const justify = config.align === 'left' ? 'flex-start' : config.align === 'right' ? 'flex-end' : 'center'
+
+  const isMomentary = config.behavior === 'momentary' && Boolean(onValueChange)
+  const pressValue = config.pressValue !== undefined ? config.pressValue : true
+  const releaseValue = config.releaseValue !== undefined ? config.releaseValue : false
+
+  const [pressed, setPressed] = useState(false)
+  const pressedRef = useRef(false)
+
+  useEffect(() => {
+    pressedRef.current = pressed
+  }, [pressed])
+
+  // Release on unmount if pressed
+  useEffect(() => {
+    return () => {
+      if (pressedRef.current && isMomentary && onValueChange) {
+        void onValueChange(releaseValue)
+      }
+    }
+  }, [isMomentary, onValueChange, releaseValue])
+
+  const handlePointerDown = (event: PointerEvent<HTMLButtonElement>) => {
+    if (!isMomentary || disabled || event.button !== 0) return
+    setPressed(true)
+    void onValueChange?.(pressValue)
+  }
+
+  const handlePointerUp = () => {
+    if (!isMomentary || !pressedRef.current) return
+    setPressed(false)
+    void onValueChange?.(releaseValue)
+  }
+
+  const handleKeyDown = (event: KeyboardEvent<HTMLButtonElement>) => {
+    if (!isMomentary || disabled || (event.key !== ' ' && event.key !== 'Enter')) return
+    if (!pressedRef.current) {
+      setPressed(true)
+      void onValueChange?.(pressValue)
+    }
+  }
+
+  const handleKeyUp = (event: KeyboardEvent<HTMLButtonElement>) => {
+    if (!isMomentary || (event.key !== ' ' && event.key !== 'Enter')) return
+    if (pressedRef.current) {
+      setPressed(false)
+      void onValueChange?.(releaseValue)
+    }
+  }
+
   // Hover / pressed fills go through CSS variables so they work without extra stylesheets.
   const style: CSSProperties & Record<'--btn-hover' | '--btn-pressed', string | undefined> = {
     cursor: disabled ? 'not-allowed' : 'pointer',
@@ -45,17 +96,30 @@ export function ButtonWidget({ widget }: WidgetComponentProps) {
   const iconElement = icon ? (
     <DynamicIcon name={icon} size={Math.round((fontSize ?? 14) * 1.15)} aria-hidden="true" />
   ) : null
+
   return (
     <button
       type="button"
       disabled={disabled}
-      className={[
+      aria-pressed={isMomentary ? pressed : undefined}
+      aria-busy={writePending || undefined}
+      className={cn(
         'flex h-full w-full items-center gap-2 rounded-md px-3 text-center font-semibold transition-colors',
-        style['--btn-hover'] ? 'hover:bg-(--btn-hover)!' : '',
-        style['--btn-pressed'] ? 'active:bg-(--btn-pressed)!' : '',
-      ].join(' ')}
+        onValueChange && RUNTIME_HIT_TARGET_CLASS,
+        onValueChange && RUNTIME_FOCUS_CLASS,
+        writePending && 'opacity-70',
+        style['--btn-hover'] && 'hover:bg-(--btn-hover)!',
+        (pressed || style['--btn-pressed']) && (pressed ? 'bg-(--btn-pressed)!' : 'active:bg-(--btn-pressed)!'),
+      )}
       style={style}
       aria-label={label}
+      onPointerDown={handlePointerDown}
+      onPointerUp={handlePointerUp}
+      onPointerCancel={handlePointerUp}
+      onPointerLeave={handlePointerUp}
+      onBlur={handlePointerUp}
+      onKeyDown={handleKeyDown}
+      onKeyUp={handleKeyUp}
     >
       {config.iconPosition !== 'right' && iconElement}
       {label}

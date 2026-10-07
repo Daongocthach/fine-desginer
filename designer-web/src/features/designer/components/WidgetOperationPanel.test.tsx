@@ -4,9 +4,16 @@ import { renderWithProviders } from '@/test/render'
 import type { DesignerWidget } from '@/features/widgets/types'
 import { WidgetOperationPanel } from './WidgetOperationPanel'
 
-const rolesState: { data: Array<{ id: string; name: string; code: string }> | undefined; isLoading: boolean } = {
+const rolesState: {
+  data: Array<{ id: string; name: string; code: string }> | undefined
+  isLoading: boolean
+  isError: boolean
+  error: unknown
+} = {
   data: [],
   isLoading: false,
+  isError: false,
+  error: null,
 }
 
 vi.mock('@/features/runtime/hooks/useRuntimeAdmin', () => ({
@@ -48,6 +55,8 @@ describe('WidgetOperationPanel', () => {
   beforeEach(() => {
     rolesState.data = []
     rolesState.isLoading = false
+    rolesState.isError = false
+    rolesState.error = null
   })
 
   it('shows a message instead of made-up roles when the project has no runtime roles', () => {
@@ -56,6 +65,30 @@ describe('WidgetOperationPanel', () => {
     expect(screen.queryByRole('checkbox')).not.toBeInTheDocument()
     expect(screen.queryByText('Viewer')).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Mọi role' })).not.toBeInTheDocument()
+  })
+
+  it('shows all roles button and clears restrictions even when project has no roles', () => {
+    const restrictedWidget: DesignerWidget = {
+      ...widget,
+      config: { ...widget.config, access: { allowedRoleIds: ['old-role-id'] } },
+    }
+    const { onConfigChange } = renderPanel(restrictedWidget)
+    const clearBtn = screen.getByRole('button', { name: 'Mọi role' })
+    expect(clearBtn).toBeInTheDocument()
+    fireEvent.click(clearBtn)
+    expect(onConfigChange).toHaveBeenCalledWith({ access: undefined })
+  })
+
+  it('shows error banner when roles query fails and does not show empty message', () => {
+    rolesState.data = undefined
+    rolesState.isLoading = false
+    rolesState.isError = true
+    rolesState.error = new Error('Network failure')
+    renderPanel()
+    const alert = screen.getByRole('alert')
+    expect(alert).toBeInTheDocument()
+    expect(alert).toHaveTextContent('Network failure')
+    expect(screen.queryByText('Dự án chưa có vai trò runtime.')).not.toBeInTheDocument()
   })
 
   it('does not show the empty message while roles are loading', () => {

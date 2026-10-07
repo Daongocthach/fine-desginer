@@ -8,6 +8,7 @@ import { tagBelongsToProject } from '@/features/widgets/utils/binding-values.uti
 import { cn } from '@/utils/cn'
 import { TAG_TOKEN_CLASS_NAME } from '../../constants/inspector.constants'
 import { bindTag } from '../../utils/binding.utils'
+import { isBindingWritable, WRITABLE_CONTROL_TYPES } from '@/features/widgets/utils/binding-write.utils'
 import { TagSearchCommand } from '../text-template/TagSearchCommand'
 import { PropRow, SegmentedControl } from './InspectorControls'
 import { TagTokenDetails } from './TagTokenDetails'
@@ -104,18 +105,54 @@ export function InlineTagBinding({
                 setOpen(false)
               }}
             >
-              {showMode && (
-                <SegmentedControl<WidgetBindingType>
-                  label={t('designer.properties.bindingModeShort')}
-                  value={binding.bindingType ?? 'READ'}
-                  options={[
-                    { value: 'READ', label: t('designer.inspector.token.read') },
-                    { value: 'WRITE', label: t('designer.inspector.token.write') },
-                    { value: 'TWO_WAY', label: t('designer.inspector.token.twoWay') },
-                  ]}
-                  onChange={(bindingType) => updateBinding({ bindingType })}
-                />
-              )}
+              {showMode &&
+                (() => {
+                  const widgetType = widget.type.toUpperCase()
+                  const isWritableType = WRITABLE_CONTROL_TYPES.includes(widgetType)
+                  const isValueProp = property === 'value'
+                  const tagAccess = (tag as { access?: string | null })?.access?.toUpperCase()
+                  const isTagWritable = tagAccess === undefined || tagAccess === 'WRITE' || tagAccess === 'READ_WRITE'
+                  const canWriteMode = isWritableType && isValueProp && isTagWritable
+
+                  const writeDisabledReason =
+                    !isWritableType || !isValueProp
+                      ? t('designer.binding.writeNotSupported')
+                      : !isTagWritable
+                        ? t('designer.binding.tagReadOnly')
+                        : undefined
+
+                  const hasRulesOrFormat = !isBindingWritable(binding)
+
+                  return (
+                    <div className="flex flex-col gap-1">
+                      <SegmentedControl<WidgetBindingType>
+                        label={t('designer.properties.bindingModeShort')}
+                        value={binding.bindingType ?? 'READ'}
+                        options={[
+                          { value: 'READ', label: t('designer.inspector.token.read') },
+                          {
+                            value: 'WRITE',
+                            label: t('designer.inspector.token.write'),
+                            disabled: !canWriteMode,
+                            title: writeDisabledReason,
+                          },
+                          {
+                            value: 'TWO_WAY',
+                            label: t('designer.inspector.token.twoWay'),
+                            disabled: !canWriteMode,
+                            title: writeDisabledReason,
+                          },
+                        ]}
+                        onChange={(bindingType) => updateBinding({ bindingType })}
+                      />
+                      {hasRulesOrFormat && (binding.bindingType === 'WRITE' || binding.bindingType === 'TWO_WAY') && (
+                        <p className="text-[10px] text-amber-600 dark:text-amber-400">
+                          {t('designer.binding.writeWithRules')}
+                        </p>
+                      )}
+                    </div>
+                  )
+                })()}
             </TagTokenDetails>
           ) : (
             <div className="flex flex-col gap-2">

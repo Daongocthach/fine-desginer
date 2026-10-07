@@ -1,37 +1,80 @@
 import { useTranslation } from 'react-i18next'
 import type { WidgetComponentProps } from '../types'
 import { isActiveState } from '../utils/widget-values.utils'
+import { bindingDataState, isStrictData } from '../utils/data-state.utils'
 
-export function IndicatorWidget({ widget, value }: WidgetComponentProps) {
+export function IndicatorWidget({ widget, value, tagSnapshot }: WidgetComponentProps) {
   const { t } = useTranslation()
   const config = widget.config
-  const active = isActiveState(value ?? config.active ?? config.state)
-  // A bound (or set) `color` wins over the on/off colors.
-  const color =
-    typeof config.color === 'string'
-      ? config.color
-      : active
-        ? typeof config.colorOn === 'string'
-          ? config.colorOn
-          : '#22c55e'
-        : typeof config.colorOff === 'string'
-          ? config.colorOff
-          : '#475569'
+  const strict = isStrictData(config)
+  const stateFrom = typeof config.stateFrom === 'string' ? config.stateFrom : 'value'
+
+  let active = false
+  let isNoData = false
+
+  if (strict) {
+    const boundProp =
+      (widget.bindings ?? []).find(
+        (b) => (b.property === 'value' || b.property === 'state') && b.bindingType !== 'WRITE' && Boolean(b.tagId),
+      )?.property || 'value'
+
+    const dataState = bindingDataState(widget, boundProp, tagSnapshot)
+    if (dataState === 'unbound' || dataState === 'pending') {
+      isNoData = true
+    } else if (dataState !== 'bad' && dataState !== 'uncertain') {
+      // good
+      if (stateFrom === 'quality') {
+        active = true
+      } else {
+        active = isActiveState(value)
+      }
+    }
+  } else {
+    active = isActiveState(value ?? config.active ?? config.state)
+  }
+
+  const colorOn = typeof config.colorOn === 'string' ? config.colorOn : '#22c55e'
+  const colorOff = typeof config.colorOff === 'string' ? config.colorOff : strict ? '#ef4444' : '#475569'
+  const colorNoData = typeof config.colorNoData === 'string' ? config.colorNoData : '#94a3b8'
+
+  const color = typeof config.color === 'string' ? config.color : isNoData ? colorNoData : active ? colorOn : colorOff
+
   const label = typeof config.label === 'string' ? config.label : t('widgets.fallback.status')
+  const showStateText = config.showStateText === true || (strict && config.showStateText !== false)
+
+  const stateLabels = (config.stateLabels as Record<string, { label?: string }> | undefined) ?? {}
+  const onText = stateLabels.on?.label || t('widgets.connection.online', 'Online')
+  const offText = stateLabels.off?.label || t('widgets.connection.offline', 'Offline')
+  const noDataText = stateLabels.noData?.label || t('widgets.connection.noData', 'Chưa có dữ liệu')
+
+  const stateText = isNoData ? noDataText : active ? onText : offText
+
   return (
     <div
       className="flex h-full w-full items-center gap-2 px-2"
+      role="status"
       style={{
-        color: typeof config.textColor === 'string' ? config.textColor : color,
+        color: typeof config.textColor === 'string' ? config.textColor : undefined,
         fontSize: typeof config.fontSize === 'number' ? config.fontSize : undefined,
       }}
     >
       <span
-        className="inline-block rounded-full"
-        style={{ width: 14, height: 14, backgroundColor: color, boxShadow: `0 0 10px ${color}` }}
+        className={`inline-block rounded-full shrink-0 ${isNoData ? 'border-2 border-slate-400 bg-transparent' : ''}`}
+        style={{
+          width: 12,
+          height: 12,
+          backgroundColor: isNoData ? 'transparent' : color,
+          borderColor: isNoData ? color : undefined,
+          boxShadow: isNoData ? undefined : `0 0 8px ${color}`,
+        }}
         aria-hidden="true"
       />
-      <span>{label}</span>
+      <span className="truncate font-medium">{label}</span>
+      {showStateText && (
+        <span className="truncate text-[10px] font-semibold opacity-80" style={{ color }}>
+          ({stateText})
+        </span>
+      )}
     </div>
   )
 }

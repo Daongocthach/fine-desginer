@@ -107,6 +107,8 @@ export interface ControlOption<T extends string = string> {
   value: T
   label: string
   icon?: ReactNode
+  disabled?: boolean
+  title?: string
 }
 
 export function SelectControl<T extends string>({
@@ -115,16 +117,25 @@ export function SelectControl<T extends string>({
   options,
   onChange,
   placeholder,
+  disabled,
 }: {
   label: string
   value: T
   options: readonly ControlOption<T>[]
   onChange: (value: T) => void
   placeholder?: string
+  disabled?: boolean
 }) {
   return (
     <PropRow label={label}>
-      <CompactSelect label={label} value={value} options={options} onChange={onChange} placeholder={placeholder} />
+      <CompactSelect
+        label={label}
+        value={value}
+        options={options}
+        onChange={onChange}
+        placeholder={placeholder}
+        disabled={disabled}
+      />
     </PropRow>
   )
 }
@@ -136,6 +147,7 @@ export function CompactSelect<T extends string>({
   options,
   onChange,
   placeholder,
+  disabled,
   className,
 }: {
   label: string
@@ -143,11 +155,16 @@ export function CompactSelect<T extends string>({
   options: readonly ControlOption<T>[]
   onChange: (value: T) => void
   placeholder?: string
+  disabled?: boolean
   className?: string
 }) {
   const encode = (item: string) => (item === '' ? '__none' : item)
   return (
-    <Select value={encode(value)} onValueChange={(next) => onChange((next === '__none' ? '' : next) as T)}>
+    <Select
+      disabled={disabled}
+      value={encode(value)}
+      onValueChange={(next) => onChange((next === '__none' ? '' : next) as T)}
+    >
       <SelectTrigger
         aria-label={label}
         className={cn('h-8.5 min-w-0 rounded-lg border-input/80 bg-field/70 px-2.5 text-xs', className)}
@@ -242,7 +259,8 @@ export function SegmentedControl<T extends string>({
             role="radio"
             aria-checked={active}
             aria-label={option.label}
-            title={option.label}
+            title={option.title ?? option.label}
+            disabled={option.disabled}
             onClick={() => onChange(option.value)}
             className={cn(
               'h-6 min-w-0 flex-1 rounded-[5px] px-1 text-[11px] font-medium shadow-none active:scale-100',

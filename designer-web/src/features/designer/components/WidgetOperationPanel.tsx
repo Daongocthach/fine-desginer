@@ -6,11 +6,14 @@ import { WidgetCodePanel } from '@/features/project-code/components/WidgetCodePa
 import { inlineHtmlOf } from '@/features/project-code/utils/inline-html.utils'
 import { useRuntimeRoles } from '@/features/runtime/hooks/useRuntimeAdmin'
 import { clearWidgetRoles, toggleWidgetRole, widgetAllowedRoleIds } from '@/features/runtime/utils/widget-access.utils'
+import { getErrorMessage } from '@/services/api'
 import type { DesignerWidget, WidgetConfig, WidgetPatch } from '@/features/widgets/types'
 import { cn } from '@/utils/cn'
 import { DataBindingPanel } from './DataBindingPanel'
 import { InspectorDot, InspectorSection, InspectorSubsection, InspectorToggle } from './InspectorSection'
 import { useInspectorSection } from '../hooks/useInspectorSections'
+import { Input } from '@/common/components/ui/input'
+import { STRICT_DATA_TYPES } from '../constants/inspector.constants'
 import { TextTemplateField } from './text-template/TextTemplateField'
 import { WidgetActionsPanel } from './WidgetActionsPanel'
 
@@ -80,6 +83,33 @@ export function WidgetOperationPanel({
           showTitle={false}
           onChange={(bindings) => onChange({ bindings })}
         />
+
+        {/* Strict Data & Sample Value */}
+        {(STRICT_DATA_TYPES as readonly string[]).includes(type) && (
+          <div className="pt-2 border-t border-border/40 space-y-2">
+            <InspectorToggle
+              label={t('designer.properties.strictData', 'Chỉ hiển thị dữ liệu thực (hiện “—” khi chưa có)')}
+              value={config.strictData === true}
+              onChange={(strictData) => onConfigChange({ strictData })}
+            />
+            {['NUMERIC_VALUE', 'TANK', 'PUMP'].includes(type) && (
+              <Input
+                label={t('designer.properties.sampleValue', 'Giá trị mẫu (chỉ designer/preview)')}
+                value={config.sampleValue !== undefined ? String(config.sampleValue) : ''}
+                onChange={(e) => {
+                  const val = e.target.value.trim()
+                  if (!val) {
+                    onConfigChange({ sampleValue: undefined })
+                  } else {
+                    const num = Number(val)
+                    onConfigChange({ sampleValue: Number.isFinite(num) ? num : val })
+                  }
+                }}
+                className="h-8 text-xs"
+              />
+            )}
+          </div>
+        )}
       </div>
 
       {/* 2. Events */}
@@ -122,7 +152,7 @@ export function WidgetOperationPanel({
       <div className="pt-4 border-t border-border/60 space-y-3">
         <div className="flex items-center justify-between">
           <h3 className="text-sm font-bold text-foreground">{t('designer.operation.access')}</h3>
-          {roles.length > 0 && (
+          {(roles.length > 0 || allowed !== undefined) && (
             <Button
               type="button"
               variant="ghost"
@@ -134,7 +164,12 @@ export function WidgetOperationPanel({
             </Button>
           )}
         </div>
-        {!rolesQuery.isLoading && roles.length === 0 && (
+        {rolesQuery.isError && (
+          <div role="alert" className="text-xs text-destructive">
+            {getErrorMessage(rolesQuery.error, t('runtime.access.loadError'))}
+          </div>
+        )}
+        {!rolesQuery.isLoading && !rolesQuery.isError && roles.length === 0 && (
           <div className="space-y-1 text-xs text-muted-foreground">
             <p className="font-medium text-foreground">{t('designer.operation.noRuntimeRoles')}</p>
             <p>{t('designer.operation.noRuntimeRolesHint')}</p>

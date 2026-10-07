@@ -25,3 +25,14 @@ export const WIDGET_SHADOW_SIZES = ['none', 'sm', 'md', 'lg'] as const
 
 /** Decimal places offered by the token "Format" menu; `null` keeps the raw value. */
 export const TOKEN_DECIMAL_OPTIONS = [null, 0, 1, 2, 3] as const
+
+/** Widget types that support the strictData toggle and sampleValue field in the inspector. */
+export const STRICT_DATA_TYPES = [
+  'NUMERIC_VALUE',
+  'TANK',
+  'INDICATOR',
+  'PUMP',
+  'PANEL',
+  'REALTIME_TREND',
+  'ALARM_LIST',
+] as const

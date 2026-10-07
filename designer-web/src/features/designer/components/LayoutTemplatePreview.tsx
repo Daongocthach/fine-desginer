@@ -3,11 +3,12 @@ import { useTranslation } from 'react-i18next'
 import { RuntimeWidgetCanvas } from '@/features/widgets/components/RuntimeWidgetCanvas'
 import { normalizeWidget } from '@/features/widgets/utils/widget-model.utils'
 import { cn } from '@/utils/cn'
-import type { LayoutTemplateKey } from '../constants/layout-templates.constants'
+import type { LayoutTemplateKey, LayoutTemplateTheme } from '../constants/layout-templates.constants'
 import { buildLayoutTemplate } from '../utils/layout-templates.utils'
 
 interface LayoutTemplatePreviewProps {
   templateKey: LayoutTemplateKey
+  theme?: LayoutTemplateTheme
   /** Size the template is built at (the screen size for full-screen templates). */
   size: { width: number; height: number }
   /** Upper bound of the rendered height in px; the preview keeps its aspect ratio. */
@@ -22,7 +23,13 @@ const noop = () => undefined
  * Static, scaled-down render of a layout template with the real widget
  * renderers, so the preview looks like the inserted result.
  */
-export function LayoutTemplatePreview({ templateKey, size, maxHeight, className }: LayoutTemplatePreviewProps) {
+export function LayoutTemplatePreview({
+  templateKey,
+  theme = 'dark',
+  size,
+  maxHeight,
+  className,
+}: LayoutTemplatePreviewProps) {
   const { t } = useTranslation()
   const frameRef = useRef<HTMLDivElement>(null)
   const [frameWidth, setFrameWidth] = useState(0)
@@ -41,10 +48,10 @@ export function LayoutTemplatePreview({ templateKey, size, maxHeight, className 
   // `t` changes with the language, so the texts follow it.
   const widgets = useMemo(
     () =>
-      buildLayoutTemplate(templateKey, t, { width, height: templateHeight }).widgets.map((widget) =>
+      buildLayoutTemplate(templateKey, t, { width, height: templateHeight }, theme).widgets.map((widget) =>
         normalizeWidget({ ...widget, screenId: 'preview' }),
       ),
-    [templateKey, width, templateHeight, t],
+    [templateKey, width, templateHeight, theme, t],
   )
 
   const scale = frameWidth > 0 ? Math.min(frameWidth / width, maxHeight ? maxHeight / templateHeight : Infinity) : 0

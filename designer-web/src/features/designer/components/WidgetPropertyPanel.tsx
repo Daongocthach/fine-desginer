@@ -16,7 +16,8 @@ import {
   PositionSection,
   StrokeSectionModern,
 } from './inspector/FigmaDesignSections'
-import { SelectControl } from './inspector/InspectorControls'
+import { SelectControl, ToggleControl } from './inspector/InspectorControls'
+import { ScreenTargetSelect } from './inspector/ScreenTargetSelect'
 import { WidgetDesignPanel } from './inspector/WidgetDesignPanel'
 import { CONTEXTUAL_DESIGN_TYPES } from '../utils/inspector.utils'
 import { WidgetOperationPanel } from './WidgetOperationPanel'
@@ -79,7 +80,7 @@ export function WidgetPropertyPanel({ tab, onOpenCode, ...props }: WidgetPropert
  * "Design" tab of legacy widget types (kept for saved screens): the shared
  * position, size and frame sections plus the few keys their renderers read.
  */
-function LegacyDesignPanel({ widget, widgets, onChange, onConfigChange }: WidgetDesignPanelProps) {
+function LegacyDesignPanel({ widget, widgets, onChange, onConfigChange, projectId }: WidgetDesignPanelProps) {
   const { t } = useTranslation()
   const type = widget.type.toUpperCase()
   const config = widget.config
@@ -113,7 +114,25 @@ function LegacyDesignPanel({ widget, widgets, onChange, onConfigChange }: Widget
 
   /** Fields that change what the widget shows (text, value…). */
   function renderContent(): ReactNode {
-    if (BUTTON_TEXT_TYPES.includes(type)) return text('text', t('designer.properties.buttonText'))
+    if (BUTTON_TEXT_TYPES.includes(type)) {
+      return (
+        <>
+          {text('text', t('designer.properties.buttonText'))}
+          {text('icon', t('designer.properties.iconName', 'Tên icon (Lucide)'))}
+          <ScreenTargetSelect
+            label={t('designer.properties.targetScreen', 'Màn hình đích')}
+            value={stringValue(config.targetScreenId)}
+            onChange={(targetScreenId) => onConfigChange({ targetScreenId })}
+            projectId={projectId}
+          />
+          <InspectorToggle
+            label={t('designer.properties.navActive', 'Đang hoạt động (Active)')}
+            value={config.active === true}
+            onChange={(active) => onConfigChange({ active })}
+          />
+        </>
+      )
+    }
     if (type === 'TOGGLE_BUTTON') {
       return (
         <div className="grid grid-cols-2 gap-2">
@@ -127,6 +146,15 @@ function LegacyDesignPanel({ widget, widgets, onChange, onConfigChange }: Widget
       return (
         <>
           {text('label', t('designer.properties.label'))}
+          <SelectControl
+            label={t('designer.properties.stateFrom', 'Nguồn trạng thái')}
+            value={stringValue(config.stateFrom, 'value')}
+            options={[
+              { value: 'value', label: t('designer.properties.stateFromValue', 'Giá trị tag (Value)') },
+              { value: 'quality', label: t('designer.properties.stateFromQuality', 'Chất lượng tag (Quality/Online)') },
+            ]}
+            onChange={(stateFrom) => onConfigChange({ stateFrom })}
+          />
           <InspectorToggle
             label={t('designer.properties.active')}
             value={config.state === 'on'}
@@ -139,9 +167,26 @@ function LegacyDesignPanel({ widget, widgets, onChange, onConfigChange }: Widget
       return (
         <>
           {text('label', t('designer.properties.label'))}
+          {text('code', t('designer.properties.code', 'Mã cảm biến (Code)'))}
+          <SelectControl
+            label={t('designer.properties.layout', 'Bố cục (Layout)')}
+            value={stringValue(config.layout, 'card')}
+            options={[
+              { value: 'card', label: 'Thẻ đầy đủ (Card)' },
+              { value: 'metric', label: 'Chỉ số (Metric)' },
+              { value: 'row', label: 'Dòng danh sách (Row)' },
+              { value: 'readout', label: 'Đồng hồ hiển thị (Readout)' },
+              { value: 'inline', label: 'Nội tuyến (Inline)' },
+            ]}
+            onChange={(layout) => onConfigChange({ layout })}
+          />
           <div className="grid grid-cols-2 gap-2">
             {num('value', t('designer.properties.value'), 0)}
             {text('unit', t('designer.properties.unit'))}
+          </div>
+          <div className="grid grid-cols-2 gap-2">
+            {num('decimals', t('designer.properties.decimals', 'Số thập phân'), 0, { min: 0, max: 6 })}
+            {text('icon', t('designer.properties.iconName', 'Icon'))}
           </div>
           {text('trend', t('designer.properties.trend'), '', { placeholder: '+12%' })}
         </>
@@ -151,12 +196,36 @@ function LegacyDesignPanel({ widget, widgets, onChange, onConfigChange }: Widget
       return (
         <>
           {type !== 'GAUGE' && text('label', t('designer.properties.label'))}
+          {type === 'TANK' && text('code', t('designer.properties.code', 'Mã cảm biến (Code)'))}
+          {type === 'TANK' && (
+            <SelectControl
+              label={t('designer.properties.tankShape', 'Hình dạng bồn')}
+              value={stringValue(config.shape, 'basin')}
+              options={[
+                { value: 'basin', label: 'Bể đáy cong (Basin)' },
+                { value: 'rect', label: 'Bể chữ nhật (Rectangle)' },
+                { value: 'cylinder', label: 'Bồn trụ đứng (Cylinder)' },
+              ]}
+              onChange={(shape) => onConfigChange({ shape })}
+            />
+          )}
           <div className="grid grid-cols-2 gap-2">
             {num('value', t('designer.properties.value'), 0)}
             {text('unit', t('designer.properties.unit'))}
             {num('min', t('designer.properties.min'), 0)}
             {num('max', t('designer.properties.max'), 100)}
           </div>
+          {type === 'TANK' && (
+            <>
+              <InspectorToggle
+                label={t('designer.properties.showScale', 'Hiển thị thang đo')}
+                value={config.showScale === true}
+                onChange={(showScale) => onConfigChange({ showScale })}
+              />
+              {config.showScale === true &&
+                num('scaleTicks', t('designer.properties.scaleTicks', 'Số vạch chia'), 5, { min: 2, max: 11 })}
+            </>
+          )}
         </>
       )
     }
@@ -165,6 +234,20 @@ function LegacyDesignPanel({ widget, widgets, onChange, onConfigChange }: Widget
       return (
         <>
           {text('title', t('designer.properties.title'))}
+          <SelectControl
+            label={t('designer.properties.listKind', 'Loại danh sách')}
+            value={stringValue(config.listKind, 'alarms')}
+            options={[
+              { value: 'alarms', label: 'Cảnh báo (Alarms)' },
+              { value: 'events', label: 'Sự kiện (Events)' },
+            ]}
+            onChange={(listKind) => onConfigChange({ listKind })}
+          />
+          <ToggleControl
+            label={t('designer.properties.showHeader', 'Hiển thị tiêu đề bảng')}
+            value={config.showHeader !== false}
+            onChange={(showHeader) => onConfigChange({ showHeader })}
+          />
           <SelectControl
             label={t('designer.properties.pagingMode')}
             value={pagingMode}
@@ -180,7 +263,25 @@ function LegacyDesignPanel({ widget, widgets, onChange, onConfigChange }: Widget
         </>
       )
     }
-    if (EQUIPMENT_TYPES.includes(type)) return text('label', t('designer.properties.label'))
+    if (EQUIPMENT_TYPES.includes(type)) {
+      return (
+        <>
+          {text('label', t('designer.properties.label'))}
+          {type === 'PUMP' && (
+            <SelectControl
+              label={t('designer.properties.pumpDisplay', 'Chế độ hiển thị')}
+              value={stringValue(config.display, 'full')}
+              options={[
+                { value: 'full', label: 'Đầy đủ (Hình + Nhãn + Badge)' },
+                { value: 'symbol', label: 'Chỉ hình thiết bị (Symbol)' },
+                { value: 'badge', label: 'Chỉ trạng thái (Badge)' },
+              ]}
+              onChange={(display) => onConfigChange({ display })}
+            />
+          )}
+        </>
+      )
+    }
     return null
   }
 

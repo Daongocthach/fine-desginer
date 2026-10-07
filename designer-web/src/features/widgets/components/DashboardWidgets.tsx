@@ -1,3 +1,4 @@
+import { cn } from '@/utils/cn'
 import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Activity, BarChart3, Bell, Box, Clock3, Factory, Gauge, Settings, TriangleAlert, Zap } from 'lucide-react'
@@ -23,30 +24,247 @@ const icons: Record<string, LucideIcon> = {
 
 const iconNameSet = new Set<string>(iconNames)
 
-export function NumericValueWidget({ widget, value }: WidgetComponentProps) {
+import { WifiOff } from 'lucide-react'
+import { Button } from '@/common/components/ui/button'
+import { useWidgetSampleMode } from '../hooks/useWidgetSampleMode'
+import { bindingDataState, formatDurationSeconds, formatLocaleNumber, isStrictData } from '../utils/data-state.utils'
+import { matchesRule } from '../utils/binding-values.utils'
+import { SampleValueMarker } from './SampleData'
+
+export function NumericValueWidget({ widget, value, tagSnapshot, runtime }: WidgetComponentProps) {
   const { t } = useTranslation()
   const locale = useWidgetLocale()
   const config = widget.config
-  const numericValue = value ?? config.value ?? 0
+  const strict = isStrictData(config)
+  const sampleAllowed = useWidgetSampleMode(runtime)
+
+  const dataState = strict ? bindingDataState(widget, 'value', tagSnapshot) : 'good'
+  const isBound = dataState !== 'unbound'
+  const hasLiveReading = dataState === 'good' || dataState === 'uncertain'
+
+  let rawValue: unknown
+  let isSample = false
+
+  if (strict) {
+    if (hasLiveReading && value !== undefined) {
+      rawValue = value
+    } else if (!isBound && sampleAllowed && config.sampleValue !== undefined && config.sampleValue !== '') {
+      rawValue = config.sampleValue
+      isSample = true
+    } else {
+      rawValue = undefined
+    }
+  } else {
+    rawValue = value ?? config.value ?? 0
+  }
+
   const decimals = typeof config.decimals === 'number' ? config.decimals : 0
-  const formatted =
-    typeof numericValue === 'number'
-      ? numericValue.toLocaleString(locale, { maximumFractionDigits: decimals })
-      : String(numericValue)
+  const format = typeof config.format === 'string' ? config.format : 'number'
+
+  // Apply valueMap if present
+  let mappedLabel: string | undefined
+  let mappedColor: string | undefined
+  let mappedBg: string | undefined
+
+  if (rawValue !== undefined && Array.isArray(config.valueMap)) {
+    for (const rule of config.valueMap as Array<{
+      value: unknown
+      label?: string
+      color?: string
+      background?: string
+    }>) {
+      const matchVal =
+        typeof rule.value === 'number' || typeof rule.value === 'string' || typeof rule.value === 'boolean'
+          ? rule.value
+          : String(rule.value ?? '')
+      if (matchesRule(rawValue, { op: '==', value: matchVal, result: '' })) {
+        if (rule.label) mappedLabel = rule.label
+        if (rule.color) mappedColor = rule.color
+        if (rule.background) mappedBg = rule.background
+        break
+      }
+    }
+  }
+
+  let formatted = '—'
+  if (rawValue !== undefined) {
+    if (mappedLabel) {
+      formatted = mappedLabel
+    } else if (format === 'duration') {
+      const numSec = Number(rawValue)
+      formatted = formatDurationSeconds(numSec, t)
+    } else if (format === 'text') {
+      formatted = String(rawValue)
+    } else {
+      const numVal = Number(rawValue)
+      if (Number.isFinite(numVal)) {
+        formatted = formatLocaleNumber(numVal, decimals, locale)
+      } else {
+        formatted = String(rawValue)
+      }
+    }
+  }
+
   const label = text(config.label, widget.name || t('widgets.fallback.value'))
   const unit = text(config.unit)
+  const code = text(config.code)
+  const layout = typeof config.layout === 'string' ? config.layout : 'card'
+
+  const iconKey = text(config.icon, 'chart')
+  const IconComponent =
+    iconKey && iconNameSet.has(iconKey as IconName) ? (
+      <DynamicIcon name={iconKey as IconName} size={20} />
+    ) : icons[iconKey] ? (
+      (() => {
+        const C = icons[iconKey]!
+        return <C size={20} />
+      })()
+    ) : null
+
+  // Status & colors
+  const status = config.status
+  const isAlarm = status === 'alarm'
+  const isWarning = status === 'warning' || status === 'warn' || dataState === 'uncertain'
+  const isBad = dataState === 'bad'
+
+  const warningColor = text(config.warningColor, '#f59e0b')
+  const alarmColor = text(config.alarmColor, '#dc2626')
+  const badColor = text(config.badColor, '#94a3b8')
+
+  const statusColor = isAlarm ? alarmColor : isWarning ? warningColor : undefined
+  const hasCustomTextColor = typeof config.textColor === 'string'
+  const valueColor =
+    mappedColor ||
+    statusColor ||
+    (hasCustomTextColor ? undefined : typeof config.color === 'string' ? config.color : undefined)
+
+  const valueBg = mappedBg || (typeof config.valueBackground === 'string' ? config.valueBackground : undefined)
+
+  // 1. INLINE layout
+  if (layout === 'inline') {
+    return (
+      <span
+        className="inline-flex items-center gap-1 font-mono font-bold"
+        style={{
+          color: valueColor || (hasCustomTextColor ? text(config.textColor) : undefined),
+          fontSize: typeof config.fontSize === 'number' ? config.fontSize : undefined,
+        }}
+      >
+        {isBad && <WifiOff size={12} className="text-slate-400" aria-label={t('widgets.dataState.bad')} />}
+        <span className={isSample ? 'italic opacity-90' : undefined}>{formatted}</span>
+        {unit && <span className="text-[0.8em] font-normal opacity-75">{unit}</span>}
+        {isSample && <SampleValueMarker />}
+      </span>
+    )
+  }
+
+  // 2. READOUT layout (e.g. SensorReadout on pipes)
+  if (layout === 'readout') {
+    return (
+      <div
+        className="flex h-full w-full flex-col justify-between overflow-hidden rounded-md p-1.5 shadow-xs"
+        style={{
+          background: valueBg || '#0b2545',
+          border: isBad
+            ? `1px solid ${badColor}`
+            : isAlarm
+              ? `1px solid ${alarmColor}`
+              : isWarning
+                ? `1px solid ${warningColor}`
+                : '1px solid rgba(255,255,255,0.15)',
+        }}
+      >
+        <div className="flex items-center justify-between text-[10px] font-semibold tracking-wider text-slate-300">
+          <span className="truncate">{code || label}</span>
+          {isBad && <WifiOff size={11} className="text-slate-400" aria-label={t('widgets.dataState.bad')} />}
+          {isSample && <SampleValueMarker />}
+        </div>
+        <div className="flex items-baseline justify-end gap-1 font-mono">
+          <span
+            className={`text-sm font-bold tracking-tight text-white ${isSample ? 'italic' : ''}`}
+            style={{ color: valueColor }}
+          >
+            {formatted}
+          </span>
+          {unit && <span className="text-[10px] font-medium text-slate-300">{unit}</span>}
+        </div>
+      </div>
+    )
+  }
+
+  // 3. ROW layout (e.g. SystemStatusPanel, DailySummaryPanel rows)
+  if (layout === 'row') {
+    return (
+      <div className="flex h-full w-full items-center justify-between gap-2 overflow-hidden px-2 py-1 text-xs">
+        <span
+          className="truncate font-medium text-slate-600 dark:text-slate-400"
+          style={{ color: typeof config.labelColor === 'string' ? text(config.labelColor) : undefined }}
+        >
+          {label}
+        </span>
+        <div
+          className="flex items-center gap-1 rounded px-2 py-0.5 font-mono font-semibold"
+          style={{
+            background: valueBg || 'transparent',
+            color: valueColor || (hasCustomTextColor ? text(config.textColor) : undefined),
+          }}
+        >
+          {isBad && <WifiOff size={12} className="text-slate-400" aria-label={t('widgets.dataState.bad')} />}
+          <span className={isSample ? 'italic' : undefined}>{formatted}</span>
+          {unit && <span className="text-[10px] font-normal opacity-75">{unit}</span>}
+          {isSample && <SampleValueMarker />}
+        </div>
+      </div>
+    )
+  }
+
+  // 4. METRIC layout (e.g. MetricCard)
+  if (layout === 'metric') {
+    return (
+      <div
+        className="flex h-full w-full flex-col justify-between overflow-hidden rounded-xl bg-white p-3.5 shadow-xs dark:bg-slate-900 text-slate-900 dark:text-white"
+        style={{ color: hasCustomTextColor ? text(config.textColor) : undefined }}
+      >
+        <div className="flex items-center justify-between">
+          <span
+            className="truncate text-xs font-medium text-slate-500 dark:text-slate-400"
+            style={{ color: typeof config.labelColor === 'string' ? text(config.labelColor) : undefined }}
+          >
+            {label}
+          </span>
+          <div className="flex items-center gap-1.5">
+            {isBad && <WifiOff size={13} className="text-slate-400" aria-label={t('widgets.dataState.bad')} />}
+            {isSample && <SampleValueMarker />}
+            {IconComponent && (
+              <div
+                className="grid h-8 w-8 place-items-center rounded-lg bg-blue-50 text-blue-600 dark:bg-blue-600/20 dark:text-blue-400"
+                style={{
+                  background: typeof config.iconBackground === 'string' ? text(config.iconBackground) : undefined,
+                  color: typeof config.iconColor === 'string' ? text(config.iconColor) : undefined,
+                }}
+              >
+                {IconComponent}
+              </div>
+            )}
+          </div>
+        </div>
+        <div className="flex items-baseline gap-1.5 font-mono">
+          <span
+            className={`truncate text-2xl font-bold tracking-tight ${isSample ? 'italic opacity-90' : ''}`}
+            style={{ fontSize: typeof config.fontSize === 'number' ? config.fontSize : undefined, color: valueColor }}
+          >
+            {formatted}
+          </span>
+          {unit && <span className="text-xs font-medium text-slate-500 dark:text-slate-400">{unit}</span>}
+        </div>
+      </div>
+    )
+  }
+
+  // 5. Default CARD layout
   const trend = text(config.trend)
   const trendPositive = !trend.trim().startsWith('-')
-  const Icon = icons[text(config.icon, 'chart')] ?? BarChart3
-
-  const hasCustomTextColor = typeof config.textColor === 'string'
-  // `color` (bindable) colors the value when no text color is set.
-  const valueColor = hasCustomTextColor ? undefined : typeof config.color === 'string' ? config.color : undefined
-  const hasCustomLabelColor = typeof config.labelColor === 'string'
-  const hasCustomIconBg = typeof config.iconBackground === 'string'
-  const hasCustomIconColor = typeof config.iconColor === 'string'
-  const hasCustomTrendBg = typeof config.trendBackground === 'string'
-  const hasCustomTrendColor = typeof config.trendColor === 'string'
+  const Icon = icons[iconKey] ?? BarChart3
 
   return (
     <div
@@ -56,22 +274,30 @@ export function NumericValueWidget({ widget, value }: WidgetComponentProps) {
       <div
         className="grid h-12 w-12 shrink-0 place-items-center rounded-xl bg-blue-50 text-blue-600 dark:bg-blue-600/20 dark:text-blue-400"
         style={{
-          background: hasCustomIconBg ? text(config.iconBackground) : undefined,
-          color: hasCustomIconColor ? text(config.iconColor) : undefined,
+          background: typeof config.iconBackground === 'string' ? text(config.iconBackground) : undefined,
+          color: typeof config.iconColor === 'string' ? text(config.iconColor) : undefined,
         }}
       >
         <Icon size={25} />
       </div>
       <div className="min-w-0 flex-1">
-        <p
-          className="truncate text-xs font-medium text-slate-500 dark:text-slate-400"
-          style={{ color: hasCustomLabelColor ? text(config.labelColor) : undefined }}
-        >
-          {label}
-        </p>
+        <div className="flex items-center gap-1.5">
+          <p
+            className="truncate text-xs font-medium text-slate-500 dark:text-slate-400"
+            style={{ color: typeof config.labelColor === 'string' ? text(config.labelColor) : undefined }}
+          >
+            {label}
+          </p>
+          {isBad && <WifiOff size={12} className="text-slate-400" aria-label={t('widgets.dataState.bad')} />}
+          {isSample && <SampleValueMarker />}
+        </div>
         <p
           className="truncate text-2xl font-bold tracking-tight"
-          style={{ fontSize: typeof config.fontSize === 'number' ? config.fontSize : undefined, color: valueColor }}
+          style={{
+            fontSize: typeof config.fontSize === 'number' ? config.fontSize : undefined,
+            color: valueColor,
+            background: valueBg,
+          }}
         >
           {formatted}
           {unit && <span className="ml-1 text-base text-slate-500 dark:text-slate-400">{unit}</span>}
@@ -84,8 +310,8 @@ export function NumericValueWidget({ widget, value }: WidgetComponentProps) {
                 : 'bg-rose-50 text-rose-600 dark:bg-rose-500/20 dark:text-rose-400'
             }`}
             style={{
-              background: hasCustomTrendBg ? text(config.trendBackground) : undefined,
-              color: hasCustomTrendColor ? text(config.trendColor) : undefined,
+              background: typeof config.trendBackground === 'string' ? text(config.trendBackground) : undefined,
+              color: typeof config.trendColor === 'string' ? text(config.trendColor) : undefined,
             }}
           >
             {trendPositive ? '↑ ' : '↓ '}
@@ -97,25 +323,44 @@ export function NumericValueWidget({ widget, value }: WidgetComponentProps) {
   )
 }
 
-export function PanelWidget({ widget }: WidgetComponentProps) {
+export function PanelWidget({ widget, onNavigate, runtime }: WidgetComponentProps) {
+  const { t } = useTranslation()
   const config = widget.config
   const hasCustomBg = typeof config.background === 'string'
   const hasCustomBorder = typeof config.borderColor === 'string'
   const hasCustomTitleColor = typeof config.titleColor === 'string'
   const hasCustomDivider = typeof config.dividerColor === 'string'
 
+  const title = config.title ? String(config.title) : ''
+  const titleIcon = text(config.titleIcon)
+  const headerExtra = config.headerExtra !== undefined ? String(config.headerExtra) : ''
+  const viewAll =
+    typeof config.viewAll === 'object' && config.viewAll !== null ? (config.viewAll as { label?: string }) : null
+  const viewAllLabel = viewAll?.label || ''
+  const viewAllScreenId = text(config.viewAllScreenId)
+
+  const TitleIconComponent =
+    titleIcon && iconNameSet.has(titleIcon as IconName) ? <DynamicIcon name={titleIcon as IconName} size={16} /> : null
+
+  const handleViewAll = (e: React.MouseEvent) => {
+    e.stopPropagation()
+    if (viewAllScreenId && onNavigate) {
+      onNavigate(viewAllScreenId)
+    }
+  }
+
+  const showHeader = Boolean(title || config.description || headerExtra || viewAllLabel)
+
   return (
     <div
       className={`h-full w-full overflow-hidden ${
         hasCustomBg ? '' : 'bg-white dark:bg-slate-900/90'
       } ${hasCustomBorder ? '' : 'border border-slate-200 dark:border-slate-800'}`}
-      // Custom background, border and shadow are painted once by the widget frame (WidgetRenderer);
-      // this layer only adds the theme defaults when they are not set.
       style={{ borderRadius: number(config.radius, 12) }}
     >
-      {config.title || config.description ? (
+      {showHeader ? (
         <div
-          className={`border-b px-4 py-3 text-sm font-semibold ${
+          className={`flex items-center justify-between border-b px-4 py-2.5 text-sm font-semibold ${
             hasCustomTitleColor ? '' : 'text-slate-900 dark:text-white'
           } ${hasCustomDivider ? '' : 'border-slate-100 dark:border-slate-800'}`}
           style={{
@@ -123,10 +368,49 @@ export function PanelWidget({ widget }: WidgetComponentProps) {
             borderColor: hasCustomDivider ? text(config.dividerColor) : undefined,
           }}
         >
-          {config.title ? String(config.title) : null}
-          {config.description ? (
-            <p className="mt-0.5 text-xs font-normal opacity-70">{String(config.description)}</p>
-          ) : null}
+          <div className="flex min-w-0 items-center gap-2">
+            {TitleIconComponent}
+            <div className="min-w-0">
+              <span className="truncate">{title}</span>
+              {config.description ? (
+                <p className="mt-0.5 truncate text-xs font-normal opacity-70">{String(config.description)}</p>
+              ) : null}
+            </div>
+          </div>
+          <div className="flex shrink-0 items-center gap-2">
+            {headerExtra ? (
+              <span className="text-xs font-normal text-slate-500 dark:text-slate-400">{headerExtra}</span>
+            ) : null}
+            {viewAllLabel ? (
+              runtime ? (
+                viewAllScreenId && onNavigate ? (
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="ghost"
+                    onClick={handleViewAll}
+                    className="h-7 px-2 text-xs text-blue-600 hover:text-blue-700 dark:text-blue-400"
+                    aria-label={viewAllLabel}
+                  >
+                    {viewAllLabel}
+                  </Button>
+                ) : null
+              ) : (
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="ghost"
+                  className={cn(
+                    'h-7 px-2 text-xs text-blue-600 dark:text-blue-400 pointer-events-none',
+                    !viewAllScreenId && 'border border-dashed border-amber-400/60 opacity-70',
+                  )}
+                  title={!viewAllScreenId ? t('widgets.panel.viewAllUnset', 'Chưa chọn màn hình đích') : undefined}
+                >
+                  {viewAllLabel}
+                </Button>
+              )
+            ) : null}
+          </div>
         </div>
       ) : null}
     </div>

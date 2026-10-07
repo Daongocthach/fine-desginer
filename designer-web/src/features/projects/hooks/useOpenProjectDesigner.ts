@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { useNavigate } from 'react-router-dom'
+import { useLocation, useNavigate } from 'react-router-dom'
 import { paths, ROUTES } from '@/constants/routes'
+import { readProjectPanelIntent } from '@/features/designer/utils/project-nav.utils'
 import { DEFAULT_SCREEN } from '@/features/screens/constants'
 import { useCreateScreen, useProjectScreens } from '@/features/screens/hooks'
 import { getErrorMessage } from '@/services/api'
@@ -15,12 +16,14 @@ import { useProject } from './useProjects'
 export function useOpenProjectDesigner(projectId?: string) {
   const { t } = useTranslation()
   const navigate = useNavigate()
+  const location = useLocation()
   const projectQuery = useProject(projectId)
   const screensQuery = useProjectScreens(projectId)
   const { mutateAsync: createScreen } = useCreateScreen()
   const [createError, setCreateError] = useState('')
   // Guards against opening twice (StrictMode effects, refetches while navigating).
   const started = useRef(false)
+  const intentRef = useRef(readProjectPanelIntent(location.state))
   const project = projectQuery.data
   const screens = screensQuery.data
 
@@ -32,9 +35,16 @@ export function useOpenProjectDesigner(projectId?: string) {
     if (!project || !screens || started.current) return
     started.current = true
 
+    const designerState = intentRef.current
+      ? { projectPanel: intentRef.current }
+      : undefined
+
     const startup = screens.find((screen) => screen.isStartup) ?? screens[0]
     if (startup) {
-      navigate(paths.designer(startup.id), { replace: true })
+      navigate(paths.designer(startup.id), {
+        replace: true,
+        state: designerState,
+      })
       return
     }
     createScreen({
@@ -44,7 +54,12 @@ export function useOpenProjectDesigner(projectId?: string) {
       height: project.screenHeight || DEFAULT_SCREEN.height,
       isStartup: true,
     })
-      .then((screen) => navigate(paths.designer(screen.id), { replace: true }))
+      .then((screen) =>
+        navigate(paths.designer(screen.id), {
+          replace: true,
+          state: designerState,
+        }),
+      )
       .catch((error: unknown) => {
         started.current = false
         setCreateError(getErrorMessage(error, t('projects.openProjectError')))

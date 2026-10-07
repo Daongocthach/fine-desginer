@@ -160,8 +160,23 @@ export function validateEnvironment(config: Record<string, unknown>) {
   ).toLowerCase();
   if (!['true', 'false'].includes(releaseWorkerEnabled))
     throw new Error('RELEASE_WORKER_ENABLED must be true or false');
+
+  const dbCredentialsKey = String(
+    config.DATABASE_CONNECTIONS_ENCRYPTION_KEY ?? '',
+  ).trim();
+  if (
+    dbCredentialsKey &&
+    (!/^[A-Za-z0-9+/]{43}=$/.test(dbCredentialsKey) ||
+      Buffer.from(dbCredentialsKey, 'base64').length !== 32)
+  ) {
+    throw new Error(
+      'DATABASE_CONNECTIONS_ENCRYPTION_KEY must be the base64 encoding of exactly 32 bytes (openssl rand -base64 32)',
+    );
+  }
+
   return {
     ...config,
+    DATABASE_CONNECTIONS_ENCRYPTION_KEY: dbCredentialsKey || undefined,
     // Release builds and project packages (see README "Publish, export, import").
     RELEASE_STORAGE_DIR: directory('RELEASE_STORAGE_DIR', 'storage/releases'),
     RELEASE_WORK_DIR: directory('RELEASE_WORK_DIR', 'storage/work'),

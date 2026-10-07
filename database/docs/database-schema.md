@@ -411,3 +411,29 @@ Widget visibility per role is not a column: `widgets.config.access.allowedRoleId
 only those roles do. The server filters the active release per role before it
 reaches the runtime.
 
+### Database connections per project (migration 027)
+
+External database connections belong to one project and store connection parameters and encrypted credentials for external databases (PostgreSQL, MySQL, SQL Server). Cascade-deleted when the project is deleted.
+
+- `project_database_connections`:
+  - `id` (UUID PK, default `gen_random_uuid()`)
+  - `project_id` (UUID FK -> `projects(id)` ON DELETE CASCADE)
+  - `name` (VARCHAR(150))
+  - `name_key` (VARCHAR(150), NFKC + trimmed + lowercase unique key per project: `uq_project_database_connections_project_name_key`)
+  - `type` (VARCHAR(20), CHECK `POSTGRESQL`, `MYSQL`, `SQL_SERVER`)
+  - `host` (VARCHAR(253))
+  - `port` (INTEGER, CHECK 1-65535)
+  - `database_name` (VARCHAR(128))
+  - `username` (VARCHAR(128))
+  - `encrypted_password` (TEXT, AES-256-GCM encrypted using `DATABASE_CONNECTIONS_ENCRYPTION_KEY`)
+  - `encryption_version` (SMALLINT, default 1)
+  - `tls_enabled` (BOOLEAN, default false)
+  - `tls_verify_certificate` (BOOLEAN, default true)
+  - `connect_timeout_ms` (INTEGER, default 10000, CHECK 1000-60000 and multiple of 1000)
+  - `config_version` (INTEGER, default 1, incremented whenever connection-affecting fields change)
+  - `last_test_status` (VARCHAR(20) NULL, CHECK `SUCCESS`, `FAILED`)
+  - `last_tested_at` (TIMESTAMPTZ(6) NULL)
+  - `last_test_duration_ms` (INTEGER NULL)
+  - `last_test_error_code` (VARCHAR(50) NULL)
+  - `created_at`, `updated_at` (TIMESTAMPTZ(6))
+

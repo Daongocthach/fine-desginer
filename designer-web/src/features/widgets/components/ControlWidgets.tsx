@@ -757,59 +757,59 @@ export function NumericInputWidget({ widget, value, onValueChange, writePending 
             error && 'border-rose-500 dark:border-rose-500',
           )}
           style={{
-          borderColor: hasCustomBorder && !error ? text(config.borderColor) : undefined,
-          color: hasCustomTextColor ? text(config.textColor) : undefined,
-          background: typeof config.background === 'string' ? config.background : undefined,
-          borderRadius: typeof config.radius === 'number' ? config.radius : undefined,
-          fontSize: typeof config.fontSize === 'number' ? config.fontSize : undefined,
-        }}
-      >
-        <input
-          inputMode="decimal"
-          aria-label={name}
-          aria-invalid={error ? true : undefined}
-          aria-busy={writePending || undefined}
-          value={draft ?? (current === undefined ? '' : formatWidgetNumber(current, config.decimals))}
-          placeholder={text(config.placeholder)}
-          onChange={(event) => {
-            setDraft(event.target.value)
-            setError(null)
+            borderColor: hasCustomBorder && !error ? text(config.borderColor) : undefined,
+            color: hasCustomTextColor ? text(config.textColor) : undefined,
+            background: typeof config.background === 'string' ? config.background : undefined,
+            borderRadius: typeof config.radius === 'number' ? config.radius : undefined,
+            fontSize: typeof config.fontSize === 'number' ? config.fontSize : undefined,
           }}
-          onKeyDown={(event) => {
-            if (event.key === 'Enter') {
-              event.preventDefault()
-              submit()
-            } else if (event.key === 'Escape') {
-              event.preventDefault()
-              discard()
-            }
-          }}
-          onBlur={discard}
-          className={cn(
-            'h-full min-w-0 flex-1 bg-transparent px-3 text-right font-mono',
-            RUNTIME_FOCUS_CLASS,
-            hasCustomTextColor ? '' : 'text-slate-900 dark:text-slate-100',
-          )}
-        />
-        {error ? (
-          <span role="alert" title={error} className="max-w-[60%] truncate px-2 text-[11px] text-rose-600">
-            {error}
-          </span>
-        ) : writePending ? (
-          <span role="status" className="truncate px-2 text-[11px] text-slate-500 dark:text-slate-400">
-            {t('widgets.write.pending')}
-          </span>
-        ) : text(config.unit) ? (
-          <span
-            className="border-l border-slate-200 px-2 text-xs text-slate-500 dark:border-slate-700 dark:text-slate-400"
-            style={{
-              borderColor: hasCustomDivider ? text(config.dividerColor) : undefined,
-              color: hasCustomUnit ? text(config.unitColor) : undefined,
+        >
+          <input
+            inputMode="decimal"
+            aria-label={name}
+            aria-invalid={error ? true : undefined}
+            aria-busy={writePending || undefined}
+            value={draft ?? (current === undefined ? '' : formatWidgetNumber(current, config.decimals))}
+            placeholder={text(config.placeholder)}
+            onChange={(event) => {
+              setDraft(event.target.value)
+              setError(null)
             }}
-          >
-            {text(config.unit)}
-          </span>
-        ) : null}
+            onKeyDown={(event) => {
+              if (event.key === 'Enter') {
+                event.preventDefault()
+                submit()
+              } else if (event.key === 'Escape') {
+                event.preventDefault()
+                discard()
+              }
+            }}
+            onBlur={discard}
+            className={cn(
+              'h-full min-w-0 flex-1 bg-transparent px-3 text-right font-mono',
+              RUNTIME_FOCUS_CLASS,
+              hasCustomTextColor ? '' : 'text-slate-900 dark:text-slate-100',
+            )}
+          />
+          {error ? (
+            <span role="alert" title={error} className="max-w-[60%] truncate px-2 text-[11px] text-rose-600">
+              {error}
+            </span>
+          ) : writePending ? (
+            <span role="status" className="truncate px-2 text-[11px] text-slate-500 dark:text-slate-400">
+              {t('widgets.write.pending')}
+            </span>
+          ) : text(config.unit) ? (
+            <span
+              className="border-l border-slate-200 px-2 text-xs text-slate-500 dark:border-slate-700 dark:text-slate-400"
+              style={{
+                borderColor: hasCustomDivider ? text(config.dividerColor) : undefined,
+                color: hasCustomUnit ? text(config.unitColor) : undefined,
+              }}
+            >
+              {text(config.unit)}
+            </span>
+          ) : null}
         </span>
       </label>
     )
@@ -938,7 +938,10 @@ export function SliderWidget({ widget, value: boundValue, onValueChange, writePe
   )
 }
 
-export function NavigationButtonWidget({ widget, onNavigate }: WidgetComponentProps) {
+import { DynamicIcon, iconNames, type IconName } from 'lucide-react/dynamic'
+const controlIconSet = new Set<string>(iconNames)
+
+export function NavigationButtonWidget({ widget, onNavigate, values }: WidgetComponentProps) {
   const { t } = useTranslation()
   const config = widget.config
   const popup = widget.type.toUpperCase() === 'POPUP_BUTTON'
@@ -947,20 +950,73 @@ export function NavigationButtonWidget({ widget, onNavigate }: WidgetComponentPr
   const hasCustomBorder = typeof config.borderColor === 'string'
   const hasCustomBg = typeof config.background === 'string'
 
+  const iconName = text(config.icon)
+  const IconComponent =
+    iconName && controlIconSet.has(iconName as IconName) ? (
+      <DynamicIcon name={iconName as IconName} size={18} className="shrink-0" />
+    ) : null
+
+  const contentAlign = config.contentAlign === 'start' ? 'justify-start px-3' : 'justify-center px-3'
+  const isActive = config.active === true
+  const activeBg = typeof config.activeBackground === 'string' ? config.activeBackground : '#2563eb'
+  const activeColor = typeof config.activeTextColor === 'string' ? config.activeTextColor : '#ffffff'
+
+  // Badge value handling (bound tag or config)
+  let badgeText: string | null = null
+  const badgeVal = values?.badge !== undefined ? values.badge : config.badge
+  if (badgeVal !== undefined && badgeVal !== null && badgeVal !== '') {
+    const num = Number(badgeVal)
+    if (Number.isFinite(num)) {
+      if (num === 0 && config.hideZeroBadge !== false) {
+        badgeText = null
+      } else if (num > 99) {
+        badgeText = '99+'
+      } else {
+        badgeText = String(num)
+      }
+    } else {
+      badgeText = String(badgeVal)
+    }
+  }
+
+  const isConfigured = Boolean(targetScreenId)
+
   return (
     <button
       type="button"
-      className="flex h-full w-full items-center justify-center gap-2 rounded-lg border border-slate-200 bg-white px-3 text-sm font-medium text-slate-700 shadow-xs transition hover:bg-slate-50 disabled:cursor-default disabled:opacity-70 dark:border-slate-700/80 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-750"
+      className={cn(
+        'flex h-full w-full items-center gap-2.5 rounded-xl border border-transparent text-sm font-medium transition shadow-xs',
+        contentAlign,
+        isActive ? 'text-white' : 'text-slate-700 hover:bg-slate-100/60 dark:text-slate-200 dark:hover:bg-slate-800/60',
+        !isConfigured && 'border-dashed border-slate-300 opacity-80 dark:border-slate-700',
+        config.disabled === true && 'cursor-default opacity-50',
+      )}
       style={{
-        color: hasCustomTextColor ? text(config.textColor) : undefined,
+        color: isActive ? activeColor : hasCustomTextColor ? text(config.textColor) : undefined,
         borderColor: hasCustomBorder ? text(config.borderColor) : undefined,
-        background: hasCustomBg ? text(config.background) : undefined,
+        background: isActive ? activeBg : hasCustomBg ? text(config.background) : undefined,
       }}
       onClick={() => targetScreenId && onNavigate?.(targetScreenId)}
       disabled={config.disabled === true || !targetScreenId || !onNavigate}
+      title={!isConfigured ? t('widgets.navigation.unset', 'Chưa chọn màn hình đích') : undefined}
     >
-      <span>{text(config.text, popup ? t('widgets.fallback.openPopup') : t('widgets.fallback.openScreen'))}</span>
-      {config.showIcon === false ? null : popup ? <ExternalLink size={15} /> : <ChevronRight size={15} />}
+      {IconComponent}
+      <span className="truncate flex-1 text-left">
+        {text(config.text, popup ? t('widgets.fallback.openPopup') : t('widgets.fallback.openScreen'))}
+      </span>
+      {badgeText && (
+        <span
+          className="ml-auto flex h-5 min-w-5 items-center justify-center rounded-full bg-rose-600 px-1.5 text-[10px] font-bold text-white shadow-xs"
+          aria-label={t('widgets.navigation.badge', '{{badge}} cảnh báo', { badge: badgeText })}
+        >
+          {badgeText}
+        </span>
+      )}
+      {config.showIcon === false ? null : popup ? (
+        <ExternalLink size={15} className="shrink-0" />
+      ) : (
+        <ChevronRight size={15} className="shrink-0 opacity-60" />
+      )}
     </button>
   )
 }

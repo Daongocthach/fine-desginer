@@ -43,7 +43,9 @@ function render(widget: DesignerWidget, values: Record<string, unknown>, runtime
 
 /** Color of the device icon / text (IndustrialWidget root). */
 function deviceColor(container: HTMLElement) {
-  return (container.querySelector('svg')?.parentElement as HTMLElement).style.color
+  const coloredEl = container.querySelector<HTMLElement>('[style*="color"]')
+  if (coloredEl?.style.color) return coloredEl.style.color
+  return (container.querySelector('svg')?.parentElement as HTMLElement)?.style.color
 }
 
 const RUNNING = 'rgb(16, 185, 129)'
@@ -119,7 +121,7 @@ describe('TANK and PIPE read bound values', () => {
   it('shows 0% when max is not above min, and the number with decimals', () => {
     render(bound('TANK', ['value'], { min: 100, max: 100, decimals: 1 }), { value: 42 })
     expect(screen.getByTestId('tank-fill').style.height).toBe('0%')
-    expect(screen.getByText('42.0', { exact: false })).toBeInTheDocument()
+    expect(screen.getByText(/42[,.]0/)).toBeInTheDocument()
   })
 
   it('PIPE "0" is not flowing, 1 is flowing', () => {
@@ -211,6 +213,12 @@ const SAMPLES: Record<string, [unknown, unknown]> = {
   series: [0, 1],
   src: ['/a.png', '/b.png'],
   opacity: [0.2, 0.8],
+  badge: ['3', '5'],
+  valueBackground: ['#ff0000', '#00ff00'],
+  status: ['normal', 'warning'],
+  headerExtra: ['Extra A', 'Extra B'],
+  value2: [10, 20],
+  rows: [[{ id: '1', message: 'Alert 1' }], [{ id: '2', message: 'Alert 2' }]],
 }
 
 /** Static config a type needs before a binding has something to change. */
@@ -218,6 +226,7 @@ const BASE_CONFIG: Record<string, WidgetConfig> = {
   RADIO_GROUP: { options: ['0', '1'] },
   NAVIGATION_BUTTON: { targetScreenId: 'screen-2' },
   POPUP_BUTTON: { targetScreenId: 'screen-2' },
+  REALTIME_TREND: { lines: [{ label: 'In' }, { label: 'Out' }] },
 }
 
 /** Bindable on purpose but read by a later feature (momentary button writes, FEAT-004). */

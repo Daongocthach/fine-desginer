@@ -12,6 +12,7 @@ import { RedisModule } from './database/redis.module';
 import { HealthController } from './health.controller';
 import { AccessControlModule } from './modules/access-control/access-control.module';
 import { AuthModule } from './modules/auth/auth.module';
+import { DatabaseConnectionsModule } from './modules/database-connections/database-connections.module';
 import { DatasourcesModule } from './modules/datasources/datasources.module';
 import { DesignerAgentModule } from './modules/designer-agent/designer-agent.module';
 import { HmiModule } from './modules/hmi/hmi.module';
@@ -42,6 +43,7 @@ import { WidgetsModule } from './modules/widgets/widgets.module';
     ProjectMembersModule,
     RuntimeModule,
     DatasourcesModule,
+    DatabaseConnectionsModule,
     DesignerAgentModule,
     TagsModule,
     ScreensModule,

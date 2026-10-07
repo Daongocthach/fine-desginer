@@ -22,6 +22,7 @@ import type { TagOption } from '../utils/tag-picker.utils'
 import { bindablePropertiesOf, defaultBindingProperty } from '../utils/binding.utils'
 import { tagBelongsToProject } from '@/features/widgets/utils/binding-values.utils'
 import { getTextTemplate } from '@/features/widgets/utils/text-template'
+import { isBindingWritable, WRITABLE_CONTROL_TYPES } from '@/features/widgets/utils/binding-write.utils'
 import type { DesignerTag, DesignerWidget, WidgetBinding } from '@/features/widgets/types'
 
 export interface DataBindingPanelProps {
@@ -219,6 +220,7 @@ export function DataBindingPanel({
             {pageEntries.map(({ binding, index }) => (
               <BindingTableRow
                 key={binding.id ?? `${binding.tagId}-${binding.property}-${index}`}
+                widget={widget}
                 binding={binding}
                 index={index}
                 tags={tags}
@@ -354,6 +356,7 @@ export function DataBindingPanel({
 }
 
 interface BindingTableRowProps {
+  widget?: DesignerWidget | null
   binding: WidgetBinding
   index: number
   tags: readonly TagOption[]
@@ -366,6 +369,7 @@ interface BindingTableRowProps {
 }
 
 const BindingTableRow = memo(function BindingTableRow({
+  widget,
   binding,
   index,
   tagById,
@@ -382,6 +386,22 @@ const BindingTableRow = memo(function BindingTableRow({
   const simulatorStatus = useSimulatorStatus()
   const overrides = useSimulatorOverrides()
   const forced = binding.tagId ? overrides.values[binding.tagId] : undefined
+
+  const widgetType = widget?.type?.toUpperCase() ?? ''
+  const isWritableType = WRITABLE_CONTROL_TYPES.includes(widgetType)
+  const isValueProp = binding.property === 'value'
+  const tagAccess = tag?.access?.toUpperCase()
+  const isTagWritable = tagAccess === undefined || tagAccess === 'WRITE' || tagAccess === 'READ_WRITE'
+  const canWriteMode = isWritableType && isValueProp && isTagWritable
+
+  const writeDisabledReason =
+    !isWritableType || !isValueProp
+      ? t('designer.binding.writeNotSupported')
+      : !isTagWritable
+        ? t('designer.binding.tagReadOnly')
+        : undefined
+
+  const hasRulesOrFormat = !isBindingWritable(binding)
 
   return (
     <div className="group relative grid grid-cols-[1fr_84px_36px] items-center px-3.5 py-2 text-xs hover:bg-muted/30 transition-colors">
@@ -456,14 +476,27 @@ const BindingTableRow = memo(function BindingTableRow({
                   {binding.bindingType === 'READ' && <Check className="mr-1.5 h-3.5 w-3.5 text-primary" />}
                   {t('designer.properties.bindingRead')}
                 </DropdownMenuItem>
-                <DropdownMenuItem onClick={() => onUpdate(index, { bindingType: 'WRITE' })}>
+                <DropdownMenuItem
+                  disabled={!canWriteMode}
+                  title={writeDisabledReason}
+                  onClick={() => onUpdate(index, { bindingType: 'WRITE' })}
+                >
                   {binding.bindingType === 'WRITE' && <Check className="mr-1.5 h-3.5 w-3.5 text-primary" />}
                   {t('designer.properties.bindingWrite')}
                 </DropdownMenuItem>
-                <DropdownMenuItem onClick={() => onUpdate(index, { bindingType: 'TWO_WAY' })}>
+                <DropdownMenuItem
+                  disabled={!canWriteMode}
+                  title={writeDisabledReason}
+                  onClick={() => onUpdate(index, { bindingType: 'TWO_WAY' })}
+                >
                   {binding.bindingType === 'TWO_WAY' && <Check className="mr-1.5 h-3.5 w-3.5 text-primary" />}
                   {t('designer.properties.bindingTwoWay')}
                 </DropdownMenuItem>
+                {hasRulesOrFormat && (binding.bindingType === 'WRITE' || binding.bindingType === 'TWO_WAY') && (
+                  <div className="px-2 py-1.5 text-[10px] text-amber-600 dark:text-amber-400">
+                    {t('designer.binding.writeWithRules')}
+                  </div>
+                )}
               </DropdownMenuSubContent>
             </DropdownMenuSub>
 

@@ -69,9 +69,7 @@ describe('widget styles shared by designer, preview and runtime', () => {
   })
 
   it('scales CHECKBOX to max width of frame with auto height and centered', () => {
-    const { container } = renderWithProviders(
-      <WidgetRenderer widget={widget('CHECKBOX', { value: true })} />,
-    )
+    const { container } = renderWithProviders(<WidgetRenderer widget={widget('CHECKBOX', { value: true })} />)
     const svg = container.querySelector('svg')
     expect(svg).toBeInTheDocument()
     expect(svg).toHaveClass('aspect-square')
@@ -82,9 +80,7 @@ describe('widget styles shared by designer, preview and runtime', () => {
   })
 
   it('scales RADIO to max width of frame with auto height and centered', () => {
-    const { container } = renderWithProviders(
-      <WidgetRenderer widget={widget('RADIO', { value: true })} />,
-    )
+    const { container } = renderWithProviders(<WidgetRenderer widget={widget('RADIO', { value: true })} />)
     const svg = container.querySelector('svg')
     expect(svg).toBeInTheDocument()
     expect(svg).toHaveClass('aspect-square')

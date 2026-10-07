@@ -4,6 +4,7 @@ export interface TagOption {
   name: string
   dataType?: string | null
   address?: string | null
+  access?: string | null
 }
 
 /** Rows rendered at once in the tag picker; type to narrow larger projects. */

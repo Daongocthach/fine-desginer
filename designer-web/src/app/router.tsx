@@ -21,6 +21,7 @@ const placeholderPage = lazy(() => import('@/pages/PlaceholderPage'))
 const previewPage = lazy(() => import('@/pages/PreviewPage'))
 const runtimePage = lazy(() => import('@/pages/RuntimePage'))
 const profilePage = lazy(() => import('@/pages/ProfilePage'))
+const projectDatabasePage = lazy(() => import('@/pages/ProjectDatabasePage'))
 const projectDetailPage = lazy(() => import('@/pages/ProjectDetailPage'))
 const projectsPage = lazy(() => import('@/pages/ProjectsPage'))
 const registerPage = lazy(() => import('@/pages/RegisterPage'))
@@ -59,6 +60,7 @@ export const router = createBrowserRouter([
             children: [
               { path: ROUTE_PATTERNS.project, element: lazyRoute(projectDetailPage, {}) },
               { path: ROUTE_PATTERNS.projectDashboard, element: lazyRoute(liveDashboardPage, {}) },
+              { path: ROUTE_PATTERNS.projectDatabase, element: lazyRoute(projectDatabasePage, {}) },
               { path: ROUTE_PATTERNS.projectScreens, element: lazyRoute(screenManagerPage, {}) },
               { path: ROUTE_PATTERNS.designer, element: lazyRoute(designerPage, {}) },
               { path: ROUTE_PATTERNS.preview, element: lazyRoute(previewPage, {}) },

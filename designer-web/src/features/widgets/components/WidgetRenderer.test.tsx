@@ -6,6 +6,7 @@ import { WRITE_SETTLE_MS } from '../hooks/useWidgetWrite'
 import type { DesignerWidget, WidgetComponentProps } from '../types'
 import { WidgetRenderer } from './WidgetRenderer'
 import { WidgetWriteGuardProvider } from './WidgetWriteGuardProvider'
+import { LiveDataStaleProvider } from '../hooks/useLiveDataStale'
 
 // SWITCH renders a probe that shows the props of the write path (renderers call onValueChange in FEAT-004).
 vi.mock('./widget-registry', async (importOriginal) => {
@@ -356,5 +357,45 @@ describe('WidgetRenderer WRITE_TAG actions', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Ghi' }))
     await waitFor(() => expect(onWriteTag).toHaveBeenCalledWith('tw', 1))
     expect(onWriteTag).toHaveBeenCalledTimes(1)
+  })
+})
+
+describe('WidgetRenderer data quality indicator', () => {
+  const boundWidget = (property = 'value') =>
+    widgetOf('NUMERIC_INPUT', { value: 10 }, [{ property, tagId: 't1', bindingType: 'READ' }])
+
+  it('does not render quality indicator when not in runtime', () => {
+    const { container } = renderWithProviders(
+      <WidgetRenderer widget={boundWidget()} runtime={false} values={{ t1: reading(10, 'BAD') }} />,
+    )
+    expect(container.querySelector('[data-quality]')).toBeNull()
+  })
+
+  it('marks bad quality with outline and alert icon at runtime', () => {
+    const { container } = renderWithProviders(
+      <WidgetRenderer widget={boundWidget()} runtime values={{ t1: reading(10, 'BAD') }} />,
+    )
+    const wrapper = container.querySelector('[data-quality="bad"]')
+    expect(wrapper).not.toBeNull()
+    expect(wrapper).toHaveClass('outline-dashed')
+    expect(screen.getByText(/Chất lượng dữ liệu xấu/)).toBeInTheDocument()
+  })
+
+  it('marks missing or null value as noValue at runtime', () => {
+    const { container } = renderWithProviders(<WidgetRenderer widget={boundWidget()} runtime values={{}} />)
+    const wrapper = container.querySelector('[data-quality="noValue"]')
+    expect(wrapper).not.toBeNull()
+    expect(wrapper).toHaveClass('opacity-50')
+  })
+
+  it('marks stale quality when global stale context is true and snapshot is ok', () => {
+    const { container } = renderWithProviders(
+      <LiveDataStaleProvider stale={true}>
+        <WidgetRenderer widget={boundWidget()} runtime values={{ t1: reading(10, 'GOOD') }} />
+      </LiveDataStaleProvider>,
+    )
+    const wrapper = container.querySelector('[data-quality="stale"]')
+    expect(wrapper).not.toBeNull()
+    expect(wrapper).toHaveClass('opacity-60')
   })
 })

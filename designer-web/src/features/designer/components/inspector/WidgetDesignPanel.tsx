@@ -19,6 +19,7 @@ import {
   type IconSet,
 } from '@/features/widgets/utils/scada-symbols.utils'
 import { IconPickerDialog } from '../IconPickerDialog'
+import { ScreenTargetSelect } from './ScreenTargetSelect'
 import { TagTableEditor } from '../TagTableEditor'
 import { TextTemplateField } from '../text-template/TextTemplateField'
 import { WidgetActionsPanel } from '../WidgetActionsPanel'
@@ -188,7 +189,7 @@ function Section({
   )
 }
 
-function PanelDesign({ widget, widgets, onChange, onConfigChange }: TypeDesignProps) {
+function PanelDesign({ widget, widgets, onChange, onConfigChange, projectId }: TypeDesignProps) {
   const { t } = useTranslation()
   const isCard = widget.type.toUpperCase() === 'PANEL'
   const config = widget.config
@@ -208,9 +209,34 @@ function PanelDesign({ widget, widgets, onChange, onConfigChange }: TypeDesignPr
             onChange={(title) => onConfigChange({ title })}
           />
           <TextControl
+            label={t('designer.properties.titleIcon', 'Icon tiêu đề (Lucide)')}
+            value={configString(config, 'titleIcon')}
+            onChange={(titleIcon) => onConfigChange({ titleIcon })}
+          />
+          <TextControl
             label={t('designer.properties.description')}
             value={configString(config, 'description')}
             onChange={(description) => onConfigChange({ description })}
+          />
+          <TextControl
+            label={t('designer.properties.headerExtra', 'Nội dung phụ tiêu đề')}
+            value={configString(config, 'headerExtra')}
+            onChange={(headerExtra) => onConfigChange({ headerExtra })}
+          />
+          <TextControl
+            label={t('designer.properties.viewAllLabel', 'Nhãn nút "Xem tất cả"')}
+            value={
+              typeof config.viewAll === 'object' && config.viewAll !== null
+                ? (config.viewAll as { label?: string }).label || ''
+                : ''
+            }
+            onChange={(label) => onConfigChange({ viewAll: label ? { label } : undefined })}
+          />
+          <ScreenTargetSelect
+            label={t('designer.properties.viewAllTarget', 'Màn hình đích nút "Xem tất cả"')}
+            value={configString(config, 'viewAllScreenId')}
+            onChange={(viewAllScreenId) => onConfigChange({ viewAllScreenId })}
+            projectId={projectId}
           />
         </Section>
       )}
@@ -374,7 +400,16 @@ function TextDesign({ widget, widgets, onChange, onConfigChange, projectId }: Ty
       <StrokeSectionModern widget={widget} onConfigChange={onConfigChange} />
       <EffectsSectionModern widget={widget} onConfigChange={onConfigChange} />
       <Section id="content" title={t('designer.inspector.groups.content')} defaultOpen={true}>
-        <TextTemplateField widget={widget} projectId={projectId} />
+        <SelectControl
+          label={t('designer.properties.textSource', 'Nguồn nội dung')}
+          value={configString(widget.config, 'textSource', 'static')}
+          options={[
+            { value: 'static', label: t('designer.properties.textSourceStatic', 'Tĩnh / Tag') },
+            { value: 'viewer', label: t('designer.properties.textSourceViewer', 'Người dùng đang đăng nhập') },
+          ]}
+          onChange={(textSource) => onConfigChange({ textSource: textSource === 'viewer' ? 'viewer' : undefined })}
+        />
+        {widget.config.textSource !== 'viewer' && <TextTemplateField widget={widget} projectId={projectId} />}
       </Section>
     </>
   )
@@ -549,6 +584,41 @@ function ButtonDesign({ widget, widgets, onConfigChange, onChange, projectId, la
         />
       </AppearanceSection>
       <Section id="action" title={t('designer.inspector.groups.action')}>
+        <SelectControl
+          label={t('designer.inspector.fields.behavior')}
+          value={configString(config, 'behavior', 'click')}
+          options={[
+            { value: 'click', label: t('designer.inspector.fields.behaviorClick') },
+            { value: 'momentary', label: t('designer.inspector.fields.behaviorMomentary') },
+          ]}
+          onChange={(behavior) => onConfigChange({ behavior })}
+        />
+        {config.behavior === 'momentary' && (
+          <>
+            <TextControl
+              label={t('designer.inspector.fields.pressValue')}
+              value={config.pressValue !== undefined ? String(config.pressValue) : 'true'}
+              onChange={(val) => {
+                const trimmed = val.trim()
+                const num = Number(trimmed)
+                const parsed =
+                  trimmed === 'true' ? true : trimmed === 'false' ? false : Number.isFinite(num) ? num : trimmed
+                onConfigChange({ pressValue: parsed })
+              }}
+            />
+            <TextControl
+              label={t('designer.inspector.fields.releaseValue')}
+              value={config.releaseValue !== undefined ? String(config.releaseValue) : 'false'}
+              onChange={(val) => {
+                const trimmed = val.trim()
+                const num = Number(trimmed)
+                const parsed =
+                  trimmed === 'true' ? true : trimmed === 'false' ? false : Number.isFinite(num) ? num : trimmed
+                onConfigChange({ releaseValue: parsed })
+              }}
+            />
+          </>
+        )}
         <WidgetActionsPanel
           projectId={projectId}
           widget={widget}
@@ -1053,7 +1123,21 @@ function ChartDesign({ widget, onConfigChange, onChange, projectId, layout, effe
             max={10}
             onChange={(lineWidth) => onConfigChange({ lineWidth })}
           />
-          <InspectorHint>{t('designer.inspector.hints.singleSeries')}</InspectorHint>
+          <ToggleControl
+            label={t('designer.inspector.fields.showHeader', 'Hiển thị thanh tiêu đề')}
+            value={configBoolean(config, 'showHeader', true)}
+            onChange={(showHeader) => onConfigChange({ showHeader })}
+          />
+          <ToggleControl
+            label={t('designer.inspector.fields.showLegend', 'Hiển thị chú giải (Legend)')}
+            value={configBoolean(config, 'showLegend', true)}
+            onChange={(showLegend) => onConfigChange({ showLegend })}
+          />
+          <ToggleControl
+            label={t('designer.inspector.fields.showTimeAxis', 'Hiển thị trục thời gian')}
+            value={configBoolean(config, 'showTimeAxis', true)}
+            onChange={(showTimeAxis) => onConfigChange({ showTimeAxis })}
+          />
         </Section>
       ) : (
         <Section id="data" title={t('designer.inspector.groups.designData')}>

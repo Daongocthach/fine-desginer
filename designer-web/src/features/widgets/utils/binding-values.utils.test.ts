@@ -7,6 +7,7 @@ import {
   resolveWidgetBindingValue,
   resolveWidgetBindingValues,
   sameBoundTagValues,
+  widgetDataQuality,
 } from './binding-values.utils'
 
 const widget: DesignerWidget = {
@@ -109,5 +110,60 @@ describe('text template bindings', () => {
     const button = { ...templateWidget, type: 'BUTTON' }
     expect(resolveWidgetBindingValues(button, { t1: reading('legacy') }).text).toBe('legacy')
     expect(boundTagIds([button])).toEqual(['t1', 'tcolor'])
+  })
+})
+
+describe('widgetDataQuality', () => {
+  const boundWidget: DesignerWidget = {
+    id: 'w1',
+    type: 'NUMERIC_VALUE',
+    x: 0,
+    y: 0,
+    width: 10,
+    height: 10,
+    rotation: 0,
+    zIndex: 0,
+    config: {},
+    bindings: [
+      { property: 'value', tagId: 't1' },
+      { property: 'color', tagId: 't2' },
+    ],
+  }
+
+  it('returns ok when widget has no read bindings or all are good', () => {
+    const unbound = { ...boundWidget, bindings: [] }
+    expect(widgetDataQuality(unbound, {})).toBe('ok')
+
+    const snapshot: TagValueSnapshot = {
+      t1: reading(10, 'ts', 'Good'),
+      t2: reading('red', 'ts', 'GOOD_NON_SPECIFIC'),
+    }
+    expect(widgetDataQuality(boundWidget, snapshot)).toBe('ok')
+  })
+
+  it('returns noValue when any bound tag is missing or null', () => {
+    const missing: TagValueSnapshot = {
+      t1: reading(10, 'ts', 'Good'),
+    }
+    expect(widgetDataQuality(boundWidget, missing)).toBe('noValue')
+
+    const nullVal: TagValueSnapshot = {
+      t1: reading(10, 'ts', 'Good'),
+      t2: reading(null, 'ts', 'Good'),
+    }
+    expect(widgetDataQuality(boundWidget, nullVal)).toBe('noValue')
+  })
+
+  it('returns bad when any bound tag quality is not good (takes precedence over noValue)', () => {
+    const badSnapshot: TagValueSnapshot = {
+      t1: reading(10, 'ts', 'Bad'),
+    }
+    expect(widgetDataQuality(boundWidget, badSnapshot)).toBe('bad')
+
+    const badWithGood: TagValueSnapshot = {
+      t1: reading(10, 'ts', 'UNCERTAIN'),
+      t2: reading('red', 'ts', 'Good'),
+    }
+    expect(widgetDataQuality(boundWidget, badWithGood)).toBe('bad')
   })
 })

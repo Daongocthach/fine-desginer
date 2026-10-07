@@ -28,3 +28,15 @@ export function ChartNoData({ message }: { message?: string }) {
     </div>
   )
 }
+
+/** Small dot indicator for inline sample numbers and badges. */
+export function SampleValueMarker({ className }: { className?: string }) {
+  const { t } = useTranslation()
+  return (
+    <span
+      className={cn('inline-block h-1.5 w-1.5 shrink-0 rounded-full bg-amber-500', className)}
+      title={t('widgets.sampleData')}
+      aria-label={t('widgets.sampleData')}
+    />
+  )
+}

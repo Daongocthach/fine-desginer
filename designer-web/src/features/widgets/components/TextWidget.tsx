@@ -32,10 +32,26 @@ export function TextBox({
   )
 }
 
-export function TextWidget({ widget, value }: WidgetComponentProps) {
+import { useWidgetViewer } from '../hooks/useWidgetViewer'
+
+export function TextWidget({ widget, value, runtime }: WidgetComponentProps) {
   const { t } = useTranslation()
   const config = widget.config
-  const text = value ?? config.text ?? config.label ?? t('designer.palette.items.TEXT')
+  const viewerContext = useWidgetViewer()
+
+  let textContent: string
+  if (config.textSource === 'viewer') {
+    if (viewerContext) {
+      textContent = viewerContext.name || '—'
+    } else if (runtime) {
+      textContent = '—'
+    } else {
+      textContent = t('widgets.viewer.placeholder', 'Người vận hành')
+    }
+  } else {
+    textContent = String(value ?? config.text ?? config.label ?? t('designer.palette.items.TEXT'))
+  }
+
   // The widget frame (WidgetRenderer) already paints `background`; the text box stays transparent.
-  return <TextBox style={{ ...resolveTextStyle(config), background: undefined }} text={String(text)} />
+  return <TextBox style={{ ...resolveTextStyle(config), background: undefined }} text={textContent} />
 }

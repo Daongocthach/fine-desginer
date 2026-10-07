@@ -1,0 +1,68 @@
+import { api, withQuery } from '@/services/api'
+import {
+  CreateDatabaseConnectionPayload,
+  DatabaseConnection,
+  DatabaseConnectionListParams,
+  DatabaseConnectionPage,
+  DatabaseConnectionTestResult,
+  DraftDatabaseConnectionTestPayload,
+  SavedDatabaseConnectionTestPayload,
+  UpdateDatabaseConnectionPayload,
+} from '../types'
+
+const base = (projectId: string) => `/projects/${projectId}/database-connections`
+
+export function listDatabaseConnections(
+  projectId: string,
+  params: DatabaseConnectionListParams,
+  signal?: AbortSignal,
+): Promise<DatabaseConnectionPage> {
+  return api.get<DatabaseConnectionPage>(
+    withQuery(base(projectId), {
+      q: params.q || undefined,
+      offset: params.offset,
+      limit: params.limit,
+    }),
+    { signal },
+  )
+}
+
+export function createDatabaseConnection(
+  projectId: string,
+  payload: CreateDatabaseConnectionPayload,
+): Promise<DatabaseConnection> {
+  return api.post<DatabaseConnection>(base(projectId), payload)
+}
+
+export function updateDatabaseConnection(
+  projectId: string,
+  id: string,
+  payload: UpdateDatabaseConnectionPayload,
+): Promise<DatabaseConnection> {
+  return api.patch<DatabaseConnection>(`${base(projectId)}/${id}`, payload)
+}
+
+export function deleteDatabaseConnection(
+  projectId: string,
+  id: string,
+): Promise<{ id: string }> {
+  return api.delete<{ id: string }>(`${base(projectId)}/${id}`)
+}
+
+export function testDraftDatabaseConnection(
+  projectId: string,
+  payload: DraftDatabaseConnectionTestPayload,
+): Promise<DatabaseConnectionTestResult> {
+  return api.post<DatabaseConnectionTestResult>(`${base(projectId)}/test`, payload)
+}
+
+export function testSavedDatabaseConnection(
+  projectId: string,
+  id: string,
+  payload: SavedDatabaseConnectionTestPayload = {},
+): Promise<DatabaseConnectionTestResult> {
+  return api.post<DatabaseConnectionTestResult>(
+    `${base(projectId)}/${id}/test`,
+    payload,
+  )
+}

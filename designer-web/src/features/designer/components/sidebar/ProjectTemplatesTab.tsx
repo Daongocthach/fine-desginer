@@ -17,6 +17,8 @@ import {
   TEMPLATE_SYMBOL_PREFIX,
   type LayoutTemplateKey,
   type LayoutTemplateMeta,
+  type LayoutTemplateTheme,
+  layoutTemplateSize,
 } from '../../constants/layout-templates.constants'
 import { DESIGNER_WIDGET_MIME, SYMBOL_PALETTE_TYPE } from '../../constants/palette.constants'
 import { LayoutTemplatePreview } from '../LayoutTemplatePreview'
@@ -25,7 +27,7 @@ interface ProjectTemplatesTabProps {
   screenWidth: number
   screenHeight: number
   /** Inserts the template into the open screen. */
-  onInsert: (key: LayoutTemplateKey) => void
+  onInsert: (key: LayoutTemplateKey, theme: LayoutTemplateTheme) => void
   disabled?: boolean
 }
 
@@ -41,12 +43,17 @@ export function ProjectTemplatesTab({
   disabled = false,
 }: ProjectTemplatesTabProps) {
   const { t } = useTranslation()
+  const [themes, setThemes] = useState<Record<LayoutTemplateKey, LayoutTemplateTheme>>({
+    leftSidebar: 'dark',
+    rightSidebar: 'dark',
+    appHeader: 'dark',
+  })
   const [search, setSearch] = useState('')
   const [previewKey, setPreviewKey] = useState<LayoutTemplateKey | null>(null)
   const preview = LAYOUT_TEMPLATES.find((template) => template.key === previewKey) ?? null
 
   const sizeOf = (template: LayoutTemplateMeta) =>
-    template.fullScreen ? { width: screenWidth, height: screenHeight } : template.size
+    layoutTemplateSize(template.key, { width: screenWidth, height: screenHeight })
 
   const groups = useMemo(() => {
     const query = search.trim().toLowerCase()
@@ -57,14 +64,7 @@ export function ProjectTemplatesTab({
           .toLowerCase()
           .includes(query),
     )
-    return [
-      {
-        id: 'fullScreen',
-        title: t('designer.templatesTab.fullScreen'),
-        items: matches.filter((item) => item.fullScreen),
-      },
-      { id: 'sections', title: t('designer.templatesTab.sections'), items: matches.filter((item) => !item.fullScreen) },
-    ].filter((group) => group.items.length > 0)
+    return matches.length ? [{ id: 'sections', title: t('designer.templatesTab.sections'), items: matches }] : []
   }, [search, t])
 
   const handleDragStart = (event: DragEvent<HTMLButtonElement>, template: LayoutTemplateMeta) => {
@@ -72,7 +72,7 @@ export function ProjectTemplatesTab({
     const payload = JSON.stringify({
       type: SYMBOL_PALETTE_TYPE,
       label: t(`designer.templates.items.${template.key}.name`),
-      symbolId: `${TEMPLATE_SYMBOL_PREFIX}${template.key}`,
+      symbolId: `${TEMPLATE_SYMBOL_PREFIX}${template.key}:${themes[template.key]}`,
       defaultSize: sizeOf(template),
     })
     event.dataTransfer.setData(DESIGNER_WIDGET_MIME, payload)
@@ -81,9 +81,30 @@ export function ProjectTemplatesTab({
   }
 
   const insert = (key: LayoutTemplateKey) => {
-    onInsert(key)
+    onInsert(key, themes[key])
     setPreviewKey(null)
   }
+
+  const themeControl = (key: LayoutTemplateKey) => (
+    <div
+      role="group"
+      aria-label={t('designer.templates.theme')}
+      className="flex flex-wrap gap-1 rounded-xl border border-input bg-field p-1"
+    >
+      {(['light', 'dark'] as const).map((theme) => (
+        <Button
+          key={theme}
+          type="button"
+          size="xs"
+          variant={themes[key] === theme ? 'secondary' : 'ghost'}
+          aria-pressed={themes[key] === theme}
+          onClick={() => setThemes((current) => ({ ...current, [key]: theme }))}
+        >
+          {t(`designer.templates.${theme}`)}
+        </Button>
+      ))}
+    </div>
+  )
 
   return (
     <div className="flex h-full flex-col bg-white dark:bg-[#080e1a]">
@@ -133,33 +154,40 @@ export function ProjectTemplatesTab({
                 <span>{group.title}</span>
                 <span className="ml-auto font-mono">{group.items.length}</span>
               </div>
-              <div className="grid grid-cols-[repeat(auto-fill,minmax(150px,1fr))] gap-2">
+              <div className="grid grid-cols-1 gap-2">
                 {group.items.map((template) => {
                   const name = t(`designer.templates.items.${template.key}.name`)
                   const Icon = template.icon
                   return (
-                    <Button
-                      key={template.key}
-                      type="button"
-                      variant="outline"
-                      draggable={!disabled}
-                      disabled={disabled}
-                      onDragStart={(event) => handleDragStart(event, template)}
-                      onClick={() => setPreviewKey(template.key)}
-                      title={t(`designer.templates.items.${template.key}.description`)}
-                      aria-label={t('designer.templatesTab.previewNamed', { name })}
-                      className="group h-auto w-full flex-col items-stretch gap-1.5 rounded-xl p-1.5 text-left whitespace-normal hover:border-blue-400 hover:bg-blue-50/60 dark:hover:border-blue-500 dark:hover:bg-blue-950/30"
-                    >
-                      <LayoutTemplatePreview templateKey={template.key} size={sizeOf(template)} maxHeight={96} />
-                      <span className="flex min-w-0 items-center gap-1.5 px-0.5 text-[11px] font-medium text-slate-700 dark:text-slate-200">
-                        <Icon
-                          size={13}
-                          className="shrink-0 text-slate-400 group-hover:text-blue-600"
-                          aria-hidden="true"
+                    <div key={template.key} className="min-w-0 space-y-2 rounded-xl border border-border bg-card p-2">
+                      {themeControl(template.key)}
+                      <Button
+                        type="button"
+                        variant="outline"
+                        draggable={!disabled}
+                        disabled={disabled}
+                        onDragStart={(event) => handleDragStart(event, template)}
+                        onClick={() => setPreviewKey(template.key)}
+                        title={t(`designer.templates.items.${template.key}.description`)}
+                        aria-label={t('designer.templatesTab.previewNamed', { name })}
+                        className="group h-auto w-full flex-col items-stretch gap-1.5 rounded-xl p-1.5 text-left whitespace-normal hover:border-blue-400 hover:bg-blue-50/60 dark:hover:border-blue-500 dark:hover:bg-blue-950/30"
+                      >
+                        <LayoutTemplatePreview
+                          templateKey={template.key}
+                          theme={themes[template.key]}
+                          size={sizeOf(template)}
+                          maxHeight={180}
                         />
-                        <span className="truncate">{name}</span>
-                      </span>
-                    </Button>
+                        <span className="flex min-w-0 items-center gap-1.5 px-0.5 text-[11px] font-medium text-slate-700 dark:text-slate-200">
+                          <Icon
+                            size={13}
+                            className="shrink-0 text-slate-400 group-hover:text-blue-600"
+                            aria-hidden="true"
+                          />
+                          <span className="truncate">{name}</span>
+                        </span>
+                      </Button>
+                    </div>
                   )
                 })}
               </div>
@@ -181,8 +209,14 @@ export function ProjectTemplatesTab({
                 </div>
                 <DialogDescription>{t(`designer.templates.items.${preview.key}.description`)}</DialogDescription>
               </DialogHeader>
+              {themeControl(preview.key)}
               <div className="min-h-0 overflow-auto rounded-lg bg-slate-50 p-3 dark:bg-slate-950">
-                <LayoutTemplatePreview templateKey={preview.key} size={sizeOf(preview)} maxHeight={560} />
+                <LayoutTemplatePreview
+                  templateKey={preview.key}
+                  theme={themes[preview.key]}
+                  size={sizeOf(preview)}
+                  maxHeight={560}
+                />
               </div>
               <p className="flex items-start gap-2 text-xs text-muted-foreground">
                 <Maximize2 size={14} className="mt-0.5 shrink-0" aria-hidden="true" />

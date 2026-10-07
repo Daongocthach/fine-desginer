@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import i18n from '@/i18n/config'
 import type { DesignerWidget, WidgetConfig } from '@/features/widgets/types'
 import { normalizeWidget } from '@/features/widgets/utils/widget-model.utils'
-import { LAYOUT_TEMPLATES } from '../constants/layout-templates.constants'
+import { LAYOUT_TEMPLATES, layoutTemplateSize } from '../constants/layout-templates.constants'
 import { createInitialDesignerState, designerReducer } from '../stores/designer.reducer'
 import { applyAutoLayout, layoutItemPatchForResize, parseTrackList } from './auto-layout.utils'
 import { buildLayoutTemplate } from './layout-templates.utils'
@@ -178,15 +178,39 @@ describe('buildLayoutTemplate', () => {
     },
   )
 
-  it('re-flows a full-screen template when the screen size changes', () => {
-    const definition = buildLayoutTemplate('equipmentCards', i18n.t, { width: 1920, height: 1080 })
-    const widgets = definition.widgets.map((widget) => normalizeWidget({ ...widget, screenId: 's' }))
-    const cardsPerLine = (result: DesignerWidget[]) => {
-      const cards = result.filter((widget) => widget.name?.startsWith('Equipment'))
-      return cards.filter((card) => card.y === cards[0].y).length
+  it.each([360, 600, 900, 1680, 1920])('fits the header at %s px in both themes and all locales', (width) => {
+    const size = layoutTemplateSize('appHeader', { width, height: 1080 })
+    for (const language of ['vi', 'en', 'zh']) {
+      for (const theme of ['light', 'dark'] as const) {
+        const definition = buildLayoutTemplate('appHeader', i18n.getFixedT(language), size, theme)
+        for (const widget of definition.widgets) {
+          expect(['PANEL', 'GROUP', 'TEXT', 'ICON', 'BUTTON', 'DATETIME']).toContain(widget.type)
+          expect(widget.x).toBeGreaterThanOrEqual(0)
+          expect(widget.y).toBeGreaterThanOrEqual(0)
+          expect(widget.x + widget.width).toBeLessThanOrEqual(width)
+          expect(widget.y + widget.height).toBeLessThanOrEqual(size.height)
+          if (widget.type === 'TEXT') {
+            expect(widget.config?.wrap).toBe(true)
+            expect(widget.height).toBeGreaterThanOrEqual(Number(widget.config?.fontSize))
+          }
+        }
+      }
     }
-    expect(cardsPerLine(applyAutoLayout(widgets, { width: 1920, height: 1080 }))).toBe(4)
-    expect(cardsPerLine(applyAutoLayout(widgets, { width: 1280, height: 720 }))).toBe(3)
-    expect(cardsPerLine(applyAutoLayout(widgets, { width: 1024, height: 768 }))).toBe(2)
+  })
+
+  it.each(['leftSidebar', 'rightSidebar'] as const)('%s follows screen size with an anchored sidebar', (key) => {
+    const definition = buildLayoutTemplate(key, i18n.t, { width: 1920, height: 1080 }, 'dark')
+    const widgets = definition.widgets.map((widget) => normalizeWidget({ ...widget, screenId: 's' }))
+    for (const width of [1920, 900, 600, 360]) {
+      const result = applyAutoLayout(widgets, { width, height: 720 })
+      const sidebar = result.find((widget) => widget.name === 'Sidebar')!
+      expect(sidebar.width).toBe(208)
+      expect(sidebar.height).toBe(720)
+      expect(sidebar.x).toBe(key === 'leftSidebar' ? 0 : width - 208)
+      for (const widget of result) {
+        expect(widget.x + widget.width).toBeLessThanOrEqual(width)
+        expect(widget.y + widget.height).toBeLessThanOrEqual(720)
+      }
+    }
   })
 })

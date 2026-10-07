@@ -25,6 +25,7 @@ export const ROUTES = {
 export const ROUTE_PATTERNS = {
   project: '/projects/:projectId',
   projectDashboard: '/projects/:projectId/dashboard',
+  projectDatabase: '/projects/:projectId/database',
   projectScreens: '/projects/:projectId/screens',
   projectDataSources: '/projects/:projectId/data-sources',
   designer: '/designer/:screenId',
@@ -37,6 +38,7 @@ export const ROUTE_PATTERNS = {
 export const paths = {
   project: (projectId: string) => `/projects/${projectId}`,
   projectDashboard: (projectId: string) => `/projects/${projectId}/dashboard`,
+  projectDatabase: (projectId: string) => `/projects/${projectId}/database`,
   designer: (screenId: string) => `/designer/${screenId}`,
   preview: (screenId: string) => `/preview/${screenId}`,
   runtime: (projectId: string, screenId?: string) =>

@@ -10,21 +10,32 @@ describe('ProjectTemplatesTab', () => {
     renderWithProviders(<ProjectTemplatesTab screenWidth={1920} screenHeight={1080} onInsert={onInsert} />)
 
     expect(view.getAllByRole('button', { name: /^Xem trước / })).toHaveLength(LAYOUT_TEMPLATES.length)
-    fireEvent.click(view.getByRole('button', { name: 'Xem trước Dashboard tổng quan' }))
+    fireEvent.click(view.getAllByRole('button', { name: 'Light' })[0])
+    fireEvent.click(view.getByRole('button', { name: 'Xem trước Left Sidebar' }))
     expect(onInsert).not.toHaveBeenCalled()
 
     const dialog = view.getByRole('dialog')
     expect(within(dialog).getByText(/1920×1080/)).toBeInTheDocument()
     fireEvent.click(within(dialog).getByRole('button', { name: 'Chèn vào màn hình' }))
-    expect(onInsert).toHaveBeenCalledWith('dashboard')
+    expect(onInsert).toHaveBeenCalledWith('leftSidebar', 'light')
     expect(view.queryByRole('dialog')).not.toBeInTheDocument()
   })
 
   it('filters templates by name', () => {
     renderWithProviders(<ProjectTemplatesTab screenWidth={1280} screenHeight={720} onInsert={vi.fn()} />)
-    fireEvent.change(view.getByRole('textbox', { name: 'Tìm mẫu bố cục' }), { target: { value: 'form' } })
+    fireEvent.change(view.getByRole('textbox', { name: 'Tìm mẫu bố cục' }), { target: { value: 'app header' } })
     expect(
       view.getAllByRole('button', { name: /^Xem trước / }).map((button) => button.getAttribute('aria-label')),
-    ).toEqual(['Xem trước Form cài đặt'])
+    ).toEqual(['Xem trước App Header'])
+  })
+  it('includes the selected theme in drag payloads and keeps each card independent', () => {
+    renderWithProviders(<ProjectTemplatesTab screenWidth={1280} screenHeight={720} onInsert={vi.fn()} />)
+    fireEvent.click(view.getAllByRole('button', { name: 'Light' })[0])
+    expect(view.getAllByRole('button', { name: 'Dark' })[1]).toHaveAttribute('aria-pressed', 'true')
+    const setData = vi.fn()
+    fireEvent.dragStart(view.getByRole('button', { name: 'Xem trước Left Sidebar' }), {
+      dataTransfer: { setData, effectAllowed: '' },
+    })
+    expect(JSON.parse(setData.mock.calls[0][1]).symbolId).toBe('template:leftSidebar:light')
   })
 })

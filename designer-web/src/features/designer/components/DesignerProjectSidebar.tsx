@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/common/components/ui/dialog'
 import { toast } from '@/common/components/ui/sonner'
-import { useNavigate } from 'react-router-dom'
+import { useNavigate, useLocation } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import {
   BellRing,
@@ -27,6 +27,8 @@ import type { Screen, ScreenPayload } from '@/features/screens/types'
 import { useCreateScreen, useProjectScreens, useUpdateScreen } from '@/features/screens/hooks'
 import { paths } from '@/constants/routes'
 import { cn } from '@/utils/cn'
+import { ProjectNavRail } from './sidebar/ProjectNavRail'
+import { readProjectPanelIntent } from '../utils/project-nav.utils'
 
 import { ProjectScreensTab } from './sidebar/ProjectScreensTab'
 import { ProjectCommunicationTab } from './sidebar/ProjectCommunicationTab'
@@ -149,6 +151,7 @@ export function DesignerProjectSidebar({
 }: DesignerProjectSidebarProps) {
   const { t } = useTranslation()
   const navigate = useNavigate()
+  const location = useLocation()
   const projectQuery = useProject(projectId)
   const screensQuery = useProjectScreens(projectId)
   const createScreen = useCreateScreen()
@@ -161,6 +164,19 @@ export function DesignerProjectSidebar({
   const [dataManagerOpen, setDataManagerOpen] = useState(false)
   const [accessOpen, setAccessOpen] = useState(false)
   const localizationCloseGuardRef = useRef(true)
+
+  useEffect(() => {
+    const intent = readProjectPanelIntent(location.state)
+    if (intent) {
+      if (intent === 'tags') setDataManagerOpen(true)
+      else if (intent === 'languages') setLocalizationOpen(true)
+      else if (intent === 'access') setAccessOpen(true)
+      navigate(location.pathname + location.search, {
+        replace: true,
+        state: null,
+      })
+    }
+  }, [location, navigate])
 
   const setLocalizationDialogOpen = (open: boolean) => {
     if (!open && !localizationCloseGuardRef.current) {
@@ -209,54 +225,34 @@ export function DesignerProjectSidebar({
       </Button>
 
       {/* Navigation Rail */}
-      <nav
-        className="flex w-[86px] shrink-0 flex-col items-center border-r border-slate-200/80 bg-slate-50/75 pt-3 pb-6 sm:pb-8 px-1.5 dark:border-slate-800/80 dark:bg-[#070d18] overflow-y-auto scrollbar-none [padding-bottom:max(1.5rem,env(safe-area-inset-bottom,0px)+0.75rem)]"
-        aria-label={t('designer.sidebar.projectTabsAria')}
-      >
-        {/* Main Tools Group */}
-        <div className="flex w-full flex-col items-center gap-1.5">
-          {TABS.map((item) => {
-            const Icon = item.icon
-            const isActive =
-              (item.id === 'languages' && localizationOpen) ||
-              (item.id === 'tags' && dataManagerOpen) ||
-              (item.id === 'access' && accessOpen) ||
-              (item.id !== 'languages' &&
-                item.id !== 'access' &&
-                (tab === item.id ||
-                  (item.id === 'widgets' && tab === 'components') ||
-                  (item.id === 'tags' && tab === 'data')))
-            const label = t(item.labelKey)
-            const shortLabel = t(item.shortLabelKey)
-
-            return (
-              <button
-                key={item.id}
-                type="button"
-                onClick={() => {
-                  if (item.id === 'languages') setLocalizationDialogOpen(true)
-                  else if (item.id === 'tags') setDataManagerOpen(true)
-                  else if (item.id === 'access') setAccessOpen(true)
-                  else onTabChange(item.id)
-                }}
-                title={label}
-                aria-label={label}
-                className={cn(
-                  'relative flex w-full flex-col items-center justify-center rounded-xl py-2.5 px-1 transition-all gap-1.5 cursor-pointer min-h-[56px]',
-                  isActive
-                    ? 'bg-blue-600 text-white shadow-xs font-semibold'
-                    : 'text-slate-500 hover:bg-slate-200/70 hover:text-slate-900 dark:text-slate-400 dark:hover:bg-slate-800/80 dark:hover:text-white',
-                )}
-              >
-                <Icon size={20} className="shrink-0" />
-                <span className="w-full text-center text-[10.5px] font-medium leading-tight tracking-tight break-words [word-break:break-word] hyphens-auto px-0.5">
-                  {shortLabel}
-                </span>
-              </button>
-            )
-          })}
-        </div>
-      </nav>
+      <ProjectNavRail
+        isItemActive={(id) => {
+          if (id === 'database') return false
+          if (id === 'languages') return localizationOpen
+          if (id === 'tags') return dataManagerOpen
+          if (id === 'access') return accessOpen
+          return (
+            (tab as string) === id ||
+            (id === 'widgets' && tab === 'components') ||
+            ((id as string) === 'tags' && tab === 'data')
+          )
+        }}
+        onSelect={(id) => {
+          if (id === 'database') {
+            navigate(paths.projectDatabase(projectId), {
+              state: { returnScreenId: screenId, returnProjectId: projectId },
+            })
+          } else if (id === 'languages') {
+            setLocalizationDialogOpen(true)
+          } else if (id === 'tags') {
+            setDataManagerOpen(true)
+          } else if (id === 'access') {
+            setAccessOpen(true)
+          } else {
+            onTabChange(id)
+          }
+        }}
+      />
 
       {/* Tab Content Panel */}
       <div className="min-h-0 min-w-0 flex-1 overflow-hidden">

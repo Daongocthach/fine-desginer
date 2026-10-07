@@ -1,0 +1,151 @@
+### git status --porcelain=v1 -b
+## main...origin/main
+ M database/README.md
+ M database/docs/database-schema.md
+ M database/docs/erd.md
+ M designer-server/.env.example
+ M designer-server/prisma/schema.prisma
+ M designer-server/src/app.module.ts
+ M designer-server/src/config/env.validation.ts
+ M designer-web/src/constants/routes.ts
+ M designer-web/src/features/designer/components/DataBindingPanel.test.tsx
+ M designer-web/src/features/designer/components/DataBindingPanel.tsx
+ M designer-web/src/features/designer/components/DesignerCanvas.test.tsx
+ M designer-web/src/features/designer/components/DesignerWorkspace.tsx
+ M designer-web/src/features/designer/components/LayoutTemplatePreview.tsx
+ M designer-web/src/features/designer/components/WidgetOperationPanel.test.tsx
+ M designer-web/src/features/designer/components/WidgetOperationPanel.tsx
+ M designer-web/src/features/designer/components/WidgetPropertyPanel.tsx
+ M designer-web/src/features/designer/components/inspector/InlineTagBinding.tsx
+ M designer-web/src/features/designer/components/inspector/InspectorControls.tsx
+ M designer-web/src/features/designer/components/inspector/WidgetDesignPanel.tsx
+ M designer-web/src/features/designer/components/sidebar/ProjectTemplatesTab.test.tsx
+ M designer-web/src/features/designer/components/sidebar/ProjectTemplatesTab.tsx
+ M designer-web/src/features/designer/constants/inspector.constants.ts
+ M designer-web/src/features/designer/constants/layout-templates.constants.ts
+ M designer-web/src/features/designer/utils/auto-layout.utils.test.ts
+ M designer-web/src/features/designer/utils/binding.utils.ts
+ M designer-web/src/features/designer/utils/layout-templates.utils.ts
+ M designer-web/src/features/designer/utils/tag-picker.utils.ts
+ M designer-web/src/features/runtime/components/RuntimeShell.tsx
+ M designer-web/src/features/widgets/components/ButtonWidget.tsx
+ M designer-web/src/features/widgets/components/ControlWidgets.tsx
+ M designer-web/src/features/widgets/components/DashboardWidgets.tsx
+ M designer-web/src/features/widgets/components/DataWidgets.tsx
+ M designer-web/src/features/widgets/components/IndicatorWidget.tsx
+ M designer-web/src/features/widgets/components/IndustrialWidgets.tsx
+ M designer-web/src/features/widgets/components/LineChartWidget.tsx
+ M designer-web/src/features/widgets/components/LiveDataStatusBadge.tsx
+ M designer-web/src/features/widgets/components/SampleData.tsx
+ M designer-web/src/features/widgets/components/TextWidget.tsx
+ M designer-web/src/features/widgets/components/WidgetRenderer.test.tsx
+ M designer-web/src/features/widgets/components/WidgetRenderer.tsx
+ M designer-web/src/features/widgets/components/widget-bound-values.test.tsx
+ M designer-web/src/features/widgets/components/widget-styles.test.tsx
+ M designer-web/src/features/widgets/hooks/index.ts
+ M designer-web/src/features/widgets/utils/binding-values.utils.test.ts
+ M designer-web/src/features/widgets/utils/binding-values.utils.ts
+ M designer-web/src/i18n/locales/en.ts
+ M designer-web/src/i18n/locales/vi.ts
+ M designer-web/src/i18n/locales/zh.ts
+ M designer-web/src/pages/PreviewPage.tsx
+ M designer-web/tsconfig.tsbuildinfo
+?? .agents/tasks/hmi-pump-tank-templates/report.md
+?? .agents/tasks/project-scoped-datasources/
+?? database/migrations/027_add_project_database_connections.sql
+?? designer-server/prisma/migrations/20261011000000_add_project_database_connections/
+?? designer-server/src/modules/database-connections/
+?? designer-web/src/features/database-connections/
+?? designer-web/src/features/designer/components/inspector/ScreenTargetSelect.tsx
+?? designer-web/src/features/designer/components/sidebar/ProjectNavRail.tsx
+?? designer-web/src/features/designer/constants/project-nav.constants.ts
+?? designer-web/src/features/designer/utils/template-nodes.utils.ts
+?? designer-web/src/features/runtime/components/RuntimeShell.test.tsx
+?? designer-web/src/features/widgets/components/LiveDataStatusBadge.test.tsx
+?? designer-web/src/features/widgets/components/runtime-controls.test.tsx
+?? designer-web/src/features/widgets/constants/live-data.constants.ts
+?? designer-web/src/features/widgets/hooks/useLiveDataStale.ts
+?? designer-web/src/features/widgets/hooks/useWidgetSampleMode.ts
+?? designer-web/src/features/widgets/hooks/useWidgetViewer.ts
+?? designer-web/src/features/widgets/utils/data-state.utils.ts
+
+### git status
+On branch main
+Your branch is up to date with 'origin/main'.
+
+Changes not staged for commit:
+  (use "git add <file>..." to update what will be committed)
+  (use "git restore <file>..." to discard changes in working directory)
+	modified:   database/README.md
+	modified:   database/docs/database-schema.md
+	modified:   database/docs/erd.md
+	modified:   designer-server/.env.example
+	modified:   designer-server/prisma/schema.prisma
+	modified:   designer-server/src/app.module.ts
+	modified:   designer-server/src/config/env.validation.ts
+	modified:   designer-web/src/constants/routes.ts
+	modified:   designer-web/src/features/designer/components/DataBindingPanel.test.tsx
+	modified:   designer-web/src/features/designer/components/DataBindingPanel.tsx
+	modified:   designer-web/src/features/designer/components/DesignerCanvas.test.tsx
+	modified:   designer-web/src/features/designer/components/DesignerWorkspace.tsx
+	modified:   designer-web/src/features/designer/components/LayoutTemplatePreview.tsx
+	modified:   designer-web/src/features/designer/components/WidgetOperationPanel.test.tsx
+	modified:   designer-web/src/features/designer/components/WidgetOperationPanel.tsx
+	modified:   designer-web/src/features/designer/components/WidgetPropertyPanel.tsx
+	modified:   designer-web/src/features/designer/components/inspector/InlineTagBinding.tsx
+	modified:   designer-web/src/features/designer/components/inspector/InspectorControls.tsx
+	modified:   designer-web/src/features/designer/components/inspector/WidgetDesignPanel.tsx
+	modified:   designer-web/src/features/designer/components/sidebar/ProjectTemplatesTab.test.tsx
+	modified:   designer-web/src/features/designer/components/sidebar/ProjectTemplatesTab.tsx
+	modified:   designer-web/src/features/designer/constants/inspector.constants.ts
+	modified:   designer-web/src/features/designer/constants/layout-templates.constants.ts
+	modified:   designer-web/src/features/designer/utils/auto-layout.utils.test.ts
+	modified:   designer-web/src/features/designer/utils/binding.utils.ts
+	modified:   designer-web/src/features/designer/utils/layout-templates.utils.ts
+	modified:   designer-web/src/features/designer/utils/tag-picker.utils.ts
+	modified:   designer-web/src/features/runtime/components/RuntimeShell.tsx
+	modified:   designer-web/src/features/widgets/components/ButtonWidget.tsx
+	modified:   designer-web/src/features/widgets/components/ControlWidgets.tsx
+	modified:   designer-web/src/features/widgets/components/DashboardWidgets.tsx
+	modified:   designer-web/src/features/widgets/components/DataWidgets.tsx
+	modified:   designer-web/src/features/widgets/components/IndicatorWidget.tsx
+	modified:   designer-web/src/features/widgets/components/IndustrialWidgets.tsx
+	modified:   designer-web/src/features/widgets/components/LineChartWidget.tsx
+	modified:   designer-web/src/features/widgets/components/LiveDataStatusBadge.tsx
+	modified:   designer-web/src/features/widgets/components/SampleData.tsx
+	modified:   designer-web/src/features/widgets/components/TextWidget.tsx
+	modified:   designer-web/src/features/widgets/components/WidgetRenderer.test.tsx
+	modified:   designer-web/src/features/widgets/components/WidgetRenderer.tsx
+	modified:   designer-web/src/features/widgets/components/widget-bound-values.test.tsx
+	modified:   designer-web/src/features/widgets/components/widget-styles.test.tsx
+	modified:   designer-web/src/features/widgets/hooks/index.ts
+	modified:   designer-web/src/features/widgets/utils/binding-values.utils.test.ts
+	modified:   designer-web/src/features/widgets/utils/binding-values.utils.ts
+	modified:   designer-web/src/i18n/locales/en.ts
+	modified:   designer-web/src/i18n/locales/vi.ts
+	modified:   designer-web/src/i18n/locales/zh.ts
+	modified:   designer-web/src/pages/PreviewPage.tsx
+	modified:   designer-web/tsconfig.tsbuildinfo
+
+Untracked files:
+  (use "git add <file>..." to include in what will be committed)
+	.agents/tasks/hmi-pump-tank-templates/report.md
+	.agents/tasks/project-scoped-datasources/
+	database/migrations/027_add_project_database_connections.sql
+	designer-server/prisma/migrations/20261011000000_add_project_database_connections/
+	designer-server/src/modules/database-connections/
+	designer-web/src/features/database-connections/
+	designer-web/src/features/designer/components/inspector/ScreenTargetSelect.tsx
+	designer-web/src/features/designer/components/sidebar/ProjectNavRail.tsx
+	designer-web/src/features/designer/constants/project-nav.constants.ts
+	designer-web/src/features/designer/utils/template-nodes.utils.ts
+	designer-web/src/features/runtime/components/RuntimeShell.test.tsx
+	designer-web/src/features/widgets/components/LiveDataStatusBadge.test.tsx
+	designer-web/src/features/widgets/components/runtime-controls.test.tsx
+	designer-web/src/features/widgets/constants/live-data.constants.ts
+	designer-web/src/features/widgets/hooks/useLiveDataStale.ts
+	designer-web/src/features/widgets/hooks/useWidgetSampleMode.ts
+	designer-web/src/features/widgets/hooks/useWidgetViewer.ts
+	designer-web/src/features/widgets/utils/data-state.utils.ts
+
+no changes added to commit (use "git add" and/or "git commit -a")

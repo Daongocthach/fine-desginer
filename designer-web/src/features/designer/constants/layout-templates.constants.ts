@@ -1,56 +1,33 @@
-import {
-  Columns2,
-  GalleryVerticalEnd,
-  LayoutDashboard,
-  LayoutGrid,
-  LayoutPanelLeft,
-  PanelBottom,
-  PanelTop,
-  RectangleHorizontal,
-  SlidersHorizontal,
-  SquareStack,
-  TrendingUp,
-} from 'lucide-react'
-import type { LucideIcon } from 'lucide-react'
+import { PanelLeft, PanelRight, PanelTop, type LucideIcon } from 'lucide-react'
 
-/** Palette `symbolId` prefix of built-in layout templates (`template:<key>`). */
 export const TEMPLATE_SYMBOL_PREFIX = 'template:'
-
-export const LAYOUT_TEMPLATE_KEYS = [
-  'dashboard',
-  'monitorGrid',
-  'equipmentCards',
-  'listDetail',
-  'trendAlarm',
-  'controlPanel',
-  'headerBar',
-  'kpiRow',
-  'infoCard',
-  'settingsForm',
-  'statusBar',
-] as const
-
+export const LAYOUT_TEMPLATE_KEYS = ['leftSidebar', 'rightSidebar', 'appHeader'] as const
 export type LayoutTemplateKey = (typeof LAYOUT_TEMPLATE_KEYS)[number]
-
+export type LayoutTemplateTheme = 'light' | 'dark'
 export interface LayoutTemplateMeta {
   key: LayoutTemplateKey
   icon: LucideIcon
-  /** Full-screen templates fill the screen and follow its size; sections are dropped where needed. */
   fullScreen: boolean
-  /** Size of a section template when inserted (full-screen templates take the screen size). */
   size: { width: number; height: number }
 }
-
 export const LAYOUT_TEMPLATES: readonly LayoutTemplateMeta[] = [
-  { key: 'dashboard', icon: LayoutDashboard, fullScreen: true, size: { width: 1920, height: 1080 } },
-  { key: 'monitorGrid', icon: LayoutGrid, fullScreen: true, size: { width: 1920, height: 1080 } },
-  { key: 'equipmentCards', icon: SquareStack, fullScreen: true, size: { width: 1920, height: 1080 } },
-  { key: 'listDetail', icon: LayoutPanelLeft, fullScreen: true, size: { width: 1920, height: 1080 } },
-  { key: 'trendAlarm', icon: TrendingUp, fullScreen: true, size: { width: 1920, height: 1080 } },
-  { key: 'controlPanel', icon: Columns2, fullScreen: true, size: { width: 1920, height: 1080 } },
-  { key: 'headerBar', icon: PanelTop, fullScreen: false, size: { width: 1280, height: 64 } },
-  { key: 'kpiRow', icon: GalleryVerticalEnd, fullScreen: false, size: { width: 1200, height: 120 } },
-  { key: 'infoCard', icon: RectangleHorizontal, fullScreen: false, size: { width: 400, height: 280 } },
-  { key: 'settingsForm', icon: SlidersHorizontal, fullScreen: false, size: { width: 440, height: 320 } },
-  { key: 'statusBar', icon: PanelBottom, fullScreen: false, size: { width: 1280, height: 36 } },
+  { key: 'leftSidebar', icon: PanelLeft, fullScreen: true, size: { width: 1280, height: 720 } },
+  { key: 'rightSidebar', icon: PanelRight, fullScreen: true, size: { width: 1280, height: 720 } },
+  { key: 'appHeader', icon: PanelTop, fullScreen: true, size: { width: 1280, height: 720 } },
 ]
+
+export function layoutTemplateSize(key: LayoutTemplateKey, screen: { width: number; height: number }) {
+  if (key !== 'appHeader') return screen
+  const available = Math.max(1, screen.width - 32)
+  const widths = [150, 250, 138, 138, 138, 110, 180, 130]
+  let rows = 1
+  let used = 0
+  for (const width of widths) {
+    if (used && used + 12 + width > available) {
+      rows++
+      used = 0
+    }
+    used += (used ? 12 : 0) + width
+  }
+  return { width: screen.width, height: rows * 56 + (rows - 1) * 12 + 32 }
+}

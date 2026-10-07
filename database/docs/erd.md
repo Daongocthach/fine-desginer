@@ -385,3 +385,34 @@ erDiagram
 `projects.runtime_default_role_id` references `project_runtime_roles` (SET NULL).
 (project_id, code) and (project_id, username) are unique.
 
+## Database connections (migration 027)
+
+```mermaid
+erDiagram
+    PROJECTS ||--o{ PROJECT_DATABASE_CONNECTIONS : "has (CASCADE)"
+
+    PROJECT_DATABASE_CONNECTIONS {
+        uuid id PK
+        uuid project_id FK
+        varchar name
+        varchar name_key UK
+        varchar type
+        varchar host
+        int port
+        varchar database_name
+        varchar username
+        text encrypted_password
+        smallint encryption_version
+        boolean tls_enabled
+        boolean tls_verify_certificate
+        int connect_timeout_ms
+        int config_version
+        varchar last_test_status
+        timestamptz last_tested_at
+        int last_test_duration_ms
+        varchar last_test_error_code
+        timestamptz created_at
+        timestamptz updated_at
+    }
+```
+

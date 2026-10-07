@@ -21,7 +21,12 @@ import type { SavedScreenDesign } from '@/features/screens/types'
 import { DesignerLayout } from '@/layouts/DesignerLayout'
 import { selectCurrentUser, useAuthStore } from '@/providers/auth/authStore'
 import { cn } from '@/utils/cn'
-import { LAYOUT_TEMPLATES, TEMPLATE_SYMBOL_PREFIX } from '../constants/layout-templates.constants'
+import {
+  LAYOUT_TEMPLATES,
+  TEMPLATE_SYMBOL_PREFIX,
+  layoutTemplateSize,
+  type LayoutTemplateTheme,
+} from '../constants/layout-templates.constants'
 import { SYMBOL_PALETTE_TYPE, type DesignerPaletteItem } from '../constants/palette.constants'
 import { useDeleteProjectSymbol, useProjectSymbols } from '../hooks/useProjectSymbols'
 import { SIDEBAR_WIDTH_LIMITS, useDesignerPreferences } from '../stores/designer-preferences.store'
@@ -112,10 +117,7 @@ export const DesignerWorkspace = memo(function DesignerWorkspace({ screenId }: {
     return () => window.removeEventListener(FOCUS_TEXT_TEMPLATE_EVENT, handleFocusTemplate)
   }, [setRightSidebarOpen])
   const sidebarMode = useDesignerPreferences((prefs) => prefs.leftSidebarTab)
-  const setSidebarMode = useCallback(
-    (tab: ProjectSidebarTab) => setPreference('leftSidebarTab', tab),
-    [setPreference],
-  )
+  const setSidebarMode = useCallback((tab: ProjectSidebarTab) => setPreference('leftSidebarTab', tab), [setPreference])
   const [shortcutsOpen, setShortcutsOpen] = useState(false)
   const [bulkBindingOpen, setBulkBindingOpen] = useState(false)
   const [saveSymbolOpen, setSaveSymbolOpen] = useState(false)
@@ -185,13 +187,13 @@ export const DesignerWorkspace = memo(function DesignerWorkspace({ screenId }: {
    * then places them.
    */
   const insertTemplate = useCallback(
-    (key: string, dropAt?: { x: number; y: number }) => {
+    (key: string, theme: LayoutTemplateTheme = 'dark', dropAt?: { x: number; y: number }) => {
       const template = LAYOUT_TEMPLATES.find((item) => item.key === key)
       const state = store.getState()
       if (!template || !state.screen) return
       const { screen } = state
-      const size = template.fullScreen ? { width: screen.width, height: screen.height } : template.size
-      const definition = buildLayoutTemplate(template.key, t, size)
+      const size = layoutTemplateSize(template.key, screen)
+      const definition = buildLayoutTemplate(template.key, t, size, theme)
       const containers = state.widgets.filter((widget) => isContainer(widget) && widget.type.toUpperCase() !== 'POPUP')
       const selected =
         state.selectedIds.length === 1 ? containers.find((widget) => widget.id === state.selectedIds[0]) : undefined
@@ -239,7 +241,8 @@ export const DesignerWorkspace = memo(function DesignerWorkspace({ screenId }: {
   const insertSymbol = useCallback(
     (symbolId: string, at: { x: number; y: number }) => {
       if (symbolId.startsWith(TEMPLATE_SYMBOL_PREFIX)) {
-        insertTemplate(symbolId.slice(TEMPLATE_SYMBOL_PREFIX.length), at)
+        const [key, theme] = symbolId.slice(TEMPLATE_SYMBOL_PREFIX.length).split(':')
+        insertTemplate(key, theme === 'light' ? 'light' : 'dark', at)
         return
       }
       const entry = symbols.find((item) => item.symbol.id === symbolId)

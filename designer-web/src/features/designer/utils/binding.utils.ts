@@ -42,6 +42,10 @@ export function defaultBindingProperty(type?: string): string {
       return 'state'
     case 'PIPE':
       return 'flowing'
+    case 'ALARM_LIST':
+      return 'rows'
+    case 'PANEL':
+      return 'headerExtra'
     default:
       return 'value'
   }
@@ -58,7 +62,7 @@ export const BINDABLE_PROPERTIES: Readonly<Record<string, readonly string[]>> = 
   // `value` is the tag a momentary button writes (Sprint 2 write path).
   BUTTON: ['text', 'disabled', 'value', 'visible'],
   PUSH_BUTTON: ['text', 'disabled', 'value', 'visible'],
-  NAVIGATION_BUTTON: ['text', 'disabled', 'visible'],
+  NAVIGATION_BUTTON: ['text', 'disabled', 'badge', 'visible'],
   POPUP_BUTTON: ['text', 'disabled', 'visible'],
   INDICATOR: ['value', 'state', 'color', 'visible'],
   LED: ['value', 'state', 'color', 'visible'],
@@ -66,7 +70,8 @@ export const BINDABLE_PROPERTIES: Readonly<Record<string, readonly string[]>> = 
   LINEAR_GAUGE: LEVEL_BINDABLE,
   PROGRESS_BAR: LEVEL_BINDABLE,
   TANK: LEVEL_BINDABLE,
-  NUMERIC_VALUE: ['value', 'color', 'visible'],
+  NUMERIC_VALUE: ['value', 'color', 'valueBackground', 'status', 'visible'],
+  PANEL: ['headerExtra', 'visible'],
   SLIDER: INPUT_BINDABLE,
   NUMERIC_INPUT: INPUT_BINDABLE,
   TEXT_INPUT: INPUT_BINDABLE,
@@ -87,7 +92,8 @@ export const BINDABLE_PROPERTIES: Readonly<Record<string, readonly string[]>> = 
   PIPE: ['flowing', 'color', 'visible'],
   ICON: ['color', 'visible'],
   CHART: ['value', 'series', 'visible'],
-  REALTIME_TREND: ['value', 'series', 'visible'],
+  REALTIME_TREND: ['value', 'series', 'value2', 'visible'],
+  ALARM_LIST: ['rows', 'visible'],
   IMAGE: ['src', 'opacity', 'visible'],
 }
 

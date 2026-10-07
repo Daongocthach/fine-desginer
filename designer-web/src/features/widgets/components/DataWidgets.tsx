@@ -47,40 +47,162 @@ interface RemotePaging {
   status?: string
 }
 
-export function AlarmListWidget({ widget, runtime }: WidgetComponentProps) {
+import { useWidgetSampleMode } from '../hooks/useWidgetSampleMode'
+import { bindingDataState } from '../utils/data-state.utils'
+
+export function AlarmListWidget({ widget, values, tagSnapshot, runtime }: WidgetComponentProps) {
   const { t } = useTranslation()
-  // There is no alarm source yet: runtime never shows the sample alarms.
-  const sample = !Array.isArray(widget.config.rows)
-  if (sample && runtime) return <ChartNoData message={t('widgets.alarmList.noSource')} />
-  const rows = rowsFrom(widget.config.rows, [
-    {
-      time: '10:21:15',
-      level: t('widgets.severity.high'),
-      source: t('widgets.samples.furnace'),
-      message: t('widgets.samples.highTemperature'),
-    },
-    {
-      time: '10:18:42',
-      level: t('widgets.severity.medium'),
-      source: t('widgets.samples.robotCell'),
-      message: t('widgets.samples.safetyDoorOpened'),
-    },
-  ])
+  const config = widget.config
+  const listKind = config.listKind === 'events' ? 'events' : 'alarms'
+  const isEvents = listKind === 'events'
+  const sampleAllowed = useWidgetSampleMode(runtime)
+
+  // Bound rows property
+  const boundRowsState = bindingDataState(widget, 'rows', tagSnapshot)
+  const isBound = boundRowsState !== 'unbound'
+
+  let parsedRows: Row[] | null = null
+  let parseError = false
+
+  const rawRows = values?.rows !== undefined ? values.rows : config.rows
+
+  if (rawRows !== undefined && rawRows !== null) {
+    if (Array.isArray(rawRows)) {
+      parsedRows = rawRows.filter((row): row is Row => Boolean(row) && typeof row === 'object' && !Array.isArray(row))
+    } else if (typeof rawRows === 'string') {
+      try {
+        const json = JSON.parse(rawRows)
+        if (Array.isArray(json)) {
+          parsedRows = json.filter((row): row is Row => Boolean(row) && typeof row === 'object' && !Array.isArray(row))
+        } else {
+          parseError = true
+        }
+      } catch {
+        parseError = true
+      }
+    } else {
+      parseError = true
+    }
+  }
+
+  // State determination
+  const sample = !isBound && !Array.isArray(config.rows)
+
+  if (isBound) {
+    if (boundRowsState === 'pending') {
+      return (
+        <div role="status" className="flex h-full w-full items-center justify-center p-4 text-xs text-slate-500">
+          {t('widgets.alarmList.waiting', 'Đang chờ dữ liệu…')}
+        </div>
+      )
+    }
+    if (boundRowsState === 'bad') {
+      return (
+        <div role="alert" className="flex h-full w-full items-center justify-center p-4 text-xs text-rose-500">
+          {t('widgets.alarmList.sourceError', 'Mất kết nối nguồn dữ liệu')}
+        </div>
+      )
+    }
+    if (parseError) {
+      return (
+        <div role="alert" className="flex h-full w-full items-center justify-center p-4 text-xs text-rose-500">
+          {t('widgets.alarmList.invalid', 'Dữ liệu không hợp lệ')}
+        </div>
+      )
+    }
+  } else if (!sampleAllowed && sample) {
+    return (
+      <ChartNoData
+        message={
+          isEvents ? t('widgets.eventList.noSource', 'Chưa cấu hình nguồn sự kiện') : t('widgets.alarmList.noSource')
+        }
+      />
+    )
+  }
+
+  let finalRows: Row[] = []
+  if (parsedRows) {
+    finalRows = parsedRows
+  } else if (sample && sampleAllowed) {
+    finalRows = isEvents
+      ? [
+          {
+            time: '10:30:12',
+            event: t('widgets.samples.eventStart', 'Khởi động bơm P-101'),
+            detail: t('widgets.samples.detailManual', 'Vận hành bằng tay'),
+            user: 'admin',
+          },
+          {
+            time: '09:15:00',
+            event: t('widgets.samples.eventValve', 'Đóng van V-102'),
+            detail: t('widgets.samples.detailAuto', 'Tự động theo mức nước'),
+            user: 'system',
+          },
+        ]
+      : [
+          {
+            time: '10:21:15',
+            level: t('widgets.severity.high'),
+            source: t('widgets.samples.furnace'),
+            message: t('widgets.samples.highTemperature'),
+          },
+          {
+            time: '10:18:42',
+            level: t('widgets.severity.medium'),
+            source: t('widgets.samples.robotCell'),
+            message: t('widgets.samples.safetyDoorOpened'),
+          },
+        ]
+  }
+
+  if (isBound && finalRows.length === 0) {
+    return (
+      <div className="flex h-full w-full items-center justify-center p-4 text-xs text-slate-500">
+        {isEvents
+          ? t('widgets.eventList.empty', 'Không có sự kiện gần đây')
+          : t('widgets.alarmList.empty', 'Không có cảnh báo đang hoạt động')}
+      </div>
+    )
+  }
+
+  const columns: Column[] = Array.isArray(config.columns)
+    ? (config.columns as Array<{ key: string; label?: string }>)
+        .filter((col) => col && typeof col.key === 'string')
+        .map((col) => ({ key: col.key, label: col.label || col.key }))
+    : isEvents
+      ? [
+          { key: 'time', label: t('widgets.eventList.columns.time', 'Thời gian'), width: 100 },
+          { key: 'event', label: t('widgets.eventList.columns.event', 'Sự kiện'), width: 150 },
+          { key: 'detail', label: t('widgets.eventList.columns.detail', 'Chi tiết') },
+          { key: 'user', label: t('widgets.eventList.columns.user', 'Người dùng'), width: 100 },
+        ]
+      : [
+          { key: 'time', label: t('widgets.alarmList.columns.time'), width: 90 },
+          { key: 'level', label: t('widgets.alarmList.columns.level'), width: 100 },
+          { key: 'source', label: t('widgets.alarmList.columns.source'), width: 120 },
+          { key: 'message', label: t('widgets.alarmList.columns.message') },
+        ]
+
+  const showHeader = config.showHeader !== false
+
   const table = (
     <TableFrame
-      title={text(widget.config.title, t('widgets.fallback.activeAlarms'))}
-      columns={[
-        { key: 'time', label: t('widgets.alarmList.columns.time') },
-        { key: 'level', label: t('widgets.alarmList.columns.level') },
-        { key: 'source', label: t('widgets.alarmList.columns.source') },
-        { key: 'message', label: t('widgets.alarmList.columns.message') },
-      ]}
-      rows={rows}
-      alarm
+      title={
+        showHeader
+          ? text(
+              widget.config.title,
+              isEvents ? t('widgets.fallback.recentEvents', 'Nhật ký sự kiện') : t('widgets.fallback.activeAlarms'),
+            )
+          : ''
+      }
+      columns={columns}
+      rows={finalRows}
+      alarm={!isEvents}
       config={widget.config}
     />
   )
-  return sample ? (
+
+  return sample && sampleAllowed ? (
     <div className="relative h-full w-full">
       <SampleDataBadge />
       {table}
@@ -561,9 +683,4 @@ function TableCell({
 
 function formatCell(value: unknown) {
   return value === undefined ? '—' : String(value)
-}
-function rowsFrom(value: unknown, fallback: Row[]): Row[] {
-  return Array.isArray(value)
-    ? value.filter((row): row is Row => Boolean(row) && typeof row === 'object' && !Array.isArray(row))
-    : fallback
 }
