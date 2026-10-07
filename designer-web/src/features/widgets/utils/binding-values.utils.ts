@@ -133,14 +133,19 @@ export function boundTagIds(...widgetLists: Array<readonly DesignerWidget[] | un
   return Array.from(tagIds).sort()
 }
 
-const PREFERRED_BOUND_PROPERTIES = ['value', 'text', 'active', 'state', 'visible']
+/**
+ * Properties that carry the main value of a widget, in priority order. Style and
+ * behavior bindings (color, opacity, visible, disabled, …) are never the main
+ * value, so a TEXT bound only to `color` keeps showing its text.
+ */
+const PREFERRED_BOUND_PROPERTIES = ['value', 'text', 'active', 'state', 'checked', 'running', 'open']
 
 /** The main value among already resolved binding values (see `resolveWidgetBindingValue`). */
 export function primaryBindingValue(values: WidgetConfig): unknown {
   for (const property of PREFERRED_BOUND_PROPERTIES) {
     if (property in values) return values[property]
   }
-  return Object.values(values)[0]
+  return undefined
 }
 
 export function resolveWidgetBindingValue(widget: DesignerWidget, snapshot: TagValueSnapshot = {}): unknown {

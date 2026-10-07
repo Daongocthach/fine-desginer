@@ -5,13 +5,7 @@ import type { LucideIcon } from 'lucide-react'
 import { DynamicIcon, iconNames, type IconName } from 'lucide-react/dynamic'
 import type { WidgetComponentProps } from '../types'
 import { useWidgetLocale } from '../hooks/useWidgetLocale'
-import {
-  DEFAULT_SCADA_TINT,
-  iconSetOf,
-  scadaMaskStyle,
-  scadaSymbol,
-  scadaSymbolUrl,
-} from '../utils/scada-symbols.utils'
+import { scadaTintColor, iconSetOf, scadaMaskStyle, scadaSymbol, scadaSymbolUrl } from '../utils/scada-symbols.utils'
 import { formatWidgetNumber, widgetNumber as number, widgetText as text } from '../utils/widget-values.utils'
 
 const icons: Record<string, LucideIcon> = {
@@ -46,6 +40,8 @@ export function NumericValueWidget({ widget, value }: WidgetComponentProps) {
   const Icon = icons[text(config.icon, 'chart')] ?? BarChart3
 
   const hasCustomTextColor = typeof config.textColor === 'string'
+  // `color` (bindable) colors the value when no text color is set.
+  const valueColor = hasCustomTextColor ? undefined : typeof config.color === 'string' ? config.color : undefined
   const hasCustomLabelColor = typeof config.labelColor === 'string'
   const hasCustomIconBg = typeof config.iconBackground === 'string'
   const hasCustomIconColor = typeof config.iconColor === 'string'
@@ -75,7 +71,7 @@ export function NumericValueWidget({ widget, value }: WidgetComponentProps) {
         </p>
         <p
           className="truncate text-2xl font-bold tracking-tight"
-          style={{ fontSize: typeof config.fontSize === 'number' ? config.fontSize : undefined }}
+          style={{ fontSize: typeof config.fontSize === 'number' ? config.fontSize : undefined, color: valueColor }}
         >
           {formatted}
           {unit && <span className="ml-1 text-base text-slate-500 dark:text-slate-400">{unit}</span>}
@@ -150,7 +146,7 @@ export function IconWidget({ widget }: WidgetComponentProps) {
           role="img"
           aria-label={text(config.alt, symbol.title)}
           className="h-full w-full"
-          style={scadaMaskStyle(url, text(config.color, DEFAULT_SCADA_TINT))}
+          style={scadaMaskStyle(url, scadaTintColor(config.color))}
         />
       )
     }
@@ -325,16 +321,24 @@ export function LinearGaugeWidget({ widget, value }: WidgetComponentProps) {
   const max = number(config.max, 100)
   const current = typeof value === 'number' ? value : number(config.value, min)
   const percentage = Math.max(0, Math.min(100, ((current - min) / Math.max(1, max - min)) * 100))
+  const hasCustomTrack = typeof config.trackColor === 'string'
   return (
-    <div className="flex h-full w-full flex-col justify-center gap-2 px-2 text-xs text-slate-600 dark:text-slate-300">
+    <div
+      className="flex h-full w-full flex-col justify-center gap-2 px-2 text-xs text-slate-600 dark:text-slate-300"
+      style={{ color: typeof config.textColor === 'string' ? config.textColor : undefined }}
+    >
       <div className="flex justify-between">
         <span>{text(config.label, t('widgets.fallback.value'))}</span>
         <strong className="font-mono">
-          {current}
+          {formatWidgetNumber(current, config.decimals)}
           {text(config.unit)}
         </strong>
       </div>
-      <div className="relative h-4 overflow-hidden rounded-md bg-slate-200 dark:bg-slate-700">
+      <div
+        data-testid="linear-gauge-track"
+        className={`relative h-4 overflow-hidden rounded-md ${hasCustomTrack ? '' : 'bg-slate-200 dark:bg-slate-700'}`}
+        style={{ background: hasCustomTrack ? text(config.trackColor) : undefined }}
+      >
         <div className="h-full" style={{ width: `${percentage}%`, background: text(config.color, '#2563eb') }} />
       </div>
       <div className="flex justify-between font-mono text-[10px]">

@@ -1729,6 +1729,15 @@ export const en: TranslationResource = {
       restoreAspectRatio: 'Restore original proportions',
       symbolColor: 'Symbol color',
     },
+    operation: {
+      dataBinding: 'Data binding',
+      events: 'Events',
+      noEvent: 'On click: no action',
+      access: 'Access',
+      allRoles: 'All roles',
+      noRuntimeRoles: 'This project has no runtime roles yet.',
+      noRuntimeRolesHint: "Create roles in the project's Runtime settings to limit who sees this widget.",
+    },
     inspector: {
       header: {
         widgetName: 'Widget name',
@@ -1761,6 +1770,9 @@ export const en: TranslationResource = {
         add: 'Add option',
       },
       fields: {
+        requireConfirm: 'Require confirmation',
+        confirmMessage: 'Confirmation message',
+        step: 'Step',
         fill: 'Fill',
         border: 'Border',
         borderStyle: 'Border style',
@@ -2114,6 +2126,10 @@ export const en: TranslationResource = {
       writeModeIncrement: 'Add',
       writeValue: 'Value',
       writeStep: 'Step',
+      writeMin: 'Minimum value',
+      writeMax: 'Maximum value',
+      writeConfirm: 'Ask for confirmation before writing',
+      writeConfirmMessage: 'Confirmation message',
       writeHint:
         'Runs in Runtime/Preview only. The write goes straight to the PLC, so check the tag and value carefully.',
       noWritableTags: 'The project has no writable tags (access WRITE or READ_WRITE).',
@@ -2894,6 +2910,8 @@ export const en: TranslationResource = {
     closePopup: 'Close popup',
     selectHtmlTemplate: 'Add code under Properties → HTML & Script → HTML code.',
     sampleChart: 'Sample chart',
+    noData: 'No data',
+    sampleData: 'Sample data',
     languageSelector: {
       label: 'Choose the design language',
       unavailable: 'Turn on the simulator or open the preview to choose a language',
@@ -2919,6 +2937,13 @@ export const en: TranslationResource = {
       high: 'High',
       medium: 'Medium',
     },
+    write: {
+      confirmTitle: 'Confirm write',
+      confirmDefault: 'Write {{value}} to {{name}}?',
+      confirm: 'Write',
+      cancel: 'Cancel',
+      pending: 'Writing…',
+    },
     states: {
       running: 'Running',
       stopped: 'Stopped',
@@ -2928,6 +2953,7 @@ export const en: TranslationResource = {
       on: 'On',
       off: 'Off',
       normal: 'Normal',
+      alarm: 'Alarm',
     },
     quality: {
       withinTolerance: 'Within tolerance',
@@ -2946,6 +2972,7 @@ export const en: TranslationResource = {
         source: 'Source',
         message: 'Message',
       },
+      noSource: 'No alarm source connected',
     },
     tagTable: {
       columns: {
@@ -3025,7 +3052,7 @@ export const en: TranslationResource = {
         },
       },
       CHECKBOX: {
-        label: 'Enabled',
+        label: 'Option',
       },
       NAVIGATION_BUTTON: {
         text: 'Overview',

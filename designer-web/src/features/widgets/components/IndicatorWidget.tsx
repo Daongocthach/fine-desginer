@@ -1,17 +1,22 @@
 import { useTranslation } from 'react-i18next'
 import type { WidgetComponentProps } from '../types'
+import { isActiveState } from '../utils/widget-values.utils'
 
 export function IndicatorWidget({ widget, value }: WidgetComponentProps) {
   const { t } = useTranslation()
   const config = widget.config
-  const active = Boolean(value ?? config.active ?? (config.state === 'on' || config.state === 'running'))
-  const color = active
-    ? typeof config.colorOn === 'string'
-      ? config.colorOn
-      : '#22c55e'
-    : typeof config.colorOff === 'string'
-      ? config.colorOff
-      : '#475569'
+  const active = isActiveState(value ?? config.active ?? config.state)
+  // A bound (or set) `color` wins over the on/off colors.
+  const color =
+    typeof config.color === 'string'
+      ? config.color
+      : active
+        ? typeof config.colorOn === 'string'
+          ? config.colorOn
+          : '#22c55e'
+        : typeof config.colorOff === 'string'
+          ? config.colorOff
+          : '#475569'
   const label = typeof config.label === 'string' ? config.label : t('widgets.fallback.status')
   return (
     <div

@@ -39,6 +39,19 @@ export function scadaSymbolTintable(id: unknown): boolean {
 
 export const DEFAULT_SCADA_TINT = '#334155'
 
+/**
+ * Legacy ICON `color` default of the DB catalog (dark theme). Old design saves
+ * merged it into every ICON, so on a SCADA symbol it means "no color chosen".
+ */
+export const LEGACY_SCADA_ICON_LEAKED_COLOR = '#f8fafc'
+
+/** Tint of a one-color SCADA symbol: the widget color, or the default when unset or the leaked legacy color. */
+export function scadaTintColor(color: unknown): string {
+  return typeof color === 'string' && color && color.trim().toLowerCase() !== LEGACY_SCADA_ICON_LEAKED_COLOR
+    ? color
+    : DEFAULT_SCADA_TINT
+}
+
 /** CSS that draws a one-color symbol as a mask filled with `color` (keeps the aspect ratio). */
 export function scadaMaskStyle(url: string, color: string) {
   const mask = `url("${url}") center / contain no-repeat`

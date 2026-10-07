@@ -1724,6 +1724,15 @@ export const vi = {
       restoreAspectRatio: 'Khôi phục tỷ lệ gốc',
       symbolColor: 'Màu ký hiệu',
     },
+    operation: {
+      dataBinding: 'Gán dữ liệu',
+      events: 'Sự kiện',
+      noEvent: 'Khi nhấn: chưa có hành động',
+      access: 'Quyền truy cập',
+      allRoles: 'Mọi role',
+      noRuntimeRoles: 'Dự án chưa có vai trò runtime.',
+      noRuntimeRolesHint: 'Tạo vai trò trong phần Runtime của dự án để giới hạn ai thấy widget này.',
+    },
     inspector: {
       header: {
         widgetName: 'Tên widget',
@@ -1756,6 +1765,9 @@ export const vi = {
         add: 'Thêm tùy chọn',
       },
       fields: {
+        requireConfirm: 'Yêu cầu xác nhận',
+        confirmMessage: 'Nội dung xác nhận',
+        step: 'Bước',
         fill: 'Màu nền',
         border: 'Viền',
         borderStyle: 'Kiểu viền',
@@ -2106,6 +2118,10 @@ export const vi = {
       writeModeIncrement: 'Cộng thêm',
       writeValue: 'Giá trị',
       writeStep: 'Bước cộng',
+      writeMin: 'Giá trị nhỏ nhất',
+      writeMax: 'Giá trị lớn nhất',
+      writeConfirm: 'Yêu cầu xác nhận trước khi ghi',
+      writeConfirmMessage: 'Nội dung xác nhận',
       writeHint: 'Chỉ chạy trong Runtime/Xem trước. Lệnh ghi đi thẳng xuống PLC, hãy kiểm tra kỹ biến và giá trị.',
       noWritableTags: 'Dự án chưa có biến nào cho phép ghi (quyền WRITE hoặc READ_WRITE).',
       selectActionType: 'Chọn loại hành động',
@@ -2885,6 +2901,8 @@ export const vi = {
     closePopup: 'Đóng popup',
     selectHtmlTemplate: 'Thêm code trong Thuộc tính → HTML & Script → Code HTML.',
     sampleChart: 'Biểu đồ mô phỏng',
+    noData: 'Chưa có dữ liệu',
+    sampleData: 'Dữ liệu mẫu',
     languageSelector: {
       label: 'Chọn ngôn ngữ thiết kế',
       unavailable: 'Bật Simulator hoặc Preview để chọn ngôn ngữ',
@@ -2910,6 +2928,13 @@ export const vi = {
       high: 'Cao',
       medium: 'Trung bình',
     },
+    write: {
+      confirmTitle: 'Xác nhận ghi giá trị',
+      confirmDefault: 'Ghi giá trị {{value}} cho {{name}}?',
+      confirm: 'Ghi',
+      cancel: 'Huỷ',
+      pending: 'Đang ghi…',
+    },
     states: {
       running: 'Đang chạy',
       stopped: 'Đã dừng',
@@ -2919,6 +2944,7 @@ export const vi = {
       on: 'Bật',
       off: 'Tắt',
       normal: 'Bình thường',
+      alarm: 'Báo động',
     },
     quality: {
       withinTolerance: 'Trong dung sai',
@@ -2937,6 +2963,7 @@ export const vi = {
         source: 'Nguồn',
         message: 'Nội dung',
       },
+      noSource: 'Chưa kết nối nguồn cảnh báo',
     },
     tagTable: {
       columns: {
@@ -3016,7 +3043,7 @@ export const vi = {
         },
       },
       CHECKBOX: {
-        label: 'Đã bật',
+        label: 'Tuỳ chọn',
       },
       NAVIGATION_BUTTON: {
         text: 'Tổng quan',

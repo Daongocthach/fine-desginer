@@ -35,12 +35,67 @@ export function defaultBindingProperty(type?: string): string {
     case 'MOTOR':
     case 'VALVE':
     case 'FAN':
+    case 'CONVEYOR':
+    case 'SENSOR':
+    case 'HEATER':
+    case 'CIRCUIT_BREAKER':
       return 'state'
+    case 'PIPE':
+      return 'flowing'
     default:
       return 'value'
   }
 }
 
+const DEVICE_BINDABLE = ['state', 'running', 'alarm', 'value', 'color', 'visible']
+const INPUT_BINDABLE = ['value', 'disabled', 'visible']
+const TWO_STATE_BINDABLE = ['value', 'state', 'disabled', 'visible']
+const LEVEL_BINDABLE = ['value', 'color', 'visible']
+
+/** Bindable properties per widget type: only config keys that the type's renderer really reads. */
+export const BINDABLE_PROPERTIES: Readonly<Record<string, readonly string[]>> = {
+  TEXT: ['text', 'color', 'visible'],
+  // `value` is the tag a momentary button writes (Sprint 2 write path).
+  BUTTON: ['text', 'disabled', 'value', 'visible'],
+  PUSH_BUTTON: ['text', 'disabled', 'value', 'visible'],
+  NAVIGATION_BUTTON: ['text', 'disabled', 'visible'],
+  POPUP_BUTTON: ['text', 'disabled', 'visible'],
+  INDICATOR: ['value', 'state', 'color', 'visible'],
+  LED: ['value', 'state', 'color', 'visible'],
+  GAUGE: LEVEL_BINDABLE,
+  LINEAR_GAUGE: LEVEL_BINDABLE,
+  PROGRESS_BAR: LEVEL_BINDABLE,
+  TANK: LEVEL_BINDABLE,
+  NUMERIC_VALUE: ['value', 'color', 'visible'],
+  SLIDER: INPUT_BINDABLE,
+  NUMERIC_INPUT: INPUT_BINDABLE,
+  TEXT_INPUT: INPUT_BINDABLE,
+  SELECT: INPUT_BINDABLE,
+  RADIO_GROUP: INPUT_BINDABLE,
+  CHECKBOX: INPUT_BINDABLE,
+  ROCKER_BUTTON: INPUT_BINDABLE,
+  SWITCH: TWO_STATE_BINDABLE,
+  TOGGLE_BUTTON: TWO_STATE_BINDABLE,
+  MOTOR: DEVICE_BINDABLE,
+  PUMP: DEVICE_BINDABLE,
+  VALVE: DEVICE_BINDABLE,
+  FAN: DEVICE_BINDABLE,
+  CONVEYOR: DEVICE_BINDABLE,
+  SENSOR: DEVICE_BINDABLE,
+  HEATER: DEVICE_BINDABLE,
+  CIRCUIT_BREAKER: DEVICE_BINDABLE,
+  PIPE: ['flowing', 'color', 'visible'],
+  ICON: ['color', 'visible'],
+  CHART: ['value', 'series', 'visible'],
+  REALTIME_TREND: ['value', 'series', 'visible'],
+  IMAGE: ['src', 'opacity', 'visible'],
+}
+
+/**
+ * Properties of `widget` that can be bound to a tag: the catalog `propertySchema.bindable`
+ * list when set, else `BINDABLE_PROPERTIES` of its type. Bindings already saved on other
+ * properties are kept and still resolved.
+ */
 export function bindablePropertiesOf(widget: DesignerWidget): string[] {
   const schema = widget.definition?.propertySchema
   if (schema && typeof schema === 'object' && !Array.isArray(schema)) {
@@ -49,31 +104,7 @@ export function bindablePropertiesOf(widget: DesignerWidget): string[] {
       return [...new Set(bindable as string[])]
     }
   }
-  const byType: Record<string, string[]> = {
-    TEXT: ['text', 'color', 'visible'],
-    BUTTON: ['text', 'disabled', 'visible'],
-    PUSH_BUTTON: ['text', 'disabled', 'visible'],
-    NAVIGATION_BUTTON: ['text', 'disabled', 'visible'],
-    POPUP_BUTTON: ['text', 'disabled', 'visible'],
-    INDICATOR: ['value', 'state', 'color', 'visible'],
-    LED: ['value', 'color', 'state', 'visible'],
-    GAUGE: ['value', 'color', 'visible'],
-    TANK: ['value', 'color', 'visible'],
-    PROGRESS_BAR: ['value', 'color', 'visible'],
-    SLIDER: ['value', 'disabled', 'visible'],
-    NUMERIC_VALUE: ['value', 'color', 'visible'],
-    NUMERIC_INPUT: ['value', 'disabled', 'visible'],
-    SWITCH: ['value', 'state', 'disabled', 'visible'],
-    TOGGLE_BUTTON: ['value', 'state', 'disabled', 'visible'],
-    PUMP: ['state', 'value', 'color', 'visible'],
-    MOTOR: ['state', 'value', 'color', 'visible'],
-    VALVE: ['state', 'value', 'color', 'visible'],
-    FAN: ['state', 'value', 'color', 'visible'],
-    CHART: ['value', 'series', 'visible'],
-    REALTIME_TREND: ['value', 'series', 'visible'],
-    IMAGE: ['src', 'opacity', 'visible'],
-  }
-  return byType[widget.type.toUpperCase()] ?? ['value', 'visible']
+  return [...(BINDABLE_PROPERTIES[widget.type.toUpperCase()] ?? ['value', 'visible'])]
 }
 
 /** Drag payload of a tag dragged from the tag list onto the canvas. */

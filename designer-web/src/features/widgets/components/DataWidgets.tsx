@@ -6,6 +6,7 @@ import { useTagListTable } from '../hooks/useTagListTable'
 import { useWidgetLocale } from '../hooks/useWidgetLocale'
 import { widgetText as text } from '../utils/widget-values.utils'
 import { TextBox } from './TextWidget'
+import { ChartNoData, SampleDataBadge } from './SampleData'
 import { resolveTextStyle } from '../utils/text-style.utils'
 import {
   cellBindingIndex,
@@ -46,8 +47,11 @@ interface RemotePaging {
   status?: string
 }
 
-export function AlarmListWidget({ widget }: WidgetComponentProps) {
+export function AlarmListWidget({ widget, runtime }: WidgetComponentProps) {
   const { t } = useTranslation()
+  // There is no alarm source yet: runtime never shows the sample alarms.
+  const sample = !Array.isArray(widget.config.rows)
+  if (sample && runtime) return <ChartNoData message={t('widgets.alarmList.noSource')} />
   const rows = rowsFrom(widget.config.rows, [
     {
       time: '10:21:15',
@@ -62,7 +66,7 @@ export function AlarmListWidget({ widget }: WidgetComponentProps) {
       message: t('widgets.samples.safetyDoorOpened'),
     },
   ])
-  return (
+  const table = (
     <TableFrame
       title={text(widget.config.title, t('widgets.fallback.activeAlarms'))}
       columns={[
@@ -76,6 +80,14 @@ export function AlarmListWidget({ widget }: WidgetComponentProps) {
       config={widget.config}
     />
   )
+  return sample ? (
+    <div className="relative h-full w-full">
+      <SampleDataBadge />
+      {table}
+    </div>
+  ) : (
+    table
+  )
 }
 
 export function AlarmInfoWidget({ widget }: WidgetComponentProps) {
@@ -83,6 +95,7 @@ export function AlarmInfoWidget({ widget }: WidgetComponentProps) {
   const locale = useWidgetLocale()
   const config = widget.config
   const severity = text(config.severity, t('widgets.severity.high'))
+  const sample = typeof config.title !== 'string' || typeof config.message !== 'string'
   return (
     <div className="flex h-full w-full gap-3 rounded-xl border border-rose-200 bg-rose-50 p-4 text-rose-950 dark:border-rose-900 dark:bg-rose-950/40 dark:text-rose-100">
       <TriangleAlert className="mt-0.5 shrink-0 text-rose-600 dark:text-rose-400" size={22} />
@@ -90,6 +103,7 @@ export function AlarmInfoWidget({ widget }: WidgetComponentProps) {
         <div className="flex items-center gap-2">
           <strong className="truncate">{text(config.title, t('widgets.fallback.activeAlarm'))}</strong>
           <span className="rounded-full bg-rose-600 px-2 py-0.5 text-[10px] font-bold text-white">{severity}</span>
+          {sample && <SampleDataBadge className="" />}
         </div>
         <p className="mt-1 text-sm">{text(config.message, t('widgets.fallback.alarmDetails'))}</p>
         <p className="mt-2 text-xs opacity-70">

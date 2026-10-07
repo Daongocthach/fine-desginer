@@ -6,6 +6,37 @@ export function widgetNumber(value: unknown, fallback: number) {
   return typeof value === 'number' ? value : fallback
 }
 
+const ACTIVE_STATES = ['1', 'true', 'on', 'running', 'open', 'active', 'yes']
+
+/**
+ * True when a tag/config value means "on". Booleans as is, numbers when not 0,
+ * strings (trimmed, any case) in `activeStates` (default `1, true, on, running,
+ * open, active, yes`). Everything else, including unknown strings, is "off".
+ */
+export function isActiveState(value: unknown, activeStates: readonly string[] = ACTIVE_STATES): boolean {
+  if (typeof value === 'boolean') return value
+  if (typeof value === 'number') return Number.isFinite(value) && value !== 0
+  if (typeof value === 'string') {
+    const normalized = value.trim().toLowerCase()
+    return normalized !== '' && activeStates.some((state) => state.toLowerCase() === normalized)
+  }
+  return false
+}
+
+/** Device types whose "on" state has its own words (a valve is open, a breaker is closed). */
+const DEVICE_ACTIVE_STATES: Record<string, readonly string[]> = {
+  VALVE: ['open', 'opened', '1', 'true', 'on'],
+  CIRCUIT_BREAKER: ['closed', 'on', '1', 'true'],
+}
+
+/** Strings that mean "active" for a device type (see `isActiveState`); the default list for other types. */
+export function deviceActiveStates(type: string): readonly string[] {
+  return DEVICE_ACTIVE_STATES[type.toUpperCase()] ?? ACTIVE_STATES
+}
+
+/** Device state strings (any case) that put a device in alarm. */
+export const ALARM_STATES: readonly string[] = ['alarm', 'fault', 'trip', 'tripped', 'error']
+
 const SHADOWS: Record<string, string> = {
   sm: '0 1px 2px rgba(15, 23, 42, 0.08), 0 1px 3px rgba(15, 23, 42, 0.06)',
   md: '0 4px 8px -2px rgba(15, 23, 42, 0.10), 0 2px 4px -2px rgba(15, 23, 42, 0.06)',

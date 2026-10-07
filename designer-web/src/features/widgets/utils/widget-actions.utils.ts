@@ -13,6 +13,13 @@ export interface WriteTagActionConfig {
   mode?: WriteTagMode
   /** Value of `set`; step of `increment` (default 1). */
   value?: number | boolean | string
+  /** Bounds of `increment` results; the server enforces the same limits. */
+  min?: number
+  max?: number
+  /** Ask the operator before writing. */
+  confirm?: boolean
+  /** Text of the confirmation; a default text when empty. */
+  confirmMessage?: string
 }
 
 /**
@@ -32,7 +39,13 @@ export function writeTagActionValue(
   if (mode === 'increment') {
     const step = typeof config?.value === 'number' ? config.value : Number(config?.value ?? 1)
     const base = typeof current === 'number' ? current : Number(current ?? 0)
-    return Number.isFinite(step) && Number.isFinite(base) ? base + step : undefined
+    if (!Number.isFinite(step) || !Number.isFinite(base)) return undefined
+    const sum = base + step
+    let next = sum
+    if (typeof config?.max === 'number' && Number.isFinite(config.max)) next = Math.min(config.max, next)
+    if (typeof config?.min === 'number' && Number.isFinite(config.min)) next = Math.max(config.min, next)
+    // Clamped back to the current value (already at the bound): nothing to write.
+    return next !== sum && next === base ? undefined : next
   }
   const value = config?.value
   return typeof value === 'number' || typeof value === 'boolean' || typeof value === 'string' ? value : undefined

@@ -1,7 +1,7 @@
 import { memo, useMemo } from 'react'
 import type { ProjectLanguage } from '@/features/projects/types'
 import { WidgetRenderer } from './WidgetRenderer'
-import type { DesignerWidget } from '../types'
+import type { DesignerWidget, TagWriter } from '../types'
 import type { TagValueSnapshot } from '@/features/tags/types'
 
 interface RuntimeWidgetCanvasProps {
@@ -17,7 +17,7 @@ interface RuntimeWidgetCanvasProps {
   onNavigate?: (screenId: string) => void
   onOpenPopup?: (widgetId: string) => void
   onClosePopup: () => void
-  onWriteTag?: (tagId: string, value: number | boolean | string) => void
+  onWriteTag?: TagWriter
 }
 
 function popupOwnerId(widget: DesignerWidget, widgetsById: Map<string, DesignerWidget>): string | null {

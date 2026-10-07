@@ -2,7 +2,14 @@ import { useTranslation } from 'react-i18next'
 import { Cog, Fan, Flame, RadioTower, RotateCw, Wind, Zap } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
 import type { WidgetComponentProps } from '../types'
-import { widgetNumber as number, widgetText as text } from '../utils/widget-values.utils'
+import {
+  ALARM_STATES,
+  deviceActiveStates,
+  formatWidgetNumber,
+  isActiveState,
+  widgetNumber as number,
+  widgetText as text,
+} from '../utils/widget-values.utils'
 
 const equipmentIcons: Record<string, LucideIcon> = {
   MOTOR: Cog,
@@ -16,24 +23,38 @@ const equipmentIcons: Record<string, LucideIcon> = {
 }
 /** Equipment state codes with a translated badge label; other values are shown as configured. */
 const KNOWN_STATES = new Set(['running', 'stopped', 'standby', 'open', 'closed', 'on', 'off', 'normal'])
+/** Strings that are a number or a boolean ("1", "0", "true"): labeled running/stopped like the value itself. */
+const NUMERIC_OR_BOOLEAN = /^(true|false|[-+]?\d+(\.\d+)?)$/i
 
-export function IndustrialWidget({ widget }: WidgetComponentProps) {
+function isAlarmState(value: unknown): boolean {
+  return typeof value === 'string' && ALARM_STATES.includes(value.trim().toLowerCase())
+}
+
+export function IndustrialWidget({ widget, value }: WidgetComponentProps) {
   const { t } = useTranslation()
   const type = widget.type.toUpperCase()
   const config = widget.config
   const Icon = equipmentIcons[type] ?? Cog
-  const running =
-    config.running === true || config.state === 'running' || config.state === 'open' || config.state === 'on'
-  const alarm = config.alarm === true
-  const color = alarm
+  // The bound main value wins, then the static `running` flag, then the static state.
+  const source = value ?? config.running ?? config.state
+  const running = isActiveState(source, deviceActiveStates(type))
+  const alarm = isActiveState(config.alarm) || isAlarmState(source) || isAlarmState(config.state)
+  const statusColor = alarm
     ? text(config.alarmColor, '#ef4444')
     : running
       ? text(config.runningColor, '#10b981')
       : text(config.stoppedColor, '#64748b')
+  const color = text(config.color, statusColor)
   const hasCustomBadgeBg = typeof config.badgeBackground === 'string'
   const hasCustomBadgeColor = typeof config.badgeColor === 'string'
-  const state = text(config.state, running ? 'running' : 'stopped')
-  const stateLabel = KNOWN_STATES.has(state.toLowerCase()) ? t(`widgets.states.${state.toLowerCase()}`) : state
+  const state = typeof source === 'string' ? source.trim() : ''
+  const stateLabel = alarm
+    ? t('widgets.states.alarm')
+    : KNOWN_STATES.has(state.toLowerCase())
+      ? t(`widgets.states.${state.toLowerCase()}`)
+      : state && !NUMERIC_OR_BOOLEAN.test(state)
+        ? state
+        : t(running ? 'widgets.states.running' : 'widgets.states.stopped')
 
   return (
     <div
@@ -45,7 +66,7 @@ export function IndustrialWidget({ widget }: WidgetComponentProps) {
         {text(config.label, widget.name || t(`designer.palette.items.${type}`, { defaultValue: type }))}
       </strong>
       <span
-        className={`rounded-full px-2 py-0.5 text-[9px] uppercase font-semibold ${
+        className={`rounded-full px-2 py-0.5 text-[11px] uppercase font-semibold ${
           hasCustomBadgeBg ? '' : 'bg-slate-100 dark:bg-slate-800'
         }`}
         style={{
@@ -59,15 +80,27 @@ export function IndustrialWidget({ widget }: WidgetComponentProps) {
   )
 }
 
-export function TankWidget({ widget }: WidgetComponentProps) {
+export function TankWidget({ widget, value }: WidgetComponentProps) {
   const config = widget.config
-  const value = Math.max(0, Math.min(100, number(config.value, 60)))
+  const current = typeof value === 'number' ? value : number(config.value, 60)
+  const min = number(config.min, 0)
+  const max = number(config.max, 100)
+  const percent = max <= min ? 0 : Math.max(0, Math.min(100, ((current - min) / (max - min)) * 100))
+  const label = text(config.label)
   const hasCustomTankBorder = typeof config.tankBorderColor === 'string'
   const hasCustomEmptyColor = typeof config.emptyColor === 'string'
   const hasCustomTextColor = typeof config.textColor === 'string'
 
   return (
     <div className="flex h-full w-full flex-col items-center gap-2">
+      {label ? (
+        <span
+          className="max-w-full truncate text-xs font-medium text-slate-700 dark:text-slate-300"
+          style={{ color: hasCustomTextColor ? text(config.textColor) : undefined }}
+        >
+          {label}
+        </span>
+      ) : null}
       <div
         className={`relative min-h-0 w-3/4 flex-1 overflow-hidden rounded-b-2xl border-2 ${
           hasCustomTankBorder ? '' : 'border-slate-400 dark:border-slate-600'
@@ -79,14 +112,15 @@ export function TankWidget({ widget }: WidgetComponentProps) {
       >
         <div
           className="absolute bottom-0 w-full transition-[height]"
-          style={{ height: `${value}%`, backgroundColor: text(config.fillColor, '#38bdf8') }}
+          data-testid="tank-fill"
+          style={{ height: `${percent}%`, backgroundColor: text(config.color, text(config.fillColor, '#38bdf8')) }}
         />
       </div>
       <strong
         className="text-xs font-mono text-slate-700 dark:text-slate-300"
         style={{ color: hasCustomTextColor ? text(config.textColor) : undefined }}
       >
-        {value}
+        {formatWidgetNumber(current, config.decimals)}
         {text(config.unit, '%')}
       </strong>
     </div>
@@ -102,7 +136,7 @@ export function PipeWidget({ widget }: WidgetComponentProps) {
         className={`${vertical ? 'h-full w-3' : 'h-3 w-full'} rounded-full border`}
         style={{
           borderColor: text(config.borderColor, '#94a3b8'),
-          background: config.flowing
+          background: isActiveState(config.flowing)
             ? `repeating-linear-gradient(${vertical ? '0deg' : '90deg'}, ${text(config.flowColor, '#38bdf8')} 0 10px, ${text(config.flowHighlightColor, '#bae6fd')} 10px 20px)`
             : text(config.color, '#94a3b8'),
         }}

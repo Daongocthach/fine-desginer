@@ -138,7 +138,7 @@ export const DEFAULT_PALETTE: readonly DesignerPaletteItem[] = [
     category: 'Controls',
     icon: ToggleRight,
     defaultSize: { width: 130, height: 48 },
-    defaultConfig: { label: 'Enable', value: true },
+    defaultConfig: { label: 'Enable', value: false },
   },
   {
     type: 'NUMERIC_INPUT',
@@ -170,21 +170,28 @@ export const DEFAULT_PALETTE: readonly DesignerPaletteItem[] = [
       ],
     },
   },
+  // A single RADIO is not a useful control on its own; the type stays loadable for saved screens.
   {
-    type: 'RADIO',
-    label: 'Radio',
+    type: 'RADIO_GROUP',
+    label: 'Radio Group',
     category: 'Controls',
     icon: CircleDot,
-    defaultSize: { width: 40, height: 40 },
-    defaultConfig: { value: true },
+    defaultSize: { width: 260, height: 48 },
+    defaultConfig: {
+      value: 'auto',
+      options: [
+        { label: 'Automatic', value: 'auto' },
+        { label: 'Manual', value: 'manual' },
+      ],
+    },
   },
   {
     type: 'CHECKBOX',
     label: 'Checkbox',
     category: 'Controls',
     icon: CheckSquare2,
-    defaultSize: { width: 40, height: 40 },
-    defaultConfig: { value: true },
+    defaultSize: { width: 160, height: 40 },
+    defaultConfig: { label: 'Option', value: false },
   },
 
   // Display
@@ -204,7 +211,8 @@ export const DEFAULT_PALETTE: readonly DesignerPaletteItem[] = [
     category: 'Data',
     icon: BarChart3,
     defaultSize: { width: 460, height: 260 },
-    defaultConfig: { color: '#2563eb' },
+    // The Bar Chart item draws bars; without chartType the renderer draws a line.
+    defaultConfig: { color: '#2563eb', chartType: 'bar' },
   },
   {
     type: 'REALTIME_TREND',

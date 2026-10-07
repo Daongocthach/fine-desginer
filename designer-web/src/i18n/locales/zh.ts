@@ -1698,6 +1698,15 @@ export const zh: TranslationResource = {
       restoreAspectRatio: '恢复原始比例',
       symbolColor: '符号颜色',
     },
+    operation: {
+      dataBinding: '数据绑定',
+      events: '事件',
+      noEvent: '点击时：无动作',
+      access: '访问权限',
+      allRoles: '所有角色',
+      noRuntimeRoles: '该项目尚无运行时角色。',
+      noRuntimeRolesHint: '在项目的运行时设置中创建角色，以限制谁能看到此控件。',
+    },
     inspector: {
       header: {
         widgetName: '控件名称',
@@ -1730,6 +1739,9 @@ export const zh: TranslationResource = {
         add: '添加选项',
       },
       fields: {
+        requireConfirm: '需要确认',
+        confirmMessage: '确认提示内容',
+        step: '步长',
         fill: '填充',
         border: '边框',
         borderStyle: '边框样式',
@@ -2076,6 +2088,10 @@ export const zh: TranslationResource = {
       writeModeIncrement: '累加',
       writeValue: '值',
       writeStep: '步长',
+      writeMin: '最小值',
+      writeMax: '最大值',
+      writeConfirm: '写入前需要确认',
+      writeConfirmMessage: '确认提示内容',
       writeHint: '仅在运行/预览中执行。写入会直接下发到 PLC，请仔细核对变量和值。',
       noWritableTags: '项目中没有可写变量（权限 WRITE 或 READ_WRITE）。',
       selectActionType: '选择动作类型',
@@ -2845,6 +2861,8 @@ export const zh: TranslationResource = {
     closePopup: '关闭弹窗',
     selectHtmlTemplate: '请在 属性 → HTML 与脚本 → HTML 代码 中添加代码。',
     sampleChart: '示例图表',
+    noData: '暂无数据',
+    sampleData: '示例数据',
     languageSelector: {
       label: '选择设计语言',
       unavailable: '开启模拟器或打开预览后可选择语言',
@@ -2870,6 +2888,13 @@ export const zh: TranslationResource = {
       high: '高',
       medium: '中',
     },
+    write: {
+      confirmTitle: '确认写入',
+      confirmDefault: '将 {{value}} 写入 {{name}}？',
+      confirm: '写入',
+      cancel: '取消',
+      pending: '正在写入…',
+    },
     states: {
       running: '运行中',
       stopped: '已停止',
@@ -2879,6 +2904,7 @@ export const zh: TranslationResource = {
       on: '开',
       off: '关',
       normal: '正常',
+      alarm: '报警',
     },
     quality: {
       withinTolerance: '在公差范围内',
@@ -2897,6 +2923,7 @@ export const zh: TranslationResource = {
         source: '来源',
         message: '消息',
       },
+      noSource: '未连接报警源',
     },
     tagTable: {
       columns: {
@@ -2976,7 +3003,7 @@ export const zh: TranslationResource = {
         },
       },
       CHECKBOX: {
-        label: '已启用',
+        label: '选项',
       },
       NAVIGATION_BUTTON: {
         text: '总览',

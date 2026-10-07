@@ -1,4 +1,5 @@
 import type { WidgetComponentProps } from '../types'
+import { formatWidgetNumber } from '../utils/widget-values.utils'
 
 export function GaugeWidget({ widget, value }: WidgetComponentProps) {
   const config = widget.config
@@ -25,7 +26,7 @@ export function GaugeWidget({ widget, value }: WidgetComponentProps) {
         />
       </div>
       <span className="font-mono font-medium">
-        {current}
+        {formatWidgetNumber(current, config.decimals)}
         {unit}
       </span>
     </div>

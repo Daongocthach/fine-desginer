@@ -25,6 +25,7 @@ import {
   type WriteTagActionConfig,
   type WriteTagMode,
 } from '@/features/widgets/utils/widget-actions.utils'
+import { InspectorToggle } from './InspectorSection'
 import { TagPicker } from './TagPicker'
 import type { DesignerWidget, WidgetAction } from '@/features/widgets/types'
 
@@ -42,6 +43,13 @@ function parseWriteValue(text: string): number | boolean | string {
   if (trimmed === 'false') return false
   const numeric = Number(trimmed)
   return trimmed !== '' && Number.isFinite(numeric) ? numeric : text
+}
+
+/** A number, or undefined (no limit) for empty or invalid text. */
+function parseOptionalNumber(text: string): number | undefined {
+  const trimmed = text.trim()
+  const numeric = Number(trimmed)
+  return trimmed !== '' && Number.isFinite(numeric) ? numeric : undefined
 }
 
 interface WidgetActionsPanelProps {
@@ -224,7 +232,15 @@ export function WidgetActionsPanel({
           />
           <Select
             value={writeConfig.mode ?? 'set'}
-            onValueChange={(mode) => updateWriteAction({ config: { mode: mode as WriteTagMode } })}
+            onValueChange={(mode) =>
+              updateWriteAction({
+                // Limits only apply to increments; hidden limits must not reject other writes on the server.
+                config: {
+                  mode: mode as WriteTagMode,
+                  ...(mode === 'increment' ? {} : { min: undefined, max: undefined }),
+                },
+              })
+            }
           >
             <SelectTrigger label={t('designer.actionsPanel.writeMode')} className="h-8 text-xs">
               <SelectValue />
@@ -245,6 +261,36 @@ export function WidgetActionsPanel({
               }
               defaultValue={writeConfig.value === undefined ? '' : String(writeConfig.value)}
               onBlur={(event) => updateWriteAction({ config: { value: parseWriteValue(event.target.value) } })}
+              className="h-8 text-xs"
+            />
+          )}
+          {writeConfig.mode === 'increment' && (
+            <div className="grid grid-cols-2 gap-2">
+              {(['min', 'max'] as const).map((key) => (
+                <Input
+                  key={`${clickAction?.target}:${key}:${String(writeConfig[key] ?? '')}`}
+                  label={key === 'min' ? t('designer.actionsPanel.writeMin') : t('designer.actionsPanel.writeMax')}
+                  inputMode="decimal"
+                  defaultValue={writeConfig[key] === undefined ? '' : String(writeConfig[key])}
+                  onBlur={(event) => updateWriteAction({ config: { [key]: parseOptionalNumber(event.target.value) } })}
+                  className="h-8 text-xs"
+                />
+              ))}
+            </div>
+          )}
+          <InspectorToggle
+            label={t('designer.actionsPanel.writeConfirm')}
+            value={writeConfig.confirm === true}
+            onChange={(confirm) => updateWriteAction({ config: { confirm } })}
+          />
+          {writeConfig.confirm === true && (
+            <Input
+              key={`${clickAction?.target}:confirmMessage`}
+              label={t('designer.actionsPanel.writeConfirmMessage')}
+              defaultValue={writeConfig.confirmMessage ?? ''}
+              onBlur={(event) =>
+                updateWriteAction({ config: { confirmMessage: event.target.value.trim() || undefined } })
+              }
               className="h-8 text-xs"
             />
           )}

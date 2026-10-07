@@ -1,0 +1,30 @@
+import { useTranslation } from 'react-i18next'
+import { Badge } from '@/common/components/ui/badge'
+import { cn } from '@/utils/cn'
+
+/** Marks widget content that is made-up sample data (designer only). */
+export function SampleDataBadge({ className }: { className?: string }) {
+  const { t } = useTranslation()
+  return (
+    <Badge
+      variant="warning"
+      size="sm"
+      className={cn('pointer-events-none shrink-0', className ?? 'absolute right-1 top-1 z-10')}
+    >
+      {t('widgets.sampleData')}
+    </Badge>
+  )
+}
+
+/** Runtime state of a widget that has no real data yet; replaces sample data. */
+export function ChartNoData({ message }: { message?: string }) {
+  const { t } = useTranslation()
+  return (
+    <div
+      role="status"
+      className="flex h-full w-full items-center justify-center rounded p-2 text-center text-xs text-slate-500 dark:text-slate-400"
+    >
+      {message ?? t('widgets.noData')}
+    </div>
+  )
+}

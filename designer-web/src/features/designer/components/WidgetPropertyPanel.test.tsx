@@ -234,15 +234,15 @@ describe('WidgetPropertyPanel — Operation', () => {
   it('renders variable bindings table and section controls', () => {
     renderPanel('operation', makeWidget(), 'p1')
     expect(screen.getByText('binding-panel')).toBeInTheDocument()
-    expect(screen.getByRole('heading', { name: 'Ngôn ngữ' })).toBeInTheDocument()
     expect(screen.getByRole('heading', { name: 'Sự kiện' })).toBeInTheDocument()
     expect(screen.getByRole('heading', { name: 'Quyền truy cập' })).toBeInTheDocument()
     expect(screen.getByText('text-template-field:w')).toBeInTheDocument()
   })
 
-  it('selects language in Ngôn ngữ section', () => {
+  it('has no local language select (the design language is chosen on the canvas)', () => {
     renderPanel('operation', makeWidget(), 'p1')
-    expect(screen.getByText('Tiếng Việt')).toBeInTheDocument()
+    expect(screen.queryByRole('heading', { name: 'Ngôn ngữ' })).not.toBeInTheDocument()
+    expect(screen.queryByText('Tiếng Việt')).not.toBeInTheDocument()
   })
 
   it('opens and closes events section', () => {
@@ -273,5 +273,60 @@ describe('WidgetPropertyPanel — Operation', () => {
     const allRolesBtn = screen.getByRole('button', { name: /Mọi role/ })
     fireEvent.click(allRolesBtn)
     expect(onConfigChange).toHaveBeenCalled()
+  })
+})
+
+describe('WidgetPropertyPanel — write safety', () => {
+  it('turns on the confirmation of a switch and edits its message', () => {
+    const off = renderPanel('design', makeWidget({ type: 'SWITCH', config: {} }))
+    expect(screen.queryByLabelText('Nội dung xác nhận')).toBeNull()
+    fireEvent.click(screen.getByRole('switch', { name: 'Yêu cầu xác nhận' }))
+    expect(off.onConfigChange).toHaveBeenCalledWith({ confirm: true })
+  })
+
+  it('edits the confirmation message when confirmation is on', () => {
+    const { onConfigChange } = renderPanel('design', makeWidget({ type: 'SELECT', config: { confirm: true } }))
+    const message = screen.getByLabelText('Nội dung xác nhận')
+    fireEvent.change(message, { target: { value: 'Đổi chế độ?' } })
+    fireEvent.blur(message)
+    expect(onConfigChange).toHaveBeenCalledWith({ confirmMessage: 'Đổi chế độ?' })
+  })
+
+  it('hides the confirmation of momentary buttons', () => {
+    renderPanel('design', makeWidget({ type: 'BUTTON', config: { text: 'Jog', behavior: 'momentary' } }))
+    expect(screen.queryByRole('switch', { name: 'Yêu cầu xác nhận' })).toBeNull()
+  })
+
+  it('shows the confirmation of click buttons', () => {
+    renderPanel('design', makeWidget({ type: 'BUTTON', config: { text: 'Start' } }))
+    expect(screen.getByRole('switch', { name: 'Yêu cầu xác nhận' })).toBeInTheDocument()
+  })
+
+  it('edits optional min/max limits of a numeric input', () => {
+    const { onConfigChange } = renderPanel('design', makeWidget({ type: 'NUMERIC_INPUT', config: { max: 100 } }))
+    const min = screen.getByLabelText('Tối thiểu (Min)')
+    const max = screen.getByLabelText('Tối đa (Max)')
+    expect(min).toHaveValue('')
+    expect(max).toHaveValue('100')
+    fireEvent.change(min, { target: { value: '0' } })
+    fireEvent.blur(min)
+    expect(onConfigChange).toHaveBeenCalledWith({ min: 0 })
+    fireEvent.change(max, { target: { value: '' } })
+    fireEvent.blur(max)
+    expect(onConfigChange).toHaveBeenCalledWith({ max: undefined })
+    expect(screen.getByLabelText('Bước')).toBeInTheDocument()
+  })
+
+  it('shows step and confirmation for legacy writing controls', () => {
+    const slider = renderPanel('design', makeWidget({ type: 'SLIDER', config: { value: 10 } }))
+    expect(screen.getByLabelText('Bước')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('switch', { name: 'Yêu cầu xác nhận' }))
+    expect(slider.onConfigChange).toHaveBeenCalledWith({ confirm: true })
+  })
+
+  it('shows confirmation without step for toggle buttons', () => {
+    renderPanel('design', makeWidget({ type: 'TOGGLE_BUTTON', config: { confirm: true } }))
+    expect(screen.queryByLabelText('Bước')).toBeNull()
+    expect(screen.getByLabelText('Nội dung xác nhận')).toBeInTheDocument()
   })
 })

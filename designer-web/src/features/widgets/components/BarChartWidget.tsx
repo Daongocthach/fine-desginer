@@ -1,10 +1,11 @@
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { WidgetComponentProps } from '../types'
+import { ChartNoData, SampleDataBadge } from './SampleData'
 
 const SAMPLE_CHART_POINTS = [32, 25, 28, 12, 20, 8, 18, 10, 14]
 
-export function BarChartWidget({ widget, value, values }: WidgetComponentProps) {
+export function BarChartWidget({ widget, value, values, runtime }: WidgetComponentProps) {
   const { t } = useTranslation()
   const config = widget.config
   const color = typeof config.color === 'string' ? config.color : '#2563eb'
@@ -35,7 +36,10 @@ export function BarChartWidget({ widget, value, values }: WidgetComponentProps) 
   }
 
   const isLive = rawValue !== undefined && Number.isFinite(rawValue)
-  const points = isLive && history.length > 0 ? history : SAMPLE_CHART_POINTS
+  // Sample points only help while designing; runtime never shows made-up data.
+  if (runtime && !isLive) return <ChartNoData />
+  const sample = !(isLive && history.length > 0)
+  const points = sample ? SAMPLE_CHART_POINTS : history
   // Auto scale fits the Y axis to the points shown.
   const min = config.autoScale === true ? Math.min(...points) : configMin
   const max = config.autoScale === true ? Math.max(...points) : configMax
@@ -50,8 +54,14 @@ export function BarChartWidget({ widget, value, values }: WidgetComponentProps) 
     .join(' ')
 
   return (
-    <div className="flex h-full w-full items-center justify-center rounded p-2 text-slate-300 dark:text-slate-700">
-      <svg viewBox="0 0 100 40" className="h-full w-full" role="img" aria-label={t('widgets.sampleChart')}>
+    <div className="relative flex h-full w-full items-center justify-center rounded p-2 text-slate-300 dark:text-slate-700">
+      {sample && <SampleDataBadge />}
+      <svg
+        viewBox="0 0 100 40"
+        className="h-full w-full"
+        role="img"
+        aria-label={sample ? t('widgets.sampleChart') : t('designer.palette.items.CHART')}
+      >
         {showGrid &&
           [10, 20, 30].map((y) => <line key={y} x1="0" x2="100" y1={y} y2={y} stroke={gridColor} strokeWidth="0.5" />)}
         {bars ? (

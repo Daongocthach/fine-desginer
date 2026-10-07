@@ -1,0 +1,88 @@
+import { fireEvent, screen } from '@testing-library/react'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { renderWithProviders } from '@/test/render'
+import type { DesignerWidget } from '@/features/widgets/types'
+import { WidgetOperationPanel } from './WidgetOperationPanel'
+
+const rolesState: { data: Array<{ id: string; name: string; code: string }> | undefined; isLoading: boolean } = {
+  data: [],
+  isLoading: false,
+}
+
+vi.mock('@/features/runtime/hooks/useRuntimeAdmin', () => ({
+  useRuntimeRoles: () => rolesState,
+}))
+vi.mock('./text-template/TextTemplateField', () => ({ TextTemplateField: () => null }))
+vi.mock('./DataBindingPanel', () => ({ DataBindingPanel: () => null }))
+vi.mock('./WidgetActionsPanel', () => ({ WidgetActionsPanel: () => null }))
+vi.mock('@/features/project-code/components/WidgetCodePanel', () => ({ WidgetCodePanel: () => null }))
+
+const widget: DesignerWidget = {
+  id: 'w',
+  name: 'Text_1',
+  type: 'TEXT',
+  x: 0,
+  y: 0,
+  width: 100,
+  height: 30,
+  rotation: 0,
+  zIndex: 0,
+  config: { text: 'Hello' },
+}
+
+function renderPanel(target = widget) {
+  const onConfigChange = vi.fn()
+  renderWithProviders(
+    <WidgetOperationPanel
+      widget={target}
+      widgets={[target]}
+      projectId="p1"
+      onChange={vi.fn()}
+      onConfigChange={onConfigChange}
+    />,
+  )
+  return { onConfigChange }
+}
+
+describe('WidgetOperationPanel', () => {
+  beforeEach(() => {
+    rolesState.data = []
+    rolesState.isLoading = false
+  })
+
+  it('shows a message instead of made-up roles when the project has no runtime roles', () => {
+    renderPanel()
+    expect(screen.getByText('Dự án chưa có vai trò runtime.')).toBeInTheDocument()
+    expect(screen.queryByRole('checkbox')).not.toBeInTheDocument()
+    expect(screen.queryByText('Viewer')).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Mọi role' })).not.toBeInTheDocument()
+  })
+
+  it('does not show the empty message while roles are loading', () => {
+    rolesState.data = undefined
+    rolesState.isLoading = true
+    renderPanel()
+    expect(screen.queryByText('Dự án chưa có vai trò runtime.')).not.toBeInTheDocument()
+    expect(screen.queryByRole('checkbox')).not.toBeInTheDocument()
+  })
+
+  it('lists the real runtime roles and unchecks them by id', () => {
+    rolesState.data = [
+      { id: 'role-a', name: 'Ca trưởng', code: 'LEAD' },
+      { id: 'role-b', name: 'Vận hành', code: 'OP' },
+    ]
+    const { onConfigChange } = renderPanel()
+    expect(screen.queryByText('Dự án chưa có vai trò runtime.')).not.toBeInTheDocument()
+    expect(screen.getAllByRole('checkbox')).toHaveLength(2)
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Vận hành' }))
+    expect(onConfigChange).toHaveBeenCalledWith({ access: { allowedRoleIds: ['role-a'] } })
+  })
+
+  it('has no language select and labels the click event', () => {
+    renderPanel()
+    expect(screen.queryByRole('combobox')).not.toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Gán dữ liệu' })).toBeInTheDocument()
+    expect(screen.getByText('Khi nhấn: chưa có hành động')).toBeInTheDocument()
+    expect(screen.queryByText('Khi giá trị thay đổi')).not.toBeInTheDocument()
+  })
+})

@@ -112,6 +112,60 @@ interface TypeDesignProps extends WidgetDesignPanelProps {
   effects: ReactNode
 }
 
+/** "Require confirmation" switch and its message, for controls that write tags. */
+function WriteConfirmFields({
+  config,
+  onConfigChange,
+}: {
+  config: WidgetConfig
+  onConfigChange: (patch: WidgetConfig) => void
+}) {
+  const { t } = useTranslation()
+  return (
+    <>
+      <ToggleControl
+        label={t('designer.inspector.fields.requireConfirm')}
+        value={config.confirm === true}
+        onChange={(confirm) => onConfigChange({ confirm })}
+      />
+      {config.confirm === true && (
+        <TextControl
+          label={t('designer.inspector.fields.confirmMessage')}
+          value={configString(config, 'confirmMessage')}
+          commitOnBlur
+          onChange={(confirmMessage) => onConfigChange({ confirmMessage: confirmMessage.trim() || undefined })}
+        />
+      )}
+    </>
+  )
+}
+
+/** A number field that may be empty (no limit); invalid text keeps the previous value. */
+function OptionalNumberControl({
+  label,
+  value,
+  onChange,
+}: {
+  label: string
+  value: unknown
+  onChange: (value: number | undefined) => void
+}) {
+  return (
+    <TextControl
+      label={label}
+      value={typeof value === 'number' && Number.isFinite(value) ? String(value) : ''}
+      mono
+      commitOnBlur
+      onChange={(text) => {
+        const trimmed = text.trim()
+        const numeric = Number(trimmed)
+        if (trimmed === '') onChange(undefined)
+        else if (Number.isFinite(numeric)) onChange(numeric)
+      }}
+    />
+  )
+}
+
 function useBindingsChange(onChange: (patch: WidgetPatch) => void) {
   return (bindings: WidgetBinding[]) => onChange({ bindings })
 }
@@ -502,6 +556,8 @@ function ButtonDesign({ widget, widgets, onConfigChange, onChange, projectId, la
           showTitle={false}
           onChange={(actions) => onChange({ actions })}
         />
+        {/* A momentary press cannot wait for a dialog, so it has no confirmation. */}
+        {config.behavior !== 'momentary' && <WriteConfirmFields config={config} onConfigChange={onConfigChange} />}
       </Section>
       {effects}
       <AdvancedSection>
@@ -543,6 +599,7 @@ function SwitchDesign({ widget, onConfigChange, onChange, projectId, layout, eff
           value={config.value === true || config.state === 'on'}
           onChange={(value) => onConfigChange({ value, state: value ? 'on' : 'off' })}
         />
+        <WriteConfirmFields config={config} onConfigChange={onConfigChange} />
       </Section>
       <Section id="state" title={t('designer.inspector.groups.state')}>
         <StateRow
@@ -672,6 +729,24 @@ function InputDesign({ widget, onConfigChange, onChange, projectId, layout, effe
             value={configString(config, 'unit')}
             onChange={(unit) => onConfigChange({ unit })}
           />
+          {/* Empty = no limit; the server rejects writes outside these limits. */}
+          <OptionalNumberControl
+            label={t('designer.properties.min')}
+            value={config.min}
+            onChange={(min) => onConfigChange({ min })}
+          />
+          <OptionalNumberControl
+            label={t('designer.properties.max')}
+            value={config.max}
+            onChange={(max) => onConfigChange({ max })}
+          />
+          <NumberControl
+            label={t('designer.inspector.fields.step')}
+            value={configNumber(config, 'step', 1)}
+            min={0}
+            step={0.1}
+            onChange={(step) => onConfigChange({ step: step > 0 ? step : undefined })}
+          />
         </Section>
       )}
       {type === 'SELECT' && (
@@ -697,6 +772,7 @@ function InputDesign({ widget, onConfigChange, onChange, projectId, layout, effe
             onChange={(maxLength) => onConfigChange({ maxLength: maxLength || undefined })}
           />
         )}
+        <WriteConfirmFields config={config} onConfigChange={onConfigChange} />
       </Section>
       <TypographySection
         widget={widget}
@@ -782,6 +858,9 @@ function SelectionControlDesign({ widget, onConfigChange, onChange, projectId, l
             value={config.value === true}
             onChange={(value) => onConfigChange({ value })}
           />
+        )}
+        {widget.type.toUpperCase() !== 'CHECKBOX_GROUP' && (
+          <WriteConfirmFields config={config} onConfigChange={onConfigChange} />
         )}
       </Section>
       <AppearanceSection

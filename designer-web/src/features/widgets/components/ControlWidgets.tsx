@@ -1,8 +1,18 @@
-import type { CSSProperties } from 'react'
+import { useRef, useState, type CSSProperties, type KeyboardEvent, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { ChevronDown, ChevronRight, ExternalLink, Minus, Plus } from 'lucide-react'
-import type { WidgetComponentProps } from '../types'
-import { formatWidgetNumber, widgetNumber as number, widgetText as text } from '../utils/widget-values.utils'
+import { Button } from '@/common/components/ui/button'
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/common/components/ui/select'
+import { cn } from '@/utils/cn'
+import { RUNTIME_FOCUS_CLASS, RUNTIME_HIT_TARGET_CLASS } from '../constants/runtime-controls.constants'
+import type { DesignerWidget, WidgetComponentProps } from '../types'
+import { clampWriteValue, isWithinWriteLimits } from '../utils/binding-write.utils'
+import {
+  formatWidgetNumber,
+  isActiveState,
+  widgetNumber as number,
+  widgetText as text,
+} from '../utils/widget-values.utils'
 
 function optionList(value: unknown): Array<{ label: string; value: string }> {
   if (!Array.isArray(value)) return []
@@ -18,6 +28,11 @@ function optionList(value: unknown): Array<{ label: string; value: string }> {
   })
 }
 
+/** Faded look of a disabled control (static or bound `disabled`). */
+function disabledClass(config: Record<string, unknown>): string {
+  return config.disabled === true ? ' opacity-60' : ''
+}
+
 /** Field styling shared by the input-like widgets (only keys that are set override the theme). */
 function fieldStyle(config: Record<string, unknown>): CSSProperties {
   return {
@@ -29,12 +44,102 @@ function fieldStyle(config: Record<string, unknown>): CSSProperties {
   }
 }
 
-export function TextInputWidget({ widget, value }: WidgetComponentProps) {
+/** Accessible name of a runtime control: its label, else the widget name, else `fallback`. */
+function controlName(widget: DesignerWidget, fallback: string): string {
+  return text(widget.config.label) || widget.name || fallback
+}
+
+/** Hit target, focus ring and pending look of a runtime control (E10). */
+function runtimeControlClass(writePending?: boolean): string {
+  return cn(RUNTIME_HIT_TARGET_CLASS, RUNTIME_FOCUS_CLASS, 'cursor-pointer', writePending && 'opacity-70')
+}
+
+/** `base` plus the runtime control classes when the control is interactive; `base` untouched otherwise. */
+function withRuntimeControl(base: string, interactive: boolean, writePending?: boolean): string {
+  return interactive ? cn(base, runtimeControlClass(writePending)) : base
+}
+
+/** Click, Space and Enter run `onPress`, for an element with a widget role (not a native button). */
+function pressHandlers(onPress: () => void) {
+  return {
+    tabIndex: 0,
+    onClick: onPress,
+    onKeyDown: (event: KeyboardEvent<HTMLElement>) => {
+      if (event.key !== ' ' && event.key !== 'Enter') return
+      event.preventDefault()
+      onPress()
+    },
+  }
+}
+
+function finiteOrUndefined(value: unknown): number | undefined {
+  return typeof value === 'number' && Number.isFinite(value) ? value : undefined
+}
+
+/** Draft text of an input being edited; the ref mirrors it for handlers running before a re-render. */
+function useDraft() {
+  const [draft, setDraftState] = useState<string | null>(null)
+  const ref = useRef<string | null>(null)
+  const setDraft = (next: string | null) => {
+    ref.current = next
+    setDraftState(next)
+  }
+  return { draft, draftRef: ref, setDraft }
+}
+
+export function TextInputWidget({ widget, value, onValueChange, writePending }: WidgetComponentProps) {
   const { t } = useTranslation()
   const config = widget.config
   const padding = typeof config.padding === 'number' ? config.padding : undefined
+  const { draft, draftRef, setDraft } = useDraft()
+  const current = String(value ?? config.value ?? '')
+  if (onValueChange) {
+    const commit = (onlyWhenEdited: boolean) => {
+      const next = draftRef.current
+      setDraft(null)
+      if (next === null || (onlyWhenEdited && next === current)) return
+      void onValueChange(next)
+    }
+    return (
+      // The label carries the hit target: inputs have no ::after, and a click on the label focuses the input.
+      <label
+        className={cn(
+          'flex h-full w-full flex-col justify-center gap-1 text-xs text-slate-600 dark:text-slate-300',
+          RUNTIME_HIT_TARGET_CLASS,
+          writePending && 'opacity-70',
+        )}
+      >
+        {config.label ? <span className="truncate">{text(config.label)}</span> : null}
+        <input
+          value={draft ?? current}
+          aria-label={config.label ? undefined : controlName(widget, t('designer.palette.items.TEXT_INPUT'))}
+          aria-busy={writePending || undefined}
+          maxLength={typeof config.maxLength === 'number' && config.maxLength > 0 ? config.maxLength : undefined}
+          placeholder={text(config.placeholder, t('widgets.fallback.enterValue'))}
+          onChange={(event) => setDraft(event.target.value)}
+          onKeyDown={(event) => {
+            if (event.key === 'Enter') {
+              event.preventDefault()
+              commit(false)
+            } else if (event.key === 'Escape') {
+              event.preventDefault()
+              setDraft(null)
+            }
+          }}
+          onBlur={() => commit(true)}
+          className={cn(
+            'h-full min-h-9 w-full rounded-md border border-slate-300 bg-white px-3 text-sm text-slate-900 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100',
+            RUNTIME_FOCUS_CLASS,
+          )}
+          style={{ ...fieldStyle(config), paddingLeft: padding, paddingRight: padding }}
+        />
+      </label>
+    )
+  }
   return (
-    <label className="flex h-full w-full flex-col justify-center gap-1 text-xs text-slate-600 dark:text-slate-300">
+    <label
+      className={`flex h-full w-full flex-col justify-center gap-1 text-xs text-slate-600 dark:text-slate-300${disabledClass(config)}`}
+    >
       {config.label ? <span className="truncate">{text(config.label)}</span> : null}
       <input
         readOnly
@@ -48,15 +153,41 @@ export function TextInputWidget({ widget, value }: WidgetComponentProps) {
   )
 }
 
-export function SelectWidget({ widget, value }: WidgetComponentProps) {
+export function SelectWidget({ widget, value, onValueChange, writePending }: WidgetComponentProps) {
   const { t } = useTranslation()
   const config = widget.config
   const options = optionList(config.options)
   const selected = String(value ?? config.value ?? options[0]?.value ?? '')
   const selectedLabel = options.find((option) => option.value === selected)?.label ?? selected
+  if (onValueChange) {
+    // Radix forbids '' as an item value; '' as the select value shows the placeholder.
+    const items = options.filter((option) => option.value !== '')
+    return (
+      <Select
+        value={items.some((option) => option.value === selected) ? selected : ''}
+        onValueChange={(next) => void onValueChange(next)}
+      >
+        <SelectTrigger
+          aria-label={controlName(widget, t('designer.palette.items.SELECT'))}
+          aria-busy={writePending || undefined}
+          className={cn('h-full w-full', runtimeControlClass(writePending))}
+          style={fieldStyle(config)}
+        >
+          <SelectValue placeholder={text(config.placeholder, t('widgets.fallback.select'))} />
+        </SelectTrigger>
+        <SelectContent>
+          {items.map((option) => (
+            <SelectItem key={option.value} value={option.value}>
+              {option.label}
+            </SelectItem>
+          ))}
+        </SelectContent>
+      </Select>
+    )
+  }
   return (
     <div
-      className="flex h-full w-full items-center justify-between rounded-md border border-slate-300 bg-white px-3 text-sm text-slate-900 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
+      className={`flex h-full w-full items-center justify-between rounded-md border border-slate-300 bg-white px-3 text-sm text-slate-900 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100${disabledClass(config)}`}
       style={fieldStyle(config)}
     >
       <span className="truncate">{selectedLabel || text(config.placeholder, t('widgets.fallback.select'))}</span>
@@ -120,20 +251,39 @@ function RadioDot({
   )
 }
 
-export function RadioWidget({ widget, value }: WidgetComponentProps) {
+export function RadioWidget(props: WidgetComponentProps) {
+  const { widget, value, onValueChange, writePending } = props
+  const { t } = useTranslation()
   const config = widget.config
   // A radio with options is a radio group (label + value per option).
-  if (optionList(config.options).length > 0) return <RadioGroupWidget widget={widget} value={value} />
-  const checked = value === true || config.value === true
+  if (optionList(config.options).length > 0) return <RadioGroupWidget {...props} />
+  const checked = isActiveState(value ?? config.value ?? config.state)
   const active = text(config.activeColor ?? config.checkedColor, '#2563eb')
   const inactive = text(config.inactiveColor ?? config.uncheckedColor, '#94a3b8')
   const dotColor = text(config.checkColor ?? config.dotColor, active)
   const hasLabel = Boolean(config.label)
+  // A single radio can only be selected, not cleared, by the user.
+  const interactive = onValueChange
+    ? {
+        role: 'radio',
+        'aria-checked': checked,
+        'aria-label': controlName(widget, t('designer.palette.items.RADIO')),
+        'aria-busy': writePending || undefined,
+        ...pressHandlers(() => {
+          if (!checked) void onValueChange(true)
+        }),
+      }
+    : {}
 
   return (
     <div
-      className={`flex h-full w-full items-center justify-center ${hasLabel ? 'gap-2 px-2' : 'p-1'} text-sm text-slate-700 dark:text-slate-200`}
+      className={withRuntimeControl(
+        `flex h-full w-full items-center justify-center ${hasLabel ? 'gap-2 px-2' : 'p-1'} text-sm text-slate-700 dark:text-slate-200${disabledClass(config)}`,
+        Boolean(onValueChange),
+        writePending,
+      )}
       style={{ color: typeof config.labelColor === 'string' ? config.labelColor : undefined }}
+      {...interactive}
     >
       <div
         className={`flex items-center justify-center shrink-0 ${
@@ -152,7 +302,8 @@ export function RadioWidget({ widget, value }: WidgetComponentProps) {
   )
 }
 
-export function RadioGroupWidget({ widget, value }: WidgetComponentProps) {
+export function RadioGroupWidget({ widget, value, onValueChange, writePending }: WidgetComponentProps) {
+  const { t } = useTranslation()
   const config = widget.config
   const options = optionList(config.options)
   const selected = String(value ?? config.value ?? options[0]?.value ?? '')
@@ -162,9 +313,82 @@ export function RadioGroupWidget({ widget, value }: WidgetComponentProps) {
   const active = text(config.activeColor ?? config.checkedColor, '#2563eb')
   const inactive = text(config.inactiveColor ?? config.uncheckedColor, '#94a3b8')
   const dotColor = text(config.checkColor ?? config.dotColor, active)
+  const optionRefs = useRef<Array<HTMLSpanElement | null>>([])
+
+  if (onValueChange) {
+    const selectedIndex = options.findIndex((option) => option.value === selected)
+    const choose = (index: number) => {
+      const option = options[index]
+      if (!option) return
+      optionRefs.current[index]?.focus()
+      if (option.value !== selected) void onValueChange(option.value)
+    }
+    // Arrow keys move the selection (and write it), like a native radio group.
+    const onKeyDown = (event: KeyboardEvent<HTMLElement>, index: number) => {
+      const step =
+        event.key === 'ArrowDown' || event.key === 'ArrowRight'
+          ? 1
+          : event.key === 'ArrowUp' || event.key === 'ArrowLeft'
+            ? -1
+            : 0
+      if (step !== 0) {
+        event.preventDefault()
+        choose((index + step + options.length) % options.length)
+      } else if (event.key === ' ' || event.key === 'Enter') {
+        event.preventDefault()
+        choose(index)
+      }
+    }
+    const groupName = controlName(widget, t('designer.palette.items.RADIO_GROUP'))
+    return (
+      <div
+        role="radiogroup"
+        aria-label={groupName}
+        aria-busy={writePending || undefined}
+        aria-orientation={vertical ? 'vertical' : 'horizontal'}
+        className={cn('flex h-full w-full flex-col justify-center', writePending && 'opacity-70')}
+      >
+        {config.label ? (
+          <span className="mb-1 text-xs font-medium text-slate-500 dark:text-slate-400">{text(config.label)}</span>
+        ) : null}
+        <div
+          className={`flex h-full w-full text-sm text-slate-700 dark:text-slate-200 ${
+            vertical ? 'flex-col justify-center' : 'flex-wrap items-center'
+          }`}
+          style={{
+            gap: vertical ? gap / 2 : `${gap / 2}px ${gap}px`,
+            color: typeof config.labelColor === 'string' ? config.labelColor : undefined,
+          }}
+        >
+          {options.map((option, index) => {
+            const checked = selected === option.value
+            // Roving focus: only the selected option (else the first) is in the tab order.
+            const focusable = selectedIndex === -1 ? index === 0 : checked
+            return (
+              <span
+                key={option.value}
+                ref={(element) => {
+                  optionRefs.current[index] = element
+                }}
+                role="radio"
+                aria-checked={checked}
+                tabIndex={focusable ? 0 : -1}
+                onClick={() => choose(index)}
+                onKeyDown={(event) => onKeyDown(event, index)}
+                className={cn('flex items-center gap-1.5 rounded-sm', runtimeControlClass())}
+              >
+                <RadioDot checked={checked} size={size} active={active} inactive={inactive} dotColor={dotColor} />
+                {option.label}
+              </span>
+            )
+          })}
+        </div>
+      </div>
+    )
+  }
 
   return (
-    <div className="flex h-full w-full flex-col justify-center">
+    <div className={`flex h-full w-full flex-col justify-center${disabledClass(config)}`}>
       {config.label ? (
         <span className="mb-1 text-xs font-medium text-slate-500 dark:text-slate-400">{text(config.label)}</span>
       ) : null}
@@ -212,7 +436,7 @@ export function CheckboxGroupWidget({ widget, value }: WidgetComponentProps) {
   const checkColor = text(config.checkColor ?? config.dotColor, '#ffffff')
 
   return (
-    <div className="flex h-full w-full flex-col justify-center">
+    <div className={`flex h-full w-full flex-col justify-center${disabledClass(config)}`}>
       {config.label ? (
         <span className="mb-1 text-xs font-medium text-slate-500 dark:text-slate-400">{text(config.label)}</span>
       ) : null}
@@ -251,19 +475,34 @@ export function CheckboxGroupWidget({ widget, value }: WidgetComponentProps) {
   )
 }
 
-export function CheckboxWidget({ widget, value }: WidgetComponentProps) {
+export function CheckboxWidget({ widget, value, onValueChange, writePending }: WidgetComponentProps) {
+  const { t } = useTranslation()
   const config = widget.config
   if (optionList(config.options).length > 0) return <CheckboxGroupWidget widget={widget} value={value} />
-  const checked = value === true || config.value === true
+  const checked = isActiveState(value ?? config.value ?? config.state)
   const checkedColor = text(config.checkedColor ?? config.activeColor, '#2563eb')
   const uncheckedColor = text(config.uncheckedColor ?? config.inactiveColor, '#94a3b8')
   const checkColor = text(config.checkColor ?? config.dotColor, '#ffffff')
   const hasLabel = Boolean(config.label)
+  const interactive = onValueChange
+    ? {
+        role: 'checkbox',
+        'aria-checked': checked,
+        'aria-label': controlName(widget, t('designer.palette.items.CHECKBOX')),
+        'aria-busy': writePending || undefined,
+        ...pressHandlers(() => void onValueChange(!checked)),
+      }
+    : {}
 
   return (
     <div
-      className={`flex h-full w-full items-center justify-center ${hasLabel ? 'gap-2 px-2' : 'p-1'} text-sm text-slate-700 dark:text-slate-200`}
+      className={withRuntimeControl(
+        `flex h-full w-full items-center justify-center ${hasLabel ? 'gap-2 px-2' : 'p-1'} text-sm text-slate-700 dark:text-slate-200${disabledClass(config)}`,
+        Boolean(onValueChange),
+        writePending,
+      )}
       style={{ color: typeof config.labelColor === 'string' ? config.labelColor : undefined }}
+      {...interactive}
     >
       <div
         className={`flex items-center justify-center shrink-0 ${
@@ -309,11 +548,56 @@ export function CheckboxWidget({ widget, value }: WidgetComponentProps) {
   )
 }
 
-export function RockerButtonWidget({ widget, value }: WidgetComponentProps) {
+export function RockerButtonWidget({ widget, value, onValueChange, writePending }: WidgetComponentProps) {
+  const { t } = useTranslation()
   const config = widget.config
   const current = typeof value === 'number' ? value : number(config.value, 0)
+  if (onValueChange) {
+    const step = finiteOrUndefined(config.step)
+    const delta = step !== undefined && step > 0 ? step : 1
+    // Clamped to min/max and the step grid: at a bound the button has nothing to write.
+    const decreased = clampWriteValue(config, current - delta)
+    const increased = clampWriteValue(config, current + delta)
+    // No overflow clip on the group (it would cut the hit targets): each button rounds its own outer corners.
+    const stepButton = (next: number, label: string, icon: ReactNode, border: string) => (
+      <Button
+        type="button"
+        variant="ghost"
+        aria-label={label}
+        disabled={next === current}
+        onClick={() => void onValueChange(next)}
+        className={cn(
+          'h-full w-full rounded-none border-slate-200 p-0 text-inherit shadow-none active:scale-100 dark:border-slate-700',
+          border,
+          RUNTIME_HIT_TARGET_CLASS,
+        )}
+      >
+        {icon}
+      </Button>
+    )
+    return (
+      <div
+        role="group"
+        aria-label={controlName(widget, t('designer.palette.items.ROCKER_BUTTON'))}
+        aria-busy={writePending || undefined}
+        className={cn(
+          'grid h-full w-full grid-cols-[2.5rem_1fr_2.5rem] rounded-md border border-slate-300 bg-white text-slate-800 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100',
+          writePending && 'opacity-70',
+        )}
+      >
+        {stepButton(decreased, t('widgets.write.decrease'), <Minus size={16} />, 'rounded-l-[5px] border-r')}
+        <span className="grid place-items-center font-mono font-semibold" aria-live="polite">
+          {current}
+          {text(config.unit)}
+        </span>
+        {stepButton(increased, t('widgets.write.increase'), <Plus size={16} />, 'rounded-r-[5px] border-l')}
+      </div>
+    )
+  }
   return (
-    <div className="grid h-full w-full grid-cols-[2.5rem_1fr_2.5rem] overflow-hidden rounded-md border border-slate-300 bg-white text-slate-800 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100">
+    <div
+      className={`grid h-full w-full grid-cols-[2.5rem_1fr_2.5rem] overflow-hidden rounded-md border border-slate-300 bg-white text-slate-800 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100${disabledClass(config)}`}
+    >
       <span className="grid place-items-center border-r border-slate-200 dark:border-slate-700">
         <Minus size={16} />
       </span>
@@ -330,26 +614,35 @@ export function RockerButtonWidget({ widget, value }: WidgetComponentProps) {
 
 const SWITCH_SIZES = { sm: { width: 34, height: 18 }, md: { width: 44, height: 24 }, lg: { width: 56, height: 30 } }
 
-export function SwitchWidget({ widget, value }: WidgetComponentProps) {
+export function SwitchWidget({ widget, value, onValueChange, writePending }: WidgetComponentProps) {
   const { t } = useTranslation()
   const config = widget.config
-  // A bound value wins over the static state.
-  const bound =
-    value === true || value === 1 || value === 'on'
-      ? true
-      : value === false || value === 0 || value === 'off'
-        ? false
-        : undefined
-  const active = bound ?? (config.value === true || config.state === 'on')
+  // A bound value wins over the static value and state.
+  const active = isActiveState(value ?? config.value ?? config.state)
   const hasCustomTextColor = typeof config.textColor === 'string'
   const size = SWITCH_SIZES[config.size === 'sm' || config.size === 'lg' ? config.size : 'md']
   const thumb = size.height - 8
   const stateLabel = text(active ? config.textOn : config.textOff)
+  const switchName = text(config.label, t('designer.palette.items.SWITCH'))
+  const interactive = onValueChange
+    ? {
+        role: 'switch',
+        'aria-checked': active,
+        'aria-label': switchName,
+        'aria-busy': writePending || undefined,
+        ...pressHandlers(() => void onValueChange(!active)),
+      }
+    : {}
 
   return (
     <div
-      className="flex h-full w-full items-center justify-center gap-2 text-sm text-slate-700 dark:text-slate-300"
+      className={withRuntimeControl(
+        `flex h-full w-full items-center justify-center gap-2 text-sm text-slate-700 dark:text-slate-300${disabledClass(config)}`,
+        Boolean(onValueChange),
+        writePending,
+      )}
       style={{ color: hasCustomTextColor ? text(config.textColor) : undefined }}
+      {...interactive}
     >
       <span>{text(config.label, t('designer.palette.items.SWITCH'))}</span>
       <span
@@ -375,22 +668,37 @@ export function SwitchWidget({ widget, value }: WidgetComponentProps) {
   )
 }
 
-export function ToggleButtonWidget({ widget }: WidgetComponentProps) {
+export function ToggleButtonWidget({ widget, value, onValueChange, writePending }: WidgetComponentProps) {
   const { t } = useTranslation()
   const config = widget.config
-  const active = config.value === true || config.state === 'on'
+  const active = isActiveState(value ?? config.value ?? config.state)
   const hasCustomBg = typeof (active ? config.activeBackground : config.background) === 'string'
   const hasCustomTextColor = typeof (active ? config.activeTextColor : config.textColor) === 'string'
   const hasCustomBorder = typeof config.borderColor === 'string'
+  // A native button: click, Space and Enter all arrive as a click.
+  const interactive = onValueChange
+    ? {
+        'aria-pressed': active,
+        // Named by its label when set, else by the visible on/off text.
+        'aria-label': text(config.label) || undefined,
+        'aria-busy': writePending || undefined,
+        onClick: () => void onValueChange(!active),
+      }
+    : {}
 
   return (
     <button
       type="button"
-      className={`flex h-full w-full items-center justify-center rounded-lg border px-3 text-sm font-semibold transition-colors ${
-        active
-          ? 'bg-emerald-600 border-emerald-600 text-white'
-          : 'bg-white border-slate-300 text-slate-700 dark:bg-slate-800 dark:border-slate-700 dark:text-slate-200'
-      }`}
+      {...interactive}
+      className={withRuntimeControl(
+        `flex h-full w-full items-center justify-center rounded-lg border px-3 text-sm font-semibold transition-colors${disabledClass(config)} ${
+          active
+            ? 'bg-emerald-600 border-emerald-600 text-white'
+            : 'bg-white border-slate-300 text-slate-700 dark:bg-slate-800 dark:border-slate-700 dark:text-slate-200'
+        }`,
+        Boolean(onValueChange),
+        writePending,
+      )}
       style={{
         background: hasCustomBg ? text(active ? config.activeBackground : config.background) : undefined,
         color: hasCustomTextColor ? text(active ? config.activeTextColor : config.textColor) : undefined,
@@ -402,17 +710,114 @@ export function ToggleButtonWidget({ widget }: WidgetComponentProps) {
   )
 }
 
-export function NumericInputWidget({ widget, value }: WidgetComponentProps) {
+export function NumericInputWidget({ widget, value, onValueChange, writePending }: WidgetComponentProps) {
+  const { t } = useTranslation()
   const config = widget.config
   const hasCustomBorder = typeof config.borderColor === 'string'
   const hasCustomTextColor = typeof config.textColor === 'string'
   const hasCustomDivider = typeof config.dividerColor === 'string'
   const hasCustomUnit = typeof config.unitColor === 'string'
   const current = typeof value === 'number' ? value : typeof config.value === 'number' ? config.value : undefined
+  const { draft, draftRef, setDraft } = useDraft()
+  const [error, setError] = useState<string | null>(null)
+
+  if (onValueChange) {
+    const discard = () => {
+      setDraft(null)
+      setError(null)
+    }
+    // Enter writes the draft when it is a number within min/max (never clamped, E7).
+    const submit = () => {
+      const raw = draftRef.current
+      if (raw === null) return
+      const parsed = raw.trim() === '' ? Number.NaN : Number(raw.trim().replace(',', '.'))
+      if (!Number.isFinite(parsed)) {
+        setError(t('widgets.write.invalidNumber'))
+        return
+      }
+      if (!isWithinWriteLimits(config, parsed)) {
+        setError(
+          t('widgets.write.outOfRange', {
+            min: finiteOrUndefined(config.min) ?? '−∞',
+            max: finiteOrUndefined(config.max) ?? '∞',
+          }),
+        )
+        return
+      }
+      discard()
+      void onValueChange(parsed)
+    }
+    const name = controlName(widget, t('designer.palette.items.NUMERIC_INPUT'))
+    return (
+      // The label carries the hit target: inputs have no ::after, and a click on the label focuses the input.
+      <label className={cn('flex h-full w-full', RUNTIME_HIT_TARGET_CLASS, writePending && 'opacity-70')}>
+        <span
+          className={cn(
+            'flex h-full w-full items-center overflow-hidden rounded-lg border border-slate-300 bg-white dark:border-slate-700 dark:bg-slate-900',
+            error && 'border-rose-500 dark:border-rose-500',
+          )}
+          style={{
+          borderColor: hasCustomBorder && !error ? text(config.borderColor) : undefined,
+          color: hasCustomTextColor ? text(config.textColor) : undefined,
+          background: typeof config.background === 'string' ? config.background : undefined,
+          borderRadius: typeof config.radius === 'number' ? config.radius : undefined,
+          fontSize: typeof config.fontSize === 'number' ? config.fontSize : undefined,
+        }}
+      >
+        <input
+          inputMode="decimal"
+          aria-label={name}
+          aria-invalid={error ? true : undefined}
+          aria-busy={writePending || undefined}
+          value={draft ?? (current === undefined ? '' : formatWidgetNumber(current, config.decimals))}
+          placeholder={text(config.placeholder)}
+          onChange={(event) => {
+            setDraft(event.target.value)
+            setError(null)
+          }}
+          onKeyDown={(event) => {
+            if (event.key === 'Enter') {
+              event.preventDefault()
+              submit()
+            } else if (event.key === 'Escape') {
+              event.preventDefault()
+              discard()
+            }
+          }}
+          onBlur={discard}
+          className={cn(
+            'h-full min-w-0 flex-1 bg-transparent px-3 text-right font-mono',
+            RUNTIME_FOCUS_CLASS,
+            hasCustomTextColor ? '' : 'text-slate-900 dark:text-slate-100',
+          )}
+        />
+        {error ? (
+          <span role="alert" title={error} className="max-w-[60%] truncate px-2 text-[11px] text-rose-600">
+            {error}
+          </span>
+        ) : writePending ? (
+          <span role="status" className="truncate px-2 text-[11px] text-slate-500 dark:text-slate-400">
+            {t('widgets.write.pending')}
+          </span>
+        ) : text(config.unit) ? (
+          <span
+            className="border-l border-slate-200 px-2 text-xs text-slate-500 dark:border-slate-700 dark:text-slate-400"
+            style={{
+              borderColor: hasCustomDivider ? text(config.dividerColor) : undefined,
+              color: hasCustomUnit ? text(config.unitColor) : undefined,
+            }}
+          >
+            {text(config.unit)}
+          </span>
+        ) : null}
+        </span>
+      </label>
+    )
+  }
 
   return (
     <div
-      className="flex h-full w-full items-center overflow-hidden rounded-lg border border-slate-300 bg-white dark:border-slate-700 dark:bg-slate-900"
+      className={`flex h-full w-full items-center overflow-hidden rounded-lg border border-slate-300 bg-white dark:border-slate-700 dark:bg-slate-900${disabledClass(config)}`}
       style={{
         borderColor: hasCustomBorder ? text(config.borderColor) : undefined,
         color: hasCustomTextColor ? text(config.textColor) : undefined,
@@ -444,28 +849,91 @@ export function NumericInputWidget({ widget, value }: WidgetComponentProps) {
   )
 }
 
-export function SliderWidget({ widget }: WidgetComponentProps) {
+export function SliderWidget({ widget, value: boundValue, onValueChange, writePending }: WidgetComponentProps) {
+  const { t } = useTranslation()
   const config = widget.config
   const min = number(config.min, 0)
   const max = number(config.max, 100)
-  const value = number(config.value, min)
+  const value = typeof boundValue === 'number' ? boundValue : number(config.value, min)
+  const label = text(config.label)
   const hasCustomTextColor = typeof config.textColor === 'string'
+  // Value while dragging; the ref mirrors it for the release handlers.
+  const [drag, setDragState] = useState<number | null>(null)
+  const dragRef = useRef<number | null>(null)
+  const setDrag = (next: number | null) => {
+    dragRef.current = next
+    setDragState(next)
+  }
+
+  if (onValueChange) {
+    const step = finiteOrUndefined(config.step)
+    const shown = drag ?? value
+    // One write per gesture: on release, and only when it differs from the tag value.
+    const commit = () => {
+      const dragged = dragRef.current
+      if (dragged === null) return
+      setDrag(null)
+      const next = clampWriteValue(config, dragged)
+      if (next !== value) void onValueChange(next)
+    }
+    return (
+      <div
+        className={cn(
+          'flex h-full w-full flex-col justify-center gap-1 px-2 text-xs text-slate-600 dark:text-slate-300',
+          writePending && 'opacity-70',
+        )}
+        style={{ color: hasCustomTextColor ? text(config.textColor) : undefined }}
+      >
+        {label ? <span className="truncate">{label}</span> : null}
+        {/* The range takes the free height (up to 44 px) as its touch target; inputs have no ::after. */}
+        <div className="flex min-h-0 flex-1 items-center gap-2">
+          <span className="font-mono text-[10px]">{min}</span>
+          <input
+            type="range"
+            min={min}
+            max={max}
+            step={step !== undefined && step > 0 ? step : undefined}
+            value={shown}
+            aria-label={label || controlName(widget, t('designer.palette.items.SLIDER'))}
+            aria-valuemin={min}
+            aria-valuemax={max}
+            aria-valuenow={shown}
+            aria-busy={writePending || undefined}
+            onChange={(event) => setDrag(Number(event.target.value))}
+            onPointerUp={commit}
+            onKeyUp={commit}
+            onBlur={commit}
+            className={cn('h-full max-h-11 min-h-6 min-w-0 flex-1 cursor-pointer', RUNTIME_FOCUS_CLASS)}
+            style={{ accentColor: text(config.color, '#2563eb') }}
+          />
+          <span className="font-mono text-[10px]">{max}</span>
+          <span className="font-mono text-slate-900 dark:text-slate-100 font-medium">{shown}</span>
+        </div>
+      </div>
+    )
+  }
 
   return (
     <div
-      className="flex h-full w-full items-center gap-3 px-2 text-xs text-slate-600 dark:text-slate-300"
+      className={`flex h-full w-full flex-col justify-center gap-1 px-2 text-xs text-slate-600 dark:text-slate-300${disabledClass(config)}`}
       style={{ color: hasCustomTextColor ? text(config.textColor) : undefined }}
     >
-      <input
-        type="range"
-        readOnly
-        min={min}
-        max={max}
-        value={value}
-        className="min-w-0 flex-1"
-        style={{ accentColor: text(config.color, '#2563eb') }}
-      />
-      <span className="font-mono text-slate-900 dark:text-slate-100 font-medium">{value}</span>
+      {label ? <span className="truncate">{label}</span> : null}
+      <div className="flex items-center gap-2">
+        <span className="font-mono text-[10px]">{min}</span>
+        <input
+          type="range"
+          readOnly
+          min={min}
+          max={max}
+          value={value}
+          aria-label={label || undefined}
+          className="min-w-0 flex-1"
+          style={{ accentColor: text(config.color, '#2563eb') }}
+        />
+        <span className="font-mono text-[10px]">{max}</span>
+        <span className="font-mono text-slate-900 dark:text-slate-100 font-medium">{value}</span>
+      </div>
     </div>
   )
 }
@@ -489,7 +957,7 @@ export function NavigationButtonWidget({ widget, onNavigate }: WidgetComponentPr
         background: hasCustomBg ? text(config.background) : undefined,
       }}
       onClick={() => targetScreenId && onNavigate?.(targetScreenId)}
-      disabled={!targetScreenId || !onNavigate}
+      disabled={config.disabled === true || !targetScreenId || !onNavigate}
     >
       <span>{text(config.text, popup ? t('widgets.fallback.openPopup') : t('widgets.fallback.openScreen'))}</span>
       {config.showIcon === false ? null : popup ? <ExternalLink size={15} /> : <ChevronRight size={15} />}

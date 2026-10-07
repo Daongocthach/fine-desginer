@@ -41,6 +41,7 @@ type WidgetDesignPanelProps = Omit<WidgetPropertyPanelProps, 'tab' | 'onDelete' 
 const BUTTON_TEXT_TYPES = ['NAVIGATION_BUTTON', 'POPUP_BUTTON']
 const EQUIPMENT_TYPES = ['MOTOR', 'PUMP', 'VALVE', 'CONVEYOR', 'FAN', 'SENSOR', 'HEATER', 'CIRCUIT_BREAKER']
 const RANGE_TYPES = ['GAUGE', 'TANK', 'SLIDER', 'LINEAR_GAUGE']
+const WRITE_CONTROL_TYPES = ['TOGGLE_BUTTON', 'SLIDER', 'ROCKER_BUTTON']
 
 /**
  * Inspector of one widget for the "Design" or "Data" tab of the right
@@ -317,7 +318,24 @@ function LegacyDesignPanel({ widget, widgets, onChange, onConfigChange }: Widget
     return null
   }
 
+  /** Step and write confirmation of the legacy controls that write tags. */
+  function renderWriteFields(): ReactNode {
+    if (!WRITE_CONTROL_TYPES.includes(type)) return null
+    return (
+      <>
+        {type !== 'TOGGLE_BUTTON' && num('step', t('designer.inspector.fields.step'), 1, { min: 0 })}
+        <InspectorToggle
+          label={t('designer.inspector.fields.requireConfirm')}
+          value={config.confirm === true}
+          onChange={(confirm) => onConfigChange({ confirm })}
+        />
+        {config.confirm === true && text('confirmMessage', t('designer.inspector.fields.confirmMessage'))}
+      </>
+    )
+  }
+
   const content = renderContent()
+  const writeFields = renderWriteFields()
   const typography = renderTypography()
   const colors = renderColors()
 
@@ -325,9 +343,12 @@ function LegacyDesignPanel({ widget, widgets, onChange, onConfigChange }: Widget
     <>
       <PositionSection widget={widget} widgets={widgets} onChange={onChange} onConfigChange={onConfigChange} />
       <DimensionsSection widget={widget} onChange={onChange} onConfigChange={onConfigChange} />
-      {content && (
+      {(content || writeFields) && (
         <InspectorSection id="design.content" title={t('designer.inspector.groups.content')}>
-          <div className="space-y-2">{content}</div>
+          <div className="space-y-2">
+            {content}
+            {writeFields}
+          </div>
         </InspectorSection>
       )}
       {typography && (

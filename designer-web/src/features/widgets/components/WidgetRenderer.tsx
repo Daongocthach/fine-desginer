@@ -1,5 +1,7 @@
 import { LinkedCodeWidget } from '@/features/project-code/components/LinkedCodeWidget'
 import { WidgetLocaleContext } from '../hooks/useWidgetLocale'
+import { useWidgetWrite } from '../hooks/useWidgetWrite'
+import { useWidgetWriteGuard } from '../hooks/useWidgetWriteGuard'
 import { createElement, memo, type ComponentType, type KeyboardEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { ProjectLanguage } from '@/features/projects/types'
@@ -14,9 +16,10 @@ import {
   type WriteTagActionConfig,
 } from '../utils/widget-actions.utils'
 import { primaryBindingValue, resolveWidgetBindingValues, sameBoundTagValues } from '../utils/binding-values.utils'
-import { widgetShadow } from '../utils/widget-values.utils'
+import { findWriteBinding, isBindingWritable, isWritableControl, toTagWriteValue } from '../utils/binding-write.utils'
+import { isActiveState, widgetShadow } from '../utils/widget-values.utils'
 import { getWidgetComponent } from './widget-registry'
-import type { DesignerWidget } from '../types'
+import type { DesignerWidget, TagWriter, WidgetComponentProps, WidgetConfig } from '../types'
 import type { TagValueSnapshot } from '@/features/tags/types'
 
 interface WidgetRendererProps {
@@ -31,8 +34,8 @@ interface WidgetRendererProps {
   onNavigate?: (screenId: string) => void
   onOpenPopup?: (screenId: string) => void
   onClosePopup?: () => void
-  /** Runtime only: writes a value to a tag (WRITE_TAG click actions). */
-  onWriteTag?: (tagId: string, value: number | boolean | string) => void
+  /** Runtime only: writes a value to a tag (WRITE_TAG click actions and writable controls). */
+  onWriteTag?: TagWriter
 }
 
 function WidgetRendererComponent({
@@ -50,6 +53,11 @@ function WidgetRendererComponent({
   onLocaleChange,
 }: WidgetRendererProps) {
   const { t } = useTranslation()
+  // Hooks stay above every early return below.
+  const requestWrite = useWidgetWriteGuard()
+  const writeBinding = findWriteBinding(widget)
+  const writeTagId = writeBinding?.tagId
+  const write = useWidgetWrite(writeTagId ? values?.[writeTagId] : undefined)
   if (widget.visible === false) return null
   const Component = getWidgetComponent(widget.type)
   const linked =
@@ -65,14 +73,49 @@ function WidgetRendererComponent({
     )
   }
   const boundValues = resolveWidgetBindingValues(widget, values)
+  // A bound `visible` hides the widget at runtime; the designer keeps it, faded, so it is not lost.
+  const boundHidden = 'visible' in boundValues && !isActiveState(boundValues.visible)
+  if (boundHidden && runtime) return null
+  // Bound values override the static config, so every config key a renderer reads can be bound.
+  const effectiveConfig: WidgetConfig = { ...widget.config, ...boundValues }
+  if ('disabled' in boundValues) effectiveConfig.disabled = isActiveState(boundValues.disabled)
+  const effectiveWidget: DesignerWidget = { ...widget, config: effectiveConfig }
   // Resolved once; the primary value is picked from the same result.
   const resolvedValue = value ?? primaryBindingValue(boundValues)
+  const widgetName = widget.name || widget.type
+  // A momentary press cannot wait for a dialog: it is never confirmed.
+  const widgetConfirms = effectiveConfig.behavior !== 'momentary' && effectiveConfig.confirm === true
+  // The control writes its bound tag itself (WRITE/TWO_WAY binding on `value`).
+  const controlWrites = Boolean(writeBinding && isWritableControl(effectiveWidget) && isBindingWritable(writeBinding))
+  const onValueChange =
+    runtime && onWriteTag && writeBinding && writeTagId && controlWrites && effectiveConfig.disabled !== true
+      ? async (uiValue: unknown): Promise<boolean> => {
+          const tagValue = toTagWriteValue(writeBinding, uiValue, values?.[writeTagId]?.value)
+          if (tagValue === undefined) return false
+          const granted = await requestWrite({
+            name: widgetName,
+            value: uiValue,
+            confirm: widgetConfirms,
+            message: typeof effectiveConfig.confirmMessage === 'string' ? effectiveConfig.confirmMessage : undefined,
+          })
+          if (!granted) return false
+          return write.run(uiValue, () =>
+            new Promise<boolean | void>((resolve) => resolve(onWriteTag(writeTagId, tagValue))).then(
+              (ok) => ok !== false,
+              () => false,
+            ),
+          )
+        }
+      : undefined
   const clickAction = findClickScreenAction(widget.actions)
   const actionName = getWidgetActionName(clickAction)
   const actionTarget = clickAction?.target?.trim()
+  // A control writing its tag replaces a click action writing the same tag (no double write).
+  const duplicateWrite = actionName === WIDGET_ACTION_WRITE_TAG && controlWrites && actionTarget === writeTagId
   const actionEnabled = Boolean(
     runtime &&
-    widget.config.disabled !== true &&
+    !duplicateWrite &&
+    effectiveConfig.disabled !== true &&
     ((actionName === WIDGET_ACTION_NAVIGATE_SCREEN && actionTarget && onNavigate) ||
       (actionName === WIDGET_ACTION_OPEN_POPUP && actionTarget && onOpenPopup) ||
       (actionName === WIDGET_ACTION_CLOSE_POPUP && onClosePopup) ||
@@ -87,43 +130,41 @@ function WidgetRendererComponent({
     if (actionName === WIDGET_ACTION_OPEN_POPUP && actionTarget) onOpenPopup?.(actionTarget)
     if (actionName === WIDGET_ACTION_CLOSE_POPUP) onClosePopup?.()
     if (actionName === WIDGET_ACTION_WRITE_TAG && actionTarget) {
-      const next = writeTagActionValue(
-        clickAction?.config as WriteTagActionConfig | undefined,
-        values?.[actionTarget]?.value,
-      )
-      if (next !== undefined) onWriteTag?.(actionTarget, next)
+      const actionConfig = clickAction?.config as WriteTagActionConfig | undefined
+      const next = writeTagActionValue(actionConfig, values?.[actionTarget]?.value)
+      if (next === undefined) return
+      // The action or the widget (a button's "require confirmation") can ask first; otherwise the write is immediate.
+      if (actionConfig?.confirm !== true && !widgetConfirms) {
+        void onWriteTag?.(actionTarget, next)
+        return
+      }
+      const message =
+        actionConfig?.confirmMessage ||
+        (typeof effectiveConfig.confirmMessage === 'string' ? effectiveConfig.confirmMessage : undefined)
+      void requestWrite({ name: widgetName, value: next, confirm: true, message }).then((granted) => {
+        if (granted) void onWriteTag?.(actionTarget, next)
+      })
     }
   }
+  const shownValue = write.pending ? write.pendingValue : resolvedValue
   const renderContent = (text?: string) =>
     Component
-      ? createElement(
-          Component as ComponentType<{
-            widget: DesignerWidget
-            value?: unknown
-            values?: Record<string, unknown>
-            tagSnapshot?: TagValueSnapshot
-            projectId?: string
-            runtime?: boolean
-            locale?: string
-            projectLanguages?: ProjectLanguage[]
-            onLocaleChange?: (locale: string) => void
-            onNavigate?: (screenId: string) => void
-            onClosePopup?: () => void
-          }>,
-          {
-            widget: text === undefined ? widget : { ...widget, config: { ...widget.config, text, label: text } },
-            value: text ?? resolvedValue,
-            values: text === undefined ? boundValues : { ...boundValues, text },
-            tagSnapshot: values,
-            projectId,
-            runtime,
-            locale,
-            projectLanguages,
-            onLocaleChange,
-            onNavigate: componentOnNavigate,
-            onClosePopup,
-          },
-        )
+      ? createElement(Component as ComponentType<WidgetComponentProps>, {
+          widget:
+            text === undefined ? effectiveWidget : { ...widget, config: { ...effectiveConfig, text, label: text } },
+          value: text ?? shownValue,
+          values: text === undefined ? boundValues : { ...boundValues, text },
+          tagSnapshot: values,
+          projectId,
+          runtime,
+          locale,
+          projectLanguages,
+          onLocaleChange,
+          onNavigate: componentOnNavigate,
+          onClosePopup,
+          onValueChange,
+          writePending: onValueChange ? write.writing : undefined,
+        })
       : null
   const content = linked ? (
     <LinkedCodeWidget
@@ -138,8 +179,8 @@ function WidgetRendererComponent({
   ) : (
     renderContent()
   )
-  const config = widget.config
-  return createElement(
+  const config = effectiveConfig
+  const frame = createElement(
     'div',
     {
       className: actionEnabled
@@ -147,7 +188,7 @@ function WidgetRendererComponent({
         : 'h-full w-full',
       role: actionEnabled ? 'button' : undefined,
       tabIndex: actionEnabled ? 0 : undefined,
-      'aria-label': actionEnabled ? t('widgets.runAction', { name: widget.name || widget.type }) : undefined,
+      'aria-label': actionEnabled ? t('widgets.runAction', { name: widgetName }) : undefined,
       onClickCapture: actionEnabled ? executeClickAction : undefined,
       onKeyDown: actionEnabled
         ? (event: KeyboardEvent<HTMLDivElement>) => {
@@ -179,6 +220,9 @@ function WidgetRendererComponent({
     },
     createElement(WidgetLocaleContext.Provider, { value: locale }, content),
   )
+  return boundHidden
+    ? createElement('div', { className: 'h-full w-full opacity-40', 'data-bound-hidden': 'true' }, frame)
+    : frame
 }
 
 /**

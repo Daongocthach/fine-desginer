@@ -5,6 +5,7 @@ import { AlarmListWidget, TagTableWidget } from './DataWidgets'
 import { LineChartWidget } from './LineChartWidget'
 import { BarChartWidget } from './BarChartWidget'
 import { IndustrialWidget } from './IndustrialWidgets'
+import { IconWidget } from './DashboardWidgets'
 
 function widget(type: string, config: Record<string, unknown> = {}): DesignerWidget {
   return { id: 'w1', type, x: 0, y: 0, width: 200, height: 120, rotation: 0, zIndex: 0, config }
@@ -195,5 +196,27 @@ describe('widget fallback text', () => {
     const updatedPolyline = container.querySelector('polyline')?.getAttribute('points')
     expect(updatedPolyline).toBeTruthy()
     expect(updatedPolyline).not.toEqual(initialPolyline)
+  })
+})
+
+describe('ICON colors leaked from the old DB default', () => {
+  const tint = (config: Record<string, unknown>) => {
+    const { container, unmount } = render(<IconWidget widget={widget('ICON', config)} />)
+    const element = container.firstElementChild as HTMLElement
+    const result = { background: element.style.backgroundColor, color: element.style.color }
+    unmount()
+    return result
+  }
+  const scada = { iconSet: 'scada', symbol: 'pid-centrifugal' }
+
+  it('ignores #f8fafc on SCADA symbols (same as no color)', () => {
+    expect(tint({ ...scada, color: '#f8fafc' })).toEqual(tint(scada))
+    expect(tint({ ...scada, color: '#F8FAFC' })).toEqual(tint(scada))
+    expect(tint(scada).background).toBe('rgb(51, 65, 85)')
+  })
+
+  it('keeps other SCADA colors and #f8fafc on Lucide icons', () => {
+    expect(tint({ ...scada, color: '#ef4444' }).background).toBe('rgb(239, 68, 68)')
+    expect(tint({ iconSet: 'lucide', icon: 'activity', color: '#f8fafc' }).color).toBe('rgb(248, 250, 252)')
   })
 })

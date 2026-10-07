@@ -18,7 +18,7 @@ export type {
   TagListTablePage,
   TagListTablePageRequest,
 } from './tag-list-table.types'
-export type { WidgetComponent, WidgetComponentProps } from './widget-component.types'
+export type { TagWriter, TagWriteValue, WidgetComponent, WidgetComponentProps } from './widget-component.types'
 export type {
   DesignerTag,
   DesignerWidget,

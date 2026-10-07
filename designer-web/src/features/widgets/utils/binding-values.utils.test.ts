@@ -3,6 +3,7 @@ import type { TagValueSnapshot } from '@/features/tags/types'
 import type { DesignerWidget } from '../types'
 import {
   boundTagIds,
+  primaryBindingValue,
   resolveWidgetBindingValue,
   resolveWidgetBindingValues,
   sameBoundTagValues,
@@ -36,6 +37,16 @@ describe('binding values', () => {
   it('prefers the value property and applies transforms', () => {
     expect(resolveWidgetBindingValue(widget, { t1: reading('x'), t2: reading(4) })).toBe(8)
     expect(resolveWidgetBindingValue(widget, { t1: reading('x') })).toBe('x')
+  })
+
+  it('never uses style or behavior bindings as the main value', () => {
+    expect(primaryBindingValue({ color: '#ef4444' })).toBeUndefined()
+    expect(primaryBindingValue({ visible: false })).toBeUndefined()
+    expect(primaryBindingValue({ disabled: true, opacity: 0.5 })).toBeUndefined()
+    expect(primaryBindingValue({ value: 1, color: 'x' })).toBe(1)
+    expect(primaryBindingValue({ color: 'x', state: 'on' })).toBe('on')
+    expect(primaryBindingValue({ checked: true })).toBe(true)
+    expect(primaryBindingValue({})).toBeUndefined()
   })
 
   it('compares only the readings of tags the widget reads', () => {
