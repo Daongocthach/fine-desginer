@@ -255,7 +255,9 @@ function IconPickerBody({
                     }}
                     className={cn(
                       'h-7 rounded-md px-1 text-[11px]',
-                      style === value ? 'bg-background text-foreground shadow-xs hover:bg-background' : 'text-muted-foreground',
+                      style === value
+                        ? 'bg-background text-foreground shadow-xs hover:bg-background'
+                        : 'text-muted-foreground',
                     )}
                   >
                     {t(`designer.palette.iconDialog.scadaStyles.${value}`)}
@@ -486,8 +488,9 @@ function ScadaThumbnail({ id, tinted }: { id: string; tinted: boolean }) {
   return (
     <span
       className={cn(
-        'relative flex h-20 w-full items-center justify-center rounded-lg',
-        state === 'loading' && 'animate-pulse bg-muted/60',
+        // Fixed-color symbols are drawn for light screens: preview them on white in both themes.
+        'relative flex h-20 w-full items-center justify-center rounded-lg bg-white p-1',
+        state === 'loading' && 'animate-pulse',
       )}
     >
       {url && state !== 'error' ? (

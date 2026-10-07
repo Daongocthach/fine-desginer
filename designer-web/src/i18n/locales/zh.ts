@@ -945,7 +945,7 @@ export const zh: TranslationResource = {
         POPUP_BUTTON: '专门用于打开弹窗组件的按钮',
         ICON: '来自 Lucide 图标库的矢量图标',
         LUCIDE_ICONS: 'Lucide 线条图标，可调整颜色、大小和线宽。',
-        SCADA_ICONS: '3D 工业设备符号：泵、罐、阀门、管道、仪表。',
+        SCADA_ICONS: '3D、平面和 P&ID 风格的工业设备符号（泵、罐、阀门、管道、电气、能源…）。',
       },
       iconDialog: {
         title: '选择 Lucide 图标',
@@ -965,7 +965,7 @@ export const zh: TranslationResource = {
         scadaDescription: '选择要插入画面的设备符号。',
         replaceDescription: '选择替换的符号，位置和大小保持不变。',
         scadaFixedColors: 'SCADA 符号保留原有颜色，因此不能修改颜色或线宽。',
-        scadaAttribution: '来源：ThingsBoard CE v4.3.1.6，Apache-2.0 许可证。',
+        scadaAttribution: '来源：ThingsBoard CE v4.3.1.6（Apache-2.0）和 FUXA v1.3.4（MIT）。',
         previewError: '加载失败',
         scadaCategories: {
           pumps: '泵',
@@ -975,8 +975,22 @@ export const zh: TranslationResource = {
           meters: '仪表',
           filters: '过滤器',
           sensors: '传感器',
+          compressors: '压缩机',
+          process: '工艺设备',
+          electrical: '电气',
+          energy: '能源',
+          oilGas: '石油天然气',
+          buildings: '建筑',
         },
         scadaSearchPlaceholder: '搜索符号（如 pump、tank、valve、pipe…）',
+        scadaStyle: '符号风格',
+        scadaStylesHint: '3D 和平面符号保留原有颜色。P&ID 为单色线条，可随组件颜色变化。',
+        scadaStyles: {
+          all: '全部',
+          '3d': '3D',
+          flat: '平面',
+          pid: 'P&ID',
+        },
       },
       preview: {
         navigation: '前往',
@@ -1246,7 +1260,7 @@ export const zh: TranslationResource = {
         list: '列表',
         listItem: '项目 {{index}}',
         detail: '详情',
-        process: '工艺流程图',
+        process: '工艺设备',
         controls: '控制',
         start: '启动',
         stop: '停止',
@@ -1682,6 +1696,7 @@ export const zh: TranslationResource = {
       replaceSymbol: '替换',
       scadaFixedColors: 'SCADA 符号保留原有颜色，只能调整边框、透明度和大小。',
       restoreAspectRatio: '恢复原始比例',
+      symbolColor: '符号颜色',
     },
     inspector: {
       header: {

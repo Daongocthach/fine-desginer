@@ -957,7 +957,7 @@ export const vi = {
         POPUP_BUTTON: 'Nút chuyên dùng để mở popup widget',
         ICON: 'Biểu tượng vector từ thư viện Lucide',
         LUCIDE_ICONS: 'Biểu tượng nét Lucide, đổi được màu, cỡ và độ dày nét.',
-        SCADA_ICONS: 'Ký hiệu thiết bị công nghiệp 3D: bơm, bồn, van, ống, đồng hồ đo.',
+        SCADA_ICONS: 'Ký hiệu thiết bị công nghiệp: 3D, phẳng và P&ID (bơm, bồn, van, ống, điện, năng lượng…).',
       },
       iconDialog: {
         title: 'Chọn biểu tượng Lucide',
@@ -977,7 +977,7 @@ export const vi = {
         scadaDescription: 'Chọn một ký hiệu thiết bị để chèn vào màn hình.',
         replaceDescription: 'Chọn để thay biểu tượng; vị trí và kích thước được giữ lại.',
         scadaFixedColors: 'Ký hiệu SCADA giữ màu gốc nên không có tùy chỉnh màu hoặc nét.',
-        scadaAttribution: 'Nguồn: ThingsBoard CE v4.3.1.6, giấy phép Apache-2.0.',
+        scadaAttribution: 'Nguồn: ThingsBoard CE v4.3.1.6 (Apache-2.0) và FUXA v1.3.4 (MIT).',
         previewError: 'Không tải được',
         scadaCategories: {
           pumps: 'Bơm',
@@ -987,8 +987,22 @@ export const vi = {
           meters: 'Đồng hồ đo',
           filters: 'Bộ lọc',
           sensors: 'Cảm biến',
+          compressors: 'Máy nén',
+          process: 'Thiết bị quá trình',
+          electrical: 'Điện',
+          energy: 'Năng lượng',
+          oilGas: 'Dầu khí',
+          buildings: 'Công trình',
         },
         scadaSearchPlaceholder: 'Tìm ký hiệu (vd: bơm, tank, valve, pipe…)',
+        scadaStyle: 'Kiểu ký hiệu',
+        scadaStylesHint: '3D và Phẳng giữ màu gốc. P&ID là nét một màu, đổi màu được theo widget.',
+        scadaStyles: {
+          all: 'Tất cả',
+          '3d': '3D',
+          flat: 'Phẳng',
+          pid: 'P&ID',
+        },
       },
       preview: {
         navigation: 'Đi tới',
@@ -1269,7 +1283,7 @@ export const vi = {
         list: 'Danh sách',
         listItem: 'Mục {{index}}',
         detail: 'Chi tiết',
-        process: 'Sơ đồ quy trình',
+        process: 'Thiết bị quá trình',
         controls: 'Điều khiển',
         start: 'Chạy',
         stop: 'Dừng',
@@ -1708,6 +1722,7 @@ export const vi = {
       replaceSymbol: 'Thay',
       scadaFixedColors: 'Ký hiệu SCADA giữ màu gốc; chỉ chỉnh khung, độ mờ và kích thước.',
       restoreAspectRatio: 'Khôi phục tỷ lệ gốc',
+      symbolColor: 'Màu ký hiệu',
     },
     inspector: {
       header: {

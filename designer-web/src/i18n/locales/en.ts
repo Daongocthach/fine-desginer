@@ -959,7 +959,8 @@ export const en: TranslationResource = {
         POPUP_BUTTON: 'Button dedicated to opening a popup widget',
         ICON: 'Vector icon from Lucide icon library',
         LUCIDE_ICONS: 'Lucide line icons with adjustable color, size and stroke.',
-        SCADA_ICONS: '3D industrial equipment symbols: pumps, tanks, valves, pipes, meters.',
+        SCADA_ICONS:
+          'Industrial equipment symbols in 3D, flat and P&ID styles (pumps, tanks, valves, pipes, electrical, energy…).',
       },
       iconDialog: {
         title: 'Choose a Lucide Icon',
@@ -979,7 +980,7 @@ export const en: TranslationResource = {
         scadaDescription: 'Pick an equipment symbol to insert into the screen.',
         replaceDescription: 'Pick a replacement; position and size are kept.',
         scadaFixedColors: 'SCADA symbols keep their own colors, so color and stroke cannot be changed.',
-        scadaAttribution: 'Source: ThingsBoard CE v4.3.1.6, Apache-2.0 license.',
+        scadaAttribution: 'Sources: ThingsBoard CE v4.3.1.6 (Apache-2.0) and FUXA v1.3.4 (MIT).',
         previewError: 'Failed to load',
         scadaCategories: {
           pumps: 'Pumps',
@@ -989,8 +990,23 @@ export const en: TranslationResource = {
           meters: 'Meters',
           filters: 'Filters',
           sensors: 'Sensors',
+          compressors: 'Compressors',
+          process: 'Process equipment',
+          electrical: 'Electrical',
+          energy: 'Energy',
+          oilGas: 'Oil and gas',
+          buildings: 'Buildings',
         },
         scadaSearchPlaceholder: 'Search symbols (e.g. pump, tank, valve, pipe…)',
+        scadaStyle: 'Symbol style',
+        scadaStylesHint:
+          '3D and Flat keep their own colors. P&ID symbols are one-color lines that follow the widget color.',
+        scadaStyles: {
+          all: 'All',
+          '3d': '3D',
+          flat: 'Flat',
+          pid: 'P&ID',
+        },
       },
       preview: {
         navigation: 'Go',
@@ -1272,7 +1288,7 @@ export const en: TranslationResource = {
         list: 'List',
         listItem: 'Item {{index}}',
         detail: 'Detail',
-        process: 'Process diagram',
+        process: 'Process equipment',
         controls: 'Controls',
         start: 'Start',
         stop: 'Stop',
@@ -1711,6 +1727,7 @@ export const en: TranslationResource = {
       replaceSymbol: 'Replace',
       scadaFixedColors: 'SCADA symbols keep their own colors; only the frame, opacity and size change.',
       restoreAspectRatio: 'Restore original proportions',
+      symbolColor: 'Symbol color',
     },
     inspector: {
       header: {

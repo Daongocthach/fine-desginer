@@ -72,7 +72,17 @@ describe('IconPickerDialog', () => {
 
     fireEvent.click(screen.getByRole('button', { name: /^Bơm/ }))
     expect(screen.queryByRole('button', { name: 'Vertical tank' })).not.toBeInTheDocument()
-    fireEvent.click(screen.getByRole('button', { name: 'Centrifugal pump' }))
+    fireEvent.click(screen.getAllByRole('button', { name: 'Centrifugal pump' })[0])
     expect(handleSelect).toHaveBeenCalledWith({ iconSet: 'scada', symbol: 'centrifugal-pump' })
+  })
+
+  it('filters SCADA symbols by style and previews P&ID symbols in one color', () => {
+    const handleSelect = vi.fn()
+    render(<IconPickerDialog open source="scada" onOpenChange={vi.fn()} onSelect={handleSelect} />)
+    fireEvent.click(screen.getByRole('button', { name: 'P&ID' }))
+    expect(screen.queryByRole('button', { name: 'Left motor pump' })).not.toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: /^Máy nén/ }))
+    fireEvent.click(screen.getByRole('button', { name: 'Compressor reci' }))
+    expect(handleSelect).toHaveBeenCalledWith({ iconSet: 'scada', symbol: 'pid-compreci' })
   })
 })
