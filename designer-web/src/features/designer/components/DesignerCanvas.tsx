@@ -786,6 +786,13 @@ export function DesignerCanvas({
           next.y = Math.max(next.y, parent.y)
           next.width = right - next.x
           next.height = bottom - next.y
+        } else if (screen) {
+          const right = Math.min(next.x + next.width, screen.width)
+          const bottom = Math.min(next.y + next.height, screen.height)
+          next.x = Math.max(next.x, 0)
+          next.y = Math.max(next.y, 0)
+          next.width = right - next.x
+          next.height = bottom - next.y
         }
         if (prep.childBounds) {
           const resizedRight = next.x + next.width
@@ -821,6 +828,16 @@ export function DesignerCanvas({
           const { parent: owner } = item
           appliedDx = Math.max(owner.x - item.x, Math.min(appliedDx, owner.x + owner.width - item.width - item.x))
           appliedDy = Math.max(owner.y - item.y, Math.min(appliedDy, owner.y + owner.height - item.height - item.y))
+        }
+        if (screen) {
+          const currentWidgetsById = new Map(prep.source.map((w) => [w.id, w]))
+          for (const item of current.affected) {
+            const w = currentWidgetsById.get(item.id)
+            const itemWidth = w?.width ?? current.width
+            const itemHeight = w?.height ?? current.height
+            appliedDx = Math.max(-item.x, Math.min(appliedDx, screen.width - itemWidth - item.x))
+            appliedDy = Math.max(-item.y, Math.min(appliedDy, screen.height - itemHeight - item.y))
+          }
         }
         next.x = current.startX + appliedDx
         next.y = current.startY + appliedDy

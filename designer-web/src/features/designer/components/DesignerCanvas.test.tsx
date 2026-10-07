@@ -180,4 +180,52 @@ describe('DesignerCanvas', () => {
     expect(store.getState().past).toHaveLength(0)
     expect(element('table').querySelector('style')?.textContent).toContain('[data-table-cell="b:r1:c1"]')
   })
+
+  it('clamps dragged widgets to main screen bounds', () => {
+    const { store, element } = renderCanvas([
+      widget('top-level', { x: 100, y: 100, width: 80, height: 40 }),
+    ])
+
+    // Drag far to top-left (negative coordinates)
+    pointer('pointerdown', element('top-level'), 100, 100)
+    pointer('pointermove', window, -500, -500)
+    pointer('pointerup', window, -500, -500)
+
+    expect(store.getState().widgets.find(({ id }) => id === 'top-level')).toMatchObject({ x: 0, y: 0 })
+
+    // Drag far beyond bottom-right (screen width 800, height 600)
+    pointer('pointerdown', element('top-level'), 0, 0)
+    pointer('pointermove', window, 2000, 2000)
+    pointer('pointerup', window, 2000, 2000)
+
+    expect(store.getState().widgets.find(({ id }) => id === 'top-level')).toMatchObject({
+      x: screen.width - 80,
+      y: screen.height - 40,
+    })
+  })
+
+  it('clamps resized widgets to main screen bounds', () => {
+    const { store, element } = renderCanvas([
+      widget('top-level', { x: 700, y: 500, width: 80, height: 80 }),
+    ])
+
+    // Click widget to select it
+    pointer('pointerdown', element('top-level'), 710, 510)
+    pointer('pointerup', element('top-level'), 710, 510)
+
+    // Resize via SE handle far beyond bottom-right
+    const handleSE = element('top-level').querySelector('button[aria-label="Đổi kích thước góc dưới bên phải"]')!
+    pointer('pointerdown', handleSE, 780, 580)
+    pointer('pointermove', window, 1500, 1500)
+    pointer('pointerup', window, 1500, 1500)
+
+    expect(store.getState().widgets.find(({ id }) => id === 'top-level')).toMatchObject({
+      x: 700,
+      y: 500,
+      width: screen.width - 700,
+      height: screen.height - 500,
+    })
+  })
 })
+
+
