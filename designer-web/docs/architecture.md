@@ -1,66 +1,54 @@
-# Kiến trúc FINE Designer Web
+# Kiến trúc frontend
 
-Tài liệu mô tả cách các lớp của frontend phối hợp. Quy ước code chi tiết nằm trong [`../AGENTS.md`](../AGENTS.md).
-
-## Các lớp và chiều phụ thuộc
+## Tổ chức source
 
 ```text
-app/router ─► pages ─► features/<f>/components ─► features/<f>/hooks ─► features/<f>/services ─► services/api ─► backend
-                 │                │                        │
-                 └────────────────┴──► common/components, layouts, hooks, utils, i18n, providers
+src/app/                 entry, providers, router của Designer
+src/runtime/             entry và app của bản runtime riêng
+src/pages/               page theo route, lazy-load
+src/layouts/             layout dùng chung
+src/features/            component, hook, service, type, schema theo domain
+src/services/api/        designer HTTP client, runtime HTTP client, ApiError
+src/providers/           auth, query, theme
+src/common/components/   UI primitive, form, feedback, data table
+src/i18n/                locale vi/en/zh và validation message
+src/styles/              globals, designer, login
 ```
 
-- `pages/` chỉ ghép layout và component của feature, đọc params của route.
-- Feature không import `pages/`; `common/`, `utils/`, `hooks/` không import feature.
-- Import chéo feature đi qua module con (`@/features/projects/types`, `@/features/widgets/components/WidgetRenderer`), không qua component nội bộ của feature khác khi đã có API công khai.
+Domain hiện có gồm access-control, auth, database-connections, datasources, designer, project-code, projects, runtime, screens, settings, system, tags, users và widgets. Route chính được mô tả trong [README](../README.md).
 
-## Server state
+## Luồng request và state
 
-1. `features/<f>/services/*.service.ts` gọi `api.get/post/patch/put/delete` từ `@/services/api`, nhận `signal` để hủy.
-2. `features/<f>/<f>.keys.ts` là factory key phân cấp (ví dụ `projectKeys.all → detail(id) → localization(id) → translations(id)`), cho phép invalidate theo nhánh.
-3. `features/<f>/hooks` bọc service bằng `useQuery`/`useMutation`. Mutation ghi kết quả của server vào cache (`setQueryData`) rồi invalidate các nhánh bị ảnh hưởng (ví dụ lưu thiết kế làm mới cả bản dịch; tạo màn hình làm mới danh sách dự án).
-4. Polling dùng `refetchInterval` của TanStack Query (dừng khi tab ẩn), ví dụ `useProject(id, { refetchInterval: PROJECT_REFRESH_MS })`.
+Page ghép feature; component dùng hook; hook TanStack Query gọi service; service gọi API client. Query key tập trung theo domain, mutation cập nhật hoặc invalidate cache đúng phạm vi. Truyền AbortSignal xuống service cho request đọc.
 
-## Phiên đăng nhập
+Server state nằm trong TanStack Query. Client state dùng chung nằm trong Zustand; state form/draft đơn giản ở component hoặc React Hook Form. Không sao chép response thành một store thứ hai nếu không cần draft chỉnh sửa.
 
-```text
-khởi động ─► AuthProvider ─► restoreSession() ─► POST /auth/refresh (cookie) ─► authStore: authenticated | unauthenticated
-đăng nhập ─► establishSession(login) ─► xóa query cache ─► authStore.setSession(token, user)
-request 401 ─► refresh dùng chung (single-flight) ─► gửi lại request ─► thất bại: ApiError SESSION_EXPIRED, xóa phiên + cache
-đăng xuất ─► endSession(logout) ─► xóa phiên kể cả khi request lỗi ─► xóa query cache
-```
+## Hai loại phiên
 
-- `authStore` (Zustand) giữ access token trong memory, user, trạng thái và số phiên bản của phiên (session version). Số này tăng mỗi khi phiên thay đổi (bắt đầu login/logout, nhận phiên mới, xóa phiên); response hoặc refresh thuộc phiên cũ bị bỏ qua (AbortError) thay vì ghi đè phiên mới.
-- Refresh bị hủy (abort) không đăng xuất người dùng; lỗi mạng được chuẩn hóa thành `ApiError` với thông báo `errors.network`.
-- `ProtectedRoute` chờ khôi phục phiên rồi chuyển về `/login` (giữ đích đến trong router state); `PermissionRoute` kiểm tra quyền của user.
+Designer dùng `providers/auth/authStore.ts`: access token ở memory, refresh cookie HttpOnly. `AuthProvider` khôi phục phiên; `establishSession` và `endSession` dọn query cache. HTTP client dùng single-flight refresh khi gặp 401, bỏ response thuộc phiên cũ, không đăng xuất chỉ vì request bị abort.
 
-## Designer
+Runtime dùng `features/runtime/stores/runtime-session.store.ts` và `runtime-http-client.ts`. Chế độ DESIGNER dùng phiên designer; PROJECT/PUBLIC dùng runtime credential. Refresh runtime được gộp theo project, không gửi nhầm token designer sang phiên tài khoản dự án. Route runtime nằm ngoài ProtectedRoute và tự xác định quyền từ API access.
 
-```text
-DesignerPage ─► useDesignerProject (màn hình, widget, dự án, ngôn ngữ)
-             └► DesignerProvider key=screenId (store riêng cho mỗi màn hình)
-                 └► DesignerWorkspace ─► DesignerHeader, DesignerSidebar, DesignerCanvas, PropertyPanel, ...
-```
+## Editor hiện hành
 
-- Store tạo bằng `createDesignerStore(initial)`; mọi thay đổi đi qua reducer thuần `designer.reducer.ts` (lịch sử undo/redo, selection, zoom, lưới, `documentRevision`).
-- Component subscribe bằng selector (`designer.selectors.ts`) hoặc `useShallow`; event handler đọc `useDesignerStoreApi().getState()` để không render lại theo mọi thay đổi.
-- `useDesignerAutosave` lưu sau khi người dùng ngừng thao tác; bản lưu chỉ được đánh dấu "đã lưu" nếu `documentRevision` không đổi trong lúc lưu, nên chỉnh sửa trong lúc lưu (hoặc tải lại màn hình) không bị mất trạng thái chưa lưu.
-- `useEditingLocale` nạp bản dịch khi chỉnh sửa ở ngôn ngữ không phải mặc định của dự án; `useDesignerCommands` gom thao tác copy/paste/duplicate; `useKeyboardShortcuts` gắn listener một lần.
-- Preview và runtime dùng chung `RuntimeWidgetCanvas`, `WidgetRenderer`, `usePopupStack` và `localizeWidgets` (nội dung widget theo ngôn ngữ dự án).
+`DesignerPage` tải screen và widget list, tạo `DesignerProvider key={screenId}`. Zustand vanilla store + reducer giữ screen, widgets, selection, undo/redo, zoom và revision cục bộ. Dùng selector hẹp; thao tác sự kiện đọc store API khi không cần subscription.
 
-## i18n
+`useDesignerAutosave` gọi `useSaveScreenDesign` → `PUT /screens/:id/design`. Có debounce, retry, hàng đợi khi đang lưu và bảo vệ response cũ. Server đồng bộ widget sang ScreenDocument trong cùng transaction. Không có CAS document editor trong luồng UI này; xem [phân biệt hai đường lưu](../../docs/hmi-architecture.md).
 
-- `i18n/config.ts` nạp `vi` (nguồn, cũng là fallback), `en`, `zh`; ngôn ngữ lấy từ `localStorage` (`i18nextLng`) rồi tới trình duyệt, và `document.documentElement.lang` đồng bộ theo ngôn ngữ.
-- Schema Zod trả về key lỗi (`validationMessage`), component dịch khi hiển thị, nên đổi ngôn ngữ không cần validate lại.
-- Có hai lớp ngôn ngữ: ngôn ngữ giao diện app (locale của i18next) và ngôn ngữ nội dung dự án (bản dịch widget do dự án quản lý). Text do app sinh ra trong widget (giá trị mặc định khi chưa cấu hình, tiêu đề cột mẫu, trạng thái thiết bị đã biết) theo ngôn ngữ giao diện; text người dùng nhập theo bản dịch của dự án.
+Widget registry ở `features/widgets/components/widget-registry.ts`; palette ở `features/designer/constants/palette.constants.ts`. Designer, preview và runtime tái sử dụng renderer widget. Symbol, popup, binding/action, text template, code và localization cần được theo dõi cùng contract backend khi thay đổi.
 
-## Ghi chú refactor (09/2026)
+## Realtime và publication
 
-Các thay đổi hành vi có chủ đích so với phiên bản trước:
+Tag metadata và thiết kế khác với giá trị realtime. Hook/socket của tags và runtime nhận snapshot/delta qua WebSocket; browser OPC UA dùng node-values socket riêng. Runtime tải publication và theo dõi release đang active, không tự thay thiết kế của tab đang mở sau publish/rollback.
 
-- Duplicate nhiều widget là một bước undo và chọn tất cả bản sao.
-- `documentRevision` tăng khi load màn hình, nên bản lưu bắt đầu trước khi tải lại không đánh dấu nhầm chỉnh sửa mới là đã lưu.
-- Xóa mô tả trong Cài đặt dự án gửi chuỗi rỗng (trước đây bị bỏ qua); lỗi form hiển thị inline.
-- Polling dự án trong designer/runtime dùng `refetchInterval` thay cho `setInterval` thủ công; đồng hồ 1 giây của preview nằm trong `LiveDataStatusBadge` nên trang không render lại mỗi giây.
-- Text khởi tạo của widget mới được dịch theo ngôn ngữ giao diện lúc chèn; widget đã lưu không bị thay đổi.
-- Nhãn hành động của nhật ký kiểm tra lấy từ `auditLogs.actions.<code>`, thời gian tương đối dùng `Intl.RelativeTimeFormat`.
+Runtime build là target Vite riêng; backend phục vụ entry và file release. `FINE_RUNTIME_DEV=spa` chỉ thay cách proxy để phát triển runtime bằng HMR.
+
+## Form, UI và i18n
+
+Dùng shadcn/ui + Tailwind với tokens của `globals.css`; quy tắc chi tiết trong [STYLE_GUIDE](../STYLE_GUIDE.md). Form sử dụng React Hook Form, Zod, mapper payload và thông báo lỗi inline. Schema trả i18n key để đổi ngôn ngữ không cần validate lại.
+
+Locale app là vi/en/zh; locale nội dung widget thuộc cấu hình ngôn ngữ của từng project. Hai lớp ngôn ngữ độc lập. Nội dung do người dùng nhập không được thay bằng bản dịch giao diện app.
+
+## Kiểm tra
+
+Vitest + jsdom + Testing Library, setup trong `src/test/`. Test đặt cạnh code; mock service và kiểm tra hành vi payload/cache/session thay vì chi tiết implementation. Chạy `npm run validate`, `npm test`; build khi ảnh hưởng bundle. Xem [AGENTS.md](../AGENTS.md).

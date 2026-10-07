@@ -1,0 +1,26 @@
+# Tài liệu FINE Designer
+
+Đọc [README tổng](../README.md) để khởi động local. Bộ tài liệu hiện hành được đối chiếu với source ngày 07/10/2026.
+
+| Nội dung                              | Tài liệu                                                      |
+| ------------------------------------- | ------------------------------------------------------------- |
+| Package frontend, route, build        | [Web README](../designer-web/README.md)                       |
+| State, API client, autosave           | [Frontend architecture](../designer-web/docs/architecture.md) |
+| Component và design token             | [Style guide](../designer-web/STYLE_GUIDE.md)                 |
+| HTML/script, sandbox thực tế          | [Project code](../designer-web/docs/project-code.md)          |
+| API, cấu hình, kiểm tra               | [Server README](../designer-server/README.md)                 |
+| Widget editor và ScreenDocument       | [HMI architecture](hmi-architecture.md)                       |
+| Release build, runtime auth, đóng gói | [Release và runtime](releases-runtime.md)                     |
+| PostgreSQL/MySQL/SQL Server ngoài     | [Database connections](database-connections.md)               |
+| Migration và seed                     | [Database README](../database/README.md)                      |
+| Toàn bộ model, field, index           | [Database schema](../database/docs/database-schema.md)        |
+| Quan hệ và cascade                    | [ERD](../database/docs/erd.md)                                |
+| Server OPC UA thử nghiệm              | [Simulator README](../opcua-simulator/README.md)              |
+
+## Cách duy trì
+
+Ưu tiên source và config khi có mâu thuẫn. Đọc route/controller, DTO, service và consumer trước khi mô tả một tính năng là hoàn chỉnh. Phân biệt rõ UI đã nối API, API chỉ có ở backend, placeholder và đề xuất.
+
+Khi đổi API, cập nhật cả mô tả request/response và luồng frontend. Khi đổi schema, cập nhật schema reference và ERD; constraint/trigger trong SQL có thể không xuất hiện đầy đủ trong Prisma. Khi đổi scripts hoặc env, cập nhật README package tương ứng.
+
+`AGENTS.md` là quy tắc làm việc. `.agents/tasks/`, `.kiro/` và `semantic-review/` là kế hoạch/báo cáo tại thời điểm tạo, không được viết lại thành mô tả trạng thái hiện tại. Bản HTML tại `designer-web/public/docs.html` là bản đọc nhanh, cần cập nhật cùng các thay đổi kiến trúc lớn.

@@ -184,7 +184,7 @@ describe('buildLayoutTemplate', () => {
       for (const theme of ['light', 'dark'] as const) {
         const definition = buildLayoutTemplate('appHeader', i18n.getFixedT(language), size, theme)
         for (const widget of definition.widgets) {
-          expect(['PANEL', 'GROUP', 'TEXT', 'ICON', 'BUTTON', 'DATETIME']).toContain(widget.type)
+          expect(['PANEL', 'GROUP', 'TEXT', 'ICON', 'BUTTON', 'IMAGE', 'DATETIME']).toContain(widget.type)
           expect(widget.x).toBeGreaterThanOrEqual(0)
           expect(widget.y).toBeGreaterThanOrEqual(0)
           expect(widget.x + widget.width).toBeLessThanOrEqual(width)

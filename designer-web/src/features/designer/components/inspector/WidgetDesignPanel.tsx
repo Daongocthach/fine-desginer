@@ -46,6 +46,7 @@ import {
   ToggleControl,
 } from './InspectorControls'
 import { OptionListEditor } from './OptionListEditor'
+import { PRESET_IMAGES } from '../../constants/preset-images.constants'
 
 export interface WidgetDesignPanelProps {
   widget: DesignerWidget
@@ -466,6 +467,36 @@ function ImageDesign({ widget, onConfigChange, onChange, onImageUpload, projectI
             {uploading ? t('designer.properties.uploadingImage') : t('designer.properties.uploadImageFromDevice')}
           </Button>
         )}
+        <div className="space-y-1.5">
+          <label className="text-[11px] font-medium text-muted-foreground">
+            {t('designer.properties.presetImages')}
+          </label>
+          <div className="grid grid-cols-2 gap-1.5">
+            {PRESET_IMAGES.map((preset) => {
+              const selected = src === preset.url
+              return (
+                <button
+                  key={preset.id}
+                  type="button"
+                  title={preset.name}
+                  onClick={() => onConfigChange({ src: preset.url })}
+                  className={`flex items-center gap-2 rounded-md border p-1.5 text-left text-xs transition-colors ${
+                    selected
+                      ? 'border-primary bg-primary/10 text-primary font-medium'
+                      : 'border-border/60 bg-background/50 hover:bg-muted/50 text-foreground'
+                  }`}
+                >
+                  <img
+                    src={resolveApiAssetUrl(preset.url)}
+                    alt={preset.name}
+                    className="h-6 w-6 shrink-0 rounded object-contain bg-muted/40 p-0.5"
+                  />
+                  <span className="truncate text-[11px]">{preset.name}</span>
+                </button>
+              )
+            })}
+          </div>
+        </div>
         {error && (
           <p role="alert" className="text-[11px] text-destructive">
             {error}

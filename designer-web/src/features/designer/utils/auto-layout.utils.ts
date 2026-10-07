@@ -455,8 +455,27 @@ export function applyAutoLayout(
         // Free placement: follow the parent, or stretch over it on `fill` axes.
         const item = readLayoutItem(kid.config)
         rect = { x: kid.x + dx, y: kid.y + dy, width: kid.width, height: kid.height }
-        if (item.width === 'fill') rect = { ...rect, x: after.x, width: after.width }
-        if (item.height === 'fill') rect = { ...rect, y: after.y, height: after.height }
+        const templateKey =
+          kid.config?.layoutTemplateKey ??
+          (kid.name === 'rightSidebar'
+            ? 'rightSidebar'
+            : kid.name === 'Sidebar' || kid.name === 'leftSidebar'
+              ? 'leftSidebar'
+              : undefined)
+        if (templateKey === 'rightSidebar' && !parent) {
+          rect = { ...rect, x: Math.max(0, after.x + after.width - rect.width) }
+        } else if (templateKey === 'leftSidebar' && !parent) {
+          rect = { ...rect, x: after.x }
+        } else if (item.width === 'fill') {
+          rect = { ...rect, x: after.x, width: after.width }
+        }
+        if (item.height === 'fill') {
+          if (!parent && (templateKey === 'leftSidebar' || templateKey === 'rightSidebar') && kid.y > 0) {
+            rect = { ...rect, y: kid.y, height: Math.max(0, after.height - kid.y) }
+          } else {
+            rect = { ...rect, y: after.y, height: after.height }
+          }
+        }
       }
       const rounded = roundRect(rect)
       rects.set(kid.id, rounded)

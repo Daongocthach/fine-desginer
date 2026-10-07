@@ -1,4 +1,7 @@
 import { useRef } from 'react'
+import { usePrefetchQuery } from '@tanstack/react-query'
+import { databaseConnectionsOptions } from '@/features/database-connections/hooks/useDatabaseConnections'
+import { DATABASE_CONNECTIONS_PAGE_SIZE } from '@/features/database-connections/constants'
 import { Link, Navigate, useLocation, useNavigate, useParams } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { ArrowLeft } from 'lucide-react'
@@ -18,19 +21,22 @@ function ProjectDatabaseScreen({ projectId }: { projectId: string }) {
   const location = useLocation()
   const navigate = useNavigate()
 
+  // Start the list request alongside project metadata, before the view mounts.
+  usePrefetchQuery(
+    databaseConnectionsOptions(projectId, {
+      offset: 0,
+      limit: DATABASE_CONNECTIONS_PAGE_SIZE,
+    }),
+  )
   const projectQuery = useProject(projectId)
   const project = projectQuery.data ?? null
 
-  const returnScreenIdRef = useRef(
-    readReturnScreenId(location.state, projectId),
-  )
+  const returnScreenIdRef = useRef(readReturnScreenId(location.state, projectId))
 
   const handleSelectNav = (id: ProjectNavItemId) => {
     if (id === 'database') return
 
-    const target = returnScreenIdRef.current
-      ? paths.designer(returnScreenIdRef.current)
-      : paths.project(projectId)
+    const target = returnScreenIdRef.current ? paths.designer(returnScreenIdRef.current) : paths.project(projectId)
 
     if (id === 'tags' || id === 'languages' || id === 'access') {
       useDesignerPreferences.getState().setPreference('leftSidebarOpen', true)
@@ -44,10 +50,7 @@ function ProjectDatabaseScreen({ projectId }: { projectId: string }) {
 
   return (
     <div className="flex h-dvh overflow-hidden bg-background text-foreground">
-      <ProjectNavRail
-        isItemActive={(id) => id === 'database'}
-        onSelect={handleSelectNav}
-      />
+      <ProjectNavRail isItemActive={(id) => id === 'database'} onSelect={handleSelectNav} />
 
       <main className="flex min-w-0 flex-1 flex-col overflow-y-auto p-3 sm:p-6 space-y-4">
         {/* Back Link & Project Header */}
@@ -58,11 +61,7 @@ function ProjectDatabaseScreen({ projectId }: { projectId: string }) {
               <span>{t('projects.backToProjects')}</span>
             </Link>
           </Button>
-          {project && (
-            <span className="text-sm font-medium text-muted-foreground border-l pl-3">
-              {project.name}
-            </span>
-          )}
+          {project && <span className="text-sm font-medium text-muted-foreground border-l pl-3">{project.name}</span>}
         </div>
 
         {projectQuery.isLoading ? (
@@ -70,23 +69,14 @@ function ProjectDatabaseScreen({ projectId }: { projectId: string }) {
         ) : projectQuery.isError ? (
           <div role="alert" className="space-y-3 p-4 border rounded-lg bg-card">
             <p className="text-sm text-destructive">
-              {getDatabaseConnectionErrorMessage(
-                t,
-                projectQuery.error,
-                'databaseConnections.loadError',
-              )}
+              {getDatabaseConnectionErrorMessage(t, projectQuery.error, 'databaseConnections.loadError')}
             </p>
             <Button asChild variant="outline" size="sm">
-              <Link to={ROUTES.projects}>
-                {t('projects.backToProjects')}
-              </Link>
+              <Link to={ROUTES.projects}>{t('projects.backToProjects')}</Link>
             </Button>
           </div>
         ) : (
-          <DatabaseConnectionsView
-            projectId={projectId}
-            canManage={project?.accessPermission === 'ADMIN'}
-          />
+          <DatabaseConnectionsView projectId={projectId} canManage={project?.accessPermission === 'ADMIN'} />
         )}
       </main>
     </div>

@@ -19,7 +19,7 @@ export const LAYOUT_TEMPLATES: readonly LayoutTemplateMeta[] = [
 export function layoutTemplateSize(key: LayoutTemplateKey, screen: { width: number; height: number }) {
   if (key !== 'appHeader') return screen
   const available = Math.max(1, screen.width - 32)
-  const widths = [180, 280, 140, 240, 160]
+  const widths = [320, 280, 140, 240, 160]
   let rows = 1
   let used = 0
   for (const width of widths) {

@@ -1,53 +1,74 @@
 # FINE Designer Web
 
-Frontend của FINE Designer: React 19 + TypeScript (strict) + Vite, Tailwind CSS 4 + shadcn/ui, TanStack Query, Zustand, React Hook Form + Zod và i18next (vi/en/zh). Mã nguồn tổ chức theo feature (`src/features/<feature>`); chi tiết kiến trúc ở [`docs/architecture.md`](docs/architecture.md).
+Frontend React 19 + TypeScript 5.9 + Vite 7, dùng Tailwind CSS 4 và shadcn/ui. TanStack Query quản lý server state, Zustand quản lý state dùng chung, React Hook Form + Zod cho form; giao diện hỗ trợ vi/en/zh.
 
-Xác thực dùng access token trong memory và refresh token trong cookie `HttpOnly`. Mọi request gửi cookie với `credentials: 'include'`; khi access token hết hạn, client refresh một lần (dùng chung cho các request đồng thời) rồi gửi lại request.
+## Khởi động
 
-## Chạy local
+Chạy trong `designer-web/`:
 
 ```bash
 npm install
 npm run dev
 ```
 
-Mở `http://localhost:5173`. Backend chạy ở cổng `3000`; dev server proxy `/api` và `/uploads` sang backend nên có thể khởi động cùng lúc. Bản build dùng `VITE_API_URL` (mặc định `/api`), xem `.env.example`.
+Mở `http://localhost:5173`. Backend mặc định ở cổng 3000. Dev luôn gọi `/api`; bản build đọc `VITE_API_URL`, fallback `/api`. Xem `.env.example` và [http-client](src/services/api/http-client.ts).
+
+Vite dev và preview proxy `/api` (có WebSocket), `/uploads` và các đường runtime sang backend. `npm run preview` dùng cổng 4173; cấu hình CORS cần khớp browser origin khi triển khai khác origin.
 
 ## Scripts
 
-| Lệnh                    | Mục đích                                 |
-| ----------------------- | ---------------------------------------- |
-| `npm run dev`           | Dev server                               |
-| `npm run build`         | Type-check (`tsc -b`) và build bằng Vite |
-| `npm run build:runtime` | Build FE Runtime riêng (`dist-runtime/`) |
-| `npm run preview`       | Chạy bản build                           |
-| `npm test`              | Chạy test một lần (Vitest + jsdom)       |
-| `npm run test:watch`    | Test ở chế độ watch                      |
-| `npm run validate`      | Type-check, ESLint và Prettier check     |
-| `npm run lint:fix`      | Sửa lỗi ESLint tự động                   |
-| `npm run format`        | Format bằng Prettier                     |
+| Lệnh                                      | Công dụng                                     |
+| ----------------------------------------- | --------------------------------------------- |
+| `npm run dev`                             | Dev server                                    |
+| `npm run build`                           | `tsc -b` và Vite → `dist/`                    |
+| `npm run build:runtime`                   | Type-check và build runtime → `dist-runtime/` |
+| `npm run preview`                         | Xem bản build                                 |
+| `npm run type-check`                      | TypeScript, không emit                        |
+| `npm run lint` / `npm run lint:fix`       | ESLint; lệnh thứ hai sửa file                 |
+| `npm run format:check` / `npm run format` | Prettier; lệnh thứ hai sửa file               |
+| `npm test` / `npm run test:watch`         | Vitest một lần / watch                        |
+| `npm run validate`                        | Type-check + lint + format:check              |
 
-## Runtime build riêng
+Dùng npm theo quy ước package. Không đổi lockfile trong thay đổi tài liệu.
 
-`npm run build:runtime` build target Runtime (`runtime.html` → `src/runtime/main.tsx`) vào `dist-runtime/`: chỉ màn hình vận hành, phiên runtime/designer và renderer widget, không có giao diện Designer, editor hay quản trị. Server dùng thư mục này làm template (`RUNTIME_TEMPLATE_DIR`) và tạo một bản dist cho mỗi phiên bản khi Publish; xem `designer-server/README.md`.
+## Route đã đăng ký
 
-- Server phục vụ `/runtime/:projectId[/...]` (bản đang active), `/runtime-releases/...` và `/runtime-template/...`. Khi triển khai, định tuyến các đường dẫn này tới server như `/api` và `/uploads`.
-- Dev server proxy các đường dẫn này sang backend. Để sửa giao diện runtime với hot reload trong app designer, chạy `FINE_RUNTIME_DEV=spa npm run dev` (giữ `/runtime/*` trong dev server).
-- Tab runtime gắn với phiên bản đã tải: khi có phiên bản mới hoặc rollback, tab hiển thị thông báo tải lại; ghi tag từ tab cũ bị server từ chối (`RELEASE_OUTDATED`).
+| Route                                                                                                   | Nội dung                           |
+| ------------------------------------------------------------------------------------------------------- | ---------------------------------- |
+| `/login`, `/register`                                                                                   | Xác thực designer                  |
+| `/projects`, `/projects/new`                                                                            | Danh sách và tạo dự án             |
+| `/projects/:projectId`                                                                                  | Chi tiết dự án                     |
+| `/projects/:projectId/dashboard`                                                                        | Dashboard dự án                    |
+| `/projects/:projectId/database`                                                                         | Kết nối database ngoài             |
+| `/projects/:projectId/screens`                                                                          | Quản lý màn hình                   |
+| `/designer/:screenId`, `/preview/:screenId`                                                             | Thiết kế và preview                |
+| `/runtime/:projectId[/:screenId]`                                                                       | Runtime theo chế độ truy cập dự án |
+| `/users`, `/roles`, `/connections`                                                                      | Quản trị theo quyền                |
+| `/system-health`, `/profile`, `/settings`                                                               | Hệ thống, hồ sơ, cài đặt           |
+| `/settings/help`, `/settings/feedback`, `/settings/terms`, `/settings/privacy`, `/settings/device-info` | Các trang hỗ trợ/cài đặt           |
+| `/api-docs`, `/audit-logs`                                                                              | Placeholder                        |
 
-## Route chính
+`/`, `/dashboard` và `/projects/:projectId/data-sources` chuyển về `/projects`. Quyền route xem tại [router.tsx](src/app/router.tsx); kiểm tra quyền thật vẫn nằm ở server.
 
-- `/login`, `/register` — đăng nhập, đăng ký
-- `/projects`, `/projects/new`, `/projects/:projectId`, `/projects/:projectId/screens` — dự án và màn hình
-- `/designer/:screenId` — trình thiết kế
-- `/preview/:screenId` — xem trước màn hình
-- `/runtime/:projectId[/:screenId]` — chạy dự án đã xuất bản
-- `/users`, `/roles`, `/connections`, `/system-health` — quản trị (theo quyền)
-- `/settings` (và các trang con), `/profile` — cài đặt và hồ sơ
+## Hai bản build
+
+Designer dùng `src/app/main.tsx`. Runtime dùng `runtime.html` → `src/runtime/main.tsx`, có router và UI vận hành riêng, tạo `runtime-build.json` để nhận diện bản template. Backend sao chép template này vào release build.
+
+Để phát triển UI runtime bằng HMR trong SPA:
+
+```bash
+FINE_RUNTIME_DEV=spa npm run dev
+```
+
+Mặc định `/runtime/*` được proxy sang backend; cần có runtime template đã build. Sau publish hoặc rollback, tab cũ hiển thị yêu cầu reload và server từ chối ghi với release cũ.
 
 ## Tài liệu
 
-- [`AGENTS.md`](AGENTS.md) — quy ước code, cấu trúc thư mục, cách kiểm tra.
-- [`STYLE_GUIDE.md`](STYLE_GUIDE.md) — design system.
-- [`docs/architecture.md`](docs/architecture.md) — luồng dữ liệu, phiên đăng nhập, designer store, i18n.
-- [`docs/project-code.md`](docs/project-code.md) — liên kết HTML/script vào widget.
+- [Kiến trúc frontend](docs/architecture.md)
+- [UI/component](STYLE_GUIDE.md)
+- [HTML/script](docs/project-code.md)
+- [HMI và đường lưu thiết kế thực tế](../docs/hmi-architecture.md)
+- [Release/runtime](../docs/releases-runtime.md)
+- [Quy ước code và kiểm tra](AGENTS.md)
+
+Tài liệu HTML đọc nhanh được phục vụ tại `/docs.html`. Các README và docs trong repository là bản tra cứu chi tiết.

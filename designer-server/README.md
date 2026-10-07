@@ -1,166 +1,146 @@
 # FINE Designer Server
 
-NestJS backend for FINE Designer. This first version provides PostgreSQL persistence, Prisma CRUD APIs, JWT authentication, project authorization, and Swagger documentation. Live tag values are pushed over a WebSocket (`/api/tag-values/ws`) from OPC UA subscriptions; the connection browser gets raw node values over a separate socket (`/api/datasource-nodes/ws`). Gateway communication, alarms, trends, and history are intentionally out of scope.
+Backend NestJS 11 + TypeScript 5.9 + Prisma 6 + PostgreSQL. Cung cấp API designer, phiên runtime riêng theo dự án, OPC UA, WebSocket, screen document, component library, trợ lý Designer và worker build release.
 
-## Local setup
+## Chạy local
+
+Chạy trong `designer-server/`, dùng pnpm:
 
 ```bash
-cp .env.example .env
 pnpm install
+cp .env.example .env
+```
+
+Đặt DATABASE_URL trỏ đúng database local và thay JWT_SECRET bằng chuỗi ngẫu nhiên tối thiểu 32 ký tự. Sau khi kiểm tra đích kết nối:
+
+```bash
 docker compose up -d postgres redis
 pnpm prisma:generate
 pnpm prisma:deploy
-pnpm prisma:seed
 pnpm start:dev
 ```
 
-For an existing database initialized by `database/migrations/001_initial_schema.sql`
-and not yet tracked by Prisma, preserve its data and baseline it once:
+Compose dùng PostgreSQL 17 và Redis 7, cổng 5432/6379. Redis tùy chọn: đặt `REDIS_URL=""` để chạy cache trong process. Seed demo là bước riêng `pnpm prisma:seed`; có ghi lại tài khoản/dữ liệu mẫu, không phải bước nâng cấp database có dữ liệu.
 
-```bash
-pnpm prisma db execute --file prisma/existing-schema-upgrade.sql --schema prisma/schema.prisma
-pnpm prisma migrate resolve --applied 20260916000000_init
-pnpm prisma:seed
-```
+Demo từ `prisma/seed.ts`: `admin` / `Admin@123`, `engineer` / `Engineer@123`, `operator` / `Operator@123`. Chỉ dùng dữ liệu này trong local/demo.
 
-For future schema changes in development, create a migration with
-`pnpm prisma:migrate --name <change_name>`. In deployment, use
-`pnpm prisma:deploy`.
+API mặc định `http://localhost:3000/api`. `/api/health` là liveness đơn giản, không chứng minh PostgreSQL hay OPC UA hoạt động. `/api/health/ai` và `/api/health/redis` báo trạng thái dịch vụ; Redis down có thể vẫn trả HTTP 200. Swagger `/api/docs` chỉ được đăng ký ngoài production.
 
-Open Swagger at http://localhost:3000/api/docs and health at http://localhost:3000/api/health.
-
-## Publish, Runtime builds, export and import
-
-Publishing creates an immutable release (`project_publications`) and queues
-its Runtime build; the release is the job (`QUEUED → BUILDING → READY | FAILED`).
-Runtime keeps serving the current release until the new one is `READY`, and
-publishing never starts the project. Releases published before this feature
-are `LEGACY`: still served (shared Runtime template) and buildable later.
-
-**Runtime template.** Build it once per deployment in `designer-web`
-(`npm run build:runtime` → `dist-runtime/`) and point `RUNTIME_TEMPLATE_DIR`
-at it. Without it, builds fail with a clear error and runtime keeps the
-previous release.
-
-**Storage** (relative paths resolve from `designer-server/`):
+## Kiến trúc request
 
 ```text
-<RELEASE_STORAGE_DIR>/<projectId>/<releaseId>/
-  manifest.json   package format, release, Runtime version, sha256 of every file
-  dist/           Runtime + media of the release (the only part served over HTTP)
-  project/        design data, components, code, translations, tags, assets (for import)
-<RELEASE_WORK_DIR>/imports/<importId>/   uploaded packages being imported (1 h)
+main.ts → /api + CORS + cookie parser + ValidationPipe + exception filter
+  → JwtAuthGuard → RolesGuard → PermissionsGuard → ProjectAccessGuard
+  → controller/DTO → service → Prisma/PostgreSQL hoặc adapter dịch vụ
 ```
 
-**Worker.** In-process, backed by the release rows: claims with
-`FOR UPDATE SKIP LOCKED`, holds a 30 s lease renewed while building, builds in a
-staging folder, verifies the files against the manifest, moves the folder in one
-rename and then marks it `READY` (and active) in a short transaction. Expired
-leases (server stopped) are requeued, then `FAILED` after
-`RELEASE_BUILD_MAX_ATTEMPTS`. A newer publish or a rollback clears
-`activate_on_ready` of pending builds, so an older job never replaces the active
-release. Settings: `RELEASE_WORKER_ENABLED`, `RELEASE_BUILD_CONCURRENCY`
-(per instance), `RELEASE_BUILD_TIMEOUT_MS`. Several instances may run the worker.
+Bốn guard được đăng ký toàn cục trong `src/app.module.ts`; endpoint public/runtime có cơ chế xác thực riêng. DTO dùng whitelist, forbidNonWhitelisted, transform. Body JSON mặc định 2 MB; một số route được khai báo regex riêng ở `main.ts` dùng 8 MB, không áp dụng cho mọi endpoint.
 
-**Serving** (outside `/api`; route these paths to the server, like `/api` and `/uploads`):
+| Module                                   | Trách nhiệm                                                                        |
+| ---------------------------------------- | ---------------------------------------------------------------------------------- |
+| auth, users, access-control              | Tài khoản designer, phiên, role và permission                                      |
+| projects, project-members, screens       | Dự án, thành viên, thiết kế, code/symbol/localization qua các controller liên quan |
+| hmi                                      | ScreenDocument, component version, asset, release snapshot                         |
+| release-packages                         | Build, file runtime, export ZIP và import                                          |
+| runtime                                  | Access mode, tài khoản/role/session của dự án và API vận hành                      |
+| datasources, tags                        | Kết nối công nghiệp, tag của dự án và realtime; đang chuyển scope datasource       |
+| database-connections                     | Cấu hình/test database ngoài theo project                                          |
+| designer-agent                           | Hội thoại, AI gateway, validate/apply proposal                                     |
+| widgets, widget-bindings, widget-actions | Đọc projection; các API ghi rời trả 410                                            |
 
-| Path | Content | Cache |
-| --- | --- | --- |
-| `/runtime/:projectId[/...]` | entry of the active release (any screen route, reload works) | `no-store` |
-| `/runtime-releases/:projectId/:releaseId/...` | `dist/` of a READY release | 1 year, immutable |
-| `/runtime-template/...` | shared template (LEGACY / never built) | hashed assets immutable |
+Tra cứu contract cụ thể tại controller + DTO + service và Swagger. [HMI architecture](../docs/hmi-architecture.md) phân biệt API `/design` đang dùng ở frontend với API `/document`.
 
-Permissions stay in the API: the Runtime fetches `/api/runtime/:projectId/publication?releaseId=…`
-and writes tags with the same `releaseId`; both answer `409 RELEASE_OUTDATED`
-once another release is active, so an open tab shows a reload notice instead of
-changing design or writing with another release's rules.
+## Authentication và quyền
 
-**API**
+Access token designer là JWT (mặc định 15 phút). Refresh token ngẫu nhiên nằm trong cookie HttpOnly, database lưu hash SHA-256. Refresh quay vòng token; tái sử dụng token đã dùng thu hồi session. Logout thu hồi session.
 
-- `POST /api/projects/:id/publish` → `202` with `release` (QUEUED); poll
-  `GET /api/projects/:id/releases/:releaseId`.
-- `GET /api/projects/:id/releases`, `POST …/releases/:releaseId/activate` (rollback, READY/LEGACY),
-  `POST …/releases/:releaseId/build` (LEGACY/FAILED).
-- `GET …/releases/:releaseId/export` (project ADMIN, READY only): ZIP streamed
-  from the verified release folder; nothing is written into the release.
-- `POST /api/project-imports` (multipart `file`, permission `projects.create`) validates
-  the ZIP and returns a preview; `POST /api/project-imports/:importId/commit`
-  `{ name, code?, datasourceMappings: [{ sourceId, targetId | null }] }` creates the project;
-  `DELETE /api/project-imports/:importId` discards it.
+Role hệ thống là bảng `roles` + `permissions` + `role_permissions`; quyền dự án là VIEW/EDIT/ADMIN. Tài khoản và role runtime nằm trong bảng riêng, không thay thế tài khoản designer. Chế độ runtime và releaseId được kiểm tra ở server; xem [runtime](../docs/releases-runtime.md).
 
-**Packages never contain** credentials or connection configuration (connections
-are exported as id/name/type only), accounts, password hashes, members, runtime
-users, operational history or sensor data, `node_modules` or server source.
+## Cấu hình
 
-**Import** checks the size (`PROJECT_IMPORT_MAX_BYTES`), number of entries
-(`PROJECT_IMPORT_MAX_FILES`) and decompressed size
-(`PROJECT_IMPORT_MAX_UNCOMPRESSED_BYTES`), refuses absolute paths, `..`,
-links, unlisted files, checksum mismatches, suspicious compression ratios and
-unsupported package formats (`422 PACKAGE_UNSUPPORTED_VERSION`). Nothing from
-`dist/` is extracted or served; images are re-encoded. The new project gets new
-ids everywhere (screens, nodes, components, tags, code, assets, roles,
-translations), is `STOPPED`, unpublished, has the importer as ADMIN and runtime
-access reset to designer accounts. Ids found inside custom code are reported,
-never rewritten. Any error rolls back the transaction and removes written files.
+Nguồn: [.env.example](.env.example), [env.validation.ts](src/config/env.validation.ts) và service sử dụng biến. Giá trị dưới đây là fallback của validator hoặc ghi chú từ file mẫu; không phải cấu hình production đề xuất.
 
-**Tests.** `pnpm test:e2e` runs with a temporary storage folder
-(`test/e2e-env.ts`). The release suite needs a local database whose name ends
-with `_test`:
+| Biến                                                     | Mặc định / ý nghĩa                                                                              |
+| -------------------------------------------------------- | ----------------------------------------------------------------------------------------------- |
+| `DATABASE_URL`                                           | Bắt buộc; PostgreSQL của app                                                                    |
+| `JWT_SECRET`                                             | Bắt buộc, ít nhất 32 ký tự                                                                      |
+| `JWT_EXPIRES_IN`                                         | `15m`                                                                                           |
+| `REFRESH_TOKEN_TTL_DAYS`, `REFRESH_COOKIE_NAME`          | `7`, `fine_refresh_token`                                                                       |
+| `PORT`, `NODE_ENV`                                       | PORT 3000; NODE_ENV quyết định nhiều fallback và Swagger                                        |
+| `CORS_ORIGINS`                                           | `http://localhost:5173`, phân cách bằng dấu phẩy                                                |
+| `COOKIE_SAME_SITE`, `COOKIE_SECURE`                      | `lax`; secure mặc định true ở production, false ngoài production                                |
+| `TRUST_PROXY`                                            | `0`, số proxy hops 0–10                                                                         |
+| `UPLOAD_DIR`                                             | `uploads`, được phục vụ qua `/uploads/`                                                         |
+| `REDIS_URL`, `REDIS_KEY_PREFIX`                          | Local mặc định `redis://127.0.0.1:6379`, production mặc định tắt; prefix `fine:`                |
+| `OPC_UA_ALLOWED_HOSTS`                                   | Fallback local `localhost,127.0.0.1,::1`; production bắt buộc không rỗng. File mẫu đang đặt `*` |
+| `OPC_UA_SUBSCRIPTIONS_ENABLED`                           | `true`; false dùng polling                                                                      |
+| `OPC_UA_SIMULATOR_ENABLED`                               | true ngoài production, false ở production                                                       |
+| `OPC_UA_SIMULATOR_HOST`, `OPC_UA_SIMULATOR_PORT`         | `127.0.0.1`, `4840`                                                                             |
+| `OPC_UA_SIMULATOR_RESOURCE_PATH`                         | `/UA/FineSimulator`                                                                             |
+| `AI_BASE_URL`, `AI_TIMEOUT_MS`                           | `http://127.0.0.1:20128/v1`, `120000`                                                           |
+| `AI_API_KEY`, `AI_API_KEY_FILE`, `AI_MODEL`              | Credential/model gateway, chỉ ở backend; file mẫu chỉ định `.local/9router-api-key`             |
+| `AI_VISION_MODELS`                                       | Pattern model hỗ trợ ảnh, phân cách dấu phẩy; rỗng dùng danh sách mặc định                      |
+| `DATABASE_CONNECTIONS_ENCRYPTION_KEY`                    | Base64 của đúng 32 byte; thiếu key thì không thể tạo/test kết nối database                      |
+| `RELEASE_STORAGE_DIR`, `RELEASE_WORK_DIR`                | `storage/releases`, `storage/work`                                                              |
+| `RUNTIME_TEMPLATE_DIR`                                   | `../designer-web/dist-runtime`                                                                  |
+| `RELEASE_WORKER_ENABLED`, `RELEASE_BUILD_CONCURRENCY`    | `true`, `1` (1–4)                                                                               |
+| `RELEASE_BUILD_TIMEOUT_MS`, `RELEASE_BUILD_MAX_ATTEMPTS` | `120000`, `2`                                                                                   |
+| `PROJECT_IMPORT_MAX_BYTES`                               | `104857600` (100 MiB)                                                                           |
+| `PROJECT_IMPORT_MAX_FILES`                               | `5000`                                                                                          |
+| `PROJECT_IMPORT_MAX_UNCOMPRESSED_BYTES`                  | `524288000` (500 MiB)                                                                           |
+
+Production không cho wildcard CORS; production hoặc SameSite=None yêu cầu Secure cookie. HTTPS và proxy cần được cấu hình tương ứng. Giữ ổn định khóa mã hóa database connections; mất/đổi key khiến mật khẩu đã lưu không đọc được.
+
+## Live data và simulator
+
+OPC UA subscriptions đẩy thay đổi qua collector/cache → `/api/tag-values/ws`; browser OPC UA dùng `/api/datasource-nodes/ws`. Schema/service datasource hiện chuyển sang projectId; migration 028 thêm mapping ID lịch sử và composite FK để tag cùng project. Controller/consumer đang được cập nhật song song; xem [trạng thái chuyển đổi](../docs/hmi-architecture.md#datasource-đang-chuyển-đổi).
+
+Simulator tích hợp mặc định: `opc.tcp://127.0.0.1:4840/UA/FineSimulator`, anonymous. Các node `ns=1;s=Temperature`, `Pressure`, `Speed`, `Flow`, `Running`, `Alarm`, `Counter`, `Setpoint`; Setpoint ghi được trong khoảng 0–100.
+
+[Simulator độc lập](../opcua-simulator/README.md) có endpoint/node khác. Chọn cổng khác hoặc tắt simulator tích hợp khi chạy đồng thời.
+
+## Release và triển khai file
+
+Build runtime trước bằng `npm run build:runtime` trong frontend. Xem [hướng dẫn release/runtime](../docs/releases-runtime.md) để biết trạng thái build, activate, export/import và cấu trúc storage.
+
+Reverse proxy phải chuyển `/api` (gồm WebSocket), `/uploads`, `/runtime/`, `/runtime-releases/`, `/runtime-template/` về backend. `dist/` frontend Designer được phục vụ riêng với SPA fallback. Lưu bền PostgreSQL, upload, release storage và khóa mã hóa; thư mục work dùng cho file tạm.
+
+## Scripts và kiểm tra
+
+| Lệnh                                       | Công dụng                                         |
+| ------------------------------------------ | ------------------------------------------------- |
+| `pnpm start:dev`                           | Nest watch                                        |
+| `pnpm build`                               | Nest build                                        |
+| `pnpm start:prod`                          | Chạy `dist/main.js`                               |
+| `pnpm test`                                | Jest unit/service tests                           |
+| `pnpm test:e2e`                            | Supertest/e2e theo cấu hình test                  |
+| `pnpm lint`, `pnpm format`                 | Có sửa file                                       |
+| `pnpm prisma:generate`                     | Sinh Prisma Client                                |
+| `pnpm prisma:deploy`                       | Áp dụng migrations đang thiếu                     |
+| `pnpm prisma:migrate --name <change_name>` | Tạo/áp dụng migration phát triển                  |
+| `pnpm prisma:seed`                         | Ghi dữ liệu demo                                  |
+| `pnpm bench:tag-values`                    | Benchmark đường realtime                          |
+| `pnpm setup:50k-tags`                      | Script tạo dữ liệu tải; đọc script trước khi chạy |
+
+Release e2e có ghi dữ liệu: chỉ bật với `RELEASE_E2E=1`, DATABASE_URL local có tên database kết thúc `_test`. E2E dùng storage tạm, tắt simulator và worker tự động. Không dùng database phát triển có dữ liệu quan trọng.
+
+Ví dụ benchmark không cần database/login:
 
 ```bash
-RELEASE_E2E=1 DATABASE_URL=postgresql://…/fine_designer_release_test pnpm test:e2e -- releases
-```
-
-## OPC UA simulator
-
-Development starts a real anonymous OPC UA server by default at
-`opc.tcp://127.0.0.1:4840/UA/FineSimulator`. Configure it with the
-`OPC_UA_SIMULATOR_*` environment variables or disable it with
-`OPC_UA_SIMULATOR_ENABLED=false`. Production keeps it disabled unless enabled
-explicitly.
-
-The `FineSimulator` object exposes these nodes:
-
-- `ns=1;s=Temperature`, `Pressure`, `Speed`, and `Flow`: changing Double values.
-- `ns=1;s=Running` and `Alarm`: changing Boolean values.
-- `ns=1;s=Counter`: increasing UInt32 value.
-- `ns=1;s=Setpoint`: writable Double value from 0 to 100.
-
-Create an `OPC_UA` datasource with the endpoint above, then use Browse to import
-the nodes. Standard OPC UA clients can read and subscribe to the same endpoint.
-
-## Live tag value performance test
-
-```bash
-# Whole pipeline in one process (no database/login): real OPC UA server with
-# 10k nodes -> subscription -> store -> WebSocket -> 20 clients
 pnpm bench:tag-values --tags=10000 --clients=20 --duration=30 --compare-http
-
-# Variants: --polling (no OPC UA subscription), --redis=redis://127.0.0.1:6379,
-# --max-p95-ms=1000 (exit 1 when slower), --json=result.json
-
-# Against the running API and a real project
-BENCH_USERNAME=... BENCH_PASSWORD=... pnpm bench:tag-values --mode=e2e \
-  --project=<project-uuid> --clients=20 --server-pid=$(lsof -ti tcp:3000 -sTCP:LISTEN)
 ```
 
-It reports snapshot time and size, deltas and values per client, JSON and
-compressed wire bandwidth, latency from the source change to the client
-(p50/p95/p99), CPU, memory and event-loop delay. All options are listed at the
-top of `scripts/tag-values-benchmark.ts`.
+Đọc options trong `scripts/tag-values-benchmark.ts` khi đo polling, Redis hoặc server đang chạy. Không coi con số benchmark là bảo đảm tải production.
 
-## Authentication
+## Chẩn đoán nhanh
 
-- Access tokens expire after 15 minutes by default and are sent with `Authorization: Bearer <token>`.
-- Refresh tokens are random opaque values stored only in an `HttpOnly` cookie; PostgreSQL stores their SHA-256 hashes.
-- `POST /api/auth/refresh` rotates the refresh token. Reuse of a consumed token revokes its entire session.
-- `POST /api/auth/logout` revokes the current session immediately.
-- Set `NODE_ENV=production` and serve over HTTPS to enable `Secure` refresh cookies.
+| Hiện tượng                         | Kiểm tra                                                                       |
+| ---------------------------------- | ------------------------------------------------------------------------------ |
+| Server không khởi động             | Biến bắt buộc, kết nối PostgreSQL, migration, cổng bị chiếm                    |
+| Runtime/build release lỗi          | `dist-runtime/index.html`, RUNTIME_TEMPLATE_DIR, buildError, quyền ghi storage |
+| Runtime yêu cầu reload             | Release active đã thay đổi; tải lại tab                                        |
+| OPC UA không kết nối               | Host allowlist, endpoint, security mode, cổng simulator                        |
+| Không tạo/test database connection | Khóa mã hóa, quyền ADMIN của dự án, host/port/TLS                              |
+| 401 hoặc cookie không được gửi     | Origin, credentials, Secure/SameSite, loại phiên designer/runtime              |
 
-Demo seed logins (local development only):
-
-- Administrator: `admin` / `Admin@123`
-- Engineer: `engineer` / `Engineer@123`
-- Operator: `operator` / `Operator@123`
-
-The seeded Engineer owns the published `Smart Factory Line` project; the Operator is a VIEW member. Change these passwords outside local development.
+Database cũ khởi tạo bằng SQL độc lập cần đối chiếu migration history trước khi baseline. Không áp dụng recipe baseline/seed chung cho mọi database; xem [database README](../database/README.md).

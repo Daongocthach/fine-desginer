@@ -1,36 +1,30 @@
-import { useState } from 'react'
+import { lazy, Suspense, useState } from 'react'
 import { DatabaseZap, Plus, RefreshCw } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { ListPagination } from '@/common/components/data-table'
-import {
-  EmptyState,
-  ErrorBanner,
-  LoadingState,
-} from '@/common/components/feedback'
+import { EmptyState, ErrorBanner, LoadingState } from '@/common/components/feedback'
 import { SearchField } from '@/common/components/SearchField'
 import { Button } from '@/common/components/ui/button'
 import { useDebouncedValue } from '@/hooks'
-import {
-  DATABASE_CONNECTIONS_PAGE_SIZE,
-  SEARCH_DEBOUNCE_MS,
-} from '../constants'
+import { DATABASE_CONNECTIONS_PAGE_SIZE, SEARCH_DEBOUNCE_MS } from '../constants'
 import { useDatabaseConnections } from '../hooks'
 import { DatabaseConnection } from '../types'
 import { getDatabaseConnectionErrorMessage } from '../utils/database-connection-errors'
 import { toServerPagination } from '../utils/database-connection.utils'
-import { DatabaseConnectionFormDialog } from './DatabaseConnectionFormDialog'
+
 import { DatabaseConnectionsTable } from './DatabaseConnectionsTable'
 import { DeleteDatabaseConnectionDialog } from './DeleteDatabaseConnectionDialog'
+
+const DatabaseConnectionFormDialog = lazy(() =>
+  import('./DatabaseConnectionFormDialog').then((module) => ({ default: module.DatabaseConnectionFormDialog })),
+)
 
 interface DatabaseConnectionsViewProps {
   projectId: string
   canManage: boolean
 }
 
-export function DatabaseConnectionsView({
-  projectId,
-  canManage,
-}: DatabaseConnectionsViewProps) {
+export function DatabaseConnectionsView({ projectId, canManage }: DatabaseConnectionsViewProps) {
   const { t } = useTranslation()
   const [search, setSearch] = useState('')
   const debouncedSearch = useDebouncedValue(search.trim(), SEARCH_DEBOUNCE_MS)
@@ -53,8 +47,7 @@ export function DatabaseConnectionsView({
     limit: pageSize,
   }
 
-  const { data, isLoading, isError, error, isFetching, refetch } =
-    useDatabaseConnections(projectId, params)
+  const { data, isLoading, isError, error, isFetching, refetch } = useDatabaseConnections(projectId, params)
 
   const items = data?.items ?? []
   const total = data?.total ?? 0
@@ -72,19 +65,11 @@ export function DatabaseConnectionsView({
       {/* Header */}
       <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
         <div>
-          <h1 className="text-xl font-bold tracking-tight">
-            {t('databaseConnections.title')}
-          </h1>
-          <p className="text-sm text-muted-foreground">
-            {t('databaseConnections.description')}
-          </p>
+          <h1 className="text-xl font-bold tracking-tight">{t('databaseConnections.title')}</h1>
+          <p className="text-sm text-muted-foreground">{t('databaseConnections.description')}</p>
         </div>
         {canManage && (
-          <Button
-            type="button"
-            onClick={() => setFormState({ connection: null })}
-            className="gap-1.5"
-          >
+          <Button type="button" onClick={() => setFormState({ connection: null })} className="gap-1.5">
             <Plus className="size-4" />
             <span>{t('databaseConnections.add')}</span>
           </Button>
@@ -109,9 +94,7 @@ export function DatabaseConnectionsView({
           aria-label={t('databaseConnections.refresh')}
           title={t('databaseConnections.refresh')}
         >
-          <RefreshCw
-            className={`size-4 ${isFetching ? 'animate-spin' : ''}`}
-          />
+          <RefreshCw className={`size-4 ${isFetching ? 'animate-spin' : ''}`} />
         </Button>
       </div>
 
@@ -121,13 +104,7 @@ export function DatabaseConnectionsView({
           <LoadingState message={t('databaseConnections.loading')} />
         ) : isError ? (
           <div className="space-y-3">
-            <ErrorBanner
-              message={getDatabaseConnectionErrorMessage(
-                t,
-                error,
-                'databaseConnections.loadError',
-              )}
-            />
+            <ErrorBanner message={getDatabaseConnectionErrorMessage(t, error, 'databaseConnections.loadError')} />
             <Button variant="outline" size="sm" onClick={() => void refetch()}>
               {t('databaseConnections.retry')}
             </Button>
@@ -146,11 +123,7 @@ export function DatabaseConnectionsView({
               description={t('databaseConnections.empty.description')}
               action={
                 canManage ? (
-                  <Button
-                    type="button"
-                    onClick={() => setFormState({ connection: null })}
-                    className="gap-1.5"
-                  >
+                  <Button type="button" onClick={() => setFormState({ connection: null })} className="gap-1.5">
                     <Plus className="size-4" />
                     <span>{t('databaseConnections.add')}</span>
                   </Button>
@@ -167,21 +140,22 @@ export function DatabaseConnectionsView({
               onEdit={(conn) => setFormState({ connection: conn })}
               onDelete={(conn) => setDeleting(conn)}
             />
-            <ListPagination
-              pagination={pagination}
-              itemsLabel={t('pagination.databaseConnections')}
-            />
+            <ListPagination pagination={pagination} itemsLabel={t('pagination.databaseConnections')} />
           </div>
         )}
       </div>
 
       {/* Dialogs */}
-      <DatabaseConnectionFormDialog
-        open={Boolean(formState)}
-        onOpenChange={(open) => !open && setFormState(null)}
-        projectId={projectId}
-        connection={formState?.connection ?? null}
-      />
+      {formState && (
+        <Suspense fallback={<LoadingState message={t('databaseConnections.loading')} />}>
+          <DatabaseConnectionFormDialog
+            open={Boolean(formState)}
+            onOpenChange={(open) => !open && setFormState(null)}
+            projectId={projectId}
+            connection={formState?.connection ?? null}
+          />
+        </Suspense>
+      )}
 
       <DeleteDatabaseConnectionDialog
         open={Boolean(deleting)}

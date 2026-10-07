@@ -1,52 +1,34 @@
-# FINE Designer — OPC UA Simulator
+# OPC UA Simulator độc lập
 
-OPC UA Server giả lập độc lập, phục vụ thử nghiệm kết nối OPC UA cho FINE Designer
-(browse, read, subscribe realtime và write). Package này tách biệt hoàn toàn với
-`designer-web/`, `designer-server/` và `database/`.
+Công cụ dev/test riêng của FINE Designer, dùng node-opcua 2.186.1 và TypeScript 5.9. Không import các package của app. Server chạy Anonymous + SecurityPolicy None + MessageSecurityMode None, bind loopback mặc định; không có xác thực hoặc mã hóa cho môi trường production.
 
-> ⚠️ **Chỉ dùng cho local/development.** Server chạy **Anonymous** với
-> **SecurityPolicy None** và **MessageSecurityMode None**: không mã hóa, không
-> xác thực, không bảo vệ lệnh write. **Không** expose ra Internet hay dùng ở
-> production.
+## Chạy local
 
-## Yêu cầu
-
-- Node.js `>= 22.13.0`. Test và chế độ dev dùng cơ chế
-  [type stripping](https://nodejs.org/api/typescript.html) của Node để chạy
-  trực tiếp file TypeScript; cần Node `>= 23.6` để chạy không cần cờ, hoặc dùng
-  cờ `--experimental-strip-types` (đã cấu hình sẵn trong scripts) trên Node `22.13+`.
-- pnpm.
-
-> Ghi chú: package cố ý **không** dùng `tsx` để chạy runtime, vì loader của `tsx`
-> làm hỏng interop ESM/CJS của `node-opcua` (`@peculiar/webcrypto`). Thay vào đó
-> dùng type stripping gốc của Node.
-
-## Cài đặt
+Cần Node.js >= 22.13.0 và pnpm (packageManager khai báo pnpm 9.12.0). Chạy trong `opcua-simulator/`:
 
 ```bash
 pnpm install
-```
-
-## Chạy
-
-Chế độ development (tự reload khi đổi file):
-
-```bash
 pnpm dev
 ```
 
-Build sang JavaScript rồi chạy bản build:
+Dev/test dùng `--experimental-strip-types` của Node, không dùng tsx. Build và chạy JavaScript:
 
 ```bash
 pnpm build
 pnpm start
 ```
 
-Khi khởi động, log sẽ in endpoint, ví dụ:
+Endpoint mặc định `opc.tcp://localhost:4840/FINE/Simulator`.
 
+## Phân biệt simulator tích hợp backend
+
+Backend có một simulator khác tại `/UA/FineSimulator`, cũng mặc định cổng 4840. Nếu chạy cả hai, tắt simulator backend bằng `OPC_UA_SIMULATOR_ENABLED=false` hoặc đổi cổng của package này:
+
+```bash
+OPCUA_PORT=4841 pnpm dev
 ```
-opc.tcp://localhost:4840/FINE/Simulator
-```
+
+Node của package này có tiền tố `FineSimulator.`; backend dùng node như `ns=1;s=Temperature`. Setpoint của package độc lập là 0–120, khác phạm vi 0–100 của simulator tích hợp. Không dùng lẫn endpoint/NodeId.
 
 ## Cấu hình
 
@@ -130,3 +112,9 @@ SIMULATOR_TAG_COUNT=10000 pnpm dev
 - NodeId: `ns=<index>;s=FineSimulator.Load.Tag00001` … `Tag10000`.
 - Tag thứ i chỉ đổi giá trị mỗi `(i % 10) + 1` chu kỳ, nên mỗi chu kỳ chỉ một phần
   tag thay đổi.
+
+## Source và kiểm tra trước bàn giao
+
+`src/config.ts` đọc/validate env; `simulation.ts` giữ state và tick xác định; `address-space.ts` tạo OPC UA nodes; `index.ts` quản lý lifecycle. Import nội bộ dùng đuôi `.ts`, build đổi sang `.js`.
+
+`pnpm validate` chạy type-check, lint, format:check và test; `pnpm build` kiểm tra output chạy được. `pnpm lint:fix` và `pnpm format` sửa file. Xem [AGENTS.md](AGENTS.md) và [README tổng](../README.md).

@@ -5,7 +5,7 @@ import { applyAutoLayout } from './auto-layout.utils'
 import type { SymbolDefinition } from './symbol.utils'
 import { box, FILL, type TemplateNode } from './template-nodes.utils'
 
-/** Composed exclusively from existing PANEL, GROUP, TEXT, ICON, BUTTON and DATETIME widgets. */
+/** Composed exclusively from existing PANEL, GROUP, TEXT, ICON, BUTTON, IMAGE and DATETIME widgets. */
 function buildShell(key: LayoutTemplateKey, t: TFunction, theme: LayoutTemplateTheme): TemplateNode {
   const dark = theme === 'dark'
   const colors = dark
@@ -62,21 +62,21 @@ function buildShell(key: LayoutTemplateKey, t: TFunction, theme: LayoutTemplateT
         box('Spacer', { mode: 'flex' }, { ...FILL, grow: 4 }, []),
       ]),
     )
-    const empty = box('Content placeholder', { mode: 'flex' }, FILL, [])
-    return box(
-      key,
-      { mode: 'grid', columns: key === 'leftSidebar' ? ['208px', '1fr'] : ['1fr', '208px'] },
-      FILL,
-      key === 'leftSidebar' ? [sidebar, empty] : [empty, sidebar],
-    )
+    return sidebar
   }
   const brand = box(
     'Brand',
     { mode: 'flex', direction: 'row', align: 'center', gap: 12 },
-    { ...FILL, minWidth: 180, grow: 0 },
+    { ...FILL, minWidth: 320, grow: 0 },
     [
-      icon('droplets', '#38bdf8', 42),
-      { ...label('Logo', 'SCADA', 32), config: { ...label('Logo', 'SCADA', 32).config, fontWeight: 700 } },
+      {
+        type: 'IMAGE',
+        name: 'Logo image',
+        width: 44,
+        height: 44,
+        config: { src: '/images/fine-logo.png', objectFit: 'contain' },
+      },
+      { ...label('Logo', 'FinePro Automation', 26), config: { ...label('Logo', 'FinePro Automation', 26).config, fontWeight: 700 } },
     ],
   )
   const title = box(
@@ -133,6 +133,9 @@ export function buildLayoutTemplate(
 ): SymbolDefinition {
   const root = buildShell(key, t, theme)
   root.config = { ...root.config, layoutTemplateKey: key }
+  const isSidebar = key === 'leftSidebar' || key === 'rightSidebar'
+  const rootWidth = isSidebar ? 208 : size.width
+  const rootX = key === 'rightSidebar' ? Math.max(0, size.width - 208) : 0
   const flat: Array<{ node: TemplateNode; id: string; parentId: string | null; x: number; y: number }> = []
   const visit = (node: TemplateNode, parentId: string | null, x: number, y: number) => {
     const id = `t${flat.length + 1}`
@@ -140,7 +143,7 @@ export function buildLayoutTemplate(
     // Staggered start positions give the reading order the layout uses for children.
     node.children?.forEach((child, index) => visit(child, id, x + index * 10, y + index * 10))
   }
-  visit(root, null, 0, 0)
+  visit(root, null, rootX, 0)
 
   const widgets = flat.map(({ node, id, parentId, x, y }, index) =>
     normalizeWidget({
@@ -151,7 +154,7 @@ export function buildLayoutTemplate(
       parentWidgetId: parentId,
       x,
       y,
-      width: parentId ? (node.width ?? 120) : size.width,
+      width: parentId ? (node.width ?? 120) : rootWidth,
       height: parentId ? (node.height ?? 80) : size.height,
       rotation: 0,
       zIndex: index,

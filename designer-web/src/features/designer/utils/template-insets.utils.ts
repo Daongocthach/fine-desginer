@@ -6,28 +6,42 @@ function templateKey(widget: DesignerWidget): unknown {
   if (widget.parentWidgetId) return undefined
   if (widget.config.layoutTemplateKey) return widget.config.layoutTemplateKey
   if (widget.type === 'PANEL' && widget.name === 'App header') return 'appHeader'
-  if (widget.type === 'GROUP' && (widget.name === 'leftSidebar' || widget.name === 'rightSidebar')) return widget.name
+  if (widget.name === 'leftSidebar' || widget.name === 'rightSidebar') return widget.name
+  if (widget.name === 'Sidebar') return widget.config.layoutTemplateKey ?? 'leftSidebar'
   return undefined
 }
 
-/** Reserve the visible header's actual bottom edge, using ordinary auto-layout padding. */
+/** Reserve the visible header's actual bottom edge, updating sidebar position or auto-layout padding. */
 export function applyTemplateInsets(widgets: DesignerWidget[], screenHeight?: number): DesignerWidget[] {
   const headers = widgets.filter((widget) => templateKey(widget) === 'appHeader' && widget.visible !== false)
   let changed = false
+  const top = headers.length ? Math.max(0, ...headers.map((header) => header.y + header.height)) : 0
   const next = widgets.map((widget) => {
     const key = templateKey(widget)
     if (key !== 'leftSidebar' && key !== 'rightSidebar') return widget
-    const layout = readAutoLayout(widget.config)
-    if (!layout) return widget
     const height = screenHeight ?? widget.height
-    const top = Math.min(height, Math.max(0, ...headers.map((header) => header.y + header.height)))
-    const padding =
-      typeof layout.padding === 'number'
-        ? { top: layout.padding, right: layout.padding, bottom: layout.padding, left: layout.padding }
-        : (layout.padding ?? {})
-    if ((padding.top ?? 0) === top) return widget
+    const targetY = Math.min(height, top)
+    const targetHeight = Math.max(0, height - targetY)
+
+    // Legacy full-screen container with grid auto-layout
+    const layout = readAutoLayout(widget.config)
+    if (widget.type === 'GROUP' && layout) {
+      const padding =
+        typeof layout.padding === 'number'
+          ? { top: layout.padding, right: layout.padding, bottom: layout.padding, left: layout.padding }
+          : (layout.padding ?? {})
+      if ((padding.top ?? 0) === targetY) return widget
+      changed = true
+      return {
+        ...widget,
+        config: { ...widget.config, autoLayout: { ...layout, padding: { ...padding, top: targetY } } },
+      }
+    }
+
+    // Modern standalone sidebar panel
+    if (widget.y === targetY && widget.height === targetHeight) return widget
     changed = true
-    return { ...widget, config: { ...widget.config, autoLayout: { ...layout, padding: { ...padding, top } } } }
+    return { ...widget, y: targetY, height: targetHeight }
   })
   return changed ? next : widgets
 }

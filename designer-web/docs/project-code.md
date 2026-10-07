@@ -1,14 +1,10 @@
-# HTML and script links
+# HTML và script của dự án
 
-1. Open Designer → Code. Create an HTML or SCRIPT asset and save it.
-2. Drag an HTML widget onto the canvas (or select an existing widget).
-3. In Properties → HTML & Script, select HTML and/or a script, exported function,
-   and event. “Mở code liên kết” opens the same asset in Code management.
-4. Wait for the design autosave, then open Preview. Designer renders HTML but
-   does not execute linked user scripts.
+## Cách sử dụng
 
-An HTML link replaces the widget's usual visual content. A script without HTML
-adds behavior to its normal renderer. Scripts are JavaScript ES modules:
+Trong Designer, mở Code để tạo asset HTML/SCRIPT và lưu. Chọn widget, cấu hình HTML hoặc script asset, tên hàm export và event trong property panel. HTML inline trên widget (`config.htmlSource`, tên file `htmlFileName`) được ưu tiên hơn HTML asset liên kết.
+
+HTML thay nội dung hiển thị của widget; chỉ liên kết script thì giữ renderer thông thường và thêm hành vi. Script là JavaScript ES module:
 
 ```js
 export function main(ctx) {
@@ -16,33 +12,31 @@ export function main(ctx) {
 }
 ```
 
-Events: `onLoad` once per frame initialization, `onClick`, `onChange` when bound
-values or an HTML input change. `ctx.event` contains the event type and, for input
-changes, its value. `ctx.values` is the widget's resolved binding properties.
-`ctx.setText(text)` replaces HTML contents or updates text/label/value in a normal
-renderer (depending on what that renderer displays). `ctx.navigate(screenId)`
-opens another preview; existing screen API authorization still applies.
-Named `export function` declarations are suggested by the function picker;
-other named exported functions can be entered explicitly.
+| API                      | Ý nghĩa                                                                       |
+| ------------------------ | ----------------------------------------------------------------------------- |
+| `ctx.values`             | Bản sao giá trị binding đã resolve                                            |
+| `ctx.event`              | Event và dữ liệu input nếu có                                                 |
+| `ctx.setText(text)`      | Cập nhật text, giới hạn 10.000 ký tự; với HTML thay nội dung root             |
+| `ctx.navigate(screenId)` | Gửi yêu cầu chuyển màn hình cho parent; parent chỉ xử lý khi runtime được bật |
 
-HTML can contain CSS in a style element and `data-value="value"` elements to
-show resolved bindings. Raw script tags and inline event handlers in HTML do not
-execute. The selected script runs in an opaque-origin iframe with restricted CSP;
-no external imports, direct API requests, tag writes, or parent DOM access are exposed.
-A script can manipulate its own iframe DOM. This is not a CPU execution quota;
-a nonterminating script can still consume browser resources.
+Event gồm onLoad, onClick, onChange. `data-value="value"` trong HTML nhận text từ binding tương ứng. Function picker gợi ý named export; hàm phải thực sự được export.
 
-Code IDs survive renaming. Save reports affected saved widgets, requires confirmation
-when there are usages, and rejects stale revisions. Delete is blocked for saved
-references. Unsaved references may become invalid; design-save validation reports
-the error and the widget displays a missing-link message. Reopen the editor to reload
-a conflicting revision. Preview reads current saved code; reload an already-open
-preview after changing code. Code assets are project resources and aren't embedded
-in exported screen JSON; move/copy them separately and relink for another project.
+## Hành vi sandbox thực tế
 
-Database prerequisite: deploy Prisma migration `20260924000000_project_code_assets`
-after checking the target database. API routes are `/api/projects/:projectId/code`:
-GET requires VIEW; POST, PATCH `/:id`, DELETE `/:id` require EDIT. PATCH includes
-`revision`; kind is immutable. No database seed is needed.
+Nguồn là [LinkedCodeWidget](../src/features/project-code/components/LinkedCodeWidget.tsx) và [sandbox-document.utils.ts](../src/features/project-code/utils/sandbox-document.utils.ts).
 
-Browser reference: [iframe sandbox behavior](https://developer.mozilla.org/en-US/docs/Web/HTML/Reference/Elements/iframe#sandbox).
+Iframe dùng `sandbox="allow-scripts"`, không có allow-same-origin nên không được truy cập trực tiếp DOM parent theo cùng origin. Script asset liên kết chỉ được truyền vào frame khi prop runtime bật (preview/runtime).
+
+Tuy nhiên HTML được parse rồi các thẻ script được tạo lại để thực thi. Inline handler không bị loại bỏ toàn bộ; CSP cho phép script inline/eval, nguồn HTTP/HTTPS/blob/data và `connect-src` HTTP/HTTPS/data/blob. Vì vậy không thể coi HTML là nội dung tĩnh hoặc sandbox là cơ chế chặn mạng, kể cả khi script asset liên kết bị tắt trong Designer. CORS và các hạn chế của trình duyệt vẫn áp dụng.
+
+Iframe/object/embed/base bị loại bỏ khi dựng HTML; frame-src/object-src/form-action bị chặn. Bridge ctx không cung cấp API write tag hay access token của parent. Không có quota CPU cho script, nên code vòng lặp vô hạn vẫn có thể gây treo hoặc tốn tài nguyên.
+
+Đây là mô tả implementation hiện tại, khác với validator template/CSS của hmi-core ở backend.
+
+## Lưu, đổi tên và xóa
+
+Asset tham chiếu bằng ID nên đổi tên không làm mất link. Update dùng revision và kiểm tra usage; stale revision bị từ chối. Xóa bị chặn nếu còn tham chiếu đã lưu. Tham chiếu chưa autosave có thể trở nên không hợp lệ; cần sửa link khi lưu bị lỗi hoặc widget báo missing asset.
+
+HTML inline giới hạn 100.000 ký tự, tên file 150 ký tự. Code asset là tài nguyên project. Export JSON màn hình không thay thế project package; dùng [export/import release](../../docs/releases-runtime.md) để chuyển cả dự án và xem cảnh báo ID trong code.
+
+API `/api/projects/:projectId/code`: GET cần VIEW; POST, PATCH `/:id`, DELETE `/:id` cần EDIT. PATCH kèm revision; kind không đổi. Schema được cài qua toàn bộ chuỗi Prisma migration, không cần chạy riêng seed để bật code assets.
