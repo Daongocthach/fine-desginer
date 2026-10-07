@@ -6,7 +6,7 @@ import { PROJECT_REFRESH_MS } from '@/features/projects/constants'
 import type { TagValuesSource } from '@/features/tags/hooks'
 import { tagValuesSocket } from '@/features/tags/services/tag-values-socket.service'
 import type { TagWritePayload } from '@/features/tags/types'
-import type { TagListTableData } from '@/features/widgets/types'
+import type { TagListTableData, TagWriteValue } from '@/features/widgets/types'
 import { getErrorMessage } from '@/services/api'
 import { isReleaseOutdated } from '../utils/runtime-release.utils'
 import { runtimeKeys } from '../runtime.keys'
@@ -116,25 +116,25 @@ export function useRuntimeTagWriter(
   onOutdated?: () => void,
 ) {
   const { t } = useTranslation()
-  const { mutate } = useMutation({
+  const { mutateAsync } = useMutation({
     mutationFn: (payload: TagWritePayload) => writeRuntimeTagValue(projectId ?? '', credential, payload, releaseId),
   })
+  // Resolves true on success and false on failure (after the toast); never rejects.
   return useCallback(
-    (tagId: string, value: number | boolean | string) => {
-      if (!projectId) return
-      mutate(
-        { tagId, value },
-        {
-          onSuccess: () => toast.success(t('liveData.writeSuccess', { value: String(value) })),
-          onError: (error) => {
-            if (isReleaseOutdated(error)) {
-              onOutdated?.()
-              toast.error(t('runtime.release.writeOutdated'))
-            } else toast.error(getErrorMessage(error, t('liveData.writeFailed')))
-          },
-        },
-      )
+    async (tagId: string, value: TagWriteValue): Promise<boolean> => {
+      if (!projectId) return false
+      try {
+        await mutateAsync({ tagId, value })
+        toast.success(t('liveData.writeSuccess', { value: String(value) }))
+        return true
+      } catch (error) {
+        if (isReleaseOutdated(error)) {
+          onOutdated?.()
+          toast.error(t('runtime.release.writeOutdated'))
+        } else toast.error(getErrorMessage(error, t('liveData.writeFailed')))
+        return false
+      }
     },
-    [mutate, onOutdated, projectId, t],
+    [mutateAsync, onOutdated, projectId, t],
   )
 }

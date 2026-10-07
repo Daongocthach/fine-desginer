@@ -7,7 +7,7 @@ import { useScreenWidgets } from '@/features/widgets/hooks'
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/common/components/ui/dialog'
 import { localizeWidgets } from '@/features/projects/utils'
 import type { TagValueSnapshot } from '@/features/tags/types'
-import type { DesignerWidget } from '@/features/widgets/types'
+import type { DesignerWidget, TagWriter } from '@/features/widgets/types'
 import { getErrorMessage } from '@/services/api'
 import type { Screen } from '../types'
 
@@ -22,6 +22,8 @@ interface RuntimePopupDialogProps {
   onNavigate: (screenId: string) => void
   onOpenPopup: (screenId: string) => void
   onClose: () => void
+  /** Writes tags for WRITE_TAG actions and writable controls of the popup screen. */
+  onWriteTag?: TagWriter
   /** Screens of a published snapshot; without them the popup screen is loaded from the API. */
   screens?: Screen[]
   widgetsByScreen?: Record<string, DesignerWidget[]>
@@ -40,6 +42,7 @@ export function RuntimePopupDialog({
   onNavigate,
   onOpenPopup,
   onClose,
+  onWriteTag,
   screens,
   widgetsByScreen,
 }: RuntimePopupDialogProps) {
@@ -107,6 +110,7 @@ export function RuntimePopupDialog({
                   onNavigate={onNavigate}
                   onOpenPopup={onOpenPopup}
                   onClosePopup={onClose}
+                  onWriteTag={onWriteTag}
                 />
               </div>
             ))}
