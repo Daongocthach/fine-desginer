@@ -1,0 +1,34 @@
+{
+  "id": "FEAT-004",
+  "type": "feat",
+  "description": "S2-05a + S2-05b + S2-06 (#3, #4, B4) plus accessibility: runtime controls actually write through the onValueChange prop from FEAT-003 — SWITCH, CHECKBOX, TOGGLE_BUTTON, RADIO_GROUP/RADIO with options, SELECT (shadcn Select at runtime), NUMERIC_INPUT, TEXT_INPUT, SLIDER (commit on release), ROCKER_BUTTON, BUTTON/PUSH_BUTTON momentary — with roles/aria/keyboard and a 44px runtime hit target (E10, E11); the inspector disables invalid write modes. Designer canvas stays non-interactive. Depends on FEAT-003.",
+  "status": "pending",
+  "steps": [
+    "New designer-web/src/features/widgets/constants/runtime-controls.constants.ts: RUNTIME_HIT_TARGET_CLASS (relative + after: pseudo-element centered, at least size-11 and never smaller than the box, content-['']) per E10.",
+    "designer-web/src/features/widgets/components/ControlWidgets.tsx, only when onValueChange is provided: SWITCH role='switch' + aria-checked, CHECKBOX role='checkbox' + aria-checked, TOGGLE_BUTTON aria-pressed — click / Space / Enter writes !isActiveState(current); RADIO_GROUP (and RADIO with options) role='radiogroup' with role='radio' + aria-checked items, arrow keys move selection, selecting writes the option value; SELECT at runtime renders shadcn Select/SelectTrigger/SelectContent/SelectItem from common/components/ui/select.tsx with aria-label from config.label or widget name, value change writes; the designer keeps the static <div>. Accessible name from label; focus-visible ring; RUNTIME_HIT_TARGET_CLASS on the interactive element; aria-busy + opacity-70 while writePending; aria-disabled/no handler when config.disabled. Without onValueChange keep the current markup.",
+    "Same file, numeric/text: NUMERIC_INPUT drops readOnly when onValueChange is set, inputMode='decimal', local draft; Enter → parse (invalid → role='alert' widgets.write.invalidNumber) → isWithinWriteLimits (outside → role='alert' widgets.write.outOfRange with min/max) → onValueChange; Esc and blur discard the draft; shows widgets.write.pending while writePending. TEXT_INPUT: Enter writes, blur writes only if edited, Esc cancels, maxLength respected. SLIDER: input range not readOnly, local value while dragging, a single write on pointerup/keyup/blur when it differs from the tag value, clamp + step via clampWriteValue, aria-valuenow/min/max. ROCKER_BUTTON: two shadcn Button (aria-label widgets.write.decrease / widgets.write.increase) writing clampWriteValue(current ± step).",
+    "designer-web/src/features/widgets/components/ButtonWidget.tsx: when config.behavior === 'momentary' and onValueChange is provided: pointerdown writes config.pressValue ?? true, pointerup/pointercancel/pointerleave/blur and unmount while pressed write config.releaseValue ?? false; Space/Enter keydown/keyup do the same; aria-pressed reflects pressed state. Click behavior unchanged otherwise.",
+    "designer-web/src/features/designer/components/inspector/WidgetDesignPanel.tsx ButtonDesign: behavior select (click | momentary) and pressValue/releaseValue inputs (shown only for momentary); hide the confirm toggle for momentary.",
+    "S2-06: designer-web/src/features/designer/components/DataBindingPanel.tsx (mode DropdownMenu ~452-466) and designer-web/src/features/designer/components/inspector/InlineTagBinding.tsx (mode select ~110-116): disable WRITE and TWO_WAY when property !== 'value' or the widget type is not a writable control (reuse isWritableControl/WRITABLE_CONTROL_TYPES from binding-write.utils.ts; for BUTTON/PUSH_BUTTON allow regardless of behavior so the user can set it up) or the bound tag access is not WRITE/READ_WRITE; show the reason (designer.binding.writeNotSupported, designer.binding.tagReadOnly); a write binding with rules/format shows hint designer.binding.writeWithRules. Saved bindings are never rewritten automatically.",
+    "i18n vi/en/zh: widgets.write.{invalidNumber, outOfRange, decrease, increase}, designer.inspector.fields.{behavior, behaviorClick, behaviorMomentary, pressValue, releaseValue}, designer.binding.{writeNotSupported, tagReadOnly, writeWithRules} (check the existing namespace names in vi.ts and follow them).",
+    "New test designer-web/src/features/widgets/components/runtime-controls.test.tsx rendering through WidgetRenderer with runtime, values and a vi.fn() onWriteTag resolving true (polyfill hasPointerCapture/releasePointerCapture/scrollIntoView locally for Radix Select). Extend DataBindingPanel.test.tsx.",
+    "Prettier on edited files; mark checklist.json S2-05a, S2-05b, S2-06 done: true."
+  ],
+  "acceptance_criteria": [
+    "SWITCH TWO_WAY with bool tag false → click calls onWriteTag(tagId, true); number tag 0 → writes 1; Space key writes",
+    "RADIO_GROUP selecting 'manual' writes 'manual'; SELECT at runtime can be opened and chosen with the keyboard and writes",
+    "READ binding → click does not write; runtime=false → no write and no new interactive roles",
+    "NUMERIC_INPUT 150 with max 100 + Enter → no write + role=alert; 42 + Enter → writes 42; Esc → no write",
+    "SLIDER several change events then pointerup → exactly one write; ROCKER + at max does not exceed max",
+    "Momentary: pointerdown writes true, pointerup writes false, unmount while pressed writes false",
+    "Runtime interactive controls carry RUNTIME_HIT_TARGET_CLASS",
+    "Inspector: TEXT property text → WRITE/TWO_WAY disabled; SWITCH value + READ_WRITE tag → selectable; READ tag → disabled",
+    "`npx vitest run src/features/widgets/components/runtime-controls.test.tsx src/features/designer/components/DataBindingPanel.test.tsx`, `npm run validate` (except the 2 known files) and `npm test` pass"
+  ],
+  "verification": [
+    "cd /Users/finepro/Workspace/fine-designer/designer-web && npx vitest run src/features/widgets/components/runtime-controls.test.tsx src/features/designer/components/DataBindingPanel.test.tsx",
+    "cd /Users/finepro/Workspace/fine-designer/designer-web && npm run validate && npm test"
+  ],
+  "blocked_reason": null,
+  "findings": ""
+}

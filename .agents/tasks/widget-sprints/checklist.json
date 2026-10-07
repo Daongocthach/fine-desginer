@@ -1,0 +1,815 @@
+[
+  {
+    "id": "S1-01",
+    "sprint": 1,
+    "title": "`primaryBindingValue` + truthiness LED (QW1, B3).",
+    "files": [
+      "/Users/finepro/Workspace/fine-designer/designer-web/src/features/widgets/utils/widget-values.utils.ts",
+      "/Users/finepro/Workspace/fine-designer/designer-web/src/features/widgets/utils/binding-values.utils.ts",
+      "/Users/finepro/Workspace/fine-designer/designer-web/src/features/widgets/utils/binding-values.utils.test.ts",
+      "/Users/finepro/Workspace/fine-designer/designer-web/src/features/widgets/components/IndicatorWidget.tsx",
+      "/Users/finepro/Workspace/fine-designer/designer-web/src/features/widgets/components/IndicatorWidget.test.tsx"
+    ],
+    "acceptance": [
+      "`primaryBindingValue({color:'#ef4444'})` và `({visible:false})` trả `undefined`; `({value:1,color:'x'})` trả `1`; LED với value `'off'|'0'|'false'|0|'stopped'|false` → màu tắt, `'on'|'running'|'1'|'true'|true|5` → màu bật; TEXT chỉ bind `color` hiển thị `config.text` chứ không phải mã màu."
+    ],
+    "verify": "`cd /Users/finepro/Workspace/fine-designer/designer-web && npx vitest run src/features/widgets && npm run validate && npm test`.",
+    "dependsOn": [],
+    "done": true
+  },
+  {
+    "id": "S1-02",
+    "sprint": 1,
+    "title": "`WidgetRenderer` gộp bound values vào effective config, tôn trọng `visible`/`disabled` bound (QW2, B1/B2).",
+    "files": [
+      "/Users/finepro/Workspace/fine-designer/designer-web/src/features/widgets/components/WidgetRenderer.tsx",
+      "/Users/finepro/Workspace/fine-designer/designer-web/src/features/widgets/components/WidgetRenderer.test.tsx"
+    ],
+    "acceptance": [],
+    "verify": "`cd /Users/finepro/Workspace/fine-designer/designer-web && npx vitest run src/features/widgets/components/WidgetRenderer.test.tsx && npm run validate && npm test`.",
+    "dependsOn": [
+      "S1-01"
+    ],
+    "done": true
+  },
+  {
+    "id": "S1-03",
+    "sprint": 1,
+    "title": "Không vẽ sample ở runtime cho Chart/Trend; ALARM gắn nhãn mẫu (QW3, B5).",
+    "files": [
+      "/Users/finepro/Workspace/fine-designer/designer-web/src/features/widgets/components/BarChartWidget.tsx",
+      "/Users/finepro/Workspace/fine-designer/designer-web/src/features/widgets/components/LineChartWidget.tsx",
+      "/Users/finepro/Workspace/fine-designer/designer-web/src/features/widgets/components/DataWidgets.tsx",
+      "/Users/finepro/Workspace/fine-designer/designer-web/src/i18n/locales/vi.ts",
+      "/Users/finepro/Workspace/fine-designer/designer-web/src/i18n/locales/en.ts",
+      "/Users/finepro/Workspace/fine-designer/designer-web/src/i18n/locales/zh.ts",
+      "/Users/finepro/Workspace/fine-designer/designer-web/src/features/widgets/components/sample-data.test.tsx"
+    ],
+    "acceptance": [
+      "test runtime CHART/REALTIME_TREND không có value → thấy \"Chưa có dữ liệu\", không có `polyline/rect` series; designer → có sample và nhãn mẫu; ALARM_LIST runtime không rows → không thấy \"Lò nung nhiệt độ cao\"; có value live → vẽ lịch sử như cũ."
+    ],
+    "verify": "`cd /Users/finepro/Workspace/fine-designer/designer-web && npx vitest run src/features/widgets/components/sample-data.test.tsx && npm run validate && npm test`.",
+    "dependsOn": [],
+    "done": true
+  },
+  {
+    "id": "S1-04",
+    "sprint": 1,
+    "title": "`LiveDataStatusBadge` trong RuntimeShell (QW4, B6).",
+    "files": [
+      "/Users/finepro/Workspace/fine-designer/designer-web/src/features/runtime/components/RuntimeLiveStatus.tsx",
+      "/Users/finepro/Workspace/fine-designer/designer-web/src/features/runtime/components/RuntimeLiveStatus.test.tsx",
+      "/Users/finepro/Workspace/fine-designer/designer-web/src/features/runtime/components/RuntimeShell.tsx"
+    ],
+    "acceptance": [
+      "test: có `error` → badge \"Dữ liệu gián đoạn\" `role=\"status\"`; có reading quality `Bad` → \"Quality không tốt\"; không có lỗi + có reading → \"Dữ liệu live\"."
+    ],
+    "verify": "`cd /Users/finepro/Workspace/fine-designer/designer-web && npx vitest run src/features/runtime && npm run validate && npm test`.",
+    "dependsOn": [],
+    "done": true
+  },
+  {
+    "id": "S1-05",
+    "sprint": 1,
+    "title": "Sửa palette mặc định (QW5, B7, B10).",
+    "files": [
+      "/Users/finepro/Workspace/fine-designer/designer-web/src/features/designer/constants/palette.constants.ts",
+      "/Users/finepro/Workspace/fine-designer/designer-web/src/i18n/locales/vi.ts",
+      "/Users/finepro/Workspace/fine-designer/designer-web/src/i18n/locales/en.ts",
+      "/Users/finepro/Workspace/fine-designer/designer-web/src/i18n/locales/zh.ts",
+      "/Users/finepro/Workspace/fine-designer/designer-web/src/features/designer/constants/palette.constants.test.ts"
+    ],
+    "acceptance": [
+      "test: không item nào có `type:'RADIO'`; CHART có `chartType:'bar'`; SWITCH/CHECKBOX `value === false`; CHECKBOX có `label`; mọi type trong `DEFAULT_PALETTE` thuộc danh sách type có row DB active (hằng trong test, lấy từ migration 003/007/012/016/018/026, có comment nguồn)."
+    ],
+    "verify": "`cd /Users/finepro/Workspace/fine-designer/designer-web && npx vitest run src/features/designer && npm run validate && npm test`.",
+    "dependsOn": [],
+    "done": true
+  },
+  {
+    "id": "S1-06",
+    "sprint": 1,
+    "title": "WidgetOperationPanel: bỏ `DEFAULT_ROLES` giả và select Ngôn ngữ chết (QW7, B8, B9) + i18n file này.",
+    "files": [
+      "/Users/finepro/Workspace/fine-designer/designer-web/src/features/designer/components/WidgetOperationPanel.tsx",
+      "/Users/finepro/Workspace/fine-designer/designer-web/src/features/designer/components/WidgetAccessSection.tsx",
+      "/Users/finepro/Workspace/fine-designer/designer-web/src/i18n/locales/vi.ts",
+      "/Users/finepro/Workspace/fine-designer/designer-web/src/i18n/locales/en.ts",
+      "/Users/finepro/Workspace/fine-designer/designer-web/src/i18n/locales/zh.ts",
+      "/Users/finepro/Workspace/fine-designer/designer-web/src/features/designer/components/WidgetOperationPanel.test.tsx"
+    ],
+    "acceptance": [
+      "roles rỗng → không có checkbox role, có thông báo; roles có dữ liệu → checkbox theo role thật, bỏ tick gọi `onConfigChange` với id thật; không còn select ngôn ngữ; test chạy ở locale `vi` và không còn chuỗi hardcode (grep thủ công file)."
+    ],
+    "verify": "`cd /Users/finepro/Workspace/fine-designer/designer-web && npx vitest run src/features/designer/components/WidgetOperationPanel.test.tsx && npm run validate && npm test`.",
+    "dependsOn": [],
+    "done": true
+  },
+  {
+    "id": "S1-07",
+    "sprint": 1,
+    "title": "Migration 026: thêm RADIO, CHECKBOX_GROUP; dọn default_config rò/chết (#8, B7, B12).",
+    "files": [
+      "/Users/finepro/Workspace/fine-designer/database/migrations/026_widget_catalog_radio_and_default_cleanup.sql",
+      "/Users/finepro/Workspace/fine-designer/designer-server/prisma/migrations/20261010000000_widget_catalog_radio_and_default_cleanup/migration.sql",
+      "/Users/finepro/Workspace/fine-designer/database/README.md",
+      "/Users/finepro/Workspace/fine-designer/database/docs/database-schema.md"
+    ],
+    "acceptance": [
+      "2 file khác nhau chỉ ở quote/`::jsonb`; chạy lại nhiều lần không lỗi (idempotent); không đụng bảng `widgets`. KHÔNG apply."
+    ],
+    "verify": "`diff` 2 file để soát; `cd /Users/finepro/Workspace/fine-designer/designer-server && pnpm exec prisma validate && pnpm build` (schema.prisma không đổi, chỉ kiểm migration folder hợp lệ về tên). Báo cáo \"chưa apply\".",
+    "dependsOn": [],
+    "done": true
+  },
+  {
+    "id": "S1-08",
+    "sprint": 1,
+    "title": "Server: ngừng merge `defaultConfig` trong `saveDesign`; bổ sung RADIO/CHECKBOX_GROUP vào legacy native types (#8).",
+    "files": [
+      "/Users/finepro/Workspace/fine-designer/designer-server/src/modules/screens/screens.service.ts",
+      "/Users/finepro/Workspace/fine-designer/designer-server/src/modules/screens/screens.service.spec.ts",
+      "/Users/finepro/Workspace/fine-designer/designer-server/src/hmi-core/builtins.ts",
+      "/Users/finepro/Workspace/fine-designer/designer-server/src/hmi-core/legacy-converter.spec.ts"
+    ],
+    "acceptance": [
+      "spec: definition `defaultConfig:{color:'#fff'}` (mock sẵn ở `screens.service.spec.ts:185`) KHÔNG xuất hiện trong `createMany` config; config FE gửi được lưu nguyên; config cũ vẫn được giữ khi lưu ở ngôn ngữ không mặc định (test hiện có vẫn pass); converter với widget RADIO không có warning `UNKNOWN_TYPE`. Grep e2e `test/*.e2e-spec.ts` xem có assert merge default không, sửa nếu có."
+    ],
+    "verify": "`cd /Users/finepro/Workspace/fine-designer/designer-server && pnpm test -- screens.service legacy-converter && pnpm build`.",
+    "dependsOn": [],
+    "done": true
+  },
+  {
+    "id": "S1-09",
+    "sprint": 1,
+    "title": "FE vá đọc ICON SCADA bị tô `#f8fafc` từ default rò.",
+    "files": [
+      "/Users/finepro/Workspace/fine-designer/designer-web/src/features/widgets/components/DashboardWidgets.tsx",
+      "/Users/finepro/Workspace/fine-designer/designer-web/src/features/widgets/utils/scada-symbols.utils.ts",
+      "/Users/finepro/Workspace/fine-designer/designer-web/src/features/widgets/components/widget-fallbacks.test.tsx"
+    ],
+    "acceptance": [
+      "test: ICON scada với `color:'#f8fafc'` render giống không có `color`; màu khác vẫn tô."
+    ],
+    "verify": "`cd /Users/finepro/Workspace/fine-designer/designer-web && npx vitest run src/features/widgets/components/widget-fallbacks.test.tsx && npm run validate && npm test`.",
+    "dependsOn": [],
+    "done": true
+  },
+  {
+    "id": "S1-10",
+    "sprint": 1,
+    "title": "Kiểm tra tích hợp Sprint 1.",
+    "files": [
+      "/Users/finepro/Workspace/fine-designer/.agents/tasks/widget-sprints/checklist.json"
+    ],
+    "acceptance": [
+      "tất cả lệnh dưới pass; ghi rõ migration 026 \"chưa apply\"."
+    ],
+    "verify": "`cd /Users/finepro/Workspace/fine-designer/designer-web && npm run validate && npm test && npm run build`; `cd /Users/finepro/Workspace/fine-designer/designer-server && pnpm test && pnpm build`.",
+    "dependsOn": [
+      "S1-01"
+    ],
+    "done": true
+  },
+  {
+    "id": "S2-01",
+    "sprint": 2,
+    "title": "Renderer hiển thị đọc effective config/bound value — thiết bị, TANK, LED, gauge (#1, B2, B11 một phần).",
+    "files": [
+      "/Users/finepro/Workspace/fine-designer/designer-web/src/features/widgets/components/IndustrialWidgets.tsx",
+      "/Users/finepro/Workspace/fine-designer/designer-web/src/features/widgets/components/IndicatorWidget.tsx",
+      "/Users/finepro/Workspace/fine-designer/designer-web/src/features/widgets/components/DashboardWidgets.tsx",
+      "/Users/finepro/Workspace/fine-designer/designer-web/src/features/widgets/components/GaugeWidget.tsx",
+      "/Users/finepro/Workspace/fine-designer/designer-web/src/i18n/locales/vi.ts",
+      "/Users/finepro/Workspace/fine-designer/designer-web/src/i18n/locales/en.ts",
+      "/Users/finepro/Workspace/fine-designer/designer-web/src/i18n/locales/zh.ts",
+      "/Users/finepro/Workspace/fine-designer/designer-web/src/features/widgets/components/widget-bound-values.test.tsx"
+    ],
+    "acceptance": [],
+    "verify": "`cd /Users/finepro/Workspace/fine-designer/designer-web && npx vitest run src/features/widgets/components/widget-bound-values.test.tsx && npm run validate && npm test`.",
+    "dependsOn": [
+      "S1-01",
+      "S1-02"
+    ],
+    "done": true
+  },
+  {
+    "id": "S2-02",
+    "sprint": 2,
+    "title": "Renderer control đọc giá trị bound — TOGGLE_BUTTON, SLIDER, SWITCH, CHECKBOX, RADIO, BUTTON (#1).",
+    "files": [
+      "/Users/finepro/Workspace/fine-designer/designer-web/src/features/widgets/components/ControlWidgets.tsx",
+      "/Users/finepro/Workspace/fine-designer/designer-web/src/features/widgets/components/ButtonWidget.tsx",
+      "/Users/finepro/Workspace/fine-designer/designer-web/src/features/widgets/components/widget-bound-values.test.tsx"
+    ],
+    "acceptance": [
+      "TOGGLE bind `value`=1 → hiển thị textOn; SLIDER bind 70 → input range value 70 và có label; CHECKBOX bind 1 → checked; BUTTON bind `text` → nhãn đổi."
+    ],
+    "verify": "`cd /Users/finepro/Workspace/fine-designer/designer-web && npx vitest run src/features/widgets/components && npm run validate && npm test`.",
+    "dependsOn": [
+      "S2-01"
+    ],
+    "done": true
+  },
+  {
+    "id": "S2-03",
+    "sprint": 2,
+    "title": "Hạ tầng ghi: `onWriteTag` trả Promise, util binding ghi (#3 nền).",
+    "files": [
+      "/Users/finepro/Workspace/fine-designer/designer-web/src/features/widgets/utils/binding-write.utils.ts",
+      "/Users/finepro/Workspace/fine-designer/designer-web/src/features/widgets/utils/binding-write.utils.test.ts",
+      "/Users/finepro/Workspace/fine-designer/designer-web/src/features/widgets/types/widget-component.types.ts",
+      "/Users/finepro/Workspace/fine-designer/designer-web/src/features/widgets/components/WidgetRenderer.tsx",
+      "/Users/finepro/Workspace/fine-designer/designer-web/src/features/widgets/components/RuntimeWidgetCanvas.tsx",
+      "/Users/finepro/Workspace/fine-designer/designer-web/src/features/screens/components/RuntimePopupDialog.tsx",
+      "/Users/finepro/Workspace/fine-designer/designer-web/src/features/runtime/hooks/useRuntimeData.ts",
+      "/Users/finepro/Workspace/fine-designer/designer-web/src/features/tags/hooks/useTagWriter.ts",
+      "/Users/finepro/Workspace/fine-designer/designer-web/src/features/runtime/components/RuntimeShell.tsx",
+      "/Users/finepro/Workspace/fine-designer/designer-web/src/pages/PreviewPage.tsx"
+    ],
+    "acceptance": [
+      "unit test `toTagWriteValue` (scale 10 + offset 2: UI 52 → tag 5; tag number + UI true → 1; rules → undefined); test hook writer resolve false khi service lỗi và vẫn toast; click action WRITE_TAG cũ vẫn chạy như trước (test hiện có pass)."
+    ],
+    "verify": "`cd /Users/finepro/Workspace/fine-designer/designer-web && npx vitest run src/features/widgets src/features/runtime src/features/tags && npm run validate && npm test`.",
+    "dependsOn": [
+      "S1-02"
+    ],
+    "done": true
+  },
+  {
+    "id": "S2-04",
+    "sprint": 2,
+    "title": "An toàn khi ghi: xác nhận, giới hạn, pending/rollback (#4).",
+    "files": [
+      "/Users/finepro/Workspace/fine-designer/designer-web/src/features/widgets/components/WidgetWriteGuardProvider.tsx",
+      "/Users/finepro/Workspace/fine-designer/designer-web/src/features/widgets/hooks/useWidgetWriteGuard.ts",
+      "/Users/finepro/Workspace/fine-designer/designer-web/src/features/widgets/utils/widget-actions.utils.ts",
+      "/Users/finepro/Workspace/fine-designer/designer-web/src/features/widgets/utils/binding-write.utils.ts",
+      "/Users/finepro/Workspace/fine-designer/designer-web/src/features/widgets/components/WidgetRenderer.tsx",
+      "/Users/finepro/Workspace/fine-designer/designer-web/src/features/runtime/components/RuntimeShell.tsx",
+      "/Users/finepro/Workspace/fine-designer/designer-web/src/pages/PreviewPage.tsx",
+      "/Users/finepro/Workspace/fine-designer/designer-web/src/features/designer/components/inspector/WidgetDesignPanel.tsx",
+      "/Users/finepro/Workspace/fine-designer/designer-web/src/features/designer/components/WidgetPropertyPanel.tsx",
+      "/Users/finepro/Workspace/fine-designer/designer-web/src/features/designer/components/WidgetActionsPanel.tsx",
+      "/Users/finepro/Workspace/fine-designer/designer-web/src/i18n/locales/vi.ts",
+      "/Users/finepro/Workspace/fine-designer/designer-web/src/i18n/locales/en.ts",
+      "/Users/finepro/Workspace/fine-designer/designer-web/src/i18n/locales/zh.ts",
+      "/Users/finepro/Workspace/fine-designer/designer-web/src/features/widgets/components/WidgetWriteGuardProvider.test.tsx",
+      "/Users/finepro/Workspace/fine-designer/designer-web/src/features/widgets/utils/widget-actions.utils.test.ts"
+    ],
+    "acceptance": [
+      "`confirm:true` → dialog hiện, Huỷ → không gọi `onWriteTag`, Đồng ý → gọi đúng 1 lần; increment max 10 tại 10 → không ghi; ghi lỗi → giá trị hiển thị quay về giá trị tag."
+    ],
+    "verify": "`cd /Users/finepro/Workspace/fine-designer/designer-web && npx vitest run src/features/widgets src/features/designer && npm run validate && npm test`.",
+    "dependsOn": [
+      "S2-03"
+    ],
+    "done": true
+  },
+  {
+    "id": "S2-05a",
+    "sprint": 2,
+    "title": "Control bool/lựa chọn ghi tag: SWITCH, CHECKBOX, TOGGLE_BUTTON, RADIO_GROUP/RADIO có options, SELECT (#3, B4).",
+    "files": [
+      "/Users/finepro/Workspace/fine-designer/designer-web/src/features/widgets/components/ControlWidgets.tsx",
+      "/Users/finepro/Workspace/fine-designer/designer-web/src/features/widgets/components/runtime-controls.test.tsx"
+    ],
+    "acceptance": [
+      "SWITCH TWO_WAY tag bool false → click gọi `onWriteTag(tagId, true)`; tag số 0 → ghi 1; RADIO_GROUP chọn \"manual\" → ghi `'manual'`; SELECT runtime mở được danh sách bằng bàn phím và ghi; binding READ → click không ghi; designer (`runtime=false`) → không ghi."
+    ],
+    "verify": "`cd /Users/finepro/Workspace/fine-designer/designer-web && npx vitest run src/features/widgets/components/runtime-controls.test.tsx && npm run validate && npm test`.",
+    "dependsOn": [
+      "S2-03",
+      "S2-04"
+    ],
+    "done": false
+  },
+  {
+    "id": "S2-05b",
+    "sprint": 2,
+    "title": "Control số/chữ ghi tag: NUMERIC_INPUT, TEXT_INPUT, SLIDER, ROCKER_BUTTON, BUTTON momentary (#3, #4).",
+    "files": [
+      "/Users/finepro/Workspace/fine-designer/designer-web/src/features/widgets/components/ControlWidgets.tsx",
+      "/Users/finepro/Workspace/fine-designer/designer-web/src/features/widgets/components/ButtonWidget.tsx",
+      "/Users/finepro/Workspace/fine-designer/designer-web/src/features/designer/components/inspector/WidgetDesignPanel.tsx",
+      "/Users/finepro/Workspace/fine-designer/designer-web/src/i18n/locales/vi.ts",
+      "/Users/finepro/Workspace/fine-designer/designer-web/src/i18n/locales/en.ts",
+      "/Users/finepro/Workspace/fine-designer/designer-web/src/i18n/locales/zh.ts",
+      "/Users/finepro/Workspace/fine-designer/designer-web/src/features/widgets/components/runtime-controls.test.tsx"
+    ],
+    "acceptance": [
+      "NUMERIC_INPUT nhập 150 khi max 100 + Enter → không ghi, có alert; nhập 42 + Enter → ghi 42; Esc → không ghi; SLIDER `change` nhiều lần rồi `pointerup` → ghi đúng 1 lần; momentary → pointerdown ghi true, pointerup ghi false."
+    ],
+    "verify": "`cd /Users/finepro/Workspace/fine-designer/designer-web && npx vitest run src/features/widgets/components/runtime-controls.test.tsx && npm run validate && npm test`.",
+    "dependsOn": [
+      "S2-05a"
+    ],
+    "done": false
+  },
+  {
+    "id": "S2-06",
+    "sprint": 2,
+    "title": "Inspector cảnh báo chế độ ghi không hợp lệ.",
+    "files": [
+      "/Users/finepro/Workspace/fine-designer/designer-web/src/features/designer/components/DataBindingPanel.tsx",
+      "/Users/finepro/Workspace/fine-designer/designer-web/src/features/designer/components/inspector/InlineTagBinding.tsx",
+      "/Users/finepro/Workspace/fine-designer/designer-web/src/i18n/locales/vi.ts",
+      "/Users/finepro/Workspace/fine-designer/designer-web/src/i18n/locales/en.ts",
+      "/Users/finepro/Workspace/fine-designer/designer-web/src/i18n/locales/zh.ts",
+      "/Users/finepro/Workspace/fine-designer/designer-web/src/features/designer/components/DataBindingPanel.test.tsx"
+    ],
+    "acceptance": [
+      "TEXT property `text` → mục WRITE/TWO_WAY bị disabled; SWITCH `value` + tag READ_WRITE → chọn được."
+    ],
+    "verify": "`cd /Users/finepro/Workspace/fine-designer/designer-web && npx vitest run src/features/designer/components/DataBindingPanel.test.tsx && npm run validate && npm test`.",
+    "dependsOn": [
+      "S2-03"
+    ],
+    "done": false
+  },
+  {
+    "id": "S2-07",
+    "sprint": 2,
+    "title": "Server: kiểm quyền + giới hạn ghi runtime (#3, #4).",
+    "files": [
+      "/Users/finepro/Workspace/fine-designer/designer-server/src/modules/runtime/write-limits.ts",
+      "/Users/finepro/Workspace/fine-designer/designer-server/src/modules/runtime/write-limits.spec.ts",
+      "/Users/finepro/Workspace/fine-designer/designer-server/src/modules/runtime/runtime-access.service.ts",
+      "/Users/finepro/Workspace/fine-designer/designer-server/src/modules/runtime/runtime-access.service.spec.ts",
+      "/Users/finepro/Workspace/fine-designer/designer-server/src/modules/datasources/runtime-tag-values.controller.ts"
+    ],
+    "acceptance": [
+      "spec: NUMERIC_INPUT min 0 max 100 → 150 bị 400, 50 qua; 2 widget ghi cùng tag, 1 không giới hạn → không giới hạn phía đó; bool/string không bị kiểm; TWO_WAY được ghi, READ bị 403 như cũ. Swagger không đổi (body không đổi)."
+    ],
+    "verify": "`cd /Users/finepro/Workspace/fine-designer/designer-server && pnpm test -- runtime write-limits && pnpm build`.",
+    "dependsOn": [],
+    "done": true
+  },
+  {
+    "id": "S2-08",
+    "sprint": 2,
+    "title": "Trạng thái chất lượng dữ liệu từng widget (#5).",
+    "files": [
+      "/Users/finepro/Workspace/fine-designer/designer-web/src/features/widgets/utils/binding-values.utils.ts",
+      "/Users/finepro/Workspace/fine-designer/designer-web/src/features/widgets/utils/binding-values.utils.test.ts",
+      "/Users/finepro/Workspace/fine-designer/designer-web/src/features/widgets/components/WidgetRenderer.tsx",
+      "/Users/finepro/Workspace/fine-designer/designer-web/src/features/widgets/components/WidgetRenderer.test.tsx",
+      "/Users/finepro/Workspace/fine-designer/designer-web/src/features/widgets/components/LiveDataStatusBadge.tsx",
+      "/Users/finepro/Workspace/fine-designer/designer-web/src/features/runtime/components/RuntimeLiveStatus.tsx",
+      "/Users/finepro/Workspace/fine-designer/designer-web/src/features/runtime/components/RuntimeShell.tsx",
+      "/Users/finepro/Workspace/fine-designer/designer-web/src/pages/PreviewPage.tsx",
+      "/Users/finepro/Workspace/fine-designer/designer-web/src/i18n/locales/vi.ts",
+      "/Users/finepro/Workspace/fine-designer/designer-web/src/i18n/locales/en.ts",
+      "/Users/finepro/Workspace/fine-designer/designer-web/src/i18n/locales/zh.ts"
+    ],
+    "acceptance": [
+      "snapshot quality `Bad` → widget `data-quality=\"bad\"` + text sr-only; tag thiếu → `noValue`; widget không bind → không đánh dấu; designer không đánh dấu; test badge gọi `onStaleChange(true)` sau 5 s (fake timers)."
+    ],
+    "verify": "`cd /Users/finepro/Workspace/fine-designer/designer-web && npx vitest run src/features/widgets src/features/runtime && npm run validate && npm test`.",
+    "dependsOn": [
+      "S1-02",
+      "S1-04"
+    ],
+    "done": false
+  },
+  {
+    "id": "S2-09",
+    "sprint": 2,
+    "title": "Kiểm tra tích hợp Sprint 2.",
+    "files": [
+      "/Users/finepro/Workspace/fine-designer/.agents/tasks/widget-sprints/checklist.json"
+    ],
+    "acceptance": [
+      "mọi lệnh pass; ghi rõ những gì chưa kiểm được bằng tay (ghi PLC thật cần OPC UA simulator `opcua-simulator/` + DB — không tự chạy nếu chưa xác nhận môi trường)."
+    ],
+    "verify": "`cd /Users/finepro/Workspace/fine-designer/designer-web && npm run validate && npm test && npm run build`; `cd /Users/finepro/Workspace/fine-designer/designer-server && pnpm test && pnpm build`.",
+    "dependsOn": [
+      "S2-01"
+    ],
+    "done": false
+  },
+  {
+    "id": "S3-01",
+    "sprint": 3,
+    "title": "Sắp xếp lại palette theo nhóm thu gọn (#7, QW6).",
+    "files": [
+      "/Users/finepro/Workspace/fine-designer/designer-web/src/features/designer/constants/palette.constants.ts",
+      "/Users/finepro/Workspace/fine-designer/designer-web/src/features/designer/constants/palette.constants.test.ts",
+      "/Users/finepro/Workspace/fine-designer/designer-web/src/features/designer/components/DesignerSidebar.tsx",
+      "/Users/finepro/Workspace/fine-designer/designer-web/src/features/designer/components/DesignerSidebar.test.tsx",
+      "/Users/finepro/Workspace/fine-designer/designer-web/src/features/designer/utils/layout-templates.utils.ts",
+      "/Users/finepro/Workspace/fine-designer/designer-web/src/i18n/locales/vi.ts",
+      "/Users/finepro/Workspace/fine-designer/designer-web/src/i18n/locales/en.ts",
+      "/Users/finepro/Workspace/fine-designer/designer-web/src/i18n/locales/zh.ts"
+    ],
+    "acceptance": [
+      "test: các type ẩn không có trong `DEFAULT_PALETTE`; `paletteId` duy nhất; mọi type palette thuộc danh sách DB active; Sidebar render nhóm Industrial thu gọn, bấm mở ra thấy MOTOR; tìm kiếm \"motor\" vẫn thấy khi nhóm thu gọn; layout template vẫn dựng được (test hiện có pass)."
+    ],
+    "verify": "`cd /Users/finepro/Workspace/fine-designer/designer-web && npx vitest run src/features/designer && npm run validate && npm test`.",
+    "dependsOn": [
+      "S1-05"
+    ],
+    "done": false
+  },
+  {
+    "id": "S3-02",
+    "sprint": 3,
+    "title": "Variant cho widget canonical + chuyển đổi type cũ do người dùng chủ động (#7, D11).",
+    "files": [
+      "/Users/finepro/Workspace/fine-designer/designer-web/src/features/widgets/utils/widget-variants.utils.ts",
+      "/Users/finepro/Workspace/fine-designer/designer-web/src/features/widgets/utils/widget-variants.utils.test.ts",
+      "/Users/finepro/Workspace/fine-designer/designer-web/src/features/widgets/components/IndicatorWidget.tsx",
+      "/Users/finepro/Workspace/fine-designer/designer-web/src/features/widgets/components/DashboardWidgets.tsx",
+      "/Users/finepro/Workspace/fine-designer/designer-web/src/features/widgets/components/ControlWidgets.tsx",
+      "/Users/finepro/Workspace/fine-designer/designer-web/src/features/widgets/components/ButtonWidget.tsx",
+      "/Users/finepro/Workspace/fine-designer/designer-web/src/features/designer/components/WidgetPropertyPanel.tsx",
+      "/Users/finepro/Workspace/fine-designer/designer-web/src/features/designer/components/inspector/WidgetDesignPanel.tsx",
+      "/Users/finepro/Workspace/fine-designer/designer-web/src/i18n/locales/vi.ts",
+      "/Users/finepro/Workspace/fine-designer/designer-web/src/i18n/locales/en.ts",
+      "/Users/finepro/Workspace/fine-designer/designer-web/src/i18n/locales/zh.ts"
+    ],
+    "acceptance": [
+      "widget INDICATOR/LINEAR_GAUGE/TOGGLE_BUTTON/ROCKER_BUTTON/RADIO cũ render y như trước (test style/text cũ pass); convert giữ bindings và `value`; LED badge, PROGRESS_BAR scale, NUMERIC_INPUT stepper, BUTTON toggle có test render."
+    ],
+    "verify": "`cd /Users/finepro/Workspace/fine-designer/designer-web && npx vitest run src/features/widgets src/features/designer && npm run validate && npm test`.",
+    "dependsOn": [
+      "S2-05b",
+      "S3-01"
+    ],
+    "done": false
+  },
+  {
+    "id": "S3-03",
+    "sprint": 3,
+    "title": "GAUGE vẽ đồng hồ tròn thật (B10).",
+    "files": [
+      "/Users/finepro/Workspace/fine-designer/designer-web/src/features/widgets/components/GaugeWidget.tsx",
+      "/Users/finepro/Workspace/fine-designer/designer-web/src/features/widgets/components/GaugeWidget.test.tsx"
+    ],
+    "acceptance": [
+      "value = min → cung giá trị độ dài 0; value = max → full 270°; value 33.333 decimals 1 → \"33.3\"; có `role=\"meter\"` + `aria-valuenow/min/max`."
+    ],
+    "verify": "`cd /Users/finepro/Workspace/fine-designer/designer-web && npx vitest run src/features/widgets/components/GaugeWidget.test.tsx && npm run validate && npm test`.",
+    "dependsOn": [],
+    "done": false
+  },
+  {
+    "id": "S3-04a",
+    "sprint": 3,
+    "title": "State mapping: model, resolver, renderer đọc (#9, D12).",
+    "files": [
+      "/Users/finepro/Workspace/fine-designer/designer-web/src/features/widgets/types/state-mapping.types.ts",
+      "/Users/finepro/Workspace/fine-designer/designer-web/src/features/widgets/types/index.ts",
+      "/Users/finepro/Workspace/fine-designer/designer-web/src/features/widgets/utils/state-mapping.utils.ts",
+      "/Users/finepro/Workspace/fine-designer/designer-web/src/features/widgets/utils/state-mapping.utils.test.ts",
+      "/Users/finepro/Workspace/fine-designer/designer-web/src/features/widgets/components/WidgetRenderer.tsx",
+      "/Users/finepro/Workspace/fine-designer/designer-web/src/features/widgets/components/TextWidget.tsx",
+      "/Users/finepro/Workspace/fine-designer/designer-web/src/features/widgets/components/IndicatorWidget.tsx",
+      "/Users/finepro/Workspace/fine-designer/designer-web/src/features/widgets/components/IndustrialWidgets.tsx",
+      "/Users/finepro/Workspace/fine-designer/designer-web/src/features/widgets/components/DashboardWidgets.tsx",
+      "/Users/finepro/Workspace/fine-designer/designer-web/src/features/widgets/components/ButtonWidget.tsx",
+      "/Users/finepro/Workspace/fine-designer/designer-web/src/styles/designer.css"
+    ],
+    "acceptance": [
+      "rule `== 2 → {color:'#ef4444', text:'Lỗi', blink:true}` với tag 2 → MOTOR màu đỏ, badge \"Lỗi\", có class blink; không rule nào khớp → `fallback`; `hidden:true` ở runtime → không render."
+    ],
+    "verify": "`cd /Users/finepro/Workspace/fine-designer/designer-web && npx vitest run src/features/widgets && npm run validate && npm test`.",
+    "dependsOn": [
+      "S1-02",
+      "S2-01"
+    ],
+    "done": false
+  },
+  {
+    "id": "S3-04b",
+    "sprint": 3,
+    "title": "`StateMappingEditor` tái sử dụng + preset (#9).",
+    "files": [
+      "/Users/finepro/Workspace/fine-designer/designer-web/src/features/designer/components/state-mapping/StateMappingEditor.tsx",
+      "/Users/finepro/Workspace/fine-designer/designer-web/src/features/designer/components/state-mapping/StateMappingEditor.test.tsx",
+      "/Users/finepro/Workspace/fine-designer/designer-web/src/features/designer/constants/state-mapping.constants.ts",
+      "/Users/finepro/Workspace/fine-designer/designer-web/src/features/designer/components/WidgetOperationPanel.tsx",
+      "/Users/finepro/Workspace/fine-designer/designer-web/src/i18n/locales/vi.ts",
+      "/Users/finepro/Workspace/fine-designer/designer-web/src/i18n/locales/en.ts",
+      "/Users/finepro/Workspace/fine-designer/designer-web/src/i18n/locales/zh.ts"
+    ],
+    "acceptance": [
+      "chọn preset \"Thiết bị\" → `onConfigChange({stateMapping})` có 3 rule; đổi màu bằng ColorInput cập nhật rule; xoá hàng; mọi control có nhãn; dùng phím Tab đi hết hàng."
+    ],
+    "verify": "`cd /Users/finepro/Workspace/fine-designer/designer-web && npx vitest run src/features/designer/components/state-mapping && npm run validate && npm test`.",
+    "dependsOn": [
+      "S3-04a"
+    ],
+    "done": false
+  },
+  {
+    "id": "S3-05",
+    "sprint": 3,
+    "title": "Preset thiết bị trên palette + property bind mặc định của thiết bị.",
+    "files": [
+      "/Users/finepro/Workspace/fine-designer/designer-web/src/features/designer/constants/palette.constants.ts",
+      "/Users/finepro/Workspace/fine-designer/designer-web/src/features/designer/utils/binding.utils.ts",
+      "/Users/finepro/Workspace/fine-designer/designer-web/src/features/designer/utils/designer-utils.test.ts"
+    ],
+    "acceptance": [
+      "kéo tag số vào MOTOR mới → binding `value`; tag = 2 → hiển thị lỗi theo preset; bindable list theo trên."
+    ],
+    "verify": "`cd /Users/finepro/Workspace/fine-designer/designer-web && npx vitest run src/features/designer && npm run validate && npm test`.",
+    "dependsOn": [
+      "S3-01",
+      "S3-04a"
+    ],
+    "done": false
+  },
+  {
+    "id": "S3-06",
+    "sprint": 3,
+    "title": "Smart default binding mode theo `tag.access` + BUTTON kéo tag thành action ghi (§3.3).",
+    "files": [
+      "/Users/finepro/Workspace/fine-designer/designer-web/src/features/designer/utils/binding.utils.ts",
+      "/Users/finepro/Workspace/fine-designer/designer-web/src/features/designer/components/DesignerCanvas.tsx",
+      "/Users/finepro/Workspace/fine-designer/designer-web/src/features/designer/components/inspector/InlineTagBinding.tsx",
+      "/Users/finepro/Workspace/fine-designer/designer-web/src/features/designer/components/BulkBindingDialog.tsx",
+      "/Users/finepro/Workspace/fine-designer/designer-web/src/i18n/locales/vi.ts",
+      "/Users/finepro/Workspace/fine-designer/designer-web/src/i18n/locales/en.ts",
+      "/Users/finepro/Workspace/fine-designer/designer-web/src/i18n/locales/zh.ts",
+      "/Users/finepro/Workspace/fine-designer/designer-web/src/features/designer/utils/designer-utils.test.ts",
+      "/Users/finepro/Workspace/fine-designer/designer-web/src/features/designer/components/DesignerCanvas.test.tsx"
+    ],
+    "acceptance": [
+      "SWITCH + tag READ_WRITE → TWO_WAY; LED + tag READ_WRITE → READ; BUTTON + tag BOOL READ_WRITE → action toggle được tạo; binding sẵn có giữ mode cũ."
+    ],
+    "verify": "`cd /Users/finepro/Workspace/fine-designer/designer-web && npx vitest run src/features/designer && npm run validate && npm test`.",
+    "dependsOn": [
+      "S2-03"
+    ],
+    "done": false
+  },
+  {
+    "id": "S3-07",
+    "sprint": 3,
+    "title": "i18n + a11y DataBindingPanel, nhãn property binding (QW8, QW9).",
+    "files": [
+      "/Users/finepro/Workspace/fine-designer/designer-web/src/features/designer/components/DataBindingPanel.tsx",
+      "/Users/finepro/Workspace/fine-designer/designer-web/src/features/designer/components/inspector/InlineTagBinding.tsx",
+      "/Users/finepro/Workspace/fine-designer/designer-web/src/features/designer/components/BulkBindingDialog.tsx",
+      "/Users/finepro/Workspace/fine-designer/designer-web/src/features/designer/utils/binding-labels.utils.ts",
+      "/Users/finepro/Workspace/fine-designer/designer-web/src/i18n/locales/vi.ts",
+      "/Users/finepro/Workspace/fine-designer/designer-web/src/i18n/locales/en.ts",
+      "/Users/finepro/Workspace/fine-designer/designer-web/src/i18n/locales/zh.ts",
+      "/Users/finepro/Workspace/fine-designer/designer-web/src/features/designer/components/DataBindingPanel.test.tsx"
+    ],
+    "acceptance": [
+      "test locale `en` không còn chữ Việt trong panel; nút \"⋮\" có accessible name; menu property hiện \"Giá trị\"/\"Màu\" (vi); Force value mở Dialog."
+    ],
+    "verify": "`cd /Users/finepro/Workspace/fine-designer/designer-web && npx vitest run src/features/designer/components/DataBindingPanel.test.tsx && npm run validate && npm test`.",
+    "dependsOn": [],
+    "done": false
+  },
+  {
+    "id": "S3-08",
+    "sprint": 3,
+    "title": "LegacyDesignPanel: fallback theme sáng + field còn thiếu (QW10, B11).",
+    "files": [
+      "/Users/finepro/Workspace/fine-designer/designer-web/src/features/designer/components/WidgetPropertyPanel.tsx",
+      "/Users/finepro/Workspace/fine-designer/designer-web/src/features/widgets/components/DashboardWidgets.tsx",
+      "/Users/finepro/Workspace/fine-designer/designer-web/src/i18n/locales/vi.ts",
+      "/Users/finepro/Workspace/fine-designer/designer-web/src/i18n/locales/en.ts",
+      "/Users/finepro/Workspace/fine-designer/designer-web/src/i18n/locales/zh.ts",
+      "/Users/finepro/Workspace/fine-designer/designer-web/src/features/designer/components/WidgetPropertyPanel.test.tsx"
+    ],
+    "acceptance": [
+      "test: PIPE có field Hướng/Đang chảy; đổi format DATETIME → renderer đổi; fallback màu chữ không còn `#e2e8f0`."
+    ],
+    "verify": "`cd /Users/finepro/Workspace/fine-designer/designer-web && npx vitest run src/features/designer/components/WidgetPropertyPanel.test.tsx && npm run validate && npm test`.",
+    "dependsOn": [],
+    "done": false
+  },
+  {
+    "id": "S3-09",
+    "sprint": 3,
+    "title": "BUTTON dùng `IconPickerDialog` (QW11).",
+    "files": [
+      "/Users/finepro/Workspace/fine-designer/designer-web/src/features/designer/components/inspector/WidgetDesignPanel.tsx",
+      "/Users/finepro/Workspace/fine-designer/designer-web/src/features/designer/components/WidgetPropertyPanel.test.tsx"
+    ],
+    "acceptance": [
+      "chọn icon trong dialog → `onConfigChange({icon:'play'})`; nút xoá → `icon: undefined`."
+    ],
+    "verify": "`cd /Users/finepro/Workspace/fine-designer/designer-web && npx vitest run src/features/designer && npm run validate && npm test`.",
+    "dependsOn": [],
+    "done": false
+  },
+  {
+    "id": "S3-10",
+    "sprint": 3,
+    "title": "Dọn field/type inspector \"ma\" (QW12).",
+    "files": [
+      "/Users/finepro/Workspace/fine-designer/designer-web/src/features/designer/utils/inspector.utils.ts",
+      "/Users/finepro/Workspace/fine-designer/designer-web/src/features/designer/components/inspector/WidgetDesignPanel.tsx",
+      "/Users/finepro/Workspace/fine-designer/designer-web/src/features/widgets/components/widget-bound-values.test.tsx"
+    ],
+    "acceptance": [
+      "type-check sạch; test hồi quy 3 field trên pass."
+    ],
+    "verify": "`cd /Users/finepro/Workspace/fine-designer/designer-web && npm run validate && npm test`.",
+    "dependsOn": [
+      "S2-01",
+      "S3-08"
+    ],
+    "done": false
+  },
+  {
+    "id": "S3-11",
+    "sprint": 3,
+    "title": "Kiểm tra tích hợp Sprint 3.",
+    "files": [
+      "/Users/finepro/Workspace/fine-designer/.agents/tasks/widget-sprints/checklist.json"
+    ],
+    "acceptance": [
+      "mọi lệnh pass; soát breakpoint 900px/600px của sidebar palette (mô tả trong báo cáo nếu không có trình duyệt)."
+    ],
+    "verify": "`cd /Users/finepro/Workspace/fine-designer/designer-web && npm run validate && npm test && npm run build`.",
+    "dependsOn": [
+      "S3-01"
+    ],
+    "done": false
+  },
+  {
+    "id": "S4-01",
+    "sprint": 4,
+    "title": "Registry định nghĩa widget FE (#10, D14).",
+    "files": [
+      "/Users/finepro/Workspace/fine-designer/designer-web/src/features/widgets/definitions/widget-definition.types.ts",
+      "/Users/finepro/Workspace/fine-designer/designer-web/src/features/widgets/definitions/widget-definitions.ts",
+      "/Users/finepro/Workspace/fine-designer/designer-web/src/features/widgets/definitions/widget-definitions.utils.ts",
+      "/Users/finepro/Workspace/fine-designer/designer-web/src/features/widgets/definitions/widget-definitions.test.ts",
+      "/Users/finepro/Workspace/fine-designer/designer-web/src/features/widgets/index.ts"
+    ],
+    "acceptance": [
+      "test: mọi key uppercase của `widgetRegistry` có definition; key prop không trùng trong một type; `labelKey` tồn tại trong `vi.ts` (dùng `i18n.exists`); `writable` ⊆ `bindable`."
+    ],
+    "verify": "`cd /Users/finepro/Workspace/fine-designer/designer-web && npx vitest run src/features/widgets/definitions && npm run validate && npm test`.",
+    "dependsOn": [
+      "Sprint 3"
+    ],
+    "done": false
+  },
+  {
+    "id": "S4-02",
+    "sprint": 4,
+    "title": "Palette, binding, writable đọc từ registry.",
+    "files": [
+      "/Users/finepro/Workspace/fine-designer/designer-web/src/features/designer/constants/palette.constants.ts",
+      "/Users/finepro/Workspace/fine-designer/designer-web/src/features/designer/utils/binding.utils.ts",
+      "/Users/finepro/Workspace/fine-designer/designer-web/src/features/widgets/utils/binding-write.utils.ts",
+      "/Users/finepro/Workspace/fine-designer/designer-web/src/features/designer/utils/designer-utils.test.ts",
+      "/Users/finepro/Workspace/fine-designer/designer-web/src/features/designer/utils/palette.constants.test.ts"
+    ],
+    "acceptance": [
+      "toàn bộ test palette/binding của Sprint 1–3 pass không sửa assertion hành vi (chỉ sửa import nếu cần)."
+    ],
+    "verify": "`cd /Users/finepro/Workspace/fine-designer/designer-web && npx vitest run src/features/designer src/features/widgets && npm run validate && npm test`.",
+    "dependsOn": [
+      "S4-01"
+    ],
+    "done": false
+  },
+  {
+    "id": "S4-03",
+    "sprint": 4,
+    "title": "Inspector generic dựng từ schema — bước 1.",
+    "files": [
+      "/Users/finepro/Workspace/fine-designer/designer-web/src/features/designer/components/inspector/GenericPropertySections.tsx",
+      "/Users/finepro/Workspace/fine-designer/designer-web/src/features/designer/components/inspector/GenericPropertySections.test.tsx",
+      "/Users/finepro/Workspace/fine-designer/designer-web/src/features/designer/components/WidgetPropertyPanel.tsx",
+      "/Users/finepro/Workspace/fine-designer/designer-web/src/features/designer/components/WidgetPropertyPanel.test.tsx"
+    ],
+    "acceptance": [
+      "mỗi type đã chuyển có đủ field như sau S3-08 (test liệt kê nhãn field); sửa field gọi `onConfigChange` đúng key; `showIf` ẩn field khi điều kiện sai."
+    ],
+    "verify": "`cd /Users/finepro/Workspace/fine-designer/designer-web && npx vitest run src/features/designer/components && npm run validate && npm test`.",
+    "dependsOn": [
+      "S4-01"
+    ],
+    "done": false
+  },
+  {
+    "id": "S4-04",
+    "sprint": 4,
+    "title": "Inspector generic — bước 2, retire `LegacyDesignPanel`.",
+    "files": [
+      "/Users/finepro/Workspace/fine-designer/designer-web/src/features/designer/components/WidgetPropertyPanel.tsx",
+      "/Users/finepro/Workspace/fine-designer/designer-web/src/features/designer/components/MultiWidgetPropertyPanel.tsx",
+      "/Users/finepro/Workspace/fine-designer/designer-web/src/features/designer/components/WidgetPropertyPanel.test.tsx"
+    ],
+    "acceptance": [
+      "không còn symbol `LegacyDesignPanel`; mọi type trong registry mở inspector không lỗi (test lặp qua registry); test RADIO/CHECKBOX section hiện có (`WidgetPropertyPanel.test.tsx:182`) vẫn pass."
+    ],
+    "verify": "`cd /Users/finepro/Workspace/fine-designer/designer-web && npx vitest run src/features/designer && npm run validate && npm test && npm run build`.",
+    "dependsOn": [
+      "S4-03"
+    ],
+    "done": false
+  },
+  {
+    "id": "S4-05",
+    "sprint": 4,
+    "title": "Quy ước tên property + config migration on read (§3.1, D13).",
+    "files": [
+      "/Users/finepro/Workspace/fine-designer/designer-web/src/features/widgets/utils/widget-config-migration.utils.ts",
+      "/Users/finepro/Workspace/fine-designer/designer-web/src/features/widgets/utils/widget-config-migration.utils.test.ts",
+      "/Users/finepro/Workspace/fine-designer/designer-web/src/features/widgets/utils/widget-model.utils.ts",
+      "/Users/finepro/Workspace/fine-designer/designer-web/src/features/widgets/components/WidgetRenderer.tsx",
+      "/Users/finepro/Workspace/fine-designer/designer-web/src/features/widgets/components/ControlWidgets.tsx",
+      "/Users/finepro/Workspace/fine-designer/designer-web/src/features/widgets/components/IndicatorWidget.tsx",
+      "/Users/finepro/Workspace/fine-designer/designer-web/src/features/widgets/components/IndustrialWidgets.tsx",
+      "/Users/finepro/Workspace/fine-designer/designer-web/src/features/designer/components/inspector/WidgetDesignPanel.tsx",
+      "/Users/finepro/Workspace/fine-designer/designer-web/src/features/designer/stores/designer.store.test.ts"
+    ],
+    "acceptance": [
+      "config cũ `{checkedColor:'#f00'}` render giống `{activeColor:'#f00'}`; LED `colorOn` cũ vẫn đúng màu; binding `fillColor` của TANK vẫn đổi màu; payload lưu (`design-payload.utils.ts`) sau khi nạp không còn key alias; normalize 2 lần = 1 lần."
+    ],
+    "verify": "`cd /Users/finepro/Workspace/fine-designer/designer-web && npx vitest run src/features/widgets src/features/designer && npm run validate && npm test`.",
+    "dependsOn": [
+      "S4-01"
+    ],
+    "done": false
+  },
+  {
+    "id": "S4-06",
+    "sprint": 4,
+    "title": "Đồng bộ DB `property_schema`/`default_config` + test so FE registry ⇔ DB (#10, D14).",
+    "files": [
+      "/Users/finepro/Workspace/fine-designer/database/catalog/widget-catalog.json",
+      "/Users/finepro/Workspace/fine-designer/database/migrations/027_sync_widget_property_schema.sql",
+      "/Users/finepro/Workspace/fine-designer/designer-server/prisma/migrations/20261011000000_sync_widget_property_schema/migration.sql",
+      "/Users/finepro/Workspace/fine-designer/designer-web/src/features/widgets/definitions/widget-catalog.test.ts",
+      "/Users/finepro/Workspace/fine-designer/designer-server/src/modules/widget-definitions/widget-catalog.spec.ts",
+      "/Users/finepro/Workspace/fine-designer/designer-server/test/widget-catalog.e2e-spec.ts",
+      "/Users/finepro/Workspace/fine-designer/database/docs/database-schema.md",
+      "/Users/finepro/Workspace/fine-designer/database/README.md"
+    ],
+    "acceptance": [
+      "test FE + spec BE pass; 2 file migration chỉ khác quote/`::jsonb`; KHÔNG apply."
+    ],
+    "verify": "`cd /Users/finepro/Workspace/fine-designer/designer-web && npx vitest run src/features/widgets/definitions && npm run validate && npm test`; `cd /Users/finepro/Workspace/fine-designer/designer-server && pnpm test -- widget-catalog && pnpm build`.",
+    "dependsOn": [
+      "S4-01",
+      "S4-05"
+    ],
+    "done": false
+  },
+  {
+    "id": "S4-07",
+    "sprint": 4,
+    "title": "Bộ đệm xu hướng phía client (tối thiểu, KHÔNG phải historian — D15).",
+    "files": [
+      "/Users/finepro/Workspace/fine-designer/designer-web/src/features/widgets/utils/trend-buffer.utils.ts",
+      "/Users/finepro/Workspace/fine-designer/designer-web/src/features/widgets/utils/trend-buffer.utils.test.ts",
+      "/Users/finepro/Workspace/fine-designer/designer-web/src/features/widgets/components/LineChartWidget.tsx",
+      "/Users/finepro/Workspace/fine-designer/designer-web/src/features/widgets/components/BarChartWidget.tsx",
+      "/Users/finepro/Workspace/fine-designer/designer-web/src/features/designer/components/inspector/WidgetDesignPanel.tsx",
+      "/Users/finepro/Workspace/fine-designer/designer-web/src/i18n/locales/vi.ts",
+      "/Users/finepro/Workspace/fine-designer/designer-web/src/i18n/locales/en.ts",
+      "/Users/finepro/Workspace/fine-designer/designer-web/src/i18n/locales/zh.ts"
+    ],
+    "acceptance": [
+      "unmount rồi mount lại widget cùng tag → còn lịch sử; điểm cũ hơn cửa sổ bị cắt (fake timers); runtime chưa có giá trị vẫn hiện \"Chưa có dữ liệu\" (S1-03)."
+    ],
+    "verify": "`cd /Users/finepro/Workspace/fine-designer/designer-web && npx vitest run src/features/widgets && npm run validate && npm test`.",
+    "dependsOn": [
+      "S1-03"
+    ],
+    "done": false
+  },
+  {
+    "id": "S4-08",
+    "sprint": 4,
+    "title": "AI agent không tự đề xuất widget alarm mẫu (D15).",
+    "files": [
+      "/Users/finepro/Workspace/fine-designer/designer-server/src/modules/designer-agent/designer-agent.resource.ts",
+      "/Users/finepro/Workspace/fine-designer/designer-server/src/modules/designer-agent/designer-agent.service.spec.ts"
+    ],
+    "acceptance": [
+      "`pnpm test -- designer-agent` pass."
+    ],
+    "verify": "`cd /Users/finepro/Workspace/fine-designer/designer-server && pnpm test -- designer-agent && pnpm build`.",
+    "dependsOn": [],
+    "done": false
+  },
+  {
+    "id": "S4-09",
+    "sprint": 4,
+    "title": "Kiểm tra tích hợp Sprint 4 + báo cáo cuối.",
+    "files": [
+      "/Users/finepro/Workspace/fine-designer/.agents/tasks/widget-sprints/checklist.json"
+    ],
+    "acceptance": [],
+    "verify": "`cd /Users/finepro/Workspace/fine-designer/designer-web && npm run validate && npm test && npm run build`; `cd /Users/finepro/Workspace/fine-designer/designer-server && pnpm test && pnpm build`.",
+    "dependsOn": [
+      "S4-01"
+    ],
+    "done": false
+  }
+]

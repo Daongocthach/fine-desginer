@@ -1,0 +1,94 @@
+ M database/README.md
+ M database/docs/database-schema.md
+ M designer-server/src/hmi-core/builtins.ts
+ M designer-server/src/hmi-core/legacy-converter.spec.ts
+ M designer-server/src/modules/datasources/runtime-tag-values.controller.ts
+ M designer-server/src/modules/runtime/runtime-access.service.spec.ts
+ M designer-server/src/modules/runtime/runtime-access.service.ts
+ M designer-server/src/modules/screens/screens.service.spec.ts
+ M designer-server/src/modules/screens/screens.service.ts
+ M designer-web/src/features/designer/components/DesignerCanvas.test.tsx
+ M designer-web/src/features/designer/components/DesignerCanvas.tsx
+ M designer-web/src/features/designer/components/WidgetActionsPanel.tsx
+ M designer-web/src/features/designer/components/WidgetOperationPanel.tsx
+ M designer-web/src/features/designer/components/WidgetPropertyPanel.test.tsx
+ M designer-web/src/features/designer/components/WidgetPropertyPanel.tsx
+ M designer-web/src/features/designer/components/inspector/WidgetDesignPanel.tsx
+ M designer-web/src/features/designer/constants/palette.constants.ts
+ M designer-web/src/features/designer/utils/binding.utils.ts
+ M designer-web/src/features/runtime/components/RuntimeShell.tsx
+ M designer-web/src/features/runtime/hooks/useRuntimeData.ts
+ M designer-web/src/features/screens/components/RuntimePopupDialog.tsx
+ M designer-web/src/features/tags/hooks/useTagWriter.ts
+ M designer-web/src/features/widgets/components/BarChartWidget.tsx
+ M designer-web/src/features/widgets/components/ControlWidgets.tsx
+ M designer-web/src/features/widgets/components/DashboardWidgets.tsx
+ M designer-web/src/features/widgets/components/DataWidgets.tsx
+ M designer-web/src/features/widgets/components/GaugeWidget.tsx
+ M designer-web/src/features/widgets/components/IndicatorWidget.tsx
+ M designer-web/src/features/widgets/components/IndustrialWidgets.tsx
+ M designer-web/src/features/widgets/components/LineChartWidget.tsx
+ M designer-web/src/features/widgets/components/RuntimeWidgetCanvas.tsx
+ M designer-web/src/features/widgets/components/WidgetRenderer.test.tsx
+ M designer-web/src/features/widgets/components/WidgetRenderer.tsx
+ M designer-web/src/features/widgets/components/widget-fallbacks.test.tsx
+ M designer-web/src/features/widgets/types/index.ts
+ M designer-web/src/features/widgets/types/widget-component.types.ts
+ M designer-web/src/features/widgets/utils/binding-values.utils.test.ts
+ M designer-web/src/features/widgets/utils/binding-values.utils.ts
+ M designer-web/src/features/widgets/utils/scada-symbols.utils.ts
+ M designer-web/src/features/widgets/utils/widget-actions.utils.ts
+ M designer-web/src/features/widgets/utils/widget-values.utils.ts
+ M designer-web/src/i18n/locales/en.ts
+ M designer-web/src/i18n/locales/vi.ts
+ M designer-web/src/i18n/locales/zh.ts
+ M designer-web/src/pages/PreviewPage.tsx
+ M designer-web/tsconfig.tsbuildinfo
+?? .agents/tasks/database-connections/baseline-git-status.txt
+?? .agents/tasks/database-connections/design.md
+?? .agents/tasks/database-connections/requirements.md
+?? .agents/tasks/database-connections/spec.md
+?? .agents/tasks/hmi-pump-tank-templates/baseline-git-status.txt
+?? .agents/tasks/widget-sprints/checklist.json
+?? .agents/tasks/widget-sprints/plan.md
+?? .agents/tasks/widget-sprints/sprint1-plan.md
+?? .agents/tasks/widget-sprints/sprint1-report.md
+?? .agents/tasks/widget-sprints/sprint1-review.json
+?? .agents/tasks/widget-sprints/sprint1-review.md
+?? .agents/tasks/widget-sprints/sprint1-verification.md
+?? .agents/tasks/widget-sprints/sprint2-plan.md
+?? .agents/tasks/widget-sprints/task-sprint2/context.json
+?? .agents/tasks/widget-sprints/task-sprint2/features/FEAT-001.json
+?? .agents/tasks/widget-sprints/task-sprint2/features/FEAT-002.json
+?? .agents/tasks/widget-sprints/task-sprint2/features/FEAT-003.json
+?? .agents/tasks/widget-sprints/task-sprint2/features/FEAT-004.json
+?? .agents/tasks/widget-sprints/task-sprint2/features/FEAT-005.json
+?? .agents/tasks/widget-sprints/task-sprint2/task.json
+?? .agents/tasks/widget-ux-review.md
+?? database/migrations/026_widget_catalog_radio_and_default_cleanup.sql
+?? designer-server/prisma/migrations/20261010000000_widget_catalog_radio_and_default_cleanup/migration.sql
+?? designer-server/src/modules/datasources/runtime-tag-values.controller.spec.ts
+?? designer-server/src/modules/runtime/write-limits.spec.ts
+?? designer-server/src/modules/runtime/write-limits.ts
+?? designer-web/src/features/designer/components/WidgetActionsPanel.test.tsx
+?? designer-web/src/features/designer/components/WidgetOperationPanel.test.tsx
+?? designer-web/src/features/designer/constants/palette.constants.test.ts
+?? designer-web/src/features/designer/utils/binding.utils.test.ts
+?? designer-web/src/features/runtime/components/RuntimeLiveStatus.test.tsx
+?? designer-web/src/features/runtime/components/RuntimeLiveStatus.tsx
+?? designer-web/src/features/runtime/hooks/useRuntimeData.test.tsx
+?? designer-web/src/features/screens/components/RuntimePopupDialog.test.tsx
+?? designer-web/src/features/tags/hooks/useTagWriter.test.tsx
+?? designer-web/src/features/widgets/components/IndicatorWidget.test.tsx
+?? designer-web/src/features/widgets/components/SampleData.tsx
+?? designer-web/src/features/widgets/components/WidgetWriteGuardProvider.test.tsx
+?? designer-web/src/features/widgets/components/WidgetWriteGuardProvider.tsx
+?? designer-web/src/features/widgets/components/sample-data.test.tsx
+?? designer-web/src/features/widgets/components/widget-bound-values.test.tsx
+?? designer-web/src/features/widgets/constants/runtime-controls.constants.ts
+?? designer-web/src/features/widgets/hooks/useWidgetWrite.ts
+?? designer-web/src/features/widgets/hooks/useWidgetWriteGuard.ts
+?? designer-web/src/features/widgets/utils/binding-write.utils.test.ts
+?? designer-web/src/features/widgets/utils/binding-write.utils.ts
+?? designer-web/src/features/widgets/utils/widget-actions.utils.test.ts
+?? designer-web/src/features/widgets/utils/widget-values.utils.test.ts

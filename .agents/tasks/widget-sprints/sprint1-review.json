@@ -1,0 +1,41 @@
+{
+  "verdict": "APPROVED",
+  "findings": [
+    {
+      "id": "R1",
+      "severity": "non-blocking",
+      "confidence": "likely",
+      "title": "Stale role restriction can't be cleared",
+      "detail": "WidgetOperationPanel hides the 'All roles' clear button when the project has no runtime roles, so widgets saved with the old fake DEFAULT_ROLES ids in config.access.allowedRoleIds stay hidden at runtime with no UI recovery. Show the clear action whenever widgetAllowedRoleIds(config) !== undefined."
+    },
+    {
+      "id": "R2",
+      "severity": "non-blocking",
+      "confidence": "confirmed",
+      "title": "Roles-query error reads as 'no roles'",
+      "detail": "The branch !rolesQuery.isLoading && roles.length === 0 also matches a failed request and shows designer.operation.noRuntimeRoles. Branch on rolesQuery.isError and show getErrorMessage."
+    },
+    {
+      "id": "R3",
+      "severity": "non-blocking",
+      "confidence": "confirmed",
+      "title": "RuntimeShell wiring untested",
+      "detail": "RuntimeLiveStatus is tested in isolation only. No test asserts that RuntimeShell mounts it only when liveEnabled and passes the query error and partial errors."
+    },
+    {
+      "id": "R4",
+      "severity": "cosmetic",
+      "confidence": "confirmed",
+      "title": "Unrelated prettier reflow in screens.service.ts",
+      "detail": "Three blocks unrelated to S1-08 were reformatted. The change is behavior-neutral but adds diff noise."
+    },
+    {
+      "id": "R5",
+      "severity": "non-blocking",
+      "confidence": "confirmed",
+      "title": "tsconfig.tsbuildinfo modified",
+      "detail": "Rewritten as a side effect of npm run build. Plan §2 forbids editing it, so exclude it from the commit."
+    }
+  ],
+  "reviewDoc": "/Users/finepro/Workspace/fine-designer/.agents/tasks/widget-sprints/sprint1-review.md"
+}

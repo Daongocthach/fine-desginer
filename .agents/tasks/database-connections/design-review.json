@@ -1,0 +1,41 @@
+{
+  "verdict": "CHANGES_REQUESTED",
+  "findings": [
+    {
+      "id": 1,
+      "severity": "MEDIUM",
+      "title": "SQL Server whenClosed() can wait for a 'close'/'end' that already fired",
+      "location": "design.md §4.5 SQL Server createSession/whenClosed, §4.4 releaseWhenClosed",
+      "fix": "Track closed state with sticky flags: once('end') in createSession, plus trackSocket() that checks socket.closed before attaching once('close'). whenClosed() resolves immediately when end was emitted and (no socket ever assigned, or the tracked socket closed). Add a test where 'end' and 'close' fire before whenClosed() is called, with no release-before-closed warn."
+    },
+    {
+      "id": 2,
+      "severity": "MEDIUM",
+      "title": "Override defaults can disable TLS while sending the saved password, which contradicts FR-E4",
+      "location": "design.md §3.2 DatabaseConnectionTestOverrideDto, §4.1 testSaved step 3",
+      "fix": "Make tlsEnabled, tlsVerifyCertificate and connectTimeoutMs required in the override DTO (standalone class or a RequiredConnectionConfigDto, no @ValidateIf); password stays optional. A missing field returns 400. Keep optional+defaults only for Create/Draft. Add DTO tests."
+    },
+    {
+      "id": 3,
+      "severity": "NIT",
+      "title": "normalizeTls/default ordering differs between §3.2 and §4.1",
+      "location": "design.md §3.2 vs §4.1 step 3",
+      "fix": "Add a single resolveConfig(dto, password) that applies defaults first and then normalizeTls; use it for create, draft and override."
+    },
+    {
+      "id": 4,
+      "severity": "NIT",
+      "title": "Header still says revision 1",
+      "location": "design.md first paragraph",
+      "fix": "State revision 2; round 1 responses in §11, round 2 in §11.1."
+    },
+    {
+      "id": 5,
+      "severity": "NIT",
+      "title": "How useOpenProjectDesigner reads and forwards the intent is unspecified",
+      "location": "design.md §6.2",
+      "fix": "Read readProjectPanelIntent(useLocation().state) once in the hook and pass state on both navigate(paths.designer(...)) calls (existing startup screen and created screen); add a hook test for the create branch."
+    }
+  ],
+  "reviewDoc": "/Users/finepro/Workspace/fine-designer/.agents/tasks/database-connections/design-review.md"
+}

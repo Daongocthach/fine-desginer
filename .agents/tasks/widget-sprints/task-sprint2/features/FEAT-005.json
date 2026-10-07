@@ -1,0 +1,31 @@
+{
+  "id": "FEAT-005",
+  "type": "feat",
+  "description": "S2-08 (#5) per-widget data quality at runtime (bad / noValue / stale with a consistent overlay, title and sr-only reason; E9) plus the non-blocking Sprint 1 follow-ups from sprint1-review.md: clear a stale role restriction when the project has no roles, distinguish the roles-query error from 'no roles', and a RuntimeShell-level test of the RuntimeLiveStatus wiring. Depends on FEAT-003 (shares WidgetRenderer/RuntimeShell/PreviewPage edits).",
+  "status": "pending",
+  "steps": [
+    "New designer-web/src/features/widgets/constants/live-data.constants.ts: export STALE_AFTER_MS = 5_000. designer-web/src/features/widgets/components/LiveDataStatusBadge.tsx: import it (remove the local constant) and add optional prop onStaleChange?(stale: boolean) called from a useEffect when hasStaleValues changes.",
+    "designer-web/src/features/widgets/utils/binding-values.utils.ts: add widgetDataQuality(widget, snapshot): 'ok' | 'bad' | 'noValue' over READ/TWO_WAY bindings with tagId plus text-template tags (textTemplateTagIds(getTextTemplate(widget))); 'bad' when a reading's quality does not start with 'GOOD' (case-insensitive); 'noValue' when a tag is missing from the snapshot or its value is null/undefined; widgets without such tags → 'ok'. Tests in binding-values.utils.test.ts.",
+    "New designer-web/src/features/widgets/hooks/useLiveDataStale.ts: LiveDataStaleContext (boolean, default false) + useLiveDataStale().",
+    "designer-web/src/features/runtime/components/RuntimeLiveStatus.tsx forwards onStaleChange; designer-web/src/features/runtime/components/RuntimeShell.tsx keeps `stale` state (reset to false when live is disabled) and wraps canvas + RuntimePopupDialog in LiveDataStaleContext.Provider; designer-web/src/pages/PreviewPage.tsx does the same with its header LiveDataStatusBadge.",
+    "designer-web/src/features/widgets/components/WidgetRenderer.tsx: only when runtime and the widget reads tags, compute quality = widgetDataQuality (bad > noValue) else stale from context → 'stale' else 'ok'; for non-ok wrap the frame in a div with data-quality, title (liveData.widgetBadQuality / widgetNoValue / widgetStale with seconds), a <span className='sr-only'> with the same text, and: bad → outline-dashed outline-2 outline-amber-500 + TriangleAlert 12px absolute top-right (aria-hidden); noValue → opacity-50; stale → opacity-60. Designer (runtime falsy) DOM unchanged. Keep the useContext call above the early returns. Extend WidgetRenderer.test.tsx.",
+    "i18n vi/en/zh: liveData.widgetBadQuality, liveData.widgetNoValue, liveData.widgetStale ({{seconds}}), plus the roles error message key used below if a suitable one does not exist.",
+    "Sprint 1 follow-up in designer-web/src/features/designer/components/WidgetOperationPanel.tsx: render the 'All roles' clear button whenever widgetAllowedRoleIds(config) !== undefined regardless of roles.length; when rolesQuery.isError show an error (role='alert', getErrorMessage(rolesQuery.error, t(...))) instead of the noRuntimeRoles hint. Tests in WidgetOperationPanel.test.tsx.",
+    "New designer-web/src/features/runtime/components/RuntimeShell.test.tsx: vi.mock '../hooks/useRuntimeData' (and other hooks RuntimeShell needs, e.g. '@/features/tags/hooks' useTagValues) to render the shell inside a MemoryRouter via renderWithProviders; assert RuntimeLiveStatus is mounted only when the project is RUNNING with a publication and receives error/partialErrors; RuntimeWidgetCanvas widgets get the writer; stale → bound widget has data-quality='stale'. Read RuntimeShell.tsx top section (props, hooks used) before writing mocks.",
+    "Prettier on edited files only (do not touch designer-server/src/modules/screens/screens.service.ts); mark checklist.json S2-08 done: true."
+  ],
+  "acceptance_criteria": [
+    "Snapshot quality 'Bad' → widget wrapper data-quality='bad' with sr-only text and title",
+    "Missing tag or null value → data-quality='noValue'; stale context true → 'stale'; unbound widget → no wrapper; runtime=false → no marking",
+    "LiveDataStatusBadge calls onStaleChange(true) after more than 5 s without updates (fake timers) and false after fresh data",
+    "Widget with leftover allowedRoleIds and a project without roles shows the clear button and clearing works; roles query error shows an error, not the 'no roles' hint",
+    "RuntimeShell.test.tsx passes",
+    "`npx vitest run src/features/widgets src/features/runtime src/features/designer/components/WidgetOperationPanel.test.tsx`, `npm run validate` (except the 2 known files) and `npm test` pass"
+  ],
+  "verification": [
+    "cd /Users/finepro/Workspace/fine-designer/designer-web && npx vitest run src/features/widgets src/features/runtime src/features/designer/components/WidgetOperationPanel.test.tsx",
+    "cd /Users/finepro/Workspace/fine-designer/designer-web && npm run validate && npm test"
+  ],
+  "blocked_reason": null,
+  "findings": ""
+}
