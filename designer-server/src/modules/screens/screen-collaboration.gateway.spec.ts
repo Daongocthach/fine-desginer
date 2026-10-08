@@ -12,6 +12,7 @@ import {
   ScreenCollaborationGateway,
 } from './screen-collaboration.gateway';
 import { ScreenDesignEvents } from './screen-design-events.service';
+import { ProjectChangeEvents } from '../../common/realtime/project-changes';
 
 const projectId = '10000000-0000-4000-8000-000000000001';
 const screenId = '50000000-0000-4000-8000-000000000001';
@@ -80,6 +81,7 @@ describe('ScreenCollaborationGateway', () => {
   let url: string;
   let gateway: ScreenCollaborationGateway;
   const events = new ScreenDesignEvents();
+  const projectChanges = new ProjectChangeEvents();
   const clients: Client[] = [];
 
   const config = {
@@ -159,6 +161,7 @@ describe('ScreenCollaborationGateway', () => {
       jwtStrategy,
       prisma,
       events,
+      projectChanges,
     );
     gateway.onApplicationBootstrap();
   });
@@ -323,5 +326,23 @@ describe('ScreenCollaborationGateway', () => {
       locale: 'vi',
       clientId: a.joined.peerId,
     });
+  });
+
+  it('pushes project changes to every room of the project only', async () => {
+    const a = await join('valid-editor');
+    projectChanges.emit({ projectId, scope: 'tags' });
+    projectChanges.emit({
+      projectId: '10000000-0000-4000-8000-000000000009',
+      scope: 'screens',
+    });
+    expect(await a.client.next('project-changed')).toEqual({
+      type: 'project-changed',
+      scope: 'tags',
+      screenId: null,
+    });
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(
+      a.client.messages.some((message) => message.type === 'project-changed'),
+    ).toBe(false);
   });
 });

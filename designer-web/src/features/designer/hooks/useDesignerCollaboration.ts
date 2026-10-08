@@ -7,8 +7,9 @@ import {
 } from '../services/screen-collaboration-socket.service'
 import { useCollaborationStore } from '../stores/collaboration.store'
 import { useDesignerStoreApi, type DesignerState, type DesignerStoreApi } from '../stores/designer.store'
-import type { CollaborationPeer, DesignChanges, DesignerSnapshot } from '../types'
+import type { CollaborationPeer, DesignChanges, DesignerSnapshot, ProjectChangeScope } from '../types'
 import { applyDesignChanges, changedKeys, diffDocument, withoutPending } from '../utils/collaboration.utils'
+import { mergeInvalidations, projectChangeInvalidations, type ProjectChange } from '../utils/project-changes.utils'
 
 /** Local edits are relayed at most this often (drags dispatch on every pointer move). */
 export const COLLAB_CHANGES_FLUSH_MS = 40
@@ -16,6 +17,21 @@ export const COLLAB_CHANGES_FLUSH_MS = 40
 const MAX_RELAY_LOG = 2_000
 /** Selection changes are relayed at most this often. */
 const SELECTION_FLUSH_MS = 80
+const ALL_PROJECT_SCOPES: ProjectChangeScope[] = [
+  'project',
+  'screens',
+  'tags',
+  'datasources',
+  'symbols',
+  'code',
+  'localization',
+  'members',
+  'runtime',
+  'database-connections',
+  'library',
+]
+/** Project changes arriving together (e.g. a bulk tag import) refetch once. */
+export const PROJECT_CHANGES_FLUSH_MS = 150
 /** After a save conflict, how long to wait for the `saved` notices that explain it. */
 const CONFLICT_SETTLE_MS = 600
 
@@ -92,6 +108,20 @@ export function useDesignerCollaboration(
     let applyingRemote = false
     let changesTimer: ReturnType<typeof setTimeout> | undefined
     let selectionTimer: ReturnType<typeof setTimeout> | undefined
+    let projectTimer: ReturnType<typeof setTimeout> | undefined
+    let projectChanges: ProjectChange[] = []
+    let joinedBefore = false
+    const refetchProjectChanges = () => {
+      projectTimer = undefined
+      const changes = projectChanges
+      projectChanges = []
+      const projectId = store.getState().screen?.projectId
+      if (!projectId) return
+      for (const filters of mergeInvalidations(
+        changes.map((change) => projectChangeInvalidations(change, projectId, screenId)),
+      ))
+        void queryClient.invalidateQueries(filters)
+    }
     /** Changed keys sent but not acknowledged yet → sequence number of their last send. */
     const pending = new Map<string, number>()
     /** Other editors in the room and their locales. */
@@ -183,6 +213,10 @@ export function useDesignerCollaboration(
         sendSelection()
         // Saves missed while offline show up as a newer design version.
         refreshScreen()
+        // Project changes missed while offline: refetch everything shown.
+        if (joinedBefore) for (const scope of ALL_PROJECT_SCOPES) projectChanges.push({ scope, screenId: null })
+        joinedBefore = true
+        if (projectChanges.length) projectTimer ??= setTimeout(refetchProjectChanges, PROJECT_CHANGES_FLUSH_MS)
       },
       onPeerJoined: (peer) => {
         peers.set(peer.peerId, peer)
@@ -246,6 +280,10 @@ export function useDesignerCollaboration(
         // Not explained by relayed changes: a clean editor reloads (useDesignerRemoteSync).
         refreshScreen()
       },
+      onProjectChanged: (scope, changedScreenId) => {
+        projectChanges.push({ scope, screenId: changedScreenId })
+        projectTimer ??= setTimeout(refetchProjectChanges, PROJECT_CHANGES_FLUSH_MS)
+      },
       onDisconnected: () => {
         selfPeerIdRef.current = null
         pending.clear()
@@ -260,6 +298,7 @@ export function useDesignerCollaboration(
     return () => {
       clearTimeout(changesTimer)
       clearTimeout(selectionTimer)
+      clearTimeout(projectTimer)
       unsubscribeStore()
       leave()
       selfPeerIdRef.current = null

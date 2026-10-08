@@ -17,7 +17,8 @@ import { Role } from '../enums/role.enum';
 import { AuthUser } from '../interfaces/auth-user.interface';
 import { PrismaService } from '../../database/prisma.service';
 
-type AuthRequest = Request & { user: AuthUser };
+/** `projectId` is set once the guard resolved the project the route addresses. */
+type AuthRequest = Request & { user: AuthUser; projectId?: string };
 
 const PERMISSION_RANK = { VIEW: 1, EDIT: 2, ADMIN: 3 } as const;
 
@@ -44,10 +45,22 @@ export class ProjectAccessGuard implements CanActivate {
     if (!metadata) return true;
 
     const request = context.switchToHttp().getRequest<AuthRequest>();
-    if (request.user.role === Role.ADMIN) return true;
+    if (request.user.role === Role.ADMIN) {
+      // Admins pass regardless; the project is still recorded for realtime
+      // change notifications (ProjectChangesInterceptor).
+      try {
+        request.projectId =
+          (await this.resolveProjectId(request, metadata.resource)) ??
+          undefined;
+      } catch {
+        // Invalid ids are rejected by the route's own pipes.
+      }
+      return true;
+    }
 
     const projectId = await this.resolveProjectId(request, metadata.resource);
     if (!projectId) throw new NotFoundException('Project resource not found');
+    request.projectId = projectId;
 
     const membership = await this.prisma.projectMember.findUnique({
       where: { projectId_userId: { projectId, userId: request.user.id } },

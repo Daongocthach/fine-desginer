@@ -36,5 +36,6 @@ export type {
   CollaborationPeerState,
   CollaborationStatus,
   DesignChanges,
+  ProjectChangeScope,
   WidgetFieldPatch,
 } from './collaboration.types'

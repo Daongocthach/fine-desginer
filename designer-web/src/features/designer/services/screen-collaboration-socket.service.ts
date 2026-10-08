@@ -1,6 +1,11 @@
 import { useAuthStore } from '@/providers/auth/authStore'
 import { API_URL, refreshSession } from '@/services/api'
-import type { CollaborationPeer, CollaborationStatus, DesignChanges } from '../types/collaboration.types'
+import type {
+  CollaborationPeer,
+  CollaborationStatus,
+  DesignChanges,
+  ProjectChangeScope,
+} from '../types/collaboration.types'
 
 export interface CollaborationJoined {
   peerId: string
@@ -27,6 +32,8 @@ export interface CollaborationHandlers {
   /** The server relayed the local changes sent with `clientSeq` (and every earlier one). */
   onAck: (clientSeq: number) => void
   onSaved: (saved: CollaborationSaved) => void
+  /** Another user changed project data (screens, tags, symbols, …); refetch that part. */
+  onProjectChanged: (scope: ProjectChangeScope, screenId: string | null) => void
   /** The room was left involuntarily (connection lost, access removed). */
   onDisconnected: () => void
 }
@@ -42,6 +49,7 @@ type ServerMessage =
   | ({ type: 'changes'; peerId: string; locale: string | null } & DesignChanges)
   | { type: 'ack'; clientSeq: number }
   | ({ type: 'saved' } & CollaborationSaved)
+  | { type: 'project-changed'; scope: ProjectChangeScope; screenId: string | null }
   | { type: 'error'; code: string; message: string }
 
 /** Path below the API base URL; must match the server's SCREEN_COLLAB_WS_PATH. */
@@ -242,6 +250,9 @@ export class ScreenCollaborationSocket {
         return
       case 'saved':
         handlers.onSaved({ designVersion: message.designVersion, locale: message.locale, clientId: message.clientId })
+        return
+      case 'project-changed':
+        handlers.onProjectChanged(message.scope, message.screenId)
         return
     }
   }

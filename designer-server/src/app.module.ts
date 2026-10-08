@@ -1,11 +1,15 @@
 import { Module } from '@nestjs/common';
-import { APP_GUARD } from '@nestjs/core';
+import { APP_GUARD, APP_INTERCEPTOR } from '@nestjs/core';
 import { ConfigModule } from '@nestjs/config';
 import { ThrottlerModule } from '@nestjs/throttler';
 import { JwtAuthGuard } from './common/guards/jwt-auth.guard';
 import { PermissionsGuard } from './common/guards/permissions.guard';
 import { ProjectAccessGuard } from './common/guards/project-access.guard';
 import { RolesGuard } from './common/guards/roles.guard';
+import {
+  ProjectChangesInterceptor,
+  ProjectChangesModule,
+} from './common/realtime/project-changes';
 import { validateEnvironment } from './config/env.validation';
 import { PrismaModule } from './database/prisma.module';
 import { RedisModule } from './database/redis.module';
@@ -34,6 +38,7 @@ import { WidgetsModule } from './modules/widgets/widgets.module';
     ThrottlerModule.forRoot([{ name: 'default', ttl: 60_000, limit: 60 }]),
     PrismaModule,
     RedisModule,
+    ProjectChangesModule,
     AuthModule,
     AccessControlModule,
     UsersModule,
@@ -58,6 +63,8 @@ import { WidgetsModule } from './modules/widgets/widgets.module';
     { provide: APP_GUARD, useClass: RolesGuard },
     { provide: APP_GUARD, useClass: PermissionsGuard },
     { provide: APP_GUARD, useClass: ProjectAccessGuard },
+    // Open designers refetch what other users changed in their project.
+    { provide: APP_INTERCEPTOR, useClass: ProjectChangesInterceptor },
   ],
 })
 export class AppModule {}

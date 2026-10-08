@@ -40,4 +40,20 @@ export interface DesignChanges {
   screen?: Record<string, unknown>
 }
 
+/** Part of the project another user changed (server: ProjectChangeScope). */
+export type ProjectChangeScope =
+  | 'project'
+  | 'screens'
+  | 'design'
+  | 'tags'
+  | 'datasources'
+  | 'symbols'
+  | 'code'
+  | 'localization'
+  | 'members'
+  | 'runtime'
+  | 'database-connections'
+  | 'library'
+  | 'widgets'
+
 export type CollaborationStatus = 'idle' | 'connecting' | 'open' | 'unavailable'

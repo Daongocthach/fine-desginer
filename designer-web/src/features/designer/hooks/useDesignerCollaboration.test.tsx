@@ -11,8 +11,8 @@ import type {
 } from '../services/screen-collaboration-socket.service'
 import { useCollaborationStore } from '../stores/collaboration.store'
 import { DesignerProvider, useDesignerStoreApi } from '../stores/designer.store'
-import type { DesignChanges } from '../types'
-import { COLLAB_CHANGES_FLUSH_MS, useDesignerCollaboration } from './useDesignerCollaboration'
+import type { DesignChanges, ProjectChangeScope } from '../types'
+import { COLLAB_CHANGES_FLUSH_MS, PROJECT_CHANGES_FLUSH_MS, useDesignerCollaboration } from './useDesignerCollaboration'
 
 const widget: DesignerWidget = {
   id: 'w1',
@@ -61,6 +61,10 @@ class FakeServer {
 
   saved(saved: CollaborationSaved) {
     for (const socket of this.sockets) socket.handlers!.onSaved(saved)
+  }
+
+  projectChanged(scope: ProjectChangeScope, screenId: string | null = null) {
+    for (const socket of this.sockets) socket.handlers!.onProjectChanged(scope, screenId)
   }
 }
 
@@ -296,5 +300,22 @@ describe('useDesignerCollaboration', () => {
     )
     sync(server)
     expect(b.state().widgets[0].x).toBe(10)
+  })
+
+  it('refetches project data another user changed, once per burst', () => {
+    const server = new FakeServer()
+    const me = renderEditor(server)
+    me.invalidate.mockClear()
+    act(() => {
+      server.projectChanged('tags')
+      server.projectChanged('tags')
+      server.projectChanged('screens', 'screen-2')
+    })
+    expect(me.invalidate).not.toHaveBeenCalled()
+    act(() => vi.advanceTimersByTime(PROJECT_CHANGES_FLUSH_MS))
+    const keys = me.invalidate.mock.calls.map(([filters]) => JSON.stringify(filters?.queryKey))
+    expect(keys.filter((key) => key === JSON.stringify(['tags', 'project', 'project-1']))).toHaveLength(1)
+    expect(keys).toContain(JSON.stringify(['screens', 'project', 'project-1']))
+    expect(keys).toContain(JSON.stringify(['screens', 'detail', 'screen-2']))
   })
 })

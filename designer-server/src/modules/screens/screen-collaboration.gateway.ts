@@ -15,6 +15,11 @@ import { ProjectPermission } from '../../common/enums/project-permission.enum';
 import { Role } from '../../common/enums/role.enum';
 import type { AuthUser } from '../../common/interfaces/auth-user.interface';
 import { isWebSocketOriginAllowed } from '../../common/utils/ws-origin';
+import {
+  ProjectChangeEvents,
+  type ProjectChangeEvent,
+  type ProjectChangeScope,
+} from '../../common/realtime/project-changes';
 import { PrismaService } from '../../database/prisma.service';
 import { JwtStrategy } from '../auth/jwt.strategy';
 import {
@@ -81,6 +86,11 @@ export type CollaborationServerMessage =
       designVersion: number;
       locale: string;
       clientId: string | null;
+    }
+  | {
+      type: 'project-changed';
+      scope: ProjectChangeScope;
+      screenId: string | null;
     }
   | { type: 'error'; code: string; message: string };
 
@@ -149,6 +159,9 @@ interface Room {
  *    peer ends with the value the server relayed last.
  * 5. `saved {designVersion, locale, clientId}` is pushed after every design
  *    save of the screen (`clientId` is the saving peer, when it sent one).
+ * 6. `project-changed {scope, screenId}` is pushed to every room of a project
+ *    after a write to its data (screens, tags, symbols, languages, …; see
+ *    ProjectChangesInterceptor), so open designers refetch that part.
  *
  * The server only relays document changes; designs are still stored by the
  * editors' saves (PUT /screens/:id/design), which validate them. Rooms live in
@@ -168,6 +181,7 @@ export class ScreenCollaborationGateway
   private server?: WebSocketServer;
   private heartbeat?: NodeJS.Timeout;
   private stopSavedListener?: () => void;
+  private stopProjectListener?: () => void;
   private readonly connections = new Set<CollaborationConnection>();
   private readonly rooms = new Map<string, Room>();
   private readonly onUpgrade = (
@@ -183,10 +197,14 @@ export class ScreenCollaborationGateway
     private readonly jwtStrategy: JwtStrategy,
     private readonly prisma: PrismaService,
     private readonly events: ScreenDesignEvents,
+    private readonly projectChanges: ProjectChangeEvents,
   ) {}
 
   onApplicationBootstrap(): void {
     this.stopSavedListener = this.events.onSaved((event) => this.saved(event));
+    this.stopProjectListener = this.projectChanges.onChange((event) =>
+      this.projectChanged(event),
+    );
     const httpServer = this.adapterHost.httpAdapter?.getHttpServer() as
       import('node:http').Server | undefined;
     if (!httpServer) return;
@@ -203,6 +221,7 @@ export class ScreenCollaborationGateway
   onModuleDestroy(): void {
     clearInterval(this.heartbeat);
     this.stopSavedListener?.();
+    this.stopProjectListener?.();
     const httpServer = this.adapterHost.httpAdapter?.getHttpServer() as
       import('node:http').Server | undefined;
     httpServer?.off('upgrade', this.onUpgrade);
@@ -618,6 +637,17 @@ export class ScreenCollaborationGateway
       locale: event.locale,
       clientId: event.clientId ?? null,
     });
+  }
+
+  /** Every open designer of the project (any screen) refetches the changed part. */
+  private projectChanged(event: ProjectChangeEvent): void {
+    const message: CollaborationServerMessage = {
+      type: 'project-changed',
+      scope: event.scope,
+      screenId: event.screenId ?? null,
+    };
+    for (const room of this.rooms.values())
+      if (room.projectId === event.projectId) this.broadcast(room, message);
   }
 
   private broadcast(
