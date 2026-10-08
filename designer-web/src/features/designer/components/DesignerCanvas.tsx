@@ -378,6 +378,7 @@ interface MarqueeState {
   pointerId: number
   captureTarget?: Element | null
   containerScopeId?: string | null
+  targetWidgetId?: string | null
   startX: number
   startY: number
   x: number
@@ -501,6 +502,8 @@ export function DesignerCanvas({
   const pinchCommitRef = useRef(false)
   const processedPaletteDropRef = useRef<number | null>(null)
   const zoomRef = useRef(state.zoom)
+  const lastWidgetTapRef = useRef<{ widgetId: string; time: number } | null>(null)
+  const lastDblClickHandledRef = useRef<{ widgetId: string; time: number } | null>(null)
   const [interaction, setInteraction] = useState<Interaction | null>(null)
   const [contextMenu, setContextMenu] = useState<ContextMenuState | null>(null)
   const [editingWidgetId, setEditingWidgetId] = useState<string | null>(null)
@@ -994,6 +997,7 @@ export function DesignerCanvas({
         })
         // A tap only selects: no history entry, no autosave.
         if (moved) {
+          lastWidgetTapRef.current = null
           const movedWidgets = state.widgets.map((widget) =>
             current.positions[widget.id] ? { ...widget, ...current.positions[widget.id] } : widget,
           )
@@ -1021,8 +1025,13 @@ export function DesignerCanvas({
             }
           }
           actions.replaceWidgets(movedWidgets)
-        } else if (current.collapseSelectionOnTap) {
-          actions.select([current.id])
+        } else {
+          if (current.id && current.id !== '__selection__') {
+            lastWidgetTapRef.current = { widgetId: current.id, time: Date.now() }
+          }
+          if (current.collapseSelectionOnTap) {
+            actions.select([current.id])
+          }
         }
       } else if (
         current.x !== current.startX ||
@@ -1030,6 +1039,7 @@ export function DesignerCanvas({
         current.width !== current.startWidth ||
         current.height !== current.startHeight
       ) {
+        lastWidgetTapRef.current = null
         if (current.affected.length > 1) {
           const widgetsById = new Map(state.widgets.map((w) => [w.id, w]))
           const patches = current.affected.flatMap((item) => {
@@ -1242,7 +1252,11 @@ export function DesignerCanvas({
     }
   }
 
-  function beginMarquee(event: ReactPointerEvent<HTMLElement>, containerScopeId?: string | null) {
+  function beginMarquee(
+    event: ReactPointerEvent<HTMLElement>,
+    containerScopeId?: string | null,
+    targetWidgetId?: string | null,
+  ) {
     if (!event.isPrimary || event.button !== 0 || !screen || pinchRef.current) return
     const rect = canvasRef.current?.getBoundingClientRect()
     if (!rect) return
@@ -1250,19 +1264,13 @@ export function DesignerCanvas({
     const point = marqueePoint(origin, event.clientX, event.clientY)
     event.preventDefault()
     const captureTarget = scrollportRef.current ?? event.currentTarget
-    if (captureTarget && !captureTarget.hasPointerCapture(event.pointerId)) {
-      try {
-        captureTarget.setPointerCapture(event.pointerId)
-      } catch {
-        // Ignore pointer capture error in tests
-      }
-    }
-    // Nothing renders until the marquee grows past a tap, so tapping empty canvas
-    // (or starting a pinch there) does not re-render the editor.
+    // Pointer capture is deferred to moveMarquee once the drag exceeds MARQUEE_TAP_SIZE,
+    // ensuring clicks and double-clicks are not prematurely stolen from elements.
     marqueeRef.current = {
       pointerId: event.pointerId,
       captureTarget,
       containerScopeId: containerScopeId ?? null,
+      targetWidgetId: targetWidgetId ?? null,
       startX: point.x,
       startY: point.y,
       x: point.x,
@@ -1293,6 +1301,13 @@ export function DesignerCanvas({
       marqueeFrameRef.current = null
       const latest = marqueeRef.current
       if (!latest || (latest.width < MARQUEE_TAP_SIZE && latest.height < MARQUEE_TAP_SIZE)) return
+      if (latest.captureTarget && !latest.captureTarget.hasPointerCapture(latest.pointerId)) {
+        try {
+          latest.captureTarget.setPointerCapture(latest.pointerId)
+        } catch {
+          // Ignore pointer capture error in tests
+        }
+      }
       if (!latest.additive && !latest.selectionCleared) {
         marqueeRef.current = { ...latest, selectionCleared: true }
         actions.clearSelection()
@@ -1330,16 +1345,22 @@ export function DesignerCanvas({
       )
       .map((widget) => widget.id)
     if (current.width < MARQUEE_TAP_SIZE && current.height < MARQUEE_TAP_SIZE) {
+      if (current.targetWidgetId) {
+        lastWidgetTapRef.current = { widgetId: current.targetWidgetId, time: Date.now() }
+      }
       if (!current.additive) {
         actions.clearSelection()
         actions.clearTableCell()
       }
-    } else if (current.additive) {
-      const next = new Set(current.initialSelection)
-      hitIds.forEach((id) => (next.has(id) ? next.delete(id) : next.add(id)))
-      actions.select([...next])
     } else {
-      actions.select(hitIds)
+      lastWidgetTapRef.current = null
+      if (current.additive) {
+        const next = new Set(current.initialSelection)
+        hitIds.forEach((id) => (next.has(id) ? next.delete(id) : next.add(id)))
+        actions.select([...next])
+      } else {
+        actions.select(hitIds)
+      }
     }
     marqueeRef.current = null
     setMarquee(null)
@@ -1409,18 +1430,23 @@ export function DesignerCanvas({
       return
     }
 
-    const isFocused = focusedContainerId === widget.id
-    const isSelected = state.selectedIds.includes(widget.id)
-    const hasChildren = state.widgets.some((w) => w.parentWidgetId === widget.id)
-    const isContainerWidget = isContainerType(widget.type) || hasChildren
+    const isDoubleClick =
+      event.detail === 2 ||
+      (lastWidgetTapRef.current !== null &&
+        lastWidgetTapRef.current.widgetId === widget.id &&
+        Date.now() - lastWidgetTapRef.current.time < 400)
 
-    // If this is a focused container, dragging on its interior marquee-selects children inside
-    if (tool === 'pointer' && !event.shiftKey && isFocused && isContainerWidget) {
+    if (isDoubleClick && event.button === 0) {
+      lastWidgetTapRef.current = null
+      event.preventDefault()
       event.stopPropagation()
-      beginMarquee(event, widget.id)
+      handleWidgetDoubleClick(event, widget)
       return
     }
 
+    const isFocused = focusedContainerId === widget.id
+    const isSelected = state.selectedIds.includes(widget.id)
+    const hasChildren = state.widgets.some((w) => w.parentWidgetId === widget.id)
     // A widget can be moved if it is focused via double-click,
     // or if it is already selected (single or multi-selection)
     if (tool === 'pointer' && (isFocused || isSelected)) {
@@ -1450,7 +1476,7 @@ export function DesignerCanvas({
     // If a container/frame is currently focused, scope this marquee to the focused container!
     if (tool === 'pointer') {
       event.stopPropagation()
-      beginMarquee(event, focusedContainerId ?? undefined)
+      beginMarquee(event, focusedContainerId ?? undefined, widget.id)
       return
     }
 
@@ -1764,10 +1790,19 @@ export function DesignerCanvas({
     setContextMenu({ x: event.clientX, y: event.clientY })
   }
 
-  function handleWidgetDoubleClick(event: ReactMouseEvent, widget: (typeof state.widgets)[number]) {
+  function handleWidgetDoubleClick(
+    event: ReactMouseEvent | ReactPointerEvent,
+    widget: (typeof state.widgets)[number],
+  ) {
     if (widget.locked || runtime) return
     event.preventDefault()
     event.stopPropagation()
+
+    const now = Date.now()
+    if (lastDblClickHandledRef.current?.widgetId === widget.id && now - lastDblClickHandledRef.current.time < 350) {
+      return
+    }
+    lastDblClickHandledRef.current = { widgetId: widget.id, time: now }
 
     const type = widget.type.toUpperCase()
     const isTextOrButton = ['TEXT', 'BUTTON', 'PUSH_BUTTON', 'NAVIGATION_BUTTON', 'POPUP_BUTTON'].includes(type)
@@ -1775,11 +1810,13 @@ export function DesignerCanvas({
     const isContainerWidget = isContainerType(type) || hasChildren
 
     // Container widget or widget with children: double click focuses into this container widget
-    // so user can drag a marquee selection to select multiple widgets inside it!
     if (isContainerWidget) {
       setFocusedContainerId(widget.id)
       actions.select([widget.id])
       onWidgetSelect?.(widget.id)
+      if ('pointerId' in event && event.pointerId !== undefined) {
+        beginInteraction(event as ReactPointerEvent, widget, 'move')
+      }
       return
     }
 
@@ -1804,6 +1841,9 @@ export function DesignerCanvas({
     setFocusedContainerId(widget.id)
     actions.select([widget.id])
     onWidgetSelect?.(widget.id)
+    if ('pointerId' in event && event.pointerId !== undefined) {
+      beginInteraction(event as ReactPointerEvent, widget, 'move')
+    }
   }
 
   const insertPaletteWidget = useCallback(
@@ -2274,7 +2314,8 @@ export function DesignerCanvas({
           onPointerMove={handleViewportPointerMove}
           onPointerUp={handleViewportPointerUp}
           onPointerCancel={handleViewportPointerUp}
-          onDoubleClick={() => {
+          onDoubleClick={(event) => {
+            if (event.target !== event.currentTarget && event.target !== canvasRef.current) return
             setFocusedContainerId(null)
             if (editingWidgetId) onInlineEditEnd()
             actions.clearSelection()

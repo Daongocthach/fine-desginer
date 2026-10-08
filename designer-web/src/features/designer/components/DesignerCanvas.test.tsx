@@ -370,21 +370,24 @@ describe('DesignerCanvas', () => {
 
     // Double-click container focuses it
     fireEvent.doubleClick(element('panel'))
-    expect(element('panel').className).toContain('outline-dashed')
+    expect(store.getState().selectedIds).toEqual(['panel'])
 
-    // Drag marquee starting on the focused container across c1 and c2
+    // Drag the focused panel to move it
     pointer('pointerdown', element('panel'), 60, 60)
-    pointer('pointermove', window, 220, 120)
-    pointer('pointerup', window, 220, 120)
+    pointer('pointermove', window, 110, 110)
+    pointer('pointerup', window, 110, 110)
 
-    // Child widgets c1 and c2 are selected, while the focused container panel itself is excluded
-    expect(store.getState().selectedIds).toEqual(expect.arrayContaining(['c1', 'c2']))
-    expect(store.getState().selectedIds).not.toContain('panel')
+    // Panel and its children are moved together
+    const panel = store.getState().widgets.find((w) => w.id === 'panel')!
+    expect(panel.x).toBe(100)
+    expect(panel.y).toBe(100)
+    const c1 = store.getState().widgets.find((w) => w.id === 'c1')!
+    expect(c1.x).toBe(120)
+    expect(c1.y).toBe(120)
 
     // Clicking outside on the canvas immediately loses focus and selection
     const canvasSurface = container.querySelector('[role="region"]')!
     pointer('pointerdown', canvasSurface, 500, 500)
-    expect(element('panel').className).not.toContain('outline-dashed')
     expect(store.getState().selectedIds).toEqual([])
   })
 
@@ -407,7 +410,7 @@ describe('DesignerCanvas', () => {
     expect(store.getState().selectedIds).toEqual(['w1'])
   })
 
-  it('excludes outside widgets when dragging a marquee on a focused frame', () => {
+  it('excludes outside widgets when dragging a marquee on an unfocused frame', () => {
     const { store, element } = renderCanvas([
       widget('frame', { type: 'FRAME', x: 50, y: 50, width: 300, height: 300 }),
       // child inside frame
@@ -416,10 +419,7 @@ describe('DesignerCanvas', () => {
       widget('outside_widget', { x: 400, y: 70, width: 50, height: 50 }),
     ])
 
-    // Double-click frame to focus it
-    fireEvent.doubleClick(element('frame'))
-
-    // Drag marquee on frame that encompasses inside_widget
+    // Drag marquee on frame (without double click) that encompasses inside_widget
     pointer('pointerdown', element('frame'), 60, 60)
     pointer('pointermove', window, 150, 150)
     pointer('pointerup', window, 150, 150)
@@ -449,6 +449,33 @@ describe('DesignerCanvas', () => {
     const updated = store.getState().widgets.find((w) => w.id === 'motor')!
     expect(updated.width).toBe(120)
     expect(updated.height).toBe(90)
+  })
+
+  it('focuses a widget when double-clicked with pointerdown in pointer mode', () => {
+    const { store, element } = renderCanvas([
+      widget('button', { type: 'BUTTON', x: 100, y: 100, width: 80, height: 40 }),
+    ])
+
+    // First click (tap)
+    const event1 = new MouseEvent('pointerdown', { bubbles: true, cancelable: true, clientX: 100, clientY: 100, button: 0, detail: 1 })
+    Object.assign(event1, { pointerId: 1, pointerType: 'mouse', isPrimary: true })
+    act(() => {
+      element('button').dispatchEvent(event1)
+    })
+    const eventUp = new MouseEvent('pointerup', { bubbles: true, cancelable: true, clientX: 100, clientY: 100, button: 0 })
+    Object.assign(eventUp, { pointerId: 1, pointerType: 'mouse', isPrimary: true })
+    act(() => {
+      window.dispatchEvent(eventUp)
+    })
+
+    // Second click (double-click)
+    const event2 = new MouseEvent('pointerdown', { bubbles: true, cancelable: true, clientX: 100, clientY: 100, button: 0, detail: 2 })
+    Object.assign(event2, { pointerId: 1, pointerType: 'mouse', isPrimary: true })
+    act(() => {
+      element('button').dispatchEvent(event2)
+    })
+
+    expect(store.getState().selectedIds).toEqual(['button'])
   })
 })
 

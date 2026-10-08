@@ -248,11 +248,7 @@ function CanvasWidgetComponent({
           ? 'inherit'
           : widget.locked
           ? 'not-allowed'
-          : isFocused
-          ? isContainerWidget
-            ? 'crosshair'
-            : 'move'
-          : selected
+          : isFocused || selected
           ? 'move'
           : 'default',
         contentVisibility: cull && !selected ? 'auto' : undefined,
