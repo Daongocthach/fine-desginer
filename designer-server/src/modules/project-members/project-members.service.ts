@@ -1,10 +1,14 @@
 import {
+  BadRequestException,
   ConflictException,
+  ForbiddenException,
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { PrismaService } from '../../database/prisma.service';
+import { Role } from '../../common/enums/role.enum';
+import { AuthUser } from '../../common/interfaces/auth-user.interface';
 import { CreateProjectMemberDto } from './dto/create-project-member.dto';
 import { UpdateProjectMemberDto } from './dto/update-project-member.dto';
 
@@ -20,6 +24,9 @@ const memberInclude = {
   },
 } satisfies Prisma.ProjectMemberInclude;
 
+const PERMISSION_RANK: Record<string, number> = { VIEW: 1, EDIT: 2, ADMIN: 3 };
+const CANDIDATE_LIMIT = 50;
+
 @Injectable()
 export class ProjectMembersService {
   constructor(private readonly prisma: PrismaService) {}
@@ -32,12 +39,22 @@ export class ProjectMembersService {
     });
   }
 
-  findCandidates(projectId: string, username: string) {
+  /** Active users that are not members yet, optionally filtered by username/display name. */
+  findCandidates(projectId: string, search?: string) {
+    const term = search?.trim();
     return this.prisma.user.findMany({
       where: {
-        username,
         status: 'ACTIVE',
         memberships: { none: { projectId } },
+        projects: { none: { id: projectId } },
+        ...(term
+          ? {
+              OR: [
+                { username: { contains: term, mode: 'insensitive' } },
+                { displayName: { contains: term, mode: 'insensitive' } },
+              ],
+            }
+          : {}),
       },
       select: {
         id: true,
@@ -46,11 +63,13 @@ export class ProjectMembersService {
         role: true,
         status: true,
       },
-      take: 1,
+      orderBy: [{ username: 'asc' }],
+      take: CANDIDATE_LIMIT,
     });
   }
 
-  async create(projectId: string, dto: CreateProjectMemberDto) {
+  async create(projectId: string, dto: CreateProjectMemberDto, actor: AuthUser) {
+    await this.assertCanGrant(projectId, actor, dto);
     const user = await this.prisma.user.findFirst({
       where: { id: dto.userId, status: 'ACTIVE' },
       select: { id: true },
@@ -58,7 +77,12 @@ export class ProjectMembersService {
     if (!user) throw new NotFoundException('Active user not found');
     try {
       return await this.prisma.projectMember.create({
-        data: { projectId, userId: dto.userId, permission: dto.permission },
+        data: {
+          projectId,
+          userId: dto.userId,
+          permission: dto.permission,
+          canManageMembers: dto.canManageMembers ?? false,
+        },
         include: memberInclude,
       });
     } catch (error) {
@@ -82,12 +106,22 @@ export class ProjectMembersService {
       where: { id: projectId },
       select: { ownerId: true },
     });
-    if (member.userId === project.ownerId && dto.permission !== 'ADMIN') {
+    if (dto.permission === undefined && dto.canManageMembers === undefined) {
+      throw new BadRequestException('Nothing to update');
+    }
+    if (
+      member.userId === project.ownerId &&
+      dto.permission !== undefined &&
+      dto.permission !== 'ADMIN'
+    ) {
       throw new ConflictException('Project owner must keep ADMIN permission');
     }
     return this.prisma.projectMember.update({
       where: { id: memberId },
-      data: { permission: dto.permission },
+      data: {
+        permission: dto.permission,
+        canManageMembers: dto.canManageMembers,
+      },
       include: memberInclude,
     });
   }
@@ -102,6 +136,48 @@ export class ProjectMembersService {
       throw new ConflictException('Project owner cannot be removed');
     }
     return this.prisma.projectMember.delete({ where: { id: memberId } });
+  }
+
+  /**
+   * System ADMINs, the owner and project ADMINs grant anything. A member that
+   * only has `canManageMembers` may add members up to their own permission and
+   * cannot pass the member-management right on.
+   */
+  private async assertCanGrant(
+    projectId: string,
+    actor: AuthUser,
+    dto: CreateProjectMemberDto,
+  ) {
+    if (actor.role === Role.ADMIN) return;
+    const project = await this.prisma.project.findUniqueOrThrow({
+      where: { id: projectId },
+      select: {
+        ownerId: true,
+        members: {
+          where: { userId: actor.id },
+          select: { permission: true, canManageMembers: true },
+        },
+      },
+    });
+    if (project.ownerId === actor.id) return;
+    const membership = project.members[0];
+    if (membership?.permission === 'ADMIN') return;
+    if (!membership?.canManageMembers) {
+      throw new ForbiddenException('Insufficient project permission');
+    }
+    if (dto.canManageMembers) {
+      throw new ForbiddenException(
+        'Only project ADMINs can grant member management',
+      );
+    }
+    if (
+      (PERMISSION_RANK[dto.permission] ?? 0) >
+      (PERMISSION_RANK[membership.permission] ?? 0)
+    ) {
+      throw new ForbiddenException(
+        'Cannot grant a permission higher than your own',
+      );
+    }
   }
 
   private async requireMember(projectId: string, memberId: string) {

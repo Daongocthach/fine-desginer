@@ -10,6 +10,7 @@ export type {
   WidgetTranslation,
 } from './project-localization.types'
 export type {
+  AddProjectMemberPayload,
   Project,
   ProjectMember,
   ProjectMemberCandidate,
@@ -19,6 +20,7 @@ export type {
   ProjectPublication,
   ProjectStatusType,
   PublishProjectResponse,
+  UpdateProjectMemberPayload,
 } from './project.types'
 export type {
   ImportDatasource,

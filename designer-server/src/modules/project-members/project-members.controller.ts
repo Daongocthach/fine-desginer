@@ -57,21 +57,26 @@ export class ProjectMembersController {
   }
 
   @Get('candidates')
-  @ProjectAccess(ProjectPermission.ADMIN, 'project')
+  @ProjectAccess(ProjectPermission.ADMIN, 'project', {
+    allowMemberManagers: true,
+  })
   candidates(
     @Param('projectId', ParseUUIDPipe) projectId: string,
     @Query() query: FindProjectMemberCandidatesDto,
   ) {
-    return this.service.findCandidates(projectId, query.username);
+    return this.service.findCandidates(projectId, query.search);
   }
 
   @Post()
-  @ProjectAccess(ProjectPermission.ADMIN, 'project')
+  @ProjectAccess(ProjectPermission.ADMIN, 'project', {
+    allowMemberManagers: true,
+  })
   create(
     @Param('projectId', ParseUUIDPipe) projectId: string,
     @Body() dto: CreateProjectMemberDto,
+    @CurrentUser() user: AuthUser,
   ) {
-    return this.service.create(projectId, dto);
+    return this.service.create(projectId, dto, user);
   }
 
   @Patch(':memberId')

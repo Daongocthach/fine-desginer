@@ -7,7 +7,7 @@ import {
   removeProjectMember,
   updateProjectMember,
 } from '../services'
-import type { ProjectPermission } from '../types'
+import type { AddProjectMemberPayload, UpdateProjectMemberPayload } from '../types'
 
 export function useProjectMembers(projectId: string) {
   return useQuery({
@@ -16,12 +16,13 @@ export function useProjectMembers(projectId: string) {
   })
 }
 
-/** Users matching `username` that could be added to the project. */
-export function useMemberCandidates(projectId: string, username: string) {
+/** Active users that could be added to the project; `search` narrows by username or display name. */
+export function useMemberCandidates(projectId: string, search: string, enabled = true) {
   return useQuery({
-    queryKey: projectKeys.memberCandidates(projectId, username),
-    queryFn: ({ signal }) => findMemberCandidates(projectId, username, signal),
-    enabled: Boolean(username),
+    queryKey: projectKeys.memberCandidates(projectId, search),
+    queryFn: ({ signal }) => findMemberCandidates(projectId, search, signal),
+    enabled,
+    placeholderData: (previous) => previous,
   })
 }
 
@@ -39,7 +40,7 @@ function useInvalidateMembers(projectId: string) {
 export function useAddProjectMember(projectId: string) {
   const invalidate = useInvalidateMembers(projectId)
   return useMutation({
-    mutationFn: (payload: { userId: string; permission: ProjectPermission }) => addProjectMember(projectId, payload),
+    mutationFn: (payload: AddProjectMemberPayload) => addProjectMember(projectId, payload),
     onSuccess: invalidate,
   })
 }
@@ -47,8 +48,8 @@ export function useAddProjectMember(projectId: string) {
 export function useUpdateProjectMember(projectId: string) {
   const invalidate = useInvalidateMembers(projectId)
   return useMutation({
-    mutationFn: ({ memberId, permission }: { memberId: string; permission: ProjectPermission }) =>
-      updateProjectMember(projectId, memberId, permission),
+    mutationFn: ({ memberId, ...payload }: UpdateProjectMemberPayload & { memberId: string }) =>
+      updateProjectMember(projectId, memberId, payload),
     onSuccess: invalidate,
   })
 }

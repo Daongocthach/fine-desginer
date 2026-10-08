@@ -51,19 +51,26 @@ export class ProjectAccessGuard implements CanActivate {
 
     const membership = await this.prisma.projectMember.findUnique({
       where: { projectId_userId: { projectId, userId: request.user.id } },
-      select: { permission: true },
+      select: { permission: true, canManageMembers: true },
     });
     const effectivePermission = this.effectivePermission(
       request.user,
       membership?.permission,
     );
     if (
-      !effectivePermission ||
-      !this.allows(effectivePermission, metadata.permission)
+      effectivePermission &&
+      this.allows(effectivePermission, metadata.permission)
     ) {
-      throw new ForbiddenException('Insufficient project permission');
+      return true;
     }
-    return true;
+    if (
+      metadata.allowMemberManagers &&
+      membership?.canManageMembers &&
+      request.user.role !== Role.OPERATOR
+    ) {
+      return true;
+    }
+    throw new ForbiddenException('Insufficient project permission');
   }
 
   /** OPERATOR accounts are read-only, but still need project membership. */

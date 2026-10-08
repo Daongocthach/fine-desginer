@@ -241,6 +241,7 @@ Quyền VIEW/EDIT/ADMIN của thành viên dự án.
 | `projectId`  | `project_id` | `String`   | `@map("project_id") @db.Uuid`                             |
 | `userId`     | `user_id`    | `String`   | `@map("user_id") @db.Uuid`                                |
 | `permission` | `permission` | `String`   | `@db.VarChar(50)`                                         |
+| `canManageMembers` | `can_manage_members` | `Boolean` | `@default(false) @map("can_manage_members")` — cho phép thành viên không phải ADMIN thêm thành viên khác |
 | `createdAt`  | `created_at` | `DateTime` | `@default(now()) @map("created_at") @db.Timestamptz(6)`   |
 
 Khóa/index khai báo trong Prisma:

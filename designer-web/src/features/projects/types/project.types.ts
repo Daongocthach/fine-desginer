@@ -30,6 +30,8 @@ export interface Project {
   defaultScreenId: string | null
   /** Permission of the signed-in user on this project. */
   accessPermission: ProjectPermission
+  /** Whether the signed-in user may add members (project ADMIN or flagged member). */
+  canManageMembers?: boolean
   owner?: { id: string; displayName: string | null; username: string }
   members?: ProjectMember[]
   _count: { members: number; screens: number; tags?: number }
@@ -78,8 +80,21 @@ export interface ProjectMember {
   projectId: string
   userId: string
   permission: ProjectPermission
+  /** Lets a non-ADMIN member add other members. */
+  canManageMembers: boolean
   createdAt: string
   user: ProjectMemberUser
 }
 
 export type ProjectMemberCandidate = ProjectMemberUser
+
+export interface AddProjectMemberPayload {
+  userId: string
+  permission: ProjectPermission
+  canManageMembers?: boolean
+}
+
+export interface UpdateProjectMemberPayload {
+  permission?: ProjectPermission
+  canManageMembers?: boolean
+}

@@ -15,9 +15,12 @@ function createGuard(
   prisma: Record<string, unknown>,
   permission: ProjectPermission,
   resource: ProjectResource,
+  allowMemberManagers?: boolean,
 ) {
   const reflector = {
-    getAllAndOverride: jest.fn().mockReturnValue({ permission, resource }),
+    getAllAndOverride: jest
+      .fn()
+      .mockReturnValue({ permission, resource, allowMemberManagers }),
   } as unknown as Reflector;
   return new ProjectAccessGuard(reflector, prisma as unknown as PrismaService);
 }
@@ -186,5 +189,51 @@ describe('ProjectAccessGuard', () => {
         context({ role: Role.OPERATOR, params: { id: victimProjectId } }),
       ),
     ).rejects.toThrow(ForbiddenException);
+  });
+
+  describe('member managers', () => {
+    const manager = () => ({
+      projectMember: {
+        findUnique: jest
+          .fn()
+          .mockResolvedValue({ permission: 'EDIT', canManageMembers: true }),
+      },
+    });
+
+    it('admits a member flagged canManageMembers when the route allows it', async () => {
+      const guard = createGuard(
+        manager(),
+        ProjectPermission.ADMIN,
+        'project',
+        true,
+      );
+      await expect(
+        guard.canActivate(context({ params: { projectId: victimProjectId } })),
+      ).resolves.toBe(true);
+    });
+
+    it('rejects the flag on routes that do not allow member managers', async () => {
+      const guard = createGuard(manager(), ProjectPermission.ADMIN, 'project');
+      await expect(
+        guard.canActivate(context({ params: { projectId: victimProjectId } })),
+      ).rejects.toThrow(ForbiddenException);
+    });
+
+    it('ignores the flag for OPERATOR accounts', async () => {
+      const guard = createGuard(
+        manager(),
+        ProjectPermission.ADMIN,
+        'project',
+        true,
+      );
+      await expect(
+        guard.canActivate(
+          context({
+            role: Role.OPERATOR,
+            params: { projectId: victimProjectId },
+          }),
+        ),
+      ).rejects.toThrow(ForbiddenException);
+    });
   });
 });

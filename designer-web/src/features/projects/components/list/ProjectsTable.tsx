@@ -7,7 +7,12 @@ import { cn } from '@/utils/cn'
 import { formatDateParts } from '@/utils/date.utils'
 import { useProjectOpenHandlers } from '../../hooks/useProjectOpenHandlers'
 import type { Project } from '../../types'
-import { canManageProject, isOperator, type ProjectSortField } from '../../utils/project-list.utils'
+import {
+  canAddProjectMembers,
+  canManageProject,
+  isOperator,
+  type ProjectSortField,
+} from '../../utils/project-list.utils'
 import { ProjectMembersAvatarGroup } from '../ProjectMembersAvatarGroup'
 import { ProjectThumbnail } from '../ProjectThumbnail'
 import type { ProjectActionHandler } from './project-actions'
@@ -151,7 +156,7 @@ export function ProjectsTable({ projects, canOpenDesigner, sort, onSort, onActio
               <TableCell className="py-3 px-4 whitespace-nowrap" onClick={(event) => event.stopPropagation()}>
                 <ProjectMembersAvatarGroup
                   project={project}
-                  canManage={canManage}
+                  canManage={canAddProjectMembers(user, project)}
                   onManageMembers={(target) => onAction('members', target)}
                 />
               </TableCell>

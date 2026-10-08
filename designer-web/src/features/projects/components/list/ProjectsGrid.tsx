@@ -6,7 +6,7 @@ import { cn } from '@/utils/cn'
 import { formatDateParts } from '@/utils/date.utils'
 import { useProjectOpenHandlers } from '../../hooks/useProjectOpenHandlers'
 import type { Project } from '../../types'
-import { canManageProject, isOperator } from '../../utils/project-list.utils'
+import { canAddProjectMembers, canManageProject, isOperator } from '../../utils/project-list.utils'
 import { ProjectMembersAvatarGroup } from '../ProjectMembersAvatarGroup'
 import { ProjectThumbnail } from '../ProjectThumbnail'
 import type { ProjectActionHandler } from './project-actions'
@@ -103,7 +103,7 @@ export function ProjectsGrid({ projects, canOpenDesigner, onAction }: ProjectsGr
                 <div onClick={(event) => event.stopPropagation()}>
                   <ProjectMembersAvatarGroup
                     project={project}
-                    canManage={canManage}
+                    canManage={canAddProjectMembers(user, project)}
                     onManageMembers={(target) => onAction('members', target)}
                     avatarSize="sm"
                   />

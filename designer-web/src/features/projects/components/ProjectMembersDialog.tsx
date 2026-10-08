@@ -13,9 +13,11 @@ import {
 } from '@/common/components/ui/alert-dialog'
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/common/components/ui/dialog'
 import { toast } from '@/common/components/ui/sonner'
+import { selectCurrentUser, useAuthStore } from '@/providers/auth/authStore'
 import { getErrorMessage } from '@/services/api'
 import { useProjectMembers, useRemoveProjectMember } from '../hooks/useProjectMembers'
 import type { Project, ProjectMember } from '../types'
+import { canManageProject } from '../utils/project-list.utils'
 import { AddMemberForm } from './members/AddMemberForm'
 import { MemberList } from './members/MemberList'
 
@@ -30,6 +32,9 @@ export function ProjectMembersDialog({ project, onClose }: ProjectMembersDialogP
   const removeMember = useRemoveProjectMember(project.id)
   const [deletingMember, setDeletingMember] = useState<ProjectMember | null>(null)
   const members = membersQuery.data ?? []
+  const user = useAuthStore(selectCurrentUser)
+  // Project ADMINs manage everything; a member manager only adds people up to their own permission.
+  const isProjectAdmin = canManageProject(user, project)
 
   const confirmRemoveMember = async () => {
     if (!deletingMember) return
@@ -66,7 +71,11 @@ export function ProjectMembersDialog({ project, onClose }: ProjectMembersDialogP
             </p>
           )}
 
-          <AddMemberForm projectId={project.id} />
+          <AddMemberForm
+            projectId={project.id}
+            maxPermission={isProjectAdmin ? 'ADMIN' : project.accessPermission}
+            canGrantMemberManagement={isProjectAdmin}
+          />
 
           <div className="overflow-hidden rounded-md border border-slate-200 bg-white dark:border-slate-800 dark:bg-[#0b1324]">
             {membersQuery.isLoading ? (
@@ -76,13 +85,13 @@ export function ProjectMembersDialog({ project, onClose }: ProjectMembersDialogP
             ) : members.length === 0 ? (
               <p className="p-5 text-sm text-slate-500 dark:text-slate-400 text-center">{t('projectMembers.empty')}</p>
             ) : (
-              <MemberList project={project} members={members} onRemove={setDeletingMember} />
+              <MemberList project={project} members={members} onRemove={setDeletingMember} editable={isProjectAdmin} />
             )}
           </div>
 
           <p className="text-xs text-slate-500">
             VIEW: {t('projectMembers.permissions.VIEW')} · EDIT: {t('projectMembers.permissions.EDIT')} · ADMIN:{' '}
-            {t('projectMembers.permissions.ADMIN')}.
+            {t('projectMembers.permissions.ADMIN')}. {t('projectMembers.manageHint')}
           </p>
         </DialogContent>
       </Dialog>

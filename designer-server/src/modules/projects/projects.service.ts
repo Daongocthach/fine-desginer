@@ -306,6 +306,7 @@ export class ProjectsService {
           projectId: true,
           userId: true,
           permission: true,
+          canManageMembers: true,
           createdAt: true,
           user: {
             select: {
@@ -364,6 +365,13 @@ export class ProjectsService {
           : user.role === Role.OPERATOR
             ? 'VIEW'
             : (userMembership?.permission ?? 'VIEW'),
+      /** Whether the signed-in user may add members to this project. */
+      canManageMembers:
+        user.role === Role.ADMIN ||
+        user.id === project.ownerId ||
+        (user.role !== Role.OPERATOR &&
+          (userMembership?.permission === 'ADMIN' ||
+            Boolean(userMembership?.canManageMembers))),
       members,
     };
   }

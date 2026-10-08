@@ -1,5 +1,11 @@
 export { validateProjectImage } from './project-image.utils'
-export { canManageProject, filterAndSortProjects, isOperator, projectEntryPath } from './project-list.utils'
+export {
+  canAddProjectMembers,
+  canManageProject,
+  filterAndSortProjects,
+  isOperator,
+  projectEntryPath,
+} from './project-list.utils'
 export type { ProjectSortField, ProjectStatusFilter } from './project-list.utils'
 export {
   extractTranslatableValues,

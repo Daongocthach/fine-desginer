@@ -1,8 +1,15 @@
-import { ApiProperty } from '@nestjs/swagger';
+import { ApiPropertyOptional } from '@nestjs/swagger';
 import { ProjectPermission } from '../../../common/enums/project-permission.enum';
-import { IsEnum } from 'class-validator';
+import { IsBoolean, IsEnum, IsOptional } from 'class-validator';
 export class UpdateProjectMemberDto {
-  @ApiProperty({ enum: ProjectPermission })
+  @ApiPropertyOptional({ enum: ProjectPermission })
+  @IsOptional()
   @IsEnum(ProjectPermission)
-  permission: ProjectPermission;
+  permission?: ProjectPermission;
+
+  /** Lets the member add other members. */
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsBoolean()
+  canManageMembers?: boolean;
 }

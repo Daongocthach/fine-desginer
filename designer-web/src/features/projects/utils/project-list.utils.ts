@@ -19,6 +19,12 @@ export function canManageProject(user: User | null | undefined, project: Project
   return user.role === ROLES.engineer && (project.ownerId === user.id || project.accessPermission === 'ADMIN')
 }
 
+/** Project managers, plus members granted the right to add other members. */
+export function canAddProjectMembers(user: User | null | undefined, project: Project) {
+  if (canManageProject(user, project)) return true
+  return Boolean(user && user.role !== ROLES.operator && project.canManageMembers)
+}
+
 export function isOperator(user: User | null | undefined) {
   return user?.role === ROLES.operator
 }
