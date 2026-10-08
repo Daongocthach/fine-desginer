@@ -58,7 +58,8 @@ interface DesignerHeaderProps {
   screenId?: string
   projectId?: string
   publishedAt?: string | null
-  saveState?: 'idle' | 'dirty' | 'saving' | 'saved' | 'error' | string
+  /** `conflict`: the screen was saved elsewhere and this copy can no longer be saved. */
+  saveState?: 'idle' | 'dirty' | 'saving' | 'saved' | 'error' | 'conflict' | string
   simulatorEnabled?: boolean
   simulatorStatus?: 'idle' | 'loading' | 'connected' | 'error'
   onToggleSimulator?: () => void
@@ -109,12 +110,15 @@ export function DesignerHeader({
   const [publishDialogOpen, setPublishDialogOpen] = useState(false)
   const isDarkMode = resolvedTheme === 'dark'
   const isAutosaving = saveState === 'dirty' || saveState === 'saving'
+  const saveFailed = saveState === 'error' || saveState === 'conflict'
   const saveStatusLabel =
-    saveState === 'error'
-      ? t('designerHeader.saveFailed')
-      : isAutosaving
-        ? t('designerHeader.saving')
-        : t('designerHeader.saved')
+    saveState === 'conflict'
+      ? t('designerHeader.saveConflict')
+      : saveState === 'error'
+        ? t('designerHeader.saveFailed')
+        : isAutosaving
+          ? t('designerHeader.saving')
+          : t('designerHeader.saved')
   const SaveStatusIcon = saveState === 'saved' || saveState === 'idle' ? Cloud : CloudOff
 
   const userInitials = user?.displayName
@@ -193,7 +197,7 @@ export function DesignerHeader({
               type="button"
               className={cn(
                 'relative flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-full transition-colors outline-none focus-visible:ring-2 focus-visible:ring-primary/40',
-                saveState === 'error'
+                saveFailed
                   ? 'border border-rose-200 bg-rose-50 text-rose-600 dark:border-rose-800 dark:bg-rose-950/40 dark:text-rose-400'
                   : isAutosaving
                     ? 'border border-amber-200 bg-amber-50 text-amber-600 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-400'
@@ -204,7 +208,7 @@ export function DesignerHeader({
             >
               {isAutosaving ? (
                 <LoaderCircle size={16} className="animate-spin" />
-              ) : saveState === 'error' ? (
+              ) : saveFailed ? (
                 <CloudOff size={16} />
               ) : (
                 <Cloud size={16} strokeWidth={2} />
@@ -216,11 +220,7 @@ export function DesignerHeader({
               <SaveStatusIcon
                 size={14}
                 className={
-                  saveState === 'error'
-                    ? 'text-rose-500'
-                    : isAutosaving
-                      ? 'animate-spin text-amber-500'
-                      : 'text-emerald-500'
+                  saveFailed ? 'text-rose-500' : isAutosaving ? 'animate-spin text-amber-500' : 'text-emerald-500'
                 }
               />
               <span className="font-medium text-slate-700 dark:text-slate-300">{saveStatusLabel}</span>

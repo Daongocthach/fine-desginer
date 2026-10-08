@@ -10,6 +10,7 @@ export const selectZoom = (state: DesignerStore) => state.zoom
 export const selectGridSize = (state: DesignerStore) => state.gridSize
 export const selectSnapToGrid = (state: DesignerStore) => state.snapToGrid
 export const selectSaveState = (state: DesignerStore) => state.saveState
+export const selectSaveConflict = (state: DesignerStore) => state.saveConflict
 export const selectDocumentRevision = (state: DesignerStore) => state.documentRevision
 export const selectCanUndo = (state: DesignerStore) => state.past.length > 0
 export const selectCanRedo = (state: DesignerStore) => state.future.length > 0

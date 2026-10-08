@@ -10,12 +10,12 @@ vi.mock('@/common/components/ui/sonner', () => ({
   toast: { success: vi.fn(), error: vi.fn(), info: vi.fn(), warning: vi.fn() },
 }))
 
-// Mock screen and widgets queries for DesignerPage to avoid network errors
-vi.mock('@/features/screens/hooks', () => ({
-  useScreen: () => ({ data: null, isLoading: true, error: null }),
+// DesignerPage fetches the screen and its widgets itself; keep it loading instead of hitting the network.
+vi.mock('@/features/screens/services', () => ({
+  getScreen: vi.fn(() => new Promise(() => undefined)),
 }))
-vi.mock('@/features/widgets/hooks', () => ({
-  useScreenWidgets: () => ({ data: [], isLoading: true, error: null }),
+vi.mock('@/features/widgets/services', () => ({
+  listScreenWidgets: vi.fn(() => new Promise(() => undefined)),
 }))
 
 describe('App toast positioning', () => {

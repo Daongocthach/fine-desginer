@@ -4,12 +4,16 @@ import { toast } from '@/common/components/ui/sonner'
 import { useProjectLanguages, useProjectTranslations } from '@/features/projects/hooks'
 import type { ProjectLanguage } from '@/features/projects/types'
 import { localizeWidgets, prepareWidgetsForLocaleSave } from '@/features/projects/utils'
+import { useScreen } from '@/features/screens/hooks'
+import type { Screen } from '@/features/screens/types'
 import type { DesignerWidget } from '@/features/widgets/types'
 import { useScreenWidgets } from '@/features/widgets/hooks'
 import { useStableCallback } from '@/hooks/useStableCallback'
 import { getErrorMessage } from '@/services/api'
 import { useDesignerActions, useDesignerStore, useDesignerStoreApi } from '../stores/designer.store'
 import { selectHasUnsavedChanges } from '../stores/designer.selectors'
+import { isDesignerDocumentClean } from '../utils/design-sync.utils'
+import { toDesignerScreen } from '../utils/design-payload.utils'
 
 const NO_LANGUAGES: ProjectLanguage[] = []
 
@@ -17,6 +21,13 @@ const NO_LANGUAGES: ProjectLanguage[] = []
 interface LocaleBaseline {
   locale?: string
   widgets: DesignerWidget[]
+}
+
+export interface ReloadLatestOptions {
+  /** Load even when there are local edits (they are discarded). Used after a save conflict. */
+  force?: boolean
+  /** Without `force`: load only if the document is still at this revision, i.e. nobody edited meanwhile. */
+  ifRevision?: number
 }
 
 /**
@@ -29,6 +40,7 @@ export function useEditingLocale(screenId: string, projectId: string | undefined
   const store = useDesignerStoreApi()
   const { load } = useDesignerActions()
   const hasUnsavedChanges = useDesignerStore(selectHasUnsavedChanges)
+  const { refetch: refetchScreen } = useScreen(screenId)
   const { refetch: refetchCanonicalWidgets } = useScreenWidgets(screenId)
   const { refetch: refetchTranslations } = useProjectTranslations(projectId)
   const languages = useProjectLanguages(projectId).data ?? NO_LANGUAGES
@@ -39,17 +51,36 @@ export function useEditingLocale(screenId: string, projectId: string | undefined
     : defaultLocale
   const [switching, setSwitching] = useState(false)
   const baselineRef = useRef<LocaleBaseline>({ locale: editingLocale, widgets: store.getState().widgets })
+  const reloadingRef = useRef(false)
 
-  /** Reloads the screen in `locale` from `widgets`, keeping the server version of the design. */
+  /** Loads the screen in `locale` from `widgets`; `latest` is the stored screen (and design version) they belong to. */
   const loadLocale = useCallback(
-    (locale: string, widgets: DesignerWidget[]) => {
+    (locale: string | undefined, widgets: DesignerWidget[], latest: Screen) => {
       setSelectedLocale(locale)
       baselineRef.current = { locale, widgets }
-      const { screen, serverVersion } = store.getState()
-      load(screen ? { ...screen, designVersion: serverVersion } : null, widgets)
+      load(toDesignerScreen(latest), widgets)
     },
-    [load, store],
+    [load],
   )
+
+  /**
+   * Fetches the stored design with the texts of `locale`. The screen (with its
+   * design version) is fetched before the widgets: when someone saves between
+   * the two requests, the version is the older one, so the next save gets a
+   * conflict instead of overwriting the newer widgets.
+   */
+  const fetchLatest = useStableCallback(async (locale: string | undefined) => {
+    const screenResult = await refetchScreen()
+    if (!screenResult.data) throw screenResult.error ?? new Error(t('designer.page.loadError'))
+    const [widgetsResult, translationsResult] = await Promise.all([refetchCanonicalWidgets(), refetchTranslations()])
+    if (!widgetsResult.data || translationsResult.error)
+      throw widgetsResult.error ?? translationsResult.error ?? new Error(t('designer.page.localeLoadError'))
+    const widgets =
+      locale && defaultLocale
+        ? localizeWidgets(widgetsResult.data, translationsResult.data ?? [], locale, defaultLocale)
+        : widgetsResult.data
+    return { screen: screenResult.data, widgets }
+  })
 
   // Reload the stored (default language) texts when the default language
   // changes, set in the translation table or by someone else, or when the
@@ -61,19 +92,18 @@ export function useEditingLocale(screenId: string, projectId: string | undefined
     previousDefaultRef.current = defaultLocale
     const defaultChanged = Boolean(previous) && previous !== defaultLocale
     if (!defaultLocale || (!defaultChanged && !selectedRemoved)) return
-    void refetchCanonicalWidgets().then((result) => {
-      if (result.data) loadLocale(defaultLocale, result.data)
-    })
-  }, [defaultLocale, loadLocale, refetchCanonicalWidgets, selectedRemoved])
+    void fetchLatest(defaultLocale).then(
+      (latest) => loadLocale(defaultLocale, latest.widgets, latest.screen),
+      () => undefined,
+    )
+  }, [defaultLocale, fetchLatest, loadLocale, selectedRemoved])
 
   const switchLocale = async (locale: string) => {
     if (!defaultLocale || locale === editingLocale || hasUnsavedChanges) return
     setSwitching(true)
     try {
-      const [widgetsResult, translationsResult] = await Promise.all([refetchCanonicalWidgets(), refetchTranslations()])
-      if (!widgetsResult.data || translationsResult.error)
-        throw translationsResult.error ?? new Error(t('designer.page.localeLoadError'))
-      loadLocale(locale, localizeWidgets(widgetsResult.data, translationsResult.data ?? [], locale, defaultLocale))
+      const latest = await fetchLatest(locale)
+      loadLocale(locale, latest.widgets, latest.screen)
     } catch (error) {
       toast.error(getErrorMessage(error, t('designer.page.localeSwitchError')))
     } finally {
@@ -84,6 +114,32 @@ export function useEditingLocale(screenId: string, projectId: string | undefined
   /** Stable, so memoized widgets that offer a language switch do not re-render. */
   const changeLocale = useStableCallback((locale: string) => {
     void switchLocale(locale)
+  })
+
+  /**
+   * Loads the stored design in the language being edited. Resolves true when
+   * it was loaded; false when skipped (another reload is running, or without
+   * `force` the document was edited meanwhile) or when loading failed.
+   */
+  const reloadLatest = useStableCallback(async (options: ReloadLatestOptions = {}): Promise<boolean> => {
+    if (reloadingRef.current) return false
+    reloadingRef.current = true
+    setSwitching(true)
+    const locale = editingLocale
+    try {
+      const latest = await fetchLatest(locale)
+      const state = store.getState()
+      if (!options.force && (state.documentRevision !== options.ifRevision || !isDesignerDocumentClean(state)))
+        return false
+      loadLocale(locale, latest.widgets, latest.screen)
+      return true
+    } catch (error) {
+      if (options.force) toast.error(getErrorMessage(error, t('designer.page.loadError')))
+      return false
+    } finally {
+      reloadingRef.current = false
+      setSwitching(false)
+    }
   })
 
   /** The widgets to send when saving `widgets` as the texts of `locale`. */
@@ -119,5 +175,6 @@ export function useEditingLocale(screenId: string, projectId: string | undefined
     widgetsForSave,
     rememberSaved,
     resetToDefault,
+    reloadLatest,
   }
 }

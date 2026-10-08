@@ -5,6 +5,8 @@ import type { DesignerScreen, DesignerSnapshot } from '../types'
 import { applyAutoLayout } from '../utils/auto-layout.utils'
 import { applyTemplateInsets } from '../utils/template-insets.utils'
 import { constrainPopupWidget } from '../utils/popup-geometry.utils'
+import { applyDesignChanges } from '../utils/collaboration.utils'
+import type { DesignChanges } from '../types/collaboration.types'
 
 export type DesignerSaveState = 'idle' | 'dirty' | 'saving' | 'saved' | 'error'
 
@@ -21,6 +23,12 @@ export interface DesignerState extends DesignerSnapshot {
   snapToGrid: boolean
   saveState: DesignerSaveState
   serverVersion: number
+  /**
+   * The server rejected a save because the screen changed elsewhere since
+   * `serverVersion`. Saving stops until the latest design is loaded, so this
+   * editor can never write an outdated widget list over newer changes.
+   */
+  saveConflict: boolean
   /** Set while the AI assistant applies a proposal; document edits are ignored meanwhile. */
   documentLocked: boolean
   error: string | null
@@ -43,6 +51,11 @@ export interface DesignerState extends DesignerSnapshot {
    * save started for an older document can never mark a newer one as saved.
    */
   documentRevision: number
+  /**
+   * Increments when the document is replaced by a stored design (load, AI
+   * apply) rather than edited, so collaboration does not relay it as an edit.
+   */
+  documentEpoch: number
 }
 
 export interface DesignerSelectedCell {
@@ -100,6 +113,10 @@ export type DesignerAction =
   | { type: 'save-start'; revision: number }
   | { type: 'save-success'; revision: number; serverVersion: number }
   | { type: 'save-error'; revision: number; message: string }
+  | { type: 'save-conflict'; message: string }
+  | { type: 'apply-remote-changes'; changes: DesignChanges }
+  | { type: 'adopt-server-version'; serverVersion: number }
+  | { type: 'mark-dirty' }
   | { type: 'undo' }
   | { type: 'redo' }
 
@@ -115,12 +132,14 @@ export function createInitialDesignerState(snapshot: Partial<DesignerSnapshot> =
     snapToGrid: true,
     saveState: 'idle',
     serverVersion: snapshot.screen?.designVersion ?? 1,
+    saveConflict: false,
     documentLocked: false,
     error: null,
     past: [],
     future: [],
     historyGroup: null,
     documentRevision: 0,
+    documentEpoch: 0,
   }
 }
 
@@ -303,6 +322,7 @@ function reduceDocument(state: DesignerState, action: DesignerAction): DesignerS
         zoom: state.zoom,
         pan: state.pan,
         documentRevision: state.documentRevision + 1,
+        documentEpoch: state.documentEpoch + 1,
       }
     case 'replace-document':
       return withHistory(state, {
@@ -317,7 +337,9 @@ function reduceDocument(state: DesignerState, action: DesignerAction): DesignerS
         }),
         saveState: 'saved',
         serverVersion: action.serverVersion,
+        saveConflict: false,
         documentLocked: false,
+        documentEpoch: state.documentEpoch + 1,
       }
     case 'set-screen':
       if (shallowEqualScreen(state.screen, action.screen)) return state
@@ -444,14 +466,48 @@ function reduceDocument(state: DesignerState, action: DesignerAction): DesignerS
     case 'save-start':
       return { ...state, saveState: 'saving', error: null }
     // A response for an older revision means the document changed meanwhile: it stays dirty and is saved again.
-    case 'save-success':
+    // The version never goes back: a collaborator's newer save may have been adopted meanwhile.
+    case 'save-success': {
+      const serverVersion = Math.max(state.serverVersion, action.serverVersion)
       return state.documentRevision === action.revision
-        ? { ...state, saveState: 'saved', serverVersion: action.serverVersion, error: null }
-        : { ...state, saveState: 'dirty', serverVersion: action.serverVersion, error: null }
+        ? { ...state, saveState: 'saved', serverVersion, error: null }
+        : { ...state, saveState: 'dirty', serverVersion, error: null }
+    }
     case 'save-error':
       return state.documentRevision === action.revision
         ? { ...state, saveState: 'error', error: action.message }
         : state
+    // Unlike other errors this does not depend on the revision: every edit is based on the outdated version.
+    case 'save-conflict':
+      return { ...state, saveState: 'error', saveConflict: true, error: action.message }
+    // Changes another editor made (relayed by the collaboration socket). They
+    // are not an undo step of this editor and do not make it save: the other
+    // editor saves them. Undo/redo snapshots get them too, so undoing a local
+    // edit never reverts someone else's work.
+    case 'apply-remote-changes': {
+      const changes = {
+        ...action.changes,
+        add: action.changes.add?.map((widget) => normalizeWidget(widget)),
+      }
+      const next = applyDesignChanges(snapshotOf(state), changes)
+      if (next.widgets === state.widgets && next.screen === state.screen) return state
+      return {
+        ...state,
+        screen: next.screen,
+        widgets: next.widgets,
+        selectedIds: keepExistingIds(state.selectedIds, next.widgets),
+        past: state.past.map((snapshot) => applyDesignChanges(snapshot, changes)),
+        future: state.future.map((snapshot) => applyDesignChanges(snapshot, changes)),
+      }
+    }
+    // The stored version was written by a collaborator whose changes this editor already shows.
+    case 'adopt-server-version':
+      return action.serverVersion > state.serverVersion ? { ...state, serverVersion: action.serverVersion } : state
+    // Changes of a collaborator who left before saving them: this editor saves them.
+    case 'mark-dirty':
+      return state.documentLocked
+        ? state
+        : { ...state, saveState: 'dirty', error: null, documentRevision: state.documentRevision + 1 }
     case 'undo': {
       const previous = state.past.at(-1)
       if (!previous) return state

@@ -34,13 +34,20 @@ import { buildLayoutTemplate } from '../utils/layout-templates.utils'
 import { instantiateSymbol, parseSymbolDefinition, type SymbolDefinition } from '../utils/symbol.utils'
 import { isContainer } from '../utils/widget-arrange.utils'
 import { useDesignerAutosave } from '../hooks/useDesignerAutosave'
+import { useDesignerCollaboration } from '../hooks/useDesignerCollaboration'
 import { useDesignerCommands } from '../hooks/useDesignerCommands'
 import { useDesignerProject } from '../hooks/useDesignerProject'
+import { useDesignerRemoteSync } from '../hooks/useDesignerRemoteSync'
 import { useDesignerSimulator } from '../hooks/useDesignerSimulator'
 import { useEditingLocale } from '../hooks/useEditingLocale'
 import { useKeyboardShortcuts } from '../hooks/useKeyboardShortcuts'
 import { useProjectPresence } from '../hooks/useProjectPresence'
-import { selectPrimarySelectedId, selectScreen, selectWidgetCount } from '../stores/designer.selectors'
+import {
+  selectPrimarySelectedId,
+  selectSaveConflict,
+  selectScreen,
+  selectWidgetCount,
+} from '../stores/designer.selectors'
 import { useDesignerActions, useDesignerStore, useDesignerStoreApi } from '../stores/designer.store'
 import { toDesignerScreen, toSavedDesignWidgets } from '../utils/design-payload.utils'
 import { BulkBindingDialog } from './BulkBindingDialog'
@@ -145,14 +152,46 @@ export const DesignerWorkspace = memo(function DesignerWorkspace({ screenId }: {
   const onlineUsers = useProjectPresence(projectId, currentUser)
   const { project, toggleStatus, publish, statusPending, publishPending } = useDesignerProject(projectId)
   const simulator = useDesignerSimulator(project)
-  const { languages, editingLocale, switchDisabled, changeLocale, widgetsForSave, rememberSaved, resetToDefault } =
-    useEditingLocale(screenId, projectId)
+  const {
+    languages,
+    editingLocale,
+    switchDisabled,
+    changeLocale,
+    widgetsForSave,
+    rememberSaved,
+    resetToDefault,
+    reloadLatest,
+  } = useEditingLocale(screenId, projectId)
+  const collaboration = useDesignerCollaboration(screenId, editingLocale)
   const { flush, saveState, hasUnsavedChanges } = useDesignerAutosave({
     screenId,
     locale: editingLocale,
     widgetsForSave,
     onSaved: rememberSaved,
+    collaboration,
   })
+  useDesignerRemoteSync(screenId, reloadLatest)
+  const saveConflict = useDesignerStore(selectSaveConflict)
+  // The screen was saved elsewhere since this copy was loaded: saving stays
+  // stopped until the user loads the latest design (dropping local edits).
+  useEffect(() => {
+    if (!saveConflict) return
+    const toastId = `design-conflict-${screenId}`
+    toast.error(t('designer.page.designConflict'), {
+      id: toastId,
+      description: t('designer.page.designConflictHint'),
+      duration: Number.POSITIVE_INFINITY,
+      action: {
+        label: t('designer.page.designConflictReload'),
+        onClick: () => {
+          void reloadLatest({ force: true })
+        },
+      },
+    })
+    return () => {
+      toast.dismiss(toastId)
+    }
+  }, [reloadLatest, saveConflict, screenId, t])
   const commands = useDesignerCommands()
   const tagsQuery = useProjectTags(projectId)
   const symbolsQuery = useProjectSymbols(projectId)
@@ -388,7 +427,7 @@ export const DesignerWorkspace = memo(function DesignerWorkspace({ screenId }: {
             onPublish={() => void publish()}
             screenName={screen?.name}
             screenId={screenId}
-            saveState={saveState}
+            saveState={saveConflict ? 'conflict' : saveState}
             simulatorEnabled={simulator.active}
             onToggleSimulator={simulator.toggle}
             onBeforePreview={flush}

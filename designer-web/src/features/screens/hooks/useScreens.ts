@@ -23,11 +23,19 @@ export function useProjectScreens(projectId?: string) {
   })
 }
 
-export function useScreen(screenId?: string) {
+/** Refresh options of one screen query observer (the designer polls the design version). */
+export interface ScreenQueryOptions {
+  refetchInterval?: number
+  refetchOnMount?: boolean | 'always'
+  refetchOnWindowFocus?: boolean
+}
+
+export function useScreen(screenId?: string, options: ScreenQueryOptions = {}) {
   return useQuery({
     queryKey: screenKeys.detail(screenId ?? ''),
     queryFn: ({ signal }) => getScreen(screenId ?? '', signal),
     enabled: Boolean(screenId),
+    ...options,
   })
 }
 

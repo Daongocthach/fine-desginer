@@ -44,8 +44,16 @@ export interface SaveScreenWidgetPayload {
 export interface SaveScreenDesignPayload {
   /** Locale whose texts the widgets contain; other locales are stored as translations. */
   editingLocale?: string
-  /** Retained for compatibility; the server applies last-write-wins. */
+  /**
+   * `designVersion` the edited copy is based on. The server rejects the save
+   * with 409 `DESIGN_VERSION_CONFLICT` when the screen changed since then.
+   */
   expectedVersion?: number
+  /**
+   * Collaboration peer id of the saving editor; other editors of the screen
+   * that already show its changes adopt the new version without reloading.
+   */
+  clientId?: string
   screen?: Partial<ScreenPayload>
   widgets: SaveScreenWidgetPayload[]
 }

@@ -8,6 +8,7 @@ import {
   ConflictException,
   Injectable,
   NotFoundException,
+  Optional,
 } from '@nestjs/common';
 import { Prisma, Role, TranslationStatus } from '@prisma/client';
 import { randomUUID } from 'node:crypto';
@@ -27,6 +28,7 @@ import {
   ScreenDesignWidgetDto,
 } from './dto/save-screen-design.dto';
 import { UpdateScreenDto } from './dto/update-screen.dto';
+import { ScreenDesignEvents } from './screen-design-events.service';
 
 const designWidgetInclude = {
   definition: {
@@ -35,9 +37,16 @@ const designWidgetInclude = {
   bindings: true,
   actions: true,
 } satisfies Prisma.WidgetInclude;
+
+/** 409 code of a design save based on an outdated `designVersion`. */
+export const DESIGN_VERSION_CONFLICT = 'DESIGN_VERSION_CONFLICT';
+
 @Injectable()
 export class ScreensService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    @Optional() private readonly events?: ScreenDesignEvents,
+  ) {}
   async findAll(user: AuthUser, projectId?: string) {
     const where: Prisma.ScreenWhereInput =
       user.role === Role.ADMIN
@@ -149,13 +158,13 @@ export class ScreensService {
   async saveDesign(
     id: string,
     dto: SaveScreenDesignDto,
-    options: { expectedVersion?: number } = {},
+    options: { expectedVersion?: number; rejectStale?: boolean } = {},
   ) {
     const widgets = this.prepareDesignWidgets(dto.widgets);
     const bindings = this.prepareDesignBindings(widgets);
     const actions = this.prepareDesignActions(widgets);
-
-    return this.prisma.$transaction(async (tx) => {
+    let savedLocale = '';
+    const result = await this.prisma.$transaction(async (tx) => {
       const current = await tx.screen.findUnique({
         where: { id },
         select: {
@@ -193,10 +202,11 @@ export class ScreensService {
         );
       }
       const editingDefault = editingLocale === defaultLanguage.locale;
-      // Serialize direct writers on the screen row. AI apply may supply an
-      // internal revision claim so it can transparently rebase and retry;
-      // client-provided expectedVersion is intentionally ignored.
-      // designVersion remains monotonic for client synchronization.
+      savedLocale = editingLocale;
+      // The save replaces every widget of the screen, so a writer holding an
+      // older version would bring back widgets deleted since. A save with a
+      // version claims it atomically: the editor gets a 409 (rejectStale),
+      // AI apply gets null and rebases. Saves without a version still win.
       if (options.expectedVersion === undefined) {
         await tx.screen.update({
           where: { id },
@@ -207,7 +217,18 @@ export class ScreensService {
           where: { id, designVersion: options.expectedVersion },
           data: { designVersion: { increment: 1 } },
         });
-        if (claimed.count !== 1) return null;
+        if (claimed.count !== 1) {
+          if (!options.rejectStale) return null;
+          const latest = await tx.screen.findUnique({
+            where: { id },
+            select: { designVersion: true },
+          });
+          throw new ConflictException({
+            message: 'The screen design was changed elsewhere',
+            code: DESIGN_VERSION_CONFLICT,
+            currentVersion: latest?.designVersion,
+          });
+        }
       }
 
       const previousWidgets = await tx.widget.findMany({
@@ -507,6 +528,15 @@ export class ScreensService {
       await this.syncDocumentFromWidgets(tx, saved);
       return saved;
     });
+    // After commit: open editors of the screen learn about the new version.
+    if (result)
+      this.events?.emitSaved({
+        screenId: id,
+        designVersion: result.designVersion,
+        locale: savedLocale,
+        clientId: dto.clientId,
+      });
+    return result;
   }
 
   /**

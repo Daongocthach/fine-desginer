@@ -1,4 +1,5 @@
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { screenKeys } from '@/features/screens/screens.keys'
 import { widgetKeys } from '@/features/widgets/widgets.keys'
 import { projectKeys } from '../projects.keys'
 import {
@@ -41,7 +42,9 @@ export function useInfiniteProjectTranslations(projectId?: string, pageSize = 50
 
 /**
  * Changing the languages (or the default one) changes the texts stored on the
- * widgets, so widget caches are refreshed along with the translations.
+ * widgets, so widget caches are refreshed along with the translations. The
+ * screens are refreshed too: their design version changed, which makes an
+ * open designer load the new texts instead of saving the old ones back.
  */
 export function usePutProjectLanguages(projectId: string) {
   const queryClient = useQueryClient()
@@ -51,6 +54,7 @@ export function usePutProjectLanguages(projectId: string) {
       queryClient.setQueryData(projectKeys.languages(projectId), languages)
       return Promise.all([
         queryClient.invalidateQueries({ queryKey: widgetKeys.all }),
+        queryClient.invalidateQueries({ queryKey: screenKeys.all }),
         queryClient.invalidateQueries({ queryKey: projectKeys.translations(projectId) }),
       ])
     },
@@ -70,6 +74,7 @@ export function usePutTranslations(projectId: string) {
       return Promise.all([
         queryClient.invalidateQueries({ queryKey: projectKeys.translations(projectId) }),
         sourceChanged ? queryClient.invalidateQueries({ queryKey: widgetKeys.all }) : undefined,
+        sourceChanged ? queryClient.invalidateQueries({ queryKey: screenKeys.all }) : undefined,
       ])
     },
   })

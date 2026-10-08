@@ -4,7 +4,9 @@ import { act, renderHook } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import * as screenServices from '@/features/screens/services'
 import type { SavedScreenDesign, SaveScreenDesignPayload } from '@/features/screens/types'
+import { DESIGN_VERSION_CONFLICT } from '@/features/screens/utils/design-conflict.utils'
 import type { DesignerWidget } from '@/features/widgets/types'
+import { ApiError } from '@/services/api'
 import { createTestQueryClient, deferred } from '@/test/render'
 import { AUTOSAVE_DELAY_MS, AUTOSAVE_RETRY_DELAY_MS } from '../constants'
 import { DesignerProvider, useDesignerStoreApi } from '../stores/designer.store'
@@ -198,6 +200,55 @@ describe('useDesignerAutosave', () => {
     act(() => actions.updateWidget('w1', { x: 13 }))
 
     expect(renders).toBe(afterFirstEdit)
+  })
+
+  it('sends the server version each save is based on', async () => {
+    vi.mocked(screenServices.saveScreenDesign)
+      .mockResolvedValueOnce(savedDesign(2))
+      .mockResolvedValueOnce(savedDesign(3))
+    const { result } = renderAutosave()
+    const { actions } = result.current.store.getState()
+    const expectedVersion = (call: number) =>
+      (vi.mocked(screenServices.saveScreenDesign).mock.calls[call][1] as SaveScreenDesignPayload).expectedVersion
+
+    act(() => actions.updateWidget('w1', { x: 50 }))
+    await act(() => vi.advanceTimersByTimeAsync(AUTOSAVE_DELAY_MS))
+    act(() => actions.updateWidget('w1', { x: 60 }))
+    await act(() => vi.advanceTimersByTimeAsync(AUTOSAVE_DELAY_MS))
+
+    expect(expectedVersion(0)).toBe(1)
+    expect(expectedVersion(1)).toBe(2)
+  })
+
+  it('stops saving after a version conflict until the latest design is loaded', async () => {
+    vi.mocked(screenServices.saveScreenDesign)
+      .mockRejectedValueOnce(new ApiError('changed', { status: 409, code: DESIGN_VERSION_CONFLICT }))
+      .mockResolvedValue(savedDesign(6))
+    const { result } = renderAutosave()
+    const { actions } = result.current.store.getState()
+
+    act(() => actions.removeWidgets(['w1']))
+    await act(() => vi.advanceTimersByTimeAsync(AUTOSAVE_DELAY_MS))
+    expect(result.current.store.getState()).toMatchObject({ saveConflict: true, saveState: 'error' })
+    expect(result.current.autosave.hasUnsavedChanges).toBe(true)
+
+    // Neither retries nor further edits may write the outdated copy.
+    act(() => actions.addWidget({ type: 'TEXT', name: 'New', x: 0, y: 0, width: 10, height: 10 }))
+    await act(() => vi.advanceTimersByTimeAsync(AUTOSAVE_RETRY_DELAY_MS * 3))
+    expect(screenServices.saveScreenDesign).toHaveBeenCalledTimes(1)
+
+    // Loading the stored design (version 5) clears the conflict; saving resumes on that version.
+    act(() =>
+      actions.load({ id: 'screen-1', projectId: 'project-1', width: 800, height: 600, designVersion: 5 }, [textWidget]),
+    )
+    expect(result.current.store.getState().saveConflict).toBe(false)
+    act(() => actions.updateWidget('w1', { x: 70 }))
+    await act(() => vi.advanceTimersByTimeAsync(AUTOSAVE_DELAY_MS))
+    expect(screenServices.saveScreenDesign).toHaveBeenCalledTimes(2)
+    expect(
+      (vi.mocked(screenServices.saveScreenDesign).mock.calls[1][1] as SaveScreenDesignPayload).expectedVersion,
+    ).toBe(5)
+    expect(result.current.autosave.saveState).toBe('saved')
   })
 
   it('saves at once when flushed', async () => {

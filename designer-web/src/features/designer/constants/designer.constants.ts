@@ -16,6 +16,8 @@ export const MIN_SCREEN_HEIGHT = 240
 export const AUTOSAVE_DELAY_MS = 800
 /** Pause before retrying a failed save. */
 export const AUTOSAVE_RETRY_DELAY_MS = 5_000
+/** How often an open editor checks whether the screen design was saved elsewhere. */
+export const REMOTE_DESIGN_POLL_MS = 10_000
 /** Longest time a save waits for a pointer gesture (drag, resize, pinch) to finish. */
 export const MAX_GESTURE_SAVE_DEFERRAL_MS = 5_000
 /** How often a deferred save checks whether the gesture has ended. */

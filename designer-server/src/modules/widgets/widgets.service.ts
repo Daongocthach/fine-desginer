@@ -54,22 +54,26 @@ export class WidgetsService {
 
     await this.validateCode(dto.screenId, dto.config ?? {});
     await this.validateTextTemplate(dto.screenId, dto.config);
-    return this.prisma.widget.create({
-      data: {
-        screenId: dto.screenId,
-        type,
-        name: dto.name.trim(),
-        parentWidgetId: dto.parentWidgetId,
-        ...position,
-        visible: dto.visible ?? type !== 'POPUP',
-        locked: dto.locked ?? false,
-        config: {
-          ...this.jsonObject(definition.defaultConfig),
-          ...(dto.config ?? {}),
-        } as Prisma.InputJsonValue,
-      },
-      include: widgetInclude,
-    });
+    const [created] = await this.prisma.$transaction([
+      this.prisma.widget.create({
+        data: {
+          screenId: dto.screenId,
+          type,
+          name: dto.name.trim(),
+          parentWidgetId: dto.parentWidgetId,
+          ...position,
+          visible: dto.visible ?? type !== 'POPUP',
+          locked: dto.locked ?? false,
+          config: {
+            ...this.jsonObject(definition.defaultConfig),
+            ...(dto.config ?? {}),
+          } as Prisma.InputJsonValue,
+        },
+        include: widgetInclude,
+      }),
+      this.bumpDesignVersion(dto.screenId),
+    ]);
+    return created;
   }
 
   findOne(id: string) {
@@ -147,15 +151,39 @@ export class WidgetsService {
       ...(dto.config ?? {}),
     });
     await this.validateTextTemplate(current.screenId, dto.config);
-    return this.prisma.widget.update({
-      where: { id },
-      data,
-      include: widgetInclude,
-    });
+    const [updated] = await this.prisma.$transaction([
+      this.prisma.widget.update({
+        where: { id },
+        data,
+        include: widgetInclude,
+      }),
+      this.bumpDesignVersion(current.screenId),
+    ]);
+    return updated;
   }
 
-  remove(id: string) {
-    return this.prisma.widget.delete({ where: { id } });
+  async remove(id: string) {
+    const { screenId } = await this.prisma.widget.findUniqueOrThrow({
+      where: { id },
+      select: { screenId: true },
+    });
+    const [removed] = await this.prisma.$transaction([
+      this.prisma.widget.delete({ where: { id } }),
+      this.bumpDesignVersion(screenId),
+    ]);
+    return removed;
+  }
+
+  /**
+   * Any widget write outside the designer save makes open editors stale, so
+   * their next full-screen save is rejected instead of undoing this write.
+   */
+  private bumpDesignVersion(screenId: string) {
+    return this.prisma.screen.update({
+      where: { id: screenId },
+      data: { designVersion: { increment: 1 } },
+      select: { id: true },
+    });
   }
 
   private async validateCode(

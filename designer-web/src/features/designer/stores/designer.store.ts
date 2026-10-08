@@ -4,6 +4,7 @@ import i18n from '@/i18n/config'
 import { normalizeWidget } from '@/features/widgets/utils/widget-model.utils'
 import type { DesignerScreen, DesignerSnapshot } from '@/features/designer/types'
 import type { DesignerWidget, WidgetConfig, WidgetCreateInput, WidgetPatch } from '@/features/widgets/types'
+import type { DesignChanges } from '../types/collaboration.types'
 import {
   createInitialDesignerState,
   designerReducer,
@@ -49,6 +50,14 @@ export interface DesignerActions {
   markSaving: (revision: number) => void
   markSaved: (revision: number, serverVersion: number) => void
   markSaveError: (revision: number, message: string) => void
+  /** The screen changed elsewhere: stop saving until the latest design is loaded. */
+  markSaveConflict: (message: string) => void
+  /** Applies another editor's changes without an undo step or a save. */
+  applyRemoteChanges: (changes: DesignChanges) => void
+  /** A newer stored version already shown by this editor (saved by a collaborator). */
+  adoptServerVersion: (serverVersion: number) => void
+  /** Makes the document save again (e.g. a collaborator left with unsaved changes). */
+  markDirty: () => void
   undo: () => void
   redo: () => void
 }
@@ -101,6 +110,10 @@ export function createDesignerStore(initial?: Partial<DesignerSnapshot>): Design
         markSaving: (revision) => dispatch({ type: 'save-start', revision }),
         markSaved: (revision, serverVersion) => dispatch({ type: 'save-success', revision, serverVersion }),
         markSaveError: (revision, message) => dispatch({ type: 'save-error', revision, message }),
+        markSaveConflict: (message) => dispatch({ type: 'save-conflict', message }),
+        applyRemoteChanges: (changes) => dispatch({ type: 'apply-remote-changes', changes }),
+        adoptServerVersion: (serverVersion) => dispatch({ type: 'adopt-server-version', serverVersion }),
+        markDirty: () => dispatch({ type: 'mark-dirty' }),
         undo: () => dispatch({ type: 'undo' }),
         redo: () => dispatch({ type: 'redo' }),
       },

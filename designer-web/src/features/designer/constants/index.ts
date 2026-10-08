@@ -10,5 +10,6 @@ export {
   MIN_SCREEN_HEIGHT,
   MIN_SCREEN_WIDTH,
   MIN_ZOOM,
+  REMOTE_DESIGN_POLL_MS,
   ZOOM_STEP,
 } from './designer.constants'

@@ -308,6 +308,14 @@ export class ProjectLocalizationService {
       }
       // Widget rows are a projection: the screen document owns the source text.
       await this.documents?.applySourceTexts(tx, sourceChanges);
+      // Open editors hold the old source texts; a new design version makes
+      // them reload instead of saving those texts back.
+      if (changedWidgetIds.size > 0) {
+        await tx.screen.updateMany({
+          where: { widgets: { some: { id: { in: [...changedWidgetIds] } } } },
+          data: { designVersion: { increment: 1 } },
+        });
+      }
     });
     return { updated: translations.length };
   }
@@ -480,6 +488,11 @@ export class ProjectLocalizationService {
     const widgets = await tx.widget.findMany({
       where: { screen: { projectId } },
       select: { id: true, config: true, translations: true },
+    });
+    // Every widget's source text changes: open editors must reload first.
+    await tx.screen.updateMany({
+      where: { projectId },
+      data: { designVersion: { increment: 1 } },
     });
     for (const widget of widgets) {
       const sources = extractTranslatableValues(widget.config);

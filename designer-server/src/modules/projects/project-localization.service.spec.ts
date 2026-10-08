@@ -150,6 +150,7 @@ describe('ProjectLocalizationService', () => {
         ]),
         update: widgetUpdate,
       },
+      screen: { updateMany: jest.fn().mockResolvedValue({ count: 1 }) },
       widgetTranslation: {
         updateMany: jest.fn().mockResolvedValue({ count: 0 }),
         upsert: jest.fn().mockResolvedValue({}),
@@ -178,6 +179,11 @@ describe('ProjectLocalizationService', () => {
       where: { id: widgetId },
       data: { config: { text: 'Temperature' } },
     });
+    // Open editors of the project must reload the promoted texts.
+    expect(tx.screen.updateMany).toHaveBeenCalledWith({
+      where: { projectId },
+      data: { designVersion: { increment: 1 } },
+    });
     expect(tx.widgetTranslation.upsert).toHaveBeenCalledWith(
       expect.objectContaining({
         update: expect.objectContaining({
@@ -203,6 +209,7 @@ describe('ProjectLocalizationService', () => {
         findMany: jest.fn().mockResolvedValue([{ id: widgetId, config }]),
         update: widgetUpdate,
       },
+      screen: { updateMany: jest.fn().mockResolvedValue({ count: 1 }) },
       widgetTranslation: { upsert },
     };
     const prisma = {
@@ -236,6 +243,10 @@ describe('ProjectLocalizationService', () => {
       data: { config: { text: 'Khác' } },
     });
     expect(config.text).toBe('Nguồn');
+    expect(tx.screen.updateMany).toHaveBeenCalledWith({
+      where: { widgets: { some: { id: { in: [widgetId] } } } },
+      data: { designVersion: { increment: 1 } },
+    });
     expect(documents.applySourceTexts).toHaveBeenCalledWith(tx, [
       { widgetId, property: 'text', value: 'Khác' },
     ]);

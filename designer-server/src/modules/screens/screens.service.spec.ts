@@ -1,5 +1,7 @@
 import { PrismaService } from '../../database/prisma.service';
-import { ScreensService } from './screens.service';
+import { ConflictException } from '@nestjs/common';
+import { DESIGN_VERSION_CONFLICT, ScreensService } from './screens.service';
+import { ScreenDesignEvents } from './screen-design-events.service';
 
 const screenId = '50000000-0000-4000-8000-000000000001';
 const parentId = '50000000-0000-4000-8000-000000000002';
@@ -432,15 +434,13 @@ describe('ScreensService', () => {
             },
           }),
           update: jest.fn().mockResolvedValue({ id: screenId }),
-          findUniqueOrThrow: jest
-            .fn()
-            .mockResolvedValue({
-              id: screenId,
-              width: 1920,
-              height: 1080,
-              background: null,
-              widgets: [],
-            }),
+          findUniqueOrThrow: jest.fn().mockResolvedValue({
+            id: screenId,
+            width: 1920,
+            height: 1080,
+            background: null,
+            widgets: [],
+          }),
         },
         widgetDefinition: {
           findMany: jest.fn().mockResolvedValue([
@@ -608,6 +608,125 @@ describe('ScreensService', () => {
     expect(deleteMany).not.toHaveBeenCalled();
   });
 
+  describe('design version', () => {
+    const versionedTransaction = (
+      claimedCount: number,
+      events?: ScreenDesignEvents,
+    ) => {
+      const deleteMany = jest.fn().mockResolvedValue({ count: 0 });
+      const updateMany = jest.fn().mockResolvedValue({ count: claimedCount });
+      const findUnique = jest
+        .fn()
+        .mockResolvedValueOnce({
+          projectId: 'project-1',
+          width: 1920,
+          height: 1080,
+          project: { languages: [{ locale: 'vi', isDefault: true }] },
+        })
+        .mockResolvedValue({ designVersion: 7 });
+      const tx = {
+        screenDocumentRow: documentRow,
+        screen: {
+          findUnique,
+          updateMany,
+          update: jest.fn(),
+          findUniqueOrThrow: jest
+            .fn()
+            .mockResolvedValue({ id: screenId, designVersion: 8, widgets: [] }),
+        },
+        widgetDefinition: { findMany: jest.fn().mockResolvedValue([]) },
+        widget: {
+          findMany: jest.fn().mockResolvedValue([]),
+          deleteMany,
+          createMany: jest.fn(),
+        },
+      };
+      const service = new ScreensService(
+        {
+          $transaction: jest
+            .fn()
+            .mockImplementation((callback) => callback(tx)),
+        } as unknown as PrismaService,
+        events,
+      );
+      return { service, deleteMany, updateMany };
+    };
+
+    it('rejects an editor save based on an older version without deleting widgets', async () => {
+      const { service, deleteMany, updateMany } = versionedTransaction(0);
+
+      const error: unknown = await service
+        .saveDesign(
+          screenId,
+          { widgets: [] },
+          { expectedVersion: 5, rejectStale: true },
+        )
+        .catch((caught: unknown) => caught);
+
+      expect(error).toBeInstanceOf(ConflictException);
+      expect((error as ConflictException).getResponse()).toMatchObject({
+        code: DESIGN_VERSION_CONFLICT,
+        currentVersion: 7,
+      });
+      expect(updateMany).toHaveBeenCalledWith({
+        where: { id: screenId, designVersion: 5 },
+        data: { designVersion: { increment: 1 } },
+      });
+      expect(deleteMany).not.toHaveBeenCalled();
+    });
+
+    it('returns null for a stale internal claim so AI apply can rebase', async () => {
+      const { service, deleteMany } = versionedTransaction(0);
+
+      await expect(
+        service.saveDesign(screenId, { widgets: [] }, { expectedVersion: 5 }),
+      ).resolves.toBeNull();
+      expect(deleteMany).not.toHaveBeenCalled();
+    });
+
+    it('saves when the expected version is current', async () => {
+      const { service, deleteMany } = versionedTransaction(1);
+
+      await service.saveDesign(
+        screenId,
+        { widgets: [] },
+        { expectedVersion: 7, rejectStale: true },
+      );
+      expect(deleteMany).toHaveBeenCalledWith({ where: { screenId } });
+    });
+
+    it('tells open editors about the stored version and the saving peer', async () => {
+      const events = new ScreenDesignEvents();
+      const listener = jest.fn();
+      events.onSaved(listener);
+      const { service } = versionedTransaction(1, events);
+
+      await service.saveDesign(
+        screenId,
+        { widgets: [], clientId: 'peer-1' },
+        { expectedVersion: 7, rejectStale: true },
+      );
+      expect(listener).toHaveBeenCalledWith({
+        screenId,
+        designVersion: 8,
+        locale: 'vi',
+        clientId: 'peer-1',
+      });
+    });
+
+    it('does not announce a rejected save', async () => {
+      const events = new ScreenDesignEvents();
+      const listener = jest.fn();
+      events.onSaved(listener);
+      const { service } = versionedTransaction(0, events);
+
+      await expect(
+        service.saveDesign(screenId, { widgets: [] }, { expectedVersion: 5 }),
+      ).resolves.toBeNull();
+      expect(listener).not.toHaveBeenCalled();
+    });
+  });
+
   describe('text templates', () => {
     const tagId = '60000000-0000-4000-8000-000000000003';
     const template = (variables: unknown) => ({
@@ -630,16 +749,14 @@ describe('ScreensService', () => {
           },
           widget: { findMany: jest.fn().mockResolvedValue([]), deleteMany },
           widgetDefinition: {
-            findMany: jest
-              .fn()
-              .mockResolvedValue([
-                {
-                  type: 'TEXT',
-                  defaultWidth: 100,
-                  defaultHeight: 40,
-                  defaultConfig: {},
-                },
-              ]),
+            findMany: jest.fn().mockResolvedValue([
+              {
+                type: 'TEXT',
+                defaultWidth: 100,
+                defaultHeight: 40,
+                defaultConfig: {},
+              },
+            ]),
           },
           tag: { findMany: jest.fn().mockResolvedValue(tags) },
         }),
@@ -701,15 +818,13 @@ describe('ScreensService localization', () => {
             },
           }),
           update: jest.fn().mockResolvedValue({ id: screenId }),
-          findUniqueOrThrow: jest
-            .fn()
-            .mockResolvedValue({
-              id: screenId,
-              width: 1920,
-              height: 1080,
-              background: null,
-              widgets: [],
-            }),
+          findUniqueOrThrow: jest.fn().mockResolvedValue({
+            id: screenId,
+            width: 1920,
+            height: 1080,
+            background: null,
+            widgets: [],
+          }),
         },
         widgetDefinition: {
           findMany: jest.fn().mockResolvedValue([

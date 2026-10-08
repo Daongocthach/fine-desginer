@@ -14,7 +14,7 @@ import {
 } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
 import { ApiBearerAuth, ApiQuery, ApiTags } from '@nestjs/swagger';
-import { ApiBody, ApiConsumes } from '@nestjs/swagger';
+import { ApiBody, ApiConflictResponse, ApiConsumes } from '@nestjs/swagger';
 import { memoryStorage } from 'multer';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { ProjectAccess } from '../../common/decorators/project-access.decorator';
@@ -64,11 +64,18 @@ export class ScreensController {
    */
   @Put(':id/design')
   @ProjectAccess(ProjectPermission.EDIT, 'screen')
+  @ApiConflictResponse({
+    description:
+      'expectedVersion is older than the stored designVersion (code DESIGN_VERSION_CONFLICT, currentVersion).',
+  })
   saveDesign(
     @Param('id', ParseUUIDPipe) id: string,
     @Body() dto: SaveScreenDesignDto,
   ) {
-    return this.service.saveDesign(id, dto);
+    return this.service.saveDesign(id, dto, {
+      expectedVersion: dto.expectedVersion,
+      rejectStale: true,
+    });
   }
   @Post(':id/assets/images')
   @ProjectAccess(ProjectPermission.EDIT, 'screen')

@@ -185,12 +185,25 @@ export class SaveScreenDesignDto {
   @MaxLength(35)
   editingLocale?: string;
 
-  /** Retained for backwards compatibility; saves use last-write-wins. */
+  /**
+   * designVersion the editor's copy is based on. When set, a save against a
+   * newer stored version is rejected with 409 DESIGN_VERSION_CONFLICT instead
+   * of overwriting it. Omitted: the save always wins.
+   */
   @IsOptional()
   @IsInt()
   @Min(1)
   @Max(Number.MAX_SAFE_INTEGER)
   expectedVersion?: number;
+  /**
+   * Collaboration peer id (from the screen collaboration socket) of the
+   * editor saving. Other editors of the screen are told which peer stored the
+   * new version, so editors that already show its changes need not reload.
+   */
+  @IsOptional()
+  @IsString()
+  @Matches(/^[A-Za-z0-9-]{1,64}$/)
+  clientId?: string;
 
   @IsOptional()
   @ValidateNested()

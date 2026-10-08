@@ -31,3 +31,10 @@ export type {
 export type { DesignerScreen, DesignerSnapshot, InspectorTab, RightSidebarTab } from './designer.types'
 export type { ProjectPresenceUser } from './presence.types'
 export type { ProjectSymbol, ProjectSymbolInput, SaveProjectSymbolInput } from './symbol.types'
+export type {
+  CollaborationPeer,
+  CollaborationPeerState,
+  CollaborationStatus,
+  DesignChanges,
+  WidgetFieldPatch,
+} from './collaboration.types'

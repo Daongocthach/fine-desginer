@@ -24,6 +24,8 @@ describe('WidgetsService', () => {
     const prisma = {
       widgetDefinition: { findUnique: jest.fn().mockResolvedValue(definition) },
       widget: { create },
+      screen: { update: jest.fn().mockResolvedValue({}) },
+      $transaction: jest.fn((operations: unknown[]) => Promise.all(operations)),
     } as unknown as PrismaService;
     const service = new WidgetsService(prisma);
 
@@ -53,13 +55,11 @@ describe('WidgetsService', () => {
     const create = jest.fn();
     const prisma = {
       widgetDefinition: {
-        findUnique: jest
-          .fn()
-          .mockResolvedValue({
-            ...definition,
-            type: 'TEXT',
-            defaultConfig: {},
-          }),
+        findUnique: jest.fn().mockResolvedValue({
+          ...definition,
+          type: 'TEXT',
+          defaultConfig: {},
+        }),
       },
       screen: {
         findUniqueOrThrow: jest.fn().mockResolvedValue({ projectId: 'p1' }),

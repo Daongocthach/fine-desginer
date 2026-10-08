@@ -68,6 +68,7 @@ import { CanvasContextMenu } from './CanvasContextMenu'
 import { CanvasRulers, RULER_SIZE } from './CanvasRulers'
 import { CanvasWidget, RESIZE_HANDLES, type ResizeHandle } from './CanvasWidget'
 import { SmartGuidesOverlay } from './SmartGuidesOverlay'
+import { CollaboratorsOverlay } from './CollaboratorsOverlay'
 import type { DesignerWidget, WidgetConfig } from '@/features/widgets/types'
 import type { TagValueSnapshot } from '@/features/tags/types'
 
@@ -2391,6 +2392,7 @@ export function DesignerCanvas({
                     </div>
                   )}
                 </div>
+                <CollaboratorsOverlay canvasRef={canvasRef} scrollportRef={scrollportRef} zoom={state.zoom} />
               </div>
             ) : (
               <p className="text-sm text-muted-foreground">{t('designer.canvas.loadingScreen')}</p>

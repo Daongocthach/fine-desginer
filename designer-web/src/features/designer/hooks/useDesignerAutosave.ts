@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next'
 import { useBeforeUnload, unstable_usePrompt } from 'react-router-dom'
 import { toast } from '@/common/components/ui/sonner'
 import { useSaveScreenDesign } from '@/features/screens/hooks'
+import { isDesignVersionConflict } from '@/features/screens/utils'
 import type { DesignerWidget } from '@/features/widgets/types'
 import { useStableCallback } from '@/hooks/useStableCallback'
 import { getErrorMessage } from '@/services/api'
@@ -21,6 +22,10 @@ import {
 } from '../stores/designer.store'
 import { toSaveScreenDesignPayload } from '../utils/design-payload.utils'
 import { useActivePointers } from './useActivePointers'
+import type { DesignerCollaboration } from './useDesignerCollaboration'
+
+/** Saves repeated in a row after collaborators' versions were adopted, before giving up with a conflict. */
+const MAX_COLLAB_CONFLICT_RETRIES = 5
 
 interface DesignerAutosaveOptions {
   screenId: string
@@ -30,18 +35,30 @@ interface DesignerAutosaveOptions {
   widgetsForSave: (widgets: DesignerWidget[], locale: string | undefined) => DesignerWidget[]
   /** Called with what the server stored, before the document is marked as saved. */
   onSaved?: (locale: string | undefined, widgets: DesignerWidget[]) => void
+  /** Real-time collaboration on the screen (see `useDesignerCollaboration`). */
+  collaboration?: DesignerCollaboration
 }
 
 /**
  * Saves the document shortly after it changes and retries failed saves. One
  * save runs at a time; edits made meanwhile are saved right after it. The
  * revision sent with each save lets the store ignore responses that arrive
- * after newer edits. Leaving the page with unsaved changes asks first.
+ * after newer edits. Each save also carries the server design version it is
+ * based on: when the screen was saved elsewhere since, the server rejects it
+ * and saving stops (`saveConflict`) until the latest design is loaded, so
+ * widgets deleted elsewhere are never brought back. Leaving the page with
+ * unsaved changes asks first.
  */
-export function useDesignerAutosave({ screenId, locale, widgetsForSave, onSaved }: DesignerAutosaveOptions) {
+export function useDesignerAutosave({
+  screenId,
+  locale,
+  widgetsForSave,
+  onSaved,
+  collaboration,
+}: DesignerAutosaveOptions) {
   const { t } = useTranslation()
   const store = useDesignerStoreApi()
-  const { markSaving, markSaved, markSaveError } = useDesignerActions()
+  const { markSaving, markSaved, markSaveError, markSaveConflict } = useDesignerActions()
   const saveState = useDesignerStore(selectSaveState)
   const hasUnsavedChanges = useDesignerStore(selectHasUnsavedChanges)
   const { mutateAsync: saveDesign } = useSaveScreenDesign()
@@ -51,6 +68,7 @@ export function useDesignerAutosave({ screenId, locale, widgetsForSave, onSaved 
   const queuedRef = useRef(false)
   const errorNotifiedRef = useRef(false)
   const mountedRef = useRef(true)
+  const conflictRetriesRef = useRef(0)
 
   useEffect(() => {
     mountedRef.current = true
@@ -64,20 +82,45 @@ export function useDesignerAutosave({ screenId, locale, widgetsForSave, onSaved 
       queuedRef.current = true
       return
     }
-    const { screen, widgets, documentRevision: revision } = store.getState()
+    const { screen, widgets, documentRevision: revision, serverVersion, saveConflict } = store.getState()
+    // An outdated copy must not be saved; the conflict is resolved by loading the latest design.
+    if (saveConflict) return
     inFlightRef.current = true
     markSaving(revision)
+    let retry = false
     try {
+      const clientId = collaboration?.clientId()
       const saved = await saveDesign({
         id: screenId,
-        payload: toSaveScreenDesignPayload(screen, widgetsForSave(widgets, locale), locale),
+        payload: {
+          ...toSaveScreenDesignPayload(screen, widgetsForSave(widgets, locale), locale),
+          expectedVersion: serverVersion,
+          ...(clientId ? { clientId } : {}),
+        },
       })
       if (!mountedRef.current) return
       onSaved?.(locale, widgets)
       markSaved(revision, saved.designVersion)
       errorNotifiedRef.current = false
+      conflictRetriesRef.current = 0
     } catch (error) {
       if (!mountedRef.current) return
+      if (isDesignVersionConflict(error)) {
+        // Collaborators saved meanwhile and this editor already shows their
+        // changes: save the merged document again on top of their version.
+        if (
+          collaboration &&
+          conflictRetriesRef.current < MAX_COLLAB_CONFLICT_RETRIES &&
+          (await collaboration.resolveConflict(serverVersion))
+        ) {
+          conflictRetriesRef.current += 1
+          retry = mountedRef.current
+          return
+        }
+        conflictRetriesRef.current = 0
+        if (mountedRef.current) markSaveConflict(t('designer.page.designConflict'))
+        return
+      }
       const message = getErrorMessage(error, t('designer.page.autosaveError'))
       markSaveError(revision, message)
       // One toast per failure streak; retries continue silently. A failure of an
@@ -88,9 +131,13 @@ export function useDesignerAutosave({ screenId, locale, widgetsForSave, onSaved 
       }
     } finally {
       inFlightRef.current = false
-      if (mountedRef.current && queuedRef.current) {
+      if (retry) {
         queuedRef.current = false
-        if (store.getState().documentRevision !== revision) void persist()
+        void persist()
+      } else if (mountedRef.current && queuedRef.current) {
+        queuedRef.current = false
+        const latest = store.getState()
+        if (latest.documentRevision !== revision && !latest.saveConflict) void persist()
       }
     }
   })
@@ -140,6 +187,11 @@ export function useDesignerAutosave({ screenId, locale, widgetsForSave, onSaved 
       cancel()
     }
   }, [activePointersRef, flush, store])
+
+  useEffect(() => {
+    collaboration?.registerFlush(flush)
+    return () => collaboration?.registerFlush(null)
+  }, [collaboration, flush])
 
   useBeforeUnload(
     useCallback(
