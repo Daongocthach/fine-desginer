@@ -17,3 +17,16 @@ export function getPresenceClientId() {
 export function getPresenceId(userId: string) {
   return `${userId}:${getPresenceClientId()}`
 }
+
+/**
+ * Other users that have the project open: one entry per user (several tabs or
+ * browsers count once), without the signed-in user, in arrival order.
+ */
+export function otherOnlineUsers<T extends { id: string }>(users: readonly T[], currentUserId?: string): T[] {
+  const seen = new Set<string>(currentUserId ? [currentUserId] : [])
+  return users.filter((user) => {
+    if (seen.has(user.id)) return false
+    seen.add(user.id)
+    return true
+  })
+}
