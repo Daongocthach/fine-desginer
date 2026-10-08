@@ -47,6 +47,7 @@ import { bindTag, createWidgetFromTag, parseTagDragPayload, type TagSummary } fr
 import { layoutItemPatchForResize, readAutoLayout } from '../utils/auto-layout.utils'
 import { boundsOf, topLevelSelection, topZIndex } from '../utils/widget-arrange.utils'
 import { formatShortcut } from '../utils/shortcut.utils'
+import { snapValue } from '../utils/precision.utils'
 import { useDesignerActions, useDesignerStore } from '../stores/designer.store'
 import { selectSelectedCell } from '../stores/designer.selectors'
 import { tableCellKeyAt } from '../utils/table-cell.utils'
@@ -215,34 +216,6 @@ function findPopupOwnerId(widget: DesignerWidget, widgetsById: ReadonlyMap<strin
   return null
 }
 
-function isDescendantOf(widgets: readonly DesignerWidget[], childId: string, ancestorId: string): boolean {
-  const widgetsById = new Map(widgets.map((w) => [w.id, w]))
-  let curr = widgetsById.get(childId)
-  const visited = new Set<string>()
-  while (curr?.parentWidgetId && !visited.has(curr.id)) {
-    visited.add(curr.id)
-    if (curr.parentWidgetId === ancestorId) return true
-    curr = widgetsById.get(curr.parentWidgetId)
-  }
-  return false
-}
-
-function isInsideContainer(widgets: readonly DesignerWidget[], widgetId: string, containerId: string): boolean {
-  if (isDescendantOf(widgets, widgetId, containerId)) return true
-  const widgetsById = new Map(widgets.map((w) => [w.id, w]))
-  const target = widgetsById.get(widgetId)
-  const container = widgetsById.get(containerId)
-  if (!target || !container) return false
-  const targetCx = target.x + target.width / 2
-  const targetCy = target.y + target.height / 2
-  return (
-    targetCx >= container.x &&
-    targetCx <= container.x + container.width &&
-    targetCy >= container.y &&
-    targetCy <= container.y + container.height
-  )
-}
-
 function applyInteractionStyles(interaction: Interaction) {
   if (interaction.kind === 'resize') {
     if (interaction.affected.length > 1) {
@@ -376,8 +349,6 @@ type CanvasTool = 'pointer' | 'hand'
 
 interface MarqueeState {
   pointerId: number
-  captureTarget?: Element | null
-  containerScopeId?: string | null
   targetWidgetId?: string | null
   startX: number
   startY: number
@@ -390,8 +361,6 @@ interface MarqueeState {
   /** Canvas position when the marquee started; the canvas cannot move while it is active. */
   canvasLeft: number
   canvasTop: number
-  /** The previous selection is cleared once the marquee is larger than a tap. */
-  selectionCleared: boolean
 }
 
 interface ZoomAnchor {
@@ -831,8 +800,7 @@ export function DesignerCanvas({
           next = { ...current, x: snapResult.x, y: snapResult.y }
           showGuides(snapResult.alignmentGuides, snapResult.distanceGuides)
         } else {
-          const snap = (value: number) =>
-            state.snapToGrid ? Math.round(value / state.gridSize) * state.gridSize : Math.round(value)
+          const snap = (value: number) => snapValue(value, state.snapToGrid, state.gridSize)
           next = { ...current, x: snap(rawX), y: snap(rawY) }
           showGuides(NO_ALIGNMENT_GUIDES, NO_DISTANCE_GUIDES)
         }
@@ -861,8 +829,7 @@ export function DesignerCanvas({
           }
           showGuides(resizeResult.alignmentGuides, NO_DISTANCE_GUIDES)
         } else {
-          const snap = (value: number) =>
-            state.snapToGrid ? Math.round(value / state.gridSize) * state.gridSize : Math.round(value)
+          const snap = (value: number) => snapValue(value, state.snapToGrid, state.gridSize)
           next = resizeFromHandle(current, dx, dy, snap)
           showGuides(NO_ALIGNMENT_GUIDES, NO_DISTANCE_GUIDES)
         }
@@ -875,8 +842,8 @@ export function DesignerCanvas({
             const bottom = Math.min(next.y + next.height, screen.height)
             next.x = Math.max(next.x, 0)
             next.y = Math.max(next.y, 0)
-            next.width = Math.max(MIN_WIDGET_SIZE, right - next.x)
-            next.height = Math.max(MIN_WIDGET_SIZE, bottom - next.y)
+            next.width = Math.round(Math.max(MIN_WIDGET_SIZE, right - next.x) * 10) / 10
+            next.height = Math.round(Math.max(MIN_WIDGET_SIZE, bottom - next.y) * 10) / 10
           }
           const scaleX = current.startWidth > 0 ? next.width / current.startWidth : 1
           const scaleY = current.startHeight > 0 ? next.height / current.startHeight : 1
@@ -884,10 +851,10 @@ export function DesignerCanvas({
             current.affected.map((item) => {
               const origW = item.width ?? MIN_WIDGET_SIZE
               const origH = item.height ?? MIN_WIDGET_SIZE
-              const newW = Math.max(MIN_WIDGET_SIZE, Math.round(origW * scaleX))
-              const newH = Math.max(MIN_WIDGET_SIZE, Math.round(origH * scaleY))
-              const newX = Math.round(next.x + (item.x - current.startX) * scaleX)
-              const newY = Math.round(next.y + (item.y - current.startY) * scaleY)
+              const newW = Math.round(Math.max(MIN_WIDGET_SIZE, origW * scaleX) * 10) / 10
+              const newH = Math.round(Math.max(MIN_WIDGET_SIZE, origH * scaleY) * 10) / 10
+              const newX = Math.round((next.x + (item.x - current.startX) * scaleX) * 10) / 10
+              const newY = Math.round((next.y + (item.y - current.startY) * scaleY) * 10) / 10
               return [item.id, { x: newX, y: newY, width: newW, height: newH }]
             }),
           )
@@ -899,23 +866,23 @@ export function DesignerCanvas({
             const bottom = Math.min(next.y + next.height, parent.y + parent.height)
             next.x = Math.max(next.x, parent.x)
             next.y = Math.max(next.y, parent.y)
-            next.width = right - next.x
-            next.height = bottom - next.y
+            next.width = Math.round((right - next.x) * 10) / 10
+            next.height = Math.round((bottom - next.y) * 10) / 10
           } else if (screen) {
             const right = Math.min(next.x + next.width, screen.width)
             const bottom = Math.min(next.y + next.height, screen.height)
             next.x = Math.max(next.x, 0)
             next.y = Math.max(next.y, 0)
-            next.width = right - next.x
-            next.height = bottom - next.y
+            next.width = Math.round((right - next.x) * 10) / 10
+            next.height = Math.round((bottom - next.y) * 10) / 10
           }
           if (prep.childBounds) {
             const resizedRight = next.x + next.width
             const resizedBottom = next.y + next.height
             next.x = Math.min(next.x, prep.childBounds.left)
             next.y = Math.min(next.y, prep.childBounds.top)
-            next.width = Math.max(resizedRight, prep.childBounds.right) - next.x
-            next.height = Math.max(resizedBottom, prep.childBounds.bottom) - next.y
+            next.width = Math.round((Math.max(resizedRight, prep.childBounds.right) - next.x) * 10) / 10
+            next.height = Math.round((Math.max(resizedBottom, prep.childBounds.bottom) - next.y) * 10) / 10
           }
           if (resized?.type.toUpperCase() === 'POPUP' && screen) {
             const owner = parent ?? { x: 0, y: 0, width: screen.width, height: screen.height }
@@ -955,10 +922,13 @@ export function DesignerCanvas({
             appliedDy = Math.max(-item.y, Math.min(appliedDy, screen.height - itemHeight - item.y))
           }
         }
-        next.x = current.startX + appliedDx
-        next.y = current.startY + appliedDy
+        next.x = Math.round((current.startX + appliedDx) * 10) / 10
+        next.y = Math.round((current.startY + appliedDy) * 10) / 10
         next.positions = Object.fromEntries(
-          current.affected.map((item) => [item.id, { x: item.x + appliedDx, y: item.y + appliedDy }]),
+          current.affected.map((item) => [
+            item.id,
+            { x: Math.round((item.x + appliedDx) * 10) / 10, y: Math.round((item.y + appliedDy) * 10) / 10 },
+          ]),
         )
       }
       next.started = true
@@ -1229,10 +1199,7 @@ export function DesignerCanvas({
       height: selectionBounds.height,
       affected,
       positions: Object.fromEntries(
-        topLevel.map((item) => [
-          item.id,
-          { x: item.x, y: item.y, width: item.width, height: item.height },
-        ]),
+        topLevel.map((item) => [item.id, { x: item.x, y: item.y, width: item.width, height: item.height }]),
       ),
       elements,
       started: false,
@@ -1252,24 +1219,34 @@ export function DesignerCanvas({
     }
   }
 
-  function beginMarquee(
-    event: ReactPointerEvent<HTMLElement>,
-    containerScopeId?: string | null,
-    targetWidgetId?: string | null,
-  ) {
+  // Only widgets fully enclosed by the marquee are hit. A drag that starts inside a
+  // background widget can never enclose it, so dragging across items placed on top of
+  // another widget selects just those items, not the widget underneath.
+  const computeHitIds = useCallback(
+    (marquee: MarqueeState): string[] =>
+      state.widgets
+        .filter(
+          (widget) =>
+            widget.visible !== false &&
+            !widget.locked &&
+            widget.x >= marquee.x &&
+            widget.y >= marquee.y &&
+            widget.x + widget.width <= marquee.x + marquee.width &&
+            widget.y + widget.height <= marquee.y + marquee.height,
+        )
+        .map((widget) => widget.id),
+    [state.widgets],
+  )
+
+  function beginMarquee(event: ReactPointerEvent<HTMLElement>, targetWidgetId?: string | null) {
     if (!event.isPrimary || event.button !== 0 || !screen || pinchRef.current) return
     const rect = canvasRef.current?.getBoundingClientRect()
     if (!rect) return
     const origin = { canvasLeft: rect.left, canvasTop: rect.top }
     const point = marqueePoint(origin, event.clientX, event.clientY)
     event.preventDefault()
-    const captureTarget = scrollportRef.current ?? event.currentTarget
-    // Pointer capture is deferred to moveMarquee once the drag exceeds MARQUEE_TAP_SIZE,
-    // ensuring clicks and double-clicks are not prematurely stolen from elements.
     marqueeRef.current = {
       pointerId: event.pointerId,
-      captureTarget,
-      containerScopeId: containerScopeId ?? null,
       targetWidgetId: targetWidgetId ?? null,
       startX: point.x,
       startY: point.y,
@@ -1280,11 +1257,10 @@ export function DesignerCanvas({
       initialSelection: state.selectedIds,
       additive: event.shiftKey,
       ...origin,
-      selectionCleared: !event.shiftKey,
     }
   }
 
-  function moveMarquee(event: ReactPointerEvent<HTMLDivElement>) {
+  function moveMarquee(event: PointerEvent | ReactPointerEvent<HTMLElement>) {
     const current = marqueeRef.current
     if (!current || current.pointerId !== event.pointerId) return
     const point = marqueePoint(current, event.clientX, event.clientY)
@@ -1301,62 +1277,50 @@ export function DesignerCanvas({
       marqueeFrameRef.current = null
       const latest = marqueeRef.current
       if (!latest || (latest.width < MARQUEE_TAP_SIZE && latest.height < MARQUEE_TAP_SIZE)) return
-      if (latest.captureTarget && !latest.captureTarget.hasPointerCapture(latest.pointerId)) {
-        try {
-          latest.captureTarget.setPointerCapture(latest.pointerId)
-        } catch {
-          // Ignore pointer capture error in tests
-        }
+      setMarquee(latest)
+      const hitIds = computeHitIds(latest)
+      if (latest.additive) {
+        const next = new Set(latest.initialSelection)
+        hitIds.forEach((id) => next.add(id))
+        actions.select([...next])
+      } else {
+        actions.select(hitIds)
       }
-      if (!latest.additive && !latest.selectionCleared) {
-        marqueeRef.current = { ...latest, selectionCleared: true }
-        actions.clearSelection()
-      }
-      setMarquee(marqueeRef.current)
     })
   }
 
-  function endMarquee(event: ReactPointerEvent<HTMLDivElement>) {
+  function endMarquee(event: PointerEvent | ReactPointerEvent<HTMLElement>) {
     const current = marqueeRef.current
     if (!current || current.pointerId !== event.pointerId) return
     if (marqueeFrameRef.current !== null) {
       window.cancelAnimationFrame(marqueeFrameRef.current)
       marqueeFrameRef.current = null
     }
-    if (current.captureTarget?.hasPointerCapture(event.pointerId)) {
-      try {
-        current.captureTarget.releasePointerCapture(event.pointerId)
-      } catch {
-        // Ignore
-      }
-    }
-    const hitIds = state.widgets
-      .filter(
-        (widget) =>
-          widget.visible !== false &&
-          (!current.containerScopeId
-            ? true
-            : widget.id !== current.containerScopeId &&
-              isInsideContainer(state.widgets, widget.id, current.containerScopeId)) &&
-          widget.x >= current.x &&
-          widget.y >= current.y &&
-          widget.x + widget.width <= current.x + current.width &&
-          widget.y + widget.height <= current.y + current.height,
-      )
-      .map((widget) => widget.id)
     if (current.width < MARQUEE_TAP_SIZE && current.height < MARQUEE_TAP_SIZE) {
       if (current.targetWidgetId) {
-        lastWidgetTapRef.current = { widgetId: current.targetWidgetId, time: Date.now() }
-      }
-      if (!current.additive) {
+        // A click (no drag) on a widget selects it; Shift+click toggles it in the selection.
+        const targetId = current.targetWidgetId
+        lastWidgetTapRef.current = { widgetId: targetId, time: Date.now() }
+        actions.clearTableCell()
+        if (current.additive) {
+          const next = new Set(current.initialSelection)
+          if (next.has(targetId)) next.delete(targetId)
+          else next.add(targetId)
+          actions.select([...next])
+        } else {
+          actions.select([targetId])
+        }
+        onWidgetSelect?.(targetId)
+      } else if (!current.additive) {
         actions.clearSelection()
         actions.clearTableCell()
       }
     } else {
       lastWidgetTapRef.current = null
+      const hitIds = computeHitIds(current)
       if (current.additive) {
         const next = new Set(current.initialSelection)
-        hitIds.forEach((id) => (next.has(id) ? next.delete(id) : next.add(id)))
+        hitIds.forEach((id) => next.add(id))
         actions.select([...next])
       } else {
         actions.select(hitIds)
@@ -1368,10 +1332,10 @@ export function DesignerCanvas({
 
   useEffect(() => {
     const handleWindowPointerMove = (event: PointerEvent) => {
-      if (marqueeRef.current) moveMarquee(event as unknown as ReactPointerEvent<HTMLDivElement>)
+      if (marqueeRef.current) moveMarquee(event)
     }
     const handleWindowPointerUp = (event: PointerEvent) => {
-      if (marqueeRef.current) endMarquee(event as unknown as ReactPointerEvent<HTMLDivElement>)
+      if (marqueeRef.current) endMarquee(event)
     }
     window.addEventListener('pointermove', handleWindowPointerMove)
     window.addEventListener('pointerup', handleWindowPointerUp)
@@ -1381,7 +1345,7 @@ export function DesignerCanvas({
       window.removeEventListener('pointerup', handleWindowPointerUp)
       window.removeEventListener('pointercancel', handleWindowPointerUp)
     }
-  }, [])
+  }, [computeHitIds])
 
   function handleViewportPointerDown(event: ReactPointerEvent<HTMLDivElement>) {
     if (editingWidgetId) {
@@ -1404,12 +1368,10 @@ export function DesignerCanvas({
 
   function handleViewportPointerMove(event: ReactPointerEvent<HTMLDivElement>) {
     if (panRef.current) movePan(event)
-    else moveMarquee(event)
   }
 
   function handleViewportPointerUp(event: ReactPointerEvent<HTMLDivElement>) {
     if (panRef.current) endPan(event)
-    else endMarquee(event)
   }
 
   function handleWidgetPointerDown(event: ReactPointerEvent<HTMLDivElement>, widget: (typeof state.widgets)[number]) {
@@ -1422,10 +1384,9 @@ export function DesignerCanvas({
       document.activeElement.blur()
     }
 
+    // Hand tool (H or Space held): pressing a widget only pans the view, like Figma.
     if (handActive) {
       event.stopPropagation()
-      actions.select([widget.id], event.shiftKey)
-      onWidgetSelect?.(widget.id)
       beginPan(event, false)
       return
     }
@@ -1444,12 +1405,18 @@ export function DesignerCanvas({
       return
     }
 
+    // Ctrl/⌘ + drag always draws a selection box, even when it starts on a widget.
+    if (event.ctrlKey || event.metaKey) {
+      event.stopPropagation()
+      if (focusedContainerId && focusedContainerId !== widget.id) setFocusedContainerId(null)
+      beginMarquee(event, null)
+      return
+    }
+
     const isFocused = focusedContainerId === widget.id
     const isSelected = state.selectedIds.includes(widget.id)
-    const hasChildren = state.widgets.some((w) => w.parentWidgetId === widget.id)
-    // A widget can be moved if it is focused via double-click,
-    // or if it is already selected (single or multi-selection)
-    if (tool === 'pointer' && (isFocused || isSelected)) {
+    // A selected (or entered) widget is dragged right away; the whole selection moves together.
+    if (isFocused || isSelected) {
       beginInteraction(event, widget, 'move')
       return
     }
@@ -1465,21 +1432,23 @@ export function DesignerCanvas({
       return
     }
 
-    // If clicking outside an active focused container hierarchy, clear focusedContainerId
-    if (focusedContainerId && focusedContainerId !== widget.id && !isInsideContainer(state.widgets, widget.id, focusedContainerId)) {
+    // Leaving an entered container by pressing a widget outside of it.
+    if (focusedContainerId && focusedContainerId !== widget.id) {
       setFocusedContainerId(null)
-      actions.clearSelection()
     }
 
-    // In mouse/pointer mode, clicking on an unfocused widget does NOT focus/move it!
-    // Instead, it starts marquee selection so the user can drag a selection region!
-    // If a container/frame is currently focused, scope this marquee to the focused container!
-    if (tool === 'pointer') {
+    // An unselected container (Frame, Panel, Group, ...) or a locked widget behaves like
+    // a Figma frame/background: dragging on it draws a selection box over the widgets
+    // on top of it, while a plain click selects it.
+    const isContainerWidget = isContainerType(widget.type) || state.widgets.some((w) => w.parentWidgetId === widget.id)
+    if (isContainerWidget || widget.locked) {
       event.stopPropagation()
-      beginMarquee(event, focusedContainerId ?? undefined, widget.id)
+      beginMarquee(event, widget.id)
       return
     }
 
+    // Any other widget: press selects it (Shift adds/removes), drag moves it at once.
+    actions.clearTableCell()
     beginInteraction(event, widget, 'move')
   }
 
@@ -1614,10 +1583,9 @@ export function DesignerCanvas({
           window.cancelAnimationFrame(marqueeFrameRef.current)
           marqueeFrameRef.current = null
         }
-        if (scrollport.hasPointerCapture(marquee.pointerId)) scrollport.releasePointerCapture(marquee.pointerId)
         marqueeRef.current = null
         setMarquee(null)
-        if (marquee.selectionCleared) actions.select(marquee.initialSelection)
+        actions.select(marquee.initialSelection)
       }
     }
 
@@ -1790,10 +1758,7 @@ export function DesignerCanvas({
     setContextMenu({ x: event.clientX, y: event.clientY })
   }
 
-  function handleWidgetDoubleClick(
-    event: ReactMouseEvent | ReactPointerEvent,
-    widget: (typeof state.widgets)[number],
-  ) {
+  function handleWidgetDoubleClick(event: ReactMouseEvent | ReactPointerEvent, widget: (typeof state.widgets)[number]) {
     if (widget.locked || runtime) return
     event.preventDefault()
     event.stopPropagation()
@@ -1880,8 +1845,7 @@ export function DesignerCanvas({
         x = snapResult.x
         y = snapResult.y
       } else {
-        const snap = (value: number) =>
-          state.snapToGrid ? Math.round(value / state.gridSize) * state.gridSize : Math.round(value)
+        const snap = (value: number) => snapValue(value, state.snapToGrid, state.gridSize)
         x = snap(rawX)
         y = snap(rawY)
       }
@@ -2125,8 +2089,7 @@ export function DesignerCanvas({
             focusedContainer={focusedContainerId === widget.id}
             handActive={handActive}
             showResizeHandles={
-              focusedContainerId === widget.id ||
-              (selectedIdSet.has(widget.id) && state.selectedIds.length === 1)
+              focusedContainerId === widget.id || (selectedIdSet.has(widget.id) && state.selectedIds.length === 1)
             }
             values={tagValues}
             projectId={projectId}
@@ -2361,9 +2324,11 @@ export function DesignerCanvas({
                     transform: `scale(${state.zoom})`,
                     transformOrigin: 'top left',
                     backgroundColor: screen.background || '#ffffff',
-                    backgroundImage: showGrid
-                      ? `linear-gradient(to right, ${effectiveGridColor} 1px, transparent 1px), linear-gradient(to bottom, ${effectiveGridColor} 1px, transparent 1px)`
-                      : 'none',
+                    // A fine grid (e.g. 0.5 px) still snaps but is not drawn: its lines would fill the screen.
+                    backgroundImage:
+                      showGrid && state.gridSize * state.zoom >= 4
+                        ? `linear-gradient(to right, ${effectiveGridColor} 1px, transparent 1px), linear-gradient(to bottom, ${effectiveGridColor} 1px, transparent 1px)`
+                        : 'none',
                     backgroundSize: `${state.gridSize}px ${state.gridSize}px`,
                   }}
                   className="absolute left-0 top-0 overflow-hidden border border-border shadow-2xl"
@@ -2570,16 +2535,16 @@ function resizeFromHandle(
 
   if (handle.includes('w')) {
     x = Math.min(snap(interaction.startX + dx), right - MIN_WIDGET_SIZE)
-    width = right - x
+    width = Math.round((right - x) * 10) / 10
   } else if (handle.includes('e')) {
-    width = Math.max(MIN_WIDGET_SIZE, snap(interaction.startWidth + dx))
+    width = Math.round(Math.max(MIN_WIDGET_SIZE, snap(interaction.startWidth + dx)) * 10) / 10
   }
 
   if (handle.includes('n')) {
     y = Math.min(snap(interaction.startY + dy), bottom - MIN_WIDGET_SIZE)
-    height = bottom - y
+    height = Math.round((bottom - y) * 10) / 10
   } else if (handle.includes('s')) {
-    height = Math.max(MIN_WIDGET_SIZE, snap(interaction.startHeight + dy))
+    height = Math.round(Math.max(MIN_WIDGET_SIZE, snap(interaction.startHeight + dy)) * 10) / 10
   }
 
   return { ...interaction, x, y, width, height }

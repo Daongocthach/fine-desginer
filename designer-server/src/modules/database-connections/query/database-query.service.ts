@@ -29,7 +29,11 @@ import {
   type QueryCell,
   type QueryColumn,
 } from './query-result';
-import { checkReadOnlySql, SQL_GUARD_MESSAGES } from './sql-guard';
+import {
+  checkReadOnlySql,
+  SQL_GUARD_MESSAGES,
+  type SqlGuardReason,
+} from './sql-guard';
 
 export const DATABASE_QUERY_ERROR_CODES = [
   'INVALID_QUERY',
@@ -79,6 +83,10 @@ export interface DatabaseQueryOutcome {
   message?: string;
   /** Designer only: why the query was refused, or the database's own message. */
   detail?: string;
+  /** Designer only, INVALID_QUERY: which rule refused the query. */
+  invalidReason?: SqlGuardReason;
+  /** Designer only, INVALID_QUERY: the refused keyword or function. */
+  invalidToken?: string;
 }
 
 export interface DatabaseQueryInput {
@@ -189,6 +197,8 @@ export class DatabaseQueryService {
         outcome.detail = checked.detail
           ? `${SQL_GUARD_MESSAGES[checked.reason]}: ${checked.detail}`
           : SQL_GUARD_MESSAGES[checked.reason];
+        outcome.invalidReason = checked.reason;
+        if (checked.detail) outcome.invalidToken = checked.detail;
       }
       return outcome;
     }

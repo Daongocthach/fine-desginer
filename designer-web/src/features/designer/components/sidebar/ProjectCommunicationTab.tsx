@@ -20,6 +20,7 @@ import {
   useProjectDatasources,
 } from '@/features/datasources/hooks'
 import type { Datasource } from '@/features/datasources/types'
+import { useProject } from '@/features/projects/hooks'
 import { getErrorMessage } from '@/services/api'
 import { cn } from '@/utils/cn'
 
@@ -62,6 +63,7 @@ const DEFAULT_PROTOCOL_GROUPS: CommProtocolGroup[] = [
 export function ProjectCommunicationTab({ projectId }: ProjectCommunicationTabProps) {
   const { t } = useTranslation()
   const datasourcesQuery = useProjectDatasources(projectId)
+  const projectQuery = useProject(projectId)
   const projectDatasources = useMemo(() => datasourcesQuery.data ?? [], [datasourcesQuery.data])
   const datasourceIds = useMemo(() => projectDatasources.map((datasource) => datasource.id), [projectDatasources])
   const connectionStatusesQuery = useDatasourceConnectionStatuses(projectId, datasourceIds)
@@ -153,6 +155,9 @@ export function ProjectCommunicationTab({ projectId }: ProjectCommunicationTabPr
     return protocolGroups.reduce((acc, g) => acc + g.items.length, 0)
   }, [protocolGroups])
   const activeDatasource = projectDatasources.find((datasource) => datasource.id === activeItem?.datasourceId) ?? null
+  // POST /tags requires project EDIT permission (EDIT or ADMIN).
+  const projectPermission = projectQuery.data?.accessPermission
+  const canCreateTag = projectPermission === 'EDIT' || projectPermission === 'ADMIN'
 
   return (
     <div className="flex h-full flex-col bg-white dark:bg-[#090f1b]">
@@ -427,8 +432,7 @@ export function ProjectCommunicationTab({ projectId }: ProjectCommunicationTabPr
       <OpcUaBrowserDialog
         datasource={browserModalOpen ? activeDatasource : null}
         projectId={projectId}
-        // Read-only: shows what the connection returns, without creating tags.
-        canCreateTag={false}
+        canCreateTag={canCreateTag}
         onClose={() => {
           setBrowserModalOpen(false)
           setActiveItem(null)

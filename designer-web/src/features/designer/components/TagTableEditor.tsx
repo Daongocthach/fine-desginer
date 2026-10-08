@@ -231,120 +231,129 @@ function CellTableEditor({ widget, projectId, onChange }: TagTableEditorProps) {
           {t('designer.properties.tagTable.columns')}
         </h4>
         {model.columns.map((column, index) => (
-          <div key={column.id} className="flex items-end gap-1">
-            <Input
-              label={t('designer.properties.tagTable.columnName', { index: index + 1 })}
-              value={column.label}
-              onChange={(event) =>
-                commit({
-                  ...model,
-                  columns: model.columns.map((item) =>
-                    item.id === column.id ? { ...item, label: event.target.value } : item,
-                  ),
-                })
-              }
-              containerClassName="min-w-0 flex-1"
-              className="h-8 text-xs"
-            />
-            <Select
-              value={column.kind}
-              onValueChange={(kind) =>
-                commit({
-                  ...model,
-                  columns: model.columns.map((item) =>
-                    item.id === column.id ? { ...item, kind: kind as TagTableColumnKind } : item,
-                  ),
-                })
-              }
-            >
-              <SelectTrigger
-                label={t('designer.properties.tagTable.columnKind')}
-                containerClassName="w-24 shrink-0"
+          <div key={column.id} className="space-y-2 rounded-lg border border-border bg-muted/20 p-2">
+            {/* Narrow inspector: name and actions on one line, kind and width below. */}
+            <div className="flex items-end gap-0.5">
+              <Input
+                label={t('designer.properties.tagTable.columnName', { index: index + 1 })}
+                value={column.label}
+                onChange={(event) =>
+                  commit({
+                    ...model,
+                    columns: model.columns.map((item) =>
+                      item.id === column.id ? { ...item, label: event.target.value } : item,
+                    ),
+                  })
+                }
+                containerClassName="min-w-0 flex-1"
                 className="h-8 text-xs"
+              />
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon-xs"
+                className="mb-1 shrink-0"
+                disabled={index === 0}
+                onClick={() => commit({ ...model, columns: moveItem(model.columns, index, -1) })}
+                aria-label={t('designer.properties.tagTable.moveColumnUp', { name: columnName(index, column.label) })}
+                title={t('designer.properties.tagTable.moveColumnUp', { name: columnName(index, column.label) })}
               >
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="text">{t('designer.properties.tagTable.kindText')}</SelectItem>
-                <SelectItem value="value">{t('designer.properties.tagTable.kindValue')}</SelectItem>
-              </SelectContent>
-            </Select>
-            <NumberInput
-              label={t('designer.properties.tagTable.columnWidth')}
-              placeholder={t('designer.inspector.fields.auto')}
-              value={column.width ?? ''}
-              min={0}
-              max={2000}
-              unit="px"
-              containerClassName="w-20 shrink-0"
-              className="h-8 text-xs"
-              onValueChange={(width) =>
-                commit({
-                  ...model,
-                  columns: model.columns.map((item) =>
-                    item.id === column.id ? { ...item, width: width && width >= 16 ? width : undefined } : item,
-                  ),
-                })
-              }
-            />
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon-xs"
-              className="mb-1"
-              disabled={index === 0}
-              onClick={() => commit({ ...model, columns: moveItem(model.columns, index, -1) })}
-              aria-label={t('designer.properties.tagTable.moveColumnUp', { name: columnName(index, column.label) })}
-              title={t('designer.properties.tagTable.moveColumnUp', { name: columnName(index, column.label) })}
-            >
-              <ArrowUp size={12} />
-            </Button>
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon-xs"
-              className="mb-1"
-              disabled={index === model.columns.length - 1}
-              onClick={() => commit({ ...model, columns: moveItem(model.columns, index, 1) })}
-              aria-label={t('designer.properties.tagTable.moveColumnDown', { name: columnName(index, column.label) })}
-              title={t('designer.properties.tagTable.moveColumnDown', { name: columnName(index, column.label) })}
-            >
-              <ArrowDown size={12} />
-            </Button>
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon-xs"
-              className="mb-1 text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
-              disabled={model.columns.length <= 1}
-              onClick={() => commit({ ...model, columns: model.columns.filter((item) => item.id !== column.id) })}
-              aria-label={t('designer.properties.tagTable.removeColumn', { name: columnName(index, column.label) })}
-              title={t('designer.properties.tagTable.removeColumn', { name: columnName(index, column.label) })}
-            >
-              <Trash2 size={12} />
-            </Button>
+                <ArrowUp size={12} />
+              </Button>
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon-xs"
+                className="mb-1 shrink-0"
+                disabled={index === model.columns.length - 1}
+                onClick={() => commit({ ...model, columns: moveItem(model.columns, index, 1) })}
+                aria-label={t('designer.properties.tagTable.moveColumnDown', { name: columnName(index, column.label) })}
+                title={t('designer.properties.tagTable.moveColumnDown', { name: columnName(index, column.label) })}
+              >
+                <ArrowDown size={12} />
+              </Button>
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon-xs"
+                className="mb-1 shrink-0 text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
+                disabled={model.columns.length <= 1}
+                onClick={() => commit({ ...model, columns: model.columns.filter((item) => item.id !== column.id) })}
+                aria-label={t('designer.properties.tagTable.removeColumn', { name: columnName(index, column.label) })}
+                title={t('designer.properties.tagTable.removeColumn', { name: columnName(index, column.label) })}
+              >
+                <Trash2 size={12} />
+              </Button>
+            </div>
+            <div className="grid grid-cols-2 gap-2">
+              <Select
+                value={column.kind}
+                onValueChange={(kind) =>
+                  commit({
+                    ...model,
+                    columns: model.columns.map((item) =>
+                      item.id === column.id ? { ...item, kind: kind as TagTableColumnKind } : item,
+                    ),
+                  })
+                }
+              >
+                <SelectTrigger
+                  label={t('designer.properties.tagTable.columnKind')}
+                  containerClassName="min-w-0"
+                  className="h-8 text-xs"
+                >
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="text">{t('designer.properties.tagTable.kindText')}</SelectItem>
+                  <SelectItem value="value">{t('designer.properties.tagTable.kindValue')}</SelectItem>
+                </SelectContent>
+              </Select>
+              <NumberInput
+                label={t('designer.properties.tagTable.columnWidth')}
+                placeholder={t('designer.inspector.fields.auto')}
+                value={column.width ?? ''}
+                min={0}
+                max={2000}
+                unit="px"
+                containerClassName="min-w-0"
+                className="h-8 text-xs"
+                onValueChange={(width) =>
+                  commit({
+                    ...model,
+                    columns: model.columns.map((item) =>
+                      item.id === column.id ? { ...item, width: width && width >= 16 ? width : undefined } : item,
+                    ),
+                  })
+                }
+              />
+            </div>
           </div>
         ))}
-        <div className="flex flex-wrap gap-1.5">
+        <div className="grid grid-cols-2 gap-1.5">
           <Button
             type="button"
             variant="outline"
             size="sm"
-            className="h-7 gap-1 px-2 text-[11px]"
+            className="h-8 min-w-0 gap-1 rounded-lg px-2 text-[11px]"
             disabled={model.columns.length >= TAG_TABLE_MAX_COLUMNS}
             onClick={() => addColumn('value')}
+            title={t('designer.properties.tagTable.addValueColumn')}
           >
-            <Plus size={12} aria-hidden="true" /> {t('designer.properties.tagTable.addValueColumn')}
+            <Plus size={12} aria-hidden="true" className="shrink-0" />
+            <span className="truncate">{t('designer.properties.tagTable.addValueColumn')}</span>
           </Button>
           <Button
             type="button"
             variant="outline"
             size="sm"
-            className="h-7 gap-1 px-2 text-[11px]"
+            className="h-8 min-w-0 gap-1 rounded-lg px-2 text-[11px]"
             disabled={model.columns.length >= TAG_TABLE_MAX_COLUMNS}
             onClick={() => addColumn('text')}
+            title={t('designer.properties.tagTable.addTextColumn')}
           >
-            <Plus size={12} aria-hidden="true" /> {t('designer.properties.tagTable.addTextColumn')}
+            <Plus size={12} aria-hidden="true" className="shrink-0" />
+            <span className="truncate">{t('designer.properties.tagTable.addTextColumn')}</span>
           </Button>
         </div>
         {model.columns.length >= TAG_TABLE_MAX_COLUMNS && (
@@ -445,7 +454,7 @@ function CellTableEditor({ widget, projectId, onChange }: TagTableEditorProps) {
             type="button"
             variant="outline"
             size="sm"
-            className="h-7 w-full gap-1 text-[11px]"
+            className="h-8 w-full gap-1 rounded-lg text-[11px]"
             disabled={model.rows.length >= TAG_TABLE_MAX_ROWS}
             onClick={() => addRow()}
           >

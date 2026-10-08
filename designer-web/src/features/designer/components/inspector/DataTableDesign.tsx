@@ -98,8 +98,11 @@ export function DataTableDesign({
       {
         onSuccess: (result) => {
           if (!result.success) {
-            const message = t(dataTableErrorKey(new DataTableQueryError(result)))
-            setLastRun({ error: result.detail ? `${message} ${result.detail}` : message })
+            // A refused query names the rule (and keyword); other failures add the database's message.
+            const message = result.invalidReason
+              ? t(`designer.dataTable.invalidReasons.${result.invalidReason}`, { token: result.invalidToken ?? '' })
+              : t(dataTableErrorKey(new DataTableQueryError(result)))
+            setLastRun({ error: !result.invalidReason && result.detail ? `${message} ${result.detail}` : message })
             return
           }
           setLastRun({ result })

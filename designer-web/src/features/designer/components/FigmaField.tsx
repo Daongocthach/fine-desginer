@@ -1,5 +1,19 @@
 import * as React from 'react'
+import { ChevronDown, ChevronUp } from 'lucide-react'
 import { cn } from '@/utils/cn'
+
+/** Number of decimal places of a finite number (handles `1e-7` notation). */
+const decimalsOf = (n: number): number => {
+  if (!Number.isFinite(n)) return 0
+  const [mantissa, exponent] = String(n).split('e')
+  const decimals = (mantissa.split('.')[1]?.length ?? 0) - Number(exponent ?? 0)
+  return Math.min(10, Math.max(0, decimals))
+}
+
+const roundTo = (val: number, decimals: number): number => {
+  const factor = 10 ** decimals
+  return Math.round(val * factor) / factor
+}
 
 export interface FigmaNumberFieldProps {
   prefix?: React.ReactNode
@@ -17,8 +31,8 @@ export interface FigmaNumberFieldProps {
 }
 
 /**
- * Compact Figma-styled numeric input with inline prefix (e.g. X, Y, W, H, ∠, R)
- * and unit indicator, supporting keyboard increment/decrement with Shift (10x).
+ * Compact Figma-styled numeric input with inline prefix (e.g. X, Y, W, H, ∠, R),
+ * quick unit increment/decrement stepper buttons, and decimal precision support.
  */
 export const FigmaNumberField = React.forwardRef<HTMLInputElement, FigmaNumberFieldProps>(
   (
@@ -28,7 +42,7 @@ export const FigmaNumberField = React.forwardRef<HTMLInputElement, FigmaNumberFi
       onChange,
       min = -Infinity,
       max = Infinity,
-      step = 1,
+      step,
       unit,
       label,
       ariaLabel,
@@ -50,31 +64,81 @@ export const FigmaNumberField = React.forwardRef<HTMLInputElement, FigmaNumberFi
       setText(String(value ?? 0))
     }
 
+    // Precision follows the step (at least one decimal), so step 0.05 keeps 0.55.
+    const precision = Math.max(1, decimalsOf(step ?? 1))
+
+    // Latest text, read by the press-and-hold timer whose callback is created
+    // once per press and would otherwise keep the value of the first render.
+    const textRef = React.useRef(text)
+    React.useEffect(() => {
+      textRef.current = text
+    }, [text])
+
     const commit = React.useCallback(
-      (val: number) => {
+      (val: number, decimals = precision) => {
         const clamped = Math.min(max, Math.max(min, val))
-        setText(String(clamped))
-        onChange(clamped)
+        const rounded = roundTo(clamped, decimals)
+        textRef.current = String(rounded)
+        setText(String(rounded))
+        onChange(rounded)
       },
-      [max, min, onChange],
+      [max, min, onChange, precision],
     )
+
+    const nudge = React.useCallback(
+      (direction: 1 | -1, multiplier: number) => {
+        if (disabled) return
+        const current = parseFloat(textRef.current)
+        const base = isNaN(current) ? (typeof value === 'number' ? value : 0) : current
+        const delta = (step ?? 1) * multiplier
+        commit(base + direction * delta, Math.max(precision, decimalsOf(roundTo(delta, 10))))
+      },
+      [commit, disabled, precision, step, value],
+    )
+
+    const handleIncrement = React.useCallback((multiplier = 1) => nudge(1, multiplier), [nudge])
+    const handleDecrement = React.useCallback((multiplier = 1) => nudge(-1, multiplier), [nudge])
 
     const handleKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
       if (disabled) return
+      const mult = e.shiftKey ? 10 : e.altKey || e.ctrlKey ? 0.1 : 1
       if (e.key === 'ArrowUp') {
         e.preventDefault()
-        const mult = e.shiftKey ? 10 : 1
-        const current = parseFloat(text) || 0
-        commit(current + step * mult)
+        handleIncrement(mult)
       } else if (e.key === 'ArrowDown') {
         e.preventDefault()
-        const mult = e.shiftKey ? 10 : 1
-        const current = parseFloat(text) || 0
-        commit(current - step * mult)
+        handleDecrement(mult)
       } else if (e.key === 'Enter') {
         e.currentTarget.blur()
       }
     }
+
+    const timeoutRef = React.useRef<ReturnType<typeof setTimeout> | null>(null)
+    const intervalRef = React.useRef<ReturnType<typeof setInterval> | null>(null)
+
+    const stopTimer = React.useCallback(() => {
+      if (timeoutRef.current) clearTimeout(timeoutRef.current)
+      if (intervalRef.current) clearInterval(intervalRef.current)
+      timeoutRef.current = null
+      intervalRef.current = null
+    }, [])
+
+    const startTimer = React.useCallback(
+      (action: () => void) => {
+        action()
+        stopTimer()
+        timeoutRef.current = setTimeout(() => {
+          intervalRef.current = setInterval(() => {
+            action()
+          }, 60)
+        }, 300)
+      },
+      [stopTimer],
+    )
+
+    React.useEffect(() => {
+      return () => stopTimer()
+    }, [stopTimer])
 
     const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
       const val = e.target.value
@@ -82,7 +146,7 @@ export const FigmaNumberField = React.forwardRef<HTMLInputElement, FigmaNumberFi
       const num = parseFloat(val)
       if (!isNaN(num)) {
         const clamped = Math.min(max, Math.max(min, num))
-        onChange(clamped)
+        onChange(roundTo(clamped, precision))
       }
     }
 
@@ -95,12 +159,15 @@ export const FigmaNumberField = React.forwardRef<HTMLInputElement, FigmaNumberFi
       }
     }
 
+    const numericValue = typeof value === 'number' ? value : parseFloat(String(value ?? 0)) || 0
+    const canIncrement = !disabled && numericValue < max
+    const canDecrement = !disabled && numericValue > min
     const fieldLabel = ariaLabel || label || (typeof prefix === 'string' ? prefix : undefined)
 
     return (
       <div
         className={cn(
-          'group relative flex h-8.5 w-full items-center rounded-lg border border-input/80 bg-field/70 px-2.5 text-xs transition-colors',
+          'group relative flex h-8.5 w-full items-center overflow-hidden rounded-lg border border-input/80 bg-field/70 pl-2.5 pr-0 text-xs transition-colors',
           'hover:border-input focus-within:border-primary focus-within:bg-field',
           disabled && 'cursor-not-allowed opacity-50 hover:border-input/80 hover:bg-field/70',
           className,
@@ -118,7 +185,7 @@ export const FigmaNumberField = React.forwardRef<HTMLInputElement, FigmaNumberFi
           disabled={disabled}
           min={min}
           max={max}
-          step={step}
+          step={step ?? 0.1}
           value={isControlled ? text : undefined}
           defaultValue={!isControlled ? value : undefined}
           onChange={handleChange}
@@ -128,8 +195,44 @@ export const FigmaNumberField = React.forwardRef<HTMLInputElement, FigmaNumberFi
           className="h-full w-full min-w-0 bg-transparent font-mono text-xs text-foreground placeholder:text-muted-foreground/60 focus:outline-none disabled:cursor-not-allowed [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
         />
         {unit && (
-          <span className="ml-0.5 shrink-0 select-none font-mono text-[10px] text-muted-foreground/70">{unit}</span>
+          <span className="mr-1 shrink-0 select-none font-mono text-[10px] text-muted-foreground/70">{unit}</span>
         )}
+        <div className="flex h-full w-4.5 shrink-0 flex-col border-l border-input/70">
+          <button
+            type="button"
+            tabIndex={-1}
+            disabled={!canIncrement}
+            onMouseDown={(e) => {
+              if (e.button !== 0) return
+              e.preventDefault()
+              const mult = e.shiftKey ? 10 : e.altKey || e.ctrlKey ? 0.1 : 1
+              startTimer(() => handleIncrement(mult))
+            }}
+            onMouseUp={stopTimer}
+            onMouseLeave={stopTimer}
+            className="flex flex-1 items-center justify-center text-muted-foreground/70 transition-colors hover:bg-foreground/[0.06] hover:text-foreground active:bg-foreground/10 disabled:opacity-25 disabled:hover:bg-transparent disabled:hover:text-muted-foreground"
+            aria-label="Tăng giá trị"
+          >
+            <ChevronUp size={10} strokeWidth={2.5} />
+          </button>
+          <button
+            type="button"
+            tabIndex={-1}
+            disabled={!canDecrement}
+            onMouseDown={(e) => {
+              if (e.button !== 0) return
+              e.preventDefault()
+              const mult = e.shiftKey ? 10 : e.altKey || e.ctrlKey ? 0.1 : 1
+              startTimer(() => handleDecrement(mult))
+            }}
+            onMouseUp={stopTimer}
+            onMouseLeave={stopTimer}
+            className="flex flex-1 items-center justify-center border-t border-input/70 text-muted-foreground/70 transition-colors hover:bg-foreground/[0.06] hover:text-foreground active:bg-foreground/10 disabled:opacity-25 disabled:hover:bg-transparent disabled:hover:text-muted-foreground"
+            aria-label="Giảm giá trị"
+          >
+            <ChevronDown size={10} strokeWidth={2.5} />
+          </button>
+        </div>
       </div>
     )
   },

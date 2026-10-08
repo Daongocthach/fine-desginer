@@ -477,6 +477,97 @@ describe('DesignerCanvas', () => {
 
     expect(store.getState().selectedIds).toEqual(['button'])
   })
+
+  it('selects and moves an unselected widget in a single drag', () => {
+    const { store, element } = renderCanvas([
+      widget('w1', { type: 'BUTTON', x: 100, y: 100, width: 80, height: 40 }),
+      widget('w2', { type: 'BUTTON', x: 300, y: 100, width: 80, height: 40 }),
+    ])
+
+    pointer('pointerdown', element('w1'), 110, 110)
+    pointer('pointermove', window, 160, 140)
+    pointer('pointerup', window, 160, 140)
+
+    expect(store.getState().selectedIds).toEqual(['w1'])
+    expect(store.getState().widgets.find(({ id }) => id === 'w1')).toMatchObject({ x: 150, y: 130 })
+    expect(store.getState().widgets.find(({ id }) => id === 'w2')).toMatchObject({ x: 300, y: 100 })
+  })
+
+  it('draws a selection box with Ctrl+drag even when it starts on a widget', () => {
+    const { store, element } = renderCanvas([
+      widget('w1', { type: 'BUTTON', x: 100, y: 100, width: 80, height: 40 }),
+      widget('w2', { type: 'BUTTON', x: 200, y: 100, width: 80, height: 40 }),
+      widget('w3', { type: 'BUTTON', x: 350, y: 100, width: 80, height: 40 }),
+    ])
+
+    const down = new MouseEvent('pointerdown', { bubbles: true, cancelable: true, clientX: 100, clientY: 90, button: 0, ctrlKey: true })
+    Object.assign(down, { pointerId: 1, pointerType: 'mouse', isPrimary: true })
+    act(() => {
+      element('w1').dispatchEvent(down)
+    })
+    pointer('pointermove', window, 300, 160)
+    pointer('pointerup', window, 300, 160)
+
+    expect([...store.getState().selectedIds].sort()).toEqual(['w1', 'w2'])
+    expect(store.getState().widgets.find(({ id }) => id === 'w1')).toMatchObject({ x: 100, y: 100 })
+  })
+
+  it('marquee-selects items on top of a locked background widget', () => {
+    const { store, element } = renderCanvas([
+      widget('bg', { type: 'RECTANGLE', x: 50, y: 50, width: 500, height: 300, locked: true }),
+      widget('w1', { type: 'BUTTON', x: 100, y: 100, width: 80, height: 40, zIndex: 1 }),
+      widget('w2', { type: 'BUTTON', x: 200, y: 100, width: 80, height: 40, zIndex: 1 }),
+    ])
+
+    pointer('pointerdown', element('bg'), 80, 80)
+    pointer('pointermove', window, 300, 160)
+    pointer('pointerup', window, 300, 160)
+
+    expect([...store.getState().selectedIds].sort()).toEqual(['w1', 'w2'])
+  })
+
+  it('selects a container with a single click', () => {
+    const { store, element } = renderCanvas([widget('frame', { type: 'FRAME', x: 50, y: 50, width: 400, height: 300 })])
+
+    pointer('pointerdown', element('frame'), 80, 80)
+    pointer('pointerup', window, 80, 80)
+
+    expect(store.getState().selectedIds).toEqual(['frame'])
+  })
+
+  it('marquee-selects children inside an unselected frame', () => {
+    const { store, element } = renderCanvas([
+      widget('frame', { type: 'FRAME', x: 50, y: 50, width: 400, height: 300 }),
+      widget('c1', { parentWidgetId: 'frame', x: 100, y: 100, width: 60, height: 40 }),
+      widget('c2', { parentWidgetId: 'frame', x: 200, y: 100, width: 60, height: 40 }),
+    ])
+
+    pointer('pointerdown', element('frame'), 80, 80)
+    pointer('pointermove', window, 300, 160)
+    pointer('pointerup', window, 300, 160)
+
+    expect([...store.getState().selectedIds].sort()).toEqual(['c1', 'c2'])
+  })
+
+  it('selects a widget with a single click and toggles it with Shift+click', () => {
+    const { store, element } = renderCanvas([
+      widget('w1', { type: 'BUTTON', x: 100, y: 100, width: 80, height: 40 }),
+      widget('w2', { type: 'BUTTON', x: 200, y: 100, width: 80, height: 40 }),
+    ])
+
+    pointer('pointerdown', element('w1'), 110, 110)
+    pointer('pointerup', window, 110, 110)
+    expect(store.getState().selectedIds).toEqual(['w1'])
+
+    for (const type of ['pointerdown', 'pointerup']) {
+      const event = new MouseEvent(type, { bubbles: true, cancelable: true, clientX: 210, clientY: 110, button: 0, shiftKey: true })
+      Object.assign(event, { pointerId: 1, pointerType: 'mouse', isPrimary: true })
+      act(() => {
+        ;(type === 'pointerdown' ? element('w2') : window).dispatchEvent(event)
+      })
+    }
+    expect([...store.getState().selectedIds].sort()).toEqual(['w1', 'w2'])
+  })
 })
 
 

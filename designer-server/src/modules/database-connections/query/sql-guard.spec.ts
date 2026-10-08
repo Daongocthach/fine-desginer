@@ -25,6 +25,11 @@ describe('checkReadOnlySql', () => {
         'POSTGRESQL',
       ],
       [
+        'quoted function name that is allowed',
+        'SELECT "lower"("Name"), "pg_sleep" FROM t',
+        'POSTGRESQL',
+      ],
+      [
         'keyword in a MySQL backtick identifier',
         'SELECT `delete` FROM t',
         'MYSQL',
@@ -166,6 +171,36 @@ describe('checkReadOnlySql', () => {
       [
         'OPENROWSET',
         "SELECT * FROM OPENROWSET('SQLNCLI', 'x', 'y')",
+        'SQL_SERVER',
+        'FORBIDDEN_FUNCTION',
+      ],
+      [
+        'quoted pg_sleep',
+        'SELECT "pg_sleep"(1)',
+        'POSTGRESQL',
+        'FORBIDDEN_FUNCTION',
+      ],
+      [
+        'quoted pg_read_file with schema and blank',
+        `SELECT pg_catalog."pg_read_file" /* x */ ('/etc/passwd')`,
+        'POSTGRESQL',
+        'FORBIDDEN_FUNCTION',
+      ],
+      [
+        'unicode-escaped identifier call',
+        'SELECT U&"pg\\0073leep"(1)',
+        'POSTGRESQL',
+        'FORBIDDEN_FUNCTION',
+      ],
+      [
+        'MySQL backtick SLEEP',
+        'SELECT `sleep`(5)',
+        'MYSQL',
+        'FORBIDDEN_FUNCTION',
+      ],
+      [
+        'SQL Server bracket function',
+        "SELECT * FROM [OPENROWSET]('SQLNCLI', 'x', 'y')",
         'SQL_SERVER',
         'FORBIDDEN_FUNCTION',
       ],

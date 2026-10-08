@@ -8,6 +8,7 @@ import type {
 import { escapeTemplateText, readTextTemplate } from '@/features/widgets/utils/text-template'
 import { createWidgetId } from '@/features/widgets/utils/widget-model.utils'
 import { defaultBindingProperty } from './binding.utils'
+import { roundToTenth } from './precision.utils'
 import { boundsOf, isContainer, topLevelSelection } from './widget-arrange.utils'
 import { collectWithDescendants } from './widget-clipboard.utils'
 
@@ -57,15 +58,15 @@ export function createSymbolDefinition(
   const memberIds = new Set(members.map((widget) => widget.id))
   const minZ = Math.min(...members.map((widget) => widget.zIndex))
   return {
-    width: Math.max(1, Math.round(bounds.width)),
-    height: Math.max(1, Math.round(bounds.height)),
+    width: Math.max(1, roundToTenth(bounds.width)),
+    height: Math.max(1, roundToTenth(bounds.height)),
     widgets: members.map((widget) => ({
       id: widget.id,
       type: widget.type,
       name: widget.name,
       parentWidgetId: widget.parentWidgetId && memberIds.has(widget.parentWidgetId) ? widget.parentWidgetId : null,
-      x: Math.round(widget.x - bounds.x),
-      y: Math.round(widget.y - bounds.y),
+      x: roundToTenth(widget.x - bounds.x),
+      y: roundToTenth(widget.y - bounds.y),
       width: widget.width,
       height: widget.height,
       rotation: widget.rotation,
@@ -204,8 +205,8 @@ export function instantiateSymbol(
       type: widget.type,
       name: replace && widget.name ? replacePlaceholders(widget.name, placeholders) : widget.name,
       parentWidgetId,
-      x: Math.max(0, Math.round(at.x + widget.x)),
-      y: Math.max(0, Math.round(at.y + widget.y)),
+      x: Math.max(0, roundToTenth(at.x + widget.x)),
+      y: Math.max(0, roundToTenth(at.y + widget.y)),
       width: widget.width,
       height: widget.height,
       rotation: widget.rotation ?? 0,

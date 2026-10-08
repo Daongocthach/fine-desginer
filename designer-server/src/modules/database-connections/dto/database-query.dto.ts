@@ -13,7 +13,7 @@ import {
   type DatabaseQueryErrorCode,
 } from '../query/database-query.service';
 import { QUERY_DEFAULT_MAX_ROWS, QUERY_MAX_ROWS } from '../query/query-result';
-import { SQL_QUERY_MAX_LENGTH } from '../query/sql-guard';
+import { SQL_QUERY_MAX_LENGTH, type SqlGuardReason } from '../query/sql-guard';
 
 export class ExecuteDatabaseQueryDto {
   @ApiProperty({
@@ -102,4 +102,24 @@ export class DatabaseQueryResponseDto {
     description: 'Designer only: reason or database message of a failure',
   })
   detail?: string;
+
+  @ApiPropertyOptional({
+    enum: [
+      'EMPTY',
+      'TOO_LONG',
+      'UNTERMINATED',
+      'MULTIPLE_STATEMENTS',
+      'NOT_SELECT',
+      'FORBIDDEN_KEYWORD',
+      'FORBIDDEN_FUNCTION',
+    ],
+    description: 'Designer only, INVALID_QUERY: which rule refused the query',
+  })
+  invalidReason?: SqlGuardReason;
+
+  @ApiPropertyOptional({
+    description:
+      'Designer only, INVALID_QUERY: the refused keyword or function',
+  })
+  invalidToken?: string;
 }

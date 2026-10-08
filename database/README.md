@@ -23,6 +23,8 @@ Tên migration trong repo là định danh sắp thứ tự, không phải bằn
 
 ## SQL độc lập
 
+`seeds/data-table-demo.sql` tạo dữ liệu mẫu cho widget DATA_TABLE trên một database riêng (`createdb fine_demo_plant` rồi `psql -d fine_demo_plant -f database/seeds/data-table-demo.sql`), kèm login chỉ đọc `fine_reader`; không chạy trên database của FINE Designer.
+
 `migrations/` chứa chuỗi SQL riêng; `seeds/001_demo_data.sql` là seed cho luồng đó. Đây không phải đường cài đặt khuyến nghị cho backend Prisma và không khẳng định tự động tương đương hoàn toàn với mọi Prisma migration (ví dụ cần đối chiếu cả session/auth).
 
 Nếu duy trì một cài đặt SQL độc lập, áp dụng những file còn thiếu theo thứ tự tên đầy đủ; có **hai file cùng tiền tố 016**, không bỏ sót một file chỉ vì số giống nhau. Dùng `psql -v ON_ERROR_STOP=1 -d <local_database> -f <migration_file>` cho từng bước đã kiểm tra. Các migration lịch sử có thể thay đổi dữ liệu, không chỉ thêm bảng.

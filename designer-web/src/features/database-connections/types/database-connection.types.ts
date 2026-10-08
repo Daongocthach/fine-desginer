@@ -134,6 +134,16 @@ export interface DatabaseQueryPayload {
   maxRows?: number
 }
 
+/** Rule of the server's SQL check that refused a query (INVALID_QUERY). */
+export type DatabaseQueryInvalidReason =
+  | 'EMPTY'
+  | 'TOO_LONG'
+  | 'UNTERMINATED'
+  | 'MULTIPLE_STATEMENTS'
+  | 'NOT_SELECT'
+  | 'FORBIDDEN_KEYWORD'
+  | 'FORBIDDEN_FUNCTION'
+
 /** Result of a DATA_TABLE query; failures are `success: false` with an `errorCode`. */
 export interface DatabaseQueryResult {
   success: boolean
@@ -147,6 +157,10 @@ export interface DatabaseQueryResult {
   message?: string
   /** Designer only: why the query was refused, or the database's message. */
   detail?: string
+  /** Designer only, INVALID_QUERY: which rule refused the query. */
+  invalidReason?: DatabaseQueryInvalidReason
+  /** Designer only, INVALID_QUERY: the refused keyword or function. */
+  invalidToken?: string
   /** Runtime only: when the server read the (possibly shared) result. */
   fetchedAt?: string
 }

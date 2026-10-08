@@ -63,7 +63,10 @@ const CACHE_LIMIT = 200;
 export const DATA_TABLE_CACHE_TTL_MS = 5000;
 const DATA_TABLE_CACHE_LIMIT = 500;
 
-export type RuntimeDataTableResult = Omit<DatabaseQueryOutcome, 'detail'> & {
+export type RuntimeDataTableResult = Omit<
+  DatabaseQueryOutcome,
+  'detail' | 'invalidReason' | 'invalidToken'
+> & {
   fetchedAt: string;
 };
 
@@ -256,26 +259,40 @@ export class RuntimeAccessService {
         sql: scope.query,
         maxRows: scope.maxRows,
       })
-      .then(({ detail: _detail, ...outcome }) => ({
-        ...outcome,
-        fetchedAt: new Date().toISOString(),
-      }));
+      .then(
+        ({
+          detail: _detail,
+          invalidReason: _reason,
+          invalidToken: _token,
+          ...outcome
+        }) => ({
+          ...outcome,
+          fetchedAt: new Date().toISOString(),
+        }),
+      );
     if (this.dataTableCache.size >= DATA_TABLE_CACHE_LIMIT) {
       for (const [entryKey, entry] of this.dataTableCache)
         if (entry.expiresAt <= now) this.dataTableCache.delete(entryKey);
       if (this.dataTableCache.size >= DATA_TABLE_CACHE_LIMIT)
         this.dataTableCache.clear();
     }
+    // While the query runs the entry never expires, so a slow connection is
+    // not queried again; the TTL starts once the result is known.
     const entry: DataTableCacheEntry = {
-      expiresAt: now + DATA_TABLE_CACHE_TTL_MS,
+      expiresAt: Number.POSITIVE_INFINITY,
       promise,
     };
     this.dataTableCache.set(key, entry);
-    // Unexpected errors (e.g. credentials unavailable) are not cached.
-    promise.catch(() => {
-      if (this.dataTableCache.get(key) === entry)
-        this.dataTableCache.delete(key);
-    });
+    promise.then(
+      () => {
+        entry.expiresAt = Date.now() + DATA_TABLE_CACHE_TTL_MS;
+      },
+      // Unexpected errors (e.g. credentials unavailable) are not cached.
+      () => {
+        if (this.dataTableCache.get(key) === entry)
+          this.dataTableCache.delete(key);
+      },
+    );
     return promise;
   }
 

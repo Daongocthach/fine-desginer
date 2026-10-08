@@ -33,6 +33,7 @@ import { SIDEBAR_WIDTH_LIMITS, useDesignerPreferences } from '../stores/designer
 import { buildLayoutTemplate } from '../utils/layout-templates.utils'
 import { instantiateSymbol, parseSymbolDefinition, type SymbolDefinition } from '../utils/symbol.utils'
 import { isContainer } from '../utils/widget-arrange.utils'
+import { snapValue } from '../utils/precision.utils'
 import { useDesignerAutosave } from '../hooks/useDesignerAutosave'
 import { useDesignerCollaboration } from '../hooks/useDesignerCollaboration'
 import { useDesignerCommands } from '../hooks/useDesignerCommands'
@@ -291,8 +292,7 @@ export const DesignerWorkspace = memo(function DesignerWorkspace({ screenId }: {
       const { definition } = entry
       const x = Math.max(0, Math.min(state.screen.width - definition.width, at.x - definition.width / 2))
       const y = Math.max(0, Math.min(state.screen.height - definition.height, at.y - definition.height / 2))
-      const snap = (value: number) =>
-        state.snapToGrid ? Math.round(value / state.gridSize) * state.gridSize : Math.round(value)
+      const snap = (value: number) => snapValue(value, state.snapToGrid, state.gridSize)
       const baseZ = Math.max(0, ...state.widgets.map((widget) => widget.zIndex)) + 1
       const created = instantiateSymbol(definition, { x: snap(x), y: snap(y) }, state.screen.id, baseZ)
       state.actions.applyChanges({

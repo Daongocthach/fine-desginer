@@ -1,6 +1,7 @@
 import {
   ChevronDown,
   ChevronRight,
+  ChevronUp,
   FlipHorizontal,
   FlipVertical,
   Maximize2,
@@ -8,7 +9,7 @@ import {
   X,
   RotateCw,
 } from 'lucide-react'
-import { useId, useMemo, useState, type ReactNode } from 'react'
+import { useCallback, useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Button } from '@/common/components/ui/button'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/common/components/ui/select'
@@ -133,13 +134,15 @@ export interface ModernNumberFieldProps {
   disabled?: boolean
 }
 
+const round1Dec = (val: number): number => Math.round(val * 10) / 10
+
 export function ModernNumberField({
   prefix,
   value,
   onChange,
   min = -Infinity,
   max = Infinity,
-  step = 1,
+  step,
   unit,
   badge,
   ariaLabel,
@@ -154,33 +157,87 @@ export function ModernNumberField({
     setText(String(value ?? 0))
   }
 
-  const commit = (num: number) => {
-    const clamped = Math.min(max, Math.max(min, num))
-    setText(String(clamped))
-    onChange(clamped)
-  }
+  const commit = useCallback(
+    (num: number) => {
+      const clamped = Math.min(max, Math.max(min, num))
+      const rounded = round1Dec(clamped)
+      setText(String(rounded))
+      onChange(rounded)
+    },
+    [max, min, onChange],
+  )
+
+  const handleIncrement = useCallback(
+    (multiplier = 1) => {
+      if (disabled) return
+      const current = parseFloat(text)
+      const base = isNaN(current) ? (typeof value === 'number' ? value : 0) : current
+      const delta = (step ?? 1) * multiplier
+      commit(base + delta)
+    },
+    [commit, disabled, step, text, value],
+  )
+
+  const handleDecrement = useCallback(
+    (multiplier = 1) => {
+      if (disabled) return
+      const current = parseFloat(text)
+      const base = isNaN(current) ? (typeof value === 'number' ? value : 0) : current
+      const delta = (step ?? 1) * multiplier
+      commit(base - delta)
+    },
+    [commit, disabled, step, text, value],
+  )
 
   const handleKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
     if (disabled) return
+    const mult = e.shiftKey ? 10 : (e.altKey || e.ctrlKey) ? 0.1 : 1
     if (e.key === 'ArrowUp') {
       e.preventDefault()
-      const mult = e.shiftKey ? 10 : 1
-      const current = parseFloat(text) || 0
-      commit(current + step * mult)
+      handleIncrement(mult)
     } else if (e.key === 'ArrowDown') {
       e.preventDefault()
-      const mult = e.shiftKey ? 10 : 1
-      const current = parseFloat(text) || 0
-      commit(current - step * mult)
+      handleDecrement(mult)
     } else if (e.key === 'Enter') {
       e.currentTarget.blur()
     }
   }
 
+  const timeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const intervalRef = useRef<ReturnType<typeof setInterval> | null>(null)
+
+  const stopTimer = useCallback(() => {
+    if (timeoutRef.current) clearTimeout(timeoutRef.current)
+    if (intervalRef.current) clearInterval(intervalRef.current)
+    timeoutRef.current = null
+    intervalRef.current = null
+  }, [])
+
+  const startTimer = useCallback(
+    (action: () => void) => {
+      action()
+      stopTimer()
+      timeoutRef.current = setTimeout(() => {
+        intervalRef.current = setInterval(() => {
+          action()
+        }, 60)
+      }, 300)
+    },
+    [stopTimer],
+  )
+
+  useEffect(() => {
+    return () => stopTimer()
+  }, [stopTimer])
+
+  const numericValue = typeof value === 'number' ? value : parseFloat(String(value ?? 0)) || 0
+  const canIncrement = !disabled && numericValue < max
+  const canDecrement = !disabled && numericValue > min
+
   return (
     <div
       className={cn(
-        'group relative flex h-8.5 w-full items-center rounded-lg border border-input/80 bg-field/70 px-2.5 text-xs transition-colors',
+        'group relative flex h-8.5 w-full items-center overflow-hidden rounded-lg border border-input/80 bg-field/70 pl-2.5 pr-0 text-xs transition-colors',
         'hover:border-input focus-within:border-primary focus-within:bg-field',
         disabled && 'cursor-not-allowed opacity-50',
         className,
@@ -197,12 +254,12 @@ export function ModernNumberField({
         disabled={disabled}
         min={min}
         max={max}
-        step={step}
+        step={step ?? 0.1}
         value={text}
         onChange={(e) => {
           setText(e.target.value)
           const num = parseFloat(e.target.value)
-          if (!isNaN(num)) onChange(Math.min(max, Math.max(min, num)))
+          if (!isNaN(num)) onChange(round1Dec(Math.min(max, Math.max(min, num))))
         }}
         onBlur={() => {
           const num = parseFloat(text)
@@ -212,12 +269,48 @@ export function ModernNumberField({
         onKeyDown={handleKeyDown}
         className="h-full w-full min-w-0 bg-transparent font-mono text-xs text-foreground focus:outline-none [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
       />
-      {unit && <span className="ml-0.5 shrink-0 select-none font-mono text-[11px] text-muted-foreground">{unit}</span>}
+      {unit && <span className="mr-1 shrink-0 select-none font-mono text-[11px] text-muted-foreground">{unit}</span>}
       {badge && (
-        <span className="ml-1.5 shrink-0 select-none rounded bg-muted/60 px-1.5 py-0.5 text-[10px] font-medium text-muted-foreground border border-border/40">
+        <span className="mr-1 shrink-0 select-none rounded bg-muted/60 px-1.5 py-0.5 text-[10px] font-medium text-muted-foreground border border-border/40">
           {badge}
         </span>
       )}
+      <div className="flex h-full w-4.5 shrink-0 flex-col border-l border-input/70">
+        <button
+          type="button"
+          tabIndex={-1}
+          disabled={!canIncrement}
+          onMouseDown={(e) => {
+            if (e.button !== 0) return
+            e.preventDefault()
+            const mult = e.shiftKey ? 10 : (e.altKey || e.ctrlKey) ? 0.1 : 1
+            startTimer(() => handleIncrement(mult))
+          }}
+          onMouseUp={stopTimer}
+          onMouseLeave={stopTimer}
+          className="flex flex-1 items-center justify-center text-muted-foreground/70 transition-colors hover:bg-foreground/[0.06] hover:text-foreground active:bg-foreground/10 disabled:opacity-25 disabled:hover:bg-transparent disabled:hover:text-muted-foreground"
+          aria-label="Tăng giá trị"
+        >
+          <ChevronUp size={10} strokeWidth={2.5} />
+        </button>
+        <button
+          type="button"
+          tabIndex={-1}
+          disabled={!canDecrement}
+          onMouseDown={(e) => {
+            if (e.button !== 0) return
+            e.preventDefault()
+            const mult = e.shiftKey ? 10 : (e.altKey || e.ctrlKey) ? 0.1 : 1
+            startTimer(() => handleDecrement(mult))
+          }}
+          onMouseUp={stopTimer}
+          onMouseLeave={stopTimer}
+          className="flex flex-1 items-center justify-center border-t border-input/70 text-muted-foreground/70 transition-colors hover:bg-foreground/[0.06] hover:text-foreground active:bg-foreground/10 disabled:opacity-25 disabled:hover:bg-transparent disabled:hover:text-muted-foreground"
+          aria-label="Giảm giá trị"
+        >
+          <ChevronDown size={10} strokeWidth={2.5} />
+        </button>
+      </div>
     </div>
   )
 }
@@ -253,11 +346,11 @@ export function PositionSection({ widget, widgets, onChange, onConfigChange }: P
   const align = (mode: AlignMode) => {
     let { x, y } = widget
     if (mode === 'left') x = bounds.x
-    if (mode === 'hcenter') x = Math.round(bounds.x + (bounds.width - widget.width) / 2)
-    if (mode === 'right') x = bounds.x + bounds.width - widget.width
+    if (mode === 'hcenter') x = round1Dec(bounds.x + (bounds.width - widget.width) / 2)
+    if (mode === 'right') x = round1Dec(bounds.x + bounds.width - widget.width)
     if (mode === 'top') y = bounds.y
-    if (mode === 'vcenter') y = Math.round(bounds.y + (bounds.height - widget.height) / 2)
-    if (mode === 'bottom') y = bounds.y + bounds.height - widget.height
+    if (mode === 'vcenter') y = round1Dec(bounds.y + (bounds.height - widget.height) / 2)
+    if (mode === 'bottom') y = round1Dec(bounds.y + bounds.height - widget.height)
     onChange({ x, y })
   }
   const alignButtons: Array<{ mode: AlignMode; label: string; icon: ReactNode }> = [
@@ -413,10 +506,14 @@ export function DimensionsSection({ widget, onChange }: DimensionsSectionProps) 
     [widget.width, widget.height],
   )
 
-  const setWidth = (width: number) =>
-    onChange(ratioLocked ? { width, height: Math.max(1, Math.round(width / ratio)) } : { width })
-  const setHeight = (height: number) =>
-    onChange(ratioLocked ? { height, width: Math.max(1, Math.round(height * ratio)) } : { height })
+  const setWidth = (width: number) => {
+    const w = round1Dec(width)
+    onChange(ratioLocked ? { width: w, height: Math.max(1, round1Dec(w / ratio)) } : { width: w })
+  }
+  const setHeight = (height: number) => {
+    const h = round1Dec(height)
+    onChange(ratioLocked ? { height: h, width: Math.max(1, round1Dec(h * ratio)) } : { height: h })
+  }
 
   const isTextWidget = widget.type.toUpperCase() === 'TEXT'
 
@@ -512,10 +609,14 @@ export function AutoLayoutSectionModern({ widget, onChange, onConfigChange }: Au
     [widget.width, widget.height],
   )
 
-  const setWidth = (width: number) =>
-    onChange(ratioLocked ? { width, height: Math.max(1, Math.round(width / ratio)) } : { width })
-  const setHeight = (height: number) =>
-    onChange(ratioLocked ? { height, width: Math.max(1, Math.round(height * ratio)) } : { height })
+  const setWidth = (width: number) => {
+    const w = round1Dec(width)
+    onChange(ratioLocked ? { width: w, height: Math.max(1, round1Dec(w / ratio)) } : { width: w })
+  }
+  const setHeight = (height: number) => {
+    const h = round1Dec(height)
+    onChange(ratioLocked ? { height: h, width: Math.max(1, round1Dec(h * ratio)) } : { height: h })
+  }
 
   const layoutItem = (config.layoutItem as LayoutItemConfig | undefined) || {}
   const widthMode = layoutItem.width || 'fill'
@@ -666,17 +767,39 @@ export function AutoLayoutSectionModern({ widget, onChange, onConfigChange }: Au
         <div className="flex items-center gap-1.5">
           <div className="grid flex-1 grid-cols-2 gap-2">
             {/* W control */}
-            <div className="flex h-8.5 items-center rounded-lg border border-input/80 bg-field/70 px-2 transition-colors hover:border-input focus-within:border-primary focus-within:bg-field">
+            <div className="flex h-8.5 items-center rounded-lg border border-input/80 bg-field/70 pl-2 pr-0 transition-colors hover:border-input focus-within:border-primary focus-within:bg-field overflow-hidden">
               <span className="mr-1 text-[11px] font-semibold text-muted-foreground shrink-0 select-none">W</span>
               <input
                 type="number"
+                step="0.1"
                 value={widget.width}
                 min={1}
-                onChange={(e) => setWidth(Math.max(1, parseInt(e.target.value) || 1))}
-                className="w-12 bg-transparent font-mono text-xs text-foreground focus:outline-none [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
+                onChange={(e) => setWidth(Math.max(1, round1Dec(parseFloat(e.target.value) || 1)))}
+                className="w-11 bg-transparent font-mono text-xs text-foreground focus:outline-none [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
               />
+              <div className="flex h-full w-4 shrink-0 flex-col border-l border-input/60">
+                <button
+                  type="button"
+                  tabIndex={-1}
+                  onClick={() => setWidth(round1Dec(widget.width + 1))}
+                  className="flex flex-1 items-center justify-center text-muted-foreground/70 hover:bg-foreground/[0.06] hover:text-foreground active:bg-foreground/10"
+                  aria-label={t('common.increaseValue', 'Tăng')}
+                >
+                  <ChevronUp size={9} strokeWidth={2.5} />
+                </button>
+                <button
+                  type="button"
+                  tabIndex={-1}
+                  disabled={widget.width <= 1}
+                  onClick={() => setWidth(Math.max(1, round1Dec(widget.width - 1)))}
+                  className="flex flex-1 items-center justify-center border-t border-input/60 text-muted-foreground/70 hover:bg-foreground/[0.06] hover:text-foreground active:bg-foreground/10 disabled:opacity-25"
+                  aria-label={t('common.decreaseValue', 'Giảm')}
+                >
+                  <ChevronDown size={9} strokeWidth={2.5} />
+                </button>
+              </div>
               <Select value={widthMode} onValueChange={(val) => setSizeMode('width', val as LayoutSizeMode)}>
-                <SelectTrigger className="ml-auto h-6 border-0 bg-transparent p-0 text-[11px] font-medium text-muted-foreground hover:text-foreground focus:ring-0 shadow-none">
+                <SelectTrigger className="ml-0.5 h-6 border-0 bg-transparent px-1 text-[11px] font-medium text-muted-foreground hover:text-foreground focus:ring-0 shadow-none">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent className="text-xs">
@@ -686,17 +809,39 @@ export function AutoLayoutSectionModern({ widget, onChange, onConfigChange }: Au
               </Select>
             </div>
             {/* H control */}
-            <div className="flex h-8.5 items-center rounded-lg border border-input/80 bg-field/70 px-2 transition-colors hover:border-input focus-within:border-primary focus-within:bg-field">
+            <div className="flex h-8.5 items-center rounded-lg border border-input/80 bg-field/70 pl-2 pr-0 transition-colors hover:border-input focus-within:border-primary focus-within:bg-field overflow-hidden">
               <span className="mr-1 text-[11px] font-semibold text-muted-foreground shrink-0 select-none">H</span>
               <input
                 type="number"
+                step="0.1"
                 value={widget.height}
                 min={1}
-                onChange={(e) => setHeight(Math.max(1, parseInt(e.target.value) || 1))}
-                className="w-12 bg-transparent font-mono text-xs text-foreground focus:outline-none [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
+                onChange={(e) => setHeight(Math.max(1, round1Dec(parseFloat(e.target.value) || 1)))}
+                className="w-11 bg-transparent font-mono text-xs text-foreground focus:outline-none [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
               />
+              <div className="flex h-full w-4 shrink-0 flex-col border-l border-input/60">
+                <button
+                  type="button"
+                  tabIndex={-1}
+                  onClick={() => setHeight(round1Dec(widget.height + 1))}
+                  className="flex flex-1 items-center justify-center text-muted-foreground/70 hover:bg-foreground/[0.06] hover:text-foreground active:bg-foreground/10"
+                  aria-label={t('common.increaseValue', 'Tăng')}
+                >
+                  <ChevronUp size={9} strokeWidth={2.5} />
+                </button>
+                <button
+                  type="button"
+                  tabIndex={-1}
+                  disabled={widget.height <= 1}
+                  onClick={() => setHeight(Math.max(1, round1Dec(widget.height - 1)))}
+                  className="flex flex-1 items-center justify-center border-t border-input/60 text-muted-foreground/70 hover:bg-foreground/[0.06] hover:text-foreground active:bg-foreground/10 disabled:opacity-25"
+                  aria-label={t('common.decreaseValue', 'Giảm')}
+                >
+                  <ChevronDown size={9} strokeWidth={2.5} />
+                </button>
+              </div>
               <Select value={heightMode} onValueChange={(val) => setSizeMode('height', val as LayoutSizeMode)}>
-                <SelectTrigger className="ml-auto h-6 border-0 bg-transparent p-0 text-[11px] font-medium text-muted-foreground hover:text-foreground focus:ring-0 shadow-none">
+                <SelectTrigger className="ml-0.5 h-6 border-0 bg-transparent px-1 text-[11px] font-medium text-muted-foreground hover:text-foreground focus:ring-0 shadow-none">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent className="text-xs">
@@ -771,24 +916,14 @@ export function AutoLayoutSectionModern({ widget, onChange, onConfigChange }: Au
           <label className="text-[11px] font-medium text-muted-foreground select-none">
             {t('designer.autoLayout.gap', 'Khoảng cách')}
           </label>
-          <div className="flex items-center gap-1.5">
-            <div className="flex flex-1 h-8.5 items-center rounded-lg border border-input/80 bg-field/70 px-2 transition-colors hover:border-input focus-within:border-primary focus-within:bg-field">
-              <span className="mr-1.5 text-muted-foreground shrink-0">
-                <GapIcon />
-              </span>
-              <input
-                type="number"
-                value={gap}
-                min={0}
-                onChange={(e) => setLayout({ gap: Math.max(0, parseInt(e.target.value) || 0) })}
-                className="w-full bg-transparent font-mono text-xs text-foreground focus:outline-none [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
-              />
-              <div className="flex items-center text-muted-foreground shrink-0 ml-1 select-none">
-                <span className="text-[11px] font-mono mr-0.5">px</span>
-                <ChevronDown size={12} />
-              </div>
-            </div>
-          </div>
+            <ModernNumberField
+              prefix={<GapIcon />}
+              ariaLabel={t('designer.autoLayout.gap', 'Khoảng cách')}
+              value={gap}
+              min={0}
+              unit="px"
+              onChange={(val) => setLayout({ gap: val })}
+            />
         </div>
       </div>
 

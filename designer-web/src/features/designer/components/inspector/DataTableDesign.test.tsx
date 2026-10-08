@@ -117,10 +117,13 @@ describe('DataTableDesign', () => {
       executedAt: '2026-10-07T00:00:00.000Z',
       errorCode: 'INVALID_QUERY',
       detail: 'Only one statement is allowed',
+      invalidReason: 'MULTIPLE_STATEMENTS',
     })
     const { onConfigChange } = renderDesign()
     fireEvent.click(await screen.findByRole('button', { name: 'Chạy thử & tải cột' }))
-    expect(await screen.findByRole('alert')).toHaveTextContent('Only one statement is allowed')
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Chỉ được viết một câu lệnh. Bỏ dấu ";" ở giữa hoặc thử từng câu một.',
+    )
     expect(onConfigChange).not.toHaveBeenCalled()
   })
 

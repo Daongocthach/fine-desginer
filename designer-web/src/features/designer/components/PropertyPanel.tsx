@@ -130,7 +130,7 @@ export function PropertyPanel({
                   prefix="G"
                   ariaLabel={t('designer.properties.gridSize')}
                   value={gridSize}
-                  min={1}
+                  min={0.1}
                   max={100}
                   unit="px"
                   onChange={(val) => handleField('gridSize', val)}

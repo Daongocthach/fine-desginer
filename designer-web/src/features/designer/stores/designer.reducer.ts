@@ -3,6 +3,7 @@ import type { DesignerWidget, WidgetConfig, WidgetCreateInput, WidgetPatch } fro
 import { DEFAULT_GRID_SIZE, HISTORY_LIMIT, MAX_ZOOM, MIN_ZOOM } from '../constants'
 import type { DesignerScreen, DesignerSnapshot } from '../types'
 import { applyAutoLayout } from '../utils/auto-layout.utils'
+import { GEOMETRY_PRECISION, roundToTenth } from '../utils/precision.utils'
 import { applyTemplateInsets } from '../utils/template-insets.utils'
 import { constrainPopupWidget } from '../utils/popup-geometry.utils'
 import { applyDesignChanges } from '../utils/collaboration.utils'
@@ -458,7 +459,10 @@ function reduceDocument(state: DesignerState, action: DesignerAction): DesignerS
     case 'set-grid':
       return {
         ...state,
-        gridSize: action.gridSize === undefined ? state.gridSize : Math.max(1, action.gridSize),
+        gridSize:
+          action.gridSize === undefined || !Number.isFinite(action.gridSize)
+            ? state.gridSize
+            : Math.max(GEOMETRY_PRECISION, roundToTenth(action.gridSize)),
         snapToGrid: action.snapToGrid === undefined ? state.snapToGrid : action.snapToGrid,
       }
     case 'set-document-locked':

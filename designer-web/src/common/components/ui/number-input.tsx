@@ -68,15 +68,16 @@ const NumberInput = React.forwardRef<HTMLInputElement, NumberInputProps>(
     const updateValue = React.useCallback(
       (nextVal: number) => {
         const clamped = Math.min(max, Math.max(min, nextVal))
-        const strVal = String(clamped)
+        const rounded = Math.round(clamped * 10) / 10
+        const strVal = String(rounded)
         if (!isControlled) {
           setInternalValue(strVal)
         }
-        onValueChange?.(clamped)
+        onValueChange?.(rounded)
         if (inputRef.current) {
           const event = new Event('change', { bubbles: true })
           Object.defineProperty(event, 'target', { value: { value: strVal } })
-          onChange?.(event as unknown as React.ChangeEvent<HTMLInputElement>, clamped)
+          onChange?.(event as unknown as React.ChangeEvent<HTMLInputElement>, rounded)
         }
       },
       [isControlled, max, min, onChange, onValueChange],
@@ -85,7 +86,7 @@ const NumberInput = React.forwardRef<HTMLInputElement, NumberInputProps>(
     const handleIncrement = React.useCallback(
       (multiplier = 1) => {
         if (disabled) return
-        const next = Math.round((numericValue + step * multiplier) * 1000) / 1000
+        const next = Math.round((numericValue + step * multiplier) * 10) / 10
         updateValue(next)
       },
       [disabled, numericValue, step, updateValue],
@@ -94,7 +95,7 @@ const NumberInput = React.forwardRef<HTMLInputElement, NumberInputProps>(
     const handleDecrement = React.useCallback(
       (multiplier = 1) => {
         if (disabled) return
-        const next = Math.round((numericValue - step * multiplier) * 1000) / 1000
+        const next = Math.round((numericValue - step * multiplier) * 10) / 10
         updateValue(next)
       },
       [disabled, numericValue, step, updateValue],
@@ -114,12 +115,13 @@ const NumberInput = React.forwardRef<HTMLInputElement, NumberInputProps>(
 
     const handleKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
       if (disabled) return
+      const mult = e.shiftKey ? 10 : (e.altKey || e.ctrlKey) ? 0.1 : 1
       if (e.key === 'ArrowUp') {
         e.preventDefault()
-        handleIncrement(e.shiftKey ? 10 : 1)
+        handleIncrement(mult)
       } else if (e.key === 'ArrowDown') {
         e.preventDefault()
-        handleDecrement(e.shiftKey ? 10 : 1)
+        handleDecrement(mult)
       }
       onKeyDown?.(e)
     }
@@ -181,7 +183,7 @@ const NumberInput = React.forwardRef<HTMLInputElement, NumberInputProps>(
           disabled={disabled}
           min={min}
           max={max}
-          step={step}
+          step={step ?? 0.1}
           className="h-full w-full min-w-0 bg-transparent px-2.5 py-1 font-mono text-xs text-foreground placeholder:text-muted-foreground/70 focus:outline-none disabled:cursor-not-allowed [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
           {...props}
         />
@@ -198,7 +200,8 @@ const NumberInput = React.forwardRef<HTMLInputElement, NumberInputProps>(
             onMouseDown={(e) => {
               if (e.button !== 0) return
               e.preventDefault()
-              startTimer(() => handleIncrement(e.shiftKey ? 10 : 1))
+              const mult = e.shiftKey ? 10 : (e.altKey || e.ctrlKey) ? 0.1 : 1
+              startTimer(() => handleIncrement(mult))
             }}
             onMouseUp={stopTimer}
             onMouseLeave={stopTimer}
@@ -214,7 +217,8 @@ const NumberInput = React.forwardRef<HTMLInputElement, NumberInputProps>(
             onMouseDown={(e) => {
               if (e.button !== 0) return
               e.preventDefault()
-              startTimer(() => handleDecrement(e.shiftKey ? 10 : 1))
+              const mult = e.shiftKey ? 10 : (e.altKey || e.ctrlKey) ? 0.1 : 1
+              startTimer(() => handleDecrement(mult))
             }}
             onMouseUp={stopTimer}
             onMouseLeave={stopTimer}

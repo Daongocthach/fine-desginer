@@ -54,6 +54,8 @@ const outcome: DatabaseQueryOutcome = {
   durationMs: 3,
   executedAt: '2026-10-07T00:00:00.000Z',
   detail: 'never sent to runtime viewers',
+  invalidReason: 'NOT_SELECT',
+  invalidToken: 'never sent either',
 };
 
 function setup(release = { id: 'release', snapshot }) {
@@ -120,6 +122,8 @@ describe('RuntimeAccessService.dataTable', () => {
     });
     expect(result).toMatchObject({ success: true, rows: [{ a: 1 }] });
     expect(result).not.toHaveProperty('detail');
+    expect(result).not.toHaveProperty('invalidReason');
+    expect(result).not.toHaveProperty('invalidToken');
     expect(result.fetchedAt).toEqual(expect.any(String));
   });
 
@@ -153,6 +157,34 @@ describe('RuntimeAccessService.dataTable', () => {
     await access.dataTable(viewer(null), TABLE);
     expect(executeForRuntime).toHaveBeenCalledTimes(1);
     jest.setSystemTime(1_000_000 + 6_000);
+    await access.dataTable(viewer(null), TABLE);
+    expect(executeForRuntime).toHaveBeenCalledTimes(2);
+  });
+
+  it('does not run a second query while a slow one is still pending, and starts the TTL when it settles', async () => {
+    jest.useFakeTimers({ now: 1_000_000 });
+    const { access, executeForRuntime } = setup();
+    let resolve!: (value: DatabaseQueryOutcome) => void;
+    executeForRuntime.mockImplementationOnce(
+      () => new Promise<DatabaseQueryOutcome>((r) => (resolve = r)),
+    );
+    const flush = async () => {
+      for (let i = 0; i < 10; i++) await Promise.resolve();
+    };
+    const first = access.dataTable(viewer(null), TABLE);
+    await flush();
+    jest.setSystemTime(1_000_000 + 5_001);
+    const second = access.dataTable(viewer(null), TABLE);
+    await flush();
+    expect(executeForRuntime).toHaveBeenCalledTimes(1);
+
+    jest.setSystemTime(1_000_000 + 8_000);
+    resolve(outcome);
+    await Promise.all([first, second]);
+    jest.setSystemTime(1_000_000 + 12_000);
+    await access.dataTable(viewer(null), TABLE);
+    expect(executeForRuntime).toHaveBeenCalledTimes(1);
+    jest.setSystemTime(1_000_000 + 13_001);
     await access.dataTable(viewer(null), TABLE);
     expect(executeForRuntime).toHaveBeenCalledTimes(2);
   });

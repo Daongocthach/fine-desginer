@@ -1,15 +1,7 @@
 import { useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Input } from '@/common/components/ui/input'
-import {
-  Select,
-  SelectContent,
-  SelectGroup,
-  SelectItem,
-  SelectLabel,
-  SelectTrigger,
-  SelectValue,
-} from '@/common/components/ui/select'
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/common/components/ui/select'
 import { useProjectScreens } from '@/features/screens/hooks'
 import { useProjectTags } from '@/features/tags/hooks'
 import { tagBelongsToProject } from '@/features/widgets/utils/binding-values.utils'
@@ -167,25 +159,16 @@ export function WidgetActionsPanel({
         </SelectTrigger>
         <SelectContent className="text-xs">
           <SelectItem value={NO_ACTION}>{t('designer.properties.noAction')}</SelectItem>
-          <SelectGroup>
-            <SelectLabel>{t('designer.actionsPanel.navigationGroup')}</SelectLabel>
-            <SelectItem value={OPEN_VIEW} disabled={screensQuery.isLoading || pages.length === 0}>
-              {t('designer.actionsPanel.openView')}
-            </SelectItem>
-          </SelectGroup>
-          <SelectGroup>
-            <SelectLabel>{t('designer.actionsPanel.popupGroup')}</SelectLabel>
-            <SelectItem value={OPEN_POPUP} disabled={!popups.some((popup) => popup.id !== widget.id)}>
-              {t('designer.actionsPanel.openPopup')}
-            </SelectItem>
-            <SelectItem value={CLOSE_POPUP}>{t('designer.actionsPanel.closePopup')}</SelectItem>
-          </SelectGroup>
-          <SelectGroup>
-            <SelectLabel>{t('designer.actionsPanel.dataGroup')}</SelectLabel>
-            <SelectItem value={WRITE_TAG} disabled={writableTags.length === 0}>
-              {t('designer.actionsPanel.writeTag')}
-            </SelectItem>
-          </SelectGroup>
+          <SelectItem value={OPEN_VIEW} disabled={screensQuery.isLoading || pages.length === 0}>
+            {t('designer.actionsPanel.openView')}
+          </SelectItem>
+          <SelectItem value={OPEN_POPUP} disabled={!popups.some((popup) => popup.id !== widget.id)}>
+            {t('designer.actionsPanel.openPopup')}
+          </SelectItem>
+          <SelectItem value={CLOSE_POPUP}>{t('designer.actionsPanel.closePopup')}</SelectItem>
+          <SelectItem value={WRITE_TAG} disabled={writableTags.length === 0}>
+            {t('designer.actionsPanel.writeTag')}
+          </SelectItem>
         </SelectContent>
       </Select>
 

@@ -32,9 +32,11 @@ const SHORTCUT_GROUPS: Array<{ titleKey: string; items: Array<{ labelKey: string
     items: [
       { labelKey: 'designer.shortcuts.selectAll', keys: [['mod', 'A']] },
       { labelKey: 'designer.shortcuts.addToSelection', keys: [['shift', 'Click']] },
+      { labelKey: 'designer.shortcuts.marqueeOverWidgets', keys: [['mod', 'Drag']] },
       { labelKey: 'designer.shortcuts.clearSelection', keys: [['Esc']] },
       { labelKey: 'designer.shortcuts.nudge', keys: [['←↑→↓']] },
       { labelKey: 'designer.shortcuts.nudgeLarge', keys: [['shift', '←↑→↓']] },
+      { labelKey: 'designer.shortcuts.nudgeFine', keys: [['alt', '←↑→↓']] },
       { labelKey: 'designer.shortcuts.measure', keys: [['alt', 'Hover']] },
     ],
   },

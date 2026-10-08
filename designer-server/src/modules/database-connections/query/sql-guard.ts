@@ -133,6 +133,24 @@ const LOCKING_RE = /\bFOR\s+(NO\s+KEY\s+UPDATE|KEY\s+SHARE|SHARE|UPDATE)\b/i;
  * (positions map 1:1). Returns null for an unterminated token.
  */
 export function maskSql(sql: string, type: DatabaseType): string | null {
+  return scanSql(sql, type)?.masked ?? null;
+}
+
+/** A quoted identifier ("name", `name`, [name]) found while masking. */
+interface QuotedIdentifier {
+  /** Unescaped name between the quotes. */
+  name: string;
+  /** Index just past the closing quote. */
+  end: number;
+  /** PostgreSQL U&"…" identifier: escapes can spell any name. */
+  unicode: boolean;
+}
+
+function scanSql(
+  sql: string,
+  type: DatabaseType,
+): { masked: string; identifiers: QuotedIdentifier[] } | null {
+  const identifiers: QuotedIdentifier[] = [];
   const out = sql.split('');
   const blank = (from: number, to: number, fill = ' ') => {
     for (let k = from; k < to; k++) if (out[k] !== '\n') out[k] = fill;
@@ -234,6 +252,14 @@ export function maskSql(sql: string, type: DatabaseType): string | null {
       if (closer === "'") {
         blank(i + 1, j);
       } else {
+        identifiers.push({
+          name: sql
+            .slice(i + 1, j)
+            .split(closer + closer)
+            .join(closer),
+          end: j + 1,
+          unicode: type === 'POSTGRESQL' && /^[uU]&$/.test(sql.slice(i - 2, i)),
+        });
         blank(i, j + 1, 'q');
       }
       i = j + 1;
@@ -242,7 +268,33 @@ export function maskSql(sql: string, type: DatabaseType): string | null {
 
     i++;
   }
-  return out.join('');
+  return { masked: out.join(''), identifiers };
+}
+
+const FUNCTION_NAME_RE = new RegExp(
+  `^(${FORBIDDEN_FUNCTIONS.join('|')}|lo_\\w+|dblink\\w*|xp_\\w+|sp_\\w+)$`,
+  'i',
+);
+
+/**
+ * Quoted identifiers are blanked by the mask, so `"pg_sleep"(1)` would slip
+ * past FUNCTION_RE. Checks every quoted identifier that is called like a
+ * function. Comparison is case-insensitive on purpose (stricter than the
+ * database). U&"…" identifiers can hide any name, so calling one is refused.
+ */
+function forbiddenQuotedCall(
+  masked: string,
+  identifiers: QuotedIdentifier[],
+): string | null {
+  for (const id of identifiers) {
+    let k = id.end;
+    while (k < masked.length && /\s/.test(masked[k])) k++;
+    if (masked[k] !== '(') continue;
+    const name = id.name.trim();
+    if (id.unicode) return name.toLowerCase();
+    if (FUNCTION_NAME_RE.test(name)) return name.toLowerCase();
+  }
+  return null;
 }
 
 export function checkReadOnlySql(
@@ -252,8 +304,9 @@ export function checkReadOnlySql(
   if (raw.length > SQL_QUERY_MAX_LENGTH)
     return { ok: false, reason: 'TOO_LONG' };
 
-  const masked = maskSql(raw, type);
-  if (masked === null) return { ok: false, reason: 'UNTERMINATED' };
+  const scanned = scanSql(raw, type);
+  if (scanned === null) return { ok: false, reason: 'UNTERMINATED' };
+  const { masked, identifiers } = scanned;
 
   // Leading/trailing blanks, comments and trailing semicolons are dropped.
   let end = masked.length - 1;
@@ -290,6 +343,9 @@ export function checkReadOnlySql(
       reason: 'FORBIDDEN_FUNCTION',
       detail: fn[1].toLowerCase(),
     };
+  const quotedFn = forbiddenQuotedCall(masked, identifiers);
+  if (quotedFn !== null)
+    return { ok: false, reason: 'FORBIDDEN_FUNCTION', detail: quotedFn };
 
   return { ok: true, sql: raw.slice(start, end + 1) };
 }

@@ -54,6 +54,16 @@ describe('movePatches', () => {
     expect(patches.child).toEqual({ x: 40, y: 50 })
     expect(patches.locked).toBeUndefined()
   })
+
+  it('keeps 0.1 px moves and drops float noise', () => {
+    const widgets = [
+      widget('panel', { type: 'PANEL', x: 10.2, y: 0.1, width: 100, height: 100 }),
+      widget('child', { parentWidgetId: 'panel', x: 20.2, y: 0.2 }),
+    ]
+    const patches = byId(movePatches(widgets, new Map([['panel', { x: 10.2 + 0.1, y: 0.1 + 0.2 }]])))
+    expect(patches.panel).toEqual({ x: 10.3, y: 0.3 })
+    expect(patches.child).toEqual({ x: 20.3, y: 0.4 })
+  })
 })
 
 describe('alignPatches', () => {

@@ -24,6 +24,7 @@ import { IconPickerDialog } from '../IconPickerDialog'
 import { ScreenTargetSelect } from './ScreenTargetSelect'
 import { TextTemplateField } from '../text-template/TextTemplateField'
 import { WidgetActionsPanel } from '../WidgetActionsPanel'
+import { TagTableEditor } from '../TagTableEditor'
 import { DataTableDesign } from './DataTableDesign'
 import { AdvancedSection, AppearanceSection, EffectsSection, LayoutSection, TypographySection } from './DesignSections'
 import {
@@ -1374,7 +1375,7 @@ function ChartDesign({ widget, onConfigChange, onChange, projectId, layout, effe
   )
 }
 
-function TableDesign({ widget, onConfigChange, layout, effects }: TypeDesignProps) {
+function TableDesign({ widget, onChange, onConfigChange, projectId, layout, effects }: TypeDesignProps) {
   const { t } = useTranslation()
   const config = widget.config
   const pagingMode = configString(config, 'pagingMode', 'all')
@@ -1420,6 +1421,9 @@ function TableDesign({ widget, onConfigChange, layout, effects }: TypeDesignProp
           value={configBoolean(config, 'striped', false)}
           onChange={(striped) => onConfigChange({ striped })}
         />
+      </Section>
+      <Section id="tableData" title={t('designer.inspector.groups.tableData')} defaultOpen>
+        <TagTableEditor widget={widget} projectId={projectId} onChange={onChange} />
       </Section>
       <Section id="tableCells" title={t('designer.inspector.groups.tableCells')}>
         <InspectorHint>{t('designer.tableCell.selectHint')}</InspectorHint>

@@ -1,3 +1,5 @@
+import { snapValue } from './precision.utils'
+
 export interface Rect {
   id?: string
   x: number
@@ -213,9 +215,9 @@ export function calculateSmartSnap({
       }
     }
   } else if (snapToGrid) {
-    snappedX = Math.round(dragged.x / gridSize) * gridSize
+    snappedX = snapValue(dragged.x, true, gridSize)
   } else {
-    snappedX = Math.round(dragged.x)
+    snappedX = Math.round(dragged.x * 10) / 10
   }
 
   // ---------------------------------------------------------------------------
@@ -365,9 +367,9 @@ export function calculateSmartSnap({
       }
     }
   } else if (snapToGrid) {
-    snappedY = Math.round(dragged.y / gridSize) * gridSize
+    snappedY = snapValue(dragged.y, true, gridSize)
   } else {
-    snappedY = Math.round(dragged.y)
+    snappedY = Math.round(dragged.y * 10) / 10
   }
 
   // Current placed rect with snapped coords
@@ -692,13 +694,13 @@ export function calculateSmartResize({
         end: canvasHeight,
       })
     } else if (snapToGrid) {
-      snappedLeft = Math.round(rawLeft / gridSize) * gridSize
+      snappedLeft = snapValue(rawLeft, true, gridSize)
     } else {
-      snappedLeft = Math.round(rawLeft)
+      snappedLeft = Math.round(rawLeft * 10) / 10
     }
 
     x = Math.min(snappedLeft, right - minSize)
-    width = right - x
+    width = Math.round((right - x) * 10) / 10
   } else if (handle.includes('e')) {
     const rawRight = startWidth + dx + startX
     let snappedRight = rawRight
@@ -733,12 +735,12 @@ export function calculateSmartResize({
         end: canvasHeight,
       })
     } else if (snapToGrid) {
-      snappedRight = Math.round(rawRight / gridSize) * gridSize
+      snappedRight = snapValue(rawRight, true, gridSize)
     } else {
-      snappedRight = Math.round(rawRight)
+      snappedRight = Math.round(rawRight * 10) / 10
     }
 
-    width = Math.max(minSize, snappedRight - startX)
+    width = Math.round(Math.max(minSize, snappedRight - startX) * 10) / 10
   }
 
   // Vertical resize
@@ -776,13 +778,13 @@ export function calculateSmartResize({
         end: canvasWidth,
       })
     } else if (snapToGrid) {
-      snappedTop = Math.round(rawTop / gridSize) * gridSize
+      snappedTop = snapValue(rawTop, true, gridSize)
     } else {
-      snappedTop = Math.round(rawTop)
+      snappedTop = Math.round(rawTop * 10) / 10
     }
 
     y = Math.min(snappedTop, bottom - minSize)
-    height = bottom - y
+    height = Math.round((bottom - y) * 10) / 10
   } else if (handle.includes('s')) {
     const rawBottom = startHeight + dy + startY
     let snappedBottom = rawBottom
@@ -817,12 +819,12 @@ export function calculateSmartResize({
         end: canvasWidth,
       })
     } else if (snapToGrid) {
-      snappedBottom = Math.round(rawBottom / gridSize) * gridSize
+      snappedBottom = snapValue(rawBottom, true, gridSize)
     } else {
-      snappedBottom = Math.round(rawBottom)
+      snappedBottom = Math.round(rawBottom * 10) / 10
     }
 
-    height = Math.max(minSize, snappedBottom - startY)
+    height = Math.round(Math.max(minSize, snappedBottom - startY) * 10) / 10
   }
 
   return { x, y, width, height, alignmentGuides }

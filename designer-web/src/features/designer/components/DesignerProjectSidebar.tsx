@@ -3,20 +3,7 @@ import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/common/
 import { toast } from '@/common/components/ui/sonner'
 import { useNavigate, useLocation } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
-import {
-  BellRing,
-  Blocks,
-  Bot,
-  Cable,
-  Code2,
-  Database,
-  Languages,
-  Layers3,
-  LayoutTemplate,
-  PanelLeftClose,
-  Settings2,
-  ShieldCheck,
-} from 'lucide-react'
+import { PanelLeftClose } from 'lucide-react'
 import { Button } from '@/common/components/ui/button'
 import type { Project } from '@/features/projects/types'
 import { ProjectLocalizationPanel } from '@/features/projects/components/localization/ProjectLocalizationPanel'
@@ -42,81 +29,6 @@ import type { ProjectSidebarTab } from '../types/designer.types'
 
 export type { ProjectSidebarTab }
 
-interface TabDef {
-  id: ProjectSidebarTab
-  labelKey: string
-  shortLabelKey: string
-  icon: typeof Blocks
-}
-
-const TABS: readonly TabDef[] = [
-  {
-    id: 'widgets',
-    labelKey: 'designer.sidebar.widgetsLabel',
-    shortLabelKey: 'designer.sidebar.widgets',
-    icon: Blocks,
-  },
-  {
-    id: 'templates',
-    labelKey: 'designer.sidebar.templatesLabel',
-    shortLabelKey: 'designer.sidebar.templates',
-    icon: LayoutTemplate,
-  },
-  {
-    id: 'screens',
-    labelKey: 'designer.sidebar.screensLabel',
-    shortLabelKey: 'designer.sidebar.screens',
-    icon: Layers3,
-  },
-  {
-    id: 'communication',
-    labelKey: 'designer.sidebar.communicationLabel',
-    shortLabelKey: 'designer.sidebar.communication',
-    icon: Cable,
-  },
-  {
-    id: 'tags',
-    labelKey: 'designer.sidebar.tagsLabel',
-    shortLabelKey: 'designer.sidebar.tags',
-    icon: Database,
-  },
-  {
-    id: 'code',
-    labelKey: 'designer.sidebar.codeLabel',
-    shortLabelKey: 'designer.sidebar.code',
-    icon: Code2,
-  },
-  {
-    id: 'alarms',
-    labelKey: 'designer.sidebar.alarmsLabel',
-    shortLabelKey: 'designer.sidebar.alarms',
-    icon: BellRing,
-  },
-  {
-    id: 'agent',
-    labelKey: 'designer.sidebar.agentLabel',
-    shortLabelKey: 'designer.sidebar.agent',
-    icon: Bot,
-  },
-  {
-    id: 'languages',
-    labelKey: 'designer.sidebar.languagesLabel',
-    shortLabelKey: 'designer.sidebar.languages',
-    icon: Languages,
-  },
-  {
-    id: 'access',
-    labelKey: 'runtime.access.sidebarLabel',
-    shortLabelKey: 'runtime.access.sidebarShort',
-    icon: ShieldCheck,
-  },
-  {
-    id: 'settings',
-    labelKey: 'designer.sidebar.settingsLabel',
-    shortLabelKey: 'designer.sidebar.settings',
-    icon: Settings2,
-  },
-] as const
 
 export interface DesignerProjectSidebarProps {
   openCodeAssetId?: string

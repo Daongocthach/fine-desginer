@@ -2,6 +2,7 @@ import type { DesignerWidget, WidgetCreateInput } from '@/features/widgets/types
 import { createWidgetId } from '@/features/widgets/utils/widget-model.utils'
 import type { DesignerChangeSet, WidgetBatchPatch } from '../stores/designer.reducer'
 import { withDescendantIds } from '../stores/designer.reducer'
+import { roundToTenth } from './precision.utils'
 
 /**
  * Pure arrange operations of the designer (align, distribute, layer order,
@@ -65,8 +66,8 @@ export function movePatches(
   for (const [id, position] of moves) {
     const widget = byId.get(id)
     if (!widget || widget.locked) continue
-    const dx = Math.round(position.x) - widget.x
-    const dy = Math.round(position.y) - widget.y
+    const dx = roundToTenth(roundToTenth(position.x) - widget.x)
+    const dy = roundToTenth(roundToTenth(position.y) - widget.y)
     if (dx === 0 && dy === 0) continue
     for (const memberId of withDescendantIds(widgets, [id])) {
       if (memberId !== id && moves.has(memberId)) continue
@@ -76,7 +77,11 @@ export function movePatches(
   const patches: WidgetBatchPatch[] = []
   for (const [id, { dx, dy }] of offsets) {
     const widget = byId.get(id)
-    if (widget) patches.push({ id, patch: { x: Math.max(0, widget.x + dx), y: Math.max(0, widget.y + dy) } })
+    if (widget)
+      patches.push({
+        id,
+        patch: { x: Math.max(0, roundToTenth(widget.x + dx)), y: Math.max(0, roundToTenth(widget.y + dy)) },
+      })
   }
   return patches
 }

@@ -38,9 +38,10 @@ const ALIGN_KEYS: Record<string, AlignMode> = {
   KeyS: 'bottom',
 }
 
-/** Arrow keys move by this many pixels; with Shift by the large step. */
+/** Arrow keys move by this many pixels; with Shift by the large step, with Alt by the fine (0.1 px) step. */
 const NUDGE_STEP = 1
 const NUDGE_LARGE_STEP = 10
+const NUDGE_FINE_STEP = 0.1
 
 let lastPasteEventTime = 0
 
@@ -125,7 +126,7 @@ function handleShortcut(event: KeyboardEvent, handlers: KeyboardShortcutHandlers
   }
   if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(event.key)) {
     event.preventDefault()
-    const step = event.shiftKey ? NUDGE_LARGE_STEP : NUDGE_STEP
+    const step = event.shiftKey ? NUDGE_LARGE_STEP : event.altKey ? NUDGE_FINE_STEP : NUDGE_STEP
     const dx = event.key === 'ArrowLeft' ? -step : event.key === 'ArrowRight' ? step : 0
     const dy = event.key === 'ArrowUp' ? -step : event.key === 'ArrowDown' ? step : 0
     handlers.onNudge?.(dx, dy)

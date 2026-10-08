@@ -119,6 +119,7 @@ describe('DatabaseQueryService', () => {
       success: false,
       errorCode: 'INVALID_QUERY',
       detail: 'Only one statement is allowed',
+      invalidReason: 'MULTIPLE_STATEMENTS',
     });
     const runtime = await service.executeForRuntime({
       projectId: PROJECT,
@@ -131,6 +132,7 @@ describe('DatabaseQueryService', () => {
       errorCode: 'INVALID_QUERY',
     });
     expect(runtime).not.toHaveProperty('detail');
+    expect(runtime).not.toHaveProperty('invalidReason');
     expect(adapter.createSession).not.toHaveBeenCalled();
   });
 

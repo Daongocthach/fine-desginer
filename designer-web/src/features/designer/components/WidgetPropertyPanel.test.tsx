@@ -173,10 +173,18 @@ describe('WidgetPropertyPanel — Design', () => {
     })
   })
 
-  it('renders table design sections without data section in Design', () => {
+  it('renders the column and row editor of a table in Design', () => {
     renderPanel('design', makeWidget({ type: 'TAG_TABLE', config: {} }))
-    expect(screen.queryByText('tag-table-editor')).not.toBeInTheDocument()
-    expect(groupNames()).toEqual(['Vị trí', 'Kích thước', 'Bảng', 'Ô và đường kẻ', 'Giao diện', 'Hiệu ứng'])
+    expect(screen.getByText('tag-table-editor')).toBeInTheDocument()
+    expect(groupNames()).toEqual([
+      'Vị trí',
+      'Kích thước',
+      'Bảng',
+      'Cột và hàng',
+      'Ô và đường kẻ',
+      'Giao diện',
+      'Hiệu ứng',
+    ])
   })
 
   it('renders identical property sections for RADIO and CHECKBOX widgets', () => {
