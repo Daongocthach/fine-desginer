@@ -47,10 +47,14 @@ import { Button } from '@/common/components/ui/button'
 import { selectResolvedTheme, useThemeStore } from '@/providers/theme'
 import { selectCurrentUser, useAuthStore } from '@/providers/auth/authStore'
 import type { ProjectPresenceUser } from '@/features/designer/types'
-import { getInitials } from '@/utils/avatar.utils'
+import { getAvatarColor, getInitials } from '@/utils/avatar.utils'
+import { otherOnlineUsers } from '../utils/presence-client.utils'
 import { SUPPORTED_LANGUAGES } from '@/i18n/config'
 import { cn } from '@/utils/cn'
 import { useSimulatorStatus } from '../hooks/useSimulatorValues'
+
+/** Collaborator avatars shown in the header stack before the +N chip. */
+const MAX_STACKED_COLLABORATORS = 3
 
 interface DesignerHeaderProps {
   projectName?: string
@@ -126,6 +130,15 @@ export function DesignerHeader({
     : user?.username
       ? user.username.slice(0, 2).toUpperCase()
       : 'FA'
+  // Collaborators stack behind the signed-in user's avatar, one per user.
+  const collaborators = otherOnlineUsers(onlineUsers, user?.id).map((person) => {
+    const name = person.displayName || person.username
+    const initials = getInitials(name)
+    return { ...person, name, initials, avatarStyle: getAvatarColor(initials) }
+  })
+  const visibleCollaborators = collaborators.slice(0, MAX_STACKED_COLLABORATORS)
+  const hiddenCollaborators = collaborators.length - visibleCollaborators.length
+  const onlineCount = collaborators.length + 1
 
   return (
     <header className="z-30 flex h-[calc(3.5rem+env(safe-area-inset-top,0px))] shrink-0 select-none items-center justify-between gap-4 border-b border-slate-200 bg-white px-4 pt-[env(safe-area-inset-top,0px)] text-slate-800 shadow-xs dark:border-slate-800/90 dark:bg-[#080e1a] dark:text-slate-100">
@@ -253,18 +266,42 @@ export function DesignerHeader({
         {/* 2. User Avatar */}
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
-            <button
+            <Button
               type="button"
-              className="relative flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-full bg-gradient-to-br from-[#7928ca] via-[#8b5cf6] to-[#2563eb] text-[11px] font-bold text-white shadow-xs outline-none transition-transform hover:scale-105 focus-visible:ring-2 focus-visible:ring-primary/40 select-none"
-              aria-label={user?.displayName || t('common.profile')}
-              title={user?.displayName || t('common.profile')}
+              variant="ghost"
+              className="h-9 shrink-0 gap-0 rounded-full p-0.5 hover:bg-slate-100 focus-visible:ring-2 focus-visible:ring-primary/40 dark:hover:bg-slate-800"
+              aria-label={
+                collaborators.length > 0
+                  ? t('designerHeader.onlineUsers', { count: onlineCount })
+                  : user?.displayName || t('common.profile')
+              }
+              title={collaborators.length > 0 ? collaborators.map((person) => person.name).join(', ') : undefined}
             >
-              <span>{userInitials}</span>
-              <span
-                className="absolute -bottom-0.5 -right-0.5 h-2.5 w-2.5 rounded-full bg-emerald-500 ring-2 ring-white dark:ring-[#0c1424]"
-                aria-hidden="true"
-              />
-            </button>
+              <span className="flex items-center -space-x-2.5" aria-hidden="true">
+                <span
+                  className="relative z-20 flex h-8 w-8 items-center justify-center rounded-full bg-gradient-to-br from-[#7928ca] via-[#8b5cf6] to-[#2563eb] text-[11px] font-bold text-white shadow-xs ring-2 ring-white dark:ring-[#080e1a]"
+                  title={user?.displayName || user?.username}
+                >
+                  {userInitials}
+                  <span className="absolute -bottom-0.5 -right-0.5 h-2.5 w-2.5 rounded-full bg-emerald-500 ring-2 ring-white dark:ring-[#0c1424]" />
+                </span>
+                {visibleCollaborators.map((person, index) => (
+                  <span
+                    key={person.id}
+                    title={person.name}
+                    style={{ zIndex: 10 - index }}
+                    className={`relative flex h-8 w-8 items-center justify-center rounded-full text-[11px] font-semibold shadow-xs ring-2 ring-white dark:ring-[#080e1a] ${person.avatarStyle.bg} ${person.avatarStyle.text}`}
+                  >
+                    {person.initials}
+                  </span>
+                ))}
+                {hiddenCollaborators > 0 && (
+                  <span className="relative z-0 flex h-8 w-8 items-center justify-center rounded-full bg-slate-100 text-[10px] font-bold text-slate-700 shadow-xs ring-2 ring-white dark:bg-slate-800 dark:text-slate-200 dark:ring-[#080e1a]">
+                    +{hiddenCollaborators}
+                  </span>
+                )}
+              </span>
+            </Button>
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end" className="w-64 p-2">
             <div className="flex items-center gap-2.5 px-2 py-1.5">
@@ -278,7 +315,7 @@ export function DesignerHeader({
               </div>
             </div>
 
-            {onlineUsers.length > 0 && (
+            {collaborators.length > 0 && (
               <>
                 <DropdownMenuSeparator />
                 <div className="flex items-center justify-between px-2 py-1 text-[11px] font-semibold text-muted-foreground uppercase tracking-wider">
@@ -287,19 +324,20 @@ export function DesignerHeader({
                     {t('designerHeader.onlineNow')}
                   </span>
                   <Badge variant="outline" className="h-4 px-1 text-[9px]">
-                    {onlineUsers.length}
+                    {onlineCount}
                   </Badge>
                 </div>
                 <div className="max-h-40 space-y-0.5 overflow-y-auto">
-                  {onlineUsers.map((person) => {
-                    const name = person.displayName || person.username
-                    const initials = getInitials(name)
+                  {collaborators.map((person) => {
+                    const { name, initials } = person
                     return (
                       <div
-                        key={person.presenceId}
+                        key={person.id}
                         className="flex items-center gap-2 rounded-md px-2 py-1 text-xs hover:bg-muted"
                       >
-                        <span className="relative flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-slate-200 text-[9px] font-semibold text-slate-700 dark:bg-slate-700 dark:text-slate-200">
+                        <span
+                          className={`relative flex h-5 w-5 shrink-0 items-center justify-center rounded-full text-[9px] font-semibold ${person.avatarStyle.bg} ${person.avatarStyle.text}`}
+                        >
                           {initials}
                           <span className="absolute -bottom-0.5 -right-0.5 h-1.5 w-1.5 rounded-full bg-emerald-500 ring-1 ring-white dark:ring-[#0c1424]" />
                         </span>
