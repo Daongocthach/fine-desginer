@@ -252,6 +252,8 @@ function CanvasWidgetComponent({
           ? isContainerWidget
             ? 'crosshair'
             : 'move'
+          : selected
+          ? 'move'
           : 'default',
         contentVisibility: cull && !selected ? 'auto' : undefined,
       }}
@@ -511,6 +513,7 @@ function CanvasWidgetComponent({
           <button
             key={handle.direction}
             type="button"
+            data-resize-handle={handle.direction}
             aria-label={t(handle.labelKey)}
             onPointerDown={(event) => onResizeStart(event, widget, handle.direction)}
             className={`absolute z-10 h-3 w-3 touch-none rounded-sm border border-background bg-primary ${handle.className}`}

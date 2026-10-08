@@ -1318,7 +1318,10 @@ export function DesignerCanvas({
       .filter(
         (widget) =>
           widget.visible !== false &&
-          (!current.containerScopeId || widget.id !== current.containerScopeId) &&
+          (!current.containerScopeId
+            ? true
+            : widget.id !== current.containerScopeId &&
+              isInsideContainer(state.widgets, widget.id, current.containerScopeId)) &&
           widget.x >= current.x &&
           widget.y >= current.y &&
           widget.x + widget.width <= current.x + current.width &&
@@ -1417,9 +1420,9 @@ export function DesignerCanvas({
       return
     }
 
-    // A widget can only be moved if it is focused via double-click,
-    // or if it is part of an active multi-selection (selectedIds.length > 1)
-    if (tool === 'pointer' && (isFocused || (isSelected && state.selectedIds.length > 1))) {
+    // A widget can be moved if it is focused via double-click,
+    // or if it is already selected (single or multi-selection)
+    if (tool === 'pointer' && (isFocused || isSelected)) {
       beginInteraction(event, widget, 'move')
       return
     }
@@ -1443,9 +1446,10 @@ export function DesignerCanvas({
 
     // In mouse/pointer mode, clicking on an unfocused widget does NOT focus/move it!
     // Instead, it starts marquee selection so the user can drag a selection region!
+    // If a container/frame is currently focused, scope this marquee to the focused container!
     if (tool === 'pointer') {
       event.stopPropagation()
-      beginMarquee(event)
+      beginMarquee(event, focusedContainerId ?? undefined)
       return
     }
 
@@ -2079,7 +2083,10 @@ export function DesignerCanvas({
             focused={focusedContainerId === widget.id}
             focusedContainer={focusedContainerId === widget.id}
             handActive={handActive}
-            showResizeHandles={focusedContainerId === widget.id}
+            showResizeHandles={
+              focusedContainerId === widget.id ||
+              (selectedIdSet.has(widget.id) && state.selectedIds.length === 1)
+            }
             values={tagValues}
             projectId={projectId}
             runtime={runtime}

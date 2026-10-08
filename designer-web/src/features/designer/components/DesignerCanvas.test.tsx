@@ -406,5 +406,50 @@ describe('DesignerCanvas', () => {
     // Only w1 should be selected; w2 (partially outside) and w3 (outside) must not be selected
     expect(store.getState().selectedIds).toEqual(['w1'])
   })
+
+  it('excludes outside widgets when dragging a marquee on a focused frame', () => {
+    const { store, element } = renderCanvas([
+      widget('frame', { type: 'FRAME', x: 50, y: 50, width: 300, height: 300 }),
+      // child inside frame
+      widget('inside_widget', { parentWidgetId: 'frame', x: 70, y: 70, width: 50, height: 50 }),
+      // outside widget that is at a different location
+      widget('outside_widget', { x: 400, y: 70, width: 50, height: 50 }),
+    ])
+
+    // Double-click frame to focus it
+    fireEvent.doubleClick(element('frame'))
+
+    // Drag marquee on frame that encompasses inside_widget
+    pointer('pointerdown', element('frame'), 60, 60)
+    pointer('pointermove', window, 150, 150)
+    pointer('pointerup', window, 150, 150)
+
+    expect(store.getState().selectedIds).toEqual(['inside_widget'])
+    expect(store.getState().selectedIds).not.toContain('outside_widget')
+  })
+
+  it('allows focused component to be resized using its resize handles', () => {
+    const { store, element } = renderCanvas([
+      widget('motor', { type: 'MOTOR', x: 100, y: 100, width: 80, height: 60 }),
+    ])
+
+    // Double-click component to focus it
+    fireEvent.doubleClick(element('motor'))
+    expect(store.getState().selectedIds).toEqual(['motor'])
+
+    // Focused component must render resize handles
+    const seHandle = element('motor').querySelector('button[data-resize-handle="se"]')
+    expect(seHandle).toBeTruthy()
+
+    // Drag SE handle to resize from 80x60 to 120x90 (+40px dx, +30px dy)
+    pointer('pointerdown', seHandle!, 180, 160)
+    pointer('pointermove', window, 220, 190)
+    pointer('pointerup', window, 220, 190)
+
+    const updated = store.getState().widgets.find((w) => w.id === 'motor')!
+    expect(updated.width).toBe(120)
+    expect(updated.height).toBe(90)
+  })
 })
+
 
