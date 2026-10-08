@@ -181,7 +181,7 @@ export function ModernNumberField({
     <div
       className={cn(
         'group relative flex h-8.5 w-full items-center rounded-lg border border-input/80 bg-field/70 px-2.5 text-xs transition-colors',
-        'hover:border-input focus-within:border-primary focus-within:bg-field focus-within:ring-1 focus-within:ring-primary/25',
+        'hover:border-input focus-within:border-primary focus-within:bg-field',
         disabled && 'cursor-not-allowed opacity-50',
         className,
       )}

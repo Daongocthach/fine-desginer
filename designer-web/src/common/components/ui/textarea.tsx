@@ -37,8 +37,8 @@ const Textarea = React.forwardRef<HTMLTextAreaElement, TextareaProps>(
           fieldSurfaceClassName,
           'flex min-h-[60px] w-full px-3 py-2 text-sm outline-none',
           'placeholder:text-muted-foreground/70 selection:bg-primary/20',
-          'focus-visible:border-primary focus-visible:bg-field focus-visible:ring-[3px] focus-visible:ring-primary/20',
-          'aria-invalid:border-destructive/70 aria-invalid:focus-visible:border-destructive aria-invalid:focus-visible:ring-destructive/20',
+          'focus-visible:border-primary focus-visible:bg-field',
+          'aria-invalid:border-destructive/70 aria-invalid:focus-visible:border-destructive',
           'disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:border-input disabled:hover:bg-field',
           className,
         )}

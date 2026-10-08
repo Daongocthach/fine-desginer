@@ -101,7 +101,7 @@ export const FigmaNumberField = React.forwardRef<HTMLInputElement, FigmaNumberFi
       <div
         className={cn(
           'group relative flex h-8.5 w-full items-center rounded-lg border border-input/80 bg-field/70 px-2.5 text-xs transition-colors',
-          'hover:border-input focus-within:border-primary focus-within:bg-field focus-within:ring-1 focus-within:ring-primary/25',
+          'hover:border-input focus-within:border-primary focus-within:bg-field',
           disabled && 'cursor-not-allowed opacity-50 hover:border-input/80 hover:bg-field/70',
           className,
         )}
@@ -257,7 +257,7 @@ export function FigmaColorPill({
   return (
     <div className={cn('flex items-center gap-1.5', className)}>
       {/* Pill Container */}
-      <div className="flex flex-1 items-center rounded-lg border border-input/80 bg-field/70 px-2.5 h-8.5 transition-colors hover:border-input focus-within:border-primary focus-within:bg-field focus-within:ring-1 focus-within:ring-primary/25">
+      <div className="flex flex-1 items-center rounded-lg border border-input/80 bg-field/70 px-2.5 h-8.5 transition-colors hover:border-input focus-within:border-primary focus-within:bg-field">
         {/* Color Swatch */}
         <button
           type="button"

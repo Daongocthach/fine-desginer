@@ -123,7 +123,7 @@ const ColorInput = React.forwardRef<HTMLInputElement, ColorInputProps>(
               disabled={disabled}
               aria-label={triggerLabel}
               className={cn(
-                'relative h-8 w-8 shrink-0 cursor-pointer overflow-hidden rounded-lg border border-input shadow-xs transition-colors hover:border-foreground/30 focus-visible:border-primary focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-primary/20 disabled:cursor-not-allowed disabled:opacity-50',
+                'relative h-8 w-8 shrink-0 cursor-pointer overflow-hidden rounded-lg border border-input shadow-xs transition-colors hover:border-foreground/30 focus-visible:border-primary focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-50',
                 swatchClassName,
               )}
               style={CHECKERBOARD_STYLE}
@@ -315,7 +315,7 @@ const ColorInput = React.forwardRef<HTMLInputElement, ColorInputProps>(
                   ? `${label} ${t('common.colorPicker.opacity', { defaultValue: 'Độ mờ' })}`
                   : t('common.colorPicker.opacity', { defaultValue: 'Độ mờ' })
               }
-              className="h-8 w-full rounded-lg border border-input bg-field pl-1.5 pr-4 text-right font-mono text-xs text-foreground shadow-xs transition-colors hover:border-foreground/30 focus-visible:border-primary focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-primary/20 disabled:cursor-not-allowed disabled:opacity-50 [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
+              className="h-8 w-full rounded-lg border border-input bg-field pl-1.5 pr-4 text-right font-mono text-xs text-foreground shadow-xs transition-colors hover:border-foreground/30 focus-visible:border-primary focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-50 [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
             />
             <span className="pointer-events-none absolute right-1 select-none text-[10px] text-muted-foreground">
               %

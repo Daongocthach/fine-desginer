@@ -796,7 +796,7 @@ export function DesignerAgentPanel({ screenId, screenName, widgetCount = 0, onAp
       )}
 
       <div className="shrink-0 border-t border-slate-200/80 bg-slate-50/70 p-2 dark:border-slate-800/80 dark:bg-[#09101d]">
-        <div className="overflow-hidden rounded-xl border border-input bg-field shadow-xs transition-[border-color,box-shadow] focus-within:border-primary focus-within:ring-[3px] focus-within:ring-primary/20">
+        <div className="overflow-hidden rounded-xl border border-input bg-field shadow-xs transition-colors focus-within:border-primary">
           {attachments.length > 0 && (
             <div className="flex gap-2 overflow-x-auto border-b border-slate-200 p-2 dark:border-slate-800">
               {attachments.map((attachment, index) => (

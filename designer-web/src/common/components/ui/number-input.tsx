@@ -162,8 +162,8 @@ const NumberInput = React.forwardRef<HTMLInputElement, NumberInputProps>(
         className={cn(
           fieldSurfaceClassName,
           'group relative flex h-8 w-full items-center overflow-hidden text-xs',
-          'focus-within:border-primary focus-within:bg-field focus-within:ring-[3px] focus-within:ring-primary/20',
-          errorId && 'border-destructive/70 focus-within:border-destructive focus-within:ring-destructive/20',
+          'focus-within:border-primary focus-within:bg-field',
+          errorId && 'border-destructive/70 focus-within:border-destructive',
           disabled && 'cursor-not-allowed opacity-50 hover:border-input hover:bg-field',
           className,
         )}

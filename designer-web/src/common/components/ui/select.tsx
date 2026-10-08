@@ -47,10 +47,10 @@ const SelectTrigger = React.forwardRef<React.ElementRef<typeof SelectPrimitive.T
         className={cn(
           fieldSurfaceClassName,
           'group/trigger flex h-9 w-full min-w-0 cursor-pointer items-center justify-between gap-2 px-3 text-left text-sm outline-none',
-          'focus-visible:border-primary focus-visible:ring-[3px] focus-visible:ring-primary/20',
-          'data-[state=open]:border-primary data-[state=open]:bg-field data-[state=open]:ring-[3px] data-[state=open]:ring-primary/20',
+          'focus-visible:border-primary',
+          'data-[state=open]:border-primary data-[state=open]:bg-field',
           'data-[placeholder]:text-muted-foreground',
-          'aria-invalid:border-destructive/70 aria-invalid:focus-visible:border-destructive aria-invalid:focus-visible:ring-destructive/20',
+          'aria-invalid:border-destructive/70 aria-invalid:focus-visible:border-destructive',
           'disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:border-input disabled:hover:bg-field',
           '[&>span]:line-clamp-1 [&>span]:text-left',
           className,
@@ -117,14 +117,13 @@ SelectScrollDownButton.displayName = SelectPrimitive.ScrollDownButton.displayNam
 const SelectContent = React.forwardRef<
   React.ElementRef<typeof SelectPrimitive.Content>,
   React.ComponentPropsWithoutRef<typeof SelectPrimitive.Content>
->(({ className, children, position = 'popper', ...props }, ref) => (
+>(({ className, children, position = 'popper', sideOffset = 4, ...props }, ref) => (
   <SelectPrimitive.Portal>
     <SelectPrimitive.Content
       ref={ref}
+      sideOffset={position === 'popper' ? sideOffset : undefined}
       className={cn(
         'relative z-50 max-h-96 min-w-[8rem] overflow-hidden rounded-xl border border-border bg-popover text-sm text-popover-foreground shadow-xl shadow-slate-900/10 dark:shadow-black/40 data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95 data-[side=bottom]:slide-in-from-top-2 data-[side=left]:slide-in-from-right-2 data-[side=right]:slide-in-from-left-2 data-[side=top]:slide-in-from-bottom-2',
-        position === 'popper' &&
-          'data-[side=bottom]:translate-y-1 data-[side=left]:-translate-x-1 data-[side=right]:translate-x-1 data-[side=top]:-translate-y-1',
         className,
       )}
       position={position}
@@ -135,7 +134,7 @@ const SelectContent = React.forwardRef<
         className={cn(
           'p-1.5',
           position === 'popper' &&
-            'h-[var(--radix-select-trigger-height)] w-full min-w-[var(--radix-select-trigger-width)]',
+            'w-full min-w-[var(--radix-select-trigger-width)]',
         )}
       >
         {children}

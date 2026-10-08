@@ -299,7 +299,7 @@ export function CodeEditorDialog({
                 maxLength={150}
                 onChange={(e) => setName(e.target.value)}
                 disabled={!canEdit || pending}
-                className="h-8 w-44 sm:w-60 md:w-72 font-mono text-xs font-medium focus-visible:ring-1"
+                className="h-8 w-44 sm:w-60 md:w-72 font-mono text-xs font-medium"
                 placeholder={kind === 'HTML' ? 'widget.html' : 'handler.js'}
               />
               <Badge variant="outline" size="sm" className="hidden sm:inline-flex text-[11px] font-mono uppercase">

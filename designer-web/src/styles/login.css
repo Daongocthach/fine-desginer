@@ -185,7 +185,6 @@
 
 .login-input:focus {
   border-color: #1e7efe;
-  box-shadow: 0 0 0 3px rgba(30, 126, 254, 0.2);
 }
 
 .login-input-wrapper .input-icon-right-btn {
@@ -470,7 +469,6 @@ html:not(.dark) .login-input:hover {
 
 html:not(.dark) .login-input:focus {
   border-color: #2563eb;
-  box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.15);
 }
 
 html:not(.dark) .login-input::placeholder {

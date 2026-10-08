@@ -236,7 +236,7 @@ export function JsonEditorPanel({
           </div>
         )}
 
-        <div className="relative flex min-h-0 flex-1 overflow-hidden rounded-xl border border-input bg-field shadow-xs transition-[border-color,box-shadow] focus-within:border-primary focus-within:ring-[3px] focus-within:ring-primary/20">
+        <div className="relative flex min-h-0 flex-1 overflow-hidden rounded-xl border border-input bg-field shadow-xs transition-colors focus-within:border-primary">
           <pre
             ref={gutterRef}
             aria-hidden="true"

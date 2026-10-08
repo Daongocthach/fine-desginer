@@ -241,7 +241,7 @@ export const TextTemplateEditor = forwardRef<TextTemplateEditorHandle, TextTempl
       <div
         ref={hostRef}
         className={cn(
-          'min-w-0 rounded-md border border-input bg-field text-foreground transition-colors focus-within:border-primary focus-within:ring-1 focus-within:ring-primary/30',
+          'min-w-0 rounded-md border border-input bg-field text-foreground transition-colors focus-within:border-primary',
           invalid && 'border-destructive/70',
           disabled && 'opacity-60',
         )}
