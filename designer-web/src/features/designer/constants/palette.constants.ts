@@ -277,12 +277,25 @@ export const DEFAULT_PALETTE: readonly DesignerPaletteItem[] = [
     defaultConfig: { title: 'Scatter Plot', color: '#2563eb' },
   },
   {
+    // Hand-made table: starts with its columns and no rows (no sample data to clear first).
     type: 'TAG_TABLE',
     label: 'Table',
     category: 'Data',
     icon: TableProperties,
     defaultSize: { width: 420, height: 240 },
-    defaultConfig: { title: 'Table' },
+    defaultConfig: { title: 'Table', rows: [] },
+  },
+  {
+    // Same widget in tag list mode: one row per project tag, paged by the server.
+    paletteId: 'TAG_TABLE_TAG_LIST',
+    type: 'TAG_TABLE',
+    label: 'Tag Monitor Table',
+    labelKey: 'designer.palette.items.TAG_TABLE_TAG_LIST',
+    descriptionKey: 'designer.palette.descriptions.TAG_TABLE_TAG_LIST',
+    category: 'Data',
+    icon: ListFilter,
+    defaultSize: { width: 560, height: 320 },
+    defaultConfig: { title: 'Tag Monitor', rowSource: 'tags', pageSize: 10 },
   },
   {
     type: 'DATA_TABLE',

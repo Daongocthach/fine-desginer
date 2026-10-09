@@ -1,24 +1,28 @@
 import { useTranslation } from 'react-i18next'
-import { ChevronLeft, ChevronRight, RotateCcw } from 'lucide-react'
+import { ChevronLeft, ChevronRight, Columns3, RotateCcw } from 'lucide-react'
 import { Button } from '@/common/components/ui/button'
 import type { DesignerWidget, WidgetConfig, WidgetPatch } from '@/features/widgets/types'
 import {
+  columnHeaderKey,
+  columnRefOfCell,
+  columnStyleKey,
   parseTableCellKey,
+  tableBodyCellBase,
   tableCellDefaults,
   tableCellExists,
   tableCellOverrides,
+  tableColumnAlign,
   tagTableConfig,
   tagTableModel,
+  withColumnAlign,
   withoutTableCellStyle,
   withTableCellStyle,
-  type TagTableAlign,
 } from '@/features/widgets/utils/tag-table.utils'
 import { InspectorSection } from '../InspectorSection'
 import { TableCellContent } from '../TableCellContent'
 import { ColorWithAlphaField, TypographySectionModern } from './FigmaDesignSections'
 import { InspectorHint, TextControl } from './InspectorControls'
-
-const TAG_LIST_ALIGN: Partial<Record<string, TagTableAlign>> = { value: 'right', quality: 'center' }
+import { ColumnAlignStrip, TableColumnSections } from './TableColumnSections'
 
 interface TableCellPanelProps {
   widget: DesignerWidget
@@ -28,14 +32,18 @@ interface TableCellPanelProps {
   onChange: (patch: WidgetPatch, historyGroup: string) => void
   /** Back to the table's own properties. */
   onBack: () => void
+  /** Selects another cell of the same table (e.g. the column header from a body cell). */
+  onSelectCell?: (cellKey: string) => void
 }
 
 /**
  * Properties of one table cell. Every cell is a Text widget inside the table:
- * it shows the Text typography with the table defaults as starting values and
- * stores only what the cell overrides, so "Reset" brings it back to the table.
+ * it shows the Text typography with the table (and column) defaults as
+ * starting values and stores only what the cell overrides, so "Reset" brings
+ * it back. A selected header (or tag list column template) also edits its
+ * whole column: alignment, width, text style and value rules.
  */
-export function TableCellPanel({ widget, cellKey, projectId, onChange, onBack }: TableCellPanelProps) {
+export function TableCellPanel({ widget, cellKey, projectId, onChange, onBack, onSelectCell }: TableCellPanelProps) {
   const { t } = useTranslation()
   const config = widget.config
   const ref = parseTableCellKey(cellKey)
@@ -43,6 +51,7 @@ export function TableCellPanel({ widget, cellKey, projectId, onChange, onBack }:
   const exists = ref ? tableCellExists(config, ref, t) : false
   const overrides = tableCellOverrides(config, cellKey)
   const hasOverrides = Object.keys(overrides).length > 0
+  const columnRef = ref ? columnRefOfCell(ref) : undefined
 
   const columnIndex =
     ref && (ref.kind === 'header' || ref.kind === 'body')
@@ -55,11 +64,13 @@ export function TableCellPanel({ widget, cellKey, projectId, onChange, onBack }:
       : column?.label || t('designer.properties.tagTable.columnName', { index: columnIndex + 1 })
   const rowIndex = ref?.kind === 'body' ? model.rows.findIndex((row) => row.id === ref.rowId) : -1
   const header = ref?.kind === 'header' || ref?.kind === 'tagHeader'
-  const align: TagTableAlign =
-    ref?.kind === 'tagHeader' || ref?.kind === 'tagBody'
-      ? (TAG_LIST_ALIGN[ref.column] ?? 'left')
-      : (column?.align ?? (column?.kind === 'value' ? 'right' : 'left'))
-  const fallback = tableCellDefaults(config, header, align)
+  const align = columnRef ? tableColumnAlign(config, columnRef, t) : 'left'
+  const fallback =
+    ref?.kind === 'body' && columnRef
+      ? tableBodyCellBase(config, columnStyleKey(columnRef), align)
+      : tableCellDefaults(config, header, align)
+  // A header or tag list template stands for its whole column.
+  const columnPanel = ref?.kind === 'header' || ref?.kind === 'tagHeader' || ref?.kind === 'tagBody'
 
   const cellLabel =
     ref?.kind === 'header'
@@ -99,7 +110,7 @@ export function TableCellPanel({ widget, cellKey, projectId, onChange, onBack }:
         </span>
       </nav>
 
-      {!ref || !exists ? (
+      {!ref || !exists || !columnRef ? (
         <div className="space-y-2 p-4">
           <InspectorHint>{t('designer.tableCell.missing')}</InspectorHint>
           <Button type="button" variant="outline" size="sm" onClick={onBack}>
@@ -131,33 +142,59 @@ export function TableCellPanel({ widget, cellKey, projectId, onChange, onBack }:
                 />
               )}
               {ref.kind === 'body' && (
-                <TableCellContent
-                  widget={widget}
-                  projectId={projectId}
-                  rowId={ref.rowId}
-                  columnId={ref.columnId}
-                  label={columnName}
-                  text={model.rows[rowIndex]?.cells[ref.columnId]?.text ?? ''}
-                  onTextChange={(text) =>
-                    onChange(
-                      {
-                        config: {
-                          ...config,
-                          ...tagTableConfig({
-                            ...model,
-                            rows: model.rows.map((row) =>
-                              row.id === ref.rowId
-                                ? { ...row, cells: { ...row.cells, [ref.columnId]: { text } } }
-                                : row,
-                            ),
-                          }),
+                <>
+                  <TableCellContent
+                    widget={widget}
+                    projectId={projectId}
+                    rowId={ref.rowId}
+                    columnId={ref.columnId}
+                    label={columnName}
+                    text={model.rows[rowIndex]?.cells[ref.columnId]?.text ?? ''}
+                    onTextChange={(text) =>
+                      onChange(
+                        {
+                          config: {
+                            ...config,
+                            ...tagTableConfig({
+                              ...model,
+                              rows: model.rows.map((row) =>
+                                row.id === ref.rowId
+                                  ? { ...row, cells: { ...row.cells, [ref.columnId]: { text } } }
+                                  : row,
+                              ),
+                            }),
+                          },
                         },
-                      },
-                      `cell:${widget.id}:${cellKey}:text`,
-                    )
-                  }
-                  onBindingsChange={(bindings) => onChange({ bindings }, `cell:${widget.id}:${cellKey}:binding`)}
-                />
+                        `cell:${widget.id}:${cellKey}:text`,
+                      )
+                    }
+                    onBindingsChange={(bindings) => onChange({ bindings }, `cell:${widget.id}:${cellKey}:binding`)}
+                  />
+                  {/* Quick column actions from any cell: align the whole column or open its settings. */}
+                  <div className="space-y-1.5 rounded-lg border border-dashed border-border p-2">
+                    <ColumnAlignStrip
+                      value={align}
+                      onChange={(next) =>
+                        onChange(
+                          { config: withColumnAlign(config, columnRef, next, t) },
+                          `column:${widget.id}:${ref.columnId}:align`,
+                        )
+                      }
+                    />
+                    {onSelectCell && (
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="xs"
+                        className="h-7 w-full justify-start gap-1.5 text-[11px]"
+                        onClick={() => onSelectCell(columnHeaderKey(columnRef))}
+                      >
+                        <Columns3 size={12} aria-hidden="true" />
+                        {t('designer.tableCell.editColumn', { column: columnName })}
+                      </Button>
+                    )}
+                  </div>
+                </>
               )}
               {(ref.kind === 'tagHeader' || ref.kind === 'tagBody') && (
                 <InspectorHint>
@@ -169,44 +206,54 @@ export function TableCellPanel({ widget, cellKey, projectId, onChange, onBack }:
             </div>
           </InspectorSection>
 
-          <TypographySectionModern
-            id="design.cellTypography"
-            config={overrides}
-            fallback={fallback}
-            onConfigChange={setStyle}
-          />
+          {columnPanel && (
+            <TableColumnSections widget={widget} column={columnRef} name={columnName} onChange={onChange} />
+          )}
 
-          <InspectorSection id="design.cellFill" title={t('designer.inspector.groups.fill')}>
-            <ColorWithAlphaField
-              label={t('designer.tableCell.background')}
-              value={typeof overrides.background === 'string' ? overrides.background : undefined}
-              fallback="transparent"
-              onChange={(background) => setStyle({ background })}
-              onClear={() => setStyle({ background: undefined })}
-            />
-          </InspectorSection>
+          {/* A tag list template is the column text style itself (shown above). */}
+          {ref.kind !== 'tagBody' && (
+            <>
+              <TypographySectionModern
+                id={header ? 'design.cellHeaderTypography' : 'design.cellTypography'}
+                title={header ? t('designer.tableCell.headerTypography') : undefined}
+                config={overrides}
+                fallback={fallback}
+                onConfigChange={setStyle}
+              />
 
-          <div className="p-3">
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              className="w-full gap-1.5"
-              disabled={!hasOverrides}
-              onClick={() =>
-                onChange(
-                  { config: { ...config, cellStyles: withoutTableCellStyle(config, cellKey) } },
-                  `cell:${widget.id}:${cellKey}:reset`,
-                )
-              }
-            >
-              <RotateCcw size={13} aria-hidden="true" />
-              {t('designer.tableCell.reset')}
-            </Button>
-            <p className="mt-2 text-[10px] leading-relaxed text-muted-foreground">
-              {t('designer.tableCell.escapeHint')}
-            </p>
-          </div>
+              <InspectorSection id="design.cellFill" title={t('designer.inspector.groups.fill')}>
+                <ColorWithAlphaField
+                  label={t('designer.tableCell.background')}
+                  value={typeof overrides.background === 'string' ? overrides.background : undefined}
+                  fallback="transparent"
+                  onChange={(background) => setStyle({ background })}
+                  onClear={() => setStyle({ background: undefined })}
+                />
+              </InspectorSection>
+
+              <div className="p-3">
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  className="w-full gap-1.5"
+                  disabled={!hasOverrides}
+                  onClick={() =>
+                    onChange(
+                      { config: { ...config, cellStyles: withoutTableCellStyle(config, cellKey) } },
+                      `cell:${widget.id}:${cellKey}:reset`,
+                    )
+                  }
+                >
+                  <RotateCcw size={13} aria-hidden="true" />
+                  {t('designer.tableCell.reset')}
+                </Button>
+                <p className="mt-2 text-[10px] leading-relaxed text-muted-foreground">
+                  {t('designer.tableCell.escapeHint')}
+                </p>
+              </div>
+            </>
+          )}
         </>
       )}
     </div>

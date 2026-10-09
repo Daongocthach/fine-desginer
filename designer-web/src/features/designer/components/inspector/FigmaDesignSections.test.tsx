@@ -1,6 +1,8 @@
 import { describe, expect, it, vi } from 'vitest'
 import { fireEvent, render, screen } from '@testing-library/react'
-import { ModernNumberField } from './FigmaDesignSections'
+import type { DesignerWidget } from '@/features/widgets/types'
+import { renderWithProviders } from '@/test/render'
+import { EffectsSectionModern, StrokeSectionModern, ModernNumberField } from './FigmaDesignSections'
 
 describe('ModernNumberField', () => {
   it('renders input with 2 stepper buttons (increase & decrease)', () => {
@@ -57,5 +59,46 @@ describe('ModernNumberField', () => {
 
     fireEvent.blur(input)
     expect(input.value).toBe('15.7')
+  })
+})
+
+describe('optional design sections', () => {
+  const widget: DesignerWidget = {
+    id: 'w1',
+    type: 'PANEL',
+    x: 0,
+    y: 0,
+    width: 200,
+    height: 100,
+    rotation: 0,
+    zIndex: 0,
+    config: {},
+  }
+
+  it('collapses unused styling and lets the user expand it', () => {
+    renderWithProviders(
+      <>
+        <StrokeSectionModern widget={widget} onConfigChange={vi.fn()} />
+        <EffectsSectionModern widget={widget} onConfigChange={vi.fn()} />
+      </>,
+    )
+    const stroke = screen.getByRole('button', { name: 'Viền' })
+    expect(stroke).toHaveAttribute('aria-expanded', 'false')
+    expect(screen.getByRole('button', { name: 'Hiệu ứng' })).toHaveAttribute('aria-expanded', 'false')
+    fireEvent.click(stroke)
+    expect(stroke).toHaveAttribute('aria-expanded', 'true')
+    expect(document.getElementById(stroke.getAttribute('aria-controls')!)).toBeVisible()
+  })
+
+  it('reveals configured borders and shadows on first render', () => {
+    const configured = { ...widget, config: { borderWidth: 2, borderColor: '#000000', shadowSize: 'sm' } }
+    renderWithProviders(
+      <>
+        <StrokeSectionModern widget={configured} onConfigChange={vi.fn()} />
+        <EffectsSectionModern widget={configured} onConfigChange={vi.fn()} />
+      </>,
+    )
+    expect(screen.getByRole('button', { name: 'Viền' })).toHaveAttribute('aria-expanded', 'true')
+    expect(screen.getByRole('button', { name: 'Hiệu ứng' })).toHaveAttribute('aria-expanded', 'true')
   })
 })

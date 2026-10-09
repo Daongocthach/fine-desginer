@@ -91,6 +91,46 @@ describe('widget fallback text', () => {
     expect(document.querySelectorAll('col')[1]).toHaveStyle({ width: '90px' })
   })
 
+  it('styles body cells by column, cell override and the first matching value rule', () => {
+    const config = {
+      columns: [
+        { id: 'c1', label: 'Thiết bị', kind: 'text' },
+        { id: 's1', label: 'Trạng thái', kind: 'text', align: 'center' },
+      ],
+      rows: [
+        { id: 'r1', cells: { c1: { text: 'Bơm 1' }, s1: { text: 'Running' } } },
+        { id: 'r2', cells: { c1: { text: 'Bơm 2' }, s1: { text: 'Fault' } } },
+      ],
+      cellStyles: { 'c:s1': { color: '#334155', fontWeight: 500 }, 'b:r2:s1': { fontStyle: 'italic' } },
+      columnRules: { 'c:s1': [{ op: 'eq', value: 'fault', color: '#dc2626', background: '#fee2e2', bold: true }] },
+    }
+    render(<TagTableWidget widget={widget('TAG_TABLE', config)} />)
+    const [, first, second] = screen.getAllByRole('row')
+    const running = within(first).getAllByRole('cell')[1]
+    const fault = within(second).getAllByRole('cell')[1]
+    // Column style and the column alignment.
+    expect(running.firstElementChild?.firstElementChild).toHaveStyle({
+      color: '#334155',
+      fontWeight: '500',
+      textAlign: 'center',
+    })
+    // The matching rule wins over the column style; the cell's own italic stays.
+    expect(fault).toHaveStyle({ background: '#fee2e2' })
+    expect(fault.firstElementChild?.firstElementChild).toHaveStyle({
+      color: '#dc2626',
+      fontWeight: '700',
+      fontStyle: 'italic',
+    })
+    // Designer: each header has a column-width handle; the runtime has none.
+    expect(document.querySelectorAll('[data-table-col-resize]')).toHaveLength(2)
+  })
+
+  it('shows sample rows only in the designer and no width handles at runtime', () => {
+    render(<TagTableWidget widget={widget('TAG_TABLE')} runtime />)
+    expect(screen.queryByText('Máy xếp pallet')).not.toBeInTheDocument()
+    expect(document.querySelectorAll('[data-table-col-resize]')).toHaveLength(0)
+  })
+
   it('keeps reading configured rows by field while the headers are translated', () => {
     const rows = [{ time: '08:00', level: 'LOW', source: 'Line 2', message: 'Configured alarm' }]
     render(<AlarmListWidget widget={widget('ALARM_LIST', { title: 'Line alarms', rows })} />)

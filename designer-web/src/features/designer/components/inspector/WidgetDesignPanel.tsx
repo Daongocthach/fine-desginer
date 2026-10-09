@@ -4,9 +4,17 @@ import { useTranslation } from 'react-i18next'
 import { Button } from '@/common/components/ui/button'
 import { resolveApiAssetUrl } from '@/services/api'
 import type { DesignerWidget, WidgetBinding, WidgetConfig, WidgetPatch } from '@/features/widgets/types'
-import { TABLE_DEFAULTS, tableLayout } from '@/features/widgets/utils/tag-table.utils'
-import { configBoolean, configNumber, configString, readOptions } from '../../utils/inspector.utils'
+import {
+  TABLE_DEFAULTS,
+  TAG_LIST_MAX_PAGE_SIZE,
+  tableLayout,
+  tagListSettings,
+  tagTableRowSource,
+} from '@/features/widgets/utils/tag-table.utils'
+import { cn } from '@/utils/cn'
+import { configBoolean, configNumber, configString, hasShadowEffect, readOptions } from '../../utils/inspector.utils'
 import { InspectorSection } from '../InspectorSection'
+import { DesignGroup } from './DesignGroup'
 import { DynamicIcon, type IconName } from 'lucide-react/dynamic'
 import {
   DEFAULT_SCADA_TINT,
@@ -52,7 +60,12 @@ import { OptionListEditor } from './OptionListEditor'
 import { PRESET_IMAGES } from '../../constants/preset-images.constants'
 import { ChartSeriesListEditor } from './ChartSeriesListEditor'
 import { normalizeChartSeries, syncSeriesBindings } from '@/features/widgets/utils/chart-series.utils'
-import type { ChartSeriesConfig, BarChartOrientation, BarChartMode, AreaChartMode } from '@/features/widgets/types/chart.types'
+import type {
+  ChartSeriesConfig,
+  BarChartOrientation,
+  BarChartMode,
+  AreaChartMode,
+} from '@/features/widgets/types/chart.types'
 
 export interface WidgetDesignPanelProps {
   widget: DesignerWidget
@@ -64,9 +77,10 @@ export interface WidgetDesignPanelProps {
 }
 
 /**
- * Design tab of one widget, Figma style: Layout → Content → (type sections)
- * → Typography → Appearance, with Effects and Advanced collapsed. Each widget
- * type only shows the sections and rows it really uses.
+ * Design tab of one widget in four main groups (`DesignGroup`):
+ * Content → Layout → Style → Effects & advanced (collapsed). Shared sections
+ * render as titled blocks of their group, and each widget type only shows the
+ * groups, blocks and rows it really uses.
  */
 export function WidgetDesignPanel(props: WidgetDesignPanelProps) {
   const { widget, widgets, onChange, onConfigChange } = props
@@ -128,7 +142,7 @@ export function WidgetDesignPanel(props: WidgetDesignPanelProps) {
           effects={effects}
         />
       ) : (
-        layout()
+        <DesignGroup kind="layout">{layout()}</DesignGroup>
       )
     default:
       return null
@@ -222,14 +236,8 @@ function PanelDesign({ widget, widgets, onChange, onConfigChange, projectId }: T
   const config = widget.config
   return (
     <>
-      <PositionSection widget={widget} widgets={widgets} onChange={onChange} onConfigChange={onConfigChange} />
-      <AutoLayoutSectionModern widget={widget} widgets={widgets} onChange={onChange} onConfigChange={onConfigChange} />
-      <AppearanceSectionModern widget={widget} onChange={onChange} onConfigChange={onConfigChange} />
-      <FillSectionModern widget={widget} onConfigChange={onConfigChange} />
-      <StrokeSectionModern widget={widget} onConfigChange={onConfigChange} />
-      <EffectsSectionModern widget={widget} onConfigChange={onConfigChange} />
       {isCard && (
-        <Section id="content" title={t('designer.inspector.groups.content')} defaultOpen={false}>
+        <DesignGroup kind="content">
           <TextControl
             label={t('designer.properties.title')}
             value={configString(config, 'title')}
@@ -265,9 +273,60 @@ function PanelDesign({ widget, widgets, onChange, onConfigChange, projectId }: T
             onChange={(viewAllScreenId) => onConfigChange({ viewAllScreenId })}
             projectId={projectId}
           />
-        </Section>
+        </DesignGroup>
       )}
+      <DesignGroup kind="layout">
+        <PositionSection widget={widget} widgets={widgets} onChange={onChange} onConfigChange={onConfigChange} />
+        <AutoLayoutSectionModern
+          widget={widget}
+          widgets={widgets}
+          onChange={onChange}
+          onConfigChange={onConfigChange}
+        />
+      </DesignGroup>
+      <ModernStyleGroup widget={widget} onChange={onChange} onConfigChange={onConfigChange} />
+      <ModernEffectsGroup widget={widget} onConfigChange={onConfigChange} />
     </>
+  )
+}
+
+/** Layout group of the widgets that use the shared Position and Dimensions blocks. */
+function ModernLayoutGroup({
+  widget,
+  widgets,
+  onChange,
+  onConfigChange,
+}: Pick<WidgetDesignPanelProps, 'widget' | 'widgets' | 'onChange' | 'onConfigChange'>) {
+  return (
+    <DesignGroup kind="layout">
+      <PositionSection widget={widget} widgets={widgets} onChange={onChange} onConfigChange={onConfigChange} />
+      <DimensionsSection widget={widget} onChange={onChange} onConfigChange={onConfigChange} />
+    </DesignGroup>
+  )
+}
+
+/** Style group of frame-based widgets: optional type blocks (typography…), then opacity/radius, fill and stroke. */
+function ModernStyleGroup({
+  widget,
+  onChange,
+  onConfigChange,
+  children,
+}: Pick<WidgetDesignPanelProps, 'widget' | 'onChange' | 'onConfigChange'> & { children?: ReactNode }) {
+  return (
+    <DesignGroup kind="style">
+      {children}
+      <AppearanceSectionModern widget={widget} onChange={onChange} onConfigChange={onConfigChange} />
+      <FillSectionModern widget={widget} onConfigChange={onConfigChange} />
+      <StrokeSectionModern widget={widget} onConfigChange={onConfigChange} />
+    </DesignGroup>
+  )
+}
+
+function ModernEffectsGroup({ widget, onConfigChange }: Pick<WidgetDesignPanelProps, 'widget' | 'onConfigChange'>) {
+  return (
+    <DesignGroup kind="effects" configured={hasShadowEffect(widget.config)}>
+      <EffectsSectionModern widget={widget} onConfigChange={onConfigChange} />
+    </DesignGroup>
   )
 }
 
@@ -299,142 +358,141 @@ function IconDesign({ widget, widgets, onChange, onConfigChange }: TypeDesignPro
   }
   return (
     <>
-      <PositionSection widget={widget} widgets={widgets} onChange={onChange} onConfigChange={onConfigChange} />
-      <DimensionsSection widget={widget} onChange={onChange} onConfigChange={onConfigChange} />
-      <Section id="symbol" title={t('designer.inspector.groups.symbol')} defaultOpen>
-        <SegmentedControl
-          label={t('designer.properties.symbolSource')}
-          value={iconSet}
-          options={[
-            { value: 'lucide', label: t('designer.palette.items.LUCIDE_ICONS') },
-            { value: 'scada', label: t('designer.palette.items.SCADA_ICONS') },
-            { value: 'svg', label: t('designer.palette.items.SVG_ICONS') },
-          ]}
-          onChange={(next) => next !== iconSet && openPicker(next)}
-        />
-        <Button
-          type="button"
-          variant="outline"
-          className="h-auto w-full justify-start gap-2 rounded-xl px-2.5 py-1.5 text-xs"
-          onClick={() => openPicker(iconSet)}
-          aria-label={t('designer.properties.chooseSymbolNamed', { name: currentLabel })}
-        >
-          <span className="flex size-10 shrink-0 items-center justify-center rounded-lg border border-border/80 bg-background">
-            {svg ? (
-              svgPreviewUrl && <img src={svgPreviewUrl} alt="" className="h-8 w-8 object-contain" />
-            ) : scada ? (
-              scadaSymbolTintable(current) ? (
-                <span
-                  aria-hidden="true"
-                  className="block h-9 w-9"
-                  style={scadaMaskStyle(
-                    scadaSymbolUrl(current) ?? '',
-                    configString(config, 'color', DEFAULT_SCADA_TINT),
-                  )}
+      <DesignGroup kind="content">
+        <Section id="symbol" title={t('designer.inspector.groups.symbol')} defaultOpen>
+          <SegmentedControl
+            label={t('designer.properties.symbolSource')}
+            value={iconSet}
+            options={[
+              { value: 'lucide', label: t('designer.palette.items.LUCIDE_ICONS') },
+              { value: 'scada', label: t('designer.palette.items.SCADA_ICONS') },
+              { value: 'svg', label: t('designer.palette.items.SVG_ICONS') },
+            ]}
+            onChange={(next) => next !== iconSet && openPicker(next)}
+          />
+          <Button
+            type="button"
+            variant="outline"
+            className="h-auto w-full justify-start gap-2 rounded-xl px-2.5 py-1.5 text-xs"
+            onClick={() => openPicker(iconSet)}
+            aria-label={t('designer.properties.chooseSymbolNamed', { name: currentLabel })}
+          >
+            <span className="flex size-10 shrink-0 items-center justify-center rounded-lg border border-border/80 bg-background">
+              {svg ? (
+                svgPreviewUrl && <img src={svgPreviewUrl} alt="" className="h-8 w-8 object-contain" />
+              ) : scada ? (
+                scadaSymbolTintable(current) ? (
+                  <span
+                    aria-hidden="true"
+                    className="block h-9 w-9"
+                    style={scadaMaskStyle(
+                      scadaSymbolUrl(current) ?? '',
+                      configString(config, 'color', DEFAULT_SCADA_TINT),
+                    )}
+                  />
+                ) : (
+                  <img src={scadaSymbolUrl(current)} alt="" className="h-9 w-9 rounded bg-white object-contain" />
+                )
+              ) : (
+                <DynamicIcon name={current as IconName} size={18} />
+              )}
+            </span>
+            <span className="min-w-0 flex-1 truncate text-left font-mono">{currentLabel}</span>
+            <span className="shrink-0 text-[11px] text-muted-foreground">{t('designer.properties.replaceSymbol')}</span>
+          </Button>
+          {svg ? (
+            <>
+              <Button
+                type="button"
+                variant="outline"
+                size="xs"
+                className="w-full"
+                onClick={() => openPicker('svg', 'code')}
+              >
+                {t('designer.properties.editSvgCode')}
+              </Button>
+              <ColorWithAlphaField
+                label={t('designer.properties.iconColor')}
+                value={typeof config.color === 'string' ? config.color : undefined}
+                fallback={DEFAULT_SVG_ICON_COLOR}
+                onChange={(color) => onConfigChange({ color })}
+              />
+              <InspectorHint>{t('designer.properties.svgColorHint')}</InspectorHint>
+              <Button
+                type="button"
+                variant="ghost"
+                size="xs"
+                className="w-full"
+                disabled={widget.locked === true}
+                onClick={() => onChange({ height: svgIconHeight(svgCode, widget.width) })}
+              >
+                {t('designer.properties.restoreAspectRatio')}
+              </Button>
+            </>
+          ) : scada ? (
+            <>
+              {scadaSymbolTintable(config.symbol) ? (
+                // One-color P&ID symbols are drawn as a mask in this color.
+                <ColorWithAlphaField
+                  label={t('designer.properties.symbolColor')}
+                  value={typeof config.color === 'string' ? config.color : undefined}
+                  fallback={DEFAULT_SCADA_TINT}
+                  onChange={(color) => onConfigChange({ color })}
+                  onClear={() => onConfigChange({ color: undefined })}
                 />
               ) : (
-                <img src={scadaSymbolUrl(current)} alt="" className="h-9 w-9 rounded bg-white object-contain" />
-              )
-            ) : (
-              <DynamicIcon name={current as IconName} size={18} />
-            )}
-          </span>
-          <span className="min-w-0 flex-1 truncate text-left font-mono">{currentLabel}</span>
-          <span className="shrink-0 text-[11px] text-muted-foreground">{t('designer.properties.replaceSymbol')}</span>
-        </Button>
-        {svg ? (
-          <>
-            <Button
-              type="button"
-              variant="outline"
-              size="xs"
-              className="w-full"
-              onClick={() => openPicker('svg', 'code')}
-            >
-              {t('designer.properties.editSvgCode')}
-            </Button>
-            <ColorWithAlphaField
-              label={t('designer.properties.iconColor')}
-              value={typeof config.color === 'string' ? config.color : undefined}
-              fallback={DEFAULT_SVG_ICON_COLOR}
-              onChange={(color) => onConfigChange({ color })}
-            />
-            <InspectorHint>{t('designer.properties.svgColorHint')}</InspectorHint>
-            <Button
-              type="button"
-              variant="ghost"
-              size="xs"
-              className="w-full"
-              disabled={widget.locked === true}
-              onClick={() => onChange({ height: svgIconHeight(svgCode, widget.width) })}
-            >
-              {t('designer.properties.restoreAspectRatio')}
-            </Button>
-          </>
-        ) : scada ? (
-          <>
-            {scadaSymbolTintable(config.symbol) ? (
-              // One-color P&ID symbols are drawn as a mask in this color.
+                <InspectorHint>{t('designer.properties.scadaFixedColors')}</InspectorHint>
+              )}
+              <Button
+                type="button"
+                variant="ghost"
+                size="xs"
+                className="w-full"
+                disabled={widget.locked === true}
+                onClick={() => onChange({ height: scadaSymbolHeight(config.symbol, widget.width) })}
+              >
+                {t('designer.properties.restoreAspectRatio')}
+              </Button>
+            </>
+          ) : (
+            <>
               <ColorWithAlphaField
-                label={t('designer.properties.symbolColor')}
+                label={t('designer.properties.iconColor')}
                 value={typeof config.color === 'string' ? config.color : undefined}
-                fallback={DEFAULT_SCADA_TINT}
+                fallback="#2563EB"
                 onChange={(color) => onConfigChange({ color })}
-                onClear={() => onConfigChange({ color: undefined })}
               />
-            ) : (
-              <InspectorHint>{t('designer.properties.scadaFixedColors')}</InspectorHint>
-            )}
-            <Button
-              type="button"
-              variant="ghost"
-              size="xs"
-              className="w-full"
-              disabled={widget.locked === true}
-              onClick={() => onChange({ height: scadaSymbolHeight(config.symbol, widget.width) })}
-            >
-              {t('designer.properties.restoreAspectRatio')}
-            </Button>
-          </>
-        ) : (
-          <>
-            <ColorWithAlphaField
-              label={t('designer.properties.iconColor')}
-              value={typeof config.color === 'string' ? config.color : undefined}
-              fallback="#2563EB"
-              onChange={(color) => onConfigChange({ color })}
-            />
-            <NumberControl
-              label={t('designer.properties.size')}
-              value={Math.round(Math.min(widget.width, widget.height))}
-              min={8}
-              max={512}
-              unit="px"
-              onChange={(size) => {
-                onChange({ width: size, height: size })
-                onConfigChange({ size })
-              }}
-            />
-            <NumberControl
-              label={t('designer.properties.strokeWidth')}
-              value={configNumber(config, 'strokeWidth', 2)}
-              min={0.25}
-              max={6}
-              step={0.25}
-              onChange={(strokeWidth) => onConfigChange({ strokeWidth })}
-            />
-            <ToggleControl
-              label={t('designer.palette.iconDialog.absoluteStrokeWidth')}
-              value={configBoolean(config, 'absoluteStrokeWidth', false)}
-              onChange={(absoluteStrokeWidth) => onConfigChange({ absoluteStrokeWidth })}
-            />
-          </>
-        )}
-      </Section>
-      <AppearanceSectionModern widget={widget} onChange={onChange} onConfigChange={onConfigChange} />
-      <FillSectionModern widget={widget} onConfigChange={onConfigChange} />
-      <StrokeSectionModern widget={widget} onConfigChange={onConfigChange} />
-      <EffectsSectionModern widget={widget} onConfigChange={onConfigChange} />
+              <NumberControl
+                label={t('designer.properties.size')}
+                value={Math.round(Math.min(widget.width, widget.height))}
+                min={8}
+                max={512}
+                unit="px"
+                onChange={(size) => {
+                  onChange({ width: size, height: size })
+                  onConfigChange({ size })
+                }}
+              />
+              <NumberControl
+                label={t('designer.properties.strokeWidth')}
+                value={configNumber(config, 'strokeWidth', 2)}
+                min={0.25}
+                max={6}
+                step={0.25}
+                onChange={(strokeWidth) => onConfigChange({ strokeWidth })}
+              />
+              <ToggleControl
+                label={t('designer.palette.iconDialog.absoluteStrokeWidth')}
+                value={configBoolean(config, 'absoluteStrokeWidth', false)}
+                onChange={(absoluteStrokeWidth) => onConfigChange({ absoluteStrokeWidth })}
+              />
+            </>
+          )}
+        </Section>
+      </DesignGroup>
+      <ModernLayoutGroup widget={widget} widgets={widgets} onChange={onChange} onConfigChange={onConfigChange} />
+      <ModernStyleGroup widget={widget} onChange={onChange} onConfigChange={onConfigChange} />
+      <ModernEffectsGroup widget={widget} onConfigChange={onConfigChange} />
       <IconPickerDialog
         open={picker !== null}
         source={picker ?? iconSet}
@@ -481,14 +539,7 @@ function TextDesign({ widget, widgets, onChange, onConfigChange, projectId }: Ty
   const { t } = useTranslation()
   return (
     <>
-      <PositionSection widget={widget} widgets={widgets} onChange={onChange} onConfigChange={onConfigChange} />
-      <DimensionsSection widget={widget} onChange={onChange} onConfigChange={onConfigChange} />
-      <AppearanceSectionModern widget={widget} onChange={onChange} onConfigChange={onConfigChange} />
-      <TypographySectionModern config={widget.config} onConfigChange={onConfigChange} />
-      <FillSectionModern widget={widget} onConfigChange={onConfigChange} />
-      <StrokeSectionModern widget={widget} onConfigChange={onConfigChange} />
-      <EffectsSectionModern widget={widget} onConfigChange={onConfigChange} />
-      <Section id="content" title={t('designer.inspector.groups.content')} defaultOpen={true}>
+      <DesignGroup kind="content">
         <SelectControl
           label={t('designer.properties.textSource', 'Nguồn nội dung')}
           value={configString(widget.config, 'textSource', 'static')}
@@ -499,7 +550,12 @@ function TextDesign({ widget, widgets, onChange, onConfigChange, projectId }: Ty
           onChange={(textSource) => onConfigChange({ textSource: textSource === 'viewer' ? 'viewer' : undefined })}
         />
         {widget.config.textSource !== 'viewer' && <TextTemplateField widget={widget} projectId={projectId} />}
-      </Section>
+      </DesignGroup>
+      <ModernLayoutGroup widget={widget} widgets={widgets} onChange={onChange} onConfigChange={onConfigChange} />
+      <ModernStyleGroup widget={widget} onChange={onChange} onConfigChange={onConfigChange}>
+        <TypographySectionModern config={widget.config} onConfigChange={onConfigChange} />
+      </ModernStyleGroup>
+      <ModernEffectsGroup widget={widget} onConfigChange={onConfigChange} />
     </>
   )
 }
@@ -524,112 +580,121 @@ function ImageDesign({ widget, onConfigChange, onChange, onImageUpload, projectI
       if (inputRef.current) inputRef.current.value = ''
     }
   }
+  const dynamicSource = (widget.bindings ?? []).some((binding) => binding.property === 'src' && binding.tagId)
   return (
     <>
-      {layout}
-      <Section id="image" title={t('designer.inspector.groups.image')}>
-        {src && (
-          <img
-            src={resolveApiAssetUrl(src)}
-            alt={t('designer.properties.imagePreviewAlt')}
-            className="h-24 w-full rounded-md border border-border/60 bg-muted/40 object-contain"
+      <DesignGroup kind="content">
+        <Section id="image" title={t('designer.inspector.groups.image')}>
+          {src && (
+            <img
+              src={resolveApiAssetUrl(src)}
+              alt={t('designer.properties.imagePreviewAlt')}
+              className="h-24 w-full rounded-md border border-border/60 bg-muted/40 object-contain"
+            />
+          )}
+          <input
+            ref={inputRef}
+            type="file"
+            accept="image/jpeg,image/png,image/webp"
+            className="hidden"
+            onChange={(event) => void upload(event.target.files?.[0])}
           />
-        )}
-        <input
-          ref={inputRef}
-          type="file"
-          accept="image/jpeg,image/png,image/webp"
-          className="hidden"
-          onChange={(event) => void upload(event.target.files?.[0])}
-        />
-        {onImageUpload && (
-          <Button
-            type="button"
-            variant="outline"
-            size="xs"
-            className="w-full gap-1.5 rounded-md"
-            disabled={uploading}
-            onClick={() => inputRef.current?.click()}
-          >
-            {uploading ? <Loader2 size={13} className="animate-spin" /> : <ImagePlus size={13} />}
-            {uploading ? t('designer.properties.uploadingImage') : t('designer.properties.uploadImageFromDevice')}
-          </Button>
-        )}
-        <div className="space-y-1.5">
-          <label className="text-[11px] font-medium text-muted-foreground">
-            {t('designer.properties.presetImages')}
-          </label>
-          <div className="grid grid-cols-2 gap-1.5">
-            {PRESET_IMAGES.map((preset) => {
-              const selected = src === preset.url
-              return (
-                <button
-                  key={preset.id}
-                  type="button"
-                  title={preset.name}
-                  onClick={() => onConfigChange({ src: preset.url })}
-                  className={`flex items-center gap-2 rounded-md border p-1.5 text-left text-xs transition-colors ${
-                    selected
-                      ? 'border-primary bg-primary/10 text-primary font-medium'
-                      : 'border-border/60 bg-background/50 hover:bg-muted/50 text-foreground'
-                  }`}
-                >
-                  <img
-                    src={resolveApiAssetUrl(preset.url)}
-                    alt={preset.name}
-                    className="h-6 w-6 shrink-0 rounded object-contain bg-muted/40 p-0.5"
-                  />
-                  <span className="truncate text-[11px]">{preset.name}</span>
-                </button>
-              )
-            })}
+          {onImageUpload && (
+            <Button
+              type="button"
+              variant="outline"
+              size="xs"
+              className="w-full gap-1.5 rounded-md"
+              disabled={uploading}
+              onClick={() => inputRef.current?.click()}
+            >
+              {uploading ? <Loader2 size={13} className="animate-spin" /> : <ImagePlus size={13} />}
+              {uploading ? t('designer.properties.uploadingImage') : t('designer.properties.uploadImageFromDevice')}
+            </Button>
+          )}
+          <div className="space-y-1.5">
+            <label className="text-[11px] font-medium text-muted-foreground">
+              {t('designer.properties.presetImages')}
+            </label>
+            <div className="grid grid-cols-2 gap-1.5">
+              {PRESET_IMAGES.map((preset) => {
+                const selected = src === preset.url
+                return (
+                  <Button
+                    key={preset.id}
+                    type="button"
+                    variant="outline"
+                    title={preset.name}
+                    aria-pressed={selected}
+                    onClick={() => onConfigChange({ src: preset.url })}
+                    className={cn(
+                      'h-auto justify-start gap-2 rounded-lg p-1.5 text-left text-xs font-normal shadow-none active:scale-100',
+                      selected &&
+                        'border-primary bg-primary/10 font-medium text-primary hover:bg-primary/15 hover:text-primary',
+                    )}
+                  >
+                    <img
+                      src={resolveApiAssetUrl(preset.url)}
+                      alt={preset.name}
+                      className="h-6 w-6 shrink-0 rounded object-contain bg-muted/40 p-0.5"
+                    />
+                    <span className="truncate text-[11px]">{preset.name}</span>
+                  </Button>
+                )
+              })}
+            </div>
           </div>
-        </div>
-        {error && (
-          <p role="alert" className="text-[11px] text-destructive">
-            {error}
-          </p>
-        )}
-        <TextControl
-          label={t('designer.inspector.fields.url')}
-          value={src}
-          placeholder="https://…"
-          commitOnBlur
-          onChange={(value) => onConfigChange({ src: value })}
-        />
-        <SegmentedControl
-          label={t('designer.properties.objectFit')}
-          value={configString(config, 'objectFit', 'contain')}
-          options={[
-            { value: 'fill', label: t('designer.inspector.fit.fill') },
-            { value: 'contain', label: t('designer.inspector.fit.contain') },
-            { value: 'cover', label: t('designer.inspector.fit.cover') },
-            { value: 'none', label: t('designer.inspector.fit.none') },
-          ]}
-          onChange={(objectFit) => onConfigChange({ objectFit })}
-        />
-        <SelectControl
-          label={t('designer.inspector.fields.position')}
-          value={configString(config, 'objectPosition', 'center')}
-          options={(['center', 'top', 'bottom', 'left', 'right'] as const).map((value) => ({
-            value,
-            label: t(`designer.inspector.positions.${value}`),
-          }))}
-          onChange={(objectPosition) => onConfigChange({ objectPosition })}
-        />
-      </Section>
-      <AppearanceSection widget={widget} onConfigChange={onConfigChange} options={{ fill: false }} />
-      {effects}
-      <AdvancedSection>
-        <InlineTagBinding
-          widget={widget}
-          property="src"
-          label={t('designer.inspector.fields.dynamicImage')}
-          projectId={projectId}
-          onBindingsChange={(bindings) => onChange({ bindings })}
-        />
-        <InspectorHint>{t('designer.inspector.hints.dynamicImage')}</InspectorHint>
-      </AdvancedSection>
+          {error && (
+            <p role="alert" className="text-[11px] text-destructive">
+              {error}
+            </p>
+          )}
+          <TextControl
+            label={t('designer.inspector.fields.url')}
+            value={src}
+            placeholder="https://…"
+            commitOnBlur
+            onChange={(value) => onConfigChange({ src: value })}
+          />
+          <SegmentedControl
+            label={t('designer.properties.objectFit')}
+            value={configString(config, 'objectFit', 'contain')}
+            options={[
+              { value: 'fill', label: t('designer.inspector.fit.fill') },
+              { value: 'contain', label: t('designer.inspector.fit.contain') },
+              { value: 'cover', label: t('designer.inspector.fit.cover') },
+              { value: 'none', label: t('designer.inspector.fit.none') },
+            ]}
+            onChange={(objectFit) => onConfigChange({ objectFit })}
+          />
+          <SelectControl
+            label={t('designer.inspector.fields.position')}
+            value={configString(config, 'objectPosition', 'center')}
+            options={(['center', 'top', 'bottom', 'left', 'right'] as const).map((value) => ({
+              value,
+              label: t(`designer.inspector.positions.${value}`),
+            }))}
+            onChange={(objectPosition) => onConfigChange({ objectPosition })}
+          />
+        </Section>
+      </DesignGroup>
+      <DesignGroup kind="layout">{layout}</DesignGroup>
+      <DesignGroup kind="style">
+        <AppearanceSection widget={widget} onConfigChange={onConfigChange} options={{ fill: false }} />
+      </DesignGroup>
+      <DesignGroup kind="effects" configured={hasShadowEffect(config) || dynamicSource}>
+        {effects}
+        <AdvancedSection>
+          <InlineTagBinding
+            widget={widget}
+            property="src"
+            label={t('designer.inspector.fields.dynamicImage')}
+            projectId={projectId}
+            onBindingsChange={(bindings) => onChange({ bindings })}
+          />
+          <InspectorHint>{t('designer.inspector.hints.dynamicImage')}</InspectorHint>
+        </AdvancedSection>
+      </DesignGroup>
     </>
   )
 }
@@ -640,68 +705,105 @@ function ButtonDesign({ widget, widgets, onConfigChange, onChange, projectId, la
   const variant = configString(config, 'variant', 'primary')
   return (
     <>
-      {layout}
-      <Section id="content" title={t('designer.inspector.groups.content')}>
-        <TextControl
-          label={t('designer.properties.text')}
-          value={configString(config, 'text')}
-          onChange={(text) => onConfigChange({ text })}
-        />
-        <TextControl
-          label={t('designer.properties.icon')}
-          value={configString(config, 'icon')}
-          placeholder="play, power…"
-          mono
-          commitOnBlur
-          onChange={(icon) => onConfigChange({ icon: icon.trim() || undefined })}
-        />
-        {configString(config, 'icon') && (
-          <SegmentedControl
-            label={t('designer.inspector.fields.iconPosition')}
-            value={configString(config, 'iconPosition', 'left')}
-            options={[
-              { value: 'left', label: t('designer.inspector.positions.left') },
-              { value: 'right', label: t('designer.inspector.positions.right') },
-            ]}
-            onChange={(iconPosition) => onConfigChange({ iconPosition })}
+      <DesignGroup kind="content">
+        <Section id="content" title={t('designer.inspector.groups.content')}>
+          <TextControl
+            label={t('designer.properties.text')}
+            value={configString(config, 'text')}
+            onChange={(text) => onConfigChange({ text })}
           />
-        )}
-      </Section>
-      <TypographySection
-        widget={widget}
-        onConfigChange={onConfigChange}
-        options={{ colorFallback: '#ffffff', sizeFallback: 14, align: true }}
-      />
-      <AppearanceSection
-        widget={widget}
-        onConfigChange={onConfigChange}
-        options={{ fillFallback: variant === 'secondary' ? '#1e293b' : '#2563eb', radiusFallback: 6 }}
-      >
-        <SelectControl
-          label={t('designer.properties.variant')}
-          value={variant}
-          options={[
-            { value: 'primary', label: t('designer.properties.variantPrimary') },
-            { value: 'secondary', label: t('designer.properties.variantSecondary') },
-          ]}
-          onChange={(next) => onConfigChange({ variant: next })}
+          <TextControl
+            label={t('designer.properties.icon')}
+            value={configString(config, 'icon')}
+            placeholder="play, power…"
+            mono
+            commitOnBlur
+            onChange={(icon) => onConfigChange({ icon: icon.trim() || undefined })}
+          />
+          {configString(config, 'icon') && (
+            <SegmentedControl
+              label={t('designer.inspector.fields.iconPosition')}
+              value={configString(config, 'iconPosition', 'left')}
+              options={[
+                { value: 'left', label: t('designer.inspector.positions.left') },
+                { value: 'right', label: t('designer.inspector.positions.right') },
+              ]}
+              onChange={(iconPosition) => onConfigChange({ iconPosition })}
+            />
+          )}
+        </Section>
+        <ButtonActionSection
+          widget={widget}
+          widgets={widgets}
+          projectId={projectId}
+          onChange={onChange}
+          onConfigChange={onConfigChange}
         />
-        <ColorControl
-          label={t('designer.inspector.fields.hoverFill')}
-          value={configString(config, 'hoverBackground', '#1d4ed8')}
-          onChange={(hoverBackground) => onConfigChange({ hoverBackground })}
+      </DesignGroup>
+      <DesignGroup kind="layout">{layout}</DesignGroup>
+      <DesignGroup kind="style">
+        <TypographySection
+          widget={widget}
+          onConfigChange={onConfigChange}
+          options={{ colorFallback: '#ffffff', sizeFallback: 14, align: true }}
         />
-        <ColorControl
-          label={t('designer.inspector.fields.pressedFill')}
-          value={configString(config, 'pressedBackground', '#1e40af')}
-          onChange={(pressedBackground) => onConfigChange({ pressedBackground })}
-        />
-        <ColorControl
-          label={t('designer.inspector.fields.disabledFill')}
-          value={configString(config, 'disabledBackground', '#94a3b8')}
-          onChange={(disabledBackground) => onConfigChange({ disabledBackground })}
-        />
-      </AppearanceSection>
+        <AppearanceSection
+          widget={widget}
+          onConfigChange={onConfigChange}
+          options={{ fillFallback: variant === 'secondary' ? '#1e293b' : '#2563eb', radiusFallback: 6 }}
+        >
+          <SelectControl
+            label={t('designer.properties.variant')}
+            value={variant}
+            options={[
+              { value: 'primary', label: t('designer.properties.variantPrimary') },
+              { value: 'secondary', label: t('designer.properties.variantSecondary') },
+            ]}
+            onChange={(next) => onConfigChange({ variant: next })}
+          />
+          <ColorControl
+            label={t('designer.inspector.fields.hoverFill')}
+            value={configString(config, 'hoverBackground', '#1d4ed8')}
+            onChange={(hoverBackground) => onConfigChange({ hoverBackground })}
+          />
+          <ColorControl
+            label={t('designer.inspector.fields.pressedFill')}
+            value={configString(config, 'pressedBackground', '#1e40af')}
+            onChange={(pressedBackground) => onConfigChange({ pressedBackground })}
+          />
+          <ColorControl
+            label={t('designer.inspector.fields.disabledFill')}
+            value={configString(config, 'disabledBackground', '#94a3b8')}
+            onChange={(disabledBackground) => onConfigChange({ disabledBackground })}
+          />
+        </AppearanceSection>
+      </DesignGroup>
+      <DesignGroup kind="effects" configured={hasShadowEffect(config) || config.disabled === true}>
+        {effects}
+        <AdvancedSection>
+          <ToggleControl
+            label={t('designer.properties.disabled')}
+            value={config.disabled === true}
+            onChange={(disabled) => onConfigChange({ disabled })}
+          />
+        </AdvancedSection>
+      </DesignGroup>
+    </>
+  )
+}
+
+/** Click behaviour and actions of a button (part of its Content group). */
+function ButtonActionSection({
+  widget,
+  widgets,
+  projectId,
+  onChange,
+  onConfigChange,
+}: Pick<WidgetDesignPanelProps, 'widget' | 'widgets' | 'projectId' | 'onChange' | 'onConfigChange'>) {
+  const { t } = useTranslation()
+  const config = widget.config
+  return (
+    <>
       <Section id="action" title={t('designer.inspector.groups.action')}>
         <SelectControl
           label={t('designer.inspector.fields.behavior')}
@@ -748,14 +850,6 @@ function ButtonDesign({ widget, widgets, onConfigChange, onChange, projectId, la
         {/* A momentary press cannot wait for a dialog, so it has no confirmation. */}
         {config.behavior !== 'momentary' && <WriteConfirmFields config={config} onConfigChange={onConfigChange} />}
       </Section>
-      {effects}
-      <AdvancedSection>
-        <ToggleControl
-          label={t('designer.properties.disabled')}
-          value={config.disabled === true}
-          onChange={(disabled) => onConfigChange({ disabled })}
-        />
-      </AdvancedSection>
     </>
   )
 }
@@ -766,73 +860,79 @@ function SwitchDesign({ widget, onConfigChange, onChange, projectId, layout, eff
   const bindingsChange = useBindingsChange(onChange)
   return (
     <>
-      {layout}
-      <Section id="content" title={t('designer.inspector.groups.content')}>
-        <TextControl
-          label={t('designer.properties.label')}
-          value={configString(config, 'label')}
-          onChange={(label) => onConfigChange({ label })}
-        />
-      </Section>
-      <Section id="data" title={t('designer.inspector.groups.designData')}>
-        <InlineTagBinding
+      <DesignGroup kind="content">
+        <Section id="content" title={t('designer.inspector.groups.content')}>
+          <TextControl
+            label={t('designer.properties.label')}
+            value={configString(config, 'label')}
+            onChange={(label) => onConfigChange({ label })}
+          />
+        </Section>
+        <Section id="data" title={t('designer.inspector.groups.designData')}>
+          <InlineTagBinding
+            widget={widget}
+            property="value"
+            label={t('designer.properties.value')}
+            projectId={projectId}
+            showMode
+            onBindingsChange={bindingsChange}
+          />
+          <ToggleControl
+            label={t('designer.inspector.fields.defaultOn')}
+            value={config.value === true || config.state === 'on'}
+            onChange={(value) => onConfigChange({ value, state: value ? 'on' : 'off' })}
+          />
+          <WriteConfirmFields config={config} onConfigChange={onConfigChange} />
+        </Section>
+        <Section id="state" title={t('designer.inspector.groups.state')}>
+          <StateRow
+            title={t('widgets.states.on')}
+            color={configString(config, 'activeColor', '#10b981')}
+            label={configString(config, 'textOn')}
+            onColor={(activeColor) => onConfigChange({ activeColor })}
+            onLabel={(textOn) => onConfigChange({ textOn })}
+          />
+          <StateRow
+            title={t('widgets.states.off')}
+            color={configString(config, 'inactiveColor', '#cbd5e1')}
+            label={configString(config, 'textOff')}
+            onColor={(inactiveColor) => onConfigChange({ inactiveColor })}
+            onLabel={(textOff) => onConfigChange({ textOff })}
+          />
+        </Section>
+      </DesignGroup>
+      <DesignGroup kind="layout">{layout}</DesignGroup>
+      <DesignGroup kind="style">
+        <AppearanceSection
           widget={widget}
-          property="value"
-          label={t('designer.properties.value')}
-          projectId={projectId}
-          showMode
-          onBindingsChange={bindingsChange}
-        />
-        <ToggleControl
-          label={t('designer.inspector.fields.defaultOn')}
-          value={config.value === true || config.state === 'on'}
-          onChange={(value) => onConfigChange({ value, state: value ? 'on' : 'off' })}
-        />
-        <WriteConfirmFields config={config} onConfigChange={onConfigChange} />
-      </Section>
-      <Section id="state" title={t('designer.inspector.groups.state')}>
-        <StateRow
-          title={t('widgets.states.on')}
-          color={configString(config, 'activeColor', '#10b981')}
-          label={configString(config, 'textOn')}
-          onColor={(activeColor) => onConfigChange({ activeColor })}
-          onLabel={(textOn) => onConfigChange({ textOn })}
-        />
-        <StateRow
-          title={t('widgets.states.off')}
-          color={configString(config, 'inactiveColor', '#cbd5e1')}
-          label={configString(config, 'textOff')}
-          onColor={(inactiveColor) => onConfigChange({ inactiveColor })}
-          onLabel={(textOff) => onConfigChange({ textOff })}
-        />
-      </Section>
-      <AppearanceSection
-        widget={widget}
-        onConfigChange={onConfigChange}
-        options={{ fill: false, border: false, radius: false }}
-      >
-        <SegmentedControl
-          label={t('designer.properties.size')}
-          value={configString(config, 'size', 'md')}
-          options={[
-            { value: 'sm', label: 'S' },
-            { value: 'md', label: 'M' },
-            { value: 'lg', label: 'L' },
-          ]}
-          onChange={(size) => onConfigChange({ size })}
-        />
-        <ColorControl
-          label={t('designer.inspector.fields.thumbColor')}
-          value={configString(config, 'thumbColor', '#ffffff')}
-          onChange={(thumbColor) => onConfigChange({ thumbColor })}
-        />
-        <ColorControl
-          label={t('designer.properties.labelColor')}
-          value={configString(config, 'textColor', '#334155')}
-          onChange={(textColor) => onConfigChange({ textColor })}
-        />
-      </AppearanceSection>
-      {effects}
+          onConfigChange={onConfigChange}
+          options={{ fill: false, border: false, radius: false }}
+        >
+          <SegmentedControl
+            label={t('designer.properties.size')}
+            value={configString(config, 'size', 'md')}
+            options={[
+              { value: 'sm', label: 'S' },
+              { value: 'md', label: 'M' },
+              { value: 'lg', label: 'L' },
+            ]}
+            onChange={(size) => onConfigChange({ size })}
+          />
+          <ColorControl
+            label={t('designer.inspector.fields.thumbColor')}
+            value={configString(config, 'thumbColor', '#ffffff')}
+            onChange={(thumbColor) => onConfigChange({ thumbColor })}
+          />
+          <ColorControl
+            label={t('designer.properties.labelColor')}
+            value={configString(config, 'textColor', '#334155')}
+            onChange={(textColor) => onConfigChange({ textColor })}
+          />
+        </AppearanceSection>
+      </DesignGroup>
+      <DesignGroup kind="effects" configured={hasShadowEffect(config)}>
+        {effects}
+      </DesignGroup>
     </>
   )
 }
@@ -869,118 +969,124 @@ function InputDesign({ widget, onConfigChange, onChange, projectId, layout, effe
   const options = readOptions(config.options)
   return (
     <>
-      {layout}
-      <Section id="content" title={t('designer.inspector.groups.content')}>
-        {type === 'NUMERIC_INPUT' ? (
-          <NumberControl
-            label={t('designer.properties.value')}
-            value={configNumber(config, 'value', 0)}
-            onChange={(value) => onConfigChange({ value })}
-          />
-        ) : type === 'SELECT' ? (
-          <SelectControl
-            label={t('designer.properties.value')}
-            value={configString(config, 'value', options[0]?.value ?? '')}
-            options={options.filter((option) => option.value !== '')}
-            onChange={(value) => onConfigChange({ value })}
-          />
-        ) : (
+      <DesignGroup kind="content">
+        <Section id="content" title={t('designer.inspector.groups.content')}>
+          {type === 'NUMERIC_INPUT' ? (
+            <NumberControl
+              label={t('designer.properties.value')}
+              value={configNumber(config, 'value', 0)}
+              onChange={(value) => onConfigChange({ value })}
+            />
+          ) : type === 'SELECT' ? (
+            <SelectControl
+              label={t('designer.properties.value')}
+              value={configString(config, 'value', options[0]?.value ?? '')}
+              options={options.filter((option) => option.value !== '')}
+              onChange={(value) => onConfigChange({ value })}
+            />
+          ) : (
+            <TextControl
+              label={t('designer.properties.value')}
+              value={configString(config, 'value')}
+              onChange={(value) => onConfigChange({ value })}
+            />
+          )}
           <TextControl
-            label={t('designer.properties.value')}
-            value={configString(config, 'value')}
-            onChange={(value) => onConfigChange({ value })}
+            label={t('designer.properties.transPropPlaceholder')}
+            value={configString(config, 'placeholder')}
+            onChange={(placeholder) => onConfigChange({ placeholder })}
           />
-        )}
-        <TextControl
-          label={t('designer.properties.transPropPlaceholder')}
-          value={configString(config, 'placeholder')}
-          onChange={(placeholder) => onConfigChange({ placeholder })}
-        />
-        {type === 'TEXT_INPUT' && (
-          <TextControl
-            label={t('designer.properties.label')}
-            value={configString(config, 'label')}
-            onChange={(label) => onConfigChange({ label })}
-          />
-        )}
-      </Section>
-      {type === 'NUMERIC_INPUT' && (
-        <Section id="number" title={t('designer.inspector.groups.number')}>
-          <NumberControl
-            label={t('designer.inspector.fields.decimals')}
-            value={configNumber(config, 'decimals', 0)}
-            min={0}
-            max={6}
-            onChange={(decimals) => onConfigChange({ decimals })}
-          />
-          <TextControl
-            label={t('designer.properties.unit')}
-            value={configString(config, 'unit')}
-            onChange={(unit) => onConfigChange({ unit })}
-          />
-          {/* Empty = no limit; the server rejects writes outside these limits. */}
-          <OptionalNumberControl
-            label={t('designer.properties.min')}
-            value={config.min}
-            onChange={(min) => onConfigChange({ min })}
-          />
-          <OptionalNumberControl
-            label={t('designer.properties.max')}
-            value={config.max}
-            onChange={(max) => onConfigChange({ max })}
-          />
-          <NumberControl
-            label={t('designer.inspector.fields.step')}
-            value={configNumber(config, 'step', 1)}
-            min={0}
-            step={0.1}
-            onChange={(step) => onConfigChange({ step: step > 0 ? step : undefined })}
-          />
+          {type === 'TEXT_INPUT' && (
+            <TextControl
+              label={t('designer.properties.label')}
+              value={configString(config, 'label')}
+              onChange={(label) => onConfigChange({ label })}
+            />
+          )}
         </Section>
-      )}
-      {type === 'SELECT' && (
-        <Section id="options" title={t('designer.inspector.groups.options')}>
-          <OptionListEditor options={options} onChange={(next) => onConfigChange({ options: next })} />
+        {type === 'NUMERIC_INPUT' && (
+          <Section id="number" title={t('designer.inspector.groups.number')}>
+            <NumberControl
+              label={t('designer.inspector.fields.decimals')}
+              value={configNumber(config, 'decimals', 0)}
+              min={0}
+              max={6}
+              onChange={(decimals) => onConfigChange({ decimals })}
+            />
+            <TextControl
+              label={t('designer.properties.unit')}
+              value={configString(config, 'unit')}
+              onChange={(unit) => onConfigChange({ unit })}
+            />
+            {/* Empty = no limit; the server rejects writes outside these limits. */}
+            <OptionalNumberControl
+              label={t('designer.properties.min')}
+              value={config.min}
+              onChange={(min) => onConfigChange({ min })}
+            />
+            <OptionalNumberControl
+              label={t('designer.properties.max')}
+              value={config.max}
+              onChange={(max) => onConfigChange({ max })}
+            />
+            <NumberControl
+              label={t('designer.inspector.fields.step')}
+              value={configNumber(config, 'step', 1)}
+              min={0}
+              step={0.1}
+              onChange={(step) => onConfigChange({ step: step > 0 ? step : undefined })}
+            />
+          </Section>
+        )}
+        {type === 'SELECT' && (
+          <Section id="options" title={t('designer.inspector.groups.options')}>
+            <OptionListEditor options={options} onChange={(next) => onConfigChange({ options: next })} />
+          </Section>
+        )}
+        <Section id="data" title={t('designer.inspector.groups.designData')}>
+          <InlineTagBinding
+            widget={widget}
+            property="value"
+            label={t('designer.properties.bindingTag')}
+            projectId={projectId}
+            showMode
+            onBindingsChange={bindingsChange}
+          />
+          {type === 'TEXT_INPUT' && (
+            <NumberControl
+              label={t('designer.inspector.fields.maxLength')}
+              value={configNumber(config, 'maxLength', 0)}
+              min={0}
+              max={4000}
+              onChange={(maxLength) => onConfigChange({ maxLength: maxLength || undefined })}
+            />
+          )}
+          <WriteConfirmFields config={config} onConfigChange={onConfigChange} />
         </Section>
-      )}
-      <Section id="data" title={t('designer.inspector.groups.designData')}>
-        <InlineTagBinding
+      </DesignGroup>
+      <DesignGroup kind="layout">{layout}</DesignGroup>
+      <DesignGroup kind="style">
+        <TypographySection
           widget={widget}
-          property="value"
-          label={t('designer.properties.bindingTag')}
-          projectId={projectId}
-          showMode
-          onBindingsChange={bindingsChange}
+          onConfigChange={onConfigChange}
+          options={{ family: false, weight: false, sizeFallback: 14, colorFallback: '#0f172a' }}
         />
-        {type === 'TEXT_INPUT' && (
-          <NumberControl
-            label={t('designer.inspector.fields.maxLength')}
-            value={configNumber(config, 'maxLength', 0)}
-            min={0}
-            max={4000}
-            onChange={(maxLength) => onConfigChange({ maxLength: maxLength || undefined })}
-          />
-        )}
-        <WriteConfirmFields config={config} onConfigChange={onConfigChange} />
-      </Section>
-      <TypographySection
-        widget={widget}
-        onConfigChange={onConfigChange}
-        options={{ family: false, weight: false, sizeFallback: 14, colorFallback: '#0f172a' }}
-      />
-      <AppearanceSection widget={widget} onConfigChange={onConfigChange} options={{ radiusFallback: 6 }}>
-        {type === 'TEXT_INPUT' && (
-          <NumberControl
-            label={t('designer.inspector.fields.padding')}
-            value={configNumber(config, 'padding', 12)}
-            min={0}
-            max={48}
-            unit="px"
-            onChange={(padding) => onConfigChange({ padding })}
-          />
-        )}
-      </AppearanceSection>
-      {effects}
+        <AppearanceSection widget={widget} onConfigChange={onConfigChange} options={{ radiusFallback: 6 }}>
+          {type === 'TEXT_INPUT' && (
+            <NumberControl
+              label={t('designer.inspector.fields.padding')}
+              value={configNumber(config, 'padding', 12)}
+              min={0}
+              max={48}
+              unit="px"
+              onChange={(padding) => onConfigChange({ padding })}
+            />
+          )}
+        </AppearanceSection>
+      </DesignGroup>
+      <DesignGroup kind="effects" configured={hasShadowEffect(config)}>
+        {effects}
+      </DesignGroup>
     </>
   )
 }
@@ -993,107 +1099,113 @@ function SelectionControlDesign({ widget, onConfigChange, onChange, projectId, l
 
   return (
     <>
-      {layout}
-      <Section id="content" title={t('designer.inspector.groups.content')}>
-        <TextControl
-          label={t('designer.properties.label')}
-          value={configString(config, 'label')}
-          onChange={(label) => onConfigChange({ label })}
-        />
-      </Section>
-      <Section id="options" title={t('designer.inspector.groups.options')}>
-        <OptionListEditor options={options} onChange={(next) => onConfigChange({ options: next })} />
-        {options.length > 0 && (
-          <>
-            <SegmentedControl
-              label={t('designer.inspector.fields.direction')}
-              value={configString(config, 'orientation', 'horizontal')}
-              options={[
-                { value: 'horizontal', label: t('designer.inspector.direction.horizontal') },
-                { value: 'vertical', label: t('designer.inspector.direction.vertical') },
-              ]}
-              onChange={(orientation) => onConfigChange({ orientation })}
-            />
-            <NumberControl
-              label={t('designer.inspector.fields.gap')}
-              value={configNumber(config, 'gap', 16)}
-              min={0}
-              max={64}
-              unit="px"
-              onChange={(gap) => onConfigChange({ gap })}
-            />
-          </>
-        )}
-      </Section>
-      <Section id="data" title={t('designer.inspector.groups.designData')}>
-        <InlineTagBinding
-          widget={widget}
-          property="value"
-          label={t('designer.properties.bindingTag')}
-          projectId={projectId}
-          showMode
-          onBindingsChange={(bindings) => onChange({ bindings })}
-        />
-        {options.length > 0 ? (
-          <SelectControl
-            label={t('designer.properties.value')}
-            value={String(config.value ?? options[0]?.value ?? '')}
-            options={options.filter((option) => option.value !== '')}
-            onChange={(value) => onConfigChange({ value })}
+      <DesignGroup kind="content">
+        <Section id="content" title={t('designer.inspector.groups.content')}>
+          <TextControl
+            label={t('designer.properties.label')}
+            value={configString(config, 'label')}
+            onChange={(label) => onConfigChange({ label })}
           />
-        ) : (
-          <ToggleControl
-            label={t('designer.inspector.fields.checked')}
-            value={config.value === true}
-            onChange={(value) => onConfigChange({ value })}
-          />
-        )}
-        {widget.type.toUpperCase() !== 'CHECKBOX_GROUP' && (
-          <WriteConfirmFields config={config} onConfigChange={onConfigChange} />
-        )}
-      </Section>
-      <AppearanceSection
-        widget={widget}
-        onConfigChange={onConfigChange}
-        options={{ fill: false, border: false, radius: false }}
-      >
-        <NumberControl
-          label={t('designer.properties.size')}
-          value={Math.round(Math.min(widget.width, widget.height))}
-          min={10}
-          max={512}
-          unit="px"
-          onChange={(boxSize) => {
-            onChange({ width: boxSize, height: boxSize })
-            onConfigChange({ boxSize, size: boxSize })
-          }}
-        />
-        <ColorControl
-          label={t('designer.inspector.fields.activeColor')}
-          value={configString(config, 'activeColor', configString(config, 'checkedColor', '#2563eb'))}
-          onChange={(activeColor) => onConfigChange({ activeColor, checkedColor: activeColor })}
-        />
-        <ColorControl
-          label={t('designer.inspector.fields.inactiveColor')}
-          value={configString(config, 'inactiveColor', configString(config, 'uncheckedColor', '#94a3b8'))}
-          onChange={(inactiveColor) => onConfigChange({ inactiveColor, uncheckedColor: inactiveColor })}
-        />
-        <ColorControl
-          label={t('designer.inspector.fields.checkColor')}
-          value={configString(
-            config,
-            'checkColor',
-            configString(config, 'dotColor', isRadio ? configString(config, 'activeColor', '#2563eb') : '#ffffff'),
+        </Section>
+        <Section id="options" title={t('designer.inspector.groups.options')}>
+          <OptionListEditor options={options} onChange={(next) => onConfigChange({ options: next })} />
+          {options.length > 0 && (
+            <>
+              <SegmentedControl
+                label={t('designer.inspector.fields.direction')}
+                value={configString(config, 'orientation', 'horizontal')}
+                options={[
+                  { value: 'horizontal', label: t('designer.inspector.direction.horizontal') },
+                  { value: 'vertical', label: t('designer.inspector.direction.vertical') },
+                ]}
+                onChange={(orientation) => onConfigChange({ orientation })}
+              />
+              <NumberControl
+                label={t('designer.inspector.fields.gap')}
+                value={configNumber(config, 'gap', 16)}
+                min={0}
+                max={64}
+                unit="px"
+                onChange={(gap) => onConfigChange({ gap })}
+              />
+            </>
           )}
-          onChange={(checkColor) => onConfigChange({ checkColor, dotColor: checkColor })}
-        />
-        <ColorControl
-          label={t('designer.properties.labelColor')}
-          value={configString(config, 'labelColor', '#334155')}
-          onChange={(labelColor) => onConfigChange({ labelColor })}
-        />
-      </AppearanceSection>
-      {effects}
+        </Section>
+        <Section id="data" title={t('designer.inspector.groups.designData')}>
+          <InlineTagBinding
+            widget={widget}
+            property="value"
+            label={t('designer.properties.bindingTag')}
+            projectId={projectId}
+            showMode
+            onBindingsChange={(bindings) => onChange({ bindings })}
+          />
+          {options.length > 0 ? (
+            <SelectControl
+              label={t('designer.properties.value')}
+              value={String(config.value ?? options[0]?.value ?? '')}
+              options={options.filter((option) => option.value !== '')}
+              onChange={(value) => onConfigChange({ value })}
+            />
+          ) : (
+            <ToggleControl
+              label={t('designer.inspector.fields.checked')}
+              value={config.value === true}
+              onChange={(value) => onConfigChange({ value })}
+            />
+          )}
+          {widget.type.toUpperCase() !== 'CHECKBOX_GROUP' && (
+            <WriteConfirmFields config={config} onConfigChange={onConfigChange} />
+          )}
+        </Section>
+      </DesignGroup>
+      <DesignGroup kind="layout">{layout}</DesignGroup>
+      <DesignGroup kind="style">
+        <AppearanceSection
+          widget={widget}
+          onConfigChange={onConfigChange}
+          options={{ fill: false, border: false, radius: false }}
+        >
+          <NumberControl
+            label={t('designer.properties.size')}
+            value={Math.round(Math.min(widget.width, widget.height))}
+            min={10}
+            max={512}
+            unit="px"
+            onChange={(boxSize) => {
+              onChange({ width: boxSize, height: boxSize })
+              onConfigChange({ boxSize, size: boxSize })
+            }}
+          />
+          <ColorControl
+            label={t('designer.inspector.fields.activeColor')}
+            value={configString(config, 'activeColor', configString(config, 'checkedColor', '#2563eb'))}
+            onChange={(activeColor) => onConfigChange({ activeColor, checkedColor: activeColor })}
+          />
+          <ColorControl
+            label={t('designer.inspector.fields.inactiveColor')}
+            value={configString(config, 'inactiveColor', configString(config, 'uncheckedColor', '#94a3b8'))}
+            onChange={(inactiveColor) => onConfigChange({ inactiveColor, uncheckedColor: inactiveColor })}
+          />
+          <ColorControl
+            label={t('designer.inspector.fields.checkColor')}
+            value={configString(
+              config,
+              'checkColor',
+              configString(config, 'dotColor', isRadio ? configString(config, 'activeColor', '#2563eb') : '#ffffff'),
+            )}
+            onChange={(checkColor) => onConfigChange({ checkColor, dotColor: checkColor })}
+          />
+          <ColorControl
+            label={t('designer.properties.labelColor')}
+            value={configString(config, 'labelColor', '#334155')}
+            onChange={(labelColor) => onConfigChange({ labelColor })}
+          />
+        </AppearanceSection>
+      </DesignGroup>
+      <DesignGroup kind="effects" configured={hasShadowEffect(config)}>
+        {effects}
+      </DesignGroup>
     </>
   )
 }
@@ -1103,99 +1215,105 @@ function ProgressDesign({ widget, onConfigChange, onChange, projectId, layout, e
   const config = widget.config
   return (
     <>
-      {layout}
-      <Section id="data" title={t('designer.inspector.groups.designData')}>
-        <InlineTagBinding
+      <DesignGroup kind="content">
+        <Section id="data" title={t('designer.inspector.groups.designData')}>
+          <InlineTagBinding
+            widget={widget}
+            property="value"
+            label={t('designer.properties.value')}
+            projectId={projectId}
+            fallback={String(configNumber(config, 'value', 0))}
+            onBindingsChange={(bindings) => onChange({ bindings })}
+          />
+          <NumberControl
+            label={t('designer.inspector.fields.staticValue')}
+            value={configNumber(config, 'value', 0)}
+            onChange={(value) => onConfigChange({ value })}
+          />
+        </Section>
+        <Section id="range" title={t('designer.inspector.groups.range')}>
+          <NumberControl
+            label={t('designer.inspector.fields.min')}
+            value={configNumber(config, 'min', 0)}
+            onChange={(min) => onConfigChange({ min })}
+          />
+          <NumberControl
+            label={t('designer.inspector.fields.max')}
+            value={configNumber(config, 'max', 100)}
+            onChange={(max) => onConfigChange({ max })}
+          />
+        </Section>
+        <Section id="display" title={t('designer.inspector.groups.display')}>
+          <TextControl
+            label={t('designer.properties.label')}
+            value={configString(config, 'label')}
+            onChange={(label) => onConfigChange({ label })}
+          />
+          <ToggleControl
+            label={t('designer.inspector.fields.showValue')}
+            value={configBoolean(config, 'showValue', true)}
+            onChange={(showValue) => onConfigChange({ showValue })}
+          />
+          <NumberControl
+            label={t('designer.inspector.fields.decimals')}
+            value={configNumber(config, 'decimals', 0)}
+            min={0}
+            max={6}
+            onChange={(decimals) => onConfigChange({ decimals })}
+          />
+          <TextControl
+            label={t('designer.properties.unit')}
+            value={configString(config, 'unit', '%')}
+            onChange={(unit) => onConfigChange({ unit })}
+          />
+          <SegmentedControl
+            label={t('designer.inspector.fields.direction')}
+            value={configString(config, 'orientation', 'horizontal')}
+            options={[
+              { value: 'horizontal', label: t('designer.inspector.direction.horizontal') },
+              { value: 'vertical', label: t('designer.inspector.direction.vertical') },
+            ]}
+            onChange={(orientation) => onConfigChange({ orientation })}
+          />
+        </Section>
+      </DesignGroup>
+      <DesignGroup kind="layout">{layout}</DesignGroup>
+      <DesignGroup kind="style">
+        <AppearanceSection
           widget={widget}
-          property="value"
-          label={t('designer.properties.value')}
-          projectId={projectId}
-          fallback={String(configNumber(config, 'value', 0))}
-          onBindingsChange={(bindings) => onChange({ bindings })}
-        />
-        <NumberControl
-          label={t('designer.inspector.fields.staticValue')}
-          value={configNumber(config, 'value', 0)}
-          onChange={(value) => onConfigChange({ value })}
-        />
-      </Section>
-      <Section id="range" title={t('designer.inspector.groups.range')}>
-        <NumberControl
-          label={t('designer.inspector.fields.min')}
-          value={configNumber(config, 'min', 0)}
-          onChange={(min) => onConfigChange({ min })}
-        />
-        <NumberControl
-          label={t('designer.inspector.fields.max')}
-          value={configNumber(config, 'max', 100)}
-          onChange={(max) => onConfigChange({ max })}
-        />
-      </Section>
-      <Section id="display" title={t('designer.inspector.groups.display')}>
-        <TextControl
-          label={t('designer.properties.label')}
-          value={configString(config, 'label')}
-          onChange={(label) => onConfigChange({ label })}
-        />
-        <ToggleControl
-          label={t('designer.inspector.fields.showValue')}
-          value={configBoolean(config, 'showValue', true)}
-          onChange={(showValue) => onConfigChange({ showValue })}
-        />
-        <NumberControl
-          label={t('designer.inspector.fields.decimals')}
-          value={configNumber(config, 'decimals', 0)}
-          min={0}
-          max={6}
-          onChange={(decimals) => onConfigChange({ decimals })}
-        />
-        <TextControl
-          label={t('designer.properties.unit')}
-          value={configString(config, 'unit', '%')}
-          onChange={(unit) => onConfigChange({ unit })}
-        />
-        <SegmentedControl
-          label={t('designer.inspector.fields.direction')}
-          value={configString(config, 'orientation', 'horizontal')}
-          options={[
-            { value: 'horizontal', label: t('designer.inspector.direction.horizontal') },
-            { value: 'vertical', label: t('designer.inspector.direction.vertical') },
-          ]}
-          onChange={(orientation) => onConfigChange({ orientation })}
-        />
-      </Section>
-      <AppearanceSection
-        widget={widget}
-        onConfigChange={onConfigChange}
-        options={{ fill: false, border: false, radius: false }}
-      >
-        <ColorControl
-          label={t('designer.inspector.fields.progressColor')}
-          value={configString(config, 'color', '#2563eb')}
-          onChange={(color) => onConfigChange({ color })}
-        />
-        <ColorControl
-          label={t('designer.properties.trackColor')}
-          value={configString(config, 'trackColor', '#e2e8f0')}
-          onChange={(trackColor) => onConfigChange({ trackColor })}
-        />
-        <NumberControl
-          label={t('designer.inspector.fields.barHeight')}
-          value={configNumber(config, 'barHeight', 10)}
-          min={2}
-          max={64}
-          unit="px"
-          onChange={(barHeight) => onConfigChange({ barHeight })}
-        />
-        <NumberControl
-          label={t('designer.properties.cornerRadius')}
-          value={configNumber(config, 'barRadius', 999)}
-          min={0}
-          max={999}
-          onChange={(barRadius) => onConfigChange({ barRadius })}
-        />
-      </AppearanceSection>
-      {effects}
+          onConfigChange={onConfigChange}
+          options={{ fill: false, border: false, radius: false }}
+        >
+          <ColorControl
+            label={t('designer.inspector.fields.progressColor')}
+            value={configString(config, 'color', '#2563eb')}
+            onChange={(color) => onConfigChange({ color })}
+          />
+          <ColorControl
+            label={t('designer.properties.trackColor')}
+            value={configString(config, 'trackColor', '#e2e8f0')}
+            onChange={(trackColor) => onConfigChange({ trackColor })}
+          />
+          <NumberControl
+            label={t('designer.inspector.fields.barHeight')}
+            value={configNumber(config, 'barHeight', 10)}
+            min={2}
+            max={64}
+            unit="px"
+            onChange={(barHeight) => onConfigChange({ barHeight })}
+          />
+          <NumberControl
+            label={t('designer.properties.cornerRadius')}
+            value={configNumber(config, 'barRadius', 999)}
+            min={0}
+            max={999}
+            onChange={(barRadius) => onConfigChange({ barRadius })}
+          />
+        </AppearanceSection>
+      </DesignGroup>
+      <DesignGroup kind="effects" configured={hasShadowEffect(config)}>
+        {effects}
+      </DesignGroup>
     </>
   )
 }
@@ -1222,155 +1340,163 @@ function ChartDesign({ widget, onConfigChange, onChange, projectId, layout, effe
 
   return (
     <>
-      {layout}
-      <Section id="series" title={t('designer.inspector.groups.series', 'Chuỗi dữ liệu')} defaultOpen={true}>
-        <ChartSeriesListEditor
-          series={series}
-          onChange={handleSeriesChange}
-          projectId={projectId}
-          chartType={type}
-        />
-      </Section>
-
-      <Section id="general" title={t('designer.inspector.groups.display', 'Thuộc tính chung')} defaultOpen={false}>
-        <TextControl
-          label={t('designer.properties.title', 'Tiêu đề')}
-          value={configString(config, 'title')}
-          onChange={(title) => onConfigChange({ title })}
-        />
-        <TextControl
-          label={t('designer.properties.unit', 'Đơn vị')}
-          value={configString(config, 'unit')}
-          onChange={(unit) => onConfigChange({ unit })}
-        />
-        <ToggleControl
-          label={t('designer.inspector.fields.showHeader', 'Hiển thị tiêu đề')}
-          value={configBoolean(config, 'showHeader', true)}
-          onChange={(showHeader) => onConfigChange({ showHeader })}
-        />
-        <ToggleControl
-          label={t('designer.inspector.fields.showLegend', 'Hiển thị chú giải')}
-          value={configBoolean(config, 'showLegend', true)}
-          onChange={(showLegend) => onConfigChange({ showLegend })}
-        />
-        {!isPie && (
-          <ToggleControl
-            label={t('designer.inspector.fields.showGrid', 'Hiển thị lưới')}
-            value={configBoolean(config, 'showGrid', true)}
-            onChange={(showGrid) => onConfigChange({ showGrid })}
-          />
-        )}
-      </Section>
-
-      {/* Chart-type specific settings */}
-      {isBar && (
-        <Section id="barConfig" title={t('designer.inspector.chartTypes.bar', 'Tùy chọn cột')} defaultOpen={false}>
-          <SegmentedControl<BarChartOrientation>
-            label={t('designer.inspector.fields.direction', 'Hướng cột')}
-            value={(config.orientation as BarChartOrientation) || 'vertical'}
-            options={[
-              { value: 'vertical', label: t('designer.inspector.direction.vertical', 'Dọc') },
-              { value: 'horizontal', label: t('designer.inspector.direction.horizontal', 'Ngang') },
-            ]}
-            onChange={(orientation) => onConfigChange({ orientation })}
-          />
-          <SegmentedControl<BarChartMode>
-            label={t('designer.inspector.fields.barMode', 'Chế độ')}
-            value={(config.barMode as BarChartMode) || 'grouped'}
-            options={[
-              { value: 'grouped', label: t('designer.inspector.barModes.grouped', 'Nhóm') },
-              { value: 'stacked', label: t('designer.inspector.barModes.stacked', 'Chồng') },
-            ]}
-            onChange={(barMode) => onConfigChange({ barMode })}
-          />
+      <DesignGroup kind="content">
+        <Section id="series" title={t('designer.inspector.groups.series', 'Chuỗi dữ liệu')}>
+          <ChartSeriesListEditor series={series} onChange={handleSeriesChange} projectId={projectId} chartType={type} />
         </Section>
-      )}
 
-      {type === 'AREA_CHART' && (
-        <Section id="areaConfig" title={t('designer.palette.items.AREA_CHART', 'Tùy chọn miền')} defaultOpen={false}>
-          <SegmentedControl<AreaChartMode>
-            label={t('designer.inspector.fields.barMode', 'Chế độ')}
-            value={(config.areaMode as AreaChartMode) || 'standard'}
-            options={[
-              { value: 'standard', label: t('designer.inspector.areaModes.standard', 'Thường') },
-              { value: 'stacked', label: t('designer.inspector.areaModes.stacked', 'Chồng') },
-            ]}
-            onChange={(areaMode) => onConfigChange({ areaMode })}
+        <Section id="general" title={t('designer.inspector.groups.display', 'Thuộc tính chung')} defaultOpen={false}>
+          <TextControl
+            label={t('designer.properties.title', 'Tiêu đề')}
+            value={configString(config, 'title')}
+            onChange={(title) => onConfigChange({ title })}
           />
-        </Section>
-      )}
-
-      {isDonut && (
-        <Section id="donutConfig" title={t('designer.palette.items.DONUT_CHART', 'Tùy chọn vành khuyên')} defaultOpen={false}>
-          <NumberControl
-            label={t('designer.inspector.fields.holeSize', 'Kích thước lỗ')}
-            value={configNumber(config, 'donutHoleSize', 0.6)}
-            min={0.1}
-            max={0.9}
-            step={0.05}
-            onChange={(donutHoleSize) => onConfigChange({ donutHoleSize })}
-          />
-        </Section>
-      )}
-
-      {isTrend && (
-        <Section id="trendConfig" title={t('designer.inspector.groups.chart', 'Bộ đệm thời gian')} defaultOpen={false}>
-          <SelectControl
-            label={t('designer.inspector.fields.points', 'Số điểm lưu')}
-            value={String(configNumber(config, 'maxPoints', 30))}
-            options={['30', '60', '120', '300'].map((value) => ({
-              value,
-              label: t('designer.inspector.fields.pointsCount', { count: Number(value) }),
-            }))}
-            onChange={(value) => onConfigChange({ maxPoints: Number(value) })}
+          <TextControl
+            label={t('designer.properties.unit', 'Đơn vị')}
+            value={configString(config, 'unit')}
+            onChange={(unit) => onConfigChange({ unit })}
           />
           <ToggleControl
-            label={t('designer.inspector.fields.showTimeAxis', 'Trục thời gian')}
-            value={configBoolean(config, 'showTimeAxis', true)}
-            onChange={(showTimeAxis) => onConfigChange({ showTimeAxis })}
+            label={t('designer.inspector.fields.showHeader', 'Hiển thị tiêu đề')}
+            value={configBoolean(config, 'showHeader', true)}
+            onChange={(showHeader) => onConfigChange({ showHeader })}
           />
           <ToggleControl
-            label={t('designer.inspector.fields.showPoints', 'Hiển thị điểm')}
-            value={configBoolean(config, 'showPoints', false)}
-            onChange={(showPoints) => onConfigChange({ showPoints })}
+            label={t('designer.inspector.fields.showLegend', 'Hiển thị chú giải')}
+            value={configBoolean(config, 'showLegend', true)}
+            onChange={(showLegend) => onConfigChange({ showLegend })}
           />
-        </Section>
-      )}
-
-      {!isPie && (
-        <Section id="axis" title={t('designer.inspector.groups.axis', 'Trục tọa độ')} defaultOpen={false}>
-          <ToggleControl
-            label={t('designer.inspector.fields.autoScale', 'Tự động co giãn')}
-            value={autoScale}
-            onChange={(next) => onConfigChange({ autoScale: next })}
-          />
-          {!autoScale && (
-            <>
-              <NumberControl
-                label={t('designer.inspector.fields.yMin', 'Tối thiểu (Min)')}
-                value={configNumber(config, 'min', 0)}
-                onChange={(min) => onConfigChange({ min })}
-              />
-              <NumberControl
-                label={t('designer.inspector.fields.yMax', 'Tối đa (Max)')}
-                value={configNumber(config, 'max', 100)}
-                onChange={(max) => onConfigChange({ max })}
-              />
-            </>
+          {!isPie && (
+            <ToggleControl
+              label={t('designer.inspector.fields.showGrid', 'Hiển thị lưới')}
+              value={configBoolean(config, 'showGrid', true)}
+              onChange={(showGrid) => onConfigChange({ showGrid })}
+            />
           )}
         </Section>
-      )}
 
-      <AppearanceSection widget={widget} onConfigChange={onConfigChange} defaultOpen={false}>
-        {!isPie && (
-          <ColorControl
-            label={t('designer.properties.gridColor', 'Màu lưới')}
-            value={configString(config, 'gridColor', '#e2e8f0')}
-            onChange={(gridColor) => onConfigChange({ gridColor })}
-          />
+        {/* Chart-type specific settings */}
+        {isBar && (
+          <Section id="barConfig" title={t('designer.inspector.chartTypes.bar', 'Tùy chọn cột')} defaultOpen={false}>
+            <SegmentedControl<BarChartOrientation>
+              label={t('designer.inspector.fields.direction', 'Hướng cột')}
+              value={(config.orientation as BarChartOrientation) || 'vertical'}
+              options={[
+                { value: 'vertical', label: t('designer.inspector.direction.vertical', 'Dọc') },
+                { value: 'horizontal', label: t('designer.inspector.direction.horizontal', 'Ngang') },
+              ]}
+              onChange={(orientation) => onConfigChange({ orientation })}
+            />
+            <SegmentedControl<BarChartMode>
+              label={t('designer.inspector.fields.barMode', 'Chế độ')}
+              value={(config.barMode as BarChartMode) || 'grouped'}
+              options={[
+                { value: 'grouped', label: t('designer.inspector.barModes.grouped', 'Nhóm') },
+                { value: 'stacked', label: t('designer.inspector.barModes.stacked', 'Chồng') },
+              ]}
+              onChange={(barMode) => onConfigChange({ barMode })}
+            />
+          </Section>
         )}
-      </AppearanceSection>
-      {effects}
+
+        {type === 'AREA_CHART' && (
+          <Section id="areaConfig" title={t('designer.palette.items.AREA_CHART', 'Tùy chọn miền')} defaultOpen={false}>
+            <SegmentedControl<AreaChartMode>
+              label={t('designer.inspector.fields.barMode', 'Chế độ')}
+              value={(config.areaMode as AreaChartMode) || 'standard'}
+              options={[
+                { value: 'standard', label: t('designer.inspector.areaModes.standard', 'Thường') },
+                { value: 'stacked', label: t('designer.inspector.areaModes.stacked', 'Chồng') },
+              ]}
+              onChange={(areaMode) => onConfigChange({ areaMode })}
+            />
+          </Section>
+        )}
+
+        {isDonut && (
+          <Section
+            id="donutConfig"
+            title={t('designer.palette.items.DONUT_CHART', 'Tùy chọn vành khuyên')}
+            defaultOpen={false}
+          >
+            <NumberControl
+              label={t('designer.inspector.fields.holeSize', 'Kích thước lỗ')}
+              value={configNumber(config, 'donutHoleSize', 0.6)}
+              min={0.1}
+              max={0.9}
+              step={0.05}
+              onChange={(donutHoleSize) => onConfigChange({ donutHoleSize })}
+            />
+          </Section>
+        )}
+
+        {isTrend && (
+          <Section
+            id="trendConfig"
+            title={t('designer.inspector.groups.chart', 'Bộ đệm thời gian')}
+            defaultOpen={false}
+          >
+            <SelectControl
+              label={t('designer.inspector.fields.points', 'Số điểm lưu')}
+              value={String(configNumber(config, 'maxPoints', 30))}
+              options={['30', '60', '120', '300'].map((value) => ({
+                value,
+                label: t('designer.inspector.fields.pointsCount', { count: Number(value) }),
+              }))}
+              onChange={(value) => onConfigChange({ maxPoints: Number(value) })}
+            />
+            <ToggleControl
+              label={t('designer.inspector.fields.showTimeAxis', 'Trục thời gian')}
+              value={configBoolean(config, 'showTimeAxis', true)}
+              onChange={(showTimeAxis) => onConfigChange({ showTimeAxis })}
+            />
+            <ToggleControl
+              label={t('designer.inspector.fields.showPoints', 'Hiển thị điểm')}
+              value={configBoolean(config, 'showPoints', false)}
+              onChange={(showPoints) => onConfigChange({ showPoints })}
+            />
+          </Section>
+        )}
+
+        {!isPie && (
+          <Section id="axis" title={t('designer.inspector.groups.axis', 'Trục tọa độ')} defaultOpen={false}>
+            <ToggleControl
+              label={t('designer.inspector.fields.autoScale', 'Tự động co giãn')}
+              value={autoScale}
+              onChange={(next) => onConfigChange({ autoScale: next })}
+            />
+            {!autoScale && (
+              <>
+                <NumberControl
+                  label={t('designer.inspector.fields.yMin', 'Tối thiểu (Min)')}
+                  value={configNumber(config, 'min', 0)}
+                  onChange={(min) => onConfigChange({ min })}
+                />
+                <NumberControl
+                  label={t('designer.inspector.fields.yMax', 'Tối đa (Max)')}
+                  value={configNumber(config, 'max', 100)}
+                  onChange={(max) => onConfigChange({ max })}
+                />
+              </>
+            )}
+          </Section>
+        )}
+      </DesignGroup>
+      <DesignGroup kind="layout">{layout}</DesignGroup>
+      <DesignGroup kind="style">
+        <AppearanceSection widget={widget} onConfigChange={onConfigChange}>
+          {!isPie && (
+            <ColorControl
+              label={t('designer.properties.gridColor', 'Màu lưới')}
+              value={configString(config, 'gridColor', '#e2e8f0')}
+              onChange={(gridColor) => onConfigChange({ gridColor })}
+            />
+          )}
+        </AppearanceSection>
+      </DesignGroup>
+      <DesignGroup kind="effects" configured={hasShadowEffect(config)}>
+        {effects}
+      </DesignGroup>
     </>
   )
 }
@@ -1379,128 +1505,152 @@ function TableDesign({ widget, onChange, onConfigChange, projectId, layout, effe
   const { t } = useTranslation()
   const config = widget.config
   const pagingMode = configString(config, 'pagingMode', 'all')
+  const layoutValues = tableLayout(config)
+  // A tag list is always paged by the server; hand-made rows choose how they are shown.
+  const tagList = tagTableRowSource(config) === 'tags'
   return (
     <>
-      {layout}
-      <Section id="table" title={t('designer.inspector.groups.table')}>
-        <TextControl
-          label={t('designer.properties.title')}
-          value={configString(config, 'title')}
-          onChange={(title) => onConfigChange({ title })}
-        />
-        <SelectControl
-          label={t('designer.properties.pagingMode')}
-          value={pagingMode}
-          options={[
-            { value: 'all', label: t('designer.properties.pagingModes.all') },
-            { value: 'pagination', label: t('designer.properties.pagingModes.pagination') },
-            { value: 'infinite', label: t('designer.properties.pagingModes.infinite') },
-          ]}
-          onChange={(value) => onConfigChange({ pagingMode: value })}
-        />
-        {pagingMode === 'pagination' && (
-          <NumberControl
-            label={t('designer.properties.pageSize')}
-            value={configNumber(config, 'pageSize', 5)}
-            min={1}
-            max={100}
-            onChange={(pageSize) => onConfigChange({ pageSize })}
+      <DesignGroup kind="content">
+        <Section id="tableData" title={t('designer.inspector.groups.tableData')} defaultOpen>
+          <TextControl
+            label={t('designer.properties.title')}
+            value={configString(config, 'title')}
+            onChange={(title) => onConfigChange({ title })}
           />
-        )}
-        {pagingMode === 'infinite' && (
-          <NumberControl
-            label={t('designer.properties.batchSize')}
-            value={configNumber(config, 'batchSize', 10)}
-            min={1}
-            max={100}
-            onChange={(batchSize) => onConfigChange({ batchSize })}
-          />
-        )}
-        <ToggleControl
-          label={t('designer.inspector.fields.stripedRows')}
-          value={configBoolean(config, 'striped', false)}
-          onChange={(striped) => onConfigChange({ striped })}
-        />
-      </Section>
-      <Section id="tableData" title={t('designer.inspector.groups.tableData')} defaultOpen>
-        <TagTableEditor widget={widget} projectId={projectId} onChange={onChange} />
-      </Section>
-      <Section id="tableCells" title={t('designer.inspector.groups.tableCells')}>
+          <TagTableEditor widget={widget} projectId={projectId} onChange={onChange} />
+        </Section>
+        <Section id="tablePaging" title={t('designer.inspector.groups.tablePaging')}>
+          {tagList ? (
+            <NumberControl
+              label={t('designer.properties.pageSize')}
+              value={tagListSettings(config).pageSize}
+              min={1}
+              max={TAG_LIST_MAX_PAGE_SIZE}
+              onChange={(pageSize) => onConfigChange({ pageSize })}
+            />
+          ) : (
+            <>
+              <SelectControl
+                label={t('designer.properties.pagingMode')}
+                value={pagingMode}
+                options={[
+                  { value: 'all', label: t('designer.properties.pagingModes.all') },
+                  { value: 'pagination', label: t('designer.properties.pagingModes.pagination') },
+                  { value: 'infinite', label: t('designer.properties.pagingModes.infinite') },
+                ]}
+                onChange={(value) => onConfigChange({ pagingMode: value })}
+              />
+              {pagingMode === 'pagination' && (
+                <NumberControl
+                  label={t('designer.properties.pageSize')}
+                  value={configNumber(config, 'pageSize', 5)}
+                  min={1}
+                  max={100}
+                  onChange={(pageSize) => onConfigChange({ pageSize })}
+                />
+              )}
+              {pagingMode === 'infinite' && (
+                <NumberControl
+                  label={t('designer.properties.batchSize')}
+                  value={configNumber(config, 'batchSize', 10)}
+                  min={1}
+                  max={100}
+                  onChange={(batchSize) => onConfigChange({ batchSize })}
+                />
+              )}
+            </>
+          )}
+        </Section>
+      </DesignGroup>
+      <DesignGroup kind="layout">{layout}</DesignGroup>
+      <DesignGroup kind="style">
         <InspectorHint>{t('designer.tableCell.selectHint')}</InspectorHint>
-        <NumberControl
-          label={t('designer.properties.tagTable.rowHeight')}
-          value={tableLayout(config).rowHeight}
-          min={16}
-          max={200}
-          unit="px"
-          onChange={(rowHeight) => onConfigChange({ rowHeight })}
-        />
-        <NumberControl
-          label={t('designer.properties.tagTable.headerHeight')}
-          value={tableLayout(config).headerHeight}
-          min={16}
-          max={200}
-          unit="px"
-          onChange={(headerHeight) => onConfigChange({ headerHeight })}
-        />
-        <NumberControl
-          label={t('designer.properties.tagTable.cellPadding')}
-          value={tableLayout(config).cellPadding}
-          min={0}
-          max={48}
-          unit="px"
-          onChange={(cellPadding) => onConfigChange({ cellPadding })}
-        />
-        <SelectControl
-          label={t('designer.properties.tagTable.gridLines')}
-          value={tableLayout(config).gridLines}
-          options={[
-            { value: 'rows', label: t('designer.properties.tagTable.gridLinesRows') },
-            { value: 'all', label: t('designer.properties.tagTable.gridLinesAll') },
-            { value: 'none', label: t('designer.properties.tagTable.gridLinesNone') },
-          ]}
-          onChange={(gridLines) => onConfigChange({ gridLines })}
-        />
-        <NumberControl
-          label={t('designer.properties.tagTable.headerFontSize')}
-          value={configNumber(config, 'headerFontSize', configNumber(config, 'fontSize', TABLE_DEFAULTS.fontSize))}
-          min={6}
-          max={200}
-          unit="px"
-          onChange={(headerFontSize) => onConfigChange({ headerFontSize })}
-        />
-        <NumberControl
-          label={t('designer.properties.tagTable.bodyFontSize')}
-          value={configNumber(config, 'fontSize', TABLE_DEFAULTS.fontSize)}
-          min={6}
-          max={200}
-          unit="px"
-          onChange={(fontSize) => onConfigChange({ fontSize })}
-        />
-      </Section>
-      <AppearanceSection widget={widget} onConfigChange={onConfigChange} options={{ radiusFallback: 0 }}>
-        <ColorControl
-          label={t('designer.inspector.fields.headerFill')}
-          value={configString(config, 'headerBackground', '#f1f5f9')}
-          onChange={(headerBackground) => onConfigChange({ headerBackground })}
-        />
-        <ColorControl
-          label={t('designer.inspector.fields.headerColor')}
-          value={configString(config, 'headerColor', '#475569')}
-          onChange={(headerColor) => onConfigChange({ headerColor })}
-        />
-        <ColorControl
-          label={t('designer.inspector.fields.rowColor')}
-          value={configString(config, 'textColor', '#334155')}
-          onChange={(textColor) => onConfigChange({ textColor })}
-        />
-        <ColorControl
-          label={t('designer.inspector.fields.dividerColor')}
-          value={configString(config, 'dividerColor', '#e2e8f0')}
-          onChange={(dividerColor) => onConfigChange({ dividerColor })}
-        />
-      </AppearanceSection>
-      {effects}
+        <Section id="tableHeader" title={t('designer.inspector.groups.tableHeader')}>
+          <ColorControl
+            label={t('designer.inspector.fields.headerFill')}
+            value={configString(config, 'headerBackground', '#f1f5f9')}
+            onChange={(headerBackground) => onConfigChange({ headerBackground })}
+          />
+          <ColorControl
+            label={t('designer.inspector.fields.headerColor')}
+            value={configString(config, 'headerColor', '#475569')}
+            onChange={(headerColor) => onConfigChange({ headerColor })}
+          />
+          <NumberControl
+            label={t('designer.properties.tagTable.headerFontSize')}
+            value={configNumber(config, 'headerFontSize', configNumber(config, 'fontSize', TABLE_DEFAULTS.fontSize))}
+            min={6}
+            max={200}
+            unit="px"
+            onChange={(headerFontSize) => onConfigChange({ headerFontSize })}
+          />
+          <NumberControl
+            label={t('designer.properties.tagTable.headerHeight')}
+            value={layoutValues.headerHeight}
+            min={16}
+            max={200}
+            unit="px"
+            onChange={(headerHeight) => onConfigChange({ headerHeight })}
+          />
+        </Section>
+        <Section id="tableBody" title={t('designer.inspector.groups.tableBody')}>
+          <ColorControl
+            label={t('designer.inspector.fields.rowColor')}
+            value={configString(config, 'textColor', '#334155')}
+            onChange={(textColor) => onConfigChange({ textColor })}
+          />
+          <NumberControl
+            label={t('designer.properties.tagTable.bodyFontSize')}
+            value={configNumber(config, 'fontSize', TABLE_DEFAULTS.fontSize)}
+            min={6}
+            max={200}
+            unit="px"
+            onChange={(fontSize) => onConfigChange({ fontSize })}
+          />
+          <NumberControl
+            label={t('designer.properties.tagTable.rowHeight')}
+            value={layoutValues.rowHeight}
+            min={16}
+            max={200}
+            unit="px"
+            onChange={(rowHeight) => onConfigChange({ rowHeight })}
+          />
+          <NumberControl
+            label={t('designer.properties.tagTable.cellPadding')}
+            value={layoutValues.cellPadding}
+            min={0}
+            max={48}
+            unit="px"
+            onChange={(cellPadding) => onConfigChange({ cellPadding })}
+          />
+          <ToggleControl
+            label={t('designer.inspector.fields.stripedRows')}
+            value={configBoolean(config, 'striped', false)}
+            onChange={(striped) => onConfigChange({ striped })}
+          />
+        </Section>
+        <Section id="tableLines" title={t('designer.inspector.groups.tableLines')}>
+          <SelectControl
+            label={t('designer.properties.tagTable.gridLines')}
+            value={layoutValues.gridLines}
+            options={[
+              { value: 'rows', label: t('designer.properties.tagTable.gridLinesRows') },
+              { value: 'all', label: t('designer.properties.tagTable.gridLinesAll') },
+              { value: 'none', label: t('designer.properties.tagTable.gridLinesNone') },
+            ]}
+            onChange={(gridLines) => onConfigChange({ gridLines })}
+          />
+          <ColorControl
+            label={t('designer.inspector.fields.dividerColor')}
+            value={configString(config, 'dividerColor', '#e2e8f0')}
+            onChange={(dividerColor) => onConfigChange({ dividerColor })}
+          />
+        </Section>
+        <AppearanceSection widget={widget} onConfigChange={onConfigChange} options={{ radiusFallback: 0 }} />
+      </DesignGroup>
+      <DesignGroup kind="effects" configured={hasShadowEffect(config)}>
+        {effects}
+      </DesignGroup>
     </>
   )
 }

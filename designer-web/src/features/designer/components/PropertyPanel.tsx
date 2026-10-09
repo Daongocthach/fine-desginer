@@ -67,7 +67,7 @@ export function PropertyPanel({
               <div className="grid grid-cols-2 gap-2">
                 <FigmaNumberField
                   prefix="W"
-                  ariaLabel="Width"
+                  ariaLabel={t('designer.properties.width')}
                   value={screenWidth ?? 1920}
                   min={100}
                   unit="px"
@@ -75,7 +75,7 @@ export function PropertyPanel({
                 />
                 <FigmaNumberField
                   prefix="H"
-                  ariaLabel="Height"
+                  ariaLabel={t('designer.properties.height')}
                   value={screenHeight ?? 1080}
                   min={100}
                   unit="px"

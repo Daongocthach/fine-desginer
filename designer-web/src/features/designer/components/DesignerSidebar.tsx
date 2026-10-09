@@ -719,7 +719,12 @@ export function DesignerSidebar({
                               : {
                                   ...item,
                                   label: localizedLabel,
-                                  defaultConfig: localizeWidgetDefaults(item.type, item.defaultConfig, t),
+                                  defaultConfig: localizeWidgetDefaults(
+                                    item.type,
+                                    item.defaultConfig,
+                                    t,
+                                    item.paletteId,
+                                  ),
                                 }
                             const symbolId = item.symbolId
                             return (

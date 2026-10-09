@@ -18,8 +18,9 @@ import {
 } from './inspector/FigmaDesignSections'
 import { SelectControl, ToggleControl } from './inspector/InspectorControls'
 import { ScreenTargetSelect } from './inspector/ScreenTargetSelect'
+import { DesignGroup } from './inspector/DesignGroup'
 import { WidgetDesignPanel } from './inspector/WidgetDesignPanel'
-import { CONTEXTUAL_DESIGN_TYPES } from '../utils/inspector.utils'
+import { CONTEXTUAL_DESIGN_TYPES, hasShadowEffect } from '../utils/inspector.utils'
 import { WidgetOperationPanel } from './WidgetOperationPanel'
 import type { DesignerWidget, WidgetConfig, WidgetPatch } from '@/features/widgets/types'
 
@@ -442,30 +443,34 @@ function LegacyDesignPanel({ widget, widgets, onChange, onConfigChange, projectI
 
   return (
     <>
-      <PositionSection widget={widget} widgets={widgets} onChange={onChange} onConfigChange={onConfigChange} />
-      <DimensionsSection widget={widget} onChange={onChange} onConfigChange={onConfigChange} />
       {(content || writeFields) && (
-        <InspectorSection id="design.content" title={t('designer.inspector.groups.content')}>
-          <div className="space-y-2">
-            {content}
-            {writeFields}
-          </div>
-        </InspectorSection>
+        <DesignGroup kind="content">
+          {content}
+          {writeFields}
+        </DesignGroup>
       )}
-      {typography && (
-        <InspectorSection id="design.typography" title={t('designer.properties.typography')}>
-          <div className="space-y-2.5">{typography}</div>
-        </InspectorSection>
-      )}
-      {colors && (
-        <InspectorSection id="design.widgetColors" title={t('designer.properties.widgetColors')}>
-          <div className="space-y-2">{colors}</div>
-        </InspectorSection>
-      )}
-      <AppearanceSectionModern widget={widget} onChange={onChange} onConfigChange={onConfigChange} />
-      <FillSectionModern widget={widget} onConfigChange={onConfigChange} />
-      <StrokeSectionModern widget={widget} onConfigChange={onConfigChange} />
-      <EffectsSectionModern widget={widget} onConfigChange={onConfigChange} />
+      <DesignGroup kind="layout">
+        <PositionSection widget={widget} widgets={widgets} onChange={onChange} onConfigChange={onConfigChange} />
+        <DimensionsSection widget={widget} onChange={onChange} onConfigChange={onConfigChange} />
+      </DesignGroup>
+      <DesignGroup kind="style">
+        {typography && (
+          <InspectorSection id="design.typography" title={t('designer.properties.typography')}>
+            {typography}
+          </InspectorSection>
+        )}
+        {colors && (
+          <InspectorSection id="design.widgetColors" title={t('designer.properties.widgetColors')}>
+            {colors}
+          </InspectorSection>
+        )}
+        <AppearanceSectionModern widget={widget} onChange={onChange} onConfigChange={onConfigChange} />
+        <FillSectionModern widget={widget} onConfigChange={onConfigChange} />
+        <StrokeSectionModern widget={widget} onConfigChange={onConfigChange} />
+      </DesignGroup>
+      <DesignGroup kind="effects" configured={hasShadowEffect(config)}>
+        <EffectsSectionModern widget={widget} onConfigChange={onConfigChange} />
+      </DesignGroup>
     </>
   )
 }

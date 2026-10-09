@@ -144,10 +144,13 @@ describe('DesignerRightSidebar', () => {
     expect(screen.getByRole('button', { name: /Sự kiện & hành động/ })).toHaveAttribute('aria-expanded', 'true')
 
     fireEvent.click(tab('Thiết kế'))
-    fireEvent.click(screen.getByRole('button', { name: /Giao diện/ }))
+    fireEvent.click(screen.getByRole('button', { name: /Kiểu dáng/ }))
+    fireEvent.click(screen.getByRole('button', { name: /Hiệu ứng và nâng cao/ }))
     fireEvent.click(tab('Dữ liệu'))
+    act(() => store().getState().actions.select(['A']))
     fireEvent.click(tab('Thiết kế'))
-    expect(screen.getByRole('button', { name: /Giao diện/ })).toHaveAttribute('aria-expanded', 'false')
+    expect(screen.getByRole('button', { name: /Kiểu dáng/ })).toHaveAttribute('aria-expanded', 'false')
+    expect(screen.getByRole('button', { name: /Hiệu ứng và nâng cao/ })).toHaveAttribute('aria-expanded', 'true')
     expect(screen.getByRole('button', { name: /Bố cục/ })).toHaveAttribute('aria-expanded', 'true')
   })
 

@@ -1,5 +1,6 @@
-import { useId, type ReactNode } from 'react'
+import { createContext, useContext, useId, type ReactNode } from 'react'
 import { ChevronRight } from 'lucide-react'
+import { Button } from '@/common/components/ui/button'
 import { Switch } from '@/common/components/ui/switch'
 import { cn } from '@/utils/cn'
 import { useInspectorSection } from '../hooks/useInspectorSections'
@@ -8,6 +9,7 @@ interface InspectorSectionProps {
   /** Key of the remembered open/closed state, e.g. `operation.data`. */
   id: string
   title: string
+  ariaLabel?: string
   icon?: ReactNode
   /** Short status shown next to the title (count, summary, dot); stays visible while collapsed. */
   meta?: ReactNode
@@ -19,15 +21,21 @@ interface InspectorSectionProps {
   children: ReactNode
 }
 
+/** Title of the group a section is rendered in; `null` at the top level of a tab. */
+const InspectorGroupContext = createContext<string | null>(null)
+
 /**
- * Collapsible group of the right sidebar. The header is a disclosure button
- * (`aria-expanded`/`aria-controls`); the content unmounts while closed, so
+ * Collapsible group of the right sidebar. Rendered inside another group it
+ * becomes one of that group's blocks, so shared sections (Position, Fill…)
+ * can be composed into the main groups without nested accordions. The header
+ * is a disclosure button (`aria-expanded`/`aria-controls`); the content unmounts while closed, so
  * inputs that commit on blur commit before it closes (the click moves focus
  * to the header first).
  */
 export function InspectorSection({
   id,
   title,
+  ariaLabel,
   icon,
   meta,
   action,
@@ -38,49 +46,69 @@ export function InspectorSection({
   const [open, setOpen] = useInspectorSection(id, defaultOpen)
   const contentId = useId()
   const headingId = useId()
+  const parentGroupTitle = useContext(InspectorGroupContext)
   const nested = level === 'nested'
+
+  // A group inside another group is one of its blocks: a lighter, always-open
+  // titled block instead of a second accordion (see `InspectorBlock`).
+  if (!nested && parentGroupTitle !== null) {
+    return (
+      <InspectorBlock
+        id={id}
+        title={title === parentGroupTitle ? undefined : title}
+        ariaLabel={ariaLabel ?? title}
+        meta={meta}
+        action={action}
+      >
+        {children}
+      </InspectorBlock>
+    )
+  }
+
+  const toggle = () => setOpen(!open)
   return (
     <section
       id={`inspector-section-${id}`}
       data-inspector-section={id}
       aria-labelledby={headingId}
       className={cn(
-        nested ? 'rounded-lg border border-border/70 bg-muted/20' : 'border-b border-border/60 last:border-b-0',
+        nested ? 'rounded-lg border border-border/70 bg-muted/20' : 'border-b border-border last:border-b-0',
       )}
     >
       <div
         className={cn(
           'flex items-center justify-between transition-colors',
-          nested ? 'h-7 rounded-lg px-2 hover:bg-muted/50' : 'h-9 px-3.5 hover:bg-muted/30',
+          nested
+            ? 'h-7 rounded-lg px-2'
+            : 'h-9 bg-muted/60 pr-2 hover:bg-muted dark:bg-muted/40 dark:hover:bg-muted/70',
         )}
       >
         <h3 id={headingId} className="m-0 h-full min-w-0 flex-1">
-          <button
+          <Button
             type="button"
+            variant="ghost"
+            aria-label={ariaLabel}
             aria-expanded={open}
             aria-controls={contentId}
-            onClick={() => setOpen(!open)}
+            onClick={toggle}
             className={cn(
-              'flex h-full w-full min-w-0 items-center justify-between gap-1.5 text-left cursor-pointer outline-none select-none',
-              nested
-                ? 'text-xs font-semibold text-foreground'
-                : 'text-[13px] font-semibold text-foreground tracking-normal',
+              'flex h-full w-full min-w-0 items-center justify-between gap-1.5 text-left font-semibold text-foreground',
+              'hover:bg-transparent hover:text-foreground active:scale-100',
+              'focus-visible:ring-inset focus-visible:ring-offset-0',
+              nested ? 'rounded-lg px-0 text-xs' : 'rounded-none py-0 pl-3 pr-1.5 text-xs tracking-normal',
             )}
           >
             <span className="flex min-w-0 items-center gap-1.5">
               <ChevronRight
-                size={13}
+                size={14}
                 aria-hidden="true"
-                className={cn(
-                  'shrink-0 text-muted-foreground/70 transition-transform duration-150',
-                  open && 'rotate-90',
-                )}
+                className={cn('shrink-0 text-muted-foreground transition-transform duration-150', open && 'rotate-90')}
               />
               {icon}
               <span className="truncate">{title}</span>
             </span>
             <span className="flex min-w-0 shrink items-center gap-1.5 font-normal">{meta}</span>
-          </button>
+          </Button>
         </h3>
         {action && (
           <div
@@ -95,10 +123,65 @@ export function InspectorSection({
         )}
       </div>
       {open && (
-        <div id={contentId} className={cn(nested ? 'space-y-2.5 px-2 pb-2' : 'space-y-2.5 px-3.5 pb-3.5 pt-1')}>
-          {children}
+        <div id={contentId} className={cn(nested ? 'space-y-2.5 px-2 pb-2' : 'space-y-3 px-3.5 pb-4 pt-3')}>
+          {nested ? (
+            children
+          ) : (
+            <InspectorGroupContext.Provider value={title}>{children}</InspectorGroupContext.Provider>
+          )}
         </div>
       )}
+    </section>
+  )
+}
+
+/**
+ * Titled, always-open block of a group (e.g. "Position" inside "Layout").
+ * Blocks are separated by a thin divider; the title is lighter than the group
+ * header but stronger than field labels. Without a title (same as the group)
+ * only the fields are shown.
+ */
+function InspectorBlock({
+  id,
+  title,
+  ariaLabel,
+  meta,
+  action,
+  children,
+}: {
+  id: string
+  title?: string
+  ariaLabel: string
+  meta?: ReactNode
+  action?: ReactNode
+  children: ReactNode
+}) {
+  const headingId = useId()
+  return (
+    <section
+      id={`inspector-section-${id}`}
+      data-inspector-section={id}
+      aria-labelledby={title ? headingId : undefined}
+      aria-label={title ? undefined : ariaLabel}
+      className="space-y-2.5 border-t border-border/60 pt-3 first:border-t-0 first:pt-0"
+    >
+      {(title || action) && (
+        <div className="flex min-h-6 items-center justify-between gap-2">
+          {title ? (
+            <h4
+              id={headingId}
+              className="m-0 flex min-w-0 items-center gap-1.5 text-[11px] font-semibold tracking-wide text-foreground/80"
+            >
+              <span className="truncate">{title}</span>
+              {meta}
+            </h4>
+          ) : (
+            <span />
+          )}
+          {action && <div className="flex shrink-0 items-center gap-1">{action}</div>}
+        </div>
+      )}
+      {children}
     </section>
   )
 }
@@ -108,7 +191,7 @@ export function InspectorSubsection({ title, children }: { title: string; childr
   const headingId = useId()
   return (
     <div role="group" aria-labelledby={headingId} className="space-y-2">
-      <h4 id={headingId} className="text-[11px] font-medium text-muted-foreground">
+      <h4 id={headingId} className="m-0 text-[11px] font-semibold tracking-wide text-foreground/80">
         {title}
       </h4>
       {children}

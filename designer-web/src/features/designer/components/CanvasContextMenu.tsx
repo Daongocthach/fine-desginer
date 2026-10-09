@@ -35,9 +35,11 @@ export interface CanvasContextMenuProps {
   onBulkBinding?: () => void
   onRepeatForTags?: () => void
   onSaveComponent?: () => void
+  /** Sections shown first, e.g. the actions of a right-clicked table cell. */
+  leadingSections?: readonly (readonly CanvasMenuItem[])[]
 }
 
-interface MenuItem {
+export interface CanvasMenuItem {
   key: string
   label: string
   icon: ComponentType<{ size?: number; className?: string }>
@@ -45,7 +47,10 @@ interface MenuItem {
   run: () => void
   destructive?: boolean
   hidden?: boolean
+  disabled?: boolean
 }
+
+type MenuItem = CanvasMenuItem
 
 /** Right-click menu of the canvas; every command acts on the whole selection. */
 export function CanvasContextMenu({
@@ -56,6 +61,7 @@ export function CanvasContextMenu({
   onBulkBinding,
   onRepeatForTags,
   onSaveComponent,
+  leadingSections = [],
 }: CanvasContextMenuProps) {
   const { t } = useTranslation()
   const selection = useDesignerStore(
@@ -70,7 +76,8 @@ export function CanvasContextMenu({
     }),
   )
   const none = selection.count === 0
-  const sections: MenuItem[][] = [
+  const sections: (readonly MenuItem[])[] = [
+    ...leadingSections,
     [
       {
         key: 'cut',
@@ -225,13 +232,14 @@ export function CanvasContextMenu({
     >
       {visible.map((items, index) => (
         <div key={items[0].key} className={cn(index > 0 && 'mt-1 border-t border-border pt-1')}>
-          {items.map(({ key, label, icon: Icon, shortcut, run, destructive }) => (
+          {items.map(({ key, label, icon: Icon, shortcut, run, destructive, disabled }) => (
             <Button
               key={key}
               type="button"
               variant="ghost"
               size="xs"
               role="menuitem"
+              disabled={disabled}
               onClick={() => {
                 run()
                 onClose()

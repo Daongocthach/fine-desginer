@@ -79,22 +79,20 @@ function renderPanel(tab: 'design' | 'operation', widget = makeWidget(), project
   return { onChange, onConfigChange }
 }
 
-const groupNames = () =>
-  screen.getAllByRole('heading', { level: 3 }).map((heading) => heading.textContent?.replace(/\d+.*$/, '').trim())
+const headingNames = (level: 3 | 4) =>
+  screen.queryAllByRole('heading', { level }).map((heading) => heading.textContent?.replace(/\d+.*$/, '').trim())
+/** Main groups (collapsible). */
+const groupNames = () => headingNames(3)
+/** Titled blocks inside the open groups. */
+const blockNames = () => headingNames(4)
+
+const ALL_GROUPS = ['Nội dung', 'Bố cục', 'Kiểu dáng', 'Hiệu ứng và nâng cao']
 
 describe('WidgetPropertyPanel — Design', () => {
-  it('orders Position, Dimensions, Appearance, Typography, frame sections and Content for TEXT widgets', () => {
+  it('orders Content, Layout, Style and Effects for TEXT widgets', () => {
     renderPanel('design')
-    expect(groupNames()).toEqual([
-      'Vị trí',
-      'Kích thước',
-      'Giao diện',
-      'Kiểu chữ',
-      'Tô màu',
-      'Viền',
-      'Hiệu ứng',
-      'Nội dung',
-    ])
+    expect(groupNames()).toEqual(ALL_GROUPS)
+    expect(blockNames()).toEqual(['Vị trí', 'Kích thước', 'Kiểu chữ', 'Giao diện', 'Tô màu', 'Viền'])
     expect(screen.queryByRole('tablist')).not.toBeInTheDocument()
     expect(screen.queryByLabelText(/Lớp/)).not.toBeInTheDocument()
     expect(screen.queryByText('binding-panel')).not.toBeInTheDocument()
@@ -129,32 +127,53 @@ describe('WidgetPropertyPanel — Design', () => {
 
   it('keeps the click action in Design and the disabled option under Advanced for buttons', () => {
     const { onChange, onConfigChange } = renderPanel('design', makeWidget({ type: 'BUTTON', config: { text: 'Go' } }))
-    expect(groupNames()).toEqual([
-      'Vị trí',
-      'Kích thước',
-      'Nội dung',
-      'Kiểu chữ',
-      'Giao diện',
-      'Hành động',
-      'Hiệu ứng',
-      'Nâng cao',
-    ])
+    expect(groupNames()).toEqual(ALL_GROUPS)
+    expect(blockNames()).toEqual(['Hành động', 'Vị trí', 'Kích thước', 'Kiểu chữ', 'Giao diện'])
     fireEvent.click(screen.getByRole('button', { name: 'actions-panel' }))
     expect(onChange).toHaveBeenCalledWith({ actions: [{ event: 'click', action: 'close-popup' }] })
     expect(screen.queryByRole('switch', { name: 'Vô hiệu hóa' })).not.toBeInTheDocument()
-    fireEvent.click(screen.getByRole('button', { name: 'Nâng cao' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Hiệu ứng và nâng cao' }))
+    expect(blockNames()).toContain('Nâng cao')
     fireEvent.click(screen.getByRole('switch', { name: 'Vô hiệu hóa' }))
     expect(onConfigChange).toHaveBeenCalledWith({ disabled: true })
   })
 
+  it('collapses Effects & advanced by default and marks it when it holds settings', () => {
+    renderPanel('design', makeWidget({ type: 'BUTTON', config: { text: 'Go' } }))
+    const effects = screen.getByRole('button', { name: 'Hiệu ứng và nâng cao' })
+    expect(effects).toHaveAttribute('aria-expanded', 'false')
+    expect(screen.queryByText('Đã có cấu hình')).not.toBeInTheDocument()
+  })
+
+  it('shows a configured marker on the collapsed Effects & advanced group', () => {
+    renderPanel('design', makeWidget({ type: 'BUTTON', config: { text: 'Go', shadowSize: 'md' } }))
+    const effects = screen.getByRole('button', { name: /Hiệu ứng và nâng cao/ })
+    expect(effects).toHaveAttribute('aria-expanded', 'false')
+    expect(within(effects).getByText('Đã có cấu hình')).toBeInTheDocument()
+  })
+
+  it('keeps every block of a group open without nested accordions', () => {
+    renderPanel('design', makeWidget({ type: 'TEXT' }))
+    const disclosureButtons = screen.getAllByRole('button').filter((button) => button.hasAttribute('aria-expanded'))
+    expect(disclosureButtons.map((button) => button.textContent)).toEqual(ALL_GROUPS)
+  })
+
   it('shows only the sections a widget uses', () => {
     renderPanel('design', makeWidget({ type: 'PANEL', config: {} }))
-    expect(groupNames()).toEqual(['Vị trí', 'Bố cục tự động', 'Giao diện', 'Tô màu', 'Viền', 'Hiệu ứng', 'Nội dung'])
+    expect(groupNames()).toEqual(ALL_GROUPS)
+    expect(blockNames()).toEqual(['Vị trí', 'Bố cục tự động', 'Giao diện', 'Tô màu', 'Viền'])
   })
 
   it('shows modern Figma container sections for GROUP widgets', () => {
     renderPanel('design', makeWidget({ type: 'GROUP', config: {} }))
-    expect(groupNames()).toEqual(['Vị trí', 'Bố cục tự động', 'Giao diện', 'Tô màu', 'Viền', 'Hiệu ứng'])
+    expect(groupNames()).toEqual(['Bố cục', 'Kiểu dáng', 'Hiệu ứng và nâng cao'])
+    expect(blockNames()).toEqual(['Vị trí', 'Bố cục tự động', 'Giao diện', 'Tô màu', 'Viền'])
+  })
+
+  it('puts the image source first for IMAGE widgets', () => {
+    renderPanel('design', makeWidget({ type: 'IMAGE', config: {} }))
+    expect(groupNames()).toEqual(ALL_GROUPS)
+    expect(blockNames()[0]).toBe('Hình ảnh')
   })
 
   it('edits the options of a select inline', () => {
@@ -176,21 +195,24 @@ describe('WidgetPropertyPanel — Design', () => {
   it('renders the column and row editor of a table in Design', () => {
     renderPanel('design', makeWidget({ type: 'TAG_TABLE', config: {} }))
     expect(screen.getByText('tag-table-editor')).toBeInTheDocument()
-    expect(groupNames()).toEqual([
+    expect(groupNames()).toEqual(ALL_GROUPS)
+    expect(blockNames()).toEqual([
+      'Cột và hàng',
+      'Hiển thị hàng',
       'Vị trí',
       'Kích thước',
-      'Bảng',
-      'Cột và hàng',
-      'Ô và đường kẻ',
+      'Tiêu đề cột',
+      'Nội dung ô',
+      'Đường kẻ',
       'Giao diện',
-      'Hiệu ứng',
     ])
   })
 
   it('renders identical property sections for RADIO and CHECKBOX widgets', () => {
     const radio = renderPanel('design', makeWidget({ type: 'RADIO', config: { label: 'Radio 1' } }))
-    const radioSections = groupNames()
-    expect(radioSections).toEqual(['Vị trí', 'Kích thước', 'Nội dung', 'Tùy chọn', 'Dữ liệu', 'Giao diện', 'Hiệu ứng'])
+    expect(groupNames()).toEqual(ALL_GROUPS)
+    const radioSections = blockNames()
+    expect(radioSections).toEqual(['Tùy chọn', 'Dữ liệu', 'Vị trí', 'Kích thước', 'Giao diện'])
 
     // Radio controls check
     expect(screen.getByLabelText('Nhãn')).toHaveValue('Radio 1')
@@ -215,17 +237,10 @@ describe('WidgetPropertyPanel — Design', () => {
 
   it('renders identical property sections for CHECKBOX widgets', () => {
     const checkbox = renderPanel('design', makeWidget({ type: 'CHECKBOX', config: { label: 'Check 1' } }))
-    const checkboxSections = groupNames()
+    expect(groupNames()).toEqual(ALL_GROUPS)
+    const checkboxSections = blockNames()
 
-    expect(checkboxSections).toEqual([
-      'Vị trí',
-      'Kích thước',
-      'Nội dung',
-      'Tùy chọn',
-      'Dữ liệu',
-      'Giao diện',
-      'Hiệu ứng',
-    ])
+    expect(checkboxSections).toEqual(['Tùy chọn', 'Dữ liệu', 'Vị trí', 'Kích thước', 'Giao diện'])
 
     expect(screen.getByLabelText('Nhãn')).toHaveValue('Check 1')
     expect(screen.getByLabelText('Kích cỡ')).toBeInTheDocument()

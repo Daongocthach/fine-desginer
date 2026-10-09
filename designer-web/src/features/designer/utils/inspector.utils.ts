@@ -33,6 +33,15 @@ export function configBoolean(config: WidgetConfig, key: string, fallback: boole
   return typeof value === 'boolean' ? value : fallback
 }
 
+/** Main groups of the Design tab, in display order. */
+export type DesignGroupKind = 'content' | 'layout' | 'style' | 'effects'
+
+/** Whether the widget frame draws a drop shadow (`config.shadowSize` other than none). */
+export function hasShadowEffect(config: WidgetConfig): boolean {
+  const value = config.shadowSize
+  return typeof value === 'string' && value !== '' && value !== 'none'
+}
+
 /** Widget types with a contextual Design tab; other types keep the generic inspector. */
 export const CONTEXTUAL_DESIGN_TYPES: ReadonlySet<string> = new Set([
   'PANEL',

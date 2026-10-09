@@ -81,6 +81,49 @@ describe('TableCellPanel', () => {
     expect(screen.getByRole('button', { name: 'Bỏ gắn tag ô Nhiệt độ' })).toBeInTheDocument()
   })
 
+  it('aligns the whole column from any of its cells in one click', () => {
+    const { onChange } = renderPanel('b:r1:c1', {
+      ...table,
+      config: {
+        ...table.config,
+        cellStyles: { 'b:r1:c1': { align: 'right', fontWeight: 700 }, 'h:c1': { align: 'center' } },
+      },
+    })
+    fireEvent.click(screen.getByRole('radio', { name: 'Căn giữa cả cột' }))
+    const [patch] = onChange.mock.calls.at(-1)!
+    expect((patch.config?.columns as Array<{ id: string; align?: string }>)[0]).toMatchObject({
+      id: 'c1',
+      align: 'center',
+    })
+    // Cell alignments of the column are dropped so every cell follows the column.
+    expect(patch.config?.cellStyles).toEqual({ 'b:r1:c1': { fontWeight: 700 } })
+  })
+
+  it('edits the whole column from its header: text style and value rules', () => {
+    const { onChange } = renderPanel('h:v1')
+    expect(screen.getByText('Cột · Nhiệt độ')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: /Thêm quy tắc/ }))
+    expect(onChange.mock.calls.at(-1)![0].config?.columnRules).toEqual({
+      'c:v1': [{ op: 'eq', value: '', color: '#DC2626' }],
+    })
+  })
+
+  it('opens the column settings from a body cell', () => {
+    const onSelectCell = vi.fn()
+    renderWithProviders(
+      <TableCellPanel
+        widget={table}
+        cellKey="b:r1:v1"
+        projectId="p1"
+        onChange={vi.fn()}
+        onBack={vi.fn()}
+        onSelectCell={onSelectCell}
+      />,
+    )
+    fireEvent.click(screen.getByRole('button', { name: 'Chỉnh cả cột Nhiệt độ' }))
+    expect(onSelectCell).toHaveBeenCalledWith('h:v1')
+  })
+
   it('tells when the cell no longer exists', () => {
     renderPanel('b:r9:c1')
     expect(screen.getByText('Ô này không còn trong bảng.')).toBeInTheDocument()

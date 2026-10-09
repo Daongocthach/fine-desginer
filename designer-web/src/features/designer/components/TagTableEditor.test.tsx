@@ -66,6 +66,25 @@ describe('TagTableEditor', () => {
     expect(onChange.mock.calls.at(-1)?.[0].config?.rows).toEqual([{ id: 'r1', cells: { c1: { text: 'Lò 2' } } }])
   })
 
+  it('adds one row per picked tag, with its name and live value', () => {
+    const onChange = renderEditor()
+    fireEvent.click(screen.getByRole('button', { name: 'Thêm từ tag…' }))
+    fireEvent.click(screen.getByRole('checkbox', { name: /Nhiệt độ lò/ }))
+    fireEvent.click(screen.getByRole('button', { name: 'Thêm 1 hàng' }))
+    const patch = onChange.mock.calls.at(-1)![0]
+    const rows = patch.config?.rows as Array<{ id: string; cells: Record<string, { text: string }> }>
+    expect(rows[1].cells).toEqual({ c1: { text: 'Nhiệt độ lò' } })
+    expect(patch.bindings).toContainEqual(
+      expect.objectContaining({ property: `cell_${rows[1].id}_v1`, tagId: 'tag-1' }),
+    )
+  })
+
+  it('aligns a whole column from its column card', () => {
+    const onChange = renderEditor()
+    fireEvent.click(screen.getAllByRole('radio', { name: 'Căn giữa cả cột' })[1])
+    expect((onChange.mock.calls.at(-1)![0].config?.columns as Array<{ align?: string }>)[1].align).toBe('center')
+  })
+
   it('unbinds the tag of a cell', () => {
     const onChange = renderEditor()
     fireEvent.click(screen.getByRole('button', { name: /Lò 1/ }))

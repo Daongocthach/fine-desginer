@@ -1,15 +1,5 @@
-import {
-  ChevronDown,
-  ChevronRight,
-  ChevronUp,
-  FlipHorizontal,
-  FlipVertical,
-  Maximize2,
-  RotateCcw,
-  X,
-  RotateCw,
-} from 'lucide-react'
-import { useCallback, useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react'
+import { ChevronDown, ChevronUp, FlipHorizontal, FlipVertical, Maximize2, RotateCcw, X, RotateCw } from 'lucide-react'
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Button } from '@/common/components/ui/button'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/common/components/ui/select'
@@ -25,7 +15,7 @@ import { FigmaColorPill } from '../FigmaField'
 import { SegmentedControl, ToggleControl } from './InspectorControls'
 import { INSPECTOR_FONT_FAMILIES, INSPECTOR_FONT_WEIGHTS } from '../../constants/inspector.constants'
 import { configNumber, configString } from '../../utils/inspector.utils'
-import { useInspectorSection } from '../../hooks/useInspectorSections'
+import { InspectorSection } from '../InspectorSection'
 import type {
   AutoLayoutAlign,
   AutoLayoutConfig,
@@ -81,38 +71,10 @@ export function InspectorSectionModern({
   defaultOpen = true,
   children,
 }: InspectorSectionModernProps) {
-  const [open, setOpen] = useInspectorSection(id, defaultOpen)
-  const headingId = useId()
-  const contentId = useId()
-
   return (
-    <section aria-labelledby={headingId} className="border-b border-border/60 last:border-b-0">
-      <div className="flex h-9 items-center justify-between px-3.5 select-none hover:bg-muted/30 transition-colors">
-        <h3 id={headingId} className="m-0 h-full min-w-0 flex-1">
-          <button
-            type="button"
-            aria-expanded={open}
-            aria-controls={contentId}
-            aria-label={ariaLabel}
-            onClick={() => setOpen(!open)}
-            className="flex h-full w-full min-w-0 items-center gap-1.5 text-left text-[13px] font-semibold text-foreground cursor-pointer outline-none select-none"
-          >
-            <ChevronRight
-              size={13}
-              aria-hidden="true"
-              className={cn('shrink-0 text-muted-foreground/70 transition-transform duration-150', open && 'rotate-90')}
-            />
-            <span className="truncate">{title}</span>
-          </button>
-        </h3>
-        {actions && <div className="flex items-center gap-1 shrink-0 pl-1.5">{actions}</div>}
-      </div>
-      {open && (
-        <div id={contentId} className="space-y-2.5 px-3.5 pb-3.5 pt-1">
-          {children}
-        </div>
-      )}
-    </section>
+    <InspectorSection id={id} title={title} ariaLabel={ariaLabel} action={actions} defaultOpen={defaultOpen}>
+      {children}
+    </InspectorSection>
   )
 }
 
@@ -191,7 +153,7 @@ export function ModernNumberField({
 
   const handleKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
     if (disabled) return
-    const mult = e.shiftKey ? 10 : (e.altKey || e.ctrlKey) ? 0.1 : 1
+    const mult = e.shiftKey ? 10 : e.altKey || e.ctrlKey ? 0.1 : 1
     if (e.key === 'ArrowUp') {
       e.preventDefault()
       handleIncrement(mult)
@@ -283,7 +245,7 @@ export function ModernNumberField({
           onMouseDown={(e) => {
             if (e.button !== 0) return
             e.preventDefault()
-            const mult = e.shiftKey ? 10 : (e.altKey || e.ctrlKey) ? 0.1 : 1
+            const mult = e.shiftKey ? 10 : e.altKey || e.ctrlKey ? 0.1 : 1
             startTimer(() => handleIncrement(mult))
           }}
           onMouseUp={stopTimer}
@@ -300,7 +262,7 @@ export function ModernNumberField({
           onMouseDown={(e) => {
             if (e.button !== 0) return
             e.preventDefault()
-            const mult = e.shiftKey ? 10 : (e.altKey || e.ctrlKey) ? 0.1 : 1
+            const mult = e.shiftKey ? 10 : e.altKey || e.ctrlKey ? 0.1 : 1
             startTimer(() => handleDecrement(mult))
           }}
           onMouseUp={stopTimer}
@@ -515,17 +477,10 @@ export function DimensionsSection({ widget, onChange }: DimensionsSectionProps) 
     onChange(ratioLocked ? { height: h, width: Math.max(1, round1Dec(h * ratio)) } : { height: h })
   }
 
-  const isTextWidget = widget.type.toUpperCase() === 'TEXT'
-
   return (
     <InspectorSectionModern id="design.dimensions" title={t('designer.properties.dimensions', 'Kích thước')}>
       {/* Kích thước W, H & lock */}
       <div>
-        {isTextWidget && (
-          <label className="mb-1 block text-[11px] font-medium text-muted-foreground select-none">
-            {t('designer.properties.dimensions', 'Kích thước')}
-          </label>
-        )}
         <div className="flex items-center gap-1.5">
           <div className="grid flex-1 grid-cols-2 gap-2">
             <ModernNumberField
@@ -545,23 +500,23 @@ export function DimensionsSection({ widget, onChange }: DimensionsSectionProps) 
               onChange={setHeight}
             />
           </div>
-          <button
+          <Button
             type="button"
+            variant="ghost"
+            size="icon-xs"
             onClick={() => setRatioLocked(!ratioLocked)}
-            title={
-              ratioLocked
-                ? t('designer.properties.unlockRatio', 'Mở khóa tỷ lệ')
-                : t('designer.properties.lockRatio', 'Khóa tỷ lệ')
-            }
+            aria-pressed={ratioLocked}
+            aria-label={t('designer.properties.lockRatio')}
+            title={ratioLocked ? t('designer.properties.unlockRatio') : t('designer.properties.lockRatio')}
             className={cn(
-              'flex h-8.5 w-8.5 shrink-0 items-center justify-center rounded-lg border border-input/70 bg-field/50 transition-colors cursor-pointer',
+              'h-8.5 w-8.5 shrink-0 rounded-lg border border-input/70 bg-field/50 active:scale-100',
               ratioLocked
-                ? 'bg-blue-50 text-blue-600 dark:bg-blue-950/60 dark:text-blue-400 border-blue-200/60'
-                : 'text-muted-foreground hover:text-foreground hover:bg-muted/60',
+                ? 'border-primary/40 bg-primary/10 text-primary hover:bg-primary/15 hover:text-primary'
+                : 'text-muted-foreground hover:bg-muted/60 hover:text-foreground',
             )}
           >
-            <Maximize2 size={13} />
-          </button>
+            <Maximize2 size={13} aria-hidden="true" />
+          </Button>
         </div>
       </div>
     </InspectorSectionModern>
@@ -851,23 +806,23 @@ export function AutoLayoutSectionModern({ widget, onChange, onConfigChange }: Au
               </Select>
             </div>
           </div>
-          <button
+          <Button
             type="button"
+            variant="ghost"
+            size="icon-xs"
             onClick={() => setRatioLocked(!ratioLocked)}
-            title={
-              ratioLocked
-                ? t('designer.properties.unlockRatio', 'Mở khóa tỷ lệ')
-                : t('designer.properties.lockRatio', 'Khóa tỷ lệ')
-            }
+            aria-pressed={ratioLocked}
+            aria-label={t('designer.properties.lockRatio')}
+            title={ratioLocked ? t('designer.properties.unlockRatio') : t('designer.properties.lockRatio')}
             className={cn(
-              'flex h-8.5 w-8.5 shrink-0 items-center justify-center rounded-lg border border-input/70 bg-field/50 transition-colors cursor-pointer',
+              'h-8.5 w-8.5 shrink-0 rounded-lg border border-input/70 bg-field/50 active:scale-100',
               ratioLocked
-                ? 'bg-blue-50 text-blue-600 dark:bg-blue-950/60 dark:text-blue-400 border-blue-200/60'
-                : 'text-muted-foreground hover:text-foreground hover:bg-muted/60',
+                ? 'border-primary/40 bg-primary/10 text-primary hover:bg-primary/15 hover:text-primary'
+                : 'text-muted-foreground hover:bg-muted/60 hover:text-foreground',
             )}
           >
-            <Maximize2 size={13} />
-          </button>
+            <Maximize2 size={13} aria-hidden="true" />
+          </Button>
         </div>
       </div>
 
@@ -916,14 +871,14 @@ export function AutoLayoutSectionModern({ widget, onChange, onConfigChange }: Au
           <label className="text-[11px] font-medium text-muted-foreground select-none">
             {t('designer.autoLayout.gap', 'Khoảng cách')}
           </label>
-            <ModernNumberField
-              prefix={<GapIcon />}
-              ariaLabel={t('designer.autoLayout.gap', 'Khoảng cách')}
-              value={gap}
-              min={0}
-              unit="px"
-              onChange={(val) => setLayout({ gap: val })}
-            />
+          <ModernNumberField
+            prefix={<GapIcon />}
+            ariaLabel={t('designer.autoLayout.gap', 'Khoảng cách')}
+            value={gap}
+            min={0}
+            unit="px"
+            onChange={(val) => setLayout({ gap: val })}
+          />
         </div>
       </div>
 
@@ -1162,6 +1117,10 @@ export interface TypographySectionModernProps {
   fallback?: Partial<TextStyle>
   onConfigChange: (patch: WidgetConfig) => void
   id?: string
+  /** Section title (default: Typography), e.g. to tell a column style from a header style. */
+  title?: string
+  /** Hides the horizontal alignment row (a table column aligns all its cells at once). */
+  hideAlign?: boolean
 }
 
 const DEFAULT_FONT = '__default'
@@ -1172,6 +1131,8 @@ export function TypographySectionModern({
   fallback,
   onConfigChange,
   id = 'design.typography',
+  title,
+  hideAlign = false,
 }: TypographySectionModernProps) {
   const { t } = useTranslation()
   const style = resolveTextStyle(config, fallback)
@@ -1189,7 +1150,7 @@ export function TypographySectionModern({
   const weightLabel = t('designer.inspector.fields.fontWeight')
   const sizeLabel = t('designer.properties.fontSize')
   return (
-    <InspectorSectionModern id={id} title={t('designer.properties.typography')}>
+    <InspectorSectionModern id={id} title={title ?? t('designer.properties.typography')}>
       <div>
         <span className="mb-1 block text-[11px] font-medium text-muted-foreground select-none">{fontLabel}</span>
         <Select
@@ -1275,13 +1236,15 @@ export function TypographySectionModern({
       </div>
 
       <div className="grid grid-cols-2 gap-2">
-        <SegmentedControl
-          label={t('designer.properties.textAlign')}
-          value={style.align}
-          options={alignOptions}
-          hideLabel
-          onChange={(align) => onConfigChange({ align })}
-        />
+        {!hideAlign && (
+          <SegmentedControl
+            label={t('designer.properties.textAlign')}
+            value={style.align}
+            options={alignOptions}
+            hideLabel
+            onChange={(align) => onConfigChange({ align })}
+          />
+        )}
         <SegmentedControl
           label={t('designer.inspector.fields.verticalAlign')}
           value={style.verticalAlign}
@@ -1390,7 +1353,11 @@ export function StrokeSectionModern({ widget, onConfigChange }: StrokeSectionMod
   const borderStyle = configString(config, 'borderStyle', 'solid')
   const styleLabel = t('designer.inspector.fields.borderStyle')
   return (
-    <InspectorSectionModern id="design.stroke" title={t('designer.inspector.groups.stroke')}>
+    <InspectorSectionModern
+      id="design.stroke"
+      title={t('designer.inspector.groups.stroke')}
+      defaultOpen={borderWidth > 0 && config.strokeHidden !== true}
+    >
       <ColorWithAlphaField
         label={t('designer.inspector.fields.border')}
         value={borderColor}
@@ -1450,7 +1417,11 @@ export function EffectsSectionModern({ widget, onConfigChange }: EffectsSectionM
   const { t } = useTranslation()
   const value = configString(widget.config, 'shadowSize', 'none')
   return (
-    <InspectorSectionModern id="design.effects" title={t('designer.inspector.groups.effects')}>
+    <InspectorSectionModern
+      id="design.effects"
+      title={t('designer.inspector.groups.effects')}
+      defaultOpen={value !== 'none'}
+    >
       <SegmentedControl
         label={t('designer.properties.dropShadow')}
         value={(SHADOW_SIZES as readonly string[]).includes(value) ? value : 'none'}

@@ -251,6 +251,71 @@ describe('DesignerCanvas', () => {
     expect(element('table').querySelector('style')?.textContent).toContain('[data-table-cell="b:r1:c1"]')
   })
 
+  it('selects another cell of an already selected table with a tap, and still drags the table', () => {
+    const table = widget('table', {
+      type: 'TAG_TABLE',
+      x: 50,
+      y: 50,
+      width: 300,
+      height: 200,
+      config: {
+        columns: [
+          { id: 'c1', label: 'Name', kind: 'text' },
+          { id: 'c2', label: 'Value', kind: 'value' },
+        ],
+        rows: [{ id: 'r1', cells: { c1: { text: 'Pump' } } }],
+      },
+    })
+    const { store, element } = renderCanvas([table])
+    const cell = (key: string) => element('table').querySelector(`[data-table-cell="${key}"]`)!
+
+    pointer('pointerdown', cell('b:r1:c1'), 60, 60)
+    pointer('pointerup', window, 60, 60)
+    expect(store.getState().selectedCell).toEqual({ widgetId: 'table', key: 'b:r1:c1' })
+
+    // The table is selected now: a tap on the header picks the header cell (the whole column).
+    pointer('pointerdown', cell('h:c2'), 200, 60)
+    pointer('pointerup', window, 200, 60)
+    expect(store.getState().selectedCell).toEqual({ widgetId: 'table', key: 'h:c2' })
+    expect(store.getState().widgets[0]).toMatchObject({ x: 50, y: 50 })
+
+    // A drag from a cell of the selected table moves the table (later than a double-click).
+    const later = Date.now() + 1000
+    vi.spyOn(Date, 'now').mockReturnValue(later)
+    pointer('pointerdown', cell('b:r1:c1'), 60, 60)
+    pointer('pointermove', window, 100, 90)
+    pointer('pointerup', window, 100, 90)
+    expect(store.getState().widgets[0]).toMatchObject({ x: 90, y: 80 })
+  })
+
+  it('types the text of a table cell on the canvas after a double-click', () => {
+    const table = widget('table', {
+      type: 'TAG_TABLE',
+      width: 300,
+      height: 200,
+      config: {
+        columns: [{ id: 'c1', label: 'Name', kind: 'text' }],
+        rows: [
+          { id: 'r1', cells: { c1: { text: 'Pump' } } },
+          { id: 'r2', cells: { c1: { text: 'Fan' } } },
+        ],
+      },
+    })
+    const { store, element } = renderCanvas([table])
+    fireEvent.doubleClick(element('table').querySelector('[data-table-cell="b:r1:c1"]')!)
+    const input = document.body.querySelector<HTMLInputElement>('input[aria-label="Nội dung ô"]')!
+    expect(input.value).toBe('Pump')
+    fireEvent.change(input, { target: { value: 'Pump 2' } })
+    fireEvent.keyDown(input, { key: 'Enter' })
+    expect(store.getState().widgets[0].config.rows).toEqual([
+      { id: 'r1', cells: { c1: { text: 'Pump 2' } } },
+      { id: 'r2', cells: { c1: { text: 'Fan' } } },
+    ])
+    // Enter goes on to the cell below.
+    expect(store.getState().selectedCell).toEqual({ widgetId: 'table', key: 'b:r2:c1' })
+    expect(document.body.querySelector<HTMLInputElement>('input[aria-label="Nội dung ô"]')?.value).toBe('Fan')
+  })
+
   it('clamps dragged widgets to main screen bounds', () => {
     const { store, element } = renderCanvas([widget('top-level', { x: 100, y: 100, width: 80, height: 40 })])
 
@@ -429,9 +494,7 @@ describe('DesignerCanvas', () => {
   })
 
   it('allows focused component to be resized using its resize handles', () => {
-    const { store, element } = renderCanvas([
-      widget('motor', { type: 'MOTOR', x: 100, y: 100, width: 80, height: 60 }),
-    ])
+    const { store, element } = renderCanvas([widget('motor', { type: 'MOTOR', x: 100, y: 100, width: 80, height: 60 })])
 
     // Double-click component to focus it
     fireEvent.doubleClick(element('motor'))
@@ -457,19 +520,39 @@ describe('DesignerCanvas', () => {
     ])
 
     // First click (tap)
-    const event1 = new MouseEvent('pointerdown', { bubbles: true, cancelable: true, clientX: 100, clientY: 100, button: 0, detail: 1 })
+    const event1 = new MouseEvent('pointerdown', {
+      bubbles: true,
+      cancelable: true,
+      clientX: 100,
+      clientY: 100,
+      button: 0,
+      detail: 1,
+    })
     Object.assign(event1, { pointerId: 1, pointerType: 'mouse', isPrimary: true })
     act(() => {
       element('button').dispatchEvent(event1)
     })
-    const eventUp = new MouseEvent('pointerup', { bubbles: true, cancelable: true, clientX: 100, clientY: 100, button: 0 })
+    const eventUp = new MouseEvent('pointerup', {
+      bubbles: true,
+      cancelable: true,
+      clientX: 100,
+      clientY: 100,
+      button: 0,
+    })
     Object.assign(eventUp, { pointerId: 1, pointerType: 'mouse', isPrimary: true })
     act(() => {
       window.dispatchEvent(eventUp)
     })
 
     // Second click (double-click)
-    const event2 = new MouseEvent('pointerdown', { bubbles: true, cancelable: true, clientX: 100, clientY: 100, button: 0, detail: 2 })
+    const event2 = new MouseEvent('pointerdown', {
+      bubbles: true,
+      cancelable: true,
+      clientX: 100,
+      clientY: 100,
+      button: 0,
+      detail: 2,
+    })
     Object.assign(event2, { pointerId: 1, pointerType: 'mouse', isPrimary: true })
     act(() => {
       element('button').dispatchEvent(event2)
@@ -500,7 +583,14 @@ describe('DesignerCanvas', () => {
       widget('w3', { type: 'BUTTON', x: 350, y: 100, width: 80, height: 40 }),
     ])
 
-    const down = new MouseEvent('pointerdown', { bubbles: true, cancelable: true, clientX: 100, clientY: 90, button: 0, ctrlKey: true })
+    const down = new MouseEvent('pointerdown', {
+      bubbles: true,
+      cancelable: true,
+      clientX: 100,
+      clientY: 90,
+      button: 0,
+      ctrlKey: true,
+    })
     Object.assign(down, { pointerId: 1, pointerType: 'mouse', isPrimary: true })
     act(() => {
       element('w1').dispatchEvent(down)
@@ -560,7 +650,14 @@ describe('DesignerCanvas', () => {
     expect(store.getState().selectedIds).toEqual(['w1'])
 
     for (const type of ['pointerdown', 'pointerup']) {
-      const event = new MouseEvent(type, { bubbles: true, cancelable: true, clientX: 210, clientY: 110, button: 0, shiftKey: true })
+      const event = new MouseEvent(type, {
+        bubbles: true,
+        cancelable: true,
+        clientX: 210,
+        clientY: 110,
+        button: 0,
+        shiftKey: true,
+      })
       Object.assign(event, { pointerId: 1, pointerType: 'mouse', isPrimary: true })
       act(() => {
         ;(type === 'pointerdown' ? element('w2') : window).dispatchEvent(event)
@@ -569,5 +666,3 @@ describe('DesignerCanvas', () => {
     expect([...store.getState().selectedIds].sort()).toEqual(['w1', 'w2'])
   })
 })
-
-

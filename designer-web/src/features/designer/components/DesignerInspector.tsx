@@ -113,6 +113,7 @@ export const DesignerInspector = memo(function DesignerInspector({
             projectId={screen?.projectId}
             onChange={(patch, historyGroup) => actions.updateWidget(selectedWidget.id, patch, { historyGroup })}
             onBack={actions.clearTableCell}
+            onSelectCell={(key) => actions.selectTableCell(selectedWidget.id, key)}
           />
         </div>
       ) : selectedWidget ? (

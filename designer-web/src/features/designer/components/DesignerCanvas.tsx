@@ -50,7 +50,10 @@ import { formatShortcut } from '../utils/shortcut.utils'
 import { snapValue } from '../utils/precision.utils'
 import { useDesignerActions, useDesignerStore } from '../stores/designer.store'
 import { selectSelectedCell } from '../stores/designer.selectors'
-import { tableCellKeyAt } from '../utils/table-cell.utils'
+import { isTableWidget, tableCellKeyAt, tableColumnResizeAt } from '../utils/table-cell.utils'
+import { tableCellMenuSections } from '../utils/table-cell-menu.utils'
+import { isTableCellTextEditable, withColumnWidth, type TableColumnRef } from '@/features/widgets/utils/tag-table.utils'
+import { TableCellInlineEditor } from './TableCellInlineEditor'
 import {
   calculateDistanceGuides,
   calculateSmartResize,
@@ -136,6 +139,12 @@ interface Interaction {
   started: boolean
   /** A tap (no drag) on a widget of a multi-selection selects only that widget. */
   collapseSelectionOnTap: boolean
+  /**
+   * Press on a cell of an already selected table: a tap selects that cell,
+   * `null` (press on the table frame or title) goes back to the table, and a
+   * drag moves the table as usual.
+   */
+  tapCellKey?: string | null
   /** Lookups for the pointer frames, derived once per gesture (see `prepareGesture`). */
   prep: GesturePrep
 }
@@ -333,6 +342,8 @@ function clampToOwner(
 interface ContextMenuState {
   x: number
   y: number
+  /** Right-clicked table cell: the menu starts with its row/column actions. */
+  tableCell?: { widgetId: string; key: string }
 }
 
 interface PanState {
@@ -476,6 +487,26 @@ export function DesignerCanvas({
   const [interaction, setInteraction] = useState<Interaction | null>(null)
   const [contextMenu, setContextMenu] = useState<ContextMenuState | null>(null)
   const [editingWidgetId, setEditingWidgetId] = useState<string | null>(null)
+  /** Table cell whose text is typed on the canvas (double-click); only while that cell stays selected. */
+  const [editingCell, setEditingCell] = useState<{ widgetId: string; key: string } | null>(null)
+  const activeEditingCell =
+    editingCell && selectedCell?.widgetId === editingCell.widgetId && selectedCell.key === editingCell.key
+      ? editingCell
+      : null
+  const editingTable = activeEditingCell
+    ? state.widgets.find((widget) => widget.id === activeEditingCell.widgetId)
+    : undefined
+
+  /** Row/column actions of a right-clicked table cell (first sections of the context menu). */
+  const tableMenuSections = (cell: ContextMenuState['tableCell']) => {
+    const widget = cell ? state.widgets.find((item) => item.id === cell.widgetId) : undefined
+    if (!cell || !widget) return undefined
+    return tableCellMenuSections(widget, cell.key, t, {
+      apply: (patch) => actions.updateWidget(widget.id, patch),
+      selectCell: (key) => (key ? actions.selectTableCell(widget.id, key) : actions.clearTableCell()),
+      editText: () => setEditingCell({ widgetId: widget.id, key: cell.key }),
+    })
+  }
   const [focusedContainerId, setFocusedContainerId] = useState<string | null>(null)
   const onInlineEditEnd = useCallback(() => {
     actions.endHistoryGroup()
@@ -1002,6 +1033,8 @@ export function DesignerCanvas({
           if (current.collapseSelectionOnTap) {
             actions.select([current.id])
           }
+          if (current.tapCellKey) actions.selectTableCell(current.id, current.tapCellKey)
+          else if (current.tapCellKey === null) actions.clearTableCell()
         }
       } else if (
         current.x !== current.startX ||
@@ -1077,6 +1110,7 @@ export function DesignerCanvas({
     widget: (typeof state.widgets)[number],
     kind: Interaction['kind'],
     resizeHandle?: ResizeHandle,
+    tapCellKey?: string | null,
   ) {
     // Only the first finger drives widgets; a second finger belongs to the pinch.
     if (!event.isPrimary || pinchRef.current) return
@@ -1149,6 +1183,7 @@ export function DesignerCanvas({
       elements,
       started: false,
       collapseSelectionOnTap: alreadySelected && !event.shiftKey && state.selectedIds.length > 1,
+      tapCellKey: event.shiftKey ? undefined : tapCellKey,
       prep: prepareGesture({ id: widget.id, kind, affected }, state.widgets),
     }
     interactionRef.current = next
@@ -1397,6 +1432,21 @@ export function DesignerCanvas({
         lastWidgetTapRef.current.widgetId === widget.id &&
         Date.now() - lastWidgetTapRef.current.time < 400)
 
+    // Right edge of a table header: drag sets the column width, double-click goes back to auto.
+    const resizeColumn =
+      !runtime && !widget.locked && event.button === 0 ? tableColumnResizeAt(event, widget) : undefined
+    if (resizeColumn) {
+      event.preventDefault()
+      event.stopPropagation()
+      lastWidgetTapRef.current = null
+      if (event.detail === 2) {
+        actions.updateWidget(widget.id, { config: withColumnWidth(widget.config, resizeColumn, undefined, t) })
+      } else {
+        beginColumnResize(event, widget, resizeColumn)
+      }
+      return
+    }
+
     if (isDoubleClick && event.button === 0) {
       lastWidgetTapRef.current = null
       event.preventDefault()
@@ -1415,16 +1465,17 @@ export function DesignerCanvas({
 
     const isFocused = focusedContainerId === widget.id
     const isSelected = state.selectedIds.includes(widget.id)
+    const cellKey = runtime ? undefined : tableCellKeyAt(event, widget)
     // A selected (or entered) widget is dragged right away; the whole selection moves together.
+    // On a selected table a tap (no drag) still selects the cell under the pointer.
     if (isFocused || isSelected) {
-      beginInteraction(event, widget, 'move')
+      beginInteraction(event, widget, 'move', undefined, isTableWidget(widget) ? (cellKey ?? null) : undefined)
       return
     }
 
     // A cell of a table is a Text widget inside it: pressing one selects the cell
     // (not the table) and never starts a drag or a runtime action.
-    const cellKey = tableCellKeyAt(event, widget)
-    if (cellKey && event.button === 0 && !event.shiftKey && !runtime) {
+    if (cellKey && event.button === 0 && !event.shiftKey) {
       event.preventDefault()
       event.stopPropagation()
       actions.selectTableCell(widget.id, cellKey)
@@ -1450,6 +1501,51 @@ export function DesignerCanvas({
     // Any other widget: press selects it (Shift adds/removes), drag moves it at once.
     actions.clearTableCell()
     beginInteraction(event, widget, 'move')
+  }
+
+  /**
+   * Drags the right edge of a table header: the column width follows the
+   * pointer (previewed on the table's `<col>`), and one widget update is
+   * committed on release.
+   */
+  function beginColumnResize(
+    event: ReactPointerEvent<HTMLDivElement>,
+    widget: (typeof state.widgets)[number],
+    column: TableColumnRef,
+  ) {
+    if (!state.selectedIds.includes(widget.id) || state.selectedIds.length !== 1) {
+      actions.select([widget.id])
+      onWidgetSelect?.(widget.id)
+    }
+    const header = event.target instanceof Element ? event.target.closest('th') : null
+    const col = header?.closest('table')?.querySelectorAll('col')[header.cellIndex]
+    if (!header || !(col instanceof HTMLElement)) return
+    const zoom = zoomRef.current || 1
+    const startWidth = header.getBoundingClientRect().width / zoom
+    const startX = event.clientX
+    const previous = col.style.width
+    const pointerId = event.pointerId
+    let width = Math.round(startWidth)
+    let moved = false
+    const move = (moveEvent: PointerEvent) => {
+      if (moveEvent.pointerId !== pointerId) return
+      moved = true
+      width = Math.max(24, Math.min(2000, Math.round(startWidth + (moveEvent.clientX - startX) / zoom)))
+      col.style.width = `${width}px`
+    }
+    const end = (endEvent: PointerEvent) => {
+      if (endEvent.pointerId !== pointerId) return
+      window.removeEventListener('pointermove', move)
+      window.removeEventListener('pointerup', end)
+      window.removeEventListener('pointercancel', end)
+      col.style.width = previous
+      if (moved && endEvent.type === 'pointerup') {
+        actions.updateWidget(widget.id, { config: withColumnWidth(widget.config, column, width, t) })
+      }
+    }
+    window.addEventListener('pointermove', move)
+    window.addEventListener('pointerup', end)
+    window.addEventListener('pointercancel', end)
   }
 
   function beginPan(event: ReactPointerEvent<HTMLDivElement>, clearSelectionOnClick = true) {
@@ -1743,6 +1839,15 @@ export function DesignerCanvas({
     event.preventDefault()
     event.stopPropagation()
     if (!commands) return
+    // Right-clicking a table cell selects it and adds its row/column actions to the menu.
+    const widget = runtime ? undefined : state.widgets.find((item) => item.id === widgetId)
+    const cellKey = widget && !widget.locked ? tableCellKeyAt(event, widget) : undefined
+    if (cellKey) {
+      actions.selectTableCell(widgetId, cellKey)
+      onWidgetSelect?.(widgetId)
+      setContextMenu({ x: event.clientX, y: event.clientY, tableCell: { widgetId, key: cellKey } })
+      return
+    }
     // Right-clicking inside the selection keeps it, so the menu acts on all selected widgets.
     if (!state.selectedIds.includes(widgetId)) {
       actions.select([widgetId])
@@ -1768,6 +1873,17 @@ export function DesignerCanvas({
       return
     }
     lastDblClickHandledRef.current = { widgetId: widget.id, time: now }
+
+    // Double-click on a table cell types its text right on the canvas.
+    const cellKey = isTableWidget(widget) ? tableCellKeyAt(event, widget) : undefined
+    if (cellKey) {
+      actions.selectTableCell(widget.id, cellKey)
+      onWidgetSelect?.(widget.id)
+      if (isTableCellTextEditable(widget.config, widget.bindings, cellKey, t)) {
+        setEditingCell({ widgetId: widget.id, key: cellKey })
+      }
+      return
+    }
 
     const type = widget.type.toUpperCase()
     const isTextOrButton = ['TEXT', 'BUTTON', 'PUSH_BUTTON', 'NAVIGATION_BUTTON', 'POPUP_BUTTON'].includes(type)
@@ -2512,9 +2628,34 @@ export function DesignerCanvas({
             onBulkBinding={onBulkBinding}
             onRepeatForTags={onRepeatForTags}
             onSaveComponent={onSaveComponent}
+            leadingSections={tableMenuSections(contextMenu.tableCell)}
           />,
           document.body,
         )}
+      {activeEditingCell && editingTable && (
+        <TableCellInlineEditor
+          key={`${activeEditingCell.widgetId}:${activeEditingCell.key}`}
+          widget={editingTable}
+          cellKey={activeEditingCell.key}
+          zoom={state.zoom}
+          onCommit={(config) => actions.updateWidget(editingTable.id, { config })}
+          onMove={(key) => {
+            if (!key) {
+              setEditingCell(null)
+              return
+            }
+            actions.selectTableCell(editingTable.id, key)
+            // Cells showing a tag are only selected: their value comes from the tag.
+            // (Typing only changes text, so the bindings of `editingTable` are current.)
+            setEditingCell(
+              isTableCellTextEditable(editingTable.config, editingTable.bindings, key, t)
+                ? { widgetId: editingTable.id, key }
+                : null,
+            )
+          }}
+          onClose={() => setEditingCell(null)}
+        />
+      )}
     </section>
   )
 }

@@ -22,13 +22,18 @@ export function localizeWidgetDefaults(
   type: string,
   config: Record<string, unknown> | undefined,
   t: TFunction,
+  /** Palette id of a preset of `type` (e.g. `TAG_TABLE_TAG_LIST`); its keys win over the type's. */
+  variant?: string,
 ): Record<string, unknown> | undefined {
   if (!config) return config
   const prefix = `widgets.defaults.${type.toUpperCase()}`
+  const variantPrefix = variant ? `widgets.defaults.${variant.toUpperCase()}` : undefined
   const localized: Record<string, unknown> = { ...config }
   for (const field of DEFAULT_TEXT_FIELDS) {
     const value = config[field]
-    if (typeof value === 'string' && value) localized[field] = t(`${prefix}.${field}`, { defaultValue: value })
+    if (typeof value !== 'string' || !value) continue
+    const fromType = t(`${prefix}.${field}`, { defaultValue: value })
+    localized[field] = variantPrefix ? t(`${variantPrefix}.${field}`, { defaultValue: fromType }) : fromType
   }
   if (Array.isArray(config.options)) {
     localized.options = config.options.map((option: unknown) => {

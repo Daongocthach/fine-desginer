@@ -1,6 +1,6 @@
 import type { TFunction } from 'i18next'
 import type { WidgetBinding, WidgetConfig } from '../types'
-import { pickTextStyle, TEXT_STYLE_KEYS, type TextStyle } from './text-style.utils'
+import { pickTextStyle, resolveTextStyle, TEXT_STYLE_KEYS, type TextStyle } from './text-style.utils'
 
 /**
  * Data model of the TAG_TABLE (status table) widget.
@@ -20,12 +20,21 @@ import { pickTextStyle, TEXT_STYLE_KEYS, type TextStyle } from './text-style.uti
  */
 export type TagTableColumnKind = 'text' | 'value'
 export type TagTableAlign = 'left' | 'center' | 'right'
+/** What a column gets when a row is added from a tag. */
+export type TagTableColumnFill = 'name' | 'value' | 'unit' | 'none'
+export const TAG_TABLE_COLUMN_FILLS: readonly TagTableColumnFill[] = ['name', 'value', 'unit', 'none']
 
 export interface TagTableColumn {
   id: string
   label: string
-  /** Value columns are right aligned and get the tag when a row is added from a tag. */
+  /**
+   * Value columns are right aligned by default. Kept in sync with `fill`
+   * (`fill: 'value'` ⇔ `kind: 'value'`) for tables saved before `fill` existed.
+   */
   kind: TagTableColumnKind
+  /** Content of the column for rows added from a tag (see `columnFill`). */
+  fill?: TagTableColumnFill
+  /** Alignment of the header and every body cell of the column. */
   align?: TagTableAlign
   /** Fixed width in px; columns without one share the remaining width. */
   width?: number
@@ -119,6 +128,9 @@ function parseColumns(value: unknown): TagTableColumn[] {
     seen.add(item.id)
     const kind: TagTableColumnKind = item.kind === 'value' ? 'value' : 'text'
     const align = item.align === 'left' || item.align === 'center' || item.align === 'right' ? item.align : undefined
+    const fill = (TAG_TABLE_COLUMN_FILLS as readonly unknown[]).includes(item.fill)
+      ? (item.fill as TagTableColumnFill)
+      : undefined
     const width =
       typeof item.width === 'number' && Number.isFinite(item.width) && item.width >= 16
         ? Math.min(2000, Math.round(item.width))
@@ -127,6 +139,7 @@ function parseColumns(value: unknown): TagTableColumn[] {
       id: item.id,
       label: typeof item.label === 'string' ? item.label : '',
       kind,
+      ...(fill ? { fill } : {}),
       ...(align ? { align } : {}),
       ...(width ? { width } : {}),
     })
@@ -475,6 +488,11 @@ export function pruneCellStyles(config: WidgetConfig, model: TagTableModel): Wid
   const columnIds = new Set(model.columns.map((column) => column.id))
   const result: WidgetConfig = {}
   for (const [key, value] of Object.entries(cellStyleMap(config))) {
+    const columnId = parseColumnStyleKey(key)
+    if (columnId !== undefined) {
+      if (columnIds.has(columnId)) result[key] = value
+      continue
+    }
     const ref = parseTableCellKey(key)
     if (!ref) continue
     if (ref.kind === 'header' && !columnIds.has(ref.columnId)) continue
@@ -482,4 +500,400 @@ export function pruneCellStyles(config: WidgetConfig, model: TagTableModel): Wid
     result[key] = value
   }
   return result
+}
+
+/* -------------------------------------------------------------------------
+ * Columns: alignment, width, text style and value rules
+ *
+ * Style cascade of a body cell: table defaults → column style (`c:<columnId>`,
+ * or the `tb:<column>` template of a tag list) → the cell's own override →
+ * the first matching value rule of the column. Alignment is a column setting
+ * (`columns[].align`, `tagColumnAlign`) that header and body cells follow.
+ * ------------------------------------------------------------------------- */
+
+/** A column of either mode: a hand-made column (`columnId`) or a tag list column. */
+export type TableColumnRef = { mode: 'cells'; columnId: string } | { mode: 'tags'; column: TagListColumn }
+
+/** Default alignment of tag list columns. */
+export const TAG_LIST_ALIGN: Partial<Record<TagListColumn, TagTableAlign>> = { value: 'right', quality: 'center' }
+
+const COLUMN_STYLE_RE = /^c:([A-Za-z0-9]{1,16})$/
+
+/** Column id of a hand-made column style key (`c:<columnId>`). */
+export function parseColumnStyleKey(key: string): string | undefined {
+  return COLUMN_STYLE_RE.exec(key)?.[1]
+}
+
+export function columnRefOfCell(ref: TableCellRef): TableColumnRef {
+  return ref.kind === 'header' || ref.kind === 'body'
+    ? { mode: 'cells', columnId: ref.columnId }
+    : { mode: 'tags', column: ref.column }
+}
+
+/** Style key every body cell of the column starts from (a tag list uses its column template). */
+export function columnStyleKey(column: TableColumnRef): string {
+  return column.mode === 'cells' ? `c:${column.columnId}` : tableCellKey({ kind: 'tagBody', column: column.column })
+}
+
+export function columnHeaderKey(column: TableColumnRef): string {
+  return column.mode === 'cells'
+    ? tableCellKey({ kind: 'header', columnId: column.columnId })
+    : tableCellKey({ kind: 'tagHeader', column: column.column })
+}
+
+function recordOf(value: unknown): Record<string, unknown> {
+  return isRecord(value) ? value : {}
+}
+
+function alignOf(value: unknown): TagTableAlign | undefined {
+  return value === 'left' || value === 'center' || value === 'right' ? value : undefined
+}
+
+function widthOf(value: unknown): number | undefined {
+  return typeof value === 'number' && Number.isFinite(value) && value >= 16
+    ? Math.min(2000, Math.round(value))
+    : undefined
+}
+
+/** Alignment of a hand-made column: its own, or right for value columns. */
+export function defaultColumnAlign(column: Pick<TagTableColumn, 'align' | 'kind'>): TagTableAlign {
+  return column.align ?? (column.kind === 'value' ? 'right' : 'left')
+}
+
+export function tagListColumnAlign(config: WidgetConfig, column: TagListColumn): TagTableAlign {
+  return alignOf(recordOf(config.tagColumnAlign)[column]) ?? TAG_LIST_ALIGN[column] ?? 'left'
+}
+
+export function tagListColumnWidth(config: WidgetConfig, column: TagListColumn): number | undefined {
+  return widthOf(recordOf(config.tagColumnWidths)[column])
+}
+
+export function tableColumnAlign(config: WidgetConfig, column: TableColumnRef, t: TFunction): TagTableAlign {
+  if (column.mode === 'tags') return tagListColumnAlign(config, column.column)
+  const found = tagTableModel(config, t).columns.find((item) => item.id === column.columnId)
+  return found ? defaultColumnAlign(found) : 'left'
+}
+
+export function tableColumnWidth(config: WidgetConfig, column: TableColumnRef, t: TFunction): number | undefined {
+  if (column.mode === 'tags') return tagListColumnWidth(config, column.column)
+  return tagTableModel(config, t).columns.find((item) => item.id === column.columnId)?.width
+}
+
+/** Style keys of every cell of the column: header, column style and (hand-made) body cells. */
+function columnCellKeys(config: WidgetConfig, column: TableColumnRef, t: TFunction): string[] {
+  const keys = [columnHeaderKey(column), columnStyleKey(column)]
+  if (column.mode === 'cells') {
+    for (const row of tagTableModel(config, t).rows) {
+      keys.push(tableCellKey({ kind: 'body', rowId: row.id, columnId: column.columnId }))
+    }
+  }
+  return keys
+}
+
+/** `config` with the hand-made columns changed by `update` (rows are kept). */
+function withColumns(config: WidgetConfig, t: TFunction, update: (columns: TagTableColumn[]) => TagTableColumn[]) {
+  const model = tagTableModel(config, t)
+  return { ...config, ...tagTableConfig({ ...model, columns: update(model.columns) }) }
+}
+
+/**
+ * Config after aligning a whole column at once: the column alignment changes
+ * and its cells drop their own alignment, so header and body follow it.
+ */
+export function withColumnAlign(
+  config: WidgetConfig,
+  column: TableColumnRef,
+  align: TagTableAlign,
+  t: TFunction,
+): WidgetConfig {
+  const styles = cellStyleMap(config)
+  for (const key of columnCellKeys(config, column, t)) {
+    const style = styles[key]
+    if (!style || !('align' in style)) continue
+    const rest = { ...style }
+    delete rest.align
+    if (Object.keys(rest).length) styles[key] = rest
+    else delete styles[key]
+  }
+  if (column.mode === 'tags') {
+    return {
+      ...config,
+      cellStyles: styles,
+      tagColumnAlign: { ...recordOf(config.tagColumnAlign), [column.column]: align },
+    }
+  }
+  return {
+    ...withColumns(config, t, (columns) =>
+      columns.map((item) => (item.id === column.columnId ? { ...item, align } : item)),
+    ),
+    cellStyles: styles,
+  }
+}
+
+/** Config after setting (or clearing, `undefined`) the fixed width of a column. */
+export function withColumnWidth(
+  config: WidgetConfig,
+  column: TableColumnRef,
+  width: number | undefined,
+  t: TFunction,
+): WidgetConfig {
+  const next = widthOf(width)
+  if (column.mode === 'tags') {
+    const widths = { ...recordOf(config.tagColumnWidths) }
+    if (next) widths[column.column] = next
+    else delete widths[column.column]
+    return { ...config, tagColumnWidths: widths }
+  }
+  return withColumns(config, t, (columns) =>
+    columns.map((item) => {
+      if (item.id !== column.columnId) return item
+      const rest = { ...item }
+      delete rest.width
+      return next ? { ...rest, width: next } : rest
+    }),
+  )
+}
+
+/** Config after changing the content a column gets when a row is added from a tag. */
+export function withColumnFill(
+  config: WidgetConfig,
+  columnId: string,
+  fill: TagTableColumnFill,
+  t: TFunction,
+): WidgetConfig {
+  return withColumns(config, t, (columns) =>
+    columns.map((item) =>
+      item.id === columnId ? { ...item, fill, kind: fill === 'value' ? ('value' as const) : ('text' as const) } : item,
+    ),
+  )
+}
+
+/**
+ * Content of a column for rows added from a tag. Columns saved before `fill`
+ * existed: value columns get the tag, the first text column gets its name.
+ */
+export function columnFill(column: TagTableColumn, columns: readonly TagTableColumn[]): TagTableColumnFill {
+  if (column.fill) return column.fill
+  if (column.kind === 'value') return 'value'
+  const firstText = columns.find((item) => !item.fill && item.kind === 'text')
+  return firstText?.id === column.id ? 'name' : 'none'
+}
+
+/** Style a body cell starts from: the table defaults, then the column text style. */
+export function tableBodyCellBase(
+  config: WidgetConfig,
+  columnKey: string | undefined,
+  align: TagTableAlign,
+): Partial<TextStyle> {
+  const defaults = tableCellDefaults(config, false, align)
+  if (!columnKey) return defaults
+  const column = tableCellOverrides(config, columnKey)
+  return Object.keys(column).length > 0 ? resolveTextStyle(column, defaults) : defaults
+}
+
+export type TableRuleOperator = 'eq' | 'neq' | 'gt' | 'gte' | 'lt' | 'lte' | 'contains'
+export const TABLE_RULE_OPERATORS: readonly TableRuleOperator[] = ['eq', 'neq', 'gt', 'gte', 'lt', 'lte', 'contains']
+export const TABLE_MAX_RULES = 10
+
+/** "When the cell value <op> <value>, draw it with these colors"; the first matching rule wins. */
+export interface TableValueRule {
+  op: TableRuleOperator
+  value: string
+  color?: string
+  background?: string
+  bold?: boolean
+}
+
+function parseRule(value: unknown): TableValueRule | undefined {
+  if (!isRecord(value) || !(TABLE_RULE_OPERATORS as readonly unknown[]).includes(value.op)) return undefined
+  return {
+    op: value.op as TableRuleOperator,
+    value: typeof value.value === 'string' ? value.value : value.value === undefined ? '' : String(value.value),
+    ...(typeof value.color === 'string' && value.color ? { color: value.color } : {}),
+    ...(typeof value.background === 'string' && value.background ? { background: value.background } : {}),
+    ...(value.bold === true ? { bold: true } : {}),
+  }
+}
+
+/** Value rules of a column (`config.columnRules[<column style key>]`). */
+export function columnRules(config: WidgetConfig, column: TableColumnRef | string): TableValueRule[] {
+  const key = typeof column === 'string' ? column : columnStyleKey(column)
+  const raw = recordOf(config.columnRules)[key]
+  if (!Array.isArray(raw)) return []
+  return raw
+    .map(parseRule)
+    .filter((rule): rule is TableValueRule => Boolean(rule))
+    .slice(0, TABLE_MAX_RULES)
+}
+
+/** `columnRules` after replacing the rules of one column (an empty list removes them). */
+export function withColumnRules(
+  config: WidgetConfig,
+  column: TableColumnRef,
+  rules: readonly TableValueRule[],
+): WidgetConfig {
+  const next = { ...recordOf(config.columnRules) }
+  const key = columnStyleKey(column)
+  if (rules.length) next[key] = rules.slice(0, TABLE_MAX_RULES).map((rule) => ({ ...rule }))
+  else delete next[key]
+  return next
+}
+
+/** `columnRules` keeping only hand-made columns that still exist (tag list rules are kept). */
+export function pruneColumnRules(config: WidgetConfig, model: TagTableModel): WidgetConfig {
+  const columnIds = new Set(model.columns.map((column) => column.id))
+  const result: WidgetConfig = {}
+  for (const [key, value] of Object.entries(recordOf(config.columnRules))) {
+    const columnId = parseColumnStyleKey(key)
+    if (columnId !== undefined ? columnIds.has(columnId) : key.startsWith('tb:')) result[key] = value
+  }
+  return result
+}
+
+function ruleNumber(value: unknown): number | undefined {
+  if (typeof value === 'number') return Number.isFinite(value) ? value : undefined
+  if (typeof value === 'boolean') return value ? 1 : 0
+  if (typeof value === 'string') {
+    const parsed = Number.parseFloat(value.trim())
+    return Number.isFinite(parsed) ? parsed : undefined
+  }
+  return undefined
+}
+
+function ruleText(value: unknown): string {
+  if (value === undefined || value === null) return ''
+  return typeof value === 'object' ? JSON.stringify(value) : String(value)
+}
+
+/**
+ * True when the cell value matches the rule. Comparisons are numeric when the
+ * rule value is a number (`12.5 °C` reads as 12.5, booleans as 1/0); equality
+ * of text ignores case and surrounding spaces.
+ */
+export function ruleMatches(rule: TableValueRule, value: unknown): boolean {
+  const target = rule.value.trim()
+  const targetNumber = target === '' ? Number.NaN : Number(target)
+  const numeric = Number.isFinite(targetNumber)
+  switch (rule.op) {
+    case 'contains':
+      return target !== '' && ruleText(value).toLowerCase().includes(target.toLowerCase())
+    case 'eq':
+    case 'neq': {
+      const actual = ruleNumber(value)
+      const equal =
+        numeric && actual !== undefined
+          ? actual === targetNumber
+          : ruleText(value).trim().toLowerCase() === target.toLowerCase()
+      return rule.op === 'eq' ? equal : !equal
+    }
+    default: {
+      const actual = ruleNumber(value)
+      if (!numeric || actual === undefined) return false
+      if (rule.op === 'gt') return actual > targetNumber
+      if (rule.op === 'gte') return actual >= targetNumber
+      if (rule.op === 'lt') return actual < targetNumber
+      return actual <= targetNumber
+    }
+  }
+}
+
+export function matchColumnRule(rules: readonly TableValueRule[], value: unknown): TableValueRule | undefined {
+  return rules.find((rule) => ruleMatches(rule, value))
+}
+
+/** Text style keys a matching rule sets on the cell. */
+export function ruleTextStyle(rule: TableValueRule | undefined): WidgetConfig {
+  if (!rule) return {}
+  return {
+    ...(rule.color ? { color: rule.color } : {}),
+    ...(rule.background ? { background: rule.background } : {}),
+    ...(rule.bold ? { fontWeight: 700 } : {}),
+  }
+}
+
+/* -------------------------------------------------------------------------
+ * Cell text editing and keyboard navigation (hand-made tables)
+ * ------------------------------------------------------------------------- */
+
+/** True when the cell text can be typed on the canvas (headers and body cells without a tag). */
+export function isTableCellTextEditable(
+  config: WidgetConfig,
+  bindings: readonly WidgetBinding[] | undefined,
+  key: string,
+  t: TFunction,
+): boolean {
+  const ref = parseTableCellKey(key)
+  if (!ref || (ref.kind !== 'header' && ref.kind !== 'body') || !tableCellExists(config, ref, t)) return false
+  return ref.kind === 'header' || !cellBinding(bindings ?? [], ref.rowId, ref.columnId)?.tagId
+}
+
+/** Text of a header (column name) or body cell of a hand-made table. */
+export function tableCellText(config: WidgetConfig, key: string, t: TFunction): string {
+  const ref = parseTableCellKey(key)
+  if (!ref || (ref.kind !== 'header' && ref.kind !== 'body')) return ''
+  const model = tagTableModel(config, t)
+  if (ref.kind === 'header') return model.columns.find((column) => column.id === ref.columnId)?.label ?? ''
+  return model.rows.find((row) => row.id === ref.rowId)?.cells[ref.columnId]?.text ?? ''
+}
+
+/** Config after typing `text` into a header or body cell (undefined for other cells). */
+export function withTableCellText(
+  config: WidgetConfig,
+  key: string,
+  text: string,
+  t: TFunction,
+): WidgetConfig | undefined {
+  const ref = parseTableCellKey(key)
+  if (!ref || (ref.kind !== 'header' && ref.kind !== 'body')) return undefined
+  const model = tagTableModel(config, t)
+  if (ref.kind === 'header') {
+    return {
+      ...config,
+      ...tagTableConfig({
+        ...model,
+        columns: model.columns.map((column) => (column.id === ref.columnId ? { ...column, label: text } : column)),
+      }),
+    }
+  }
+  return {
+    ...config,
+    ...tagTableConfig({
+      ...model,
+      rows: model.rows.map((row) =>
+        row.id === ref.rowId ? { ...row, cells: { ...row.cells, [ref.columnId]: { text } } } : row,
+      ),
+    }),
+  }
+}
+
+export type TableCellMove = 'next' | 'prev' | 'down' | 'up'
+
+/**
+ * Key of the neighbour cell of a hand-made table (header row first): Tab
+ * order for `next`/`prev` (wrapping to the next/previous row), the same
+ * column for `down`/`up`. Undefined past the first or last cell.
+ */
+export function adjacentTableCell(config: WidgetConfig, key: string, move: TableCellMove, t: TFunction) {
+  const ref = parseTableCellKey(key)
+  if (!ref || (ref.kind !== 'header' && ref.kind !== 'body')) return undefined
+  const model = tagTableModel(config, t)
+  const columnIndex = model.columns.findIndex((column) => column.id === ref.columnId)
+  // Row -1 is the header row.
+  const rowIndex = ref.kind === 'header' ? -1 : model.rows.findIndex((row) => row.id === ref.rowId)
+  if (columnIndex < 0 || (ref.kind === 'body' && rowIndex < 0)) return undefined
+  const width = model.columns.length
+  let row = rowIndex
+  let column = columnIndex
+  if (move === 'down') row += 1
+  else if (move === 'up') row -= 1
+  else {
+    const flat = (rowIndex + 1) * width + columnIndex + (move === 'next' ? 1 : -1)
+    row = Math.floor(flat / width) - 1
+    column = ((flat % width) + width) % width
+  }
+  if (row < -1 || row >= model.rows.length) return undefined
+  const columnId = model.columns[column].id
+  return row === -1
+    ? tableCellKey({ kind: 'header', columnId })
+    : tableCellKey({ kind: 'body', rowId: model.rows[row].id, columnId })
 }

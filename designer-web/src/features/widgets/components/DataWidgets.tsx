@@ -11,14 +11,23 @@ import { resolveTextStyle } from '../utils/text-style.utils'
 import {
   cellBindingIndex,
   cellBindingProperty,
+  columnRules,
+  columnStyleKey,
+  defaultColumnAlign,
   formatTagReading,
+  matchColumnRule,
+  ruleTextStyle,
+  tableBodyCellBase,
   tableCellDefaults,
   tableCellKey,
   tableCellOverrides,
   tableLayout,
+  tagListColumnAlign,
+  tagListColumnWidth,
   tagListSettings,
   tagTableModel,
   tagTableRowSource,
+  type TableValueRule,
   type TagListColumn,
 } from '../utils/tag-table.utils'
 
@@ -32,6 +41,12 @@ interface Column {
   width?: number
   /** Cell key of the header cell (see `tableCellKey`); cells without a key use the table defaults. */
   headerKey?: string
+  /** Style key of the column (`c:<id>`): text style every body cell starts from. */
+  styleKey?: string
+  /** Value rules of the column: the first match colors the body cell. */
+  rules?: readonly TableValueRule[]
+  /** Designer only: id of the column-width drag handle at the right edge of the header. */
+  resizeId?: string
 }
 
 /** Cell key of a body cell, by the row index in `rows` and the column key. */
@@ -241,10 +256,8 @@ export function TagTableWidget(props: WidgetComponentProps) {
   return tagTableRowSource(props.widget.config) === 'tags' ? <TagListTable {...props} /> : <CellTagTable {...props} />
 }
 
-const TAG_LIST_ALIGN: Partial<Record<TagListColumn, Column['align']>> = { value: 'right', quality: 'center' }
-
 /** Tag list mode: one row per project tag, loaded and read live one page at a time. */
-function TagListTable({ widget, projectId }: WidgetComponentProps) {
+function TagListTable({ widget, projectId, runtime }: WidgetComponentProps) {
   const { t } = useTranslation()
   const locale = useWidgetLocale()
   const settings = tagListSettings(widget.config)
@@ -273,8 +286,11 @@ function TagListTable({ widget, projectId }: WidgetComponentProps) {
       columns={settings.columns.map((column) => ({
         key: column,
         label: t(`widgets.tagTable.tagColumns.${column}`),
-        align: TAG_LIST_ALIGN[column] ?? 'left',
+        align: tagListColumnAlign(widget.config, column),
+        width: tagListColumnWidth(widget.config, column),
         headerKey: tableCellKey({ kind: 'tagHeader', column }),
+        rules: columnRules(widget.config, { mode: 'tags', column }),
+        resizeId: runtime ? undefined : column,
       }))}
       rows={rows}
       dimmed={dimmed}
@@ -300,9 +316,13 @@ function TagListTable({ widget, projectId }: WidgetComponentProps) {
   )
 }
 
-function CellTagTable({ widget, values, tagSnapshot }: WidgetComponentProps) {
+function CellTagTable({ widget, values, tagSnapshot, runtime }: WidgetComponentProps) {
   const { t } = useTranslation()
-  const model = tagTableModel(widget.config, t)
+  const sampleAllowed = useWidgetSampleMode(runtime)
+  const stored = tagTableModel(widget.config, t)
+  // Sample rows of a table without rows of its own are a designer aid only.
+  const model = stored.isSample && !sampleAllowed ? { ...stored, rows: [] } : stored
+  const sample = stored.isSample && sampleAllowed
   // One lookup per cell instead of scanning every binding (tables have up to 800 cells).
   const bindingIndex = cellBindingIndex(widget.bindings)
   const dimmed = new Set<string>()
@@ -323,24 +343,39 @@ function CellTagTable({ widget, values, tagSnapshot }: WidgetComponentProps) {
     }
     return cells
   })
-  return (
+  const table = (
     <TableFrame
       title={text(widget.config.title, t('widgets.fallback.machineStatus'))}
-      columns={model.columns.map((column) => ({
-        key: column.id,
-        label: column.label,
-        align: column.align ?? (column.kind === 'value' ? 'right' : 'left'),
-        width: column.width,
-        headerKey: tableCellKey({ kind: 'header', columnId: column.id }),
-      }))}
+      columns={model.columns.map((column) => {
+        const ref = { mode: 'cells' as const, columnId: column.id }
+        return {
+          key: column.id,
+          label: column.label,
+          align: defaultColumnAlign(column),
+          width: column.width,
+          headerKey: tableCellKey({ kind: 'header', columnId: column.id }),
+          styleKey: columnStyleKey(ref),
+          rules: columnRules(widget.config, ref),
+          resizeId: runtime ? undefined : column.id,
+        }
+      })}
       rows={rows}
       dimmed={dimmed}
       config={widget.config}
+      emptyText={runtime ? undefined : t('widgets.tagTable.noRows')}
       bodyKey={(rowIndex, columnId) => {
         const row = model.rows[rowIndex]
         return row ? tableCellKey({ kind: 'body', rowId: row.id, columnId }) : undefined
       }}
     />
+  )
+  return sample ? (
+    <div className="relative h-full w-full">
+      <SampleDataBadge />
+      {table}
+    </div>
+  ) : (
+    table
   )
 }
 
@@ -355,6 +390,7 @@ function TableFrame({
   config,
   remote,
   bodyKey,
+  emptyText,
 }: {
   title: string
   columns: Column[]
@@ -366,6 +402,8 @@ function TableFrame({
   /** Server-side paging: `rows` is the current page only. */
   remote?: RemotePaging
   bodyKey?: BodyCellKey
+  /** Shown below the header of a table without rows. */
+  emptyText?: string
 }) {
   if (remote) {
     return (
@@ -413,6 +451,7 @@ function TableFrame({
       dimmed={dimmed}
       config={config}
       bodyKey={bodyKey}
+      emptyText={emptyText}
       pagingMode={pagingMode}
       pageSize={pageSize}
       batchSize={batchSize}
@@ -432,6 +471,7 @@ function TableFrameBody({
   batchSize,
   remote,
   bodyKey,
+  emptyText,
 }: {
   title: string
   columns: Column[]
@@ -444,6 +484,7 @@ function TableFrameBody({
   batchSize: number
   remote?: RemotePaging
   bodyKey?: BodyCellKey
+  emptyText?: string
 }) {
   const { t } = useTranslation()
   const hasCustomHeaderBg = typeof config.headerBackground === 'string'
@@ -521,6 +562,7 @@ function TableFrameBody({
                   align={column.align}
                   layout={layout}
                   first={columnIndex === 0}
+                  resizeId={column.resizeId}
                 />
               ))}
             </tr>
@@ -546,6 +588,8 @@ function TableFrameBody({
                     <TableCell
                       key={column.key}
                       cellKey={bodyKey?.(originalIndex, column.key)}
+                      styleKey={column.styleKey}
+                      rule={column.rules?.length ? matchColumnRule(column.rules, row[column.key]) : undefined}
                       text={formatCell(row[column.key])}
                       config={config}
                       align={column.align}
@@ -559,12 +603,12 @@ function TableFrameBody({
             })}
           </tbody>
         </table>
-        {remote?.status && (
+        {(remote?.status || (!remote && rows.length === 0 && emptyText)) && (
           <div
             role="status"
             className={`py-3 text-center text-[11px] ${hasCustomTextColor ? 'opacity-70' : 'text-slate-400 dark:text-slate-500'}`}
           >
-            {remote.status}
+            {remote?.status ?? emptyText}
           </div>
         )}
 
@@ -641,31 +685,41 @@ function TableFrameBody({
 function TableCell({
   header = false,
   cellKey,
+  styleKey,
+  rule,
   text: content,
   config,
   align = 'left',
   layout,
   first,
   dimmed,
+  resizeId,
 }: {
   header?: boolean
   cellKey?: string
+  /** Column style key of a body cell (see `columnStyleKey`). */
+  styleKey?: string
+  /** Value rule of the column matching this cell. */
+  rule?: TableValueRule
   text: string
   config: Record<string, unknown>
   align?: Column['align']
   layout: ReturnType<typeof tableLayout>
   first: boolean
   dimmed?: boolean
+  resizeId?: string
 }) {
-  const style = resolveTextStyle(
-    cellKey ? tableCellOverrides(config, cellKey) : {},
-    tableCellDefaults(config, header, align),
-  )
+  // Table defaults → column style → the cell's own override → matching value rule.
+  const base = header
+    ? tableCellDefaults(config, true, align)
+    : tableBodyCellBase(config, styleKey !== cellKey ? styleKey : undefined, align)
+  const overrides = cellKey ? tableCellOverrides(config, cellKey) : {}
+  const style = resolveTextStyle(rule ? { ...overrides, ...ruleTextStyle(rule) } : overrides, base)
   const Cell = header ? 'th' : 'td'
   return (
     <Cell
       data-table-cell={cellKey}
-      className={`p-0 align-middle ${dimmed ? 'opacity-50' : ''}`}
+      className={`p-0 align-middle ${dimmed ? 'opacity-50' : ''} ${resizeId ? 'relative' : ''}`}
       style={{
         background: style.background,
         borderLeft:
@@ -677,6 +731,14 @@ function TableCell({
       <div style={{ height: header ? layout.headerHeight : layout.rowHeight, padding: `0 ${layout.cellPadding}px` }}>
         <TextBox style={{ ...style, background: undefined }} text={content} inheritColor />
       </div>
+      {resizeId && (
+        // Designer only: dragging the right edge of a header sets the column width.
+        <span
+          aria-hidden="true"
+          data-table-col-resize={resizeId}
+          className="absolute -right-1 top-0 z-10 h-full w-2 cursor-col-resize hover:bg-primary/40"
+        />
+      )}
     </Cell>
   )
 }
