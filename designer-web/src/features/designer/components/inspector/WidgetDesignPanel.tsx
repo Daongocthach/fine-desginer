@@ -1347,20 +1347,22 @@ function ChartDesign({ widget, onConfigChange, onChange, projectId, layout, effe
 
         <Section id="general" title={t('designer.inspector.groups.display', 'Thuộc tính chung')} defaultOpen={false}>
           <TextControl
-            label={t('designer.properties.title', 'Tiêu đề')}
-            value={configString(config, 'title')}
-            onChange={(title) => onConfigChange({ title })}
-          />
-          <TextControl
             label={t('designer.properties.unit', 'Đơn vị')}
             value={configString(config, 'unit')}
             onChange={(unit) => onConfigChange({ unit })}
           />
           <ToggleControl
-            label={t('designer.inspector.fields.showHeader', 'Hiển thị tiêu đề')}
-            value={configBoolean(config, 'showHeader', true)}
-            onChange={(showHeader) => onConfigChange({ showHeader })}
+            label={t('designer.inspector.fields.showStatus')}
+            value={configBoolean(config, 'showStatus', true)}
+            onChange={(showStatus) => onConfigChange({ showStatus })}
           />
+          {configBoolean(config, 'showStatus', true) && (
+            <TextControl
+              label={t('designer.inspector.fields.statusText')}
+              value={configString(config, 'statusText', 'LIVE')}
+              onChange={(statusText) => onConfigChange({ statusText })}
+            />
+          )}
           <ToggleControl
             label={t('designer.inspector.fields.showLegend', 'Hiển thị chú giải')}
             value={configBoolean(config, 'showLegend', true)}
