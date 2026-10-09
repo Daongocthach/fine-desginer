@@ -27,8 +27,14 @@ export type BarChartMode = 'grouped' | 'stacked'
 export type AreaChartMode = 'standard' | 'stacked'
 
 export interface ChartGeneralConfig {
+  /** @deprecated Charts no longer render a title; kept for stored documents. */
   title?: string
+  /** @deprecated Charts no longer render a header; kept for stored documents. */
   showHeader?: boolean
+  /** Live status dot overlay (default true). */
+  showStatus?: boolean
+  /** Text next to the status dot (default "LIVE"; empty shows only the dot). */
+  statusText?: string
   showLegend?: boolean
   legendPosition?: 'top' | 'bottom' | 'left' | 'right'
   showGrid?: boolean

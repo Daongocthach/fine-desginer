@@ -2012,6 +2012,8 @@ export const en: TranslationResource = {
         pointsCount_other: '{{count}} points',
         showGrid: 'Show grid',
         showPoints: 'Show points',
+        showStatus: 'Show status',
+        statusText: 'Status text',
         autoScale: 'Auto scale',
         yMin: 'Y min',
         yMax: 'Y max',
