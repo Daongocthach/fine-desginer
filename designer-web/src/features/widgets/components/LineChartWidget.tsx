@@ -2,7 +2,8 @@ import { useState, useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { WidgetComponentProps } from '../types'
 import { widgetText as text } from '../utils/widget-values.utils'
-import { ChartNoData, SampleDataBadge } from './SampleData'
+import { ChartNoData } from './SampleData'
+import { ChartStatusBadge } from './ChartStatusBadge'
 import { useWidgetSampleMode } from '../hooks/useWidgetSampleMode'
 import { normalizeChartSeries } from '../utils/chart-series.utils'
 import { cn } from '@/utils/cn'
@@ -28,14 +29,12 @@ export function LineChartWidget({ widget, value, values, runtime }: WidgetCompon
   // Normalize series configuration
   const seriesConfig = useMemo(() => normalizeChartSeries(widget), [widget])
 
-  const showHeader = config.showHeader !== false
   const showLegend = config.showLegend !== false && seriesConfig.length > 1
   const showTimeAxis = config.showTimeAxis !== false
   const showGrid = config.showGrid !== false
   const isArea = widget.type.toUpperCase() === 'AREA_CHART'
   const isStackedArea = isArea && config.areaMode === 'stacked'
 
-  const title = text(config.title, t('widgets.fallback.productionTrend', 'Xu hướng sản xuất'))
   const hasCustomTextColor = typeof config.textColor === 'string'
   const hasCustomGrid = typeof config.gridColor === 'string'
 
@@ -241,35 +240,12 @@ export function LineChartWidget({ widget, value, values, runtime }: WidgetCompon
 
   return (
     <div
-      className="flex h-full w-full flex-col rounded-xl p-3 shadow-xs text-slate-800 dark:text-slate-100 select-none"
+      className="flex h-full w-full flex-col text-slate-800 dark:text-slate-100 select-none"
       style={{
         color: hasCustomTextColor ? text(config.textColor) : undefined,
         fontSize: typeof config.fontSize === 'number' ? config.fontSize : undefined,
       }}
     >
-      {showHeader && (
-        <div className="mb-2 flex items-center justify-between gap-2">
-          <div className="flex items-center gap-2 min-w-0">
-            <strong className="truncate text-sm">{title}</strong>
-            {isLive && (
-              <span className="flex items-center gap-1 rounded-full bg-emerald-500/10 px-1.5 py-0.5 text-[10px] font-medium text-emerald-600 dark:text-emerald-400">
-                <span className="h-1.5 w-1.5 rounded-full bg-emerald-500 animate-pulse" />
-                LIVE
-              </span>
-            )}
-          </div>
-          <div className="flex items-center gap-2 shrink-0">
-            {sample && sampleAllowed && <SampleDataBadge className="" />}
-            {isLive && seriesConfig.length === 1 && currentReadings[seriesConfig[0].id] !== undefined ? (
-              <span className="font-mono text-xs font-bold text-slate-900 dark:text-white">
-                {currentReadings[seriesConfig[0].id]}
-                {unit ? ` ${unit}` : ''}
-              </span>
-            ) : null}
-          </div>
-        </div>
-      )}
-
       {showLegend && (
         <div className="mb-1 flex flex-wrap items-center justify-end gap-3 text-[11px] font-medium">
           {seriesConfig.map((s) => {
@@ -299,11 +275,7 @@ export function LineChartWidget({ widget, value, values, runtime }: WidgetCompon
         <ChartNoData message={t('widgets.noData', 'Chưa có dữ liệu')} />
       ) : (
         <div className="relative min-h-0 flex-1 flex flex-col">
-          {sample && sampleAllowed && !showHeader && (
-            <div className="absolute top-1 right-1 z-10">
-              <SampleDataBadge />
-            </div>
-          )}
+          <ChartStatusBadge config={config} active={isLive || (sample && sampleAllowed)} />
 
           {/* Tooltip display */}
           {hoveredPoint && (

@@ -45,7 +45,7 @@ describe('Chart Widget System Upgrades', () => {
 
       const { container } = renderWithProviders(<LineChartWidget widget={widget} values={values} runtime />)
 
-      expect(container.textContent).toContain('Multi Series Trend')
+      expect(container.textContent).not.toContain('Multi Series Trend')
       expect(container.textContent).toContain('Nhiệt độ 1')
       expect(container.textContent).toContain('Nhiệt độ 2')
       expect(container.textContent).toContain('Nhiệt độ 3')
@@ -98,7 +98,7 @@ describe('Chart Widget System Upgrades', () => {
 
       const { container } = renderWithProviders(<BarChartWidget widget={widget} values={values} runtime />)
 
-      expect(container.textContent).toContain('Power Usage')
+      expect(container.textContent).not.toContain('Power Usage')
       expect(container.textContent).toContain('Line 1')
       expect(container.textContent).toContain('Line 2')
       const rects = container.querySelectorAll('rect')
@@ -131,7 +131,7 @@ describe('Chart Widget System Upgrades', () => {
 
       const { container } = renderWithProviders(<PieChartWidget widget={widget} runtime />)
 
-      expect(container.textContent).toContain('Production Mix')
+      expect(container.textContent).not.toContain('Production Mix')
       expect(container.textContent).toContain('Cat A')
       expect(container.textContent).toContain('Cat B')
       const paths = container.querySelectorAll('path')
@@ -179,7 +179,7 @@ describe('Chart Widget System Upgrades', () => {
 
       const { container } = renderWithProviders(<ScatterChartWidget widget={widget} values={values} runtime />)
 
-      expect(container.textContent).toContain('Correlation')
+      expect(container.textContent).not.toContain('Correlation')
       const circles = container.querySelectorAll('circle')
       expect(circles.length).toBe(1)
     })

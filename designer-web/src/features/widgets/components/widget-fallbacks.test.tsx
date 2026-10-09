@@ -215,15 +215,26 @@ describe('widget fallback text', () => {
     expect(screen.getByText('Đã hiển thị 4 dòng')).toBeInTheDocument()
   })
 
-  it('renders live tag values and live indicator in LineChartWidget', () => {
+  it('renders the chart without a title and with a live status indicator', () => {
     const trendWidget = widget('REALTIME_TREND', { title: 'Áp suất bình', unit: 'bar', min: 0, max: 10 })
-    const { rerender } = render(<LineChartWidget widget={trendWidget} />)
-    expect(screen.getByText('Áp suất bình')).toBeInTheDocument()
+    const { rerender } = render(<LineChartWidget widget={trendWidget} value={6.5} />)
+    expect(screen.queryByText('Áp suất bình')).not.toBeInTheDocument()
+    expect(screen.queryByText('Dữ liệu mẫu')).not.toBeInTheDocument()
+    expect(screen.getByText('LIVE')).toBeInTheDocument()
+
+    rerender(
+      <LineChartWidget
+        widget={{ ...trendWidget, config: { ...trendWidget.config, statusText: 'Đang chạy' } }}
+        value={6.5}
+      />,
+    )
+    expect(screen.getByText('Đang chạy')).toBeInTheDocument()
     expect(screen.queryByText('LIVE')).not.toBeInTheDocument()
 
-    rerender(<LineChartWidget widget={trendWidget} value={6.5} />)
-    expect(screen.getByText('LIVE')).toBeInTheDocument()
-    expect(screen.getByText('6.5 bar')).toBeInTheDocument()
+    rerender(
+      <LineChartWidget widget={{ ...trendWidget, config: { ...trendWidget.config, showStatus: false } }} value={6.5} />,
+    )
+    expect(screen.queryByText('LIVE')).not.toBeInTheDocument()
   })
 
   it('renders dynamic polyline in BarChartWidget when bound to live values', () => {

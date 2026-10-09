@@ -2,7 +2,8 @@ import { useState, useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { WidgetComponentProps } from '../types'
 import { widgetText as text } from '../utils/widget-values.utils'
-import { ChartNoData, SampleDataBadge } from './SampleData'
+import { ChartNoData } from './SampleData'
+import { ChartStatusBadge } from './ChartStatusBadge'
 import { useWidgetSampleMode } from '../hooks/useWidgetSampleMode'
 import { normalizeChartSeries } from '../utils/chart-series.utils'
 
@@ -20,11 +21,9 @@ export function BarChartWidget({ widget, value, values, runtime }: WidgetCompone
   const isHorizontal = orientation === 'horizontal'
   const isStacked = barMode === 'stacked'
   const showGrid = config.showGrid !== false
-  const showHeader = config.showHeader !== false
   const showLegend = config.showLegend !== false && seriesConfig.length > 1
   const gridColor = typeof config.gridColor === 'string' ? config.gridColor : 'currentColor'
   const hasCustomTextColor = typeof config.textColor === 'string'
-  const title = text(config.title, t('designer.palette.items.CHART', 'Biểu đồ cột'))
   const unit = typeof config.unit === 'string' ? config.unit : ''
 
   const configMin = typeof config.min === 'number' && Number.isFinite(config.min) ? config.min : 0
@@ -161,28 +160,13 @@ export function BarChartWidget({ widget, value, values, runtime }: WidgetCompone
 
   return (
     <div
-      className="relative flex h-full w-full flex-col rounded p-2 text-slate-800 dark:text-slate-100 select-none"
+      className="relative flex h-full w-full flex-col text-slate-800 dark:text-slate-100 select-none"
       style={{
         color: hasCustomTextColor ? text(config.textColor) : undefined,
         fontSize: typeof config.fontSize === 'number' ? config.fontSize : undefined,
       }}
     >
-      {sample && <SampleDataBadge />}
-
-      {showHeader && (
-        <div className="mb-1 flex items-center justify-between gap-2">
-          <div className="flex items-center gap-1.5 min-w-0">
-            <strong className="truncate text-xs font-semibold">{title}</strong>
-            {isLive && (
-              <span className="flex items-center gap-1 rounded-full bg-emerald-500/10 px-1 py-0.2 text-[9px] font-medium text-emerald-600 dark:text-emerald-400">
-                <span className="h-1.5 w-1.5 rounded-full bg-emerald-500 animate-pulse" />
-                LIVE
-              </span>
-            )}
-          </div>
-          {unit && <span className="text-[10px] text-muted-foreground">{unit}</span>}
-        </div>
-      )}
+      <ChartStatusBadge config={config} active={isLive || (sample && sampleAllowed)} />
 
       {showLegend && (
         <div className="mb-1 flex flex-wrap items-center justify-end gap-2 text-[10px] font-medium">
@@ -201,6 +185,7 @@ export function BarChartWidget({ widget, value, values, runtime }: WidgetCompone
       <div className="relative min-h-0 flex-1 w-full">
         <svg
           viewBox="0 0 100 40"
+          preserveAspectRatio="none"
           className="h-full w-full overflow-visible"
           role="img"
           aria-label={sample ? t('widgets.sampleChart') : t('designer.palette.items.CHART')}
@@ -214,7 +199,8 @@ export function BarChartWidget({ widget, value, values, runtime }: WidgetCompone
                 y1={y}
                 y2={y}
                 stroke={gridColor}
-                strokeWidth="0.5"
+                strokeWidth="1"
+                vectorEffect="non-scaling-stroke"
                 className={gridColor === 'currentColor' ? 'text-slate-200 dark:text-slate-800' : ''}
               />
             ))}
@@ -227,7 +213,8 @@ export function BarChartWidget({ widget, value, values, runtime }: WidgetCompone
               y1={zeroY}
               y2={zeroY}
               stroke="currentColor"
-              strokeWidth="0.5"
+              strokeWidth="1"
+              vectorEffect="non-scaling-stroke"
               className="text-slate-400 dark:text-slate-600"
             />
           )}
@@ -238,7 +225,8 @@ export function BarChartWidget({ widget, value, values, runtime }: WidgetCompone
               y1="0"
               y2="40"
               stroke="currentColor"
-              strokeWidth="0.5"
+              strokeWidth="1"
+              vectorEffect="non-scaling-stroke"
               className="text-slate-400 dark:text-slate-600"
             />
           )}

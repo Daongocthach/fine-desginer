@@ -24,9 +24,9 @@ describe('sample data', () => {
     expect(screen.queryByText('Dữ liệu mẫu')).not.toBeInTheDocument()
   })
 
-  it.each(['CHART', 'REALTIME_TREND'])('%s shows labeled sample points in the designer', (type) => {
+  it.each(['CHART', 'REALTIME_TREND'])('%s previews sample points in the designer without a badge', (type) => {
     const { container } = renderWithProviders(<WidgetRenderer widget={widgetOf(type, { chartType: 'bar' })} />)
-    expect(screen.getByText('Dữ liệu mẫu')).toBeInTheDocument()
+    expect(screen.queryByText('Dữ liệu mẫu')).not.toBeInTheDocument()
     expect(series(container).length).toBeGreaterThan(0)
   })
 

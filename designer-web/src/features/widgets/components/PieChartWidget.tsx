@@ -1,8 +1,8 @@
 import { useState, useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { WidgetComponentProps } from '../types'
-import { widgetText as text } from '../utils/widget-values.utils'
-import { ChartNoData, SampleDataBadge } from './SampleData'
+import { ChartNoData } from './SampleData'
+import { ChartStatusBadge } from './ChartStatusBadge'
 import { useWidgetSampleMode } from '../hooks/useWidgetSampleMode'
 import { normalizeChartSeries } from '../utils/chart-series.utils'
 import { cn } from '@/utils/cn'
@@ -27,14 +27,7 @@ export function PieChartWidget({ widget, value, values, runtime }: WidgetCompone
   const isDonut = widget.type.toUpperCase() === 'DONUT_CHART'
   const seriesConfig = useMemo(() => normalizeChartSeries(widget), [widget])
 
-  const showHeader = config.showHeader !== false
   const showLegend = config.showLegend !== false
-  const title = text(
-    config.title,
-    isDonut
-      ? t('designer.palette.items.DONUT_CHART', 'Biểu đồ vành khuyên')
-      : t('designer.palette.items.PIE_CHART', 'Biểu đồ tròn'),
-  )
   const unit = typeof config.unit === 'string' ? config.unit : ''
   const holeRatio =
     typeof config.donutHoleSize === 'number' && config.donutHoleSize > 0 && config.donutHoleSize < 1
@@ -122,30 +115,17 @@ export function PieChartWidget({ widget, value, values, runtime }: WidgetCompone
   const innerR = isDonut ? outerR * holeRatio : 0
 
   return (
-    <div className="flex h-full w-full flex-col rounded-xl p-3 shadow-xs text-slate-800 dark:text-slate-100 select-none">
-      {showHeader && (
-        <div className="mb-2 flex items-center justify-between gap-2">
-          <div className="flex items-center gap-2 min-w-0">
-            <strong className="truncate text-sm">{title}</strong>
-            {isLive && (
-              <span className="flex items-center gap-1 rounded-full bg-emerald-500/10 px-1.5 py-0.5 text-[10px] font-medium text-emerald-600 dark:text-emerald-400">
-                <span className="h-1.5 w-1.5 rounded-full bg-emerald-500 animate-pulse" />
-                LIVE
-              </span>
-            )}
-          </div>
-          {sample && sampleAllowed && <SampleDataBadge className="" />}
-        </div>
-      )}
+    <div className="relative flex h-full w-full flex-col text-slate-800 dark:text-slate-100 select-none">
+      <ChartStatusBadge config={config} active={isLive || (sample && sampleAllowed)} />
 
       {hasNegative ? (
         <ChartNoData message={t('widgets.pieNegativeError', 'Dữ liệu biểu đồ tròn không được âm')} />
       ) : isAllZero ? (
         <ChartNoData message={t('widgets.pieZeroTotal', 'Tổng giá trị bằng 0')} />
       ) : (
-        <div className="relative min-h-0 flex-1 flex flex-col md:flex-row items-center justify-center gap-3">
-          <div className="relative flex items-center justify-center shrink-0">
-            <svg viewBox={`0 0 ${size} ${size}`} className="w-36 h-36 overflow-visible">
+        <div className="relative flex min-h-0 flex-1 items-center justify-center gap-3">
+          <div className="relative flex h-full min-h-0 min-w-0 flex-1 items-center justify-center">
+            <svg viewBox={`0 0 ${size} ${size}`} className="h-full w-full overflow-visible">
               {slices.map((slice) => {
                 const isSingleSlice = slices.length === 1
                 const isHovered = hoveredSlice?.id === slice.id
