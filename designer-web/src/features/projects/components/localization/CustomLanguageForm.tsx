@@ -58,6 +58,7 @@ export function CustomLanguageForm({ existingLocales, pending, onSubmit, onBack 
           {...register('locale')}
         />
         <Input
+          enableSymbols
           label={t('localization.displayNameLabel')}
           placeholder={t('localization.displayNamePlaceholder')}
           className="h-8 text-xs"

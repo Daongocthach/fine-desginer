@@ -35,6 +35,7 @@ export function TableStyleFields({ config, onConfigChange, compact = false }: Ta
     <div className={compact ? 'space-y-3' : 'grid grid-cols-1 gap-3 md:grid-cols-2'}>
       <FieldGroup title={t('designer.inspector.groups.tableData')}>
         <TextControl
+          enableSymbols
           label={t('designer.properties.title')}
           value={configString(config, 'title')}
           onChange={(title) => onConfigChange({ title })}

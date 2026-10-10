@@ -40,6 +40,7 @@ export function TextControl({
   placeholder,
   mono,
   commitOnBlur,
+  enableSymbols,
 }: {
   label: string
   value: string
@@ -47,12 +48,14 @@ export function TextControl({
   placeholder?: string
   mono?: boolean
   /** Only report the value when the field loses focus or Enter is pressed. */
+  enableSymbols?: boolean
   commitOnBlur?: boolean
 }) {
   const [draft, setDraft] = useState<string | null>(null)
   return (
     <PropRow label={label}>
       <Input
+        enableSymbols={enableSymbols}
         aria-label={label}
         value={draft ?? value}
         placeholder={placeholder}

@@ -94,6 +94,7 @@ export function ChartSeriesListEditor({ series, onChange, projectId, chartType }
                 />
 
                 <Input
+                  enableSymbols
                   value={item.name}
                   onChange={(e) => updateItem(idx, { name: e.target.value })}
                   placeholder={t('designer.inspector.fields.name', 'Tên chuỗi')}

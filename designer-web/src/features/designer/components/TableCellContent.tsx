@@ -89,6 +89,7 @@ export function TableCellContent({
         )}
         {binding && (
           <Input
+            enableSymbols
             label={t('designer.properties.tagTable.placeholderText')}
             value={text}
             onChange={(event) => onTextChange(event.target.value)}
@@ -101,6 +102,7 @@ export function TableCellContent({
   return (
     <div className="flex items-end gap-1">
       <Input
+        enableSymbols
         label={label}
         value={text}
         onChange={(event) => onTextChange(event.target.value)}

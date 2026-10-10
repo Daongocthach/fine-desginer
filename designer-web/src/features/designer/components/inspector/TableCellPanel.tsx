@@ -125,14 +125,14 @@ export function TableCellPanel({ widget, cellKey, projectId, onChange, onBack, o
       </nav>
 
       <div className={INSPECTOR_SCROLL_CLASS_NAME}>
-        {ref && (ref.kind === 'body' || ref.kind === 'header') && (
-          <div className="pb-3">
-            <Button type="button" className="w-full" size="sm" onClick={() => setGridOpen(true)}>
-              {t('designer.tableGrid.open')}
-            </Button>
-          </div>
-        )}
         <InspectorCardList>
+          {ref && (ref.kind === 'body' || ref.kind === 'header') && (
+            <div className="rounded-xl border border-border/70 bg-card p-2 shadow-xs">
+              <Button type="button" className="w-full" size="sm" onClick={() => setGridOpen(true)}>
+                {t('designer.tableGrid.open')}
+              </Button>
+            </div>
+          )}
           {!valid || !ref || !columnRef ? (
             <div className="space-y-2 rounded-xl border border-border/70 bg-card p-4 shadow-xs">
               <InspectorHint>{t('designer.tableCell.missing')}</InspectorHint>
@@ -145,6 +145,7 @@ export function TableCellPanel({ widget, cellKey, projectId, onChange, onBack, o
               <DesignGroup kind="content">
                 {ref.kind === 'header' && column && (
                   <TextControl
+                    enableSymbols
                     label={t('designer.tableCell.headerText')}
                     value={column.label}
                     onChange={(label) =>

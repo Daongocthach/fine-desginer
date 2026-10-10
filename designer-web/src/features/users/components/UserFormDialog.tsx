@@ -89,6 +89,7 @@ function UserForm({ user, roles, onClose }: Omit<UserFormDialogProps, 'open'>) {
           <DialogDescription>{t('users.modal.subtitle')}</DialogDescription>
         </DialogHeader>
         <Input
+          enableSymbols
           label={t('users.modal.nameLabel')}
           required
           maxLength={USER_NAME_MAX_LENGTH}

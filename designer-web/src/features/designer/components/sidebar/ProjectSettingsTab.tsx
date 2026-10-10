@@ -103,6 +103,7 @@ function ProjectSettingsForm({ project, onSaved }: ProjectSettingsTabProps) {
               {...register('name')}
             />
             <Textarea
+              enableSymbols
               label={t('designer.projectSettings.descriptionLabel')}
               maxLength={PROJECT_DESCRIPTION_MAX_LENGTH}
               placeholder={t('designer.projectSettings.descriptionPlaceholder')}

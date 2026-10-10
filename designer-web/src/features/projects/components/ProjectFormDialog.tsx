@@ -145,6 +145,7 @@ function ProjectForm({ project, presetIndex, onClose }: Omit<ProjectFormDialogPr
         />
 
         <Textarea
+          enableSymbols
           label={t('projects.createModal.descriptionLabel')}
           maxLength={PROJECT_DESCRIPTION_MAX_LENGTH}
           rows={3}

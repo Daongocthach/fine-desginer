@@ -159,6 +159,7 @@ function RuntimeRegisterForm({ projectId, onRegistered }: { projectId: string; o
     <form className="space-y-3" onSubmit={(event) => void onSubmit(event)} noValidate>
       <FormErrorAlert message={errors.root?.server?.message} />
       <Input
+        enableSymbols
         label={t('runtime.auth.displayName')}
         autoComplete="name"
         maxLength={RUNTIME_DISPLAY_NAME_MAX_LENGTH}

@@ -276,6 +276,7 @@ function CreateUserForm({ projectId, roles }: { projectId: string; roles: Runtim
           {...register('username')}
         />
         <Input
+          enableSymbols
           label={t('runtime.auth.displayName')}
           maxLength={RUNTIME_DISPLAY_NAME_MAX_LENGTH}
           autoComplete="off"

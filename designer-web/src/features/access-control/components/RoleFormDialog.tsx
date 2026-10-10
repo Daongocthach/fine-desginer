@@ -94,6 +94,7 @@ function RoleForm({ onClose }: { onClose: () => void }) {
           {...register('name')}
         />
         <Textarea
+          enableSymbols
           label={t('roles.fields.description')}
           maxLength={ROLE_DESCRIPTION_MAX_LENGTH}
           error={fieldError(errors.description)}

@@ -168,6 +168,7 @@ function WriteConfirmFields({
       />
       {config.confirm === true && (
         <TextControl
+          enableSymbols
           label={t('designer.inspector.fields.confirmMessage')}
           value={configString(config, 'confirmMessage')}
           commitOnBlur
@@ -235,6 +236,7 @@ function PanelDesign({ widget, widgets, onChange, onConfigChange, projectId }: T
       {isCard && (
         <DesignGroup kind="content">
           <TextControl
+            enableSymbols
             label={t('designer.properties.title')}
             value={configString(config, 'title')}
             onChange={(title) => onConfigChange({ title })}
@@ -245,16 +247,19 @@ function PanelDesign({ widget, widgets, onChange, onConfigChange, projectId }: T
             onChange={(titleIcon) => onConfigChange({ titleIcon })}
           />
           <TextControl
+            enableSymbols
             label={t('designer.properties.description')}
             value={configString(config, 'description')}
             onChange={(description) => onConfigChange({ description })}
           />
           <TextControl
+            enableSymbols
             label={t('designer.properties.headerExtra', 'Nội dung phụ tiêu đề')}
             value={configString(config, 'headerExtra')}
             onChange={(headerExtra) => onConfigChange({ headerExtra })}
           />
           <TextControl
+            enableSymbols
             label={t('designer.properties.viewAllLabel', 'Nhãn nút "Xem tất cả"')}
             value={
               typeof config.viewAll === 'object' && config.viewAll !== null
@@ -700,6 +705,7 @@ function ButtonDesign({ widget, widgets, onConfigChange, onChange, projectId, la
       <DesignGroup kind="content">
         <Section id="content" title={t('designer.inspector.groups.content')}>
           <TextControl
+            enableSymbols
             label={t('designer.properties.text')}
             value={configString(config, 'text')}
             onChange={(text) => onConfigChange({ text })}
@@ -855,6 +861,7 @@ function SwitchDesign({ widget, onConfigChange, onChange, projectId, layout, eff
       <DesignGroup kind="content">
         <Section id="content" title={t('designer.inspector.groups.content')}>
           <TextControl
+            enableSymbols
             label={t('designer.properties.label')}
             value={configString(config, 'label')}
             onChange={(label) => onConfigChange({ label })}
@@ -947,7 +954,7 @@ function StateRow({
     <div className="space-y-1 rounded-md border border-border/60 p-1.5">
       <p className="text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">{title}</p>
       <ColorControl label={t('designer.properties.color')} value={color} onChange={onColor} />
-      <TextControl label={t('designer.properties.label')} value={label} onChange={onLabel} />
+      <TextControl enableSymbols label={t('designer.properties.label')} value={label} onChange={onLabel} />
     </div>
   )
 }
@@ -984,12 +991,14 @@ function InputDesign({ widget, onConfigChange, onChange, projectId, layout, effe
             />
           )}
           <TextControl
+            enableSymbols
             label={t('designer.properties.transPropPlaceholder')}
             value={configString(config, 'placeholder')}
             onChange={(placeholder) => onConfigChange({ placeholder })}
           />
           {type === 'TEXT_INPUT' && (
             <TextControl
+              enableSymbols
               label={t('designer.properties.label')}
               value={configString(config, 'label')}
               onChange={(label) => onConfigChange({ label })}
@@ -1006,6 +1015,7 @@ function InputDesign({ widget, onConfigChange, onChange, projectId, layout, effe
               onChange={(decimals) => onConfigChange({ decimals })}
             />
             <TextControl
+              enableSymbols
               label={t('designer.properties.unit')}
               value={configString(config, 'unit')}
               onChange={(unit) => onConfigChange({ unit })}
@@ -1094,6 +1104,7 @@ function SelectionControlDesign({ widget, onConfigChange, onChange, projectId, l
       <DesignGroup kind="content">
         <Section id="content" title={t('designer.inspector.groups.content')}>
           <TextControl
+            enableSymbols
             label={t('designer.properties.label')}
             value={configString(config, 'label')}
             onChange={(label) => onConfigChange({ label })}
@@ -1237,6 +1248,7 @@ function ProgressDesign({ widget, onConfigChange, onChange, projectId, layout, e
         </Section>
         <Section id="display" title={t('designer.inspector.groups.display')}>
           <TextControl
+            enableSymbols
             label={t('designer.properties.label')}
             value={configString(config, 'label')}
             onChange={(label) => onConfigChange({ label })}
@@ -1254,6 +1266,7 @@ function ProgressDesign({ widget, onConfigChange, onChange, projectId, layout, e
             onChange={(decimals) => onConfigChange({ decimals })}
           />
           <TextControl
+            enableSymbols
             label={t('designer.properties.unit')}
             value={configString(config, 'unit', '%')}
             onChange={(unit) => onConfigChange({ unit })}
@@ -1339,6 +1352,7 @@ function ChartDesign({ widget, onConfigChange, onChange, projectId, layout, effe
 
         <Section id="general" title={t('designer.inspector.groups.display', 'Thuộc tính chung')} defaultOpen={false}>
           <TextControl
+            enableSymbols
             label={t('designer.properties.unit', 'Đơn vị')}
             value={configString(config, 'unit')}
             onChange={(unit) => onConfigChange({ unit })}
@@ -1350,6 +1364,7 @@ function ChartDesign({ widget, onConfigChange, onChange, projectId, layout, effe
           />
           {configBoolean(config, 'showStatus', true) && (
             <TextControl
+              enableSymbols
               label={t('designer.inspector.fields.statusText')}
               value={configString(config, 'statusText', 'LIVE')}
               onChange={(statusText) => onConfigChange({ statusText })}

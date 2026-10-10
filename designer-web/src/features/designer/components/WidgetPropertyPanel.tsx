@@ -91,6 +91,7 @@ function LegacyDesignPanel({ widget, widgets, onChange, onConfigChange, projectI
 
   const text = (key: string, label: string, fallback = '', extra?: { placeholder?: string }) => (
     <Input
+      enableSymbols={['text', 'textOn', 'textOff', 'title', 'label', 'unit', 'trend', 'confirmMessage'].includes(key)}
       label={label}
       value={stringValue(config[key], fallback)}
       onChange={(event) => onConfigChange({ [key]: event.target.value })}

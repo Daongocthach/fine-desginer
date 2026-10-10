@@ -60,6 +60,7 @@ export default function NewProjectPage() {
           {...register('name')}
         />
         <Textarea
+          enableSymbols
           label={t('projects.createModal.descriptionLabel')}
           rows={4}
           maxLength={PROJECT_DESCRIPTION_MAX_LENGTH}

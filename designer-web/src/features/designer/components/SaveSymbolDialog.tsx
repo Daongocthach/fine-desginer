@@ -78,6 +78,7 @@ export function SaveSymbolDialog({ open, onOpenChange, projectId }: SaveSymbolDi
         >
           {save.error && <FormErrorAlert message={getErrorMessage(save.error, t('designer.symbols.saveFailed'))} />}
           <Input
+            enableSymbols
             label={t('designer.symbols.name')}
             required
             maxLength={150}
@@ -86,6 +87,7 @@ export function SaveSymbolDialog({ open, onOpenChange, projectId }: SaveSymbolDi
             autoFocus
           />
           <Input
+            enableSymbols
             label={t('designer.symbols.category')}
             hint={t('designer.symbols.categoryHint')}
             maxLength={100}
@@ -93,6 +95,7 @@ export function SaveSymbolDialog({ open, onOpenChange, projectId }: SaveSymbolDi
             onChange={(event) => setCategory(event.target.value)}
           />
           <Textarea
+            enableSymbols
             label={t('designer.symbols.descriptionLabel')}
             maxLength={1000}
             rows={2}

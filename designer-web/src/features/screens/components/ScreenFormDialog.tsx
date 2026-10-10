@@ -132,6 +132,7 @@ function ScreenForm({
       />
 
       <Textarea
+        enableSymbols
         label={t('screens.form.descriptionLabel')}
         placeholder={t('screens.form.descriptionPlaceholder')}
         rows={2}

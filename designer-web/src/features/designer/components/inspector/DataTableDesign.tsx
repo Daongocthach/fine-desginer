@@ -201,6 +201,7 @@ export function DataTableDesign({
 
         <InspectorSection id="design.dataTableDisplay" title={t('designer.dataTable.sections.display')}>
           <TextControl
+            enableSymbols
             label={t('designer.properties.title')}
             value={settings.title}
             commitOnBlur

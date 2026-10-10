@@ -152,6 +152,7 @@ export function TranslationTable({
                 >
                   <div className="relative w-full">
                     <Textarea
+                      enableSymbols
                       value={value}
                       disabled={!canEdit}
                       aria-label={t('localization.cellAria', {

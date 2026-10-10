@@ -1,3 +1,4 @@
+import { SymbolPicker } from '@/common/components/ui/symbol-picker'
 import { Braces, Info, Link2, MoreHorizontal, TriangleAlert } from 'lucide-react'
 import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -413,11 +414,21 @@ function TemplateContent({ widget, projectId }: TextTemplateFieldProps) {
         <div
           ref={hostRef}
           className={cn(
-            'min-w-0 rounded-lg transition-all duration-300',
+            'group/symbol relative min-w-0 rounded-lg pr-8 transition-all duration-300',
             highlighted &&
               'ring-2 ring-blue-500/80 ring-offset-2 ring-offset-background bg-blue-50/20 dark:bg-blue-950/20',
           )}
         >
+          <SymbolPicker
+            disabled={documentLocked}
+            onRestoreFocus={() => editorRef.current?.focus()}
+            onInsert={(symbol) => {
+              const range = insertionRange()
+              const result = replaceSourceRange(source, range.from, range.to, symbol)
+              if (result) commit({ ...base, source: result.source }, result.cursor)
+              else setNotice(t('designer.textTemplate.issues.tooLong', { max: TEXT_TEMPLATE_MAX_SOURCE_LENGTH }))
+            }}
+          />
           <TextTemplateEditor
             ref={editorRef}
             value={source}
@@ -573,6 +584,7 @@ function LegacyTextContent({ widget, projectId }: TextTemplateFieldProps) {
   return (
     <div className="flex min-w-0 flex-col gap-2">
       <Input
+        enableSymbols
         id={`legacy-text-input-${widget.id}`}
         label={t('designer.properties.text')}
         value={typeof widget.config.text === 'string' ? widget.config.text : ''}

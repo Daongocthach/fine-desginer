@@ -53,6 +53,7 @@ export function PropertyPanel({
                   {t('designer.properties.screenName')}
                 </span>
                 <Input
+                  enableSymbols
                   value={screenName}
                   aria-label={t('designer.properties.screenName')}
                   onChange={(e) => handleField('screenName', e.target.value)}

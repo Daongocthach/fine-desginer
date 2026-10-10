@@ -36,6 +36,7 @@ export function OptionListEditor({
         return (
           <div key={index} className="group grid grid-cols-[1fr_1fr_auto] items-center gap-1">
             <Input
+              enableSymbols
               aria-label={t('designer.inspector.options.labelOf', { index: index + 1 })}
               value={option.label}
               onChange={(event) => update(index, { label: event.target.value })}
