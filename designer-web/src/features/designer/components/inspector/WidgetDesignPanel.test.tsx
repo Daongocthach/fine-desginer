@@ -29,6 +29,8 @@ function renderPanel() {
   renderWithProviders(
     <WidgetDesignPanel widget={table} widgets={[table]} projectId="p1" onChange={onChange} onConfigChange={vi.fn()} />,
   )
+  expect(screen.queryByRole('button', { name: 'Thêm hàng' })).not.toBeInTheDocument()
+  fireEvent.click(screen.getByRole('button', { name: 'Cấu hình chi tiết trong sidebar' }))
   return onChange
 }
 

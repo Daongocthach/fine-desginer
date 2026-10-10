@@ -7,21 +7,23 @@ import { cn } from '@/utils/cn'
 import { FigmaColorPill, FigmaNumberField } from '../FigmaField'
 
 /*
- * Compact, Figma-like controls of the inspector: a short label on the left and
- * a 28px control on the right. Every control gets the visible label as its
- * accessible name.
+ * Compact, Figma-like controls of the inspector: a short label above a
+ * full-width control. Every control gets the visible label as its accessible
+ * name.
  */
 
-const ROW_LABEL_CLASS_NAME = 'w-[72px] shrink-0 truncate text-[11px] text-muted-foreground select-none'
+const ROW_LABEL_CLASS_NAME = 'block truncate text-[11px] font-medium text-primary/80 select-none'
 
-/** Labelled row: `label` on the left, control(s) on the right. */
+/** Labelled row: `label` on top, control(s) below at full width. An empty label shows only the controls. */
 export function PropRow({ label, children, className }: { label: string; children: ReactNode; className?: string }) {
   return (
-    <div className={cn('flex min-h-7 items-center gap-2', className)}>
-      <span className={ROW_LABEL_CLASS_NAME} title={label}>
-        {label}
-      </span>
-      <div className="flex min-w-0 flex-1 items-center gap-1.5">{children}</div>
+    <div className={cn('flex min-w-0 flex-col gap-1', className)}>
+      {label && (
+        <span className={ROW_LABEL_CLASS_NAME} title={label}>
+          {label}
+        </span>
+      )}
+      <div className="flex min-w-0 items-center gap-1.5">{children}</div>
     </div>
   )
 }
@@ -220,7 +222,7 @@ export function ToggleControl({
 }) {
   return (
     <div className="flex min-h-7 items-center justify-between gap-2">
-      <span className="truncate text-[11px] text-muted-foreground select-none">{label}</span>
+      <span className="truncate text-[11px] font-medium text-primary/80 select-none">{label}</span>
       <Switch checked={value} onCheckedChange={onChange} aria-label={label} className="origin-right scale-75" />
     </div>
   )
@@ -277,7 +279,7 @@ export function SegmentedControl<T extends string>({
   )
   if (hideLabel) return strip
   return (
-    <div className="flex min-h-7 items-center gap-2">
+    <div className="flex min-w-0 flex-col gap-1">
       <span id={groupId} className={ROW_LABEL_CLASS_NAME} title={label}>
         {label}
       </span>

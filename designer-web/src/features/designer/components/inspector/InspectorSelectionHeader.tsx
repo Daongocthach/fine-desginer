@@ -60,7 +60,7 @@ export function InspectorSelectionHeader({
   if (count === 0) {
     return (
       <HeaderFrame>
-        <h2 className="min-w-0 flex-1 truncate text-sm font-semibold text-foreground" title={screenName}>
+        <h2 className="min-w-0 flex-1 truncate text-xs font-bold text-foreground" title={screenName}>
           {screenName || t('designer.properties.screen')}
         </h2>
       </HeaderFrame>
@@ -70,7 +70,7 @@ export function InspectorSelectionHeader({
   if (!widget) {
     return (
       <HeaderFrame>
-        <h2 className="min-w-0 flex-1 truncate text-sm font-semibold text-foreground">
+        <h2 className="min-w-0 flex-1 truncate text-xs font-bold text-foreground">
           {t('designer.tools.selectedCount', { count })}
         </h2>
         <SelectionMenu />
@@ -200,7 +200,7 @@ function NameField({
           requestAnimationFrame(() => (event.target as HTMLInputElement).blur())
         }
       }}
-      className="h-8 min-w-0 flex-1 truncate rounded-md border border-transparent bg-transparent px-1 -ml-1 text-sm font-semibold text-foreground outline-none transition-colors placeholder:text-foreground placeholder:font-semibold hover:border-border focus:border-primary focus:bg-field"
+      className="h-8 min-w-0 flex-1 truncate rounded-md border border-transparent bg-transparent px-1 -ml-1 text-xs font-bold text-foreground outline-none transition-colors placeholder:text-foreground placeholder:font-bold hover:border-border focus:border-primary focus:bg-field"
     />
   )
 }

@@ -29,7 +29,7 @@ export const INSERT_TOKEN_ATTRIBUTE = 'data-template-insert'
 export const TOKEN_CLASS = {
   bound: TAG_TOKEN_CLASS_NAME,
   unbound:
-    "cursor-pointer italic text-amber-700 dark:text-amber-300 rounded px-0.5 font-medium underline decoration-amber-500 decoration-dashed underline-offset-2 after:ml-0.5 after:align-super after:text-[9px] after:font-bold after:content-['!'] hover:bg-amber-500/10 transition-colors",
+    "cursor-pointer italic text-amber-700 dark:text-amber-300 rounded px-0.5 text-[11px] font-semibold underline decoration-amber-500 decoration-dashed underline-offset-2 after:ml-0.5 after:align-super after:text-[9px] after:font-bold after:content-['!'] hover:bg-amber-500/10 transition-colors",
   invalid:
     'cursor-pointer text-destructive bg-destructive/10 rounded px-1 py-0.5 font-medium underline decoration-destructive decoration-wavy underline-offset-2 hover:bg-destructive/20 transition-colors',
 } as const

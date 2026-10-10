@@ -1,9 +1,9 @@
 /**
  * Look of an inline variable token (`{ + }`, `{Tag0001}`) in the inspector:
- * blue, underlined, slightly italic, clickable.
+ * blue, underlined, slightly italic, clickable; a bit smaller and bolder than the text around it.
  */
 export const TAG_TOKEN_CLASS_NAME =
-  'cursor-pointer rounded-[3px] px-0.5 font-medium italic text-primary underline decoration-primary/60 underline-offset-2 transition-colors hover:bg-primary/10 hover:decoration-primary'
+  'cursor-pointer rounded-[3px] px-0.5 text-[11px] font-semibold italic text-primary underline decoration-primary/60 underline-offset-2 transition-colors hover:bg-primary/10 hover:decoration-primary'
 
 /** Font families offered by the typography section; `''` keeps the application font. */
 export const INSPECTOR_FONT_FAMILIES = [

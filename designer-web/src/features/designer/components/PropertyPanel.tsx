@@ -5,7 +5,7 @@ import { Input } from '@/common/components/ui/input'
 import { toast } from '@/common/components/ui/sonner'
 import { INSPECTOR_SCROLL_CLASS_NAME } from '../constants/designer.constants'
 import { FigmaColorPill, FigmaNumberField } from './FigmaField'
-import { InspectorSection, InspectorToggle } from './InspectorSection'
+import { InspectorCardList, InspectorSection, InspectorToggle } from './InspectorSection'
 
 interface PropertyPanelProps {
   screenName?: string
@@ -43,113 +43,115 @@ export function PropertyPanel({
   }
 
   return (
-    <div className="flex h-full min-h-0 w-full select-none flex-col bg-background text-xs text-foreground">
+    <div className="flex h-full min-h-0 w-full select-none flex-col bg-muted text-xs text-foreground dark:bg-background">
       <div className={INSPECTOR_SCROLL_CLASS_NAME}>
-        <InspectorSection id="screen.general" title={t('designer.properties.screen')}>
-          <div className="space-y-3">
-            <div className="space-y-1">
-              <span className="text-[11px] font-medium text-muted-foreground select-none">
-                {t('designer.properties.screenName')}
-              </span>
-              <Input
-                value={screenName}
-                aria-label={t('designer.properties.screenName')}
-                onChange={(e) => handleField('screenName', e.target.value)}
-                className="h-8.5 rounded-lg border-input/80 bg-field/70 px-2.5 text-xs font-normal"
-              />
-            </div>
-
-            {/* Kích thước: xuống dòng riêng */}
-            <div className="space-y-1">
-              <span className="text-[11px] font-medium text-muted-foreground select-none">
-                {t('designer.properties.dimensions', 'Kích thước')}
-              </span>
-              <div className="grid grid-cols-2 gap-2">
-                <FigmaNumberField
-                  prefix="W"
-                  ariaLabel={t('designer.properties.width')}
-                  value={screenWidth ?? 1920}
-                  min={100}
-                  unit="px"
-                  onChange={(width) => handleField('width', width)}
-                />
-                <FigmaNumberField
-                  prefix="H"
-                  ariaLabel={t('designer.properties.height')}
-                  value={screenHeight ?? 1080}
-                  min={100}
-                  unit="px"
-                  onChange={(height) => handleField('height', height)}
-                />
-              </div>
-            </div>
-          </div>
-        </InspectorSection>
-
-        {/* Màu tô / Nền: màu và opacity cùng 1 row */}
-        <InspectorSection id="screen.background" title={t('designer.properties.fill', 'Màu tô (Fill)')}>
-          <div className="space-y-1">
-            <span className="text-[11px] font-medium text-muted-foreground select-none">
-              {t('designer.properties.background', 'Màu nền')}
-            </span>
-            <div className="flex items-center gap-1.5">
-              <FigmaColorPill
-                ariaLabel={t('designer.properties.background', 'Màu nền')}
-                color={backgroundColor}
-                onChangeColor={(value) => handleField('backgroundColor', value)}
-                className="flex-1 min-w-0"
-              />
-              <Button
-                type="button"
-                variant="outline"
-                size="icon"
-                onClick={() => toast.info(t('designer.properties.chooseImageHint'))}
-                className="h-8.5 w-8.5 shrink-0 rounded-lg border border-input/80 bg-field/70 text-muted-foreground hover:bg-muted/60 hover:text-foreground"
-                title={t('designer.properties.backgroundImage')}
-                aria-label={t('designer.properties.backgroundImage')}
-              >
-                <ImageIcon size={14} aria-hidden="true" />
-              </Button>
-            </div>
-          </div>
-        </InspectorSection>
-
-        <InspectorSection id="screen.grid" title={t('designer.properties.gridAndSnapping', 'Lưới & Căn chỉnh')}>
-          <div className="space-y-2.5">
-            <InspectorToggle
-              label={t('designer.properties.showGrid')}
-              value={showGrid}
-              onChange={(value) => handleField('showGrid', value)}
-            />
-            <div className="space-y-2">
+        <InspectorCardList>
+          <InspectorSection id="screen.general" title={t('designer.properties.screen')}>
+            <div className="space-y-3">
               <div className="space-y-1">
                 <span className="text-[11px] font-medium text-muted-foreground select-none">
-                  {t('designer.properties.gridSize', 'Cỡ lưới')}
+                  {t('designer.properties.screenName')}
                 </span>
-                <FigmaNumberField
-                  prefix="G"
-                  ariaLabel={t('designer.properties.gridSize')}
-                  value={gridSize}
-                  min={0.1}
-                  max={100}
-                  unit="px"
-                  onChange={(val) => handleField('gridSize', val)}
+                <Input
+                  value={screenName}
+                  aria-label={t('designer.properties.screenName')}
+                  onChange={(e) => handleField('screenName', e.target.value)}
+                  className="h-8.5 rounded-lg border-input/80 bg-field/70 px-2.5 text-xs font-normal"
                 />
               </div>
+
+              {/* Kích thước: xuống dòng riêng */}
               <div className="space-y-1">
                 <span className="text-[11px] font-medium text-muted-foreground select-none">
-                  {t('designer.properties.gridColor', 'Màu lưới')}
+                  {t('designer.properties.dimensions', 'Kích thước')}
                 </span>
-                <FigmaColorPill color={gridColor} onChangeColor={(value) => handleField('gridColor', value)} />
+                <div className="grid grid-cols-2 gap-2">
+                  <FigmaNumberField
+                    prefix="W"
+                    ariaLabel={t('designer.properties.width')}
+                    value={screenWidth ?? 1920}
+                    min={100}
+                    unit="px"
+                    onChange={(width) => handleField('width', width)}
+                  />
+                  <FigmaNumberField
+                    prefix="H"
+                    ariaLabel={t('designer.properties.height')}
+                    value={screenHeight ?? 1080}
+                    min={100}
+                    unit="px"
+                    onChange={(height) => handleField('height', height)}
+                  />
+                </div>
               </div>
             </div>
-            <InspectorToggle
-              label={t('designer.properties.snapToGrid')}
-              value={snapToGrid}
-              onChange={(value) => handleField('snapToGrid', value)}
-            />
-          </div>
-        </InspectorSection>
+          </InspectorSection>
+
+          {/* Màu tô / Nền: màu và opacity cùng 1 row */}
+          <InspectorSection id="screen.background" title={t('designer.properties.fill', 'Màu tô (Fill)')}>
+            <div className="space-y-1">
+              <span className="text-[11px] font-medium text-muted-foreground select-none">
+                {t('designer.properties.background', 'Màu nền')}
+              </span>
+              <div className="flex items-center gap-1.5">
+                <FigmaColorPill
+                  ariaLabel={t('designer.properties.background', 'Màu nền')}
+                  color={backgroundColor}
+                  onChangeColor={(value) => handleField('backgroundColor', value)}
+                  className="flex-1 min-w-0"
+                />
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="icon"
+                  onClick={() => toast.info(t('designer.properties.chooseImageHint'))}
+                  className="h-8.5 w-8.5 shrink-0 rounded-lg border border-input/80 bg-field/70 text-muted-foreground hover:bg-muted/60 hover:text-foreground"
+                  title={t('designer.properties.backgroundImage')}
+                  aria-label={t('designer.properties.backgroundImage')}
+                >
+                  <ImageIcon size={14} aria-hidden="true" />
+                </Button>
+              </div>
+            </div>
+          </InspectorSection>
+
+          <InspectorSection id="screen.grid" title={t('designer.properties.gridAndSnapping', 'Lưới & Căn chỉnh')}>
+            <div className="space-y-2.5">
+              <InspectorToggle
+                label={t('designer.properties.showGrid')}
+                value={showGrid}
+                onChange={(value) => handleField('showGrid', value)}
+              />
+              <div className="space-y-2">
+                <div className="space-y-1">
+                  <span className="text-[11px] font-medium text-muted-foreground select-none">
+                    {t('designer.properties.gridSize', 'Cỡ lưới')}
+                  </span>
+                  <FigmaNumberField
+                    prefix="G"
+                    ariaLabel={t('designer.properties.gridSize')}
+                    value={gridSize}
+                    min={0.1}
+                    max={100}
+                    unit="px"
+                    onChange={(val) => handleField('gridSize', val)}
+                  />
+                </div>
+                <div className="space-y-1">
+                  <span className="text-[11px] font-medium text-muted-foreground select-none">
+                    {t('designer.properties.gridColor', 'Màu lưới')}
+                  </span>
+                  <FigmaColorPill color={gridColor} onChangeColor={(value) => handleField('gridColor', value)} />
+                </div>
+              </div>
+              <InspectorToggle
+                label={t('designer.properties.snapToGrid')}
+                value={snapToGrid}
+                onChange={(value) => handleField('snapToGrid', value)}
+              />
+            </div>
+          </InspectorSection>
+        </InspectorCardList>
       </div>
     </div>
   )

@@ -4,13 +4,6 @@ import { useTranslation } from 'react-i18next'
 import { Button } from '@/common/components/ui/button'
 import { resolveApiAssetUrl } from '@/services/api'
 import type { DesignerWidget, WidgetBinding, WidgetConfig, WidgetPatch } from '@/features/widgets/types'
-import {
-  TABLE_DEFAULTS,
-  TAG_LIST_MAX_PAGE_SIZE,
-  tableLayout,
-  tagListSettings,
-  tagTableRowSource,
-} from '@/features/widgets/utils/tag-table.utils'
 import { cn } from '@/utils/cn'
 import { configBoolean, configNumber, configString, hasShadowEffect, readOptions } from '../../utils/inspector.utils'
 import { InspectorSection } from '../InspectorSection'
@@ -60,6 +53,7 @@ import { OptionListEditor } from './OptionListEditor'
 import { PRESET_IMAGES } from '../../constants/preset-images.constants'
 import { ChartSeriesListEditor } from './ChartSeriesListEditor'
 import { normalizeChartSeries, syncSeriesBindings } from '@/features/widgets/utils/chart-series.utils'
+import { DATE_TIME_FORMAT_PRESETS, DEFAULT_DATE_TIME_FORMAT } from '@/features/widgets/utils/date-time-widget.utils'
 import type {
   ChartSeriesConfig,
   BarChartOrientation,
@@ -144,6 +138,8 @@ export function WidgetDesignPanel(props: WidgetDesignPanelProps) {
       ) : (
         <DesignGroup kind="layout">{layout()}</DesignGroup>
       )
+    case 'DATETIME':
+      return <DateTimeDesign {...props} layout={layout()} effects={effects} />
     default:
       return null
   }
@@ -417,7 +413,6 @@ function IconDesign({ widget, widgets, onChange, onConfigChange }: TypeDesignPro
                 fallback={DEFAULT_SVG_ICON_COLOR}
                 onChange={(color) => onConfigChange({ color })}
               />
-              <InspectorHint>{t('designer.properties.svgColorHint')}</InspectorHint>
               <Button
                 type="button"
                 variant="ghost"
@@ -613,9 +608,7 @@ function ImageDesign({ widget, onConfigChange, onChange, onImageUpload, projectI
             </Button>
           )}
           <div className="space-y-1.5">
-            <label className="text-[11px] font-medium text-muted-foreground">
-              {t('designer.properties.presetImages')}
-            </label>
+            <label className="text-[11px] font-medium text-primary/80">{t('designer.properties.presetImages')}</label>
             <div className="grid grid-cols-2 gap-1.5">
               {PRESET_IMAGES.map((preset) => {
                 const selected = src === preset.url
@@ -692,7 +685,6 @@ function ImageDesign({ widget, onConfigChange, onChange, onImageUpload, projectI
             projectId={projectId}
             onBindingsChange={(bindings) => onChange({ bindings })}
           />
-          <InspectorHint>{t('designer.inspector.hints.dynamicImage')}</InspectorHint>
         </AdvancedSection>
       </DesignGroup>
     </>
@@ -1334,7 +1326,7 @@ function ChartDesign({ widget, onConfigChange, onChange, projectId, layout, effe
     // 1. Update widget config with new series
     onConfigChange({ series: newSeries })
     // 2. Synchronize tag bindings on the widget
-    const newBindings = syncSeriesBindings(widget.bindings ?? [], newSeries, widget.id)
+    const newBindings = syncSeriesBindings(widget.bindings ?? [], newSeries, widget.id, series)
     onChange({ bindings: newBindings })
   }
 
@@ -1504,155 +1496,159 @@ function ChartDesign({ widget, onConfigChange, onChange, projectId, layout, effe
 }
 
 function TableDesign({ widget, onChange, onConfigChange, projectId, layout, effects }: TypeDesignProps) {
-  const { t } = useTranslation()
   const config = widget.config
-  const pagingMode = configString(config, 'pagingMode', 'all')
-  const layoutValues = tableLayout(config)
-  // A tag list is always paged by the server; hand-made rows choose how they are shown.
-  const tagList = tagTableRowSource(config) === 'tags'
   return (
     <>
       <DesignGroup kind="content">
-        <Section id="tableData" title={t('designer.inspector.groups.tableData')} defaultOpen>
-          <TextControl
-            label={t('designer.properties.title')}
-            value={configString(config, 'title')}
-            onChange={(title) => onConfigChange({ title })}
-          />
-          <TagTableEditor widget={widget} projectId={projectId} onChange={onChange} />
-        </Section>
-        <Section id="tablePaging" title={t('designer.inspector.groups.tablePaging')}>
-          {tagList ? (
-            <NumberControl
-              label={t('designer.properties.pageSize')}
-              value={tagListSettings(config).pageSize}
-              min={1}
-              max={TAG_LIST_MAX_PAGE_SIZE}
-              onChange={(pageSize) => onConfigChange({ pageSize })}
-            />
-          ) : (
-            <>
-              <SelectControl
-                label={t('designer.properties.pagingMode')}
-                value={pagingMode}
-                options={[
-                  { value: 'all', label: t('designer.properties.pagingModes.all') },
-                  { value: 'pagination', label: t('designer.properties.pagingModes.pagination') },
-                  { value: 'infinite', label: t('designer.properties.pagingModes.infinite') },
-                ]}
-                onChange={(value) => onConfigChange({ pagingMode: value })}
-              />
-              {pagingMode === 'pagination' && (
-                <NumberControl
-                  label={t('designer.properties.pageSize')}
-                  value={configNumber(config, 'pageSize', 5)}
-                  min={1}
-                  max={100}
-                  onChange={(pageSize) => onConfigChange({ pageSize })}
-                />
-              )}
-              {pagingMode === 'infinite' && (
-                <NumberControl
-                  label={t('designer.properties.batchSize')}
-                  value={configNumber(config, 'batchSize', 10)}
-                  min={1}
-                  max={100}
-                  onChange={(batchSize) => onConfigChange({ batchSize })}
-                />
-              )}
-            </>
-          )}
-        </Section>
+        <TagTableEditor widget={widget} projectId={projectId} onChange={onChange} />
       </DesignGroup>
       <DesignGroup kind="layout">{layout}</DesignGroup>
       <DesignGroup kind="style">
-        <InspectorHint>{t('designer.tableCell.selectHint')}</InspectorHint>
-        <Section id="tableHeader" title={t('designer.inspector.groups.tableHeader')}>
-          <ColorControl
-            label={t('designer.inspector.fields.headerFill')}
-            value={configString(config, 'headerBackground', '#f1f5f9')}
-            onChange={(headerBackground) => onConfigChange({ headerBackground })}
-          />
-          <ColorControl
-            label={t('designer.inspector.fields.headerColor')}
-            value={configString(config, 'headerColor', '#475569')}
-            onChange={(headerColor) => onConfigChange({ headerColor })}
-          />
-          <NumberControl
-            label={t('designer.properties.tagTable.headerFontSize')}
-            value={configNumber(config, 'headerFontSize', configNumber(config, 'fontSize', TABLE_DEFAULTS.fontSize))}
-            min={6}
-            max={200}
-            unit="px"
-            onChange={(headerFontSize) => onConfigChange({ headerFontSize })}
-          />
-          <NumberControl
-            label={t('designer.properties.tagTable.headerHeight')}
-            value={layoutValues.headerHeight}
-            min={16}
-            max={200}
-            unit="px"
-            onChange={(headerHeight) => onConfigChange({ headerHeight })}
-          />
-        </Section>
-        <Section id="tableBody" title={t('designer.inspector.groups.tableBody')}>
-          <ColorControl
-            label={t('designer.inspector.fields.rowColor')}
-            value={configString(config, 'textColor', '#334155')}
-            onChange={(textColor) => onConfigChange({ textColor })}
-          />
-          <NumberControl
-            label={t('designer.properties.tagTable.bodyFontSize')}
-            value={configNumber(config, 'fontSize', TABLE_DEFAULTS.fontSize)}
-            min={6}
-            max={200}
-            unit="px"
-            onChange={(fontSize) => onConfigChange({ fontSize })}
-          />
-          <NumberControl
-            label={t('designer.properties.tagTable.rowHeight')}
-            value={layoutValues.rowHeight}
-            min={16}
-            max={200}
-            unit="px"
-            onChange={(rowHeight) => onConfigChange({ rowHeight })}
-          />
-          <NumberControl
-            label={t('designer.properties.tagTable.cellPadding')}
-            value={layoutValues.cellPadding}
-            min={0}
-            max={48}
-            unit="px"
-            onChange={(cellPadding) => onConfigChange({ cellPadding })}
-          />
-          <ToggleControl
-            label={t('designer.inspector.fields.stripedRows')}
-            value={configBoolean(config, 'striped', false)}
-            onChange={(striped) => onConfigChange({ striped })}
-          />
-        </Section>
-        <Section id="tableLines" title={t('designer.inspector.groups.tableLines')}>
-          <SelectControl
-            label={t('designer.properties.tagTable.gridLines')}
-            value={layoutValues.gridLines}
-            options={[
-              { value: 'rows', label: t('designer.properties.tagTable.gridLinesRows') },
-              { value: 'all', label: t('designer.properties.tagTable.gridLinesAll') },
-              { value: 'none', label: t('designer.properties.tagTable.gridLinesNone') },
-            ]}
-            onChange={(gridLines) => onConfigChange({ gridLines })}
-          />
-          <ColorControl
-            label={t('designer.inspector.fields.dividerColor')}
-            value={configString(config, 'dividerColor', '#e2e8f0')}
-            onChange={(dividerColor) => onConfigChange({ dividerColor })}
-          />
-        </Section>
         <AppearanceSection widget={widget} onConfigChange={onConfigChange} options={{ radiusFallback: 0 }} />
       </DesignGroup>
       <DesignGroup kind="effects" configured={hasShadowEffect(config)}>
         {effects}
       </DesignGroup>
+    </>
+  )
+}
+
+function DateTimeDesign({ widget, widgets, onChange, onConfigChange }: TypeDesignProps) {
+  const { t } = useTranslation()
+  const config = widget.config
+  const timeSource = configString(config, 'timeSource', 'realtime')
+  const currentFormat = configString(config, 'format', DEFAULT_DATE_TIME_FORMAT)
+  const isCustomFormat = currentFormat === 'custom' || !DATE_TIME_FORMAT_PRESETS.some((p) => p.value === currentFormat)
+  const formatSelectValue = isCustomFormat ? 'custom' : currentFormat
+  const layoutMode = configString(config, 'layout', currentFormat === 'stacked' ? 'stacked' : 'inline')
+
+  return (
+    <>
+      <DesignGroup kind="content">
+        <SelectControl
+          label={t('designer.properties.timeSource', 'Nguồn thời gian')}
+          value={timeSource}
+          options={[
+            { value: 'realtime', label: t('designer.properties.timeSourceRealtime', 'Thời gian thực (Hệ thống)') },
+            { value: 'custom', label: t('designer.properties.timeSourceCustom', 'Thời gian tùy chỉnh') },
+          ]}
+          onChange={(source) => onConfigChange({ timeSource: source })}
+        />
+
+        {timeSource === 'custom' && (
+          <TextControl
+            label={t('designer.properties.customTime', 'Thời gian tùy chỉnh')}
+            value={configString(config, 'customTime')}
+            placeholder="2026-10-09 14:30:00"
+            onChange={(val) => onConfigChange({ customTime: val })}
+          />
+        )}
+
+        <SelectControl
+          label={t('designer.properties.dateFormat', 'Định dạng hiển thị')}
+          value={formatSelectValue}
+          options={DATE_TIME_FORMAT_PRESETS.map((p) => ({
+            value: p.value,
+            label:
+              p.value === 'custom'
+                ? t('designer.properties.formatCustom', 'Tự nhập định dạng mẫu (Custom)')
+                : p.value === 'stacked'
+                  ? t('designer.properties.formatStacked', 'Hai dòng (Giờ trên, ngày dưới)')
+                  : p.label,
+          }))}
+          onChange={(newFormat) => {
+            if (newFormat === 'custom') {
+              onConfigChange({ format: 'custom', customFormat: config.customFormat || currentFormat })
+            } else if (newFormat === 'stacked') {
+              onConfigChange({ format: 'stacked', layout: 'stacked' })
+            } else {
+              onConfigChange({ format: newFormat, layout: 'inline' })
+            }
+          }}
+        />
+
+        {formatSelectValue === 'custom' && (
+          <>
+            <TextControl
+              label={t('designer.properties.customFormat', 'Mẫu định dạng')}
+              value={configString(config, 'customFormat', currentFormat !== 'custom' ? currentFormat : '')}
+              placeholder="HH:mm:ss DD/MM/YYYY"
+              onChange={(val) => onConfigChange({ format: 'custom', customFormat: val })}
+            />
+            <InspectorHint>
+              {t(
+                'designer.properties.formatHint',
+                'Hỗ trợ các token: YYYY, YY, MM, DD, HH (24h), hh (12h), mm, ss, A (AM/PM)',
+              )}
+            </InspectorHint>
+          </>
+        )}
+
+        <SelectControl
+          label={t('designer.properties.layout', 'Bố cục')}
+          value={layoutMode}
+          options={[
+            { value: 'inline', label: t('designer.properties.layoutInline', 'Một dòng (Ngang)') },
+            { value: 'stacked', label: t('designer.properties.layoutStacked', 'Hai dòng (Dọc)') },
+          ]}
+          onChange={(layout) => onConfigChange({ layout })}
+        />
+
+        <ToggleControl
+          label={t('designer.properties.showIcon', 'Hiển thị biểu tượng đồng hồ')}
+          value={config.showIcon !== false}
+          onChange={(showIcon) => onConfigChange({ showIcon })}
+        />
+
+        <SelectControl
+          label={t('designer.properties.textAlign', 'Căn lề')}
+          value={configString(config, 'textAlign', 'center')}
+          options={[
+            { value: 'left', label: t('designer.properties.alignLeft', 'Căn trái') },
+            { value: 'center', label: t('designer.properties.alignCenter', 'Căn giữa') },
+            { value: 'right', label: t('designer.properties.alignRight', 'Căn phải') },
+          ]}
+          onChange={(align) => onConfigChange({ textAlign: align })}
+        />
+      </DesignGroup>
+
+      <ModernLayoutGroup widget={widget} widgets={widgets} onChange={onChange} onConfigChange={onConfigChange} />
+
+      <ModernStyleGroup widget={widget} onChange={onChange} onConfigChange={onConfigChange}>
+        <InspectorSection id="dateTimeTypography" title={t('designer.properties.typography', 'Kiểu chữ & Màu sắc')}>
+          <NumberControl
+            label={t('designer.properties.fontSize', 'Cỡ chữ')}
+            value={configNumber(config, 'fontSize', 14)}
+            min={9}
+            max={72}
+            unit="px"
+            onChange={(fontSize) => onConfigChange({ fontSize })}
+          />
+          <ColorWithAlphaField
+            label={t('designer.properties.textColor', 'Màu chữ')}
+            value={typeof config.textColor === 'string' ? config.textColor : undefined}
+            fallback="#334155"
+            onChange={(textColor) => onConfigChange({ textColor })}
+            onClear={() => onConfigChange({ textColor: undefined })}
+          />
+          <ToggleControl
+            label={t('designer.properties.bold', 'Chữ in đậm')}
+            value={config.bold === true}
+            onChange={(bold) => onConfigChange({ bold })}
+          />
+          {config.showIcon !== false && (
+            <ColorWithAlphaField
+              label={t('designer.properties.iconColor', 'Màu biểu tượng')}
+              value={typeof config.iconColor === 'string' ? config.iconColor : undefined}
+              fallback="#38bdf8"
+              onChange={(iconColor) => onConfigChange({ iconColor })}
+              onClear={() => onConfigChange({ iconColor: undefined })}
+            />
+          )}
+        </InspectorSection>
+      </ModernStyleGroup>
+
+      <ModernEffectsGroup widget={widget} onConfigChange={onConfigChange} />
     </>
   )
 }

@@ -61,14 +61,14 @@ export function TagTokenDetails({
         <dd className="truncate text-right font-mono text-foreground">{tag?.dataType || '—'}</dd>
       </dl>
       {decimals !== undefined && onDecimalsChange && (
-        <div className="flex items-center justify-between gap-2">
-          <span className="text-[11px] text-muted-foreground">{t('designer.inspector.token.format')}</span>
+        <div className="flex flex-col gap-1">
+          <span className="text-[11px] font-medium text-primary/80">{t('designer.inspector.token.format')}</span>
           <CompactSelect
             label={t('designer.inspector.token.format')}
             value={decimals === null ? 'auto' : String(decimals)}
             options={decimalOptions}
             onChange={(next) => onDecimalsChange(next === 'auto' ? null : Number(next))}
-            className="w-36"
+            className="w-full"
           />
         </div>
       )}

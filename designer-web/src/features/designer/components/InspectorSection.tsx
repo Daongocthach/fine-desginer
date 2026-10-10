@@ -24,6 +24,22 @@ interface InspectorSectionProps {
 /** Title of the group a section is rendered in; `null` at the top level of a tab. */
 const InspectorGroupContext = createContext<string | null>(null)
 
+/** Whether top-level groups render as separate cards (see `InspectorCardList`). */
+const InspectorCardsContext = createContext(false)
+
+/**
+ * Grey surface of a sidebar tab on which each top-level group is a separate
+ * white card (`bg-card`). In dark theme the surface is the darker page
+ * background so the cards still stand out.
+ */
+export function InspectorCardList({ children }: { children: ReactNode }) {
+  return (
+    <InspectorCardsContext.Provider value={true}>
+      <div className="min-h-full space-y-2 bg-muted p-2 dark:bg-background">{children}</div>
+    </InspectorCardsContext.Provider>
+  )
+}
+
 /**
  * Collapsible group of the right sidebar. Rendered inside another group it
  * becomes one of that group's blocks, so shared sections (Position, Fill…)
@@ -47,6 +63,7 @@ export function InspectorSection({
   const contentId = useId()
   const headingId = useId()
   const parentGroupTitle = useContext(InspectorGroupContext)
+  const asCards = useContext(InspectorCardsContext)
   const nested = level === 'nested'
 
   // A group inside another group is one of its blocks: a lighter, always-open
@@ -66,13 +83,18 @@ export function InspectorSection({
   }
 
   const toggle = () => setOpen(!open)
+  const card = !nested && asCards
   return (
     <section
       id={`inspector-section-${id}`}
       data-inspector-section={id}
       aria-labelledby={headingId}
       className={cn(
-        nested ? 'rounded-lg border border-border/70 bg-muted/20' : 'border-b border-border last:border-b-0',
+        nested
+          ? 'rounded-lg border border-border/70 bg-muted/20'
+          : card
+            ? 'overflow-hidden rounded-xl border border-border/70 bg-card text-card-foreground shadow-xs'
+            : 'border-b border-border last:border-b-0',
       )}
     >
       <div
@@ -80,7 +102,9 @@ export function InspectorSection({
           'flex items-center justify-between transition-colors',
           nested
             ? 'h-7 rounded-lg px-2'
-            : 'h-9 bg-muted/60 pr-2 hover:bg-muted dark:bg-muted/40 dark:hover:bg-muted/70',
+            : card
+              ? cn('h-10 pr-2 hover:bg-muted/60 dark:hover:bg-muted/50', open && 'border-b border-border/60')
+              : 'h-9 bg-muted/60 pr-2 hover:bg-muted dark:bg-muted/40 dark:hover:bg-muted/70',
         )}
       >
         <h3 id={headingId} className="m-0 h-full min-w-0 flex-1">
@@ -92,7 +116,8 @@ export function InspectorSection({
             aria-controls={contentId}
             onClick={toggle}
             className={cn(
-              'flex h-full w-full min-w-0 items-center justify-between gap-1.5 text-left font-semibold text-foreground',
+              'flex h-full w-full min-w-0 items-center justify-between gap-1.5 text-left text-foreground',
+              nested ? 'font-semibold' : 'font-bold',
               'hover:bg-transparent hover:text-foreground active:scale-100',
               'focus-visible:ring-inset focus-visible:ring-offset-0',
               nested ? 'rounded-lg px-0 text-xs' : 'rounded-none py-0 pl-3 pr-1.5 text-xs tracking-normal',
@@ -170,7 +195,7 @@ function InspectorBlock({
           {title ? (
             <h4
               id={headingId}
-              className="m-0 flex min-w-0 items-center gap-1.5 text-[11px] font-semibold tracking-wide text-foreground/80"
+              className="m-0 flex min-w-0 items-center gap-1.5 text-[11px] font-bold tracking-wide text-foreground"
             >
               <span className="truncate">{title}</span>
               {meta}
@@ -191,7 +216,7 @@ export function InspectorSubsection({ title, children }: { title: string; childr
   const headingId = useId()
   return (
     <div role="group" aria-labelledby={headingId} className="space-y-2">
-      <h4 id={headingId} className="m-0 text-[11px] font-semibold tracking-wide text-foreground/80">
+      <h4 id={headingId} className="m-0 text-[11px] font-bold tracking-wide text-foreground">
         {title}
       </h4>
       {children}

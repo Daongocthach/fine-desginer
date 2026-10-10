@@ -144,10 +144,8 @@ export function DataTableDesign({
           {!connectionsQuery.isLoading && connections.length === 0 && (
             <InspectorHint>{t('designer.dataTable.noConnectionsHint')}</InspectorHint>
           )}
-          {selected?.type === 'SQL_SERVER' && <InspectorHint>{t('designer.dataTable.sqlServerHint')}</InspectorHint>}
           <Textarea
             label={t('designer.dataTable.query')}
-            hint={t('designer.dataTable.queryHint')}
             value={sqlDraft ?? settings.query}
             onChange={(event) => setSqlDraft(event.target.value)}
             onBlur={commitSql}
@@ -227,6 +225,11 @@ export function DataTableDesign({
             label={t('designer.dataTable.showSearch')}
             value={settings.showSearch}
             onChange={(dataShowSearch) => onConfigChange({ dataShowSearch })}
+          />
+          <ToggleControl
+            label={t('designer.inspector.fields.showColumnHeader')}
+            value={settings.showHeader}
+            onChange={(dataShowHeader) => onConfigChange({ dataShowHeader })}
           />
           <NumberControl
             label={t('designer.dataTable.rowHeight')}

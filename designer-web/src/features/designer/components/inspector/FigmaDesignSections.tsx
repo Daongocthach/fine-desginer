@@ -336,7 +336,7 @@ export function PositionSection({ widget, widgets, onChange, onConfigChange }: P
       ariaLabel={`${t('designer.inspector.groups.position')} - ${t('designer.inspector.groups.layout')}`}
     >
       <div>
-        <span className="mb-1 block text-[11px] font-medium text-muted-foreground select-none">
+        <span className="mb-1 block text-[11px] font-medium text-primary/80 select-none">
           {parent ? t('designer.inspector.alignInParent') : t('designer.inspector.alignInScreen')}
         </span>
         <div className="grid grid-cols-6 gap-0.5 rounded-lg border border-input/70 bg-field/40 p-0.5">
@@ -362,7 +362,7 @@ export function PositionSection({ widget, widgets, onChange, onConfigChange }: P
       </div>
 
       <div>
-        <span className="mb-1 block text-[11px] font-medium text-muted-foreground select-none">
+        <span className="mb-1 block text-[11px] font-medium text-primary/80 select-none">
           {t('designer.properties.position')}
         </span>
         <div className="grid grid-cols-2 gap-2">
@@ -386,7 +386,7 @@ export function PositionSection({ widget, widgets, onChange, onConfigChange }: P
       </div>
 
       <div>
-        <span className="mb-1 block text-[11px] font-medium text-muted-foreground select-none">
+        <span className="mb-1 block text-[11px] font-medium text-primary/80 select-none">
           {t('designer.properties.rotation')}
         </span>
         <div className="grid grid-cols-2 gap-2">
@@ -596,7 +596,6 @@ export function AutoLayoutSectionModern({ widget, onChange, onConfigChange }: Au
   if (!readAutoLayout(config)) {
     return (
       <InspectorSectionModern id="design.autoLayout" title={t('designer.inspector.groups.autoLayout')}>
-        <p className="text-[11px] leading-relaxed text-muted-foreground">{t('designer.autoLayout.noneHint')}</p>
         <Button
           type="button"
           variant="outline"
@@ -643,7 +642,7 @@ export function AutoLayoutSectionModern({ widget, onChange, onConfigChange }: Au
     >
       {/* Hướng */}
       <div>
-        <label className="mb-1 block text-[11px] font-medium text-muted-foreground select-none">
+        <label className="mb-1 block text-[11px] font-medium text-primary/80 select-none">
           {t('designer.inspector.fields.direction', 'Hướng')}
         </label>
         <div className="flex items-center gap-1.5">
@@ -716,7 +715,7 @@ export function AutoLayoutSectionModern({ widget, onChange, onConfigChange }: Au
 
       {/* Thay đổi kích thước */}
       <div>
-        <label className="mb-1 block text-[11px] font-medium text-muted-foreground select-none">
+        <label className="mb-1 block text-[11px] font-medium text-primary/80 select-none">
           {t('designer.inspector.fields.resizing', 'Thay đổi kích thước')}
         </label>
         <div className="flex items-center gap-1.5">
@@ -830,7 +829,7 @@ export function AutoLayoutSectionModern({ widget, onChange, onConfigChange }: Au
       <div className="flex items-center gap-3">
         {/* Căn chỉnh (3x3 Matrix) */}
         <div>
-          <label className="mb-1 block text-[11px] font-medium text-muted-foreground select-none">
+          <label className="mb-1 block text-[11px] font-medium text-primary/80 select-none">
             {t('designer.properties.alignment', 'Căn chỉnh')}
           </label>
           <div className="grid grid-cols-3 grid-rows-3 h-[68px] w-[84px] gap-0.5 rounded-lg border border-input/80 bg-field/60 p-1">
@@ -884,7 +883,7 @@ export function AutoLayoutSectionModern({ widget, onChange, onConfigChange }: Au
 
       {/* Đệm */}
       <div>
-        <label className="mb-1 block text-[11px] font-medium text-muted-foreground select-none">
+        <label className="mb-1 block text-[11px] font-medium text-primary/80 select-none">
           {t('designer.inspector.fields.padding', 'Đệm')}
         </label>
         {!individualPadding ? (
@@ -988,7 +987,7 @@ export function AppearanceSectionModern({ widget, onConfigChange }: AppearanceSe
       <div className="grid grid-cols-2 gap-2">
         {/* Độ mờ */}
         <div>
-          <label className="mb-1 block text-[11px] font-medium text-muted-foreground select-none">
+          <label className="mb-1 block text-[11px] font-medium text-primary/80 select-none">
             {t('designer.properties.opacity', 'Độ mờ')}
           </label>
           <ModernNumberField
@@ -1003,7 +1002,7 @@ export function AppearanceSectionModern({ widget, onConfigChange }: AppearanceSe
         </div>
         {/* Bo góc */}
         <div>
-          <label className="mb-1 block text-[11px] font-medium text-muted-foreground select-none">
+          <label className="mb-1 block text-[11px] font-medium text-primary/80 select-none">
             {t('designer.properties.cornerRadius', 'Bo góc')}
           </label>
           <div className="flex items-center gap-1.5">
@@ -1078,7 +1077,7 @@ export function ColorWithAlphaField({
   const { hex, alpha } = splitColor(value ?? fallback)
   return (
     <div>
-      <span className="mb-1 block text-[11px] font-medium text-muted-foreground select-none">{label}</span>
+      <span className="mb-1 block text-[11px] font-medium text-primary/80 select-none">{label}</span>
       <div className="flex items-center gap-1.5">
         <FigmaColorPill
           ariaLabel={label}
@@ -1152,7 +1151,7 @@ export function TypographySectionModern({
   return (
     <InspectorSectionModern id={id} title={title ?? t('designer.properties.typography')}>
       <div>
-        <span className="mb-1 block text-[11px] font-medium text-muted-foreground select-none">{fontLabel}</span>
+        <span className="mb-1 block text-[11px] font-medium text-primary/80 select-none">{fontLabel}</span>
         <Select
           value={style.fontFamily || DEFAULT_FONT}
           onValueChange={(value) => onConfigChange({ fontFamily: value === DEFAULT_FONT ? '' : value })}
@@ -1172,7 +1171,7 @@ export function TypographySectionModern({
 
       <div className="grid grid-cols-2 gap-2">
         <div>
-          <span className="mb-1 block text-[11px] font-medium text-muted-foreground select-none">{weightLabel}</span>
+          <span className="mb-1 block text-[11px] font-medium text-primary/80 select-none">{weightLabel}</span>
           <Select
             value={String(style.fontWeight)}
             onValueChange={(value) => onConfigChange({ fontWeight: Number(value) })}
@@ -1190,7 +1189,7 @@ export function TypographySectionModern({
           </Select>
         </div>
         <div>
-          <span className="mb-1 block text-[11px] font-medium text-muted-foreground select-none">{sizeLabel}</span>
+          <span className="mb-1 block text-[11px] font-medium text-primary/80 select-none">{sizeLabel}</span>
           <ModernNumberField
             ariaLabel={sizeLabel}
             value={style.fontSize}
@@ -1204,7 +1203,7 @@ export function TypographySectionModern({
 
       <div className="grid grid-cols-2 gap-2">
         <div>
-          <span className="mb-1 block text-[11px] font-medium text-muted-foreground select-none">
+          <span className="mb-1 block text-[11px] font-medium text-primary/80 select-none">
             {t('designer.inspector.fields.lineHeight')}
           </span>
           <ModernNumberField
@@ -1219,7 +1218,7 @@ export function TypographySectionModern({
           />
         </div>
         <div>
-          <span className="mb-1 block text-[11px] font-medium text-muted-foreground select-none">
+          <span className="mb-1 block text-[11px] font-medium text-primary/80 select-none">
             {t('designer.inspector.fields.letterSpacing')}
           </span>
           <ModernNumberField
@@ -1367,7 +1366,7 @@ export function StrokeSectionModern({ widget, onConfigChange }: StrokeSectionMod
       />
       <div className="grid grid-cols-2 gap-2">
         <div>
-          <span className="mb-1 block text-[11px] font-medium text-muted-foreground select-none">
+          <span className="mb-1 block text-[11px] font-medium text-primary/80 select-none">
             {t('designer.inspector.fields.strokeWidth')}
           </span>
           <ModernNumberField
@@ -1383,7 +1382,7 @@ export function StrokeSectionModern({ widget, onConfigChange }: StrokeSectionMod
           />
         </div>
         <div>
-          <span className="mb-1 block text-[11px] font-medium text-muted-foreground select-none">{styleLabel}</span>
+          <span className="mb-1 block text-[11px] font-medium text-primary/80 select-none">{styleLabel}</span>
           <Select value={borderStyle} onValueChange={(value) => onConfigChange({ borderStyle: value })}>
             <SelectTrigger aria-label={styleLabel} className="h-8.5 rounded-lg border-input/80 bg-field/70 text-xs">
               <SelectValue />

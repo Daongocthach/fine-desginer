@@ -79,10 +79,7 @@ export function InlineTagBinding({
                   ? t('designer.inspector.token.boundTo', { property: label, tag: tag?.name ?? binding.tagId })
                   : t('designer.inspector.token.bind', { property: label })
               }
-              className={cn(
-                TAG_TOKEN_CLASS_NAME,
-                'h-auto min-w-0 truncate p-0 text-xs hover:bg-transparent active:scale-100',
-              )}
+              className={cn(TAG_TOKEN_CLASS_NAME, 'h-auto min-w-0 truncate p-0 hover:bg-transparent active:scale-100')}
             >
               <span className="truncate">{tokenText}</span>
             </Button>

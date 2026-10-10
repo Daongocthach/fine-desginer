@@ -1,3 +1,5 @@
+import { useState } from 'react'
+import { TableGridEditorDialog } from '../TableGridEditorDialog'
 import { useTranslation } from 'react-i18next'
 import { ChevronLeft, ChevronRight, Columns3, RotateCcw } from 'lucide-react'
 import { Button } from '@/common/components/ui/button'
@@ -18,8 +20,10 @@ import {
   withoutTableCellStyle,
   withTableCellStyle,
 } from '@/features/widgets/utils/tag-table.utils'
-import { InspectorSection } from '../InspectorSection'
+import { INSPECTOR_SCROLL_CLASS_NAME } from '../../constants/designer.constants'
+import { InspectorCardList, InspectorSection } from '../InspectorSection'
 import { TableCellContent } from '../TableCellContent'
+import { DesignGroup } from './DesignGroup'
 import { ColorWithAlphaField, TypographySectionModern } from './FigmaDesignSections'
 import { InspectorHint, TextControl } from './InspectorControls'
 import { ColumnAlignStrip, TableColumnSections } from './TableColumnSections'
@@ -45,6 +49,7 @@ interface TableCellPanelProps {
  */
 export function TableCellPanel({ widget, cellKey, projectId, onChange, onBack, onSelectCell }: TableCellPanelProps) {
   const { t } = useTranslation()
+  const [gridOpen, setGridOpen] = useState(false)
   const config = widget.config
   const ref = parseTableCellKey(cellKey)
   const model = tagTableModel(config, t)
@@ -87,62 +92,78 @@ export function TableCellPanel({ widget, cellKey, projectId, onChange, onBack, o
       `cell:${widget.id}:${cellKey}:${Object.keys(patch).sort().join(',')}`,
     )
 
+  const resetStyle = () =>
+    onChange(
+      { config: { ...config, cellStyles: withoutTableCellStyle(config, cellKey) } },
+      `cell:${widget.id}:${cellKey}:reset`,
+    )
+
+  const valid = Boolean(ref && exists && columnRef)
+
   return (
-    <div className="flex min-h-0 flex-col">
+    <div className="flex h-full min-h-0 w-full select-none flex-col bg-muted text-xs text-foreground dark:bg-background">
+      {/* Path Table › cell, fixed above the scroll area like the identity row of a widget. */}
       <nav
         aria-label={t('designer.tableCell.breadcrumb')}
-        className="flex min-w-0 items-center gap-1 border-b border-border/60 px-2 py-1.5 text-xs"
+        className="flex h-10 min-w-0 shrink-0 items-center gap-1 border-b border-border/60 bg-card px-2"
       >
         <Button
           type="button"
           variant="ghost"
           size="sm"
           onClick={onBack}
-          className="h-7 min-w-0 gap-1 px-1.5 text-xs font-medium"
+          className="h-7 min-w-0 gap-1 rounded-lg px-1.5 text-xs font-medium text-muted-foreground hover:text-foreground"
           title={t('designer.tableCell.backHint')}
         >
           <ChevronLeft size={13} aria-hidden="true" />
           <span className="truncate">{widget.name || t('designer.palette.items.TAG_TABLE')}</span>
         </Button>
         <ChevronRight size={12} aria-hidden="true" className="shrink-0 text-muted-foreground" />
-        <span aria-current="location" className="min-w-0 truncate font-semibold text-foreground">
+        <span aria-current="location" className="min-w-0 truncate text-sm font-bold text-foreground">
           {cellLabel}
         </span>
       </nav>
 
-      {!ref || !exists || !columnRef ? (
-        <div className="space-y-2 p-4">
-          <InspectorHint>{t('designer.tableCell.missing')}</InspectorHint>
-          <Button type="button" variant="outline" size="sm" onClick={onBack}>
-            {t('designer.tableCell.backToTable')}
-          </Button>
-        </div>
-      ) : (
-        <>
-          <InspectorSection id="design.cellContent" title={t('designer.inspector.groups.content')}>
-            <div className="space-y-2">
-              {ref.kind === 'header' && column && (
-                <TextControl
-                  label={t('designer.tableCell.headerText')}
-                  value={column.label}
-                  onChange={(label) =>
-                    onChange(
-                      {
-                        config: {
-                          ...config,
-                          ...tagTableConfig({
-                            ...model,
-                            columns: model.columns.map((item) => (item.id === column.id ? { ...item, label } : item)),
-                          }),
+      <div className={INSPECTOR_SCROLL_CLASS_NAME}>
+        {ref && (ref.kind === 'body' || ref.kind === 'header') && (
+          <div className="pb-3">
+            <Button type="button" className="w-full" size="sm" onClick={() => setGridOpen(true)}>
+              {t('designer.tableGrid.open')}
+            </Button>
+          </div>
+        )}
+        <InspectorCardList>
+          {!valid || !ref || !columnRef ? (
+            <div className="space-y-2 rounded-xl border border-border/70 bg-card p-4 shadow-xs">
+              <InspectorHint>{t('designer.tableCell.missing')}</InspectorHint>
+              <Button type="button" variant="outline" size="sm" onClick={onBack}>
+                {t('designer.tableCell.backToTable')}
+              </Button>
+            </div>
+          ) : (
+            <>
+              <DesignGroup kind="content">
+                {ref.kind === 'header' && column && (
+                  <TextControl
+                    label={t('designer.tableCell.headerText')}
+                    value={column.label}
+                    onChange={(label) =>
+                      onChange(
+                        {
+                          config: {
+                            ...config,
+                            ...tagTableConfig({
+                              ...model,
+                              columns: model.columns.map((item) => (item.id === column.id ? { ...item, label } : item)),
+                            }),
+                          },
                         },
-                      },
-                      `cell:${widget.id}:${cellKey}:label`,
-                    )
-                  }
-                />
-              )}
-              {ref.kind === 'body' && (
-                <>
+                        `cell:${widget.id}:${cellKey}:label`,
+                      )
+                    }
+                  />
+                )}
+                {ref.kind === 'body' && (
                   <TableCellContent
                     widget={widget}
                     projectId={projectId}
@@ -170,92 +191,103 @@ export function TableCellPanel({ widget, cellKey, projectId, onChange, onBack, o
                     }
                     onBindingsChange={(bindings) => onChange({ bindings }, `cell:${widget.id}:${cellKey}:binding`)}
                   />
-                  {/* Quick column actions from any cell: align the whole column or open its settings. */}
-                  <div className="space-y-1.5 rounded-lg border border-dashed border-border p-2">
+                )}
+              </DesignGroup>
+
+              <DesignGroup kind="layout">
+                {columnPanel ? (
+                  <TableColumnSections
+                    widget={widget}
+                    column={columnRef}
+                    name={columnName}
+                    part="layout"
+                    onChange={onChange}
+                  />
+                ) : (
+                  // Quick column actions from any cell: align the whole column or open its settings.
+                  <InspectorSection
+                    id="design.cellColumn"
+                    title={t('designer.tableCell.columnSection', { column: columnName })}
+                  >
                     <ColumnAlignStrip
                       value={align}
                       onChange={(next) =>
                         onChange(
                           { config: withColumnAlign(config, columnRef, next, t) },
-                          `column:${widget.id}:${ref.columnId}:align`,
+                          `column:${widget.id}:${ref.kind === 'body' ? ref.columnId : columnStyleKey(columnRef)}:align`,
                         )
                       }
                     />
                     {onSelectCell && (
                       <Button
                         type="button"
-                        variant="ghost"
-                        size="xs"
-                        className="h-7 w-full justify-start gap-1.5 text-[11px]"
+                        variant="outline"
+                        size="sm"
+                        className="h-8 w-full justify-start gap-1.5 rounded-lg text-[11px]"
                         onClick={() => onSelectCell(columnHeaderKey(columnRef))}
                       >
                         <Columns3 size={12} aria-hidden="true" />
                         {t('designer.tableCell.editColumn', { column: columnName })}
                       </Button>
                     )}
-                  </div>
-                </>
-              )}
-              {(ref.kind === 'tagHeader' || ref.kind === 'tagBody') && (
-                <InspectorHint>
-                  {ref.kind === 'tagHeader'
-                    ? t('designer.tableCell.tagHeaderHint')
-                    : t('designer.tableCell.tagTemplateHint', { column: columnName })}
-                </InspectorHint>
-              )}
-            </div>
-          </InspectorSection>
+                  </InspectorSection>
+                )}
+              </DesignGroup>
 
-          {columnPanel && (
-            <TableColumnSections widget={widget} column={columnRef} name={columnName} onChange={onChange} />
-          )}
-
-          {/* A tag list template is the column text style itself (shown above). */}
-          {ref.kind !== 'tagBody' && (
-            <>
-              <TypographySectionModern
-                id={header ? 'design.cellHeaderTypography' : 'design.cellTypography'}
-                title={header ? t('designer.tableCell.headerTypography') : undefined}
-                config={overrides}
-                fallback={fallback}
-                onConfigChange={setStyle}
-              />
-
-              <InspectorSection id="design.cellFill" title={t('designer.inspector.groups.fill')}>
-                <ColorWithAlphaField
-                  label={t('designer.tableCell.background')}
-                  value={typeof overrides.background === 'string' ? overrides.background : undefined}
-                  fallback="transparent"
-                  onChange={(background) => setStyle({ background })}
-                  onClear={() => setStyle({ background: undefined })}
-                />
-              </InspectorSection>
-
-              <div className="p-3">
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  className="w-full gap-1.5"
-                  disabled={!hasOverrides}
-                  onClick={() =>
-                    onChange(
-                      { config: { ...config, cellStyles: withoutTableCellStyle(config, cellKey) } },
-                      `cell:${widget.id}:${cellKey}:reset`,
-                    )
-                  }
-                >
-                  <RotateCcw size={13} aria-hidden="true" />
-                  {t('designer.tableCell.reset')}
-                </Button>
-                <p className="mt-2 text-[10px] leading-relaxed text-muted-foreground">
-                  {t('designer.tableCell.escapeHint')}
-                </p>
-              </div>
+              <DesignGroup kind="style">
+                {/* A tag list template is the column text style itself (column blocks below). */}
+                {ref.kind !== 'tagBody' && (
+                  <>
+                    <TypographySectionModern
+                      id={header ? 'design.cellHeaderTypography' : 'design.cellTypography'}
+                      title={header ? t('designer.tableCell.headerTypography') : undefined}
+                      config={overrides}
+                      fallback={fallback}
+                      onConfigChange={setStyle}
+                    />
+                    <InspectorSection id="design.cellFill" title={t('designer.inspector.groups.fill')}>
+                      <ColorWithAlphaField
+                        label={t('designer.tableCell.background')}
+                        value={typeof overrides.background === 'string' ? overrides.background : undefined}
+                        fallback="transparent"
+                        onChange={(background) => setStyle({ background })}
+                        onClear={() => setStyle({ background: undefined })}
+                      />
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        className="h-8 w-full gap-1.5 rounded-lg text-[11px]"
+                        disabled={!hasOverrides}
+                        onClick={resetStyle}
+                      >
+                        <RotateCcw size={12} aria-hidden="true" />
+                        {t('designer.tableCell.reset')}
+                      </Button>
+                    </InspectorSection>
+                  </>
+                )}
+                {columnPanel && (
+                  <TableColumnSections
+                    widget={widget}
+                    column={columnRef}
+                    name={columnName}
+                    part="style"
+                    onChange={onChange}
+                  />
+                )}
+              </DesignGroup>
             </>
           )}
-        </>
-      )}
+        </InspectorCardList>
+      </div>
+      <TableGridEditorDialog
+        open={gridOpen}
+        onOpenChange={setGridOpen}
+        widget={widget}
+        projectId={projectId}
+        onApply={(patch) => onChange(patch, `table:${widget.id}:grid`)}
+      />
     </div>
   )
 }

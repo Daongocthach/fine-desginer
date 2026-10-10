@@ -30,7 +30,7 @@ import {
 } from '@/features/widgets/utils/tag-table.utils'
 import { InspectorSection } from '../InspectorSection'
 import { ColorWithAlphaField, TypographySectionModern } from './FigmaDesignSections'
-import { InspectorHint, SegmentedControl, ToggleControl } from './InspectorControls'
+import { SegmentedControl, ToggleControl } from './InspectorControls'
 
 const ALIGN_ICONS = { left: AlignLeft, center: AlignCenter, right: AlignRight } as const
 
@@ -68,6 +68,11 @@ interface TableColumnSectionsProps {
   column: TableColumnRef
   /** Column name shown in the section titles. */
   name: string
+  /**
+   * Which blocks to render, so they can sit in the matching main group of the
+   * Design tab: `layout` (alignment, width, fill) or `style` (text, background, rules).
+   */
+  part: 'layout' | 'style'
   onChange: (patch: WidgetPatch, historyGroup: string) => void
 }
 
@@ -76,7 +81,7 @@ interface TableColumnSectionsProps {
  * template) is selected: alignment, width, the text style every body cell
  * starts from, and value rules that color cells by their value.
  */
-export function TableColumnSections({ widget, column, name, onChange }: TableColumnSectionsProps) {
+export function TableColumnSections({ widget, column, name, part, onChange }: TableColumnSectionsProps) {
   const { t } = useTranslation()
   const config = widget.config
   const styleKey = columnStyleKey(column)
@@ -109,8 +114,8 @@ export function TableColumnSections({ widget, column, name, onChange }: TableCol
       `${index}:${part}`,
     )
 
-  return (
-    <>
+  if (part === 'layout') {
+    return (
       <InspectorSection id="design.tableColumn" title={t('designer.tableCell.columnSection', { column: name })}>
         <ColumnAlignStrip
           value={align}
@@ -118,7 +123,6 @@ export function TableColumnSections({ widget, column, name, onChange }: TableCol
         />
         <NumberInput
           label={t('designer.properties.tagTable.columnWidth')}
-          hint={t('designer.tableCell.columnWidthHint')}
           placeholder={t('designer.inspector.fields.auto')}
           value={width ?? ''}
           min={0}
@@ -152,7 +156,11 @@ export function TableColumnSections({ widget, column, name, onChange }: TableCol
           </Select>
         )}
       </InspectorSection>
+    )
+  }
 
+  return (
+    <>
       <TypographySectionModern
         id="design.tableColumnText"
         title={t('designer.tableCell.columnText')}
@@ -177,7 +185,6 @@ export function TableColumnSections({ widget, column, name, onChange }: TableCol
         title={t('designer.tableCell.rules')}
         meta={rules.length > 0 ? <span className="text-[10px] text-muted-foreground">{rules.length}</span> : undefined}
       >
-        <InspectorHint>{t('designer.tableCell.rulesHint')}</InspectorHint>
         {rules.map((rule, index) => (
           <div key={index} className="space-y-2 rounded-lg border border-border bg-muted/20 p-2">
             <div className="flex items-end gap-1">

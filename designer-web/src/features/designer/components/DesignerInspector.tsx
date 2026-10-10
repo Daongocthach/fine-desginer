@@ -16,7 +16,6 @@ import {
 import { useDesignerActions, useDesignerStore } from '../stores/designer.store'
 import type { InspectorTab } from '../types'
 import { applyScreenProperty, isScreenPropertyKey } from '../utils/screen-properties.utils'
-import { INSPECTOR_SCROLL_CLASS_NAME } from '../constants/designer.constants'
 import { TableCellPanel } from './inspector/TableCellPanel'
 import { MultiWidgetPropertyPanel } from './MultiWidgetPropertyPanel'
 import { PropertyPanel } from './PropertyPanel'
@@ -105,17 +104,15 @@ export const DesignerInspector = memo(function DesignerInspector({
           onSaveComponent={onSaveComponent}
         />
       ) : selectedWidget && tab === 'design' && selectedCell?.widgetId === selectedWidget.id ? (
-        <div className={INSPECTOR_SCROLL_CLASS_NAME}>
-          <TableCellPanel
-            key={`${selectedWidget.id}:${selectedCell.key}`}
-            widget={selectedWidget}
-            cellKey={selectedCell.key}
-            projectId={screen?.projectId}
-            onChange={(patch, historyGroup) => actions.updateWidget(selectedWidget.id, patch, { historyGroup })}
-            onBack={actions.clearTableCell}
-            onSelectCell={(key) => actions.selectTableCell(selectedWidget.id, key)}
-          />
-        </div>
+        <TableCellPanel
+          key={`${selectedWidget.id}:${selectedCell.key}`}
+          widget={selectedWidget}
+          cellKey={selectedCell.key}
+          projectId={screen?.projectId}
+          onChange={(patch, historyGroup) => actions.updateWidget(selectedWidget.id, patch, { historyGroup })}
+          onBack={actions.clearTableCell}
+          onSelectCell={(key) => actions.selectTableCell(selectedWidget.id, key)}
+        />
       ) : selectedWidget ? (
         <SelectedWidgetPanel
           // A new widget gets a fresh panel: no draft or local state of the previous one survives.

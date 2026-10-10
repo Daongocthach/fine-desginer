@@ -7,7 +7,7 @@ import { cn } from '@/utils/cn'
 import { INSPECTOR_SCROLL_CLASS_NAME } from '../constants/designer.constants'
 import type { InspectorTab } from '../types'
 import { FigmaColorPill, FigmaNumberField } from './FigmaField'
-import { InspectorSection, InspectorToggle } from './InspectorSection'
+import { InspectorCardList, InspectorSection, InspectorToggle } from './InspectorSection'
 import {
   AppearanceSectionModern,
   DimensionsSection,
@@ -54,14 +54,17 @@ export function WidgetPropertyPanel({ tab, onOpenCode, ...props }: WidgetPropert
   const { widget, onChange } = props
   const type = widget.type.toUpperCase()
   return (
-    <div className="flex h-full min-h-0 w-full select-none flex-col bg-background text-xs text-foreground">
+    <div
+      className={cn(
+        'flex h-full min-h-0 w-full select-none flex-col text-xs text-foreground',
+        tab === 'design' ? 'bg-muted dark:bg-background' : 'bg-background',
+      )}
+    >
       <div className={INSPECTOR_SCROLL_CLASS_NAME}>
         {tab === 'design' ? (
-          CONTEXTUAL_DESIGN_TYPES.has(type) ? (
-            <WidgetDesignPanel {...props} />
-          ) : (
-            <LegacyDesignPanel {...props} />
-          )
+          <InspectorCardList>
+            {CONTEXTUAL_DESIGN_TYPES.has(type) ? <WidgetDesignPanel {...props} /> : <LegacyDesignPanel {...props} />}
+          </InspectorCardList>
         ) : (
           <WidgetOperationPanel
             widget={widget}
@@ -283,6 +286,28 @@ function LegacyDesignPanel({ widget, widgets, onChange, onConfigChange, projectI
         </>
       )
     }
+    if (type === 'DATETIME') {
+      return (
+        <>
+          <SelectControl
+            label={t('designer.properties.timeSource', 'Nguồn thời gian')}
+            value={stringValue(config.timeSource, 'realtime')}
+            options={[
+              { value: 'realtime', label: t('designer.properties.timeSourceRealtime', 'Thời gian thực (Hệ thống)') },
+              { value: 'custom', label: t('designer.properties.timeSourceCustom', 'Thời gian tùy chỉnh') },
+            ]}
+            onChange={(timeSource) => onConfigChange({ timeSource })}
+          />
+          {config.timeSource === 'custom' &&
+            text('customTime', t('designer.properties.customTime', 'Thời gian tùy chỉnh'), '', {
+              placeholder: '2026-10-09 14:30:00',
+            })}
+          {text('format', t('designer.properties.dateFormat', 'Định dạng'), 'HH:mm:ss DD/MM/YYYY', {
+            placeholder: 'HH:mm:ss DD/MM/YYYY',
+          })}
+        </>
+      )
+    }
     return null
   }
 
@@ -340,12 +365,24 @@ function LegacyDesignPanel({ widget, widgets, onChange, onConfigChange, projectI
       )
     }
     if (type === 'GAUGE') return color(textColorKey, t('designer.properties.textColor'), '#e2e8f0')
+    if (type === 'DATETIME') {
+      return (
+        <>
+          <FontSizeField
+            label={t('designer.properties.fontSize')}
+            value={numberValue(config.fontSize, 14)}
+            onChange={(fontSize) => onConfigChange({ fontSize })}
+          />
+          {color(textColorKey, t('designer.properties.textColor'), '#334155')}
+        </>
+      )
+    }
     return null
   }
 
   /** Colours read by the legacy renderers (state colours, shape fill/stroke, tank liquid…). */
   function renderColors(): ReactNode {
-    if (type === 'RECTANGLE' || type === 'ELLIPSE' || type === 'LINE') {
+    if (type === 'RECTANGLE' || type === 'ELLIPSE' || type === 'TRIANGLE' || type === 'LINE') {
       return (
         <>
           {type !== 'LINE' && color('fill', t('designer.properties.fill'), '#1e293b')}
