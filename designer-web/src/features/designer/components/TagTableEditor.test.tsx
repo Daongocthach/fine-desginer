@@ -34,6 +34,7 @@ const table: DesignerWidget = {
 function renderEditor(widget = table) {
   const onChange = vi.fn<(patch: WidgetPatch) => void>()
   renderWithProviders(<TagTableEditor widget={widget} projectId="p1" onChange={onChange} />)
+  fireEvent.click(screen.getByRole('button', { name: 'Cấu hình chi tiết trong sidebar' }))
   return onChange
 }
 

@@ -90,7 +90,6 @@ export function TableCellContent({
         {binding && (
           <Input
             label={t('designer.properties.tagTable.placeholderText')}
-            hint={t('designer.properties.tagTable.placeholderHint')}
             value={text}
             onChange={(event) => onTextChange(event.target.value)}
             className="h-8 text-xs"
