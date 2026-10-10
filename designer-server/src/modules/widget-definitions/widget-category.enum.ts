@@ -1,5 +1,6 @@
 export enum WidgetCategory {
   BASIC = 'BASIC',
+  SHAPE = 'SHAPE',
   DISPLAY = 'DISPLAY',
   CONTROL = 'CONTROL',
   NAVIGATION = 'NAVIGATION',

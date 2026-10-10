@@ -63,6 +63,7 @@ Danh mục SQL hiện có:
 - `029_add_data_table_widget.sql`
 - `030_add_chart_widgets.sql`
 - `031_add_project_member_manage_flag.sql`
+- `032_add_triangle_widget.sql`
 
 ## Các nhóm dữ liệu
 
