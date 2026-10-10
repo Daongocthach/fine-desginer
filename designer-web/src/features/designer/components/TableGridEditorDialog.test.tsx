@@ -228,4 +228,64 @@ describe('TableGridEditorDialog', () => {
     // The default row height is 32px; every row follows the dragged one.
     expect(onApply.mock.calls[0][0].config.rowHeight).toBe(50)
   })
+
+  /** jsdom has no layout: every column header is 100px wide and every row 40px high. */
+  function mockGridRects() {
+    return vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) {
+      const column = this.dataset.columnIndex
+      const row = this.dataset.rowIndex
+      const left = column !== undefined ? Number(column) * 100 : 0
+      const top = row !== undefined ? Number(row) * 40 : 0
+      return {
+        left,
+        right: left + 100,
+        top,
+        bottom: top + 40,
+        width: 100,
+        height: 40,
+        x: left,
+        y: top,
+        toJSON: () => ({}),
+      }
+    })
+  }
+
+  it('moves a column by pressing its grip and dragging it past the next column', () => {
+    const spy = mockGridRects()
+    const { onApply } = setup()
+    fireEvent(
+      screen.getByTitle('Giữ và kéo để đổi vị trí cột Name'),
+      new MouseEvent('pointerdown', { bubbles: true, clientX: 50 }),
+    )
+    fireEvent(window, new MouseEvent('pointermove', { clientX: 160 }))
+    fireEvent(window, new MouseEvent('pointerup'))
+    fireEvent.click(screen.getByRole('button', { name: 'Áp dụng' }))
+    expect(onApply.mock.calls[0][0].config.columns.map((column: { id: string }) => column.id)).toEqual(['c2', 'c1'])
+    spy.mockRestore()
+  })
+
+  it('does not move anything for a plain click on a column grip', () => {
+    const spy = mockGridRects()
+    const { onApply } = setup()
+    const grip = screen.getByTitle('Giữ và kéo để đổi vị trí cột Name')
+    fireEvent(grip, new MouseEvent('pointerdown', { bubbles: true, clientX: 50 }))
+    fireEvent(window, new MouseEvent('pointermove', { clientX: 52 }))
+    fireEvent(window, new MouseEvent('pointerup'))
+    fireEvent.click(screen.getByRole('button', { name: 'Áp dụng' }))
+    expect(onApply.mock.calls[0][0].config.columns.map((column: { id: string }) => column.id)).toEqual(['c1', 'c2'])
+    spy.mockRestore()
+  })
+
+  it('moves a row by pressing its number and dragging it down', () => {
+    const spy = mockGridRects()
+    const { onApply } = setup()
+    fireEvent.click(screen.getByRole('button', { name: 'Thêm hàng' }))
+    const first = screen.getAllByRole('rowheader')[0]
+    fireEvent(first, new MouseEvent('pointerdown', { bubbles: true, clientY: 20 }))
+    fireEvent(window, new MouseEvent('pointermove', { clientY: 60 }))
+    fireEvent(window, new MouseEvent('pointerup'))
+    fireEvent.click(screen.getByRole('button', { name: 'Áp dụng' }))
+    expect(onApply.mock.calls[0][0].config.rows[1].id).toBe('r1')
+    spy.mockRestore()
+  })
 })

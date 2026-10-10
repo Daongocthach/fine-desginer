@@ -84,6 +84,8 @@ function bodyFontSize(config: WidgetConfig): number {
   return typeof config.fontSize === 'number' ? config.fontSize : TABLE_DEFAULTS.fontSize
 }
 const MIN_ROW_HEIGHT = 16
+/** Pointer distance before a press on a row number or column grip becomes a drag. */
+const DRAG_THRESHOLD = 4
 const MAX_ROW_HEIGHT = 200
 
 interface TableGridEditorDialogProps {
@@ -262,6 +264,57 @@ function GridEditorBody({
       window.removeEventListener('wheel', close)
     }
   }, [menu])
+
+  // Press and drag a row number or the grip on top of a column header to move that row or column.
+  const [drag, setDrag] = useState<{ kind: 'row' | 'column'; from: number; over: number }>()
+  const startReorder = (event: PointerEvent<HTMLElement>, kind: 'row' | 'column', from: number) => {
+    if (event.button !== 0) return
+    event.preventDefault()
+    const startX = event.clientX
+    const startY = event.clientY
+    const selector = kind === 'row' ? '[data-row-index]' : '[data-column-index]'
+    let moving = false
+    let over = from
+    const indexAt = (move: globalThis.PointerEvent) => {
+      const cells = Array.from(gridFrameRef.current?.querySelectorAll<HTMLElement>(selector) ?? [])
+      let found = cells.length - 1
+      for (const [position, cell] of cells.entries()) {
+        const rect = cell.getBoundingClientRect()
+        if ((kind === 'row' ? move.clientY : move.clientX) < (kind === 'row' ? rect.bottom : rect.right)) {
+          found = position
+          break
+        }
+      }
+      return Math.max(0, found)
+    }
+    const onMove = (move: globalThis.PointerEvent) => {
+      if (!moving && Math.hypot(move.clientX - startX, move.clientY - startY) < DRAG_THRESHOLD) return
+      moving = true
+      over = indexAt(move)
+      setDrag({ kind, from, over })
+    }
+    const onUp = () => {
+      window.removeEventListener('pointermove', onMove)
+      window.removeEventListener('pointerup', onUp)
+      setDrag(undefined)
+      if (!moving || over === from) return
+      const reorder = <T,>(items: T[]) => {
+        const next = [...items]
+        const [item] = next.splice(from, 1)
+        next.splice(over, 0, item)
+        return next
+      }
+      if (kind === 'row') {
+        setModel((current) => ({ ...current, rows: reorder(current.rows) }))
+        setFocus((current) => ({ ...current, row: over }))
+      } else {
+        setModel((current) => ({ ...current, columns: reorder(current.columns) }))
+        setFocus((current) => ({ ...current, column: over }))
+      }
+    }
+    window.addEventListener('pointermove', onMove)
+    window.addEventListener('pointerup', onUp)
+  }
 
   const menuCellKey = (target: GridMenu) => {
     const column = model.columns[target.column]
@@ -469,9 +522,15 @@ function GridEditorBody({
                             <th
                               key={column.id}
                               scope="col"
+                              data-column-index={columnIndex}
                               onContextMenu={(event) => openMenu(event, -1, columnIndex)}
                               className={cn(
                                 'relative border p-0 text-left font-semibold',
+                                drag?.kind === 'column' && drag.from === columnIndex && 'opacity-40',
+                                drag?.kind === 'column' &&
+                                  drag.over === columnIndex &&
+                                  drag.from !== columnIndex &&
+                                  'ring-2 ring-inset ring-primary',
                                 focus.row === -1 &&
                                   focus.column === columnIndex &&
                                   'outline-2 -outline-offset-2 outline-primary',
@@ -484,6 +543,15 @@ function GridEditorBody({
                                 opacity: viewConfig.showColumnHeader === false ? 0.55 : undefined,
                               }}
                             >
+                              <span
+                                title={t('designer.tableGrid.dragColumn', { column: column.label })}
+                                data-drag-grip="column"
+                                onPointerDown={(event) => startReorder(event, 'column', columnIndex)}
+                                className={cn(
+                                  'absolute left-0 top-0 z-10 h-1.5 w-full cursor-grab touch-none transition-colors hover:bg-primary/40 active:cursor-grabbing',
+                                  focus.row === -1 && focus.column === columnIndex && 'bg-primary/40',
+                                )}
+                              />
                               <input
                                 id={inputId(-1, columnIndex)}
                                 value={column.label}
@@ -507,13 +575,18 @@ function GridEditorBody({
                           )
                         })}
                         {canAddColumn && (
-                          <th scope="col" className="border p-0" style={{ borderColor: gridLinesColor }}>
+                          <th
+                            scope="col"
+                            className="border p-0"
+                            style={{ borderColor: gridLinesColor, background: headerBackground }}
+                          >
                             <button
                               type="button"
                               onClick={() => insertColumn(model.columns.length)}
                               aria-label={t('designer.tableGrid.addColumn')}
                               title={t('designer.tableGrid.addColumn')}
-                              className="flex h-full w-full cursor-pointer items-center justify-center text-slate-400 hover:bg-primary/10 hover:text-primary"
+                              className="flex h-full w-full cursor-pointer items-center justify-center opacity-50 transition-opacity hover:bg-primary/10 hover:text-primary hover:opacity-100"
+                              style={{ color: headerColor }}
                             >
                               <Plus size={14} aria-hidden="true" />
                             </button>
@@ -525,6 +598,8 @@ function GridEditorBody({
                       {model.rows.map((row, rowIndex) => (
                         <tr
                           key={row.id}
+                          data-row-index={rowIndex}
+                          className={cn(drag?.kind === 'row' && drag.from === rowIndex && 'opacity-40')}
                           style={{
                             height: layout.rowHeight,
                             background: striped && rowIndex % 2 === 1 ? 'rgba(148, 163, 184, 0.10)' : undefined,
@@ -532,10 +607,19 @@ function GridEditorBody({
                         >
                           <th
                             scope="row"
+                            title={t('designer.tableGrid.dragRow', { row: rowIndex + 1 })}
                             onContextMenu={(event) => openMenu(event, rowIndex, Math.max(0, focus.column))}
+                            onPointerDown={(event) => {
+                              setFocus({ row: rowIndex, column: Math.max(0, focus.column) })
+                              startReorder(event, 'row', rowIndex)
+                            }}
                             className={cn(
-                              'relative border bg-slate-100 text-center text-[10px] font-medium text-slate-400',
+                              'relative cursor-grab touch-none select-none border bg-slate-100 text-center text-[10px] font-medium text-slate-400 active:cursor-grabbing',
                               focus.row === rowIndex && 'bg-primary/15 text-primary',
+                              drag?.kind === 'row' &&
+                                drag.over === rowIndex &&
+                                drag.from !== rowIndex &&
+                                'ring-2 ring-inset ring-primary',
                             )}
                             style={{ borderColor: gridLinesColor }}
                           >
@@ -611,21 +695,45 @@ function GridEditorBody({
                               </td>
                             )
                           })}
+                          {canAddColumn && (
+                            <td
+                              className="border bg-slate-50"
+                              style={{ borderColor: gridLinesColor }}
+                              aria-hidden="true"
+                            />
+                          )}
                         </tr>
                       ))}
                       {canAddRow && (
-                        <tr>
-                          <td colSpan={model.columns.length + 1 + (canAddColumn ? 1 : 0)} className="p-0">
+                        <tr style={{ height: layout.rowHeight }}>
+                          <th
+                            scope="row"
+                            className="border bg-slate-100"
+                            style={{ borderColor: gridLinesColor }}
+                            aria-hidden="true"
+                          />
+                          <td
+                            colSpan={model.columns.length}
+                            className="border bg-slate-50 p-0"
+                            style={{ borderColor: gridLinesColor }}
+                          >
                             <button
                               type="button"
                               onClick={() => insertRow(model.rows.length)}
                               aria-label={t('designer.properties.tagTable.addRow')}
                               title={t('designer.properties.tagTable.addRow')}
-                              className="flex h-8 w-full cursor-pointer items-center justify-center text-slate-400 hover:bg-primary/10 hover:text-primary"
+                              className="flex h-full w-full cursor-pointer items-center justify-center text-slate-400 transition-colors hover:bg-primary/10 hover:text-primary"
                             >
                               <Plus size={14} aria-hidden="true" />
                             </button>
                           </td>
+                          {canAddColumn && (
+                            <td
+                              className="border bg-slate-50"
+                              style={{ borderColor: gridLinesColor }}
+                              aria-hidden="true"
+                            />
+                          )}
                         </tr>
                       )}
                     </tbody>
