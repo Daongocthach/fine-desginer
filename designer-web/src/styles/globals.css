@@ -259,6 +259,54 @@ p {
   height: 4px;
 }
 
+/* Table widgets: the scrollbar stays invisible until the table is hovered, so it does not cut into the header or the rounded border. */
+/* Firefox: standard properties. */
+.table-scroll,
+.dark .table-scroll {
+  scrollbar-width: thin;
+  scrollbar-color: transparent transparent;
+}
+.table-scroll:hover,
+.table-scroll:focus-within {
+  scrollbar-color: rgba(148, 163, 184, 0.55) transparent;
+}
+.dark .table-scroll:hover,
+.dark .table-scroll:focus-within {
+  scrollbar-color: rgba(148, 163, 184, 0.4) transparent;
+}
+/* Chromium/Safari: the standard properties would disable ::-webkit-scrollbar, so reset them and draw a 4px bar. */
+@supports selector(::-webkit-scrollbar) {
+  .table-scroll,
+  .dark .table-scroll,
+  .table-scroll:hover,
+  .table-scroll:focus-within,
+  .dark .table-scroll:hover,
+  .dark .table-scroll:focus-within {
+    scrollbar-width: auto;
+    scrollbar-color: auto;
+  }
+  .table-scroll::-webkit-scrollbar {
+    width: 4px;
+    height: 4px;
+  }
+  .table-scroll::-webkit-scrollbar-track,
+  .table-scroll::-webkit-scrollbar-corner {
+    background: transparent;
+  }
+  .table-scroll::-webkit-scrollbar-thumb,
+  .dark .table-scroll::-webkit-scrollbar-thumb {
+    border: 0;
+    border-radius: 9999px;
+    background-color: transparent;
+  }
+  .table-scroll:hover::-webkit-scrollbar-thumb {
+    background-color: rgba(148, 163, 184, 0.55);
+  }
+  .dark .table-scroll:hover::-webkit-scrollbar-thumb {
+    background-color: rgba(148, 163, 184, 0.4);
+  }
+}
+
 /* Hide default browser number input spin buttons */
 input[type='number']::-webkit-outer-spin-button,
 input[type='number']::-webkit-inner-spin-button {

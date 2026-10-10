@@ -105,3 +105,44 @@ describe('widget styles shared by designer, preview and runtime', () => {
     expect(svg).toHaveClass('h-auto')
   })
 })
+
+describe('TAG_TABLE header visibility', () => {
+  const columns = [{ id: 'c1', label: 'Cột A' }]
+  const rows = [{ id: 'r1', cells: { c1: { text: 'Ô 1' } } }]
+
+  it('shows the title and column header row by default', () => {
+    const { container } = renderWithProviders(
+      <WidgetRenderer widget={widget('TAG_TABLE', { title: 'Bảng máy', columns, rows })} />,
+    )
+    expect(screen.getByText('Bảng máy')).toBeInTheDocument()
+    expect(container.querySelector('thead')).not.toBeNull()
+  })
+
+  it('draws a rounded outer border by default and not when showBorder is off', () => {
+    const { container, rerender } = renderWithProviders(
+      <WidgetRenderer widget={widget('TAG_TABLE', { columns, rows })} />,
+    )
+    expect(container.querySelector('table')?.parentElement?.className).toContain('rounded-lg border')
+    rerender(<WidgetRenderer widget={widget('TAG_TABLE', { columns, rows, showBorder: false })} />)
+    expect(container.querySelector('table')?.parentElement?.className).not.toContain('border ')
+  })
+
+  it('hides the title and the column header row when turned off', () => {
+    const { container } = renderWithProviders(
+      <WidgetRenderer
+        widget={widget('TAG_TABLE', {
+          title: 'Bảng máy',
+          showTitle: false,
+          showColumnHeader: false,
+          columns,
+          rows,
+        })}
+      />,
+    )
+    expect(screen.queryByText('Bảng máy')).toBeNull()
+    expect(container.querySelector('thead')).toBeNull()
+    expect(screen.getByText('Ô 1')).toBeInTheDocument()
+    // The first row must not draw a top line on top of the outer border.
+    expect(container.querySelector('tbody tr')?.className).not.toContain('border-t')
+  })
+})

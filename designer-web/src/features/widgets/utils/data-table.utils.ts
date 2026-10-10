@@ -48,6 +48,8 @@ export interface DataTableSettings {
   refreshMs: DataTableRefreshMs
   pageSize: DataTablePageSize
   showSearch: boolean
+  /** Column header row (default on). */
+  showHeader: boolean
   rowHeight: number
   fontSize: number
   preview: DataTablePreview | null
@@ -109,6 +111,7 @@ export function dataTableSettings(config: Record<string, unknown>): DataTableSet
       : 0,
     pageSize: (DATA_TABLE_PAGE_SIZES as readonly unknown[]).includes(pageSize) ? (pageSize as DataTablePageSize) : 10,
     showSearch: config.dataShowSearch !== false,
+    showHeader: config.dataShowHeader !== false,
     rowHeight: clampInt(
       config.dataRowHeight,
       DATA_TABLE_ROW_HEIGHT.min,

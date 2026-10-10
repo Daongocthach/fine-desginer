@@ -18,6 +18,7 @@ describe('dataTableSettings', () => {
       refreshMs: 0,
       pageSize: 10,
       showSearch: true,
+      showHeader: true,
       rowHeight: 32,
       fontSize: 12,
       preview: null,

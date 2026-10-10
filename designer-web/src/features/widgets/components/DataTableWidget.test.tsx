@@ -72,6 +72,14 @@ describe('DataTableWidget', () => {
     expect(screen.getByText('id')).toBeInTheDocument()
   })
 
+  it('hides the column header row when dataShowHeader is off', () => {
+    const { container } = renderWithProviders(
+      <DataTableWidget widget={widget({ dataShowHeader: false })} projectId="project-1" />,
+    )
+    expect(screen.getByText('Line A')).toBeInTheDocument()
+    expect(container.querySelector('thead')).toBeNull()
+  })
+
   it('shows sample rows with a badge before the first run', () => {
     renderWithProviders(<DataTableWidget widget={widget()} projectId="project-1" />)
     expect(screen.getByText('Line A')).toBeInTheDocument()

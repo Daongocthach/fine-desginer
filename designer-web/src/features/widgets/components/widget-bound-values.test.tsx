@@ -239,11 +239,14 @@ describe('every bindable property changes the rendered output', () => {
 
   it.each(cases)('%s.%s', (type, property) => {
     const [first, second] = SAMPLES[property]
-    const widget = bound(type, [property], BASE_CONFIG[type])
-    const before = render(widget, { [property]: first })
+    // Scatter needs a complete X/Y pair to render a point.
+    const coordinateProperties = type === 'SCATTER_CHART' ? ['series_1_x'] : []
+    const coordinates = type === 'SCATTER_CHART' ? { series_1_x: 25 } : {}
+    const widget = bound(type, [property, ...coordinateProperties], BASE_CONFIG[type])
+    const before = render(widget, { ...coordinates, [property]: first })
     const html = before.container.innerHTML
     before.unmount()
-    const after = render(widget, { [property]: second })
+    const after = render(widget, { ...coordinates, [property]: second })
     expect(after.container.innerHTML).not.toBe(html)
   })
 })

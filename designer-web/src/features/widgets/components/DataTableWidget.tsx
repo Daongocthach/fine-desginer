@@ -66,7 +66,7 @@ export function DataTableWidget({ widget, projectId, runtime }: WidgetComponentP
 
   return (
     <div
-      className="relative flex h-full w-full flex-col overflow-hidden rounded-[inherit] text-slate-700 dark:text-slate-300"
+      className="relative flex h-full w-full flex-col overflow-hidden rounded-[inherit] border border-slate-200 text-slate-700 dark:border-slate-700 dark:text-slate-300"
       style={{ fontSize: settings.fontSize }}
     >
       {sample && <SampleDataBadge />}
@@ -126,23 +126,25 @@ export function DataTableWidget({ widget, projectId, runtime }: WidgetComponentP
             {status}
           </div>
         ) : (
-          <Table wrapperClassName="h-full" className="text-[1em]">
-            <TableHeader className="sticky top-0 z-[1] bg-slate-50 dark:bg-slate-800">
-              <TableRow>
-                {columns.map((column) => (
-                  <TableHead
-                    key={column.key}
-                    style={cellStyle}
-                    className={cn(
-                      'whitespace-nowrap px-3 py-0 text-[0.92em] font-semibold text-slate-600 dark:text-slate-300',
-                      ALIGN_CLASS[column.align],
-                    )}
-                  >
-                    {column.label}
-                  </TableHead>
-                ))}
-              </TableRow>
-            </TableHeader>
+          <Table wrapperClassName="table-scroll h-full" className="text-[1em]">
+            {settings.showHeader && (
+              <TableHeader className="sticky top-0 z-[1] bg-slate-50 dark:bg-slate-800">
+                <TableRow>
+                  {columns.map((column) => (
+                    <TableHead
+                      key={column.key}
+                      style={cellStyle}
+                      className={cn(
+                        'whitespace-nowrap px-3 py-0 text-[0.92em] font-semibold text-slate-600 dark:text-slate-300',
+                        ALIGN_CLASS[column.align],
+                      )}
+                    >
+                      {column.label}
+                    </TableHead>
+                  ))}
+                </TableRow>
+              </TableHeader>
+            )}
             <TableBody>
               {pageRows.map((row, index) => (
                 <TableRow key={(currentPage - 1) * settings.pageSize + index}>

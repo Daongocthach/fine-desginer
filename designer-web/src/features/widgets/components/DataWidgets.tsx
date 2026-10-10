@@ -492,6 +492,10 @@ function TableFrameBody({
   const hasCustomTitleColor = typeof config.titleColor === 'string'
   const hasCustomDivider = typeof config.dividerColor === 'string'
   const layout = tableLayout(config)
+  // Without a title the table fills the whole widget, with no padding around it.
+  const showTitle = config.showTitle !== false && title !== ''
+  const showColumnHeader = config.showColumnHeader !== false
+  const showBorder = config.showBorder !== false
 
   const [localPage, setLocalPage] = useState(1)
   const [infiniteCount, setInfiniteCount] = useState(batchSize)
@@ -529,44 +533,57 @@ function TableFrameBody({
 
   return (
     <div
-      className="flex h-full w-full flex-col overflow-hidden p-3 text-slate-700 sm:p-4 dark:text-slate-300"
+      className={`flex h-full w-full flex-col overflow-hidden text-slate-700 dark:text-slate-300 ${
+        showTitle ? 'p-3 sm:p-4' : ''
+      }`}
       style={{ color: hasCustomTextColor ? text(config.textColor) : undefined }}
     >
-      <div
-        className="mb-2.5 flex shrink-0 items-center gap-2 text-sm font-semibold text-slate-900 dark:text-white"
-        style={{ color: hasCustomTitleColor ? text(config.titleColor) : undefined }}
-      >
-        {alarm && <TriangleAlert size={16} color={text(config.iconColor, '#f59e0b')} />}
-        <span className="truncate">{title}</span>
-      </div>
+      {showTitle && (
+        <div
+          className="mb-2.5 flex shrink-0 items-center gap-2 text-sm font-semibold text-slate-900 dark:text-white"
+          style={{ color: hasCustomTitleColor ? text(config.titleColor) : undefined }}
+        >
+          {alarm && <TriangleAlert size={16} color={text(config.iconColor, '#f59e0b')} />}
+          <span className="truncate">{title}</span>
+        </div>
+      )}
 
-      <div onScroll={handleScroll} className="min-h-0 flex-1 overflow-x-auto overflow-y-auto">
+      <div
+        onScroll={handleScroll}
+        // Sized to its rows (not stretched to the widget) so the border closes under the last row; it scrolls once rows exceed the widget height.
+        className={`table-scroll min-h-0 overflow-x-auto overflow-y-auto ${
+          showBorder ? `rounded-lg border ${hasCustomDivider ? '' : 'border-slate-200 dark:border-slate-700'}` : ''
+        }`}
+        style={{ borderColor: showBorder && hasCustomDivider ? text(config.dividerColor) : undefined }}
+      >
         <table className="w-full table-fixed border-collapse text-left">
           <colgroup>
             {columns.map((column) => (
               <col key={column.key} style={column.width ? { width: column.width } : undefined} />
             ))}
           </colgroup>
-          <thead className="sticky top-0 z-10">
-            <tr
-              className={hasCustomHeaderBg ? '' : 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-400'}
-              style={{ background: hasCustomHeaderBg ? text(config.headerBackground) : undefined }}
-            >
-              {columns.map((column, columnIndex) => (
-                <TableCell
-                  key={column.key}
-                  header
-                  cellKey={column.headerKey}
-                  text={column.label}
-                  config={config}
-                  align={column.align}
-                  layout={layout}
-                  first={columnIndex === 0}
-                  resizeId={column.resizeId}
-                />
-              ))}
-            </tr>
-          </thead>
+          {showColumnHeader && (
+            <thead className="sticky top-0 z-10">
+              <tr
+                className={hasCustomHeaderBg ? '' : 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-400'}
+                style={{ background: hasCustomHeaderBg ? text(config.headerBackground) : undefined }}
+              >
+                {columns.map((column, columnIndex) => (
+                  <TableCell
+                    key={column.key}
+                    header
+                    cellKey={column.headerKey}
+                    text={column.label}
+                    config={config}
+                    align={column.align}
+                    layout={layout}
+                    first={columnIndex === 0}
+                    resizeId={column.resizeId}
+                  />
+                ))}
+              </tr>
+            </thead>
+          )}
           <tbody>
             {visibleRows.map((row, index) => {
               const originalIndex = startIndex + index
@@ -574,7 +591,8 @@ function TableFrameBody({
                 <tr
                   key={originalIndex}
                   className={
-                    layout.gridLines === 'none'
+                    // Without a header row the first row has no line above it (the outer border or the widget edge is there).
+                    layout.gridLines === 'none' || (index === 0 && !showColumnHeader)
                       ? ''
                       : `border-t ${hasCustomDivider ? '' : 'border-slate-200 dark:border-slate-800/80'}`
                   }
@@ -625,7 +643,9 @@ function TableFrameBody({
 
       {pagingMode === 'pagination' && (
         <div
-          className={`mt-2.5 flex shrink-0 items-center justify-between border-t pt-2 text-[10px] ${hasCustomTextColor ? '' : 'text-slate-500 dark:text-slate-400'} ${hasCustomDivider ? '' : 'border-slate-200/80 dark:border-slate-800/80'}`}
+          className={`flex shrink-0 items-center justify-between border-t text-[10px] ${
+            showTitle ? 'mt-2.5 pt-2' : 'px-2 py-1.5'
+          } ${hasCustomTextColor ? '' : 'text-slate-500 dark:text-slate-400'} ${hasCustomDivider ? '' : 'border-slate-200/80 dark:border-slate-800/80'}`}
           // A custom text color (e.g. light text on a dark screen) applies to the pager too.
           style={{
             color: hasCustomTextColor ? text(config.textColor) : undefined,
@@ -736,7 +756,7 @@ function TableCell({
         <span
           aria-hidden="true"
           data-table-col-resize={resizeId}
-          className="absolute -right-1 top-0 z-10 h-full w-2 cursor-col-resize hover:bg-primary/40"
+          className="absolute right-0 top-0 z-10 h-full w-2 cursor-col-resize hover:bg-primary/40"
         />
       )}
     </Cell>
