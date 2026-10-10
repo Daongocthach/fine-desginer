@@ -12,3 +12,15 @@ export type {
   OpcUaNodeValue,
   OpcUaReadNodesResult,
 } from './datasource.types'
+export type {
+  ModbusConnectionConfig,
+  ModbusErrorCode,
+  ModbusProbeTarget,
+  ModbusReadRange,
+  ModbusReadRequest,
+  ModbusReadResult,
+  ModbusTagDecoding,
+  ModbusTestRequest,
+  ModbusTestResult,
+  ModbusTestStatus,
+} from './modbus.types'

@@ -36,7 +36,8 @@ export interface TagBulkPayload {
   tags: Array<Omit<TagPayload, 'projectId' | 'datasourceId'>>
 }
 
-export type TagUpdatePayload = Omit<Partial<TagPayload>, 'projectId'>
+/** `unit: null` clears the unit. */
+export type TagUpdatePayload = Omit<Partial<TagPayload>, 'projectId' | 'unit'> & { unit?: string | null }
 
 /** List columns of a tag, as returned by the paged tag list. */
 export type TagListItem = Pick<

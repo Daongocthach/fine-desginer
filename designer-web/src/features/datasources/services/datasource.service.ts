@@ -6,6 +6,10 @@ import type {
   DatasourcePayload,
   DatasourceUpdatePayload,
   DatasourceUsage,
+  ModbusReadRequest,
+  ModbusReadResult,
+  ModbusTestRequest,
+  ModbusTestResult,
   OpcUaBrowseResult,
   OpcUaReadNodesResult,
 } from '../types'
@@ -36,6 +40,19 @@ export function deleteDatasource(projectId: string, id: string, force = false) {
 }
 export function testDatasourceConnection(projectId: string, id: string, signal?: AbortSignal) {
   return api.post<ConnectionTestResult>(`${base(projectId)}/${id}/test-connection`, undefined, { signal })
+}
+
+/**
+ * Tests a Modbus TCP connection: TCP, then a read of `tagId`, the `probe`
+ * range or the first tag of the connection. The response tells TCP and Modbus apart.
+ */
+export function testModbusConnection(projectId: string, id: string, request: ModbusTestRequest = {}) {
+  return api.post<ModbusTestResult>(`${base(projectId)}/${id}/test-connection`, request)
+}
+
+/** Reads registers/bits of a Modbus connection without creating tags (PLC errors are in `status`). */
+export function readModbus(projectId: string, id: string, request: ModbusReadRequest) {
+  return api.post<ModbusReadResult>(`${base(projectId)}/${id}/modbus/read`, request)
 }
 /** Direct children of an OPC UA node, one page at a time (or descendants with `recursive`). */
 export function browseOpcUa(

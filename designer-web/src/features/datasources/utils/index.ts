@@ -22,3 +22,6 @@ export {
   TAG_NAME_MAX_LENGTH,
   tagPayloadFromNode,
 } from './opc-ua.utils'
+export * from './modbus.utils'
+export * from './modbus.mapper'
+export * from './modbus-messages.utils'

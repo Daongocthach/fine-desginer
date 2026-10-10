@@ -7,3 +7,4 @@ export {
   OPC_UA_DEFAULT_SECURITY,
 } from './connection-protocols.constants'
 export type { ConnectionProtocol } from './connection-protocols.constants'
+export * from './modbus.constants'

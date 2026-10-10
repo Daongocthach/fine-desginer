@@ -1,0 +1,41 @@
+/**
+ * Modbus TCP limits and defaults. Mirrors
+ * designer-server/src/modules/datasources/modbus/modbus.constants.ts; the
+ * server validates the same rules.
+ */
+export const MODBUS_TCP = 'MODBUS_TCP' as const
+
+export const MODBUS_CONFIG_VERSION = 1
+export const MODBUS_TAG_CONFIG_VERSION = 1
+
+export const MODBUS_PORT = { default: 502, min: 1, max: 65_535 } as const
+/** No default is right for every device; 1 is only a starting point. */
+export const MODBUS_UNIT_ID = { default: 1, min: 0, max: 255 } as const
+export const MODBUS_TIMEOUT_MS = { default: 3_000, min: 500, max: 30_000 } as const
+/** The server collects values once per second, so faster intervals are not offered. */
+export const MODBUS_POLL_INTERVAL_MS = { default: 1_000, min: 1_000, max: 60_000 } as const
+
+export const MODBUS_MAX_ADDRESS = 65_535
+/** One manual read (register reader, preview). */
+export const MODBUS_READ_MAX_REGISTERS = 125
+export const MODBUS_READ_MAX_BITS = 256
+/** Tags created by one bulk request (POST /tags/bulk). */
+export const MODBUS_BULK_MAX_TAGS = 500
+
+export const MODBUS_AREAS = ['CO', 'DI', 'HR', 'IR'] as const
+export type ModbusArea = (typeof MODBUS_AREAS)[number]
+
+export const MODBUS_DATA_TYPES = ['BOOL', 'INT16', 'UINT16', 'INT32', 'UINT32', 'FLOAT32'] as const
+export type ModbusDataType = (typeof MODBUS_DATA_TYPES)[number]
+export type ModbusRegisterType = Exclude<ModbusDataType, 'BOOL'>
+export const MODBUS_REGISTER_TYPES: readonly ModbusRegisterType[] = ['INT16', 'UINT16', 'INT32', 'UINT32', 'FLOAT32']
+
+export const MODBUS_BYTE_ORDERS = ['ABCD', 'CDAB', 'BADC', 'DCBA'] as const
+export type ModbusByteOrder = (typeof MODBUS_BYTE_ORDERS)[number]
+export const MODBUS_16BIT_BYTE_ORDERS: readonly ModbusByteOrder[] = ['ABCD', 'BADC']
+
+/** A test result is shown as current this long; afterwards it reads "checked at …". */
+export const MODBUS_TEST_RESULT_TTL_MS = 2 * 60_000
+
+/** Name of a new connection, suggested in the create form. */
+export const MODBUS_DEFAULT_CONNECTION_NAME = 'PLC Modbus TCP'

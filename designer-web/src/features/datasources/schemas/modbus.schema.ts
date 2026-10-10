@@ -1,0 +1,154 @@
+import { z } from 'zod'
+import { validationMessage } from '@/i18n/validation'
+import { integerInRange, optionalText, requiredText } from '@/utils/schema.utils'
+import { CONNECTION_NAME_MAX_LENGTH } from '../constants/connection-protocols.constants'
+import {
+  MODBUS_AREAS,
+  MODBUS_BYTE_ORDERS,
+  MODBUS_DATA_TYPES,
+  MODBUS_MAX_ADDRESS,
+  MODBUS_POLL_INTERVAL_MS,
+  MODBUS_PORT,
+  MODBUS_READ_MAX_BITS,
+  MODBUS_READ_MAX_REGISTERS,
+  MODBUS_TIMEOUT_MS,
+  MODBUS_UNIT_ID,
+} from '../constants/modbus.constants'
+import type { Datasource } from '../types/datasource.types'
+import { hasDuplicateName, normalizeConnectionName } from '../utils/connection.utils'
+import {
+  byteOrdersFor,
+  dataTypesForArea,
+  isBitArea,
+  isIpv4,
+  modbusConfigOf,
+  modbusEndpointKey,
+  modbusWidth,
+} from '../utils/modbus.utils'
+
+/** Tag names: the server limit of CreateTagDto. */
+export const MODBUS_TAG_NAME_MAX_LENGTH = 150
+export const MODBUS_TAG_UNIT_MAX_LENGTH = 50
+
+/**
+ * Modbus TCP connection form. Names are unique in the project; one PLC
+ * endpoint (host, port, unit) is used by one connection only.
+ */
+export function createModbusConnectionSchema(others: readonly Datasource[]) {
+  return z
+    .object({
+      name: requiredText(CONNECTION_NAME_MAX_LENGTH).refine((name) => !hasDuplicateName(others, name), {
+        message: validationMessage('connections.form.duplicateName'),
+      }),
+      host: z
+        .string()
+        .trim()
+        .min(1, validationMessage('validation.required'))
+        .refine(isIpv4, validationMessage('modbus.form.invalidHost')),
+      port: integerInRange(MODBUS_PORT.min, MODBUS_PORT.max),
+      unitId: integerInRange(MODBUS_UNIT_ID.min, MODBUS_UNIT_ID.max),
+      timeoutMs: integerInRange(MODBUS_TIMEOUT_MS.min, MODBUS_TIMEOUT_MS.max),
+      pollIntervalMs: integerInRange(MODBUS_POLL_INTERVAL_MS.min, MODBUS_POLL_INTERVAL_MS.max),
+    })
+    .superRefine((values, context) => {
+      if (!isIpv4(values.host)) return
+      const key = modbusEndpointKey({ host: values.host.trim(), port: values.port, unitId: values.unitId })
+      const taken = others.some((item) => {
+        if (item.type.toUpperCase() !== 'MODBUS_TCP') return false
+        const config = modbusConfigOf(item)
+        return config.host !== '' && modbusEndpointKey(config) === key
+      })
+      if (taken)
+        context.addIssue({
+          code: 'custom',
+          path: ['host'],
+          message: validationMessage('modbus.form.duplicateEndpoint'),
+        })
+    })
+}
+
+export type ModbusConnectionFormValues = z.input<ReturnType<typeof createModbusConnectionSchema>>
+
+/** Existing tags of the connection, for duplicate checks. */
+export interface ModbusTagIdentity {
+  id: string
+  name: string
+  address: string
+  dataType: string
+}
+
+/**
+ * Add/edit form of one Modbus tag. `offset` is the zero-based protocol
+ * address; `valueOffset` is the constant added after scaling.
+ */
+export function createModbusTagSchema(others: readonly ModbusTagIdentity[]) {
+  const names = new Set(others.map((tag) => normalizeConnectionName(tag.name)))
+  const points = new Set(others.map((tag) => `${tag.address}:${tag.dataType.toUpperCase()}`))
+  return z
+    .object({
+      name: requiredText(MODBUS_TAG_NAME_MAX_LENGTH).refine((name) => !names.has(normalizeConnectionName(name)), {
+        message: validationMessage('modbus.tag.duplicateName'),
+      }),
+      area: z.enum(MODBUS_AREAS),
+      offset: integerInRange(0, MODBUS_MAX_ADDRESS),
+      dataType: z.enum(MODBUS_DATA_TYPES),
+      byteOrder: z.enum(MODBUS_BYTE_ORDERS),
+      scale: z
+        .number(validationMessage('validation.required'))
+
+        .refine((value) => value !== 0, validationMessage('modbus.tag.scaleZero')),
+      valueOffset: z.number(validationMessage('validation.required')),
+      unit: optionalText(MODBUS_TAG_UNIT_MAX_LENGTH),
+    })
+    .superRefine((values, context) => {
+      if (!dataTypesForArea(values.area).includes(values.dataType))
+        context.addIssue({
+          code: 'custom',
+          path: ['dataType'],
+          message: validationMessage(isBitArea(values.area) ? 'modbus.tag.boolOnly' : 'modbus.tag.noBool'),
+        })
+      const last = values.offset + modbusWidth(values.dataType) - 1
+      if (Number.isInteger(values.offset) && last > MODBUS_MAX_ADDRESS)
+        context.addIssue({
+          code: 'custom',
+          path: ['offset'],
+          message: validationMessage('modbus.tag.endPastMax', { last, max: MODBUS_MAX_ADDRESS }),
+        })
+      if (values.dataType !== 'BOOL' && !byteOrdersFor(values.dataType).includes(values.byteOrder))
+        context.addIssue({
+          code: 'custom',
+          path: ['byteOrder'],
+          message: validationMessage('modbus.tag.byteOrder16'),
+        })
+      if (points.has(`${values.area}:${values.offset}:${values.dataType}`))
+        context.addIssue({
+          code: 'custom',
+          path: ['offset'],
+          message: validationMessage('modbus.tag.duplicateAddress'),
+        })
+    })
+}
+
+export type ModbusTagFormValues = z.input<ReturnType<typeof createModbusTagSchema>>
+
+/** Range of the register reader. */
+export const modbusRangeSchema = z
+  .object({
+    area: z.enum(MODBUS_AREAS),
+    offset: integerInRange(0, MODBUS_MAX_ADDRESS),
+    // The limit depends on the area and is checked below.
+    quantity: integerInRange(1, MODBUS_MAX_ADDRESS + 1),
+  })
+  .superRefine((values, context) => {
+    const max = isBitArea(values.area) ? MODBUS_READ_MAX_BITS : MODBUS_READ_MAX_REGISTERS
+    if (values.quantity > max)
+      context.addIssue({ code: 'custom', path: ['quantity'], message: validationMessage('validation.max', { max }) })
+    else if (values.offset + values.quantity - 1 > MODBUS_MAX_ADDRESS)
+      context.addIssue({
+        code: 'custom',
+        path: ['quantity'],
+        message: validationMessage('modbus.reader.rangePastMax', { max: MODBUS_MAX_ADDRESS }),
+      })
+  })
+
+export type ModbusRangeFormValues = z.input<typeof modbusRangeSchema>

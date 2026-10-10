@@ -1,6 +1,18 @@
 import { useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { ChevronDown, ChevronRight, GripVertical, Pencil, Plus, RefreshCw, Search, Trash2, X } from 'lucide-react'
+import {
+  Activity,
+  ChevronDown,
+  ChevronRight,
+  GripVertical,
+  ListChecks,
+  Pencil,
+  Plus,
+  RefreshCw,
+  Search,
+  Trash2,
+  X,
+} from 'lucide-react'
 import { Button } from '@/common/components/ui/button'
 import {
   DropdownMenu,
@@ -13,13 +25,24 @@ import { toast } from '@/common/components/ui/sonner'
 import { ConnectionFormDialog } from '@/features/datasources/components/ConnectionFormDialog'
 import type { ConnectionProtocol } from '@/features/datasources/constants'
 import { DeleteConnectionDialog } from '@/features/datasources/components/DeleteConnectionDialog'
+import { ModbusConnectionDialog } from '@/features/datasources/components/modbus/ModbusConnectionDialog'
+import {
+  ModbusManagerDialog,
+  type ModbusManagerTab,
+} from '@/features/datasources/components/modbus/ModbusManagerDialog'
+import { ModbusStatusBadge } from '@/features/datasources/components/modbus/ModbusStatusBadge'
 import { OpcUaBrowserDialog } from '@/features/datasources/components/OpcUaBrowserDialog'
 import {
   useCanManageConnections,
   useDatasourceConnectionStatuses,
+  useModbusTest,
+  useModbusTestResult,
   useProjectDatasources,
 } from '@/features/datasources/hooks'
+import { useModbusStatusView } from '@/features/datasources/hooks/useModbusStatus'
 import type { Datasource } from '@/features/datasources/types'
+import { isModbusDatasource, modbusEndpointLabel } from '@/features/datasources/utils/modbus.utils'
+import { useDesignerStoreApi } from '@/features/designer/stores/designer.store'
 import { useProject } from '@/features/projects/hooks'
 import { getErrorMessage } from '@/services/api'
 import { cn } from '@/utils/cn'
@@ -35,6 +58,8 @@ interface CommChildItem {
   endpoint?: string
   isMock?: boolean
   datasourceId?: string
+  /** Modbus connections show their own explicit test status instead of the polled one. */
+  isModbus?: boolean
   /** Number of this project's tags on the connection. */
   tagCount?: number
 }
@@ -65,13 +90,20 @@ export function ProjectCommunicationTab({ projectId }: ProjectCommunicationTabPr
   const datasourcesQuery = useProjectDatasources(projectId)
   const projectQuery = useProject(projectId)
   const projectDatasources = useMemo(() => datasourcesQuery.data ?? [], [datasourcesQuery.data])
-  const datasourceIds = useMemo(() => projectDatasources.map((datasource) => datasource.id), [projectDatasources])
+  // Modbus connections are never polled: a test reads the PLC, so it only runs on request.
+  const datasourceIds = useMemo(
+    () => projectDatasources.filter((datasource) => !isModbusDatasource(datasource)).map((datasource) => datasource.id),
+    [projectDatasources],
+  )
   const connectionStatusesQuery = useDatasourceConnectionStatuses(projectId, datasourceIds)
   const loading = datasourcesQuery.isFetching || connectionStatusesQuery.isFetching
   const [search, setSearch] = useState('')
   const [formState, setFormState] = useState<{ protocol: ConnectionProtocol; datasource: Datasource | null } | null>(
     null,
   )
+  const [modbusManager, setModbusManager] = useState<{ datasourceId: string; tab: ModbusManagerTab } | null>(null)
+  const modbusTest = useModbusTest(projectId)
+  const designerStore = useDesignerStoreApi()
   const [deletingDatasource, setDeletingDatasource] = useState<Datasource | null>(null)
   const [selectedItemId, setSelectedItemId] = useState<string | null>(null)
   const [collapsedGroups, setCollapsedGroups] = useState<Record<string, boolean>>({})
@@ -80,6 +112,16 @@ export function ProjectCommunicationTab({ projectId }: ProjectCommunicationTabPr
   const canManageConnections = useCanManageConnections(projectId)
 
   const openCreateConnection = (protocol: ConnectionProtocol) => setFormState({ protocol, datasource: null })
+  const openModbusManager = (datasourceId: string, tab: ModbusManagerTab = 'tags') =>
+    setModbusManager({ datasourceId, tab })
+  /** Bindings to a deleted tag are dropped from the open screen too. */
+  const dropTagBindings = (tagId: string) => {
+    const { widgets, actions } = designerStore.getState()
+    if (!widgets.some((widget) => widget.bindings?.some((binding) => binding.tagId === tagId))) return
+    actions.replaceWidgets(
+      widgets.map((widget) => ({ ...widget, bindings: widget.bindings?.filter((binding) => binding.tagId !== tagId) })),
+    )
+  }
   const openEditConnection = (datasource: Datasource) =>
     setFormState({ protocol: datasource.type.toUpperCase() as ConnectionProtocol, datasource })
 
@@ -96,7 +138,8 @@ export function ProjectCommunicationTab({ projectId }: ProjectCommunicationTabPr
         const type = (ds.type || '').toUpperCase()
         if (group.id === 'opc-ua') return type.includes('OPC')
         if (group.id === 'modbus') return type.includes('MODBUS')
-        if (group.id === 'tcp-ip') return type.includes('TCP') || type.includes('SOCKET')
+        // MODBUS_TCP belongs to the Modbus group only.
+        if (group.id === 'tcp-ip') return !type.includes('MODBUS') && (type.includes('TCP') || type.includes('SOCKET'))
         if (group.id === 'mqtt') return type.includes('MQTT')
         return false
       })
@@ -104,10 +147,17 @@ export function ProjectCommunicationTab({ projectId }: ProjectCommunicationTabPr
       const realItems: CommChildItem[] = matchedDatasources.map((ds) => {
         const cfg = ds.config as Record<string, unknown> | null | undefined
         const connectionStatus = connectionStatusesQuery.data?.[ds.id]
+        const isModbus = isModbusDatasource(ds)
         const host =
           (cfg?.host as string | undefined) || (cfg?.endpoint as string | undefined) || (cfg?.url as string | undefined)
         const port = cfg?.port ? String(cfg.port) : ''
-        const endpoint = host ? (port ? `${host}:${port}` : host) : undefined
+        const endpoint = isModbus
+          ? modbusEndpointLabel(ds) || undefined
+          : host
+            ? port
+              ? `${host}:${port}`
+              : host
+            : undefined
 
         return {
           id: `real-${ds.id}`,
@@ -120,6 +170,7 @@ export function ProjectCommunicationTab({ projectId }: ProjectCommunicationTabPr
                 : 'DISCONNECTED',
           endpoint,
           datasourceId: ds.id,
+          isModbus,
           tagCount: ds._count?.tags ?? 0,
           isMock: false,
         }
@@ -186,8 +237,37 @@ export function ProjectCommunicationTab({ projectId }: ProjectCommunicationTabPr
         </div>
       </div>
 
+      <ModbusConnectionDialog
+        open={
+          Boolean(formState) &&
+          (formState?.protocol === 'MODBUS_TCP' ||
+            Boolean(formState?.datasource && isModbusDatasource(formState.datasource)))
+        }
+        projectId={projectId}
+        datasource={formState?.datasource}
+        existing={projectDatasources}
+        onClose={() => setFormState(null)}
+        onManageTags={(created) => {
+          setFormState(null)
+          openModbusManager(created.id)
+        }}
+      />
+
+      <ModbusManagerDialog
+        datasource={projectDatasources.find((candidate) => candidate.id === modbusManager?.datasourceId) ?? null}
+        projectId={projectId}
+        canEdit={canManageConnections}
+        initialTab={modbusManager?.tab}
+        onClose={() => setModbusManager(null)}
+        onConfigure={(datasource) => {
+          setModbusManager(null)
+          openEditConnection(datasource)
+        }}
+        onTagDeleted={dropTagBindings}
+      />
+
       <ConnectionFormDialog
-        open={Boolean(formState)}
+        open={Boolean(formState) && formState?.protocol !== 'MODBUS_TCP'}
         projectId={projectId}
         protocol={formState?.protocol}
         datasource={formState?.datasource}
@@ -200,6 +280,7 @@ export function ProjectCommunicationTab({ projectId }: ProjectCommunicationTabPr
         datasource={deletingDatasource}
         onClose={() => setDeletingDatasource(null)}
         onDeleted={(deleted) => {
+          if (modbusManager?.datasourceId === deleted.id) setModbusManager(null)
           if (activeItem?.datasourceId === deleted.id) {
             setBrowserModalOpen(false)
             setActiveItem(null)
@@ -330,6 +411,10 @@ export function ProjectCommunicationTab({ projectId }: ProjectCommunicationTabPr
                               variant="ghost"
                               onClick={() => {
                                 setSelectedItemId(item.id)
+                                if (item.isModbus && item.datasourceId) {
+                                  openModbusManager(item.datasourceId)
+                                  return
+                                }
                                 if (group.protocol !== 'OPC_UA') {
                                   toast.info(t('designer.communicationTab.browseUnsupported', { protocol: group.name }))
                                   return
@@ -351,9 +436,18 @@ export function ProjectCommunicationTab({ projectId }: ProjectCommunicationTabPr
                                     {item.endpoint}
                                   </span>
                                 )}
+                                {item.isModbus && datasource && (
+                                  <ModbusItemStatus
+                                    projectId={projectId}
+                                    datasource={datasource}
+                                    testing={
+                                      modbusTest.isPending && modbusTest.variables?.datasourceId === datasource.id
+                                    }
+                                  />
+                                )}
                               </span>
 
-                              {!canManageConnections && (
+                              {!canManageConnections && !item.isModbus && (
                                 <span
                                   className="relative mt-0.5 shrink-0"
                                   title={statusLabel}
@@ -394,6 +488,7 @@ export function ProjectCommunicationTab({ projectId }: ProjectCommunicationTabPr
                                     <GripVertical size={14} />
                                     <span
                                       className={cn(
+                                        item.isModbus && 'hidden',
                                         'absolute right-0 top-0 h-2 w-2 rounded-full border border-white shadow-sm dark:border-[#080e1a]',
                                         item.status === 'CONNECTED' && 'bg-emerald-500',
                                         item.status === 'DISCONNECTED' && 'bg-rose-500',
@@ -402,7 +497,22 @@ export function ProjectCommunicationTab({ projectId }: ProjectCommunicationTabPr
                                     />
                                   </Button>
                                 </DropdownMenuTrigger>
-                                <DropdownMenuContent align="end" className="w-36">
+                                <DropdownMenuContent align="end" className="w-44">
+                                  {item.isModbus && (
+                                    <>
+                                      <DropdownMenuItem
+                                        onSelect={() => modbusTest.mutate({ datasourceId: datasource.id })}
+                                        disabled={modbusTest.isPending}
+                                      >
+                                        <Activity />
+                                        {t('modbus.sidebar.test')}
+                                      </DropdownMenuItem>
+                                      <DropdownMenuItem onSelect={() => openModbusManager(datasource.id)}>
+                                        <ListChecks />
+                                        {t('modbus.sidebar.manageTags')}
+                                      </DropdownMenuItem>
+                                    </>
+                                  )}
                                   <DropdownMenuItem onSelect={() => openEditConnection(datasource)}>
                                     <Pencil />
                                     {t('designer.communicationTab.editConnection')}
@@ -439,5 +549,24 @@ export function ProjectCommunicationTab({ projectId }: ProjectCommunicationTabPr
         }}
       />
     </div>
+  )
+}
+
+/** Status line of a Modbus connection: icon + text, from the last explicit test only. */
+function ModbusItemStatus({
+  projectId,
+  datasource,
+  testing,
+}: {
+  projectId: string
+  datasource: Datasource
+  testing: boolean
+}) {
+  const stored = useModbusTestResult(projectId, datasource.id)
+  const status = useModbusStatusView(datasource, stored.data, testing)
+  return (
+    <span className="mt-1 block" aria-live="polite">
+      <ModbusStatusBadge kind={status.kind} label={status.label} size="sm" />
+    </span>
   )
 }
