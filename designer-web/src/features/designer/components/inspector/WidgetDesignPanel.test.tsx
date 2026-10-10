@@ -30,7 +30,7 @@ function renderPanel() {
     <WidgetDesignPanel widget={table} widgets={[table]} projectId="p1" onChange={onChange} onConfigChange={vi.fn()} />,
   )
   expect(screen.queryByRole('button', { name: 'Thêm hàng' })).not.toBeInTheDocument()
-  fireEvent.click(screen.getByRole('button', { name: 'Cấu hình chi tiết trong sidebar' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Mở trình sửa bảng' }))
   return onChange
 }
 
@@ -38,14 +38,16 @@ describe('WidgetDesignPanel – TAG_TABLE', () => {
   it('adds a row from the Design tab', () => {
     const onChange = renderPanel()
     fireEvent.click(screen.getByRole('button', { name: 'Thêm hàng' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Áp dụng' }))
     const rows = onChange.mock.calls[0][0].config?.rows as Array<{ id: string }>
     expect(rows).toHaveLength(2)
     expect(rows[0]).toEqual({ id: 'r1', cells: { c1: { text: 'Lò 1' } } })
   })
 
-  it('adds a text column from the Design tab', () => {
+  it('adds a column from the table editor', () => {
     const onChange = renderPanel()
-    fireEvent.click(screen.getByRole('button', { name: 'Thêm cột văn bản' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Thêm cột' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Áp dụng' }))
     expect(onChange.mock.calls[0][0].config?.columns).toEqual([
       { id: 'c1', label: 'Thiết bị', kind: 'text' },
       expect.objectContaining({ kind: 'text' }),

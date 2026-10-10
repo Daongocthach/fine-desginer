@@ -1,19 +1,15 @@
 import type { ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { WidgetConfig } from '@/features/widgets/types'
-import {
-  TABLE_DEFAULTS,
-  TAG_LIST_MAX_PAGE_SIZE,
-  tableLayout,
-  tagListSettings,
-  tagTableRowSource,
-} from '@/features/widgets/utils/tag-table.utils'
+import { TABLE_DEFAULTS, tableLayout } from '@/features/widgets/utils/tag-table.utils'
 import { configBoolean, configNumber, configString } from '../../utils/inspector.utils'
 import { ColorControl, NumberControl, SelectControl, TextControl, ToggleControl } from './InspectorControls'
 
 interface TableStyleFieldsProps {
   config: WidgetConfig
   onConfigChange: (patch: WidgetConfig) => void
+  /** Stack the groups in one column (side panel) instead of two. */
+  compact?: boolean
 }
 
 function FieldGroup({ title, children }: { title: string; children: ReactNode }) {
@@ -30,15 +26,13 @@ function FieldGroup({ title, children }: { title: string; children: ReactNode })
  * paging, header row, body, lines and the outer border. Rendered in the table
  * editor dialog, so the sidebar only needs a button for the table.
  */
-export function TableStyleFields({ config, onConfigChange }: TableStyleFieldsProps) {
+export function TableStyleFields({ config, onConfigChange, compact = false }: TableStyleFieldsProps) {
   const { t } = useTranslation()
   const layout = tableLayout(config)
   const pagingMode = configString(config, 'pagingMode', 'all')
   const showColumnHeader = configBoolean(config, 'showColumnHeader', true)
-  // A tag list is always paged by the server; hand-made rows choose how they are shown.
-  const tagList = tagTableRowSource(config) === 'tags'
   return (
-    <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+    <div className={compact ? 'space-y-3' : 'grid grid-cols-1 gap-3 md:grid-cols-2'}>
       <FieldGroup title={t('designer.inspector.groups.tableData')}>
         <TextControl
           label={t('designer.properties.title')}
@@ -50,46 +44,36 @@ export function TableStyleFields({ config, onConfigChange }: TableStyleFieldsPro
           value={configBoolean(config, 'showTitle', true)}
           onChange={(showTitle) => onConfigChange({ showTitle })}
         />
-        {tagList ? (
-          <NumberControl
-            label={t('designer.properties.pageSize')}
-            value={tagListSettings(config).pageSize}
-            min={1}
-            max={TAG_LIST_MAX_PAGE_SIZE}
-            onChange={(pageSize) => onConfigChange({ pageSize })}
+        <>
+          <SelectControl
+            label={t('designer.properties.pagingMode')}
+            value={pagingMode}
+            options={[
+              { value: 'all', label: t('designer.properties.pagingModes.all') },
+              { value: 'pagination', label: t('designer.properties.pagingModes.pagination') },
+              { value: 'infinite', label: t('designer.properties.pagingModes.infinite') },
+            ]}
+            onChange={(value) => onConfigChange({ pagingMode: value })}
           />
-        ) : (
-          <>
-            <SelectControl
-              label={t('designer.properties.pagingMode')}
-              value={pagingMode}
-              options={[
-                { value: 'all', label: t('designer.properties.pagingModes.all') },
-                { value: 'pagination', label: t('designer.properties.pagingModes.pagination') },
-                { value: 'infinite', label: t('designer.properties.pagingModes.infinite') },
-              ]}
-              onChange={(value) => onConfigChange({ pagingMode: value })}
+          {pagingMode === 'pagination' && (
+            <NumberControl
+              label={t('designer.properties.pageSize')}
+              value={configNumber(config, 'pageSize', 5)}
+              min={1}
+              max={100}
+              onChange={(pageSize) => onConfigChange({ pageSize })}
             />
-            {pagingMode === 'pagination' && (
-              <NumberControl
-                label={t('designer.properties.pageSize')}
-                value={configNumber(config, 'pageSize', 5)}
-                min={1}
-                max={100}
-                onChange={(pageSize) => onConfigChange({ pageSize })}
-              />
-            )}
-            {pagingMode === 'infinite' && (
-              <NumberControl
-                label={t('designer.properties.batchSize')}
-                value={configNumber(config, 'batchSize', 10)}
-                min={1}
-                max={100}
-                onChange={(batchSize) => onConfigChange({ batchSize })}
-              />
-            )}
-          </>
-        )}
+          )}
+          {pagingMode === 'infinite' && (
+            <NumberControl
+              label={t('designer.properties.batchSize')}
+              value={configNumber(config, 'batchSize', 10)}
+              min={1}
+              max={100}
+              onChange={(batchSize) => onConfigChange({ batchSize })}
+            />
+          )}
+        </>
       </FieldGroup>
 
       <FieldGroup title={t('designer.inspector.groups.tableHeader')}>

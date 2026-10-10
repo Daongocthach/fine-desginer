@@ -43,7 +43,6 @@ export interface TagTableColumn {
 export interface TagTableCell {
   text?: string
 }
-
 export interface TagTableRow {
   id: string
   cells: Record<string, TagTableCell>

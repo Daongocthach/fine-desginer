@@ -180,7 +180,10 @@ export function TableCellPanel({ widget, cellKey, projectId, onChange, onBack, o
                               ...model,
                               rows: model.rows.map((row) =>
                                 row.id === ref.rowId
-                                  ? { ...row, cells: { ...row.cells, [ref.columnId]: { text } } }
+                                  ? {
+                                      ...row,
+                                      cells: { ...row.cells, [ref.columnId]: { ...row.cells[ref.columnId], text } },
+                                    }
                                   : row,
                               ),
                             }),
