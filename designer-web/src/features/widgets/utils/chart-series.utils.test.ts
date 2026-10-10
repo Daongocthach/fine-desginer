@@ -106,4 +106,35 @@ describe('chart-series.utils', () => {
     expect(bindings.some((b) => b.property === 's2' && b.tagId === 'tag2')).toBe(true)
     expect(bindings.some((b) => b.property === 's3' && b.tagId === 'tag3')).toBe(true)
   })
+  it('removes bindings for deleted series while preserving unrelated bindings', () => {
+    const oldSeries = [{ id: 'custom', name: 'Old', color: '#111', tagId: 'old-tag' }]
+    const bindings = syncSeriesBindings(
+      [
+        { property: 'custom', tagId: 'old-tag' },
+        { property: 'custom_x', tagId: 'x-tag' },
+        { property: 'custom_y', tagId: 'y-tag' },
+        { property: 'value', tagId: 'old-tag' },
+        { property: 'visible', tagId: 'visibility-tag' },
+      ],
+      [],
+      'widget',
+      oldSeries,
+    )
+    expect(bindings).toEqual([{ property: 'visible', tagId: 'visibility-tag' }])
+  })
+
+  it('preserves an explicitly empty series list', () => {
+    const widget: DesignerWidget = {
+      id: 'empty',
+      type: 'CHART',
+      x: 0,
+      y: 0,
+      width: 400,
+      height: 200,
+      rotation: 0,
+      zIndex: 0,
+      config: { series: [] },
+    }
+    expect(normalizeChartSeries(widget)).toEqual([])
+  })
 })

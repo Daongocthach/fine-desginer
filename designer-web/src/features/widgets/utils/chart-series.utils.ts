@@ -25,7 +25,7 @@ export function normalizeChartSeries(widget: DesignerWidget): ChartSeriesConfig[
   const bindings = widget.bindings || []
 
   // If new series array already exists in config, reconcile with bindings
-  if (Array.isArray(config.series) && config.series.length > 0) {
+  if (Array.isArray(config.series)) {
     return (config.series as Partial<ChartSeriesConfig>[]).map((s, idx) => {
       const id = s.id || `series_${idx + 1}`
       // Check if there is an explicit series binding (either property === id or series property)
@@ -107,10 +107,11 @@ export function syncSeriesBindings(
   currentBindings: WidgetBinding[] = [],
   seriesList: ChartSeriesConfig[],
   widgetId: string,
+  previousSeries: ChartSeriesConfig[] = [],
 ): WidgetBinding[] {
   // Retain non-series bindings (such as 'visible', 'title', etc.)
   const reservedSeriesProps = new Set<string>()
-  seriesList.forEach((s) => {
+  ;[...previousSeries, ...seriesList].forEach((s) => {
     reservedSeriesProps.add(s.id)
     reservedSeriesProps.add(`${s.id}_x`)
     reservedSeriesProps.add(`${s.id}_y`)

@@ -34,7 +34,7 @@ export function PieChartWidget({ widget, value, values, runtime }: WidgetCompone
       ? config.donutHoleSize
       : 0.6
 
-  const [hoveredSlice, setHoveredSlice] = useState<SliceData | null>(null)
+  const [hoveredSliceId, setHoveredSliceId] = useState<string | null>(null)
 
   // Current values
   const currentReadings = useMemo(() => {
@@ -62,7 +62,7 @@ export function PieChartWidget({ widget, value, values, runtime }: WidgetCompone
 
   const isLive = currentReadings.some((v) => v !== undefined)
   const sample = !isLive
-  const noData = !sampleAllowed && sample
+  const noData = seriesConfig.length === 0 || (!sampleAllowed && sample)
 
   // Compute slice data
   const { slices, total, hasNegative, isAllZero } = useMemo(() => {
@@ -71,8 +71,9 @@ export function PieChartWidget({ widget, value, values, runtime }: WidgetCompone
         ? seriesConfig.map((_, idx) => SAMPLE_PIE_VALUES[idx % SAMPLE_PIE_VALUES.length])
         : currentReadings.map((v) => (v !== undefined ? v : 0))
 
-    const neg = rawValues.some((v) => v < 0)
-    const sum = rawValues.reduce((acc, v) => acc + (v > 0 ? v : 0), 0)
+    const visibleValues = rawValues.filter((_, idx) => seriesConfig[idx].visible !== false)
+    const neg = visibleValues.some((v) => v < 0)
+    const sum = visibleValues.reduce((acc, v) => acc + (v > 0 ? v : 0), 0)
     const allZero = sum === 0
 
     if (neg || allZero) {
@@ -105,6 +106,8 @@ export function PieChartWidget({ widget, value, values, runtime }: WidgetCompone
 
     return { slices: calculatedSlices, total: sum, hasNegative: neg, isAllZero: allZero }
   }, [sample, sampleAllowed, seriesConfig, currentReadings])
+
+  const hoveredSlice = slices.find((slice) => slice.id === hoveredSliceId)
 
   if (noData) return <ChartNoData message={t('widgets.noData', 'Chưa có dữ liệu')} />
 
@@ -165,8 +168,8 @@ export function PieChartWidget({ widget, value, values, runtime }: WidgetCompone
                       'cursor-pointer transition-all duration-150',
                       isHovered ? 'opacity-100 drop-shadow-md' : 'hover:opacity-90',
                     )}
-                    onMouseEnter={() => setHoveredSlice(slice)}
-                    onMouseLeave={() => setHoveredSlice(null)}
+                    onMouseEnter={() => setHoveredSliceId(slice.id)}
+                    onMouseLeave={() => setHoveredSliceId(null)}
                   >
                     <title>{`${slice.name}: ${slice.value} ${unit} (${slice.percent.toFixed(1)}%)`}</title>
                   </path>
@@ -195,8 +198,8 @@ export function PieChartWidget({ widget, value, values, runtime }: WidgetCompone
                 <div
                   key={slice.id}
                   className="flex items-center gap-1.5 truncate cursor-pointer hover:opacity-80"
-                  onMouseEnter={() => setHoveredSlice(slice)}
-                  onMouseLeave={() => setHoveredSlice(null)}
+                  onMouseEnter={() => setHoveredSliceId(slice.id)}
+                  onMouseLeave={() => setHoveredSliceId(null)}
                 >
                   <span className="h-2 w-2 rounded-full shrink-0" style={{ backgroundColor: slice.color }} />
                   <span className="truncate flex-1">{slice.name}</span>

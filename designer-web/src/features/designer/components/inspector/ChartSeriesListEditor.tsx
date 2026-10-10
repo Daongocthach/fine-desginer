@@ -284,7 +284,7 @@ function SeriesTagPicker({ tagId, tag, tags, isLoading, error, onRetry, onSelect
             variant="ghost"
             className={cn(
               TAG_TOKEN_CLASS_NAME,
-              'h-auto min-w-0 flex-1 justify-start truncate p-0 text-xs hover:bg-transparent active:scale-100',
+              'h-auto min-w-0 flex-1 justify-start truncate p-0 hover:bg-transparent active:scale-100',
             )}
           >
             <span className="truncate">{tokenText}</span>

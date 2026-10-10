@@ -75,7 +75,7 @@ export function BarChartWidget({ widget, value, values, runtime }: WidgetCompone
     }
   }
 
-  if (hasChanged) {
+  if (isLegacyLine && hasChanged) {
     setPrevReadings(currentReadings)
     const hasAnyLive = Object.values(currentReadings).some((v) => v !== undefined)
     if (hasAnyLive) {
@@ -84,36 +84,28 @@ export function BarChartWidget({ widget, value, values, runtime }: WidgetCompone
   }
 
   const isLive = Object.values(currentReadings).some((v) => v !== undefined && Number.isFinite(v))
-  const sample = !isLive && history.length === 0
-  const noData = !sampleAllowed && sample
+  const sample = !isLive && (!isLegacyLine || history.length === 0)
+  const noData = seriesConfig.length === 0 || (!sampleAllowed && sample)
 
-  // When multiple series exist and we are comparing their latest values:
-  // Each category is a series item, OR when single series with historical values.
-  const isMultiSeriesInstant = seriesConfig.length > 1
-
-  // Categories and their data points
+  // Bars compare the latest tag values; only legacy lines keep time history.
   const chartData = useMemo(() => {
-    if (sample && sampleAllowed) {
-      if (isMultiSeriesInstant) {
-        return seriesConfig.map((s, idx) => ({
-          label: s.name,
-          values: { [s.id]: SAMPLE_BAR_POINTS[idx % SAMPLE_BAR_POINTS.length] },
-        }))
-      }
-      return SAMPLE_BAR_POINTS.map((pt, idx) => ({
-        label: `${idx + 1}`,
-        values: { [seriesConfig[0]?.id || 'series_1']: pt },
-      }))
-    }
-
-    if (isMultiSeriesInstant) {
-      // Comparison of current values across series
+    if (!isLegacyLine) {
       return [
         {
-          label: t('designer.inspector.fields.current', 'Hiện tại'),
-          values: currentReadings,
+          values:
+            sample && sampleAllowed
+              ? Object.fromEntries(
+                  seriesConfig.map((s, idx) => [s.id, SAMPLE_BAR_POINTS[idx % SAMPLE_BAR_POINTS.length]]),
+                )
+              : currentReadings,
         },
       ]
+    }
+
+    if (sample && sampleAllowed) {
+      return SAMPLE_BAR_POINTS.map((pt) => ({
+        values: { [seriesConfig[0]?.id || 'series_1']: pt },
+      }))
     }
 
     // Single series time points
@@ -122,10 +114,21 @@ export function BarChartWidget({ widget, value, values, runtime }: WidgetCompone
       label: `${idx + 1}`,
       values: { [sId]: pt[sId] },
     }))
-  }, [sample, sampleAllowed, isMultiSeriesInstant, seriesConfig, currentReadings, history, t])
+  }, [sample, sampleAllowed, isLegacyLine, seriesConfig, currentReadings, history])
 
   // Determine scale bounds (handle negative values and 0 baseline)
-  const allValues = chartData.flatMap((d) => Object.values(d.values).filter((v): v is number => typeof v === 'number'))
+  const allValues = chartData.flatMap((d) => {
+    const visibleValues = seriesConfig
+      .filter((s) => s.visible !== false)
+      .map((s) => d.values[s.id])
+      .filter((v): v is number => typeof v === 'number' && Number.isFinite(v))
+    return isStacked
+      ? [
+          visibleValues.reduce((sum, v) => sum + Math.min(0, v), 0),
+          visibleValues.reduce((sum, v) => sum + Math.max(0, v), 0),
+        ]
+      : visibleValues
+  })
   const rawMin = config.autoScale === true && allValues.length > 0 ? Math.min(0, ...allValues) : Math.min(0, configMin)
   const rawMax = config.autoScale === true && allValues.length > 0 ? Math.max(0, ...allValues) : Math.max(0, configMax)
   const min = rawMin === rawMax ? rawMin - 1 : rawMin

@@ -105,6 +105,51 @@ describe('Chart Widget System Upgrades', () => {
       expect(rects.length).toBeGreaterThanOrEqual(2)
     })
 
+    it.each(['vertical', 'horizontal'])('updates one tag in place for %s bars', (orientation) => {
+      const widget = widgetOf('CHART', {
+        chartType: 'bar',
+        orientation,
+        series: [{ id: 'p1', name: 'Power', color: '#2563eb', tagId: 'tag1' }],
+      })
+      const { container, rerender } = renderWithProviders(
+        <BarChartWidget widget={widget} values={{ p1: 20 }} runtime />,
+      )
+      rerender(<BarChartWidget widget={widget} values={{ p1: 75 }} runtime />)
+      const bars = container.querySelectorAll('rect')
+      expect(bars).toHaveLength(1)
+      expect(bars[0].textContent).toContain('Power: 75')
+      expect(bars[0]).toHaveAttribute(
+        orientation === 'vertical' ? 'height' : 'width',
+        orientation === 'vertical' ? '22.5' : '60',
+      )
+
+      rerender(<BarChartWidget widget={widget} values={{ p1: undefined }} runtime />)
+      expect(container.querySelectorAll('rect')).toHaveLength(0)
+      expect(container.textContent).toContain('Chưa có dữ liệu')
+    })
+
+    it('renders one sample bar per configured series and keeps their positions when live', () => {
+      const widget = widgetOf('CHART', {
+        chartType: 'bar',
+        series: [
+          { id: 'p1', name: 'Power 1', color: '#2563eb', tagId: 'tag1' },
+          { id: 'p2', name: 'Power 2', color: '#16a34a', tagId: 'tag2' },
+        ],
+      })
+      const { container, rerender } = renderWithProviders(<BarChartWidget widget={widget} />)
+      const positions = Array.from(container.querySelectorAll('rect'), (bar) => bar.getAttribute('x'))
+      expect(positions).toHaveLength(2)
+      rerender(<BarChartWidget widget={widget} values={{ p1: 30, p2: 60 }} runtime />)
+      expect(Array.from(container.querySelectorAll('rect'), (bar) => bar.getAttribute('x'))).toEqual(positions)
+      expect(container.querySelectorAll('rect title')[0].textContent).toContain('Power 1: 30')
+      expect(container.querySelectorAll('rect title')[1].textContent).toContain('Power 2: 60')
+    })
+
+    it('renders only one sample bar for a single tag', () => {
+      const { container } = renderWithProviders(<BarChartWidget widget={widgetOf('CHART', { chartType: 'bar' })} />)
+      expect(container.querySelectorAll('rect')).toHaveLength(1)
+    })
+
     it('renders horizontal bars properly', () => {
       const widget = widgetOf('CHART', {
         orientation: 'horizontal',

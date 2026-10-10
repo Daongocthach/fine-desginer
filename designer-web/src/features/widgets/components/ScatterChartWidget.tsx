@@ -32,9 +32,7 @@ export function ScatterChartWidget({ widget, value, values, runtime }: WidgetCom
   const gridColor = typeof config.gridColor === 'string' ? config.gridColor : 'currentColor'
   const hasCustomTextColor = typeof config.textColor === 'string'
 
-  const [hoveredPoint, setHoveredPoint] = useState<{ seriesName: string; x: number; y: number; color: string } | null>(
-    null,
-  )
+  const [hoveredPointKey, setHoveredPointKey] = useState<{ seriesId: string; index: number } | null>(null)
 
   // Current readings for X and Y for each series
   const currentReadings = useMemo(() => {
@@ -75,9 +73,9 @@ export function ScatterChartWidget({ widget, value, values, runtime }: WidgetCom
     })
   }, [seriesConfig, values, value, config.value])
 
-  const isLive = currentReadings.some((pt) => pt.y !== undefined)
+  const isLive = currentReadings.some((pt) => pt.x !== undefined && pt.y !== undefined)
   const sample = !isLive
-  const noData = !sampleAllowed && sample
+  const noData = seriesConfig.length === 0 || (!sampleAllowed && sample)
 
   // Gather all points per series
   const pointsData = useMemo(() => {
@@ -94,9 +92,9 @@ export function ScatterChartWidget({ widget, value, values, runtime }: WidgetCom
     return seriesConfig.map((s, idx) => {
       const reading = currentReadings[idx]
       const points: Array<{ x: number; y: number }> = []
-      if (reading.y !== undefined) {
+      if (reading.x !== undefined && reading.y !== undefined) {
         points.push({
-          x: reading.x ?? 0,
+          x: reading.x,
           y: reading.y,
         })
       }
@@ -104,12 +102,22 @@ export function ScatterChartWidget({ widget, value, values, runtime }: WidgetCom
     })
   }, [sample, sampleAllowed, seriesConfig, currentReadings])
 
+  const hoveredSeries = pointsData.find(
+    (item) => item.series.id === hoveredPointKey?.seriesId && item.series.visible !== false,
+  )
+  const hoveredReading = hoveredPointKey ? hoveredSeries?.points[hoveredPointKey.index] : undefined
+  const hoveredPoint =
+    hoveredSeries && hoveredReading
+      ? { ...hoveredReading, seriesName: hoveredSeries.series.name, color: hoveredSeries.series.color }
+      : null
+
   // Scale ranges
   const { minX, maxX, minY, maxY } = useMemo(() => {
     const allX: number[] = []
     const allY: number[] = []
 
     pointsData.forEach((s) => {
+      if (s.series.visible === false) return
       s.points.forEach((p) => {
         allX.push(p.x)
         allY.push(p.y)
@@ -118,8 +126,13 @@ export function ScatterChartWidget({ widget, value, values, runtime }: WidgetCom
 
     const calcMinX = allX.length > 0 ? Math.min(0, ...allX) : 0
     const calcMaxX = allX.length > 0 ? Math.max(100, ...allX) : 100
-    const calcMinY = allY.length > 0 ? Math.min(0, ...allY) : 0
-    const calcMaxY = allY.length > 0 ? Math.max(100, ...allY) : 100
+    const configMin = typeof config.min === 'number' && Number.isFinite(config.min) ? config.min : 0
+    const configMax =
+      typeof config.max === 'number' && Number.isFinite(config.max) && config.max > configMin
+        ? config.max
+        : configMin + 100
+    const calcMinY = config.autoScale === true && allY.length > 0 ? Math.min(0, ...allY) : configMin
+    const calcMaxY = config.autoScale === true && allY.length > 0 ? Math.max(0, ...allY) : configMax
 
     return {
       minX: calcMinX,
@@ -127,14 +140,14 @@ export function ScatterChartWidget({ widget, value, values, runtime }: WidgetCom
       minY: calcMinY,
       maxY: calcMaxY === calcMinY ? calcMinY + 1 : calcMaxY,
     }
-  }, [pointsData])
+  }, [pointsData, config.min, config.max, config.autoScale])
 
   const rangeX = maxX - minX || 1
   const rangeY = maxY - minY || 1
 
   // SVG coordinate mapper: viewBox 0 0 100 40
   const getSvgX = (x: number) => 8 + ((x - minX) / rangeX) * 84
-  const getSvgY = (y: number) => 34 - ((y - minY) / rangeY) * 28
+  const getSvgY = (y: number) => 34 - ((Math.min(maxY, Math.max(minY, y)) - minY) / rangeY) * 28
 
   if (noData) return <ChartNoData message={t('widgets.noData', 'Chưa có dữ liệu')} />
 
@@ -159,7 +172,7 @@ export function ScatterChartWidget({ widget, value, values, runtime }: WidgetCom
         </div>
       )}
 
-      {hoveredPoint && (
+      {config.showTooltip !== false && hoveredPoint && (
         <div className="absolute top-1 left-2 z-20 rounded bg-slate-900/90 px-2 py-1 text-[10px] text-white shadow pointer-events-none">
           <div className="flex items-center gap-1.5 font-medium">
             <span className="h-1.5 w-1.5 rounded-full" style={{ backgroundColor: hoveredPoint.color }} />
@@ -208,14 +221,12 @@ export function ScatterChartWidget({ widget, value, values, runtime }: WidgetCom
                   strokeWidth="0.5"
                   className="cursor-pointer transition-transform hover:scale-150"
                   onMouseEnter={() =>
-                    setHoveredPoint({
-                      seriesName: series.name,
-                      x: p.x,
-                      y: p.y,
-                      color: series.color,
+                    setHoveredPointKey({
+                      seriesId: series.id,
+                      index: idx,
                     })
                   }
-                  onMouseLeave={() => setHoveredPoint(null)}
+                  onMouseLeave={() => setHoveredPointKey(null)}
                 >
                   <title>{`${series.name} (X: ${p.x}, Y: ${p.y})`}</title>
                 </circle>

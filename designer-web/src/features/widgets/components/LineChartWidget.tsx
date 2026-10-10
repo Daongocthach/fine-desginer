@@ -7,6 +7,7 @@ import { ChartStatusBadge } from './ChartStatusBadge'
 import { useWidgetSampleMode } from '../hooks/useWidgetSampleMode'
 import { normalizeChartSeries } from '../utils/chart-series.utils'
 import { cn } from '@/utils/cn'
+import { Button } from '@/common/components/ui/button'
 
 interface SeriesPoint {
   t: number
@@ -84,6 +85,14 @@ export function LineChartWidget({ widget, value, values, runtime }: WidgetCompon
   const [prevReadings, setPrevReadings] = useState<Record<string, number | undefined>>({})
   const [history, setHistory] = useState<SeriesPoint[]>([])
 
+  // A new tag mapping starts a new history, even if its first value is unchanged.
+  const historySource = JSON.stringify([
+    widget.id,
+    seriesConfig.map((s) => [s.id, s.tagId, s.expression]),
+    widget.bindings,
+  ])
+  const [previousSource, setPreviousSource] = useState(historySource)
+
   // Check if any reading changed and accumulate history during render
   let hasChanged = false
   for (const s of seriesConfig) {
@@ -93,17 +102,18 @@ export function LineChartWidget({ widget, value, values, runtime }: WidgetCompon
     }
   }
 
-  if (hasChanged) {
+  if (historySource !== previousSource) {
+    setPreviousSource(historySource)
+    setPrevReadings({})
+    setHistory([])
+  } else if (hasChanged) {
     setPrevReadings(currentReadings)
-    const hasAnyLive = Object.values(currentReadings).some((v) => v !== undefined)
-    if (hasAnyLive) {
-      setHistory((prev) => [...prev, { t: Date.now(), values: { ...currentReadings } }].slice(-maxPoints))
-    }
+    setHistory((prev) => [...prev, { t: Date.now(), values: { ...currentReadings } }].slice(-maxPoints))
   }
 
   const isLive = Object.values(currentReadings).some((v) => v !== undefined && Number.isFinite(v))
   const sample = !isLive && history.length === 0
-  const noData = !sampleAllowed && sample
+  const noData = seriesConfig.length === 0 || (!sampleAllowed && sample)
 
   // Build points for rendering
   const renderedPoints: SeriesPoint[] = useMemo(() => {
@@ -117,8 +127,8 @@ export function LineChartWidget({ widget, value, values, runtime }: WidgetCompon
         return { t, values: pointValues }
       })
     }
-    return history
-  }, [sample, sampleAllowed, history, seriesConfig])
+    return history.slice(-maxPoints)
+  }, [sample, sampleAllowed, history, seriesConfig, maxPoints])
 
   // Active series (configured as visible and not hidden by user toggle)
   const activeSeries = useMemo(() => {
@@ -132,12 +142,16 @@ export function LineChartWidget({ widget, value, values, runtime }: WidgetCompon
     const allNums: number[] = []
     renderedPoints.forEach((p) => {
       if (isStackedArea) {
-        let sum = 0
+        let positive = 0
+        let negative = 0
         activeSeries.forEach((s) => {
           const v = p.values[s.id]
-          if (typeof v === 'number' && Number.isFinite(v)) sum += Math.max(0, v)
+          if (typeof v === 'number' && Number.isFinite(v)) {
+            positive += Math.max(0, v)
+            negative += Math.min(0, v)
+          }
         })
-        allNums.push(sum)
+        allNums.push(negative, positive)
       } else {
         activeSeries.forEach((s) => {
           const v = p.values[s.id]
@@ -174,12 +188,12 @@ export function LineChartWidget({ widget, value, values, runtime }: WidgetCompon
     }
 
     // For stacked area, compute baseline accumulation
-    const baselines: number[][] = renderedPoints.map(() => [])
+    const baselines = renderedPoints.map(() => ({ positive: 0, negative: 0 }))
 
-    return activeSeries.map((s, sIdx) => {
+    return activeSeries.map((s) => {
       const lineWidth = s.lineWidth ?? defaultLineWidth
-      const segments: Array<Array<{ x: number; y: number; val: number }>> = []
-      let currentSegment: Array<{ x: number; y: number; val: number }> = []
+      const segments: Array<Array<{ x: number; y: number; val: number; baseY: number; index: number }>> = []
+      let currentSegment: Array<{ x: number; y: number; val: number; baseY: number; index: number }> = []
 
       renderedPoints.forEach((p, pIdx) => {
         const rawVal = p.values[s.id]
@@ -191,13 +205,15 @@ export function LineChartWidget({ widget, value, values, runtime }: WidgetCompon
         } else {
           const x = getX(pIdx, renderedPoints.length)
           let val = rawVal
+          let base = 0
           if (isStackedArea) {
-            const prevBase = sIdx > 0 ? baselines[pIdx][sIdx - 1] : 0
-            val = prevBase + Math.max(0, rawVal)
-            baselines[pIdx][sIdx] = val
+            const side = rawVal >= 0 ? 'positive' : 'negative'
+            base = baselines[pIdx][side]
+            val = base + rawVal
+            baselines[pIdx][side] = val
           }
           const y = getY(val)
-          currentSegment.push({ x, y, val })
+          currentSegment.push({ x, y, val, baseY: getY(base), index: pIdx })
         }
       })
       if (currentSegment.length > 0) {
@@ -214,10 +230,11 @@ export function LineChartWidget({ widget, value, values, runtime }: WidgetCompon
         areaPaths = segments.map((seg) => {
           if (seg.length === 0) return ''
           const topCoords = seg.map((pt) => `${pt.x.toFixed(1)},${pt.y.toFixed(1)}`).join(' L ')
-          const firstX = seg[0].x.toFixed(1)
-          const lastX = seg[seg.length - 1].x.toFixed(1)
-          const bottomY = getY(Math.max(0, min)).toFixed(1)
-          return `M ${firstX},${bottomY} L ${topCoords} L ${lastX},${bottomY} Z`
+          const bottomCoords = [...seg]
+            .reverse()
+            .map((pt) => `${pt.x.toFixed(1)},${pt.baseY.toFixed(1)}`)
+            .join(' L ')
+          return `M ${topCoords} L ${bottomCoords} Z`
         })
       }
 
@@ -252,12 +269,14 @@ export function LineChartWidget({ widget, value, values, runtime }: WidgetCompon
             const isHidden = hiddenSeries[s.id] || s.visible === false
             const curVal = currentReadings[s.id]
             return (
-              <button
+              <Button
                 key={s.id}
                 type="button"
+                variant="ghost"
+                size="sm"
                 onClick={() => toggleSeries(s.id)}
                 className={cn(
-                  'flex items-center gap-1.5 cursor-pointer transition-opacity',
+                  'h-auto p-0 flex items-center gap-1.5 cursor-pointer transition-opacity',
                   isHidden && 'opacity-40 line-through',
                 )}
                 title={isHidden ? t('common.show', 'Hiện') : t('common.hide', 'Ẩn')}
@@ -265,7 +284,7 @@ export function LineChartWidget({ widget, value, values, runtime }: WidgetCompon
                 <span className="h-2 w-2 rounded-full shrink-0" style={{ backgroundColor: s.color }} />
                 <span className="truncate max-w-[120px]">{s.name}</span>
                 {curVal !== undefined && <span className="font-mono font-bold">({curVal})</span>}
-              </button>
+              </Button>
             )
           })}
         </div>
@@ -278,7 +297,7 @@ export function LineChartWidget({ widget, value, values, runtime }: WidgetCompon
           <ChartStatusBadge config={config} active={isLive || (sample && sampleAllowed)} />
 
           {/* Tooltip display */}
-          {hoveredPoint && (
+          {config.showTooltip !== false && hoveredPoint && (
             <div className="absolute top-1 left-2 z-20 rounded bg-slate-900/90 px-2 py-1 text-[10px] text-white backdrop-blur shadow pointer-events-none">
               <div className="text-[9px] text-slate-400 mb-0.5">{new Date(hoveredPoint.t).toLocaleTimeString()}</div>
               {activeSeries.map((s) => {
@@ -343,14 +362,14 @@ export function LineChartWidget({ widget, value, values, runtime }: WidgetCompon
               segments.map((seg, segIdx) =>
                 seg.map((pt, ptIdx) => {
                   const shouldShow =
-                    series.showPoints || config.showPoints || hoveredIndex === ptIdx || renderedPoints.length < 15
+                    (series.showPoints ?? config.showPoints ?? renderedPoints.length < 15) || hoveredIndex === pt.index
                   if (!shouldShow) return null
                   return (
                     <circle
                       key={`${series.id}_dot_${segIdx}_${ptIdx}`}
                       cx={pt.x}
                       cy={pt.y}
-                      r={hoveredIndex === ptIdx ? 3.5 : 2}
+                      r={hoveredIndex === pt.index ? 3.5 : 2}
                       fill={series.color}
                       stroke="#ffffff"
                       strokeWidth="1"
