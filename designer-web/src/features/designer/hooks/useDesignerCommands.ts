@@ -58,18 +58,16 @@ export function useDesignerCommands() {
 
   const zoomReset = useCallback(() => store.getState().actions.setZoom(1), [store])
 
-  const copyName = useCallback((name: string) => t('designer.tools.copyName', { name }), [t])
-
   /** Copies of the selection (with children, bindings and actions), added as one undoable step. */
   const duplicate = useCallback(() => {
     const { screen, widgets, selectedIds, gridSize, actions } = store.getState()
     if (!screen) return
-    const copies = duplicateWidgetInputs(widgets, selectedIds, gridSize, screen.id, { copyName })
+    const copies = duplicateWidgetInputs(widgets, selectedIds, gridSize, screen.id)
     if (copies.length === 0) return
     const roots = copies.filter((copy) => !copies.some((other) => other.id === copy.parentWidgetId))
     actions.applyChanges({ add: copies, select: roots.flatMap((copy) => (copy.id ? [copy.id] : [])) })
     toast.info(t('designer.page.duplicated', { count: roots.length }))
-  }, [copyName, store, t])
+  }, [store, t])
 
   const copy = useCallback(() => {
     const { screen, widgets, selectedIds } = store.getState()
@@ -89,11 +87,11 @@ export function useDesignerCommands() {
     const sameScreen = clipboard.sourceScreenId === screen.id
     if (sameScreen) clipboard.pasteCount += 1
     const offset = sameScreen ? gridSize * clipboard.pasteCount : 0
-    const pasted = pasteWidgetInputs(clipboard.widgets, widgets, offset, screen.id, { copyName })
+    const pasted = pasteWidgetInputs(clipboard.widgets, widgets, offset, screen.id)
     const roots = pasted.filter((item) => !item.parentWidgetId)
     actions.applyChanges({ add: pasted, select: roots.flatMap((item) => (item.id ? [item.id] : [])) })
     toast.info(t('designer.page.pasted', { count: roots.length }))
-  }, [copyName, store, t])
+  }, [store, t])
 
   const deleteSelection = useCallback(() => {
     const { selectedIds, selectedCell, widgets, actions } = store.getState()

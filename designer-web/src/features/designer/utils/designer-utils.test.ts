@@ -58,8 +58,24 @@ describe('widget clipboard', () => {
 
     expect(copies).toHaveLength(2)
     // c (z 1) stays below b (z 9); both land above the highest existing layer (9).
-    expect(copies[0]).toMatchObject({ name: 'b copy', x: 20, y: 30, zIndex: 11, parentWidgetId: 'a' })
-    expect(copies[1]).toMatchObject({ name: 'c copy', zIndex: 10 })
+    expect(copies[0]).toMatchObject({ name: 'b 1', x: 20, y: 30, zIndex: 11, parentWidgetId: 'a' })
+    expect(copies[1]).toMatchObject({ name: 'c 1', zIndex: 10 })
+  })
+
+  it('numbers copies with the next free number instead of stacking suffixes', () => {
+    const widgets = [
+      widget('a', { name: 'Button' }),
+      widget('b', { name: 'Button 1' }),
+      widget('c', { name: 'Button 3' }),
+    ]
+
+    expect(duplicateWidgetInputs(widgets, ['a'], 10, 'screen-1')[0].name).toBe('Button 4')
+    expect(duplicateWidgetInputs(widgets, ['b'], 10, 'screen-1')[0].name).toBe('Button 4')
+    expect(duplicateWidgetInputs([widget('x', { name: 'Lamp' })], ['x'], 10, 'screen-1')[0].name).toBe('Lamp 1')
+    expect(duplicateWidgetInputs(widgets, ['a', 'b'], 10, 'screen-1').map((copy) => copy.name)).toEqual([
+      'Button 4',
+      'Button 5',
+    ])
   })
 
   it('duplicates a container together with its children', () => {

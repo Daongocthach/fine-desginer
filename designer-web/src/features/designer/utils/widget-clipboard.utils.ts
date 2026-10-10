@@ -6,11 +6,33 @@ function topZIndex(widgets: readonly DesignerWidget[]): number {
   return Math.max(0, ...widgets.map((widget) => widget.zIndex))
 }
 
-const defaultCopyName = (name: string) => `${name} copy`
+const NUMBER_SUFFIX = /^(.*?)\s+(\d+)$/
+
+function splitNumberSuffix(name: string): { base: string; number: number | null } {
+  const match = NUMBER_SUFFIX.exec(name.trim())
+  return match ? { base: match[1], number: Number(match[2]) } : { base: name.trim(), number: null }
+}
+
+/**
+ * Names copies "<base> N" with the next free number: "Button" → "Button 1",
+ * a copy of "Button 1" → "Button 2" (never "Button 1 1").
+ */
+function createCopyNamer(existingNames: readonly string[]): (name: string) => string {
+  const highest = new Map<string, number>()
+  const track = (name: string) => {
+    const { base, number } = splitNumberSuffix(name)
+    if (number !== null) highest.set(base, Math.max(highest.get(base) ?? 0, number))
+  }
+  existingNames.forEach(track)
+  return (name) => {
+    const { base } = splitNumberSuffix(name)
+    const next = `${base} ${(highest.get(base) ?? 0) + 1}`
+    track(next)
+    return next
+  }
+}
 
 export interface PasteOptions {
-  /** Name of a copy; defaults to "<name> copy". */
-  copyName?: (name: string) => string
   /**
    * Keep the parent of copies whose parent was not copied with them (duplicate
    * in place). By default such copies are placed at the top level (paste).
@@ -39,7 +61,7 @@ export function pasteWidgetInputs(
   screenId: string,
   options: PasteOptions = {},
 ): WidgetCreateInput[] {
-  const copyName = options.copyName ?? defaultCopyName
+  const copyName = createCopyNamer(widgets.flatMap((widget) => (widget.name ? [widget.name] : [])))
   const maxZ = topZIndex(widgets)
   const knownIds = new Set(widgets.map((widget) => widget.id))
   const idMap = new Map(clipboard.map((widget) => [widget.id, createWidgetId()]))
@@ -60,7 +82,7 @@ export function pasteWidgetInputs(
       id: idMap.get(widget.id),
       screenId,
       type: widget.type,
-      // Only the copied roots get a "copy" suffix; their children keep their names.
+      // Only the copied roots get a number suffix; their children keep their names.
       name: parentCopied ? widget.name : copyName(widget.name || widget.type),
       parentWidgetId,
       x: Math.max(0, widget.x + offset),
