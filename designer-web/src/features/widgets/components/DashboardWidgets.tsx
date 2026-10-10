@@ -10,6 +10,7 @@ import { scadaTintColor, iconSetOf, scadaMaskStyle, scadaSymbol, scadaSymbolUrl 
 import { formatWidgetNumber, widgetNumber as number, widgetText as text } from '../utils/widget-values.utils'
 import { svgIconUrl } from '../utils/svg-icon.utils'
 import { svgIconPreset } from '../constants/svg-icons.constants'
+import { DEFAULT_DATE_TIME_FORMAT, formatDateTime, resolveDisplayDate } from '../utils/date-time-widget.utils'
 
 const icons: Record<string, LucideIcon> = {
   activity: Activity,
@@ -588,41 +589,79 @@ function useNow(enabled: boolean) {
   return now
 }
 
-export function DateTimeWidget({ widget }: WidgetComponentProps) {
-  const locale = useWidgetLocale()
+export function DateTimeWidget({ widget, value }: WidgetComponentProps) {
   const config = widget.config
   const configured = text(config.text)
+  const timeSource = typeof config.timeSource === 'string' ? config.timeSource : 'realtime'
+  const hasCustomTime = timeSource === 'custom' && Boolean(config.customTime)
+  const hasBoundValue = value !== undefined && value !== null && value !== ''
+  const isRealtime = !configured && !hasCustomTime && !hasBoundValue
+
   // WidgetRenderer is memoized, so parent renders no longer refresh the clock;
-  // it ticks on its own and only this widget re-renders.
-  const now = useNow(!configured)
+  // it ticks on its own and only this widget re-renders when in realtime mode.
+  const now = useNow(isRealtime)
+
   const hasCustomTextColor = typeof config.textColor === 'string'
   const hasCustomIconColor = typeof config.iconColor === 'string'
   const fontSize = typeof config.fontSize === 'number' ? config.fontSize : undefined
+  const showIcon = config.showIcon !== false
+  const bold = config.bold === true
+  const textAlign = typeof config.textAlign === 'string' ? config.textAlign : 'center'
+
+  const displayDate = resolveDisplayDate({
+    value,
+    timeSource,
+    customTime: config.customTime,
+    timeOffsetMinutes: typeof config.timeOffsetMinutes === 'number' ? config.timeOffsetMinutes : undefined,
+    now,
+  })
+
+  const formatPattern =
+    typeof config.format === 'string' && config.format.trim()
+      ? config.format === 'custom' && typeof config.customFormat === 'string' && config.customFormat.trim()
+        ? config.customFormat.trim()
+        : config.format.trim()
+      : DEFAULT_DATE_TIME_FORMAT
 
   if (config.layout === 'stacked' || config.format === 'stacked') {
-    const d = new Date(now)
-    const hours = String(d.getHours()).padStart(2, '0')
-    const minutes = String(d.getMinutes()).padStart(2, '0')
-    const seconds = String(d.getSeconds()).padStart(2, '0')
-    const timeStr = configured || `${hours}:${minutes}:${seconds}`
-    const dateStr = `${d.getDate()}/${d.getMonth() + 1}/${d.getFullYear()}`
+    const timeStr = configured || formatDateTime(displayDate, 'HH:mm:ss')
+    const dateStr = formatDateTime(displayDate, 'DD/MM/YYYY')
     const iconBg = typeof config.iconBackground === 'string' ? config.iconBackground : undefined
     const dateColor = typeof config.dateColor === 'string' ? config.dateColor : undefined
 
     return (
-      <div className="flex h-full w-full select-none items-center gap-2.5">
+      <div
+        className={cn(
+          'flex h-full w-full select-none items-center gap-2.5 px-2',
+          textAlign === 'left' && 'justify-start',
+          textAlign === 'right' && 'justify-end',
+          textAlign === 'center' && 'justify-center',
+        )}
+      >
+        {showIcon && (
+          <div
+            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full"
+            style={{
+              backgroundColor: iconBg ?? 'rgba(56, 189, 248, 0.15)',
+              color: hasCustomIconColor ? text(config.iconColor) : '#38bdf8',
+            }}
+          >
+            <Clock3 size={18} />
+          </div>
+        )}
         <div
-          className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full"
-          style={{
-            backgroundColor: iconBg ?? 'rgba(56, 189, 248, 0.15)',
-            color: hasCustomIconColor ? text(config.iconColor) : '#38bdf8',
-          }}
+          className={cn(
+            'flex flex-col justify-center leading-tight',
+            textAlign === 'left' && 'items-start text-left',
+            textAlign === 'right' && 'items-end text-right',
+            textAlign === 'center' && 'items-center text-center',
+          )}
         >
-          <Clock3 size={18} />
-        </div>
-        <div className="flex flex-col justify-center leading-tight">
           <span
-            className="font-mono text-sm font-bold tracking-tight text-slate-900 dark:text-white"
+            className={cn(
+              'font-mono text-sm tracking-tight text-slate-900 dark:text-white',
+              bold ? 'font-bold' : 'font-semibold',
+            )}
             style={{
               color: hasCustomTextColor ? text(config.textColor) : undefined,
               fontSize: fontSize ?? 15,
@@ -630,10 +669,7 @@ export function DateTimeWidget({ widget }: WidgetComponentProps) {
           >
             {timeStr}
           </span>
-          <span
-            className="font-mono text-[11px] text-slate-500 dark:text-slate-400"
-            style={{ color: dateColor }}
-          >
+          <span className="font-mono text-[11px] text-slate-500 dark:text-slate-400" style={{ color: dateColor }}>
             {dateStr}
           </span>
         </div>
@@ -641,23 +677,31 @@ export function DateTimeWidget({ widget }: WidgetComponentProps) {
     )
   }
 
+  const displayText = configured || formatDateTime(displayDate, formatPattern)
+
   return (
     <div
       className={cn(
-        'flex h-full w-full items-center justify-center gap-2 font-mono text-slate-700 dark:text-slate-300',
+        'flex h-full w-full items-center gap-2 font-mono text-slate-700 dark:text-slate-300 px-2',
         !fontSize && 'text-sm',
+        bold ? 'font-bold' : 'font-medium',
+        textAlign === 'left' && 'justify-start text-left',
+        textAlign === 'right' && 'justify-end text-right',
+        textAlign === 'center' && 'justify-center text-center',
       )}
       style={{
         color: hasCustomTextColor ? text(config.textColor) : undefined,
         fontSize,
       }}
     >
-      <Clock3
-        size={fontSize ? Math.round(fontSize * 1.1) : 16}
-        className={hasCustomIconColor ? '' : 'text-slate-500 dark:text-slate-400'}
-        style={{ color: hasCustomIconColor ? text(config.iconColor) : undefined }}
-      />
-      {configured || new Date(now).toLocaleString(locale)}
+      {showIcon && (
+        <Clock3
+          size={fontSize ? Math.round(fontSize * 1.1) : 16}
+          className={hasCustomIconColor ? '' : 'text-slate-500 dark:text-slate-400 shrink-0'}
+          style={{ color: hasCustomIconColor ? text(config.iconColor) : undefined }}
+        />
+      )}
+      <span>{displayText}</span>
     </div>
   )
 }
