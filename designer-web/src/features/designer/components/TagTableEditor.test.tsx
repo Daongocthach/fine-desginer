@@ -6,6 +6,7 @@ import { TagTableEditor } from './TagTableEditor'
 
 vi.mock('@/features/tags/hooks', () => ({
   useProjectTags: () => ({ data: [{ id: 'tag-1', name: 'Nhiệt độ lò', projectId: 'p1' }], isLoading: false }),
+  useProjectTagSummary: () => ({ data: undefined }),
 }))
 
 const table: DesignerWidget = {
@@ -31,65 +32,30 @@ const table: DesignerWidget = {
   ],
 }
 
-function renderEditor(widget = table) {
+function renderEditor() {
   const onChange = vi.fn<(patch: WidgetPatch) => void>()
-  renderWithProviders(<TagTableEditor widget={widget} projectId="p1" onChange={onChange} />)
-  fireEvent.click(screen.getByRole('button', { name: 'Cấu hình chi tiết trong sidebar' }))
+  renderWithProviders(<TagTableEditor widget={table} projectId="p1" onChange={onChange} />)
   return onChange
 }
 
 describe('TagTableEditor', () => {
-  it('adds a value column while keeping the other config', () => {
+  it('shows only a button that opens the table editor dialog', () => {
     const onChange = renderEditor()
-    fireEvent.click(screen.getByRole('button', { name: 'Thêm cột giá trị' }))
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Mở trình sửa bảng' }))
+    expect(screen.getByRole('dialog')).toBeInTheDocument()
+    expect(onChange).not.toHaveBeenCalled()
+  })
+
+  it('applies the draft as one patch that keeps the other config and bindings', () => {
+    const onChange = renderEditor()
+    fireEvent.click(screen.getByRole('button', { name: 'Mở trình sửa bảng' }))
+    fireEvent.change(screen.getByRole('textbox', { name: 'Hàng 1 · Thiết bị' }), { target: { value: 'Lò 2' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Áp dụng' }))
+    expect(onChange).toHaveBeenCalledTimes(1)
     const patch = onChange.mock.calls[0][0]
     expect(patch.config?.title).toBe('Lò')
-    expect(patch.config?.columns).toEqual([
-      { id: 'c1', label: 'Thiết bị', kind: 'text' },
-      { id: 'v1', label: 'Nhiệt độ', kind: 'value' },
-      expect.objectContaining({ label: 'Giá trị', kind: 'value' }),
-    ])
-    expect(patch.bindings).toHaveLength(2)
-  })
-
-  it('deleting a column removes its cell bindings but keeps other bindings', () => {
-    const onChange = renderEditor()
-    fireEvent.click(screen.getByRole('button', { name: 'Xóa cột Nhiệt độ' }))
-    const patch = onChange.mock.calls[0][0]
-    expect(patch.config?.columns).toEqual([{ id: 'c1', label: 'Thiết bị', kind: 'text' }])
-    expect(patch.bindings).toEqual([{ property: 'visible', tagId: 'tag-visible' }])
-  })
-
-  it('edits the static text of a cell', () => {
-    const onChange = renderEditor()
-    fireEvent.click(screen.getByRole('button', { name: /Lò 1/ }))
-    fireEvent.change(screen.getByLabelText('Thiết bị'), { target: { value: 'Lò 2' } })
-    expect(onChange.mock.calls.at(-1)?.[0].config?.rows).toEqual([{ id: 'r1', cells: { c1: { text: 'Lò 2' } } }])
-  })
-
-  it('adds one row per picked tag, with its name and live value', () => {
-    const onChange = renderEditor()
-    fireEvent.click(screen.getByRole('button', { name: 'Thêm từ tag…' }))
-    fireEvent.click(screen.getByRole('checkbox', { name: /Nhiệt độ lò/ }))
-    fireEvent.click(screen.getByRole('button', { name: 'Thêm 1 hàng' }))
-    const patch = onChange.mock.calls.at(-1)![0]
-    const rows = patch.config?.rows as Array<{ id: string; cells: Record<string, { text: string }> }>
-    expect(rows[1].cells).toEqual({ c1: { text: 'Nhiệt độ lò' } })
-    expect(patch.bindings).toContainEqual(
-      expect.objectContaining({ property: `cell_${rows[1].id}_v1`, tagId: 'tag-1' }),
-    )
-  })
-
-  it('aligns a whole column from its column card', () => {
-    const onChange = renderEditor()
-    fireEvent.click(screen.getAllByRole('radio', { name: 'Căn giữa cả cột' })[1])
-    expect((onChange.mock.calls.at(-1)![0].config?.columns as Array<{ align?: string }>)[1].align).toBe('center')
-  })
-
-  it('unbinds the tag of a cell', () => {
-    const onChange = renderEditor()
-    fireEvent.click(screen.getByRole('button', { name: /Lò 1/ }))
-    fireEvent.click(screen.getByRole('button', { name: 'Bỏ gắn tag ô Nhiệt độ' }))
-    expect(onChange.mock.calls.at(-1)?.[0].bindings).toEqual([{ property: 'visible', tagId: 'tag-visible' }])
+    expect(patch.config?.rows).toEqual([{ id: 'r1', cells: { c1: { text: 'Lò 2' } } }])
+    expect(patch.bindings).toEqual(table.bindings)
   })
 })

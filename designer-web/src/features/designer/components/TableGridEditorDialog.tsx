@@ -1,6 +1,15 @@
-import { useMemo, useState, type ClipboardEvent, type KeyboardEvent, type PointerEvent, type ReactNode } from 'react'
+import {
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ClipboardEvent,
+  type KeyboardEvent,
+  type MouseEvent,
+  type PointerEvent,
+} from 'react'
 import { useTranslation } from 'react-i18next'
-import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Columns3, Link2, Plus, Rows3, Trash2, Unlink } from 'lucide-react'
+import { Download, GripVertical, Link2, Plus, Search, Unlink } from 'lucide-react'
 import { NumberInput } from '@/common/components/ui/number-input'
 import {
   AlertDialog,
@@ -13,18 +22,18 @@ import {
   AlertDialogAction,
 } from '@/common/components/ui/alert-dialog'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/common/components/ui/select'
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/common/components/ui/tabs'
 import { TableStyleFields } from './inspector/TableStyleFields'
+import { Input } from '@/common/components/ui/input'
+import { ColorControl, PropRow } from './inspector/InspectorControls'
+import { configString } from '../utils/inspector.utils'
 import { ColumnAlignStrip } from './inspector/TableColumnSections'
-import { TagListSourceEditor } from './TagListSourceEditor'
-import { TagMultiSelectDialog } from './TagMultiSelectDialog'
+import { TableGridContextMenu } from './TableGridContextMenu'
 import { Button } from '@/common/components/ui/button'
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/common/components/ui/dialog'
 import { useProjectTags } from '@/features/tags/hooks'
 import type { DesignerTag, DesignerWidget, WidgetBinding, WidgetConfig, WidgetPatch } from '@/features/widgets/types'
 import { tagBelongsToProject } from '@/features/widgets/utils/binding-values.utils'
 import {
-  addTableRowsFromTags,
   commitTableModel,
   isMultiCellPaste,
   newTableColumn,
@@ -39,17 +48,21 @@ import {
   bindCell,
   cellBindingIndex,
   cellBindingProperty,
+  parseCellBindingProperty,
   columnFill,
   defaultColumnAlign,
   moveItem,
   tagTableModel,
-  tagTableRowSource,
+  TABLE_DEFAULTS,
+  tableCellKey,
+  tableLayout,
+  tableCellOverrides,
   unbindCell,
+  withTableCellStyle,
   withColumnAlign,
   withColumnFill,
   type TagTableColumnFill,
   type TagTableModel,
-  type TagTableRowSource,
 } from '@/features/widgets/utils/tag-table.utils'
 import { cn } from '@/utils/cn'
 import { TagPicker } from './TagPicker'
@@ -58,6 +71,20 @@ const NO_TAGS: DesignerTag[] = []
 /** Narrowest column the drag handle can produce (the stored minimum is 16px). */
 const MIN_COLUMN_WIDTH = 40
 const MAX_COLUMN_WIDTH = 2000
+/** Width of a column without its own width, as drawn in the editor. */
+const DEFAULT_COLUMN_WIDTH = 140
+/** Drag payload of a variable dragged from the tag list onto a cell. */
+const TAG_DRAG_MIME = 'application/x-fine-table-tag'
+/** Row-number column of the editor grid. */
+const GUTTER_WIDTH = 44
+/** Width of the "+" column after the last column. */
+const ADD_COLUMN_WIDTH = 36
+
+function bodyFontSize(config: WidgetConfig): number {
+  return typeof config.fontSize === 'number' ? config.fontSize : TABLE_DEFAULTS.fontSize
+}
+const MIN_ROW_HEIGHT = 16
+const MAX_ROW_HEIGHT = 200
 
 interface TableGridEditorDialogProps {
   open: boolean
@@ -78,6 +105,14 @@ export function TableGridEditorDialog({ open, onOpenChange, ...props }: TableGri
   return open ? <GridEditorBody {...props} onClose={() => onOpenChange(false)} /> : null
 }
 
+/** Open right-click menu: position inside the grid frame and the clicked cell (`row` -1: header row). */
+interface GridMenu {
+  x: number
+  y: number
+  row: number
+  column: number
+}
+
 interface Focus {
   /** -1: header row. */
   row: number
@@ -91,33 +126,41 @@ function GridEditorBody({
   onClose,
 }: Omit<TableGridEditorDialogProps, 'open' | 'onOpenChange'> & { onClose: () => void }) {
   const { t } = useTranslation()
-  const tagsQuery = useProjectTags(projectId)
-  const allTags = tagsQuery.data ?? NO_TAGS
-  const tags = useMemo(() => allTags.filter((tag) => tagBelongsToProject(tag, projectId)), [allTags, projectId])
-  const tagById = useMemo(() => new Map(tags.map((tag) => [tag.id, tag])), [tags])
   const [model, setModel] = useState<TagTableModel>(() => {
     const stored = tagTableModel(widget.config, t)
     return { columns: stored.columns, rows: stored.rows }
   })
   const [bindings, setBindings] = useState<WidgetBinding[]>(() => widget.bindings ?? [])
+  // The project's variables are loaded on demand (the "load" button), or at once when the table already has tags.
+  const [tagsRequested, setTagsRequested] = useState(false)
+  const [tagSearch, setTagSearch] = useState('')
+  const tagsEnabled = tagsRequested || bindings.some((binding) => parseCellBindingProperty(binding.property))
+  const tagsQuery = useProjectTags(projectId, tagsEnabled)
+  const allTags = tagsQuery.data ?? NO_TAGS
+  const tags = useMemo(() => allTags.filter((tag) => tagBelongsToProject(tag, projectId)), [allTags, projectId])
+  const tagById = useMemo(() => new Map(tags.map((tag) => [tag.id, tag])), [tags])
   const [focus, setFocus] = useState<Focus>({ row: model.rows.length ? 0 : -1, column: 0 })
   const [cellStyles, setCellStyles] = useState(widget.config.cellStyles)
   // Table-level settings edited in the dialog (title, paging, header, lines, row source...).
   const [styleDraft, setStyleDraft] = useState<WidgetConfig>({})
-  const [tab, setTab] = useState('content')
   const [initial] = useState(() => JSON.stringify({ model, bindings, cellStyles, styleDraft }))
   const dirty = JSON.stringify({ model, bindings, cellStyles, styleDraft }) !== initial
   const [confirmClose, setConfirmClose] = useState(false)
-  const [pickingTags, setPickingTags] = useState(false)
   const [pasteNotice, setPasteNotice] = useState(false)
   const requestClose = () => (dirty ? setConfirmClose(true) : onClose())
   const bindingIndex = cellBindingIndex(bindings)
   const newColumnLabel = t('designer.properties.tagTable.newColumn')
 
   const viewConfig = useMemo<WidgetConfig>(() => ({ ...widget.config, ...styleDraft }), [widget.config, styleDraft])
-  const viewWidget = useMemo<DesignerWidget>(() => ({ ...widget, config: viewConfig }), [widget, viewConfig])
   const updateConfig = (patch: WidgetConfig) => setStyleDraft((current) => ({ ...current, ...patch }))
-  const rowSource = tagTableRowSource(viewConfig)
+  const layout = tableLayout(viewConfig)
+  const visibleTags = useMemo(() => {
+    const query = tagSearch.trim().toLowerCase()
+    if (!query) return tags
+    return tags.filter((tag) =>
+      [tag.name, tag.address, tag.dataType].some((value) => value?.toLowerCase().includes(query)),
+    )
+  }, [tags, tagSearch])
 
   const focusedRow = focus.row >= 0 ? model.rows[focus.row] : undefined
   const focusedColumn = model.columns[focus.column]
@@ -146,42 +189,92 @@ function GridEditorBody({
     )
   }
 
-  const addRow = () => {
+  const insertRow = (index: number) => {
     if (model.rows.length >= TAG_TABLE_MAX_ROWS) return
-    setModel((current) => ({ ...current, rows: [...current.rows, newTableRow(current)] }))
-    setFocus({ row: model.rows.length, column: focus.column })
-    focusCell(model.rows.length, focus.column)
+    const column = Math.max(0, Math.min(focus.column, model.columns.length - 1))
+    setModel((current) => ({
+      ...current,
+      rows: [...current.rows.slice(0, index), newTableRow(current), ...current.rows.slice(index)],
+    }))
+    setFocus({ row: index, column })
+    focusCell(index, column)
   }
 
-  const addColumn = () => {
+  const insertColumn = (index: number) => {
     if (model.columns.length >= TAG_TABLE_MAX_COLUMNS) return
-    setModel((current) => ({ ...current, columns: [...current.columns, newTableColumn(current, newColumnLabel)] }))
-    setFocus({ row: -1, column: model.columns.length })
-    focusCell(-1, model.columns.length)
+    setModel((current) => ({
+      ...current,
+      columns: [
+        ...current.columns.slice(0, index),
+        newTableColumn(current, newColumnLabel),
+        ...current.columns.slice(index),
+      ],
+    }))
+    setFocus({ row: -1, column: index })
+    focusCell(-1, index)
   }
 
-  const removeRow = () => {
-    if (!focusedRow) return
-    setModel((current) => ({ ...current, rows: current.rows.filter((row) => row.id !== focusedRow.id) }))
-    setFocus({ row: Math.min(focus.row, model.rows.length - 2), column: focus.column })
+  const removeRowAt = (index: number) => {
+    setModel((current) => ({ ...current, rows: current.rows.filter((_, position) => position !== index) }))
+    setFocus({ row: Math.min(index, model.rows.length - 2), column: focus.column })
   }
 
-  const removeColumn = () => {
-    if (!focusedColumn || model.columns.length <= 1) return
-    setModel((current) => ({ ...current, columns: current.columns.filter((column) => column.id !== focusedColumn.id) }))
-    setFocus({ row: focus.row, column: Math.min(focus.column, model.columns.length - 2) })
+  const removeColumnAt = (index: number) => {
+    if (model.columns.length <= 1) return
+    setModel((current) => ({ ...current, columns: current.columns.filter((_, position) => position !== index) }))
+    setFocus({ row: focus.row, column: Math.min(index, model.columns.length - 2) })
   }
 
-  const moveRow = (offset: -1 | 1) => {
-    if (!focusedRow) return
-    setModel((current) => ({ ...current, rows: moveItem(current.rows, focus.row, offset) }))
-    setFocus({ row: focus.row + offset, column: focus.column })
+  const moveRowAt = (index: number, offset: -1 | 1) => {
+    setModel((current) => ({ ...current, rows: moveItem(current.rows, index, offset) }))
+    setFocus({ row: index + offset, column: focus.column })
   }
 
-  const moveColumn = (offset: -1 | 1) => {
-    if (!focusedColumn) return
-    setModel((current) => ({ ...current, columns: moveItem(current.columns, focus.column, offset) }))
-    setFocus({ row: focus.row, column: focus.column + offset })
+  const moveColumnAt = (index: number, offset: -1 | 1) => {
+    setModel((current) => ({ ...current, columns: moveItem(current.columns, index, offset) }))
+    setFocus({ row: focus.row, column: index + offset })
+  }
+
+  // Right-click menu of the grid (rows, columns and cells), positioned inside the grid frame.
+  const [menu, setMenu] = useState<GridMenu>()
+  const gridFrameRef = useRef<HTMLDivElement>(null)
+  const openMenu = (event: MouseEvent<HTMLElement>, row: number, column: number) => {
+    event.preventDefault()
+    const frame = gridFrameRef.current?.getBoundingClientRect()
+    if (!frame) return
+    setFocus({ row, column })
+    setMenu({ x: event.clientX - frame.left, y: event.clientY - frame.top, row, column })
+  }
+  useEffect(() => {
+    if (!menu) return
+    const close = (event: Event) => {
+      if (event instanceof KeyboardEvent && event.key !== 'Escape') return
+      if (event instanceof globalThis.PointerEvent && (event.target as HTMLElement | null)?.closest('[role="menu"]'))
+        return
+      setMenu(undefined)
+    }
+    window.addEventListener('pointerdown', close)
+    window.addEventListener('keydown', close)
+    window.addEventListener('wheel', close, { passive: true })
+    return () => {
+      window.removeEventListener('pointerdown', close)
+      window.removeEventListener('keydown', close)
+      window.removeEventListener('wheel', close)
+    }
+  }, [menu])
+
+  const menuCellKey = (target: GridMenu) => {
+    const column = model.columns[target.column]
+    if (!column) return undefined
+    if (target.row < 0) return tableCellKey({ kind: 'header', columnId: column.id })
+    const row = model.rows[target.row]
+    return row ? tableCellKey({ kind: 'body', rowId: row.id, columnId: column.id }) : undefined
+  }
+  const menuHasColors = (target: GridMenu) => {
+    const key = menuCellKey(target)
+    if (!key) return false
+    const overrides = tableCellOverrides({ ...viewConfig, cellStyles }, key)
+    return overrides.color !== undefined || overrides.background !== undefined
   }
 
   const setColumnWidth = (columnId: string, width: number | undefined) =>
@@ -189,6 +282,22 @@ function GridEditorBody({
       ...current,
       columns: current.columns.map((col) => (col.id === columnId ? { ...col, width } : col)),
     }))
+
+  // Colors of the focused cell (its own override, else what the table gives it).
+  const focusedKey = focusedColumn
+    ? focusedRow
+      ? tableCellKey({ kind: 'body', rowId: focusedRow.id, columnId: focusedColumn.id })
+      : tableCellKey({ kind: 'header', columnId: focusedColumn.id })
+    : undefined
+  const focusedOverrides = focusedKey ? tableCellOverrides({ ...viewConfig, cellStyles }, focusedKey) : {}
+  const setCellStyle = (patch: WidgetConfig) => {
+    if (!focusedKey) return
+    setCellStyles(withTableCellStyle({ ...viewConfig, cellStyles }, focusedKey, patch))
+  }
+  const defaultTextColor = focusedRow
+    ? configString(viewConfig, 'textColor', '#334155')
+    : configString(viewConfig, 'headerColor', '#475569')
+  const defaultBackground = focusedRow ? '#ffffff' : configString(viewConfig, 'headerBackground', '#f1f5f9')
 
   /** Dragging the right edge of a header sets the width of that column. */
   const startResize = (event: PointerEvent<HTMLElement>, columnId: string) => {
@@ -201,6 +310,29 @@ function GridEditorBody({
     const onMove = (move: globalThis.PointerEvent) => {
       const next = Math.round(startWidth + move.clientX - startX)
       setColumnWidth(columnId, Math.min(MAX_COLUMN_WIDTH, Math.max(MIN_COLUMN_WIDTH, next)))
+    }
+    const onUp = () => {
+      window.removeEventListener('pointermove', onMove)
+      window.removeEventListener('pointerup', onUp)
+    }
+    window.addEventListener('pointermove', onMove)
+    window.addEventListener('pointerup', onUp)
+  }
+
+  /**
+   * Dragging the bottom edge of a row number sets the height of every body row
+   * (the corner cell sets the header row), like resizing rows in a spreadsheet.
+   */
+  const startRowResize = (event: PointerEvent<HTMLElement>, header: boolean) => {
+    event.preventDefault()
+    event.stopPropagation()
+    const startY = event.clientY
+    const startHeight = header ? layout.headerHeight : layout.rowHeight
+    const key = header ? 'headerHeight' : 'rowHeight'
+    const onMove = (move: globalThis.PointerEvent) => {
+      updateConfig({
+        [key]: Math.min(MAX_ROW_HEIGHT, Math.max(MIN_ROW_HEIGHT, Math.round(startHeight + move.clientY - startY))),
+      })
     }
     const onUp = () => {
       window.removeEventListener('pointermove', onMove)
@@ -265,21 +397,23 @@ function GridEditorBody({
   })
 
   const cellInputClass =
-    'h-8 w-full min-w-0 rounded-md border border-transparent bg-transparent px-2 text-xs text-foreground outline-none transition-colors hover:border-border focus:border-primary focus:bg-field focus:ring-2 focus:ring-primary/20'
+    'h-full w-full min-w-0 border-0 bg-transparent px-2 text-[inherit] leading-none text-inherit outline-none placeholder:text-muted-foreground/60 focus:bg-primary/5'
 
-  const iconButton = (label: string, icon: ReactNode, onClick: () => void, disabled: boolean) => (
-    <Button
-      type="button"
-      variant="ghost"
-      size="icon-sm"
-      onClick={onClick}
-      disabled={disabled}
-      aria-label={label}
-      title={label}
-    >
-      {icon}
-    </Button>
-  )
+  const headerFontSize =
+    typeof viewConfig.headerFontSize === 'number' ? viewConfig.headerFontSize : bodyFontSize(viewConfig)
+  const headerBackground = configString(viewConfig, 'headerBackground', '#f1f5f9')
+  const headerColor = configString(viewConfig, 'headerColor', '#475569')
+  const textColor = configString(viewConfig, 'textColor', '#334155')
+  const gridLinesColor = configString(viewConfig, 'dividerColor', '#e2e8f0')
+  const striped = viewConfig.striped === true
+  const columnWidth = (width: number | undefined) => width ?? DEFAULT_COLUMN_WIDTH
+  const canAddColumn = model.columns.length < TAG_TABLE_MAX_COLUMNS
+  const canAddRow = model.rows.length < TAG_TABLE_MAX_ROWS
+  const tableWidth =
+    GUTTER_WIDTH +
+    model.columns.reduce((sum, column) => sum + columnWidth(column.width), 0) +
+    (canAddColumn ? ADD_COLUMN_WIDTH : 0)
+  const sectionTitle = 'text-[11px] font-semibold uppercase tracking-wider text-muted-foreground'
 
   return (
     <>
@@ -291,241 +425,64 @@ function GridEditorBody({
       >
         <DialogContent
           aria-describedby={undefined}
-          className="flex max-h-[90vh] w-[min(1100px,95vw)] max-w-none flex-col gap-3 overflow-y-auto"
+          className="flex h-[90vh] w-[min(1280px,96vw)] max-w-none flex-col gap-0 overflow-hidden p-0"
         >
-          <DialogHeader>
+          <DialogHeader className="border-b border-border px-5 py-3">
             <DialogTitle className="text-base">{t('designer.tableGrid.title')}</DialogTitle>
           </DialogHeader>
 
-          <Tabs value={tab} onValueChange={setTab} className="min-h-0 flex-1 gap-3">
-            <TabsList className="gap-1 border-b border-border">
-              <TabsTrigger
-                value="content"
-                className="rounded-t-lg px-3 py-1.5 data-[state=active]:border-b-2 data-[state=active]:border-primary data-[state=active]:text-primary"
-              >
-                {t('designer.tableGrid.contentTab')}
-              </TabsTrigger>
-              <TabsTrigger
-                value="style"
-                className="rounded-t-lg px-3 py-1.5 data-[state=active]:border-b-2 data-[state=active]:border-primary data-[state=active]:text-primary"
-              >
-                {t('designer.tableGrid.styleTab')}
-              </TabsTrigger>
-            </TabsList>
-
-            <TabsContent value="content" className="flex min-h-0 flex-col gap-3">
-              <Select
-                value={rowSource}
-                onValueChange={(value) => updateConfig({ rowSource: value as TagTableRowSource })}
-              >
-                <SelectTrigger
-                  label={t('designer.properties.tagTable.rowSource')}
-                  containerClassName="max-w-sm"
-                  className="h-8 text-xs"
-                >
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="cells">{t('designer.properties.tagTable.rowSourceCells')}</SelectItem>
-                  <SelectItem value="tags">{t('designer.properties.tagTable.rowSourceTags')}</SelectItem>
-                </SelectContent>
-              </Select>
-
-              {rowSource === 'tags' ? (
-                <TagListSourceEditor widget={viewWidget} projectId={projectId} onConfigChange={updateConfig} />
-              ) : (
-                <>
-                  <div
-                    role="toolbar"
-                    aria-label={t('designer.tableGrid.toolbar')}
-                    className="flex flex-wrap items-center gap-1.5"
+          <div className="grid min-h-0 flex-1 grid-cols-1 lg:grid-cols-[minmax(0,1fr)_340px]">
+            <section className="flex min-h-0 min-w-0 flex-col gap-3 bg-muted/40 p-4">
+              <div ref={gridFrameRef} className="relative min-h-0 flex-1">
+                <div className="h-full overflow-auto rounded-xl border border-border bg-white shadow-inner">
+                  <table
+                    className="border-collapse text-slate-700"
+                    style={{ width: tableWidth, tableLayout: 'fixed', fontSize: bodyFontSize(viewConfig) }}
                   >
-                    <Button
-                      type="button"
-                      variant="outline"
-                      size="sm"
-                      onClick={addRow}
-                      disabled={model.rows.length >= TAG_TABLE_MAX_ROWS}
-                    >
-                      <Rows3 size={13} aria-hidden="true" /> {t('designer.properties.tagTable.addRow')}
-                    </Button>
-                    <Button
-                      type="button"
-                      variant="outline"
-                      size="sm"
-                      onClick={addColumn}
-                      disabled={model.columns.length >= TAG_TABLE_MAX_COLUMNS}
-                    >
-                      <Columns3 size={13} aria-hidden="true" /> {t('designer.tableGrid.addColumn')}
-                    </Button>
-                    {projectId && (
-                      <Button
-                        type="button"
-                        variant="outline"
-                        size="sm"
-                        disabled={tagsQuery.isLoading || model.rows.length >= TAG_TABLE_MAX_ROWS}
-                        onClick={() => setPickingTags(true)}
-                      >
-                        <Link2 size={13} /> {t('designer.properties.tagTable.addRowsFromTags')}
-                      </Button>
-                    )}
-                    <span className="mx-1 h-5 w-px bg-border" aria-hidden="true" />
-                    {iconButton(
-                      t('designer.tableGrid.moveRowUp'),
-                      <ArrowUp size={13} />,
-                      () => moveRow(-1),
-                      !focusedRow || focus.row <= 0,
-                    )}
-                    {iconButton(
-                      t('designer.tableGrid.moveRowDown'),
-                      <ArrowDown size={13} />,
-                      () => moveRow(1),
-                      !focusedRow || focus.row >= model.rows.length - 1,
-                    )}
-                    {iconButton(
-                      t('designer.tableGrid.moveColumnLeft'),
-                      <ArrowLeft size={13} />,
-                      () => moveColumn(-1),
-                      !focusedColumn || focus.column <= 0,
-                    )}
-                    {iconButton(
-                      t('designer.tableGrid.moveColumnRight'),
-                      <ArrowRight size={13} />,
-                      () => moveColumn(1),
-                      !focusedColumn || focus.column >= model.columns.length - 1,
-                    )}
-                    <span className="mx-1 h-5 w-px bg-border" aria-hidden="true" />
-                    <Button type="button" variant="ghost" size="sm" onClick={removeRow} disabled={!focusedRow}>
-                      <Trash2 size={13} aria-hidden="true" /> {t('designer.tableGrid.removeRow')}
-                    </Button>
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="sm"
-                      onClick={removeColumn}
-                      disabled={!focusedColumn || model.columns.length <= 1}
-                    >
-                      <Trash2 size={13} aria-hidden="true" /> {t('designer.tableGrid.removeColumn')}
-                    </Button>
-                  </div>
-
-                  <div className="space-y-2 rounded-xl border border-border bg-muted/30 p-3">
-                    <p className="text-xs font-semibold" role="status">
-                      {focusedRow
-                        ? t('designer.tableGrid.cellLabel', { row: focus.row + 1, column: focusedColumn?.label })
-                        : t('designer.tableCell.headerOf', { column: focusedColumn?.label })}
-                    </p>
-                    <div className="flex flex-wrap items-end gap-3">
-                      <div className="flex min-w-0 flex-1 basis-60 items-end gap-1">
-                        <TagPicker
-                          key={`${focus.row}:${focus.column}:${focusedBinding?.tagId ?? ''}`}
-                          tags={tags}
-                          value={focusedBinding?.tagId}
-                          label={t('designer.tableGrid.cellTag')}
-                          disabled={!focusedRow || !focusedColumn || tagsQuery.isLoading}
-                          className="min-w-0 flex-1"
-                          onChange={(tagId) => {
-                            if (focusedRow && focusedColumn)
-                              setBindings((current) =>
-                                bindCell(current, widget.id, focusedRow.id, focusedColumn.id, tagId),
-                              )
-                          }}
-                        />
-                        <Button
-                          type="button"
-                          variant="ghost"
-                          size="icon-sm"
-                          disabled={!focusedBinding}
-                          onClick={() => {
-                            if (focusedRow && focusedColumn)
-                              setBindings((current) => unbindCell(current, focusedRow.id, focusedColumn.id))
-                          }}
-                          aria-label={t('designer.tableGrid.unbind')}
-                          title={t('designer.tableGrid.unbind')}
+                    <colgroup>
+                      <col style={{ width: GUTTER_WIDTH }} />
+                      {model.columns.map((column) => (
+                        <col key={column.id} style={{ width: columnWidth(column.width) }} />
+                      ))}
+                      {canAddColumn && <col style={{ width: ADD_COLUMN_WIDTH }} />}
+                    </colgroup>
+                    <thead className="sticky top-0 z-20">
+                      <tr style={{ height: layout.headerHeight, background: headerBackground, color: headerColor }}>
+                        <th
+                          scope="col"
+                          className="relative border border-slate-200 bg-slate-100 text-[10px] font-medium text-slate-400"
+                          style={{ borderColor: gridLinesColor }}
                         >
-                          <Unlink size={13} />
-                        </Button>
-                      </div>
-                      {focusedColumn && (
-                        <>
-                          <div className="w-40">
-                            <ColumnAlignStrip
-                              value={defaultColumnAlign(focusedColumn)}
-                              onChange={(align) => {
-                                const config = withColumnAlign(
-                                  draftConfig(),
-                                  { mode: 'cells', columnId: focusedColumn.id },
-                                  align,
-                                  t,
-                                )
-                                setModel((current) => ({ ...current, columns: tagTableModel(config, t).columns }))
-                                setCellStyles(config.cellStyles)
-                              }}
-                            />
-                          </div>
-                          <NumberInput
-                            label={t('designer.properties.tagTable.columnWidth')}
-                            value={focusedColumn.width ?? ''}
-                            placeholder={t('designer.inspector.fields.auto')}
-                            min={0}
-                            max={MAX_COLUMN_WIDTH}
-                            unit="px"
-                            containerClassName="w-36"
-                            onValueChange={(width) =>
-                              setColumnWidth(focusedColumn.id, width && width >= 16 ? width : undefined)
-                            }
+                          #
+                          <span
+                            role="separator"
+                            aria-orientation="horizontal"
+                            aria-label={t('designer.tableGrid.resizeHeaderRow')}
+                            onPointerDown={(event) => startRowResize(event, true)}
+                            className="absolute bottom-0 left-0 z-10 h-1.5 w-full cursor-row-resize touch-none hover:bg-primary/50"
                           />
-                          <Select
-                            value={columnFill(focusedColumn, model.columns)}
-                            onValueChange={(fill) => {
-                              const config = withColumnFill(
-                                draftConfig(),
-                                focusedColumn.id,
-                                fill as TagTableColumnFill,
-                                t,
-                              )
-                              setModel((current) => ({ ...current, columns: tagTableModel(config, t).columns }))
-                            }}
-                          >
-                            <SelectTrigger
-                              label={t('designer.properties.tagTable.columnFill')}
-                              containerClassName="w-48"
-                              className="h-8 text-xs"
-                            >
-                              <SelectValue />
-                            </SelectTrigger>
-                            <SelectContent>
-                              {TAG_TABLE_COLUMN_FILLS.map((fill) => (
-                                <SelectItem key={fill} value={fill}>
-                                  {t(`designer.properties.tagTable.fill.${fill}`)}
-                                </SelectItem>
-                              ))}
-                            </SelectContent>
-                          </Select>
-                        </>
-                      )}
-                    </div>
-                  </div>
-
-                  <div className="min-h-48 flex-1 overflow-auto rounded-xl border border-border">
-                    <table className="w-full border-collapse text-xs">
-                      <thead className="sticky top-0 z-10 bg-muted">
-                        <tr>
-                          <th
-                            scope="col"
-                            className="w-10 border-b border-border px-2 text-[10px] font-medium text-muted-foreground"
-                          >
-                            #
-                          </th>
-                          {model.columns.map((column, columnIndex) => (
+                        </th>
+                        {model.columns.map((column, columnIndex) => {
+                          const key = tableCellKey({ kind: 'header', columnId: column.id })
+                          const override = tableCellOverrides({ ...viewConfig, cellStyles }, key)
+                          return (
                             <th
                               key={column.id}
                               scope="col"
-                              style={column.width ? { width: column.width, minWidth: column.width } : undefined}
+                              onContextMenu={(event) => openMenu(event, -1, columnIndex)}
                               className={cn(
-                                'relative border-b border-l border-border p-0.5 font-semibold',
-                                focus.column === columnIndex && 'bg-primary/5',
+                                'relative border p-0 text-left font-semibold',
+                                focus.row === -1 &&
+                                  focus.column === columnIndex &&
+                                  'outline-2 -outline-offset-2 outline-primary',
                               )}
+                              style={{
+                                borderColor: gridLinesColor,
+                                fontSize: headerFontSize,
+                                background: typeof override.background === 'string' ? override.background : undefined,
+                                color: typeof override.color === 'string' ? override.color : undefined,
+                                opacity: viewConfig.showColumnHeader === false ? 0.55 : undefined,
+                              }}
                             >
                               <input
                                 id={inputId(-1, columnIndex)}
@@ -535,6 +492,7 @@ function GridEditorBody({
                                 onChange={(event) => setText(-1, columnIndex, event.target.value)}
                                 onPaste={(event) => handlePaste(event, -1, columnIndex)}
                                 onKeyDown={(event) => handleKeyDown(event, -1, columnIndex)}
+                                style={{ textAlign: defaultColumnAlign(column) }}
                                 className={cn(cellInputClass, 'font-semibold')}
                               />
                               <span
@@ -543,96 +501,400 @@ function GridEditorBody({
                                 aria-label={t('designer.tableGrid.resizeColumn', { column: column.label })}
                                 onPointerDown={(event) => startResize(event, column.id)}
                                 onDoubleClick={() => setColumnWidth(column.id, undefined)}
-                                className="absolute right-0 top-0 z-10 h-full w-1.5 cursor-col-resize touch-none hover:bg-primary/40"
+                                className="absolute right-0 top-0 z-10 h-full w-1.5 cursor-col-resize touch-none hover:bg-primary/50"
                               />
                             </th>
-                          ))}
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {model.rows.map((row, rowIndex) => (
-                          <tr key={row.id} className={cn(focus.row === rowIndex && 'bg-primary/5')}>
-                            <th
-                              scope="row"
-                              className="border-b border-border px-2 text-center text-[10px] font-medium text-muted-foreground"
+                          )
+                        })}
+                        {canAddColumn && (
+                          <th scope="col" className="border p-0" style={{ borderColor: gridLinesColor }}>
+                            <button
+                              type="button"
+                              onClick={() => insertColumn(model.columns.length)}
+                              aria-label={t('designer.tableGrid.addColumn')}
+                              title={t('designer.tableGrid.addColumn')}
+                              className="flex h-full w-full cursor-pointer items-center justify-center text-slate-400 hover:bg-primary/10 hover:text-primary"
                             >
-                              {rowIndex + 1}
-                            </th>
-                            {model.columns.map((column, columnIndex) => {
-                              const binding = bindingIndex.get(cellBindingProperty(row.id, column.id))
-                              const tag = binding?.tagId ? tagById.get(binding.tagId) : undefined
-                              const label = t('designer.tableGrid.cellLabel', {
-                                row: rowIndex + 1,
-                                column: column.label || columnIndex + 1,
-                              })
-                              return (
-                                <td
-                                  key={column.id}
-                                  className={cn(
-                                    'border-b border-l border-border p-0.5',
-                                    focus.row === rowIndex &&
-                                      focus.column === columnIndex &&
-                                      'bg-primary/10 ring-2 ring-inset ring-primary',
-                                  )}
-                                >
-                                  {binding?.tagId ? (
-                                    <Button
-                                      id={inputId(rowIndex, columnIndex)}
-                                      type="button"
-                                      variant="ghost"
-                                      size="xs"
-                                      onFocus={() => setFocus({ row: rowIndex, column: columnIndex })}
-                                      onClick={() => setFocus({ row: rowIndex, column: columnIndex })}
-                                      onKeyDown={(event) => handleKeyDown(event, rowIndex, columnIndex)}
-                                      onPaste={(event) => handlePaste(event, rowIndex, columnIndex)}
-                                      aria-label={`${label}: ${tag?.name ?? binding.tagId}`}
-                                      className="h-8 w-full min-w-0 justify-start gap-1 rounded-md px-2 font-mono text-[11px] font-medium text-primary"
-                                    >
-                                      <Link2 size={11} aria-hidden="true" className="shrink-0" />
-                                      <span className="truncate">{tag?.name ?? binding.tagId}</span>
-                                    </Button>
-                                  ) : (
-                                    <input
-                                      id={inputId(rowIndex, columnIndex)}
-                                      value={row.cells[column.id]?.text ?? ''}
-                                      aria-label={label}
-                                      onFocus={() => setFocus({ row: rowIndex, column: columnIndex })}
-                                      onChange={(event) => setText(rowIndex, columnIndex, event.target.value)}
-                                      onPaste={(event) => handlePaste(event, rowIndex, columnIndex)}
-                                      onKeyDown={(event) => handleKeyDown(event, rowIndex, columnIndex)}
-                                      className={cellInputClass}
-                                    />
-                                  )}
-                                </td>
-                              )
-                            })}
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                    {model.rows.length === 0 && (
-                      <div className="flex justify-center py-8">
-                        <Button type="button" variant="outline" size="sm" onClick={addRow}>
-                          <Plus size={13} aria-hidden="true" /> {t('designer.properties.tagTable.addRow')}
-                        </Button>
-                      </div>
+                              <Plus size={14} aria-hidden="true" />
+                            </button>
+                          </th>
+                        )}
+                      </tr>
+                    </thead>
+                    <tbody style={{ color: textColor }}>
+                      {model.rows.map((row, rowIndex) => (
+                        <tr
+                          key={row.id}
+                          style={{
+                            height: layout.rowHeight,
+                            background: striped && rowIndex % 2 === 1 ? 'rgba(148, 163, 184, 0.10)' : undefined,
+                          }}
+                        >
+                          <th
+                            scope="row"
+                            onContextMenu={(event) => openMenu(event, rowIndex, Math.max(0, focus.column))}
+                            className={cn(
+                              'relative border bg-slate-100 text-center text-[10px] font-medium text-slate-400',
+                              focus.row === rowIndex && 'bg-primary/15 text-primary',
+                            )}
+                            style={{ borderColor: gridLinesColor }}
+                          >
+                            {rowIndex + 1}
+                            <span
+                              role="separator"
+                              aria-orientation="horizontal"
+                              aria-label={t('designer.tableGrid.resizeRows')}
+                              onPointerDown={(event) => startRowResize(event, false)}
+                              className="absolute bottom-0 left-0 z-10 h-1.5 w-full cursor-row-resize touch-none hover:bg-primary/50"
+                            />
+                          </th>
+                          {model.columns.map((column, columnIndex) => {
+                            const binding = bindingIndex.get(cellBindingProperty(row.id, column.id))
+                            const tag = binding?.tagId ? tagById.get(binding.tagId) : undefined
+                            const label = t('designer.tableGrid.cellLabel', {
+                              row: rowIndex + 1,
+                              column: column.label || columnIndex + 1,
+                            })
+                            const override = tableCellOverrides(
+                              { ...viewConfig, cellStyles },
+                              tableCellKey({ kind: 'body', rowId: row.id, columnId: column.id }),
+                            )
+                            const selected = focus.row === rowIndex && focus.column === columnIndex
+                            return (
+                              <td
+                                key={column.id}
+                                onContextMenu={(event) => openMenu(event, rowIndex, columnIndex)}
+                                onDragOver={(event) => {
+                                  if (event.dataTransfer.types.includes(TAG_DRAG_MIME)) event.preventDefault()
+                                }}
+                                onDrop={(event) => {
+                                  const tagId = event.dataTransfer.getData(TAG_DRAG_MIME)
+                                  if (!tagId) return
+                                  event.preventDefault()
+                                  setBindings((current) => bindCell(current, widget.id, row.id, column.id, tagId))
+                                  setFocus({ row: rowIndex, column: columnIndex })
+                                }}
+                                className={cn('border p-0', selected && 'outline-2 -outline-offset-2 outline-primary')}
+                                style={{
+                                  borderColor: gridLinesColor,
+                                  background: typeof override.background === 'string' ? override.background : undefined,
+                                  color: typeof override.color === 'string' ? override.color : undefined,
+                                }}
+                              >
+                                {binding?.tagId ? (
+                                  <button
+                                    id={inputId(rowIndex, columnIndex)}
+                                    type="button"
+                                    onFocus={() => setFocus({ row: rowIndex, column: columnIndex })}
+                                    onClick={() => setFocus({ row: rowIndex, column: columnIndex })}
+                                    onKeyDown={(event) => handleKeyDown(event, rowIndex, columnIndex)}
+                                    onPaste={(event) => handlePaste(event, rowIndex, columnIndex)}
+                                    aria-label={`${label}: ${tag?.name ?? binding.tagId}`}
+                                    className="flex h-full w-full min-w-0 cursor-pointer items-center gap-1 px-2 text-left font-mono text-[0.92em] font-medium text-primary outline-none focus:bg-primary/5"
+                                  >
+                                    <Link2 size={11} aria-hidden="true" className="shrink-0" />
+                                    <span className="truncate">{tag?.name ?? binding.tagId}</span>
+                                  </button>
+                                ) : (
+                                  <input
+                                    id={inputId(rowIndex, columnIndex)}
+                                    value={row.cells[column.id]?.text ?? ''}
+                                    aria-label={label}
+                                    onFocus={() => setFocus({ row: rowIndex, column: columnIndex })}
+                                    onChange={(event) => setText(rowIndex, columnIndex, event.target.value)}
+                                    onPaste={(event) => handlePaste(event, rowIndex, columnIndex)}
+                                    onKeyDown={(event) => handleKeyDown(event, rowIndex, columnIndex)}
+                                    style={{ textAlign: defaultColumnAlign(column) }}
+                                    className={cellInputClass}
+                                  />
+                                )}
+                              </td>
+                            )
+                          })}
+                        </tr>
+                      ))}
+                      {canAddRow && (
+                        <tr>
+                          <td colSpan={model.columns.length + 1 + (canAddColumn ? 1 : 0)} className="p-0">
+                            <button
+                              type="button"
+                              onClick={() => insertRow(model.rows.length)}
+                              aria-label={t('designer.properties.tagTable.addRow')}
+                              title={t('designer.properties.tagTable.addRow')}
+                              className="flex h-8 w-full cursor-pointer items-center justify-center text-slate-400 hover:bg-primary/10 hover:text-primary"
+                            >
+                              <Plus size={14} aria-hidden="true" />
+                            </button>
+                          </td>
+                        </tr>
+                      )}
+                    </tbody>
+                  </table>
+                </div>
+                {menu && (
+                  <TableGridContextMenu
+                    menu={menu}
+                    rowCount={model.rows.length}
+                    columnCount={model.columns.length}
+                    canAddRow={canAddRow}
+                    canAddColumn={canAddColumn}
+                    bound={Boolean(
+                      menu.row >= 0 &&
+                      model.rows[menu.row] &&
+                      model.columns[menu.column] &&
+                      bindingIndex.has(cellBindingProperty(model.rows[menu.row].id, model.columns[menu.column].id)),
                     )}
-                  </div>
-                  {pasteNotice && (
-                    <p role="alert" className="text-xs text-destructive">
-                      {t('designer.tableGrid.pasteLimit')}
-                    </p>
-                  )}
+                    hasCustomWidth={model.columns[menu.column]?.width !== undefined}
+                    hasCellColors={menuHasColors(menu)}
+                    onAction={(action) => {
+                      setMenu(undefined)
+                      action()
+                    }}
+                    actions={{
+                      insertRowAbove: () => insertRow(menu.row),
+                      insertRowBelow: () => insertRow(menu.row + 1),
+                      moveRowUp: () => moveRowAt(menu.row, -1),
+                      moveRowDown: () => moveRowAt(menu.row, 1),
+                      removeRow: () => removeRowAt(menu.row),
+                      insertColumnLeft: () => insertColumn(menu.column),
+                      insertColumnRight: () => insertColumn(menu.column + 1),
+                      moveColumnLeft: () => moveColumnAt(menu.column, -1),
+                      moveColumnRight: () => moveColumnAt(menu.column, 1),
+                      removeColumn: () => removeColumnAt(menu.column),
+                      autoWidth: () => setColumnWidth(model.columns[menu.column].id, undefined),
+                      unbind: () => {
+                        const rowId = model.rows[menu.row]?.id
+                        const columnId = model.columns[menu.column]?.id
+                        if (rowId && columnId) setBindings((current) => unbindCell(current, rowId, columnId))
+                      },
+                      resetColors: () => {
+                        const key = menuCellKey(menu)
+                        if (key)
+                          setCellStyles(
+                            withTableCellStyle({ ...viewConfig, cellStyles }, key, {
+                              color: undefined,
+                              background: undefined,
+                            }),
+                          )
+                      },
+                    }}
+                  />
+                )}
+              </div>
+              {pasteNotice && (
+                <p role="alert" className="text-xs text-destructive">
+                  {t('designer.tableGrid.pasteLimit')}
+                </p>
+              )}
+            </section>
+
+            <aside className="min-h-0 space-y-4 overflow-y-auto border-t border-border bg-card p-4 lg:border-l lg:border-t-0">
+              <section
+                className="space-y-2 rounded-xl border border-border p-3"
+                aria-label={t('designer.tableGrid.tagsSection')}
+              >
+                <h3 className={sectionTitle}>{t('designer.tableGrid.tagsSection')}</h3>
+                {!tagsRequested ? (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    className="w-full"
+                    disabled={!projectId}
+                    onClick={() => setTagsRequested(true)}
+                  >
+                    <Download size={13} aria-hidden="true" /> {t('designer.tableGrid.loadTags')}
+                  </Button>
+                ) : (
+                  <>
+                    <Input
+                      value={tagSearch}
+                      onChange={(event) => setTagSearch(event.target.value)}
+                      placeholder={t('designer.tableGrid.searchTags')}
+                      aria-label={t('designer.tableGrid.searchTags')}
+                      startIcon={<Search size={12} />}
+                      className="h-8 text-xs"
+                    />
+                    {tagsQuery.isLoading ? (
+                      <p role="status" className="text-xs text-muted-foreground">
+                        {t('designer.tableGrid.loadingTags')}
+                      </p>
+                    ) : tagsQuery.isError ? (
+                      <p role="alert" className="text-xs text-destructive">
+                        {t('designer.tableGrid.loadTagsError')}
+                      </p>
+                    ) : (
+                      <ul
+                        aria-label={t('designer.tableGrid.tagsSection')}
+                        className="max-h-60 space-y-0.5 overflow-y-auto rounded-lg border border-border p-1"
+                      >
+                        {visibleTags.map((tag) => (
+                          <li key={tag.id}>
+                            <button
+                              type="button"
+                              draggable
+                              onDragStart={(event) => {
+                                event.dataTransfer.setData(TAG_DRAG_MIME, tag.id)
+                                event.dataTransfer.effectAllowed = 'copy'
+                              }}
+                              onClick={() => {
+                                if (focusedRow)
+                                  setBindings((current) =>
+                                    bindCell(current, widget.id, focusedRow.id, focusedColumn!.id, tag.id),
+                                  )
+                              }}
+                              title={t('designer.tableGrid.tagItemHint')}
+                              className="flex w-full cursor-grab items-center gap-1.5 rounded-md px-2 py-1 text-left text-xs hover:bg-muted active:cursor-grabbing"
+                            >
+                              <GripVertical size={11} aria-hidden="true" className="shrink-0 text-muted-foreground" />
+                              <span className="min-w-0 flex-1 truncate font-mono">{tag.name}</span>
+                              {tag.unit && (
+                                <span className="shrink-0 text-[10px] text-muted-foreground">{tag.unit}</span>
+                              )}
+                            </button>
+                          </li>
+                        ))}
+                        {visibleTags.length === 0 && (
+                          <li className="px-2 py-3 text-center text-xs text-muted-foreground">
+                            {t('designer.tableGrid.noTags')}
+                          </li>
+                        )}
+                      </ul>
+                    )}
+                  </>
+                )}
+              </section>
+
+              {focusedColumn && (
+                <>
+                  <section
+                    className="space-y-2.5 rounded-xl border border-border p-3"
+                    aria-label={t('designer.tableGrid.cellSection')}
+                  >
+                    <h3 className={sectionTitle} role="status">
+                      {focusedRow
+                        ? t('designer.tableGrid.cellLabel', { row: focus.row + 1, column: focusedColumn.label })
+                        : t('designer.tableCell.headerOf', { column: focusedColumn.label })}
+                    </h3>
+                    <div className="flex items-end gap-1">
+                      <TagPicker
+                        key={`${focus.row}:${focus.column}:${focusedBinding?.tagId ?? ''}`}
+                        tags={tags}
+                        value={focusedBinding?.tagId}
+                        label={t('designer.tableGrid.cellTag')}
+                        disabled={!focusedRow || !tagsEnabled || tagsQuery.isLoading}
+                        className="min-w-0 flex-1"
+                        onChange={(tagId) => {
+                          if (focusedRow)
+                            setBindings((current) =>
+                              bindCell(current, widget.id, focusedRow.id, focusedColumn.id, tagId),
+                            )
+                        }}
+                      />
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="icon-sm"
+                        disabled={!focusedBinding}
+                        onClick={() => {
+                          if (focusedRow) setBindings((current) => unbindCell(current, focusedRow.id, focusedColumn.id))
+                        }}
+                        aria-label={t('designer.tableGrid.unbind')}
+                        title={t('designer.tableGrid.unbind')}
+                      >
+                        <Unlink size={13} />
+                      </Button>
+                    </div>
+                    {focusedKey && (
+                      <>
+                        <ColorControl
+                          label={t('designer.tableGrid.cellTextColor')}
+                          value={typeof focusedOverrides.color === 'string' ? focusedOverrides.color : defaultTextColor}
+                          onChange={(color) => setCellStyle({ color })}
+                        />
+                        <ColorControl
+                          label={t('designer.tableGrid.cellBackground')}
+                          value={
+                            typeof focusedOverrides.background === 'string'
+                              ? focusedOverrides.background
+                              : defaultBackground
+                          }
+                          onChange={(background) => setCellStyle({ background })}
+                        />
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="sm"
+                          disabled={focusedOverrides.color === undefined && focusedOverrides.background === undefined}
+                          onClick={() => setCellStyle({ color: undefined, background: undefined })}
+                        >
+                          {t('designer.tableGrid.resetCellColors')}
+                        </Button>
+                      </>
+                    )}
+                  </section>
+
+                  <section
+                    className="space-y-2.5 rounded-xl border border-border p-3"
+                    aria-label={t('designer.tableGrid.columnSection')}
+                  >
+                    <h3 className={sectionTitle}>{focusedColumn.label || t('designer.tableGrid.columnSection')}</h3>
+                    <PropRow label={t('designer.tableCell.columnAlign')}>
+                      <div className="w-full">
+                        <ColumnAlignStrip
+                          hideLabel
+                          value={defaultColumnAlign(focusedColumn)}
+                          onChange={(align) => {
+                            const config = withColumnAlign(
+                              draftConfig(),
+                              { mode: 'cells', columnId: focusedColumn.id },
+                              align,
+                              t,
+                            )
+                            setModel((current) => ({ ...current, columns: tagTableModel(config, t).columns }))
+                            setCellStyles(config.cellStyles)
+                          }}
+                        />
+                      </div>
+                    </PropRow>
+                    <NumberInput
+                      label={t('designer.properties.tagTable.columnWidth')}
+                      value={focusedColumn.width ?? ''}
+                      placeholder={t('designer.inspector.fields.auto')}
+                      min={0}
+                      max={MAX_COLUMN_WIDTH}
+                      unit="px"
+                      onValueChange={(width) =>
+                        setColumnWidth(focusedColumn.id, width && width >= 16 ? width : undefined)
+                      }
+                    />
+                    <Select
+                      value={columnFill(focusedColumn, model.columns)}
+                      onValueChange={(fill) => {
+                        const config = withColumnFill(draftConfig(), focusedColumn.id, fill as TagTableColumnFill, t)
+                        setModel((current) => ({ ...current, columns: tagTableModel(config, t).columns }))
+                      }}
+                    >
+                      <SelectTrigger label={t('designer.properties.tagTable.columnFill')} className="h-8 text-xs">
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {TAG_TABLE_COLUMN_FILLS.map((fill) => (
+                          <SelectItem key={fill} value={fill}>
+                            {t(`designer.properties.tagTable.fill.${fill}`)}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </section>
                 </>
               )}
-            </TabsContent>
 
-            <TabsContent value="style">
-              <TableStyleFields config={viewConfig} onConfigChange={updateConfig} />
-            </TabsContent>
-          </Tabs>
+              <TableStyleFields compact config={viewConfig} onConfigChange={updateConfig} />
+            </aside>
+          </div>
 
-          <DialogFooter className="gap-2">
+          <DialogFooter className="gap-2 border-t border-border px-5 py-3">
             <Button type="button" variant="outline" onClick={requestClose}>
               {t('common.cancel')}
             </Button>
@@ -641,7 +903,7 @@ function GridEditorBody({
               onClick={() => {
                 onApply(
                   commitTableModel(
-                    { ...widget, config: { ...widget.config, ...styleDraft, cellStyles } },
+                    { ...widget, config: { ...widget.config, ...styleDraft, rowSource: 'cells', cellStyles } },
                     model,
                     bindings,
                   ),
@@ -654,27 +916,6 @@ function GridEditorBody({
           </DialogFooter>
         </DialogContent>
       </Dialog>
-      <TagMultiSelectDialog
-        open={pickingTags}
-        onOpenChange={setPickingTags}
-        tags={tags}
-        max={TAG_TABLE_MAX_ROWS - model.rows.length}
-        title={t('designer.properties.tagTable.addRowsFromTags')}
-        description={t('designer.properties.tagTable.addRowsFromTagsHint')}
-        confirmLabel={(count) => t('designer.properties.tagTable.addRowsConfirm', { count })}
-        onConfirm={(picked) => {
-          const patch = addTableRowsFromTags(
-            { ...widget, config: { ...widget.config, columns: model.columns, rows: model.rows }, bindings },
-            t,
-            picked,
-          ).patch
-          if (patch.config) {
-            const next = tagTableModel(patch.config, t)
-            setModel({ columns: next.columns, rows: next.rows })
-          }
-          if (patch.bindings) setBindings(patch.bindings)
-        }}
-      />
       <AlertDialog open={confirmClose} onOpenChange={setConfirmClose}>
         <AlertDialogContent>
           <AlertDialogHeader>
