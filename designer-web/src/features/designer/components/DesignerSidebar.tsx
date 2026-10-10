@@ -388,6 +388,8 @@ export function DesignerSidebar({
       switch (catKey) {
         case 'basic':
           return t('designer.palette.categoryBasic')
+        case 'shapes':
+          return t('designer.palette.categoryShapes')
         case 'layout':
           return t('designer.palette.categoryLayout')
         case 'controls':

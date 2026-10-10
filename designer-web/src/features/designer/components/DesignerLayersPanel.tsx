@@ -18,6 +18,7 @@ import {
   RotateCw,
   Search,
   SendToBack,
+  Triangle,
   Type,
   X,
 } from 'lucide-react'
@@ -130,6 +131,9 @@ function LayerTypeIcon({ type, isContainer }: { type: string; isContainer?: bool
     case 'ELLIPSE':
     case 'CIRCLE':
       return <Circle className="h-4 w-4 shrink-0 text-blue-600 dark:text-blue-400" strokeWidth={1.8} />
+
+    case 'TRIANGLE':
+      return <Triangle className="h-4 w-4 shrink-0 text-blue-600 dark:text-blue-400" strokeWidth={1.8} />
 
     case 'PROGRESS_BAR':
       return (

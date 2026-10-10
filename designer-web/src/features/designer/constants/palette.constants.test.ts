@@ -7,7 +7,7 @@ import { DEFAULT_PALETTE } from './palette.constants'
  * Widget types with an active `widget_definitions` row; saving any other type
  * fails with 404. Sources: database/migrations 003 (core catalog), 007 (HTML),
  * 012 (advanced catalog), 016 (LANGUAGE_SELECTOR), 018 (POPUP), 026
- * (RADIO, CHECKBOX_GROUP) and 029 (DATA_TABLE).
+ * (RADIO, CHECKBOX_GROUP), 029 (DATA_TABLE), 030 (charts) and 032 (TRIANGLE).
  */
 const ACTIVE_DB_WIDGET_TYPES = new Set([
   // 003
@@ -74,6 +74,8 @@ const ACTIVE_DB_WIDGET_TYPES = new Set([
   'PIE_CHART',
   'DONUT_CHART',
   'SCATTER_CHART',
+  // 032
+  'TRIANGLE',
 ])
 
 const itemOf = (type: string) => DEFAULT_PALETTE.find((item) => item.type === type)
@@ -102,6 +104,11 @@ describe('DEFAULT_PALETTE', () => {
     expect(checkbox?.defaultConfig).toEqual({ label: 'Option', value: false })
     expect(checkbox?.defaultSize).toEqual({ width: 160, height: 40 })
     expect(localizeWidgetDefaults('CHECKBOX', checkbox?.defaultConfig, i18n.t)?.label).toBe('Tuỳ chọn')
+  })
+
+  it('groups square, circle, triangle and divider under Shapes', () => {
+    const shapes = DEFAULT_PALETTE.filter((item) => item.category === 'Shapes').map((item) => item.type)
+    expect(shapes).toEqual(['RECTANGLE', 'ELLIPSE', 'TRIANGLE', 'LINE'])
   })
 
   it('only contains types the server catalog can save', () => {

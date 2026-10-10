@@ -10,6 +10,7 @@ export type WidgetType =
   | 'IMAGE_CHANGER'
   | 'RECTANGLE'
   | 'ELLIPSE'
+  | 'TRIANGLE'
   | 'LINE'
   | 'INDICATOR'
   | 'LED'
@@ -48,6 +49,7 @@ export type WidgetType =
   | 'ALARM_INFO'
   | 'LANGUAGE_SELECTOR'
   | 'OPC_UA_DASHBOARD'
+  | 'DATETIME'
   | 'text'
   | 'button'
   | 'image'
@@ -75,6 +77,7 @@ export type WidgetType =
   | 'pipe'
   | 'fan'
   | 'tank'
+  | 'datetime'
   | (string & {})
 
 export type WidgetConfig = Record<string, unknown>

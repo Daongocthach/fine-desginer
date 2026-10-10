@@ -41,6 +41,7 @@ import {
   TextCursorInput,
   Timer,
   TrendingUp,
+  Triangle,
   Type,
   Wind,
   Zap,
@@ -103,6 +104,42 @@ export const DEFAULT_PALETTE: readonly DesignerPaletteItem[] = [
     icon: ImageIcon,
     defaultSize: { width: 320, height: 180 },
     defaultConfig: { src: '', objectFit: 'contain' },
+  },
+
+  // Shapes
+  {
+    paletteId: 'SHAPE_SQUARE',
+    type: 'RECTANGLE',
+    label: 'Square',
+    labelKey: 'designer.palette.items.SQUARE',
+    category: 'Shapes',
+    icon: Square,
+    defaultSize: { width: 100, height: 100 },
+    defaultConfig: { fill: '#ffffff', stroke: '#dbe3ef' },
+  },
+  {
+    type: 'ELLIPSE',
+    label: 'Circle',
+    category: 'Shapes',
+    icon: Circle,
+    defaultSize: { width: 100, height: 100 },
+    defaultConfig: { fill: '#ffffff', stroke: '#dbe3ef' },
+  },
+  {
+    type: 'TRIANGLE',
+    label: 'Triangle',
+    category: 'Shapes',
+    icon: Triangle,
+    defaultSize: { width: 100, height: 100 },
+    defaultConfig: { fill: '#ffffff', stroke: '#dbe3ef' },
+  },
+  {
+    type: 'LINE',
+    label: 'Divider',
+    category: 'Shapes',
+    icon: Minus,
+    defaultSize: { width: 220, height: 2 },
+    defaultConfig: { stroke: '#dbe3ef', strokeWidth: 2 },
   },
 
   // Symbol: one ICON widget type, three sources (tintable Lucide glyphs, fixed-color SCADA symbols, SVG code).
@@ -304,7 +341,13 @@ export const DEFAULT_PALETTE: readonly DesignerPaletteItem[] = [
     icon: DatabaseZap,
     defaultSize: { width: 640, height: 320 },
     // Same defaults as the widget_definitions row (migration 029).
-    defaultConfig: { title: 'Database Table', dataMaxRows: 100, dataRefreshMs: 0, dataPageSize: 10, dataShowSearch: true },
+    defaultConfig: {
+      title: 'Database Table',
+      dataMaxRows: 100,
+      dataRefreshMs: 0,
+      dataPageSize: 10,
+      dataShowSearch: true,
+    },
   },
 ]
 
@@ -328,30 +371,6 @@ export const EXTENDED_PALETTE_ITEMS: readonly DesignerPaletteItem[] = [
     icon: ImageDown,
     defaultSize: { width: 200, height: 140 },
     defaultConfig: { src: '', value: 'off', states: [] },
-  },
-  {
-    type: 'RECTANGLE',
-    label: 'Rectangle',
-    category: 'Basic',
-    icon: Square,
-    defaultSize: { width: 180, height: 100 },
-    defaultConfig: { fill: '#ffffff', stroke: '#dbe3ef' },
-  },
-  {
-    type: 'ELLIPSE',
-    label: 'Circle',
-    category: 'Basic',
-    icon: Circle,
-    defaultSize: { width: 100, height: 100 },
-    defaultConfig: { fill: '#ffffff', stroke: '#dbe3ef' },
-  },
-  {
-    type: 'LINE',
-    label: 'Divider',
-    category: 'Basic',
-    icon: Minus,
-    defaultSize: { width: 220, height: 2 },
-    defaultConfig: { stroke: '#dbe3ef', strokeWidth: 2 },
   },
   {
     type: 'POPUP',
@@ -473,8 +492,13 @@ export const EXTENDED_PALETTE_ITEMS: readonly DesignerPaletteItem[] = [
     label: 'Date & Time',
     category: 'Display',
     icon: Clock3,
-    defaultSize: { width: 200, height: 44 },
-    defaultConfig: {},
+    defaultSize: { width: 220, height: 44 },
+    defaultConfig: {
+      format: 'HH:mm:ss DD/MM/YYYY',
+      timeSource: 'realtime',
+      showIcon: true,
+      textAlign: 'center',
+    },
   },
   {
     type: 'ALARM_INFO',

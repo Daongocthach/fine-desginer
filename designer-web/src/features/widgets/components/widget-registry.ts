@@ -55,6 +55,7 @@ export const widgetRegistry: Record<string, WidgetComponent> = {
   rectangle: ShapeWidget,
   ELLIPSE: ShapeWidget,
   ellipse: ShapeWidget,
+  TRIANGLE: ShapeWidget,
   LINE: ShapeWidget,
   line: ShapeWidget,
   INDICATOR: IndicatorWidget,
