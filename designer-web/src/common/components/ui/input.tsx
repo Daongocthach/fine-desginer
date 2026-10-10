@@ -1,10 +1,13 @@
 import * as React from 'react'
+import { SymbolPicker } from './symbol-picker'
+import { useSymbolInsertion } from './use-symbol-insertion'
 import { cn } from '@/utils/cn'
 import { FormField } from './form-field'
 import { fieldSurfaceClassName, hasFieldChrome, joinIds, useFieldIds, type FieldChromeProps } from './form-field.utils'
 
 export interface InputProps extends React.ComponentProps<'input'>, FieldChromeProps {
   /** Icon hiển thị ở đầu ô nhập (ví dụ icon tìm kiếm). */
+  enableSymbols?: boolean
   startIcon?: React.ReactNode
 }
 
@@ -12,6 +15,7 @@ const Input = React.forwardRef<HTMLInputElement, InputProps>(
   (
     {
       className,
+      enableSymbols = false,
       type,
       id,
       required,
@@ -28,12 +32,14 @@ const Input = React.forwardRef<HTMLInputElement, InputProps>(
     },
     ref,
   ) => {
+    const symbols = useSymbolInsertion(ref)
+    const showSymbols = enableSymbols && !props.disabled && !props.readOnly && (!type || type === 'text')
     const withChrome = hasFieldChrome({ label, hint, error })
     const { controlId, hintId, errorId } = useFieldIds(id, { hint, error })
 
     const input = (
       <input
-        ref={ref}
+        ref={symbols.ref}
         type={type}
         id={withChrome ? controlId : id}
         required={required}
@@ -49,24 +55,29 @@ const Input = React.forwardRef<HTMLInputElement, InputProps>(
           'disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:border-input disabled:hover:bg-field',
           startIcon ? 'pl-9' : undefined,
           className,
+          showSymbols && 'pr-8',
         )}
         {...props}
       />
     )
 
-    const control = startIcon ? (
-      <div className={cn('group/input relative min-w-0', !withChrome && containerClassName)}>
-        <span
-          aria-hidden="true"
-          className="pointer-events-none absolute left-3 top-1/2 flex -translate-y-1/2 items-center text-muted-foreground transition-colors group-focus-within/input:text-foreground"
-        >
-          {startIcon}
-        </span>
-        {input}
-      </div>
-    ) : (
-      input
-    )
+    const control =
+      startIcon || showSymbols ? (
+        <div className={cn('group/input group/symbol relative min-w-0 w-full', !withChrome && containerClassName)}>
+          {startIcon && (
+            <span
+              aria-hidden="true"
+              className="pointer-events-none absolute left-3 top-1/2 flex -translate-y-1/2 items-center text-muted-foreground transition-colors group-focus-within/input:text-foreground"
+            >
+              {startIcon}
+            </span>
+          )}
+          {input}
+          {showSymbols && <SymbolPicker onInsert={symbols.insert} onRestoreFocus={symbols.restoreFocus} />}
+        </div>
+      ) : (
+        input
+      )
 
     if (!withChrome) return control
 
