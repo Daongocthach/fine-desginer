@@ -8,6 +8,14 @@ import {
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { PrismaService } from '../../database/prisma.service';
+import { ModbusClientService } from './modbus/modbus-client.service';
+import {
+  tryNormalizeModbusConfig,
+  type ModbusConnectionConfig,
+} from './modbus/modbus-config';
+import { modbusErrorMessage } from './modbus/modbus-errors';
+import { pollModbus, type ModbusPollState } from './modbus/modbus-poll';
+import { MODBUS_TCP_TYPE } from './modbus/modbus.constants';
 import {
   OpcUaClientService,
   type OpcUaReadResult,
@@ -38,6 +46,12 @@ interface Reader {
   pending: Map<string, StoredTagValue>;
   flushTimer?: NodeJS.Timeout;
   stopped: boolean;
+  /** Modbus TCP only: normalized settings (null when invalid) and poll state. */
+  modbus?: {
+    config: ModbusConnectionConfig | null;
+    lastPollAt: number;
+    state: ModbusPollState;
+  };
 }
 
 /**
@@ -74,6 +88,7 @@ export class TagValueCollector implements OnModuleInit, OnModuleDestroy {
     private readonly opcUaClient: OpcUaClientService,
     private readonly store: TagValueStore,
     @Optional() config?: ConfigService,
+    @Optional() private readonly modbusClient?: ModbusClientService,
   ) {
     this.subscriptionsEnabled =
       config?.get<boolean>('OPC_UA_SUBSCRIPTIONS_ENABLED') ?? true;
@@ -114,13 +129,16 @@ export class TagValueCollector implements OnModuleInit, OnModuleDestroy {
     datasourceId: string,
     rawConfig: unknown,
     nodeIds: string[],
+    type = 'OPC_UA',
   ): Promise<Map<string, StoredTagValue>> {
     const key = `${datasourceId}\n${nodeIds.join('\n')}`;
     const pending = this.reads.get(key);
     if (pending) return pending;
-    const read = this.readAndStore(datasourceId, rawConfig, nodeIds).finally(
-      () => this.reads.delete(key),
-    );
+    const read = (
+      type.trim().toUpperCase() === MODBUS_TCP_TYPE
+        ? this.readModbusAndStore(datasourceId, rawConfig, nodeIds)
+        : this.readAndStore(datasourceId, rawConfig, nodeIds)
+    ).finally(() => this.reads.delete(key));
     this.reads.set(key, read);
     return read;
   }
@@ -159,13 +177,18 @@ export class TagValueCollector implements OnModuleInit, OnModuleDestroy {
       where: { id: datasourceId },
       select: { type: true, config: true },
     });
-    if (!datasource || datasource.type.trim().toUpperCase() !== 'OPC_UA') {
+    const type = datasource?.type.trim().toUpperCase();
+    if (!datasource || (type !== 'OPC_UA' && type !== MODBUS_TCP_TYPE)) {
       await this.stopReader(datasourceId);
       await this.store.clear(datasourceId);
       return;
     }
 
     const reader = await this.reader(datasourceId, datasource.config, now);
+    if (type === MODBUS_TCP_TYPE) {
+      await this.modbusCycle(datasourceId, reader, nodeIds, now);
+      return;
+    }
     // Nodes nobody watches any more must be written again when they return.
     const watched = new Set(nodeIds);
     for (const nodeId of reader.written.keys())
@@ -176,6 +199,102 @@ export class TagValueCollector implements OnModuleInit, OnModuleDestroy {
     await this.pollOnce(datasourceId, reader, datasource.config, nodeIds).catch(
       () => undefined,
     );
+  }
+
+  /**
+   * Polls the watched Modbus tags once per configured interval. The cycle is
+   * guarded by `polls`, so a slow PLC is never polled twice at once; results
+   * of a reader that was stopped meanwhile (config changed, deleted) are
+   * dropped.
+   */
+  private async modbusCycle(
+    datasourceId: string,
+    reader: Reader,
+    keys: string[],
+    now: number,
+  ): Promise<void> {
+    if (!this.modbusClient) return;
+    reader.modbus ??= {
+      config: tryNormalizeModbusConfig(reader.rawConfig),
+      lastPollAt: 0,
+      state: { isolated: new Set(), lastGood: new Map() },
+    };
+    const modbus = reader.modbus;
+    const interval = modbus.config?.pollIntervalMs ?? TAG_POLL_INTERVAL_MS;
+    // The tick is 1 s; a little slack keeps a 1 s interval from skipping ticks.
+    if (now - modbus.lastPollAt < interval - TAG_POLL_INTERVAL_MS / 2) return;
+    modbus.lastPollAt = now;
+    const watched = new Set(keys);
+    for (const key of modbus.state.lastGood.keys())
+      if (!watched.has(key)) modbus.state.lastGood.delete(key);
+
+    let result;
+    try {
+      result = await pollModbus(
+        this.modbusClient,
+        modbus.config,
+        keys,
+        modbus.state,
+      );
+    } catch (error) {
+      this.logger.warn(
+        `Polling Modbus datasource ${datasourceId} failed: ${(error as Error).name}`,
+      );
+      return;
+    }
+    if (reader.stopped) return;
+    const changed = new Map<string, StoredTagValue>();
+    for (const [key, value] of result.values) {
+      const current = signature(value);
+      if (reader.written.get(key) === current) continue;
+      reader.written.set(key, current);
+      changed.set(key, value);
+    }
+    await this.store.write(datasourceId, changed);
+    if (reader.stopped) return;
+    if (result.error) {
+      const message = modbusErrorMessage(result.error);
+      await this.store.setError(
+        datasourceId,
+        message,
+        Math.max(TAG_ERROR_TTL_MS, interval * 2),
+      );
+      if (!this.failing.has(datasourceId)) {
+        this.failing.add(datasourceId);
+        this.logger.warn(`Datasource ${datasourceId} read failed: ${message}`);
+      }
+      return;
+    }
+    // Values stay current until the next poll is due (plus its timeout).
+    await this.store.markLive(
+      datasourceId,
+      Math.max(TAG_LIVE_TTL_MS, interval * 2 + (modbus.config?.timeoutMs ?? 0)),
+    );
+    this.recovered(datasourceId);
+  }
+
+  private async readModbusAndStore(
+    datasourceId: string,
+    rawConfig: unknown,
+    keys: string[],
+  ): Promise<Map<string, StoredTagValue>> {
+    if (!this.modbusClient) return new Map();
+    const result = await pollModbus(
+      this.modbusClient,
+      tryNormalizeModbusConfig(rawConfig),
+      keys,
+    );
+    await this.store.write(datasourceId, result.values);
+    if (result.error) {
+      const message = modbusErrorMessage(result.error);
+      await this.store.setError(datasourceId, message, TAG_ERROR_TTL_MS);
+    }
+    return result.values;
+  }
+
+  /** Stops this instance's reader of a datasource whose settings changed or that was deleted. */
+  async forget(datasourceId: string): Promise<void> {
+    await this.stopReader(datasourceId);
   }
 
   /** Current reader of a datasource, new when there is none or its config changed. */

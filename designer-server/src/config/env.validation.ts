@@ -75,6 +75,26 @@ export function validateEnvironment(config: Record<string, unknown>) {
     config.OPC_UA_ALLOWED_HOSTS ??
       (config.NODE_ENV === 'production' ? '' : 'localhost,127.0.0.1,::1'),
   );
+  // Modbus TCP PLCs the backend may connect to: exact IPv4 hosts, CIDR ranges
+  // (192.168.1.0/24) or "*". Loopback only by default outside production.
+  const modbusAllowedHosts = String(
+    config.MODBUS_ALLOWED_HOSTS ??
+      (config.NODE_ENV === 'production' ? '' : '127.0.0.1'),
+  );
+  if (config.NODE_ENV === 'production' && !modbusAllowedHosts.trim()) {
+    throw new Error('MODBUS_ALLOWED_HOSTS is required in production');
+  }
+  for (const entry of modbusAllowedHosts.split(',').map((e) => e.trim())) {
+    if (
+      entry &&
+      entry !== '*' &&
+      entry.toLowerCase() !== 'localhost' &&
+      !/^\d{1,3}(\.\d{1,3}){3}(\/\d{1,2})?$/.test(entry)
+    )
+      throw new Error(
+        `MODBUS_ALLOWED_HOSTS entry "${entry}" must be an IPv4 address, an IPv4 CIDR range or *`,
+      );
+  }
   const opcUaSimulatorEnabled = String(
     config.OPC_UA_SIMULATOR_ENABLED ??
       (config.NODE_ENV === 'production' ? 'false' : 'true'),
@@ -217,6 +237,7 @@ export function validateEnvironment(config: Record<string, unknown>) {
     COOKIE_SECURE: cookieSecure,
     CORS_ORIGINS: corsOrigins,
     OPC_UA_ALLOWED_HOSTS: opcUaAllowedHosts,
+    MODBUS_ALLOWED_HOSTS: modbusAllowedHosts,
     TRUST_PROXY: trustProxy,
     REDIS_URL: redisUrl || undefined,
     REDIS_KEY_PREFIX: redisKeyPrefix,

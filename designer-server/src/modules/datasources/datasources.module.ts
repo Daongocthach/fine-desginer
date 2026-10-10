@@ -5,6 +5,8 @@ import { RuntimeModule } from '../runtime/runtime.module';
 import { DatasourcesController } from './datasources.controller';
 import { RuntimeTagValuesController } from './runtime-tag-values.controller';
 import { DatasourcesService } from './datasources.service';
+import { ModbusClientService } from './modbus/modbus-client.service';
+import { ModbusService } from './modbus/modbus.service';
 import { NodeValuesGateway } from './node-values.gateway';
 import { OpcUaClientService } from './opc-ua-client.service';
 import { OpcUaSimulatorService } from './opc-ua-simulator.service';
@@ -26,6 +28,8 @@ import { TagWriteService } from './tag-write.service';
   ],
   providers: [
     DatasourcesService,
+    ModbusClientService,
+    ModbusService,
     OpcUaClientService,
     OpcUaSimulatorService,
     TagMetadataCache,

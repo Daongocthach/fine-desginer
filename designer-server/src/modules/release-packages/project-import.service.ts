@@ -15,6 +15,9 @@ import { AuthUser } from '../../common/interfaces/auth-user.interface';
 import { sharp } from '../../common/utils/sharp';
 import { PrismaService } from '../../database/prisma.service';
 import { isUuid } from '../../hmi-core';
+import { ModbusAddressError } from '../datasources/modbus/modbus-address';
+import { MODBUS_TCP_TYPE } from '../datasources/modbus/modbus.constants';
+import { normalizeModbusTag } from '../datasources/modbus/modbus-tag';
 import { DocumentsService } from '../hmi/documents.service';
 import { checksum } from '../hmi/hmi-errors';
 import { DEFAULT_RUNTIME_ROLES } from '../runtime/runtime.constants';
@@ -138,6 +141,19 @@ export class ProjectImportService implements OnModuleInit, OnModuleDestroy {
       const id = randomUUID();
       mapping.set(datasource.id, id);
       created.push({ id, name: uniqueConnectionName(datasource.name, usedNames), type: datasource.type.trim().toUpperCase(), externalId: datasource.externalId ?? '' });
+    }
+    // Modbus tags carry their whole address in the package: reject tampered ones.
+    const modbusSources = new Set(
+      data.datasources.filter((datasource) => datasource.type.trim().toUpperCase() === MODBUS_TCP_TYPE).map((datasource) => datasource.id),
+    );
+    for (const tag of data.tags) {
+      if (!modbusSources.has(tag.datasourceId) || mapping.get(tag.datasourceId) == null) continue;
+      try {
+        normalizeModbusTag({ address: tag.address, dataType: tag.dataType, access: tag.access, metadata: isRecord(tag.config) ? tag.config : undefined });
+      } catch (error) {
+        if (error instanceof ModbusAddressError) throw packageError(`Tag "${tag.name}": ${error.message}`, 'PACKAGE_INVALID_DATA');
+        throw error;
+      }
     }
     const projectId = randomUUID();
     const projectUploads = join(this.storage.uploadRoot, 'projects', projectId);
@@ -437,4 +453,8 @@ function uniqueConnectionName(name: string, used: Set<string>): string {
   }
   used.add(key(candidate));
   return candidate;
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return Boolean(value) && typeof value === 'object' && !Array.isArray(value);
 }

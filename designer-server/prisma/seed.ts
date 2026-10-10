@@ -213,7 +213,14 @@ async function main() {
       externalId: 'plc-line-1',
       name: 'PLC Line 1',
       type: 'MODBUS_TCP',
-      config: { host: '192.168.1.10', port: 502 },
+      config: {
+        configVersion: 1,
+        host: '192.168.1.10',
+        port: 502,
+        unitId: 1,
+        timeoutMs: 3000,
+        pollIntervalMs: 1000,
+      },
     },
   });
   await prisma.tag.upsert({
@@ -223,13 +230,20 @@ async function main() {
       id: '40000000-0000-4000-8000-000000000001',
       projectId: project.id,
       datasourceId: datasource.id,
-      externalId: 'line-speed',
+      externalId: 'HR:100:FLOAT32',
       name: 'Line Speed',
       address: 'HR:100',
-      dataType: 'FLOAT',
+      dataType: 'FLOAT32',
       access: 'READ',
       unit: 'm/min',
-      config: {},
+      config: {
+        modbus: {
+          configVersion: 1,
+          byteOrder: 'ABCD',
+          scale: 1,
+          valueOffset: 0,
+        },
+      },
     },
   });
   const widgets = [

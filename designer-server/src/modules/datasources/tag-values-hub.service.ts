@@ -13,6 +13,7 @@ import {
 } from './dto/read-tag-values.dto';
 import { CachedTag, TagMetadataCache } from './tag-metadata-cache.service';
 import { simulateTagValue } from './tag-simulation';
+import { isLiveDatasourceType, tagValueKey } from './tag-value-key';
 import { StoredTagValue, TagValueStore } from './tag-value-store.service';
 import {
   TAG_PUSH_HEARTBEAT_MS,
@@ -65,7 +66,7 @@ interface Subscription {
   mode: TagValueMode;
   consumer: TagValueConsumer;
   tagIds: string[];
-  /** OPC UA (live) or SIMULATOR (simulator) datasources: node -> tag IDs. */
+  /** Live (OPC UA, Modbus TCP) datasources: value key -> tag IDs. */
   datasources: Map<string, Map<string, string[]>>;
   /** Tags whose values are computed (simulator mode). */
   simulated: CachedTag[];
@@ -401,18 +402,19 @@ export class TagValuesHub implements OnModuleInit, OnModuleDestroy {
         ? connectionBlocked(subscription.consumer, project.status)
         : undefined;
     subscription.metadataKey = metadataKey(tags);
-    const wanted = subscription.mode === 'live' ? 'OPC_UA' : 'SIMULATOR';
     const datasources = new Map<string, Map<string, string[]>>();
     const simulated: CachedTag[] = [];
     for (const tag of tags) {
-      if (tag.datasource.type.trim().toUpperCase() !== wanted) continue;
+      const type = tag.datasource.type.trim().toUpperCase();
       if (subscription.mode === 'simulator') {
-        simulated.push(tag);
+        if (type === 'SIMULATOR') simulated.push(tag);
         continue;
       }
+      if (!isLiveDatasourceType(type)) continue;
       const nodes = datasources.get(tag.datasourceId) ?? new Map();
       datasources.set(tag.datasourceId, nodes);
-      nodes.set(tag.address, [...(nodes.get(tag.address) ?? []), tag.id]);
+      const key = tagValueKey(tag);
+      nodes.set(key, [...(nodes.get(key) ?? []), tag.id]);
     }
     this.unindex(subscription);
     subscription.datasources = datasources;
@@ -580,7 +582,7 @@ function metadataKey(tags: CachedTag[]): string {
   return tags
     .map(
       (tag) =>
-        `${tag.id}|${tag.datasourceId}|${tag.address}|${tag.datasource.type}`,
+        `${tag.id}|${tag.datasourceId}|${tagValueKey(tag)}|${tag.datasource.type}`,
     )
     .join('\n');
 }

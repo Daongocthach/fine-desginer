@@ -6,6 +6,9 @@ import {
 import { Prisma, Role } from '@prisma/client';
 import { AuthUser } from '../../common/interfaces/auth-user.interface';
 import { PrismaService } from '../../database/prisma.service';
+import { ModbusAddressError } from '../datasources/modbus/modbus-address';
+import { MODBUS_TCP_TYPE } from '../datasources/modbus/modbus.constants';
+import { normalizeModbusTag } from '../datasources/modbus/modbus-tag';
 import { TagMetadataCache } from '../datasources/tag-metadata-cache.service';
 import { CreateTagDto } from './dto/create-tag.dto';
 import { CreateTagItemDto, CreateTagsDto } from './dto/create-tags.dto';
@@ -27,55 +30,115 @@ export class TagsService {
     });
   }
   async create(dto: CreateTagDto) {
-    await this.validateDatasource(dto.projectId, dto.datasourceId);
+    const type = await this.validateDatasource(dto.projectId, dto.datasourceId);
+    const data = this.tagData(dto.projectId, dto.datasourceId, dto, type);
+    if (type === MODBUS_TCP_TYPE)
+      await this.assertModbusNamesFree(dto.datasourceId, [data.name]);
     try {
-      const tag = await this.prisma.tag.create({
-        data: this.tagData(dto.projectId, dto.datasourceId, dto),
-      });
+      const tag = await this.prisma.tag.create({ data });
       this.tagMetadata.invalidate(tag.projectId);
       return tag;
     } catch (error) {
-      this.handleCreateError(error);
+      this.handleCreateError(error, type);
     }
   }
+  /** Creates every tag or none (one transaction). */
   async createBulk(dto: CreateTagsDto) {
-    await this.validateDatasource(dto.projectId, dto.datasourceId);
+    const type = await this.validateDatasource(dto.projectId, dto.datasourceId);
+    const rows = dto.tags.map((tag, index) =>
+      this.tagData(dto.projectId, dto.datasourceId, tag, type, index),
+    );
+    if (type === MODBUS_TCP_TYPE) {
+      const seen = new Map<string, number>();
+      rows.forEach((row, index) => {
+        const name = nameKey(row.name);
+        const address = row.externalId;
+        for (const key of [`n:${name}`, `a:${address}`]) {
+          const first = seen.get(key);
+          if (first !== undefined)
+            throw new ConflictException({
+              message: key.startsWith('n:')
+                ? `Tags ${first + 1} and ${index + 1} have the same name`
+                : `Tags ${first + 1} and ${index + 1} read the same address and type`,
+              code: key.startsWith('n:')
+                ? 'TAG_NAME_DUPLICATE'
+                : 'MODBUS_TAG_DUPLICATE',
+              index,
+            });
+          seen.set(key, index);
+        }
+      });
+      await this.assertModbusNamesFree(
+        dto.datasourceId,
+        rows.map((row) => row.name),
+      );
+    }
     try {
       const tags = await this.prisma.$transaction(
-        dto.tags.map((tag) =>
-          this.prisma.tag.create({
-            data: this.tagData(dto.projectId, dto.datasourceId, tag),
-          }),
-        ),
+        rows.map((data) => this.prisma.tag.create({ data })),
       );
       this.tagMetadata.invalidate(dto.projectId);
       return tags;
     } catch (error) {
-      this.handleCreateError(error);
+      this.handleCreateError(error, type);
     }
   }
   findOne(id: string) {
     return this.prisma.tag.findUniqueOrThrow({ where: { id } });
   }
   async update(id: string, dto: UpdateTagDto) {
-    if (dto.datasourceId) {
-      const { projectId } = await this.prisma.tag.findUniqueOrThrow({
-        where: { id },
-        select: { projectId: true },
-      });
-      await this.validateDatasource(projectId, dto.datasourceId);
-    }
+    const current = await this.prisma.tag.findUniqueOrThrow({
+      where: { id },
+      select: {
+        projectId: true,
+        datasourceId: true,
+        name: true,
+        address: true,
+        dataType: true,
+        access: true,
+        config: true,
+        datasource: { select: { type: true } },
+      },
+    });
+    const type = dto.datasourceId
+      ? await this.validateDatasource(current.projectId, dto.datasourceId)
+      : normalizeType(current.datasource?.type ?? '');
     const { metadata, ...data } = dto;
     if (data.name !== undefined) data.name = data.name.trim();
+    let config = metadata as Prisma.InputJsonValue | undefined;
+    if (type === MODBUS_TCP_TYPE) {
+      // The whole tag is validated: a new type may not fit the old address.
+      const modbus = this.modbusTag({
+        address: data.address ?? current.address,
+        dataType: data.dataType ?? current.dataType,
+        access: data.access ?? current.access,
+        metadata:
+          metadata ?? (isRecord(current.config) ? current.config : undefined),
+      });
+      data.address = modbus.address;
+      data.dataType = modbus.dataType;
+      data.access = modbus.access;
+      data.externalId = modbus.externalId;
+      config = modbus.config as Prisma.InputJsonValue;
+      if (
+        data.name !== undefined &&
+        nameKey(data.name) !== nameKey(current.name)
+      )
+        await this.assertModbusNamesFree(
+          dto.datasourceId ?? current.datasourceId,
+          [data.name],
+          id,
+        );
+    }
     try {
       const tag = await this.prisma.tag.update({
         where: { id },
-        data: { ...data, config: metadata as Prisma.InputJsonValue },
+        data: { ...data, config },
       });
       this.tagMetadata.invalidate(tag.projectId);
       return tag;
     } catch (error) {
-      this.handleCreateError(error);
+      this.handleCreateError(error, type);
     }
   }
   async remove(id: string) {
@@ -87,8 +150,24 @@ export class TagsService {
     projectId: string,
     datasourceId: string,
     tag: CreateTagDto | CreateTagItemDto,
+    type: string,
+    index?: number,
   ): Prisma.TagUncheckedCreateInput {
     const metadata = tag.metadata ?? {};
+    if (type === MODBUS_TCP_TYPE) {
+      const modbus = this.modbusTag(tag, index);
+      return {
+        projectId,
+        datasourceId,
+        externalId: modbus.externalId,
+        name: this.tagName(tag.name, metadata, modbus.address),
+        address: modbus.address,
+        dataType: modbus.dataType,
+        access: modbus.access,
+        unit: tag.unit,
+        config: modbus.config as Prisma.InputJsonValue,
+      };
+    }
     return {
       projectId,
       datasourceId,
@@ -100,6 +179,55 @@ export class TagsService {
       unit: tag.unit,
       config: metadata as Prisma.InputJsonValue,
     };
+  }
+  private modbusTag(
+    tag: {
+      address: string;
+      dataType: string;
+      access?: string | null;
+      metadata?: Record<string, unknown> | null;
+    },
+    index?: number,
+  ) {
+    try {
+      return normalizeModbusTag(tag);
+    } catch (error) {
+      if (error instanceof ModbusAddressError)
+        throw new BadRequestException({
+          message:
+            index === undefined
+              ? error.message
+              : `Tag ${index + 1}: ${error.message}`,
+          code: 'MODBUS_TAG_INVALID',
+          field: error.field,
+          index,
+        });
+      throw error;
+    }
+  }
+  /** Modbus tag names are unique per connection (case-insensitive). */
+  private async assertModbusNamesFree(
+    datasourceId: string,
+    names: string[],
+    excludeId?: string,
+  ) {
+    const wanted = new Set(names.map(nameKey));
+    const existing = await this.prisma.tag.findMany({
+      where: {
+        datasourceId,
+        id: excludeId ? { not: excludeId } : undefined,
+      },
+      select: { name: true },
+    });
+    const taken = existing
+      .map((tag) => tag.name)
+      .filter((name) => wanted.has(nameKey(name)));
+    if (taken.length)
+      throw new ConflictException({
+        message: `Tag names already used on this connection: ${taken.join(', ')}`,
+        code: 'TAG_NAME_DUPLICATE',
+        names: taken,
+      });
   }
   private tagName(
     requestedName: string | undefined,
@@ -121,13 +249,19 @@ export class TagsService {
       externalId.trim()
     ).slice(0, 150);
   }
-  private handleCreateError(error: unknown): never {
+  private handleCreateError(error: unknown, type?: string): never {
     if (
       error instanceof Prisma.PrismaClientKnownRequestError &&
       error.code === 'P2002'
     ) {
       throw new ConflictException(
-        'A tag with this OPC UA NodeId already exists in the project for this connection',
+        type === MODBUS_TCP_TYPE
+          ? {
+              message:
+                'A tag with this Modbus address and data type already exists on this connection',
+              code: 'MODBUS_TAG_DUPLICATE',
+            }
+          : 'A tag with this OPC UA NodeId already exists in the project for this connection',
       );
     }
     // Composite FK tags(project_id, datasource_id): a connection of another project.
@@ -139,12 +273,25 @@ export class TagsService {
     }
     throw error;
   }
-  /** Tags may only use a connection of their own project. */
+  /** Tags may only use a connection of their own project; returns its type. */
   private async validateDatasource(projectId: string, id: string) {
     const row = await this.prisma.datasource.findFirst({
       where: { id, projectId },
-      select: { id: true },
+      select: { id: true, type: true },
     });
     if (!row) throw new BadRequestException('Datasource not found');
+    return normalizeType(row.type ?? '');
   }
+}
+
+function normalizeType(value: string): string {
+  return value.trim().toUpperCase();
+}
+
+function nameKey(value: string): string {
+  return value.normalize('NFKC').trim().toLowerCase();
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return Boolean(value) && typeof value === 'object' && !Array.isArray(value);
 }

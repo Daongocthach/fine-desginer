@@ -13,8 +13,19 @@ import {
 } from '../../common/security/datasource-config';
 import { PrismaService } from '../../database/prisma.service';
 import { CreateDatasourceDto } from './dto/create-datasource.dto';
+import type { ModbusReadDto } from './dto/modbus-read.dto';
+import type { TestConnectionDto } from './dto/test-connection.dto';
 import { UpdateDatasourceDto } from './dto/update-datasource.dto';
+import { ModbusClientService } from './modbus/modbus-client.service';
+import {
+  ModbusConfigError,
+  modbusEndpointKey,
+  normalizeModbusConfig,
+} from './modbus/modbus-config';
+import { MODBUS_TCP_TYPE } from './modbus/modbus.constants';
+import { ModbusService } from './modbus/modbus.service';
 import { OpcUaClientService } from './opc-ua-client.service';
+import { TagValueCollector } from './tag-value-collector.service';
 import { TagMetadataCache } from './tag-metadata-cache.service';
 import { TagValueStore } from './tag-value-store.service';
 
@@ -34,6 +45,9 @@ export class DatasourcesService {
     private readonly opcUaClient: OpcUaClientService,
     @Optional() private readonly tagValues?: TagValueStore,
     @Optional() private readonly tagMetadata?: TagMetadataCache,
+    @Optional() private readonly modbus?: ModbusService,
+    @Optional() private readonly modbusClient?: ModbusClientService,
+    @Optional() private readonly collector?: TagValueCollector,
   ) {}
   /** Connections of one project, with how many tags use each. */
   async findAll(projectId: string) {
@@ -49,7 +63,7 @@ export class DatasourcesService {
     await this.assertProject(projectId);
     const name = dto.name.trim();
     const type = this.normalizeType(dto.type);
-    const config = dto.config ?? {};
+    const config = this.protocolConfig(type, dto.config ?? {});
     await this.assertConnectionUnique(projectId, name, config);
 
     const created = await this.prisma.datasource.create({
@@ -70,14 +84,29 @@ export class DatasourcesService {
     const current = await this.findOwnedRow(projectId, id);
 
     const name = dto.name?.trim() ?? current.name;
-    const type = dto.type ? this.normalizeType(dto.type) : current.type;
-    // Stored secrets are only kept while the endpoint stays the same, so a
-    // changed endpoint can never receive credentials it was not given.
-    const config = dto.config
-      ? this.endpointChanged(current.config, dto.config)
-        ? dto.config
-        : mergeDatasourceConfig(current.config, dto.config)
-      : current.config;
+    const type = this.normalizeType(dto.type ?? current.type);
+    // Modbus settings have no secrets: the given fields replace the stored
+    // ones and the result is validated and normalized as a whole. For other
+    // protocols, stored secrets are only kept while the endpoint stays the
+    // same, so a changed endpoint can never receive credentials it was not given.
+    const config =
+      type === MODBUS_TCP_TYPE
+        ? dto.config || type !== this.normalizeType(current.type)
+          ? this.protocolConfig(type, {
+              ...this.jsonObject(current.config),
+              ...(dto.config ?? {}),
+            })
+          : current.config
+        : dto.config
+          ? this.endpointChanged(current.config, dto.config)
+            ? dto.config
+            : mergeDatasourceConfig(current.config, dto.config)
+          : current.config;
+    // Other protocols keep their previous behaviour: any given config is written.
+    const configChanged =
+      type === MODBUS_TCP_TYPE
+        ? JSON.stringify(config) !== JSON.stringify(current.config)
+        : dto.config !== undefined;
     await this.assertConnectionUnique(projectId, name, config, id);
 
     const updated = await this.prisma.datasource.update({
@@ -86,14 +115,16 @@ export class DatasourcesService {
         name: dto.name === undefined ? undefined : name,
         externalId: dto.externalId?.trim(),
         type: dto.type === undefined ? undefined : type,
-        config:
-          dto.config === undefined
-            ? undefined
-            : (config as Prisma.InputJsonValue),
+        config: configChanged ? (config as Prisma.InputJsonValue) : undefined,
       },
     });
-    if (dto.config !== undefined)
+    if (configChanged || dto.type !== undefined) {
+      // Readers of the old settings stop before their values are cleared, so
+      // a late answer cannot overwrite the new state.
+      await this.collector?.forget(id);
       await this.opcUaClient.release(current.config);
+      await this.modbusClient?.release(current.config);
+    }
     // Stored values may come from the previous endpoint or type.
     await this.tagValues?.clear(id);
     this.tagMetadata?.invalidate(projectId);
@@ -132,7 +163,9 @@ export class DatasourcesService {
     }
 
     const deleted = await this.prisma.datasource.delete({ where: { id } });
+    await this.collector?.forget(id);
     await this.opcUaClient.release(deleted.config);
+    await this.modbusClient?.release(deleted.config);
     await this.tagValues?.clear(id);
     this.tagMetadata?.invalidate(projectId);
     return this.toResponse(deleted);
@@ -148,7 +181,9 @@ export class DatasourcesService {
   ): Promise<void> {
     for (const row of rows) {
       try {
+        await this.collector?.forget(row.id);
         await this.opcUaClient.release(row.config);
+        await this.modbusClient?.release(row.config);
         await this.tagValues?.clear(row.id);
       } catch (error) {
         this.logger.warn(
@@ -202,7 +237,11 @@ export class DatasourcesService {
     };
   }
 
-  async testConnection(projectId: string, id: string) {
+  async testConnection(
+    projectId: string,
+    id: string,
+    dto: TestConnectionDto = {},
+  ) {
     const datasource = await this.findOwned(projectId, id, {
       id: true,
       name: true,
@@ -211,6 +250,9 @@ export class DatasourcesService {
       config: true,
       _count: { select: { tags: true } },
     });
+
+    if (this.normalizeType(datasource.type) === MODBUS_TCP_TYPE && this.modbus)
+      return this.modbus.test(datasource, dto);
 
     const checkedAt = new Date().toISOString();
     if (this.normalizeType(datasource.type) === 'SIMULATOR') {
@@ -333,6 +375,18 @@ export class DatasourcesService {
     };
   }
 
+  /** Reads Modbus registers or bits of a MODBUS_TCP connection (no tags involved). */
+  async modbusRead(projectId: string, id: string, dto: ModbusReadDto) {
+    const datasource = await this.findOwned(projectId, id, {
+      id: true,
+      type: true,
+      config: true,
+    });
+    if (!this.modbus)
+      throw new BadRequestException('Modbus reading is not available');
+    return this.modbus.read(datasource, dto);
+  }
+
   /** Connection settings of an OPC UA datasource of the project (404 when missing or foreign, 400 for other protocols). */
   async opcUaConfig(projectId: string, id: string) {
     const datasource = await this.findOwned(projectId, id, {
@@ -408,7 +462,10 @@ export class DatasourcesService {
           this.normalizeConnectionName(connection.name) === nameKey,
       )
     ) {
-      throw new ConflictException('Connection name already exists');
+      throw new ConflictException({
+        message: 'Connection name already exists',
+        code: 'CONNECTION_NAME_TAKEN',
+      });
     }
 
     const endpointKey = this.normalizeConnectionEndpoint(config);
@@ -419,7 +476,10 @@ export class DatasourcesService {
         this.normalizeConnectionEndpoint(connection.config) === endpointKey,
     );
     if (duplicateEndpoint) {
-      throw new ConflictException('Connection endpoint already exists');
+      throw new ConflictException({
+        message: 'Connection endpoint already exists',
+        code: 'CONNECTION_ENDPOINT_TAKEN',
+      });
     }
   }
 
@@ -427,7 +487,33 @@ export class DatasourcesService {
     return value.normalize('NFKC').trim().toLowerCase();
   }
 
+  /**
+   * Config to store for a protocol. Modbus TCP settings are validated and
+   * normalized (host/port/unitId/timeout/poll interval; a legacy `endpoint`
+   * is converted); other protocols are stored as given.
+   */
+  private protocolConfig(
+    type: string,
+    config: Record<string, unknown>,
+  ): Record<string, unknown> {
+    if (type !== MODBUS_TCP_TYPE) return config;
+    try {
+      return { ...normalizeModbusConfig(config) };
+    } catch (error) {
+      if (error instanceof ModbusConfigError)
+        throw new BadRequestException({
+          message: error.message,
+          code: 'MODBUS_CONFIG_INVALID',
+          field: error.field,
+        });
+      throw error;
+    }
+  }
+
   private normalizeConnectionEndpoint(configValue: unknown): string | null {
+    const modbusKey = modbusEndpointKey(configValue);
+    if (modbusKey && this.jsonObject(configValue).host !== undefined)
+      return modbusKey;
     const config = this.jsonObject(configValue);
     const endpointValue = config.endpoint ?? config.endpointUrl ?? config.url;
     if (typeof endpointValue !== 'string' || !endpointValue.trim()) return null;

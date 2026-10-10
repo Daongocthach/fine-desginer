@@ -256,7 +256,7 @@ describe('DatasourcesService', () => {
           findFirst: ownedFindFirst({
             id: datasourceId,
             name: 'PLC',
-            type: 'MODBUS_TCP',
+            type: 'MQTT',
             status: 'ACTIVE',
             _count: { tags: 1 },
           }),

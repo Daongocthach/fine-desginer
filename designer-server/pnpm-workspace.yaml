@@ -3,6 +3,7 @@ allowBuilds:
   '@prisma/client': true
   '@prisma/engines': true
   '@scarf/scarf': false
+  '@serialport/bindings-cpp': false
   bcrypt: true
   esbuild: true
   prisma: true

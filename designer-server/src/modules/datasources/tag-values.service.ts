@@ -11,6 +11,7 @@ import { simulateTagValue } from './tag-simulation';
 import { TagValueCollector } from './tag-value-collector.service';
 import { StoredTagValue, TagValueStore } from './tag-value-store.service';
 import { TAG_STALE_AFTER_MS } from './tag-values.constants';
+import { isLiveDatasourceType, tagValueKey } from './tag-value-key';
 
 export interface TagValueReading {
   value: unknown;
@@ -32,6 +33,8 @@ export interface TagValuesResponse {
 
 interface RequestedTag {
   id: string;
+  /** Key of the tag's value in the store (see tagValueKey). */
+  valueKey: string;
   address: string;
   dataType: string;
   config: Prisma.JsonValue;
@@ -93,7 +96,10 @@ export class TagValuesService {
         config: datasource.config,
         tags: [],
       };
-      group.tags.push(tag);
+      group.tags.push({
+        ...tag,
+        valueKey: tagValueKey({ ...tag, datasource }),
+      });
       groups.set(datasourceId, group);
     }
 
@@ -104,7 +110,7 @@ export class TagValuesService {
             this.readSimulated(datasourceId, group.tags, response);
           return undefined;
         }
-        return group.type === 'OPC_UA'
+        return isLiveDatasourceType(group.type)
           ? this.readLive(
               datasourceId,
               group,
@@ -148,7 +154,7 @@ export class TagValuesService {
       return;
     }
 
-    const nodeIds = [...new Set(group.tags.map((tag) => tag.address))];
+    const nodeIds = [...new Set(group.tags.map((tag) => tag.valueKey))];
     const now = Date.now();
     const watched = await this.store.watch(datasourceId, nodeIds, now);
     const fresh = new Map<string, StoredTagValue>();
@@ -168,19 +174,20 @@ export class TagValuesService {
           datasourceId,
           group.config,
           missing,
+          group.type,
         );
         for (const [nodeId, value] of read) fresh.set(nodeId, value);
       } catch (readError) {
         error =
           readError instanceof HttpException
             ? readError.message
-            : 'OPC UA read failed';
+            : `${group.type === 'OPC_UA' ? 'OPC UA' : 'PLC'} read failed`;
       }
     }
     if (error) response.errors.push({ datasourceId, message: error });
 
     for (const tag of group.tags) {
-      const reading = fresh.get(tag.address);
+      const reading = fresh.get(tag.valueKey);
       if (!reading) continue;
       response.values[tag.id] = {
         value: reading.value,
