@@ -33,7 +33,8 @@ React page/feature
 1. Đọc file mục tiêu, cấu hình thực thi và các file lân cận trước khi sửa. Source/config hiện tại được ưu tiên hơn tài liệu cũ.
 2. Giữ thay đổi đúng phạm vi yêu cầu; không refactor phần không liên quan.
 3. Giữ nguyên thay đổi đang làm dở của người dùng. Không revert, ghi đè, stage hoặc commit nếu chưa được yêu cầu.
-4. Không sửa file sinh tự động như `dist/`, `node_modules/`, `*.tsbuildinfo` hoặc Prisma Client generated code.
+4. Không sửa file sinh tự động như `dist/`, `node_modules/`, `*.tsbuildinfo` hoặc Prisma Client generated code. Không sửa tay `dist/`; `dist/` chỉ được cập nhật qua `npm run build`.
+9. **Build lại sau mỗi lần sửa Frontend.** `designer-web/dist/` đang được host ra link ngoài qua Cloudflare, nên sau **mọi** thay đổi trong `designer-web/` phải chạy `npm run build` ngay trong `designer-web/` của repo này (không build ở bản sao) để bản host được cập nhật. Build lỗi thì sửa cho tới khi build pass, hoặc báo rõ cho người dùng. Chi tiết tại `designer-web/AGENTS.md` mục Verification.
 5. Không đọc ra câu trả lời, commit hoặc ghi log secret từ `.env`. Khi thêm cấu hình, cập nhật `.env.example` bằng giá trị mẫu an toàn.
 6. Không tự ý commit, push, deploy, publish hoặc thay đổi hệ thống production.
 7. Không xóa dữ liệu, reset database, chạy seed hoặc thao tác phá hủy trên môi trường chưa xác định.

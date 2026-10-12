@@ -24,7 +24,7 @@ Không giới thiệu thêm dependency/kiến trúc nếu thay đổi không th�
 1. Dùng npm trong package này; không tạo lockfile của pnpm, Yarn hoặc Bun.
 2. Đọc target page/feature và các file lân cận trước khi sao chép pattern.
 3. Cấu hình và source hiện tại được ưu tiên hơn README nếu chúng không khớp.
-4. Không sửa `dist/`, `dist-runtime/`, `node_modules/` hoặc `tsconfig.tsbuildinfo`.
+4. Không sửa tay `dist/`, `dist-runtime/`, `node_modules/` hoặc `tsconfig.tsbuildinfo`. `dist/` chỉ được cập nhật bằng `npm run build` (bắt buộc sau mỗi lần sửa, xem Verification).
 
 ## Commands
 
@@ -47,7 +47,7 @@ npm run validate     # type-check + lint + format:check
 ```
 
 - API base URL: dev luôn dùng `/api` (qua proxy của Vite); build dùng `VITE_API_URL`, fallback `/api`. Biến mẫu nằm trong `.env.example`.
-- Sau mỗi thay đổi code: `npm run validate` và `npm test`; chạy thêm `npm run build` khi thay đổi ảnh hưởng bundle hoặc trước khi bàn giao.
+- Sau mỗi thay đổi code: `npm run validate`, `npm test`, rồi **luôn** `npm run build` (xem Verification).
 - `npm run lint:fix` và `npm run format` ghi lại file; kiểm tra phạm vi thay đổi sau khi chạy.
 - Cảnh báo chunk > 500 kB khi build là đã biết (Monaco trong `CodeEditorDialog`, chunk chính chứa ba bộ locale).
 
@@ -194,7 +194,11 @@ route → page → feature component → hook → service → @/services/api →
 ## Verification
 
 - Sau mỗi thay đổi code: `npm run validate` và `npm test`.
-- Với tính năng hoặc thay đổi ảnh hưởng bundle: chạy thêm `npm run build`.
+- **Luôn chạy `npm run build` sau mỗi lần sửa**, kể cả thay đổi nhỏ (text, style, locale). `dist/` đang được host ra link ngoài qua Cloudflare, nên không build lại thì bản host không cập nhật.
+  - Build ngay trong thư mục `designer-web/` này để ghi đè `dist/`; không build ở bản sao hay thư mục khác.
+  - Nếu sửa phần runtime (`src/runtime/`, `RuntimeWidgetCanvas`, renderer widget) thì chạy thêm `npm run build:runtime`.
+  - Build lỗi: sửa tới khi pass. Nếu không chạy được build (ví dụ `node_modules` cài cho hệ điều hành khác, lỗi esbuild sai platform), báo rõ cho người dùng để họ build trên máy, không tuyên bố đã cập nhật bản host.
+  - Khi bàn giao, ghi rõ đã build lúc nào và kết quả (pass/lỗi).
 - Kiểm tra thủ công route và trạng thái bị ảnh hưởng khi thay đổi navigation, auth hoặc form.
 - Với thay đổi responsive, kiểm tra desktop và các breakpoint liên quan.
 - Với auth/API, kiểm tra success, validation error, unauthorized/expired session và network error khi phạm vi cho phép.
