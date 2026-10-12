@@ -93,113 +93,120 @@ function renderManager(tags: Tag[] = [], tab: 'tags' | 'reader' = 'tags') {
   return { onClose, user: userEvent.setup() }
 }
 
+beforeAll(() => {
+  // Radix Select needs these pointer APIs, which jsdom lacks.
+  Element.prototype.hasPointerCapture ??= () => false
+  Element.prototype.releasePointerCapture ??= () => undefined
+  Element.prototype.scrollIntoView ??= () => undefined
+})
+
 describe('ModbusManagerDialog', () => {
   beforeEach(() => vi.clearAllMocks())
 
   it('shows an empty state with both ways to add tags', async () => {
     renderManager()
     expect(await screen.findByText('Chưa có biến nào')).toBeInTheDocument()
-    expect(screen.getAllByRole('button', { name: 'Thêm biến' }).length).toBeGreaterThan(0)
-    expect(screen.getByRole('button', { name: 'Đọc một dải' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Thêm biến' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /Đọc một dải từ PLC/ })).toBeInTheDocument()
     expect(screen.getByText('Chưa kiểm tra')).toBeInTheDocument()
   })
 
-  it('lists tags with their address columns and shows "—" instead of 0 before any reading', async () => {
+  it('lists tags with address and type, and shows "—" instead of 0 before any reading', async () => {
     renderManager([tag])
     const row = (await screen.findByText('Speed')).closest('tr')!
     expect(within(row).getByText('HR')).toBeInTheDocument()
-    expect(within(row).getAllByText('0').length).toBeGreaterThan(0)
-    expect(within(row).getByText('int')).toBeInTheDocument()
-    expect(within(row).getByText('—')).toBeInTheDocument()
+    expect(within(row).getByText('0')).toBeInTheDocument()
+    expect(within(row).getByText('INT16')).toBeInTheDocument()
+    expect(within(row).getAllByText('—').length).toBeGreaterThan(0)
     expect(within(row).getByText('Chưa có dữ liệu')).toBeInTheDocument()
   })
 
-  it('switches to register reader when clicking top Thêm biến and has Back button to return', async () => {
+  it('filters the list by memory area', async () => {
+    const coil: Tag = { ...tag, id: 'tag-2', name: 'Pump', address: 'CO:3', dataType: 'BOOL', externalId: 'CO:3:BOOL' }
+    const { user } = renderManager([tag, coil])
+    await screen.findByText('Speed')
+    await user.click(screen.getByRole('radio', { name: /^CO/ }))
+    expect(screen.getByText('Pump')).toBeInTheDocument()
+    expect(screen.queryByText('Speed')).not.toBeInTheDocument()
+    await user.click(screen.getByRole('radio', { name: /Tất cả/ }))
+    expect(screen.getByText('Speed')).toBeInTheDocument()
+  })
+
+  it('switches between the tag list and the register reader with tabs', async () => {
     const { user } = renderManager([tag])
     await screen.findByText('Speed')
-    const addButtons = screen.getAllByRole('button', { name: 'Thêm biến' })
-    await user.click(addButtons[0]) // toolbar button
+    await user.click(screen.getByRole('tab', { name: /Đọc từ PLC/ }))
     expect(await screen.findByText(/Modbus đọc dữ liệu theo địa chỉ/)).toBeInTheDocument()
-
-    // Back button returns to tags view
-    await user.click(screen.getByRole('button', { name: /Quay lại/ }))
+    await user.click(screen.getByRole('tab', { name: /Danh sách biến/ }))
     expect(await screen.findByText('Speed')).toBeInTheDocument()
   })
 
-  it('creates a tag directly via inline row with plus button at the bottom of the table', async () => {
+  it('adds a tag from the side panel', async () => {
     vi.mocked(tagServices.createTag).mockResolvedValue({ ...tag, id: 'tag-2', name: 'Pressure', address: 'HR:1' })
     const { user } = renderManager([tag])
     await screen.findByText('Speed')
+    await user.click(screen.getByRole('button', { name: 'Thêm biến' }))
 
-    // Click the bottom table row add button
-    const addButtons = screen.getAllByRole('button', { name: 'Thêm biến' })
-    const bottomAddButton = addButtons[addButtons.length - 1]
-    await user.click(bottomAddButton)
-
-    // Inline row appears
-    const nameInput = screen.getByLabelText('Tên biến')
+    const form = screen.getByRole('form', { name: 'Thêm biến' })
+    const nameInput = within(form).getByLabelText(/Tên biến/)
+    await user.clear(nameInput)
     await user.type(nameInput, 'Pressure')
-    const offsetInput = screen.getByLabelText('Offset')
+    const offsetInput = within(form).getByLabelText(/Offset/)
     await user.clear(offsetInput)
     await user.type(offsetInput, '1')
-
-    // Click Save button
-    await user.click(screen.getByRole('button', { name: 'Lưu' }))
+    await user.click(within(form).getByRole('button', { name: 'Thêm biến' }))
 
     await waitFor(() => expect(tagServices.createTag).toHaveBeenCalledTimes(1))
     expect(tagServices.createTag).toHaveBeenCalledWith({
       projectId: 'p1',
       datasourceId: 'ds-1',
-      externalId: 'HR:1:FLOAT32',
+      externalId: 'HR:1:INT16',
       name: 'Pressure',
       address: 'HR:1',
-      dataType: 'FLOAT32',
+      dataType: 'INT16',
       access: 'READ',
-      unit: undefined,
       metadata: { modbus: { configVersion: 1, byteOrder: 'ABCD', scale: 1, valueOffset: 0 } },
     })
+    await waitFor(() => expect(screen.queryByRole('form', { name: 'Thêm biến' })).not.toBeInTheDocument())
   })
 
-  it('dismisses the inline row when cancelled or empty', async () => {
+  it('rejects a duplicate name in the side panel', async () => {
     const { user } = renderManager([tag])
     await screen.findByText('Speed')
-    const addButtons = screen.getAllByRole('button', { name: 'Thêm biến' })
-    const bottomAddButton = addButtons[addButtons.length - 1]
-    await user.click(bottomAddButton)
-
-    expect(screen.getByPlaceholderText('Tên biến')).toBeInTheDocument()
-    await user.click(screen.getByRole('button', { name: 'Hủy' }))
-    expect(screen.queryByPlaceholderText('Tên biến')).not.toBeInTheDocument()
-  })
-
-  it('rejects duplicate name inline', async () => {
-    const { user } = renderManager([tag])
-    await screen.findByText('Speed')
-    const addButtons = screen.getAllByRole('button', { name: 'Thêm biến' })
-    const bottomAddButton = addButtons[addButtons.length - 1]
-    await user.click(bottomAddButton)
-
-    const nameInput = screen.getByPlaceholderText('Tên biến')
+    await user.click(screen.getByRole('button', { name: 'Thêm biến' }))
+    const form = screen.getByRole('form', { name: 'Thêm biến' })
+    const nameInput = within(form).getByLabelText(/Tên biến/)
+    await user.clear(nameInput)
     await user.type(nameInput, 'Speed')
-    await user.click(screen.getByRole('button', { name: 'Lưu' }))
+    await user.click(within(form).getByRole('button', { name: 'Thêm biến' }))
 
+    expect(await within(form).findByText('Tên biến đã tồn tại trên kết nối này.')).toBeInTheDocument()
     expect(tagServices.createTag).not.toHaveBeenCalled()
   })
 
-  it('edits an existing tag from the pencil button in its row', async () => {
+  it('closes the side panel when cancelled', async () => {
+    const { user } = renderManager([tag])
+    await screen.findByText('Speed')
+    await user.click(screen.getByRole('button', { name: 'Thêm biến' }))
+    const form = screen.getByRole('form', { name: 'Thêm biến' })
+    await user.click(within(form).getByRole('button', { name: 'Hủy' }))
+    expect(screen.queryByRole('form', { name: 'Thêm biến' })).not.toBeInTheDocument()
+  })
+
+  it('edits an existing tag from its row and keeps the type and unit', async () => {
     vi.mocked(tagServices.updateTag).mockResolvedValue({ ...tag, name: 'Speed 2' })
     const { user } = renderManager([tag])
     const row = (await screen.findByText('Speed')).closest('tr')!
-    await user.click(within(row).getByRole('button', { name: 'Chỉnh sửa' }))
+    await user.click(within(row).getByRole('button', { name: 'Sửa biến Speed' }))
 
-    const nameInput = await screen.findByLabelText(/Tên biến/)
-    // The row turns into inputs in place of opening another popup.
+    const form = screen.getByRole('form', { name: 'Sửa biến' })
+    // The panel opens beside the list instead of another popup.
     expect(screen.getAllByRole('dialog')).toHaveLength(1)
-    expect(nameInput.closest('table')).not.toBeNull()
+    const nameInput = within(form).getByLabelText(/Tên biến/)
     expect(nameInput).toHaveValue('Speed')
     await user.clear(nameInput)
     await user.type(nameInput, 'Speed 2')
-    await user.click(screen.getByRole('button', { name: /^Lưu/ }))
+    await user.click(within(form).getByRole('button', { name: 'Lưu thay đổi' }))
 
     await waitFor(() => expect(tagServices.updateTag).toHaveBeenCalledTimes(1))
     expect(vi.mocked(tagServices.updateTag).mock.calls[0][0]).toBe('tag-1')
@@ -210,15 +217,25 @@ describe('ModbusManagerDialog', () => {
       unit: 'rpm',
     })
   })
+
+  it('asks before discarding unsaved changes in the side panel', async () => {
+    const { user } = renderManager([tag])
+    const row = (await screen.findByText('Speed')).closest('tr')!
+    await user.click(within(row).getByRole('button', { name: 'Sửa biến Speed' }))
+    await user.type(within(screen.getByRole('form', { name: 'Sửa biến' })).getByLabelText(/Tên biến/), 'X')
+
+    await user.click(screen.getByRole('button', { name: 'Thêm biến' }))
+    expect(await screen.findByRole('alertdialog')).toHaveTextContent('Bỏ thay đổi chưa lưu?')
+    await user.click(screen.getByRole('button', { name: 'Tiếp tục chỉnh sửa' }))
+    expect(screen.getByRole('form', { name: 'Sửa biến' })).toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: 'Thêm biến' }))
+    await user.click(await screen.findByRole('button', { name: 'Bỏ thay đổi' }))
+    expect(await screen.findByRole('form', { name: 'Thêm biến' })).toBeInTheDocument()
+  })
 })
 
 describe('ModbusRegisterReader', () => {
-  beforeAll(() => {
-    // Radix Select needs these pointer APIs, which jsdom lacks.
-    Element.prototype.hasPointerCapture ??= () => false
-    Element.prototype.releasePointerCapture ??= () => undefined
-    Element.prototype.scrollIntoView ??= () => undefined
-  })
   beforeEach(() => vi.clearAllMocks())
 
   it('reads a range, pairs registers for 32-bit types, and keeps the draft when the bulk create fails', async () => {

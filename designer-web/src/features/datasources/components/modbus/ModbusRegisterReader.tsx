@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react'
 import { Controller, useForm, useWatch } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useTranslation } from 'react-i18next'
-import { Info, ListPlus, Search } from 'lucide-react'
+import { ListPlus, ScanSearch, Search } from 'lucide-react'
 import { FormErrorAlert, useFieldError } from '@/common/components/form'
 import { Button } from '@/common/components/ui/button'
 import { Checkbox } from '@/common/components/ui/checkbox'
@@ -10,6 +10,7 @@ import { Input } from '@/common/components/ui/input'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/common/components/ui/select'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/common/components/ui/table'
 import { toast } from '@/common/components/ui/sonner'
+import { cn } from '@/utils/cn'
 import { useCreateTags } from '@/features/tags/hooks/useTags'
 import type { Tag, TagBulkPayload } from '@/features/tags/types'
 import {
@@ -204,15 +205,11 @@ export function ModbusRegisterReader({
 
   return (
     <div className="flex h-full min-h-0 flex-col">
-      <div className="shrink-0 space-y-3 border-b border-border px-4 py-3">
-        <p className="flex items-start gap-1.5 text-xs text-muted-foreground">
-          <Info aria-hidden="true" className="mt-0.5 size-3.5 shrink-0" />
-          {t('modbus.reader.explanation')}
-        </p>
+      <div className="shrink-0 space-y-3 px-5 pt-4 pb-3">
         <form
           onSubmit={(event) => void readRange(event)}
           noValidate
-          className="grid grid-cols-2 items-start gap-3 sm:grid-cols-[10rem_1fr_1fr_auto]"
+          className="grid grid-cols-2 items-start gap-3 sm:grid-cols-[19rem_8rem_8rem_max-content]"
         >
           <Controller
             control={control}
@@ -225,6 +222,7 @@ export function ModbusRegisterReader({
                   label={t('modbus.tag.area')}
                   error={fieldError(fieldState.error)}
                   onBlur={field.onBlur}
+                  containerClassName="col-span-2 sm:col-span-1"
                 >
                   <SelectValue />
                 </SelectTrigger>
@@ -261,7 +259,7 @@ export function ModbusRegisterReader({
             {...register('quantity', { valueAsNumber: true })}
           />
           <Button type="submit" disabled={read.isPending} className="col-span-2 sm:col-span-1 sm:mt-[22px]">
-            <Search aria-hidden="true" />
+            <Search className="size-4" aria-hidden="true" />
             {read.isPending ? t('modbus.status.testing') : t('modbus.tag.readTest')}
           </Button>
         </form>
@@ -269,9 +267,19 @@ export function ModbusRegisterReader({
         {readFailure && <FormErrorAlert message={readFailure} />}
       </div>
 
-      {result?.status === 'OK' && (
+      {result?.status !== 'OK' ? (
+        <div className="flex min-h-0 flex-1 items-center justify-center px-5 pb-5">
+          <div className="flex max-w-md flex-col items-center rounded-2xl border border-dashed border-border px-8 py-10 text-center">
+            <span className="flex size-11 items-center justify-center rounded-xl bg-primary/10 text-primary">
+              <ScanSearch className="size-5" aria-hidden="true" />
+            </span>
+            <h3 className="mt-3 text-sm font-semibold text-foreground">{t('modbus.reader.emptyTitle')}</h3>
+            <p className="mt-1 text-xs leading-relaxed text-muted-foreground">{t('modbus.reader.explanation')}</p>
+          </div>
+        </div>
+      ) : (
         <>
-          <div className="flex shrink-0 flex-wrap items-end gap-3 border-b border-border px-4 py-2.5">
+          <div className="flex shrink-0 flex-wrap items-end gap-3 border-t border-border px-5 py-3">
             {!isBitArea(result.area) && (
               <>
                 <Select
@@ -282,7 +290,7 @@ export function ModbusRegisterReader({
                     if (!byteOrdersFor(next as ModbusDataType).includes(byteOrder)) setByteOrder('ABCD')
                   }}
                 >
-                  <SelectTrigger id="modbus-reader-type" label={t('modbus.reader.decodeAs')} className="w-40">
+                  <SelectTrigger id="modbus-reader-type" label={t('modbus.reader.decodeAs')} containerClassName="w-56">
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
@@ -295,7 +303,7 @@ export function ModbusRegisterReader({
                 </Select>
                 {orders.length > 0 && (
                   <Select value={byteOrder} onValueChange={(next) => setByteOrder(next as ModbusByteOrder)}>
-                    <SelectTrigger id="modbus-reader-order" label={t('modbus.tag.byteOrder')} className="w-56">
+                    <SelectTrigger id="modbus-reader-order" label={t('modbus.tag.byteOrder')} containerClassName="w-72">
                       <SelectValue />
                     </SelectTrigger>
                     <SelectContent>
@@ -309,7 +317,7 @@ export function ModbusRegisterReader({
                 )}
               </>
             )}
-            <p className="ml-auto text-[11px] text-muted-foreground tabular-nums">
+            <p className="ml-auto pb-2 text-[11px] text-muted-foreground tabular-nums">
               {t('modbus.reader.readAt', {
                 time: formatModbusTime(result.timestamp, i18n.language),
                 latency: result.latencyMs,
@@ -317,73 +325,96 @@ export function ModbusRegisterReader({
             </p>
           </div>
 
-          <div className="min-h-0 flex-1 overflow-auto">
-            <Table wrapperClassName="overflow-visible">
-              <TableHeader className="sticky top-0 z-10 bg-popover">
-                <TableRow>
-                  <TableHead className="w-10 px-3">
-                    <Checkbox
-                      checked={allSelected ? true : someSelected ? 'indeterminate' : false}
-                      onCheckedChange={(checked) => selectAll(checked === true)}
-                      aria-label={t('modbus.reader.selectAll')}
-                      disabled={!canEdit}
-                    />
-                  </TableHead>
-                  <TableHead className="px-3">{t('modbus.columns.address')}</TableHead>
-                  <TableHead className="px-3">{t('modbus.reader.rawWords')}</TableHead>
-                  <TableHead className="px-3">{t('modbus.columns.value')}</TableHead>
-                  <TableHead className="min-w-44 px-3">{t('modbus.columns.name')}</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {rows.map((row) => {
-                  const draft = draftOf(row.offset)
-                  const problem = draft.selected && !row.incomplete ? rowProblem(row.offset) : undefined
-                  return (
-                    <TableRow key={row.offset} data-state={draft.selected ? 'selected' : undefined}>
-                      <TableCell className="px-3 py-2">
-                        <Checkbox
-                          checked={draft.selected}
-                          disabled={!canEdit || row.incomplete}
-                          onCheckedChange={(checked) => patchDraft(row.offset, { selected: checked === true })}
-                          aria-label={t('modbus.reader.selectRow', {
-                            range: modbusRangeLabel(rowArea, row.offset, effectiveType),
-                          })}
-                        />
-                      </TableCell>
-                      <TableCell className="px-3 py-2 font-mono whitespace-nowrap">
-                        {modbusRangeLabel(rowArea, row.offset, effectiveType)}
-                      </TableCell>
-                      <TableCell className="px-3 py-2 font-mono text-muted-foreground">
-                        {row.bit !== undefined ? (row.bit ? '1' : '0') : row.words.map(formatHexWord).join(' ')}
-                      </TableCell>
-                      <TableCell className="px-3 py-2 font-mono tabular-nums">
-                        {row.incomplete ? t('modbus.reader.incomplete') : formatModbusValue(row.value, i18n.language)}
-                      </TableCell>
-                      <TableCell className="px-3 py-1.5">
-                        {draft.selected && (
-                          <Input
-                            // A label that is always present keeps the input mounted when an error appears.
-                            label={t('modbus.reader.nameOf', {
-                              range: modbusRangeLabel(rowArea, row.offset, effectiveType),
-                            })}
-                            labelClassName="sr-only"
-                            value={draft.name}
-                            maxLength={MODBUS_TAG_NAME_MAX_LENGTH}
-                            onChange={(event) => patchDraft(row.offset, { name: event.target.value })}
-                            error={problem}
-                            className="h-8 text-xs"
-                          />
+          <div className="min-h-0 flex-1 overflow-auto px-5">
+            <div className="overflow-hidden rounded-xl border border-border">
+              <Table wrapperClassName="overflow-visible">
+                <TableHeader className="sticky top-0 z-10 bg-muted/70 backdrop-blur">
+                  <TableRow className="hover:bg-transparent">
+                    <TableHead className="h-10 w-10 px-3">
+                      <Checkbox
+                        checked={allSelected ? true : someSelected ? 'indeterminate' : false}
+                        onCheckedChange={(checked) => selectAll(checked === true)}
+                        aria-label={t('modbus.reader.selectAll')}
+                        disabled={!canEdit}
+                      />
+                    </TableHead>
+                    <TableHead className="h-10 w-36 px-3">{t('modbus.columns.address')}</TableHead>
+                    <TableHead className="h-10 w-40 px-3">{t('modbus.reader.rawWords')}</TableHead>
+                    <TableHead className="h-10 w-36 px-3 text-right">{t('modbus.columns.value')}</TableHead>
+                    <TableHead className="h-10 min-w-44 px-3">{t('modbus.columns.name')}</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {rows.map((row) => {
+                    const draft = draftOf(row.offset)
+                    const problem = draft.selected && !row.incomplete ? rowProblem(row.offset) : undefined
+                    const selectable = canEdit && !row.incomplete
+                    const range = modbusRangeLabel(rowArea, row.offset, effectiveType)
+                    return (
+                      <TableRow
+                        key={row.offset}
+                        data-state={draft.selected ? 'selected' : undefined}
+                        onClick={selectable ? () => patchDraft(row.offset, { selected: !draft.selected }) : undefined}
+                        className={cn(
+                          'border-border/70',
+                          selectable && 'cursor-pointer',
+                          draft.selected && 'bg-primary/5 hover:bg-primary/10',
                         )}
-                      </TableCell>
-                    </TableRow>
-                  )
-                })}
-              </TableBody>
-            </Table>
+                      >
+                        <TableCell className="px-3 py-2" onClick={(event) => event.stopPropagation()}>
+                          <Checkbox
+                            checked={draft.selected}
+                            disabled={!selectable}
+                            onCheckedChange={(checked) => patchDraft(row.offset, { selected: checked === true })}
+                            aria-label={t('modbus.reader.selectRow', { range })}
+                          />
+                        </TableCell>
+                        <TableCell className="px-3 py-2 font-mono text-xs whitespace-nowrap text-foreground">
+                          {range}
+                        </TableCell>
+                        <TableCell className="px-3 py-2 font-mono text-xs text-muted-foreground">
+                          {row.bit !== undefined ? (row.bit ? '1' : '0') : row.words.map(formatHexWord).join(' ')}
+                        </TableCell>
+                        <TableCell
+                          className={cn(
+                            'px-3 py-2 text-right font-mono tabular-nums',
+                            row.incomplete ? 'text-xs text-muted-foreground' : 'font-semibold text-foreground',
+                          )}
+                        >
+                          {row.incomplete ? t('modbus.reader.incomplete') : formatModbusValue(row.value, i18n.language)}
+                        </TableCell>
+                        <TableCell
+                          className="px-3 py-1.5"
+                          onClick={(event) => draft.selected && event.stopPropagation()}
+                        >
+                          {draft.selected ? (
+                            <Input
+                              // A label that is always present keeps the input mounted when an error appears.
+                              label={t('modbus.reader.nameOf', { range })}
+                              labelClassName="sr-only"
+                              value={draft.name}
+                              maxLength={MODBUS_TAG_NAME_MAX_LENGTH}
+                              onChange={(event) => patchDraft(row.offset, { name: event.target.value })}
+                              error={problem}
+                              className="h-8 rounded-lg text-xs"
+                            />
+                          ) : (
+                            !row.incomplete && (
+                              <span className="flex h-8 items-center text-xs text-muted-foreground/70">
+                                {draft.name}
+                              </span>
+                            )
+                          )}
+                        </TableCell>
+                      </TableRow>
+                    )
+                  })}
+                </TableBody>
+              </Table>
+            </div>
           </div>
 
-          <div className="shrink-0 space-y-2 border-t border-border px-4 py-3">
+          <div className="shrink-0 space-y-2 border-t border-border px-5 py-3">
             {selectedRows.length > MODBUS_BULK_MAX_TAGS && (
               <p role="alert" className="text-xs text-destructive">
                 {t('modbus.reader.tooMany', { max: MODBUS_BULK_MAX_TAGS })}
@@ -392,7 +423,9 @@ export function ModbusRegisterReader({
             <FormErrorAlert message={saveError} />
             <div className="flex items-center justify-between gap-3">
               <p className="text-xs text-muted-foreground">
-                {t('modbus.reader.selected', { count: selectedRows.length })}
+                {selectedRows.length
+                  ? t('modbus.reader.selected', { count: selectedRows.length })
+                  : t('modbus.reader.selectHint')}
               </p>
               <Button
                 type="button"
@@ -406,7 +439,7 @@ export function ModbusRegisterReader({
                 }
                 aria-busy={createTags.isPending}
               >
-                <ListPlus aria-hidden="true" />
+                <ListPlus className="size-4" aria-hidden="true" />
                 {createTags.isPending ? t('common.saving') : t('modbus.reader.addN', { count: selectedRows.length })}
               </Button>
             </div>
