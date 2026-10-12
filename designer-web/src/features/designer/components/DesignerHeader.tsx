@@ -42,6 +42,7 @@ import {
   DropdownMenuSubTrigger,
   DropdownMenuTrigger,
 } from '@/common/components/ui/dropdown-menu'
+import { Avatar, AvatarFallback, AvatarGroup } from '@/common/components/ui/avatar'
 import { Badge } from '@/common/components/ui/badge'
 import { Button } from '@/common/components/ui/button'
 import { selectResolvedTheme, useThemeStore } from '@/providers/theme'
@@ -277,30 +278,40 @@ export function DesignerHeader({
               }
               title={collaborators.length > 0 ? collaborators.map((person) => person.name).join(', ') : undefined}
             >
-              <span className="flex items-center -space-x-2.5" aria-hidden="true">
-                <span
-                  className="relative z-20 flex h-8 w-8 items-center justify-center rounded-full bg-gradient-to-br from-[#7928ca] via-[#8b5cf6] to-[#2563eb] text-[11px] font-bold text-white shadow-xs ring-2 ring-white dark:ring-[#080e1a]"
+              <AvatarGroup aria-hidden="true">
+                <Avatar
+                  data-slot="avatar"
+                  className="z-20 overflow-visible ring-2 ring-white dark:ring-[#080e1a]"
                   title={user?.displayName || user?.username}
                 >
-                  {userInitials}
+                  <AvatarFallback className="bg-gradient-to-br from-[#7928ca] via-[#8b5cf6] to-[#2563eb] text-[11px] font-bold text-white">
+                    {userInitials}
+                  </AvatarFallback>
                   <span className="absolute -bottom-0.5 -right-0.5 h-2.5 w-2.5 rounded-full bg-emerald-500 ring-2 ring-white dark:ring-[#0c1424]" />
-                </span>
+                </Avatar>
                 {visibleCollaborators.map((person, index) => (
-                  <span
+                  <Avatar
                     key={person.id}
+                    data-slot="avatar"
                     title={person.name}
                     style={{ zIndex: 10 - index }}
-                    className={`relative flex h-8 w-8 items-center justify-center rounded-full text-[11px] font-semibold shadow-xs ring-2 ring-white dark:ring-[#080e1a] ${person.avatarStyle.bg} ${person.avatarStyle.text}`}
+                    className="ring-2 ring-white dark:ring-[#080e1a]"
                   >
-                    {person.initials}
-                  </span>
+                    <AvatarFallback
+                      className={`text-[11px] font-semibold ${person.avatarStyle.bg} ${person.avatarStyle.text}`}
+                    >
+                      {person.initials}
+                    </AvatarFallback>
+                  </Avatar>
                 ))}
                 {hiddenCollaborators > 0 && (
-                  <span className="relative z-0 flex h-8 w-8 items-center justify-center rounded-full bg-slate-100 text-[10px] font-bold text-slate-700 shadow-xs ring-2 ring-white dark:bg-slate-800 dark:text-slate-200 dark:ring-[#080e1a]">
-                    +{hiddenCollaborators}
-                  </span>
+                  <Avatar data-slot="avatar" className="z-0 ring-2 ring-white dark:ring-[#080e1a]">
+                    <AvatarFallback className="bg-slate-100 text-[10px] font-bold text-slate-700 dark:bg-slate-800 dark:text-slate-200">
+                      +{hiddenCollaborators}
+                    </AvatarFallback>
+                  </Avatar>
                 )}
-              </span>
+              </AvatarGroup>
             </Button>
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end" className="w-64 p-2">
