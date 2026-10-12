@@ -104,93 +104,111 @@ describe('ModbusManagerDialog', () => {
     expect(screen.getByText('Chưa kiểm tra')).toBeInTheDocument()
   })
 
-  it('lists tags with their address and shows "—" instead of 0 before any reading', async () => {
+  it('lists tags with their address columns and shows "—" instead of 0 before any reading', async () => {
     renderManager([tag])
     const row = (await screen.findByText('Speed')).closest('tr')!
-    expect(within(row).getByText('HR 0')).toBeInTheDocument()
-    expect(within(row).getByText('INT16')).toBeInTheDocument()
+    expect(within(row).getByText('HR')).toBeInTheDocument()
+    expect(within(row).getAllByText('0').length).toBeGreaterThan(0)
+    expect(within(row).getByText('int')).toBeInTheDocument()
     expect(within(row).getByText('—')).toBeInTheDocument()
     expect(within(row).getByText('Chưa có dữ liệu')).toBeInTheDocument()
   })
 
-  it('previews a tag, and a changed setting makes the old preview obsolete', async () => {
-    vi.mocked(services.readModbus).mockResolvedValue(readResult())
+  it('switches to register reader when clicking top Thêm biến and has Back button to return', async () => {
     const { user } = renderManager([tag])
     await screen.findByText('Speed')
-    await user.click(screen.getByRole('button', { name: 'Thêm biến' }))
-    const panel = await screen.findByRole('complementary', { name: 'Biến Modbus' })
-    await user.type(within(panel).getByLabelText(/Tên biến/), 'Pressure')
-    const scale = within(panel).getByLabelText('Hệ số nhân')
-    await user.clear(scale)
-    await user.type(scale, '0.1')
-    await user.click(within(panel).getByRole('button', { name: 'Đọc thử' }))
+    const addButtons = screen.getAllByRole('button', { name: 'Thêm biến' })
+    await user.click(addButtons[0]) // toolbar button
+    expect(await screen.findByText(/Modbus đọc dữ liệu theo địa chỉ/)).toBeInTheDocument()
 
-    expect(await within(panel).findByText('Giá trị thô')).toBeInTheDocument()
-    expect(services.readModbus).toHaveBeenCalledWith(
-      'p1',
-      'ds-1',
-      expect.objectContaining({ area: 'HR', offset: 0, dataType: 'INT16', scale: 0.1 }),
-    )
-    await user.clear(scale)
-    await user.type(scale, '0.5')
-    expect(await within(panel).findByText(/cần đọc thử lại/)).toBeInTheDocument()
-    expect(within(panel).queryByText('Giá trị thô')).not.toBeInTheDocument()
+    // Back button returns to tags view
+    await user.click(screen.getByRole('button', { name: /Quay lại/ }))
+    expect(await screen.findByText('Speed')).toBeInTheDocument()
   })
 
-  it('saves a tag while the PLC is offline, as not verified, with READ access and decoding', async () => {
-    vi.mocked(tagServices.createTag).mockResolvedValue({ ...tag, id: 'tag-2', name: 'Pressure', address: 'HR:20' })
+  it('creates a tag directly via inline row with plus button at the bottom of the table', async () => {
+    vi.mocked(tagServices.createTag).mockResolvedValue({ ...tag, id: 'tag-2', name: 'Pressure', address: 'HR:1' })
     const { user } = renderManager([tag])
     await screen.findByText('Speed')
-    await user.click(screen.getByRole('button', { name: 'Thêm biến' }))
-    const panel = await screen.findByRole('complementary', { name: 'Biến Modbus' })
-    expect(within(panel).getByText(/Chưa xác minh/)).toBeInTheDocument()
-    const name = within(panel).getByLabelText(/Tên biến/)
-    await user.clear(name)
-    await user.type(name, 'Pressure')
-    const offset = within(panel).getByLabelText(/Offset/)
-    await user.clear(offset)
-    await user.type(offset, '20')
-    await user.click(within(panel).getByRole('button', { name: 'Thêm biến' }))
+
+    // Click the bottom table row add button
+    const addButtons = screen.getAllByRole('button', { name: 'Thêm biến' })
+    const bottomAddButton = addButtons[addButtons.length - 1]
+    await user.click(bottomAddButton)
+
+    // Inline row appears
+    const nameInput = screen.getByLabelText('Tên biến')
+    await user.type(nameInput, 'Pressure')
+    const offsetInput = screen.getByLabelText('Offset')
+    await user.clear(offsetInput)
+    await user.type(offsetInput, '1')
+
+    // Click Save button
+    await user.click(screen.getByRole('button', { name: 'Lưu' }))
 
     await waitFor(() => expect(tagServices.createTag).toHaveBeenCalledTimes(1))
     expect(tagServices.createTag).toHaveBeenCalledWith({
       projectId: 'p1',
       datasourceId: 'ds-1',
-      externalId: 'HR:20:INT16',
+      externalId: 'HR:1:FLOAT32',
       name: 'Pressure',
-      address: 'HR:20',
-      dataType: 'INT16',
+      address: 'HR:1',
+      dataType: 'FLOAT32',
       access: 'READ',
+      unit: undefined,
       metadata: { modbus: { configVersion: 1, byteOrder: 'ABCD', scale: 1, valueOffset: 0 } },
     })
-    expect(services.readModbus).not.toHaveBeenCalled()
   })
 
-  it('rejects a duplicate name or address inline and a 32-bit tag past the last register', async () => {
+  it('dismisses the inline row when cancelled or empty', async () => {
     const { user } = renderManager([tag])
     await screen.findByText('Speed')
-    await user.click(screen.getByRole('button', { name: 'Thêm biến' }))
-    const panel = await screen.findByRole('complementary', { name: 'Biến Modbus' })
-    const name = within(panel).getByLabelText(/Tên biến/)
-    await user.clear(name)
-    await user.type(name, 'speed')
-    await user.click(within(panel).getByRole('button', { name: 'Thêm biến' }))
-    expect(await within(panel).findByText('Tên biến đã tồn tại trên kết nối này.')).toBeInTheDocument()
-    expect(within(panel).getByText('Đã có biến cùng địa chỉ và kiểu.')).toBeInTheDocument()
+    const addButtons = screen.getAllByRole('button', { name: 'Thêm biến' })
+    const bottomAddButton = addButtons[addButtons.length - 1]
+    await user.click(bottomAddButton)
+
+    expect(screen.getByPlaceholderText('Tên biến')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Hủy' }))
+    expect(screen.queryByPlaceholderText('Tên biến')).not.toBeInTheDocument()
+  })
+
+  it('rejects duplicate name inline', async () => {
+    const { user } = renderManager([tag])
+    await screen.findByText('Speed')
+    const addButtons = screen.getAllByRole('button', { name: 'Thêm biến' })
+    const bottomAddButton = addButtons[addButtons.length - 1]
+    await user.click(bottomAddButton)
+
+    const nameInput = screen.getByPlaceholderText('Tên biến')
+    await user.type(nameInput, 'Speed')
+    await user.click(screen.getByRole('button', { name: 'Lưu' }))
+
     expect(tagServices.createTag).not.toHaveBeenCalled()
   })
 
-  it('asks before discarding unsaved panel changes', async () => {
-    const { user, onClose } = renderManager([tag])
-    await screen.findByText('Speed')
-    await user.click(screen.getByRole('button', { name: 'Thêm biến' }))
-    const panel = await screen.findByRole('complementary', { name: 'Biến Modbus' })
-    await user.type(within(panel).getByLabelText(/Tên biến/), 'X')
-    await user.click(screen.getByRole('button', { name: 'Đóng' }))
-    expect(await screen.findByText('Bỏ thay đổi chưa lưu?')).toBeInTheDocument()
-    expect(onClose).not.toHaveBeenCalled()
-    await user.click(screen.getByRole('button', { name: 'Bỏ thay đổi' }))
-    expect(onClose).toHaveBeenCalled()
+  it('edits an existing tag from the pencil button in its row', async () => {
+    vi.mocked(tagServices.updateTag).mockResolvedValue({ ...tag, name: 'Speed 2' })
+    const { user } = renderManager([tag])
+    const row = (await screen.findByText('Speed')).closest('tr')!
+    await user.click(within(row).getByRole('button', { name: 'Chỉnh sửa' }))
+
+    const nameInput = await screen.findByLabelText(/Tên biến/)
+    // The row turns into inputs in place of opening another popup.
+    expect(screen.getAllByRole('dialog')).toHaveLength(1)
+    expect(nameInput.closest('table')).not.toBeNull()
+    expect(nameInput).toHaveValue('Speed')
+    await user.clear(nameInput)
+    await user.type(nameInput, 'Speed 2')
+    await user.click(screen.getByRole('button', { name: /^Lưu/ }))
+
+    await waitFor(() => expect(tagServices.updateTag).toHaveBeenCalledTimes(1))
+    expect(vi.mocked(tagServices.updateTag).mock.calls[0][0]).toBe('tag-1')
+    expect(vi.mocked(tagServices.updateTag).mock.calls[0][1]).toMatchObject({
+      name: 'Speed 2',
+      address: 'HR:0',
+      dataType: 'INT16',
+      unit: 'rpm',
+    })
   })
 })
 

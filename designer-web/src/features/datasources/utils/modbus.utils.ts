@@ -165,7 +165,7 @@ export function decodeModbusRegisters(
   words: readonly number[],
   dataType: ModbusRegisterType,
   order: ModbusByteOrder = 'ABCD',
-): number {
+): number | string {
   const width = modbusWidth(dataType)
   if (
     words.length < width ||
@@ -185,6 +185,10 @@ export function decodeModbusRegisters(
     case 'FLOAT32': {
       const value = view.getFloat32(0)
       return Number.isFinite(value) ? Number(value.toPrecision(7)) : value
+    }
+    case 'STRING': {
+      const bytes = orderedBytes(words, width, order)
+      return String.fromCharCode(...bytes).replace(/\0+$/, '')
     }
   }
 }
@@ -253,7 +257,7 @@ export interface ModbusRangeRow {
   bit?: boolean
   dataType: ModbusDataType
   /** Decoded value, null when it cannot be decoded (e.g. NaN float). */
-  value: number | boolean | null
+  value: number | boolean | string | null
   /** The last register of a 32-bit value is outside the read range. */
   incomplete: boolean
 }
@@ -284,12 +288,20 @@ export function modbusRangeRows(
   for (let index = 0; index < registers.length; index += width) {
     const words = registers.slice(index, index + width)
     const incomplete = words.length < width
-    const value = incomplete ? null : decodeModbusRegisters(words, dataType, byteOrder)
+    const decoded = incomplete ? null : decodeModbusRegisters(words, dataType, byteOrder)
+    const value =
+      decoded === null
+        ? null
+        : typeof decoded === 'number'
+          ? Number.isNaN(decoded) || !Number.isFinite(decoded)
+            ? null
+            : decoded
+          : decoded
     rows.push({
       offset: read.offset + index,
       words,
       dataType,
-      value: value === null || Number.isNaN(value) || !Number.isFinite(value) ? null : value,
+      value,
       incomplete,
     })
   }

@@ -25,10 +25,17 @@ export const MODBUS_BULK_MAX_TAGS = 500
 export const MODBUS_AREAS = ['CO', 'DI', 'HR', 'IR'] as const
 export type ModbusArea = (typeof MODBUS_AREAS)[number]
 
-export const MODBUS_DATA_TYPES = ['BOOL', 'INT16', 'UINT16', 'INT32', 'UINT32', 'FLOAT32'] as const
+export const MODBUS_DATA_TYPES = ['BOOL', 'INT16', 'UINT16', 'INT32', 'UINT32', 'FLOAT32', 'STRING'] as const
 export type ModbusDataType = (typeof MODBUS_DATA_TYPES)[number]
 export type ModbusRegisterType = Exclude<ModbusDataType, 'BOOL'>
-export const MODBUS_REGISTER_TYPES: readonly ModbusRegisterType[] = ['INT16', 'UINT16', 'INT32', 'UINT32', 'FLOAT32']
+export const MODBUS_REGISTER_TYPES: readonly ModbusRegisterType[] = [
+  'INT16',
+  'UINT16',
+  'INT32',
+  'UINT32',
+  'FLOAT32',
+  'STRING',
+]
 
 export const MODBUS_BYTE_ORDERS = ['ABCD', 'CDAB', 'BADC', 'DCBA'] as const
 export type ModbusByteOrder = (typeof MODBUS_BYTE_ORDERS)[number]
