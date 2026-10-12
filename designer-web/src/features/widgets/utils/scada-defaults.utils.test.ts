@@ -12,10 +12,10 @@ describe('inserting SCADA symbols', () => {
     expect(scadaInsertDefaults('vertical-pipe').size).toEqual({ width: 40, height: 120 })
   })
 
-  it('inserts other multi-color devices with proportional resize and P&ID symbols as before', () => {
+  it('inserts other symbols with free resize, so a side handle changes one dimension only', () => {
     expect(scadaInsertDefaults('centrifugal-pump')).toEqual({
       size: { width: 120, height: 120 },
-      config: { iconSet: 'scada', symbol: 'centrifugal-pump', scadaResizeMode: 'keepRatio' },
+      config: { iconSet: 'scada', symbol: 'centrifugal-pump' },
     })
     expect(scadaInsertDefaults('pid-valveax').config).toEqual({ iconSet: 'scada', symbol: 'pid-valveax' })
   })
@@ -65,7 +65,7 @@ describe('replacing the symbol of a widget', () => {
     expect(sensor.config.scadaColorSecondary).toBeUndefined()
     expect(sensor.config.scadaColorOutline).toBeUndefined()
     expect(sensor.config.pipeThickness).toBeUndefined()
-    expect(sensor.config.scadaResizeMode).toBe('keepRatio')
+    expect(sensor.config.scadaResizeMode).toBe('free')
     // Height follows the new proportions at the same width.
     expect(sensor.frame).toMatchObject({ x: 100, y: 100, width: 300, height: 300 })
     // One-color P&ID symbols have no zones at all.

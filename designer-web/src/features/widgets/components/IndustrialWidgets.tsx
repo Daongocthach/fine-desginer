@@ -1,3 +1,4 @@
+import { HMI_COLORS } from '../constants/hmi-colors.constants'
 import { useWidgetLocale } from '../hooks/useWidgetLocale'
 import { useTranslation } from 'react-i18next'
 import { Cog, Fan, Flame, RadioTower, RotateCw, Wind, Zap } from 'lucide-react'
@@ -67,10 +68,10 @@ export function IndustrialWidget({ widget, value, tagSnapshot, runtime }: Widget
   const isBad = dataState === 'bad'
   const running = source !== undefined && isActiveState(source, deviceActiveStates(type))
 
-  const runningColor = text(config.runningColor, '#10b981')
+  const runningColor = text(config.runningColor, HMI_COLORS.ok)
   const stoppedColor = text(config.stoppedColor, '#64748b')
-  const alarmColor = text(config.alarmColor, '#ef4444')
-  const noDataColor = text(config.noDataColor, '#94a3b8')
+  const alarmColor = text(config.alarmColor, HMI_COLORS.bad)
+  const noDataColor = text(config.noDataColor, HMI_COLORS.neutral)
 
   const statusColor = isAlarm
     ? alarmColor
@@ -110,14 +111,14 @@ export function IndustrialWidget({ widget, value, tagSnapshot, runtime }: Widget
     return (
       <span
         className={`inline-flex items-center justify-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-semibold uppercase tracking-wider ${
-          hasCustomBadgeBg ? '' : 'bg-slate-100 dark:bg-slate-800'
+          hasCustomBadgeBg ? '' : 'bg-hmi-surface-muted '
         }`}
         style={{
           background: hasCustomBadgeBg ? text(config.badgeBackground) : undefined,
           color: hasCustomBadgeColor ? text(config.badgeColor) : color,
         }}
       >
-        {isBad && <WifiOff size={11} className="text-slate-400" aria-label={t('widgets.dataState.bad')} />}
+        {isBad && <WifiOff size={11} className="text-hmi-text-muted" aria-label={t('widgets.dataState.bad')} />}
         <span className={isSample ? 'italic opacity-90' : undefined}>{stateLabel}</span>
         {isSample && <SampleValueMarker />}
       </span>
@@ -147,7 +148,7 @@ export function IndustrialWidget({ widget, value, tagSnapshot, runtime }: Widget
           </div>
         )}
         {isBad && (
-          <div className="absolute right-0 bottom-0 text-slate-400">
+          <div className="absolute right-0 bottom-0 text-hmi-text-muted">
             <WifiOff size={13} aria-label={t('widgets.dataState.bad')} />
           </div>
         )}
@@ -172,19 +173,19 @@ export function IndustrialWidget({ widget, value, tagSnapshot, runtime }: Widget
       ) : (
         <Icon size={Math.min(widget.width, widget.height) * 0.42} />
       )}
-      <strong className="truncate text-xs text-slate-800 dark:text-slate-200">
+      <strong className="truncate text-xs text-hmi-text ">
         {text(config.label, widget.name || t(`designer.palette.items.${type}`, { defaultValue: type }))}
       </strong>
       <span
         className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] uppercase font-semibold ${
-          hasCustomBadgeBg ? '' : 'bg-slate-100 dark:bg-slate-800'
+          hasCustomBadgeBg ? '' : 'bg-hmi-surface-muted '
         }`}
         style={{
           background: hasCustomBadgeBg ? text(config.badgeBackground) : undefined,
           color: hasCustomBadgeColor ? text(config.badgeColor) : color,
         }}
       >
-        {isBad && <WifiOff size={10} className="text-slate-400" aria-label={t('widgets.dataState.bad')} />}
+        {isBad && <WifiOff size={10} className="text-hmi-text-muted" aria-label={t('widgets.dataState.bad')} />}
         <span className={isSample ? 'italic opacity-90' : undefined}>{stateLabel}</span>
         {isSample && <SampleValueMarker />}
       </span>
@@ -253,19 +254,19 @@ export function TankWidget({ widget, value, tagSnapshot, runtime }: WidgetCompon
   }
 
   return (
-    <div className="relative flex h-full w-full flex-col items-center gap-1.5 p-1 text-slate-800 dark:text-slate-200">
+    <div className="relative flex h-full w-full flex-col items-center gap-1.5 p-1 text-hmi-text ">
       {isSample && <SampleDataBadge className="right-0 top-0" />}
       {label || code ? (
         <div className="flex max-w-full items-baseline gap-1 truncate text-xs font-semibold">
           <span style={{ color: hasCustomTextColor ? text(config.textColor) : undefined }}>{label}</span>
-          {code && <span className="font-mono text-[10px] text-slate-400">({code})</span>}
+          {code && <span className="font-mono text-[10px] text-hmi-text-muted">({code})</span>}
         </div>
       ) : null}
 
       <div className="relative flex min-h-0 w-full flex-1 items-stretch justify-center gap-1.5 px-2">
         {/* Scale bar on the left */}
         {showScale && validRange && (
-          <div className="flex flex-col justify-between py-1 text-right font-mono text-[9px] text-slate-400 select-none">
+          <div className="flex flex-col justify-between py-1 text-right font-mono text-[9px] text-hmi-text-muted select-none">
             {ticks
               .slice()
               .reverse()
@@ -282,9 +283,7 @@ export function TankWidget({ widget, value, tagSnapshot, runtime }: WidgetCompon
         <div
           className={`relative min-h-0 flex-1 overflow-hidden border-2 ${
             shape === 'cylinder' ? 'rounded-2xl' : shape === 'rect' ? 'rounded-none' : 'rounded-b-2xl'
-          } ${hasCustomTankBorder ? '' : 'border-slate-400 dark:border-slate-600'} ${
-            hasCustomEmptyColor ? '' : 'bg-slate-100 dark:bg-slate-800/80'
-          }`}
+          } ${hasCustomTankBorder ? '' : 'border-hmi-border '} ${hasCustomEmptyColor ? '' : 'bg-hmi-surface-muted '}`}
           style={{
             borderColor: hasCustomTankBorder ? text(config.tankBorderColor) : undefined,
             background: hasCustomEmptyColor ? text(config.emptyColor) : undefined,
@@ -301,21 +300,21 @@ export function TankWidget({ widget, value, tagSnapshot, runtime }: WidgetCompon
             />
           )}
           {isBad && (
-            <div className="absolute inset-0 flex items-center justify-center text-slate-400">
+            <div className="absolute inset-0 flex items-center justify-center text-hmi-text-muted">
               <WifiOff size={18} aria-label={t('widgets.dataState.bad')} />
             </div>
           )}
         </div>
       </div>
 
-      <div className="flex items-center gap-1 font-mono text-xs font-bold text-slate-700 dark:text-slate-300">
+      <div className="flex items-center gap-1 font-mono text-xs font-bold text-hmi-text-secondary ">
         <span
           className={isSample ? 'italic opacity-90' : undefined}
           style={{ color: hasCustomTextColor ? text(config.textColor) : undefined }}
         >
           {formattedValue}
         </span>
-        <span className="text-[10px] font-normal text-slate-500">{text(config.unit, '%')}</span>
+        <span className="text-[10px] font-normal text-hmi-text-muted">{text(config.unit, '%')}</span>
         {isSample && <SampleValueMarker />}
       </div>
     </div>
@@ -330,10 +329,10 @@ export function PipeWidget({ widget }: WidgetComponentProps) {
       <div
         className={`${vertical ? 'h-full w-3' : 'h-3 w-full'} rounded-full border`}
         style={{
-          borderColor: text(config.borderColor, '#94a3b8'),
+          borderColor: text(config.borderColor, HMI_COLORS.neutral),
           background: isActiveState(config.flowing)
             ? `repeating-linear-gradient(${vertical ? '0deg' : '90deg'}, ${text(config.flowColor, '#38bdf8')} 0 10px, ${text(config.flowHighlightColor, '#bae6fd')} 10px 20px)`
-            : text(config.color, '#94a3b8'),
+            : text(config.color, HMI_COLORS.neutral),
         }}
       />
     </div>

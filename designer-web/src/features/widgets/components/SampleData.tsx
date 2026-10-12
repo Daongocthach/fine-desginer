@@ -22,7 +22,7 @@ export function ChartNoData({ message }: { message?: string }) {
   return (
     <div
       role="status"
-      className="flex h-full w-full items-center justify-center rounded p-2 text-center text-xs text-slate-500 dark:text-slate-400"
+      className="flex h-full w-full items-center justify-center rounded p-2 text-center text-xs text-hmi-text-muted "
     >
       {message ?? t('widgets.noData')}
     </div>

@@ -48,7 +48,7 @@ function deviceColor(container: HTMLElement) {
   return (container.querySelector('svg')?.parentElement as HTMLElement)?.style.color
 }
 
-const RUNNING = 'rgb(16, 185, 129)'
+const RUNNING = 'rgb(34, 197, 94)'
 const STOPPED = 'rgb(100, 116, 139)'
 const ALARM = 'rgb(239, 68, 68)'
 

@@ -12,7 +12,7 @@ import {
   scadaStretchSpec,
 } from './scada-stretch.utils'
 import { SCADA_ZONE_CONFIG_KEYS } from './scada-svg.utils'
-import { scadaSymbol, scadaSymbolHeight, scadaSymbolTintable, scadaSymbolZones } from './scada-symbols.utils'
+import { scadaSymbol, scadaSymbolHeight, scadaSymbolZones } from './scada-symbols.utils'
 
 export interface ScadaFrame {
   x: number
@@ -54,8 +54,7 @@ export function scadaInsertDefaults(
     }
   }
   const config: WidgetConfig = { iconSet: 'scada', symbol: symbolId }
-  // New multi-color devices keep their proportions when resized; one-color P&ID symbols keep the old free resize.
-  if (!scadaSymbolTintable(symbolId)) config[RESIZE_MODE_KEY] = 'keepRatio'
+  // Symbols resize like a rectangle: a side handle changes one dimension and the drawing stretches with it.
   return { size: { width, height: scadaSymbolHeight(symbolId, width) }, config }
 }
 
@@ -117,8 +116,8 @@ export function replaceScadaSymbol(
   delete next[PIPE_THICKNESS_KEY]
   delete next[PIPE_CAP_SIZE_KEY]
   delete next[PIPE_OUTLINE_WIDTH_KEY]
-  // Smart resize needs a pipe; the symbol falls back to proportional resize.
-  if (scadaResizeModeOf(widget.config) === 'stretch') next[RESIZE_MODE_KEY] = 'keepRatio'
+  // Smart resize needs a pipe; the symbol falls back to free resize.
+  if (scadaResizeModeOf(widget.config) === 'stretch') next[RESIZE_MODE_KEY] = 'free'
   return {
     config: next,
     frame: { x: widget.x, y: widget.y, width: widget.width, height: scadaSymbolHeight(symbolId, widget.width) },

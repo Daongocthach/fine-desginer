@@ -67,11 +67,10 @@ describe('DateTimeWidget', () => {
     expect(screen.getByText('09/10/2026')).toBeInTheDocument()
   })
 
-  it('supports hiding the clock icon', () => {
+  it('does not render a clock icon', () => {
     const widget = createDateTimeWidget({
       timeSource: 'custom',
       customTime: '2026-10-09T14:30:25',
-      showIcon: false,
     })
     const { container } = render(<DateTimeWidget widget={widget} />)
     expect(container.querySelector('svg')).toBeNull()

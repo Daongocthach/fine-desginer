@@ -67,6 +67,21 @@ export function widgetFontStyle(config: Record<string, unknown>) {
   }
 }
 
+/**
+ * Font keys of a control or display widget: size, family, weight and italic
+ * (the "basic" typography of the inspector). Only keys that are set override
+ * the widget's own defaults.
+ */
+export function basicFontStyle(config: Record<string, unknown>) {
+  const { fontFamily, fontWeight, fontStyle } = widgetFontStyle(config)
+  return {
+    fontSize: typeof config.fontSize === 'number' ? config.fontSize : undefined,
+    fontFamily,
+    fontWeight,
+    fontStyle,
+  }
+}
+
 /** A number with a fixed count of decimals when `decimals` is a valid integer, else unchanged. */
 export function formatWidgetNumber(value: number, decimals: unknown): string {
   return typeof decimals === 'number' && Number.isInteger(decimals) && decimals >= 0 && decimals <= 10

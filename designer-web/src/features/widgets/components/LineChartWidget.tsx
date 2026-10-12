@@ -257,7 +257,7 @@ export function LineChartWidget({ widget, value, values, runtime }: WidgetCompon
 
   return (
     <div
-      className="flex h-full w-full flex-col text-slate-800 dark:text-slate-100 select-none"
+      className="flex h-full w-full flex-col text-hmi-text select-none"
       style={{
         color: hasCustomTextColor ? text(config.textColor) : undefined,
         fontSize: typeof config.fontSize === 'number' ? config.fontSize : undefined,
@@ -299,7 +299,9 @@ export function LineChartWidget({ widget, value, values, runtime }: WidgetCompon
           {/* Tooltip display */}
           {config.showTooltip !== false && hoveredPoint && (
             <div className="absolute top-1 left-2 z-20 rounded bg-slate-900/90 px-2 py-1 text-[10px] text-white backdrop-blur shadow pointer-events-none">
-              <div className="text-[9px] text-slate-400 mb-0.5">{new Date(hoveredPoint.t).toLocaleTimeString()}</div>
+              <div className="text-[9px] text-hmi-text-muted mb-0.5">
+                {new Date(hoveredPoint.t).toLocaleTimeString()}
+              </div>
               {activeSeries.map((s) => {
                 const val = hoveredPoint.values[s.id]
                 return (
@@ -320,7 +322,7 @@ export function LineChartWidget({ widget, value, values, runtime }: WidgetCompon
           >
             <g
               stroke={hasCustomGrid ? text(config.gridColor) : 'currentColor'}
-              className={hasCustomGrid ? '' : 'text-slate-200 dark:text-slate-800'}
+              className={hasCustomGrid ? '' : 'text-slate-200 '}
               strokeWidth="1"
             >
               {showGrid && [20, 50, 80, 110].map((y) => <line key={y} x1="0" x2="400" y1={y} y2={y} />)}
@@ -399,7 +401,7 @@ export function LineChartWidget({ widget, value, values, runtime }: WidgetCompon
           </svg>
 
           {showTimeAxis && renderedPoints.length > 0 && (
-            <div className="mt-1 flex items-center justify-between text-[9px] font-mono text-slate-400">
+            <div className="mt-1 flex items-center justify-between text-[9px] font-mono text-hmi-text-muted">
               <span>{new Date(renderedPoints[0].t).toLocaleTimeString()}</span>
               {renderedPoints.length > 2 && (
                 <span>{new Date(renderedPoints[Math.floor(renderedPoints.length / 2)].t).toLocaleTimeString()}</span>

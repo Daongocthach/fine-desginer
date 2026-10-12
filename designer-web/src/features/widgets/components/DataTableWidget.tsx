@@ -66,21 +66,19 @@ export function DataTableWidget({ widget, projectId, runtime }: WidgetComponentP
 
   return (
     <div
-      className="relative flex h-full w-full flex-col overflow-hidden rounded-[inherit] border border-slate-200 text-slate-700 dark:border-slate-700 dark:text-slate-300"
+      className="relative flex h-full w-full flex-col overflow-hidden rounded-[inherit] border border-hmi-border-subtle text-hmi-text-secondary "
       style={{ fontSize: settings.fontSize }}
     >
       {sample && <SampleDataBadge />}
 
       {(settings.title || settings.showSearch) && (
-        <div className="flex shrink-0 items-center gap-2 border-b border-slate-200 px-3 py-2 dark:border-slate-700">
+        <div className="flex shrink-0 items-center gap-2 border-b border-hmi-border-subtle px-3 py-2 ">
           {settings.title && (
-            <span className="min-w-0 flex-1 truncate text-sm font-semibold text-slate-900 dark:text-white">
-              {settings.title}
-            </span>
+            <span className="min-w-0 flex-1 truncate text-sm font-semibold text-hmi-text ">{settings.title}</span>
           )}
           {fetching && live && (
             <Loader2
-              className="size-3.5 shrink-0 animate-spin text-slate-400"
+              className="size-3.5 shrink-0 animate-spin text-hmi-text-muted"
               aria-label={t('widgets.dataTable.refreshing')}
             />
           )}
@@ -113,7 +111,7 @@ export function DataTableWidget({ widget, projectId, runtime }: WidgetComponentP
         ) : live && !data && errorMessage ? (
           <div
             role="alert"
-            className="flex h-full flex-col items-center justify-center gap-1.5 p-3 text-center text-xs text-rose-600 dark:text-rose-400"
+            className="flex h-full flex-col items-center justify-center gap-1.5 p-3 text-center text-xs text-rose-600 "
           >
             <TriangleAlert className="size-5" aria-hidden />
             <span>{errorMessage}</span>
@@ -121,21 +119,21 @@ export function DataTableWidget({ widget, projectId, runtime }: WidgetComponentP
         ) : status ? (
           <div
             role="status"
-            className="flex h-full items-center justify-center p-3 text-center text-xs text-slate-500 dark:text-slate-400"
+            className="flex h-full items-center justify-center p-3 text-center text-xs text-hmi-text-muted "
           >
             {status}
           </div>
         ) : (
           <Table wrapperClassName="table-scroll h-full" className="text-[1em]">
             {settings.showHeader && (
-              <TableHeader className="sticky top-0 z-[1] bg-slate-50 dark:bg-slate-800">
+              <TableHeader className="sticky top-0 z-[1] bg-hmi-surface-muted ">
                 <TableRow>
                   {columns.map((column) => (
                     <TableHead
                       key={column.key}
                       style={cellStyle}
                       className={cn(
-                        'whitespace-nowrap px-3 py-0 text-[0.92em] font-semibold text-slate-600 dark:text-slate-300',
+                        'whitespace-nowrap px-3 py-0 text-[0.92em] font-semibold text-hmi-text-secondary ',
                         ALIGN_CLASS[column.align],
                       )}
                     >
@@ -168,14 +166,14 @@ export function DataTableWidget({ widget, projectId, runtime }: WidgetComponentP
       {live && data && errorMessage && (
         <p
           role="alert"
-          className="shrink-0 truncate border-t border-rose-200 bg-rose-50 px-3 py-1 text-[11px] text-rose-700 dark:border-rose-900 dark:bg-rose-950/40 dark:text-rose-300"
+          className="shrink-0 truncate border-t border-rose-200 bg-rose-50 px-3 py-1 text-[11px] text-rose-700 "
         >
           {t('widgets.dataTable.refreshFailed', { message: errorMessage })}
         </p>
       )}
 
       {(rows.length > settings.pageSize || (live && data?.truncated)) && (
-        <div className="flex shrink-0 items-center gap-2 border-t border-slate-200 px-3 py-1 text-[11px] text-slate-500 dark:border-slate-700 dark:text-slate-400">
+        <div className="flex shrink-0 items-center gap-2 border-t border-hmi-border-subtle px-3 py-1 text-[11px] text-hmi-text-muted ">
           <span className="min-w-0 flex-1 truncate">
             {rows.length > 0 &&
               t('widgets.dataTable.rowsSummary', {
@@ -184,7 +182,7 @@ export function DataTableWidget({ widget, projectId, runtime }: WidgetComponentP
                 total: rows.length,
               })}
             {live && data?.truncated && (
-              <span className="ml-1.5 text-amber-600 dark:text-amber-400">
+              <span className="ml-1.5 text-amber-600 ">
                 {t('widgets.dataTable.truncated', { count: data.rowCount })}
               </span>
             )}

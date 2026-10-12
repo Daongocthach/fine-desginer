@@ -451,7 +451,7 @@ export function MotorPump({
         <div className="mt-1 flex w-full flex-col gap-1 px-1">
           {/* Header row: Label + Status Badge */}
           <div className="flex items-center justify-between gap-2">
-            <span className="font-bold text-xs tracking-wider text-slate-800 uppercase dark:text-slate-100">
+            <span className="font-bold text-xs tracking-wider text-hmi-text uppercase ">
               {label || 'BƠM'}
             </span>
             <span
@@ -466,28 +466,28 @@ export function MotorPump({
 
           {/* Telemetry data readings (Speed, Current, Pressure) */}
           {(speedRpm !== undefined || currentA !== undefined || pressureBar !== undefined) && (
-            <div className="grid grid-cols-2 gap-x-2 gap-y-0.5 rounded-md border border-slate-200/80 bg-slate-50/90 p-1.5 font-mono text-[11px] dark:border-slate-800 dark:bg-slate-900/90">
+            <div className="grid grid-cols-2 gap-x-2 gap-y-0.5 rounded-md border border-hmi-border-subtle/80 bg-hmi-surface-muted p-1.5 font-mono text-[11px] ">
               {speedRpm !== undefined && (
                 <>
-                  <span className="text-slate-500">Speed</span>
-                  <span className="text-right font-semibold text-slate-800 dark:text-slate-200">
-                    {speedRpm} <span className="text-[9px] text-slate-400">rpm</span>
+                  <span className="text-hmi-text-muted">Speed</span>
+                  <span className="text-right font-semibold text-hmi-text ">
+                    {speedRpm} <span className="text-[9px] text-hmi-text-muted">rpm</span>
                   </span>
                 </>
               )}
               {currentA !== undefined && (
                 <>
-                  <span className="text-slate-500">Dòng điện</span>
-                  <span className="text-right font-semibold text-slate-800 dark:text-slate-200">
-                    {currentA} <span className="text-[9px] text-slate-400">A</span>
+                  <span className="text-hmi-text-muted">Dòng điện</span>
+                  <span className="text-right font-semibold text-hmi-text ">
+                    {currentA} <span className="text-[9px] text-hmi-text-muted">A</span>
                   </span>
                 </>
               )}
               {pressureBar !== undefined && (
                 <>
-                  <span className="text-slate-500">Áp suất ra</span>
-                  <span className="text-right font-semibold text-slate-800 dark:text-slate-200">
-                    {pressureBar} <span className="text-[9px] text-slate-400">bar</span>
+                  <span className="text-hmi-text-muted">Áp suất ra</span>
+                  <span className="text-right font-semibold text-hmi-text ">
+                    {pressureBar} <span className="text-[9px] text-hmi-text-muted">bar</span>
                   </span>
                 </>
               )}

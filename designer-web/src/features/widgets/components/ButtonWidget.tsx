@@ -1,3 +1,4 @@
+import { HMI_COLORS } from '../constants/hmi-colors.constants'
 import { useEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 import { DynamicIcon, iconNames, type IconName } from 'lucide-react/dynamic'
@@ -25,7 +26,7 @@ export function ButtonWidget({ widget, onValueChange, writePending }: WidgetComp
       : typeof config.background === 'string'
         ? config.background
         : variant === 'primary'
-          ? '#2563eb'
+          ? HMI_COLORS.accent
           : '#1e293b'
   const icon = typeof config.icon === 'string' && ICON_NAMES.has(config.icon) ? (config.icon as IconName) : undefined
   const fontSize = typeof config.fontSize === 'number' ? config.fontSize : undefined

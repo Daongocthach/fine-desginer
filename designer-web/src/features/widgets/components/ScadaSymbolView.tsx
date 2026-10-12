@@ -1,15 +1,24 @@
 import { useId, useMemo } from 'react'
-import { useTranslation } from 'react-i18next'
 import type { ScadaStretchSpec } from '../constants/scada-stretch.constants'
 import { useScadaSvgSource } from '../hooks/useScadaSvgSource'
+import { isScadaLevelEnabled } from '../utils/scada-tank-level.utils'
+import { ScadaLevelView } from './ScadaLevelView'
+import { ScadaPlainImage } from './ScadaPlainImage'
 import {
   hasZoneColors,
   readScadaZoneColors,
   renderColoredSymbol,
+  renderFillSymbol,
   renderStretchPieces,
   type ScadaSvgSource,
 } from '../utils/scada-symbol-render.utils'
-import { planScadaStretch, resolvePipeGeometry, isStretchSymbol, scadaStretchSpec } from '../utils/scada-stretch.utils'
+import {
+  planScadaStretch,
+  resolvePipeGeometry,
+  isStretchSymbol,
+  scadaFillsFrame,
+  scadaStretchSpec,
+} from '../utils/scada-stretch.utils'
 import { scadaSymbol, scadaSymbolUrl } from '../utils/scada-symbols.utils'
 import type { ScadaZoneColors } from '../utils/scada-svg.utils'
 import type { WidgetConfig } from '../types'
@@ -35,6 +44,10 @@ function useIdPrefix(): string {
 export function ScadaSymbolView({ config, width, height, alt }: ScadaSymbolViewProps) {
   const symbolId = typeof config.symbol === 'string' ? config.symbol : undefined
   const colors = readScadaZoneColors(config)
+  const fill = scadaFillsFrame(config)
+  if (symbolId && isScadaLevelEnabled(config)) {
+    return <ScadaLevelView symbolId={symbolId} config={config} alt={alt} fill={fill} />
+  }
   const spec = isStretchSymbol(config) ? scadaStretchSpec(symbolId) : undefined
   if (spec && symbolId) {
     return (
@@ -49,35 +62,31 @@ export function ScadaSymbolView({ config, width, height, alt }: ScadaSymbolViewP
       />
     )
   }
+  if (symbolId && fill) return <ScadaColoredView symbolId={symbolId} colors={colors} alt={alt} fill />
   if (symbolId && hasZoneColors(colors)) return <ScadaColoredView symbolId={symbolId} colors={colors} alt={alt} />
   return <ScadaPlainImage symbolId={symbolId} alt={alt} />
 }
 
-function ScadaPlainImage({ symbolId, alt }: { symbolId: string | undefined; alt: string }) {
-  const { t } = useTranslation()
-  const url = scadaSymbolUrl(symbolId)
-  return url ? (
-    <img
-      src={url}
-      alt={alt}
-      draggable={false}
-      className="pointer-events-none h-full w-full select-none object-contain"
-    />
-  ) : (
-    <div className="grid h-full w-full place-items-center text-[10px] text-muted-foreground">
-      {t('widgets.symbolMissing')}
-    </div>
-  )
-}
-
-function ScadaColoredView({ symbolId, colors, alt }: { symbolId: string; colors: ScadaZoneColors; alt: string }) {
+function ScadaColoredView({
+  symbolId,
+  colors,
+  alt,
+  fill = false,
+}: {
+  symbolId: string
+  colors: ScadaZoneColors
+  alt: string
+  /** Stretch the drawing over the whole frame instead of keeping its proportions. */
+  fill?: boolean
+}) {
   const source = useScadaSvgSource(symbolId)
   const prefix = useIdPrefix()
   const colorKey = JSON.stringify(colors)
-  const url = useMemo(
-    () => (source ? renderColoredSymbol(source, JSON.parse(colorKey) as ScadaZoneColors, prefix) : undefined),
-    [source, colorKey, prefix],
-  )
+  const url = useMemo(() => {
+    if (!source) return undefined
+    const zoneColors = JSON.parse(colorKey) as ScadaZoneColors
+    return fill ? renderFillSymbol(source, zoneColors, prefix) : renderColoredSymbol(source, zoneColors, prefix)
+  }, [source, colorKey, prefix, fill])
   // While the file loads (or if it cannot be read) the original image stays visible.
   if (!url) return <ScadaPlainImage symbolId={symbolId} alt={alt} />
   return (
@@ -85,7 +94,39 @@ function ScadaColoredView({ symbolId, colors, alt }: { symbolId: string; colors:
       src={url}
       alt={alt}
       draggable={false}
-      className="pointer-events-none h-full w-full select-none object-contain"
+      className={`pointer-events-none h-full w-full select-none ${fill ? 'object-fill' : 'object-contain'}`}
+    />
+  )
+}
+
+/**
+ * A one-color P&ID symbol drawn as a mask in the widget color. In a mode that fills the frame
+ * the drawing is stretched over the whole box; otherwise it keeps its proportions.
+ */
+export function ScadaMaskView({
+  symbolId,
+  color,
+  alt,
+  fill,
+}: {
+  symbolId: string | undefined
+  color: string
+  alt: string
+  fill: boolean
+}) {
+  const source = useScadaSvgSource(fill ? symbolId : undefined)
+  const prefix = useIdPrefix()
+  const fillUrl = useMemo(() => (source ? renderFillSymbol(source, {}, prefix) : undefined), [source, prefix])
+  const plainUrl = scadaSymbolUrl(symbolId)
+  const url = fill ? (fillUrl ?? plainUrl) : plainUrl
+  if (!url) return <ScadaPlainImage symbolId={symbolId} alt={alt} />
+  const mask = `url("${url}") center / ${fill && fillUrl ? '100% 100%' : 'contain'} no-repeat`
+  return (
+    <div
+      role="img"
+      aria-label={alt}
+      className="h-full w-full"
+      style={{ backgroundColor: color, mask, WebkitMask: mask }}
     />
   )
 }

@@ -44,14 +44,14 @@ export function LanguageSelectorWidget({
         align="start"
         side="bottom"
         sideOffset={6}
-        className="z-[10000] min-w-40 rounded-md border-slate-200 bg-white p-1 text-slate-900"
+        className="z-[10000] min-w-40 rounded-md border-hmi-border-subtle bg-hmi-surface p-1 text-hmi-text"
         onPointerDown={(event) => event.stopPropagation()}
       >
         {projectLanguages.map((language) => (
           <DropdownMenuItem
             key={language.id || language.locale}
-            className={`min-h-9 rounded-md text-sm text-slate-900 focus:bg-slate-100 focus:text-slate-900 ${
-              language.locale === locale ? 'bg-slate-100 font-semibold' : ''
+            className={`min-h-9 rounded-md text-sm text-hmi-text focus:bg-hmi-surface-muted focus:text-hmi-text ${
+              language.locale === locale ? 'bg-hmi-surface-muted font-semibold' : ''
             }`}
             onSelect={() => onLocaleChange?.(language.locale)}
           >

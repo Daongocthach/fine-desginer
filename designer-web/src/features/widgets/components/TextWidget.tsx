@@ -14,10 +14,7 @@ export function TextBox({
   inheritColor?: boolean
 }) {
   return (
-    <div
-      className={style.color || inheritColor ? undefined : 'text-slate-900 dark:text-slate-100'}
-      style={textBoxStyle(style)}
-    >
+    <div className={style.color || inheritColor ? undefined : 'text-hmi-text '} style={textBoxStyle(style)}>
       {style.ellipsis ? (
         <span
           className="block min-w-0 max-w-full overflow-hidden text-ellipsis"

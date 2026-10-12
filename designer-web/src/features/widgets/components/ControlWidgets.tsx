@@ -1,3 +1,4 @@
+import { HMI_COLORS } from '../constants/hmi-colors.constants'
 import { useRef, useState, type CSSProperties, type KeyboardEvent, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { ChevronDown, ChevronRight, ExternalLink, Minus, Plus } from 'lucide-react'
@@ -8,6 +9,7 @@ import { RUNTIME_FOCUS_CLASS, RUNTIME_HIT_TARGET_CLASS } from '../constants/runt
 import type { DesignerWidget, WidgetComponentProps } from '../types'
 import { clampWriteValue, isWithinWriteLimits } from '../utils/binding-write.utils'
 import {
+  basicFontStyle,
   formatWidgetNumber,
   isActiveState,
   widgetNumber as number,
@@ -37,7 +39,7 @@ function disabledClass(config: Record<string, unknown>): string {
 function fieldStyle(config: Record<string, unknown>): CSSProperties {
   return {
     color: typeof config.textColor === 'string' ? config.textColor : undefined,
-    fontSize: typeof config.fontSize === 'number' ? config.fontSize : undefined,
+    ...basicFontStyle(config),
     background: typeof config.background === 'string' ? config.background : undefined,
     borderColor: typeof config.borderColor === 'string' ? config.borderColor : undefined,
     borderRadius: typeof config.radius === 'number' ? config.radius : undefined,
@@ -104,7 +106,7 @@ export function TextInputWidget({ widget, value, onValueChange, writePending }: 
       // The label carries the hit target: inputs have no ::after, and a click on the label focuses the input.
       <label
         className={cn(
-          'flex h-full w-full flex-col justify-center gap-1 text-xs text-slate-600 dark:text-slate-300',
+          'flex h-full w-full flex-col justify-center gap-1 text-xs text-hmi-text-secondary ',
           RUNTIME_HIT_TARGET_CLASS,
           writePending && 'opacity-70',
         )}
@@ -128,7 +130,7 @@ export function TextInputWidget({ widget, value, onValueChange, writePending }: 
           }}
           onBlur={() => commit(true)}
           className={cn(
-            'h-full min-h-9 w-full rounded-md border border-slate-300 bg-white px-3 text-sm text-slate-900 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100',
+            'h-full min-h-9 w-full rounded-md border border-hmi-border bg-hmi-surface px-3 text-sm text-hmi-text ',
             RUNTIME_FOCUS_CLASS,
           )}
           style={{ ...fieldStyle(config), paddingLeft: padding, paddingRight: padding }}
@@ -138,7 +140,7 @@ export function TextInputWidget({ widget, value, onValueChange, writePending }: 
   }
   return (
     <label
-      className={`flex h-full w-full flex-col justify-center gap-1 text-xs text-slate-600 dark:text-slate-300${disabledClass(config)}`}
+      className={`flex h-full w-full flex-col justify-center gap-1 text-xs text-hmi-text-secondary${disabledClass(config)}`}
     >
       {config.label ? <span className="truncate">{text(config.label)}</span> : null}
       <input
@@ -146,7 +148,7 @@ export function TextInputWidget({ widget, value, onValueChange, writePending }: 
         value={String(value ?? config.value ?? '')}
         maxLength={typeof config.maxLength === 'number' && config.maxLength > 0 ? config.maxLength : undefined}
         placeholder={text(config.placeholder, t('widgets.fallback.enterValue'))}
-        className="h-full min-h-9 w-full rounded-md border border-slate-300 bg-white px-3 text-sm text-slate-900 outline-hidden dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
+        className="h-full min-h-9 w-full rounded-md border border-hmi-border bg-hmi-surface px-3 text-sm text-hmi-text outline-hidden"
         style={{ ...fieldStyle(config), paddingLeft: padding, paddingRight: padding }}
       />
     </label>
@@ -187,11 +189,11 @@ export function SelectWidget({ widget, value, onValueChange, writePending }: Wid
   }
   return (
     <div
-      className={`flex h-full w-full items-center justify-between rounded-md border border-slate-300 bg-white px-3 text-sm text-slate-900 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100${disabledClass(config)}`}
+      className={`flex h-full w-full items-center justify-between rounded-md border border-hmi-border bg-hmi-surface px-3 text-sm text-hmi-text${disabledClass(config)}`}
       style={fieldStyle(config)}
     >
       <span className="truncate">{selectedLabel || text(config.placeholder, t('widgets.fallback.select'))}</span>
-      <ChevronDown size={16} className="shrink-0 text-slate-400" />
+      <ChevronDown size={16} className="shrink-0 text-hmi-text-muted" />
     </div>
   )
 }
@@ -222,7 +224,7 @@ function RadioDot({
           cx="50"
           cy="50"
           r="44"
-          className="fill-white dark:fill-slate-900"
+          className="fill-hmi-surface "
           stroke={checked ? active : inactive}
           strokeWidth="8"
         />
@@ -242,7 +244,7 @@ function RadioDot({
         cx="50"
         cy="50"
         r="44"
-        className="fill-white dark:fill-slate-900"
+        className="fill-hmi-surface "
         stroke={checked ? active : inactive}
         strokeWidth="8"
       />
@@ -258,8 +260,8 @@ export function RadioWidget(props: WidgetComponentProps) {
   // A radio with options is a radio group (label + value per option).
   if (optionList(config.options).length > 0) return <RadioGroupWidget {...props} />
   const checked = isActiveState(value ?? config.value ?? config.state)
-  const active = text(config.activeColor ?? config.checkedColor, '#2563eb')
-  const inactive = text(config.inactiveColor ?? config.uncheckedColor, '#94a3b8')
+  const active = text(config.activeColor ?? config.checkedColor, HMI_COLORS.accent)
+  const inactive = text(config.inactiveColor ?? config.uncheckedColor, HMI_COLORS.neutral)
   const dotColor = text(config.checkColor ?? config.dotColor, active)
   const hasLabel = Boolean(config.label)
   // A single radio can only be selected, not cleared, by the user.
@@ -278,7 +280,7 @@ export function RadioWidget(props: WidgetComponentProps) {
   return (
     <div
       className={withRuntimeControl(
-        `flex h-full w-full items-center justify-center ${hasLabel ? 'gap-2 px-2' : 'p-1'} text-sm text-slate-700 dark:text-slate-200${disabledClass(config)}`,
+        `flex h-full w-full items-center justify-center ${hasLabel ? 'gap-2 px-2' : 'p-1'} text-sm text-hmi-text-secondary `,
         Boolean(onValueChange),
         writePending,
       )}
@@ -310,8 +312,8 @@ export function RadioGroupWidget({ widget, value, onValueChange, writePending }:
   const vertical = config.orientation === 'vertical'
   const gap = number(config.gap, 16)
   const size = Math.max(10, number(config.boxSize ?? config.size, 16))
-  const active = text(config.activeColor ?? config.checkedColor, '#2563eb')
-  const inactive = text(config.inactiveColor ?? config.uncheckedColor, '#94a3b8')
+  const active = text(config.activeColor ?? config.checkedColor, HMI_COLORS.accent)
+  const inactive = text(config.inactiveColor ?? config.uncheckedColor, HMI_COLORS.neutral)
   const dotColor = text(config.checkColor ?? config.dotColor, active)
   const optionRefs = useRef<Array<HTMLSpanElement | null>>([])
 
@@ -349,10 +351,10 @@ export function RadioGroupWidget({ widget, value, onValueChange, writePending }:
         className={cn('flex h-full w-full flex-col justify-center', writePending && 'opacity-70')}
       >
         {config.label ? (
-          <span className="mb-1 text-xs font-medium text-slate-500 dark:text-slate-400">{text(config.label)}</span>
+          <span className="mb-1 text-xs font-medium text-hmi-text-muted ">{text(config.label)}</span>
         ) : null}
         <div
-          className={`flex h-full w-full text-sm text-slate-700 dark:text-slate-200 ${
+          className={`flex h-full w-full text-sm text-hmi-text-secondary ${
             vertical ? 'flex-col justify-center' : 'flex-wrap items-center'
           }`}
           style={{
@@ -390,10 +392,10 @@ export function RadioGroupWidget({ widget, value, onValueChange, writePending }:
   return (
     <div className={`flex h-full w-full flex-col justify-center${disabledClass(config)}`}>
       {config.label ? (
-        <span className="mb-1 text-xs font-medium text-slate-500 dark:text-slate-400">{text(config.label)}</span>
+        <span className="mb-1 text-xs font-medium text-hmi-text-muted ">{text(config.label)}</span>
       ) : null}
       <div
-        className={`flex h-full w-full text-sm text-slate-700 dark:text-slate-200 ${
+        className={`flex h-full w-full text-sm text-hmi-text-secondary ${
           vertical ? 'flex-col justify-center' : 'flex-wrap items-center'
         }`}
         style={{
@@ -431,17 +433,17 @@ export function CheckboxGroupWidget({ widget, value }: WidgetComponentProps) {
   const vertical = config.orientation === 'vertical'
   const gap = number(config.gap, 16)
   const size = Math.max(10, number(config.boxSize ?? config.size, 16))
-  const checkedColor = text(config.checkedColor ?? config.activeColor, '#2563eb')
-  const uncheckedColor = text(config.uncheckedColor ?? config.inactiveColor, '#94a3b8')
+  const checkedColor = text(config.checkedColor ?? config.activeColor, HMI_COLORS.accent)
+  const uncheckedColor = text(config.uncheckedColor ?? config.inactiveColor, HMI_COLORS.neutral)
   const checkColor = text(config.checkColor ?? config.dotColor, '#ffffff')
 
   return (
     <div className={`flex h-full w-full flex-col justify-center${disabledClass(config)}`}>
       {config.label ? (
-        <span className="mb-1 text-xs font-medium text-slate-500 dark:text-slate-400">{text(config.label)}</span>
+        <span className="mb-1 text-xs font-medium text-hmi-text-muted ">{text(config.label)}</span>
       ) : null}
       <div
-        className={`flex h-full w-full text-sm text-slate-700 dark:text-slate-200 ${
+        className={`flex h-full w-full text-sm text-hmi-text-secondary ${
           vertical ? 'flex-col justify-center' : 'flex-wrap items-center'
         }`}
         style={{
@@ -454,7 +456,7 @@ export function CheckboxGroupWidget({ widget, value }: WidgetComponentProps) {
           return (
             <span key={option.value} className="flex items-center gap-1.5">
               <span
-                className="grid shrink-0 place-items-center rounded border bg-white dark:bg-slate-900"
+                className="grid shrink-0 place-items-center rounded border bg-hmi-surface "
                 style={{
                   width: size,
                   height: size,
@@ -480,8 +482,8 @@ export function CheckboxWidget({ widget, value, onValueChange, writePending }: W
   const config = widget.config
   if (optionList(config.options).length > 0) return <CheckboxGroupWidget widget={widget} value={value} />
   const checked = isActiveState(value ?? config.value ?? config.state)
-  const checkedColor = text(config.checkedColor ?? config.activeColor, '#2563eb')
-  const uncheckedColor = text(config.uncheckedColor ?? config.inactiveColor, '#94a3b8')
+  const checkedColor = text(config.checkedColor ?? config.activeColor, HMI_COLORS.accent)
+  const uncheckedColor = text(config.uncheckedColor ?? config.inactiveColor, HMI_COLORS.neutral)
   const checkColor = text(config.checkColor ?? config.dotColor, '#ffffff')
   const hasLabel = Boolean(config.label)
   const interactive = onValueChange
@@ -497,7 +499,7 @@ export function CheckboxWidget({ widget, value, onValueChange, writePending }: W
   return (
     <div
       className={withRuntimeControl(
-        `flex h-full w-full items-center justify-center ${hasLabel ? 'gap-2 px-2' : 'p-1'} text-sm text-slate-700 dark:text-slate-200${disabledClass(config)}`,
+        `flex h-full w-full items-center justify-center ${hasLabel ? 'gap-2 px-2' : 'p-1'} text-sm text-hmi-text-secondary${disabledClass(config)}`,
         Boolean(onValueChange),
         writePending,
       )}
@@ -527,7 +529,7 @@ export function CheckboxWidget({ widget, value, onValueChange, writePending }: W
             height="88"
             rx="18"
             fill={checked ? checkedColor : 'currentColor'}
-            className={checked ? '' : 'fill-white dark:fill-slate-900'}
+            className={checked ? '' : 'fill-hmi-surface '}
             stroke={checked ? checkedColor : uncheckedColor}
             strokeWidth="8"
           />
@@ -567,7 +569,7 @@ export function RockerButtonWidget({ widget, value, onValueChange, writePending 
         disabled={next === current}
         onClick={() => void onValueChange(next)}
         className={cn(
-          'h-full w-full rounded-none border-slate-200 p-0 text-inherit shadow-none active:scale-100 dark:border-slate-700',
+          'h-full w-full rounded-none border-hmi-border-subtle p-0 text-inherit shadow-none active:scale-100 ',
           border,
           RUNTIME_HIT_TARGET_CLASS,
         )}
@@ -581,7 +583,7 @@ export function RockerButtonWidget({ widget, value, onValueChange, writePending 
         aria-label={controlName(widget, t('designer.palette.items.ROCKER_BUTTON'))}
         aria-busy={writePending || undefined}
         className={cn(
-          'grid h-full w-full grid-cols-[2.5rem_1fr_2.5rem] rounded-md border border-slate-300 bg-white text-slate-800 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100',
+          'grid h-full w-full grid-cols-[2.5rem_1fr_2.5rem] rounded-md border border-hmi-border bg-hmi-surface text-hmi-text ',
           writePending && 'opacity-70',
         )}
       >
@@ -596,16 +598,16 @@ export function RockerButtonWidget({ widget, value, onValueChange, writePending 
   }
   return (
     <div
-      className={`grid h-full w-full grid-cols-[2.5rem_1fr_2.5rem] overflow-hidden rounded-md border border-slate-300 bg-white text-slate-800 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100${disabledClass(config)}`}
+      className={`grid h-full w-full grid-cols-[2.5rem_1fr_2.5rem] overflow-hidden rounded-md border border-hmi-border bg-hmi-surface text-hmi-text${disabledClass(config)}`}
     >
-      <span className="grid place-items-center border-r border-slate-200 dark:border-slate-700">
+      <span className="grid place-items-center border-r border-hmi-border-subtle ">
         <Minus size={16} />
       </span>
       <span className="grid place-items-center font-mono font-semibold">
         {current}
         {text(config.unit)}
       </span>
-      <span className="grid place-items-center border-l border-slate-200 dark:border-slate-700">
+      <span className="grid place-items-center border-l border-hmi-border-subtle ">
         <Plus size={16} />
       </span>
     </div>
@@ -637,7 +639,7 @@ export function SwitchWidget({ widget, value, onValueChange, writePending }: Wid
   return (
     <div
       className={withRuntimeControl(
-        `flex h-full w-full items-center justify-center gap-2 text-sm text-slate-700 dark:text-slate-300${disabledClass(config)}`,
+        `flex h-full w-full items-center justify-center gap-2 text-sm text-hmi-text-secondary${disabledClass(config)}`,
         Boolean(onValueChange),
         writePending,
       )}
@@ -650,7 +652,7 @@ export function SwitchWidget({ widget, value, onValueChange, writePending }: Wid
         style={{
           width: size.width,
           height: size.height,
-          background: text(active ? config.activeColor : config.inactiveColor, active ? '#10b981' : '#cbd5e1'),
+          background: text(active ? config.activeColor : config.inactiveColor, active ? HMI_COLORS.ok : '#cbd5e1'),
         }}
       >
         <span
@@ -694,7 +696,7 @@ export function ToggleButtonWidget({ widget, value, onValueChange, writePending 
         `flex h-full w-full items-center justify-center rounded-lg border px-3 text-sm font-semibold transition-colors${disabledClass(config)} ${
           active
             ? 'bg-emerald-600 border-emerald-600 text-white'
-            : 'bg-white border-slate-300 text-slate-700 dark:bg-slate-800 dark:border-slate-700 dark:text-slate-200'
+            : 'bg-hmi-surface border-hmi-border text-hmi-text-secondary '
         }`,
         Boolean(onValueChange),
         writePending,
@@ -753,15 +755,15 @@ export function NumericInputWidget({ widget, value, onValueChange, writePending 
       <label className={cn('flex h-full w-full', RUNTIME_HIT_TARGET_CLASS, writePending && 'opacity-70')}>
         <span
           className={cn(
-            'flex h-full w-full items-center overflow-hidden rounded-lg border border-slate-300 bg-white dark:border-slate-700 dark:bg-slate-900',
-            error && 'border-rose-500 dark:border-rose-500',
+            'flex h-full w-full items-center overflow-hidden rounded-lg border border-hmi-border bg-hmi-surface ',
+            error && 'border-hmi-bad ',
           )}
           style={{
             borderColor: hasCustomBorder && !error ? text(config.borderColor) : undefined,
             color: hasCustomTextColor ? text(config.textColor) : undefined,
             background: typeof config.background === 'string' ? config.background : undefined,
             borderRadius: typeof config.radius === 'number' ? config.radius : undefined,
-            fontSize: typeof config.fontSize === 'number' ? config.fontSize : undefined,
+            ...basicFontStyle(config),
           }}
         >
           <input
@@ -788,7 +790,7 @@ export function NumericInputWidget({ widget, value, onValueChange, writePending 
             className={cn(
               'h-full min-w-0 flex-1 bg-transparent px-3 text-right font-mono',
               RUNTIME_FOCUS_CLASS,
-              hasCustomTextColor ? '' : 'text-slate-900 dark:text-slate-100',
+              hasCustomTextColor ? '' : 'text-hmi-text ',
             )}
           />
           {error ? (
@@ -796,12 +798,12 @@ export function NumericInputWidget({ widget, value, onValueChange, writePending 
               {error}
             </span>
           ) : writePending ? (
-            <span role="status" className="truncate px-2 text-[11px] text-slate-500 dark:text-slate-400">
+            <span role="status" className="truncate px-2 text-[11px] text-hmi-text-muted ">
               {t('widgets.write.pending')}
             </span>
           ) : text(config.unit) ? (
             <span
-              className="border-l border-slate-200 px-2 text-xs text-slate-500 dark:border-slate-700 dark:text-slate-400"
+              className="border-l border-hmi-border-subtle px-2 text-xs text-hmi-text-muted "
               style={{
                 borderColor: hasCustomDivider ? text(config.dividerColor) : undefined,
                 color: hasCustomUnit ? text(config.unitColor) : undefined,
@@ -817,13 +819,13 @@ export function NumericInputWidget({ widget, value, onValueChange, writePending 
 
   return (
     <div
-      className={`flex h-full w-full items-center overflow-hidden rounded-lg border border-slate-300 bg-white dark:border-slate-700 dark:bg-slate-900${disabledClass(config)}`}
+      className={`flex h-full w-full items-center overflow-hidden rounded-lg border border-hmi-border bg-hmi-surface${disabledClass(config)}`}
       style={{
         borderColor: hasCustomBorder ? text(config.borderColor) : undefined,
         color: hasCustomTextColor ? text(config.textColor) : undefined,
         background: typeof config.background === 'string' ? config.background : undefined,
         borderRadius: typeof config.radius === 'number' ? config.radius : undefined,
-        fontSize: typeof config.fontSize === 'number' ? config.fontSize : undefined,
+        ...basicFontStyle(config),
       }}
     >
       <input
@@ -831,12 +833,12 @@ export function NumericInputWidget({ widget, value, onValueChange, writePending 
         value={current === undefined ? '' : formatWidgetNumber(current, config.decimals)}
         placeholder={text(config.placeholder)}
         className={`min-w-0 flex-1 bg-transparent px-3 text-right font-mono outline-hidden ${
-          hasCustomTextColor ? '' : 'text-slate-900 dark:text-slate-100'
+          hasCustomTextColor ? '' : 'text-hmi-text '
         }`}
       />
       {text(config.unit) ? (
         <span
-          className="border-l border-slate-200 px-2 text-xs text-slate-500 dark:border-slate-700 dark:text-slate-400"
+          className="border-l border-hmi-border-subtle px-2 text-xs text-hmi-text-muted "
           style={{
             borderColor: hasCustomDivider ? text(config.dividerColor) : undefined,
             color: hasCustomUnit ? text(config.unitColor) : undefined,
@@ -879,7 +881,7 @@ export function SliderWidget({ widget, value: boundValue, onValueChange, writePe
     return (
       <div
         className={cn(
-          'flex h-full w-full flex-col justify-center gap-1 px-2 text-xs text-slate-600 dark:text-slate-300',
+          'flex h-full w-full flex-col justify-center gap-1 px-2 text-xs text-hmi-text-secondary ',
           writePending && 'opacity-70',
         )}
         style={{ color: hasCustomTextColor ? text(config.textColor) : undefined }}
@@ -904,10 +906,10 @@ export function SliderWidget({ widget, value: boundValue, onValueChange, writePe
             onKeyUp={commit}
             onBlur={commit}
             className={cn('h-full max-h-11 min-h-6 min-w-0 flex-1 cursor-pointer', RUNTIME_FOCUS_CLASS)}
-            style={{ accentColor: text(config.color, '#2563eb') }}
+            style={{ accentColor: text(config.color, HMI_COLORS.accent) }}
           />
           <span className="font-mono text-[10px]">{max}</span>
-          <span className="font-mono text-slate-900 dark:text-slate-100 font-medium">{shown}</span>
+          <span className="font-mono text-hmi-text font-medium">{shown}</span>
         </div>
       </div>
     )
@@ -915,7 +917,7 @@ export function SliderWidget({ widget, value: boundValue, onValueChange, writePe
 
   return (
     <div
-      className={`flex h-full w-full flex-col justify-center gap-1 px-2 text-xs text-slate-600 dark:text-slate-300${disabledClass(config)}`}
+      className={`flex h-full w-full flex-col justify-center gap-1 px-2 text-xs text-hmi-text-secondary${disabledClass(config)}`}
       style={{ color: hasCustomTextColor ? text(config.textColor) : undefined }}
     >
       {label ? <span className="truncate">{label}</span> : null}
@@ -929,10 +931,10 @@ export function SliderWidget({ widget, value: boundValue, onValueChange, writePe
           value={value}
           aria-label={label || undefined}
           className="min-w-0 flex-1"
-          style={{ accentColor: text(config.color, '#2563eb') }}
+          style={{ accentColor: text(config.color, HMI_COLORS.accent) }}
         />
         <span className="font-mono text-[10px]">{max}</span>
-        <span className="font-mono text-slate-900 dark:text-slate-100 font-medium">{value}</span>
+        <span className="font-mono text-hmi-text font-medium">{value}</span>
       </div>
     </div>
   )
@@ -958,7 +960,7 @@ export function NavigationButtonWidget({ widget, onNavigate, values }: WidgetCom
 
   const contentAlign = config.contentAlign === 'start' ? 'justify-start px-3' : 'justify-center px-3'
   const isActive = config.active === true
-  const activeBg = typeof config.activeBackground === 'string' ? config.activeBackground : '#2563eb'
+  const activeBg = typeof config.activeBackground === 'string' ? config.activeBackground : HMI_COLORS.accent
   const activeColor = typeof config.activeTextColor === 'string' ? config.activeTextColor : '#ffffff'
 
   // Badge value handling (bound tag or config)
@@ -987,8 +989,8 @@ export function NavigationButtonWidget({ widget, onNavigate, values }: WidgetCom
       className={cn(
         'flex h-full w-full items-center gap-2.5 rounded-xl border border-transparent text-sm font-medium transition shadow-xs',
         contentAlign,
-        isActive ? 'text-white' : 'text-slate-700 hover:bg-slate-100/60 dark:text-slate-200 dark:hover:bg-slate-800/60',
-        !isConfigured && 'border-dashed border-slate-300 opacity-80 dark:border-slate-700',
+        isActive ? 'text-white' : 'text-hmi-text-secondary hover:bg-hmi-surface-muted ',
+        !isConfigured && 'border-dashed border-hmi-border opacity-80 ',
         config.disabled === true && 'cursor-default opacity-50',
       )}
       style={{

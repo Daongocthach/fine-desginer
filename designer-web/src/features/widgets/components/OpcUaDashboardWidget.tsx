@@ -355,12 +355,12 @@ export function OpcUaDashboardWidget({
                   className={`flex items-center gap-2 rounded-t-xl px-4 py-2.5 text-xs font-semibold transition-all border-t border-x ${
                     isActive
                       ? 'border-slate-700 bg-slate-950 text-blue-400 shadow-sm'
-                      : 'border-transparent text-slate-400 hover:bg-slate-850 hover:text-slate-200'
+                      : 'border-transparent text-slate-400 hover:bg-slate-800 hover:text-slate-200'
                   }`}
                 >
-                  <Layers size={13} className={isActive ? 'text-blue-400' : 'text-slate-500'} />
+                  <Layers size={13} className={isActive ? 'text-blue-400' : 'text-slate-400'} />
                   <span>{cfg.name}</span>
-                  <span className="text-[11px] font-normal text-slate-500">({cfg.range})</span>
+                  <span className="text-[11px] font-normal text-slate-400">({cfg.range})</span>
                   <span
                     className={`ml-1 rounded-full px-2 py-0.5 text-[10px] font-mono font-bold ${
                       isActive ? 'bg-blue-500/20 text-blue-300' : 'bg-slate-800 text-slate-400'
@@ -441,14 +441,14 @@ export function OpcUaDashboardWidget({
                 </Button>
               ))}
               {allGroups.length > 5 && (
-                <span className="text-[11px] text-slate-500 font-mono">...+{allGroups.length - 5}</span>
+                <span className="text-[11px] text-slate-400 font-mono">...+{allGroups.length - 5}</span>
               )}
             </div>
           </div>
         )}
 
         <div className="flex items-center gap-2 text-xs text-slate-400">
-          <Database size={13} className="text-slate-500" />
+          <Database size={13} className="text-slate-400" />
           <span>Lấy mẫu live trên trang hiển thị</span>
         </div>
       </nav>
@@ -476,7 +476,7 @@ export function OpcUaDashboardWidget({
                 <span className="text-2xl font-bold font-mono text-cyan-300">
                   {kpiStats.filteredTotal.toLocaleString()}
                 </span>
-                <span className="text-xs text-slate-500 font-mono">
+                <span className="text-xs text-slate-400 font-mono">
                   {Math.round((kpiStats.filteredTotal / (kpiStats.totalAll || 1)) * 100)}%
                 </span>
               </div>
@@ -488,7 +488,7 @@ export function OpcUaDashboardWidget({
               <span className="text-xs font-medium text-slate-400">Thiết bị BẬT (trang này)</span>
               <div className="mt-1 flex items-baseline justify-between">
                 <span className="text-2xl font-bold font-mono text-emerald-300">{kpiStats.activeBoolean}</span>
-                <span className="text-xs text-slate-500">Boolean ON</span>
+                <span className="text-xs text-slate-400">Boolean ON</span>
               </div>
             </CardContent>
           </Card>
@@ -519,7 +519,7 @@ export function OpcUaDashboardWidget({
           <div className="flex flex-1 flex-wrap items-center gap-3 min-w-[280px]">
             {/* Ô tìm kiếm */}
             <div className="relative flex-1 min-w-[220px] max-w-md">
-              <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-500" />
+              <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
               <Input
                 type="text"
                 placeholder="Tìm theo tên Tag, NodeId, địa chỉ..."
@@ -528,7 +528,7 @@ export function OpcUaDashboardWidget({
                   setSearch(e.target.value)
                   setPage(1)
                 }}
-                className="h-9 w-full rounded-xl border-slate-700 bg-slate-950 pl-9 text-xs text-white placeholder:text-slate-500"
+                className="h-9 w-full rounded-xl border-slate-700 bg-slate-950 pl-9 text-xs text-white placeholder:text-slate-400"
               />
             </div>
 
@@ -615,7 +615,7 @@ export function OpcUaDashboardWidget({
             <TableBody className="divide-y divide-slate-800/60">
               {paginatedTags.length === 0 ? (
                 <TableRow>
-                  <TableCell colSpan={9} className="h-32 text-center text-slate-500">
+                  <TableCell colSpan={9} className="h-32 text-center text-slate-400">
                     Không tìm thấy tag phù hợp với bộ lọc hiện tại.
                   </TableCell>
                 </TableRow>
@@ -670,11 +670,11 @@ export function OpcUaDashboardWidget({
                     <TableRow
                       key={tag.id}
                       className={`border-slate-800/50 transition-colors ${
-                        isChanged ? 'bg-blue-500/15 duration-200' : 'hover:bg-slate-850/60 duration-500'
+                        isChanged ? 'bg-blue-500/15 duration-200' : 'hover:bg-slate-800/60 duration-500'
                       }`}
                     >
                       {/* Số thứ tự */}
-                      <TableCell className="font-mono text-center text-slate-500">{rowNumber}</TableCell>
+                      <TableCell className="font-mono text-center text-slate-400">{rowNumber}</TableCell>
 
                       {/* Tên Tag */}
                       <TableCell className="font-mono font-bold text-white tracking-wider">
@@ -733,7 +733,7 @@ export function OpcUaDashboardWidget({
                               {formattedValue}
                             </span>
                           ) : (
-                            <span className="text-slate-600 font-normal italic">Chờ đọc...</span>
+                            <span className="text-slate-500 font-normal italic">Chờ đọc...</span>
                           )
                         ) : (
                           <span
@@ -742,7 +742,7 @@ export function OpcUaDashboardWidget({
                                 ? isChanged
                                   ? 'text-cyan-300 underline font-extrabold transition-all'
                                   : 'text-slate-100'
-                                : 'text-slate-600 font-normal italic'
+                                : 'text-slate-500 font-normal italic'
                             }
                           >
                             {formattedValue}

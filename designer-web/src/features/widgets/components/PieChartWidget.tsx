@@ -118,7 +118,7 @@ export function PieChartWidget({ widget, value, values, runtime }: WidgetCompone
   const innerR = isDonut ? outerR * holeRatio : 0
 
   return (
-    <div className="relative flex h-full w-full flex-col text-slate-800 dark:text-slate-100 select-none">
+    <div className="relative flex h-full w-full flex-col text-hmi-text select-none">
       <ChartStatusBadge config={config} active={isLive || (sample && sampleAllowed)} />
 
       {hasNegative ? (

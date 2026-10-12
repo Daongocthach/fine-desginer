@@ -153,7 +153,7 @@ export function ScatterChartWidget({ widget, value, values, runtime }: WidgetCom
 
   return (
     <div
-      className="relative flex h-full w-full flex-col text-slate-800 dark:text-slate-100 select-none"
+      className="relative flex h-full w-full flex-col text-hmi-text select-none"
       style={{
         color: hasCustomTextColor ? text(config.textColor) : undefined,
         fontSize: typeof config.fontSize === 'number' ? config.fontSize : undefined,
@@ -196,13 +196,21 @@ export function ScatterChartWidget({ widget, value, values, runtime }: WidgetCom
                 y2={y}
                 stroke={gridColor}
                 strokeWidth="0.5"
-                className={gridColor === 'currentColor' ? 'text-slate-200 dark:text-slate-800' : ''}
+                className={gridColor === 'currentColor' ? 'text-slate-200 ' : ''}
               />
             ))}
 
           {/* Axes */}
-          <line x1="8" x2="92" y1="34" y2="34" stroke="currentColor" strokeWidth="0.5" className="text-slate-400" />
-          <line x1="8" x2="8" y1="6" y2="34" stroke="currentColor" strokeWidth="0.5" className="text-slate-400" />
+          <line
+            x1="8"
+            x2="92"
+            y1="34"
+            y2="34"
+            stroke="currentColor"
+            strokeWidth="0.5"
+            className="text-hmi-text-muted"
+          />
+          <line x1="8" x2="8" y1="6" y2="34" stroke="currentColor" strokeWidth="0.5" className="text-hmi-text-muted" />
 
           {/* Points */}
           {pointsData.map(({ series, points }) => {

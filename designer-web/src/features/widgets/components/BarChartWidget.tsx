@@ -1,3 +1,4 @@
+import { HMI_COLORS } from '../constants/hmi-colors.constants'
 import { useState, useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { WidgetComponentProps } from '../types'
@@ -143,7 +144,7 @@ export function BarChartWidget({ widget, value, values, runtime }: WidgetCompone
   const zeroX = getX(0)
 
   // Legacy single series line fallback
-  const singleSeriesColor = seriesConfig[0]?.color || text(config.color, '#2563eb')
+  const singleSeriesColor = seriesConfig[0]?.color || text(config.color, HMI_COLORS.accent)
   const legacyPolylinePoints = useMemo(() => {
     if (!isLegacyLine) return ''
     const sId = seriesConfig[0]?.id || 'series_1'
@@ -163,7 +164,7 @@ export function BarChartWidget({ widget, value, values, runtime }: WidgetCompone
 
   return (
     <div
-      className="relative flex h-full w-full flex-col text-slate-800 dark:text-slate-100 select-none"
+      className="relative flex h-full w-full flex-col text-hmi-text select-none"
       style={{
         color: hasCustomTextColor ? text(config.textColor) : undefined,
         fontSize: typeof config.fontSize === 'number' ? config.fontSize : undefined,
@@ -204,7 +205,7 @@ export function BarChartWidget({ widget, value, values, runtime }: WidgetCompone
                 stroke={gridColor}
                 strokeWidth="1"
                 vectorEffect="non-scaling-stroke"
-                className={gridColor === 'currentColor' ? 'text-slate-200 dark:text-slate-800' : ''}
+                className={gridColor === 'currentColor' ? 'text-slate-200 ' : ''}
               />
             ))}
 
@@ -218,7 +219,7 @@ export function BarChartWidget({ widget, value, values, runtime }: WidgetCompone
               stroke="currentColor"
               strokeWidth="1"
               vectorEffect="non-scaling-stroke"
-              className="text-slate-400 dark:text-slate-600"
+              className="text-hmi-text-muted "
             />
           )}
           {isHorizontal && (
@@ -230,7 +231,7 @@ export function BarChartWidget({ widget, value, values, runtime }: WidgetCompone
               stroke="currentColor"
               strokeWidth="1"
               vectorEffect="non-scaling-stroke"
-              className="text-slate-400 dark:text-slate-600"
+              className="text-hmi-text-muted "
             />
           )}
 

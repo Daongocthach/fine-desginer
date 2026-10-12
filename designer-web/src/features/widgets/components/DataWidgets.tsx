@@ -1,3 +1,4 @@
+import { HMI_COLORS } from '../constants/hmi-colors.constants'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { ChevronLeft, ChevronRight, TriangleAlert } from 'lucide-react'
@@ -106,7 +107,7 @@ export function AlarmListWidget({ widget, values, tagSnapshot, runtime }: Widget
   if (isBound) {
     if (boundRowsState === 'pending') {
       return (
-        <div role="status" className="flex h-full w-full items-center justify-center p-4 text-xs text-slate-500">
+        <div role="status" className="flex h-full w-full items-center justify-center p-4 text-xs text-hmi-text-muted">
           {t('widgets.alarmList.waiting', 'Đang chờ dữ liệu…')}
         </div>
       )
@@ -172,7 +173,7 @@ export function AlarmListWidget({ widget, values, tagSnapshot, runtime }: Widget
 
   if (isBound && finalRows.length === 0) {
     return (
-      <div className="flex h-full w-full items-center justify-center p-4 text-xs text-slate-500">
+      <div className="flex h-full w-full items-center justify-center p-4 text-xs text-hmi-text-muted">
         {isEvents
           ? t('widgets.eventList.empty', 'Không có sự kiện gần đây')
           : t('widgets.alarmList.empty', 'Không có cảnh báo đang hoạt động')}
@@ -234,8 +235,8 @@ export function AlarmInfoWidget({ widget }: WidgetComponentProps) {
   const severity = text(config.severity, t('widgets.severity.high'))
   const sample = typeof config.title !== 'string' || typeof config.message !== 'string'
   return (
-    <div className="flex h-full w-full gap-3 rounded-xl border border-rose-200 bg-rose-50 p-4 text-rose-950 dark:border-rose-900 dark:bg-rose-950/40 dark:text-rose-100">
-      <TriangleAlert className="mt-0.5 shrink-0 text-rose-600 dark:text-rose-400" size={22} />
+    <div className="flex h-full w-full gap-3 rounded-xl border border-rose-200 bg-rose-50 p-4 text-rose-950 ">
+      <TriangleAlert className="mt-0.5 shrink-0 text-rose-600 " size={22} />
       <div className="min-w-0">
         <div className="flex items-center gap-2">
           <strong className="truncate">{text(config.title, t('widgets.fallback.activeAlarm'))}</strong>
@@ -504,7 +505,7 @@ function TableFrameBody({
   const pagerButtonClass = `flex h-5 w-5 items-center justify-center rounded border cursor-pointer transition-colors disabled:cursor-not-allowed disabled:opacity-30 ${
     hasCustomTextColor
       ? 'border-current/40 bg-transparent hover:bg-current/10'
-      : 'border-slate-200 bg-white hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-800 dark:hover:bg-slate-700'
+      : 'border-hmi-border-subtle bg-hmi-surface hover:bg-hmi-surface-muted '
   }`
   const rowCount = remote ? remote.total : rows.length
   const totalPages = Math.max(1, Math.ceil(rowCount / pageSize))
@@ -533,17 +534,15 @@ function TableFrameBody({
 
   return (
     <div
-      className={`flex h-full w-full flex-col overflow-hidden text-slate-700 dark:text-slate-300 ${
-        showTitle ? 'p-3 sm:p-4' : ''
-      }`}
+      className={`flex h-full w-full flex-col overflow-hidden text-hmi-text-secondary ${showTitle ? 'p-3 sm:p-4' : ''}`}
       style={{ color: hasCustomTextColor ? text(config.textColor) : undefined }}
     >
       {showTitle && (
         <div
-          className="mb-2.5 flex shrink-0 items-center gap-2 text-sm font-semibold text-slate-900 dark:text-white"
+          className="mb-2.5 flex shrink-0 items-center gap-2 text-sm font-semibold text-hmi-text "
           style={{ color: hasCustomTitleColor ? text(config.titleColor) : undefined }}
         >
-          {alarm && <TriangleAlert size={16} color={text(config.iconColor, '#f59e0b')} />}
+          {alarm && <TriangleAlert size={16} color={text(config.iconColor, HMI_COLORS.warn)} />}
           <span className="truncate">{title}</span>
         </div>
       )}
@@ -552,7 +551,7 @@ function TableFrameBody({
         onScroll={handleScroll}
         // Sized to its rows (not stretched to the widget) so the border closes under the last row; it scrolls once rows exceed the widget height.
         className={`table-scroll min-h-0 overflow-x-auto overflow-y-auto ${
-          showBorder ? `rounded-lg border ${hasCustomDivider ? '' : 'border-slate-200 dark:border-slate-700'}` : ''
+          showBorder ? `rounded-lg border ${hasCustomDivider ? '' : 'border-hmi-border-subtle '}` : ''
         }`}
         style={{ borderColor: showBorder && hasCustomDivider ? text(config.dividerColor) : undefined }}
       >
@@ -565,7 +564,7 @@ function TableFrameBody({
           {showColumnHeader && (
             <thead className="sticky top-0 z-10">
               <tr
-                className={hasCustomHeaderBg ? '' : 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-400'}
+                className={hasCustomHeaderBg ? '' : 'bg-hmi-surface-muted text-hmi-text-secondary '}
                 style={{ background: hasCustomHeaderBg ? text(config.headerBackground) : undefined }}
               >
                 {columns.map((column, columnIndex) => (
@@ -594,7 +593,7 @@ function TableFrameBody({
                     // Without a header row the first row has no line above it (the outer border or the widget edge is there).
                     layout.gridLines === 'none' || (index === 0 && !showColumnHeader)
                       ? ''
-                      : `border-t ${hasCustomDivider ? '' : 'border-slate-200 dark:border-slate-800/80'}`
+                      : `border-t ${hasCustomDivider ? '' : 'border-hmi-border-subtle '}`
                   }
                   style={{
                     borderColor: hasCustomDivider ? text(config.dividerColor) : undefined,
@@ -624,14 +623,14 @@ function TableFrameBody({
         {(remote?.status || (!remote && rows.length === 0 && emptyText)) && (
           <div
             role="status"
-            className={`py-3 text-center text-[11px] ${hasCustomTextColor ? 'opacity-70' : 'text-slate-400 dark:text-slate-500'}`}
+            className={`py-3 text-center text-[11px] ${hasCustomTextColor ? 'opacity-70' : 'text-hmi-text-muted '}`}
           >
             {remote?.status ?? emptyText}
           </div>
         )}
 
         {pagingMode === 'infinite' && (
-          <div className="py-2 text-center text-[10px] text-slate-400 dark:text-slate-500">
+          <div className="py-2 text-center text-[10px] text-hmi-text-muted ">
             {visibleRows.length < rows.length
               ? t('widgets.table.loadingMore')
               : rows.length > 0
@@ -645,7 +644,7 @@ function TableFrameBody({
         <div
           className={`flex shrink-0 items-center justify-between border-t text-[10px] ${
             showTitle ? 'mt-2.5 pt-2' : 'px-2 py-1.5'
-          } ${hasCustomTextColor ? '' : 'text-slate-500 dark:text-slate-400'} ${hasCustomDivider ? '' : 'border-slate-200/80 dark:border-slate-800/80'}`}
+          } ${hasCustomTextColor ? '' : 'text-hmi-text-muted '} ${hasCustomDivider ? '' : 'border-hmi-border-subtle/80 '}`}
           // A custom text color (e.g. light text on a dark screen) applies to the pager too.
           style={{
             color: hasCustomTextColor ? text(config.textColor) : undefined,
@@ -673,9 +672,7 @@ function TableFrameBody({
             >
               <ChevronLeft size={12} />
             </button>
-            <span
-              className={`px-1.5 font-mono font-medium ${hasCustomTextColor ? '' : 'text-slate-700 dark:text-slate-300'}`}
-            >
+            <span className={`px-1.5 font-mono font-medium ${hasCustomTextColor ? '' : 'text-hmi-text-secondary '}`}>
               {currentPage} / {totalPages}
             </span>
             <button

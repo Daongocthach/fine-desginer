@@ -1,6 +1,7 @@
+import { HMI_COLORS } from '../constants/hmi-colors.constants'
 import { useTranslation } from 'react-i18next'
 import type { WidgetComponentProps } from '../types'
-import { isActiveState } from '../utils/widget-values.utils'
+import { basicFontStyle, isActiveState } from '../utils/widget-values.utils'
 import { bindingDataState, isStrictData } from '../utils/data-state.utils'
 
 export function IndicatorWidget({ widget, value, tagSnapshot }: WidgetComponentProps) {
@@ -33,9 +34,9 @@ export function IndicatorWidget({ widget, value, tagSnapshot }: WidgetComponentP
     active = isActiveState(value ?? config.active ?? config.state)
   }
 
-  const colorOn = typeof config.colorOn === 'string' ? config.colorOn : '#22c55e'
-  const colorOff = typeof config.colorOff === 'string' ? config.colorOff : strict ? '#ef4444' : '#475569'
-  const colorNoData = typeof config.colorNoData === 'string' ? config.colorNoData : '#94a3b8'
+  const colorOn = typeof config.colorOn === 'string' ? config.colorOn : HMI_COLORS.ok
+  const colorOff = typeof config.colorOff === 'string' ? config.colorOff : strict ? HMI_COLORS.bad : '#475569'
+  const colorNoData = typeof config.colorNoData === 'string' ? config.colorNoData : HMI_COLORS.neutral
 
   const color = typeof config.color === 'string' ? config.color : isNoData ? colorNoData : active ? colorOn : colorOff
 
@@ -55,11 +56,11 @@ export function IndicatorWidget({ widget, value, tagSnapshot }: WidgetComponentP
       role="status"
       style={{
         color: typeof config.textColor === 'string' ? config.textColor : undefined,
-        fontSize: typeof config.fontSize === 'number' ? config.fontSize : undefined,
+        ...basicFontStyle(config),
       }}
     >
       <span
-        className={`inline-block rounded-full shrink-0 ${isNoData ? 'border-2 border-slate-400 bg-transparent' : ''}`}
+        className={`inline-block rounded-full shrink-0 ${isNoData ? 'border-2 border-hmi-border bg-transparent' : ''}`}
         style={{
           width: 12,
           height: 12,

@@ -1,3 +1,4 @@
+import { HMI_COLORS } from '../constants/hmi-colors.constants'
 import { cn } from '@/utils/cn'
 import { useEffect, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -6,10 +7,16 @@ import type { LucideIcon } from 'lucide-react'
 import { DynamicIcon, iconNames, type IconName } from 'lucide-react/dynamic'
 import type { WidgetComponentProps } from '../types'
 import { useWidgetLocale } from '../hooks/useWidgetLocale'
-import { scadaTintColor, iconSetOf, scadaMaskStyle, scadaSymbol, scadaSymbolUrl } from '../utils/scada-symbols.utils'
-import { formatWidgetNumber, widgetNumber as number, widgetText as text } from '../utils/widget-values.utils'
+import { scadaTintColor, iconSetOf, scadaSymbol, scadaSymbolUrl } from '../utils/scada-symbols.utils'
+import { scadaFillsFrame } from '../utils/scada-stretch.utils'
+import {
+  basicFontStyle,
+  formatWidgetNumber,
+  widgetNumber as number,
+  widgetText as text,
+} from '../utils/widget-values.utils'
 import { svgIconUrl } from '../utils/svg-icon.utils'
-import { ScadaSymbolView } from './ScadaSymbolView'
+import { ScadaMaskView, ScadaSymbolView } from './ScadaSymbolView'
 import { svgIconPreset } from '../constants/svg-icons.constants'
 import { DEFAULT_DATE_TIME_FORMAT, formatDateTime, resolveDisplayDate } from '../utils/date-time-widget.utils'
 
@@ -131,9 +138,9 @@ export function NumericValueWidget({ widget, value, tagSnapshot, runtime }: Widg
   const isWarning = status === 'warning' || status === 'warn' || dataState === 'uncertain'
   const isBad = dataState === 'bad'
 
-  const warningColor = text(config.warningColor, '#f59e0b')
-  const alarmColor = text(config.alarmColor, '#dc2626')
-  const badColor = text(config.badColor, '#94a3b8')
+  const warningColor = text(config.warningColor, HMI_COLORS.warn)
+  const alarmColor = text(config.alarmColor, HMI_COLORS.bad)
+  const badColor = text(config.badColor, HMI_COLORS.neutral)
 
   const statusColor = isAlarm ? alarmColor : isWarning ? warningColor : undefined
   const hasCustomTextColor = typeof config.textColor === 'string'
@@ -151,10 +158,10 @@ export function NumericValueWidget({ widget, value, tagSnapshot, runtime }: Widg
         className="inline-flex items-center gap-1 font-mono font-bold"
         style={{
           color: valueColor || (hasCustomTextColor ? text(config.textColor) : undefined),
-          fontSize: typeof config.fontSize === 'number' ? config.fontSize : undefined,
+          ...basicFontStyle(config),
         }}
       >
-        {isBad && <WifiOff size={12} className="text-slate-400" aria-label={t('widgets.dataState.bad')} />}
+        {isBad && <WifiOff size={12} className="text-hmi-text-muted" aria-label={t('widgets.dataState.bad')} />}
         <span className={isSample ? 'italic opacity-90' : undefined}>{formatted}</span>
         {unit && <span className="text-[0.8em] font-normal opacity-75">{unit}</span>}
         {isSample && <SampleValueMarker />}
@@ -180,7 +187,7 @@ export function NumericValueWidget({ widget, value, tagSnapshot, runtime }: Widg
       >
         <div className="flex items-center justify-between text-[10px] font-semibold tracking-wider text-slate-300">
           <span className="truncate">{code || label}</span>
-          {isBad && <WifiOff size={11} className="text-slate-400" aria-label={t('widgets.dataState.bad')} />}
+          {isBad && <WifiOff size={11} className="text-hmi-text-muted" aria-label={t('widgets.dataState.bad')} />}
           {isSample && <SampleValueMarker />}
         </div>
         <div className="flex items-baseline justify-end gap-1 font-mono">
@@ -201,7 +208,7 @@ export function NumericValueWidget({ widget, value, tagSnapshot, runtime }: Widg
     return (
       <div className="flex h-full w-full items-center justify-between gap-2 overflow-hidden px-2 py-1 text-xs">
         <span
-          className="truncate font-medium text-slate-600 dark:text-slate-400"
+          className="truncate font-medium text-hmi-text-secondary "
           style={{ color: typeof config.labelColor === 'string' ? text(config.labelColor) : undefined }}
         >
           {label}
@@ -213,7 +220,7 @@ export function NumericValueWidget({ widget, value, tagSnapshot, runtime }: Widg
             color: valueColor || (hasCustomTextColor ? text(config.textColor) : undefined),
           }}
         >
-          {isBad && <WifiOff size={12} className="text-slate-400" aria-label={t('widgets.dataState.bad')} />}
+          {isBad && <WifiOff size={12} className="text-hmi-text-muted" aria-label={t('widgets.dataState.bad')} />}
           <span className={isSample ? 'italic' : undefined}>{formatted}</span>
           {unit && <span className="text-[10px] font-normal opacity-75">{unit}</span>}
           {isSample && <SampleValueMarker />}
@@ -226,22 +233,22 @@ export function NumericValueWidget({ widget, value, tagSnapshot, runtime }: Widg
   if (layout === 'metric') {
     return (
       <div
-        className="flex h-full w-full flex-col justify-between overflow-hidden rounded-xl bg-white p-3.5 shadow-xs dark:bg-slate-900 text-slate-900 dark:text-white"
+        className="flex h-full w-full flex-col justify-between overflow-hidden rounded-xl bg-hmi-surface p-3.5 shadow-xs text-hmi-text "
         style={{ color: hasCustomTextColor ? text(config.textColor) : undefined }}
       >
         <div className="flex items-center justify-between">
           <span
-            className="truncate text-xs font-medium text-slate-500 dark:text-slate-400"
+            className="truncate text-xs font-medium text-hmi-text-muted "
             style={{ color: typeof config.labelColor === 'string' ? text(config.labelColor) : undefined }}
           >
             {label}
           </span>
           <div className="flex items-center gap-1.5">
-            {isBad && <WifiOff size={13} className="text-slate-400" aria-label={t('widgets.dataState.bad')} />}
+            {isBad && <WifiOff size={13} className="text-hmi-text-muted" aria-label={t('widgets.dataState.bad')} />}
             {isSample && <SampleValueMarker />}
             {IconComponent && (
               <div
-                className="grid h-8 w-8 place-items-center rounded-lg bg-blue-50 text-blue-600 dark:bg-blue-600/20 dark:text-blue-400"
+                className="grid h-8 w-8 place-items-center rounded-lg bg-blue-50 text-blue-600 "
                 style={{
                   background: typeof config.iconBackground === 'string' ? text(config.iconBackground) : undefined,
                   color: typeof config.iconColor === 'string' ? text(config.iconColor) : undefined,
@@ -255,11 +262,11 @@ export function NumericValueWidget({ widget, value, tagSnapshot, runtime }: Widg
         <div className="flex items-baseline gap-1.5 font-mono">
           <span
             className={`truncate text-2xl font-bold tracking-tight ${isSample ? 'italic opacity-90' : ''}`}
-            style={{ fontSize: typeof config.fontSize === 'number' ? config.fontSize : undefined, color: valueColor }}
+            style={{ ...basicFontStyle(config), color: valueColor }}
           >
             {formatted}
           </span>
-          {unit && <span className="text-xs font-medium text-slate-500 dark:text-slate-400">{unit}</span>}
+          {unit && <span className="text-xs font-medium text-hmi-text-muted ">{unit}</span>}
         </div>
       </div>
     )
@@ -272,11 +279,11 @@ export function NumericValueWidget({ widget, value, tagSnapshot, runtime }: Widg
 
   return (
     <div
-      className="flex h-full w-full items-center gap-4 overflow-hidden rounded-xl p-4 shadow-xs text-slate-900 dark:text-white"
+      className="flex h-full w-full items-center gap-4 overflow-hidden rounded-xl p-4 shadow-xs text-hmi-text "
       style={{ color: hasCustomTextColor ? text(config.textColor) : undefined }}
     >
       <div
-        className="grid h-12 w-12 shrink-0 place-items-center rounded-xl bg-blue-50 text-blue-600 dark:bg-blue-600/20 dark:text-blue-400"
+        className="grid h-12 w-12 shrink-0 place-items-center rounded-xl bg-blue-50 text-blue-600 "
         style={{
           background: typeof config.iconBackground === 'string' ? text(config.iconBackground) : undefined,
           color: typeof config.iconColor === 'string' ? text(config.iconColor) : undefined,
@@ -287,31 +294,29 @@ export function NumericValueWidget({ widget, value, tagSnapshot, runtime }: Widg
       <div className="min-w-0 flex-1">
         <div className="flex items-center gap-1.5">
           <p
-            className="truncate text-xs font-medium text-slate-500 dark:text-slate-400"
+            className="truncate text-xs font-medium text-hmi-text-muted "
             style={{ color: typeof config.labelColor === 'string' ? text(config.labelColor) : undefined }}
           >
             {label}
           </p>
-          {isBad && <WifiOff size={12} className="text-slate-400" aria-label={t('widgets.dataState.bad')} />}
+          {isBad && <WifiOff size={12} className="text-hmi-text-muted" aria-label={t('widgets.dataState.bad')} />}
           {isSample && <SampleValueMarker />}
         </div>
         <p
           className="truncate text-2xl font-bold tracking-tight"
           style={{
-            fontSize: typeof config.fontSize === 'number' ? config.fontSize : undefined,
+            ...basicFontStyle(config),
             color: valueColor,
             background: valueBg,
           }}
         >
           {formatted}
-          {unit && <span className="ml-1 text-base text-slate-500 dark:text-slate-400">{unit}</span>}
+          {unit && <span className="ml-1 text-base text-hmi-text-muted ">{unit}</span>}
         </p>
         {trend && (
           <span
             className={`mt-1 inline-block rounded-full px-2 py-0.5 text-[10px] font-semibold ${
-              trendPositive
-                ? 'bg-emerald-50 text-emerald-600 dark:bg-emerald-500/20 dark:text-emerald-400'
-                : 'bg-rose-50 text-rose-600 dark:bg-rose-500/20 dark:text-rose-400'
+              trendPositive ? 'bg-emerald-50 text-emerald-600 ' : 'bg-rose-50 text-rose-600 '
             }`}
             style={{
               background: typeof config.trendBackground === 'string' ? text(config.trendBackground) : undefined,
@@ -358,15 +363,15 @@ export function PanelWidget({ widget, onNavigate, runtime }: WidgetComponentProp
   return (
     <div
       className={`h-full w-full overflow-hidden ${
-        hasCustomBg ? '' : 'bg-white dark:bg-slate-900/90'
-      } ${hasCustomBorder ? '' : 'border border-slate-200 dark:border-slate-800'}`}
+        hasCustomBg ? '' : 'bg-hmi-surface '
+      } ${hasCustomBorder ? '' : 'border border-hmi-border-subtle '}`}
       style={{ borderRadius: number(config.radius, 12) }}
     >
       {showHeader ? (
         <div
           className={`flex items-center justify-between border-b px-4 py-2.5 text-sm font-semibold ${
-            hasCustomTitleColor ? '' : 'text-slate-900 dark:text-white'
-          } ${hasCustomDivider ? '' : 'border-slate-100 dark:border-slate-800'}`}
+            hasCustomTitleColor ? '' : 'text-hmi-text '
+          } ${hasCustomDivider ? '' : 'border-hmi-border-subtle '}`}
           style={{
             color: hasCustomTitleColor ? text(config.titleColor) : undefined,
             borderColor: hasCustomDivider ? text(config.dividerColor) : undefined,
@@ -382,9 +387,7 @@ export function PanelWidget({ widget, onNavigate, runtime }: WidgetComponentProp
             </div>
           </div>
           <div className="flex shrink-0 items-center gap-2">
-            {headerExtra ? (
-              <span className="text-xs font-normal text-slate-500 dark:text-slate-400">{headerExtra}</span>
-            ) : null}
+            {headerExtra ? <span className="text-xs font-normal text-hmi-text-muted ">{headerExtra}</span> : null}
             {viewAllLabel ? (
               runtime ? (
                 viewAllScreenId && onNavigate ? (
@@ -393,7 +396,7 @@ export function PanelWidget({ widget, onNavigate, runtime }: WidgetComponentProp
                     size="sm"
                     variant="ghost"
                     onClick={handleViewAll}
-                    className="h-7 px-2 text-xs text-blue-600 hover:text-blue-700 dark:text-blue-400"
+                    className="h-7 px-2 text-xs text-blue-600 hover:text-blue-700 "
                     aria-label={viewAllLabel}
                   >
                     {viewAllLabel}
@@ -405,7 +408,7 @@ export function PanelWidget({ widget, onNavigate, runtime }: WidgetComponentProp
                   size="sm"
                   variant="ghost"
                   className={cn(
-                    'h-7 px-2 text-xs text-blue-600 dark:text-blue-400 pointer-events-none',
+                    'h-7 px-2 text-xs text-blue-600 pointer-events-none',
                     !viewAllScreenId && 'border border-dashed border-amber-400/60 opacity-70',
                   )}
                   title={!viewAllScreenId ? t('widgets.panel.viewAllUnset', 'Chưa chọn màn hình đích') : undefined}
@@ -438,11 +441,11 @@ export function IconWidget({ widget }: WidgetComponentProps) {
     const symbol = scadaSymbol(config.symbol)
     if (url && symbol?.style === 'pid') {
       return (
-        <div
-          role="img"
-          aria-label={text(config.alt, symbol.title)}
-          className="h-full w-full"
-          style={scadaMaskStyle(url, scadaTintColor(config.color))}
+        <ScadaMaskView
+          symbolId={symbol.id}
+          color={scadaTintColor(config.color)}
+          alt={text(config.alt, symbol.title)}
+          fill={scadaFillsFrame(config)}
         />
       )
     }
@@ -460,7 +463,7 @@ export function IconWidget({ widget }: WidgetComponentProps) {
   return (
     <div
       className="relative flex h-full w-full items-center justify-center p-1"
-      style={{ color: text(config.color, '#2563eb') }}
+      style={{ color: text(config.color, HMI_COLORS.accent) }}
     >
       <DynamicIcon
         name={iconName}
@@ -480,7 +483,7 @@ export function IconWidget({ widget }: WidgetComponentProps) {
       {Boolean(config.badgeDot) && (
         <span
           className="pointer-events-none absolute top-1 right-1 h-2.5 w-2.5 rounded-full"
-          style={{ backgroundColor: text(config.badgeColor, '#ef4444') }}
+          style={{ backgroundColor: text(config.badgeColor, HMI_COLORS.bad) }}
         />
       )}
     </div>
@@ -516,60 +519,38 @@ export function ProgressBarWidget({ widget, value }: WidgetComponentProps) {
   const hasCustomTrack = typeof config.trackColor === 'string'
   const showValue = config.showValue !== false
   const valueText = `${formatWidgetNumber(current, config.decimals)}${text(config.unit, '%')}`
-  const barSize = Math.max(2, number(config.barHeight, 10))
   const barRadius = number(config.barRadius, 999)
+  const vertical = config.orientation === 'vertical'
 
-  if (config.orientation === 'vertical') {
-    return (
-      <div
-        className="flex h-full w-full flex-col items-center gap-1.5 py-1 text-xs text-slate-700 dark:text-slate-300"
-        style={{ color: hasCustomTextColor ? text(config.textColor) : undefined }}
-      >
-        {showValue && <strong className="font-mono text-slate-900 dark:text-slate-100">{valueText}</strong>}
-        <div
-          className="relative min-h-0 flex-1 overflow-hidden bg-slate-200 dark:bg-slate-700/80"
-          style={{
-            width: barSize,
-            borderRadius: barRadius,
-            background: hasCustomTrack ? text(config.trackColor) : undefined,
-          }}
-        >
-          <div
-            className="absolute inset-x-0 bottom-0 transition-[height]"
-            style={{
-              height: `${percentage}%`,
-              borderRadius: barRadius,
-              backgroundColor: text(config.color, '#2563eb'),
-            }}
-          />
-        </div>
-        <span className="max-w-full truncate">{text(config.label, t('widgets.fallback.progress'))}</span>
-      </div>
-    )
-  }
-
+  // The bar is the whole widget, so resizing the widget resizes the bar.
   return (
     <div
-      className="flex h-full w-full flex-col justify-center gap-1.5 px-2 text-xs text-slate-700 dark:text-slate-300"
-      style={{ color: hasCustomTextColor ? text(config.textColor) : undefined }}
+      role="progressbar"
+      aria-label={widget.name || t('widgets.fallback.progress')}
+      aria-valuemin={min}
+      aria-valuemax={max}
+      aria-valuenow={current}
+      className="relative h-full w-full overflow-hidden bg-slate-200 "
+      style={{ borderRadius: barRadius, background: hasCustomTrack ? text(config.trackColor) : undefined }}
     >
-      <div className="flex justify-between">
-        <span>{text(config.label, t('widgets.fallback.progress'))}</span>
-        {showValue && <strong className="font-mono text-slate-900 dark:text-slate-100">{valueText}</strong>}
-      </div>
       <div
-        className="overflow-hidden bg-slate-200 dark:bg-slate-700/80"
+        className={
+          vertical ? 'absolute inset-x-0 bottom-0 transition-[height]' : 'absolute inset-y-0 left-0 transition-[width]'
+        }
         style={{
-          height: barSize,
+          [vertical ? 'height' : 'width']: `${percentage}%`,
           borderRadius: barRadius,
-          background: hasCustomTrack ? text(config.trackColor) : undefined,
+          backgroundColor: text(config.color, HMI_COLORS.accent),
         }}
-      >
-        <div
-          className="h-full transition-[width]"
-          style={{ width: `${percentage}%`, borderRadius: barRadius, backgroundColor: text(config.color, '#2563eb') }}
-        />
-      </div>
+      />
+      {showValue && (
+        <strong
+          className="absolute inset-0 flex items-center justify-center overflow-hidden font-mono text-xs leading-none text-hmi-text "
+          style={{ color: hasCustomTextColor ? text(config.textColor) : undefined }}
+        >
+          {valueText}
+        </strong>
+      )}
     </div>
   )
 }
@@ -598,9 +579,7 @@ export function DateTimeWidget({ widget, value }: WidgetComponentProps) {
   const now = useNow(isRealtime)
 
   const hasCustomTextColor = typeof config.textColor === 'string'
-  const hasCustomIconColor = typeof config.iconColor === 'string'
   const fontSize = typeof config.fontSize === 'number' ? config.fontSize : undefined
-  const showIcon = config.showIcon !== false
   const bold = config.bold === true
   const textAlign = typeof config.textAlign === 'string' ? config.textAlign : 'center'
 
@@ -622,29 +601,17 @@ export function DateTimeWidget({ widget, value }: WidgetComponentProps) {
   if (config.layout === 'stacked' || config.format === 'stacked') {
     const timeStr = configured || formatDateTime(displayDate, 'HH:mm:ss')
     const dateStr = formatDateTime(displayDate, 'DD/MM/YYYY')
-    const iconBg = typeof config.iconBackground === 'string' ? config.iconBackground : undefined
     const dateColor = typeof config.dateColor === 'string' ? config.dateColor : undefined
 
     return (
       <div
         className={cn(
-          'flex h-full w-full select-none items-center gap-2.5 px-2',
+          'flex h-full w-full select-none items-center px-2',
           textAlign === 'left' && 'justify-start',
           textAlign === 'right' && 'justify-end',
           textAlign === 'center' && 'justify-center',
         )}
       >
-        {showIcon && (
-          <div
-            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full"
-            style={{
-              backgroundColor: iconBg ?? 'rgba(56, 189, 248, 0.15)',
-              color: hasCustomIconColor ? text(config.iconColor) : '#38bdf8',
-            }}
-          >
-            <Clock3 size={18} />
-          </div>
-        )}
         <div
           className={cn(
             'flex flex-col justify-center leading-tight',
@@ -654,18 +621,16 @@ export function DateTimeWidget({ widget, value }: WidgetComponentProps) {
           )}
         >
           <span
-            className={cn(
-              'font-mono text-sm tracking-tight text-slate-900 dark:text-white',
-              bold ? 'font-bold' : 'font-semibold',
-            )}
+            className={cn('font-mono text-sm tracking-tight text-hmi-text ', bold ? 'font-bold' : 'font-semibold')}
             style={{
               color: hasCustomTextColor ? text(config.textColor) : undefined,
+              ...basicFontStyle(config),
               fontSize: fontSize ?? 15,
             }}
           >
             {timeStr}
           </span>
-          <span className="font-mono text-[11px] text-slate-500 dark:text-slate-400" style={{ color: dateColor }}>
+          <span className="font-mono text-[11px] text-hmi-text-muted " style={{ color: dateColor }}>
             {dateStr}
           </span>
         </div>
@@ -678,7 +643,7 @@ export function DateTimeWidget({ widget, value }: WidgetComponentProps) {
   return (
     <div
       className={cn(
-        'flex h-full w-full items-center gap-2 font-mono text-slate-700 dark:text-slate-300 px-2',
+        'flex h-full w-full items-center font-mono text-hmi-text-secondary px-2',
         !fontSize && 'text-sm',
         bold ? 'font-bold' : 'font-medium',
         textAlign === 'left' && 'justify-start text-left',
@@ -687,16 +652,9 @@ export function DateTimeWidget({ widget, value }: WidgetComponentProps) {
       )}
       style={{
         color: hasCustomTextColor ? text(config.textColor) : undefined,
-        fontSize,
+        ...basicFontStyle(config),
       }}
     >
-      {showIcon && (
-        <Clock3
-          size={fontSize ? Math.round(fontSize * 1.1) : 16}
-          className={hasCustomIconColor ? '' : 'text-slate-500 dark:text-slate-400 shrink-0'}
-          style={{ color: hasCustomIconColor ? text(config.iconColor) : undefined }}
-        />
-      )}
       <span>{displayText}</span>
     </div>
   )
@@ -716,7 +674,7 @@ export function DurationDisplayWidget({ widget, value }: WidgetComponentProps) {
     .filter(Boolean)
     .join(' ')
   return (
-    <div className="flex h-full w-full items-center justify-center font-mono text-sm font-semibold text-slate-800 dark:text-slate-100">
+    <div className="flex h-full w-full items-center justify-center font-mono text-sm font-semibold text-hmi-text ">
       {formatted}
     </div>
   )
@@ -732,7 +690,7 @@ export function LinearGaugeWidget({ widget, value }: WidgetComponentProps) {
   const hasCustomTrack = typeof config.trackColor === 'string'
   return (
     <div
-      className="flex h-full w-full flex-col justify-center gap-2 px-2 text-xs text-slate-600 dark:text-slate-300"
+      className="flex h-full w-full flex-col justify-center gap-2 px-2 text-xs text-hmi-text-secondary "
       style={{ color: typeof config.textColor === 'string' ? config.textColor : undefined }}
     >
       <div className="flex justify-between">
@@ -744,10 +702,13 @@ export function LinearGaugeWidget({ widget, value }: WidgetComponentProps) {
       </div>
       <div
         data-testid="linear-gauge-track"
-        className={`relative h-4 overflow-hidden rounded-md ${hasCustomTrack ? '' : 'bg-slate-200 dark:bg-slate-700'}`}
+        className={`relative h-4 overflow-hidden rounded-md ${hasCustomTrack ? '' : 'bg-slate-200 '}`}
         style={{ background: hasCustomTrack ? text(config.trackColor) : undefined }}
       >
-        <div className="h-full" style={{ width: `${percentage}%`, background: text(config.color, '#2563eb') }} />
+        <div
+          className="h-full"
+          style={{ width: `${percentage}%`, background: text(config.color, HMI_COLORS.accent) }}
+        />
       </div>
       <div className="flex justify-between font-mono text-[10px]">
         <span>{min}</span>
@@ -767,7 +728,7 @@ export function QualityDisplayWidget({ widget, value }: WidgetComponentProps) {
   const good = Math.abs(deviation) <= tolerance
   return (
     <div
-      className={`flex h-full w-full items-center justify-between rounded-md border px-3 ${good ? 'border-emerald-300 bg-emerald-50 text-emerald-800 dark:border-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-300' : 'border-amber-300 bg-amber-50 text-amber-800 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-300'}`}
+      className={`flex h-full w-full items-center justify-between rounded-md border px-3 ${good ? 'border-emerald-300 bg-emerald-50 text-emerald-800 ' : 'border-amber-300 bg-amber-50 text-amber-800 '}`}
     >
       <div>
         <p className="text-xs opacity-75">{text(config.label, t('widgets.fallback.quality'))}</p>

@@ -21,7 +21,7 @@ export function ChartStatusBadge({ config, active, className }: ChartStatusBadge
   return (
     <span
       className={cn(
-        'pointer-events-none absolute right-1 top-1 z-10 flex items-center gap-1 rounded-full bg-emerald-500/10 px-1.5 py-0.5 text-[10px] font-medium text-emerald-600 dark:text-emerald-400',
+        'pointer-events-none absolute right-1 top-1 z-10 flex items-center gap-1 rounded-full bg-emerald-500/10 px-1.5 py-0.5 text-[10px] font-medium text-emerald-600 ',
         className,
       )}
     >

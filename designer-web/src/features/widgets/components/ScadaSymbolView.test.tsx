@@ -35,14 +35,22 @@ function coloredSvg(name: string) {
 
 describe('SCADA multi-color symbols', () => {
   it('keeps drawing the bundled image when no zone color is set (old screens)', () => {
-    renderWithProviders(<WidgetRenderer widget={widget({ symbol: 'centrifugal-pump', color: '#2563eb' })} />)
+    renderWithProviders(
+      <WidgetRenderer
+        widget={widget({ symbol: 'centrifugal-pump', scadaResizeMode: 'keepRatio', color: '#2563eb' })}
+      />,
+    )
     const image = screen.getByRole('img', { name: 'Centrifugal pump' })
     expect(image.getAttribute('src')).toMatch(/centrifugal-pump/)
     expect(image.getAttribute('src')).not.toMatch(/^data:/)
   })
 
   it('does not take the legacy ICON color as a zone color', () => {
-    renderWithProviders(<WidgetRenderer widget={widget({ symbol: 'centrifugal-pump', color: '#f8fafc' })} />)
+    renderWithProviders(
+      <WidgetRenderer
+        widget={widget({ symbol: 'centrifugal-pump', scadaResizeMode: 'keepRatio', color: '#f8fafc' })}
+      />,
+    )
     expect(screen.getByRole('img', { name: 'Centrifugal pump' }).getAttribute('src')).not.toMatch(/^data:/)
   })
 
@@ -83,9 +91,31 @@ describe('SCADA multi-color symbols', () => {
 
   it('ignores a zone color that is not a plain CSS color', () => {
     renderWithProviders(
-      <WidgetRenderer widget={widget({ symbol: 'centrifugal-pump', scadaColorPrimary: 'var(--primary)' })} />,
+      <WidgetRenderer
+        widget={widget({
+          symbol: 'centrifugal-pump',
+          scadaResizeMode: 'keepRatio',
+          scadaColorPrimary: 'var(--primary)',
+        })}
+      />,
     )
     expect(screen.getByRole('img', { name: 'Centrifugal pump' }).getAttribute('src')).not.toMatch(/^data:/)
+  })
+
+  it('stretches the drawing over the whole frame unless the proportions are kept', async () => {
+    const { rerender } = renderWithProviders(<WidgetRenderer widget={widget({ symbol: 'centrifugal-pump' })} />)
+    expect(await coloredSvg('Centrifugal pump')).toContain('preserveAspectRatio="none"')
+    expect(screen.getByRole('img', { name: 'Centrifugal pump' }).className).toContain('object-fill')
+
+    rerender(<WidgetRenderer widget={widget({ symbol: 'centrifugal-pump', scadaResizeMode: 'keepRatio' })} />)
+    const image = screen.getByRole('img', { name: 'Centrifugal pump' })
+    expect(image.getAttribute('src')).toMatch(/centrifugal-pump/)
+    expect(image.className).toContain('object-contain')
+  })
+
+  it('stretches one-color P&ID symbols as a mask over the whole frame', async () => {
+    renderWithProviders(<WidgetRenderer widget={widget({ symbol: 'pid-valveax' })} />)
+    await waitFor(() => expect(screen.getByRole('img', { name: 'Valve ax' }).getAttribute('style')).toContain('100%'))
   })
 
   it('keeps one-color P&ID symbols tinted by the widget color', () => {
@@ -122,7 +152,7 @@ describe('color priority: asset < static color < valid bound value', () => {
   })
 
   it('falls back to the color of the asset when there is no static color and the bound value is invalid', () => {
-    const invalid = bound({})
+    const invalid = bound({ scadaResizeMode: 'keepRatio' })
     invalid.bindings = [{ property: 'scadaColorPrimary', tagId: 'temp', bindingType: 'READ' }]
     renderWithProviders(<WidgetRenderer widget={invalid} values={snapshot(12)} runtime />)
     expect(screen.getByRole('img', { name: 'Valve' }).getAttribute('src')).toMatch(/horizontal-ball-valve/)
@@ -238,7 +268,9 @@ describe('smart-resize pipes', () => {
   })
 
   it('draws a widget saved without smart resize exactly as before', () => {
-    renderWithProviders(<WidgetRenderer widget={widget({ symbol: 'horizontal-pipe', alt: 'Old pipe' })} />)
+    renderWithProviders(
+      <WidgetRenderer widget={widget({ symbol: 'horizontal-pipe', alt: 'Old pipe', scadaResizeMode: 'keepRatio' })} />,
+    )
     const image = screen.getByRole('img', { name: 'Old pipe' })
     expect(image.tagName).toBe('IMG')
     expect(image.getAttribute('src')).toMatch(/horizontal-pipe/)

@@ -25,10 +25,10 @@ import {
 } from './scada-svg.utils'
 import type { ScadaPipeGeometry, ScadaStretchPlan } from './scada-stretch.utils'
 
-const RAW_SYMBOLS = import.meta.glob<string>(
-  ['../../../assets/scada-symbols/*.svg', '!../../../assets/scada-symbols/pid-*.svg'],
-  { query: '?raw', import: 'default' },
-)
+const RAW_SYMBOLS = import.meta.glob<string>('../../../assets/scada-symbols/*.svg', {
+  query: '?raw',
+  import: 'default',
+})
 
 const LOADER_BY_ID = new Map(
   Object.entries(RAW_SYMBOLS).map(([path, load]) => [path.slice(path.lastIndexOf('/') + 1, -'.svg'.length), load]),
@@ -134,6 +134,18 @@ export function renderColoredSymbol(source: ScadaSvgSource, colors: ScadaZoneCol
   const copy = source.root.cloneNode(true) as SVGSVGElement
   applyScadaZoneColors(copy, source.zones, colors)
   prefixSvgIds(copy, idPrefix)
+  return scadaSvgDataUrl(new XMLSerializer().serializeToString(copy))
+}
+
+/**
+ * Whole symbol that fills its box in both directions, like a rectangle: the drawing is
+ * stretched instead of letterboxed. Zone colors are applied when given.
+ */
+export function renderFillSymbol(source: ScadaSvgSource, colors: ScadaZoneColors, idPrefix: string): string {
+  const copy = source.root.cloneNode(true) as SVGSVGElement
+  applyScadaZoneColors(copy, source.zones, colors)
+  prefixSvgIds(copy, idPrefix)
+  copy.setAttribute('preserveAspectRatio', 'none')
   return scadaSvgDataUrl(new XMLSerializer().serializeToString(copy))
 }
 

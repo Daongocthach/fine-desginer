@@ -46,6 +46,11 @@ export function scadaStretchSpec(symbolId: unknown): ScadaStretchSpec | undefine
   return typeof symbolId === 'string' ? SCADA_STRETCH_SPECS[symbolId] : undefined
 }
 
+/** Whether the drawing fills the whole frame like a rectangle (every mode but `keepRatio`). */
+export function scadaFillsFrame(config: WidgetConfig): boolean {
+  return scadaResizeModeOf(config) !== 'keepRatio'
+}
+
 export function scadaResizeModeOf(config: WidgetConfig): ScadaResizeMode | undefined {
   const mode = config[RESIZE_MODE_KEY]
   return SCADA_RESIZE_MODES.find((candidate) => candidate === mode)

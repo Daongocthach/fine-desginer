@@ -26,6 +26,19 @@
   --color-field: var(--field);
   --color-field-hover: var(--field-hover);
   --color-ring: var(--ring);
+  --color-hmi-surface: var(--hmi-surface);
+  --color-hmi-surface-muted: var(--hmi-surface-muted);
+  --color-hmi-border: var(--hmi-border);
+  --color-hmi-border-subtle: var(--hmi-border-subtle);
+  --color-hmi-text: var(--hmi-text);
+  --color-hmi-text-secondary: var(--hmi-text-secondary);
+  --color-hmi-text-muted: var(--hmi-text-muted);
+  --color-hmi-accent: var(--hmi-accent);
+  --color-hmi-ok: var(--hmi-ok);
+  --color-hmi-warn: var(--hmi-warn);
+  --color-hmi-bad: var(--hmi-bad);
+  --color-hmi-info: var(--hmi-info);
+  --color-hmi-neutral: var(--hmi-neutral);
   --radius-sm: calc(var(--radius) - 4px);
   --radius-md: calc(var(--radius) - 2px);
   --radius-lg: var(--radius);
@@ -87,6 +100,33 @@
   --field: #111b2f;
   --field-hover: #15213a;
   --ring: #3b82f6;
+}
+
+/*
+ * HMI theme: colours of the widgets drawn on a screen (designer canvas, preview,
+ * runtime, popups). Decoupled from the app theme: a screen keeps its own
+ * (light) look when the app is dark, so what the designer shows is what the
+ * operator sees. `.hmi-theme` re-asserts the tokens inside `.dark`.
+ */
+:root,
+.hmi-theme {
+  --hmi-surface: #ffffff;
+  --hmi-surface-muted: #f1f5f9;
+  --hmi-border: #cbd5e1;
+  --hmi-border-subtle: #e2e8f0;
+  --hmi-text: #0f172a;
+  --hmi-text-secondary: #334155;
+  --hmi-text-muted: #64748b;
+  --hmi-accent: #2563eb;
+  --hmi-ok: #22c55e;
+  --hmi-warn: #f59e0b;
+  --hmi-bad: #ef4444;
+  --hmi-info: #0284c7;
+  --hmi-neutral: #94a3b8;
+}
+
+.hmi-theme {
+  color: var(--hmi-text);
 }
 
 /* ==========================================================================

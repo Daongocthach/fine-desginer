@@ -1,3 +1,4 @@
+import { HMI_COLORS } from '../constants/hmi-colors.constants'
 import type { WidgetComponentProps } from '../types'
 import { formatWidgetNumber } from '../utils/widget-values.utils'
 
@@ -13,16 +14,19 @@ export function GaugeWidget({ widget, value }: WidgetComponentProps) {
     typeof config.textColor === 'string' && config.textColor !== '#e2e8f0' ? config.textColor : undefined
   return (
     <div
-      className="flex h-full w-full flex-col items-center justify-center gap-2 text-xs text-slate-800 dark:text-slate-100"
+      className="flex h-full w-full flex-col items-center justify-center gap-2 text-xs text-hmi-text "
       style={{ color: textColor }}
     >
       <div
-        className="relative h-2 w-4/5 overflow-hidden rounded-full bg-slate-200 dark:bg-slate-700"
+        className="relative h-2 w-4/5 overflow-hidden rounded-full bg-slate-200 "
         style={{ background: typeof config.trackColor === 'string' ? config.trackColor : undefined }}
       >
         <div
           className="h-full rounded-full transition-[width]"
-          style={{ width: `${percent}%`, background: typeof config.color === 'string' ? config.color : '#2563eb' }}
+          style={{
+            width: `${percent}%`,
+            background: typeof config.color === 'string' ? config.color : HMI_COLORS.accent,
+          }}
         />
       </div>
       <span className="font-mono font-medium">

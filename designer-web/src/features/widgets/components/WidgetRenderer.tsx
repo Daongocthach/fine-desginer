@@ -202,8 +202,8 @@ function WidgetRendererComponent({
     'div',
     {
       className: actionEnabled
-        ? 'h-full w-full cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-500'
-        : 'h-full w-full',
+        ? 'hmi-theme h-full w-full cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-500'
+        : 'hmi-theme h-full w-full',
       role: actionEnabled ? 'button' : undefined,
       tabIndex: actionEnabled ? 0 : undefined,
       'aria-label': actionEnabled ? t('widgets.runAction', { name: widgetName }) : undefined,
