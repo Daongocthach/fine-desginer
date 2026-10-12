@@ -1,7 +1,9 @@
 import type { PropsWithChildren } from 'react'
+import { QueryClientProvider } from '@tanstack/react-query'
 import { act, renderHook } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
 import type { DesignerWidget } from '@/features/widgets/types'
+import { createTestQueryClient } from '@/test/render'
 import { DesignerProvider, useDesignerStoreApi } from '../stores/designer.store'
 import { useDesignerCommands } from './useDesignerCommands'
 
@@ -19,12 +21,15 @@ const table: DesignerWidget = {
 }
 
 function setup() {
+  const queryClient = createTestQueryClient()
   const wrapper = ({ children }: PropsWithChildren) => (
-    <DesignerProvider
-      initial={{ screen: { id: 's', projectId: 'p', name: 'S', width: 800, height: 600 }, widgets: [table] }}
-    >
-      {children}
-    </DesignerProvider>
+    <QueryClientProvider client={queryClient}>
+      <DesignerProvider
+        initial={{ screen: { id: 's', projectId: 'p', name: 'S', width: 800, height: 600 }, widgets: [table] }}
+      >
+        {children}
+      </DesignerProvider>
+    </QueryClientProvider>
   )
   return renderHook(() => ({ commands: useDesignerCommands(), store: useDesignerStoreApi() }), { wrapper })
 }

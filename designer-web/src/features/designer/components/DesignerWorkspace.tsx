@@ -337,7 +337,8 @@ export const DesignerWorkspace = memo(function DesignerWorkspace({ screenId }: {
         }
       }
       event?.preventDefault()
-      commands.paste()
+      // Widgets copied in another browser arrive as text; otherwise the last copy is used.
+      void commands.paste(event?.clipboardData?.getData('text/plain'))
     },
     [actions, commands, store, t],
   )

@@ -7,6 +7,8 @@ export const STORAGE_KEYS = {
   designerPreferences: 'fine-designer:designer-preferences',
   /** `quick` (one-step design, default) or `discuss` (plan first). */
   agentMode: 'fine-designer:agent-mode',
+  /** Widgets copied in the designer; shared by every tab so they can be pasted into another project. */
+  designerClipboard: 'fine-designer:designer-clipboard',
   presenceClientId: 'fine-designer:presence-client-id',
   runtimeLocale: (projectId: string) => `fine-designer:runtime-locale:${projectId}`,
 } as const

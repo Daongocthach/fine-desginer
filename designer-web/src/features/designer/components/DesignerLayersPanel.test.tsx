@@ -1,6 +1,8 @@
+import { QueryClientProvider } from '@tanstack/react-query'
 import { act, fireEvent, render, screen as view, within } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
 import type { DesignerWidget } from '@/features/widgets/types'
+import { createTestQueryClient } from '@/test/render'
 import { DesignerProvider, useDesignerStoreApi, type DesignerStoreApi } from '../stores/designer.store'
 import { DesignerLayersPanel } from './DesignerLayersPanel'
 
@@ -27,10 +29,12 @@ function renderLayers(widgets: DesignerWidget[], onZoomToWidget?: (widgetId: str
     return null
   }
   render(
-    <DesignerProvider initial={{ screen: { id: 's1', name: 'Main', width: 800, height: 600 }, widgets }}>
-      <Grab />
-      <DesignerLayersPanel onZoomToWidget={onZoomToWidget} />
-    </DesignerProvider>,
+    <QueryClientProvider client={createTestQueryClient()}>
+      <DesignerProvider initial={{ screen: { id: 's1', name: 'Main', width: 800, height: 600 }, widgets }}>
+        <Grab />
+        <DesignerLayersPanel onZoomToWidget={onZoomToWidget} />
+      </DesignerProvider>
+    </QueryClientProvider>,
   )
   return () => store
 }

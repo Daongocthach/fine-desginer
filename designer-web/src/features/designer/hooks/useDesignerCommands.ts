@@ -1,7 +1,11 @@
 import { useCallback, useMemo } from 'react'
+import { useQueryClient, type QueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { toast } from '@/common/components/ui/sonner'
-import type { DesignerWidget } from '@/features/widgets/types'
+import { listProjectTags } from '@/features/tags/services'
+import { tagKeys } from '@/features/tags/tags.keys'
+import type { DesignerTag } from '@/features/widgets/types'
+import { STORAGE_KEYS, storage } from '@/utils/storage'
 import { MAX_ZOOM, MIN_ZOOM, ZOOM_STEP } from '../constants'
 import { useDesignerStoreApi } from '../stores/designer.store'
 import {
@@ -19,22 +23,40 @@ import {
   type MatchSizeMode,
 } from '../utils/widget-arrange.utils'
 import { collectWithDescendants, duplicateWidgetInputs, pasteWidgetInputs } from '../utils/widget-clipboard.utils'
+import {
+  createClipboardPayload,
+  parseClipboardPayload,
+  remapClipboardTags,
+  type WidgetClipboardPayload,
+} from '../utils/widget-clipboard-payload.utils'
 
 function roundZoom(zoom: number) {
   return Math.round(zoom * 100) / 100
 }
 
 /**
- * Clipboard of the browser tab, shared by every open designer, so widgets can
- * be copied from one screen and pasted into another.
+ * Copied widgets live in localStorage (shared by every tab and kept across
+ * reloads) with the tab's memory as a fallback when storage is blocked, so
+ * they can be pasted into another screen, project or tab.
  */
-const clipboard: { widgets: DesignerWidget[]; pasteCount: number; sourceScreenId?: string } = {
-  widgets: [],
-  pasteCount: 0,
+let memoryClipboard: WidgetClipboardPayload | null = null
+let pasteCount = 0
+
+function readClipboard(): WidgetClipboardPayload | null {
+  return parseClipboardPayload(storage.get(STORAGE_KEYS.designerClipboard)) ?? memoryClipboard
 }
 
 export function hasClipboardWidgets(): boolean {
-  return clipboard.widgets.length > 0
+  return readClipboard() !== null
+}
+
+/** Tags of a project: the designer already loaded them, otherwise they are fetched once. */
+function loadProjectTags(queryClient: QueryClient, projectId: string | undefined): Promise<DesignerTag[]> {
+  if (!projectId) return Promise.resolve([])
+  return queryClient.ensureQueryData({
+    queryKey: tagKeys.project(projectId),
+    queryFn: ({ signal }) => listProjectTags(projectId, signal),
+  })
 }
 
 /**
@@ -45,6 +67,7 @@ export function hasClipboardWidgets(): boolean {
 export function useDesignerCommands() {
   const { t } = useTranslation()
   const store = useDesignerStoreApi()
+  const queryClient = useQueryClient()
 
   const zoomIn = useCallback(() => {
     const { zoom, actions } = store.getState()
@@ -73,25 +96,59 @@ export function useDesignerCommands() {
     const { screen, widgets, selectedIds } = store.getState()
     const selected = collectWithDescendants(widgets, selectedIds)
     if (selected.length === 0) return false
-    clipboard.widgets = selected.map((widget) => structuredClone(widget))
-    clipboard.pasteCount = 0
-    clipboard.sourceScreenId = screen?.id
+    const sourceTags = queryClient.getQueryData<DesignerTag[]>(tagKeys.project(screen?.projectId ?? '')) ?? []
+    const payload = createClipboardPayload(selected, sourceTags, {
+      screenId: screen?.id,
+      projectId: screen?.projectId,
+    })
+    const text = JSON.stringify(payload)
+    memoryClipboard = payload
+    pasteCount = 0
+    storage.set(STORAGE_KEYS.designerClipboard, text)
+    // Also on the system clipboard, so the widgets can be pasted in another browser (best effort).
+    void navigator.clipboard?.writeText(text).catch(() => undefined)
     toast.info(t('designer.page.copied', { count: selectedIds.length }))
     return true
-  }, [store, t])
+  }, [queryClient, store, t])
 
-  /** Each paste of the same copy lands one more grid step away (in place on another screen). */
-  const paste = useCallback(() => {
-    const { screen, widgets, gridSize, actions } = store.getState()
-    if (!screen || clipboard.widgets.length === 0) return
-    const sameScreen = clipboard.sourceScreenId === screen.id
-    if (sameScreen) clipboard.pasteCount += 1
-    const offset = sameScreen ? gridSize * clipboard.pasteCount : 0
-    const pasted = pasteWidgetInputs(clipboard.widgets, widgets, offset, screen.id)
-    const roots = pasted.filter((item) => !item.parentWidgetId)
-    actions.applyChanges({ add: pasted, select: roots.flatMap((item) => (item.id ? [item.id] : [])) })
-    toast.info(t('designer.page.pasted', { count: roots.length }))
-  }, [store, t])
+  /**
+   * Pastes the widgets of `text` (copied text from the system clipboard) or the
+   * last copy. Each paste of the same copy lands one more grid step away on its
+   * own screen, in place elsewhere. Into another project, tag references are
+   * matched to that project's tags by address/name; references without a match
+   * are removed.
+   */
+  const paste = useCallback(
+    async (text?: unknown) => {
+      const target = store.getState().screen
+      if (!target) return
+      const payload = parseClipboardPayload(typeof text === 'string' ? text : undefined) ?? readClipboard()
+      if (!payload) return
+      let source = payload.widgets
+      let unmatched = 0
+      if (payload.sourceProjectId && payload.sourceProjectId !== target.projectId) {
+        try {
+          const targetTags = await loadProjectTags(queryClient, target.projectId)
+          ;({ widgets: source, unmatched } = remapClipboardTags(payload.widgets, payload.tags, targetTags))
+        } catch {
+          toast.error(t('designer.page.pasteTagsFailed'))
+          return
+        }
+      }
+      // The user may have switched screens while the tags were loading.
+      const { screen, widgets, gridSize, actions } = store.getState()
+      if (!screen || screen.id !== target.id) return
+      const sameScreen = payload.sourceScreenId === screen.id
+      if (sameScreen) pasteCount += 1
+      const offset = sameScreen ? gridSize * pasteCount : 0
+      const pasted = pasteWidgetInputs(source, widgets, offset, screen.id)
+      const roots = pasted.filter((item) => !item.parentWidgetId)
+      actions.applyChanges({ add: pasted, select: roots.flatMap((item) => (item.id ? [item.id] : [])) })
+      toast.info(t('designer.page.pasted', { count: roots.length }))
+      if (unmatched > 0) toast.warning(t('designer.page.pasteTagsUnmatched', { count: unmatched }))
+    },
+    [queryClient, store, t],
+  )
 
   const deleteSelection = useCallback(() => {
     const { selectedIds, selectedCell, widgets, actions } = store.getState()
