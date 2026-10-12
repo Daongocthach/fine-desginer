@@ -117,15 +117,19 @@ export class ModbusClientService implements OnModuleDestroy {
   }
 
   /**
-   * Checks a PLC on a dedicated socket: first whether TCP connects, then
-   * (when `request` is given) whether it answers a Modbus read. The shared
-   * connection is not touched, so its state cannot mask the result.
+   * Checks a PLC: first whether TCP connects, then (when `request` is given)
+   * whether it answers a Modbus read. Normally this runs on a dedicated
+   * socket. When the shared connection to the same endpoint is already open
+   * it is reused instead: many PLCs accept a single Modbus TCP client, and a
+   * second socket would be closed by the PLC right after it connects.
    */
   async probe(
     config: ModbusConnectionConfig,
     request?: ModbusReadRequest,
   ): Promise<ModbusProbeResult> {
     this.assertHostAllowed(config);
+    if (this.pool.get(this.poolKey(config))?.client?.isOpen)
+      return this.probeShared(config, request);
     const client = this.createClient();
     const connectStart = Date.now();
     try {
@@ -154,6 +158,33 @@ export class ModbusClientService implements OnModuleDestroy {
     } finally {
       this.closeClient(client);
     }
+  }
+
+  /** Probe over the already open shared socket (single-client PLCs). */
+  private async probeShared(
+    config: ModbusConnectionConfig,
+    request?: ModbusReadRequest,
+  ): Promise<ModbusProbeResult> {
+    const tcp = { ok: true, latencyMs: 0 };
+    if (!request) return { tcp };
+    const start = Date.now();
+    try {
+      const result = await this.read(config, request, { ignoreBackoff: true });
+      return { tcp, read: { ok: true, ...result } };
+    } catch (error) {
+      const failure = toModbusError(error);
+      // The shared socket broke: report the connection failure, not a read.
+      if (failure.breaksConnection && !this.isSharedOpen(config))
+        return { tcp: { ok: false, error: failure } };
+      return {
+        tcp,
+        read: { ok: false, latencyMs: Date.now() - start, error: failure },
+      };
+    }
+  }
+
+  private isSharedOpen(config: ModbusConnectionConfig): boolean {
+    return !!this.pool.get(this.poolKey(config))?.client?.isOpen;
   }
 
   /** Closes the shared connection of a (previous) datasource config. */
