@@ -79,7 +79,8 @@ describe('TableGridEditorDialog', () => {
     const { onApply } = setup()
     expect(screen.queryByRole('textbox', { name: 'Tìm biến' })).not.toBeInTheDocument()
     fireEvent.focus(screen.getByRole('textbox', { name: 'Hàng 1 · Name' }))
-    fireEvent.click(screen.getByRole('button', { name: 'Tải danh sách biến' }))
+    fireEvent.click(screen.getByRole('tab', { name: 'Biến' }))
+    expect(screen.getByText('Gắn vào: Hàng 1 · Name')).toBeInTheDocument()
     fireEvent.change(screen.getByRole('textbox', { name: 'Tìm biến' }), { target: { value: 'nothing' } })
     expect(screen.getByText('Không có biến phù hợp')).toBeInTheDocument()
     fireEvent.change(screen.getByRole('textbox', { name: 'Tìm biến' }), { target: { value: 'temp' } })
@@ -93,7 +94,7 @@ describe('TableGridEditorDialog', () => {
 
   it('binds a variable dropped onto a cell', () => {
     const { onApply } = setup()
-    fireEvent.click(screen.getByRole('button', { name: 'Tải danh sách biến' }))
+    fireEvent.click(screen.getByRole('tab', { name: 'Biến' }))
     const cell = screen.getByRole('textbox', { name: 'Hàng 1 · Name' }).closest('td') as HTMLElement
     const dataTransfer = { types: ['application/x-fine-table-tag'], getData: () => 'tag-1' }
     fireEvent.dragOver(cell, { dataTransfer })
@@ -169,7 +170,6 @@ describe('TableGridEditorDialog', () => {
     const { onApply } = setup()
     fireEvent.click(screen.getByRole('button', { name: 'Thêm hàng' }))
     fireEvent.click(screen.getByRole('button', { name: 'Thêm cột' }))
-    expect(screen.queryByRole('toolbar')).not.toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'Áp dụng' }))
     const config = onApply.mock.calls[0][0].config
     expect(config.rows).toHaveLength(2)
@@ -197,6 +197,7 @@ describe('TableGridEditorDialog', () => {
 
   it('edits table-level settings beside the grid and applies them with the cells', () => {
     const { onApply } = setup()
+    fireEvent.click(screen.getByRole('tab', { name: 'Giao diện' }))
     fireEvent.click(screen.getByRole('switch', { name: 'Viền ngoài bảng' }))
     fireEvent.click(screen.getByRole('switch', { name: 'Hiển thị hàng tiêu đề cột' }))
     expect(onApply).not.toHaveBeenCalled()
@@ -287,5 +288,78 @@ describe('TableGridEditorDialog', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Áp dụng' }))
     expect(onApply.mock.calls[0][0].config.rows[1].id).toBe('r1')
     spy.mockRestore()
+  })
+
+  it('undoes and redoes draft edits from the toolbar and with Ctrl+Z / Ctrl+Y', () => {
+    const { onApply } = setup()
+    const toolbar = screen.getByRole('toolbar', { name: 'Công cụ bảng' })
+    const undo = within(toolbar).getByRole('button', { name: 'Hoàn tác (Ctrl+Z)' })
+    expect(undo).toBeDisabled()
+    fireEvent.change(screen.getByRole('textbox', { name: 'Hàng 1 · Name' }), { target: { value: 'Changed' } })
+    expect(screen.getByText('Chưa áp dụng')).toBeInTheDocument()
+    fireEvent.click(within(toolbar).getByRole('button', { name: 'Chèn hàng phía dưới' }))
+    expect(screen.getAllByRole('rowheader')).toHaveLength(2)
+    fireEvent.keyDown(screen.getByRole('textbox', { name: 'Hàng 1 · Name' }), { key: 'z', ctrlKey: true })
+    expect(screen.getAllByRole('rowheader')).toHaveLength(1)
+    fireEvent.click(undo)
+    expect(screen.getByRole('textbox', { name: 'Hàng 1 · Name' })).toHaveValue('Pump')
+    expect(screen.queryByText('Chưa áp dụng')).not.toBeInTheDocument()
+    fireEvent.keyDown(screen.getByRole('textbox', { name: 'Hàng 1 · Name' }), { key: 'y', ctrlKey: true })
+    expect(screen.getByRole('textbox', { name: 'Hàng 1 · Name' })).toHaveValue('Changed')
+    fireEvent.keyDown(screen.getByRole('textbox', { name: 'Hàng 1 · Name' }), { key: 'Enter', ctrlKey: true })
+    expect(onApply.mock.calls[0][0].config.rows).toHaveLength(1)
+    expect(onApply.mock.calls[0][0].config.rows[0].cells.c1.text).toBe('Changed')
+  })
+
+  it('deletes the selected row and column and clears a tag cell from the toolbar', () => {
+    const { onApply } = setup()
+    const toolbar = screen.getByRole('toolbar', { name: 'Công cụ bảng' })
+    fireEvent.focus(screen.getByRole('button', { name: 'Hàng 1 · Value: Temperature' }))
+    fireEvent.click(within(toolbar).getByRole('button', { name: 'Xóa nội dung ô' }))
+    expect(screen.getByRole('textbox', { name: 'Hàng 1 · Value' })).toHaveValue('Offline')
+    fireEvent.click(within(toolbar).getByRole('button', { name: 'Xóa cột' }))
+    expect(within(toolbar).getByRole('button', { name: 'Xóa cột' })).toBeDisabled()
+    fireEvent.click(within(toolbar).getByRole('button', { name: 'Xóa hàng' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Áp dụng' }))
+    const patch = onApply.mock.calls[0][0]
+    expect(patch.config.columns.map((column: { id: string }) => column.id)).toEqual(['c1'])
+    expect(patch.config.rows).toHaveLength(0)
+    expect(patch.bindings).toEqual([])
+  })
+
+  it('moves between cells with the arrow keys and unbinds a tag cell with Delete', async () => {
+    const { onApply } = setup()
+    const name = screen.getByRole('textbox', { name: 'Hàng 1 · Name' }) as HTMLInputElement
+    name.setSelectionRange(name.value.length, name.value.length)
+    fireEvent.keyDown(name, { key: 'ArrowRight' })
+    const bound = screen.getByRole('button', { name: 'Hàng 1 · Value: Temperature' })
+    await waitFor(() => expect(bound).toHaveFocus())
+    fireEvent.keyDown(bound, { key: 'ArrowUp' })
+    await waitFor(() => expect(screen.getByRole('textbox', { name: 'Tên cột 2' })).toHaveFocus())
+    fireEvent.keyDown(screen.getByRole('textbox', { name: 'Tên cột 2' }), { key: 'ArrowDown' })
+    await waitFor(() => expect(bound).toHaveFocus())
+    fireEvent.keyDown(bound, { key: 'Delete' })
+    fireEvent.click(screen.getByRole('button', { name: 'Áp dụng' }))
+    expect(onApply.mock.calls[0][0].bindings).toEqual([])
+  })
+
+  it('binds variables to a column top to bottom by clicking them one after another', () => {
+    const { onApply } = setup()
+    fireEvent.click(screen.getByRole('button', { name: 'Thêm hàng' }))
+    fireEvent.focus(screen.getByRole('textbox', { name: 'Hàng 1 · Name' }))
+    fireEvent.click(screen.getByRole('tab', { name: 'Biến' }))
+    const list = screen.getByRole('list', { name: 'Biến' })
+    fireEvent.click(within(list).getByRole('button', { name: /Temperature/ }))
+    expect(screen.getByText('Gắn vào: Hàng 2 · Name')).toBeInTheDocument()
+    fireEvent.click(within(list).getByRole('button', { name: /Temperature/ }))
+    fireEvent.click(screen.getByRole('button', { name: 'Áp dụng' }))
+    const patch = onApply.mock.calls[0][0]
+    const rowIds = patch.config.rows.map((row: { id: string }) => row.id)
+    expect(patch.bindings).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ property: `cell_${rowIds[0]}_c1`, tagId: 'tag-1' }),
+        expect.objectContaining({ property: `cell_${rowIds[1]}_c1`, tagId: 'tag-1' }),
+      ]),
+    )
   })
 })
