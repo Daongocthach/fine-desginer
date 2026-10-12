@@ -45,6 +45,7 @@ import {
 import { InlineTagBinding } from './InlineTagBinding'
 import {
   ColorControl,
+  FontSizeControl,
   NumberControl,
   SegmentedControl,
   SelectControl,
@@ -54,9 +55,16 @@ import {
 import { OptionListEditor } from './OptionListEditor'
 import { PRESET_IMAGES } from '../../constants/preset-images.constants'
 import { ChartSeriesListEditor } from './ChartSeriesListEditor'
-import { normalizeChartSeries, syncSeriesBindings } from '@/features/widgets/utils/chart-series.utils'
+import {
+  chartLegendSettings,
+  normalizeChartSeries,
+  sameSeriesTags,
+  syncSeriesBindings,
+} from '@/features/widgets/utils/chart-series.utils'
 import { DATE_TIME_FORMAT_PRESETS, DEFAULT_DATE_TIME_FORMAT } from '@/features/widgets/utils/date-time-widget.utils'
 import type {
+  ChartLegendAlign,
+  ChartLegendPosition,
   ChartSeriesConfig,
   BarChartOrientation,
   BarChartMode,
@@ -67,7 +75,8 @@ export interface WidgetDesignPanelProps {
   widget: DesignerWidget
   widgets: DesignerWidget[]
   onChange: (patch: WidgetPatch) => void
-  onConfigChange: (patch: WidgetConfig) => void
+  /** `options.historyGroup` overrides the default undo grouping (one step per edited key set). */
+  onConfigChange: (patch: WidgetConfig, options?: { historyGroup?: string }) => void
   onImageUpload?: (file: File) => Promise<string>
   projectId?: string
 }
@@ -162,7 +171,8 @@ function WriteConfirmFields({
   onConfigChange,
 }: {
   config: WidgetConfig
-  onConfigChange: (patch: WidgetConfig) => void
+  /** `options.historyGroup` overrides the default undo grouping (one step per edited key set). */
+  onConfigChange: (patch: WidgetConfig, options?: { historyGroup?: string }) => void
 }) {
   const { t } = useTranslation()
   return (
@@ -1325,20 +1335,87 @@ function ChartDesign({ widget, onConfigChange, onChange, projectId, layout, effe
   const autoScale = configBoolean(config, 'autoScale', false)
 
   const series = useMemo(() => normalizeChartSeries(widget), [widget])
+  const legend = chartLegendSettings(config, type, series.length)
 
-  const handleSeriesChange = (newSeries: ChartSeriesConfig[]) => {
-    // 1. Update widget config with new series
-    onConfigChange({ series: newSeries })
-    // 2. Synchronize tag bindings on the widget
-    const newBindings = syncSeriesBindings(widget.bindings ?? [], newSeries, widget.id, series)
-    onChange({ bindings: newBindings })
+  const handleSeriesChange = (newSeries: ChartSeriesConfig[], historyKey?: string) => {
+    if (sameSeriesTags(newSeries, series)) {
+      // Name, colour, order…: only the config changes, one undo step per edited field.
+      onConfigChange(
+        { series: newSeries },
+        historyKey ? { historyGroup: `chart-series:${widget.id}:${historyKey}` } : undefined,
+      )
+      return
+    }
+    // A tag changed: series and bindings in one update (one undo step).
+    onChange({
+      config: { ...config, series: newSeries },
+      bindings: syncSeriesBindings(widget.bindings ?? [], newSeries, widget.id, series),
+    })
   }
 
   return (
     <>
       <DesignGroup kind="content">
-        <Section id="series" title={t('designer.inspector.groups.series')}>
-          <ChartSeriesListEditor series={series} onChange={handleSeriesChange} projectId={projectId} chartType={type} />
+        <Section
+          id="series"
+          title={isPie ? t('designer.inspector.series.slices') : t('designer.inspector.groups.series')}
+        >
+          <ChartSeriesListEditor
+            series={series}
+            onChange={handleSeriesChange}
+            projectId={projectId}
+            chartType={type}
+            widgetId={widget.id}
+          />
+        </Section>
+
+        <Section id="legend" title={t('designer.inspector.legend.title')}>
+          <ToggleControl
+            label={t('designer.inspector.legend.show')}
+            value={legend.visible}
+            onChange={(showLegend) => onConfigChange({ showLegend })}
+          />
+          {legend.visible && (
+            <>
+              <SegmentedControl<ChartLegendPosition>
+                label={t('designer.inspector.legend.position')}
+                value={legend.position}
+                options={(['top', 'bottom', 'left', 'right'] as const).map((value) => ({
+                  value,
+                  label: t(`designer.inspector.legend.${value}`),
+                }))}
+                onChange={(legendPosition) => onConfigChange({ legendPosition })}
+              />
+              <SegmentedControl<ChartLegendAlign>
+                label={t('designer.inspector.legend.align')}
+                value={legend.align}
+                options={(['start', 'center', 'end'] as const).map((value) => ({
+                  value,
+                  label: t(`designer.inspector.legend.${value}`),
+                }))}
+                onChange={(legendAlign) => onConfigChange({ legendAlign })}
+              />
+              <FontSizeControl
+                label={t('designer.inspector.legend.fontSize')}
+                value={legend.fontSize}
+                min={8}
+                max={48}
+                onChange={(legendFontSize) => onConfigChange({ legendFontSize })}
+              />
+              <ColorControl
+                label={t('designer.inspector.legend.color')}
+                value={typeof config.legendColor === 'string' ? config.legendColor : undefined}
+                fallback={typeof config.textColor === 'string' ? config.textColor : HMI_COLORS.text}
+                onChange={(legendColor) => onConfigChange({ legendColor })}
+                onClear={() => onConfigChange({ legendColor: undefined })}
+              />
+              <ToggleControl
+                label={t('designer.inspector.legend.showValue')}
+                value={legend.showValue}
+                onChange={(legendShowValue) => onConfigChange({ legendShowValue })}
+              />
+            </>
+          )}
         </Section>
 
         <Section id="general" title={t('designer.inspector.groups.display')} defaultOpen={false}>
@@ -1361,11 +1438,6 @@ function ChartDesign({ widget, onConfigChange, onChange, projectId, layout, effe
               onChange={(statusText) => onConfigChange({ statusText })}
             />
           )}
-          <ToggleControl
-            label={t('designer.inspector.fields.showLegend')}
-            value={configBoolean(config, 'showLegend', true)}
-            onChange={(showLegend) => onConfigChange({ showLegend })}
-          />
           {!isPie && (
             <ToggleControl
               label={t('designer.inspector.fields.showGrid')}

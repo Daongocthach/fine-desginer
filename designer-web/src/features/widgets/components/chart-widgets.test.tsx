@@ -1,3 +1,4 @@
+import { fireEvent } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
 import { renderWithProviders } from '@/test/render'
 import type { DesignerWidget } from '../types'
@@ -25,6 +26,10 @@ function widgetOf(
   }
 }
 
+function legendItem(container: HTMLElement, seriesId: string): HTMLElement | null {
+  return container.querySelector<HTMLElement>(`[data-chart-legend-item="${seriesId}"]`)
+}
+
 describe('Chart Widget System Upgrades', () => {
   describe('LineChartWidget with multiple series', () => {
     it('renders multiple independent series polylines and legend', () => {
@@ -49,9 +54,9 @@ describe('Chart Widget System Upgrades', () => {
       expect(container.textContent).toContain('Nhiệt độ 1')
       expect(container.textContent).toContain('Nhiệt độ 2')
       expect(container.textContent).toContain('Nhiệt độ 3')
-      expect(container.textContent).toContain('(25)')
-      expect(container.textContent).toContain('(30)')
-      expect(container.textContent).toContain('(35)')
+      expect(legendItem(container, 's1')?.textContent).toBe('Nhiệt độ 125')
+      expect(legendItem(container, 's2')?.textContent).toContain('30')
+      expect(legendItem(container, 's3')?.textContent).toContain('35')
 
       const polylines = container.querySelectorAll('polyline')
       expect(polylines.length).toBeGreaterThanOrEqual(3)
@@ -74,8 +79,8 @@ describe('Chart Widget System Upgrades', () => {
 
       expect(container.textContent).toContain('Inlet')
       expect(container.textContent).toContain('Outlet')
-      expect(container.textContent).toContain('(40)')
-      expect(container.textContent).toContain('(60)')
+      expect(legendItem(container, 'series_1')?.textContent).toBe('Inlet40')
+      expect(legendItem(container, 'series_2')?.textContent).toBe('Outlet60')
     })
   })
 
@@ -227,6 +232,83 @@ describe('Chart Widget System Upgrades', () => {
       expect(container.textContent).not.toContain('Correlation')
       const circles = container.querySelectorAll('circle')
       expect(circles.length).toBe(1)
+    })
+  })
+
+  describe('Legend', () => {
+    const oneSeries = [{ id: 's1', name: 'Áp suất', color: '#2563eb' }]
+
+    it('hides the legend of one series by default and shows it when switched on', () => {
+      const hidden = renderWithProviders(<LineChartWidget widget={widgetOf('REALTIME_TREND', { series: oneSeries })} />)
+      expect(hidden.container.querySelector('[data-chart-legend]')).toBeNull()
+      hidden.unmount()
+
+      const shown = renderWithProviders(
+        <LineChartWidget widget={widgetOf('REALTIME_TREND', { series: oneSeries, showLegend: true })} />,
+      )
+      expect(legendItem(shown.container, 's1')?.textContent).toContain('Áp suất')
+    })
+
+    it('shows "Series N" for an empty name and keeps the empty name in the config', () => {
+      const widget = widgetOf('CHART', {
+        chartType: 'bar',
+        series: [
+          { id: 'a', name: '', color: '#2563eb' },
+          { id: 'b', name: '  ', color: '#16a34a' },
+        ],
+      })
+      const { container } = renderWithProviders(<BarChartWidget widget={widget} />)
+      expect(legendItem(container, 'a')?.textContent).toContain('Chuỗi 1')
+      expect(legendItem(container, 'b')?.textContent).toContain('Chuỗi 2')
+    })
+
+    it('applies position, size and colour', () => {
+      const widget = widgetOf('REALTIME_TREND', {
+        series: oneSeries,
+        showLegend: true,
+        legendPosition: 'bottom',
+        legendFontSize: 15,
+        legendColor: '#ff0000',
+      })
+      const { container } = renderWithProviders(<LineChartWidget widget={widget} />)
+      const legend = container.querySelector<HTMLElement>('[data-chart-legend]')
+      expect(legend?.style.fontSize).toBe('15px')
+      expect(legend?.style.color).toBe('rgb(255, 0, 0)')
+      expect(legend?.parentElement?.className).toContain('flex-col-reverse')
+    })
+
+    it('toggles a series from the legend at runtime, not in the designer', () => {
+      const widget = widgetOf('REALTIME_TREND', {
+        series: [
+          { id: 's1', name: 'A', color: '#ff0000' },
+          { id: 's2', name: 'B', color: '#00ff00' },
+        ],
+      })
+      const design = renderWithProviders(<LineChartWidget widget={widget} />)
+      expect(design.container.querySelector('[data-chart-legend] button')).toBeNull()
+      design.unmount()
+
+      const live = renderWithProviders(<LineChartWidget widget={widget} values={{ s1: 1, s2: 2 }} runtime />)
+      const before = live.container.querySelectorAll('polyline').length
+      const button = legendItem(live.container, 's2') as HTMLButtonElement
+      expect(button.tagName).toBe('BUTTON')
+      fireEvent.click(button)
+      expect(legendItem(live.container, 's2')?.getAttribute('aria-pressed')).toBe('false')
+      expect(live.container.querySelectorAll('polyline').length).toBeLessThan(before)
+    })
+
+    it('keeps a hidden pie slice in the legend so it can be shown again', () => {
+      const widget = widgetOf('PIE_CHART', {
+        series: [
+          { id: 'x', name: 'X', color: '#ff0000', staticValue: 60 },
+          { id: 'y', name: '', color: '#00ff00', staticValue: 40 },
+        ],
+      })
+      const { container } = renderWithProviders(<PieChartWidget widget={widget} runtime />)
+      expect(legendItem(container, 'y')?.textContent).toContain('Lát 2')
+      fireEvent.click(legendItem(container, 'x') as HTMLElement)
+      expect(legendItem(container, 'x')).not.toBeNull()
+      expect(legendItem(container, 'y')?.textContent).toContain('100%')
     })
   })
 })

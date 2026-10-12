@@ -56,6 +56,8 @@ import { isTableWidget, tableCellKeyAt, tableColumnResizeAt } from '../utils/tab
 import { tableCellMenuSections } from '../utils/table-cell-menu.utils'
 import { isTableCellTextEditable, withColumnWidth, type TableColumnRef } from '@/features/widgets/utils/tag-table.utils'
 import { TableCellInlineEditor } from './TableCellInlineEditor'
+import { ChartLegendInlineEditor } from './ChartLegendInlineEditor'
+import { FOCUS_CHART_SERIES_EVENT } from '@/features/widgets/utils/chart-series.utils'
 import {
   calculateDistanceGuides,
   calculateSmartResize,
@@ -437,6 +439,12 @@ const POINTER_DRAG_THRESHOLD = 3
 const NO_ALIGNMENT_GUIDES: AlignmentGuide[] = []
 const NO_DISTANCE_GUIDES: DistanceGuide[] = []
 
+/** Series id of the chart legend item under the pointer, if any. */
+function chartLegendSeriesAt(event: { target: EventTarget | null }): string | undefined {
+  const target = event.target instanceof Element ? event.target : null
+  return target?.closest('[data-chart-legend-item]')?.getAttribute('data-chart-legend-item') ?? undefined
+}
+
 export function DesignerCanvas({
   showGrid = true,
   gridColor = '#94a3b8',
@@ -503,6 +511,11 @@ export function DesignerCanvas({
       : null
   const editingTable = activeEditingCell
     ? state.widgets.find((widget) => widget.id === activeEditingCell.widgetId)
+    : undefined
+  /** Chart legend item renamed on the canvas (double-click on the legend). */
+  const [editingLegend, setEditingLegend] = useState<{ widgetId: string; seriesId: string } | null>(null)
+  const editingLegendWidget = editingLegend
+    ? state.widgets.find((widget) => widget.id === editingLegend.widgetId)
     : undefined
 
   /** Row/column actions of a right-clicked table cell (first sections of the context menu). */
@@ -1495,6 +1508,13 @@ export function DesignerCanvas({
       return
     }
 
+    // A legend item of a chart: show its series in the inspector (double-click renames it).
+    const legendSeriesId = !runtime && event.button === 0 ? chartLegendSeriesAt(event) : undefined
+    if (legendSeriesId) {
+      const detail = { widgetId: widget.id, seriesId: legendSeriesId }
+      window.requestAnimationFrame(() => window.dispatchEvent(new CustomEvent(FOCUS_CHART_SERIES_EVENT, { detail })))
+    }
+
     // Ctrl/⌘ + drag always draws a selection box, even when it starts on a widget.
     if (event.ctrlKey || event.metaKey) {
       event.stopPropagation()
@@ -1913,6 +1933,15 @@ export function DesignerCanvas({
       return
     }
     lastDblClickHandledRef.current = { widgetId: widget.id, time: now }
+
+    // Double-click on a chart legend item renames its series right on the canvas.
+    const legendSeriesId = chartLegendSeriesAt(event)
+    if (legendSeriesId) {
+      actions.select([widget.id])
+      onWidgetSelect?.(widget.id)
+      setEditingLegend({ widgetId: widget.id, seriesId: legendSeriesId })
+      return
+    }
 
     // Double-click on a table cell types its text right on the canvas.
     const cellKey = isTableWidget(widget) ? tableCellKeyAt(event, widget) : undefined
@@ -2673,6 +2702,17 @@ export function DesignerCanvas({
           />,
           document.body,
         )}
+      {editingLegend && editingLegendWidget && (
+        <ChartLegendInlineEditor
+          key={`${editingLegend.widgetId}:${editingLegend.seriesId}`}
+          widget={editingLegendWidget}
+          seriesId={editingLegend.seriesId}
+          zoom={state.zoom}
+          onCommit={(series) => actions.updateWidgetConfig(editingLegendWidget.id, { series })}
+          onMove={(seriesId) => setEditingLegend({ widgetId: editingLegendWidget.id, seriesId })}
+          onClose={() => setEditingLegend(null)}
+        />
+      )}
       {activeEditingCell && editingTable && (
         <TableCellInlineEditor
           key={`${activeEditingCell.widgetId}:${activeEditingCell.key}`}

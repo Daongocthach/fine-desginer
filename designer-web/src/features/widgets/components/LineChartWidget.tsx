@@ -5,9 +5,8 @@ import { widgetText as text } from '../utils/widget-values.utils'
 import { ChartNoData } from './SampleData'
 import { ChartStatusBadge } from './ChartStatusBadge'
 import { useWidgetSampleMode } from '../hooks/useWidgetSampleMode'
-import { normalizeChartSeries } from '../utils/chart-series.utils'
-import { cn } from '@/utils/cn'
-import { Button } from '@/common/components/ui/button'
+import { chartLegendSettings, normalizeChartSeries, seriesLabel } from '../utils/chart-series.utils'
+import { ChartLegend, ChartWithLegend } from './ChartLegend'
 
 interface SeriesPoint {
   t: number
@@ -30,7 +29,11 @@ export function LineChartWidget({ widget, value, values, runtime }: WidgetCompon
   // Normalize series configuration
   const seriesConfig = useMemo(() => normalizeChartSeries(widget), [widget])
 
-  const showLegend = config.showLegend !== false && seriesConfig.length > 1
+  const legend = chartLegendSettings(config, widget.type, seriesConfig.length)
+  const labels = useMemo(
+    () => Object.fromEntries(seriesConfig.map((s, idx) => [s.id, seriesLabel(s, idx, t)])),
+    [seriesConfig, t],
+  )
   const showTimeAxis = config.showTimeAxis !== false
   const showGrid = config.showGrid !== false
   const isArea = widget.type.toUpperCase() === 'AREA_CHART'
@@ -263,154 +266,146 @@ export function LineChartWidget({ widget, value, values, runtime }: WidgetCompon
         fontSize: typeof config.fontSize === 'number' ? config.fontSize : undefined,
       }}
     >
-      {showLegend && (
-        <div className="mb-1 flex flex-wrap items-center justify-end gap-3 text-[11px] font-medium">
-          {seriesConfig.map((s) => {
-            const isHidden = hiddenSeries[s.id] || s.visible === false
-            const curVal = currentReadings[s.id]
-            return (
-              <Button
-                key={s.id}
-                type="button"
-                variant="ghost"
-                size="sm"
-                onClick={() => toggleSeries(s.id)}
-                className={cn(
-                  'h-auto p-0 flex items-center gap-1.5 cursor-pointer transition-opacity',
-                  isHidden && 'opacity-40 line-through',
-                )}
-                title={isHidden ? t('common.show', 'Hiện') : t('common.hide', 'Ẩn')}
-              >
-                <span className="h-2 w-2 rounded-full shrink-0" style={{ backgroundColor: s.color }} />
-                <span className="truncate max-w-[120px]">{s.name}</span>
-                {curVal !== undefined && <span className="font-mono font-bold">({curVal})</span>}
-              </Button>
-            )
-          })}
-        </div>
-      )}
+      <ChartWithLegend
+        settings={legend}
+        legend={
+          <ChartLegend
+            mode={runtime ? 'toggle' : 'design'}
+            settings={legend}
+            onToggle={toggleSeries}
+            items={seriesConfig.map((s) => ({
+              id: s.id,
+              label: labels[s.id],
+              color: s.color,
+              hidden: hiddenSeries[s.id] || s.visible === false,
+              value: currentReadings[s.id],
+            }))}
+          />
+        }
+      >
+        {noData ? (
+          <ChartNoData message={t('widgets.noData', 'Chưa có dữ liệu')} />
+        ) : (
+          <div className="relative min-h-0 flex-1 flex flex-col">
+            <ChartStatusBadge config={config} active={isLive || (sample && sampleAllowed)} />
 
-      {noData ? (
-        <ChartNoData message={t('widgets.noData', 'Chưa có dữ liệu')} />
-      ) : (
-        <div className="relative min-h-0 flex-1 flex flex-col">
-          <ChartStatusBadge config={config} active={isLive || (sample && sampleAllowed)} />
-
-          {/* Tooltip display */}
-          {config.showTooltip !== false && hoveredPoint && (
-            <div className="absolute top-1 left-2 z-20 rounded bg-slate-900/90 px-2 py-1 text-[10px] text-white backdrop-blur shadow pointer-events-none">
-              <div className="text-[9px] text-hmi-text-muted mb-0.5">
-                {new Date(hoveredPoint.t).toLocaleTimeString()}
+            {/* Tooltip display */}
+            {config.showTooltip !== false && hoveredPoint && (
+              <div className="absolute top-1 left-2 z-20 rounded bg-slate-900/90 px-2 py-1 text-[10px] text-white backdrop-blur shadow pointer-events-none">
+                <div className="text-[9px] text-hmi-text-muted mb-0.5">
+                  {new Date(hoveredPoint.t).toLocaleTimeString()}
+                </div>
+                {activeSeries.map((s) => {
+                  const val = hoveredPoint.values[s.id]
+                  return (
+                    <div key={s.id} className="flex items-center gap-1.5">
+                      <span className="h-1.5 w-1.5 rounded-full" style={{ backgroundColor: s.color }} />
+                      <span className="text-slate-300">{labels[s.id]}:</span>
+                      <span className="font-mono font-bold">{val !== undefined ? `${val} ${unit}` : '—'}</span>
+                    </div>
+                  )
+                })}
               </div>
-              {activeSeries.map((s) => {
-                const val = hoveredPoint.values[s.id]
-                return (
-                  <div key={s.id} className="flex items-center gap-1.5">
-                    <span className="h-1.5 w-1.5 rounded-full" style={{ backgroundColor: s.color }} />
-                    <span className="text-slate-300">{s.name}:</span>
-                    <span className="font-mono font-bold">{val !== undefined ? `${val} ${unit}` : '—'}</span>
-                  </div>
-                )
-              })}
-            </div>
-          )}
+            )}
 
-          <svg
-            viewBox="0 0 400 130"
-            className="min-h-0 flex-1 w-full overflow-visible"
-            onMouseLeave={() => setHoveredIndex(null)}
-          >
-            <g
-              stroke={hasCustomGrid ? text(config.gridColor) : 'currentColor'}
-              className={hasCustomGrid ? '' : 'text-slate-200 '}
-              strokeWidth="1"
+            <svg
+              viewBox="0 0 400 130"
+              className="min-h-0 flex-1 w-full overflow-visible"
+              onMouseLeave={() => setHoveredIndex(null)}
             >
-              {showGrid && [20, 50, 80, 110].map((y) => <line key={y} x1="0" x2="400" y1={y} y2={y} />)}
-            </g>
+              <g
+                stroke={hasCustomGrid ? text(config.gridColor) : 'currentColor'}
+                className={hasCustomGrid ? '' : 'text-slate-200 '}
+                strokeWidth="1"
+              >
+                {showGrid && [20, 50, 80, 110].map((y) => <line key={y} x1="0" x2="400" y1={y} y2={y} />)}
+              </g>
 
-            {/* Render Area fills if area chart */}
-            {isArea &&
-              seriesPaths.map(({ series, areaPaths }) =>
-                areaPaths.map((d, dIdx) => (
-                  <path
-                    key={`${series.id}_area_${dIdx}`}
-                    d={d}
-                    fill={series.color}
-                    fillOpacity={0.25}
+              {/* Render Area fills if area chart */}
+              {isArea &&
+                seriesPaths.map(({ series, areaPaths }) =>
+                  areaPaths.map((d, dIdx) => (
+                    <path
+                      key={`${series.id}_area_${dIdx}`}
+                      d={d}
+                      fill={series.color}
+                      fillOpacity={0.25}
+                      vectorEffect="non-scaling-stroke"
+                    />
+                  )),
+                )}
+
+              {/* Render Polylines */}
+              {seriesPaths.map(({ series, lineWidth, polyline }) =>
+                polyline.map((pts, pIdx) => (
+                  <polyline
+                    key={`${series.id}_line_${pIdx}`}
+                    points={pts}
+                    fill="none"
+                    stroke={series.color}
+                    strokeWidth={lineWidth}
+                    strokeDasharray={
+                      series.lineStyle === 'dashed' ? '5,4' : series.lineStyle === 'dotted' ? '2,2' : undefined
+                    }
                     vectorEffect="non-scaling-stroke"
                   />
                 )),
               )}
 
-            {/* Render Polylines */}
-            {seriesPaths.map(({ series, lineWidth, polyline }) =>
-              polyline.map((pts, pIdx) => (
-                <polyline
-                  key={`${series.id}_line_${pIdx}`}
-                  points={pts}
-                  fill="none"
-                  stroke={series.color}
-                  strokeWidth={lineWidth}
-                  strokeDasharray={
-                    series.lineStyle === 'dashed' ? '5,4' : series.lineStyle === 'dotted' ? '2,2' : undefined
-                  }
-                  vectorEffect="non-scaling-stroke"
-                />
-              )),
-            )}
-
-            {/* Render Data Points if enabled or hovered */}
-            {seriesPaths.map(({ series, segments }) =>
-              segments.map((seg, segIdx) =>
-                seg.map((pt, ptIdx) => {
-                  const shouldShow =
-                    (series.showPoints ?? config.showPoints ?? renderedPoints.length < 15) || hoveredIndex === pt.index
-                  if (!shouldShow) return null
-                  return (
-                    <circle
-                      key={`${series.id}_dot_${segIdx}_${ptIdx}`}
-                      cx={pt.x}
-                      cy={pt.y}
-                      r={hoveredIndex === pt.index ? 3.5 : 2}
-                      fill={series.color}
-                      stroke="#ffffff"
-                      strokeWidth="1"
-                    />
-                  )
-                }),
-              ),
-            )}
-
-            {/* Interactive hover columns for tooltip */}
-            {renderedPoints.map((_, idx) => {
-              const x = getX(idx, renderedPoints.length)
-              const width = 400 / Math.max(1, renderedPoints.length)
-              return (
-                <rect
-                  key={idx}
-                  x={x - width / 2}
-                  y={0}
-                  width={width}
-                  height={130}
-                  fill="transparent"
-                  className="cursor-crosshair"
-                  onMouseEnter={() => setHoveredIndex(idx)}
-                />
-              )
-            })}
-          </svg>
-
-          {showTimeAxis && renderedPoints.length > 0 && (
-            <div className="mt-1 flex items-center justify-between text-[9px] font-mono text-hmi-text-muted">
-              <span>{new Date(renderedPoints[0].t).toLocaleTimeString()}</span>
-              {renderedPoints.length > 2 && (
-                <span>{new Date(renderedPoints[Math.floor(renderedPoints.length / 2)].t).toLocaleTimeString()}</span>
+              {/* Render Data Points if enabled or hovered */}
+              {seriesPaths.map(({ series, segments }) =>
+                segments.map((seg, segIdx) =>
+                  seg.map((pt, ptIdx) => {
+                    const shouldShow =
+                      (series.showPoints ?? config.showPoints ?? renderedPoints.length < 15) ||
+                      hoveredIndex === pt.index
+                    if (!shouldShow) return null
+                    return (
+                      <circle
+                        key={`${series.id}_dot_${segIdx}_${ptIdx}`}
+                        cx={pt.x}
+                        cy={pt.y}
+                        r={hoveredIndex === pt.index ? 3.5 : 2}
+                        fill={series.color}
+                        stroke="#ffffff"
+                        strokeWidth="1"
+                      />
+                    )
+                  }),
+                ),
               )}
-              <span>{new Date(renderedPoints[renderedPoints.length - 1].t).toLocaleTimeString()}</span>
-            </div>
-          )}
-        </div>
-      )}
+
+              {/* Interactive hover columns for tooltip */}
+              {renderedPoints.map((_, idx) => {
+                const x = getX(idx, renderedPoints.length)
+                const width = 400 / Math.max(1, renderedPoints.length)
+                return (
+                  <rect
+                    key={idx}
+                    x={x - width / 2}
+                    y={0}
+                    width={width}
+                    height={130}
+                    fill="transparent"
+                    className="cursor-crosshair"
+                    onMouseEnter={() => setHoveredIndex(idx)}
+                  />
+                )
+              })}
+            </svg>
+
+            {showTimeAxis && renderedPoints.length > 0 && (
+              <div className="mt-1 flex items-center justify-between text-[9px] font-mono text-hmi-text-muted">
+                <span>{new Date(renderedPoints[0].t).toLocaleTimeString()}</span>
+                {renderedPoints.length > 2 && (
+                  <span>{new Date(renderedPoints[Math.floor(renderedPoints.length / 2)].t).toLocaleTimeString()}</span>
+                )}
+                <span>{new Date(renderedPoints[renderedPoints.length - 1].t).toLocaleTimeString()}</span>
+              </div>
+            )}
+          </div>
+        )}
+      </ChartWithLegend>
     </div>
   )
 }

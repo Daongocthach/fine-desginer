@@ -6,7 +6,8 @@ import { widgetText as text } from '../utils/widget-values.utils'
 import { ChartNoData } from './SampleData'
 import { ChartStatusBadge } from './ChartStatusBadge'
 import { useWidgetSampleMode } from '../hooks/useWidgetSampleMode'
-import { normalizeChartSeries } from '../utils/chart-series.utils'
+import { chartLegendSettings, normalizeChartSeries, seriesLabel } from '../utils/chart-series.utils'
+import { ChartLegend, ChartWithLegend } from './ChartLegend'
 
 const SAMPLE_BAR_POINTS = [32, 25, 28, 12, 20, 8, 18, 10, 14]
 
@@ -15,14 +16,24 @@ export function BarChartWidget({ widget, value, values, runtime }: WidgetCompone
   const config = widget.config
   const sampleAllowed = useWidgetSampleMode(runtime)
 
-  const seriesConfig = useMemo(() => normalizeChartSeries(widget), [widget])
+  const allSeries = useMemo(() => normalizeChartSeries(widget), [widget])
+  // Series hidden from the legend by the viewer (preview / runtime only).
+  const [hiddenSeries, setHiddenSeries] = useState<Record<string, boolean>>({})
+  const seriesConfig = useMemo(
+    () => allSeries.map((s) => (hiddenSeries[s.id] ? { ...s, visible: false } : s)),
+    [allSeries, hiddenSeries],
+  )
+  const labels = useMemo(
+    () => Object.fromEntries(allSeries.map((s, idx) => [s.id, seriesLabel(s, idx, t)])),
+    [allSeries, t],
+  )
 
   const orientation = (config.orientation as string) === 'horizontal' ? 'horizontal' : 'vertical'
   const barMode = (config.barMode as string) === 'stacked' ? 'stacked' : 'grouped'
   const isHorizontal = orientation === 'horizontal'
   const isStacked = barMode === 'stacked'
   const showGrid = config.showGrid !== false
-  const showLegend = config.showLegend !== false && seriesConfig.length > 1
+  const legend = chartLegendSettings(config, widget.type, allSeries.length)
   const gridColor = typeof config.gridColor === 'string' ? config.gridColor : 'currentColor'
   const hasCustomTextColor = typeof config.textColor === 'string'
   const unit = typeof config.unit === 'string' ? config.unit : ''
@@ -172,112 +183,164 @@ export function BarChartWidget({ widget, value, values, runtime }: WidgetCompone
     >
       <ChartStatusBadge config={config} active={isLive || (sample && sampleAllowed)} />
 
-      {showLegend && (
-        <div className="mb-1 flex flex-wrap items-center justify-end gap-2 text-[10px] font-medium">
-          {seriesConfig.map((s) => (
-            <div key={s.id} className="flex items-center gap-1">
-              <span className="h-2 w-2 rounded-xs shrink-0" style={{ backgroundColor: s.color }} />
-              <span className="truncate max-w-[100px]">{s.name}</span>
-              {currentReadings[s.id] !== undefined && (
-                <span className="font-mono font-bold">({currentReadings[s.id]})</span>
-              )}
-            </div>
-          ))}
-        </div>
-      )}
+      <ChartWithLegend
+        settings={legend}
+        legend={
+          <ChartLegend
+            mode={runtime ? 'toggle' : 'design'}
+            swatch="square"
+            settings={legend}
+            onToggle={(id) => setHiddenSeries((prev) => ({ ...prev, [id]: !prev[id] }))}
+            items={allSeries.map((s) => ({
+              id: s.id,
+              label: labels[s.id],
+              color: s.color,
+              hidden: hiddenSeries[s.id] || s.visible === false,
+              value: currentReadings[s.id],
+            }))}
+          />
+        }
+      >
+        <div className="relative min-h-0 flex-1 w-full">
+          <svg
+            viewBox="0 0 100 40"
+            preserveAspectRatio="none"
+            className="h-full w-full overflow-visible"
+            role="img"
+            aria-label={sample ? t('widgets.sampleChart') : t('designer.palette.items.CHART')}
+          >
+            {showGrid &&
+              [10, 20, 30].map((y) => (
+                <line
+                  key={y}
+                  x1="0"
+                  x2="100"
+                  y1={y}
+                  y2={y}
+                  stroke={gridColor}
+                  strokeWidth="1"
+                  vectorEffect="non-scaling-stroke"
+                  className={gridColor === 'currentColor' ? 'text-slate-200 ' : ''}
+                />
+              ))}
 
-      <div className="relative min-h-0 flex-1 w-full">
-        <svg
-          viewBox="0 0 100 40"
-          preserveAspectRatio="none"
-          className="h-full w-full overflow-visible"
-          role="img"
-          aria-label={sample ? t('widgets.sampleChart') : t('designer.palette.items.CHART')}
-        >
-          {showGrid &&
-            [10, 20, 30].map((y) => (
+            {/* Zero baseline */}
+            {!isHorizontal && (
               <line
-                key={y}
                 x1="0"
                 x2="100"
-                y1={y}
-                y2={y}
-                stroke={gridColor}
+                y1={zeroY}
+                y2={zeroY}
+                stroke="currentColor"
                 strokeWidth="1"
                 vectorEffect="non-scaling-stroke"
-                className={gridColor === 'currentColor' ? 'text-slate-200 ' : ''}
+                className="text-hmi-text-muted "
               />
-            ))}
+            )}
+            {isHorizontal && (
+              <line
+                x1={zeroX}
+                x2={zeroX}
+                y1="0"
+                y2="40"
+                stroke="currentColor"
+                strokeWidth="1"
+                vectorEffect="non-scaling-stroke"
+                className="text-hmi-text-muted "
+              />
+            )}
 
-          {/* Zero baseline */}
-          {!isHorizontal && (
-            <line
-              x1="0"
-              x2="100"
-              y1={zeroY}
-              y2={zeroY}
-              stroke="currentColor"
-              strokeWidth="1"
-              vectorEffect="non-scaling-stroke"
-              className="text-hmi-text-muted "
-            />
-          )}
-          {isHorizontal && (
-            <line
-              x1={zeroX}
-              x2={zeroX}
-              y1="0"
-              y2="40"
-              stroke="currentColor"
-              strokeWidth="1"
-              vectorEffect="non-scaling-stroke"
-              className="text-hmi-text-muted "
-            />
-          )}
+            {/* Legacy line chart fallback */}
+            {isLegacyLine ? (
+              <polyline
+                points={legacyPolylinePoints}
+                fill="none"
+                stroke={singleSeriesColor}
+                strokeWidth="2"
+                vectorEffect="non-scaling-stroke"
+              />
+            ) : (
+              // Render Bars
+              chartData.map((d, dIdx) => {
+                const totalCategories = chartData.length
+                const catSlot = 100 / totalCategories
 
-          {/* Legacy line chart fallback */}
-          {isLegacyLine ? (
-            <polyline
-              points={legacyPolylinePoints}
-              fill="none"
-              stroke={singleSeriesColor}
-              strokeWidth="2"
-              vectorEffect="non-scaling-stroke"
-            />
-          ) : (
-            // Render Bars
-            chartData.map((d, dIdx) => {
-              const totalCategories = chartData.length
-              const catSlot = 100 / totalCategories
+                if (isHorizontal) {
+                  // Horizontal Bars
+                  const ySlot = 40 / totalCategories
+                  const activeSeries = seriesConfig.filter((s) => s.visible !== false)
+                  const numSeries = activeSeries.length
+                  const barThickness = isStacked ? ySlot * 0.7 : (ySlot * 0.7) / Math.max(1, numSeries)
 
-              if (isHorizontal) {
-                // Horizontal Bars
-                const ySlot = 40 / totalCategories
+                  let stackedPositiveX = zeroX
+                  let stackedNegativeX = zeroX
+
+                  return activeSeries.map((s, sIdx) => {
+                    const val = d.values[s.id]
+                    if (val === undefined || !Number.isFinite(val)) return null
+
+                    const valWidth = ((Math.abs(val) - 0) / range) * 80
+                    const y = isStacked
+                      ? dIdx * ySlot + ySlot * 0.15
+                      : dIdx * ySlot + ySlot * 0.15 + sIdx * barThickness
+
+                    let x: number
+                    if (isStacked) {
+                      if (val >= 0) {
+                        x = stackedPositiveX
+                        stackedPositiveX += valWidth
+                      } else {
+                        stackedNegativeX -= valWidth
+                        x = stackedNegativeX
+                      }
+                    } else {
+                      x = val >= 0 ? zeroX : zeroX - valWidth
+                    }
+
+                    return (
+                      <rect
+                        key={`${s.id}_${dIdx}`}
+                        x={x}
+                        y={y}
+                        width={Math.max(0.5, valWidth)}
+                        height={Math.max(1, barThickness - 0.5)}
+                        fill={s.color}
+                        rx="0.5"
+                      >
+                        <title>{`${labels[s.id]}: ${val} ${unit}`}</title>
+                      </rect>
+                    )
+                  })
+                }
+
+                // Vertical Bars
                 const activeSeries = seriesConfig.filter((s) => s.visible !== false)
                 const numSeries = activeSeries.length
-                const barThickness = isStacked ? ySlot * 0.7 : (ySlot * 0.7) / Math.max(1, numSeries)
+                const barWidth = isStacked ? catSlot * 0.7 : (catSlot * 0.7) / Math.max(1, numSeries)
 
-                let stackedPositiveX = zeroX
-                let stackedNegativeX = zeroX
+                let stackedPositiveY = zeroY
+                let stackedNegativeY = zeroY
 
                 return activeSeries.map((s, sIdx) => {
                   const val = d.values[s.id]
                   if (val === undefined || !Number.isFinite(val)) return null
 
-                  const valWidth = ((Math.abs(val) - 0) / range) * 80
-                  const y = isStacked ? dIdx * ySlot + ySlot * 0.15 : dIdx * ySlot + ySlot * 0.15 + sIdx * barThickness
+                  const x = isStacked
+                    ? dIdx * catSlot + catSlot * 0.15
+                    : dIdx * catSlot + catSlot * 0.15 + sIdx * barWidth
 
-                  let x: number
+                  const valHeight = ((Math.abs(val) - 0) / range) * 30
+                  let y: number
                   if (isStacked) {
                     if (val >= 0) {
-                      x = stackedPositiveX
-                      stackedPositiveX += valWidth
+                      stackedPositiveY -= valHeight
+                      y = stackedPositiveY
                     } else {
-                      stackedNegativeX -= valWidth
-                      x = stackedNegativeX
+                      y = stackedNegativeY
+                      stackedNegativeY += valHeight
                     }
                   } else {
-                    x = val >= 0 ? zeroX : zeroX - valWidth
+                    y = val >= 0 ? zeroY - valHeight : zeroY
                   }
 
                   return (
@@ -285,65 +348,20 @@ export function BarChartWidget({ widget, value, values, runtime }: WidgetCompone
                       key={`${s.id}_${dIdx}`}
                       x={x}
                       y={y}
-                      width={Math.max(0.5, valWidth)}
-                      height={Math.max(1, barThickness - 0.5)}
+                      width={Math.max(0.5, barWidth - 0.5)}
+                      height={Math.max(0.5, valHeight)}
                       fill={s.color}
-                      rx="0.5"
+                      rx="0.6"
                     >
-                      <title>{`${s.name}: ${val} ${unit}`}</title>
+                      <title>{`${labels[s.id]}: ${val} ${unit}`}</title>
                     </rect>
                   )
                 })
-              }
-
-              // Vertical Bars
-              const activeSeries = seriesConfig.filter((s) => s.visible !== false)
-              const numSeries = activeSeries.length
-              const barWidth = isStacked ? catSlot * 0.7 : (catSlot * 0.7) / Math.max(1, numSeries)
-
-              let stackedPositiveY = zeroY
-              let stackedNegativeY = zeroY
-
-              return activeSeries.map((s, sIdx) => {
-                const val = d.values[s.id]
-                if (val === undefined || !Number.isFinite(val)) return null
-
-                const x = isStacked
-                  ? dIdx * catSlot + catSlot * 0.15
-                  : dIdx * catSlot + catSlot * 0.15 + sIdx * barWidth
-
-                const valHeight = ((Math.abs(val) - 0) / range) * 30
-                let y: number
-                if (isStacked) {
-                  if (val >= 0) {
-                    stackedPositiveY -= valHeight
-                    y = stackedPositiveY
-                  } else {
-                    y = stackedNegativeY
-                    stackedNegativeY += valHeight
-                  }
-                } else {
-                  y = val >= 0 ? zeroY - valHeight : zeroY
-                }
-
-                return (
-                  <rect
-                    key={`${s.id}_${dIdx}`}
-                    x={x}
-                    y={y}
-                    width={Math.max(0.5, barWidth - 0.5)}
-                    height={Math.max(0.5, valHeight)}
-                    fill={s.color}
-                    rx="0.6"
-                  >
-                    <title>{`${s.name}: ${val} ${unit}`}</title>
-                  </rect>
-                )
               })
-            })
-          )}
-        </svg>
-      </div>
+            )}
+          </svg>
+        </div>
+      </ChartWithLegend>
     </div>
   )
 }

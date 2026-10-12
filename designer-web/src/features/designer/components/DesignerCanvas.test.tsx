@@ -666,3 +666,75 @@ describe('DesignerCanvas', () => {
     expect([...store.getState().selectedIds].sort()).toEqual(['w1', 'w2'])
   })
 })
+
+describe('DesignerCanvas – chart legend', () => {
+  beforeEach(() => {
+    vi.spyOn(window, 'requestAnimationFrame').mockImplementation((callback) => {
+      callback(0)
+      return 0
+    })
+    Element.prototype.setPointerCapture ??= () => undefined
+    Element.prototype.releasePointerCapture ??= () => undefined
+    Element.prototype.hasPointerCapture ??= () => false
+  })
+  afterEach(() => vi.restoreAllMocks())
+
+  const chart = () =>
+    widget('chart', {
+      type: 'REALTIME_TREND',
+      width: 400,
+      height: 200,
+      config: {
+        series: [
+          { id: 's1', name: 'Nhiệt độ', color: '#2563eb' },
+          { id: 's2', name: '', color: '#16a34a' },
+        ],
+      },
+    })
+  const legendItem = (container: HTMLElement, id: string) =>
+    container.querySelector(`[data-chart-legend-item="${id}"]`) as HTMLElement
+
+  it('renames a series by double-clicking its legend item, in one undo step', () => {
+    const { store, container, getByRole } = renderCanvas([chart()])
+
+    fireEvent.doubleClick(legendItem(container, 's2'))
+    const input = getByRole('textbox', { name: 'Đổi tên Chuỗi 2' })
+    expect(input).toHaveAttribute('placeholder', 'Chuỗi 2')
+    fireEvent.change(input, { target: { value: 'Áp suất' } })
+    fireEvent.keyDown(input, { key: 'Enter' })
+
+    const series = store.getState().widgets[0].config.series as Array<{ name: string }>
+    expect(series.map((item) => item.name)).toEqual(['Nhiệt độ', 'Áp suất'])
+    expect(store.getState().widgets[0].bindings ?? []).toEqual([])
+    act(() => store.getState().actions.undo())
+    expect((store.getState().widgets[0].config.series as Array<{ name: string }>)[1].name).toBe('')
+  })
+
+  it('moves on with Tab and cancels with Escape', () => {
+    const { store, container, getByRole, queryByRole } = renderCanvas([chart()])
+
+    fireEvent.doubleClick(legendItem(container, 's1'))
+    fireEvent.change(getByRole('textbox', { name: 'Đổi tên Nhiệt độ' }), { target: { value: 'Lò 1' } })
+    fireEvent.keyDown(getByRole('textbox', { name: 'Đổi tên Nhiệt độ' }), { key: 'Tab' })
+    const next = getByRole('textbox', { name: 'Đổi tên Chuỗi 2' })
+    fireEvent.change(next, { target: { value: 'bỏ' } })
+    fireEvent.keyDown(next, { key: 'Escape' })
+
+    expect(queryByRole('textbox', { name: /Đổi tên/ })).not.toBeInTheDocument()
+    const series = store.getState().widgets[0].config.series as Array<{ name: string }>
+    expect(series.map((item) => item.name)).toEqual(['Lò 1', ''])
+  })
+
+  it('selects the series in the inspector when its legend item is pressed', () => {
+    const { container } = renderCanvas([chart()])
+    const listener = vi.fn()
+    window.addEventListener('fine-designer:focus-chart-series', listener)
+
+    pointer('pointerdown', legendItem(container, 's2'), 10, 10)
+    pointer('pointerup', window, 10, 10)
+
+    window.removeEventListener('fine-designer:focus-chart-series', listener)
+    expect(listener).toHaveBeenCalledTimes(1)
+    expect((listener.mock.calls[0][0] as CustomEvent).detail).toEqual({ widgetId: 'chart', seriesId: 's2' })
+  })
+})

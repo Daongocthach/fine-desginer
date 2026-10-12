@@ -1,6 +1,14 @@
 import { describe, expect, it } from 'vitest'
 import type { DesignerWidget } from '../types'
-import { normalizeChartSeries, syncSeriesBindings } from './chart-series.utils'
+import i18n from '@/i18n/config'
+import {
+  chartLegendSettings,
+  normalizeChartSeries,
+  sameSeriesTags,
+  seriesLabel,
+  syncSeriesBindings,
+  withSeriesName,
+} from './chart-series.utils'
 
 describe('chart-series.utils', () => {
   it('normalizes legacy config.lines correctly', () => {
@@ -136,5 +144,46 @@ describe('chart-series.utils', () => {
       config: { series: [] },
     }
     expect(normalizeChartSeries(widget)).toEqual([])
+  })
+
+  it('keeps an empty series name and shows a default label instead', () => {
+    const widget = {
+      id: 'w',
+      type: 'REALTIME_TREND',
+      x: 0,
+      y: 0,
+      width: 100,
+      height: 100,
+      rotation: 0,
+      zIndex: 1,
+      config: { series: [{ id: 'a', name: '', color: '#111111' }] },
+    } as DesignerWidget
+    const [series] = normalizeChartSeries(widget)
+    expect(series.name).toBe('')
+    const t = i18n.getFixedT('vi')
+    expect(seriesLabel(series, 0, t)).toBe('Chuỗi 1')
+    expect(seriesLabel(series, 2, t, 'slice')).toBe('Lát 3')
+    expect(seriesLabel({ name: ' Lưu lượng ' }, 0, t)).toBe('Lưu lượng')
+    expect(withSeriesName(widget, 'a', 'Mới')[0].name).toBe('Mới')
+  })
+
+  it('reads the legend settings with defaults that keep old charts unchanged', () => {
+    expect(chartLegendSettings({}, 'REALTIME_TREND', 1).visible).toBe(false)
+    expect(chartLegendSettings({}, 'REALTIME_TREND', 2).visible).toBe(true)
+    expect(chartLegendSettings({ showLegend: true }, 'CHART', 1).visible).toBe(true)
+    expect(chartLegendSettings({}, 'PIE_CHART', 1)).toMatchObject({ visible: true, position: 'right', align: 'center' })
+    expect(chartLegendSettings({}, 'CHART', 2)).toMatchObject({ position: 'top', align: 'end', fontSize: 11 })
+    expect(chartLegendSettings({ legendPosition: 'nope', legendFontSize: 400 }, 'CHART', 2)).toMatchObject({
+      position: 'top',
+      fontSize: 48,
+    })
+    expect(chartLegendSettings({}, 'SCATTER_CHART', 2).showValue).toBe(false)
+  })
+
+  it('compares series by their tags only', () => {
+    const a = [{ id: 's', name: 'A', color: '#111', tagId: 't' }]
+    expect(sameSeriesTags(a, [{ ...a[0], name: 'B', color: '#222' }])).toBe(true)
+    expect(sameSeriesTags(a, [{ ...a[0], tagId: 'u' }])).toBe(false)
+    expect(sameSeriesTags(a, [])).toBe(false)
   })
 })

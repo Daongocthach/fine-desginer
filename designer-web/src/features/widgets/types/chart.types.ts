@@ -22,6 +22,9 @@ export interface ChartSeriesConfig {
   staticValue?: number
 }
 
+export type ChartLegendPosition = 'top' | 'bottom' | 'left' | 'right'
+export type ChartLegendAlign = 'start' | 'center' | 'end'
+
 export type BarChartOrientation = 'vertical' | 'horizontal'
 export type BarChartMode = 'grouped' | 'stacked'
 export type AreaChartMode = 'standard' | 'stacked'
@@ -36,7 +39,16 @@ export interface ChartGeneralConfig {
   /** Text next to the status dot (default "LIVE"; empty shows only the dot). */
   statusText?: string
   showLegend?: boolean
-  legendPosition?: 'top' | 'bottom' | 'left' | 'right'
+  /** Side of the chart the legend sits on (default: top; pie and donut: right). */
+  legendPosition?: ChartLegendPosition
+  /** Alignment of the legend items along their side (default: end; pie and donut: center). */
+  legendAlign?: ChartLegendAlign
+  /** Legend text size in px (default 11). */
+  legendFontSize?: number
+  /** Legend text colour (default: muted chart text). */
+  legendColor?: string
+  /** Show the current value next to each legend name (default: yes, scatter: no). */
+  legendShowValue?: boolean
   showGrid?: boolean
   gridColor?: string
   textColor?: string

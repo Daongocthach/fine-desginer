@@ -5,7 +5,8 @@ import { widgetText as text } from '../utils/widget-values.utils'
 import { ChartNoData } from './SampleData'
 import { ChartStatusBadge } from './ChartStatusBadge'
 import { useWidgetSampleMode } from '../hooks/useWidgetSampleMode'
-import { normalizeChartSeries } from '../utils/chart-series.utils'
+import { chartLegendSettings, normalizeChartSeries, seriesLabel } from '../utils/chart-series.utils'
+import { ChartLegend, ChartWithLegend } from './ChartLegend'
 
 const SAMPLE_SCATTER_POINTS: Array<[number, number]> = [
   [10, 20],
@@ -25,9 +26,18 @@ export function ScatterChartWidget({ widget, value, values, runtime }: WidgetCom
   const config = widget.config
   const sampleAllowed = useWidgetSampleMode(runtime)
 
-  const seriesConfig = useMemo(() => normalizeChartSeries(widget), [widget])
-
-  const showLegend = config.showLegend !== false && seriesConfig.length > 1
+  const allSeries = useMemo(() => normalizeChartSeries(widget), [widget])
+  // Series hidden from the legend by the viewer (preview / runtime only).
+  const [hiddenSeries, setHiddenSeries] = useState<Record<string, boolean>>({})
+  const seriesConfig = useMemo(
+    () => allSeries.map((s) => (hiddenSeries[s.id] ? { ...s, visible: false } : s)),
+    [allSeries, hiddenSeries],
+  )
+  const labels = useMemo(
+    () => Object.fromEntries(allSeries.map((s, idx) => [s.id, seriesLabel(s, idx, t)])),
+    [allSeries, t],
+  )
+  const legend = chartLegendSettings(config, widget.type, allSeries.length)
   const showGrid = config.showGrid !== false
   const gridColor = typeof config.gridColor === 'string' ? config.gridColor : 'currentColor'
   const hasCustomTextColor = typeof config.textColor === 'string'
@@ -108,7 +118,7 @@ export function ScatterChartWidget({ widget, value, values, runtime }: WidgetCom
   const hoveredReading = hoveredPointKey ? hoveredSeries?.points[hoveredPointKey.index] : undefined
   const hoveredPoint =
     hoveredSeries && hoveredReading
-      ? { ...hoveredReading, seriesName: hoveredSeries.series.name, color: hoveredSeries.series.color }
+      ? { ...hoveredReading, seriesName: labels[hoveredSeries.series.id], color: hoveredSeries.series.color }
       : null
 
   // Scale ranges
@@ -161,17 +171,6 @@ export function ScatterChartWidget({ widget, value, values, runtime }: WidgetCom
     >
       <ChartStatusBadge config={config} active={isLive || (sample && sampleAllowed)} />
 
-      {showLegend && (
-        <div className="mb-1 flex flex-wrap items-center justify-end gap-2 text-[10px] font-medium">
-          {seriesConfig.map((s) => (
-            <div key={s.id} className="flex items-center gap-1">
-              <span className="h-2 w-2 rounded-full shrink-0" style={{ backgroundColor: s.color }} />
-              <span className="truncate max-w-[100px]">{s.name}</span>
-            </div>
-          ))}
-        </div>
-      )}
-
       {config.showTooltip !== false && hoveredPoint && (
         <div className="absolute top-1 left-2 z-20 rounded bg-slate-900/90 px-2 py-1 text-[10px] text-white shadow pointer-events-none">
           <div className="flex items-center gap-1.5 font-medium">
@@ -184,65 +183,94 @@ export function ScatterChartWidget({ widget, value, values, runtime }: WidgetCom
         </div>
       )}
 
-      <div className="relative min-h-0 flex-1 w-full">
-        <svg viewBox="0 0 100 40" className="h-full w-full overflow-visible" role="img">
-          {showGrid &&
-            [10, 20, 30].map((y) => (
-              <line
-                key={y}
-                x1="0"
-                x2="100"
-                y1={y}
-                y2={y}
-                stroke={gridColor}
-                strokeWidth="0.5"
-                className={gridColor === 'currentColor' ? 'text-slate-200 ' : ''}
-              />
-            ))}
-
-          {/* Axes */}
-          <line
-            x1="8"
-            x2="92"
-            y1="34"
-            y2="34"
-            stroke="currentColor"
-            strokeWidth="0.5"
-            className="text-hmi-text-muted"
+      <ChartWithLegend
+        settings={legend}
+        legend={
+          <ChartLegend
+            mode={runtime ? 'toggle' : 'design'}
+            settings={legend}
+            onToggle={(id) => setHiddenSeries((prev) => ({ ...prev, [id]: !prev[id] }))}
+            items={allSeries.map((s, idx) => {
+              const reading = currentReadings[idx]
+              return {
+                id: s.id,
+                label: labels[s.id],
+                color: s.color,
+                hidden: hiddenSeries[s.id] || s.visible === false,
+                value: reading?.x !== undefined && reading?.y !== undefined ? `${reading.x}, ${reading.y}` : undefined,
+              }
+            })}
           />
-          <line x1="8" x2="8" y1="6" y2="34" stroke="currentColor" strokeWidth="0.5" className="text-hmi-text-muted" />
-
-          {/* Points */}
-          {pointsData.map(({ series, points }) => {
-            if (series.visible === false) return null
-            return points.map((p, idx) => {
-              const cx = getSvgX(p.x)
-              const cy = getSvgY(p.y)
-              return (
-                <circle
-                  key={`${series.id}_${idx}`}
-                  cx={cx}
-                  cy={cy}
-                  r="1.8"
-                  fill={series.color}
-                  stroke="#ffffff"
+        }
+      >
+        <div className="relative min-h-0 flex-1 w-full">
+          <svg viewBox="0 0 100 40" className="h-full w-full overflow-visible" role="img">
+            {showGrid &&
+              [10, 20, 30].map((y) => (
+                <line
+                  key={y}
+                  x1="0"
+                  x2="100"
+                  y1={y}
+                  y2={y}
+                  stroke={gridColor}
                   strokeWidth="0.5"
-                  className="cursor-pointer transition-transform hover:scale-150"
-                  onMouseEnter={() =>
-                    setHoveredPointKey({
-                      seriesId: series.id,
-                      index: idx,
-                    })
-                  }
-                  onMouseLeave={() => setHoveredPointKey(null)}
-                >
-                  <title>{`${series.name} (X: ${p.x}, Y: ${p.y})`}</title>
-                </circle>
-              )
-            })
-          })}
-        </svg>
-      </div>
+                  className={gridColor === 'currentColor' ? 'text-slate-200 ' : ''}
+                />
+              ))}
+
+            {/* Axes */}
+            <line
+              x1="8"
+              x2="92"
+              y1="34"
+              y2="34"
+              stroke="currentColor"
+              strokeWidth="0.5"
+              className="text-hmi-text-muted"
+            />
+            <line
+              x1="8"
+              x2="8"
+              y1="6"
+              y2="34"
+              stroke="currentColor"
+              strokeWidth="0.5"
+              className="text-hmi-text-muted"
+            />
+
+            {/* Points */}
+            {pointsData.map(({ series, points }) => {
+              if (series.visible === false) return null
+              return points.map((p, idx) => {
+                const cx = getSvgX(p.x)
+                const cy = getSvgY(p.y)
+                return (
+                  <circle
+                    key={`${series.id}_${idx}`}
+                    cx={cx}
+                    cy={cy}
+                    r="1.8"
+                    fill={series.color}
+                    stroke="#ffffff"
+                    strokeWidth="0.5"
+                    className="cursor-pointer transition-transform hover:scale-150"
+                    onMouseEnter={() =>
+                      setHoveredPointKey({
+                        seriesId: series.id,
+                        index: idx,
+                      })
+                    }
+                    onMouseLeave={() => setHoveredPointKey(null)}
+                  >
+                    <title>{`${labels[series.id]} (X: ${p.x}, Y: ${p.y})`}</title>
+                  </circle>
+                )
+              })
+            })}
+          </svg>
+        </div>
+      </ChartWithLegend>
     </div>
   )
 }

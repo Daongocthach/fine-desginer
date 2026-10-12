@@ -1,5 +1,6 @@
-import type { DesignerWidget, WidgetBinding } from '../types'
-import type { ChartSeriesConfig } from '../types/chart.types'
+import type { TFunction } from 'i18next'
+import type { DesignerWidget, WidgetBinding, WidgetConfig } from '../types'
+import type { ChartLegendAlign, ChartLegendPosition, ChartSeriesConfig } from '../types/chart.types'
 
 export const DEFAULT_SERIES_COLORS = [
   '#2563eb', // blue
@@ -35,7 +36,8 @@ export function normalizeChartSeries(widget: DesignerWidget): ChartSeriesConfig[
 
       return {
         id,
-        name: s.name || `Series ${idx + 1}`,
+        // Kept as typed (even empty): the default name is only shown, see `seriesLabel`.
+        name: typeof s.name === 'string' ? s.name : '',
         color: s.color || DEFAULT_SERIES_COLORS[idx % DEFAULT_SERIES_COLORS.length],
         tagId: boundTag,
         expression: s.expression,
@@ -62,7 +64,7 @@ export function normalizeChartSeries(widget: DesignerWidget): ChartSeriesConfig[
 
       return {
         id,
-        name: line.name || line.label || `Series ${idx + 1}`,
+        name: line.name || line.label || '',
         color: line.color || DEFAULT_SERIES_COLORS[idx % DEFAULT_SERIES_COLORS.length],
         tagId: boundTag,
         visible: true,
@@ -77,7 +79,7 @@ export function normalizeChartSeries(widget: DesignerWidget): ChartSeriesConfig[
 
   const series1: ChartSeriesConfig = {
     id: 'series_1',
-    name: typeof config.title === 'string' && config.title ? config.title : 'Series 1',
+    name: typeof config.title === 'string' && config.title ? config.title : '',
     color: typeof config.color === 'string' ? config.color : DEFAULT_SERIES_COLORS[0],
     tagId: boundVal1,
     visible: true,
@@ -87,7 +89,7 @@ export function normalizeChartSeries(widget: DesignerWidget): ChartSeriesConfig[
   if (boundVal2) {
     const series2: ChartSeriesConfig = {
       id: 'series_2',
-      name: 'Series 2',
+      name: '',
       color: DEFAULT_SERIES_COLORS[1],
       tagId: boundVal2,
       visible: true,
@@ -181,4 +183,86 @@ export function syncSeriesBindings(
   })
 
   return [...otherBindings, ...newSeriesBindings]
+}
+
+/** Pie and donut charts call their series "slices". */
+export function isPieChartType(type: string): boolean {
+  const upper = type.toUpperCase()
+  return upper === 'PIE_CHART' || upper === 'DONUT_CHART'
+}
+
+/** Name shown for a series: what the user typed, or "Series N" / "Slice N" when it is empty. */
+export function seriesLabel(
+  series: Pick<ChartSeriesConfig, 'name'>,
+  index: number,
+  t: TFunction,
+  kind: 'series' | 'slice' = 'series',
+): string {
+  const typed = typeof series.name === 'string' ? series.name.trim() : ''
+  if (typed) return typed
+  return t(kind === 'slice' ? 'widgets.chart.sliceN' : 'widgets.chart.seriesN', { n: index + 1 })
+}
+
+export interface ChartLegendSettings {
+  visible: boolean
+  position: ChartLegendPosition
+  align: ChartLegendAlign
+  fontSize: number
+  color?: string
+  showValue: boolean
+}
+
+const LEGEND_POSITIONS: readonly ChartLegendPosition[] = ['top', 'bottom', 'left', 'right']
+const LEGEND_ALIGNS: readonly ChartLegendAlign[] = ['start', 'center', 'end']
+
+/**
+ * Legend settings of a chart. Without `showLegend`, pie charts show it and the
+ * other charts only show it from two series on (as before); the switch, once
+ * set, always wins, so one series can have a legend too.
+ */
+export function chartLegendSettings(config: WidgetConfig, type: string, seriesCount: number): ChartLegendSettings {
+  const pie = isPieChartType(type)
+  const visible = typeof config.showLegend === 'boolean' ? config.showLegend : pie || seriesCount > 1
+  const position = LEGEND_POSITIONS.includes(config.legendPosition as ChartLegendPosition)
+    ? (config.legendPosition as ChartLegendPosition)
+    : pie
+      ? 'right'
+      : 'top'
+  const align = LEGEND_ALIGNS.includes(config.legendAlign as ChartLegendAlign)
+    ? (config.legendAlign as ChartLegendAlign)
+    : pie
+      ? 'center'
+      : 'end'
+  const fontSize =
+    typeof config.legendFontSize === 'number' && Number.isFinite(config.legendFontSize)
+      ? Math.min(48, Math.max(8, config.legendFontSize))
+      : 11
+  const color = typeof config.legendColor === 'string' && config.legendColor ? config.legendColor : undefined
+  const showValue =
+    typeof config.legendShowValue === 'boolean' ? config.legendShowValue : type.toUpperCase() !== 'SCATTER_CHART'
+  return { visible, position, align, fontSize, color, showValue }
+}
+
+/** Whether two series lists read the same tags (only then do the widget bindings need an update). */
+export function sameSeriesTags(a: ChartSeriesConfig[], b: ChartSeriesConfig[]): boolean {
+  if (a.length !== b.length) return false
+  return a.every((item, idx) => {
+    const other = b[idx]
+    return (
+      item.id === other.id && item.tagId === other.tagId && item.xTagId === other.xTagId && item.yTagId === other.yTagId
+    )
+  })
+}
+
+/** Series of the widget with one renamed (written to `config.series`, also for legacy charts). */
+export function withSeriesName(widget: DesignerWidget, seriesId: string, name: string): ChartSeriesConfig[] {
+  return normalizeChartSeries(widget).map((item) => (item.id === seriesId ? { ...item, name } : item))
+}
+
+/** Window event: select a series of a chart in the inspector (detail: `{ widgetId, seriesId }`). */
+export const FOCUS_CHART_SERIES_EVENT = 'fine-designer:focus-chart-series'
+
+export interface FocusChartSeriesDetail {
+  widgetId: string
+  seriesId: string
 }

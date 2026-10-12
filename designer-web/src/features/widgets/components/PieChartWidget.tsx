@@ -4,7 +4,8 @@ import type { WidgetComponentProps } from '../types'
 import { ChartNoData } from './SampleData'
 import { ChartStatusBadge } from './ChartStatusBadge'
 import { useWidgetSampleMode } from '../hooks/useWidgetSampleMode'
-import { normalizeChartSeries } from '../utils/chart-series.utils'
+import { chartLegendSettings, normalizeChartSeries, seriesLabel } from '../utils/chart-series.utils'
+import { ChartLegend, ChartWithLegend } from './ChartLegend'
 import { cn } from '@/utils/cn'
 
 const SAMPLE_PIE_VALUES = [40, 25, 20, 15]
@@ -25,9 +26,18 @@ export function PieChartWidget({ widget, value, values, runtime }: WidgetCompone
   const sampleAllowed = useWidgetSampleMode(runtime)
 
   const isDonut = widget.type.toUpperCase() === 'DONUT_CHART'
-  const seriesConfig = useMemo(() => normalizeChartSeries(widget), [widget])
-
-  const showLegend = config.showLegend !== false
+  const allSeries = useMemo(() => normalizeChartSeries(widget), [widget])
+  // Slices hidden from the legend by the viewer (preview / runtime only).
+  const [hiddenSeries, setHiddenSeries] = useState<Record<string, boolean>>({})
+  const seriesConfig = useMemo(
+    () => allSeries.map((s) => (hiddenSeries[s.id] ? { ...s, visible: false } : s)),
+    [allSeries, hiddenSeries],
+  )
+  const labels = useMemo(
+    () => Object.fromEntries(allSeries.map((s, idx) => [s.id, seriesLabel(s, idx, t, 'slice')])),
+    [allSeries, t],
+  )
+  const legend = chartLegendSettings(config, widget.type, allSeries.length)
   const unit = typeof config.unit === 'string' ? config.unit : ''
   const holeRatio =
     typeof config.donutHoleSize === 'number' && config.donutHoleSize > 0 && config.donutHoleSize < 1
@@ -95,7 +105,7 @@ export function PieChartWidget({ widget, value, values, runtime }: WidgetCompone
 
       calculatedSlices.push({
         id: s.id,
-        name: s.name,
+        name: labels[s.id],
         value: val,
         color: s.color,
         percent: (val / sum) * 100,
@@ -105,7 +115,7 @@ export function PieChartWidget({ widget, value, values, runtime }: WidgetCompone
     })
 
     return { slices: calculatedSlices, total: sum, hasNegative: neg, isAllZero: allZero }
-  }, [sample, sampleAllowed, seriesConfig, currentReadings])
+  }, [sample, sampleAllowed, seriesConfig, currentReadings, labels])
 
   const hoveredSlice = slices.find((slice) => slice.id === hoveredSliceId)
 
@@ -121,12 +131,33 @@ export function PieChartWidget({ widget, value, values, runtime }: WidgetCompone
     <div className="relative flex h-full w-full flex-col text-hmi-text select-none">
       <ChartStatusBadge config={config} active={isLive || (sample && sampleAllowed)} />
 
-      {hasNegative ? (
-        <ChartNoData message={t('widgets.pieNegativeError', 'Dữ liệu biểu đồ tròn không được âm')} />
-      ) : isAllZero ? (
-        <ChartNoData message={t('widgets.pieZeroTotal', 'Tổng giá trị bằng 0')} />
-      ) : (
-        <div className="relative flex min-h-0 flex-1 items-center justify-center gap-3">
+      <ChartWithLegend
+        settings={legend}
+        legend={
+          <ChartLegend
+            mode={runtime ? 'toggle' : 'design'}
+            settings={legend}
+            onToggle={(id) => setHiddenSeries((prev) => ({ ...prev, [id]: !prev[id] }))}
+            onHover={setHoveredSliceId}
+            highlightedId={hoveredSliceId}
+            items={allSeries.map((s) => {
+              const slice = slices.find((item) => item.id === s.id)
+              return {
+                id: s.id,
+                label: labels[s.id],
+                color: s.color,
+                hidden: hiddenSeries[s.id] || s.visible === false,
+                value: slice ? `${slice.value} (${slice.percent.toFixed(0)}%)` : undefined,
+              }
+            })}
+          />
+        }
+      >
+        {hasNegative ? (
+          <ChartNoData message={t('widgets.pieNegativeError', 'Dữ liệu biểu đồ tròn không được âm')} />
+        ) : isAllZero ? (
+          <ChartNoData message={t('widgets.pieZeroTotal', 'Tổng giá trị bằng 0')} />
+        ) : (
           <div className="relative flex h-full min-h-0 min-w-0 flex-1 items-center justify-center">
             <svg viewBox={`0 0 ${size} ${size}`} className="h-full w-full overflow-visible">
               {slices.map((slice) => {
@@ -191,28 +222,8 @@ export function PieChartWidget({ widget, value, values, runtime }: WidgetCompone
               </div>
             )}
           </div>
-
-          {showLegend && (
-            <div className="flex flex-col gap-1.5 text-xs max-w-[160px] overflow-hidden">
-              {slices.map((slice) => (
-                <div
-                  key={slice.id}
-                  className="flex items-center gap-1.5 truncate cursor-pointer hover:opacity-80"
-                  onMouseEnter={() => setHoveredSliceId(slice.id)}
-                  onMouseLeave={() => setHoveredSliceId(null)}
-                >
-                  <span className="h-2 w-2 rounded-full shrink-0" style={{ backgroundColor: slice.color }} />
-                  <span className="truncate flex-1">{slice.name}</span>
-                  <span className="font-mono font-semibold shrink-0">
-                    {slice.value}{' '}
-                    <span className="text-muted-foreground text-[10px]">({slice.percent.toFixed(0)}%)</span>
-                  </span>
-                </div>
-              ))}
-            </div>
-          )}
-        </div>
-      )}
+        )}
+      </ChartWithLegend>
     </div>
   )
 }

@@ -1,171 +1,339 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState, type DragEvent, type KeyboardEvent } from 'react'
 import { useTranslation } from 'react-i18next'
-import { ArrowDown, ArrowUp, Eye, EyeOff, Plus, Trash2, ChevronDown, ChevronRight, AlertCircle } from 'lucide-react'
+import {
+  AlertCircle,
+  ArrowDown,
+  ArrowUp,
+  ChevronDown,
+  Copy,
+  Ellipsis,
+  Eye,
+  EyeOff,
+  GripVertical,
+  Plus,
+  Trash2,
+} from 'lucide-react'
 import { Button } from '@/common/components/ui/button'
 import { Input } from '@/common/components/ui/input'
 import { Popover, PopoverContent, PopoverTrigger } from '@/common/components/ui/popover'
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from '@/common/components/ui/dropdown-menu'
 import { useProjectTags } from '@/features/tags/hooks'
 import { tagBelongsToProject } from '@/features/widgets/utils/binding-values.utils'
 import type { ChartSeriesConfig, ChartSeriesStrokeStyle } from '@/features/widgets/types/chart.types'
-import { DEFAULT_SERIES_COLORS } from '@/features/widgets/utils/chart-series.utils'
+import {
+  DEFAULT_SERIES_COLORS,
+  FOCUS_CHART_SERIES_EVENT,
+  isPieChartType,
+  seriesLabel,
+  type FocusChartSeriesDetail,
+} from '@/features/widgets/utils/chart-series.utils'
+import { useInspectorSection } from '../../hooks/useInspectorSections'
 import { TagSearchCommand } from '../text-template/TagSearchCommand'
 import { TagTokenDetails } from './TagTokenDetails'
 import { TAG_TOKEN_CLASS_NAME } from '../../constants/inspector.constants'
-import { ColorControl, NumberControl, SegmentedControl } from './InspectorControls'
+import { INSPECTOR_FIELD_CLASS } from './inspector-styles'
+import { ColorControl, InspectorHint, NumberControl, SegmentedControl } from './InspectorControls'
 import { cn } from '@/utils/cn'
 
 interface ChartSeriesListEditorProps {
   series: ChartSeriesConfig[]
-  onChange: (series: ChartSeriesConfig[]) => void
+  /**
+   * New series list. `historyKey` names the edit (e.g. `name:<id>`): consecutive
+   * edits with the same key form one undo step.
+   */
+  onChange: (series: ChartSeriesConfig[], historyKey?: string) => void
   projectId?: string
   chartType: string
+  /** Widget being edited: the canvas selects one of its series through `FOCUS_CHART_SERIES_EVENT`. */
+  widgetId?: string
 }
 
-export function ChartSeriesListEditor({ series, onChange, projectId, chartType }: ChartSeriesListEditorProps) {
+function newSeriesId(index: number): string {
+  return `series_${Date.now().toString(36)}_${index}`
+}
+
+/**
+ * Series (or pie slices) of a chart. Each row: drag handle, colour swatch,
+ * name (what the legend shows) and a ⋯ menu; below it the tag and, on
+ * demand, the details of the series.
+ */
+export function ChartSeriesListEditor({
+  series,
+  onChange,
+  projectId,
+  chartType,
+  widgetId,
+}: ChartSeriesListEditorProps) {
   const { t } = useTranslation()
   const [expandedId, setExpandedId] = useState<string | null>(null)
+  const [highlightedId, setHighlightedId] = useState<string | null>(null)
+  const [dragId, setDragId] = useState<string | null>(null)
+  const [dropId, setDropId] = useState<string | null>(null)
+  const pendingFocusRef = useRef<string | null>(null)
+  const listRef = useRef<HTMLDivElement>(null)
+  const [, setContentOpen] = useInspectorSection('design.content', true)
   const query = useProjectTags(projectId)
   const tags = useMemo(
     () => (query.data ?? []).filter((tag) => tagBelongsToProject(tag, projectId)),
     [projectId, query.data],
   )
 
-  const isScatter = chartType === 'SCATTER_CHART'
-  const isLineOrArea = chartType === 'REALTIME_TREND' || chartType === 'AREA_CHART' || chartType === 'line'
-  const isPieOrDonut = chartType === 'PIE_CHART' || chartType === 'DONUT_CHART'
+  const upper = chartType.toUpperCase()
+  const isScatter = upper === 'SCATTER_CHART'
+  const isLineOrArea = upper === 'REALTIME_TREND' || upper === 'AREA_CHART' || chartType === 'line'
+  const isPie = isPieChartType(upper)
+  const kind = isPie ? 'slice' : 'series'
 
-  const updateItem = (index: number, patch: Partial<ChartSeriesConfig>) => {
-    const updated = series.map((item, idx) => (idx === index ? { ...item, ...patch } : item))
-    onChange(updated)
+  // A legend item clicked on the canvas: show its row.
+  useEffect(() => {
+    if (!widgetId) return
+    let timer: number | undefined
+    const handleFocus = (event: Event) => {
+      const detail = (event as CustomEvent<FocusChartSeriesDetail>).detail
+      if (!detail || detail.widgetId !== widgetId) return
+      setContentOpen(true)
+      setHighlightedId(detail.seriesId)
+      window.clearTimeout(timer)
+      timer = window.setTimeout(() => setHighlightedId(null), 1600)
+      window.requestAnimationFrame(() => {
+        listRef.current
+          ?.querySelector(`[data-series-row="${CSS.escape(detail.seriesId)}"]`)
+          ?.scrollIntoView({ behavior: 'smooth', block: 'nearest' })
+      })
+    }
+    window.addEventListener(FOCUS_CHART_SERIES_EVENT, handleFocus)
+    return () => {
+      window.removeEventListener(FOCUS_CHART_SERIES_EVENT, handleFocus)
+      window.clearTimeout(timer)
+    }
+    // `setContentOpen` is recreated on each render; the listener only needs the latest widget.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [widgetId])
+
+  // Focus the name of a series just added with Enter / the add button.
+  useEffect(() => {
+    const id = pendingFocusRef.current
+    if (!id) return
+    pendingFocusRef.current = null
+    listRef.current?.querySelector<HTMLInputElement>(`[data-series-name="${CSS.escape(id)}"]`)?.focus()
+  }, [series])
+
+  const updateItem = (index: number, patch: Partial<ChartSeriesConfig>, historyKey?: string) => {
+    onChange(
+      series.map((item, idx) => (idx === index ? { ...item, ...patch } : item)),
+      historyKey,
+    )
   }
 
-  const moveItem = (index: number, delta: number) => {
-    const target = index + delta
-    if (target < 0 || target >= series.length) return
+  const moveItem = (from: number, to: number) => {
+    if (from === to || to < 0 || to >= series.length) return
     const next = [...series]
-    ;[next[index], next[target]] = [next[target], next[index]]
+    const [moved] = next.splice(from, 1)
+    next.splice(to, 0, moved)
     onChange(next)
   }
 
-  const removeItem = (index: number) => {
-    onChange(series.filter((_, idx) => idx !== index))
+  const removeItem = (index: number) => onChange(series.filter((_, idx) => idx !== index))
+
+  const duplicateItem = (index: number) => {
+    const source = series[index]
+    const copy: ChartSeriesConfig = {
+      ...source,
+      id: newSeriesId(series.length + 1),
+      name: t('designer.inspector.series.copyName', { name: seriesLabel(source, index, t, kind) }),
+      tagId: undefined,
+      xTagId: undefined,
+      yTagId: undefined,
+    }
+    const next = [...series]
+    next.splice(index + 1, 0, copy)
+    pendingFocusRef.current = copy.id
+    onChange(next)
   }
 
   const addSeries = () => {
-    const newIdx = series.length + 1
-    const newColor = DEFAULT_SERIES_COLORS[series.length % DEFAULT_SERIES_COLORS.length]
-    const newSeries: ChartSeriesConfig = {
-      id: `series_${Date.now()}_${newIdx}`,
-      name: `${t('designer.inspector.groups.series')} ${newIdx}`,
-      color: newColor,
+    const created: ChartSeriesConfig = {
+      id: newSeriesId(series.length + 1),
+      name: '',
+      color: DEFAULT_SERIES_COLORS[series.length % DEFAULT_SERIES_COLORS.length],
       visible: true,
       lineStyle: 'solid',
-      lineWidth: 2.5,
+      ...(isPie ? { staticValue: 10 } : {}),
     }
-    onChange([...series, newSeries])
-    setExpandedId(newSeries.id)
+    pendingFocusRef.current = created.id
+    onChange([...series, created])
   }
+
+  const handleNameKeyDown = (event: KeyboardEvent<HTMLInputElement>, index: number) => {
+    if (event.altKey && (event.key === 'ArrowUp' || event.key === 'ArrowDown')) {
+      event.preventDefault()
+      const target = index + (event.key === 'ArrowUp' ? -1 : 1)
+      const id = series[index].id
+      moveItem(index, target)
+      pendingFocusRef.current = id
+      return
+    }
+    if (event.key === 'Enter') {
+      event.preventDefault()
+      // Enter in the last name adds the next series, so a list is typed in one go.
+      if (index === series.length - 1 && event.currentTarget.value.trim()) addSeries()
+      else event.currentTarget.blur()
+    }
+    if (event.key === 'Escape') event.currentTarget.blur()
+  }
+
+  const dragProps = (index: number, id: string) => ({
+    onDragOver: (event: DragEvent) => {
+      if (!dragId || dragId === id) return
+      event.preventDefault()
+      event.dataTransfer.dropEffect = 'move'
+      setDropId(id)
+    },
+    onDragLeave: () => setDropId((current) => (current === id ? null : current)),
+    onDrop: (event: DragEvent) => {
+      event.preventDefault()
+      const from = series.findIndex((item) => item.id === dragId)
+      if (from >= 0) moveItem(from, index)
+      setDragId(null)
+      setDropId(null)
+    },
+  })
 
   return (
     <div className="flex flex-col gap-2">
-      <div className="flex flex-col divide-y divide-border/40 rounded-lg border border-border/60 bg-field/30">
+      <div ref={listRef} className="flex flex-col gap-1.5">
+        {series.length === 0 && (
+          <p className="rounded-lg border border-dashed border-border/70 px-3 py-4 text-center text-[11px] text-muted-foreground">
+            {t('designer.inspector.series.empty')}
+          </p>
+        )}
         {series.map((item, idx) => {
+          const label = seriesLabel(item, idx, t, kind)
           const isExpanded = expandedId === item.id
-          const tag = tags.find((t) => t.id === item.tagId)
+          const hidden = item.visible === false
+          const tag = tags.find((entry) => entry.id === item.tagId)
           const isMissingTag = Boolean(item.tagId && !tag && !query.isLoading)
+          const hasDetails = isLineOrArea || (isPie && !item.tagId)
 
           return (
-            <div key={item.id} className="flex flex-col p-2 text-xs">
-              {/* Row header: Expand button, color dot, name input, visibility, reorder, delete */}
-              <div className="flex items-center gap-1.5 min-w-0">
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="icon-xs"
-                  className="h-6 w-6 shrink-0 text-muted-foreground"
-                  onClick={() => setExpandedId(isExpanded ? null : item.id)}
+            <div
+              key={item.id}
+              data-series-row={item.id}
+              {...dragProps(idx, item.id)}
+              className={cn(
+                'group/series flex flex-col gap-1.5 rounded-lg border bg-field/30 p-1.5 transition-[border-color,box-shadow,opacity]',
+                dropId === item.id ? 'border-primary' : 'border-border/60',
+                highlightedId === item.id && 'border-primary ring-2 ring-primary/25',
+                dragId === item.id && 'opacity-50',
+              )}
+            >
+              <div className="flex min-w-0 items-center gap-1">
+                <span
+                  role="button"
+                  tabIndex={-1}
+                  draggable
+                  aria-label={t('designer.inspector.series.drag', { name: label })}
+                  title={t('designer.inspector.series.drag', { name: label })}
+                  onDragStart={(event) => {
+                    event.dataTransfer.effectAllowed = 'move'
+                    event.dataTransfer.setData('text/plain', item.id)
+                    setDragId(item.id)
+                  }}
+                  onDragEnd={() => {
+                    setDragId(null)
+                    setDropId(null)
+                  }}
+                  className="flex h-8.5 w-4 shrink-0 cursor-grab items-center justify-center text-muted-foreground/50 hover:text-foreground active:cursor-grabbing"
                 >
-                  {isExpanded ? <ChevronDown size={13} /> : <ChevronRight size={13} />}
-                </Button>
+                  <GripVertical size={13} />
+                </span>
 
-                <div
-                  className="h-3 w-3 shrink-0 rounded-full border border-black/10 dark:border-white/10"
-                  style={{ backgroundColor: item.color }}
+                <SeriesColorButton
+                  label={t('designer.inspector.series.color', { name: label })}
+                  color={item.color}
+                  onChange={(color) => updateItem(idx, { color }, `color:${item.id}`)}
                 />
 
-                <Input
-                  enableSymbols
-                  value={item.name}
-                  onChange={(e) => updateItem(idx, { name: e.target.value })}
-                  placeholder={t('designer.inspector.fields.name')}
-                  className="h-7 min-w-0 flex-1 px-2 text-xs"
-                />
+                <div className="relative min-w-0 flex-1">
+                  <Input
+                    enableSymbols
+                    data-series-name={item.id}
+                    aria-label={t(isPie ? 'designer.inspector.series.sliceName' : 'designer.inspector.series.name', {
+                      n: idx + 1,
+                    })}
+                    value={item.name}
+                    placeholder={seriesLabel({ name: '' }, idx, t, kind)}
+                    onChange={(event) => updateItem(idx, { name: event.target.value }, `name:${item.id}`)}
+                    onKeyDown={(event) => handleNameKeyDown(event, idx)}
+                    className={cn(INSPECTOR_FIELD_CLASS, 'px-2.5 font-medium', hidden && 'text-muted-foreground')}
+                  />
+                </div>
 
-                {isMissingTag && (
-                  <span
-                    className="text-amber-500 shrink-0"
-                    title={t('designer.binding.tagNotFound')}
+                {hidden && (
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon-xs"
+                    className="h-8.5 w-7 shrink-0 text-muted-foreground"
+                    onClick={() => updateItem(idx, { visible: true })}
+                    aria-label={t('designer.inspector.series.show')}
+                    title={t('designer.inspector.series.show')}
                   >
-                    <AlertCircle size={13} />
-                  </span>
+                    <EyeOff size={13} />
+                  </Button>
                 )}
 
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="icon-xs"
-                  className={cn(
-                    'h-6 w-6 shrink-0',
-                    item.visible === false ? 'text-muted-foreground/40' : 'text-muted-foreground',
-                  )}
-                  onClick={() => updateItem(idx, { visible: item.visible === false })}
-                  title={item.visible === false ? t('common.show') : t('common.hide')}
-                >
-                  {item.visible === false ? <EyeOff size={13} /> : <Eye size={13} />}
-                </Button>
-
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="icon-xs"
-                  className="h-6 w-6 shrink-0"
-                  disabled={idx === 0}
-                  onClick={() => moveItem(idx, -1)}
-                  title={t('designer.inspector.options.moveUp')}
-                >
-                  <ArrowUp size={12} />
-                </Button>
-
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="icon-xs"
-                  className="h-6 w-6 shrink-0"
-                  disabled={idx === series.length - 1}
-                  onClick={() => moveItem(idx, 1)}
-                  title={t('designer.inspector.options.moveDown')}
-                >
-                  <ArrowDown size={12} />
-                </Button>
-
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="icon-xs"
-                  className="h-6 w-6 shrink-0 text-muted-foreground hover:text-destructive"
-                  onClick={() => removeItem(idx)}
-                  title={t('common.delete')}
-                >
-                  <Trash2 size={12} />
-                </Button>
+                <DropdownMenu>
+                  <DropdownMenuTrigger asChild>
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="icon-xs"
+                      className="h-8.5 w-7 shrink-0 text-muted-foreground"
+                      aria-label={t('designer.inspector.series.more', { name: label })}
+                      title={t('designer.inspector.series.more', { name: label })}
+                    >
+                      <Ellipsis size={14} />
+                    </Button>
+                  </DropdownMenuTrigger>
+                  <DropdownMenuContent align="end" className="min-w-40 text-xs">
+                    <DropdownMenuItem onSelect={() => updateItem(idx, { visible: hidden })}>
+                      {hidden ? <Eye size={13} /> : <EyeOff size={13} />}
+                      {hidden ? t('designer.inspector.series.show') : t('designer.inspector.series.hide')}
+                    </DropdownMenuItem>
+                    <DropdownMenuItem onSelect={() => duplicateItem(idx)}>
+                      <Copy size={13} />
+                      {t('designer.inspector.series.duplicate')}
+                    </DropdownMenuItem>
+                    <DropdownMenuItem disabled={idx === 0} onSelect={() => moveItem(idx, idx - 1)}>
+                      <ArrowUp size={13} />
+                      {t('designer.inspector.series.moveUp')}
+                    </DropdownMenuItem>
+                    <DropdownMenuItem disabled={idx === series.length - 1} onSelect={() => moveItem(idx, idx + 1)}>
+                      <ArrowDown size={13} />
+                      {t('designer.inspector.series.moveDown')}
+                    </DropdownMenuItem>
+                    <DropdownMenuSeparator />
+                    <DropdownMenuItem
+                      className="text-destructive focus:text-destructive"
+                      onSelect={() => removeItem(idx)}
+                    >
+                      <Trash2 size={13} />
+                      {t('designer.inspector.series.remove')}
+                    </DropdownMenuItem>
+                  </DropdownMenuContent>
+                </DropdownMenu>
               </div>
 
-              {/* Tag Binding Token Row (always visible or quick pick) */}
-              <div className="mt-1.5 flex items-center gap-2 pl-7">
-                <span className="w-12 shrink-0 text-[11px] text-muted-foreground">
-                  {isScatter ? 'Y-Tag' : t('designer.inspector.fields.tag')}
-                </span>
+              <div className="flex min-w-0 items-center gap-1 pl-5">
                 <SeriesTagPicker
+                  label={isScatter ? t('designer.inspector.series.yTag') : t('designer.inspector.series.tag')}
                   tagId={item.tagId}
                   tag={tag}
                   tags={tags}
@@ -175,14 +343,33 @@ export function ChartSeriesListEditor({ series, onChange, projectId, chartType }
                   onSelect={(picked) => updateItem(idx, { tagId: picked.id })}
                   onUnbind={() => updateItem(idx, { tagId: undefined })}
                 />
+                {isMissingTag && (
+                  <span className="shrink-0 text-amber-500" title={t('designer.binding.tagNotFound')}>
+                    <AlertCircle size={13} />
+                  </span>
+                )}
+                {hasDetails && (
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon-xs"
+                    className="h-7 w-7 shrink-0 text-muted-foreground"
+                    aria-expanded={isExpanded}
+                    aria-label={t('designer.inspector.series.details', { name: label })}
+                    title={t('designer.inspector.series.details', { name: label })}
+                    onClick={() => setExpandedId(isExpanded ? null : item.id)}
+                  >
+                    <ChevronDown size={13} className={cn('transition-transform', !isExpanded && '-rotate-90')} />
+                  </Button>
+                )}
               </div>
 
               {isScatter && (
-                <div className="mt-1 flex items-center gap-2 pl-7">
-                  <span className="w-12 shrink-0 text-[11px] text-muted-foreground">X-Tag</span>
+                <div className="flex min-w-0 items-center gap-1 pl-5">
                   <SeriesTagPicker
+                    label={t('designer.inspector.series.xTag')}
                     tagId={item.xTagId}
-                    tag={tags.find((t) => t.id === item.xTagId)}
+                    tag={tags.find((entry) => entry.id === item.xTagId)}
                     tags={tags}
                     isLoading={query.isLoading}
                     error={query.error ? t('designer.textTemplate.loadTagsError') : null}
@@ -193,23 +380,15 @@ export function ChartSeriesListEditor({ series, onChange, projectId, chartType }
                 </div>
               )}
 
-              {/* Expanded details */}
-              {isExpanded && (
-                <div className="mt-2 space-y-2 border-t border-border/40 pt-2 pl-7">
-                  <ColorControl
-                    label={t('designer.properties.color')}
-                    value={item.color}
-                    onChange={(color) => updateItem(idx, { color })}
-                  />
-
-                  {isPieOrDonut && !item.tagId && (
+              {isExpanded && hasDetails && (
+                <div className="flex flex-col gap-2 border-t border-border/40 pt-2 pl-5">
+                  {isPie && !item.tagId && (
                     <NumberControl
                       label={t('designer.properties.value')}
                       value={item.staticValue ?? 10}
-                      onChange={(staticValue) => updateItem(idx, { staticValue })}
+                      onChange={(staticValue) => updateItem(idx, { staticValue }, `value:${item.id}`)}
                     />
                   )}
-
                   {isLineOrArea && (
                     <>
                       <NumberControl
@@ -218,7 +397,7 @@ export function ChartSeriesListEditor({ series, onChange, projectId, chartType }
                         min={0.5}
                         max={10}
                         step={0.5}
-                        onChange={(lineWidth) => updateItem(idx, { lineWidth })}
+                        onChange={(lineWidth) => updateItem(idx, { lineWidth }, `lineWidth:${item.id}`)}
                       />
                       <SegmentedControl<ChartSeriesStrokeStyle>
                         label={t('designer.inspector.stroke.style')}
@@ -241,18 +420,71 @@ export function ChartSeriesListEditor({ series, onChange, projectId, chartType }
 
       <Button
         type="button"
-        variant="ghost"
+        variant="outline"
         size="xs"
-        className="h-7 w-full justify-center gap-1 text-[11px] text-primary hover:text-primary"
+        className="h-8 w-full justify-center gap-1.5 rounded-lg border-dashed text-[11px] font-medium text-primary hover:text-primary"
         onClick={addSeries}
       >
-        <Plus size={13} /> {t('designer.inspector.series.add')}
+        <Plus size={13} /> {isPie ? t('designer.inspector.series.addSlice') : t('designer.inspector.series.add')}
       </Button>
+      {series.length > 0 && <InspectorHint>{t('designer.inspector.series.hint')}</InspectorHint>}
     </div>
   )
 }
 
+/** Colour swatch of a series: opens the usual colours and a hex field. */
+function SeriesColorButton({
+  label,
+  color,
+  onChange,
+}: {
+  label: string
+  color: string
+  onChange: (color: string) => void
+}) {
+  return (
+    <Popover>
+      <PopoverTrigger asChild>
+        <Button
+          type="button"
+          variant="ghost"
+          size="icon-xs"
+          aria-label={label}
+          title={label}
+          className="h-8.5 w-7 shrink-0 p-0 hover:bg-muted/60"
+        >
+          <span
+            className="size-4.5 rounded-md border border-black/15 shadow-2xs dark:border-white/20"
+            style={{ backgroundColor: color }}
+          />
+        </Button>
+      </PopoverTrigger>
+      <PopoverContent className="w-60 p-3" side="left" align="start">
+        <div className="mb-3 grid grid-cols-8 gap-1.5">
+          {DEFAULT_SERIES_COLORS.map((swatch) => (
+            <button
+              key={swatch}
+              type="button"
+              aria-label={swatch}
+              title={swatch}
+              onClick={() => onChange(swatch)}
+              className={cn(
+                'size-5 rounded-md border border-black/10 transition-transform hover:scale-110',
+                swatch.toLowerCase() === color.toLowerCase() &&
+                  'ring-2 ring-primary ring-offset-1 ring-offset-background',
+              )}
+              style={{ backgroundColor: swatch }}
+            />
+          ))}
+        </div>
+        <ColorControl label={label} value={color} onChange={onChange} />
+      </PopoverContent>
+    </Popover>
+  )
+}
+
 interface SeriesTagPickerProps {
+  label: string
   tagId?: string
   tag?: { id: string; name: string; dataType?: string | null; address?: string | null }
   tags: Array<{ id: string; name: string; dataType?: string | null; address?: string | null }>
@@ -263,7 +495,17 @@ interface SeriesTagPickerProps {
   onUnbind: () => void
 }
 
-function SeriesTagPicker({ tagId, tag, tags, isLoading, error, onRetry, onSelect, onUnbind }: SeriesTagPickerProps) {
+function SeriesTagPicker({
+  label,
+  tagId,
+  tag,
+  tags,
+  isLoading,
+  error,
+  onRetry,
+  onSelect,
+  onUnbind,
+}: SeriesTagPickerProps) {
   const { t } = useTranslation()
   const [open, setOpen] = useState(false)
   const [searching, setSearching] = useState(false)
@@ -278,11 +520,13 @@ function SeriesTagPicker({ tagId, tag, tags, isLoading, error, onRetry, onSelect
         if (!next) setSearching(false)
       }}
     >
-      <div className="flex h-7 min-w-0 flex-1 items-center gap-1 rounded-md border border-input/60 bg-field/40 px-2 text-xs">
+      <div className="flex h-7 min-w-0 flex-1 items-center gap-1.5 rounded-md bg-muted/40 px-2 text-xs">
+        <span className="shrink-0 text-[10px] font-medium text-muted-foreground">{label}</span>
         <PopoverTrigger asChild>
           <Button
             type="button"
             variant="ghost"
+            aria-label={`${label}: ${tokenText}`}
             className={cn(
               TAG_TOKEN_CLASS_NAME,
               'h-auto min-w-0 flex-1 justify-start truncate p-0 hover:bg-transparent active:scale-100',

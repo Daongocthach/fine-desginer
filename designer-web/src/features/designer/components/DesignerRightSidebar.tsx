@@ -5,6 +5,7 @@ import { Button } from '@/common/components/ui/button'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/common/components/ui/tabs'
 import { cn } from '@/utils/cn'
 import { FOCUS_TEXT_TEMPLATE_EVENT } from '../constants/text-template.constants'
+import { FOCUS_CHART_SERIES_EVENT } from '@/features/widgets/utils/chart-series.utils'
 import { InspectorSectionsContext, useInspectorSectionsState } from '../hooks/useInspectorSections'
 import { selectSelectedWidget } from '../stores/designer.selectors'
 import { useDesignerStore } from '../stores/designer.store'
@@ -43,7 +44,11 @@ export function DesignerRightSidebar({
       setTab('design')
     }
     window.addEventListener(FOCUS_TEXT_TEMPLATE_EVENT, handleFocusTemplate)
-    return () => window.removeEventListener(FOCUS_TEXT_TEMPLATE_EVENT, handleFocusTemplate)
+    window.addEventListener(FOCUS_CHART_SERIES_EVENT, handleFocusTemplate)
+    return () => {
+      window.removeEventListener(FOCUS_TEXT_TEMPLATE_EVENT, handleFocusTemplate)
+      window.removeEventListener(FOCUS_CHART_SERIES_EVENT, handleFocusTemplate)
+    }
   }, [])
   const sections = useInspectorSectionsState()
   const labels: Record<RightSidebarTab, string> = {

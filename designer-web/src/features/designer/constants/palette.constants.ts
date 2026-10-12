@@ -48,6 +48,8 @@ import {
 } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
 import { DEFAULT_SVG_ICON_PRESET, svgIconPreset } from '@/features/widgets/constants/svg-icons.constants'
+import { DEFAULT_SERIES_COLORS } from '@/features/widgets/utils/chart-series.utils'
+import type { ChartSeriesConfig } from '@/features/widgets/types/chart.types'
 
 export const DESIGNER_WIDGET_MIME = 'application/x-fine-widget'
 /** Drag payload type of tags dragged from the tag list (see `TagDragPayload`). */
@@ -79,6 +81,21 @@ export const SYMBOL_PALETTE_TYPE = '__SYMBOL__'
  * Streamlined palette: Essential widgets focused on modern dashboard monitoring,
  * basic control, status display, and charts/data.
  */
+/** One series of a new chart; the empty name shows as "Series N" until the user types one. */
+function chartSeries(index: number, staticValue?: number): ChartSeriesConfig {
+  return {
+    id: `series_${index}`,
+    name: '',
+    color: DEFAULT_SERIES_COLORS[(index - 1) % DEFAULT_SERIES_COLORS.length],
+    visible: true,
+    lineStyle: 'solid',
+    ...(staticValue !== undefined ? { staticValue } : {}),
+  }
+}
+
+/** New pie / donut charts start with three slices, so the legend and the slices list show how they work. */
+const PIE_SLICES = [chartSeries(1, 50), chartSeries(2, 30), chartSeries(3, 20)]
+
 export const DEFAULT_PALETTE: readonly DesignerPaletteItem[] = [
   // Basic
   {
@@ -271,7 +288,7 @@ export const DEFAULT_PALETTE: readonly DesignerPaletteItem[] = [
     icon: BarChart3,
     defaultSize: { width: 460, height: 260 },
     // The Bar Chart item draws bars; without chartType the renderer draws a line.
-    defaultConfig: { color: '#2563eb', chartType: 'bar' },
+    defaultConfig: { chartType: 'bar', series: [chartSeries(1)] },
   },
   {
     type: 'REALTIME_TREND',
@@ -279,7 +296,7 @@ export const DEFAULT_PALETTE: readonly DesignerPaletteItem[] = [
     category: 'Data',
     icon: ChartSpline,
     defaultSize: { width: 500, height: 260 },
-    defaultConfig: { title: 'Production Trend', color: '#2563eb' },
+    defaultConfig: { series: [chartSeries(1)] },
   },
   {
     type: 'AREA_CHART',
@@ -287,7 +304,7 @@ export const DEFAULT_PALETTE: readonly DesignerPaletteItem[] = [
     category: 'Data',
     icon: ChartArea,
     defaultSize: { width: 500, height: 260 },
-    defaultConfig: { title: 'Area Trend', color: '#2563eb', areaMode: 'standard' },
+    defaultConfig: { areaMode: 'standard', series: [chartSeries(1)] },
   },
   {
     type: 'PIE_CHART',
@@ -295,7 +312,7 @@ export const DEFAULT_PALETTE: readonly DesignerPaletteItem[] = [
     category: 'Data',
     icon: PieChart,
     defaultSize: { width: 360, height: 260 },
-    defaultConfig: { title: 'Distribution', donutHoleSize: 0 },
+    defaultConfig: { donutHoleSize: 0, series: PIE_SLICES },
   },
   {
     type: 'DONUT_CHART',
@@ -303,7 +320,7 @@ export const DEFAULT_PALETTE: readonly DesignerPaletteItem[] = [
     category: 'Data',
     icon: CircleDot,
     defaultSize: { width: 360, height: 260 },
-    defaultConfig: { title: 'Ratio', donutHoleSize: 0.6 },
+    defaultConfig: { donutHoleSize: 0.6, series: PIE_SLICES },
   },
   {
     type: 'SCATTER_CHART',
@@ -311,7 +328,7 @@ export const DEFAULT_PALETTE: readonly DesignerPaletteItem[] = [
     category: 'Data',
     icon: ScatterChart,
     defaultSize: { width: 460, height: 260 },
-    defaultConfig: { title: 'Scatter Plot', color: '#2563eb' },
+    defaultConfig: { series: [chartSeries(1)] },
   },
   {
     // Hand-made table: starts with its columns and no rows (no sample data to clear first).

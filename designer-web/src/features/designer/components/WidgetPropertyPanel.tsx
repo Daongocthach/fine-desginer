@@ -29,7 +29,8 @@ interface WidgetPropertyPanelProps {
   widget: DesignerWidget
   widgets: DesignerWidget[]
   onChange: (patch: WidgetPatch) => void
-  onConfigChange: (patch: WidgetConfig) => void
+  /** `options.historyGroup` overrides the default undo grouping (one step per edited key set). */
+  onConfigChange: (patch: WidgetConfig, options?: { historyGroup?: string }) => void
   onDelete: () => void
   onImageUpload?: (file: File) => Promise<string>
   projectId?: string

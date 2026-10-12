@@ -2,6 +2,7 @@ import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { PanelLeftOpen, PanelRightOpen } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { FOCUS_TEXT_TEMPLATE_EVENT } from '../constants/text-template.constants'
+import { FOCUS_CHART_SERIES_EVENT } from '@/features/widgets/utils/chart-series.utils'
 import {
   AlertDialog,
   AlertDialogAction,
@@ -124,7 +125,11 @@ export const DesignerWorkspace = memo(function DesignerWorkspace({ screenId }: {
       setRightSidebarOpen(true)
     }
     window.addEventListener(FOCUS_TEXT_TEMPLATE_EVENT, handleFocusTemplate)
-    return () => window.removeEventListener(FOCUS_TEXT_TEMPLATE_EVENT, handleFocusTemplate)
+    window.addEventListener(FOCUS_CHART_SERIES_EVENT, handleFocusTemplate)
+    return () => {
+      window.removeEventListener(FOCUS_TEXT_TEMPLATE_EVENT, handleFocusTemplate)
+      window.removeEventListener(FOCUS_CHART_SERIES_EVENT, handleFocusTemplate)
+    }
   }, [setRightSidebarOpen])
   const sidebarMode = useDesignerPreferences((prefs) => prefs.leftSidebarTab)
   const setSidebarMode = useCallback((tab: ProjectSidebarTab) => setPreference('leftSidebarTab', tab), [setPreference])

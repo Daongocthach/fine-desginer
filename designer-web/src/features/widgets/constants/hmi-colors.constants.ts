@@ -6,6 +6,8 @@
  */
 export const HMI_COLORS = {
   accent: '#2563eb',
+  /** Default text of widgets (`--hmi-text`). */
+  text: '#0f172a',
   neutral: '#94a3b8',
   ok: '#22c55e',
   warn: '#f59e0b',

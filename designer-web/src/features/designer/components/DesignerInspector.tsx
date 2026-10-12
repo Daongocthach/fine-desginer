@@ -187,8 +187,10 @@ function SelectedWidgetPanel({
       onChange={(patch) =>
         actions.updateWidget(widget.id, patch, { historyGroup: historyGroupOf('widget', widget.id, patch) })
       }
-      onConfigChange={(patch) =>
-        actions.updateWidgetConfig(widget.id, patch, { historyGroup: historyGroupOf('config', widget.id, patch) })
+      onConfigChange={(patch, options) =>
+        actions.updateWidgetConfig(widget.id, patch, {
+          historyGroup: options?.historyGroup ?? historyGroupOf('config', widget.id, patch),
+        })
       }
       onDelete={() => actions.removeWidgets([widget.id])}
       onImageUpload={async (file) => {
