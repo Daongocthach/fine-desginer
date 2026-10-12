@@ -67,7 +67,8 @@ import { SidebarResizer } from './SidebarResizer'
 import { ProjectTemplatesTab } from './sidebar/ProjectTemplatesTab'
 import { TagArrayDialog } from './TagArrayDialog'
 import { IconPickerDialog } from './IconPickerDialog'
-import { iconSetOf, scadaSymbolHeight, type IconSet } from '@/features/widgets/utils/scada-symbols.utils'
+import { iconSetOf, type IconSet } from '@/features/widgets/utils/scada-symbols.utils'
+import { scadaInsertDefaults } from '@/features/widgets/utils/scada-defaults.utils'
 import { svgIconHeight } from '@/features/widgets/utils/svg-icon.utils'
 
 /** Tab on the screen edge that reopens a collapsed sidebar. */
@@ -615,8 +616,8 @@ export const DesignerWorkspace = memo(function DesignerWorkspace({ screenId }: {
                 ? {
                     type: 'ICON',
                     label: t('designer.palette.items.SCADA_ICONS'),
-                    defaultSize: { width: 120, height: scadaSymbolHeight(selection.symbol, 120) },
-                    defaultConfig: { iconSet: 'scada', symbol: selection.symbol },
+                    defaultSize: scadaInsertDefaults(selection.symbol).size,
+                    defaultConfig: scadaInsertDefaults(selection.symbol).config,
                   }
                 : {
                     type: 'ICON',

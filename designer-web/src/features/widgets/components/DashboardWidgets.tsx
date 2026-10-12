@@ -9,6 +9,7 @@ import { useWidgetLocale } from '../hooks/useWidgetLocale'
 import { scadaTintColor, iconSetOf, scadaMaskStyle, scadaSymbol, scadaSymbolUrl } from '../utils/scada-symbols.utils'
 import { formatWidgetNumber, widgetNumber as number, widgetText as text } from '../utils/widget-values.utils'
 import { svgIconUrl } from '../utils/svg-icon.utils'
+import { ScadaSymbolView } from './ScadaSymbolView'
 import { svgIconPreset } from '../constants/svg-icons.constants'
 import { DEFAULT_DATE_TIME_FORMAT, formatDateTime, resolveDisplayDate } from '../utils/date-time-widget.utils'
 
@@ -421,7 +422,6 @@ export function PanelWidget({ widget, onNavigate, runtime }: WidgetComponentProp
 }
 
 export function IconWidget({ widget }: WidgetComponentProps) {
-  const { t } = useTranslation()
   const config = widget.config
   // The widget frame (WidgetRenderer) paints background, border and radius.
   if (iconSetOf(config) === 'svg') {
@@ -446,17 +446,13 @@ export function IconWidget({ widget }: WidgetComponentProps) {
         />
       )
     }
-    return url ? (
-      <img
-        src={url}
+    return (
+      <ScadaSymbolView
+        config={config}
+        width={widget.width}
+        height={widget.height}
         alt={text(config.alt, symbol?.title ?? '')}
-        draggable={false}
-        className="pointer-events-none h-full w-full select-none object-contain"
       />
-    ) : (
-      <div className="grid h-full w-full place-items-center text-[10px] text-muted-foreground">
-        {t('widgets.symbolMissing')}
-      </div>
     )
   }
   const requestedIcon = text(config.icon, 'activity')

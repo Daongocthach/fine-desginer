@@ -62,6 +62,11 @@ function cleanElement(element: Element) {
   }
 }
 
+/** Removes active content (scripts, handlers, external links, SMIL) from a parsed SVG element, in place. */
+export function cleanSvgElement(element: Element) {
+  cleanElement(element)
+}
+
 /**
  * Validates and cleans SVG code. Accepts code without `xmlns` (added), and
  * adds a `viewBox` from `width`/`height` when missing so the icon scales.

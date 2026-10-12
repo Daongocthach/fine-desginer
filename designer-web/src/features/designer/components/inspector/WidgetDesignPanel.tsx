@@ -16,12 +16,16 @@ import {
   scadaSymbol,
   scadaSymbolHeight,
   scadaSymbolTintable,
+  scadaSymbolZones,
   scadaSymbolUrl,
   type IconSet,
 } from '@/features/widgets/utils/scada-symbols.utils'
 import { DEFAULT_SVG_ICON_COLOR, svgIconHeight, svgIconUrl } from '@/features/widgets/utils/svg-icon.utils'
 import { svgIconPreset } from '@/features/widgets/constants/svg-icons.constants'
 import { IconPickerDialog } from '../IconPickerDialog'
+import { ScadaColorControls, ScadaSizeControls } from './ScadaSymbolControls'
+import { replaceScadaSymbol } from '@/features/widgets/utils/scada-defaults.utils'
+import { isStretchSymbol } from '@/features/widgets/utils/scada-stretch.utils'
 import { ScreenTargetSelect } from './ScreenTargetSelect'
 import { TextTemplateField } from '../text-template/TextTemplateField'
 import { WidgetActionsPanel } from '../WidgetActionsPanel'
@@ -440,19 +444,24 @@ function IconDesign({ widget, widgets, onChange, onConfigChange }: TypeDesignPro
                   onChange={(color) => onConfigChange({ color })}
                   onClear={() => onConfigChange({ color: undefined })}
                 />
+              ) : scadaSymbolZones(config.symbol).length > 0 ? (
+                <ScadaColorControls widget={widget} onConfigChange={onConfigChange} />
               ) : (
                 <InspectorHint>{t('designer.properties.scadaFixedColors')}</InspectorHint>
               )}
-              <Button
-                type="button"
-                variant="ghost"
-                size="xs"
-                className="w-full"
-                disabled={widget.locked === true}
-                onClick={() => onChange({ height: scadaSymbolHeight(config.symbol, widget.width) })}
-              >
-                {t('designer.properties.restoreAspectRatio')}
-              </Button>
+              <ScadaSizeControls widget={widget} onChange={onChange} onConfigChange={onConfigChange} />
+              {!isStretchSymbol(config) && (
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="xs"
+                  className="w-full"
+                  disabled={widget.locked === true}
+                  onClick={() => onChange({ height: scadaSymbolHeight(config.symbol, widget.width) })}
+                >
+                  {t('designer.properties.restoreAspectRatio')}
+                </Button>
+              )}
             </>
           ) : (
             <>
@@ -521,11 +530,9 @@ function IconDesign({ widget, widgets, onChange, onConfigChange }: TypeDesignPro
               },
             })
           } else if (selection.iconSet === 'scada') {
-            // Same position and width; the height follows the new symbol's proportions.
-            onChange({
-              height: scadaSymbolHeight(selection.symbol, widget.width),
-              config: { ...config, iconSet: 'scada', symbol: selection.symbol },
-            })
+            // Colors and resize settings stay only where the new symbol supports them (see replaceScadaSymbol).
+            const replaced = replaceScadaSymbol(widget, selection.symbol)
+            onChange({ ...replaced.frame, config: replaced.config })
           } else {
             onConfigChange({ iconSet: 'lucide', icon: selection.icon, ...selection.config })
           }

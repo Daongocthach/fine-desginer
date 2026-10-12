@@ -15,3 +15,10 @@ Modifications made for FINE Designer (static images, no ThingsBoard runtime):
   attribute, <script> elements and on* event attributes.
 - Removed the live value read-outs (value-box groups and value texts) and
   collapsed whitespace between tags.
+Runtime processing in FINE Designer (the files in this folder stay unmodified):
+- Hidden (display:none) alarm/liquid layers and unreferenced definitions are
+  dropped, and the paint of a color zone (main body, secondary parts, outline)
+  can be replaced per widget, on a copy of the SVG drawn as an image.
+- Straight pipe and connector symbols are drawn in slices cut from the original
+  drawing, so their length can change while the connectors keep their size.
+

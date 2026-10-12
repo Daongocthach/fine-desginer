@@ -17,13 +17,6 @@ function buildShell(key: LayoutTemplateKey, t: TFunction, theme: LayoutTemplateT
     item: FILL,
     config: { text: value, fontSize, color, align: 'left', verticalAlign: 'middle', wrap: true, lineHeight: 1.3 },
   })
-  const icon = (name: string, color: string, size = 24): TemplateNode => ({
-    type: 'ICON',
-    name,
-    width: size,
-    height: size,
-    config: { iconSet: 'lucide', icon: name, color, strokeWidth: 1.8 },
-  })
   const surface = (node: TemplateNode): TemplateNode => ({
     ...node,
     type: 'PANEL',

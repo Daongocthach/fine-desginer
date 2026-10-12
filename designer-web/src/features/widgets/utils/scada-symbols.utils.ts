@@ -1,5 +1,7 @@
 import { DEFAULT_SCADA_SYMBOL, SCADA_SYMBOLS, type ScadaSymbol } from '../constants/scada-symbols.constants'
+import { SCADA_SYMBOL_ZONES } from '../constants/scada-symbol-zones.constants'
 import type { WidgetConfig } from '../types'
+import { SCADA_COLOR_ZONES, type ScadaColorZone } from './scada-svg.utils'
 
 /**
  * Asset URLs of the bundled SCADA symbols. `?url` makes Vite emit each SVG as
@@ -66,4 +68,15 @@ export function scadaSymbolHeight(id: unknown, width: number): number {
   const symbol = scadaSymbol(id) ?? scadaSymbol(DEFAULT_SCADA_SYMBOL)
   if (!symbol || symbol.width <= 0) return width
   return Math.max(8, Math.round((width * symbol.height) / symbol.width))
+}
+
+/** Color zones a multi-color symbol supports, in display order (none for P&ID and unknown symbols). */
+export function scadaSymbolZones(id: unknown): ScadaColorZone[] {
+  const zones = typeof id === 'string' ? SCADA_SYMBOL_ZONES[id] : undefined
+  return zones ? SCADA_COLOR_ZONES.filter((zone) => zones[zone] !== undefined) : []
+}
+
+/** Color of a zone in the original asset (what "restore original" brings back). */
+export function scadaZoneOriginalColor(id: unknown, zone: ScadaColorZone): string | undefined {
+  return typeof id === 'string' ? SCADA_SYMBOL_ZONES[id]?.[zone] : undefined
 }

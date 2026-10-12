@@ -9,7 +9,9 @@ import { sameBoundTagValues } from '@/features/widgets/utils/binding-values.util
 
 import { calculateRotationSnap, type RotationGuide } from '../utils/smart-guides.utils'
 
-export type ResizeHandle = 'n' | 'ne' | 'e' | 'se' | 's' | 'sw' | 'w' | 'nw'
+import { widgetResizeRules, type ResizeHandle } from '../utils/widget-resize.utils'
+
+export type { ResizeHandle }
 
 export const RESIZE_HANDLES: Array<{
   direction: ResizeHandle
@@ -141,6 +143,7 @@ function CanvasWidgetComponent({
 }: CanvasWidgetProps) {
   const { t } = useTranslation()
   const popupWidget = widget.type.toUpperCase() === 'POPUP'
+  const resizeRules = widgetResizeRules(widget)
   const isContainerWidget =
     widget.type.toUpperCase() === 'GROUP' ||
     widget.type.toUpperCase() === 'FRAME' ||
@@ -244,13 +247,7 @@ function CanvasWidgetComponent({
         height: widget.height,
         transform: `rotate(${popupWidget ? 0 : widget.rotation}deg)`,
         zIndex,
-        cursor: handActive
-          ? 'inherit'
-          : widget.locked
-          ? 'not-allowed'
-          : isFocused || selected
-          ? 'move'
-          : 'default',
+        cursor: handActive ? 'inherit' : widget.locked ? 'not-allowed' : isFocused || selected ? 'move' : 'default',
         contentVisibility: cull && !selected ? 'auto' : undefined,
       }}
       className={
@@ -259,11 +256,11 @@ function CanvasWidgetComponent({
             ? 'outline outline-2 outline-dashed outline-primary ring-2 ring-primary/20'
             : 'outline outline-2 outline-primary ring-2 ring-primary/20'
           : selected
-          ? selectedCellKey
-            ? // The table stays marked (dashed) while one of its cells is the edited object.
-              'outline outline-1 outline-dashed outline-primary/70'
-            : 'outline outline-2 outline-primary'
-          : 'hover:outline hover:outline-1 hover:outline-primary/60'
+            ? selectedCellKey
+              ? // The table stays marked (dashed) while one of its cells is the edited object.
+                'outline outline-1 outline-dashed outline-primary/70'
+              : 'outline outline-2 outline-primary'
+            : 'hover:outline hover:outline-1 hover:outline-primary/60'
       }
     >
       {isFocused && isContainerWidget && (
@@ -505,7 +502,7 @@ function CanvasWidgetComponent({
         showResizeHandles &&
         !handActive &&
         !widget.locked &&
-        RESIZE_HANDLES.map((handle) => (
+        RESIZE_HANDLES.filter((handle) => resizeRules.handles.includes(handle.direction)).map((handle) => (
           <button
             key={handle.direction}
             type="button"

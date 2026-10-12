@@ -260,3 +260,48 @@ describe('designer store', () => {
     expect(store.getState().selectedCell).toBeNull()
   })
 })
+
+describe('smart-resize pipe in the designer store', () => {
+  const pipe = widget('pipe', {
+    type: 'ICON',
+    x: 100,
+    y: 100,
+    width: 120,
+    height: 28,
+    config: {
+      iconSet: 'scada',
+      symbol: 'horizontal-pipe',
+      scadaResizeMode: 'stretch',
+      pipeThickness: 20,
+      pipeCapSize: 28,
+    },
+  })
+
+  it('undoes a whole length drag in one step and keeps the pipe settings', () => {
+    const store = storeWith([pipe])
+    const { actions } = store.getState()
+    // The canvas commits one geometry patch on pointer up.
+    actions.updateWidget('pipe', { x: 100, y: 100, width: 300, height: 28 })
+    expect(store.getState().past).toHaveLength(1)
+    expect(store.getState().widgets[0]).toMatchObject({ width: 300, height: 28 })
+    expect(store.getState().widgets[0].config).toMatchObject({ pipeThickness: 20, pipeCapSize: 28 })
+    actions.undo()
+    expect(store.getState().widgets[0]).toMatchObject({ width: 120, height: 28 })
+    actions.redo()
+    expect(store.getState().widgets[0]).toMatchObject({ width: 300 })
+    expect(store.getState().widgets[0].config).toMatchObject({ scadaResizeMode: 'stretch', pipeThickness: 20 })
+  })
+
+  it('stores zone colors in the widget config and restores them with undo', () => {
+    const store = storeWith([pipe])
+    const { actions } = store.getState()
+    actions.updateWidgetConfig('pipe', { scadaColorPrimary: '#2563eb' })
+    expect(store.getState().widgets[0].config.scadaColorPrimary).toBe('#2563eb')
+    actions.updateWidgetConfig('pipe', { scadaColorPrimary: undefined })
+    expect(store.getState().widgets[0].config.scadaColorPrimary).toBeUndefined()
+    actions.undo()
+    expect(store.getState().widgets[0].config.scadaColorPrimary).toBe('#2563eb')
+    actions.undo()
+    expect(store.getState().widgets[0].config.scadaColorPrimary).toBeUndefined()
+  })
+})

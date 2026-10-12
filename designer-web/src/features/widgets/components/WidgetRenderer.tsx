@@ -26,6 +26,7 @@ import {
 } from '../utils/binding-values.utils'
 import { findWriteBinding, isBindingWritable, isWritableControl, toTagWriteValue } from '../utils/binding-write.utils'
 import { isActiveState, widgetShadow } from '../utils/widget-values.utils'
+import { withoutInvalidScadaBindings } from '../utils/scada-symbol-render.utils'
 import { getWidgetComponent } from './widget-registry'
 import type { DesignerWidget, TagWriter, WidgetComponentProps, WidgetConfig } from '../types'
 import type { TagValueSnapshot } from '@/features/tags/types'
@@ -89,7 +90,12 @@ function WidgetRendererComponent({
   const boundHidden = 'visible' in boundValues && !isActiveState(boundValues.visible)
   if (boundHidden && runtime) return null
   // Bound values override the static config, so every config key a renderer reads can be bound.
-  const effectiveConfig: WidgetConfig = { ...widget.config, ...boundValues }
+  // An unusable bound SCADA color (bad tag value, no rule matched) leaves the static color in place.
+  const mergeableValues =
+    widget.config.iconSet === 'scada' && widget.type.toUpperCase() === 'ICON'
+      ? withoutInvalidScadaBindings(boundValues)
+      : boundValues
+  const effectiveConfig: WidgetConfig = { ...widget.config, ...mergeableValues }
   if ('disabled' in boundValues) effectiveConfig.disabled = isActiveState(boundValues.disabled)
   const effectiveWidget: DesignerWidget = { ...widget, config: effectiveConfig }
   // Resolved once; the primary value is picked from the same result.

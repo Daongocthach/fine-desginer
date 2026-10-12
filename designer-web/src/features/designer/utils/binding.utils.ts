@@ -5,6 +5,8 @@ import type {
   WidgetConfig,
   WidgetCreateInput,
 } from '@/features/widgets/types'
+import { SCADA_ZONE_CONFIG_KEYS } from '@/features/widgets/utils/scada-svg.utils'
+import { scadaSymbolZones } from '@/features/widgets/utils/scada-symbols.utils'
 import { createWidgetId } from '@/features/widgets/utils/widget-model.utils'
 
 /** Property a new binding of a widget type targets first. */
@@ -111,6 +113,18 @@ export const BINDABLE_PROPERTIES: Readonly<Record<string, readonly string[]>> = 
  * properties are kept and still resolved.
  */
 export function bindablePropertiesOf(widget: DesignerWidget): string[] {
+  const properties = baseBindableProperties(widget)
+  if (widget.type.toUpperCase() !== 'ICON' || widget.config.iconSet !== 'scada') return properties
+  // A multi-color SCADA symbol is colored per zone (`color` only tints one-color P&ID symbols).
+  const zones = scadaSymbolZones(widget.config.symbol)
+  if (zones.length === 0) return properties
+  return [
+    ...properties.filter((property) => property !== 'color'),
+    ...zones.map((zone) => SCADA_ZONE_CONFIG_KEYS[zone]),
+  ].filter((property, index, all) => all.indexOf(property) === index)
+}
+
+function baseBindableProperties(widget: DesignerWidget): string[] {
   const schema = widget.definition?.propertySchema
   if (schema && typeof schema === 'object' && !Array.isArray(schema)) {
     const bindable = (schema as { bindable?: unknown }).bindable

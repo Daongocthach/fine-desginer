@@ -2,7 +2,9 @@
  * SCADA symbols shipped with the app (see src/assets/scada-symbols/NOTICE):
  *
  * - `3d` and `flat`: ThingsBoard CE v4.3.1.6 (Apache-2.0). Static colored SVG
- *   images drawn with <img>; their colors cannot be changed.
+ *   images drawn with <img>. Their color zones can be changed per widget
+ *   (scada-symbol-zones.constants.ts) and straight pipes can be stretched
+ *   (scada-stretch.constants.ts); the files themselves are never modified.
  * - `pid`: FUXA v1.3.4 (MIT) process-engineering shapes, converted to
  *   one-color line drawings. They are drawn as a CSS mask, so the widget color
  *   tints them.

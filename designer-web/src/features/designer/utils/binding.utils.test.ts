@@ -78,3 +78,26 @@ describe('defaultBindingProperty', () => {
     ])
   })
 })
+
+describe('bindable properties of SCADA symbols', () => {
+  const icon = (config: Record<string, unknown>) =>
+    ({ id: 'i', type: 'ICON', name: 'i', x: 0, y: 0, width: 1, height: 1, rotation: 0, zIndex: 0, config }) as never
+
+  it('binds the zones of a multi-color symbol instead of the one-color tint', () => {
+    expect(bindablePropertiesOf(icon({ iconSet: 'scada', symbol: 'horizontal-pipe' }))).toEqual([
+      'visible',
+      'scadaColorPrimary',
+      'scadaColorSecondary',
+      'scadaColorOutline',
+    ])
+    expect(bindablePropertiesOf(icon({ iconSet: 'scada', symbol: 'leak-sensor' }))).toEqual([
+      'visible',
+      'scadaColorPrimary',
+    ])
+  })
+
+  it('keeps the tint binding of P&ID symbols and of other icon sets', () => {
+    expect(bindablePropertiesOf(icon({ iconSet: 'scada', symbol: 'pid-valveax' }))).toEqual(['color', 'visible'])
+    expect(bindablePropertiesOf(icon({ iconSet: 'lucide', icon: 'activity' }))).toEqual(['color', 'visible'])
+  })
+})
