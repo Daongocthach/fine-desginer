@@ -24,6 +24,7 @@ import { Button } from '@/common/components/ui/button'
 import { Input } from '@/common/components/ui/input'
 import { paths } from '@/constants/routes'
 import type { Screen } from '@/features/screens/types'
+import { nextCopyName } from '../../utils/widget-clipboard.utils'
 import { cn } from '@/utils/cn'
 
 export interface ProjectScreensTabProps {
@@ -67,7 +68,13 @@ export function ProjectScreensTab({
 
   const duplicate = (screen: Screen) =>
     duplicateScreen.mutate(
-      { source: screen, name: t('designer.tools.copyName', { name: screen.name }) },
+      {
+        source: screen,
+        name: nextCopyName(
+          screen.name,
+          screens.map((item) => item.name),
+        ),
+      },
       {
         onSuccess: (copy) => {
           toast.success(t('designer.screensTab.duplicated', { name: copy.name }))

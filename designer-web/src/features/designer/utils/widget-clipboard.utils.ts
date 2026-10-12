@@ -32,6 +32,17 @@ function createCopyNamer(existingNames: readonly string[]): (name: string) => st
   }
 }
 
+/** "Screen" → "Screen 1"; the number is the next free one among `existingNames`. */
+export function nextCopyName(name: string, existingNames: readonly string[]): string {
+  return createCopyNamer(existingNames)(name)
+}
+
+/** "TEXT_INPUT" → "Text input": the base name of a copy of a widget that has no name. */
+function typeBaseName(type: string): string {
+  const words = type.replace(/_/g, ' ').toLowerCase()
+  return words.charAt(0).toUpperCase() + words.slice(1)
+}
+
 export interface PasteOptions {
   /**
    * Keep the parent of copies whose parent was not copied with them (duplicate
@@ -83,7 +94,7 @@ export function pasteWidgetInputs(
       screenId,
       type: widget.type,
       // Only the copied roots get a number suffix; their children keep their names.
-      name: parentCopied ? widget.name : copyName(widget.name || widget.type),
+      name: parentCopied ? widget.name : copyName(widget.name || typeBaseName(widget.type)),
       parentWidgetId,
       x: Math.max(0, widget.x + offset),
       y: Math.max(0, widget.y + offset),
