@@ -18,12 +18,17 @@ import { Badge } from '@/common/components/ui/badge'
 import { Button } from '@/common/components/ui/button'
 import { ColorInput } from '@/common/components/ui/color-input'
 import { Input } from '@/common/components/ui/input'
-import { Switch } from '@/common/components/ui/switch'
 import type { WidgetConfig, WidgetPatch } from '@/features/widgets/types'
+import { INSPECTOR_SCROLL_CLASS_NAME } from '../constants/designer.constants'
 import { useDesignerCommands } from '../hooks/useDesignerCommands'
 import { useDesignerStore, useDesignerStoreApi } from '../stores/designer.store'
 import { sharedConfigFields } from '../utils/multi-edit.utils'
 import { FigmaIconButton } from './FigmaField'
+import { InspectorCardList, InspectorSection } from './InspectorSection'
+import { INSPECTOR_FIELD_CLASS, INSPECTOR_PAIR_CLASS } from './inspector/inspector-styles'
+import { ToggleControl } from './inspector/InspectorControls'
+
+const INSPECTOR_FIELD_LABEL_CLASS = 'text-[11px] font-medium text-muted-foreground'
 
 interface MultiWidgetPropertyPanelProps {
   onBulkBinding?: () => void
@@ -96,8 +101,8 @@ export const MultiWidgetPropertyPanel = memo(function MultiWidgetPropertyPanel({
           const minimum = key === 'width' || key === 'height' ? 1 : key === 'rotation' ? -360 : 0
           patchAll({ [key]: Math.max(minimum, Math.round(next)) })
         }}
-        className="h-8 text-xs"
-        labelClassName="text-[11px]"
+        className={INSPECTOR_FIELD_CLASS}
+        labelClassName={INSPECTOR_FIELD_LABEL_CLASS}
       />
     )
   }
@@ -105,184 +110,164 @@ export const MultiWidgetPropertyPanel = memo(function MultiWidgetPropertyPanel({
   const allLocked = selected.every((widget) => widget.locked)
 
   return (
-    <div className="flex h-full flex-col overflow-y-auto p-3 text-xs">
-      <div className="mb-4 flex flex-wrap gap-1">
-        {typeCounts.map(([type, count]) => (
-          <Badge key={type} variant="secondary" size="sm" className="font-mono text-[10px]">
-            {type} × {count}
-          </Badge>
-        ))}
-      </div>
+    <div className="flex h-full min-h-0 w-full select-none flex-col bg-muted text-xs text-foreground dark:bg-background">
+      <div className={INSPECTOR_SCROLL_CLASS_NAME}>
+        <InspectorCardList>
+          <div className="flex flex-wrap gap-1 px-1 pt-1">
+            {typeCounts.map(([type, count]) => (
+              <Badge key={type} variant="secondary" size="sm" className="font-mono text-[10px]">
+                {type} × {count}
+              </Badge>
+            ))}
+          </div>
 
-      <section className="space-y-2.5" aria-label={t('designer.multiEdit.layout')}>
-        <div className="flex items-center justify-between">
-          <h3 className="font-semibold text-foreground">{t('designer.multiEdit.layout')}</h3>
-        </div>
-        <div className="flex items-center justify-between rounded-md border border-input/60 bg-field/40 p-0.5">
-          <FigmaIconButton title={t('designer.properties.alignLeft', 'Căn trái')} onClick={() => align('left')}>
-            <AlignStartHorizontal size={14} />
-          </FigmaIconButton>
-          <FigmaIconButton
-            title={t('designer.properties.alignCenterHorizontal', 'Căn giữa ngang')}
-            onClick={() => align('hcenter')}
-          >
-            <AlignCenterHorizontal size={14} />
-          </FigmaIconButton>
-          <FigmaIconButton title={t('designer.properties.alignRight', 'Căn phải')} onClick={() => align('right')}>
-            <AlignEndHorizontal size={14} />
-          </FigmaIconButton>
-          <div className="mx-0.5 h-3.5 w-px bg-border/60 shrink-0" />
-          <FigmaIconButton title={t('designer.properties.alignTop', 'Căn trên')} onClick={() => align('top')}>
-            <AlignStartVertical size={14} />
-          </FigmaIconButton>
-          <FigmaIconButton
-            title={t('designer.properties.alignCenterVertical', 'Căn giữa dọc')}
-            onClick={() => align('vcenter')}
-          >
-            <AlignCenterVertical size={14} />
-          </FigmaIconButton>
-          <FigmaIconButton title={t('designer.properties.alignBottom', 'Căn dưới')} onClick={() => align('bottom')}>
-            <AlignEndVertical size={14} />
-          </FigmaIconButton>
-          <div className="mx-0.5 h-3.5 w-px bg-border/60 shrink-0" />
-          {/* Distributing needs at least three widgets (the outer two stay in place). */}
-          <FigmaIconButton
-            title={t('designer.tools.distributeHorizontal')}
-            aria-label={t('designer.tools.distributeHorizontal')}
-            disabled={selectedCount < 3}
-            onClick={() => distribute('horizontal')}
-          >
-            <AlignHorizontalDistributeCenter size={14} />
-          </FigmaIconButton>
-          <FigmaIconButton
-            title={t('designer.tools.distributeVertical')}
-            aria-label={t('designer.tools.distributeVertical')}
-            disabled={selectedCount < 3}
-            onClick={() => distribute('vertical')}
-          >
-            <AlignVerticalDistributeCenter size={14} />
-          </FigmaIconButton>
-        </div>
-        <div className="grid grid-cols-2 gap-2">
-          {geometryField('x', 'X')}
-          {geometryField('y', 'Y')}
-          {geometryField('width', t('designer.multiEdit.width'))}
-          {geometryField('height', t('designer.multiEdit.height'))}
-          {geometryField('rotation', t('designer.multiEdit.rotation'))}
-        </div>
-        <div className="flex items-center justify-between gap-2 pt-1">
-          <span>{t('designer.canvas.show')}</span>
-          <Switch
-            checked={allVisible}
-            onCheckedChange={(checked) => patchAll({ visible: checked })}
-            aria-label={t('designer.canvas.show')}
-          />
-        </div>
-        <div className="flex items-center justify-between gap-2">
-          <span>{t('designer.canvas.lock')}</span>
-          <Switch
-            checked={allLocked}
-            onCheckedChange={(checked) => patchAll({ locked: checked })}
-            aria-label={t('designer.canvas.lock')}
-          />
-        </div>
-      </section>
-
-      <section className="mt-5 space-y-2" aria-label={t('designer.multiEdit.shared')}>
-        <h3 className="font-semibold text-foreground">{t('designer.multiEdit.shared')}</h3>
-        {fields.length === 0 && <p className="text-muted-foreground">{t('designer.multiEdit.noShared')}</p>}
-        {fields.map((field) => {
-          const label = humanize(field.key)
-          if (field.kind === 'boolean')
-            return (
-              <div key={field.key} className="flex items-center justify-between gap-2">
-                <span className="truncate" title={field.key}>
-                  {label}
-                  {field.value === undefined && (
-                    <span className="ml-1 text-muted-foreground">({t('designer.multiEdit.mixed')})</span>
-                  )}
-                </span>
-                <Switch
-                  checked={field.value === true}
-                  onCheckedChange={(checked) => configAll({ [field.key]: checked })}
-                  aria-label={label}
-                />
-              </div>
-            )
-          if (field.kind === 'color')
-            return (
-              <ColorInput
-                key={`${field.key}:${String(field.value ?? '')}`}
-                label={label}
-                value={field.value === undefined ? '' : String(field.value)}
-                placeholder={t('designer.multiEdit.mixed')}
-                onValueChange={(value) => {
-                  if (value.trim()) configAll({ [field.key]: value })
-                }}
-                className="h-8 text-xs"
-                labelClassName="text-[11px]"
-              />
-            )
-          return (
-            <Input
-              key={`${field.key}:${String(field.value ?? 'mixed')}`}
-              label={label}
-              inputMode={field.kind === 'number' ? 'decimal' : undefined}
-              defaultValue={field.value === undefined ? '' : String(field.value)}
-              placeholder={t('designer.multiEdit.mixed')}
-              onKeyDown={commitOnEnter}
-              onBlur={(event) => {
-                const text = event.target.value
-                if (field.kind === 'number') {
-                  const next = Number(text)
-                  if (text.trim() && Number.isFinite(next) && next !== field.value) configAll({ [field.key]: next })
-                } else if (text !== (field.value ?? '') && !(field.value === undefined && text === '')) {
-                  configAll({ [field.key]: text })
-                }
-              }}
-              className="h-8 text-xs"
-              labelClassName="text-[11px]"
+          <InspectorSection id="multi.layout" title={t('designer.multiEdit.layout')}>
+            <div className="flex items-center justify-between rounded-md border border-input/60 bg-field/40 p-0.5">
+              <FigmaIconButton title={t('designer.properties.alignLeft')} onClick={() => align('left')}>
+                <AlignStartHorizontal size={14} />
+              </FigmaIconButton>
+              <FigmaIconButton title={t('designer.properties.alignCenterHorizontal')} onClick={() => align('hcenter')}>
+                <AlignCenterHorizontal size={14} />
+              </FigmaIconButton>
+              <FigmaIconButton title={t('designer.properties.alignRight')} onClick={() => align('right')}>
+                <AlignEndHorizontal size={14} />
+              </FigmaIconButton>
+              <div className="mx-0.5 h-3.5 w-px bg-border/60 shrink-0" />
+              <FigmaIconButton title={t('designer.properties.alignTop')} onClick={() => align('top')}>
+                <AlignStartVertical size={14} />
+              </FigmaIconButton>
+              <FigmaIconButton title={t('designer.properties.alignCenterVertical')} onClick={() => align('vcenter')}>
+                <AlignCenterVertical size={14} />
+              </FigmaIconButton>
+              <FigmaIconButton title={t('designer.properties.alignBottom')} onClick={() => align('bottom')}>
+                <AlignEndVertical size={14} />
+              </FigmaIconButton>
+              <div className="mx-0.5 h-3.5 w-px bg-border/60 shrink-0" />
+              {/* Distributing needs at least three widgets (the outer two stay in place). */}
+              <FigmaIconButton
+                title={t('designer.tools.distributeHorizontal')}
+                aria-label={t('designer.tools.distributeHorizontal')}
+                disabled={selectedCount < 3}
+                onClick={() => distribute('horizontal')}
+              >
+                <AlignHorizontalDistributeCenter size={14} />
+              </FigmaIconButton>
+              <FigmaIconButton
+                title={t('designer.tools.distributeVertical')}
+                aria-label={t('designer.tools.distributeVertical')}
+                disabled={selectedCount < 3}
+                onClick={() => distribute('vertical')}
+              >
+                <AlignVerticalDistributeCenter size={14} />
+              </FigmaIconButton>
+            </div>
+            <div className={INSPECTOR_PAIR_CLASS}>
+              {geometryField('x', 'X')}
+              {geometryField('y', 'Y')}
+              {geometryField('width', t('designer.multiEdit.width'))}
+              {geometryField('height', t('designer.multiEdit.height'))}
+              {geometryField('rotation', t('designer.multiEdit.rotation'))}
+            </div>
+            <ToggleControl
+              label={t('designer.canvas.show')}
+              value={allVisible}
+              onChange={(checked) => patchAll({ visible: checked })}
             />
-          )
-        })}
-      </section>
+            <ToggleControl
+              label={t('designer.canvas.lock')}
+              value={allLocked}
+              onChange={(checked) => patchAll({ locked: checked })}
+            />
+          </InspectorSection>
 
-      <section className="mt-5 space-y-2" aria-label={t('designer.multiEdit.dataTools')}>
-        <h3 className="font-semibold text-foreground">{t('designer.multiEdit.dataTools')}</h3>
-        {onBulkBinding && (
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            className="w-full justify-start gap-2"
-            onClick={onBulkBinding}
-          >
-            <Link2 size={13} /> {t('designer.bulkBinding.open')}
-          </Button>
-        )}
-        {onRepeatForTags && (
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            className="w-full justify-start gap-2"
-            onClick={onRepeatForTags}
-          >
-            <LayoutGrid size={13} /> {t('designer.tagArray.open')}
-          </Button>
-        )}
-        {onSaveComponent && (
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            className="w-full justify-start gap-2"
-            onClick={onSaveComponent}
-          >
-            <Boxes size={13} /> {t('designer.symbols.save')}
-          </Button>
-        )}
-      </section>
+          <InspectorSection id="multi.shared" title={t('designer.multiEdit.shared')}>
+            {fields.length === 0 && <p className="text-muted-foreground">{t('designer.multiEdit.noShared')}</p>}
+            {fields.map((field) => {
+              const label = humanize(field.key)
+              if (field.kind === 'boolean')
+                return (
+                  <ToggleControl
+                    key={field.key}
+                    label={field.value === undefined ? `${label} (${t('designer.multiEdit.mixed')})` : label}
+                    value={field.value === true}
+                    onChange={(checked) => configAll({ [field.key]: checked })}
+                  />
+                )
+              if (field.kind === 'color')
+                return (
+                  <ColorInput
+                    key={`${field.key}:${String(field.value ?? '')}`}
+                    label={label}
+                    value={field.value === undefined ? '' : String(field.value)}
+                    placeholder={t('designer.multiEdit.mixed')}
+                    onValueChange={(value) => {
+                      if (value.trim()) configAll({ [field.key]: value })
+                    }}
+                    className={INSPECTOR_FIELD_CLASS}
+                    labelClassName={INSPECTOR_FIELD_LABEL_CLASS}
+                  />
+                )
+              return (
+                <Input
+                  key={`${field.key}:${String(field.value ?? 'mixed')}`}
+                  label={label}
+                  inputMode={field.kind === 'number' ? 'decimal' : undefined}
+                  defaultValue={field.value === undefined ? '' : String(field.value)}
+                  placeholder={t('designer.multiEdit.mixed')}
+                  onKeyDown={commitOnEnter}
+                  onBlur={(event) => {
+                    const text = event.target.value
+                    if (field.kind === 'number') {
+                      const next = Number(text)
+                      if (text.trim() && Number.isFinite(next) && next !== field.value) configAll({ [field.key]: next })
+                    } else if (text !== (field.value ?? '') && !(field.value === undefined && text === '')) {
+                      configAll({ [field.key]: text })
+                    }
+                  }}
+                  className={INSPECTOR_FIELD_CLASS}
+                  labelClassName={INSPECTOR_FIELD_LABEL_CLASS}
+                />
+              )
+            })}
+          </InspectorSection>
+
+          <InspectorSection id="multi.dataTools" title={t('designer.multiEdit.dataTools')}>
+            {onBulkBinding && (
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                className="w-full justify-start gap-2"
+                onClick={onBulkBinding}
+              >
+                <Link2 size={13} /> {t('designer.bulkBinding.open')}
+              </Button>
+            )}
+            {onRepeatForTags && (
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                className="w-full justify-start gap-2"
+                onClick={onRepeatForTags}
+              >
+                <LayoutGrid size={13} /> {t('designer.tagArray.open')}
+              </Button>
+            )}
+            {onSaveComponent && (
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                className="w-full justify-start gap-2"
+                onClick={onSaveComponent}
+              >
+                <Boxes size={13} /> {t('designer.symbols.save')}
+              </Button>
+            )}
+          </InspectorSection>
+        </InspectorCardList>
+      </div>
     </div>
   )
 })

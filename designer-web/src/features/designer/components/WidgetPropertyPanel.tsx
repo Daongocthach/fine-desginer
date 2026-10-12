@@ -1,26 +1,25 @@
-import { ChevronDown } from 'lucide-react'
+import { HMI_COLORS } from '@/features/widgets/constants/hmi-colors.constants'
 import type { ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Input } from '@/common/components/ui/input'
-import { NumberInput } from '@/common/components/ui/number-input'
 import { cn } from '@/utils/cn'
 import { INSPECTOR_SCROLL_CLASS_NAME } from '../constants/designer.constants'
 import type { InspectorTab } from '../types'
-import { FigmaColorPill, FigmaNumberField } from './FigmaField'
 import { InspectorCardList, InspectorSection, InspectorToggle } from './InspectorSection'
+import { StandardEffectsGroup, StandardLayoutGroup, StandardStyleGroup } from './inspector/StandardGroups'
 import {
-  AppearanceSectionModern,
-  DimensionsSection,
-  EffectsSectionModern,
-  FillSectionModern,
-  PositionSection,
-  StrokeSectionModern,
-} from './inspector/FigmaDesignSections'
-import { SelectControl, ToggleControl } from './inspector/InspectorControls'
+  ColorControl,
+  FontSizeControl,
+  NumberControl,
+  PropPair,
+  SelectControl,
+  TextControl,
+  ToggleControl,
+} from './inspector/InspectorControls'
 import { ScreenTargetSelect } from './inspector/ScreenTargetSelect'
 import { DesignGroup } from './inspector/DesignGroup'
+import { StyleClipboardBar } from './inspector/StyleClipboardBar'
 import { WidgetDesignPanel } from './inspector/WidgetDesignPanel'
-import { CONTEXTUAL_DESIGN_TYPES, hasShadowEffect } from '../utils/inspector.utils'
+import { CONTEXTUAL_DESIGN_TYPES } from '../utils/inspector.utils'
 import { WidgetOperationPanel } from './WidgetOperationPanel'
 import type { DesignerWidget, WidgetConfig, WidgetPatch } from '@/features/widgets/types'
 
@@ -63,6 +62,7 @@ export function WidgetPropertyPanel({ tab, onOpenCode, ...props }: WidgetPropert
       <div className={INSPECTOR_SCROLL_CLASS_NAME}>
         {tab === 'design' ? (
           <InspectorCardList>
+            <StyleClipboardBar widget={widget} onConfigChange={props.onConfigChange} />
             {CONTEXTUAL_DESIGN_TYPES.has(type) ? <WidgetDesignPanel {...props} /> : <LegacyDesignPanel {...props} />}
           </InspectorCardList>
         ) : (
@@ -90,27 +90,26 @@ function LegacyDesignPanel({ widget, widgets, onChange, onConfigChange, projectI
   const config = widget.config
 
   const text = (key: string, label: string, fallback = '', extra?: { placeholder?: string }) => (
-    <Input
+    <TextControl
       enableSymbols={['text', 'textOn', 'textOff', 'title', 'label', 'unit', 'trend', 'confirmMessage'].includes(key)}
       label={label}
       value={stringValue(config[key], fallback)}
-      onChange={(event) => onConfigChange({ [key]: event.target.value })}
+      onChange={(value) => onConfigChange({ [key]: value })}
       placeholder={extra?.placeholder}
-      className="h-8 text-xs"
     />
   )
   const num = (key: string, label: string, fallback: number, extra?: { min?: number; max?: number; step?: number }) => (
-    <NumberInput
+    <NumberControl
       label={label}
       min={extra?.min}
       max={extra?.max}
       step={extra?.step}
       value={numberValue(config[key], fallback)}
-      onValueChange={(value) => onConfigChange({ [key]: value })}
+      onChange={(value) => onConfigChange({ [key]: value })}
     />
   )
   const color = (key: string, label: string, fallback: string) => (
-    <ColorField
+    <ColorControl
       label={label}
       value={stringValue(config[key], fallback)}
       onChange={(value) => onConfigChange({ [key]: value })}
@@ -123,15 +122,15 @@ function LegacyDesignPanel({ widget, widgets, onChange, onConfigChange, projectI
       return (
         <>
           {text('text', t('designer.properties.buttonText'))}
-          {text('icon', t('designer.properties.iconName', 'Tên icon (Lucide)'))}
+          {text('icon', t('designer.properties.iconName'))}
           <ScreenTargetSelect
-            label={t('designer.properties.targetScreen', 'Màn hình đích')}
+            label={t('designer.properties.targetScreen')}
             value={stringValue(config.targetScreenId)}
             onChange={(targetScreenId) => onConfigChange({ targetScreenId })}
             projectId={projectId}
           />
           <InspectorToggle
-            label={t('designer.properties.navActive', 'Đang hoạt động (Active)')}
+            label={t('designer.properties.navActive')}
             value={config.active === true}
             onChange={(active) => onConfigChange({ active })}
           />
@@ -140,10 +139,10 @@ function LegacyDesignPanel({ widget, widgets, onChange, onConfigChange, projectI
     }
     if (type === 'TOGGLE_BUTTON') {
       return (
-        <div className="grid grid-cols-2 gap-2">
+        <PropPair>
           {text('textOn', t('designer.properties.onText'))}
           {text('textOff', t('designer.properties.offText'))}
-        </div>
+        </PropPair>
       )
     }
     if (type === 'POPUP') return text('title', t('designer.properties.popupTitle'), t('designer.palette.items.POPUP'))
@@ -152,11 +151,11 @@ function LegacyDesignPanel({ widget, widgets, onChange, onConfigChange, projectI
         <>
           {text('label', t('designer.properties.label'))}
           <SelectControl
-            label={t('designer.properties.stateFrom', 'Nguồn trạng thái')}
+            label={t('designer.properties.stateFrom')}
             value={stringValue(config.stateFrom, 'value')}
             options={[
-              { value: 'value', label: t('designer.properties.stateFromValue', 'Giá trị tag (Value)') },
-              { value: 'quality', label: t('designer.properties.stateFromQuality', 'Chất lượng tag (Quality/Online)') },
+              { value: 'value', label: t('designer.properties.stateFromValue') },
+              { value: 'quality', label: t('designer.properties.stateFromQuality') },
             ]}
             onChange={(stateFrom) => onConfigChange({ stateFrom })}
           />
@@ -172,27 +171,27 @@ function LegacyDesignPanel({ widget, widgets, onChange, onConfigChange, projectI
       return (
         <>
           {text('label', t('designer.properties.label'))}
-          {text('code', t('designer.properties.code', 'Mã cảm biến (Code)'))}
+          {text('code', t('designer.properties.code'))}
           <SelectControl
-            label={t('designer.properties.layout', 'Bố cục (Layout)')}
+            label={t('designer.properties.layout')}
             value={stringValue(config.layout, 'card')}
             options={[
-              { value: 'card', label: 'Thẻ đầy đủ (Card)' },
-              { value: 'metric', label: 'Chỉ số (Metric)' },
-              { value: 'row', label: 'Dòng danh sách (Row)' },
-              { value: 'readout', label: 'Đồng hồ hiển thị (Readout)' },
-              { value: 'inline', label: 'Nội tuyến (Inline)' },
+              { value: 'card', label: t('designer.properties.layoutCard') },
+              { value: 'metric', label: t('designer.properties.layoutMetric') },
+              { value: 'row', label: t('designer.properties.layoutRow') },
+              { value: 'readout', label: t('designer.properties.layoutReadout') },
+              { value: 'inline', label: t('designer.properties.layoutInline') },
             ]}
             onChange={(layout) => onConfigChange({ layout })}
           />
-          <div className="grid grid-cols-2 gap-2">
+          <PropPair>
             {num('value', t('designer.properties.value'), 0)}
             {text('unit', t('designer.properties.unit'))}
-          </div>
-          <div className="grid grid-cols-2 gap-2">
-            {num('decimals', t('designer.properties.decimals', 'Số thập phân'), 0, { min: 0, max: 6 })}
-            {text('icon', t('designer.properties.iconName', 'Icon'))}
-          </div>
+          </PropPair>
+          <PropPair>
+            {num('decimals', t('designer.properties.decimals'), 0, { min: 0, max: 6 })}
+            {text('icon', t('designer.properties.iconName'))}
+          </PropPair>
           {text('trend', t('designer.properties.trend'), '', { placeholder: '+12%' })}
         </>
       )
@@ -201,34 +200,34 @@ function LegacyDesignPanel({ widget, widgets, onChange, onConfigChange, projectI
       return (
         <>
           {type !== 'GAUGE' && text('label', t('designer.properties.label'))}
-          {type === 'TANK' && text('code', t('designer.properties.code', 'Mã cảm biến (Code)'))}
+          {type === 'TANK' && text('code', t('designer.properties.code'))}
           {type === 'TANK' && (
             <SelectControl
-              label={t('designer.properties.tankShape', 'Hình dạng bồn')}
+              label={t('designer.properties.tankShape')}
               value={stringValue(config.shape, 'basin')}
               options={[
-                { value: 'basin', label: 'Bể đáy cong (Basin)' },
-                { value: 'rect', label: 'Bể chữ nhật (Rectangle)' },
-                { value: 'cylinder', label: 'Bồn trụ đứng (Cylinder)' },
+                { value: 'basin', label: t('designer.properties.tankShapeBasin') },
+                { value: 'rect', label: t('designer.properties.tankShapeRect') },
+                { value: 'cylinder', label: t('designer.properties.tankShapeCylinder') },
               ]}
               onChange={(shape) => onConfigChange({ shape })}
             />
           )}
-          <div className="grid grid-cols-2 gap-2">
+          <PropPair>
             {num('value', t('designer.properties.value'), 0)}
             {text('unit', t('designer.properties.unit'))}
             {num('min', t('designer.properties.min'), 0)}
             {num('max', t('designer.properties.max'), 100)}
-          </div>
+          </PropPair>
           {type === 'TANK' && (
             <>
               <InspectorToggle
-                label={t('designer.properties.showScale', 'Hiển thị thang đo')}
+                label={t('designer.properties.showScale')}
                 value={config.showScale === true}
                 onChange={(showScale) => onConfigChange({ showScale })}
               />
               {config.showScale === true &&
-                num('scaleTicks', t('designer.properties.scaleTicks', 'Số vạch chia'), 5, { min: 2, max: 11 })}
+                num('scaleTicks', t('designer.properties.scaleTicks'), 5, { min: 2, max: 11 })}
             </>
           )}
         </>
@@ -240,16 +239,16 @@ function LegacyDesignPanel({ widget, widgets, onChange, onConfigChange, projectI
         <>
           {text('title', t('designer.properties.title'))}
           <SelectControl
-            label={t('designer.properties.listKind', 'Loại danh sách')}
+            label={t('designer.properties.listKind')}
             value={stringValue(config.listKind, 'alarms')}
             options={[
-              { value: 'alarms', label: 'Cảnh báo (Alarms)' },
-              { value: 'events', label: 'Sự kiện (Events)' },
+              { value: 'alarms', label: t('designer.properties.listKindAlarms') },
+              { value: 'events', label: t('designer.properties.listKindEvents') },
             ]}
             onChange={(listKind) => onConfigChange({ listKind })}
           />
           <ToggleControl
-            label={t('designer.properties.showHeader', 'Hiển thị tiêu đề bảng')}
+            label={t('designer.properties.showHeader')}
             value={config.showHeader !== false}
             onChange={(showHeader) => onConfigChange({ showHeader })}
           />
@@ -274,12 +273,12 @@ function LegacyDesignPanel({ widget, widgets, onChange, onConfigChange, projectI
           {text('label', t('designer.properties.label'))}
           {type === 'PUMP' && (
             <SelectControl
-              label={t('designer.properties.pumpDisplay', 'Chế độ hiển thị')}
+              label={t('designer.properties.pumpDisplay')}
               value={stringValue(config.display, 'full')}
               options={[
-                { value: 'full', label: 'Đầy đủ (Hình + Nhãn + Badge)' },
-                { value: 'symbol', label: 'Chỉ hình thiết bị (Symbol)' },
-                { value: 'badge', label: 'Chỉ trạng thái (Badge)' },
+                { value: 'full', label: t('designer.properties.pumpDisplayFull') },
+                { value: 'symbol', label: t('designer.properties.pumpDisplaySymbol') },
+                { value: 'badge', label: t('designer.properties.pumpDisplayBadge') },
               ]}
               onChange={(display) => onConfigChange({ display })}
             />
@@ -287,23 +286,34 @@ function LegacyDesignPanel({ widget, widgets, onChange, onConfigChange, projectI
         </>
       )
     }
+    if (type === 'ALARM_INFO') {
+      return (
+        <>
+          {text('title', t('designer.properties.title'))}
+          {text('message', t('designer.properties.message'))}
+          {text('source', t('designer.properties.source'))}
+          {text('time', t('designer.properties.time'))}
+          {text('severity', t('designer.properties.severity'))}
+        </>
+      )
+    }
     if (type === 'DATETIME') {
       return (
         <>
           <SelectControl
-            label={t('designer.properties.timeSource', 'Nguồn thời gian')}
+            label={t('designer.properties.timeSource')}
             value={stringValue(config.timeSource, 'realtime')}
             options={[
-              { value: 'realtime', label: t('designer.properties.timeSourceRealtime', 'Thời gian thực (Hệ thống)') },
-              { value: 'custom', label: t('designer.properties.timeSourceCustom', 'Thời gian tùy chỉnh') },
+              { value: 'realtime', label: t('designer.properties.timeSourceRealtime') },
+              { value: 'custom', label: t('designer.properties.timeSourceCustom') },
             ]}
             onChange={(timeSource) => onConfigChange({ timeSource })}
           />
           {config.timeSource === 'custom' &&
-            text('customTime', t('designer.properties.customTime', 'Thời gian tùy chỉnh'), '', {
+            text('customTime', t('designer.properties.customTime'), '', {
               placeholder: '2026-10-09 14:30:00',
             })}
-          {text('format', t('designer.properties.dateFormat', 'Định dạng'), 'HH:mm:ss DD/MM/YYYY', {
+          {text('format', t('designer.properties.dateFormat'), 'HH:mm:ss DD/MM/YYYY', {
             placeholder: 'HH:mm:ss DD/MM/YYYY',
           })}
         </>
@@ -318,7 +328,7 @@ function LegacyDesignPanel({ widget, widgets, onChange, onConfigChange, projectI
     if ([...BUTTON_TEXT_TYPES, 'TOGGLE_BUTTON', 'ROCKER_BUTTON'].includes(type)) {
       return (
         <>
-          <FontSizeField
+          <FontSizeControl
             label={t('designer.properties.fontSize')}
             value={numberValue(config.fontSize, 14)}
             onChange={(fontSize) => onConfigChange({ fontSize })}
@@ -330,7 +340,7 @@ function LegacyDesignPanel({ widget, widgets, onChange, onConfigChange, projectI
     if (type === 'NUMERIC_VALUE') {
       return (
         <>
-          <FontSizeField
+          <FontSizeControl
             label={t('designer.properties.valueFontSize')}
             value={numberValue(config.fontSize, 24)}
             onChange={(fontSize) => onConfigChange({ fontSize })}
@@ -343,7 +353,7 @@ function LegacyDesignPanel({ widget, widgets, onChange, onConfigChange, projectI
     if (type === 'ALARM_LIST') {
       return (
         <>
-          <FontSizeField
+          <FontSizeControl
             label={t('designer.properties.fontSize')}
             value={numberValue(config.fontSize, 13)}
             onChange={(fontSize) => onConfigChange({ fontSize })}
@@ -356,20 +366,20 @@ function LegacyDesignPanel({ widget, widgets, onChange, onConfigChange, projectI
     if (type === 'INDICATOR' || type === 'LED') {
       return (
         <>
-          <FontSizeField
+          <FontSizeControl
             label={t('designer.properties.fontSize')}
             value={numberValue(config.fontSize, 13)}
             onChange={(fontSize) => onConfigChange({ fontSize })}
           />
-          {color(textColorKey, t('designer.properties.textColor'), '#e2e8f0')}
+          {color(textColorKey, t('designer.properties.textColor'), '#0f172a')}
         </>
       )
     }
-    if (type === 'GAUGE') return color(textColorKey, t('designer.properties.textColor'), '#e2e8f0')
+    if (type === 'GAUGE') return color(textColorKey, t('designer.properties.textColor'), '#1e293b')
     if (type === 'DATETIME') {
       return (
         <>
-          <FontSizeField
+          <FontSizeControl
             label={t('designer.properties.fontSize')}
             value={numberValue(config.fontSize, 14)}
             onChange={(fontSize) => onConfigChange({ fontSize })}
@@ -386,8 +396,8 @@ function LegacyDesignPanel({ widget, widgets, onChange, onConfigChange, projectI
     if (type === 'RECTANGLE' || type === 'ELLIPSE' || type === 'TRIANGLE' || type === 'LINE') {
       return (
         <>
-          {type !== 'LINE' && color('fill', t('designer.properties.fill'), '#1e293b')}
-          {color('stroke', t('designer.properties.strokeColor'), '#64748b')}
+          {type !== 'LINE' && color('fill', t('designer.properties.fill'), 'transparent')}
+          {color('stroke', t('designer.properties.strokeColor'), '#475569')}
           {type === 'LINE' && num('strokeWidth', t('designer.properties.strokeWidth'), 2, { min: 1 })}
         </>
       )
@@ -395,7 +405,7 @@ function LegacyDesignPanel({ widget, widgets, onChange, onConfigChange, projectI
     if (type === 'INDICATOR' || type === 'LED') {
       return (
         <>
-          {color('colorOn', t('designer.properties.onColor'), '#22c55e')}
+          {color('colorOn', t('designer.properties.onColor'), HMI_COLORS.ok)}
           {color('colorOff', t('designer.properties.offColor'), '#475569')}
         </>
       )
@@ -403,7 +413,7 @@ function LegacyDesignPanel({ widget, widgets, onChange, onConfigChange, projectI
     if (type === 'GAUGE' || type === 'LINEAR_GAUGE') {
       return (
         <>
-          {color('color', t('designer.properties.valueBar'), '#2563eb')}
+          {color('color', t('designer.properties.valueBar'), HMI_COLORS.accent)}
           {color('trackColor', t('designer.properties.trackColor'), '#e2e8f0')}
         </>
       )
@@ -411,7 +421,7 @@ function LegacyDesignPanel({ widget, widgets, onChange, onConfigChange, projectI
     if (type === 'NUMERIC_VALUE') {
       return (
         <>
-          {color('iconColor', t('designer.properties.iconColor'), '#2563eb')}
+          {color('iconColor', t('designer.properties.iconColor'), HMI_COLORS.accent)}
           {color('iconBackground', t('designer.properties.iconBackground'), '#eff6ff')}
           {color('trendColor', t('designer.properties.trendColor'), '#059669')}
         </>
@@ -422,7 +432,7 @@ function LegacyDesignPanel({ widget, widgets, onChange, onConfigChange, projectI
         <>
           {color('fillColor', t('designer.properties.liquidColor'), '#38bdf8')}
           {color('emptyColor', t('designer.properties.emptyColor'), '#f1f5f9')}
-          {color('tankBorderColor', t('designer.properties.tankBorder'), '#94a3b8')}
+          {color('tankBorderColor', t('designer.properties.tankBorder'), HMI_COLORS.neutral)}
         </>
       )
     }
@@ -430,16 +440,16 @@ function LegacyDesignPanel({ widget, widgets, onChange, onConfigChange, projectI
       return (
         <>
           {color('headerBackground', t('designer.properties.headerOrGrid'), '#e2e8f0')}
-          {color('iconColor', t('designer.properties.alarmIcon'), '#f59e0b')}
+          {color('iconColor', t('designer.properties.alarmIcon'), HMI_COLORS.warn)}
         </>
       )
     }
     if (EQUIPMENT_TYPES.includes(type)) {
       return (
         <>
-          {color('runningColor', t('designer.properties.runningColor'), '#10b981')}
+          {color('runningColor', t('designer.properties.runningColor'), HMI_COLORS.ok)}
           {color('stoppedColor', t('designer.properties.stoppedColor'), '#64748b')}
-          {color('alarmColor', t('designer.properties.alarmColor'), '#ef4444')}
+          {color('alarmColor', t('designer.properties.alarmColor'), HMI_COLORS.bad)}
           {color('badgeBackground', t('designer.properties.badgeBackground'), '#f1f5f9')}
         </>
       )
@@ -447,9 +457,17 @@ function LegacyDesignPanel({ widget, widgets, onChange, onConfigChange, projectI
     if (type === 'PIPE') {
       return (
         <>
-          {color('color', t('designer.properties.pipeColor'), '#94a3b8')}
+          {color('color', t('designer.properties.pipeColor'), HMI_COLORS.neutral)}
           {color('flowColor', t('designer.properties.flowColor'), '#38bdf8')}
           {color('flowHighlightColor', t('designer.properties.flowHighlight'), '#bae6fd')}
+        </>
+      )
+    }
+    if (type === 'LANGUAGE_SELECTOR') {
+      return (
+        <>
+          {color('color', t('designer.properties.iconColor'), '#0f172a')}
+          {num('iconSize', t('designer.properties.iconSize'), 22, { min: 8, max: 96 })}
         </>
       )
     }
@@ -487,96 +505,22 @@ function LegacyDesignPanel({ widget, widgets, onChange, onConfigChange, projectI
           {writeFields}
         </DesignGroup>
       )}
-      <DesignGroup kind="layout">
-        <PositionSection widget={widget} widgets={widgets} onChange={onChange} onConfigChange={onConfigChange} />
-        <DimensionsSection widget={widget} onChange={onChange} onConfigChange={onConfigChange} />
-      </DesignGroup>
-      <DesignGroup kind="style">
-        {typography && (
-          <InspectorSection id="design.typography" title={t('designer.properties.typography')}>
-            {typography}
-          </InspectorSection>
-        )}
-        {colors && (
-          <InspectorSection id="design.widgetColors" title={t('designer.properties.widgetColors')}>
-            {colors}
-          </InspectorSection>
-        )}
-        <AppearanceSectionModern widget={widget} onChange={onChange} onConfigChange={onConfigChange} />
-        <FillSectionModern widget={widget} onConfigChange={onConfigChange} />
-        <StrokeSectionModern widget={widget} onConfigChange={onConfigChange} />
-      </DesignGroup>
-      <DesignGroup kind="effects" configured={hasShadowEffect(config)}>
-        <EffectsSectionModern widget={widget} onConfigChange={onConfigChange} />
-      </DesignGroup>
+      <StandardLayoutGroup widget={widget} widgets={widgets} onChange={onChange} onConfigChange={onConfigChange} />
+      <StandardStyleGroup
+        widget={widget}
+        onChange={onChange}
+        onConfigChange={onConfigChange}
+        typography={
+          typography && (
+            <InspectorSection id="design.typography" title={t('designer.properties.typography')}>
+              {typography}
+            </InspectorSection>
+          )
+        }
+        typeStyle={colors}
+      />
+      <StandardEffectsGroup widget={widget} onConfigChange={onConfigChange} />
     </>
-  )
-}
-
-const FONT_SIZE_PRESETS = [8, 9, 10, 11, 12, 13, 14, 15, 16, 18, 20, 24, 28, 32, 36, 40, 48, 56, 64, 72, 96]
-
-function FontSizeField({
-  value,
-  onChange,
-  label,
-}: {
-  value: number
-  onChange: (value: number) => void
-  label: string
-}) {
-  const { t } = useTranslation()
-  return (
-    <div className="space-y-1">
-      <span className="text-[11px] font-medium text-muted-foreground select-none">{label}</span>
-      <div className="flex items-center gap-1.5">
-        <FigmaNumberField
-          prefix="T"
-          ariaLabel={label}
-          value={value}
-          min={6}
-          max={256}
-          unit="px"
-          onChange={onChange}
-          className="flex-1"
-        />
-        <div className="relative w-24 shrink-0">
-          <select
-            value={FONT_SIZE_PRESETS.includes(value) ? value : ''}
-            onChange={(event) => {
-              const next = Number(event.target.value)
-              if (next) onChange(next)
-            }}
-            className={cn(
-              'h-7.5 w-full cursor-pointer appearance-none rounded-md border border-input/60 bg-field/40 pl-2.5 pr-6 text-xs font-medium text-foreground outline-none transition',
-              'hover:bg-muted/40 focus:border-primary/60 focus:ring-1 focus:ring-primary/20',
-            )}
-            aria-label={t('designer.inspector.fontSizePresets', { name: label })}
-          >
-            <option value="" disabled hidden>
-              {`${value} px`}
-            </option>
-            {FONT_SIZE_PRESETS.map((size) => (
-              <option key={size} value={size} className="bg-popover text-popover-foreground">
-                {size} px
-              </option>
-            ))}
-          </select>
-          <ChevronDown
-            size={12}
-            className="pointer-events-none absolute right-2 top-1/2 -translate-y-1/2 text-muted-foreground"
-          />
-        </div>
-      </div>
-    </div>
-  )
-}
-
-function ColorField({ label, value, onChange }: { label: string; value: string; onChange: (value: string) => void }) {
-  return (
-    <div className="space-y-1">
-      <span className="text-[11px] font-medium text-muted-foreground select-none">{label}</span>
-      <FigmaColorPill ariaLabel={label} color={value} onChangeColor={onChange} />
-    </div>
   )
 }
 

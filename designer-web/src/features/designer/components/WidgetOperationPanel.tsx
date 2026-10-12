@@ -90,13 +90,13 @@ export function WidgetOperationPanel({
           {(STRICT_DATA_TYPES as readonly string[]).includes(type) && (
             <div className="pt-2 border-t border-border/40 space-y-2">
               <InspectorToggle
-                label={t('designer.properties.strictData', 'Chỉ hiển thị dữ liệu thực (hiện “—” khi chưa có)')}
+                label={t('designer.properties.strictData')}
                 value={config.strictData === true}
                 onChange={(strictData) => onConfigChange({ strictData })}
               />
               {['NUMERIC_VALUE', 'TANK', 'PUMP'].includes(type) && (
                 <Input
-                  label={t('designer.properties.sampleValue', 'Giá trị mẫu (chỉ designer/preview)')}
+                  label={t('designer.properties.sampleValue')}
                   value={config.sampleValue !== undefined ? String(config.sampleValue) : ''}
                   onChange={(e) => {
                     const val = e.target.value.trim()

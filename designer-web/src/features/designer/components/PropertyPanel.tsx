@@ -64,7 +64,7 @@ export function PropertyPanel({
               {/* Kích thước: xuống dòng riêng */}
               <div className="space-y-1">
                 <span className="text-[11px] font-medium text-muted-foreground select-none">
-                  {t('designer.properties.dimensions', 'Kích thước')}
+                  {t('designer.properties.dimensions')}
                 </span>
                 <div className="grid grid-cols-2 gap-2">
                   <FigmaNumberField
@@ -89,14 +89,14 @@ export function PropertyPanel({
           </InspectorSection>
 
           {/* Màu tô / Nền: màu và opacity cùng 1 row */}
-          <InspectorSection id="screen.background" title={t('designer.properties.fill', 'Màu tô (Fill)')}>
+          <InspectorSection id="screen.background" title={t('designer.properties.fill')}>
             <div className="space-y-1">
               <span className="text-[11px] font-medium text-muted-foreground select-none">
-                {t('designer.properties.background', 'Màu nền')}
+                {t('designer.properties.background')}
               </span>
               <div className="flex items-center gap-1.5">
                 <FigmaColorPill
-                  ariaLabel={t('designer.properties.background', 'Màu nền')}
+                  ariaLabel={t('designer.properties.background')}
                   color={backgroundColor}
                   onChangeColor={(value) => handleField('backgroundColor', value)}
                   className="flex-1 min-w-0"
@@ -116,7 +116,7 @@ export function PropertyPanel({
             </div>
           </InspectorSection>
 
-          <InspectorSection id="screen.grid" title={t('designer.properties.gridAndSnapping', 'Lưới & Căn chỉnh')}>
+          <InspectorSection id="screen.grid" title={t('designer.properties.gridAndSnapping')}>
             <div className="space-y-2.5">
               <InspectorToggle
                 label={t('designer.properties.showGrid')}
@@ -126,7 +126,7 @@ export function PropertyPanel({
               <div className="space-y-2">
                 <div className="space-y-1">
                   <span className="text-[11px] font-medium text-muted-foreground select-none">
-                    {t('designer.properties.gridSize', 'Cỡ lưới')}
+                    {t('designer.properties.gridSize')}
                   </span>
                   <FigmaNumberField
                     prefix="G"
@@ -140,7 +140,7 @@ export function PropertyPanel({
                 </div>
                 <div className="space-y-1">
                   <span className="text-[11px] font-medium text-muted-foreground select-none">
-                    {t('designer.properties.gridColor', 'Màu lưới')}
+                    {t('designer.properties.gridColor')}
                   </span>
                   <FigmaColorPill color={gridColor} onChangeColor={(value) => handleField('gridColor', value)} />
                 </div>

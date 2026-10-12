@@ -259,8 +259,8 @@ export const DEFAULT_PALETTE: readonly DesignerPaletteItem[] = [
     label: 'Progress Bar',
     category: 'Display',
     icon: ChartNoAxesColumnIncreasing,
-    defaultSize: { width: 240, height: 52 },
-    defaultConfig: { label: 'Efficiency', value: 87, unit: '%', color: '#2563eb' },
+    defaultSize: { width: 240, height: 24 },
+    defaultConfig: { value: 87, unit: '%', color: '#2563eb' },
   },
 
   // Data
@@ -496,7 +496,6 @@ export const EXTENDED_PALETTE_ITEMS: readonly DesignerPaletteItem[] = [
     defaultConfig: {
       format: 'HH:mm:ss DD/MM/YYYY',
       timeSource: 'realtime',
-      showIcon: true,
       textAlign: 'center',
     },
   },

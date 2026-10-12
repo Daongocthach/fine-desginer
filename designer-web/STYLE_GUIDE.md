@@ -59,3 +59,25 @@ UI theo theme provider; không đọc localStorage trực tiếp ở từng comp
 Component chỉ dùng ở một feature nằm trong feature đó. Primitive tái sử dụng đặt ở common/components/ui với tên file kebab-case. Giữ typed props và import type; không thêm kiểu any để tránh sửa contract.
 
 Khi thêm widget, đồng bộ type, palette, registry, property panel, binding/action, locale và contract backend. Khi sửa UI, chạy các kiểm tra trong [AGENTS.md](AGENTS.md) và kiểm tra trạng thái tương tác liên quan.
+
+## Inspector (tab Thiết kế)
+
+Áp dụng cho panel bên phải của designer (`src/features/designer/components/inspector/`). Hằng class dùng chung nằm trong `inspector/inspector-styles.ts`; không viết lại class nhãn hay field trong từng file.
+
+| Thành phần | Quy định |
+| --- | --- |
+| Nhãn field | `INSPECTOR_LABEL_CLASS`: `text-[11px] font-medium text-muted-foreground`, nằm trên control. Không dùng `text-primary` cho nhãn. |
+| Nhãn hàng (toggle, pill) | `INSPECTOR_ROW_LABEL_CLASS`, cùng cỡ chữ, nằm bên trái control. |
+| Field nhập (text, số, select) | `INSPECTOR_FIELD_CLASS`: cao `h-8.5`, `rounded-lg`, `border-input/80`, `bg-field/70`, `text-xs`. |
+| Hai field cạnh nhau | `INSPECTOR_PAIR_CLASS`: `grid grid-cols-2 gap-2`. |
+| Tiêu đề block trong group | `INSPECTOR_BLOCK_TITLE_CLASS`. Group (cấp cao nhất) là accordion có thể thu gọn. |
+| Toggle | `ToggleControl`, dùng `Switch size="sm"`. Không thu nhỏ bằng `scale-*`. |
+| Số | Ô số có ↑/↓ để tăng/giảm. Enter hoặc blur để lưu, Esc để trả về giá trị cũ. |
+| Màu | Ô màu có hex, độ trong suốt và nút reset khi giá trị là tuỳ chọn. Mặc định hiển thị phải khớp màu widget thật khi chưa đặt. |
+| Lựa chọn | Dưới 4 lựa chọn ngắn hoặc có icon thì dùng `SegmentedControl`. Còn lại dùng `Select`. Không dùng `<select>` gốc của trình duyệt. |
+| Cỡ chữ | Ô số kèm menu preset. |
+| Hint và trạng thái trống | Field phức tạp có `InspectorHint`. Tab không được trống: nếu type không có field nội dung thì vẫn hiện nhóm Bố cục và Kiểu. |
+
+Thứ tự group của mọi widget: Nội dung → Bố cục → Kiểu → Hiệu ứng & nâng cao. Nhóm Hiệu ứng & nâng cao mặc định đóng.
+
+Quy ước chữ và màu: mọi chuỗi qua `t()`, không có fallback tiếng Việt trong `t(key, '…')`. Màu mặc định của inspector phải lấy từ cùng giá trị mà renderer dùng.

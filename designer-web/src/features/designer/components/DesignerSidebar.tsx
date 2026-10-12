@@ -778,7 +778,7 @@ export function DesignerSidebar({
                                   <span className="pointer-events-none flex h-6 w-6 shrink-0 items-center justify-center rounded-md border border-input/60 bg-muted/40 overflow-hidden text-slate-600 transition-colors group-hover/item:border-primary/40 group-hover/item:bg-primary/5 dark:text-slate-300">
                                     <WidgetVisualPreview item={item} />
                                   </span>
-                                  <span className="pointer-events-none min-w-0 flex-1 truncate text-xs font-medium text-slate-700 transition-colors group-hover/item:text-primary dark:text-slate-200 dark:group-hover/item:text-primary">
+                                  <span className="pointer-events-none min-w-0 flex-1 truncate text-[11px] font-bold tracking-tight text-slate-700 transition-colors group-hover/item:text-primary dark:text-slate-200 dark:group-hover/item:text-primary">
                                     {localizedLabel}
                                   </span>
                                 </button>

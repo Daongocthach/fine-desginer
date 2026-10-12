@@ -1,5 +1,6 @@
 import * as React from 'react'
 import { ChevronDown, ChevronUp } from 'lucide-react'
+import { useTranslation } from 'react-i18next'
 import { cn } from '@/utils/cn'
 
 /** Number of decimal places of a finite number (handles `1e-7` notation). */
@@ -52,8 +53,11 @@ export const FigmaNumberField = React.forwardRef<HTMLInputElement, FigmaNumberFi
     },
     ref,
   ) => {
+    const { t } = useTranslation()
     const inputRef = React.useRef<HTMLInputElement>(null)
     React.useImperativeHandle(ref, () => inputRef.current as HTMLInputElement)
+    // Value when the field got focus, restored by Esc.
+    const focusValueRef = React.useRef<number | string>(value)
 
     const [prevValue, setPrevValue] = React.useState(value)
     const [text, setText] = React.useState<string>(() => String(value ?? 0))
@@ -109,6 +113,13 @@ export const FigmaNumberField = React.forwardRef<HTMLInputElement, FigmaNumberFi
         e.preventDefault()
         handleDecrement(mult)
       } else if (e.key === 'Enter') {
+        e.currentTarget.blur()
+      } else if (e.key === 'Escape') {
+        const original = focusValueRef.current
+        const num = typeof original === 'number' ? original : parseFloat(String(original))
+        textRef.current = String(original ?? 0)
+        setText(String(original ?? 0))
+        if (!isNaN(num) && num !== value) onChange(num)
         e.currentTarget.blur()
       }
     }
@@ -189,6 +200,9 @@ export const FigmaNumberField = React.forwardRef<HTMLInputElement, FigmaNumberFi
           value={isControlled ? text : undefined}
           defaultValue={!isControlled ? value : undefined}
           onChange={handleChange}
+          onFocus={() => {
+            focusValueRef.current = value
+          }}
           onBlur={handleBlur}
           onKeyDown={handleKeyDown}
           placeholder={placeholder}
@@ -211,7 +225,7 @@ export const FigmaNumberField = React.forwardRef<HTMLInputElement, FigmaNumberFi
             onMouseUp={stopTimer}
             onMouseLeave={stopTimer}
             className="flex flex-1 items-center justify-center text-muted-foreground/70 transition-colors hover:bg-foreground/[0.06] hover:text-foreground active:bg-foreground/10 disabled:opacity-25 disabled:hover:bg-transparent disabled:hover:text-muted-foreground"
-            aria-label="Tăng giá trị"
+            aria-label={t('designer.inspector.fields.increase')}
           >
             <ChevronUp size={10} strokeWidth={2.5} />
           </button>
@@ -228,7 +242,7 @@ export const FigmaNumberField = React.forwardRef<HTMLInputElement, FigmaNumberFi
             onMouseUp={stopTimer}
             onMouseLeave={stopTimer}
             className="flex flex-1 items-center justify-center border-t border-input/70 text-muted-foreground/70 transition-colors hover:bg-foreground/[0.06] hover:text-foreground active:bg-foreground/10 disabled:opacity-25 disabled:hover:bg-transparent disabled:hover:text-muted-foreground"
-            aria-label="Giảm giá trị"
+            aria-label={t('designer.inspector.fields.decrease')}
           >
             <ChevronDown size={10} strokeWidth={2.5} />
           </button>
@@ -390,21 +404,24 @@ export function FigmaColorPill({
           className="ml-2 w-16 bg-transparent font-mono text-xs uppercase font-medium text-foreground outline-none placeholder:text-muted-foreground/50"
         />
 
-        {/* Vertical Divider */}
-        <span className="h-3.5 w-px bg-border/60 mx-1.5 shrink-0" aria-hidden="true" />
+        {onChangeOpacity && (
+          <>
+            {/* Vertical Divider */}
+            <span className="h-3.5 w-px bg-border/60 mx-1.5 shrink-0" aria-hidden="true" />
 
-        {/* Opacity % */}
-        <div className="flex items-center ml-auto">
-          <input
-            type="text"
-            value={opacityText}
-            onChange={handleOpacityChange}
-            onBlur={handleOpacityBlur}
-            disabled={!onChangeOpacity}
-            className="w-7 text-right bg-transparent font-mono text-xs text-foreground outline-none disabled:opacity-50"
-          />
-          <span className="ml-0.5 select-none font-mono text-[10px] text-muted-foreground">%</span>
-        </div>
+            {/* Opacity % */}
+            <div className="flex items-center ml-auto">
+              <input
+                type="text"
+                value={opacityText}
+                onChange={handleOpacityChange}
+                onBlur={handleOpacityBlur}
+                className="w-7 text-right bg-transparent font-mono text-xs text-foreground outline-none disabled:opacity-50"
+              />
+              <span className="ml-0.5 select-none font-mono text-[10px] text-muted-foreground">%</span>
+            </div>
+          </>
+        )}
       </div>
 
       {/* Visibility Toggle Button */}

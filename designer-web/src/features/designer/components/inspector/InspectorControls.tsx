@@ -1,5 +1,11 @@
+import { ChevronDown, RotateCcw } from 'lucide-react'
 import { useId, useState, type ReactNode } from 'react'
+import { useTranslation } from 'react-i18next'
+import { joinColor, splitColor } from './color-value.utils'
+import { INSPECTOR_FIELD_CLASS, INSPECTOR_ROW_LABEL_CLASS } from './inspector-styles'
 import { Button } from '@/common/components/ui/button'
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/common/components/ui/dropdown-menu'
+import { INSPECTOR_FONT_SIZES } from '../../constants/inspector.constants'
 import { Input } from '@/common/components/ui/input'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/common/components/ui/select'
 import { Switch } from '@/common/components/ui/switch'
@@ -12,7 +18,7 @@ import { FigmaColorPill, FigmaNumberField } from '../FigmaField'
  * name.
  */
 
-const ROW_LABEL_CLASS_NAME = 'block truncate text-[11px] font-medium text-primary/80 select-none'
+const ROW_LABEL_CLASS_NAME = INSPECTOR_ROW_LABEL_CLASS
 
 /** Labelled row: `label` on top, control(s) below at full width. An empty label shows only the controls. */
 export function PropRow({ label, children, className }: { label: string; children: ReactNode; className?: string }) {
@@ -67,7 +73,7 @@ export function TextControl({
         onKeyDown={(event) => {
           if (event.key === 'Enter') event.currentTarget.blur()
         }}
-        className={cn('h-8.5 rounded-lg border-input/80 bg-field/70 px-2.5 text-xs', mono && 'font-mono')}
+        className={cn(INSPECTOR_FIELD_CLASS, 'px-2.5', mono && 'font-mono')}
       />
     </PropRow>
   )
@@ -191,25 +197,109 @@ export function ColorControl({
   label,
   value,
   onChange,
+  fallback,
+  onClear,
+  alpha = false,
   opacity,
   onOpacityChange,
 }: {
   label: string
-  value: string
+  /** `undefined` means "not set": the control shows `fallback` and offers no reset. */
+  value: string | undefined
   onChange: (value: string) => void
+  /** Colour shown while `value` is not set; use the colour the widget really draws. */
+  fallback?: string
+  /** Removes the value so the widget default applies again; shows a reset button when set. */
+  onClear?: () => void
+  /** Adds an opacity field stored inside the colour (`#RRGGBBAA`). */
+  alpha?: boolean
+  /** Separate opacity channel (legacy rows whose opacity is its own config key). */
   opacity?: number
   onOpacityChange?: (opacity: number) => void
 }) {
+  const { t } = useTranslation()
+  const shown = value ?? fallback ?? '#000000'
+  const split = splitColor(shown)
+  const separateOpacity = onOpacityChange !== undefined
   return (
     <PropRow label={label}>
       <FigmaColorPill
         ariaLabel={label}
-        color={value}
-        opacity={opacity}
-        onChangeColor={onChange}
-        onChangeOpacity={onOpacityChange}
+        color={alpha ? split.hex : shown}
+        opacity={separateOpacity ? opacity : alpha ? split.alpha : undefined}
+        onChangeColor={
+          alpha ? (next) => onChange(joinColor(next.toUpperCase(), split.alpha === 0 ? 1 : split.alpha)) : onChange
+        }
+        onChangeOpacity={
+          separateOpacity ? onOpacityChange : alpha ? (next) => onChange(joinColor(split.hex, next)) : undefined
+        }
         className="min-w-0 flex-1"
       />
+      {onClear && value !== undefined && (
+        <Button
+          type="button"
+          variant="ghost"
+          size="icon-xs"
+          onClick={onClear}
+          aria-label={t('designer.inspector.resetValue', { name: label })}
+          title={t('designer.inspector.resetValue', { name: label })}
+          className="h-8.5 w-8 shrink-0 text-muted-foreground"
+        >
+          <RotateCcw size={13} />
+        </Button>
+      )}
+    </PropRow>
+  )
+}
+
+/** Font size: a number field plus a menu of the usual sizes. */
+export function FontSizeControl({
+  label,
+  value,
+  onChange,
+  min = 6,
+  max = 256,
+}: {
+  label: string
+  value: number
+  onChange: (value: number) => void
+  min?: number
+  max?: number
+}) {
+  const { t } = useTranslation()
+  return (
+    <PropRow label={label}>
+      <FigmaNumberField
+        prefix="T"
+        ariaLabel={label}
+        value={value}
+        min={min}
+        max={max}
+        unit="px"
+        onChange={onChange}
+        className="min-w-0 flex-1"
+      />
+      <DropdownMenu>
+        <DropdownMenuTrigger asChild>
+          <Button
+            type="button"
+            variant="outline"
+            size="icon-xs"
+            aria-label={t('designer.inspector.fontSizePresets', { name: label })}
+            title={t('designer.inspector.fontSizePresets', { name: label })}
+            className="h-8.5 w-8 shrink-0 rounded-lg border-input/80 bg-field/70 text-muted-foreground"
+          >
+            <ChevronDown size={13} />
+          </Button>
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align="end" className="max-h-64 min-w-20 overflow-y-auto text-xs">
+          {INSPECTOR_FONT_SIZES.map((size) => (
+            <DropdownMenuItem key={size} onSelect={() => onChange(size)} className={value === size ? 'font-bold' : ''}>
+              {size} px
+            </DropdownMenuItem>
+          ))}
+        </DropdownMenuContent>
+      </DropdownMenu>
     </PropRow>
   )
 }
@@ -225,8 +315,8 @@ export function ToggleControl({
 }) {
   return (
     <div className="flex min-h-7 items-center justify-between gap-2">
-      <span className="truncate text-[11px] font-medium text-primary/80 select-none">{label}</span>
-      <Switch checked={value} onCheckedChange={onChange} aria-label={label} className="origin-right scale-75" />
+      <span className={INSPECTOR_ROW_LABEL_CLASS}>{label}</span>
+      <Switch checked={value} onCheckedChange={onChange} aria-label={label} size="sm" />
     </div>
   )
 }

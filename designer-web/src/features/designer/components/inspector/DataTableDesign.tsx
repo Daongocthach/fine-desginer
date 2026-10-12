@@ -251,7 +251,7 @@ export function DataTableDesign({
         </InspectorSection>
       </DesignGroup>
       <DesignGroup kind="layout">{layout}</DesignGroup>
-      <DesignGroup kind="style">{appearance}</DesignGroup>
+      {appearance}
       <DesignGroup kind="effects" configured={hasShadowEffect(widget.config)}>
         {effects}
       </DesignGroup>
@@ -279,7 +279,8 @@ function ColumnRow({
           checked={column.visible}
           onCheckedChange={(visible) => onChange({ visible })}
           aria-label={t('designer.dataTable.columnVisible', { column: column.key })}
-          className="shrink-0 scale-75"
+          size="sm"
+          className="shrink-0"
         />
         <Input
           value={labelDraft ?? column.label}

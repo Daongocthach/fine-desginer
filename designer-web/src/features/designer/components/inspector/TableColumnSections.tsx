@@ -29,8 +29,8 @@ import {
   type TagTableColumnFill,
 } from '@/features/widgets/utils/tag-table.utils'
 import { InspectorSection } from '../InspectorSection'
-import { ColorWithAlphaField, TypographySectionModern } from './FigmaDesignSections'
-import { SegmentedControl, ToggleControl } from './InspectorControls'
+import { TypographySection } from './FigmaDesignSections'
+import { ColorControl, SegmentedControl, ToggleControl } from './InspectorControls'
 
 const ALIGN_ICONS = { left: AlignLeft, center: AlignCenter, right: AlignRight } as const
 
@@ -161,7 +161,7 @@ export function TableColumnSections({ widget, column, name, part, onChange }: Ta
 
   return (
     <>
-      <TypographySectionModern
+      <TypographySection
         id="design.tableColumnText"
         title={t('designer.tableCell.columnText')}
         config={overrides}
@@ -171,7 +171,8 @@ export function TableColumnSections({ widget, column, name, part, onChange }: Ta
       />
 
       <InspectorSection id="design.tableColumnFill" title={t('designer.tableCell.columnFillSection')}>
-        <ColorWithAlphaField
+        <ColorControl
+          alpha
           label={t('designer.tableCell.columnBackground')}
           value={typeof overrides.background === 'string' ? overrides.background : undefined}
           fallback="transparent"
@@ -229,14 +230,16 @@ export function TableColumnSections({ widget, column, name, part, onChange }: Ta
                 <Trash2 size={12} />
               </Button>
             </div>
-            <ColorWithAlphaField
+            <ColorControl
+              alpha
               label={t('designer.tableCell.ruleColor')}
               value={rule.color}
               fallback="#0F172A"
               onChange={(color) => updateRule(index, { color }, 'color')}
               onClear={() => updateRule(index, { color: undefined }, 'color')}
             />
-            <ColorWithAlphaField
+            <ColorControl
+              alpha
               label={t('designer.tableCell.ruleBackground')}
               value={rule.background}
               fallback="transparent"

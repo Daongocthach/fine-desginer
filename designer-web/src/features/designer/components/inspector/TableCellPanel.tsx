@@ -24,8 +24,8 @@ import { INSPECTOR_SCROLL_CLASS_NAME } from '../../constants/designer.constants'
 import { InspectorCardList, InspectorSection } from '../InspectorSection'
 import { TableCellContent } from '../TableCellContent'
 import { DesignGroup } from './DesignGroup'
-import { ColorWithAlphaField, TypographySectionModern } from './FigmaDesignSections'
-import { InspectorHint, TextControl } from './InspectorControls'
+import { TypographySection } from './FigmaDesignSections'
+import { ColorControl, InspectorHint, TextControl } from './InspectorControls'
 import { ColumnAlignStrip, TableColumnSections } from './TableColumnSections'
 
 interface TableCellPanelProps {
@@ -242,7 +242,7 @@ export function TableCellPanel({ widget, cellKey, projectId, onChange, onBack, o
                 {/* A tag list template is the column text style itself (column blocks below). */}
                 {ref.kind !== 'tagBody' && (
                   <>
-                    <TypographySectionModern
+                    <TypographySection
                       id={header ? 'design.cellHeaderTypography' : 'design.cellTypography'}
                       title={header ? t('designer.tableCell.headerTypography') : undefined}
                       config={overrides}
@@ -250,7 +250,8 @@ export function TableCellPanel({ widget, cellKey, projectId, onChange, onBack, o
                       onConfigChange={setStyle}
                     />
                     <InspectorSection id="design.cellFill" title={t('designer.inspector.groups.fill')}>
-                      <ColorWithAlphaField
+                      <ColorControl
+                        alpha
                         label={t('designer.tableCell.background')}
                         value={typeof overrides.background === 'string' ? overrides.background : undefined}
                         fallback="transparent"

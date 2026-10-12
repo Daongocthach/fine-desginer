@@ -1,7 +1,6 @@
 import { createContext, useContext, useId, type ReactNode } from 'react'
 import { ChevronRight } from 'lucide-react'
 import { Button } from '@/common/components/ui/button'
-import { Switch } from '@/common/components/ui/switch'
 import { cn } from '@/utils/cn'
 import { useInspectorSection } from '../hooks/useInspectorSections'
 
@@ -265,23 +264,8 @@ export function InspectorDot({ label }: { label: string }) {
   )
 }
 
-/** Labelled on/off switch row of the inspector. */
-export function InspectorToggle({
-  label,
-  value,
-  onChange,
-}: {
-  label: string
-  value: boolean
-  onChange: (value: boolean) => void
-}) {
-  return (
-    <div className="flex items-center justify-between gap-3">
-      <span className="text-xs font-semibold text-foreground select-none">{label}</span>
-      <Switch checked={value} onCheckedChange={onChange} aria-label={label} />
-    </div>
-  )
-}
+/** Labelled on/off switch row of the inspector (same control as `ToggleControl`). */
+export { ToggleControl as InspectorToggle } from './inspector/InspectorControls'
 
 /** Fixed header above a tab's scroll area: what is being edited, plus its quick actions. */
 export function InspectorHeader({

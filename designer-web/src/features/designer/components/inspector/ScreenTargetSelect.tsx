@@ -17,10 +17,10 @@ export function ScreenTargetSelect({ label, value, onChange, projectId }: Screen
   const screenExists = !value || screens.some((s) => s.id === value)
 
   const options = [
-    { value: '', label: t('designer.properties.noneOption', '— Chưa chọn —') },
+    { value: '', label: t('designer.properties.noneOption') },
     ...screens.map((s) => ({ value: s.id, label: s.name })),
     ...(!screenExists && value
-      ? [{ value, label: `${t('designer.properties.screenDeleted', 'Màn hình không tồn tại')} (${value})` }]
+      ? [{ value, label: `${t('designer.properties.screenDeleted')} (${value})` }]
       : []),
   ]
 

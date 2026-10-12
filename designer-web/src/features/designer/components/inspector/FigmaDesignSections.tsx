@@ -1,5 +1,6 @@
-import { ChevronDown, ChevronUp, FlipHorizontal, FlipVertical, Maximize2, RotateCcw, X, RotateCw } from 'lucide-react'
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { ChevronDown, ChevronUp, FlipHorizontal, FlipVertical, Maximize2, X, RotateCw } from 'lucide-react'
+import { INSPECTOR_FIELD_CLASS, INSPECTOR_LABEL_CLASS, INSPECTOR_PAIR_CLASS } from './inspector-styles'
+import { useMemo, useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Button } from '@/common/components/ui/button'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/common/components/ui/select'
@@ -11,19 +12,21 @@ import {
   type TextVerticalAlign,
 } from '@/features/widgets/utils/text-style.utils'
 import { cn } from '@/utils/cn'
-import { FigmaColorPill } from '../FigmaField'
-import { SegmentedControl, ToggleControl } from './InspectorControls'
+import { FigmaNumberField } from '../FigmaField'
+import { ColorControl, CompactSelect, FontSizeControl, SegmentedControl, ToggleControl } from './InspectorControls'
 import { INSPECTOR_FONT_FAMILIES, INSPECTOR_FONT_WEIGHTS } from '../../constants/inspector.constants'
 import { configNumber, configString } from '../../utils/inspector.utils'
 import { InspectorSection } from '../InspectorSection'
 import type {
+  LayoutAnchorX,
+  LayoutAnchorY,
   AutoLayoutAlign,
   AutoLayoutConfig,
   AutoLayoutJustify,
   LayoutItemConfig,
   LayoutSizeMode,
 } from '../../types/auto-layout.types'
-import { readAutoLayout, resolvePadding } from '../../utils/auto-layout.utils'
+import { readAutoLayout, readLayoutItem, resolvePadding } from '../../utils/auto-layout.utils'
 import { useOptionalDesignerStore } from '../../stores/designer.store'
 import { selectScreen } from '../../stores/designer.selectors'
 import {
@@ -50,232 +53,11 @@ import {
   StrokeWidthIcon,
 } from './FigmaInspectorIcons'
 
+const round1Dec = (val: number): number => Math.round(val * 10) / 10
+
 /* -------------------------------------------------------------------------
  * Shared Section Container
  * ------------------------------------------------------------------------- */
-
-export interface InspectorSectionModernProps {
-  id: string
-  title: string
-  ariaLabel?: string
-  actions?: ReactNode
-  defaultOpen?: boolean
-  children: ReactNode
-}
-
-export function InspectorSectionModern({
-  id,
-  title,
-  ariaLabel,
-  actions,
-  defaultOpen = true,
-  children,
-}: InspectorSectionModernProps) {
-  return (
-    <InspectorSection id={id} title={title} ariaLabel={ariaLabel} action={actions} defaultOpen={defaultOpen}>
-      {children}
-    </InspectorSection>
-  )
-}
-
-/* -------------------------------------------------------------------------
- * Input Fields with exact Figma UI3 style
- * ------------------------------------------------------------------------- */
-
-export interface ModernNumberFieldProps {
-  prefix?: ReactNode
-  value: number | string
-  onChange: (val: number) => void
-  min?: number
-  max?: number
-  step?: number
-  unit?: string
-  badge?: string
-  ariaLabel?: string
-  className?: string
-  disabled?: boolean
-}
-
-const round1Dec = (val: number): number => Math.round(val * 10) / 10
-
-export function ModernNumberField({
-  prefix,
-  value,
-  onChange,
-  min = -Infinity,
-  max = Infinity,
-  step,
-  unit,
-  badge,
-  ariaLabel,
-  className,
-  disabled,
-}: ModernNumberFieldProps) {
-  const [text, setText] = useState<string>(() => String(value ?? 0))
-  const [prevVal, setPrevVal] = useState(value)
-
-  if (value !== prevVal) {
-    setPrevVal(value)
-    setText(String(value ?? 0))
-  }
-
-  const commit = useCallback(
-    (num: number) => {
-      const clamped = Math.min(max, Math.max(min, num))
-      const rounded = round1Dec(clamped)
-      setText(String(rounded))
-      onChange(rounded)
-    },
-    [max, min, onChange],
-  )
-
-  const handleIncrement = useCallback(
-    (multiplier = 1) => {
-      if (disabled) return
-      const current = parseFloat(text)
-      const base = isNaN(current) ? (typeof value === 'number' ? value : 0) : current
-      const delta = (step ?? 1) * multiplier
-      commit(base + delta)
-    },
-    [commit, disabled, step, text, value],
-  )
-
-  const handleDecrement = useCallback(
-    (multiplier = 1) => {
-      if (disabled) return
-      const current = parseFloat(text)
-      const base = isNaN(current) ? (typeof value === 'number' ? value : 0) : current
-      const delta = (step ?? 1) * multiplier
-      commit(base - delta)
-    },
-    [commit, disabled, step, text, value],
-  )
-
-  const handleKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
-    if (disabled) return
-    const mult = e.shiftKey ? 10 : e.altKey || e.ctrlKey ? 0.1 : 1
-    if (e.key === 'ArrowUp') {
-      e.preventDefault()
-      handleIncrement(mult)
-    } else if (e.key === 'ArrowDown') {
-      e.preventDefault()
-      handleDecrement(mult)
-    } else if (e.key === 'Enter') {
-      e.currentTarget.blur()
-    }
-  }
-
-  const timeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null)
-  const intervalRef = useRef<ReturnType<typeof setInterval> | null>(null)
-
-  const stopTimer = useCallback(() => {
-    if (timeoutRef.current) clearTimeout(timeoutRef.current)
-    if (intervalRef.current) clearInterval(intervalRef.current)
-    timeoutRef.current = null
-    intervalRef.current = null
-  }, [])
-
-  const startTimer = useCallback(
-    (action: () => void) => {
-      action()
-      stopTimer()
-      timeoutRef.current = setTimeout(() => {
-        intervalRef.current = setInterval(() => {
-          action()
-        }, 60)
-      }, 300)
-    },
-    [stopTimer],
-  )
-
-  useEffect(() => {
-    return () => stopTimer()
-  }, [stopTimer])
-
-  const numericValue = typeof value === 'number' ? value : parseFloat(String(value ?? 0)) || 0
-  const canIncrement = !disabled && numericValue < max
-  const canDecrement = !disabled && numericValue > min
-
-  return (
-    <div
-      className={cn(
-        'group relative flex h-8.5 w-full items-center overflow-hidden rounded-lg border border-input/80 bg-field/70 pl-2.5 pr-0 text-xs transition-colors',
-        'hover:border-input focus-within:border-primary focus-within:bg-field',
-        disabled && 'cursor-not-allowed opacity-50',
-        className,
-      )}
-    >
-      {prefix && (
-        <span className="mr-1.5 shrink-0 select-none text-[11px] font-medium text-muted-foreground flex items-center">
-          {prefix}
-        </span>
-      )}
-      <input
-        type="number"
-        aria-label={ariaLabel}
-        disabled={disabled}
-        min={min}
-        max={max}
-        step={step ?? 0.1}
-        value={text}
-        onChange={(e) => {
-          setText(e.target.value)
-          const num = parseFloat(e.target.value)
-          if (!isNaN(num)) onChange(round1Dec(Math.min(max, Math.max(min, num))))
-        }}
-        onBlur={() => {
-          const num = parseFloat(text)
-          if (isNaN(num)) setText(String(value ?? 0))
-          else commit(num)
-        }}
-        onKeyDown={handleKeyDown}
-        className="h-full w-full min-w-0 bg-transparent font-mono text-xs text-foreground focus:outline-none [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
-      />
-      {unit && <span className="mr-1 shrink-0 select-none font-mono text-[11px] text-muted-foreground">{unit}</span>}
-      {badge && (
-        <span className="mr-1 shrink-0 select-none rounded bg-muted/60 px-1.5 py-0.5 text-[10px] font-medium text-muted-foreground border border-border/40">
-          {badge}
-        </span>
-      )}
-      <div className="flex h-full w-4.5 shrink-0 flex-col border-l border-input/70">
-        <button
-          type="button"
-          tabIndex={-1}
-          disabled={!canIncrement}
-          onMouseDown={(e) => {
-            if (e.button !== 0) return
-            e.preventDefault()
-            const mult = e.shiftKey ? 10 : e.altKey || e.ctrlKey ? 0.1 : 1
-            startTimer(() => handleIncrement(mult))
-          }}
-          onMouseUp={stopTimer}
-          onMouseLeave={stopTimer}
-          className="flex flex-1 items-center justify-center text-muted-foreground/70 transition-colors hover:bg-foreground/[0.06] hover:text-foreground active:bg-foreground/10 disabled:opacity-25 disabled:hover:bg-transparent disabled:hover:text-muted-foreground"
-          aria-label="Tăng giá trị"
-        >
-          <ChevronUp size={10} strokeWidth={2.5} />
-        </button>
-        <button
-          type="button"
-          tabIndex={-1}
-          disabled={!canDecrement}
-          onMouseDown={(e) => {
-            if (e.button !== 0) return
-            e.preventDefault()
-            const mult = e.shiftKey ? 10 : e.altKey || e.ctrlKey ? 0.1 : 1
-            startTimer(() => handleDecrement(mult))
-          }}
-          onMouseUp={stopTimer}
-          onMouseLeave={stopTimer}
-          className="flex flex-1 items-center justify-center border-t border-input/70 text-muted-foreground/70 transition-colors hover:bg-foreground/[0.06] hover:text-foreground active:bg-foreground/10 disabled:opacity-25 disabled:hover:bg-transparent disabled:hover:text-muted-foreground"
-          aria-label="Giảm giá trị"
-        >
-          <ChevronDown size={10} strokeWidth={2.5} />
-        </button>
-      </div>
-    </div>
-  )
-}
 
 /* -------------------------------------------------------------------------
  * SECTION 1: Vị trí (Position)
@@ -304,6 +86,13 @@ export function PositionSection({ widget, widgets, onChange, onConfigChange }: P
   const bounds = parent ?? { x: 0, y: 0, width: screen?.width ?? 1920, height: screen?.height ?? 1080 }
   const flipX = widget.config.flipX === true
   const flipY = widget.config.flipY === true
+  const layoutItem = readLayoutItem(widget.config)
+  const setAnchor = (key: 'anchorX' | 'anchorY', value: string) => {
+    const next: LayoutItemConfig = { ...layoutItem }
+    if (value) Object.assign(next, { [key]: value })
+    else delete next[key]
+    onConfigChange?.({ layoutItem: Object.keys(next).length ? next : undefined })
+  }
 
   const align = (mode: AlignMode) => {
     let { x, y } = widget
@@ -330,13 +119,13 @@ export function PositionSection({ widget, widgets, onChange, onConfigChange }: P
     )
 
   return (
-    <InspectorSectionModern
+    <InspectorSection
       id="design.layout"
       title={t('designer.inspector.groups.position')}
       ariaLabel={`${t('designer.inspector.groups.position')} - ${t('designer.inspector.groups.layout')}`}
     >
       <div>
-        <span className="mb-1 block text-[11px] font-medium text-primary/80 select-none">
+        <span className={INSPECTOR_LABEL_CLASS}>
           {parent ? t('designer.inspector.alignInParent') : t('designer.inspector.alignInScreen')}
         </span>
         <div className="grid grid-cols-6 gap-0.5 rounded-lg border border-input/70 bg-field/40 p-0.5">
@@ -356,17 +145,12 @@ export function PositionSection({ widget, widgets, onChange, onConfigChange }: P
             </Button>
           ))}
         </div>
-        {managedByLayout && (
-          <p className="mt-1 text-[10px] text-muted-foreground">{t('designer.inspector.managedByLayout')}</p>
-        )}
       </div>
 
       <div>
-        <span className="mb-1 block text-[11px] font-medium text-primary/80 select-none">
-          {t('designer.properties.position')}
-        </span>
-        <div className="grid grid-cols-2 gap-2">
-          <ModernNumberField
+        <span className={INSPECTOR_LABEL_CLASS}>{t('designer.properties.position')}</span>
+        <div className={INSPECTOR_PAIR_CLASS}>
+          <FigmaNumberField
             prefix="X"
             ariaLabel={t('designer.properties.positionX')}
             value={widget.x}
@@ -374,7 +158,7 @@ export function PositionSection({ widget, widgets, onChange, onConfigChange }: P
             disabled={fixed}
             onChange={(x) => onChange({ x })}
           />
-          <ModernNumberField
+          <FigmaNumberField
             prefix="Y"
             ariaLabel={t('designer.properties.positionY')}
             value={widget.y}
@@ -385,12 +169,44 @@ export function PositionSection({ widget, widgets, onChange, onConfigChange }: P
         </div>
       </div>
 
+      {parent && !managedByLayout && onConfigChange && (
+        <div>
+          <span className={INSPECTOR_LABEL_CLASS}>{t('designer.inspector.anchor.label')}</span>
+          <div className={INSPECTOR_PAIR_CLASS}>
+            <CompactSelect<'' | LayoutAnchorX>
+              label={t('designer.inspector.anchor.horizontal')}
+              value={layoutItem.anchorX ?? ''}
+              disabled={widget.locked === true}
+              options={[
+                { value: '', label: t('designer.inspector.anchor.none') },
+                { value: 'left', label: t('designer.inspector.anchor.left') },
+                { value: 'center', label: t('designer.inspector.anchor.center') },
+                { value: 'right', label: t('designer.inspector.anchor.right') },
+                { value: 'stretch', label: t('designer.inspector.anchor.stretchX') },
+              ]}
+              onChange={(anchorX) => setAnchor('anchorX', anchorX)}
+            />
+            <CompactSelect<'' | LayoutAnchorY>
+              label={t('designer.inspector.anchor.vertical')}
+              value={layoutItem.anchorY ?? ''}
+              disabled={widget.locked === true}
+              options={[
+                { value: '', label: t('designer.inspector.anchor.none') },
+                { value: 'top', label: t('designer.inspector.anchor.top') },
+                { value: 'center', label: t('designer.inspector.anchor.center') },
+                { value: 'bottom', label: t('designer.inspector.anchor.bottom') },
+                { value: 'stretch', label: t('designer.inspector.anchor.stretchY') },
+              ]}
+              onChange={(anchorY) => setAnchor('anchorY', anchorY)}
+            />
+          </div>
+        </div>
+      )}
+
       <div>
-        <span className="mb-1 block text-[11px] font-medium text-primary/80 select-none">
-          {t('designer.properties.rotation')}
-        </span>
-        <div className="grid grid-cols-2 gap-2">
-          <ModernNumberField
+        <span className={INSPECTOR_LABEL_CLASS}>{t('designer.properties.rotation')}</span>
+        <div className={INSPECTOR_PAIR_CLASS}>
+          <FigmaNumberField
             prefix="∠"
             ariaLabel={t('designer.properties.rotation')}
             value={widget.rotation || 0}
@@ -446,7 +262,7 @@ export function PositionSection({ widget, widgets, onChange, onConfigChange }: P
           </div>
         </div>
       </div>
-    </InspectorSectionModern>
+    </InspectorSection>
   )
 }
 
@@ -478,12 +294,12 @@ export function DimensionsSection({ widget, onChange }: DimensionsSectionProps) 
   }
 
   return (
-    <InspectorSectionModern id="design.dimensions" title={t('designer.properties.dimensions', 'Kích thước')}>
+    <InspectorSection id="design.dimensions" title={t('designer.properties.dimensions')}>
       {/* Kích thước W, H & lock */}
       <div>
         <div className="flex items-center gap-1.5">
           <div className="grid flex-1 grid-cols-2 gap-2">
-            <ModernNumberField
+            <FigmaNumberField
               prefix="W"
               ariaLabel={t('designer.properties.width')}
               value={widget.width}
@@ -491,7 +307,7 @@ export function DimensionsSection({ widget, onChange }: DimensionsSectionProps) 
               unit="px"
               onChange={setWidth}
             />
-            <ModernNumberField
+            <FigmaNumberField
               prefix="H"
               ariaLabel={t('designer.properties.height')}
               value={widget.height}
@@ -519,7 +335,7 @@ export function DimensionsSection({ widget, onChange }: DimensionsSectionProps) 
           </Button>
         </div>
       </div>
-    </InspectorSectionModern>
+    </InspectorSection>
   )
 }
 
@@ -527,14 +343,14 @@ export function DimensionsSection({ widget, onChange }: DimensionsSectionProps) 
  * SECTION: Bố cục tự động (Auto Layout)
  * ------------------------------------------------------------------------- */
 
-export interface AutoLayoutSectionModernProps {
+export interface AutoLayoutSectionProps {
   widget: DesignerWidget
   widgets?: readonly DesignerWidget[]
   onChange: (patch: WidgetPatch) => void
   onConfigChange: (patch: WidgetConfig) => void
 }
 
-export function AutoLayoutSectionModern({ widget, onChange, onConfigChange }: AutoLayoutSectionModernProps) {
+export function AutoLayoutSection({ widget, onChange, onConfigChange }: AutoLayoutSectionProps) {
   const { t } = useTranslation()
   const config = widget.config
   const layout = (config.autoLayout as AutoLayoutConfig | null) || {
@@ -595,7 +411,7 @@ export function AutoLayoutSectionModern({ widget, onChange, onConfigChange }: Au
   // showing settings that are not applied.
   if (!readAutoLayout(config)) {
     return (
-      <InspectorSectionModern id="design.autoLayout" title={t('designer.inspector.groups.autoLayout')}>
+      <InspectorSection id="design.autoLayout" title={t('designer.inspector.groups.autoLayout')}>
         <Button
           type="button"
           variant="outline"
@@ -618,15 +434,15 @@ export function AutoLayoutSectionModern({ widget, onChange, onConfigChange }: Au
           <AutoLayoutFlowIcon />
           {t('designer.autoLayout.enable')}
         </Button>
-      </InspectorSectionModern>
+      </InspectorSection>
     )
   }
 
   return (
-    <InspectorSectionModern
+    <InspectorSection
       id="design.autoLayout"
       title={t('designer.inspector.groups.autoLayout')}
-      actions={
+      action={
         <Button
           type="button"
           variant="ghost"
@@ -642,15 +458,13 @@ export function AutoLayoutSectionModern({ widget, onChange, onConfigChange }: Au
     >
       {/* Hướng */}
       <div>
-        <label className="mb-1 block text-[11px] font-medium text-primary/80 select-none">
-          {t('designer.inspector.fields.direction', 'Hướng')}
-        </label>
+        <label className={INSPECTOR_LABEL_CLASS}>{t('designer.inspector.fields.direction')}</label>
         <div className="flex items-center gap-1.5">
           <div className="flex flex-1 h-8 items-center rounded-lg border border-input/70 bg-field/40 p-0.5">
             <button
               type="button"
               onClick={() => setLayout({ mode: 'flex', direction: 'row', wrap: false })}
-              title={t('designer.autoLayout.directionRow', 'Hàng ngang')}
+              title={t('designer.autoLayout.directionRow')}
               className={cn(
                 'flex h-7 flex-1 items-center justify-center rounded-md cursor-pointer transition-all',
                 mode === 'flex' && direction === 'row' && !wrap
@@ -663,7 +477,7 @@ export function AutoLayoutSectionModern({ widget, onChange, onConfigChange }: Au
             <button
               type="button"
               onClick={() => setLayout({ mode: 'flex', direction: 'column', wrap: false })}
-              title={t('designer.autoLayout.directionColumn', 'Cột dọc')}
+              title={t('designer.autoLayout.directionColumn')}
               className={cn(
                 'flex h-7 flex-1 items-center justify-center rounded-md cursor-pointer transition-all',
                 mode === 'flex' && direction === 'column'
@@ -676,7 +490,7 @@ export function AutoLayoutSectionModern({ widget, onChange, onConfigChange }: Au
             <button
               type="button"
               onClick={() => setLayout({ mode: 'flex', wrap: true })}
-              title={t('designer.autoLayout.wrap', 'Tự xuống dòng')}
+              title={t('designer.autoLayout.wrap')}
               className={cn(
                 'flex h-7 flex-1 items-center justify-center rounded-md cursor-pointer transition-all',
                 mode === 'flex' && wrap
@@ -689,7 +503,7 @@ export function AutoLayoutSectionModern({ widget, onChange, onConfigChange }: Au
             <button
               type="button"
               onClick={() => setLayout({ mode: 'grid' })}
-              title={t('designer.autoLayout.modeGrid', 'Lưới')}
+              title={t('designer.autoLayout.modeGrid')}
               className={cn(
                 'flex h-7 flex-1 items-center justify-center rounded-md cursor-pointer transition-all',
                 mode === 'grid'
@@ -715,9 +529,7 @@ export function AutoLayoutSectionModern({ widget, onChange, onConfigChange }: Au
 
       {/* Thay đổi kích thước */}
       <div>
-        <label className="mb-1 block text-[11px] font-medium text-primary/80 select-none">
-          {t('designer.inspector.fields.resizing', 'Thay đổi kích thước')}
-        </label>
+        <label className={INSPECTOR_LABEL_CLASS}>{t('designer.inspector.fields.resizing')}</label>
         <div className="flex items-center gap-1.5">
           <div className="grid flex-1 grid-cols-2 gap-2">
             {/* W control */}
@@ -737,7 +549,7 @@ export function AutoLayoutSectionModern({ widget, onChange, onConfigChange }: Au
                   tabIndex={-1}
                   onClick={() => setWidth(round1Dec(widget.width + 1))}
                   className="flex flex-1 items-center justify-center text-muted-foreground/70 hover:bg-foreground/[0.06] hover:text-foreground active:bg-foreground/10"
-                  aria-label={t('common.increaseValue', 'Tăng')}
+                  aria-label={t('common.increaseValue')}
                 >
                   <ChevronUp size={9} strokeWidth={2.5} />
                 </button>
@@ -747,7 +559,7 @@ export function AutoLayoutSectionModern({ widget, onChange, onConfigChange }: Au
                   disabled={widget.width <= 1}
                   onClick={() => setWidth(Math.max(1, round1Dec(widget.width - 1)))}
                   className="flex flex-1 items-center justify-center border-t border-input/60 text-muted-foreground/70 hover:bg-foreground/[0.06] hover:text-foreground active:bg-foreground/10 disabled:opacity-25"
-                  aria-label={t('common.decreaseValue', 'Giảm')}
+                  aria-label={t('common.decreaseValue')}
                 >
                   <ChevronDown size={9} strokeWidth={2.5} />
                 </button>
@@ -757,8 +569,8 @@ export function AutoLayoutSectionModern({ widget, onChange, onConfigChange }: Au
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent className="text-xs">
-                  <SelectItem value="fill">{t('designer.inspector.fields.stretch', 'Co giãn')}</SelectItem>
-                  <SelectItem value="fixed">{t('designer.inspector.fields.fixedSize', 'Cố định')}</SelectItem>
+                  <SelectItem value="fill">{t('designer.inspector.fields.stretch')}</SelectItem>
+                  <SelectItem value="fixed">{t('designer.inspector.fields.fixedSize')}</SelectItem>
                 </SelectContent>
               </Select>
             </div>
@@ -779,7 +591,7 @@ export function AutoLayoutSectionModern({ widget, onChange, onConfigChange }: Au
                   tabIndex={-1}
                   onClick={() => setHeight(round1Dec(widget.height + 1))}
                   className="flex flex-1 items-center justify-center text-muted-foreground/70 hover:bg-foreground/[0.06] hover:text-foreground active:bg-foreground/10"
-                  aria-label={t('common.increaseValue', 'Tăng')}
+                  aria-label={t('common.increaseValue')}
                 >
                   <ChevronUp size={9} strokeWidth={2.5} />
                 </button>
@@ -789,7 +601,7 @@ export function AutoLayoutSectionModern({ widget, onChange, onConfigChange }: Au
                   disabled={widget.height <= 1}
                   onClick={() => setHeight(Math.max(1, round1Dec(widget.height - 1)))}
                   className="flex flex-1 items-center justify-center border-t border-input/60 text-muted-foreground/70 hover:bg-foreground/[0.06] hover:text-foreground active:bg-foreground/10 disabled:opacity-25"
-                  aria-label={t('common.decreaseValue', 'Giảm')}
+                  aria-label={t('common.decreaseValue')}
                 >
                   <ChevronDown size={9} strokeWidth={2.5} />
                 </button>
@@ -799,8 +611,8 @@ export function AutoLayoutSectionModern({ widget, onChange, onConfigChange }: Au
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent className="text-xs">
-                  <SelectItem value="fill">{t('designer.inspector.fields.stretch', 'Co giãn')}</SelectItem>
-                  <SelectItem value="fixed">{t('designer.inspector.fields.fixedSize', 'Cố định')}</SelectItem>
+                  <SelectItem value="fill">{t('designer.inspector.fields.stretch')}</SelectItem>
+                  <SelectItem value="fixed">{t('designer.inspector.fields.fixedSize')}</SelectItem>
                 </SelectContent>
               </Select>
             </div>
@@ -829,9 +641,7 @@ export function AutoLayoutSectionModern({ widget, onChange, onConfigChange }: Au
       <div className="flex items-center gap-3">
         {/* Căn chỉnh (3x3 Matrix) */}
         <div>
-          <label className="mb-1 block text-[11px] font-medium text-primary/80 select-none">
-            {t('designer.properties.alignment', 'Căn chỉnh')}
-          </label>
+          <label className={INSPECTOR_LABEL_CLASS}>{t('designer.properties.alignment')}</label>
           <div className="grid grid-cols-3 grid-rows-3 h-[68px] w-[84px] gap-0.5 rounded-lg border border-input/80 bg-field/60 p-1">
             {[0, 1, 2].map((r) =>
               [0, 1, 2].map((c) => {
@@ -868,11 +678,11 @@ export function AutoLayoutSectionModern({ widget, onChange, onConfigChange }: Au
         {/* Khoảng cách */}
         <div className="flex flex-col justify-between flex-1 h-[68px]">
           <label className="text-[11px] font-medium text-muted-foreground select-none">
-            {t('designer.autoLayout.gap', 'Khoảng cách')}
+            {t('designer.autoLayout.gap')}
           </label>
-          <ModernNumberField
+          <FigmaNumberField
             prefix={<GapIcon />}
-            ariaLabel={t('designer.autoLayout.gap', 'Khoảng cách')}
+            ariaLabel={t('designer.autoLayout.gap')}
             value={gap}
             min={0}
             unit="px"
@@ -883,13 +693,11 @@ export function AutoLayoutSectionModern({ widget, onChange, onConfigChange }: Au
 
       {/* Đệm */}
       <div>
-        <label className="mb-1 block text-[11px] font-medium text-primary/80 select-none">
-          {t('designer.inspector.fields.padding', 'Đệm')}
-        </label>
+        <label className={INSPECTOR_LABEL_CLASS}>{t('designer.inspector.fields.padding')}</label>
         {!individualPadding ? (
           <div className="flex items-center gap-1.5">
             <div className="grid flex-1 grid-cols-2 gap-2">
-              <ModernNumberField
+              <FigmaNumberField
                 prefix={<PaddingHorizontalIcon />}
                 ariaLabel={t('designer.inspector.fields.paddingHorizontal')}
                 value={padding.left}
@@ -901,7 +709,7 @@ export function AutoLayoutSectionModern({ widget, onChange, onConfigChange }: Au
                   })
                 }
               />
-              <ModernNumberField
+              <FigmaNumberField
                 prefix={<PaddingVerticalIcon />}
                 ariaLabel={t('designer.inspector.fields.paddingVertical')}
                 value={padding.top}
@@ -927,25 +735,25 @@ export function AutoLayoutSectionModern({ widget, onChange, onConfigChange }: Au
         ) : (
           <div className="space-y-1.5">
             <div className="grid grid-cols-4 gap-1.5">
-              <ModernNumberField
+              <FigmaNumberField
                 prefix="T"
                 value={padding.top}
                 min={0}
                 onChange={(val) => setLayout({ padding: { ...padding, top: Math.max(0, val) } })}
               />
-              <ModernNumberField
+              <FigmaNumberField
                 prefix="R"
                 value={padding.right}
                 min={0}
                 onChange={(val) => setLayout({ padding: { ...padding, right: Math.max(0, val) } })}
               />
-              <ModernNumberField
+              <FigmaNumberField
                 prefix="B"
                 value={padding.bottom}
                 min={0}
                 onChange={(val) => setLayout({ padding: { ...padding, bottom: Math.max(0, val) } })}
               />
-              <ModernNumberField
+              <FigmaNumberField
                 prefix="L"
                 value={padding.left}
                 min={0}
@@ -962,7 +770,7 @@ export function AutoLayoutSectionModern({ widget, onChange, onConfigChange }: Au
           </div>
         )}
       </div>
-    </InspectorSectionModern>
+    </InspectorSection>
   )
 }
 
@@ -970,138 +778,58 @@ export function AutoLayoutSectionModern({ widget, onChange, onConfigChange }: Au
  * SECTION 3: Giao diện (Appearance: Opacity & Corner Radius)
  * ------------------------------------------------------------------------- */
 
-export interface AppearanceSectionModernProps {
+export interface AppearanceSectionProps {
   widget: DesignerWidget
-  onChange: (patch: WidgetPatch) => void
+  onChange?: (patch: WidgetPatch) => void
   onConfigChange: (patch: WidgetConfig) => void
+  /** Corner radius row; `false` hides it. `fallback` is the radius the widget draws while unset. */
+  radius?: false | { fallback: number }
+  /** Opacity row of the whole widget; `false` hides it. */
+  opacity?: false
 }
 
-export function AppearanceSectionModern({ widget, onConfigChange }: AppearanceSectionModernProps) {
+/** Opacity of the whole widget and its corner radius. */
+export function AppearanceSection({ widget, onConfigChange, radius, opacity }: AppearanceSectionProps) {
   const { t } = useTranslation()
   const config = widget.config
+  const showOpacity = opacity !== false
+  const showRadius = radius !== false
+  if (!showOpacity && !showRadius) return null
   const opacityPct = Math.round(configNumber(config, 'opacity', 1) * 100)
-  const radius = configNumber(config, 'radius', 0)
+  const radiusValue = configNumber(config, 'radius', radius ? radius.fallback : 0)
 
   return (
-    <InspectorSectionModern id="design.appearance" title={t('designer.properties.appearance')}>
-      <div className="grid grid-cols-2 gap-2">
-        {/* Độ mờ */}
-        <div>
-          <label className="mb-1 block text-[11px] font-medium text-primary/80 select-none">
-            {t('designer.properties.opacity', 'Độ mờ')}
-          </label>
-          <ModernNumberField
-            prefix={<OpacityCheckerIcon />}
-            ariaLabel={t('designer.properties.opacity', 'Độ mờ')}
-            value={opacityPct}
-            min={0}
-            max={100}
-            unit="%"
-            onChange={(val) => onConfigChange({ opacity: val / 100 })}
-          />
-        </div>
-        {/* Bo góc */}
-        <div>
-          <label className="mb-1 block text-[11px] font-medium text-primary/80 select-none">
-            {t('designer.properties.cornerRadius', 'Bo góc')}
-          </label>
-          <div className="flex items-center gap-1.5">
-            <ModernNumberField
+    <InspectorSection id="design.appearance" title={t('designer.properties.appearance')}>
+      <div className={showOpacity && showRadius ? INSPECTOR_PAIR_CLASS : undefined}>
+        {showOpacity && (
+          <div>
+            <span className={INSPECTOR_LABEL_CLASS}>{t('designer.properties.opacity')}</span>
+            <FigmaNumberField
+              prefix={<OpacityCheckerIcon />}
+              ariaLabel={t('designer.properties.opacity')}
+              value={opacityPct}
+              min={0}
+              max={100}
+              unit="%"
+              onChange={(val) => onConfigChange({ opacity: val / 100 })}
+            />
+          </div>
+        )}
+        {showRadius && (
+          <div>
+            <span className={INSPECTOR_LABEL_CLASS}>{t('designer.properties.cornerRadius')}</span>
+            <FigmaNumberField
               prefix={<CornerRadiusIcon />}
-              ariaLabel={t('designer.properties.cornerRadius', 'Bo góc')}
-              value={radius}
+              ariaLabel={t('designer.properties.cornerRadius')}
+              value={radiusValue}
               min={0}
               unit="px"
               onChange={(r) => onConfigChange({ radius: Math.max(0, r) })}
             />
           </div>
-        </div>
-      </div>
-    </InspectorSectionModern>
-  )
-}
-
-/* -------------------------------------------------------------------------
- * Color helpers: a color with opacity is stored as `#RRGGBBAA` (valid CSS),
- * `transparent` is a fully transparent color.
- * ------------------------------------------------------------------------- */
-
-function splitColor(value: string): { hex: string; alpha: number } {
-  const raw = value.trim()
-  if (raw === 'transparent') return { hex: '#FFFFFF', alpha: 0 }
-  const short = /^#([0-9a-f]{3})$/i.exec(raw)
-  if (short) return { hex: `#${short[1].replace(/./g, (c) => c + c)}`.toUpperCase(), alpha: 1 }
-  const long = /^#([0-9a-f]{6})([0-9a-f]{2})?$/i.exec(raw)
-  if (long) return { hex: `#${long[1]}`.toUpperCase(), alpha: long[2] ? parseInt(long[2], 16) / 255 : 1 }
-  const rgba = /^rgba?\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)\s*(?:,\s*([\d.]+)\s*)?\)$/i.exec(raw)
-  if (rgba) {
-    const hex = rgba
-      .slice(1, 4)
-      .map((part) =>
-        Math.max(0, Math.min(255, Number(part)))
-          .toString(16)
-          .padStart(2, '0'),
-      )
-      .join('')
-    return {
-      hex: `#${hex}`.toUpperCase(),
-      alpha: rgba[4] === undefined ? 1 : Math.max(0, Math.min(1, Number(rgba[4]))),
-    }
-  }
-  return { hex: '#000000', alpha: 1 }
-}
-
-function joinColor(hex: string, alpha: number): string {
-  if (alpha >= 1) return hex
-  if (alpha <= 0) return 'transparent'
-  return `${hex}${Math.round(alpha * 255)
-    .toString(16)
-    .padStart(2, '0')}`.toUpperCase()
-}
-
-/** Color row with opacity; `onClear` removes the value so the widget default applies again. */
-export function ColorWithAlphaField({
-  label,
-  value,
-  fallback,
-  onChange,
-  onClear,
-}: {
-  label: string
-  value: string | undefined
-  fallback: string
-  onChange: (color: string) => void
-  onClear?: () => void
-}) {
-  const { t } = useTranslation()
-  const { hex, alpha } = splitColor(value ?? fallback)
-  return (
-    <div>
-      <span className="mb-1 block text-[11px] font-medium text-primary/80 select-none">{label}</span>
-      <div className="flex items-center gap-1.5">
-        <FigmaColorPill
-          ariaLabel={label}
-          color={hex}
-          opacity={alpha}
-          onChangeColor={(next) => onChange(joinColor(next.toUpperCase(), alpha === 0 ? 1 : alpha))}
-          onChangeOpacity={(next) => onChange(joinColor(hex, next))}
-          className="min-w-0 flex-1"
-        />
-        {onClear && value !== undefined && (
-          <Button
-            type="button"
-            variant="ghost"
-            size="icon-xs"
-            onClick={onClear}
-            aria-label={t('designer.inspector.resetValue', { name: label })}
-            title={t('designer.inspector.resetValue', { name: label })}
-            className="h-8.5 w-8 shrink-0 text-muted-foreground"
-          >
-            <RotateCcw size={13} />
-          </Button>
         )}
       </div>
-    </div>
+    </InspectorSection>
   )
 }
 
@@ -1109,30 +837,145 @@ export function ColorWithAlphaField({
  * SECTION 4: Kiểu chữ (Typography)
  * ------------------------------------------------------------------------- */
 
-export interface TypographySectionModernProps {
-  /** Config holding the text style keys (a TEXT widget config or a table cell override). */
+export interface TypographySectionProps {
+  /** Config holding the text style keys (a widget config or a table cell override). */
   config: WidgetConfig
+  onConfigChange: (patch: WidgetConfig) => void
+  /**
+   * `full` is a text box (TEXT, table cells): family, weight, size, spacing, alignment, decoration.
+   * `basic` is a control or display widget: family, weight, size, colour, optional alignment, italic.
+   */
+  capabilities?: 'full' | 'basic'
   /** Values used when a key is not set (table defaults for cells). */
   fallback?: Partial<TextStyle>
-  onConfigChange: (patch: WidgetConfig) => void
   id?: string
   /** Section title (default: Typography), e.g. to tell a column style from a header style. */
   title?: string
-  /** Hides the horizontal alignment row (a table column aligns all its cells at once). */
+  /** `full`: hides the horizontal alignment row (a table column aligns all its cells at once). */
   hideAlign?: boolean
+  /** `basic`: config key of the text colour (`textColor` for most widgets). */
+  colorKey?: string
+  /** `basic`: colour the widget draws while the key is not set. */
+  colorFallback?: string
+  /** `basic`: font size the widget draws while the key is not set. */
+  sizeFallback?: number
+  /** `basic`: shows the horizontal alignment row. */
+  align?: boolean
 }
 
 const DEFAULT_FONT = '__default'
 
-/** Text style of a TEXT widget or a table cell; every value matches what `TextBox` draws. */
-export function TypographySectionModern({
+function FontFamilySelect({ value, onChange }: { value: string; onChange: (value: string) => void }) {
+  const { t } = useTranslation()
+  const label = t('designer.inspector.fields.fontFamily')
+  return (
+    <div>
+      <span className={INSPECTOR_LABEL_CLASS}>{label}</span>
+      <Select value={value || DEFAULT_FONT} onValueChange={(next) => onChange(next === DEFAULT_FONT ? '' : next)}>
+        <SelectTrigger aria-label={label} className={INSPECTOR_FIELD_CLASS}>
+          <SelectValue />
+        </SelectTrigger>
+        <SelectContent className="text-xs">
+          {INSPECTOR_FONT_FAMILIES.map((font) => (
+            <SelectItem key={font.value || DEFAULT_FONT} value={font.value || DEFAULT_FONT}>
+              {font.value ? font.label : t('designer.inspector.fields.fontDefault')}
+            </SelectItem>
+          ))}
+        </SelectContent>
+      </Select>
+    </div>
+  )
+}
+
+function FontWeightSelect({ value, onChange }: { value: number; onChange: (value: number) => void }) {
+  const { t } = useTranslation()
+  const label = t('designer.inspector.fields.fontWeight')
+  return (
+    <div>
+      <span className={INSPECTOR_LABEL_CLASS}>{label}</span>
+      <Select value={String(value)} onValueChange={(next) => onChange(Number(next))}>
+        <SelectTrigger aria-label={label} className={INSPECTOR_FIELD_CLASS}>
+          <SelectValue />
+        </SelectTrigger>
+        <SelectContent className="text-xs">
+          {INSPECTOR_FONT_WEIGHTS.map((weight) => (
+            <SelectItem key={weight} value={String(weight)}>
+              {t(`designer.inspector.fontWeights.w${weight}`)}
+            </SelectItem>
+          ))}
+        </SelectContent>
+      </Select>
+    </div>
+  )
+}
+
+/** Text style of one widget; the `capabilities` tier lists only what its renderer really draws. */
+export function TypographySection({ capabilities = 'full', ...props }: TypographySectionProps) {
+  return capabilities === 'basic' ? <BasicTypography {...props} /> : <FullTypography {...props} />
+}
+
+function BasicTypography({
+  config,
+  onConfigChange,
+  id = 'design.typography',
+  title,
+  colorKey = 'textColor',
+  colorFallback = '#0f172a',
+  sizeFallback = 14,
+  align = false,
+}: TypographySectionProps) {
+  const { t } = useTranslation()
+  return (
+    <InspectorSection id={id} title={title ?? t('designer.properties.typography')}>
+      <FontFamilySelect
+        value={configString(config, 'fontFamily')}
+        onChange={(fontFamily) => onConfigChange({ fontFamily: fontFamily || undefined })}
+      />
+      <FontWeightSelect
+        value={configNumber(config, 'fontWeight', 400)}
+        onChange={(fontWeight) => onConfigChange({ fontWeight })}
+      />
+      <FontSizeControl
+        label={t('designer.properties.fontSize')}
+        value={configNumber(config, 'fontSize', sizeFallback)}
+        onChange={(fontSize) => onConfigChange({ fontSize })}
+      />
+      <ColorControl
+        label={t('designer.properties.textColor')}
+        value={typeof config[colorKey] === 'string' ? (config[colorKey] as string) : undefined}
+        fallback={colorFallback}
+        onChange={(color) => onConfigChange({ [colorKey]: color })}
+        onClear={() => onConfigChange({ [colorKey]: undefined })}
+      />
+      {align && (
+        <SegmentedControl
+          label={t('designer.properties.textAlign')}
+          value={configString(config, 'align', 'center')}
+          options={[
+            { value: 'left', label: t('designer.properties.alignLeft'), icon: <AlignLeftIcon /> },
+            { value: 'center', label: t('designer.properties.alignCenter'), icon: <AlignCenterHIcon /> },
+            { value: 'right', label: t('designer.properties.alignRight'), icon: <AlignRightIcon /> },
+          ]}
+          onChange={(next) => onConfigChange({ align: next })}
+        />
+      )}
+      <ToggleControl
+        label={t('designer.inspector.fields.italic')}
+        value={config.fontStyle === 'italic'}
+        onChange={(italic) => onConfigChange({ fontStyle: italic ? 'italic' : 'normal' })}
+      />
+    </InspectorSection>
+  )
+}
+
+function FullTypography({
   config,
   fallback,
   onConfigChange,
   id = 'design.typography',
   title,
   hideAlign = false,
-}: TypographySectionModernProps) {
+}: TypographySectionProps) {
   const { t } = useTranslation()
   const style = resolveTextStyle(config, fallback)
   const alignOptions: Array<{ value: TextAlign; label: string; icon: ReactNode }> = [
@@ -1145,68 +988,22 @@ export function TypographySectionModern({
     { value: 'middle', label: t('designer.properties.alignCenterVertical'), icon: <AlignCenterVIcon /> },
     { value: 'bottom', label: t('designer.properties.alignBottom'), icon: <AlignBottomIcon /> },
   ]
-  const fontLabel = t('designer.inspector.fields.fontFamily')
-  const weightLabel = t('designer.inspector.fields.fontWeight')
-  const sizeLabel = t('designer.properties.fontSize')
   return (
-    <InspectorSectionModern id={id} title={title ?? t('designer.properties.typography')}>
-      <div>
-        <span className="mb-1 block text-[11px] font-medium text-primary/80 select-none">{fontLabel}</span>
-        <Select
-          value={style.fontFamily || DEFAULT_FONT}
-          onValueChange={(value) => onConfigChange({ fontFamily: value === DEFAULT_FONT ? '' : value })}
-        >
-          <SelectTrigger aria-label={fontLabel} className="h-8.5 rounded-lg border-input/80 bg-field/70 text-xs">
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent className="text-xs">
-            {INSPECTOR_FONT_FAMILIES.map((font) => (
-              <SelectItem key={font.value || DEFAULT_FONT} value={font.value || DEFAULT_FONT}>
-                {font.value ? font.label : t('designer.inspector.fields.fontDefault')}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
-      </div>
+    <InspectorSection id={id} title={title ?? t('designer.properties.typography')}>
+      <FontFamilySelect value={style.fontFamily} onChange={(fontFamily) => onConfigChange({ fontFamily })} />
+      <FontWeightSelect value={style.fontWeight} onChange={(fontWeight) => onConfigChange({ fontWeight })} />
+      <FontSizeControl
+        label={t('designer.properties.fontSize')}
+        value={style.fontSize}
+        min={1}
+        max={400}
+        onChange={(fontSize) => onConfigChange({ fontSize })}
+      />
 
-      <div className="grid grid-cols-2 gap-2">
+      <div className={INSPECTOR_PAIR_CLASS}>
         <div>
-          <span className="mb-1 block text-[11px] font-medium text-primary/80 select-none">{weightLabel}</span>
-          <Select
-            value={String(style.fontWeight)}
-            onValueChange={(value) => onConfigChange({ fontWeight: Number(value) })}
-          >
-            <SelectTrigger aria-label={weightLabel} className="h-8.5 rounded-lg border-input/80 bg-field/70 text-xs">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent className="text-xs">
-              {INSPECTOR_FONT_WEIGHTS.map((weight) => (
-                <SelectItem key={weight} value={String(weight)}>
-                  {t(`designer.inspector.fontWeights.w${weight}`)}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-        </div>
-        <div>
-          <span className="mb-1 block text-[11px] font-medium text-primary/80 select-none">{sizeLabel}</span>
-          <ModernNumberField
-            ariaLabel={sizeLabel}
-            value={style.fontSize}
-            min={1}
-            max={400}
-            unit="px"
-            onChange={(fontSize) => onConfigChange({ fontSize })}
-          />
-        </div>
-      </div>
-
-      <div className="grid grid-cols-2 gap-2">
-        <div>
-          <span className="mb-1 block text-[11px] font-medium text-primary/80 select-none">
-            {t('designer.inspector.fields.lineHeight')}
-          </span>
-          <ModernNumberField
+          <span className={INSPECTOR_LABEL_CLASS}>{t('designer.inspector.fields.lineHeight')}</span>
+          <FigmaNumberField
             prefix={<LineHeightIcon />}
             ariaLabel={t('designer.inspector.fields.lineHeight')}
             value={Math.round(style.lineHeight * 100)}
@@ -1218,10 +1015,8 @@ export function TypographySectionModern({
           />
         </div>
         <div>
-          <span className="mb-1 block text-[11px] font-medium text-primary/80 select-none">
-            {t('designer.inspector.fields.letterSpacing')}
-          </span>
-          <ModernNumberField
+          <span className={INSPECTOR_LABEL_CLASS}>{t('designer.inspector.fields.letterSpacing')}</span>
+          <FigmaNumberField
             prefix={<LetterSpacingIcon />}
             ariaLabel={t('designer.inspector.fields.letterSpacing')}
             value={style.letterSpacing}
@@ -1234,7 +1029,7 @@ export function TypographySectionModern({
         </div>
       </div>
 
-      <div className="grid grid-cols-2 gap-2">
+      <div className={INSPECTOR_PAIR_CLASS}>
         {!hideAlign && (
           <SegmentedControl
             label={t('designer.properties.textAlign')}
@@ -1253,7 +1048,8 @@ export function TypographySectionModern({
         />
       </div>
 
-      <ColorWithAlphaField
+      <ColorControl
+        alpha
         label={t('designer.properties.textColor')}
         value={typeof config.color === 'string' ? config.color : undefined}
         fallback={fallback?.color ?? '#0F172A'}
@@ -1302,7 +1098,7 @@ export function TypographySectionModern({
           onChange={(ellipsis) => onConfigChange({ textOverflow: ellipsis ? 'ellipsis' : 'clip' })}
         />
       </div>
-    </InspectorSectionModern>
+    </InspectorSection>
   )
 }
 
@@ -1310,26 +1106,28 @@ export function TypographySectionModern({
  * SECTION 5: Tô màu (Fill / background of the widget frame)
  * ------------------------------------------------------------------------- */
 
-export interface FillSectionModernProps {
+export interface FillSectionProps {
   widget: DesignerWidget
   onConfigChange: (patch: WidgetConfig) => void
-  defaultColor?: string
+  /** Colour the widget draws while no fill is set (default: transparent). */
+  unsetColor?: string
 }
 
 /** `config.background`, painted once by the widget frame (`WidgetRenderer`). */
-export function FillSectionModern({ widget, onConfigChange, defaultColor = '#FFFFFF' }: FillSectionModernProps) {
+export function FillSection({ widget, onConfigChange, unsetColor = 'transparent' }: FillSectionProps) {
   const { t } = useTranslation()
   const background = typeof widget.config.background === 'string' ? widget.config.background : undefined
   return (
-    <InspectorSectionModern id="design.fill" title={t('designer.inspector.groups.fill')}>
-      <ColorWithAlphaField
+    <InspectorSection id="design.fill" title={t('designer.inspector.groups.fill')}>
+      <ColorControl
+        alpha
         label={t('designer.inspector.fields.fill')}
         value={background}
-        fallback={background === undefined ? 'transparent' : defaultColor}
+        fallback={unsetColor}
         onChange={(color) => onConfigChange({ background: color })}
         onClear={() => onConfigChange({ background: undefined })}
       />
-    </InspectorSectionModern>
+    </InspectorSection>
   )
 }
 
@@ -1337,14 +1135,14 @@ export function FillSectionModern({ widget, onConfigChange, defaultColor = '#FFF
  * SECTION: Viền (Stroke / Border of the widget frame)
  * ------------------------------------------------------------------------- */
 
-export interface StrokeSectionModernProps {
+export interface StrokeSectionProps {
   widget: DesignerWidget
   onConfigChange: (patch: WidgetConfig) => void
 }
 
 const BORDER_STYLES = ['solid', 'dashed', 'dotted'] as const
 
-export function StrokeSectionModern({ widget, onConfigChange }: StrokeSectionModernProps) {
+export function StrokeSection({ widget, onConfigChange }: StrokeSectionProps) {
   const { t } = useTranslation()
   const config = widget.config
   const borderColor = typeof config.borderColor === 'string' ? config.borderColor : undefined
@@ -1352,24 +1150,23 @@ export function StrokeSectionModern({ widget, onConfigChange }: StrokeSectionMod
   const borderStyle = configString(config, 'borderStyle', 'solid')
   const styleLabel = t('designer.inspector.fields.borderStyle')
   return (
-    <InspectorSectionModern
+    <InspectorSection
       id="design.stroke"
       title={t('designer.inspector.groups.stroke')}
       defaultOpen={borderWidth > 0 && config.strokeHidden !== true}
     >
-      <ColorWithAlphaField
+      <ColorControl
+        alpha
         label={t('designer.inspector.fields.border')}
         value={borderColor}
         fallback="#CBD5E1"
         onChange={(color) => onConfigChange({ borderColor: color, borderWidth: borderWidth || 1, strokeHidden: false })}
         onClear={() => onConfigChange({ borderColor: undefined, borderWidth: undefined, borderStyle: undefined })}
       />
-      <div className="grid grid-cols-2 gap-2">
+      <div className={INSPECTOR_PAIR_CLASS}>
         <div>
-          <span className="mb-1 block text-[11px] font-medium text-primary/80 select-none">
-            {t('designer.inspector.fields.strokeWidth')}
-          </span>
-          <ModernNumberField
+          <span className={INSPECTOR_LABEL_CLASS}>{t('designer.inspector.fields.strokeWidth')}</span>
+          <FigmaNumberField
             prefix={<StrokeWidthIcon />}
             ariaLabel={t('designer.inspector.fields.strokeWidth')}
             value={borderWidth}
@@ -1382,9 +1179,9 @@ export function StrokeSectionModern({ widget, onConfigChange }: StrokeSectionMod
           />
         </div>
         <div>
-          <span className="mb-1 block text-[11px] font-medium text-primary/80 select-none">{styleLabel}</span>
+          <span className={INSPECTOR_LABEL_CLASS}>{styleLabel}</span>
           <Select value={borderStyle} onValueChange={(value) => onConfigChange({ borderStyle: value })}>
-            <SelectTrigger aria-label={styleLabel} className="h-8.5 rounded-lg border-input/80 bg-field/70 text-xs">
+            <SelectTrigger aria-label={styleLabel} className={INSPECTOR_FIELD_CLASS}>
               <SelectValue />
             </SelectTrigger>
             <SelectContent className="text-xs">
@@ -1397,7 +1194,7 @@ export function StrokeSectionModern({ widget, onConfigChange }: StrokeSectionMod
           </Select>
         </div>
       </div>
-    </InspectorSectionModern>
+    </InspectorSection>
   )
 }
 
@@ -1405,28 +1202,24 @@ export function StrokeSectionModern({ widget, onConfigChange }: StrokeSectionMod
  * SECTION: Hiệu ứng (Effects: `config.shadowSize`, painted by the widget frame)
  * ------------------------------------------------------------------------- */
 
-export interface EffectsSectionModernProps {
+export interface EffectsSectionProps {
   widget: DesignerWidget
   onConfigChange: (patch: WidgetConfig) => void
 }
 
 const SHADOW_SIZES = ['none', 'sm', 'md', 'lg'] as const
 
-export function EffectsSectionModern({ widget, onConfigChange }: EffectsSectionModernProps) {
+export function EffectsSection({ widget, onConfigChange }: EffectsSectionProps) {
   const { t } = useTranslation()
   const value = configString(widget.config, 'shadowSize', 'none')
   return (
-    <InspectorSectionModern
-      id="design.effects"
-      title={t('designer.inspector.groups.effects')}
-      defaultOpen={value !== 'none'}
-    >
+    <InspectorSection id="design.effects" title={t('designer.inspector.groups.effects')} defaultOpen={value !== 'none'}>
       <SegmentedControl
         label={t('designer.properties.dropShadow')}
         value={(SHADOW_SIZES as readonly string[]).includes(value) ? value : 'none'}
         options={SHADOW_SIZES.map((size) => ({ value: size, label: t(`designer.inspector.shadows.${size}`) }))}
         onChange={(shadowSize) => onConfigChange({ shadowSize })}
       />
-    </InspectorSectionModern>
+    </InspectorSection>
   )
 }

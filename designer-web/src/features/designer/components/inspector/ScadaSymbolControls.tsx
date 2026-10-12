@@ -24,8 +24,18 @@ import {
   scadaSymbolZones,
   scadaZoneOriginalColor,
 } from '@/features/widgets/utils/scada-symbols.utils'
-import { ColorWithAlphaField } from './FigmaDesignSections'
-import { InspectorHint, NumberControl, SegmentedControl } from './InspectorControls'
+import {
+  MAX_SCADA_LEVEL_MS,
+  SCADA_LEVEL_COLOR_KEY,
+  SCADA_LEVEL_KEY,
+  SCADA_LEVEL_MAX_KEY,
+  SCADA_LEVEL_MIN_KEY,
+  SCADA_LEVEL_MS_KEY,
+  isScadaLevelEnabled,
+  scadaLevelDuration,
+  supportsScadaLevel,
+} from '@/features/widgets/utils/scada-tank-level.utils'
+import { ColorControl, InspectorHint, NumberControl, SegmentedControl, ToggleControl } from './InspectorControls'
 
 interface ScadaControlsProps {
   widget: DesignerWidget
@@ -49,13 +59,13 @@ export function ScadaColorControls({ widget, onConfigChange }: Pick<ScadaControl
   const changed = zones.some((zone) => typeof config[SCADA_ZONE_CONFIG_KEYS[zone]] === 'string')
   return (
     <>
-      <InspectorHint>{t('designer.properties.scadaColorsHint')}</InspectorHint>
       {zones.map((zone) => {
         const key = SCADA_ZONE_CONFIG_KEYS[zone]
         const original = scadaZoneOriginalColor(config.symbol, zone) ?? '#FFFFFF'
         const value = typeof config[key] === 'string' ? (config[key] as string) : undefined
         return (
-          <ColorWithAlphaField
+          <ColorControl
+            alpha
             key={zone}
             label={t(ZONE_LABEL_KEYS[zone])}
             value={value}
@@ -77,6 +87,79 @@ export function ScadaColorControls({ widget, onConfigChange }: Pick<ScadaControl
       >
         {t('designer.properties.scadaRestoreColors')}
       </Button>
+    </>
+  )
+}
+
+const LEVEL_KEYS = [
+  SCADA_LEVEL_KEY,
+  SCADA_LEVEL_MIN_KEY,
+  SCADA_LEVEL_MAX_KEY,
+  SCADA_LEVEL_MS_KEY,
+  SCADA_LEVEL_COLOR_KEY,
+] as const
+
+function numberOr(value: unknown, fallback: number): number {
+  return typeof value === 'number' && Number.isFinite(value) ? value : fallback
+}
+
+/** Moving liquid level of a tank symbol: value and range, speed and liquid color. */
+export function ScadaLevelControls({ widget, onConfigChange }: Pick<ScadaControlsProps, 'widget' | 'onConfigChange'>) {
+  const { t } = useTranslation()
+  const config = widget.config
+  if (!supportsScadaLevel(config.symbol)) return null
+  const enabled = isScadaLevelEnabled(config)
+  return (
+    <>
+      <ToggleControl
+        label={t('designer.properties.scadaLevelEnabled')}
+        value={enabled}
+        onChange={(on) =>
+          onConfigChange(
+            on
+              ? { [SCADA_LEVEL_KEY]: numberOr(config[SCADA_LEVEL_KEY], 50) }
+              : Object.fromEntries(LEVEL_KEYS.map((key) => [key, undefined])),
+          )
+        }
+      />
+      {enabled && (
+        <>
+          <NumberControl
+            label={t('designer.properties.scadaLevelValue')}
+            value={numberOr(config[SCADA_LEVEL_KEY], 0)}
+            onChange={(value) => onConfigChange({ [SCADA_LEVEL_KEY]: value })}
+          />
+          <NumberControl
+            label={t('designer.properties.scadaLevelMin')}
+            value={numberOr(config[SCADA_LEVEL_MIN_KEY], 0)}
+            onChange={(value) => onConfigChange({ [SCADA_LEVEL_MIN_KEY]: value })}
+          />
+          <NumberControl
+            label={t('designer.properties.scadaLevelMax')}
+            value={numberOr(config[SCADA_LEVEL_MAX_KEY], 100)}
+            onChange={(value) => onConfigChange({ [SCADA_LEVEL_MAX_KEY]: value })}
+          />
+          <NumberControl
+            label={t('designer.properties.scadaLevelMs')}
+            value={scadaLevelDuration(config)}
+            min={0}
+            max={MAX_SCADA_LEVEL_MS}
+            step={100}
+            unit="ms"
+            onChange={(value) => onConfigChange({ [SCADA_LEVEL_MS_KEY]: value })}
+          />
+          <ColorControl
+            alpha
+            label={t('designer.properties.scadaLevelColor')}
+            value={
+              typeof config[SCADA_LEVEL_COLOR_KEY] === 'string' ? (config[SCADA_LEVEL_COLOR_KEY] as string) : undefined
+            }
+            fallback="#1EC1F4"
+            onChange={(color) => onConfigChange({ [SCADA_LEVEL_COLOR_KEY]: color })}
+            onClear={() => onConfigChange({ [SCADA_LEVEL_COLOR_KEY]: undefined })}
+          />
+        </>
+      )}
     </>
   )
 }
@@ -135,10 +218,8 @@ export function ScadaSizeControls({ widget, onChange, onConfigChange }: ScadaCon
         options={options}
         onChange={changeMode}
       />
-      {mode === 'keepRatio' && <InspectorHint>{t('designer.properties.scadaResizeKeepRatioHint')}</InspectorHint>}
       {stretching && geometry && (
         <>
-          <InspectorHint>{t('designer.properties.scadaResizeStretchHint')}</InspectorHint>
           <NumberControl
             label={t('designer.properties.pipeLength')}
             value={Math.round(widget[pipeAxisKey(spec)])}

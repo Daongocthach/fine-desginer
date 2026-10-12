@@ -2,7 +2,8 @@ import { describe, expect, it, vi } from 'vitest'
 import { fireEvent, render, screen } from '@testing-library/react'
 import type { DesignerWidget } from '@/features/widgets/types'
 import { renderWithProviders } from '@/test/render'
-import { EffectsSectionModern, StrokeSectionModern, ModernNumberField } from './FigmaDesignSections'
+import { FigmaNumberField as ModernNumberField } from '../FigmaField'
+import { EffectsSection, StrokeSection } from './FigmaDesignSections'
 
 describe('ModernNumberField', () => {
   it('renders input with 2 stepper buttons (increase & decrease)', () => {
@@ -78,8 +79,8 @@ describe('optional design sections', () => {
   it('collapses unused styling and lets the user expand it', () => {
     renderWithProviders(
       <>
-        <StrokeSectionModern widget={widget} onConfigChange={vi.fn()} />
-        <EffectsSectionModern widget={widget} onConfigChange={vi.fn()} />
+        <StrokeSection widget={widget} onConfigChange={vi.fn()} />
+        <EffectsSection widget={widget} onConfigChange={vi.fn()} />
       </>,
     )
     const stroke = screen.getByRole('button', { name: 'Viền' })
@@ -94,8 +95,8 @@ describe('optional design sections', () => {
     const configured = { ...widget, config: { borderWidth: 2, borderColor: '#000000', shadowSize: 'sm' } }
     renderWithProviders(
       <>
-        <StrokeSectionModern widget={configured} onConfigChange={vi.fn()} />
-        <EffectsSectionModern widget={configured} onConfigChange={vi.fn()} />
+        <StrokeSection widget={configured} onConfigChange={vi.fn()} />
+        <EffectsSection widget={configured} onConfigChange={vi.fn()} />
       </>,
     )
     expect(screen.getByRole('button', { name: 'Viền' })).toHaveAttribute('aria-expanded', 'true')

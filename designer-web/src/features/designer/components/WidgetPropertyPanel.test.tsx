@@ -92,7 +92,15 @@ describe('WidgetPropertyPanel — Design', () => {
   it('orders Content, Layout, Style and Effects for TEXT widgets', () => {
     renderPanel('design')
     expect(groupNames()).toEqual(ALL_GROUPS)
-    expect(blockNames()).toEqual(['Vị trí', 'Kích thước', 'Kiểu chữ', 'Giao diện', 'Tô màu', 'Viền'])
+    expect(blockNames()).toEqual([
+      'Vị trí',
+      'Kích thước',
+      'Kiểu có sẵn',
+      'Kiểu chữ',
+      'Giao diện',
+      'Tô màu',
+      'Viền',
+    ])
     expect(screen.queryByRole('tablist')).not.toBeInTheDocument()
     expect(screen.queryByLabelText(/Lớp/)).not.toBeInTheDocument()
     expect(screen.queryByText('binding-panel')).not.toBeInTheDocument()
@@ -128,7 +136,17 @@ describe('WidgetPropertyPanel — Design', () => {
   it('keeps the click action in Design and the disabled option under Advanced for buttons', () => {
     const { onChange, onConfigChange } = renderPanel('design', makeWidget({ type: 'BUTTON', config: { text: 'Go' } }))
     expect(groupNames()).toEqual(ALL_GROUPS)
-    expect(blockNames()).toEqual(['Hành động', 'Vị trí', 'Kích thước', 'Kiểu chữ', 'Giao diện'])
+    expect(blockNames()).toEqual([
+      'Hành động',
+      'Vị trí',
+      'Kích thước',
+      'Kiểu có sẵn',
+      'Kiểu chữ',
+      'Màu thành phần',
+      'Giao diện',
+      'Tô màu',
+      'Viền',
+    ])
     fireEvent.click(screen.getByRole('button', { name: 'actions-panel' }))
     expect(onChange).toHaveBeenCalledWith({ actions: [{ event: 'click', action: 'close-popup' }] })
     expect(screen.queryByRole('switch', { name: 'Vô hiệu hóa' })).not.toBeInTheDocument()
@@ -154,7 +172,9 @@ describe('WidgetPropertyPanel — Design', () => {
 
   it('keeps every block of a group open without nested accordions', () => {
     renderPanel('design', makeWidget({ type: 'TEXT' }))
-    const disclosureButtons = screen.getAllByRole('button').filter((button) => button.hasAttribute('aria-expanded'))
+    const disclosureButtons = screen
+      .getAllByRole('button')
+      .filter((button) => button.hasAttribute('aria-expanded') && button.closest('h3'))
     expect(disclosureButtons.map((button) => button.textContent)).toEqual(ALL_GROUPS)
   })
 
@@ -196,14 +216,21 @@ describe('WidgetPropertyPanel — Design', () => {
     renderPanel('design', makeWidget({ type: 'TAG_TABLE', config: {} }))
     expect(screen.getByText('tag-table-editor')).toBeInTheDocument()
     expect(groupNames()).toEqual(ALL_GROUPS)
-    expect(blockNames()).toEqual(['Vị trí', 'Kích thước', 'Giao diện'])
+    expect(blockNames()).toEqual(['Vị trí', 'Kích thước', 'Giao diện', 'Tô màu', 'Viền'])
   })
 
   it('renders identical property sections for RADIO and CHECKBOX widgets', () => {
     const radio = renderPanel('design', makeWidget({ type: 'RADIO', config: { label: 'Radio 1' } }))
     expect(groupNames()).toEqual(ALL_GROUPS)
     const radioSections = blockNames()
-    expect(radioSections).toEqual(['Tùy chọn', 'Dữ liệu', 'Vị trí', 'Kích thước', 'Giao diện'])
+    expect(radioSections).toEqual([
+      'Tùy chọn',
+      'Dữ liệu',
+      'Vị trí',
+      'Kích thước',
+      'Màu thành phần',
+      'Giao diện',
+    ])
 
     // Radio controls check
     expect(screen.getByLabelText('Nhãn')).toHaveValue('Radio 1')
@@ -231,7 +258,14 @@ describe('WidgetPropertyPanel — Design', () => {
     expect(groupNames()).toEqual(ALL_GROUPS)
     const checkboxSections = blockNames()
 
-    expect(checkboxSections).toEqual(['Tùy chọn', 'Dữ liệu', 'Vị trí', 'Kích thước', 'Giao diện'])
+    expect(checkboxSections).toEqual([
+      'Tùy chọn',
+      'Dữ liệu',
+      'Vị trí',
+      'Kích thước',
+      'Màu thành phần',
+      'Giao diện',
+    ])
 
     expect(screen.getByLabelText('Nhãn')).toHaveValue('Check 1')
     expect(screen.getByLabelText('Kích cỡ')).toBeInTheDocument()

@@ -60,7 +60,7 @@ export function InspectorSelectionHeader({
   if (count === 0) {
     return (
       <HeaderFrame>
-        <h2 className="min-w-0 flex-1 truncate text-xs font-bold text-foreground" title={screenName}>
+        <h2 className="min-w-0 flex-1 truncate text-[11px] font-bold text-foreground" title={screenName}>
           {screenName || t('designer.properties.screen')}
         </h2>
       </HeaderFrame>
@@ -70,7 +70,7 @@ export function InspectorSelectionHeader({
   if (!widget) {
     return (
       <HeaderFrame>
-        <h2 className="min-w-0 flex-1 truncate text-xs font-bold text-foreground">
+        <h2 className="min-w-0 flex-1 truncate text-[11px] font-bold text-foreground">
           {t('designer.tools.selectedCount', { count })}
         </h2>
         <SelectionMenu />
@@ -105,7 +105,7 @@ export function InspectorSelectionHeader({
             <>
               <button
                 type="button"
-                aria-label={t('designer.properties.binding', 'Liên kết biến')}
+                aria-label={t('designer.properties.binding')}
                 onClick={() => onSwitchTab?.('operation')}
                 className="sr-only"
               >
@@ -113,7 +113,7 @@ export function InspectorSelectionHeader({
               </button>
               <button
                 type="button"
-                aria-label={t('designer.properties.browseTags', 'Duyệt danh sách biến')}
+                aria-label={t('designer.properties.browseTags')}
                 onClick={() => onSwitchTab?.('operation')}
                 className="sr-only"
               >
@@ -200,7 +200,7 @@ function NameField({
           requestAnimationFrame(() => (event.target as HTMLInputElement).blur())
         }
       }}
-      className="h-8 min-w-0 flex-1 truncate rounded-md border border-transparent bg-transparent px-1 -ml-1 text-xs font-bold text-foreground outline-none transition-colors placeholder:text-foreground placeholder:font-bold hover:border-border focus:border-primary focus:bg-field"
+      className="h-8 min-w-0 flex-1 truncate rounded-md border border-transparent bg-transparent px-1 -ml-1 text-[11px]! font-bold! text-foreground outline-none transition-colors placeholder:text-foreground placeholder:font-bold! hover:border-border focus:border-primary focus:bg-field"
     />
   )
 }
@@ -253,7 +253,7 @@ export function SelectionMenuItems({
       {onRename && <DropdownMenuItem onSelect={onRename}>{t('designer.inspector.header.rename')}</DropdownMenuItem>}
       {onSaveSymbol && (
         <DropdownMenuItem onSelect={onSaveSymbol}>
-          <ComponentSymbolIcon /> {t('designer.symbols.saveTitle', 'Lưu component')}
+          <ComponentSymbolIcon /> {t('designer.symbols.saveTitle')}
         </DropdownMenuItem>
       )}
       <DropdownMenuItem onSelect={commands.duplicate}>

@@ -56,7 +56,7 @@ export function ChartSeriesListEditor({ series, onChange, projectId, chartType }
     const newColor = DEFAULT_SERIES_COLORS[series.length % DEFAULT_SERIES_COLORS.length]
     const newSeries: ChartSeriesConfig = {
       id: `series_${Date.now()}_${newIdx}`,
-      name: `${t('designer.inspector.groups.series', 'Chuỗi')} ${newIdx}`,
+      name: `${t('designer.inspector.groups.series')} ${newIdx}`,
       color: newColor,
       visible: true,
       lineStyle: 'solid',
@@ -97,14 +97,14 @@ export function ChartSeriesListEditor({ series, onChange, projectId, chartType }
                   enableSymbols
                   value={item.name}
                   onChange={(e) => updateItem(idx, { name: e.target.value })}
-                  placeholder={t('designer.inspector.fields.name', 'Tên chuỗi')}
+                  placeholder={t('designer.inspector.fields.name')}
                   className="h-7 min-w-0 flex-1 px-2 text-xs"
                 />
 
                 {isMissingTag && (
                   <span
                     className="text-amber-500 shrink-0"
-                    title={t('designer.binding.tagNotFound', 'Không tìm thấy tag')}
+                    title={t('designer.binding.tagNotFound')}
                   >
                     <AlertCircle size={13} />
                   </span>
@@ -163,7 +163,7 @@ export function ChartSeriesListEditor({ series, onChange, projectId, chartType }
               {/* Tag Binding Token Row (always visible or quick pick) */}
               <div className="mt-1.5 flex items-center gap-2 pl-7">
                 <span className="w-12 shrink-0 text-[11px] text-muted-foreground">
-                  {isScatter ? 'Y-Tag' : t('designer.inspector.fields.tag', 'Tag')}
+                  {isScatter ? 'Y-Tag' : t('designer.inspector.fields.tag')}
                 </span>
                 <SeriesTagPicker
                   tagId={item.tagId}
@@ -197,14 +197,14 @@ export function ChartSeriesListEditor({ series, onChange, projectId, chartType }
               {isExpanded && (
                 <div className="mt-2 space-y-2 border-t border-border/40 pt-2 pl-7">
                   <ColorControl
-                    label={t('designer.properties.color', 'Màu sắc')}
+                    label={t('designer.properties.color')}
                     value={item.color}
                     onChange={(color) => updateItem(idx, { color })}
                   />
 
                   {isPieOrDonut && !item.tagId && (
                     <NumberControl
-                      label={t('designer.properties.value', 'Giá trị tĩnh')}
+                      label={t('designer.properties.value')}
                       value={item.staticValue ?? 10}
                       onChange={(staticValue) => updateItem(idx, { staticValue })}
                     />
@@ -213,7 +213,7 @@ export function ChartSeriesListEditor({ series, onChange, projectId, chartType }
                   {isLineOrArea && (
                     <>
                       <NumberControl
-                        label={t('designer.inspector.fields.lineWidth', 'Độ dày nét')}
+                        label={t('designer.inspector.fields.lineWidth')}
                         value={item.lineWidth ?? 2.5}
                         min={0.5}
                         max={10}
@@ -221,12 +221,12 @@ export function ChartSeriesListEditor({ series, onChange, projectId, chartType }
                         onChange={(lineWidth) => updateItem(idx, { lineWidth })}
                       />
                       <SegmentedControl<ChartSeriesStrokeStyle>
-                        label={t('designer.inspector.stroke.style', 'Kiểu nét')}
+                        label={t('designer.inspector.stroke.style')}
                         value={item.lineStyle || 'solid'}
                         options={[
-                          { value: 'solid', label: t('designer.inspector.stroke.solid', 'Liền') },
-                          { value: 'dashed', label: t('designer.inspector.stroke.dashed', 'Nét đứt') },
-                          { value: 'dotted', label: t('designer.inspector.stroke.dotted', 'Chấm') },
+                          { value: 'solid', label: t('designer.inspector.stroke.solid') },
+                          { value: 'dashed', label: t('designer.inspector.stroke.dashed') },
+                          { value: 'dotted', label: t('designer.inspector.stroke.dotted') },
                         ]}
                         onChange={(lineStyle) => updateItem(idx, { lineStyle })}
                       />
@@ -246,7 +246,7 @@ export function ChartSeriesListEditor({ series, onChange, projectId, chartType }
         className="h-7 w-full justify-center gap-1 text-[11px] text-primary hover:text-primary"
         onClick={addSeries}
       >
-        <Plus size={13} /> {t('designer.inspector.series.add', 'Thêm chuỗi dữ liệu')}
+        <Plus size={13} /> {t('designer.inspector.series.add')}
       </Button>
     </div>
   )
