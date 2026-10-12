@@ -23,8 +23,6 @@ const boundAliasesField = StateField.define<ReadonlyMap<string, string>>({
 
 /** Attribute that identifies placeholder marks in the editor DOM (clicks). */
 export const TOKEN_ATTRIBUTE = 'data-template-token'
-/** Attribute of the trailing `{ + }` insert token. */
-export const INSERT_TOKEN_ATTRIBUTE = 'data-template-insert'
 
 export const TOKEN_CLASS = {
   bound: TAG_TOKEN_CLASS_NAME,
@@ -52,24 +50,6 @@ class BoundTokenWidget extends WidgetType {
     return element
   }
   // Clicks reach the editor's handlers, which open the token menu.
-  ignoreEvent() {
-    return false
-  }
-}
-
-/** Trailing `{ + }`: inserts a variable at the caret (or at the end). */
-class InsertTokenWidget extends WidgetType {
-  eq() {
-    return true
-  }
-  toDOM() {
-    const element = document.createElement('span')
-    element.className = `${TAG_TOKEN_CLASS_NAME} ml-1 select-none whitespace-nowrap`
-    element.setAttribute(INSERT_TOKEN_ATTRIBUTE, 'true')
-    element.setAttribute('aria-hidden', 'true')
-    element.textContent = '{ + }'
-    return element
-  }
   ignoreEvent() {
     return false
   }
@@ -109,7 +89,6 @@ function buildDecorations(state: EditorState): TokenDecorations {
       }).range(placeholder.from, placeholder.to),
     )
   }
-  ranges.push(Decoration.widget({ widget: new InsertTokenWidget(), side: 1 }).range(state.doc.length))
   return { all: Decoration.set(ranges, true), atomic: Decoration.set(atomic, true) }
 }
 

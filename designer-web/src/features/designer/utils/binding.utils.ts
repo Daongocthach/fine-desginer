@@ -7,6 +7,11 @@ import type {
 } from '@/features/widgets/types'
 import { SCADA_ZONE_CONFIG_KEYS } from '@/features/widgets/utils/scada-svg.utils'
 import { scadaSymbolZones } from '@/features/widgets/utils/scada-symbols.utils'
+import {
+  SCADA_LEVEL_COLOR_KEY,
+  SCADA_LEVEL_KEY,
+  supportsScadaLevel,
+} from '@/features/widgets/utils/scada-tank-level.utils'
 import { createWidgetId } from '@/features/widgets/utils/widget-model.utils'
 
 /** Property a new binding of a widget type targets first. */
@@ -55,6 +60,17 @@ export function defaultBindingProperty(type?: string): string {
     default:
       return 'value'
   }
+}
+
+/** Property a new binding of `widget` targets first: a SCADA tank's liquid level, else its type's main property. */
+export function defaultBindingPropertyOf(widget: Pick<DesignerWidget, 'type' | 'config'>): string {
+  if (
+    widget.type.toUpperCase() === 'ICON' &&
+    widget.config.iconSet === 'scada' &&
+    supportsScadaLevel(widget.config.symbol)
+  )
+    return SCADA_LEVEL_KEY
+  return defaultBindingProperty(widget.type)
 }
 
 const DEVICE_BINDABLE = ['state', 'running', 'alarm', 'value', 'color', 'visible']
@@ -117,10 +133,14 @@ export function bindablePropertiesOf(widget: DesignerWidget): string[] {
   if (widget.type.toUpperCase() !== 'ICON' || widget.config.iconSet !== 'scada') return properties
   // A multi-color SCADA symbol is colored per zone (`color` only tints one-color P&ID symbols).
   const zones = scadaSymbolZones(widget.config.symbol)
-  if (zones.length === 0) return properties
+  // A tank symbol also has a moving liquid level and a liquid color.
+  const level = supportsScadaLevel(widget.config.symbol) ? [SCADA_LEVEL_KEY, SCADA_LEVEL_COLOR_KEY] : []
+  if (zones.length === 0 && level.length === 0) return properties
   return [
-    ...properties.filter((property) => property !== 'color'),
+    ...level.slice(0, 1),
+    ...properties.filter((property) => property !== 'color' || zones.length === 0),
     ...zones.map((zone) => SCADA_ZONE_CONFIG_KEYS[zone]),
+    ...level.slice(1),
   ].filter((property, index, all) => all.indexOf(property) === index)
 }
 
@@ -164,7 +184,7 @@ export function bindTag(
   bindingType: WidgetBinding['bindingType'] = 'READ',
 ): WidgetBinding[] {
   const bindings = widget.bindings ?? []
-  const target = property ?? defaultBindingProperty(widget.type)
+  const target = property ?? defaultBindingPropertyOf(widget)
   const existing = bindings.find((binding) => binding.property === target)
   const next: WidgetBinding = {
     ...(existing ?? {}),

@@ -18,8 +18,9 @@ import { useStableCallback } from '@/hooks/useStableCallback'
 import { useProjectTags } from '@/features/tags/hooks'
 import { useSimulatorOverrides, useSimulatorStatus } from '../hooks/useSimulatorValues'
 import { BindingTransformEditor } from './BindingTransformEditor'
+import { ForceValueDialog } from './ForceValueDialog'
 import type { TagOption } from '../utils/tag-picker.utils'
-import { bindablePropertiesOf, defaultBindingProperty } from '../utils/binding.utils'
+import { bindablePropertiesOf, defaultBindingPropertyOf } from '../utils/binding.utils'
 import { tagBelongsToProject } from '@/features/widgets/utils/binding-values.utils'
 import { getTextTemplate } from '@/features/widgets/utils/text-template'
 import { isBindingWritable, WRITABLE_CONTROL_TYPES } from '@/features/widgets/utils/binding-write.utils'
@@ -124,7 +125,7 @@ export function DataBindingPanel({
   const addBindingForTag = useStableCallback((tagId: string) => {
     if (!widget) return
     const usedProperties = new Set(bindings.map((b) => b.property))
-    const nextProp = availableProperties.find((p) => !usedProperties.has(p)) ?? defaultBindingProperty(widget.type)
+    const nextProp = availableProperties.find((p) => !usedProperties.has(p)) ?? defaultBindingPropertyOf(widget)
     updateBindings([
       ...bindings,
       {
@@ -176,7 +177,7 @@ export function DataBindingPanel({
     <div className={className || 'space-y-3'} aria-label={t('designer.properties.binding')}>
       {showTitle && (
         <div>
-          <span className="text-base font-bold text-foreground">Gán dữ liệu</span>
+          <span className="text-base font-bold text-foreground">{t('designer.binding.title')}</span>
         </div>
       )}
       {loading && (
@@ -200,7 +201,7 @@ export function DataBindingPanel({
             <Input
               value={filter}
               onChange={(event) => setFilter(event.target.value)}
-              placeholder="Tìm kiếm biến..."
+              placeholder={t('designer.binding.searchTagPlaceholder')}
               aria-label={t('designer.properties.searchBindingPlaceholder')}
               className="h-8 pl-8 pr-2.5 text-xs rounded-lg border-border/70 bg-background focus-visible:bg-background"
             />
@@ -209,8 +210,8 @@ export function DataBindingPanel({
 
         {/* Table Header */}
         <div className="grid grid-cols-[1fr_84px_36px] items-center border-b border-border/70 bg-muted/40 px-3.5 py-2 text-xs font-semibold text-muted-foreground select-none">
-          <div>Tên biến</div>
-          <div>Kiểu dữ liệu</div>
+          <div>{t('designer.binding.columnName')}</div>
+          <div>{t('designer.binding.columnDataType')}</div>
           <div></div>
         </div>
 
@@ -295,7 +296,7 @@ export function DataBindingPanel({
       <Dialog open={addDialogOpen} onOpenChange={setAddDialogOpen}>
         <DialogContent className="sm:max-w-md">
           <DialogHeader>
-            <DialogTitle>Thêm biến liên kết</DialogTitle>
+            <DialogTitle>{t('designer.binding.addDialogTitle')}</DialogTitle>
           </DialogHeader>
           <div className="space-y-3 pt-2">
             <div className="relative">
@@ -303,7 +304,7 @@ export function DataBindingPanel({
               <Input
                 value={addFilter}
                 onChange={(e) => setAddFilter(e.target.value)}
-                placeholder="Tìm kiếm biến trong dự án..."
+                placeholder={t('designer.binding.addDialogSearch')}
                 className="h-9 pl-9 text-xs"
               />
             </div>
@@ -327,7 +328,7 @@ export function DataBindingPanel({
                   </button>
                 ))
               ) : (
-                <p className="p-4 text-center text-xs text-muted-foreground">Không tìm thấy biến phù hợp</p>
+                <p className="p-4 text-center text-xs text-muted-foreground">{t('designer.binding.noMatchingTag')}</p>
               )}
             </div>
           </div>
@@ -386,6 +387,7 @@ const BindingTableRow = memo(function BindingTableRow({
   const simulatorStatus = useSimulatorStatus()
   const overrides = useSimulatorOverrides()
   const forced = binding.tagId ? overrides.values[binding.tagId] : undefined
+  const [forceDialogOpen, setForceDialogOpen] = useState(false)
 
   const widgetType = widget?.type?.toUpperCase() ?? ''
   const isWritableType = WRITABLE_CONTROL_TYPES.includes(widgetType)
@@ -405,6 +407,24 @@ const BindingTableRow = memo(function BindingTableRow({
 
   return (
     <div className="group relative grid grid-cols-[1fr_84px_36px] items-center px-3.5 py-2 text-xs hover:bg-muted/30 transition-colors">
+      <ForceValueDialog
+        open={forceDialogOpen}
+        tagName={tagName}
+        initialValue={forced === undefined ? '' : String(forced)}
+        onOpenChange={setForceDialogOpen}
+        onSubmit={(value) => {
+          if (!binding.tagId) return
+          if (value === undefined) {
+            overrides.setValue(binding.tagId, undefined)
+            return
+          }
+          const num = Number(value)
+          overrides.setValue(
+            binding.tagId,
+            value === 'true' ? true : value === 'false' ? false : Number.isFinite(num) ? num : value,
+          )
+        }}
+      />
       {/* Tên biến */}
       <div className="min-w-0 pr-2">
         <span className="font-medium text-foreground truncate block text-xs" title={tagName}>
@@ -452,7 +472,7 @@ const BindingTableRow = memo(function BindingTableRow({
             {/* Thuộc tính */}
             <DropdownMenuSub>
               <DropdownMenuSubTrigger>
-                <span>Thuộc tính:</span>
+                <span>{t('designer.binding.propertyLabel')}</span>
                 <span className="ml-1.5 font-semibold text-primary truncate max-w-24">{binding.property}</span>
               </DropdownMenuSubTrigger>
               <DropdownMenuSubContent className="text-xs max-h-48 overflow-y-auto">
@@ -468,7 +488,7 @@ const BindingTableRow = memo(function BindingTableRow({
             {/* Chế độ */}
             <DropdownMenuSub>
               <DropdownMenuSubTrigger>
-                <span>Chế độ:</span>
+                <span>{t('designer.binding.modeLabel')}</span>
                 <span className="ml-1.5 font-semibold text-primary">{binding.bindingType ?? 'READ'}</span>
               </DropdownMenuSubTrigger>
               <DropdownMenuSubContent className="text-xs">
@@ -510,19 +530,7 @@ const BindingTableRow = memo(function BindingTableRow({
             {simulatorStatus !== 'idle' && binding.tagId && binding.bindingType !== 'WRITE' && (
               <DropdownMenuItem
                 onClick={() => {
-                  const val = prompt(t('designer.binding.forceValue'), String(forced ?? ''))
-                  if (val !== null) {
-                    const trimmed = val.trim()
-                    if (!trimmed) {
-                      overrides.setValue(binding.tagId as string, undefined)
-                    } else {
-                      const num = Number(trimmed)
-                      overrides.setValue(
-                        binding.tagId as string,
-                        trimmed === 'true' ? true : trimmed === 'false' ? false : Number.isFinite(num) ? num : trimmed,
-                      )
-                    }
-                  }
+                  setForceDialogOpen(true)
                 }}
               >
                 {t('designer.binding.forceValue')}

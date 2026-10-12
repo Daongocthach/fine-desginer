@@ -91,10 +91,10 @@ export function TagSearchCommand({ tags, loading, error, onRetry, selectedTagId,
           </div>
           <div>
             <h4 className="text-xs font-semibold text-foreground">
-              {t('designer.textTemplate.chooseTag', 'Gán biến Tag')}
+              {t('designer.textTemplate.chooseTag')}
             </h4>
             <p className="text-[10px] text-muted-foreground">
-              {t('designer.textTemplate.searchTagsPrompt', 'Tìm và chọn tag để liên kết với biến')}
+              {t('designer.textTemplate.searchTagsPrompt')}
             </p>
           </div>
         </div>
@@ -122,7 +122,7 @@ export function TagSearchCommand({ tags, loading, error, onRetry, selectedTagId,
         <div className="flex items-center gap-1 overflow-x-auto pb-0.5">
           {(
             [
-              { id: 'ALL', label: t('common.all', 'Tất cả') },
+              { id: 'ALL', label: t('common.all') },
               { id: 'NUMBER', label: 'Số' },
               { id: 'BOOLEAN', label: 'Boolean' },
               { id: 'STRING', label: 'Chuỗi' },

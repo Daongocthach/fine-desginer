@@ -96,8 +96,23 @@ describe('bindable properties of SCADA symbols', () => {
     ])
   })
 
+  it('adds the liquid level and color to tank symbols', () => {
+    expect(bindablePropertiesOf(icon({ iconSet: 'scada', symbol: 'vertical-tank' }))).toEqual(
+      expect.arrayContaining(['scadaLevel', 'scadaLevelColor', 'scadaColorPrimary']),
+    )
+  })
   it('keeps the tint binding of P&ID symbols and of other icon sets', () => {
     expect(bindablePropertiesOf(icon({ iconSet: 'scada', symbol: 'pid-valveax' }))).toEqual(['color', 'visible'])
     expect(bindablePropertiesOf(icon({ iconSet: 'lucide', icon: 'activity' }))).toEqual(['color', 'visible'])
+  })
+})
+
+describe('default binding property of SCADA tanks', () => {
+  const icon = (config: Record<string, unknown>) =>
+    ({ id: 'i', type: 'ICON', name: 'i', x: 0, y: 0, width: 1, height: 1, rotation: 0, zIndex: 0, config }) as never
+  it('binds a dropped tag to the liquid level and offers it first', () => {
+    const tank = icon({ iconSet: 'scada', symbol: 'vertical-tank' })
+    expect(bindTag(tank, 'tag-1')[0]).toMatchObject({ property: 'scadaLevel', tagId: 'tag-1' })
+    expect(bindablePropertiesOf(tank)[0]).toBe('scadaLevel')
   })
 })

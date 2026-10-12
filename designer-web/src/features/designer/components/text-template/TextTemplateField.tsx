@@ -1,5 +1,5 @@
 import { SymbolPicker } from '@/common/components/ui/symbol-picker'
-import { Braces, Info, Link2, MoreHorizontal, TriangleAlert } from 'lucide-react'
+import { Info, Link2, MoreHorizontal, TriangleAlert } from 'lucide-react'
 import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { cn } from '@/utils/cn'
@@ -57,7 +57,8 @@ import { TextTemplateHelp } from './TextTemplateHelp'
 
 type PopoverState =
   | { kind: 'token'; alias?: string; from: number; to: number; mode?: 'details' | 'search' }
-  | { kind: 'insert'; anchor?: 'button' | 'token' }
+  /** `range` is fixed when the popover opens: the caret if the editor had focus, else the end. */
+  | { kind: 'insert'; range: TextTemplateRange }
   | { kind: 'help' }
   | null
 
@@ -143,10 +144,6 @@ function TemplateContent({ widget, projectId }: TextTemplateFieldProps) {
       const current = popoverRef.current
       const fallback = hostRef.current?.getBoundingClientRect() ?? new DOMRect()
       if (current?.kind === 'token') return editorRef.current?.rangeRect(current) ?? fallback
-      if (current?.kind === 'insert' && current.anchor === 'token') {
-        const token = hostRef.current?.querySelector('[data-template-insert]')
-        if (token) return token.getBoundingClientRect()
-      }
       if (current?.kind === 'insert') return insertButtonRef.current?.getBoundingClientRect() ?? fallback
       if (current?.kind === 'help') return helpButtonRef.current?.getBoundingClientRect() ?? fallback
       return fallback
@@ -214,9 +211,18 @@ function TemplateContent({ widget, projectId }: TextTemplateFieldProps) {
   const insertionRange = (): TextTemplateRange =>
     editorRef.current?.getSelection() ?? { from: source.length, to: source.length }
 
+  /** `{+}` button: at the caret while the editor is focused, otherwise at the end of the text. */
+  const toggleInsert = () =>
+    setPopover((current) => {
+      if (current?.kind === 'insert') return null
+      const focused = editorRef.current?.hasFocus() ?? false
+      const range = focused ? insertionRange() : { from: source.length, to: source.length }
+      return { kind: 'insert', range }
+    })
+
   const insertVariable = (tag: TagOption) => {
     const alias = aliasForTag(base, tag)
-    const range = insertionRange()
+    const range = popover?.kind === 'insert' ? popover.range : { from: source.length, to: source.length }
     const result = replaceSourceRange(source, range.from, range.to, `{{${alias}}}`)
     setPopover(null)
     if (!result) {
@@ -260,7 +266,7 @@ function TemplateContent({ widget, projectId }: TextTemplateFieldProps) {
     setPopover({ kind: 'token', alias: token.alias, from: token.from, to: token.to })
   }, [])
 
-  const togglePopover = (kind: 'insert' | 'help') => setPopover((current) => (current?.kind === kind ? null : { kind }))
+  const toggleHelp = () => setPopover((current) => (current?.kind === 'help' ? null : { kind: 'help' }))
 
   const changeDecimals = (decimals: number | null) => {
     if (popover?.kind !== 'token') return
@@ -367,7 +373,7 @@ function TemplateContent({ widget, projectId }: TextTemplateFieldProps) {
             aria-haspopup="dialog"
             aria-expanded={popover?.kind === 'help'}
             onMouseDown={(event) => event.preventDefault()}
-            onClick={() => togglePopover('help')}
+            onClick={toggleHelp}
           >
             <Info className="size-3.5" aria-hidden="true" />
           </Button>
@@ -375,18 +381,18 @@ function TemplateContent({ widget, projectId }: TextTemplateFieldProps) {
             ref={insertButtonRef}
             type="button"
             variant="ghost"
-            size="icon-xs"
-            className="h-6 w-6 text-primary hover:text-primary"
+            size="xs"
+            className="h-6 px-1.5 font-mono text-[11px] font-semibold text-primary hover:text-primary"
             title={t('designer.textTemplate.addVariableLabel')}
             aria-label={t('designer.textTemplate.addVariableLabel')}
             aria-haspopup="dialog"
             aria-expanded={popover?.kind === 'insert'}
             disabled={documentLocked}
-            // Keeps the editor selection where the variable goes.
+            // Keeps the editor focus and caret, which decide where the variable goes.
             onMouseDown={(event) => event.preventDefault()}
-            onClick={() => togglePopover('insert')}
+            onClick={toggleInsert}
           >
-            <Braces className="size-3.5" aria-hidden="true" />
+            <span aria-hidden="true">{'{+}'}</span>
           </Button>
           {template && (
             <DropdownMenu modal={false}>
@@ -440,9 +446,6 @@ function TemplateContent({ widget, projectId }: TextTemplateFieldProps) {
             invalid={issues.some((issue) => issue.code !== 'unbound')}
             onChange={handleSourceChange}
             onTokenActivate={openToken}
-            onInsertActivate={() => {
-              if (!documentLocked) setPopover({ kind: 'insert', anchor: 'token' })
-            }}
             onUndo={actions.undo}
             onRedo={actions.redo}
             onFocus={() => {

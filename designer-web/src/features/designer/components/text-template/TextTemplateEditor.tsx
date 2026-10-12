@@ -7,7 +7,6 @@ import { cn } from '@/utils/cn'
 import {
   externalChange,
   minimalChange,
-  INSERT_TOKEN_ATTRIBUTE,
   setBoundAliases,
   textTemplateDecorations,
   textTemplateEditorTheme,
@@ -21,6 +20,8 @@ export interface TextTemplateRange {
 
 export interface TextTemplateEditorHandle {
   focus: () => void
+  /** Whether the editor currently has keyboard focus. */
+  hasFocus: () => boolean
   /** Last selection; `null` until the user placed the caret (then inserts go to the end). */
   getSelection: () => TextTemplateRange | null
   /** Moves the caret (after the document has been synced from `value`). */
@@ -42,8 +43,6 @@ interface TextTemplateEditorProps {
   onChange: (source: string) => void
   /** Click on a placeholder or Alt+Enter inside one. */
   onTokenActivate: (placeholder: { alias?: string; from: number; to: number }) => void
-  /** Click on the trailing `{ + }` token. */
-  onInsertActivate?: () => void
   onUndo: () => void
   onRedo: () => void
   onFocus?: () => void
@@ -66,7 +65,6 @@ export const TextTemplateEditor = forwardRef<TextTemplateEditorHandle, TextTempl
       invalid = false,
       onChange,
       onTokenActivate,
-      onInsertActivate,
       onUndo,
       onRedo,
       onFocus,
@@ -80,7 +78,6 @@ export const TextTemplateEditor = forwardRef<TextTemplateEditorHandle, TextTempl
     const lastEmittedRef = useRef<string | null>(null)
     const emitChange = useStableCallback(onChange)
     const activate = useStableCallback(onTokenActivate)
-    const activateInsert = useStableCallback(() => onInsertActivate?.())
     const undo = useStableCallback(onUndo)
     const redo = useStableCallback(onRedo)
     const focusChanged = useStableCallback(() => onFocus?.())
@@ -132,17 +129,7 @@ export const TextTemplateEditor = forwardRef<TextTemplateEditorHandle, TextTempl
                 }
                 return false
               },
-              // `{ + }` keeps the caret where the user left it: the variable goes there.
-              mousedown: (event) => {
-                if (!(event.target as HTMLElement | null)?.closest?.(`[${INSERT_TOKEN_ATTRIBUTE}]`)) return false
-                event.preventDefault()
-                return true
-              },
               click: (event, target) => {
-                if ((event.target as HTMLElement | null)?.closest?.(`[${INSERT_TOKEN_ATTRIBUTE}]`)) {
-                  activateInsert()
-                  return true
-                }
                 const token = (event.target as HTMLElement | null)?.closest?.(`[${TOKEN_ATTRIBUTE}]`)
                 // Not while composing, selecting text or double-clicking a word.
                 if (!token || target.composing || event.detail > 1 || !target.state.selection.main.empty) return false
@@ -202,6 +189,7 @@ export const TextTemplateEditor = forwardRef<TextTemplateEditorHandle, TextTempl
       ref,
       () => ({
         focus: () => viewRef.current?.focus(),
+        hasFocus: () => viewRef.current?.hasFocus ?? false,
         getSelection: () => {
           const view = viewRef.current
           if (!view || !userSelectedRef.current) return null

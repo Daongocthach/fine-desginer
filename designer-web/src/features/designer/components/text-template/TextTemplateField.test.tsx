@@ -211,20 +211,32 @@ describe('TextTemplateField', () => {
     expect(widgetConfig().textTemplate).toMatchObject({ source: 'T: {{temp | fixed:1 | fallback:"--"}} °C' })
   })
 
-  it('inserts a variable from the inline { + } token at the caret', async () => {
+  it('has no inline { + } token; the header {+} inserts at the caret while the editor is focused', async () => {
     const user = userEvent.setup()
     const { editor, widgetConfig } = setup(textWidget({ text: '' }))
+    expect(document.querySelector('[data-template-insert]')).toBeNull()
     type(editor(), 'Nhiệt độ:  °C')
     placeCaret(editor(), 'Nhiệt độ: '.length)
-    const plus = document.querySelector('[data-template-insert]')!
-    expect(plus).toHaveTextContent('{ + }')
-    fireEvent.mouseDown(plus)
-    fireEvent.click(plus)
+    const plus = screen.getByRole('button', { name: 'Chèn biến từ tag' })
+    expect(plus).toHaveTextContent('{+}')
+    await user.click(plus)
     await user.click(await screen.findByText('Nhiệt độ lò'))
     expect(widgetConfig().textTemplate).toMatchObject({
       source: 'Nhiệt độ: {{nhiet_do_lo}} °C',
       variables: [{ alias: 'nhiet_do_lo', tagId: 'tag-oven' }],
     })
+  })
+
+  it('appends at the end when the editor is not focused, even with an earlier caret', async () => {
+    const user = userEvent.setup()
+    const { editor, widgetConfig } = setup(textWidget({ text: '' }))
+    type(editor(), 'Nhiệt độ:  °C')
+    placeCaret(editor(), 'Nhiệt độ: '.length)
+    act(() => editor().contentDOM.blur())
+    expect(editor().hasFocus).toBe(false)
+    await user.click(screen.getByRole('button', { name: 'Chèn biến từ tag' }))
+    await user.click(await screen.findByText('Nhiệt độ lò'))
+    expect(widgetConfig().textTemplate).toMatchObject({ source: 'Nhiệt độ:  °C{{nhiet_do_lo}}' })
   })
 
   it('unlinks a variable but keeps its syntax, which then shows as unlinked', async () => {

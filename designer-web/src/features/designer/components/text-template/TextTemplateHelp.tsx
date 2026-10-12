@@ -94,7 +94,7 @@ export function TextTemplateHelp({ onInsert }: TextTemplateHelpProps) {
         <div>
           <p className="text-xs font-semibold text-foreground">{t('designer.textTemplate.helpTitle')}</p>
           <p className="text-[10px] text-muted-foreground">
-            {t('designer.textTemplate.helpSubtitle', 'Các mẫu cú pháp lệnh phổ biến để định dạng giá trị')}
+            {t('designer.textTemplate.helpSubtitle')}
           </p>
         </div>
       </div>
