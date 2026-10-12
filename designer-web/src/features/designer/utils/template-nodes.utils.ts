@@ -7,6 +7,9 @@ import { localizeWidgetDefaults } from './palette.utils'
 export interface TemplateNode {
   type: string
   name: string
+  /** Position relative to the parent; children without it are staggered (auto layout orders them). */
+  x?: number
+  y?: number
   /** Own size; only used on `fixed` axes. */
   width?: number
   height?: number

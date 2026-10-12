@@ -16,18 +16,15 @@ export const LAYOUT_TEMPLATES: readonly LayoutTemplateMeta[] = [
   { key: 'appHeader', icon: PanelTop, fullScreen: true, size: { width: 1280, height: 720 } },
 ]
 
+/** Height of the app header template; its content is freely placed, so it does not depend on the width. */
+export const APP_HEADER_HEIGHT = 88
+/** Below this width the header uses two rows (title and clock move to the second one). */
+export const APP_HEADER_NARROW_WIDTH = 760
+export const APP_HEADER_ROW2_HEIGHT = 64
+export const SIDEBAR_TEMPLATE_WIDTH = 208
+
 export function layoutTemplateSize(key: LayoutTemplateKey, screen: { width: number; height: number }) {
   if (key !== 'appHeader') return screen
-  const available = Math.max(1, screen.width - 32)
-  const widths = [200, 280, 270]
-  let rows = 1
-  let used = 0
-  for (const width of widths) {
-    if (used && used + 12 + width > available) {
-      rows++
-      used = 0
-    }
-    used += (used ? 12 : 0) + width
-  }
-  return { width: screen.width, height: rows * 76 + (rows - 1) * 12 + 32 }
+  const narrow = screen.width < APP_HEADER_NARROW_WIDTH
+  return { width: screen.width, height: APP_HEADER_HEIGHT + (narrow ? APP_HEADER_ROW2_HEIGHT : 0) }
 }

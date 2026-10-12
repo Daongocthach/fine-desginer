@@ -5,6 +5,8 @@ import type {
   AutoLayoutConfig,
   AutoLayoutJustify,
   AutoLayoutPadding,
+  LayoutAnchorX,
+  LayoutAnchorY,
   LayoutItemConfig,
   LayoutSizeMode,
 } from '../types/auto-layout.types'
@@ -32,6 +34,8 @@ type Axis = 'width' | 'height'
 
 const ALIGNS = new Set<AutoLayoutAlign>(['start', 'center', 'end', 'stretch'])
 const JUSTIFIES = new Set<AutoLayoutJustify>(['start', 'center', 'end', 'between'])
+const ANCHORS_X = new Set<LayoutAnchorX>(['left', 'center', 'right', 'stretch'])
+const ANCHORS_Y = new Set<LayoutAnchorY>(['top', 'center', 'bottom', 'stretch'])
 
 function finiteNumber(value: unknown): number | undefined {
   return typeof value === 'number' && Number.isFinite(value) ? value : undefined
@@ -93,6 +97,8 @@ export function readLayoutItem(config: WidgetConfig | undefined): LayoutItemConf
     const number = finiteNumber(value[key])
     if (number !== undefined && number >= 1) item[key] = Math.floor(number)
   }
+  if (ANCHORS_X.has(value.anchorX as LayoutAnchorX)) item.anchorX = value.anchorX as LayoutAnchorX
+  if (ANCHORS_Y.has(value.anchorY as LayoutAnchorY)) item.anchorY = value.anchorY as LayoutAnchorY
   return item
 }
 
@@ -403,6 +409,36 @@ function roundRect(rect: Rect): Rect {
   }
 }
 
+type AnchorMode = 'start' | 'center' | 'end' | 'stretch'
+
+/** One axis of an anchored widget: keep its distance to the anchored edge(s) of `ref` on `next`. */
+function anchorAxis(
+  start: number,
+  size: number,
+  ref: { start: number; size: number },
+  next: { start: number; size: number },
+  mode: AnchorMode,
+): { start: number; size: number } {
+  if (mode === 'end') return { start: next.start + next.size - (ref.start + ref.size - start), size }
+  if (mode === 'center') return { start: next.start + next.size / 2 + (start - ref.start - ref.size / 2), size }
+  if (mode === 'stretch')
+    return { start: next.start + (start - ref.start), size: Math.max(1, size + next.size - ref.size) }
+  return { start: next.start + (start - ref.start), size }
+}
+
+const ANCHOR_MODE: Record<string, AnchorMode> = {
+  left: 'start',
+  top: 'start',
+  center: 'center',
+  right: 'end',
+  bottom: 'end',
+  stretch: 'stretch',
+}
+
+function sameRect(a: Rect, b: Rect): boolean {
+  return a.x === b.x && a.y === b.y && a.width === b.width && a.height === b.height
+}
+
 function hasLayoutConfig(widget: DesignerWidget): boolean {
   return Boolean(widget.config?.autoLayout || widget.config?.layoutItem)
 }
@@ -415,8 +451,11 @@ function hasLayoutConfig(widget: DesignerWidget): boolean {
 export function applyAutoLayout(
   widgets: DesignerWidget[],
   screen: { width: number; height: number } | null | undefined,
+  /** Document before this edit; lets anchored widgets follow a parent the user resized by hand. */
+  previous?: DesignerWidget[],
 ): DesignerWidget[] {
   if (!widgets.some(hasLayoutConfig)) return widgets
+  const previousById = previous ? new Map(previous.map((widget) => [widget.id, widget])) : null
   const byId = new Map(widgets.map((widget) => [widget.id, widget]))
   const order = new Map(widgets.map((widget, index) => [widget.id, index]))
   const children = new Map<string | null, DesignerWidget[]>()
@@ -474,6 +513,36 @@ export function applyAutoLayout(
             rect = { ...rect, y: kid.y, height: Math.max(0, after.height - kid.y) }
           } else {
             rect = { ...rect, y: after.y, height: after.height }
+          }
+        }
+        if (parent && (item.anchorX || item.anchorY)) {
+          // Anchored: measure against the parent's geometry before this edit when the
+          // widget itself was not touched (the parent was resized), else against its input.
+          const prevKid = previousById?.get(kid.id)
+          const prevParent = previousById?.get(parent.id)
+          const ref =
+            prevKid && prevParent && prevKid.parentWidgetId === parent.id && sameRect(prevKid, kid)
+              ? prevParent
+              : before
+          if (item.anchorX && item.width !== 'fill') {
+            const axis = anchorAxis(
+              kid.x,
+              kid.width,
+              { start: ref.x, size: ref.width },
+              { start: after.x, size: after.width },
+              ANCHOR_MODE[item.anchorX],
+            )
+            rect = { ...rect, x: axis.start, width: axis.size }
+          }
+          if (item.anchorY && item.height !== 'fill') {
+            const axis = anchorAxis(
+              kid.y,
+              kid.height,
+              { start: ref.y, size: ref.height },
+              { start: after.y, size: after.height },
+              ANCHOR_MODE[item.anchorY],
+            )
+            rect = { ...rect, y: axis.start, height: axis.size }
           }
         }
       }

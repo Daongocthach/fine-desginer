@@ -158,7 +158,7 @@ function withHistory(state: DesignerState, next: DesignerSnapshot, historyGroup?
     ...state,
     ...next,
     // Auto-layout containers re-arrange their children after every edit (resize, add, reorder, screen size).
-    widgets: applyAutoLayout(applyTemplateInsets(next.widgets, next.screen?.height), next.screen),
+    widgets: applyAutoLayout(applyTemplateInsets(next.widgets, next.screen?.height), next.screen, state.widgets),
     past: joinsStep ? state.past : [...state.past, snapshotOf(state)].slice(-HISTORY_LIMIT),
     future: [],
     historyGroup: historyGroup ?? null,

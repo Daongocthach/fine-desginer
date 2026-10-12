@@ -45,6 +45,13 @@ describe('template header insets', () => {
     const header = state.widgets.find((widget) => widget.name === 'App header')!
     state = designerReducer(state, { type: 'update-widget', id: header.id, patch: { height: 150 } })
     expect(state.widgets.filter((widget) => widget.name === 'Sidebar').map((widget) => widget.y)).toEqual([150, 150])
+    const sidebars = state.widgets.filter((widget) => widget.name === 'Sidebar')
+    for (const sidebar of sidebars) {
+      const first = state.widgets.find(
+        (widget) => widget.parentWidgetId === sidebar.id && widget.name === 'navOverview',
+      )!
+      expect(first.y).toBe(sidebar.y + 8)
+    }
     state = designerReducer(state, { type: 'remove-widgets', ids: [header.id] })
     expect(state.widgets.filter((widget) => widget.name === 'Sidebar').map((widget) => widget.y)).toEqual([0, 0])
   })
@@ -93,4 +100,3 @@ describe('template header insets', () => {
     expect(updatedSidebar.y).toBe(120)
   })
 })
-

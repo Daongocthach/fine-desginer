@@ -38,6 +38,14 @@ export interface AutoLayoutConfig {
 /** `fixed` keeps the widget's own size; `fill` takes the free space (or the whole parent outside auto layout). */
 export type LayoutSizeMode = 'fixed' | 'fill'
 
+/**
+ * Constraint of a freely placed widget (parent without auto layout) when its
+ * parent is resized: keep the distance to the start edge, the end edge or the
+ * center, or `stretch` to keep both distances.
+ */
+export type LayoutAnchorX = 'left' | 'center' | 'right' | 'stretch'
+export type LayoutAnchorY = 'top' | 'center' | 'bottom' | 'stretch'
+
 /** How a widget is sized inside its parent, stored in `widget.config.layoutItem`. */
 export interface LayoutItemConfig {
   width?: LayoutSizeMode
@@ -51,4 +59,7 @@ export interface LayoutItemConfig {
   /** Grid only. Default 1. */
   columnSpan?: number
   rowSpan?: number
+  /** Free placement only (ignored inside auto layout). Unset keeps the widget where it is. */
+  anchorX?: LayoutAnchorX
+  anchorY?: LayoutAnchorY
 }

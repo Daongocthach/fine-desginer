@@ -196,9 +196,7 @@ describe('buildLayoutTemplate', () => {
         }
         const logo = definition.widgets.find((w) => w.type === 'IMAGE' && w.name === 'FinePro Automation')
         expect(logo?.config?.src).toBe(
-          theme === 'dark'
-            ? '/images/finepro-automation-logo-dark.png'
-            : '/images/finepro-automation-logo-light.png',
+          theme === 'dark' ? '/images/finepro-automation-logo-dark.png' : '/images/finepro-automation-logo-light.png',
         )
       }
     }
@@ -218,5 +216,46 @@ describe('buildLayoutTemplate', () => {
         expect(widget.y + widget.height).toBeLessThanOrEqual(720)
       }
     }
+  })
+})
+
+describe('anchored free placement', () => {
+  const parent = (width: number) =>
+    make('p', { x: 0, y: 0, width, height: 80 }, { layoutItem: { width: 'fixed' } }, null, 'PANEL')
+  const kids = [
+    make('l', { x: 10, y: 10, width: 50, height: 20 }, { layoutItem: { anchorX: 'left' } }, 'p'),
+    make('r', { x: 340, y: 10, width: 50, height: 20 }, { layoutItem: { anchorX: 'right' } }, 'p'),
+    make('c', { x: 175, y: 10, width: 50, height: 20 }, { layoutItem: { anchorX: 'center' } }, 'p'),
+    make('s', { x: 10, y: 40, width: 380, height: 20 }, { layoutItem: { anchorX: 'stretch' } }, 'p'),
+    make('n', { x: 340, y: 50, width: 50, height: 20 }, {}, 'p'),
+  ]
+
+  it('follows a parent resized by hand', () => {
+    const previous = [parent(400), ...kids]
+    const next = applyAutoLayout([parent(600), ...kids], SCREEN, previous)
+    expect(rectOf(next, 'l')?.x).toBe(10)
+    expect(rectOf(next, 'r')?.x).toBe(540)
+    expect(rectOf(next, 'c')?.x).toBe(275)
+    expect(rectOf(next, 's')).toMatchObject({ x: 10, width: 580 })
+    expect(rectOf(next, 'n')?.x).toBe(340)
+  })
+
+  it('keeps a moved anchored widget where it was dropped', () => {
+    const previous = [parent(400), ...kids]
+    const moved = kids.map((kid) => (kid.id === 'r' ? { ...kid, x: 200 } : kid))
+    const next = applyAutoLayout([parent(400), ...moved], SCREEN, previous)
+    expect(rectOf(next, 'r')?.x).toBe(200)
+  })
+
+  it('keeps the right cluster of the header on the right edge when the screen widens', () => {
+    const header = buildLayoutTemplate('appHeader', i18n.t, layoutTemplateSize('appHeader', SCREEN), 'light')
+    const account = header.widgets.find((widget) => widget.name === 'Account')!
+    expect(account.x + account.width).toBe(SCREEN.width - 16)
+    expect(header.widgets.some((widget) => widget.config.autoLayout)).toBe(false)
+    const widgets = header.widgets.map((widget) => normalizeWidget({ ...widget, screenId: 's' }))
+    const wide = applyAutoLayout(widgets, { width: 1600, height: 900 })
+    const moved = wide.find((widget) => widget.name === 'Account')!
+    expect(moved.x + moved.width).toBe(1600 - 16)
+    expect(wide.find((widget) => widget.name === 'Title')?.x).toBe(widgets.find((widget) => widget.name === 'Title')?.x)
   })
 })

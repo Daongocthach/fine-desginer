@@ -15,6 +15,7 @@ function templateKey(widget: DesignerWidget): unknown {
 export function applyTemplateInsets(widgets: DesignerWidget[], screenHeight?: number): DesignerWidget[] {
   const headers = widgets.filter((widget) => templateKey(widget) === 'appHeader' && widget.visible !== false)
   let changed = false
+  const shifts = new Map<string, number>()
   const top = headers.length ? Math.max(0, ...headers.map((header) => header.y + header.height)) : 0
   const next = widgets.map((widget) => {
     const key = templateKey(widget)
@@ -42,14 +43,30 @@ export function applyTemplateInsets(widgets: DesignerWidget[], screenHeight?: nu
     // If the sidebar height was manually resized (layoutItem.height === 'fixed'), respect user's custom height
     // (capped at remaining screen height). Otherwise (initial fit), fit full available height.
     const item = readLayoutItem(widget.config)
-    const targetHeight = item.height === 'fixed'
-      ? Math.min(widget.height, availableHeight)
-      : availableHeight
+    const targetHeight = item.height === 'fixed' ? Math.min(widget.height, availableHeight) : availableHeight
 
     if (widget.y === targetY && widget.height === targetHeight) return widget
     changed = true
+    if (widget.y !== targetY) shifts.set(widget.id, targetY - widget.y)
     return { ...widget, y: targetY, height: targetHeight }
   })
-  return changed ? next : widgets
+  if (!changed) return widgets
+  if (shifts.size === 0) return next
+  // Freely placed content of a moved sidebar moves with it.
+  const parentOf = new Map(next.map((widget) => [widget.id, widget.parentWidgetId ?? null]))
+  const shiftOf = (id: string): number => {
+    let parentId = parentOf.get(id) ?? null
+    const seen = new Set<string>()
+    while (parentId && !seen.has(parentId)) {
+      seen.add(parentId)
+      const dy = shifts.get(parentId)
+      if (dy !== undefined) return dy
+      parentId = parentOf.get(parentId) ?? null
+    }
+    return 0
+  }
+  return next.map((widget) => {
+    const dy = shiftOf(widget.id)
+    return dy ? { ...widget, y: widget.y + dy } : widget
+  })
 }
-
