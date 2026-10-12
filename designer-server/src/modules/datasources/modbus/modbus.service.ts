@@ -87,7 +87,7 @@ export interface ModbusTestResult {
       registers?: number[];
       bits?: boolean[];
       /** Decoded value when the probe was a tag. */
-      value?: number | boolean | null;
+      value?: number | boolean | string | null;
       quality?: string;
     };
   };

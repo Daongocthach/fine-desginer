@@ -10,6 +10,10 @@ import { TagValueCollector } from '../tag-value-collector.service';
 import { TagMetadataCache } from '../tag-metadata-cache.service';
 import { TagValuesService } from '../tag-values.service';
 import { TagValueStore } from '../tag-value-store.service';
+
+jest.mock('node-opcua', () =>
+  require('./testing/node-opcua.mock').createNodeOpcuaMock(),
+);
 import { modbusPointOf, modbusValueKey } from './modbus-address';
 import { ModbusClientService } from './modbus-client.service';
 

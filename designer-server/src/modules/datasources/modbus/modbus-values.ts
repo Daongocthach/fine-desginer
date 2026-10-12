@@ -5,9 +5,9 @@ import type { ModbusRawRead } from './modbus-client.service';
 
 export interface DecodedPoint {
   /** Decoded value before scale/offset (BOOL: the bit). */
-  rawValue: number | boolean | null;
+  rawValue: number | boolean | string | null;
   /** Engineering value (raw * scale + valueOffset), null when not decodable. */
-  value: number | boolean | null;
+  value: number | boolean | string | null;
   quality: string;
 }
 
@@ -38,7 +38,7 @@ export function decodePoint(
       quality: MODBUS_QUALITY.invalidValue,
     };
   const raw = decodeRegisters(words, point.dataType, point.byteOrder);
-  if (!Number.isFinite(raw))
+  if (typeof raw === 'number' && !Number.isFinite(raw))
     // NaN/Infinity from a FLOAT32 that is not a float (wrong type or order).
     return {
       rawValue: null,

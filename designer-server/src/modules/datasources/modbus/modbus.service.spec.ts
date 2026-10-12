@@ -19,6 +19,10 @@ import { TagValueStore } from '../tag-value-store.service';
 import { ModbusClientService } from './modbus-client.service';
 import { ModbusService } from './modbus.service';
 
+jest.mock('node-opcua', () =>
+  require('./testing/node-opcua.mock').createNodeOpcuaMock(),
+);
+
 const projectA = '10000000-0000-4000-8000-00000000000a';
 const datasourceId = '30000000-0000-4000-8000-000000000001';
 const tagId = '40000000-0000-4000-8000-000000000001';

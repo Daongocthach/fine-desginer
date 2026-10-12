@@ -47,7 +47,7 @@ export function decodeRegisters(
   words: readonly number[],
   dataType: Exclude<ModbusDataType, 'BOOL'>,
   order: ModbusByteOrder = 'ABCD',
-): number {
+): number | string {
   const width = modbusWidth(dataType);
   if (words.length < width)
     throw new RangeError(`${dataType} needs ${width} registers`);
@@ -67,6 +67,10 @@ export function decodeRegisters(
       const value = view.getFloat32(0);
       return Number.isFinite(value) ? Number(value.toPrecision(7)) : value;
     }
+    case 'STRING': {
+      const bytes = toBigEndian(bytesOf(words, width), order);
+      return String.fromCharCode(...bytes).replace(/\0+$/, '');
+    }
   }
 }
 
@@ -74,7 +78,12 @@ export function decodeRegisters(
  * Engineering value: raw * scale + offset. Results are rounded to 12
  * significant digits so 0.1 * 3 reads 0.3, not 0.30000000000000004.
  */
-export function scaleValue(raw: number, scale = 1, offset = 0): number {
+export function scaleValue(
+  raw: number | string,
+  scale = 1,
+  offset = 0,
+): number | string {
+  if (typeof raw !== 'number') return raw;
   if (scale === 1 && offset === 0) return raw;
   const value = raw * scale + offset;
   return Number.isFinite(value) ? Number(value.toPrecision(12)) : value;

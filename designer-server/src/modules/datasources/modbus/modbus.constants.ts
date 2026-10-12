@@ -63,6 +63,7 @@ export const MODBUS_DATA_TYPES = [
   'INT32',
   'UINT32',
   'FLOAT32',
+  'STRING',
 ] as const;
 export type ModbusDataType = (typeof MODBUS_DATA_TYPES)[number];
 
