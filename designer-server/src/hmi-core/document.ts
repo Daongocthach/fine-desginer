@@ -16,6 +16,7 @@ import {
   type ScreenDocument,
   type ScreenMeta,
 } from './types';
+import { actionTagReferences } from './script-actions';
 import { textTemplateTagIds } from './text-template';
 import { checkUrl } from './url-policy';
 
@@ -484,6 +485,14 @@ export function collectReferences(nodes: Readonly<Record<NodeId, DocNode>>): Doc
       }
       if (action.type === 'navigate' && action.target) screens.add(action.target);
       if (action.type === 'openPopup' && isUuid(action.target) && !nodes[action.target]) screens.add(action.target);
+    }
+    // Actions the document model does not represent (non-click events,
+    // RUN_SCRIPT) still read and write tags at runtime.
+    const legacyActions = node.meta?.legacyActions;
+    if (Array.isArray(legacyActions)) {
+      const references = actionTagReferences(legacyActions);
+      references.tagIds.forEach((id) => tagIds.add(id));
+      references.writableTagIds.forEach((id) => writable.add(id));
     }
     collectAssets(node.props, assets);
     collectAssets(node.style, assets);

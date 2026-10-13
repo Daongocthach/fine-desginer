@@ -17,3 +17,5 @@ export * from './builtins';
 export * from './legacy-converter';
 export * from './summary';
 export * from './text-template';
+export * from './script-exports';
+export * from './script-actions';

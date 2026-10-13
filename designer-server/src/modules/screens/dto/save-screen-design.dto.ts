@@ -125,6 +125,13 @@ export class ScreenDesignActionDto {
   @IsOptional()
   @IsObject()
   config?: Record<string, unknown>;
+
+  /** Position in the chain of actions of the same event (0 runs first). */
+  @IsOptional()
+  @IsInt()
+  @Min(0)
+  @Max(1000)
+  sortOrder?: number;
 }
 
 export class ScreenDesignWidgetDto {

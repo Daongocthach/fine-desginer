@@ -354,6 +354,97 @@ describe('ScreensService', () => {
     );
   });
 
+  it('keeps catalog colors out of SCADA icons, including after a color reset', async () => {
+    const createMany = jest.fn().mockResolvedValue({ count: 2 });
+    const newIconId = '50000000-0000-4000-8000-000000000006';
+    const resetIconId = '50000000-0000-4000-8000-000000000007';
+    const transaction = jest.fn().mockImplementation((callback) =>
+      callback({
+        screenDocumentRow: documentRow,
+        screen: {
+          findUnique: jest.fn().mockResolvedValue({
+            projectId: 'project-1',
+            designVersion: 1,
+            project: { languages: [{ locale: 'vi', isDefault: true }] },
+          }),
+          findUniqueOrThrow: jest.fn().mockResolvedValue({
+            id: screenId,
+            projectId: 'project-1',
+            type: 'PAGE',
+            isStartup: false,
+            project: { screenWidth: 1920, screenHeight: 1080 },
+            widgets: [],
+          }),
+          update: jest.fn().mockResolvedValue({ id: screenId }),
+        },
+        widgetDefinition: {
+          findMany: jest.fn().mockResolvedValue([
+            {
+              type: 'ICON',
+              defaultWidth: 48,
+              defaultHeight: 48,
+              // Catalog row from before 026/033.
+              defaultConfig: { icon: 'circle', color: '#f8fafc' },
+            },
+          ]),
+        },
+        widget: {
+          findMany: jest.fn().mockResolvedValue([
+            {
+              id: resetIconId,
+              type: 'ICON',
+              config: { iconSet: 'scada', icon: 'motor', color: '#ff0000' },
+              translations: [],
+            },
+          ]),
+          deleteMany: jest.fn().mockResolvedValue({ count: 1 }),
+          createMany,
+          update: jest.fn().mockResolvedValue({}),
+        },
+        widgetTranslation: {
+          createMany: jest.fn(),
+          updateMany: jest.fn(),
+          upsert: jest.fn(),
+        },
+      }),
+    );
+    const service = new ScreensService({
+      $transaction: transaction,
+    } as unknown as PrismaService);
+    await service.saveDesign(screenId, {
+      expectedVersion: 1,
+      widgets: [
+        {
+          id: newIconId,
+          name: 'Pump',
+          type: 'ICON',
+          position: { x: 0, y: 0 },
+          config: { iconSet: 'scada', icon: 'centrifugal-pump' },
+        },
+        {
+          id: resetIconId,
+          name: 'Motor',
+          type: 'ICON',
+          position: { x: 60, y: 0 },
+          // The inspector reset sends color: undefined, which JSON drops.
+          config: { iconSet: 'scada', icon: 'motor', color: undefined },
+        },
+      ],
+    });
+    const rows = (
+      createMany.mock.calls[0][0] as {
+        data: Array<{ id: string; config: Record<string, unknown> }>;
+      }
+    ).data;
+    const newIcon = rows.find((row) => row.id === newIconId)?.config;
+    const resetIcon = rows.find((row) => row.id === resetIconId)?.config;
+    expect(newIcon).toEqual({ iconSet: 'scada', icon: 'centrifugal-pump' });
+    expect(newIcon).not.toHaveProperty('color');
+    expect(resetIcon?.color).toBeUndefined();
+    expect(resetIcon).toEqual(
+      expect.objectContaining({ iconSet: 'scada', icon: 'motor' }),
+    );
+  });
   it('rejects a widget type without an active catalog row', async () => {
     const transaction = jest.fn().mockImplementation((callback) =>
       callback({
@@ -519,10 +610,12 @@ describe('ScreensService', () => {
         {
           id: actionId,
           widgetId: parentId,
-          event: 'click',
-          action: 'navigate',
+          // Event and action names are stored in their canonical form.
+          event: 'CLICK',
+          action: 'NAVIGATE_SCREEN',
           target: 'screen-2',
           config: { transition: 'fade' },
+          sortOrder: 0,
         },
       ],
     });

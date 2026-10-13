@@ -15,6 +15,7 @@
  */
 import { legacyComponentRef, LEGACY_NATIVE_TYPES } from './builtins';
 import { createDocument, isUuid } from './document';
+import { migrateLegacyScript, normalizeEventName, sortActions } from './script-actions';
 import type { Binding, BindingTransform, CompositeComponentSource, DocNode, JsonObject, JsonValue, NodeAction, ScreenDocument } from './types';
 
 export interface LegacyBinding {
@@ -34,6 +35,7 @@ export interface LegacyAction {
   type?: string;
   target?: string | null;
   config?: unknown;
+  sortOrder?: number;
 }
 
 export interface LegacyWidget {
@@ -134,8 +136,11 @@ function convertBinding(binding: LegacyBinding): { target: string; binding: Bind
 function convertAction(action: LegacyAction, fallbackId: string): NodeAction | null {
   const name = (action.action ?? action.type ?? '').trim().toUpperCase();
   const type = ACTION_MAP[name];
-  const event = (action.event ?? '').trim().toLowerCase();
-  if (!type || !event) return null;
+  // Only clicks exist in the document model; other events (load, value
+  // change...) stay in meta.legacyActions and run from the widget rows.
+  if (normalizeEventName(action.event) !== 'CLICK') return null;
+  const event = 'click';
+  if (!type) return null;
   const config = asObject(action.config);
   const result: NodeAction = { id: action.id && isUuid(action.id) ? action.id : fallbackId, event, type };
   if (action.target) result.target = action.target;
@@ -217,7 +222,10 @@ export function convertLegacyScreen(screen: LegacyScreen, widgets: readonly Lega
 
   for (const widget of widgets) {
     const type = widget.type.trim().toUpperCase();
-    const config = asObject(widget.config);
+    // Legacy script keys become RUN_SCRIPT actions (kept in meta.legacyActions below).
+    const scriptMigration = migrateLegacyScript<LegacyAction>({ type, config: widget.config, actions: widget.actions });
+    const config = asObject(scriptMigration.config);
+    const widgetActions = sortActions([...(widget.actions ?? []), ...scriptMigration.added]);
     const parentId = parentOf.get(widget.id);
     const parent = parentId ? byId.get(parentId) : undefined;
     const width = finite(widget.width, 100);
@@ -261,12 +269,12 @@ export function convertLegacyScreen(screen: LegacyScreen, widgets: readonly Lega
         report.unknownTypes.push(type);
         report.warnings.push({ widgetId: widget.id, code: 'UNKNOWN_TYPE', message: `Unknown widget type ${type}; kept with its raw config` });
       }
-      if (type === 'HTML' || config.htmlSource || config.htmlAssetId || config.scriptAssetId) {
+      if (type === 'HTML' || config.htmlSource || config.htmlAssetId) {
         report.customCodeWidgets.push(widget.id);
         report.warnings.push({
           widgetId: widget.id,
           code: 'CUSTOM_CODE',
-          message: 'Custom HTML/script code stays in the legacy sandboxed iframe; it was not converted to a template',
+          message: 'Custom HTML code stays in the legacy sandboxed iframe; it was not converted to a template',
         });
       }
     }
@@ -290,14 +298,21 @@ export function convertLegacyScreen(screen: LegacyScreen, widgets: readonly Lega
 
     const actions: NodeAction[] = [];
     const keptActions: JsonValue[] = [];
-    (widget.actions ?? []).forEach((legacy, index) => {
+    // Position of each converted action in its event chain, so a projection
+    // back to widget rows restores the order with the kept (meta) actions.
+    const actionOrder: JsonObject = {};
+    widgetActions.forEach((legacy, index) => {
       const converted = convertAction(legacy, `${widget.id.slice(0, 24)}-a${index}`);
       if (!converted || (node.type === 'container' && converted.event !== 'click')) keptActions.push(asObject(legacy));
-      else actions.push(converted);
+      else {
+        actions.push(converted);
+        actionOrder[converted.id] = typeof legacy.sortOrder === 'number' ? legacy.sortOrder : index;
+      }
     });
     if (actions.length) {
       node.actions = actions;
       report.actions += actions.length;
+      if (keptActions.length) meta.actionOrder = actionOrder;
     }
     if (keptActions.length) {
       meta.legacyActions = keptActions;
