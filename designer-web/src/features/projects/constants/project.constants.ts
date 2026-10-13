@@ -2,42 +2,55 @@ export interface ProjectImagePreset {
   id: string
   name: string
   thumb: string
+  /** Remote image this preset used before; still stored on older projects. */
+  legacyThumb: string
   color: string
 }
 
-/** Stock equipment images offered as project thumbnails. */
+/**
+ * Stock equipment images offered as project thumbnails. Served from `public/` so
+ * the app needs no Internet access (plants often run on isolated networks).
+ */
 export const INDUSTRIAL_PRESETS: readonly ProjectImagePreset[] = [
   {
     id: 'furnace',
     name: 'Industrial Furnace',
-    thumb: 'https://images.unsplash.com/photo-1581092160607-ee22621dd758?w=160&auto=format&fit=crop&q=80',
+    thumb: '/images/project-presets/furnace.svg',
+    legacyThumb: 'https://images.unsplash.com/photo-1581092160607-ee22621dd758?w=160&auto=format&fit=crop&q=80',
     color: '#ea580c',
   },
   {
     id: 'cooling',
     name: 'Cooling Towers',
-    thumb: 'https://images.unsplash.com/photo-1513836279014-a89f7a76ae86?w=160&auto=format&fit=crop&q=80',
+    thumb: '/images/project-presets/cooling.svg',
+    legacyThumb: 'https://images.unsplash.com/photo-1513836279014-a89f7a76ae86?w=160&auto=format&fit=crop&q=80',
     color: '#0d9488',
   },
   {
     id: 'packaging',
     name: 'Automated Packaging Line',
-    thumb: 'https://images.unsplash.com/photo-1581091226825-a6a2a5aee158?w=160&auto=format&fit=crop&q=80',
+    thumb: '/images/project-presets/packaging.svg',
+    legacyThumb: 'https://images.unsplash.com/photo-1581091226825-a6a2a5aee158?w=160&auto=format&fit=crop&q=80',
     color: '#7c3aed',
   },
   {
     id: 'power',
     name: 'Power Distribution Station',
-    thumb: 'https://images.unsplash.com/photo-1473341304170-971dccb5ac1e?w=160&auto=format&fit=crop&q=80',
+    thumb: '/images/project-presets/power.svg',
+    legacyThumb: 'https://images.unsplash.com/photo-1473341304170-971dccb5ac1e?w=160&auto=format&fit=crop&q=80',
     color: '#d97706',
   },
   {
     id: 'compressor',
     name: 'Air Compressor Station',
-    thumb: 'https://images.unsplash.com/photo-1518770660439-4636190af475?w=160&auto=format&fit=crop&q=80',
+    thumb: '/images/project-presets/compressor.svg',
+    legacyThumb: 'https://images.unsplash.com/photo-1518770660439-4636190af475?w=160&auto=format&fit=crop&q=80',
     color: '#2563eb',
   },
 ]
+
+/** Path prefix of the bundled preset thumbnails (served by the web app, not the API). */
+export const PROJECT_PRESET_THUMB_PREFIX = '/images/project-presets/'
 
 /** Thumbnails uploaded by users; enforced again by the server. */
 export const PROJECT_IMAGE_MAX_BYTES = 5 * 1024 * 1024

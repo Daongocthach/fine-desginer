@@ -1,6 +1,9 @@
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import '@/i18n/config'
+// Bundled font: plants often run without Internet access.
+import '@fontsource-variable/inter'
+import '@/styles/fonts.css'
 import '@/styles/globals.css'
 import '@/styles/designer.css'
 import {

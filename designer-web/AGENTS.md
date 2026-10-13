@@ -25,6 +25,7 @@ Không giới thiệu thêm dependency/kiến trúc nếu thay đổi không th�
 2. Đọc target page/feature và các file lân cận trước khi sao chép pattern.
 3. Cấu hình và source hiện tại được ưu tiên hơn README nếu chúng không khớp.
 4. Không sửa tay `dist/`, `dist-runtime/`, `node_modules/` hoặc `tsconfig.tsbuildinfo`. `dist/` chỉ được cập nhật bằng `npm run build` (bắt buộc sau mỗi lần sửa, xem Verification).
+5. App phải chạy được trong mạng nhà máy không có Internet (`docs/site-deployment.md`): không tải font, ảnh, script hay style từ URL ngoài (CDN, Google Fonts, ảnh online). Đưa tài nguyên vào `public/` hoặc dependency npm.
 
 ## Commands
 

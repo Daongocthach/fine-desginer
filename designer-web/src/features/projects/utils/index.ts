@@ -1,4 +1,4 @@
-export { validateProjectImage } from './project-image.utils'
+export { normalizeProjectThumbnail, resolveProjectThumbnailUrl, validateProjectImage } from './project-image.utils'
 export {
   canAddProjectMembers,
   canManageProject,

@@ -1,6 +1,7 @@
 import { DEFAULT_PROJECT_SCREEN_SIZE, INDUSTRIAL_PRESETS } from '../constants'
 import type { ProjectFormValues, ProjectSettingsFormValues, ProjectSettingsValues } from '../schemas'
 import type { Project, ProjectPayload } from '../types'
+import { normalizeProjectThumbnail } from './project-image.utils'
 
 export function toProjectSettingsValues(project: Project): ProjectSettingsFormValues {
   return {
@@ -33,7 +34,7 @@ export function toProjectFormValues(project: Project | null, presetIndex = 0): P
     code: project.code || '',
     description: project.description || '',
     status: project.status === 'RUNNING' ? 'RUNNING' : 'STOPPED',
-    thumbnailUrl: project.thumbnailUrl || INDUSTRIAL_PRESETS[0].thumb,
+    thumbnailUrl: normalizeProjectThumbnail(project.thumbnailUrl) || INDUSTRIAL_PRESETS[0].thumb,
   }
 }
 

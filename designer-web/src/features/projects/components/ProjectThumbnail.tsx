@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { Factory } from 'lucide-react'
-import { resolveApiAssetUrl } from '@/services/api'
+import { resolveProjectThumbnailUrl } from '../utils/project-image.utils'
 
 interface ProjectThumbnailProps {
   src?: string | null
@@ -16,7 +16,7 @@ export function ProjectThumbnail({
   presetName = '',
 }: ProjectThumbnailProps) {
   const [failedUrl, setFailedUrl] = useState('')
-  const imageUrl = resolveApiAssetUrl(src)
+  const imageUrl = resolveProjectThumbnailUrl(src)
   const failed = failedUrl === imageUrl
 
   // Fallback gradient based on name
