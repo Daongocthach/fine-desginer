@@ -11,6 +11,8 @@ import {
   Lock,
   LockOpen,
   MoreHorizontal,
+  Paintbrush,
+  ClipboardPaste,
   SendToBack,
   Trash2,
   Ungroup,
@@ -32,6 +34,11 @@ import {
 import { useDesignerCommands } from '../../hooks/useDesignerCommands'
 import { useDesignerActions, useDesignerStore, useDesignerStoreApi } from '../../stores/designer.store'
 import { groupChanges, ungroupChanges } from '../../utils/widget-arrange.utils'
+import { copiedStyle, copyStyle, useHasCopiedStyle } from '../../utils/style-clipboard.utils'
+import { isPlaceholderWidgetName, widgetTypeLabel } from '../../utils/widget-display.utils'
+import { WidgetTypeIcon } from '../WidgetTypeIcon'
+import type { WidgetConfig } from '@/features/widgets/types'
+import { cn } from '@/utils/cn'
 
 /**
  * Identity row on top of the right sidebar: what is selected, with its quick
@@ -79,28 +86,36 @@ export function InspectorSelectionHeader({
   }
 
   const type = widget.type.toUpperCase()
-  const isContainer = ['PANEL', 'GROUP', 'FRAME', 'CONTAINER'].includes(type)
-  const defaultContainerLabel = type === 'GROUP' || type === 'FRAME' ? 'Khung' : 'Thẻ'
-  const typeLabel = isContainer ? defaultContainerLabel : t(`designer.palette.items.${type}`, type)
+  const typeLabel = widgetTypeLabel(t, type)
   const visible = widget.visible !== false
   const locked = widget.locked === true
+  const ownName = isPlaceholderWidgetName(widget.name, type) ? '' : (widget.name ?? '')
 
   return (
     <>
       <HeaderFrame>
-        <div className="flex min-w-0 flex-1 items-center">
+        <span
+          aria-hidden="true"
+          title={typeLabel}
+          className="flex size-6 shrink-0 items-center justify-center rounded-md bg-primary/10 text-primary"
+        >
+          <WidgetTypeIcon type={type} size={13} />
+        </span>
+        <div className="flex min-w-0 flex-1 flex-col justify-center leading-none">
           <NameField
             // A new widget starts a fresh draft.
             key={widget.id}
-            value={widget.name ?? ''}
+            value={ownName}
             placeholder={typeLabel}
             label={t('designer.inspector.header.widgetName')}
             onCommit={(name) => actions.updateWidget(widget.id, { name: name.trim() || undefined })}
           />
+          {ownName && ownName !== typeLabel && (
+            <span className="truncate px-1 -ml-1 text-[10px] font-medium text-muted-foreground">{typeLabel}</span>
+          )}
         </div>
-        <div className="flex shrink-0 items-center">
-          <SelectionMenu onSaveSymbol={() => setSaveSymbolOpen(true)} />
-          {/* Keep test automation and operation access available */}
+        <div className="flex shrink-0 items-center gap-0.5">
+          {/* Shortcuts to the Data tab (kept for keyboard and assistive technology users). */}
           {type !== 'TAG_TABLE' && type !== 'DATA_TABLE' && (
             <>
               <button
@@ -121,24 +136,33 @@ export function InspectorSelectionHeader({
               </button>
             </>
           )}
-          <button
-            type="button"
-            aria-label={visible ? t('designer.layers.hideWidget') : t('designer.layers.showWidget')}
-            title={visible ? t('designer.layers.hideWidget') : t('designer.layers.showWidget')}
+          <PasteStyleButton onPaste={(style) => actions.updateWidgetConfig(widget.id, style)} />
+          <HeaderIconButton
+            label={visible ? t('designer.layers.hideWidget') : t('designer.layers.showWidget')}
+            active={!visible}
             onClick={() => actions.updateWidget(widget.id, { visible: !visible })}
-            className="sr-only"
           >
-            {visible ? 'Ẩn' : 'Hiện'}
-          </button>
-          <button
-            type="button"
-            aria-label={locked ? t('designer.layers.unlockWidget') : t('designer.layers.lockWidget')}
-            title={locked ? t('designer.layers.unlockWidget') : t('designer.layers.lockWidget')}
+            {visible ? <Eye size={14} /> : <EyeOff size={14} />}
+          </HeaderIconButton>
+          <HeaderIconButton
+            label={locked ? t('designer.layers.unlockWidget') : t('designer.layers.lockWidget')}
+            active={locked}
             onClick={() => actions.updateWidget(widget.id, { locked: !locked })}
-            className="sr-only"
           >
-            {locked ? 'Mở khóa' : 'Khóa'}
-          </button>
+            {locked ? <Lock size={14} /> : <LockOpen size={14} />}
+          </HeaderIconButton>
+          <SelectionMenu
+            onSaveSymbol={() => setSaveSymbolOpen(true)}
+            extraItems={
+              <>
+                <DropdownMenuItem onSelect={() => copyStyle(widget.config)}>
+                  <Paintbrush /> {t('designer.inspector.fields.copyStyle')}
+                </DropdownMenuItem>
+                <PasteStyleMenuItem onPaste={(style) => actions.updateWidgetConfig(widget.id, style)} />
+                <DropdownMenuSeparator />
+              </>
+            }
+          />
         </div>
       </HeaderFrame>
       <SaveSymbolDialog open={saveSymbolOpen} onOpenChange={setSaveSymbolOpen} projectId={projectId} />
@@ -146,9 +170,74 @@ export function InspectorSelectionHeader({
   )
 }
 
+/** Small icon button of the header; `active` marks a non-default state (hidden, locked). */
+function HeaderIconButton({
+  label,
+  active = false,
+  onClick,
+  children,
+}: {
+  label: string
+  active?: boolean
+  onClick: () => void
+  children: ReactNode
+}) {
+  return (
+    <Button
+      type="button"
+      variant="ghost"
+      size="icon-xs"
+      aria-label={label}
+      title={label}
+      aria-pressed={active}
+      onClick={onClick}
+      className={cn(
+        'h-7 w-7 rounded-md transition-colors',
+        active ? 'bg-primary/10 text-primary hover:bg-primary/15' : 'text-muted-foreground hover:text-foreground',
+      )}
+    >
+      {children}
+    </Button>
+  )
+}
+
+/** Shown once a style was copied: one click pastes it onto the selected widget. */
+function PasteStyleButton({ onPaste }: { onPaste: (style: WidgetConfig) => void }) {
+  const { t } = useTranslation()
+  const hasCopied = useHasCopiedStyle()
+  if (!hasCopied) return null
+  return (
+    <HeaderIconButton
+      label={t('designer.inspector.fields.pasteStyle')}
+      onClick={() => {
+        const style = copiedStyle()
+        if (style) onPaste(style)
+      }}
+    >
+      <ClipboardPaste size={14} />
+    </HeaderIconButton>
+  )
+}
+
+function PasteStyleMenuItem({ onPaste }: { onPaste: (style: WidgetConfig) => void }) {
+  const { t } = useTranslation()
+  const hasCopied = useHasCopiedStyle()
+  return (
+    <DropdownMenuItem
+      disabled={!hasCopied}
+      onSelect={() => {
+        const style = copiedStyle()
+        if (style) onPaste(style)
+      }}
+    >
+      <ClipboardPaste /> {t('designer.inspector.fields.pasteStyle')}
+    </DropdownMenuItem>
+  )
+}
+
 function HeaderFrame({ children }: { children: ReactNode }) {
   return (
-    <div className="flex h-10 shrink-0 items-center justify-between gap-1 border-b border-border/60 bg-background px-3.5">
+    <div className="flex h-11 shrink-0 items-center justify-between gap-2 border-b border-border/60 bg-background pl-3 pr-2">
       {children}
     </div>
   )
@@ -200,13 +289,13 @@ function NameField({
           requestAnimationFrame(() => (event.target as HTMLInputElement).blur())
         }
       }}
-      className="h-8 min-w-0 flex-1 truncate rounded-md border border-transparent bg-transparent px-1 -ml-1 text-[11px]! font-bold! text-foreground outline-none transition-colors placeholder:text-foreground placeholder:font-bold! hover:border-border focus:border-primary focus:bg-field"
+      className="h-6 min-w-0 truncate rounded-md border border-transparent bg-transparent px-1 -ml-1 text-xs! font-bold! text-foreground outline-none transition-colors placeholder:text-foreground placeholder:font-bold! hover:border-border focus:border-primary focus:bg-field"
     />
   )
 }
 
 /** "⋯" menu with the commands of the current selection. */
-function SelectionMenu({ onSaveSymbol }: { onSaveSymbol?: () => void } = {}) {
+function SelectionMenu({ onSaveSymbol, extraItems }: { onSaveSymbol?: () => void; extraItems?: ReactNode } = {}) {
   const { t } = useTranslation()
   const commands = useDesignerCommands()
   return (
@@ -224,6 +313,7 @@ function SelectionMenu({ onSaveSymbol }: { onSaveSymbol?: () => void } = {}) {
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="w-52">
+        {extraItems}
         <SelectionMenuItems commands={commands} onSaveSymbol={onSaveSymbol} />
       </DropdownMenuContent>
     </DropdownMenu>

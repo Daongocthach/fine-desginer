@@ -1,4 +1,5 @@
-import { ChevronDown, Code2 } from 'lucide-react'
+import { useId, type ReactNode } from 'react'
+import { Code2, Database, MousePointerClick, ShieldCheck } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { Button } from '@/common/components/ui/button'
 import { Checkbox } from '@/common/components/ui/checkbox'
@@ -8,10 +9,8 @@ import { useRuntimeRoles } from '@/features/runtime/hooks/useRuntimeAdmin'
 import { clearWidgetRoles, toggleWidgetRole, widgetAllowedRoleIds } from '@/features/runtime/utils/widget-access.utils'
 import { getErrorMessage } from '@/services/api'
 import type { DesignerWidget, WidgetConfig, WidgetPatch } from '@/features/widgets/types'
-import { cn } from '@/utils/cn'
 import { DataBindingPanel } from './DataBindingPanel'
 import { InspectorDot, InspectorSection, InspectorSubsection, InspectorToggle } from './InspectorSection'
-import { useInspectorSection } from '../hooks/useInspectorSections'
 import { Input } from '@/common/components/ui/input'
 import { STRICT_DATA_TYPES } from '../constants/inspector.constants'
 import { TextTemplateField } from './text-template/TextTemplateField'
@@ -41,8 +40,6 @@ export function WidgetOperationPanel({
   const hasCode =
     Boolean(inlineHtmlOf(config)) || typeof config.htmlAssetId === 'string' || typeof config.scriptAssetId === 'string'
 
-  const [eventsOpen, setEventsOpen] = useInspectorSection('operation.events', false)
-
   // Roles: only the project's real runtime roles can be allowed.
   const rolesQuery = useRuntimeRoles(projectId)
   const roles = rolesQuery.data ?? []
@@ -66,29 +63,19 @@ export function WidgetOperationPanel({
     ) : null
 
   return (
-    <div className="p-3.5 space-y-4">
+    <div className="space-y-5 p-3.5">
       {/* 1. Data binding */}
       {/* Tables read their rows themselves (tag list, database query). */}
       {type !== 'TAG_TABLE' && type !== 'DATA_TABLE' && (
-        <div className="space-y-3">
-          <h3 className="text-sm font-bold text-foreground">{t('designer.operation.dataBinding')}</h3>
-
+        <OperationSection icon={<Database size={14} />} title={t('designer.operation.dataBinding')}>
           {/* Same text template input as on the Design tab */}
-          <div className="space-y-1.5">
-            <TextTemplateField widget={widget} projectId={projectId} />
-          </div>
+          <TextTemplateField widget={widget} projectId={projectId} />
 
-          {/* Bindings */}
-          <DataBindingPanel
-            projectId={projectId}
-            widget={widget}
-            showTitle={false}
-            onChange={(bindings) => onChange({ bindings })}
-          />
+          <DataBindingPanel projectId={projectId} widget={widget} onChange={(bindings) => onChange({ bindings })} />
 
           {/* Strict Data & Sample Value */}
           {(STRICT_DATA_TYPES as readonly string[]).includes(type) && (
-            <div className="pt-2 border-t border-border/40 space-y-2">
+            <div className="space-y-2 border-t border-border/40 pt-2">
               <InspectorToggle
                 label={t('designer.properties.strictData')}
                 value={config.strictData === true}
@@ -112,61 +99,45 @@ export function WidgetOperationPanel({
               )}
             </div>
           )}
-        </div>
+        </OperationSection>
       )}
 
-      {/* 2. Events */}
+      {/* 2. Events: shown directly, the click action is the main setting of most controls. */}
       {!designOwnsClick && (
-        <div className="pt-4 border-t border-border/60 space-y-2">
-          <h3 className="text-sm font-bold text-foreground">{t('designer.operation.events')}</h3>
-          <Button
-            type="button"
-            variant="outline"
-            aria-label={t('designer.inspector.groups.events')}
-            aria-expanded={eventsOpen}
-            onClick={() => setEventsOpen(!eventsOpen)}
-            className="w-full h-10 px-3.5 rounded-xl border-border/80 bg-background hover:bg-muted/40 text-xs font-normal justify-between shadow-xs"
-          >
-            <span className="truncate font-medium text-foreground">{currentEventLabel}</span>
-            <ChevronDown
-              size={14}
-              aria-hidden="true"
-              className={cn('text-muted-foreground transition-transform duration-200', eventsOpen && 'rotate-180')}
-            />
-          </Button>
-          {eventsOpen && (
-            <div className="pt-2">
-              {behavior && (
-                <InspectorSubsection title={t('designer.inspector.behavior')}>{behavior}</InspectorSubsection>
-              )}
-              <WidgetActionsPanel
-                projectId={projectId}
-                widget={widget}
-                widgets={widgets}
-                showTitle={false}
-                onChange={(actions) => onChange({ actions })}
-              />
-            </div>
-          )}
-        </div>
+        <OperationSection
+          icon={<MousePointerClick size={14} />}
+          title={t('designer.operation.events')}
+          meta={clickAction?.action ? <InspectorDot label={currentEventLabel} /> : undefined}
+        >
+          {behavior && <InspectorSubsection title={t('designer.inspector.behavior')}>{behavior}</InspectorSubsection>}
+          <WidgetActionsPanel
+            projectId={projectId}
+            widget={widget}
+            widgets={widgets}
+            showTitle={false}
+            onChange={(actions) => onChange({ actions })}
+          />
+        </OperationSection>
       )}
 
       {/* 3. Access */}
-      <div className="pt-4 border-t border-border/60 space-y-3">
-        <div className="flex items-center justify-between">
-          <h3 className="text-sm font-bold text-foreground">{t('designer.operation.access')}</h3>
-          {(roles.length > 0 || allowed !== undefined) && (
+      <OperationSection
+        icon={<ShieldCheck size={14} />}
+        title={t('designer.operation.access')}
+        action={
+          roles.length > 0 || allowed !== undefined ? (
             <Button
               type="button"
               variant="ghost"
               size="sm"
               onClick={() => onConfigChange(clearWidgetRoles(config))}
-              className="h-auto p-0 text-xs font-normal text-muted-foreground hover:text-foreground flex items-center gap-1 hover:bg-transparent"
+              className="h-6 px-1.5 text-[11px] font-normal text-muted-foreground hover:text-foreground"
             >
               {t('designer.operation.allRoles')}
             </Button>
-          )}
-        </div>
+          ) : undefined
+        }
+      >
         {rolesQuery.isError && (
           <div role="alert" className="text-xs text-destructive">
             {getErrorMessage(rolesQuery.error, t('runtime.access.loadError'))}
@@ -191,7 +162,7 @@ export function WidgetOperationPanel({
                     onCheckedChange={(value) =>
                       onConfigChange(toggleWidgetRole(widget.config, roleIds, role.id, value === true))
                     }
-                    className="data-[state=checked]:bg-blue-600 data-[state=checked]:border-blue-600 rounded"
+                    className="rounded"
                   />
                   <label htmlFor={id} className="cursor-pointer text-xs font-medium text-foreground select-none">
                     {role.name}
@@ -201,7 +172,7 @@ export function WidgetOperationPanel({
             })}
           </ul>
         )}
-      </div>
+      </OperationSection>
 
       {/* 4. Custom code */}
       <InspectorSection
@@ -220,5 +191,43 @@ export function WidgetOperationPanel({
         />
       </InspectorSection>
     </div>
+  )
+}
+
+/** Titled block of the Data tab: icon, title, optional status and action on the right. */
+function OperationSection({
+  icon,
+  title,
+  meta,
+  action,
+  children,
+}: {
+  icon: ReactNode
+  title: string
+  meta?: ReactNode
+  action?: ReactNode
+  children: ReactNode
+}) {
+  const headingId = useId()
+  return (
+    <section
+      aria-labelledby={headingId}
+      className="space-y-2.5 border-t border-border/60 pt-4 first:border-t-0 first:pt-0"
+    >
+      <div className="flex min-h-6 items-center justify-between gap-2">
+        <h3 id={headingId} className="m-0 flex min-w-0 items-center gap-2 text-[13px] font-bold text-foreground">
+          <span
+            aria-hidden="true"
+            className="flex size-6 shrink-0 items-center justify-center rounded-md bg-primary/10 text-primary"
+          >
+            {icon}
+          </span>
+          <span className="truncate">{title}</span>
+          {meta}
+        </h3>
+        {action}
+      </div>
+      {children}
+    </section>
   )
 }

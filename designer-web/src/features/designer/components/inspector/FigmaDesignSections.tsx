@@ -1,4 +1,16 @@
-import { ChevronDown, ChevronUp, FlipHorizontal, FlipVertical, Maximize2, X, RotateCw } from 'lucide-react'
+import {
+  ChevronDown,
+  ChevronUp,
+  FlipHorizontal,
+  FlipVertical,
+  Italic,
+  Link2,
+  RotateCw,
+  Strikethrough,
+  Underline,
+  Unlink2,
+  X,
+} from 'lucide-react'
 import { INSPECTOR_FIELD_CLASS, INSPECTOR_LABEL_CLASS, INSPECTOR_PAIR_CLASS } from './inspector-styles'
 import { useMemo, useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -13,7 +25,14 @@ import {
 } from '@/features/widgets/utils/text-style.utils'
 import { cn } from '@/utils/cn'
 import { FigmaNumberField } from '../FigmaField'
-import { ColorControl, CompactSelect, FontSizeControl, SegmentedControl, ToggleControl } from './InspectorControls'
+import {
+  ColorControl,
+  CompactSelect,
+  FontSizeControl,
+  PropRow,
+  SegmentedControl,
+  ToggleControl,
+} from './InspectorControls'
 import { INSPECTOR_FONT_FAMILIES, INSPECTOR_FONT_WEIGHTS } from '../../constants/inspector.constants'
 import { configNumber, configString } from '../../utils/inspector.utils'
 import { InspectorSection } from '../InspectorSection'
@@ -147,8 +166,8 @@ export function PositionSection({ widget, widgets, onChange, onConfigChange }: P
         </div>
       </div>
 
+      {/* X / Y (and rotation below) are named by their prefix and accessible name: no extra label row. */}
       <div>
-        <span className={INSPECTOR_LABEL_CLASS}>{t('designer.properties.position')}</span>
         <div className={INSPECTOR_PAIR_CLASS}>
           <FigmaNumberField
             prefix="X"
@@ -204,7 +223,6 @@ export function PositionSection({ widget, widgets, onChange, onConfigChange }: P
       )}
 
       <div>
-        <span className={INSPECTOR_LABEL_CLASS}>{t('designer.properties.rotation')}</span>
         <div className={INSPECTOR_PAIR_CLASS}>
           <FigmaNumberField
             prefix="∠"
@@ -331,7 +349,7 @@ export function DimensionsSection({ widget, onChange }: DimensionsSectionProps) 
                 : 'text-muted-foreground hover:bg-muted/60 hover:text-foreground',
             )}
           >
-            <Maximize2 size={13} aria-hidden="true" />
+            {ratioLocked ? <Link2 size={13} aria-hidden="true" /> : <Unlink2 size={13} aria-hidden="true" />}
           </Button>
         </div>
       </div>
@@ -632,7 +650,7 @@ export function AutoLayoutSection({ widget, onChange, onConfigChange }: AutoLayo
                 : 'text-muted-foreground hover:bg-muted/60 hover:text-foreground',
             )}
           >
-            <Maximize2 size={13} aria-hidden="true" />
+            {ratioLocked ? <Link2 size={13} aria-hidden="true" /> : <Unlink2 size={13} aria-hidden="true" />}
           </Button>
         </div>
       </div>
@@ -869,21 +887,24 @@ function FontFamilySelect({ value, onChange }: { value: string; onChange: (value
   const { t } = useTranslation()
   const label = t('designer.inspector.fields.fontFamily')
   return (
-    <div>
-      <span className={INSPECTOR_LABEL_CLASS}>{label}</span>
+    <PropRow label={label}>
       <Select value={value || DEFAULT_FONT} onValueChange={(next) => onChange(next === DEFAULT_FONT ? '' : next)}>
-        <SelectTrigger aria-label={label} className={INSPECTOR_FIELD_CLASS}>
+        <SelectTrigger aria-label={label} className={cn(INSPECTOR_FIELD_CLASS, 'min-w-0 flex-1')}>
           <SelectValue />
         </SelectTrigger>
         <SelectContent className="text-xs">
           {INSPECTOR_FONT_FAMILIES.map((font) => (
-            <SelectItem key={font.value || DEFAULT_FONT} value={font.value || DEFAULT_FONT}>
+            <SelectItem
+              key={font.value || DEFAULT_FONT}
+              value={font.value || DEFAULT_FONT}
+              style={font.value ? { fontFamily: font.value } : undefined}
+            >
               {font.value ? font.label : t('designer.inspector.fields.fontDefault')}
             </SelectItem>
           ))}
         </SelectContent>
       </Select>
-    </div>
+    </PropRow>
   )
 }
 
@@ -891,10 +912,9 @@ function FontWeightSelect({ value, onChange }: { value: number; onChange: (value
   const { t } = useTranslation()
   const label = t('designer.inspector.fields.fontWeight')
   return (
-    <div>
-      <span className={INSPECTOR_LABEL_CLASS}>{label}</span>
+    <PropRow label={label}>
       <Select value={String(value)} onValueChange={(next) => onChange(Number(next))}>
-        <SelectTrigger aria-label={label} className={INSPECTOR_FIELD_CLASS}>
+        <SelectTrigger aria-label={label} className={cn(INSPECTOR_FIELD_CLASS, 'min-w-0 flex-1')}>
           <SelectValue />
         </SelectTrigger>
         <SelectContent className="text-xs">
@@ -905,7 +925,86 @@ function FontWeightSelect({ value, onChange }: { value: number; onChange: (value
           ))}
         </SelectContent>
       </Select>
-    </div>
+    </PropRow>
+  )
+}
+
+/**
+ * Italic / underline / strikethrough as one row of toggle buttons (like a
+ * text editor toolbar) instead of a switch row each.
+ */
+function TextDecorationToggles({
+  italic,
+  onItalicChange,
+  underline,
+  onUnderlineChange,
+  strikethrough,
+  onStrikethroughChange,
+}: {
+  italic: boolean
+  onItalicChange: (value: boolean) => void
+  underline?: boolean
+  onUnderlineChange?: (value: boolean) => void
+  strikethrough?: boolean
+  onStrikethroughChange?: (value: boolean) => void
+}) {
+  const { t } = useTranslation()
+  const items = [
+    {
+      key: 'italic',
+      label: t('designer.inspector.fields.italic'),
+      icon: Italic,
+      value: italic,
+      onChange: onItalicChange,
+    },
+    ...(onUnderlineChange
+      ? [
+          {
+            key: 'underline',
+            label: t('designer.inspector.fields.underline'),
+            icon: Underline,
+            value: Boolean(underline),
+            onChange: onUnderlineChange,
+          },
+        ]
+      : []),
+    ...(onStrikethroughChange
+      ? [
+          {
+            key: 'strike',
+            label: t('designer.inspector.fields.strikethrough'),
+            icon: Strikethrough,
+            value: Boolean(strikethrough),
+            onChange: onStrikethroughChange,
+          },
+        ]
+      : []),
+  ]
+  const label = t('designer.inspector.fields.textStyle')
+  return (
+    <PropRow label={label}>
+      <div role="group" aria-label={label} className="flex h-7 items-center gap-0.5 rounded-md bg-muted/60 p-0.5">
+        {items.map(({ key, label: itemLabel, icon: Icon, value, onChange }) => (
+          <Button
+            key={key}
+            type="button"
+            variant="ghost"
+            aria-label={itemLabel}
+            aria-pressed={value}
+            title={itemLabel}
+            onClick={() => onChange(!value)}
+            className={cn(
+              'h-6 w-8 rounded-[5px] px-0 shadow-none active:scale-100',
+              value
+                ? 'bg-background text-primary shadow-xs hover:bg-background hover:text-primary'
+                : 'text-muted-foreground hover:bg-transparent hover:text-foreground',
+            )}
+          >
+            <Icon size={13} aria-hidden="true" />
+          </Button>
+        ))}
+      </div>
+    </PropRow>
   )
 }
 
@@ -931,15 +1030,17 @@ function BasicTypography({
         value={configString(config, 'fontFamily')}
         onChange={(fontFamily) => onConfigChange({ fontFamily: fontFamily || undefined })}
       />
-      <FontWeightSelect
-        value={configNumber(config, 'fontWeight', 400)}
-        onChange={(fontWeight) => onConfigChange({ fontWeight })}
-      />
-      <FontSizeControl
-        label={t('designer.properties.fontSize')}
-        value={configNumber(config, 'fontSize', sizeFallback)}
-        onChange={(fontSize) => onConfigChange({ fontSize })}
-      />
+      <div className={INSPECTOR_PAIR_CLASS}>
+        <FontWeightSelect
+          value={configNumber(config, 'fontWeight', 400)}
+          onChange={(fontWeight) => onConfigChange({ fontWeight })}
+        />
+        <FontSizeControl
+          label={t('designer.properties.fontSize')}
+          value={configNumber(config, 'fontSize', sizeFallback)}
+          onChange={(fontSize) => onConfigChange({ fontSize })}
+        />
+      </div>
       <ColorControl
         label={t('designer.properties.textColor')}
         value={typeof config[colorKey] === 'string' ? (config[colorKey] as string) : undefined}
@@ -959,10 +1060,9 @@ function BasicTypography({
           onChange={(next) => onConfigChange({ align: next })}
         />
       )}
-      <ToggleControl
-        label={t('designer.inspector.fields.italic')}
-        value={config.fontStyle === 'italic'}
-        onChange={(italic) => onConfigChange({ fontStyle: italic ? 'italic' : 'normal' })}
+      <TextDecorationToggles
+        italic={config.fontStyle === 'italic'}
+        onItalicChange={(italic) => onConfigChange({ fontStyle: italic ? 'italic' : 'normal' })}
       />
     </InspectorSection>
   )
@@ -991,14 +1091,16 @@ function FullTypography({
   return (
     <InspectorSection id={id} title={title ?? t('designer.properties.typography')}>
       <FontFamilySelect value={style.fontFamily} onChange={(fontFamily) => onConfigChange({ fontFamily })} />
-      <FontWeightSelect value={style.fontWeight} onChange={(fontWeight) => onConfigChange({ fontWeight })} />
-      <FontSizeControl
-        label={t('designer.properties.fontSize')}
-        value={style.fontSize}
-        min={1}
-        max={400}
-        onChange={(fontSize) => onConfigChange({ fontSize })}
-      />
+      <div className={INSPECTOR_PAIR_CLASS}>
+        <FontWeightSelect value={style.fontWeight} onChange={(fontWeight) => onConfigChange({ fontWeight })} />
+        <FontSizeControl
+          label={t('designer.properties.fontSize')}
+          value={style.fontSize}
+          min={1}
+          max={400}
+          onChange={(fontSize) => onConfigChange({ fontSize })}
+        />
+      </div>
 
       <div className={INSPECTOR_PAIR_CLASS}>
         <div>
@@ -1057,36 +1159,21 @@ function FullTypography({
         onClear={() => onConfigChange({ color: undefined })}
       />
 
+      <TextDecorationToggles
+        italic={style.italic}
+        onItalicChange={(italic) => onConfigChange({ fontStyle: italic ? 'italic' : 'normal' })}
+        underline={style.underline}
+        onUnderlineChange={(underline) => {
+          const parts = [underline && 'underline', style.strikethrough && 'line-through'].filter(Boolean)
+          onConfigChange({ textDecoration: parts.length > 0 ? parts.join(' ') : 'none', underline })
+        }}
+        strikethrough={style.strikethrough}
+        onStrikethroughChange={(strikethrough) => {
+          const parts = [style.underline && 'underline', strikethrough && 'line-through'].filter(Boolean)
+          onConfigChange({ textDecoration: parts.length > 0 ? parts.join(' ') : 'none', strikethrough })
+        }}
+      />
       <div className="space-y-1">
-        <ToggleControl
-          label={t('designer.inspector.fields.italic')}
-          value={style.italic}
-          onChange={(italic) => onConfigChange({ fontStyle: italic ? 'italic' : 'normal' })}
-        />
-        <ToggleControl
-          label={t('designer.inspector.fields.underline')}
-          value={style.underline}
-          onChange={(underline) => {
-            const isLineThrough = style.strikethrough
-            const parts = [underline && 'underline', isLineThrough && 'line-through'].filter(Boolean)
-            onConfigChange({
-              textDecoration: parts.length > 0 ? parts.join(' ') : 'none',
-              underline,
-            })
-          }}
-        />
-        <ToggleControl
-          label={t('designer.inspector.fields.strikethrough')}
-          value={style.strikethrough}
-          onChange={(strikethrough) => {
-            const isUnderline = style.underline
-            const parts = [isUnderline && 'underline', strikethrough && 'line-through'].filter(Boolean)
-            onConfigChange({
-              textDecoration: parts.length > 0 ? parts.join(' ') : 'none',
-              strikethrough,
-            })
-          }}
-        />
         <ToggleControl
           label={t('designer.inspector.fields.wrap')}
           value={style.wrap}

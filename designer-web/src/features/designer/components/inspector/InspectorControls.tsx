@@ -4,7 +4,12 @@ import { useTranslation } from 'react-i18next'
 import { joinColor, splitColor } from './color-value.utils'
 import { INSPECTOR_FIELD_CLASS, INSPECTOR_ROW_LABEL_CLASS } from './inspector-styles'
 import { Button } from '@/common/components/ui/button'
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/common/components/ui/dropdown-menu'
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from '@/common/components/ui/dropdown-menu'
 import { INSPECTOR_FONT_SIZES } from '../../constants/inspector.constants'
 import { Input } from '@/common/components/ui/input'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/common/components/ui/select'
@@ -20,16 +25,42 @@ import { FigmaColorPill, FigmaNumberField } from '../FigmaField'
 
 const ROW_LABEL_CLASS_NAME = INSPECTOR_ROW_LABEL_CLASS
 
-/** Labelled row: `label` on top, control(s) below at full width. An empty label shows only the controls. */
-export function PropRow({ label, children, className }: { label: string; children: ReactNode; className?: string }) {
+/**
+ * Labelled row. With room (a full-width row) the label sits on the left and
+ * the control on the right, so every property takes one line; in a narrow
+ * slot (half of a pair) the label stacks above the control. The switch is a
+ * container query, so call sites need no layout prop. An empty label shows
+ * only the controls.
+ */
+export function PropRow({
+  label,
+  labelId,
+  children,
+  className,
+}: {
+  label: string
+  /** id of the label, for controls named by `aria-labelledby`. */
+  labelId?: string
+  children: ReactNode
+  className?: string
+}) {
   return (
-    <div className={cn('flex min-w-0 flex-col gap-1', className)}>
-      {label && (
-        <span className={ROW_LABEL_CLASS_NAME} title={label}>
-          {label}
-        </span>
-      )}
-      <div className="flex min-w-0 items-center gap-1.5">{children}</div>
+    <div className={cn('@container min-w-0', className)}>
+      <div className="flex min-w-0 flex-col gap-1 @min-[13rem]:flex-row @min-[13rem]:items-center @min-[13rem]:gap-2">
+        {label && (
+          <span
+            id={labelId}
+            className={cn(
+              ROW_LABEL_CLASS_NAME,
+              '@min-[13rem]:line-clamp-2 @min-[13rem]:w-[34%] @min-[13rem]:shrink-0 @min-[13rem]:whitespace-normal @min-[13rem]:leading-tight',
+            )}
+            title={label}
+          >
+            {label}
+          </span>
+        )}
+        <div className="flex min-w-0 flex-1 items-center gap-1.5">{children}</div>
+      </div>
     </div>
   )
 }
@@ -234,20 +265,22 @@ export function ColorControl({
           separateOpacity ? onOpacityChange : alpha ? (next) => onChange(joinColor(split.hex, next)) : undefined
         }
         className="min-w-0 flex-1"
+        trailing={
+          onClear && value !== undefined ? (
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon-xs"
+              onClick={onClear}
+              aria-label={t('designer.inspector.resetValue', { name: label })}
+              title={t('designer.inspector.resetValue', { name: label })}
+              className="-mr-1 ml-1 h-6 w-5 shrink-0 rounded text-muted-foreground hover:text-foreground"
+            >
+              <RotateCcw size={11} />
+            </Button>
+          ) : undefined
+        }
       />
-      {onClear && value !== undefined && (
-        <Button
-          type="button"
-          variant="ghost"
-          size="icon-xs"
-          onClick={onClear}
-          aria-label={t('designer.inspector.resetValue', { name: label })}
-          title={t('designer.inspector.resetValue', { name: label })}
-          className="h-8.5 w-8 shrink-0 text-muted-foreground"
-        >
-          <RotateCcw size={13} />
-        </Button>
-      )}
     </PropRow>
   )
 }
@@ -372,12 +405,9 @@ export function SegmentedControl<T extends string>({
   )
   if (hideLabel) return strip
   return (
-    <div className="flex min-w-0 flex-col gap-1">
-      <span id={groupId} className={ROW_LABEL_CLASS_NAME} title={label}>
-        {label}
-      </span>
+    <PropRow label={label} labelId={groupId}>
       {strip}
-    </div>
+    </PropRow>
   )
 }
 

@@ -2,27 +2,27 @@ import {
   ArrowDown,
   ArrowUp,
   BringToFront,
-  CheckSquare2,
   ChevronDown,
   ChevronRight,
-  Circle,
-  CircleDot,
-  Cog,
-  Container,
-  Fan,
+  EyeOff,
   Folder,
-  Gauge,
-  Image as ImageIcon,
+  Lock,
+  Monitor,
   MoreVertical,
-  RadioTower,
-  RotateCw,
   Search,
   SendToBack,
-  Triangle,
-  Type,
   X,
 } from 'lucide-react'
-import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState, type DragEvent } from 'react'
+import {
+  useCallback,
+  useDeferredValue,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type DragEvent,
+  type KeyboardEvent,
+} from 'react'
 import { useTranslation } from 'react-i18next'
 import { Button } from '@/common/components/ui/button'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuTrigger } from '@/common/components/ui/dropdown-menu'
@@ -33,6 +33,8 @@ import { useShallow } from 'zustand/react/shallow'
 import { useDesignerCommands } from '../hooks/useDesignerCommands'
 import { useDesignerActions, useDesignerStore } from '../stores/designer.store'
 import { SelectionMenuItems } from './inspector/InspectorSelectionHeader'
+import { widgetDisplayName } from '../utils/widget-display.utils'
+import { WidgetTypeIcon } from './WidgetTypeIcon'
 import { layerPlacementPatches, siblingLayerOrderPatches, type LayerOrder } from '../utils/widget-arrange.utils'
 import {
   SCREEN_ROOT_ID,
@@ -49,7 +51,7 @@ type DropEdge = 'before' | 'after' | 'inside'
 const ROW_HEIGHT = 34
 const rowHeight = () => ROW_HEIGHT
 /** Horizontal indent per tree level, in px. */
-const LEVEL_INDENT = 28
+const LEVEL_INDENT = 16
 const NO_COLLAPSED: ReadonlySet<string> = new Set()
 
 /** x position (px) of the vertical guide line of indent `level` (1-based). */
@@ -61,7 +63,7 @@ const guideX = (level: number) => level * LEVEL_INDENT - LEVEL_INDENT / 2
  */
 function TreeGuides({ depth, guides, isLast }: { depth: number; guides: readonly boolean[]; isLast: boolean }) {
   if (depth <= 1) return null
-  const line = 'pointer-events-none absolute w-px bg-slate-200 dark:bg-slate-700/80'
+  const line = 'pointer-events-none absolute w-px bg-border'
   return (
     <>
       {guides.map((continues, level) =>
@@ -77,183 +79,21 @@ function TreeGuides({ depth, guides, isLast }: { depth: number; guides: readonly
       {/* Branch at the vertical centre of the 32 px row (top-4 = 16 px). */}
       <span
         aria-hidden="true"
-        className="pointer-events-none absolute top-4 h-px w-3 bg-slate-200 dark:bg-slate-700/80"
+        className="pointer-events-none absolute top-4 h-px w-2 bg-border"
         style={{ left: guideX(depth) }}
       />
     </>
   )
 }
 
-/**
- * Strips leading uppercase type code prefix if present (e.g. "REALTIME_TREND  Xu hướng nhiệt độ" -> "Xu hướng nhiệt độ")
- * to display only the clean widget name.
- */
-function cleanLayerName(displayName: string): string {
-  const match = displayName.match(/^[A-Z0-9_]{3,}\s+(.+)$/)
-  return match ? match[1].trim() : displayName
-}
-
-/** Colored icon corresponding to the widget type matching the FINE Designer visual specs. */
-function LayerTypeIcon({ type, isContainer }: { type: string; isContainer?: boolean }) {
-  const t = (type || '').toUpperCase()
-
-  if (isContainer || t === 'GROUP' || t === 'FRAME' || t === 'PANEL' || t === 'CONTAINER' || t === 'POPUP') {
-    return <Folder className="h-4 w-4 shrink-0 text-blue-600 dark:text-blue-400" strokeWidth={1.8} />
-  }
-
-  switch (t) {
-    case 'TEXT':
-    case 'TEXT_INPUT':
-    case 'NUMERIC_INPUT':
-    case 'NUMERIC_VALUE':
-      return <Type className="h-4 w-4 shrink-0 text-blue-600 dark:text-blue-400" strokeWidth={2} />
-
-    case 'IMAGE':
-    case 'IMAGE_CHANGER':
-      return <ImageIcon className="h-4 w-4 shrink-0 text-blue-600 dark:text-blue-400" strokeWidth={1.8} />
-
-    case 'LINE':
-    case 'RECTANGLE':
-      return (
-        <svg
-          className="h-4 w-4 shrink-0 text-blue-600 dark:text-blue-400"
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth="2"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-        >
-          <rect width="18" height="18" x="3" y="3" rx="2" />
-        </svg>
-      )
-
-    case 'ELLIPSE':
-    case 'CIRCLE':
-      return <Circle className="h-4 w-4 shrink-0 text-blue-600 dark:text-blue-400" strokeWidth={1.8} />
-
-    case 'TRIANGLE':
-      return <Triangle className="h-4 w-4 shrink-0 text-blue-600 dark:text-blue-400" strokeWidth={1.8} />
-
-    case 'PROGRESS_BAR':
-      return (
-        <svg
-          className="h-4 w-4 shrink-0 text-blue-600 dark:text-blue-400"
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth="2"
-        >
-          <rect x="3" y="7" width="18" height="10" rx="5" />
-        </svg>
-      )
-
-    case 'SWITCH':
-    case 'TOGGLE_BUTTON':
-      return (
-        <svg className="h-4 w-4 shrink-0 text-emerald-500 fill-emerald-500" viewBox="0 0 24 24">
-          <rect x="2" y="6" width="20" height="12" rx="6" />
-          <circle cx="8" cy="12" r="4" fill="white" />
-        </svg>
-      )
-
-    case 'BUTTON':
-    case 'PUSH_BUTTON':
-    case 'POPUP_BUTTON':
-    case 'ROCKER_BUTTON':
-    case 'NAVIGATION_BUTTON':
-      return (
-        <svg
-          className="h-4 w-4 shrink-0 text-blue-600 dark:text-blue-400"
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth="2"
-        >
-          <rect x="3" y="5" width="18" height="14" rx="4" />
-        </svg>
-      )
-
-    case 'REALTIME_TREND':
-    case 'CHART':
-    case 'AREA_CHART':
-    case 'PIE_CHART':
-    case 'DONUT_CHART':
-    case 'SCATTER_CHART':
-      return (
-        <svg
-          className="h-4 w-4 shrink-0 text-blue-600 dark:text-blue-400"
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth="2"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-        >
-          <polyline points="22 7 13.5 15.5 8.5 10.5 2 17" />
-          <polyline points="16 7 22 7 22 13" />
-        </svg>
-      )
-
-    case 'TAG_TABLE':
-    case 'DATA_TABLE':
-    case 'TABLE':
-      return (
-        <svg
-          className="h-4 w-4 shrink-0 text-blue-600 dark:text-blue-400"
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth="2"
-        >
-          <rect x="3" y="4" width="18" height="16" rx="3" />
-          <line x1="3" y1="9" x2="21" y2="9" />
-          <line x1="3" y1="14" x2="21" y2="14" />
-        </svg>
-      )
-
-    case 'MOTOR':
-      return <Cog className="h-4 w-4 shrink-0 text-blue-600 dark:text-blue-400" strokeWidth={1.8} />
-
-    case 'PUMP':
-      return <RotateCw className="h-4 w-4 shrink-0 text-blue-600 dark:text-blue-400" strokeWidth={1.8} />
-
-    case 'VALVE':
-      return <RadioTower className="h-4 w-4 shrink-0 text-blue-600 dark:text-blue-400" strokeWidth={1.8} />
-
-    case 'FAN':
-      return <Fan className="h-4 w-4 shrink-0 text-blue-600 dark:text-blue-400" strokeWidth={1.8} />
-
-    case 'TANK':
-      return <Container className="h-4 w-4 shrink-0 text-blue-600 dark:text-blue-400" strokeWidth={1.8} />
-
-    case 'GAUGE':
-    case 'LINEAR_GAUGE':
-      return <Gauge className="h-4 w-4 shrink-0 text-blue-600 dark:text-blue-400" strokeWidth={1.8} />
-
-    case 'CHECKBOX':
-    case 'CHECKBOX_GROUP':
-      return <CheckSquare2 className="h-4 w-4 shrink-0 text-blue-600 dark:text-blue-400" strokeWidth={1.8} />
-
-    case 'RADIO':
-    case 'RADIO_GROUP':
-      return <CircleDot className="h-4 w-4 shrink-0 text-blue-600 dark:text-blue-400" strokeWidth={1.8} />
-
-    default:
-      return (
-        <svg
-          className="h-4 w-4 shrink-0 text-blue-600 dark:text-blue-400"
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth="2"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-        >
-          <rect width="18" height="18" x="3" y="3" rx="2" />
-        </svg>
-      )
-  }
+/** Icon of a layer: the palette icon of its widget type. */
+function LayerTypeIcon({ type, isContainer, selected }: { type: string; isContainer?: boolean; selected: boolean }) {
+  const className = cn('h-3.5 w-3.5 shrink-0', selected ? 'text-primary' : 'text-muted-foreground')
+  return isContainer ? (
+    <Folder aria-hidden="true" strokeWidth={1.9} className={className} />
+  ) : (
+    <WidgetTypeIcon type={type} aria-hidden="true" strokeWidth={1.9} className={className} />
+  )
 }
 
 export interface DesignerLayersPanelProps {
@@ -444,11 +284,64 @@ export function DesignerLayersPanel({ onZoomToWidget }: DesignerLayersPanelProps
     setDropTarget(null)
   }
 
+  // Shift+click selects the range from the last clicked layer; Ctrl/Cmd+click toggles one layer.
+  const anchorIdRef = useRef<string | undefined>(undefined)
+  const widgetRowIds = useMemo(() => rows.flatMap((row) => (row.kind === 'widget' ? [row.widget.id] : [])), [rows])
+  const selectFromRow = (id: string, event: { shiftKey: boolean; ctrlKey: boolean; metaKey: boolean }) => {
+    const anchorId = anchorIdRef.current
+    if (event.shiftKey && anchorId && anchorId !== id) {
+      const from = widgetRowIds.indexOf(anchorId)
+      const to = widgetRowIds.indexOf(id)
+      if (from >= 0 && to >= 0) {
+        actions.select(widgetRowIds.slice(Math.min(from, to), Math.max(from, to) + 1))
+        return
+      }
+    }
+    anchorIdRef.current = id
+    if (event.ctrlKey || event.metaKey) {
+      if (selectedIdSet.has(id)) actions.select(state.selectedIds.filter((selectedId) => selectedId !== id))
+      else actions.select([id], true)
+      return
+    }
+    actions.select([id])
+    onZoomToWidget?.(id)
+  }
+
+  /** ↑/↓ move the selection through the visible layers, ←/→ collapse or expand a group. */
+  const handleRowKeyDown = (event: KeyboardEvent<HTMLElement>, row: Extract<LayerTreeRow, { kind: 'widget' }>) => {
+    const id = row.widget.id
+    if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+      const position = widgetRowIds.indexOf(id)
+      const nextId = widgetRowIds[position + (event.key === 'ArrowDown' ? 1 : -1)]
+      if (!nextId) return
+      event.preventDefault()
+      event.stopPropagation()
+      if (event.shiftKey) {
+        actions.select([nextId], true)
+      } else {
+        anchorIdRef.current = nextId
+        actions.select([nextId])
+        onZoomToWidget?.(nextId)
+      }
+      const index = indexById.get(nextId)
+      if (index !== undefined) scrollToIndex(index)
+    } else if ((event.key === 'ArrowRight' || event.key === 'ArrowLeft') && (row.hasChildren || row.isContainer)) {
+      const expand = event.key === 'ArrowRight'
+      if (expand === row.collapsed) {
+        event.preventDefault()
+        event.stopPropagation()
+        toggleCollapsed(id)
+      }
+    }
+  }
+
   const renderWidgetRow = (row: Extract<LayerTreeRow, { kind: 'widget' }>) => {
     const { widget, depth, isContainer, hasChildren, collapsed: isCollapsed } = row
     const isSelected = selectedIdSet.has(widget.id)
     const isDragging = draggedId === widget.id
-    const displayName = cleanLayerName(widget.name || t(`designer.palette.items.${widget.type}`, widget.type))
+    const displayName = widgetDisplayName(t, widget)
+    const hidden = widget.visible === false
+    const locked = widget.locked === true
 
     const handleDragOver = (event: DragEvent<HTMLDivElement>) => {
       if (!draggedId || draggedId === widget.id) return
@@ -501,25 +394,18 @@ export function DesignerLayersPanel({ onZoomToWidget }: DesignerLayersPanelProps
             event.preventDefault()
             openMenu(widget.id)
           }}
-          onClick={(e) => {
-            actions.select([widget.id], e.shiftKey || e.ctrlKey || e.metaKey)
-            onZoomToWidget?.(widget.id)
-          }}
+          onClick={(e) => selectFromRow(widget.id, e)}
           className={cn(
-            'group relative flex h-8 items-center justify-between gap-1.5 rounded-lg px-2 text-left transition-colors cursor-pointer',
-            isSelected
-              ? 'bg-blue-100 text-blue-950 dark:bg-blue-900/60 dark:text-blue-50 font-medium'
-              : 'text-slate-700 hover:bg-slate-100/70 dark:text-slate-300 dark:hover:bg-slate-850/50',
+            'group relative flex h-8 items-center justify-between gap-1 rounded-md pl-1 pr-1 text-left transition-colors cursor-pointer',
+            isSelected ? 'bg-primary/12 text-foreground' : 'text-foreground hover:bg-muted',
             isDragging && 'opacity-40',
             dropTarget?.id === widget.id &&
               dropTarget.edge === 'before' &&
-              'before:absolute before:inset-x-1 before:top-0 before:h-0.5 before:bg-blue-500',
+              'before:absolute before:inset-x-1 before:top-0 before:h-0.5 before:bg-primary',
             dropTarget?.id === widget.id &&
               dropTarget.edge === 'after' &&
-              'after:absolute after:inset-x-1 after:bottom-0 after:h-0.5 after:bg-blue-500',
-            dropTarget?.id === widget.id &&
-              dropTarget.edge === 'inside' &&
-              'ring-2 ring-blue-500 bg-blue-50/70 dark:bg-blue-900/40',
+              'after:absolute after:inset-x-1 after:bottom-0 after:h-0.5 after:bg-primary',
+            dropTarget?.id === widget.id && dropTarget.edge === 'inside' && 'ring-2 ring-primary bg-primary/10',
           )}
         >
           {/* Left: Chevron toggle + Widget Type Icon + Name */}
@@ -533,17 +419,19 @@ export function DesignerLayersPanel({ onZoomToWidget }: DesignerLayersPanelProps
                   e.stopPropagation()
                   toggleCollapsed(widget.id)
                 }}
-                className="h-5 w-5 shrink-0 rounded-md text-slate-400 hover:text-slate-700 dark:text-slate-500 dark:hover:text-slate-200"
+                className="h-5 w-4 shrink-0 rounded text-muted-foreground hover:text-foreground"
                 title={isCollapsed ? t('designer.layers.expandGroup') : t('designer.layers.collapseGroup')}
                 aria-label={isCollapsed ? t('designer.layers.expandGroup') : t('designer.layers.collapseGroup')}
                 aria-expanded={!isCollapsed}
               >
                 {isCollapsed ? <ChevronRight size={14} /> : <ChevronDown size={14} />}
               </Button>
-            ) : null}
+            ) : (
+              <span aria-hidden="true" className="w-4 shrink-0" />
+            )}
 
             {/* Widget Icon by Type */}
-            <LayerTypeIcon type={widget.type} isContainer={isContainer} />
+            <LayerTypeIcon type={widget.type} isContainer={isContainer} selected={isSelected} />
 
             {/* Item Name */}
             {renamingId === widget.id ? (
@@ -569,6 +457,7 @@ export function DesignerLayersPanel({ onZoomToWidget }: DesignerLayersPanelProps
                   setRenamingId(widget.id)
                 }}
                 onKeyDown={(e) => {
+                  handleRowKeyDown(e, row)
                   if (e.key === 'F2') {
                     e.preventDefault()
                     e.stopPropagation()
@@ -578,8 +467,7 @@ export function DesignerLayersPanel({ onZoomToWidget }: DesignerLayersPanelProps
                 }}
                 onClick={(e) => {
                   e.stopPropagation()
-                  actions.select([widget.id], e.shiftKey || e.ctrlKey || e.metaKey)
-                  onZoomToWidget?.(widget.id)
+                  selectFromRow(widget.id, e)
                 }}
                 onFocus={() => {
                   if (!selectedIdSet.has(widget.id)) {
@@ -592,8 +480,9 @@ export function DesignerLayersPanel({ onZoomToWidget }: DesignerLayersPanelProps
               >
                 <span
                   className={cn(
-                    'truncate text-[11px] font-semibold leading-tight',
-                    isSelected ? 'text-blue-950 dark:text-blue-100' : 'text-slate-800 dark:text-slate-200',
+                    'truncate text-xs leading-tight',
+                    isSelected ? 'font-semibold text-foreground' : 'font-medium text-foreground/90',
+                    hidden && 'text-muted-foreground line-through decoration-muted-foreground/50',
                   )}
                 >
                   {displayName}
@@ -602,8 +491,40 @@ export function DesignerLayersPanel({ onZoomToWidget }: DesignerLayersPanelProps
             )}
           </div>
 
-          {/* Right side: 3-dot dropdown menu (⋮) */}
+          {/* Right side: hidden / locked state (click to undo) and the 3-dot menu (⋮) */}
           <div className="flex items-center shrink-0">
+            {hidden && (
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon-xs"
+                aria-label={t('designer.layers.showWidgetNamed', { name: displayName })}
+                title={t('designer.layers.showWidget')}
+                onClick={(e) => {
+                  e.stopPropagation()
+                  actions.updateWidget(widget.id, { visible: true })
+                }}
+                className="h-6 w-6 rounded-md text-muted-foreground hover:text-foreground"
+              >
+                <EyeOff size={13} />
+              </Button>
+            )}
+            {locked && (
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon-xs"
+                aria-label={t('designer.layers.unlockWidgetNamed', { name: displayName })}
+                title={t('designer.layers.unlockWidget')}
+                onClick={(e) => {
+                  e.stopPropagation()
+                  actions.updateWidget(widget.id, { locked: false })
+                }}
+                className="h-6 w-6 rounded-md text-muted-foreground hover:text-foreground"
+              >
+                <Lock size={12} />
+              </Button>
+            )}
             <DropdownMenu
               open={menuFor === widget.id}
               modal={false}
@@ -620,8 +541,9 @@ export function DesignerLayersPanel({ onZoomToWidget }: DesignerLayersPanelProps
                     openMenu(widget.id)
                   }}
                   className={cn(
-                    'h-6 w-6 rounded-md text-slate-400 hover:text-slate-700 dark:text-slate-500 dark:hover:text-slate-200',
-                    menuFor === widget.id ? 'text-foreground bg-accent' : '',
+                    'h-6 w-6 rounded-md text-muted-foreground opacity-0 transition-opacity hover:text-foreground focus-visible:opacity-100 group-hover:opacity-100',
+                    (menuFor === widget.id || isSelected) && 'opacity-100',
+                    menuFor === widget.id && 'bg-accent text-foreground',
                   )}
                 >
                   <MoreVertical size={14} />
@@ -639,13 +561,10 @@ export function DesignerLayersPanel({ onZoomToWidget }: DesignerLayersPanelProps
 
   const renderScreenRow = () => (
     <div
-      className={cn(
-        'group relative flex h-8 w-full items-center justify-between gap-1.5 rounded-lg px-2 text-left transition-colors cursor-pointer',
-        'hover:bg-slate-100/70 dark:hover:bg-slate-850/50 text-slate-800 dark:text-slate-200',
-      )}
+      className="group relative flex h-8 w-full cursor-pointer items-center justify-between gap-1 rounded-md pl-1 pr-2 text-left text-foreground transition-colors hover:bg-muted"
       onClick={actions.clearSelection}
     >
-      <div className="flex items-center gap-2 min-w-0 flex-1">
+      <div className="flex min-w-0 flex-1 items-center gap-1.5">
         <Button
           type="button"
           variant="ghost"
@@ -655,24 +574,13 @@ export function DesignerLayersPanel({ onZoomToWidget }: DesignerLayersPanelProps
             toggleCollapsed(SCREEN_ROOT_ID)
           }}
           aria-expanded={!isScreenRootCollapsed}
-          className="h-5 w-5 shrink-0 rounded-md text-slate-400 hover:text-slate-700 dark:text-slate-500 dark:hover:text-slate-200"
+          className="h-5 w-4 shrink-0 rounded text-muted-foreground hover:text-foreground"
           aria-label={isScreenRootCollapsed ? t('designer.layers.expandScreen') : t('designer.layers.collapseScreen')}
           title={isScreenRootCollapsed ? t('designer.layers.expandScreen') : t('designer.layers.collapseScreen')}
         >
           {isScreenRootCollapsed ? <ChevronRight size={14} /> : <ChevronDown size={14} />}
         </Button>
-        {/* Screen Monitor Icon: Blue outline rounded square */}
-        <svg
-          className="h-4 w-4 shrink-0 text-blue-600 dark:text-blue-400"
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth="2"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-        >
-          <rect width="18" height="18" x="3" y="3" rx="3" />
-        </svg>
+        <Monitor aria-hidden="true" className="h-3.5 w-3.5 shrink-0 text-muted-foreground" strokeWidth={1.9} />
         <Button
           type="button"
           variant="ghost"
@@ -681,26 +589,15 @@ export function DesignerLayersPanel({ onZoomToWidget }: DesignerLayersPanelProps
             e.stopPropagation()
             actions.clearSelection()
           }}
-          className="block h-auto min-w-0 flex-1 truncate rounded-md p-0 text-left text-[11px] font-semibold text-slate-800 dark:text-slate-200 hover:bg-transparent active:scale-100"
+          className="block h-auto min-w-0 flex-1 truncate rounded-md p-0 text-left text-xs! font-semibold text-foreground hover:bg-transparent active:scale-100"
           title={state.screen?.name || t('designer.properties.screen')}
         >
-          Screen - {state.screen?.name || 'Trang 1'}
+          {state.screen?.name || t('designer.properties.screen')}
         </Button>
       </div>
-      <div className="flex items-center shrink-0">
-        <Button
-          type="button"
-          variant="ghost"
-          size="icon-xs"
-          onClick={(e) => {
-            e.stopPropagation()
-            actions.clearSelection()
-          }}
-          className="h-6 w-6 rounded-md text-slate-400 hover:text-slate-700 dark:text-slate-500 dark:hover:text-slate-200"
-        >
-          <MoreVertical size={14} />
-        </Button>
-      </div>
+      <span className="shrink-0 text-[10px] tabular-nums text-muted-foreground">
+        {t('designer.layers.widgetCount', { count: state.widgets.length })}
+      </span>
     </div>
   )
 
@@ -711,7 +608,7 @@ export function DesignerLayersPanel({ onZoomToWidget }: DesignerLayersPanelProps
       <div className="relative h-full select-none">
         <TreeGuides depth={row.depth} guides={row.guides} isLast />
         <div
-          className="flex h-8 items-center pl-1 text-[11px] italic text-slate-400 dark:text-slate-500"
+          className="flex h-8 items-center pl-6 text-[11px] italic text-muted-foreground"
           style={{ marginLeft: row.depth * LEVEL_INDENT }}
         >
           {t('designer.layers.noChildWidgets')}
@@ -730,8 +627,8 @@ export function DesignerLayersPanel({ onZoomToWidget }: DesignerLayersPanelProps
             onChange={(e) => setSearch(e.target.value)}
             placeholder={t('designer.layers.searchPlaceholder')}
             aria-label={t('designer.layers.searchPlaceholder')}
-            startIcon={<Search size={14} className="text-slate-400" />}
-            className="h-8 pl-8 pr-8 text-xs rounded-lg border-slate-200 dark:border-slate-800"
+            startIcon={<Search size={14} className="text-muted-foreground" />}
+            className="h-8 rounded-lg pl-8 pr-8 text-xs"
           />
           {search && (
             <Button
@@ -787,7 +684,7 @@ export function DesignerLayersPanel({ onZoomToWidget }: DesignerLayersPanelProps
       <div
         ref={setListRef}
         onScroll={onScroll}
-        className="mt-3 min-h-0 flex-1 overflow-y-auto px-3 pb-8 sm:pb-10 font-sans [padding-bottom:max(2rem,calc(1rem+env(safe-area-inset-bottom,0px)))]"
+        className="mt-1.5 min-h-0 flex-1 overflow-y-auto px-1.5 pb-8 sm:pb-10 font-sans [padding-bottom:max(2rem,calc(1rem+env(safe-area-inset-bottom,0px)))]"
       >
         {/* Only the rows in view are mounted; the spacer keeps the full scroll height. */}
         <div className="relative w-full" style={{ height: totalHeight }}>
@@ -798,7 +695,7 @@ export function DesignerLayersPanel({ onZoomToWidget }: DesignerLayersPanelProps
           ))}
         </div>
         {showEmptyMessage && (
-          <div className="py-6 pr-2 text-center text-xs text-slate-400">
+          <div className="py-6 pr-2 text-center text-xs text-muted-foreground">
             {searching
               ? t('designer.layers.noMatchForQuery', { search: deferredSearch })
               : t('designer.layers.noWidgetsOnScreen')}

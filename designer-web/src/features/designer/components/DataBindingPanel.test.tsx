@@ -51,12 +51,17 @@ describe('DataBindingPanel with 1000 bindings', () => {
     expect(screen.queryAllByRole('menuitem')).toHaveLength(0)
   })
 
+  it('adds a binding from the header button even when bindings exist', () => {
+    renderWithProviders(<DataBindingPanel projectId="p" widget={widget} tags={tags} onChange={() => {}} />)
+    expect(screen.getByRole('button', { name: 'Thêm liên kết biến' })).toBeEnabled()
+  })
+
   it('pages and filters bindings', () => {
     renderWithProviders(<DataBindingPanel projectId="p" widget={widget} tags={tags} onChange={() => {}} />)
     fireEvent.click(screen.getByRole('button', { name: 'Tiếp' }))
     expect(screen.getByRole('button', { name: 'Xóa liên kết 11' })).toBeInTheDocument()
 
-    fireEvent.change(screen.getByRole('textbox'), { target: { value: 'Tag_999' } })
+    fireEvent.change(screen.getByRole('textbox', { name: /Lọc liên kết/ }), { target: { value: 'Tag_999' } })
     expect(screen.getAllByRole('button', { name: /Xóa liên kết/ })).toHaveLength(1)
     expect(screen.getByRole('button', { name: 'Xóa liên kết 1000' })).toBeInTheDocument()
   })
@@ -87,17 +92,10 @@ describe('DataBindingPanel with 1000 bindings', () => {
       <DataBindingPanel projectId="p" widget={textWidget} tags={textTags} onChange={() => {}} />,
     )
 
-    // Open options dropdown trigger
-    const menuButtons = screen.getAllByRole('button', { name: '' })
-    fireEvent.pointerDown(menuButtons[0])
-
-    const modeTrigger = screen.getByText('Chế độ:').closest('[role="menuitem"]')!
-    fireEvent.keyDown(modeTrigger, { key: 'ArrowRight' })
-
-    const writeItem = await screen.findByText('↑ Ghi')
-    const twoWayItem = await screen.findByText('⇄ 2 chiều')
-    expect(writeItem.closest('[role="menuitem"]')).toHaveAttribute('aria-disabled', 'true')
-    expect(twoWayItem.closest('[role="menuitem"]')).toHaveAttribute('aria-disabled', 'true')
+    // The direction is a radio strip on the binding card: writing is disabled for a text.
+    expect(screen.getByRole('radio', { name: '↓ Đọc' })).toHaveAttribute('aria-checked', 'true')
+    expect(screen.getByRole('radio', { name: '↑ Ghi' })).toBeDisabled()
+    expect(screen.getByRole('radio', { name: '⇄ 2 chiều' })).toBeDisabled()
 
     unmount()
 
@@ -112,16 +110,14 @@ describe('DataBindingPanel with 1000 bindings', () => {
       { id: 't2', projectId: 'p', name: 'SwitchTag', dataType: 'BOOL', access: 'READ_WRITE' },
     ] as unknown as DesignerTag[]
 
-    renderWithProviders(<DataBindingPanel projectId="p" widget={switchWidget} tags={switchTags} onChange={() => {}} />)
+    const onSwitchChange = vi.fn()
+    renderWithProviders(
+      <DataBindingPanel projectId="p" widget={switchWidget} tags={switchTags} onChange={onSwitchChange} />,
+    )
 
-    const switchMenuButtons = screen.getAllByRole('button', { name: '' })
-    fireEvent.pointerDown(switchMenuButtons[0])
-    const switchModeTrigger = screen.getByText('Chế độ:').closest('[role="menuitem"]')!
-    fireEvent.keyDown(switchModeTrigger, { key: 'ArrowRight' })
-
-    const switchWriteItem = await screen.findByText('↑ Ghi')
-    const switchTwoWayItem = await screen.findByText('⇄ 2 chiều')
-    expect(switchWriteItem.closest('[role="menuitem"]')).not.toHaveAttribute('aria-disabled', 'true')
-    expect(switchTwoWayItem.closest('[role="menuitem"]')).not.toHaveAttribute('aria-disabled', 'true')
+    expect(screen.getByRole('radio', { name: '↑ Ghi' })).toBeEnabled()
+    expect(screen.getByRole('radio', { name: '⇄ 2 chiều' })).toBeEnabled()
+    fireEvent.click(screen.getByRole('radio', { name: '⇄ 2 chiều' }))
+    expect(onSwitchChange).toHaveBeenCalledWith([expect.objectContaining({ bindingType: 'TWO_WAY' })])
   })
 })

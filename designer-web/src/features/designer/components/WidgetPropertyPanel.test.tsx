@@ -92,15 +92,7 @@ describe('WidgetPropertyPanel — Design', () => {
   it('orders Content, Layout, Style and Effects for TEXT widgets', () => {
     renderPanel('design')
     expect(groupNames()).toEqual(ALL_GROUPS)
-    expect(blockNames()).toEqual([
-      'Vị trí',
-      'Kích thước',
-      'Kiểu có sẵn',
-      'Kiểu chữ',
-      'Giao diện',
-      'Tô màu',
-      'Viền',
-    ])
+    expect(blockNames()).toEqual(['Vị trí', 'Kích thước', 'Kiểu có sẵn', 'Kiểu chữ', 'Giao diện', 'Tô màu', 'Viền'])
     expect(screen.queryByRole('tablist')).not.toBeInTheDocument()
     expect(screen.queryByLabelText(/Lớp/)).not.toBeInTheDocument()
     expect(screen.queryByText('binding-panel')).not.toBeInTheDocument()
@@ -223,14 +215,7 @@ describe('WidgetPropertyPanel — Design', () => {
     const radio = renderPanel('design', makeWidget({ type: 'RADIO', config: { label: 'Radio 1' } }))
     expect(groupNames()).toEqual(ALL_GROUPS)
     const radioSections = blockNames()
-    expect(radioSections).toEqual([
-      'Tùy chọn',
-      'Dữ liệu',
-      'Vị trí',
-      'Kích thước',
-      'Màu thành phần',
-      'Giao diện',
-    ])
+    expect(radioSections).toEqual(['Tùy chọn', 'Dữ liệu', 'Vị trí', 'Kích thước', 'Màu thành phần', 'Giao diện'])
 
     // Radio controls check
     expect(screen.getByLabelText('Nhãn')).toHaveValue('Radio 1')
@@ -258,14 +243,7 @@ describe('WidgetPropertyPanel — Design', () => {
     expect(groupNames()).toEqual(ALL_GROUPS)
     const checkboxSections = blockNames()
 
-    expect(checkboxSections).toEqual([
-      'Tùy chọn',
-      'Dữ liệu',
-      'Vị trí',
-      'Kích thước',
-      'Màu thành phần',
-      'Giao diện',
-    ])
+    expect(checkboxSections).toEqual(['Tùy chọn', 'Dữ liệu', 'Vị trí', 'Kích thước', 'Màu thành phần', 'Giao diện'])
 
     expect(screen.getByLabelText('Nhãn')).toHaveValue('Check 1')
     expect(screen.getByLabelText('Kích cỡ')).toBeInTheDocument()
@@ -303,24 +281,20 @@ describe('WidgetPropertyPanel — Operation', () => {
     expect(screen.queryByText('binding-panel')).not.toBeInTheDocument()
   })
 
-  it('opens and closes events section', () => {
+  it('shows the events section directly', () => {
     const { onChange } = renderPanel('operation', makeWidget(), 'p1')
-    const eventsBtn = screen.getByRole('button', { name: /Sự kiện & hành động/ })
-    expect(eventsBtn).toHaveAttribute('aria-expanded', 'false')
-    fireEvent.click(eventsBtn)
-    expect(eventsBtn).toHaveAttribute('aria-expanded', 'true')
+    expect(screen.getByRole('heading', { name: 'Sự kiện' })).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'actions-panel' }))
     expect(onChange).toHaveBeenCalledWith({ actions: [{ event: 'click', action: 'close-popup' }] })
   })
 
   it('does not repeat the click action of buttons in Data', () => {
     renderPanel('operation', makeWidget({ type: 'BUTTON', config: { text: 'Go' } }))
-    expect(screen.queryByRole('button', { name: /Sự kiện & hành động/ })).not.toBeInTheDocument()
+    expect(screen.queryByRole('heading', { name: 'Sự kiện' })).not.toBeInTheDocument()
   })
 
   it('keeps behaviour options of popups under Events & actions', () => {
     const { onConfigChange } = renderPanel('operation', makeWidget({ type: 'POPUP', config: {} }))
-    fireEvent.click(screen.getByRole('button', { name: /Sự kiện & hành động/ }))
     const behaviour = screen.getByRole('group', { name: 'Hành vi' })
     fireEvent.click(within(behaviour).getByRole('switch', { name: 'Nhấp nền tối để đóng' }))
     expect(onConfigChange).toHaveBeenCalledWith({ closeOnBackdrop: false })

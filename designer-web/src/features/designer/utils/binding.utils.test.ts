@@ -16,7 +16,7 @@ describe('bindablePropertiesOf', () => {
 
   it('lists the properties the renderers read', () => {
     expect(bindablePropertiesOf(widget('PIPE'))).toEqual(['flowing', 'color', 'visible'])
-    expect(bindablePropertiesOf(widget('ICON'))).toEqual(['color', 'visible'])
+    expect(bindablePropertiesOf(widget('ICON'))).toEqual(['color', 'badge', 'visible'])
     expect(bindablePropertiesOf(widget('LINEAR_GAUGE'))).toEqual(['value', 'color', 'visible'])
     expect(bindablePropertiesOf(widget('BUTTON'))).toEqual(['text', 'disabled', 'value', 'visible'])
     expect(bindablePropertiesOf(widget('NAVIGATION_BUTTON'))).toEqual(['text', 'disabled', 'badge', 'visible'])
@@ -103,7 +103,7 @@ describe('bindable properties of SCADA symbols', () => {
   })
   it('keeps the tint binding of P&ID symbols and of other icon sets', () => {
     expect(bindablePropertiesOf(icon({ iconSet: 'scada', symbol: 'pid-valveax' }))).toEqual(['color', 'visible'])
-    expect(bindablePropertiesOf(icon({ iconSet: 'lucide', icon: 'activity' }))).toEqual(['color', 'visible'])
+    expect(bindablePropertiesOf(icon({ iconSet: 'lucide', icon: 'activity' }))).toEqual(['color', 'badge', 'visible'])
   })
 })
 

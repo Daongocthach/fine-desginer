@@ -115,7 +115,7 @@ describe('WidgetOperationPanel', () => {
     renderPanel()
     expect(screen.queryByRole('combobox')).not.toBeInTheDocument()
     expect(screen.getByRole('heading', { name: 'Gán dữ liệu' })).toBeInTheDocument()
-    expect(screen.getByText('Khi nhấn: chưa có hành động')).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Sự kiện' })).toBeInTheDocument()
     expect(screen.queryByText('Khi giá trị thay đổi')).not.toBeInTheDocument()
   })
 })

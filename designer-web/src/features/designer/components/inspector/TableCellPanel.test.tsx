@@ -133,6 +133,6 @@ describe('TableCellPanel', () => {
     renderPanel('b:r1:c1')
     expect(screen.getByText('Độ đậm')).toBeInTheDocument()
     expect(screen.getByText('Cỡ chữ')).toBeInTheDocument()
-    expect(screen.getByText('Gạch chân')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Gạch chân' })).toHaveAttribute('aria-pressed')
   })
 })

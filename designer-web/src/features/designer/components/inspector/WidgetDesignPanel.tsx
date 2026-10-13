@@ -29,6 +29,7 @@ import { replaceScadaSymbol } from '@/features/widgets/utils/scada-defaults.util
 import { isStretchSymbol } from '@/features/widgets/utils/scada-stretch.utils'
 import { ScreenTargetSelect } from './ScreenTargetSelect'
 import { TextTemplateField } from '../text-template/TextTemplateField'
+import { IconControl } from './IconControl'
 import { WidgetActionsPanel } from '../WidgetActionsPanel'
 import { TagTableEditor } from '../TagTableEditor'
 import { DataTableDesign } from './DataTableDesign'
@@ -257,7 +258,7 @@ function PanelDesign({ widget, widgets, onChange, onConfigChange, projectId }: T
             value={configString(config, 'title')}
             onChange={(title) => onConfigChange({ title })}
           />
-          <TextControl
+          <IconControl
             label={t('designer.properties.titleIcon')}
             value={configString(config, 'titleIcon')}
             onChange={(titleIcon) => onConfigChange({ titleIcon })}
@@ -691,13 +692,10 @@ function ButtonDesign({ widget, widgets, onConfigChange, onChange, projectId, la
             value={configString(config, 'text')}
             onChange={(text) => onConfigChange({ text })}
           />
-          <TextControl
+          <IconControl
             label={t('designer.properties.icon')}
             value={configString(config, 'icon')}
-            placeholder="play, power…"
-            mono
-            commitOnBlur
-            onChange={(icon) => onConfigChange({ icon: icon.trim() || undefined })}
+            onChange={(icon) => onConfigChange({ icon })}
           />
           {configString(config, 'icon') && (
             <SegmentedControl

@@ -17,7 +17,7 @@ import {
 } from './inspector/InspectorControls'
 import { ScreenTargetSelect } from './inspector/ScreenTargetSelect'
 import { DesignGroup } from './inspector/DesignGroup'
-import { StyleClipboardBar } from './inspector/StyleClipboardBar'
+import { IconControl } from './inspector/IconControl'
 import { WidgetDesignPanel } from './inspector/WidgetDesignPanel'
 import { CONTEXTUAL_DESIGN_TYPES } from '../utils/inspector.utils'
 import { WidgetOperationPanel } from './WidgetOperationPanel'
@@ -63,7 +63,6 @@ export function WidgetPropertyPanel({ tab, onOpenCode, ...props }: WidgetPropert
       <div className={INSPECTOR_SCROLL_CLASS_NAME}>
         {tab === 'design' ? (
           <InspectorCardList>
-            <StyleClipboardBar widget={widget} onConfigChange={props.onConfigChange} />
             {CONTEXTUAL_DESIGN_TYPES.has(type) ? <WidgetDesignPanel {...props} /> : <LegacyDesignPanel {...props} />}
           </InspectorCardList>
         ) : (
@@ -123,7 +122,11 @@ function LegacyDesignPanel({ widget, widgets, onChange, onConfigChange, projectI
       return (
         <>
           {text('text', t('designer.properties.buttonText'))}
-          {text('icon', t('designer.properties.iconName'))}
+          <IconControl
+            label={t('designer.properties.iconName')}
+            value={stringValue(config.icon, '')}
+            onChange={(icon) => onConfigChange({ icon })}
+          />
           <ScreenTargetSelect
             label={t('designer.properties.targetScreen')}
             value={stringValue(config.targetScreenId)}
@@ -182,16 +185,43 @@ function LegacyDesignPanel({ widget, widgets, onChange, onConfigChange, projectI
               { value: 'row', label: t('designer.properties.layoutRow') },
               { value: 'readout', label: t('designer.properties.layoutReadout') },
               { value: 'inline', label: t('designer.properties.layoutInline') },
+              { value: 'tile', label: t('designer.properties.layoutTile') },
+              { value: 'instrument', label: t('designer.properties.layoutInstrument') },
             ]}
             onChange={(layout) => onConfigChange({ layout })}
           />
+          {config.layout === 'instrument' && (
+            <SelectControl
+              label={t('designer.properties.instrument')}
+              value={stringValue(config.instrument, 'pressure')}
+              options={[
+                { value: 'pressure', label: t('designer.properties.instrumentPressure') },
+                { value: 'flow', label: t('designer.properties.instrumentFlow') },
+              ]}
+              onChange={(instrument) => onConfigChange({ instrument })}
+            />
+          )}
+          {config.layout === 'row' && (
+            <>
+              {num('valueBoxWidth', t('designer.properties.valueBoxWidth'), 0, { min: 0, max: 600 })}
+              <InspectorToggle
+                label={t('designer.properties.rowDivider')}
+                value={config.divider === true}
+                onChange={(divider) => onConfigChange({ divider })}
+              />
+            </>
+          )}
           <PropPair>
             {num('value', t('designer.properties.value'), 0)}
             {text('unit', t('designer.properties.unit'))}
           </PropPair>
           <PropPair>
             {num('decimals', t('designer.properties.decimals'), 0, { min: 0, max: 6 })}
-            {text('icon', t('designer.properties.iconName'))}
+            <IconControl
+              label={t('designer.properties.iconName')}
+              value={stringValue(config.icon, '')}
+              onChange={(icon) => onConfigChange({ icon })}
+            />
           </PropPair>
           {text('trend', t('designer.properties.trend'), '', { placeholder: '+12%' })}
         </>
@@ -202,6 +232,17 @@ function LegacyDesignPanel({ widget, widgets, onChange, onConfigChange, projectI
         <>
           {type !== 'GAUGE' && text('label', t('designer.properties.label'))}
           {type === 'TANK' && text('code', t('designer.properties.code'))}
+          {type === 'TANK' && (
+            <SelectControl
+              label={t('designer.properties.appearance')}
+              value={stringValue(config.appearance, 'flat')}
+              options={[
+                { value: 'flat', label: t('designer.properties.appearanceFlat') },
+                { value: '3d', label: t('designer.properties.appearance3d') },
+              ]}
+              onChange={(appearance) => onConfigChange({ appearance })}
+            />
+          )}
           {type === 'TANK' && (
             <SelectControl
               label={t('designer.properties.tankShape')}
@@ -280,8 +321,16 @@ function LegacyDesignPanel({ widget, widgets, onChange, onConfigChange, projectI
                 { value: 'full', label: t('designer.properties.pumpDisplayFull') },
                 { value: 'symbol', label: t('designer.properties.pumpDisplaySymbol') },
                 { value: 'badge', label: t('designer.properties.pumpDisplayBadge') },
+                { value: '3d', label: t('designer.properties.pumpDisplay3d') },
               ]}
               onChange={(display) => onConfigChange({ display })}
+            />
+          )}
+          {type === 'PUMP' && config.display === 'badge' && (
+            <InspectorToggle
+              label={t('designer.properties.badgeSolid')}
+              value={config.badgeStyle === 'solid'}
+              onChange={(solid) => onConfigChange({ badgeStyle: solid ? 'solid' : undefined })}
             />
           )}
         </>
@@ -456,8 +505,44 @@ function LegacyDesignPanel({ widget, widgets, onChange, onConfigChange, projectI
       )
     }
     if (type === 'PIPE') {
+      const shaded = config.appearance === '3d'
       return (
         <>
+          <SelectControl
+            label={t('designer.properties.appearance')}
+            value={shaded ? '3d' : 'flat'}
+            options={[
+              { value: 'flat', label: t('designer.properties.appearanceFlat') },
+              { value: '3d', label: t('designer.properties.appearance3d') },
+            ]}
+            onChange={(appearance) => onConfigChange({ appearance })}
+          />
+          {shaded && (
+            <>
+              {num('thickness', t('designer.properties.pipeThickness'), 16, { min: 4, max: 80 })}
+              <SelectControl
+                label={t('designer.properties.pipeArrow')}
+                value={stringValue(config.arrow, 'none')}
+                options={[
+                  { value: 'none', label: t('designer.properties.pipeArrowNone') },
+                  { value: 'end', label: t('designer.properties.pipeArrowEnd') },
+                  { value: 'start', label: t('designer.properties.pipeArrowStart') },
+                ]}
+                onChange={(arrow) => onConfigChange({ arrow })}
+              />
+              <SelectControl
+                label={t('designer.properties.pipeFlanges')}
+                value={stringValue(config.flanges, 'none')}
+                options={[
+                  { value: 'none', label: t('designer.properties.pipeFlangesNone') },
+                  { value: 'center', label: t('designer.properties.pipeFlangesCenter') },
+                  { value: 'both', label: t('designer.properties.pipeFlangesBoth') },
+                  { value: 'thirds', label: t('designer.properties.pipeFlangesThirds') },
+                ]}
+                onChange={(flanges) => onConfigChange({ flanges })}
+              />
+            </>
+          )}
           {color('color', t('designer.properties.pipeColor'), HMI_COLORS.neutral)}
           {color('flowColor', t('designer.properties.flowColor'), '#38bdf8')}
           {color('flowHighlightColor', t('designer.properties.flowHighlight'), '#bae6fd')}

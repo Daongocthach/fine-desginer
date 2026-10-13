@@ -1,3 +1,4 @@
+import type { TFunction } from 'i18next'
 import type {
   DesignerTag,
   DesignerWidget,
@@ -13,6 +14,11 @@ import {
   supportsScadaLevel,
 } from '@/features/widgets/utils/scada-tank-level.utils'
 import { createWidgetId } from '@/features/widgets/utils/widget-model.utils'
+
+/** Readable name of a bound property (falls back to the config key). */
+export function bindingPropertyLabel(t: TFunction, property: string): string {
+  return t(`designer.binding.properties.${property}`, { defaultValue: property })
+}
 
 /** Property a new binding of a widget type targets first. */
 export function defaultBindingProperty(type?: string): string {
@@ -130,6 +136,12 @@ export const BINDABLE_PROPERTIES: Readonly<Record<string, readonly string[]>> = 
  */
 export function bindablePropertiesOf(widget: DesignerWidget): string[] {
   const properties = baseBindableProperties(widget)
+  if (widget.type.toUpperCase() === 'ICON' && widget.config.iconSet !== 'scada' && widget.config.iconSet !== 'svg') {
+    // A line icon can carry a count bubble (e.g. active alarms on a bell).
+    return properties.includes('badge')
+      ? properties
+      : [...properties.filter((p) => p !== 'visible'), 'badge', 'visible']
+  }
   if (widget.type.toUpperCase() !== 'ICON' || widget.config.iconSet !== 'scada') return properties
   // A multi-color SCADA symbol is colored per zone (`color` only tints one-color P&ID symbols).
   const zones = scadaSymbolZones(widget.config.symbol)

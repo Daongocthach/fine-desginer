@@ -32,6 +32,10 @@ export interface TagPickerProps {
   disabled?: boolean
   className?: string
   defaultCategory?: TagTypeCategory
+  /** Custom trigger (e.g. an "Add" button) in place of the field; the menu is the same. */
+  trigger?: ReactNode
+  /** Accessible name of the field trigger when no visible `label` is shown. */
+  ariaLabel?: string
 }
 
 function getBadgeColor(dataType?: string | null): string {
@@ -63,6 +67,8 @@ export const TagPicker = memo(function TagPicker({
   disabled = false,
   className,
   defaultCategory = 'ALL',
+  trigger,
+  ariaLabel,
 }: TagPickerProps) {
   const { t } = useTranslation()
   const triggerId = useId()
@@ -111,83 +117,91 @@ export const TagPicker = memo(function TagPicker({
 
   const content: ReactNode = (
     <DropdownMenu open={open} onOpenChange={handleOpenChange} modal={false}>
-      <div
-        className={cn(
-          fieldSurfaceClassName,
-          'group flex h-8 w-full items-center justify-between rounded-lg pl-2 pr-1.5 text-xs transition-colors',
-          disabled ? 'cursor-not-allowed opacity-50' : 'hover:border-foreground/30',
-          open && 'border-primary ring-[3px] ring-primary/20',
-        )}
-      >
-        {/* Main Trigger: Item name, icon, badge & chevron */}
+      {trigger ? (
         <DropdownMenuTrigger asChild disabled={disabled}>
-          <Button
-            id={triggerId}
-            type="button"
-            variant="ghost"
-            size="xs"
-            disabled={disabled}
-            className="h-full min-w-0 flex-1 justify-between gap-1.5 px-0 text-left font-mono font-normal hover:bg-transparent active:scale-100"
-          >
-            <div className="flex min-w-0 flex-1 items-center gap-1.5 overflow-hidden">
-              <Database
-                size={13}
-                className={cn('shrink-0 transition-colors', selected ? 'text-primary' : 'text-muted-foreground/60')}
-              />
-              {selected ? (
-                <div className="flex min-w-0 flex-1 items-center gap-1.5 overflow-hidden">
-                  <span className="truncate text-xs font-semibold text-foreground">{selected.name}</span>
-                  {selected.dataType && (
-                    <span
-                      className={cn(
-                        'shrink-0 rounded px-1.5 py-0.5 text-[9px] font-mono font-medium border leading-none',
-                        getBadgeColor(selected.dataType),
-                      )}
-                    >
-                      {selected.dataType}
-                    </span>
-                  )}
-                </div>
-              ) : value ? (
-                <div className="flex min-w-0 flex-1 items-center gap-1.5 overflow-hidden">
-                  <span className="truncate text-xs font-medium text-amber-600 dark:text-amber-400">{value}</span>
-                  <span className="shrink-0 rounded border border-amber-500/30 bg-amber-500/10 px-1 py-0.2 text-[9px] text-amber-600 dark:text-amber-400">
-                    ID
-                  </span>
-                </div>
-              ) : (
-                <span className="truncate text-xs italic text-muted-foreground/70">
-                  {placeholder ?? t('designer.properties.selectItemPlaceholder')}
-                </span>
-              )}
-            </div>
-
-            <ChevronDown size={13} className="shrink-0 text-muted-foreground/70 ml-1" />
-          </Button>
+          {trigger}
         </DropdownMenuTrigger>
-
-        {/* Right Actions: Unbind button */}
-        {value && onClear && !disabled && (
-          <div className="flex shrink-0 items-center pl-1">
-            <div className="h-3.5 w-px bg-border/60 mx-1" />
+      ) : (
+        <div
+          className={cn(
+            fieldSurfaceClassName,
+            'group flex h-8 w-full items-center justify-between rounded-lg pl-2 pr-1.5 text-xs transition-colors',
+            disabled ? 'cursor-not-allowed opacity-50' : 'hover:border-foreground/30',
+            open && 'border-primary ring-[3px] ring-primary/20',
+          )}
+        >
+          {/* Main Trigger: Item name, icon, badge & chevron */}
+          <DropdownMenuTrigger asChild disabled={disabled}>
             <Button
+              id={triggerId}
               type="button"
               variant="ghost"
-              size="icon-xs"
-              onClick={(e) => {
-                e.stopPropagation()
-                e.preventDefault()
-                onClear()
-              }}
-              title={t('designer.properties.unbindTag')}
-              aria-label={t('designer.properties.unbindTag')}
-              className="h-5.5 w-5.5 rounded text-muted-foreground hover:bg-destructive/10 hover:text-destructive transition-colors"
+              size="xs"
+              aria-label={label ? undefined : ariaLabel}
+              title={selected ? `${selected.name}${selected.address ? ` · ${selected.address}` : ''}` : undefined}
+              disabled={disabled}
+              className="h-full min-w-0 flex-1 justify-between gap-1.5 px-0 text-left font-mono font-normal hover:bg-transparent active:scale-100"
             >
-              <X size={12} />
+              <div className="flex min-w-0 flex-1 items-center gap-1.5 overflow-hidden">
+                <Database
+                  size={13}
+                  className={cn('shrink-0 transition-colors', selected ? 'text-primary' : 'text-muted-foreground/60')}
+                />
+                {selected ? (
+                  <div className="flex min-w-0 flex-1 items-center gap-1.5 overflow-hidden">
+                    <span className="truncate text-xs font-semibold text-foreground">{selected.name}</span>
+                    {selected.dataType && (
+                      <span
+                        className={cn(
+                          'shrink-0 rounded px-1.5 py-0.5 text-[9px] font-mono font-medium border leading-none',
+                          getBadgeColor(selected.dataType),
+                        )}
+                      >
+                        {selected.dataType}
+                      </span>
+                    )}
+                  </div>
+                ) : value ? (
+                  <div className="flex min-w-0 flex-1 items-center gap-1.5 overflow-hidden">
+                    <span className="truncate text-xs font-medium text-amber-600 dark:text-amber-400">{value}</span>
+                    <span className="shrink-0 rounded border border-amber-500/30 bg-amber-500/10 px-1 py-0.2 text-[9px] text-amber-600 dark:text-amber-400">
+                      ID
+                    </span>
+                  </div>
+                ) : (
+                  <span className="truncate text-xs italic text-muted-foreground/70">
+                    {placeholder ?? t('designer.properties.selectItemPlaceholder')}
+                  </span>
+                )}
+              </div>
+
+              <ChevronDown size={13} className="shrink-0 text-muted-foreground/70 ml-1" />
             </Button>
-          </div>
-        )}
-      </div>
+          </DropdownMenuTrigger>
+
+          {/* Right Actions: Unbind button */}
+          {value && onClear && !disabled && (
+            <div className="flex shrink-0 items-center pl-1">
+              <div className="h-3.5 w-px bg-border/60 mx-1" />
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon-xs"
+                onClick={(e) => {
+                  e.stopPropagation()
+                  e.preventDefault()
+                  onClear()
+                }}
+                title={t('designer.properties.unbindTag')}
+                aria-label={t('designer.properties.unbindTag')}
+                className="h-5.5 w-5.5 rounded text-muted-foreground hover:bg-destructive/10 hover:text-destructive transition-colors"
+              >
+                <X size={12} />
+              </Button>
+            </div>
+          )}
+        </div>
+      )}
 
       {/* Rich WebIQ "Select Item" Dialog Content */}
       <DropdownMenuContent

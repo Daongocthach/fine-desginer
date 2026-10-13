@@ -135,13 +135,13 @@ describe('DesignerRightSidebar', () => {
     fireEvent.click(tab('Dữ liệu'))
     act(() => store().getState().actions.select(['A']))
     expect(screen.getByText('bindings of A')).toBeInTheDocument()
-    fireEvent.click(screen.getByRole('button', { name: /Sự kiện & hành động/ }))
 
     act(() => store().getState().actions.select(['B']))
     expect(tab('Dữ liệu')).toHaveAttribute('aria-selected', 'true')
     expect(screen.getByText('bindings of B')).toBeInTheDocument()
     expect(screen.queryByText('bindings of A')).not.toBeInTheDocument()
-    expect(screen.getByRole('button', { name: /Sự kiện & hành động/ })).toHaveAttribute('aria-expanded', 'true')
+    // Events are always shown on the Data tab (no extra click to reach the click action).
+    expect(screen.getByRole('textbox', { name: 'draft' })).toBeInTheDocument()
 
     fireEvent.click(tab('Thiết kế'))
     fireEvent.click(screen.getByRole('button', { name: /Kiểu dáng/ }))
@@ -227,7 +227,6 @@ describe('DesignerRightSidebar', () => {
     const store = renderSidebar()
     act(() => store().getState().actions.select(['A']))
     await user.click(tab('Dữ liệu'))
-    await user.click(screen.getByRole('button', { name: /Sự kiện & hành động/ }))
     await user.type(screen.getByRole('textbox', { name: 'draft' }), '42')
     await user.click(tab('Thiết kế'))
     expect(
