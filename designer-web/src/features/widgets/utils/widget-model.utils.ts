@@ -1,3 +1,4 @@
+import { migrateRetiredEquipment } from './retired-equipment.utils'
 import { migrateLegacyScript } from './event-actions.utils'
 import type { DesignerWidget, WidgetCreateInput, WidgetType } from '../types'
 
@@ -17,6 +18,7 @@ export function createWidgetId(): string {
 
 /** Fills defaults and flattens `position` so every widget has the canvas shape. */
 export function normalizeWidget(widget: DesignerWidget | WidgetCreateInput): DesignerWidget {
+  widget = migrateRetiredEquipment(widget)
   const position = 'position' in widget ? widget.position : undefined
   // Legacy script keys (scriptAssetId/scriptFunction/scriptEvent) become RUN_SCRIPT actions.
   const migration = migrateLegacyScript({

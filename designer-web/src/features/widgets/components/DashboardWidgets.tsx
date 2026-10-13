@@ -596,7 +596,7 @@ export function PanelWidget({ widget, onNavigate, runtime }: WidgetComponentProp
   )
 }
 
-export function IconWidget({ widget, values, runtime }: WidgetComponentProps) {
+function IconGraphic({ widget, values, runtime }: WidgetComponentProps) {
   const config = widget.config
   const sampleAllowed = useWidgetSampleMode(runtime)
   // The widget frame (WidgetRenderer) paints background, border and radius.
@@ -949,6 +949,41 @@ export function QualityDisplayWidget({ widget, value }: WidgetComponentProps) {
         {deviation.toFixed(number(config.decimals, 1))}
         {text(config.unit)}
       </strong>
+    </div>
+  )
+}
+
+/** One icon component for symbols, labels and optional data-driven status/readout. */
+export function IconWidget(props: WidgetComponentProps) {
+  const { t } = useTranslation()
+  const { config } = props.widget
+  const showStatus = config.iconShowStatus === true
+  const showValue = config.iconShowValue === true
+  if (!showStatus && !showValue) return <IconGraphic {...props} />
+  const state = text(config.iconResolvedState, 'stopped')
+  const label = text(config.label)
+  const reading = config.iconDisplayValue
+  return (
+    <div
+      className="flex h-full w-full flex-col items-center gap-1 p-1"
+      style={{ color: text(config.color, HMI_COLORS.neutral) }}
+    >
+      {config.iconHideGraphic !== true && (
+        <div className="min-h-0 w-full flex-1">
+          <IconGraphic {...props} />
+        </div>
+      )}
+      {label && <strong className="max-w-full truncate text-xs">{label}</strong>}
+      {showStatus && (
+        <span className="text-xs" style={{ backgroundColor: text(config.badgeBackground) }}>
+          {text(config.iconResolvedLabel) || (state === 'noData' ? t('widgets.noData') : t(`widgets.states.${state}`))}
+        </span>
+      )}
+      {showValue && (
+        <span className="text-xs">
+          {typeof reading === 'number' ? formatWidgetNumber(reading, config.decimals) : '—'} {text(config.unit, '%')}
+        </span>
+      )}
     </div>
   )
 }

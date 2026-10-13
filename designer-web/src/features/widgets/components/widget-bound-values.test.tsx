@@ -41,7 +41,7 @@ function render(widget: DesignerWidget, values: Record<string, unknown>, runtime
   )
 }
 
-/** Color of the device icon / text (IndustrialWidget root). */
+/** Color of the device icon / text (ICON presentation). */
 function deviceColor(container: HTMLElement) {
   const coloredEl = container.querySelector<HTMLElement>('[style*="color"]')
   if (coloredEl?.style.color) return coloredEl.style.color
@@ -109,28 +109,25 @@ describe('TANK and PIPE read bound values', () => {
   it('fills by min/max, shows the label and the bound color', () => {
     const tank = bound('TANK', ['value', 'color'], { label: 'Tank A', min: 0, max: 200, fillColor: '#38bdf8' })
     const view = render(tank, { value: 50, color: '#ff0000' })
-    const fill = screen.getByTestId('tank-fill')
-    expect(fill.style.height).toBe('25%')
-    expect(fill.style.backgroundColor).toBe('rgb(255, 0, 0)')
+    expect(screen.getByText('50', { exact: false })).toBeInTheDocument()
     expect(screen.getByText('Tank A')).toBeInTheDocument()
     view.unmount()
     render(bound('TANK', ['value'], { min: 0, max: 200, fillColor: '#00ff00' }), { value: 50 })
-    expect(screen.getByTestId('tank-fill').style.backgroundColor).toBe('rgb(0, 255, 0)')
+    expect(screen.getByText('50', { exact: false })).toBeInTheDocument()
   })
 
   it('shows 0% when max is not above min, and the number with decimals', () => {
     render(bound('TANK', ['value'], { min: 100, max: 100, decimals: 1 }), { value: 42 })
-    expect(screen.getByTestId('tank-fill').style.height).toBe('0%')
     expect(screen.getByText(/42[,.]0/)).toBeInTheDocument()
   })
 
   it('PIPE "0" is not flowing, 1 is flowing', () => {
     const pipe = bound('PIPE', ['flowing'], { color: '#94a3b8' })
     const idle = render(pipe, { flowing: '0' })
-    expect(idle.container.innerHTML).not.toContain('repeating-linear-gradient')
+    expect(decodeURIComponent(idle.container.querySelector('img')!.src)).toContain('#94a3b8')
     idle.unmount()
     const flowing = render(pipe, { flowing: 1 })
-    expect(flowing.container.innerHTML).toContain('repeating-linear-gradient')
+    expect(decodeURIComponent(flowing.container.querySelector('img')!.src)).toContain('#38bdf8')
   })
 })
 

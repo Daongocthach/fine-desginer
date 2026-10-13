@@ -1,3 +1,6 @@
+import { useWidgetSampleMode } from '../hooks/useWidgetSampleMode'
+import { migrateRetiredEquipment } from '../utils/retired-equipment.utils'
+import { resolveIconConfig } from '../utils/icon-presentation.utils'
 import type { PopupTagMap } from '@/features/widgets/utils/popup-params.utils'
 import { LinkedCodeWidget } from '@/features/project-code/components/LinkedCodeWidget'
 import { WidgetLocaleContext } from '../hooks/useWidgetLocale'
@@ -59,8 +62,9 @@ function WidgetRendererComponent({
 }: WidgetRendererProps) {
   const { t } = useTranslation()
   // Legacy script keys (old releases) run as RUN_SCRIPT actions; same object when there are none.
-  const widget = useMemo(() => withMigratedScript(sourceWidget), [sourceWidget])
+  const widget = useMemo(() => withMigratedScript(migrateRetiredEquipment(sourceWidget)), [sourceWidget])
   // Hooks stay above every early return below.
+  const sampleAllowed = useWidgetSampleMode(runtime)
   const isGlobalStale = useLiveDataStale()
   const requestWrite = useWidgetWriteGuard()
   const scriptHost = useScriptHost()
@@ -113,8 +117,10 @@ function WidgetRendererComponent({
     widget.config.iconSet === 'scada' && widget.type.toUpperCase() === 'ICON'
       ? withoutInvalidScadaBindings(boundValues)
       : boundValues
-  const effectiveConfig: WidgetConfig = { ...widget.config, ...mergeableValues }
+  let effectiveConfig: WidgetConfig = { ...widget.config, ...mergeableValues }
   if ('disabled' in boundValues) effectiveConfig.disabled = isActiveState(boundValues.disabled)
+  if (widget.type.toUpperCase() === 'ICON')
+    effectiveConfig = resolveIconConfig(effectiveConfig, mergeableValues, widget, values, sampleAllowed)
   const effectiveWidget: DesignerWidget = { ...widget, config: effectiveConfig }
   // Resolved once; the primary value is picked from the same result.
   const resolvedValue = value ?? primaryBindingValue(boundValues)

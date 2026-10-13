@@ -4,7 +4,6 @@ import type { DesignerWidget } from '../types'
 import { AlarmListWidget, TagTableWidget } from './DataWidgets'
 import { LineChartWidget } from './LineChartWidget'
 import { BarChartWidget } from './BarChartWidget'
-import { IndustrialWidget } from './IndustrialWidgets'
 import { IconWidget } from './DashboardWidgets'
 
 function widget(type: string, config: Record<string, unknown> = {}): DesignerWidget {
@@ -141,13 +140,6 @@ describe('widget fallback text', () => {
         .getAllByRole('cell')
         .map((cell) => cell.textContent),
     ).toEqual(['08:00', 'LOW', 'Line 2', 'Configured alarm'])
-  })
-
-  it('translates known equipment states and shows other states as configured', () => {
-    const { rerender } = render(<IndustrialWidget widget={widget('MOTOR', { label: 'M1', state: 'running' })} />)
-    expect(screen.getByText('Đang chạy')).toBeInTheDocument()
-    rerender(<IndustrialWidget widget={widget('MOTOR', { label: 'M1', state: 'TRIP-42' })} />)
-    expect(screen.getByText('TRIP-42')).toBeInTheDocument()
   })
 
   it('supports mini pagination with previous and next page buttons', () => {

@@ -23,17 +23,6 @@ export function isActiveState(value: unknown, activeStates: readonly string[] = 
   return false
 }
 
-/** Device types whose "on" state has its own words (a valve is open, a breaker is closed). */
-const DEVICE_ACTIVE_STATES: Record<string, readonly string[]> = {
-  VALVE: ['open', 'opened', '1', 'true', 'on'],
-  CIRCUIT_BREAKER: ['closed', 'on', '1', 'true'],
-}
-
-/** Strings that mean "active" for a device type (see `isActiveState`); the default list for other types. */
-export function deviceActiveStates(type: string): readonly string[] {
-  return DEVICE_ACTIVE_STATES[type.toUpperCase()] ?? ACTIVE_STATES
-}
-
 /** Device state strings (any case) that put a device in alarm. */
 export const ALARM_STATES: readonly string[] = ['alarm', 'fault', 'trip', 'tripped', 'error']
 

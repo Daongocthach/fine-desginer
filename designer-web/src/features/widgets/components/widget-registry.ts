@@ -35,7 +35,6 @@ import {
 } from './ControlWidgets'
 import { AlarmInfoWidget, AlarmListWidget, TagTableWidget } from './DataWidgets'
 import { DataTableWidget } from './DataTableWidget'
-import { IndustrialWidget, PipeWidget, TankWidget } from './IndustrialWidgets'
 import { LanguageSelectorWidget } from './LanguageSelectorWidget'
 import { OpcUaDashboardWidget } from './OpcUaDashboardWidget'
 import { PopupWidget } from './PopupWidget'
@@ -105,16 +104,6 @@ export const widgetRegistry: Record<string, WidgetComponent> = {
   TAG_TABLE: TagTableWidget,
   DATA_TABLE: DataTableWidget,
   OPC_UA_DASHBOARD: OpcUaDashboardWidget,
-  MOTOR: IndustrialWidget,
-  PUMP: IndustrialWidget,
-  VALVE: IndustrialWidget,
-  CONVEYOR: IndustrialWidget,
-  FAN: IndustrialWidget,
-  SENSOR: IndustrialWidget,
-  HEATER: IndustrialWidget,
-  CIRCUIT_BREAKER: IndustrialWidget,
-  TANK: TankWidget,
-  PIPE: PipeWidget,
 }
 
 export function getWidgetComponent(type: string): WidgetComponent | undefined {

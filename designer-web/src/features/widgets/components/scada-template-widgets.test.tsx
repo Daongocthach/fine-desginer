@@ -3,7 +3,6 @@ import { describe, expect, it } from 'vitest'
 import type { DesignerWidget } from '../types'
 import { AlarmListWidget } from './DataWidgets'
 import { IconWidget, NumericValueWidget } from './DashboardWidgets'
-import { IndustrialWidget, PipeWidget, TankWidget } from './IndustrialWidgets'
 import { IndicatorWidget } from './IndicatorWidget'
 import { NavigationButtonWidget } from './ControlWidgets'
 
@@ -42,33 +41,6 @@ describe('SCADA template widgets', () => {
     expect(screen.getByText('12,3')).toBeInTheDocument()
   })
 
-  it('3D tank draws no level and a dash without data at runtime', () => {
-    const tank = widget('TANK', {
-      appearance: '3d',
-      shape: 'cylinder',
-      strictData: true,
-      sampleValue: 72,
-      label: 'BỒN',
-      code: 'LT-201',
-    })
-    render(<TankWidget widget={tank} runtime />)
-    const drawing = screen.getByRole('img')
-    expect(drawing.textContent).toContain('—')
-    expect(drawing.textContent).not.toContain('72')
-  })
-
-  it('3D pump is never shown running without data', () => {
-    const pump = widget('PUMP', { display: '3d', strictData: true, sampleValue: 'running' })
-    render(<IndustrialWidget widget={pump} runtime />)
-    expect(screen.getByRole('img').getAttribute('aria-label')).not.toMatch(/running/i)
-  })
-
-  it('pump badge shows a dash (with the full text as its name) without data', () => {
-    const badge = widget('PUMP', { display: 'badge', strictData: true })
-    render(<IndustrialWidget widget={badge} runtime />)
-    expect(screen.getByText('—')).toHaveAccessibleName('Không có dữ liệu')
-  })
-
   it('connection indicator never reads Online without a source at runtime', () => {
     const indicator = widget('INDICATOR', { layout: 'stacked', strictData: true, label: 'PLC', sampleValue: 1 })
     render(<IndicatorWidget widget={indicator} runtime />)
@@ -105,13 +77,5 @@ describe('SCADA template widgets', () => {
     expect(screen.getByText('Cao').closest('td')).toHaveStyle({ background: '#fecaca' })
     rerender(<AlarmListWidget widget={list} runtime />)
     expect(screen.queryByText('Quá tải')).not.toBeInTheDocument()
-  })
-
-  it('3D pipe draws an arrow and flanges', () => {
-    const { container } = render(
-      <PipeWidget widget={widget('PIPE', { appearance: '3d', arrow: 'end', flanges: 'both', flowing: true })} />,
-    )
-    expect(container.querySelector('.hmi-pipe-flow')).not.toBeNull()
-    expect(container.querySelectorAll('div.absolute').length).toBeGreaterThanOrEqual(4)
   })
 })

@@ -146,7 +146,7 @@ describe('WidgetRenderer effective config', () => {
     const { container } = renderWithProviders(
       <WidgetRenderer widget={tank} values={{ level: reading(30), op: reading(0.5) }} />,
     )
-    expect(container.querySelector('.transition-\\[height\\]')).toHaveStyle({ height: '30%' })
+    expect(screen.getByText('30', { exact: false })).toBeInTheDocument()
     expect(container.firstElementChild).toHaveStyle({ opacity: '0.5' })
   })
 })

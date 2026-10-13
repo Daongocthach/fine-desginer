@@ -356,35 +356,6 @@ input[type='number'] {
   -moz-appearance: textfield;
 }
 
-/* Flow stripes of a 3D pipe widget (`PIPE` with appearance 3d and flowing). */
-@keyframes hmi-pipe-flow-x {
-  from {
-    background-position: 0 0;
-  }
-  to {
-    background-position: 22px 0;
-  }
-}
-@keyframes hmi-pipe-flow-y {
-  from {
-    background-position: 0 0;
-  }
-  to {
-    background-position: 0 22px;
-  }
-}
-.hmi-pipe-flow[data-axis='horizontal'] {
-  animation: hmi-pipe-flow-x 0.9s linear infinite;
-}
-.hmi-pipe-flow[data-axis='vertical'] {
-  animation: hmi-pipe-flow-y 0.9s linear infinite;
-}
-@media (prefers-reduced-motion: reduce) {
-  .hmi-pipe-flow {
-    animation: none;
-  }
-}
-
 /* Blinking widget (`blink` property, usually bound to an unacknowledged alarm). */
 @keyframes hmi-blink {
   0%,
