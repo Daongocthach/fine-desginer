@@ -19,6 +19,7 @@ import {
 import type { RuntimeViewer } from '../runtime/runtime-viewer.interface';
 import { assertWithinWriteLimits } from '../runtime/write-limits';
 import { ReadTagValuesDto } from './dto/read-tag-values.dto';
+import { ReadVariableDto } from './dto/read-variable.dto';
 import { WriteTagValueDto } from './dto/write-tag-value.dto';
 import { WriteVariableDto } from './dto/write-variable.dto';
 import { TagValuesService } from './tag-values.service';
@@ -116,5 +117,28 @@ export class RuntimeTagValuesController {
       { ...write, consumer: 'runtime' },
       viewer.userId,
     );
+  }
+
+  /**
+   * Scripts of the published screens read internal variables by name. Like
+   * writes, any variable of the project may be read by a runtime viewer;
+   * variables never hold equipment values.
+   */
+  @Post('variables/read')
+  @HttpCode(HttpStatus.OK)
+  @UseGuards(UserThrottlerGuard)
+  @Throttle({ default: { limit: 600, ttl: 60_000 } })
+  @ApiOperation({ summary: 'Read an internal variable from a runtime script' })
+  async readVariable(
+    @CurrentRuntimeViewer() viewer: RuntimeViewer,
+    @Body() dto: ReadVariableDto,
+  ) {
+    const tagId = await this.writer.variableId(viewer.projectId, dto.name);
+    const response = await this.values.read(viewer.projectId, {
+      tagIds: [tagId],
+      mode: 'live',
+      consumer: 'runtime',
+    });
+    return { name: dto.name, tagId, ...(response.values[tagId] ?? { value: null }) };
   }
 }

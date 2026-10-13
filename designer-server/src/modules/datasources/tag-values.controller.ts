@@ -18,6 +18,7 @@ import { ProjectAccess } from '../../common/decorators/project-access.decorator'
 import { AuthUser } from '../../common/interfaces/auth-user.interface';
 import { ProjectPermission } from '../../common/enums/project-permission.enum';
 import { ReadTagValuesDto } from './dto/read-tag-values.dto';
+import { ReadVariableDto } from './dto/read-variable.dto';
 import { WriteTagValueDto } from './dto/write-tag-value.dto';
 import { WriteVariableDto } from './dto/write-variable.dto';
 import { TagValuesService } from './tag-values.service';
@@ -113,5 +114,25 @@ export class ProjectTagValuesController {
       { name: dto.name, value: dto.value, consumer: dto.consumer },
       user?.id,
     );
+  }
+
+  @Post('variables/read')
+  @HttpCode(HttpStatus.OK)
+  @ProjectAccess(ProjectPermission.VIEW, 'project')
+  @ApiOperation({
+    summary: 'Read an internal variable by name',
+    description: 'Used by scripts (getVar). 404 when the project has no variable with this name.',
+  })
+  async readVariable(
+    @Param('projectId', ParseUUIDPipe) projectId: string,
+    @Body() dto: ReadVariableDto,
+  ) {
+    const tagId = await this.writer.variableId(projectId, dto.name);
+    const response = await this.service.read(projectId, {
+      tagIds: [tagId],
+      mode: 'live',
+      consumer: dto.consumer ?? 'designer',
+    });
+    return { name: dto.name, tagId, ...(response.values[tagId] ?? { value: null }) };
   }
 }
