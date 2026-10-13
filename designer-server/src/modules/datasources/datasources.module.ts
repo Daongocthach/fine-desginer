@@ -5,6 +5,7 @@ import { RuntimeModule } from '../runtime/runtime.module';
 import { DatasourcesController } from './datasources.controller';
 import { RuntimeTagValuesController } from './runtime-tag-values.controller';
 import { DatasourcesService } from './datasources.service';
+import { InternalVariableStore } from './internal/internal-variable-store.service';
 import { ModbusClientService } from './modbus/modbus-client.service';
 import { ModbusService } from './modbus/modbus.service';
 import { NodeValuesGateway } from './node-values.gateway';
@@ -34,6 +35,7 @@ import { TagWriteService } from './tag-write.service';
     OpcUaSimulatorService,
     TagMetadataCache,
     TagValueStore,
+    InternalVariableStore,
     TagValueCollector,
     TagValuesService,
     TagWriteService,
@@ -41,6 +43,11 @@ import { TagWriteService } from './tag-write.service';
     TagValuesGateway,
     NodeValuesGateway,
   ],
-  exports: [TagMetadataCache, DatasourcesService],
+  exports: [
+    TagMetadataCache,
+    DatasourcesService,
+    InternalVariableStore,
+    TagValueStore,
+  ],
 })
 export class DatasourcesModule {}

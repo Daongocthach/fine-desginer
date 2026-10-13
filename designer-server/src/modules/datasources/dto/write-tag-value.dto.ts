@@ -1,5 +1,11 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { IsDefined, IsIn, IsOptional, IsUUID } from 'class-validator';
+import {
+  IsDefined,
+  IsIn,
+  IsOptional,
+  IsUUID,
+  ValidateIf,
+} from 'class-validator';
 import {
   TAG_VALUE_CONSUMERS,
   type TagValueConsumer,
@@ -13,8 +19,10 @@ export class WriteTagValueDto {
   @ApiProperty({
     oneOf: [{ type: 'number' }, { type: 'boolean' }, { type: 'string' }],
     description:
-      'Scalar value; converted to the OPC UA data type of the node (Boolean, integer, Float/Double, String).',
+      'Scalar value; converted to the OPC UA data type of the node (Boolean, integer, Float/Double, String). Modbus TCP: true/false for a coil; for a holding register the engineering value is unscaled ((value - valueOffset) / scale) and encoded with the tag data type and byte order. Internal variables also accept null and, for JSON variables, any JSON value.',
   })
+  // null is allowed (resets an internal variable); the service checks the type.
+  @ValidateIf((dto: WriteTagValueDto) => dto.value !== null)
   @IsDefined()
   value: unknown;
 

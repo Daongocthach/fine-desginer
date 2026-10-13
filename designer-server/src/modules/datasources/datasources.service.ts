@@ -22,6 +22,8 @@ import {
   modbusEndpointKey,
   normalizeModbusConfig,
 } from './modbus/modbus-config';
+import { INTERNAL_TYPE } from './internal/internal-variable';
+import { InternalVariableStore } from './internal/internal-variable-store.service';
 import { MODBUS_TCP_TYPE } from './modbus/modbus.constants';
 import { ModbusService } from './modbus/modbus.service';
 import { OpcUaClientService } from './opc-ua-client.service';
@@ -48,6 +50,7 @@ export class DatasourcesService {
     @Optional() private readonly modbus?: ModbusService,
     @Optional() private readonly modbusClient?: ModbusClientService,
     @Optional() private readonly collector?: TagValueCollector,
+    @Optional() private readonly variables?: InternalVariableStore,
   ) {}
   /** Connections of one project, with how many tags use each. */
   async findAll(projectId: string) {
@@ -167,6 +170,7 @@ export class DatasourcesService {
     await this.opcUaClient.release(deleted.config);
     await this.modbusClient?.release(deleted.config);
     await this.tagValues?.clear(id);
+    await this.variables?.clear(id);
     this.tagMetadata?.invalidate(projectId);
     return this.toResponse(deleted);
   }
@@ -185,6 +189,7 @@ export class DatasourcesService {
         await this.opcUaClient.release(row.config);
         await this.modbusClient?.release(row.config);
         await this.tagValues?.clear(row.id);
+        await this.variables?.clear(row.id);
       } catch (error) {
         this.logger.warn(
           `Releasing connection ${row.id} failed: ${error instanceof Error ? error.message : String(error)}`,
@@ -255,6 +260,19 @@ export class DatasourcesService {
       return this.modbus.test(datasource, dto);
 
     const checkedAt = new Date().toISOString();
+    if (this.normalizeType(datasource.type) === INTERNAL_TYPE) {
+      return {
+        datasourceId: datasource.id,
+        name: datasource.name,
+        type: INTERNAL_TYPE,
+        connected: true,
+        supported: true,
+        status: 'INTERNAL',
+        tagCount: datasource._count.tags,
+        checkedAt,
+        message: 'Internal variables are kept by the server.',
+      };
+    }
     if (this.normalizeType(datasource.type) === 'SIMULATOR') {
       return {
         datasourceId: datasource.id,

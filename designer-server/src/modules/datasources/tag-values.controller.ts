@@ -19,6 +19,7 @@ import { AuthUser } from '../../common/interfaces/auth-user.interface';
 import { ProjectPermission } from '../../common/enums/project-permission.enum';
 import { ReadTagValuesDto } from './dto/read-tag-values.dto';
 import { WriteTagValueDto } from './dto/write-tag-value.dto';
+import { WriteVariableDto } from './dto/write-variable.dto';
 import { TagValuesService } from './tag-values.service';
 import { TagWriteService } from './tag-write.service';
 
@@ -75,7 +76,7 @@ export class ProjectTagValuesController {
   @ApiOperation({
     summary: 'Write a value to the PLC node of a writable tag',
     description:
-      'Only tags with access WRITE or READ_WRITE on an OPC UA datasource. The runtime consumer requires a RUNNING project; the designer consumer a STOPPED one. The value is converted to the node data type.',
+      'Only tags with access WRITE or READ_WRITE on an OPC UA or Modbus TCP datasource (Modbus: coils and holding registers). The runtime consumer requires a RUNNING project; the designer consumer a STOPPED one. The value is converted to the node data type.',
   })
   @ApiOkResponse({
     schema: {
@@ -92,5 +93,25 @@ export class ProjectTagValuesController {
     @CurrentUser() user: AuthUser,
   ) {
     return this.writer.write(projectId, dto, user?.id);
+  }
+
+  @Post('variables')
+  @HttpCode(HttpStatus.OK)
+  @ProjectAccess(ProjectPermission.EDIT, 'project')
+  @ApiOperation({
+    summary: 'Write an internal variable by name',
+    description:
+      'Used by scripts (setVar). The value is checked against the variable type; null resets it. Same designer/runtime rule as tag writes.',
+  })
+  writeVariable(
+    @Param('projectId', ParseUUIDPipe) projectId: string,
+    @Body() dto: WriteVariableDto,
+    @CurrentUser() user: AuthUser,
+  ) {
+    return this.writer.writeVariable(
+      projectId,
+      { name: dto.name, value: dto.value, consumer: dto.consumer },
+      user?.id,
+    );
   }
 }

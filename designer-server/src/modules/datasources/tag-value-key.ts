@@ -1,10 +1,15 @@
 import { modbusPointOf, modbusValueKey } from './modbus/modbus-address';
 import { MODBUS_TCP_TYPE } from './modbus/modbus.constants';
+import { INTERNAL_TYPE, variableValueKey } from './internal/internal-variable';
 
-/** Protocols whose tags are read from a PLC by the collector. */
+/**
+ * Datasources whose tags the collector keeps current in the store: read from a
+ * PLC, or from the internal variable store.
+ */
 export const LIVE_DATASOURCE_TYPES: ReadonlySet<string> = new Set([
   'OPC_UA',
   MODBUS_TCP_TYPE,
+  INTERNAL_TYPE,
 ]);
 
 export function isLiveDatasourceType(type: string): boolean {
@@ -16,6 +21,7 @@ export function isLiveDatasourceType(type: string): boolean {
  * NodeId. Modbus tags use a key describing address, type and decoding; a tag
  * that is not a valid Modbus point gets a key the collector reports as a
  * configuration error, so the tag shows a bad quality instead of nothing.
+ * Internal variables use their tag ID (their name may change).
  */
 export function tagValueKey(tag: {
   id: string;
@@ -24,8 +30,9 @@ export function tagValueKey(tag: {
   config: unknown;
   datasource: { type: string };
 }): string {
-  if (tag.datasource.type.trim().toUpperCase() !== MODBUS_TCP_TYPE)
-    return tag.address;
+  const type = tag.datasource.type.trim().toUpperCase();
+  if (type === INTERNAL_TYPE) return variableValueKey(tag.id);
+  if (type !== MODBUS_TCP_TYPE) return tag.address;
   try {
     return modbusValueKey(modbusPointOf(tag));
   } catch {

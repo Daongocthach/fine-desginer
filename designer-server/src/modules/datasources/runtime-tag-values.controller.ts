@@ -20,6 +20,7 @@ import type { RuntimeViewer } from '../runtime/runtime-viewer.interface';
 import { assertWithinWriteLimits } from '../runtime/write-limits';
 import { ReadTagValuesDto } from './dto/read-tag-values.dto';
 import { WriteTagValueDto } from './dto/write-tag-value.dto';
+import { WriteVariableDto } from './dto/write-variable.dto';
 import { TagValuesService } from './tag-values.service';
 import { TagWriteService } from './tag-write.service';
 
@@ -86,6 +87,31 @@ export class RuntimeTagValuesController {
       dto.value,
     );
     return this.writer.write(
+      viewer.projectId,
+      { ...write, consumer: 'runtime' },
+      viewer.userId,
+    );
+  }
+
+  /**
+   * Scripts of the published screens write internal variables by name. Any
+   * variable of the project may be written by a viewer whose role can write;
+   * variables never reach equipment.
+   */
+  @Post('variables')
+  @HttpCode(HttpStatus.OK)
+  @UseGuards(UserThrottlerGuard)
+  @Throttle({ default: { limit: 600, ttl: 60_000 } })
+  @ApiOperation({ summary: 'Write an internal variable from a runtime script' })
+  async writeVariable(
+    @CurrentRuntimeViewer() viewer: RuntimeViewer,
+    @Body() dto: WriteVariableDto,
+  ) {
+    if (!viewer.canWrite)
+      throw new ForbiddenException('Your role cannot write tags');
+    const { releaseId, ...write } = dto;
+    await this.access.assertActiveRelease(viewer.projectId, releaseId);
+    return this.writer.writeVariable(
       viewer.projectId,
       { ...write, consumer: 'runtime' },
       viewer.userId,

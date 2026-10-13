@@ -16,6 +16,8 @@ import {
 import { modbusErrorMessage } from './modbus/modbus-errors';
 import { pollModbus, type ModbusPollState } from './modbus/modbus-poll';
 import { MODBUS_TCP_TYPE } from './modbus/modbus.constants';
+import { INTERNAL_TYPE } from './internal/internal-variable';
+import { InternalVariableStore } from './internal/internal-variable-store.service';
 import {
   OpcUaClientService,
   type OpcUaReadResult,
@@ -89,6 +91,7 @@ export class TagValueCollector implements OnModuleInit, OnModuleDestroy {
     private readonly store: TagValueStore,
     @Optional() config?: ConfigService,
     @Optional() private readonly modbusClient?: ModbusClientService,
+    @Optional() private readonly variables?: InternalVariableStore,
   ) {
     this.subscriptionsEnabled =
       config?.get<boolean>('OPC_UA_SUBSCRIPTIONS_ENABLED') ?? true;
@@ -134,10 +137,13 @@ export class TagValueCollector implements OnModuleInit, OnModuleDestroy {
     const key = `${datasourceId}\n${nodeIds.join('\n')}`;
     const pending = this.reads.get(key);
     if (pending) return pending;
+    const kind = type.trim().toUpperCase();
     const read = (
-      type.trim().toUpperCase() === MODBUS_TCP_TYPE
-        ? this.readModbusAndStore(datasourceId, rawConfig, nodeIds)
-        : this.readAndStore(datasourceId, rawConfig, nodeIds)
+      kind === INTERNAL_TYPE
+        ? this.readVariablesAndStore(datasourceId, nodeIds)
+        : kind === MODBUS_TCP_TYPE
+          ? this.readModbusAndStore(datasourceId, rawConfig, nodeIds)
+          : this.readAndStore(datasourceId, rawConfig, nodeIds)
     ).finally(() => this.reads.delete(key));
     this.reads.set(key, read);
     return read;
@@ -178,13 +184,20 @@ export class TagValueCollector implements OnModuleInit, OnModuleDestroy {
       select: { type: true, config: true },
     });
     const type = datasource?.type.trim().toUpperCase();
-    if (!datasource || (type !== 'OPC_UA' && type !== MODBUS_TCP_TYPE)) {
+    if (
+      !datasource ||
+      (type !== 'OPC_UA' && type !== MODBUS_TCP_TYPE && type !== INTERNAL_TYPE)
+    ) {
       await this.stopReader(datasourceId);
       await this.store.clear(datasourceId);
       return;
     }
 
     const reader = await this.reader(datasourceId, datasource.config, now);
+    if (type === INTERNAL_TYPE) {
+      await this.variableCycle(datasourceId, reader, nodeIds);
+      return;
+    }
     if (type === MODBUS_TCP_TYPE) {
       await this.modbusCycle(datasourceId, reader, nodeIds, now);
       return;
@@ -271,6 +284,67 @@ export class TagValueCollector implements OnModuleInit, OnModuleDestroy {
       Math.max(TAG_LIVE_TTL_MS, interval * 2 + (modbus.config?.timeoutMs ?? 0)),
     );
     this.recovered(datasourceId);
+  }
+
+  /**
+   * Copies the watched internal variables into the store (null for variables
+   * never written). Writes reach clients at once through TagWriteService; this
+   * cycle covers values written on another instance and new watchers.
+   */
+  private async variableCycle(
+    datasourceId: string,
+    reader: Reader,
+    keys: string[],
+  ): Promise<void> {
+    const values = await this.readVariables(datasourceId, keys);
+    if (reader.stopped) return;
+    const watched = new Set(keys);
+    for (const key of reader.written.keys())
+      if (!watched.has(key)) reader.written.delete(key);
+    const changed = new Map<string, StoredTagValue>();
+    for (const [key, value] of values) {
+      const current = signature(value);
+      if (reader.written.get(key) === current) continue;
+      reader.written.set(key, current);
+      changed.set(key, value);
+    }
+    await this.store.write(datasourceId, changed);
+    await this.store.markLive(datasourceId, TAG_LIVE_TTL_MS);
+  }
+
+  private async readVariablesAndStore(
+    datasourceId: string,
+    keys: string[],
+  ): Promise<Map<string, StoredTagValue>> {
+    const values = await this.readVariables(datasourceId, keys);
+    await this.store.write(datasourceId, values);
+    return values;
+  }
+
+  /** Current value of every key; a variable never written reads as null. */
+  private async readVariables(
+    datasourceId: string,
+    keys: string[],
+  ): Promise<Map<string, StoredTagValue>> {
+    const stored =
+      (await this.variables?.read(datasourceId, keys)) ?? new Map();
+    const now = Date.now();
+    return new Map(
+      keys.map((key): [string, StoredTagValue] => {
+        const value = stored.get(key);
+        return [
+          key,
+          value
+            ? { ...value, readAt: now }
+            : {
+                value: null,
+                quality: 'Good',
+                timestamp: new Date(0).toISOString(),
+                readAt: now,
+              },
+        ];
+      }),
+    );
   }
 
   private async readModbusAndStore(

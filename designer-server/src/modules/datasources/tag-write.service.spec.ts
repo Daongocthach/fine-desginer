@@ -115,3 +115,115 @@ describe('TagWriteService', () => {
     ).rejects.toBeInstanceOf(ConflictException);
   });
 });
+
+describe('TagWriteService internal variables', () => {
+  const variable = {
+    id: 'var',
+    address: 'weather',
+    access: 'READ_WRITE',
+    dataType: 'JSON',
+    datasourceId: 'internal',
+    datasource: { type: 'INTERNAL', config: {} },
+    project: { status: 'STOPPED' },
+  };
+  const prisma = { tag: { findFirst: jest.fn(), findMany: jest.fn() } };
+  const opcUa = { parseConfig: jest.fn(), write: jest.fn() };
+  const releases = { writableTagIds: jest.fn() };
+  const store = { write: jest.fn() };
+  const variables = { write: jest.fn() };
+  const service = new TagWriteService(
+    prisma as unknown as PrismaService,
+    opcUa as unknown as OpcUaClientService,
+    releases as never,
+    store as never,
+    variables as never,
+  );
+
+  beforeEach(() => {
+    jest.resetAllMocks();
+    prisma.tag.findFirst.mockResolvedValue(variable);
+    prisma.tag.findMany.mockResolvedValue([{ id: 'var' }]);
+  });
+
+  it('stores a JSON value and pushes it to watchers', async () => {
+    const value = { temp: 31.5, city: 'HCM' };
+    const result = await service.write('project', {
+      tagId: 'var',
+      value,
+      consumer: 'designer',
+    });
+    expect(result).toMatchObject({ tagId: 'var', status: 'Good' });
+    expect(variables.write).toHaveBeenCalledWith(
+      'internal',
+      'iv|var',
+      expect.objectContaining({ value, quality: 'Good' }),
+    );
+    const pushed = store.write.mock.calls[0][1] as Map<string, unknown>;
+    expect(pushed.get('iv|var')).toMatchObject({ value });
+    expect(opcUa.write).not.toHaveBeenCalled();
+  });
+
+  it('accepts null (reset)', async () => {
+    await service.write('project', {
+      tagId: 'var',
+      value: null,
+      consumer: 'designer',
+    });
+    expect(variables.write.mock.calls[0][2]).toMatchObject({ value: null });
+  });
+
+  it('rejects values of another type', async () => {
+    prisma.tag.findFirst.mockResolvedValue({ ...variable, dataType: 'NUMBER' });
+    await expect(
+      service.write('project', {
+        tagId: 'var',
+        value: 'abc',
+        consumer: 'designer',
+      }),
+    ).rejects.toBeInstanceOf(BadRequestException);
+    expect(variables.write).not.toHaveBeenCalled();
+  });
+
+  it('lets runtime scripts write variables no widget writes', async () => {
+    prisma.tag.findFirst.mockResolvedValue({
+      ...variable,
+      project: { status: 'RUNNING' },
+    });
+    await service.writeVariable('project', {
+      name: 'Weather',
+      value: [1, 2],
+      consumer: 'runtime',
+    });
+    expect(prisma.tag.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: expect.objectContaining({ externalId: 'weather' }),
+      }),
+    );
+    expect(releases.writableTagIds).not.toHaveBeenCalled();
+    expect(variables.write).toHaveBeenCalled();
+  });
+
+  it('keeps the designer/runtime rule', async () => {
+    await expect(
+      service.write('project', { tagId: 'var', value: 1, consumer: 'runtime' }),
+    ).rejects.toBeInstanceOf(ConflictException);
+  });
+
+  it('reports unknown variable names', async () => {
+    prisma.tag.findMany.mockResolvedValue([]);
+    await expect(
+      service.writeVariable('project', { name: 'nope', value: 1 }),
+    ).rejects.toBeInstanceOf(NotFoundException);
+  });
+
+  it('refuses read-only variables', async () => {
+    prisma.tag.findFirst.mockResolvedValue({ ...variable, access: 'READ' });
+    await expect(
+      service.write('project', {
+        tagId: 'var',
+        value: 1,
+        consumer: 'designer',
+      }),
+    ).rejects.toBeInstanceOf(ForbiddenException);
+  });
+});

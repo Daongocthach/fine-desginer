@@ -2,11 +2,20 @@ import {
   BadRequestException,
   ConflictException,
   Injectable,
+  Optional,
 } from '@nestjs/common';
 import { Prisma, Role } from '@prisma/client';
 import { AuthUser } from '../../common/interfaces/auth-user.interface';
 import { PrismaService } from '../../database/prisma.service';
 import { ModbusAddressError } from '../datasources/modbus/modbus-address';
+import {
+  INTERNAL_TYPE,
+  isVariableDataType,
+  VARIABLE_NAME_PATTERN,
+  variableNameKey,
+  variableValueKey,
+} from '../datasources/internal/internal-variable';
+import { InternalVariableStore } from '../datasources/internal/internal-variable-store.service';
 import { MODBUS_TCP_TYPE } from '../datasources/modbus/modbus.constants';
 import { normalizeModbusTag } from '../datasources/modbus/modbus-tag';
 import { TagMetadataCache } from '../datasources/tag-metadata-cache.service';
@@ -20,6 +29,7 @@ export class TagsService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly tagMetadata: TagMetadataCache,
+    @Optional() private readonly variables?: InternalVariableStore,
   ) {}
   findAll(user: AuthUser) {
     return this.prisma.tag.findMany({
@@ -130,6 +140,16 @@ export class TagsService {
           id,
         );
     }
+    if (type === INTERNAL_TYPE) {
+      // A variable is identified by its name; it has no address.
+      const variable = this.variableTag(
+        data.name ?? current.name,
+        data.dataType ?? current.dataType,
+      );
+      Object.assign(data, variable, {
+        access: data.access ?? current.access,
+      });
+    }
     try {
       const tag = await this.prisma.tag.update({
         where: { id },
@@ -142,9 +162,16 @@ export class TagsService {
     }
   }
   async remove(id: string) {
-    const tag = await this.prisma.tag.delete({ where: { id } });
+    const tag = await this.prisma.tag.delete({
+      where: { id },
+      include: { datasource: { select: { type: true } } },
+    });
+    // The value of an internal variable goes with it.
+    if (normalizeType(tag.datasource.type) === INTERNAL_TYPE)
+      await this.variables?.remove(tag.datasourceId, [variableValueKey(id)]);
     this.tagMetadata.invalidate(tag.projectId);
-    return tag;
+    const { datasource: _datasource, ...row } = tag;
+    return row;
   }
   private tagData(
     projectId: string,
@@ -168,6 +195,16 @@ export class TagsService {
         config: modbus.config as Prisma.InputJsonValue,
       };
     }
+    if (type === INTERNAL_TYPE) {
+      const name = tag.name?.trim() || tag.externalId.trim();
+      return {
+        projectId,
+        datasourceId,
+        ...this.variableTag(name, tag.dataType, index),
+        access: tag.access ?? 'READ_WRITE',
+        config: {},
+      };
+    }
     return {
       projectId,
       datasourceId,
@@ -178,6 +215,30 @@ export class TagsService {
       access: tag.access,
       unit: tag.unit,
       config: metadata as Prisma.InputJsonValue,
+    };
+  }
+  /** Columns of an internal variable: externalId is its name key. */
+  private variableTag(name: string, dataType: string, index?: number) {
+    const prefix = index === undefined ? '' : `Tag ${index + 1}: `;
+    const trimmed = name.trim();
+    const type = dataType.trim().toUpperCase();
+    if (!VARIABLE_NAME_PATTERN.test(trimmed))
+      throw new BadRequestException({
+        message: `${prefix}variable name must start with a letter or _ and contain only letters, digits, _ or .`,
+        code: 'VARIABLE_NAME_INVALID',
+        index,
+      });
+    if (!isVariableDataType(type))
+      throw new BadRequestException({
+        message: `${prefix}variable type must be NUMBER, STRING, BOOLEAN or JSON`,
+        code: 'VARIABLE_TYPE_INVALID',
+        index,
+      });
+    return {
+      name: trimmed,
+      address: trimmed,
+      externalId: variableNameKey(trimmed),
+      dataType: type,
     };
   }
   private modbusTag(
@@ -254,6 +315,11 @@ export class TagsService {
       error instanceof Prisma.PrismaClientKnownRequestError &&
       error.code === 'P2002'
     ) {
+      if (type === INTERNAL_TYPE)
+        throw new ConflictException({
+          message: 'A variable with this name already exists',
+          code: 'VARIABLE_NAME_DUPLICATE',
+        });
       throw new ConflictException(
         type === MODBUS_TCP_TYPE
           ? {
