@@ -46,6 +46,33 @@ export interface ScadaSymbol {
 
 export const SCADA_SYMBOLS: readonly ScadaSymbol[] = [
   {
+    id: 'template-motor-pump',
+    title: 'Motor pump (template)',
+    category: 'pumps',
+    style: '3d',
+    width: 360,
+    height: 210,
+    tags: ['pump', 'motor', 'bơm', 'template'],
+  },
+  {
+    id: 'template-water-tank',
+    title: 'Water tank (template)',
+    category: 'tanks',
+    style: '3d',
+    width: 280,
+    height: 370,
+    tags: ['tank', 'water', 'bồn', 'template'],
+  },
+  {
+    id: 'template-raw-water-basin',
+    title: 'Raw water basin (template)',
+    category: 'tanks',
+    style: '3d',
+    width: 250,
+    height: 260,
+    tags: ['tank', 'basin', 'bể', 'template'],
+  },
+  {
     id: 'bottom-flow-meter',
     title: 'Bottom flow meter',
     category: 'meters',

@@ -7,6 +7,8 @@ import { getErrorMessage } from '@/services/api'
 import { STALE_AFTER_MS } from '../constants/live-data.constants'
 
 interface LiveDataStatusBadgeProps {
+  /** Keep monitoring stale values without showing the status badge. */
+  showBadge?: boolean
   values: TagValueSnapshot
   /** Request error of the last poll. */
   error: unknown
@@ -29,6 +31,7 @@ interface LiveDataStatusBadgeProps {
  * The badge owns the clock that detects stale values, so only it re-renders every second.
  */
 export function LiveDataStatusBadge({
+  showBadge = true,
   values,
   error,
   partialErrors,
@@ -72,6 +75,8 @@ export function LiveDataStatusBadge({
       : readings.length
         ? t('liveData.live')
         : t('liveData.noData')
+
+  if (!showBadge) return null
 
   return (
     <Badge

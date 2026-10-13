@@ -1,4 +1,6 @@
 import { useWidgetSampleMode } from '../hooks/useWidgetSampleMode'
+import { useNavigationSelection } from '../hooks/useNavigationSelection'
+import { findClickScreenAction, getWidgetActionName, WIDGET_ACTION_NAVIGATE_SCREEN } from '../utils/widget-actions.utils'
 import { HMI_COLORS } from '../constants/hmi-colors.constants'
 import { useRef, useState, type CSSProperties, type KeyboardEvent, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -964,7 +966,20 @@ export function NavigationButtonWidget({ widget, onNavigate, values, runtime }: 
     ) : null
 
   const contentAlign = config.contentAlign === 'start' ? 'justify-start px-3' : 'justify-center px-3'
-  const isActive = config.active === true
+  // Runtime: the item picked last in its group, else the one targeting the shown screen, else the designed one.
+  const navigation = useNavigationSelection()
+  const groupId = widget.parentWidgetId ?? ''
+  const clickAction = findClickScreenAction(widget.actions)
+  const actionTarget =
+    getWidgetActionName(clickAction) === WIDGET_ACTION_NAVIGATE_SCREEN ? clickAction?.target?.trim() : undefined
+  const destination = targetScreenId || actionTarget
+  const picked = runtime ? navigation?.selected[groupId] : undefined
+  const isActive =
+    picked !== undefined
+      ? picked === widget.id
+      : runtime && !popup && destination && navigation?.screenId
+        ? destination === navigation.screenId
+        : config.active === true
   const activeBg = typeof config.activeBackground === 'string' ? config.activeBackground : HMI_COLORS.accent
   const activeColor = typeof config.activeTextColor === 'string' ? config.activeTextColor : '#ffffff'
 
@@ -1020,8 +1035,13 @@ export function NavigationButtonWidget({ widget, onNavigate, values, runtime }: 
         gap: typeof config.iconGap === 'number' ? config.iconGap : undefined,
         boxShadow: isActive && config.activeGlow !== false ? `0 6px 16px -6px ${activeBg}` : undefined,
       }}
-      onClick={() => targetScreenId && onNavigate?.(targetScreenId)}
-      disabled={config.disabled === true || !targetScreenId || !onNavigate}
+      aria-current={isActive && !popup ? 'page' : undefined}
+      onClick={() => {
+        if (runtime && !popup) navigation?.select(groupId, widget.id)
+        if (targetScreenId) onNavigate?.(targetScreenId)
+      }}
+      // At runtime an unwired button still takes the pick, so template menus respond in preview.
+      disabled={config.disabled === true || ((popup || !runtime) && (!targetScreenId || !onNavigate))}
       title={!isConfigured ? t('widgets.navigation.unset', 'Chưa chọn màn hình đích') : undefined}
     >
       {IconComponent}

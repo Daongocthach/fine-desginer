@@ -1,11 +1,16 @@
-import { memo, useMemo } from 'react'
+import { memo, useCallback, useMemo, useState } from 'react'
+import { NavigationSelectionContext } from '../hooks/useNavigationSelection'
 import type { ProjectLanguage } from '@/features/projects/types'
 import { WidgetRenderer } from './WidgetRenderer'
 import type { DesignerWidget, TagWriter } from '../types'
 import type { TagValueSnapshot } from '@/features/tags/types'
 
+const NO_SELECTION: Record<string, string> = {}
+
 interface RuntimeWidgetCanvasProps {
   widgets: DesignerWidget[]
+  /** Screen being shown; highlights the navigation button that targets it. */
+  screenId?: string
   width: number
   height: number
   projectId?: string
@@ -33,6 +38,7 @@ function popupOwnerId(widget: DesignerWidget, widgetsById: Map<string, DesignerW
 
 function RuntimeWidgetCanvasComponent({
   widgets,
+  screenId,
   width,
   height,
   projectId,
@@ -62,13 +68,28 @@ function RuntimeWidgetCanvasComponent({
       ),
     [widgets],
   )
+  // Picks are per screen: navigating starts from that screen's own active item.
+  const [selection, setSelection] = useState<{ screenId?: string; selected: Record<string, string> }>({
+    screenId,
+    selected: {},
+  })
+  const selected = selection.screenId === screenId ? selection.selected : NO_SELECTION
+  const select = useCallback(
+    (groupId: string, widgetId: string) =>
+      setSelection((current) => ({
+        screenId,
+        selected: { ...(current.screenId === screenId ? current.selected : {}), [groupId]: widgetId },
+      })),
+    [screenId],
+  )
+  const navigationSelection = useMemo(() => ({ screenId, selected, select }), [screenId, selected, select])
   const activePopupIds = new Set(popupStack)
   const activePopups = popupStack
     .map((id) => widgetsById.get(id))
     .filter((widget): widget is DesignerWidget => widget?.type.toUpperCase() === 'POPUP')
 
   return (
-    <>
+    <NavigationSelectionContext.Provider value={navigationSelection}>
       {activePopups.map((popup, index) => {
         const owner = popup.parentWidgetId ? widgetsById.get(popup.parentWidgetId) : undefined
         const closeOnBackdrop = popup.config.closeOnBackdrop !== false
@@ -127,7 +148,7 @@ function RuntimeWidgetCanvasComponent({
           </div>
         )
       })}
-    </>
+    </NavigationSelectionContext.Provider>
   )
 }
 
