@@ -5,7 +5,7 @@ import {
 } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { PrismaService } from '../../database/prisma.service';
-import type { LegacyWidget } from '../../hmi-core';
+import { actionTagReferences, type LegacyWidget } from '../../hmi-core';
 import {
   DatabaseQueryService,
   type DatabaseQueryOutcome,
@@ -28,6 +28,7 @@ interface SnapshotShape {
   widgetsByScreen?: Record<string, LegacyWidget[]>;
   translations?: Array<{ widgetId?: string }>;
   writableTagIds?: string[];
+  eventHandlers?: unknown[];
   [key: string]: unknown;
 }
 
@@ -360,6 +361,13 @@ export function buildRoleView(
       if (!source.writableTagIds || releaseWritable.has(id)) writable.add(id);
     }
   }
+
+  // Screen and project event handlers run for every role: their tags are
+  // readable, and writable when the release writes them.
+  const handlers = actionTagReferences(source.eventHandlers ?? []);
+  handlers.tagIds.forEach((id) => readable.add(id));
+  for (const id of handlers.writableTagIds)
+    if (!source.writableTagIds || releaseWritable.has(id)) writable.add(id);
 
   const filtered: SnapshotShape = {
     ...source,

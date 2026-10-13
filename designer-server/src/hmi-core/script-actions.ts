@@ -170,6 +170,8 @@ export function actionTagReferences(actions: readonly unknown[]): { tagIds: stri
   for (const item of actions) {
     const action = record(item) as ActionLike;
     const name = actionName(action);
+    // A project TAG_CHANGE handler watches its tags.
+    if (normalizeEventName(action.event) === 'TAG_CHANGE') uuidList(record(action.config).tagIds).forEach((id) => read.add(id));
     if (name === 'WRITE_TAG' && isUuidString(action.target)) {
       read.add(action.target);
       write.add(action.target);
