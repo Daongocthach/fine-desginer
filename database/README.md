@@ -98,3 +98,9 @@ Không chọn password_hash, token_hash, encrypted_password hoặc config chứa
 ## Sao lưu
 
 Cần lưu PostgreSQL cùng uploads và release storage để khôi phục thiết kế/media/runtime đầy đủ. Khóa mã hóa database connections là thành phần riêng cần giữ ổn định. Thực hành restore ở local/test; không reset database đang dùng để thử migration.
+
+Migration `037_retire_equipment_widgets.sql` chuyển 10 widget thiết bị cũ sang
+`ICON`, giữ widget/binding/action/bản dịch và cập nhật document/symbol. Xem
+[chiến lược chuyển đổi](../docs/hmi-architecture.md#widget-thiết-bị-đã-chuyển-sang-icon).
+Backend Prisma có migration tương ứng `20261021000000_retire_equipment_widgets`;
+chỉ dùng một hệ migration trên mỗi database.

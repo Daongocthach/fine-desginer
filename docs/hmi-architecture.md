@@ -73,3 +73,31 @@ Hội thoại gắn với user và screen, lưu ở `agent_conversations`/`agent
 Trong lần rà soát này có thay đổi source song song: schema và DatasourcesService được chuyển từ kết nối dùng chung sang kết nối thuộc từng project. Migration `028_project_scoped_datasources.sql` và Prisma counterpart `20261012000000_project_scoped_datasources` thêm projectId, sao chép kết nối theo các project đang dùng, remap draft và giữ mapping `datasource_legacy_ids` cho dữ liệu bất biến.
 
 Đây là thay đổi đang làm trong workspace, không phải xác nhận migration đã chạy. Controller hiện đã chuyển sang `/api/projects/:projectId/datasources`: đọc cần VIEW, ghi cần EDIT; test/browse/read còn yêu cầu `designer.access`. Frontend datasource service vẫn còn các lời gọi global tại lần kiểm tra này. Cần đối chiếu DTO, service, socket và consumer khi công việc chuyển đổi hoàn tất. Schema reference mô tả schema mới có trong file, còn tài liệu không khẳng định toàn bộ luồng mới đã được kiểm thử.
+
+## Widget thiết bị đã chuyển sang Icon
+
+Các type `TANK`, `MOTOR`, `PUMP`, `VALVE`, `PIPE`, `CONVEYOR`, `FAN`,
+`SENSOR`, `HEATER`, `CIRCUIT_BREAKER` không còn renderer, palette hay component
+builtin riêng. Thiết kế mới, template, seed demo và Designer Agent dùng `ICON`.
+Bồn dùng SCADA symbol có mức; các thiết bị dùng icon với màu/trạng thái theo tag;
+ống dùng SVG đổi màu theo trạng thái dòng chảy. Hình thức hiển thị chuyển sang
+hệ Icon/Symbol, không giữ nguyên hình vẽ 3D và hiệu ứng dòng chảy của widget cũ.
+
+Bộ chuyển đổi một chiều ở `retired-equipment` chỉ để đọc thiết kế, bản phát hành
+và component version cũ. ID, vị trí, quan hệ cha/con, binding (kể cả transform),
+action và các trường cấu hình/nội dung được giữ. `value` của bồn vẫn là property
+binding gốc; Icon ánh xạ nó sang mức SCADA khi hiển thị. Trạng thái chất lượng
+xấu/chưa có dữ liệu không được thay bằng số mẫu trong runtime thông thường.
+
+Migration Prisma `20261021000000_retire_equipment_widgets` và SQL độc lập
+`database/migrations/037_retire_equipment_widgets.sql` chuyển widget rows,
+ScreenDocument và project symbol, tăng revision/version tương ứng, rồi xóa 10
+catalog entry cũ. Không xóa widget, binding, action hay bản dịch. Hai file là
+hai cách áp dụng cùng thay đổi; không chạy cả hai trên cùng database.
+
+Release và component version đã publish vẫn bất biến; code đọc sẽ chuẩn hóa bản
+sao của dữ liệu cũ. Runtime đã build trước thay đổi vẫn dùng bundle của release
+đó. Muốn runtime vận hành dùng renderer mới phải tạo và kích hoạt release mới
+qua quy trình publish thông thường sau khi cập nhật backend/runtime template.
+Migration chỉ được áp dụng vào database đích đã xác nhận, theo quy trình backup
+và nâng cấp của môi trường đó.
