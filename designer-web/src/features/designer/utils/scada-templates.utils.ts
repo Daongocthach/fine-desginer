@@ -462,13 +462,26 @@ export function buildScadaSidebar(
 
 function pipe(name: string, rect: Rect, config: WidgetConfig = {}): TemplateNode {
   const vertical = rect.height > rect.width
-  return node('PIPE', name, rect, {
-    appearance: '3d',
-    direction: vertical ? 'vertical' : 'horizontal',
-    thickness: 16,
-    color: '#3b8ee8',
-    flowing: false,
-    ...config,
+  return node('ICON', name, rect, {
+    ...{
+      appearance: '3d',
+      direction: vertical ? 'vertical' : 'horizontal',
+      thickness: 16,
+      color: '#3b8ee8',
+      flowing: false,
+      ...config,
+    },
+    ...{
+      iconSet: 'svg',
+      svg: vertical
+        ? '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 12 100" preserveAspectRatio="none"><rect x="1" y="0" width="10" height="100" rx="2" fill="currentColor"/></svg>'
+        : '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 12" preserveAspectRatio="none"><rect x="0" y="1" width="100" height="10" rx="2" fill="currentColor"/></svg>',
+      iconStatusEnabled: true,
+      iconStatusProperty: 'flowing',
+      iconShowStatus: false,
+      runningColor: '#38bdf8',
+      stoppedColor: '#94a3b8',
+    },
   })
 }
 
@@ -534,15 +547,26 @@ function pumpCard(
       ),
       withSlots(
         node(
-          'PUMP',
+          'ICON',
           `${name} state`,
           { x: rect.width - 112, y: 9, width: 100, height: 24 },
-          strict({
-            display: 'badge',
-            badgeStyle: 'solid',
-            fontSize: 12,
-            sampleValue: sample.running ? 'running' : 'stopped',
-          }),
+          {
+            ...strict({
+              display: 'badge',
+              badgeStyle: 'solid',
+              fontSize: 12,
+              sampleValue: sample.running ? 'running' : 'stopped',
+            }),
+            ...{
+              display: 'badge',
+              iconSet: 'lucide',
+              icon: 'rotate-cw',
+              iconStatusEnabled: true,
+              iconStatusProperty: 'running',
+              iconShowStatus: true,
+              iconHideGraphic: true,
+            },
+          },
         ),
         slot('Running', k('state')),
       ),
@@ -575,15 +599,20 @@ export function buildProcessPanel(t: TFunction, p: ScadaPalette, rect: Rect): Te
   const pump = (index: number, y: number, running: boolean): TemplateNode => {
     const name = t('designer.templates.scada.pumpName', { index: String(index).padStart(2, '0') })
     return withSlots(
-      node(
-        'PUMP',
-        name,
-        fixed(520, y, 240, 140),
-        strict({
+      node('ICON', name, fixed(520, y, 240, 140), {
+        ...strict({
           display: '3d',
           sampleValue: running ? 'running' : 'stopped',
         }),
-      ),
+        ...{
+          iconSet: 'lucide',
+          icon: 'rotate-cw',
+          iconStatusEnabled: true,
+          iconStatusProperty: 'running',
+          iconShowStatus: true,
+          iconHideGraphic: false,
+        },
+      }),
       { suffix: `${pumpScope(index)}Running`, label: `${name} · ${k('state')}` },
     )
   }
@@ -591,11 +620,8 @@ export function buildProcessPanel(t: TFunction, p: ScadaPalette, rect: Rect): Te
   return section(p, 'Process diagram', k('processTitle'), rect, [
     // Raw water basin → flow meter → pump manifold.
     withSlots(
-      node(
-        'TANK',
-        k('rawTank'),
-        fixed(22, 104, 214, 222),
-        strict({
+      node('ICON', k('rawTank'), fixed(22, 104, 214, 222), {
+        ...strict({
           appearance: '3d',
           shape: 'rect',
           label: k('rawTank'),
@@ -607,7 +633,17 @@ export function buildProcessPanel(t: TFunction, p: ScadaPalette, rect: Rect): Te
           textColor: p.text,
           sampleValue: 2.1,
         }),
-      ),
+        ...{
+          iconSet: 'scada',
+          symbol: 'cylindrical-tank',
+          iconLevelProperty: 'value',
+          iconLevelColorProperty: 'color',
+          scadaLevelMin: 0,
+          scadaLevelMax: 100,
+          scadaLevelColor: '#38bdf8',
+          iconShowValue: true,
+        },
+      }),
       { suffix: 'LT101', label: `LT-101 · ${k('rawTank')}` },
     ),
     pipe('Pipe raw water', r(226, 259, 210, 16), { flanges: 'both', flowing: true }),
@@ -643,11 +679,8 @@ export function buildProcessPanel(t: TFunction, p: ScadaPalette, rect: Rect): Te
     pumpCard(t, p, 2, r(786, 236, 200, 124), { running: false }),
     // Clean water tank → FT-201 / PT-201 → production.
     withSlots(
-      node(
-        'TANK',
-        k('cleanTank'),
-        fixed(1050, 50, 234, 310),
-        strict({
+      node('ICON', k('cleanTank'), fixed(1050, 50, 234, 310), {
+        ...strict({
           appearance: '3d',
           shape: 'cylinder',
           label: k('cleanTank'),
@@ -659,7 +692,17 @@ export function buildProcessPanel(t: TFunction, p: ScadaPalette, rect: Rect): Te
           showScale: true,
           sampleValue: 72,
         }),
-      ),
+        ...{
+          iconSet: 'scada',
+          symbol: 'cylindrical-tank',
+          iconLevelProperty: 'value',
+          iconLevelColorProperty: 'color',
+          scadaLevelMin: 0,
+          scadaLevelMax: 100,
+          scadaLevelColor: '#38bdf8',
+          iconShowValue: true,
+        },
+      }),
       { suffix: 'LT201', label: `LT-201 · ${k('cleanTank')}` },
     ),
     pipe('Tank outlet', r(1258, 296, 184, 16), { flowing: true }),
@@ -1022,13 +1065,23 @@ export function buildPumpUnit(t: TFunction, p: ScadaPalette, rect: Rect): Templa
   return section(p, 'Pump unit', k('pumpUnitTitle'), rect, [
     withSlots(
       node(
-        'PUMP',
+        'ICON',
         name,
         { x: 16, y: 64, width: 250, height: 146 },
-        strict({
-          display: '3d',
-          sampleValue: 'running',
-        }),
+        {
+          ...strict({
+            display: '3d',
+            sampleValue: 'running',
+          }),
+          ...{
+            iconSet: 'lucide',
+            icon: 'rotate-cw',
+            iconStatusEnabled: true,
+            iconStatusProperty: 'running',
+            iconShowStatus: true,
+            iconHideGraphic: false,
+          },
+        },
       ),
       { suffix: 'Running', label: `${name} · ${k('state')}` },
     ),
@@ -1042,20 +1095,32 @@ export function buildTankUnit(t: TFunction, p: ScadaPalette, rect: Rect): Templa
   return section(p, 'Tank unit', k('tankUnitTitle'), rect, [
     withSlots(
       node(
-        'TANK',
+        'ICON',
         k('cleanTank'),
         { x: Math.round((rect.width - 210) / 2), y: 54, width: 210, height: rect.height - 64 },
-        strict({
-          appearance: '3d',
-          shape: 'cylinder',
-          label: k('cleanTank'),
-          code: 'LT-201',
-          unit: '%',
-          min: 0,
-          max: 100,
-          showScale: true,
-          sampleValue: 72,
-        }),
+        {
+          ...strict({
+            appearance: '3d',
+            shape: 'cylinder',
+            label: k('cleanTank'),
+            code: 'LT-201',
+            unit: '%',
+            min: 0,
+            max: 100,
+            showScale: true,
+            sampleValue: 72,
+          }),
+          ...{
+            iconSet: 'scada',
+            symbol: 'cylindrical-tank',
+            iconLevelProperty: 'value',
+            iconLevelColorProperty: 'color',
+            scadaLevelMin: 0,
+            scadaLevelMax: 100,
+            scadaLevelColor: '#38bdf8',
+            iconShowValue: true,
+          },
+        },
       ),
       { suffix: 'Level', label: `${k('cleanTank')} · ${k('tankLevel')}` },
     ),
@@ -1096,14 +1161,23 @@ function faceplateRow(
   )
 }
 
-/** State badge of a device (`PUMP`, `MOTOR`, `VALVE`, …) reading the tag `suffix`. */
-function stateBadge(type: string, name: string, rect: Rect, suffix: string, slotLabel: string, sample: string) {
+/** Data-driven icon badge reading the tag `suffix`. */
+function stateBadge(kind: string, name: string, rect: Rect, suffix: string, slotLabel: string, sample: string) {
   return withSlots(
     node(
-      type,
+      'ICON',
       `${name} state`,
       rect,
-      strict({ display: 'badge', badgeStyle: 'solid', fontSize: 12, sampleValue: sample }),
+      strict({
+        iconSet: 'lucide',
+        icon: kind === 'valve' ? 'wind' : 'cog',
+        iconStatusEnabled: true,
+        iconStatusProperty: kind === 'valve' ? 'open' : 'running',
+        iconShowStatus: true,
+        iconHideGraphic: true,
+        fontSize: 12,
+        sampleValue: sample,
+      }),
     ),
     { suffix, label: slotLabel },
   )
@@ -1123,16 +1197,28 @@ export function buildValveUnit(t: TFunction, p: ScadaPalette, rect: Rect): Templ
   return section(p, 'Valve unit', k('valveUnitTitle'), rect, [
     withSlots(
       node(
-        'VALVE',
+        'ICON',
         name,
         { x: 18, y: 66, width: 116, height: 116 },
-        strict({
-          display: 'symbol',
-          symbols: { running: symbol, stopped: symbol, fault: symbol },
-          runningColor: p.ok,
-          stoppedColor: p.muted,
-          sampleValue: 'open',
-        }),
+        {
+          ...strict({
+            display: 'symbol',
+            symbols: { running: symbol, stopped: symbol, fault: symbol },
+            runningColor: p.ok,
+            stoppedColor: p.muted,
+            sampleValue: 'open',
+          }),
+          ...{
+            display: 'symbol',
+            iconSet: 'lucide',
+            icon: 'wind',
+            iconStatusEnabled: true,
+            iconStatusProperty: 'open',
+            iconStatusActiveStates: ['open', 'opened', '1', 'true', 'on'],
+            iconShowStatus: false,
+            iconHideGraphic: false,
+          },
+        },
       ),
       { suffix: 'Open', label: `${name} · ${k('state')}` },
     ),
@@ -1148,7 +1234,7 @@ export function buildValveUnit(t: TFunction, p: ScadaPalette, rect: Rect): Templ
       },
     ),
     stateBadge(
-      'VALVE',
+      'valve',
       name,
       { x: right, y: 66, width: rowWidth, height: 28 },
       'Open',
@@ -1193,16 +1279,27 @@ export function buildMotorUnit(t: TFunction, p: ScadaPalette, rect: Rect): Templ
   return section(p, 'Motor unit', k('motorUnitTitle'), rect, [
     withSlots(
       node(
-        'MOTOR',
+        'ICON',
         name,
         { x: 18, y: 62, width: 136, height: 124 },
-        strict({
-          display: 'symbol',
-          symbols: { running: symbol, stopped: symbol, fault: symbol },
-          runningColor: p.ok,
-          stoppedColor: p.muted,
-          sampleValue: 'running',
-        }),
+        {
+          ...strict({
+            display: 'symbol',
+            symbols: { running: symbol, stopped: symbol, fault: symbol },
+            runningColor: p.ok,
+            stoppedColor: p.muted,
+            sampleValue: 'running',
+          }),
+          ...{
+            display: 'symbol',
+            iconSet: 'lucide',
+            icon: 'cog',
+            iconStatusEnabled: true,
+            iconStatusProperty: 'running',
+            iconShowStatus: false,
+            iconHideGraphic: false,
+          },
+        },
       ),
       { suffix: 'Running', label: `${name} · ${k('state')}` },
     ),
@@ -1218,7 +1315,7 @@ export function buildMotorUnit(t: TFunction, p: ScadaPalette, rect: Rect): Templ
       },
     ),
     stateBadge(
-      'MOTOR',
+      'motor',
       name,
       { x: right, y: 58, width: rowWidth, height: 26 },
       'Running',

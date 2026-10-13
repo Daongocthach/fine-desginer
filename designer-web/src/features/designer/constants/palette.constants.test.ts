@@ -1,7 +1,8 @@
+import { RETIRED_EQUIPMENT_TYPES } from '@/features/widgets/utils/retired-equipment.utils'
 import { describe, expect, it } from 'vitest'
 import i18n from '@/i18n/config'
 import { localizeWidgetDefaults } from '../utils/palette.utils'
-import { DEFAULT_PALETTE } from './palette.constants'
+import { DEFAULT_PALETTE, EXTENDED_PALETTE_ITEMS } from './palette.constants'
 
 /**
  * Widget types with an active `widget_definitions` row; saving any other type
@@ -81,6 +82,22 @@ const ACTIVE_DB_WIDGET_TYPES = new Set([
 const itemOf = (type: string) => DEFAULT_PALETTE.find((item) => item.type === type)
 
 describe('DEFAULT_PALETTE', () => {
+  it('keeps retired industrial widgets out of the library', () => {
+    for (const type of RETIRED_EQUIPMENT_TYPES) {
+      expect(itemOf(type)).toBeUndefined()
+    }
+  })
+
+  it('offers every additional widget exactly once in the library', () => {
+    for (const item of EXTENDED_PALETTE_ITEMS) {
+      expect(DEFAULT_PALETTE.filter((entry) => entry.type === item.type)).toHaveLength(1)
+    }
+  })
+
+  it('offers the popup container in the default library', () => {
+    expect(itemOf('POPUP')).toMatchObject({ category: 'Layout', defaultVisible: false })
+  })
+
   it('offers a radio group instead of a single radio', () => {
     expect(DEFAULT_PALETTE.some((item) => item.type === 'RADIO')).toBe(false)
     const group = itemOf('RADIO_GROUP')

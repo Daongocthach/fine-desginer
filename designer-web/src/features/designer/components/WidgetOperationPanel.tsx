@@ -81,7 +81,7 @@ export function WidgetOperationPanel({
                 value={config.strictData === true}
                 onChange={(strictData) => onConfigChange({ strictData })}
               />
-              {['NUMERIC_VALUE', 'TANK', 'PUMP'].includes(type) && (
+              {['NUMERIC_VALUE', 'ICON'].includes(type) && (
                 <Input
                   label={t('designer.properties.sampleValue')}
                   value={config.sampleValue !== undefined ? String(config.sampleValue) : ''}

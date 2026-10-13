@@ -1015,7 +1015,6 @@ export const zh: TranslationResource = {
         LINEAR_GAUGE: '线性仪表',
         DURATION_DISPLAY: '时长显示',
         QUALITY_DISPLAY: '质量显示',
-        TANK: '储罐 / 液位',
         DATETIME: '日期与时间',
         CHART: '柱状图',
         REALTIME_TREND: '折线图',
@@ -1028,15 +1027,6 @@ export const zh: TranslationResource = {
         TAG_TABLE: '自定义表格',
         TAG_TABLE_TAG_LIST: '变量监控表',
         DATA_TABLE: '数据库表格',
-        MOTOR: '电机',
-        PUMP: '水泵',
-        VALVE: '阀门',
-        PIPE: '管道',
-        CONVEYOR: '输送带',
-        FAN: '风机',
-        SENSOR: '传感器',
-        HEATER: '加热器',
-        CIRCUIT_BREAKER: '断路器',
         POPUP: '弹窗',
         POPUP_BUTTON: '弹窗按钮',
         LUCIDE_ICONS: 'Lucide 图标',
@@ -4138,30 +4128,6 @@ export const zh: TranslationResource = {
       },
       DATA_TABLE: {
         title: '数据库表格',
-      },
-      MOTOR: {
-        label: '电机',
-      },
-      PUMP: {
-        label: '泵',
-      },
-      VALVE: {
-        label: '阀门',
-      },
-      CONVEYOR: {
-        label: '输送带',
-      },
-      FAN: {
-        label: '风扇',
-      },
-      SENSOR: {
-        label: '传感器',
-      },
-      HEATER: {
-        label: '加热器',
-      },
-      CIRCUIT_BREAKER: {
-        label: '断路器',
       },
     },
     symbolMissing: '找不到符号',

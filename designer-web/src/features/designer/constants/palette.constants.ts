@@ -11,15 +11,11 @@ import {
   CircleDot,
   CheckSquare2,
   Clock3,
-  Cog,
-  Container,
   DatabaseZap,
   PieChart,
   ScatterChart,
   Factory,
-  Fan,
   FileCode,
-  Flame,
   Hash,
   Image as ImageIcon,
   ImageDown,
@@ -28,11 +24,8 @@ import {
   Minus,
   MousePointerClick,
   ListFilter,
-  MoveHorizontal,
   PanelTop,
   PanelsTopLeft,
-  RadioTower,
-  RotateCw,
   Shapes,
   Square,
   SquareDashed,
@@ -43,8 +36,6 @@ import {
   TrendingUp,
   Triangle,
   Type,
-  Wind,
-  Zap,
 } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
 import { DEFAULT_SVG_ICON_PRESET, svgIconPreset } from '@/features/widgets/constants/svg-icons.constants'
@@ -78,7 +69,7 @@ export interface DesignerPaletteItem {
 export const SYMBOL_PALETTE_TYPE = '__SYMBOL__'
 
 /**
- * Streamlined palette: Essential widgets focused on modern dashboard monitoring,
+ * Core widgets focused on modern dashboard monitoring,
  * basic control, status display, and charts/data.
  */
 /** One series of a new chart; the empty name shows as "Series N" until the user types one. */
@@ -96,7 +87,25 @@ function chartSeries(index: number, staticValue?: number): ChartSeriesConfig {
 /** New pie / donut charts start with three slices, so the legend and the slices list show how they work. */
 const PIE_SLICES = [chartSeries(1, 50), chartSeries(2, 30), chartSeries(3, 20)]
 
-export const DEFAULT_PALETTE: readonly DesignerPaletteItem[] = [
+const CORE_PALETTE_ITEMS: readonly DesignerPaletteItem[] = [
+  {
+    type: 'POPUP',
+    label: 'Popup',
+    descriptionKey: 'designer.palette.descriptions.POPUP',
+    category: 'Layout',
+    icon: PanelsTopLeft,
+    defaultSize: { width: 600, height: 400 },
+    defaultVisible: false,
+    defaultConfig: {
+      title: 'Popup',
+      background: '#ffffff',
+      borderColor: '#dbe3ef',
+      borderWidth: 1,
+      radius: 8,
+      backdropColor: 'rgba(15, 23, 42, 0.55)',
+      closeOnBackdrop: true,
+    },
+  },
   // Basic
   {
     type: 'PANEL',
@@ -369,8 +378,7 @@ export const DEFAULT_PALETTE: readonly DesignerPaletteItem[] = [
 ]
 
 /**
- * Extended widgets: specialized industrial / legacy items kept for layout templates
- * and backward compatibility.
+ * Additional specialized widgets offered in the default library.
  */
 export const EXTENDED_PALETTE_ITEMS: readonly DesignerPaletteItem[] = [
   {
@@ -388,24 +396,6 @@ export const EXTENDED_PALETTE_ITEMS: readonly DesignerPaletteItem[] = [
     icon: ImageDown,
     defaultSize: { width: 200, height: 140 },
     defaultConfig: { src: '', value: 'off', states: [] },
-  },
-  {
-    type: 'POPUP',
-    label: 'Popup',
-    descriptionKey: 'designer.palette.descriptions.POPUP',
-    category: 'Layout',
-    icon: PanelsTopLeft,
-    defaultSize: { width: 600, height: 400 },
-    defaultVisible: false,
-    defaultConfig: {
-      title: 'Popup',
-      background: '#ffffff',
-      borderColor: '#dbe3ef',
-      borderWidth: 1,
-      radius: 8,
-      backdropColor: 'rgba(15, 23, 42, 0.55)',
-      closeOnBackdrop: true,
-    },
   },
   {
     type: 'GROUP',
@@ -497,14 +487,6 @@ export const EXTENDED_PALETTE_ITEMS: readonly DesignerPaletteItem[] = [
     defaultConfig: { label: 'Quality', value: 98, target: 100, tolerance: 5, unit: '%' },
   },
   {
-    type: 'TANK',
-    label: 'Tank / Level',
-    category: 'Display',
-    icon: Container,
-    defaultSize: { width: 130, height: 240 },
-    defaultConfig: { value: 65, unit: '%', fillColor: '#38bdf8' },
-  },
-  {
     type: 'DATETIME',
     label: 'Date & Time',
     category: 'Display',
@@ -524,78 +506,9 @@ export const EXTENDED_PALETTE_ITEMS: readonly DesignerPaletteItem[] = [
     defaultSize: { width: 420, height: 120 },
     defaultConfig: { title: 'Active alarm', severity: 'High', message: 'Alarm details', source: 'Source' },
   },
-  {
-    type: 'MOTOR',
-    label: 'Motor',
-    category: 'Industrial',
-    icon: Cog,
-    defaultSize: { width: 120, height: 120 },
-    defaultConfig: { label: 'Motor', state: 'running' },
-  },
-  {
-    type: 'PUMP',
-    label: 'Pump',
-    category: 'Industrial',
-    icon: RotateCw,
-    defaultSize: { width: 120, height: 120 },
-    defaultConfig: { label: 'Pump', state: 'running' },
-  },
-  {
-    type: 'VALVE',
-    label: 'Valve',
-    category: 'Industrial',
-    icon: Wind,
-    defaultSize: { width: 100, height: 100 },
-    defaultConfig: { label: 'Valve', state: 'open' },
-  },
-  {
-    type: 'PIPE',
-    label: 'Pipe',
-    category: 'Industrial',
-    icon: MoveHorizontal,
-    defaultSize: { width: 200, height: 28 },
-    defaultConfig: { direction: 'horizontal', flowing: true },
-  },
-  {
-    type: 'CONVEYOR',
-    label: 'Conveyor',
-    category: 'Industrial',
-    icon: Cog,
-    defaultSize: { width: 260, height: 90 },
-    defaultConfig: { label: 'Conveyor', state: 'running' },
-  },
-  {
-    type: 'FAN',
-    label: 'Fan',
-    category: 'Industrial',
-    icon: Fan,
-    defaultSize: { width: 120, height: 120 },
-    defaultConfig: { label: 'Fan', state: 'running' },
-  },
-  {
-    type: 'SENSOR',
-    label: 'Sensor',
-    category: 'Industrial',
-    icon: RadioTower,
-    defaultSize: { width: 110, height: 110 },
-    defaultConfig: { label: 'Sensor', state: 'normal' },
-  },
-  {
-    type: 'HEATER',
-    label: 'Heater',
-    category: 'Industrial',
-    icon: Flame,
-    defaultSize: { width: 120, height: 120 },
-    defaultConfig: { label: 'Heater', state: 'on' },
-  },
-  {
-    type: 'CIRCUIT_BREAKER',
-    label: 'Circuit Breaker',
-    category: 'Industrial',
-    icon: Zap,
-    defaultSize: { width: 120, height: 140 },
-    defaultConfig: { label: 'Breaker', state: 'closed' },
-  },
 ]
+
+/** Widgets available for new designs. Industrial graphics use Icon / Symbol. */
+export const DEFAULT_PALETTE: readonly DesignerPaletteItem[] = [...CORE_PALETTE_ITEMS, ...EXTENDED_PALETTE_ITEMS]
 
 export { Blocks }

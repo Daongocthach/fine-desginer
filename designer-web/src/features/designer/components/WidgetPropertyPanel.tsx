@@ -41,8 +41,7 @@ type WidgetDesignPanelProps = Omit<WidgetPropertyPanelProps, 'tab' | 'onDelete' 
 
 /** Legacy widgets (no longer in the widget sidebar) kept editable for screens that still use them. */
 const BUTTON_TEXT_TYPES = ['NAVIGATION_BUTTON', 'POPUP_BUTTON']
-const EQUIPMENT_TYPES = ['MOTOR', 'PUMP', 'VALVE', 'CONVEYOR', 'FAN', 'SENSOR', 'HEATER', 'CIRCUIT_BREAKER']
-const RANGE_TYPES = ['GAUGE', 'TANK', 'SLIDER', 'LINEAR_GAUGE']
+const RANGE_TYPES = ['GAUGE', 'SLIDER', 'LINEAR_GAUGE']
 const WRITE_CONTROL_TYPES = ['TOGGLE_BUTTON', 'SLIDER', 'ROCKER_BUTTON']
 
 /**
@@ -231,47 +230,13 @@ function LegacyDesignPanel({ widget, widgets, onChange, onConfigChange, projectI
       return (
         <>
           {type !== 'GAUGE' && text('label', t('designer.properties.label'))}
-          {type === 'TANK' && text('code', t('designer.properties.code'))}
-          {type === 'TANK' && (
-            <SelectControl
-              label={t('designer.properties.appearance')}
-              value={stringValue(config.appearance, 'flat')}
-              options={[
-                { value: 'flat', label: t('designer.properties.appearanceFlat') },
-                { value: '3d', label: t('designer.properties.appearance3d') },
-              ]}
-              onChange={(appearance) => onConfigChange({ appearance })}
-            />
-          )}
-          {type === 'TANK' && (
-            <SelectControl
-              label={t('designer.properties.tankShape')}
-              value={stringValue(config.shape, 'basin')}
-              options={[
-                { value: 'basin', label: t('designer.properties.tankShapeBasin') },
-                { value: 'rect', label: t('designer.properties.tankShapeRect') },
-                { value: 'cylinder', label: t('designer.properties.tankShapeCylinder') },
-              ]}
-              onChange={(shape) => onConfigChange({ shape })}
-            />
-          )}
+
           <PropPair>
             {num('value', t('designer.properties.value'), 0)}
             {text('unit', t('designer.properties.unit'))}
             {num('min', t('designer.properties.min'), 0)}
             {num('max', t('designer.properties.max'), 100)}
           </PropPair>
-          {type === 'TANK' && (
-            <>
-              <InspectorToggle
-                label={t('designer.properties.showScale')}
-                value={config.showScale === true}
-                onChange={(showScale) => onConfigChange({ showScale })}
-              />
-              {config.showScale === true &&
-                num('scaleTicks', t('designer.properties.scaleTicks'), 5, { min: 2, max: 11 })}
-            </>
-          )}
         </>
       )
     }
@@ -306,33 +271,6 @@ function LegacyDesignPanel({ widget, widgets, onChange, onConfigChange, projectI
           />
           {pagingMode === 'pagination' && num('pageSize', t('designer.properties.pageSize'), 5, { min: 1, max: 100 })}
           {pagingMode === 'infinite' && num('batchSize', t('designer.properties.batchSize'), 10, { min: 1, max: 100 })}
-        </>
-      )
-    }
-    if (EQUIPMENT_TYPES.includes(type)) {
-      return (
-        <>
-          {text('label', t('designer.properties.label'))}
-          {type === 'PUMP' && (
-            <SelectControl
-              label={t('designer.properties.pumpDisplay')}
-              value={stringValue(config.display, 'full')}
-              options={[
-                { value: 'full', label: t('designer.properties.pumpDisplayFull') },
-                { value: 'symbol', label: t('designer.properties.pumpDisplaySymbol') },
-                { value: 'badge', label: t('designer.properties.pumpDisplayBadge') },
-                { value: '3d', label: t('designer.properties.pumpDisplay3d') },
-              ]}
-              onChange={(display) => onConfigChange({ display })}
-            />
-          )}
-          {type === 'PUMP' && config.display === 'badge' && (
-            <InspectorToggle
-              label={t('designer.properties.badgeSolid')}
-              value={config.badgeStyle === 'solid'}
-              onChange={(solid) => onConfigChange({ badgeStyle: solid ? 'solid' : undefined })}
-            />
-          )}
         </>
       )
     }
@@ -477,75 +415,11 @@ function LegacyDesignPanel({ widget, widgets, onChange, onConfigChange, projectI
         </>
       )
     }
-    if (type === 'TANK') {
-      return (
-        <>
-          {color('fillColor', t('designer.properties.liquidColor'), '#38bdf8')}
-          {color('emptyColor', t('designer.properties.emptyColor'), '#f1f5f9')}
-          {color('tankBorderColor', t('designer.properties.tankBorder'), HMI_COLORS.neutral)}
-        </>
-      )
-    }
     if (type === 'ALARM_LIST') {
       return (
         <>
           {color('headerBackground', t('designer.properties.headerOrGrid'), '#e2e8f0')}
           {color('iconColor', t('designer.properties.alarmIcon'), HMI_COLORS.warn)}
-        </>
-      )
-    }
-    if (EQUIPMENT_TYPES.includes(type)) {
-      return (
-        <>
-          {color('runningColor', t('designer.properties.runningColor'), HMI_COLORS.ok)}
-          {color('stoppedColor', t('designer.properties.stoppedColor'), '#64748b')}
-          {color('alarmColor', t('designer.properties.alarmColor'), HMI_COLORS.bad)}
-          {color('badgeBackground', t('designer.properties.badgeBackground'), '#f1f5f9')}
-        </>
-      )
-    }
-    if (type === 'PIPE') {
-      const shaded = config.appearance === '3d'
-      return (
-        <>
-          <SelectControl
-            label={t('designer.properties.appearance')}
-            value={shaded ? '3d' : 'flat'}
-            options={[
-              { value: 'flat', label: t('designer.properties.appearanceFlat') },
-              { value: '3d', label: t('designer.properties.appearance3d') },
-            ]}
-            onChange={(appearance) => onConfigChange({ appearance })}
-          />
-          {shaded && (
-            <>
-              {num('thickness', t('designer.properties.pipeThickness'), 16, { min: 4, max: 80 })}
-              <SelectControl
-                label={t('designer.properties.pipeArrow')}
-                value={stringValue(config.arrow, 'none')}
-                options={[
-                  { value: 'none', label: t('designer.properties.pipeArrowNone') },
-                  { value: 'end', label: t('designer.properties.pipeArrowEnd') },
-                  { value: 'start', label: t('designer.properties.pipeArrowStart') },
-                ]}
-                onChange={(arrow) => onConfigChange({ arrow })}
-              />
-              <SelectControl
-                label={t('designer.properties.pipeFlanges')}
-                value={stringValue(config.flanges, 'none')}
-                options={[
-                  { value: 'none', label: t('designer.properties.pipeFlangesNone') },
-                  { value: 'center', label: t('designer.properties.pipeFlangesCenter') },
-                  { value: 'both', label: t('designer.properties.pipeFlangesBoth') },
-                  { value: 'thirds', label: t('designer.properties.pipeFlangesThirds') },
-                ]}
-                onChange={(flanges) => onConfigChange({ flanges })}
-              />
-            </>
-          )}
-          {color('color', t('designer.properties.pipeColor'), HMI_COLORS.neutral)}
-          {color('flowColor', t('designer.properties.flowColor'), '#38bdf8')}
-          {color('flowHighlightColor', t('designer.properties.flowHighlight'), '#bae6fd')}
         </>
       )
     }

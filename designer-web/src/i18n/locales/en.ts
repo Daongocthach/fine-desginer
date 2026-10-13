@@ -1029,7 +1029,6 @@ export const en: TranslationResource = {
         LINEAR_GAUGE: 'Linear Gauge',
         DURATION_DISPLAY: 'Duration Display',
         QUALITY_DISPLAY: 'Quality Display',
-        TANK: 'Tank / Level',
         DATETIME: 'Date & Time',
         CHART: 'Bar Chart',
         REALTIME_TREND: 'Line Chart',
@@ -1042,15 +1041,6 @@ export const en: TranslationResource = {
         TAG_TABLE: 'Custom Table',
         TAG_TABLE_TAG_LIST: 'Tag Monitor Table',
         DATA_TABLE: 'Database Table',
-        MOTOR: 'Motor',
-        PUMP: 'Pump',
-        VALVE: 'Valve',
-        PIPE: 'Pipe',
-        CONVEYOR: 'Conveyor',
-        FAN: 'Fan',
-        SENSOR: 'Sensor',
-        HEATER: 'Heater',
-        CIRCUIT_BREAKER: 'Circuit Breaker',
         POPUP: 'Popup',
         POPUP_BUTTON: 'Popup button',
         LUCIDE_ICONS: 'Lucide Icons',
@@ -4197,30 +4187,6 @@ export const en: TranslationResource = {
       },
       DATA_TABLE: {
         title: 'Database Table',
-      },
-      MOTOR: {
-        label: 'Motor',
-      },
-      PUMP: {
-        label: 'Pump',
-      },
-      VALVE: {
-        label: 'Valve',
-      },
-      CONVEYOR: {
-        label: 'Conveyor',
-      },
-      FAN: {
-        label: 'Fan',
-      },
-      SENSOR: {
-        label: 'Sensor',
-      },
-      HEATER: {
-        label: 'Heater',
-      },
-      CIRCUIT_BREAKER: {
-        label: 'Breaker',
       },
     },
     symbolMissing: 'Symbol not found',

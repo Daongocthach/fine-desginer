@@ -1,14 +1,14 @@
 import type { TFunction } from 'i18next'
 import { Folder, Square, type LucideIcon } from 'lucide-react'
 import type { DesignerWidget } from '@/features/widgets/types'
-import { DEFAULT_PALETTE, EXTENDED_PALETTE_ITEMS } from '../constants/palette.constants'
+import { DEFAULT_PALETTE } from '../constants/palette.constants'
 
 const CONTAINER_TYPES = new Set(['PANEL', 'GROUP', 'FRAME', 'CONTAINER', 'POPUP'])
 
 /** First palette icon of each widget type (the icon users picked the widget by). */
 const ICON_BY_TYPE: ReadonlyMap<string, LucideIcon> = (() => {
   const map = new Map<string, LucideIcon>()
-  for (const item of [...DEFAULT_PALETTE, ...EXTENDED_PALETTE_ITEMS]) {
+  for (const item of DEFAULT_PALETTE) {
     if (item.icon && !map.has(item.type)) map.set(item.type, item.icon)
   }
   return map

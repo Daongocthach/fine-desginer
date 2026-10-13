@@ -15,19 +15,12 @@ import {
   ChevronDown,
   ChevronRight,
   Clock3,
-  Cog,
-  Fan,
-  Flame,
   Image as ImageIcon,
   LayoutGrid,
   PanelLeftClose,
-  RadioTower,
-  RotateCw,
   Search,
   Trash2,
-  Wind,
   X,
-  Zap,
 } from 'lucide-react'
 import { Button } from '@/common/components/ui/button'
 import { Input } from '@/common/components/ui/input'
@@ -161,21 +154,6 @@ function WidgetVisualPreview({ item }: { item: DesignerPaletteItem }) {
           </div>
         </div>
       )
-    case 'TANK':
-      return (
-        <div className="relative h-6 w-5 overflow-hidden rounded-b-md border border-slate-400 bg-slate-100 shadow-2xs dark:border-slate-600 dark:bg-slate-800">
-          <div className="absolute bottom-0 h-3/5 w-full bg-sky-400" />
-          <span className="absolute inset-0 flex items-center justify-center font-mono text-[6px] font-bold text-slate-900 dark:text-white">
-            65%
-          </span>
-        </div>
-      )
-    case 'PIPE':
-      return (
-        <div className="flex h-5 w-14 items-center justify-center">
-          <div className="h-2 w-full rounded-full border border-slate-400 bg-gradient-to-r from-sky-400 via-sky-200 to-sky-400 shadow-2xs dark:border-slate-600" />
-        </div>
-      )
     case 'LED':
       return (
         <div className="flex h-5 w-5 items-center justify-center rounded-full bg-emerald-500 shadow-xs shadow-emerald-500 ring-2 ring-emerald-300 dark:ring-emerald-800">
@@ -210,66 +188,6 @@ function WidgetVisualPreview({ item }: { item: DesignerPaletteItem }) {
           <div className="h-1 w-full rounded-2xs bg-blue-500/40" />
           <div className="h-0.5 w-full rounded-2xs bg-slate-200 dark:bg-slate-700" />
           <div className="h-0.5 w-full rounded-2xs bg-slate-200 dark:bg-slate-700" />
-        </div>
-      )
-    case 'MOTOR':
-      return (
-        <div className="relative flex h-6 w-6 items-center justify-center text-slate-700 dark:text-slate-200">
-          <Cog size={19} className="text-slate-700 dark:text-slate-200" />
-          <span className="absolute -top-0.5 -right-0.5 h-1.5 w-1.5 rounded-full border border-white bg-emerald-500 dark:border-slate-900" />
-        </div>
-      )
-    case 'PUMP':
-      return (
-        <div className="relative flex h-6 w-6 items-center justify-center text-slate-700 dark:text-slate-200">
-          <RotateCw size={17} className="text-slate-700 dark:text-slate-200" />
-          <span className="absolute -top-0.5 -right-0.5 h-1.5 w-1.5 rounded-full border border-white bg-emerald-500 dark:border-slate-900" />
-        </div>
-      )
-    case 'VALVE':
-      return (
-        <div className="relative flex h-6 w-6 items-center justify-center text-slate-700 dark:text-slate-200">
-          <Wind size={18} className="text-slate-700 dark:text-slate-200" />
-          <span className="absolute -top-0.5 -right-0.5 h-1.5 w-1.5 rounded-full border border-white bg-emerald-500 dark:border-slate-900" />
-        </div>
-      )
-    case 'CONVEYOR':
-      return (
-        <div className="relative flex h-4.5 w-12 items-center justify-between rounded border border-slate-400 bg-slate-100 px-1 dark:border-slate-600 dark:bg-slate-800">
-          <div className="h-2.5 w-2.5 rounded-full border border-slate-500 flex items-center justify-center">
-            <div className="h-1 w-1 rounded-full bg-emerald-500" />
-          </div>
-          <div className="h-2.5 w-2.5 rounded-full border border-slate-500 flex items-center justify-center">
-            <div className="h-1 w-1 rounded-full bg-emerald-500" />
-          </div>
-        </div>
-      )
-    case 'FAN':
-      return (
-        <div className="relative flex h-6 w-6 items-center justify-center text-slate-700 dark:text-slate-200">
-          <Fan size={19} className="text-slate-700 dark:text-slate-200" />
-          <span className="absolute -top-0.5 -right-0.5 h-1.5 w-1.5 rounded-full border border-white bg-emerald-500 dark:border-slate-900" />
-        </div>
-      )
-    case 'SENSOR':
-      return (
-        <div className="relative flex h-6 w-6 items-center justify-center text-blue-600 dark:text-blue-400">
-          <RadioTower size={18} />
-          <span className="absolute -top-0.5 -right-0.5 h-1.5 w-1.5 rounded-full border border-white bg-emerald-500 dark:border-slate-900" />
-        </div>
-      )
-    case 'HEATER':
-      return (
-        <div className="relative flex h-6 w-6 items-center justify-center text-amber-500">
-          <Flame size={18} />
-          <span className="absolute -top-0.5 -right-0.5 h-1.5 w-1.5 rounded-full border border-white bg-amber-500 dark:border-slate-900" />
-        </div>
-      )
-    case 'CIRCUIT_BREAKER':
-      return (
-        <div className="relative flex h-6 w-6 items-center justify-center text-amber-400">
-          <Zap size={18} />
-          <span className="absolute -top-0.5 -right-0.5 h-1.5 w-1.5 rounded-full border border-white bg-emerald-500 dark:border-slate-900" />
         </div>
       )
     case 'TEXT':

@@ -1,3 +1,4 @@
+import { migrateRetiredEquipment } from '@/features/widgets/utils/retired-equipment.utils'
 import { describe, expect, it } from 'vitest'
 import type { DesignerWidget } from '@/features/widgets/types'
 import {
@@ -9,7 +10,18 @@ import {
 } from './binding.utils'
 
 function widget(type: string, extra: Partial<DesignerWidget> = {}): DesignerWidget {
-  return { id: 'w', type, x: 0, y: 0, width: 100, height: 40, rotation: 0, zIndex: 0, config: {}, ...extra }
+  return migrateRetiredEquipment({
+    id: 'w',
+    type,
+    x: 0,
+    y: 0,
+    width: 100,
+    height: 40,
+    rotation: 0,
+    zIndex: 0,
+    config: {},
+    ...extra,
+  })
 }
 
 describe('bindablePropertiesOf', () => {
@@ -17,13 +29,15 @@ describe('bindablePropertiesOf', () => {
     'lists running and alarm for the %s device',
     (type) => {
       expect(bindablePropertiesOf(widget(type))).toEqual(
-        withDynamicProperties(['state', 'running', 'alarm', 'value', 'color', 'visible']),
+        withDynamicProperties(['color', 'state', 'running', 'open', 'alarm', 'value', 'flowing', 'visible']),
       )
     },
   )
 
   it('lists the properties the renderers read', () => {
-    expect(bindablePropertiesOf(widget('PIPE'))).toEqual(withDynamicProperties(['flowing', 'color', 'visible']))
+    expect(bindablePropertiesOf(widget('PIPE'))).toEqual(
+      withDynamicProperties(['color', 'state', 'running', 'open', 'alarm', 'value', 'flowing', 'visible']),
+    )
     expect(bindablePropertiesOf(widget('ICON'))).toEqual(withDynamicProperties(['color', 'badge', 'visible']))
     expect(bindablePropertiesOf(widget('LINEAR_GAUGE'))).toEqual(withDynamicProperties(['value', 'color', 'visible']))
     expect(bindablePropertiesOf(widget('BUTTON'))).toEqual(
@@ -41,7 +55,7 @@ describe('bindablePropertiesOf', () => {
   })
 
   it('accepts lower-case types and falls back to value and visible', () => {
-    expect(bindablePropertiesOf(widget('tank'))).toEqual(withDynamicProperties(['value', 'color', 'visible']))
+    expect(bindablePropertiesOf(widget('tank'))).toEqual(withDynamicProperties(['color', 'value', 'visible']))
     expect(bindablePropertiesOf(widget('CUSTOM_THING'))).toEqual(withDynamicProperties(['value', 'visible']))
   })
 
@@ -52,8 +66,8 @@ describe('bindablePropertiesOf', () => {
   })
 
   it('keeps the catalog propertySchema list first', () => {
-    const custom = widget('MOTOR', {
-      definition: { type: 'MOTOR', propertySchema: { bindable: ['value', 'value', 'speed'] } },
+    const custom = widget('CUSTOM', {
+      definition: { type: 'CUSTOM', propertySchema: { bindable: ['value', 'value', 'speed'] } },
     })
     expect(bindablePropertiesOf(custom)).toEqual(withDynamicProperties(['value', 'speed']))
   })
@@ -61,12 +75,6 @@ describe('bindablePropertiesOf', () => {
 
 describe('defaultBindingProperty', () => {
   it.each([
-    ['CONVEYOR', 'state'],
-    ['SENSOR', 'state'],
-    ['HEATER', 'state'],
-    ['CIRCUIT_BREAKER', 'state'],
-    ['MOTOR', 'state'],
-    ['PIPE', 'flowing'],
     ['SWITCH', 'value'],
     ['TOGGLE_BUTTON', 'value'],
     ['CHECKBOX', 'value'],

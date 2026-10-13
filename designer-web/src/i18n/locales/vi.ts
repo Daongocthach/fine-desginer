@@ -1027,7 +1027,6 @@ export const vi = {
         LINEAR_GAUGE: 'Đồng hồ tuyến tính',
         DURATION_DISPLAY: 'Hiển thị thời lượng',
         QUALITY_DISPLAY: 'Hiển thị chất lượng',
-        TANK: 'Bồn chứa / Mức',
         DATETIME: 'Ngày & Giờ',
         CHART: 'Biểu đồ cột',
         REALTIME_TREND: 'Biểu đồ đường',
@@ -1040,15 +1039,6 @@ export const vi = {
         TAG_TABLE: 'Bảng tùy chỉnh',
         TAG_TABLE_TAG_LIST: 'Bảng giám sát tag',
         DATA_TABLE: 'Bảng dữ liệu (Database)',
-        MOTOR: 'Động cơ',
-        PUMP: 'Máy bơm',
-        VALVE: 'Van',
-        PIPE: 'Đường ống',
-        CONVEYOR: 'Băng chuyền',
-        FAN: 'Quạt',
-        SENSOR: 'Cảm biến',
-        HEATER: 'Bộ gia nhiệt',
-        CIRCUIT_BREAKER: 'Aptomat (Cầu dao)',
         POPUP: 'Popup',
         POPUP_BUTTON: 'Nút mở popup',
         LUCIDE_ICONS: 'Lucide Icons',
@@ -4186,30 +4176,6 @@ export const vi = {
       },
       DATA_TABLE: {
         title: 'Bảng dữ liệu',
-      },
-      MOTOR: {
-        label: 'Động cơ',
-      },
-      PUMP: {
-        label: 'Máy bơm',
-      },
-      VALVE: {
-        label: 'Van',
-      },
-      CONVEYOR: {
-        label: 'Băng chuyền',
-      },
-      FAN: {
-        label: 'Quạt',
-      },
-      SENSOR: {
-        label: 'Cảm biến',
-      },
-      HEATER: {
-        label: 'Bộ gia nhiệt',
-      },
-      CIRCUIT_BREAKER: {
-        label: 'Aptomat',
       },
     },
     symbolMissing: 'Không tìm thấy ký hiệu',

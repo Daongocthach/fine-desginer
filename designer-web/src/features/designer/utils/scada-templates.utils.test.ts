@@ -1,9 +1,10 @@
+import { RETIRED_EQUIPMENT_TYPES } from '@/features/widgets/utils/retired-equipment.utils'
 import { describe, expect, it } from 'vitest'
 import i18n from '@/i18n/config'
 import { LAYOUT_TEMPLATES, layoutTemplateSize } from '../constants/layout-templates.constants'
 import { buildLayoutTemplate } from './layout-templates.utils'
 
-const DATA_TYPES = new Set(['NUMERIC_VALUE', 'TANK', 'PUMP', 'INDICATOR'])
+const DATA_TYPES = new Set(['NUMERIC_VALUE', 'INDICATOR'])
 
 describe('SCADA templates', () => {
   it('uses separate circle and numeric widgets for both alarm counters', () => {
@@ -69,7 +70,12 @@ describe('SCADA templates', () => {
         const size = layoutTemplateSize(key, { width: 1680, height: 945 })
         const { widgets } = buildLayoutTemplate(key, i18n.t, size, theme)
         for (const widget of widgets) {
-          if (DATA_TYPES.has(widget.type)) {
+          expect(RETIRED_EQUIPMENT_TYPES).not.toContain(widget.type)
+          if (
+            DATA_TYPES.has(widget.type) ||
+            widget.config.iconLevelProperty ||
+            (widget.config.iconStatusEnabled && widget.config.strictData)
+          ) {
             expect(widget.config.strictData, `${key}/${widget.name}`).toBe(true)
             expect(widget.config).not.toHaveProperty('value')
             expect(widget.config).not.toHaveProperty('state')

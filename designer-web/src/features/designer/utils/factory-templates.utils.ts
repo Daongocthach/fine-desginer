@@ -75,7 +75,12 @@ function page(p: ScadaPalette, name: string, title: string, subtitle: string, ch
     { background: p.page, borderColor: 'transparent', radius: 0 },
     {
       children: [
-        text('Title', title, { x: PAD, y: 18, width: 900, height: 38 }, { fontSize: 26, fontWeight: 700, color: p.text }),
+        text(
+          'Title',
+          title,
+          { x: PAD, y: 18, width: 900, height: 38 },
+          { fontSize: 26, fontWeight: 700, color: p.text },
+        ),
         text('Subtitle', subtitle, { x: PAD, y: 56, width: 900, height: 24 }, { fontSize: 14, color: p.muted }),
         ...children,
       ],
@@ -98,11 +103,11 @@ function button(name: string, label: string, rect: Rect, background: string, tex
 /* --------------------------------------------------------------- equipment */
 
 const MACHINE_KINDS = [
-  { type: 'MOTOR', prefix: 'CNC', key: 'kindCnc' },
-  { type: 'PUMP', prefix: 'PMP', key: 'kindPump' },
-  { type: 'FAN', prefix: 'FAN', key: 'kindFan' },
-  { type: 'CONVEYOR', prefix: 'CVY', key: 'kindConveyor' },
-  { type: 'HEATER', prefix: 'OVN', key: 'kindOven' },
+  { icon: 'cog', prefix: 'CNC', key: 'kindCnc' },
+  { icon: 'rotate-cw', prefix: 'PMP', key: 'kindPump' },
+  { icon: 'fan', prefix: 'FAN', key: 'kindFan' },
+  { icon: 'cog', prefix: 'CVY', key: 'kindConveyor' },
+  { icon: 'flame', prefix: 'OVN', key: 'kindOven' },
 ] as const
 
 const OWNERS = [
@@ -122,7 +127,7 @@ export const EQUIPMENT_COLUMNS = 6
 export interface MockMachine {
   index: number
   row: number
-  type: string
+  icon: string
   code: string
   name: string
   owner: string
@@ -140,7 +145,7 @@ export function mockMachines(t: TFunction): MockMachine[] {
       machines.push({
         index,
         row,
-        type: kind.type,
+        icon: kind.icon,
         code: `${kind.prefix}-${row + 1}${number}`,
         name: `${t(`designer.templates.factory.${kind.key}`)} ${number}`,
         owner: OWNERS[index % OWNERS.length],
@@ -151,8 +156,23 @@ export function mockMachines(t: TFunction): MockMachine[] {
   return machines
 }
 
-function statusBadge(type: string, name: string, rect: Rect, running: boolean, fontSize = 11): TemplateNode {
-  return node(type, name, rect, strict({ display: 'badge', badgeStyle: 'solid', fontSize, sampleValue: running ? 'running' : 'stopped' }))
+function statusBadge(icon: string, name: string, rect: Rect, running: boolean, fontSize = 11): TemplateNode {
+  return node(
+    'ICON',
+    name,
+    rect,
+    strict({
+      iconSet: 'lucide',
+      icon,
+      iconStatusEnabled: true,
+      iconStatusProperty: 'running',
+      iconShowStatus: true,
+      iconHideGraphic: true,
+      badgeStyle: 'solid',
+      fontSize,
+      sampleValue: running ? 'running' : 'stopped',
+    }),
+  )
 }
 
 function machinePopup(t: TFunction, p: ScadaPalette, machine: MockMachine, ref: string): TemplateNode {
@@ -181,7 +201,7 @@ function machinePopup(t: TFunction, p: ScadaPalette, machine: MockMachine, ref: 
       ref,
       children: [
         label('Status label', k('status'), 64),
-        statusBadge(machine.type, k('status'), { x: 180, y: 64, width: 120, height: 28 }, machine.running, 12),
+        statusBadge(machine.icon, k('status'), { x: 180, y: 64, width: 120, height: 28 }, machine.running, 12),
         label('Code label', k('machineCode'), 108),
         value('Code', machine.code, 108),
         label('Owner label', k('owner'), 152),
@@ -229,10 +249,17 @@ export function buildEquipmentScreen(t: TFunction, p: ScadaPalette): TemplateNod
           actions: open,
           children: [
             node(
-              machine.type,
+              'ICON',
               `${machine.name} – ${k('image')}`,
               { x: Math.round((cardW - symbolSize) / 2), y: 8, width: symbolSize, height: symbolSize },
-              strict({ display: 'symbol', label: machine.name, sampleValue: machine.running ? 'running' : 'stopped' }),
+              strict({
+                iconSet: 'lucide',
+                icon: machine.icon,
+                iconStatusEnabled: true,
+                iconStatusProperty: 'running',
+                label: machine.name,
+                sampleValue: machine.running ? 'running' : 'stopped',
+              }),
               { actions: open },
             ),
             {
@@ -246,7 +273,7 @@ export function buildEquipmentScreen(t: TFunction, p: ScadaPalette): TemplateNod
             },
             {
               ...statusBadge(
-                machine.type,
+                machine.icon,
                 `${machine.name} – ${k('status')}`,
                 { x: cardW - 96, y: cardH - 36, width: 84, height: 24 },
                 machine.running,
@@ -273,8 +300,18 @@ export function buildSettingsScreen(t: TFunction, p: ScadaPalette): TemplateNode
   return page(p, k('settingsTitle'), k('settingsTitle'), k('settingsSubtitle'), [
     card(p, 'Language', k('languageTitle'), { x: PAD, y: CONTENT_TOP, width: half, height: 220 }, [
       desc('Language hint', k('languageHint'), { x: 20, y: 70, width: half - 120, height: 48 }),
-      node('LANGUAGE_SELECTOR', k('languageTitle'), { x: half - 84, y: 68, width: 56, height: 56 }, { color: p.accent, iconSize: 26 }),
-      text('Language current', k('languageCurrent'), { x: 20, y: 140, width: half - 40, height: 28 }, { fontSize: 14, color: p.text }),
+      node(
+        'LANGUAGE_SELECTOR',
+        k('languageTitle'),
+        { x: half - 84, y: 68, width: 56, height: 56 },
+        { color: p.accent, iconSize: 26 },
+      ),
+      text(
+        'Language current',
+        k('languageCurrent'),
+        { x: 20, y: 140, width: half - 40, height: 28 },
+        { fontSize: 14, color: p.text },
+      ),
     ]),
     card(p, 'Listening', k('listenTitle'), { x: rightX, y: CONTENT_TOP, width: half, height: 220 }, [
       desc('Listening hint', k('listenHint'), { x: 20, y: 64, width: half - 40, height: 44 }),
@@ -315,7 +352,13 @@ export function buildTrendScreen(t: TFunction, p: ScadaPalette): TemplateNode {
   const bottomY = CONTENT_TOP + topH + PAD
   const bottomH = height - bottomY - PAD
   const chartRect = (w: number, h: number): Rect => ({ x: 16, y: 56, width: w - 32, height: h - 72 })
-  const chartText = { textColor: p.text, gridColor: p.softBorder, showLegend: true, legendPosition: 'top', showStatus: false }
+  const chartText = {
+    textColor: p.text,
+    gridColor: p.softBorder,
+    showLegend: true,
+    legendPosition: 'top',
+    showStatus: false,
+  }
   return page(p, k('trendTitle'), k('trendTitle'), k('trendSubtitle'), [
     card(p, 'Pie card', k('pieTitle'), { x: PAD, y: CONTENT_TOP, width: half, height: topH }, [
       node(
@@ -419,51 +462,71 @@ export function buildHistoryScreen(t: TFunction, p: ScadaPalette): TemplateNode 
       { background: p.panel, borderColor: p.border, borderWidth: 1, radius: 12, shadowSize: 'sm' },
       {
         children: [
-          text('Table title', k('historyTable'), { x: 20, y: toolbarY, width: 400, height: 40 }, {
-            fontSize: 17,
-            fontWeight: 700,
-            color: p.text,
-          }),
-          node('TEXT_INPUT', k('search'), { x: tableW - 620, y: toolbarY, width: 360, height: 40 }, {
-            value: '',
-            placeholder: k('searchPlaceholder'),
-          }),
-          node('SELECT', k('statusFilter'), { x: tableW - 244, y: toolbarY, width: 224, height: 40 }, {
-            value: 'all',
-            options: [
-              { label: k('allStatuses'), value: 'all' },
-              { label: running, value: 'running' },
-              { label: stopped, value: 'stopped' },
-              { label: maintenance, value: 'maintenance' },
-            ],
-          }),
-          node('TAG_TABLE', k('historyTable'), { x: 16, y: 72, width: tableW - 32, height: tableH - 88 }, {
-            title: '',
-            showTitle: false,
-            showColumnHeader: true,
-            striped: true,
-            headerBackground: p.soft,
-            textColor: p.text,
-            dividerColor: p.softBorder,
-            fontSize: 14,
-            pageSize: 10,
-            columns: [
-              { id: 'time', label: k('colTime'), kind: 'text', width: 200 },
-              { id: 'code', label: k('machineCode'), kind: 'text', width: 150 },
-              { id: 'name', label: k('machineName'), kind: 'text', width: 220 },
-              { id: 'status', label: k('status'), kind: 'text', width: 160, align: 'center' },
-              { id: 'owner', label: k('owner'), kind: 'text', width: 220 },
-              { id: 'note', label: k('colNote'), kind: 'text' },
-            ],
-            rows,
-            columnRules: {
-              'c:status': [
-                { op: 'eq', value: running, color: p.okText, background: p.okSoft, bold: true },
-                { op: 'eq', value: stopped, color: '#334155', background: '#e2e8f0', bold: true },
-                { op: 'eq', value: maintenance, color: p.warnText, background: p.warnSoft, bold: true },
+          text(
+            'Table title',
+            k('historyTable'),
+            { x: 20, y: toolbarY, width: 400, height: 40 },
+            {
+              fontSize: 17,
+              fontWeight: 700,
+              color: p.text,
+            },
+          ),
+          node(
+            'TEXT_INPUT',
+            k('search'),
+            { x: tableW - 620, y: toolbarY, width: 360, height: 40 },
+            {
+              value: '',
+              placeholder: k('searchPlaceholder'),
+            },
+          ),
+          node(
+            'SELECT',
+            k('statusFilter'),
+            { x: tableW - 244, y: toolbarY, width: 224, height: 40 },
+            {
+              value: 'all',
+              options: [
+                { label: k('allStatuses'), value: 'all' },
+                { label: running, value: 'running' },
+                { label: stopped, value: 'stopped' },
+                { label: maintenance, value: 'maintenance' },
               ],
             },
-          }),
+          ),
+          node(
+            'TAG_TABLE',
+            k('historyTable'),
+            { x: 16, y: 72, width: tableW - 32, height: tableH - 88 },
+            {
+              title: '',
+              showTitle: false,
+              showColumnHeader: true,
+              striped: true,
+              headerBackground: p.soft,
+              textColor: p.text,
+              dividerColor: p.softBorder,
+              fontSize: 14,
+              pageSize: 10,
+              columns: [
+                { id: 'time', label: k('colTime'), kind: 'text', width: 200 },
+                { id: 'code', label: k('machineCode'), kind: 'text', width: 150 },
+                { id: 'name', label: k('machineName'), kind: 'text', width: 220 },
+                { id: 'status', label: k('status'), kind: 'text', width: 160, align: 'center' },
+                { id: 'owner', label: k('owner'), kind: 'text', width: 220 },
+                { id: 'note', label: k('colNote'), kind: 'text' },
+              ],
+              rows,
+              columnRules: {
+                'c:status': [
+                  { op: 'eq', value: running, color: p.okText, background: p.okSoft, bold: true },
+                  { op: 'eq', value: stopped, color: '#334155', background: '#e2e8f0', bold: true },
+                  { op: 'eq', value: maintenance, color: p.warnText, background: p.warnSoft, bold: true },
+                ],
+              },
+            },
+          ),
         ],
       },
     ),

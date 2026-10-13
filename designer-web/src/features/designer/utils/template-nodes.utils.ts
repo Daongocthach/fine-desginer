@@ -1,6 +1,7 @@
+import { migrateRetiredEquipment } from '@/features/widgets/utils/retired-equipment.utils'
 import type { TFunction } from 'i18next'
 import type { WidgetConfig } from '@/features/widgets/types'
-import { DEFAULT_PALETTE, EXTENDED_PALETTE_ITEMS } from '../constants/palette.constants'
+import { DEFAULT_PALETTE } from '../constants/palette.constants'
 import type { AutoLayoutConfig, LayoutItemConfig } from '../types/auto-layout.types'
 import { localizeWidgetDefaults } from './palette.utils'
 
@@ -44,8 +45,7 @@ export const FILL: LayoutItemConfig = { width: 'fill', height: 'fill' }
 export const TRANSPARENT: WidgetConfig = { background: 'transparent', borderColor: 'transparent', radius: 0 }
 
 export function defaultsOf(type: string, t: TFunction): WidgetConfig {
-  const item =
-    DEFAULT_PALETTE.find((entry) => entry.type === type) ?? EXTENDED_PALETTE_ITEMS.find((entry) => entry.type === type)
+  const item = DEFAULT_PALETTE.find((entry) => entry.type === type)
   return structuredClone(localizeWidgetDefaults(type, item?.defaultConfig, t) ?? {})
 }
 
@@ -55,7 +55,7 @@ export function widget(
   name: string,
   options: Omit<TemplateNode, 'type' | 'name'> = {},
 ): TemplateNode {
-  return { type, name, ...options, config: { ...defaultsOf(type, t), ...options.config } }
+  return migrateRetiredEquipment({ type, name, ...options, config: { ...defaultsOf(type, t), ...options.config } })
 }
 
 export function box(

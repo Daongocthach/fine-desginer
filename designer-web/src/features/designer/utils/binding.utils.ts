@@ -33,7 +33,6 @@ export function defaultBindingProperty(type?: string): string {
     case 'INDICATOR':
     case 'LED':
     case 'GAUGE':
-    case 'TANK':
     case 'PROGRESS_BAR':
     case 'SLIDER':
     case 'NUMERIC_VALUE':
@@ -48,17 +47,6 @@ export function defaultBindingProperty(type?: string): string {
     case 'DONUT_CHART':
     case 'SCATTER_CHART':
       return 'value'
-    case 'PUMP':
-    case 'MOTOR':
-    case 'VALVE':
-    case 'FAN':
-    case 'CONVEYOR':
-    case 'SENSOR':
-    case 'HEATER':
-    case 'CIRCUIT_BREAKER':
-      return 'state'
-    case 'PIPE':
-      return 'flowing'
     case 'RECTANGLE':
     case 'ELLIPSE':
     case 'TRIANGLE':
@@ -76,6 +64,10 @@ export function defaultBindingProperty(type?: string): string {
 
 /** Property a new binding of `widget` targets first: a SCADA tank's liquid level, else its type's main property. */
 export function defaultBindingPropertyOf(widget: Pick<DesignerWidget, 'type' | 'config'>): string {
+  if (widget.type.toUpperCase() === 'ICON' && typeof widget.config.iconLevelProperty === 'string')
+    return widget.config.iconLevelProperty
+  if (widget.type.toUpperCase() === 'ICON' && widget.config.iconStatusEnabled === true)
+    return typeof widget.config.iconStatusProperty === 'string' ? widget.config.iconStatusProperty : 'state'
   if (
     widget.type.toUpperCase() === 'ICON' &&
     widget.config.iconSet === 'scada' &&
@@ -84,8 +76,6 @@ export function defaultBindingPropertyOf(widget: Pick<DesignerWidget, 'type' | '
     return SCADA_LEVEL_KEY
   return defaultBindingProperty(widget.type)
 }
-
-const DEVICE_BINDABLE = ['state', 'running', 'alarm', 'value', 'color', 'visible']
 const INPUT_BINDABLE = ['value', 'disabled', 'visible']
 const TWO_STATE_BINDABLE = ['value', 'state', 'disabled', 'visible']
 const LEVEL_BINDABLE = ['value', 'color', 'visible']
@@ -103,7 +93,6 @@ export const BINDABLE_PROPERTIES: Readonly<Record<string, readonly string[]>> = 
   GAUGE: LEVEL_BINDABLE,
   LINEAR_GAUGE: LEVEL_BINDABLE,
   PROGRESS_BAR: LEVEL_BINDABLE,
-  TANK: LEVEL_BINDABLE,
   NUMERIC_VALUE: ['value', 'color', 'valueBackground', 'status', 'visible'],
   PANEL: ['headerExtra', 'visible'],
   SLIDER: INPUT_BINDABLE,
@@ -115,15 +104,6 @@ export const BINDABLE_PROPERTIES: Readonly<Record<string, readonly string[]>> = 
   ROCKER_BUTTON: INPUT_BINDABLE,
   SWITCH: TWO_STATE_BINDABLE,
   TOGGLE_BUTTON: TWO_STATE_BINDABLE,
-  MOTOR: DEVICE_BINDABLE,
-  PUMP: DEVICE_BINDABLE,
-  VALVE: DEVICE_BINDABLE,
-  FAN: DEVICE_BINDABLE,
-  CONVEYOR: DEVICE_BINDABLE,
-  SENSOR: DEVICE_BINDABLE,
-  HEATER: DEVICE_BINDABLE,
-  CIRCUIT_BREAKER: DEVICE_BINDABLE,
-  PIPE: ['flowing', 'color', 'visible'],
   ICON: ['color', 'visible'],
   CHART: ['value', 'series', 'visible'],
   REALTIME_TREND: ['value', 'series', 'value2', 'visible'],
@@ -163,6 +143,16 @@ export function bindablePropertiesOf(widget: DesignerWidget): string[] {
 
 function ownBindableProperties(widget: DesignerWidget): string[] {
   const properties = baseBindableProperties(widget)
+  if (widget.type.toUpperCase() === 'ICON' && widget.config.iconStatusEnabled === true) {
+    return withDynamicProperties(
+      [...properties, 'state', 'running', 'open', 'alarm', 'value', 'flowing'].filter(
+        (p, i, all) => all.indexOf(p) === i,
+      ),
+    )
+  }
+  if (widget.type.toUpperCase() === 'ICON' && typeof widget.config.iconLevelProperty === 'string') {
+    return [...new Set([...properties, widget.config.iconLevelProperty, 'color'])]
+  }
   if (widget.type.toUpperCase() === 'ICON' && widget.config.iconSet !== 'scada' && widget.config.iconSet !== 'svg') {
     // A line icon can carry a count bubble (e.g. active alarms on a bell).
     return properties.includes('badge')

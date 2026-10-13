@@ -8,7 +8,7 @@ describe('DesignerSidebar', () => {
     render(<DesignerSidebar onWidgetClick={handleWidgetClick} />)
 
     const treeitems = screen.getAllByRole('treeitem')
-    const button = treeitems.find((el) => el.tagName === 'BUTTON' && el.textContent?.includes('Khung'))!
+    const button = treeitems.find((el) => el.tagName === 'BUTTON' && el.textContent?.includes('Khung / Thẻ'))!
     expect(button).toBeDefined()
     fireEvent.click(button)
 
@@ -21,7 +21,7 @@ describe('DesignerSidebar', () => {
     render(<DesignerSidebar onWidgetClick={handleWidgetClick} />)
 
     const treeitems = screen.getAllByRole('treeitem')
-    const button = treeitems.find((el) => el.tagName === 'BUTTON' && el.textContent?.includes('Khung'))!
+    const button = treeitems.find((el) => el.tagName === 'BUTTON' && el.textContent?.includes('Khung / Thẻ'))!
 
     const dataTransfer = {
       setData: vi.fn(),
@@ -52,7 +52,7 @@ describe('DesignerSidebar', () => {
     render(<DesignerSidebar onWidgetClick={handleWidgetClick} />)
 
     const treeitems = screen.getAllByRole('treeitem')
-    const button = treeitems.find((el) => el.tagName === 'BUTTON' && el.textContent?.includes('Khung'))!
+    const button = treeitems.find((el) => el.tagName === 'BUTTON' && el.textContent?.includes('Khung / Thẻ'))!
 
     const dataTransfer = {
       setData: vi.fn(),
