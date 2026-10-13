@@ -1,3 +1,4 @@
+import { EventHandlersModule } from './modules/event-handlers/event-handlers.module';
 import { Module } from '@nestjs/common';
 import { APP_GUARD, APP_INTERCEPTOR } from '@nestjs/core';
 import { ConfigModule } from '@nestjs/config';
@@ -56,6 +57,7 @@ import { WidgetsModule } from './modules/widgets/widgets.module';
     WidgetsModule,
     WidgetBindingsModule,
     WidgetActionsModule,
+    EventHandlersModule,
   ],
   controllers: [HealthController],
   providers: [

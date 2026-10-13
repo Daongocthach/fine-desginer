@@ -2,7 +2,7 @@ import { BadRequestException, ConflictException, ForbiddenException, Injectable,
 import { Prisma } from '@prisma/client';
 import { AuthUser } from '../../common/interfaces/auth-user.interface';
 import { PrismaService } from '../../database/prisma.service';
-import { collectReferences, convertLegacyScreen, type ComponentVersionRecord, type Issue, type LegacyWidget, type ScreenDocument } from '../../hmi-core';
+import { actionTagReferences, collectReferences, convertLegacyScreen, runScriptTarget, scriptFunctionNames, scriptImportGraph, type ComponentVersionRecord, type Issue, type LegacyWidget, type ScreenDocument } from '../../hmi-core';
 import { ComponentLibraryService, hasPermission } from './component-library.service';
 import { DocumentsService } from './documents.service';
 import { invalid } from './hmi-errors';
@@ -64,6 +64,8 @@ export interface ReleaseSnapshotV2 {
   languages: unknown[];
   translations: unknown[];
   codeAssets: unknown[];
+  /** Screen- and project-level event handlers (absent in releases published before them). */
+  eventHandlers?: unknown[];
 }
 
 /**
@@ -99,6 +101,7 @@ export class ReleasesService {
             screens: { orderBy: [{ isStartup: 'desc' }, { createdAt: 'asc' }] },
             languages: { orderBy: [{ isDefault: 'desc' }, { createdAt: 'asc' }] },
             codeAssets: { orderBy: { createdAt: 'asc' } },
+            eventHandlers: { orderBy: [{ event: 'asc' }, { sortOrder: 'asc' }, { createdAt: 'asc' }] },
           },
         });
         const startup = project.screens.find((screen) => screen.isStartup);
@@ -137,6 +140,10 @@ export class ReleasesService {
           references.writableTagIds.forEach((id) => writable.add(id));
           references.assetIds.forEach((id) => assetIds.add(id));
         }
+        // Screen / project event handlers: scripts must exist and export the function.
+        issues.push(...releaseHandlerIssues(project.eventHandlers, project.codeAssets, project.screens));
+        const handlerReferences = actionTagReferences(project.eventHandlers);
+        handlerReferences.writableTagIds.forEach((id) => writable.add(id));
         if (issues.length) throw invalid('The project cannot be published', issues);
         const assets = assetIds.size
           ? Object.fromEntries((await tx.projectAsset.findMany({ where: { projectId, id: { in: [...assetIds] } }, select: { id: true, url: true } })).map((row) => [row.id, row.url]))
@@ -174,7 +181,9 @@ export class ReleasesService {
           widgetsByScreen,
           languages: JSON.parse(JSON.stringify(project.languages)) as unknown[],
           translations: JSON.parse(JSON.stringify(translations)) as unknown[],
-          codeAssets: JSON.parse(JSON.stringify(project.codeAssets)) as unknown[],
+          // Only the code the release runs: referenced scripts/HTML and the scripts they import.
+          codeAssets: JSON.parse(JSON.stringify(releaseCodeAssets(project.codeAssets, widgetRows, project.eventHandlers))) as unknown[],
+          eventHandlers: JSON.parse(JSON.stringify(project.eventHandlers)) as unknown[],
         };
         // Everything the build and the package need is fixed here, in the same
         // transaction as the snapshot; the build never reads the draft.
@@ -353,4 +362,63 @@ export class ReleasesService {
     this.writableCache.set(publication.id, ids);
     return ids;
   }
+}
+
+type CodeAssetRow = { id: string; kind: string; name: string; source: string };
+
+/**
+ * Code assets a release needs: scripts called by RUN_SCRIPT (widget actions,
+ * event handlers, legacy `scriptAssetId`), linked legacy HTML, and every
+ * script they import (directly or not).
+ */
+export function releaseCodeAssets<T extends CodeAssetRow>(
+  assets: readonly T[],
+  widgets: ReadonlyArray<{ config: unknown; actions?: ReadonlyArray<{ action: string; config: unknown }> }>,
+  handlers: ReadonlyArray<{ action: string; config: unknown }>,
+): T[] {
+  const used = new Set<string>();
+  for (const widget of widgets) {
+    const config = (widget.config ?? {}) as Record<string, unknown>;
+    for (const key of ['scriptAssetId', 'htmlAssetId']) if (typeof config[key] === 'string') used.add(config[key] as string);
+    for (const action of widget.actions ?? []) {
+      const target = runScriptTarget(action);
+      if (target) used.add(target.assetId);
+    }
+  }
+  for (const handler of handlers) {
+    const target = runScriptTarget(handler);
+    if (target) used.add(target.assetId);
+  }
+  const scripts = assets.filter((asset) => asset.kind === 'SCRIPT');
+  const { edges } = scriptImportGraph(scripts);
+  const queue = [...used];
+  while (queue.length) {
+    const id = queue.pop()!;
+    for (const next of edges.get(id) ?? []) if (!used.has(next)) {
+      used.add(next);
+      queue.push(next);
+    }
+  }
+  return assets.filter((asset) => used.has(asset.id));
+}
+
+/** Publish errors of screen / project event handlers calling scripts. */
+export function releaseHandlerIssues(
+  handlers: ReadonlyArray<{ id: string; screenId: string | null; event: string; action: string; config: unknown }>,
+  assets: readonly CodeAssetRow[],
+  screens: ReadonlyArray<{ id: string; name: string }>,
+): Issue[] {
+  const issues: Issue[] = [];
+  const scripts = new Map(assets.filter((asset) => asset.kind === 'SCRIPT').map((asset) => [asset.id, asset]));
+  for (const handler of handlers) {
+    const target = runScriptTarget(handler);
+    if (!target) continue;
+    const scope = handler.screenId ? (screens.find((screen) => screen.id === handler.screenId)?.name ?? handler.screenId) : 'Project';
+    const path = `${scope}: event handler ${handler.event}`;
+    const asset = scripts.get(target.assetId);
+    if (!asset) issues.push({ path, message: `Script ${target.assetId} is not a script of this project`, severity: 'error' });
+    else if (!scriptFunctionNames(asset.source).includes(target.function))
+      issues.push({ path, message: `Script "${asset.name}" does not export a function "${target.function}"`, severity: 'error' });
+  }
+  return issues;
 }
