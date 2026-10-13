@@ -1440,6 +1440,20 @@ function ChartDesign({ widget, onConfigChange, onChange, projectId, layout, effe
                 value={legend.showValue}
                 onChange={(legendShowValue) => onConfigChange({ legendShowValue })}
               />
+              <ToggleControl
+                label={t('designer.inspector.legend.showTitle')}
+                value={legend.showTitle}
+                onChange={(legendShowTitle) => onConfigChange({ legendShowTitle })}
+              />
+              {legend.showTitle && (
+                <TextControl
+                  enableSymbols
+                  label={t('designer.inspector.legend.titleText')}
+                  value={typeof config.legendTitle === 'string' ? config.legendTitle : ''}
+                  placeholder={t('widgets.chart.legend')}
+                  onChange={(legendTitle) => onConfigChange({ legendTitle: legendTitle || undefined })}
+                />
+              )}
             </>
           )}
         </Section>

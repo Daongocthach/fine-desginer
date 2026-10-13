@@ -178,6 +178,11 @@ describe('chart-series.utils', () => {
       fontSize: 48,
     })
     expect(chartLegendSettings({}, 'SCATTER_CHART', 2).showValue).toBe(false)
+    expect(chartLegendSettings({}, 'CHART', 2)).toMatchObject({ showTitle: false, title: '' })
+    expect(chartLegendSettings({ legendShowTitle: true, legendTitle: '  Nhiệt độ ' }, 'CHART', 2)).toMatchObject({
+      showTitle: true,
+      title: 'Nhiệt độ',
+    })
   })
 
   it('compares series by their tags only', () => {

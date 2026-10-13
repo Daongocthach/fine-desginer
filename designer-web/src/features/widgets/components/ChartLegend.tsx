@@ -70,6 +70,15 @@ export function ChartLegend({
           : cn('flex-wrap items-center gap-x-3 gap-y-1', JUSTIFY[settings.align]),
       )}
     >
+      {settings.showTitle && (
+        <span
+          data-chart-legend-title=""
+          className={cn('min-w-0 shrink-0 truncate font-semibold', vertical ? 'w-full px-[0.3em]' : 'max-w-[16em]')}
+          title={settings.title || t('widgets.chart.legend')}
+        >
+          {settings.title || t('widgets.chart.legend')}
+        </span>
+      )}
       {items.map((item) => {
         const content = (
           <>

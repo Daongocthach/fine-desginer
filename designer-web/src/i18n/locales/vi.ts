@@ -2644,6 +2644,8 @@ export const vi = {
         fontSize: 'Cỡ chữ',
         color: 'Màu chữ',
         showValue: 'Hiện giá trị',
+        showTitle: 'Hiện tiêu đề',
+        titleText: 'Tiêu đề',
         rename: 'Đổi tên {{name}}',
       },
       hints: {

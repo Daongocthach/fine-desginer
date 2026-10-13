@@ -2649,6 +2649,8 @@ export const en: TranslationResource = {
         fontSize: 'Font size',
         color: 'Text colour',
         showValue: 'Show values',
+        showTitle: 'Show title',
+        titleText: 'Title text',
         rename: 'Rename {{name}}',
       },
       hints: {

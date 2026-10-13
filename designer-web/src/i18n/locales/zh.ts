@@ -2613,6 +2613,8 @@ export const zh: TranslationResource = {
         fontSize: '字号',
         color: '文字颜色',
         showValue: '显示数值',
+        showTitle: '显示标题',
+        titleText: '标题文字',
         rename: '重命名 {{name}}',
       },
       hints: {

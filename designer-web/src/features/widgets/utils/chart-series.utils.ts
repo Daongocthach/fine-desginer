@@ -210,6 +210,10 @@ export interface ChartLegendSettings {
   fontSize: number
   color?: string
   showValue: boolean
+  /** Show the legend title. */
+  showTitle: boolean
+  /** Typed title text (trimmed; empty means the default "Legend" text). */
+  title: string
 }
 
 const LEGEND_POSITIONS: readonly ChartLegendPosition[] = ['top', 'bottom', 'left', 'right']
@@ -240,7 +244,9 @@ export function chartLegendSettings(config: WidgetConfig, type: string, seriesCo
   const color = typeof config.legendColor === 'string' && config.legendColor ? config.legendColor : undefined
   const showValue =
     typeof config.legendShowValue === 'boolean' ? config.legendShowValue : type.toUpperCase() !== 'SCATTER_CHART'
-  return { visible, position, align, fontSize, color, showValue }
+  const showTitle = config.legendShowTitle === true
+  const title = typeof config.legendTitle === 'string' ? config.legendTitle.trim() : ''
+  return { visible, position, align, fontSize, color, showValue, showTitle, title }
 }
 
 /** Whether two series lists read the same tags (only then do the widget bindings need an update). */

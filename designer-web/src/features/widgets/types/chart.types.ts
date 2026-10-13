@@ -49,6 +49,10 @@ export interface ChartGeneralConfig {
   legendColor?: string
   /** Show the current value next to each legend name (default: yes, scatter: no). */
   legendShowValue?: boolean
+  /** Show a title above / before the legend items (default: no). */
+  legendShowTitle?: boolean
+  /** Text of the legend title (empty: the default "Legend" text). */
+  legendTitle?: string
   showGrid?: boolean
   gridColor?: string
   textColor?: string
