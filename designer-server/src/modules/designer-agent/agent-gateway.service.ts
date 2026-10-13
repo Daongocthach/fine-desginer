@@ -53,6 +53,12 @@ export class AgentGatewayService {
   private modelCache?: { models: GatewayModel[]; expiresAt: number };
   constructor(private readonly config: ConfigService) {}
 
+  /** The tool-using agent loop (AI_AGENT_LOOP, default on). */
+  agentLoopEnabled() {
+    const value = this.config.get<unknown>('AI_AGENT_LOOP');
+    return value !== false && String(value ?? 'true').toLowerCase() !== 'false';
+  }
+
   private visionPatterns(): readonly string[] {
     const configured = this.config.get<unknown>('AI_VISION_MODELS');
     const patterns = Array.isArray(configured)

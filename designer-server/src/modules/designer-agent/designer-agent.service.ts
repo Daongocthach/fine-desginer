@@ -4,7 +4,9 @@ import {
   ConflictException,
   Injectable,
   NotFoundException,
+  Optional,
 } from '@nestjs/common';
+import { ModuleRef } from '@nestjs/core';
 import { Prisma } from '@prisma/client';
 import { PrismaService } from '../../database/prisma.service';
 import { plainToInstance } from 'class-transformer';
@@ -22,6 +24,18 @@ import {
 } from './dto/agent-design-operation.dto';
 import { ChatAgentDto } from './dto/chat-agent.dto';
 import { DEFAULT_AGENT_SKILLS } from './agent-skills';
+import { applyDesignOperations } from './tools/design-operations';
+import { TagsService } from '../tags/tags.service';
+import { AgentDraft, type AgentTagOperation } from './tools/agent-draft';
+import {
+  createToolContext,
+  type AgentToolContext,
+  type BrowsedNode,
+} from './tools/agent-tools';
+import { runAgentLoop, type AgentStep } from './tools/agent-loop';
+import { isQuickCommand, runQuickCommand } from './tools/quick-commands';
+import { lintScreen, type LintReport } from './tools/screen-lint';
+import { AgentTagOperationDto } from './dto/agent-design-operation.dto';
 import { ValidateAgentDesignDto } from './dto/validate-agent-design.dto';
 import {
   DESIGN_AGENT_INSTRUCTIONS,
@@ -40,12 +54,27 @@ interface RunningRequest {
   screenId: string;
   userId: string;
   controller: AbortController;
+  /** Tool steps of the agent so far, shown while the request runs. */
+  steps: AgentStep[];
 }
 
-function definedFields<T extends object>(value: T): T {
+/** Proposal extras of the tool-using agent. */
+interface ProposalExtras {
+  tagOperations?: AgentTagOperation[];
+  steps?: AgentStep[];
+  lint?: LintReport;
+}
+
+/** Tag patch without undefined fields, in the shape of the tag update DTO. */
+function definedPatch(patch: {
+  name?: string;
+  unit?: string;
+  dataType?: string;
+  metadata?: Record<string, unknown>;
+}) {
   return Object.fromEntries(
-    Object.entries(value).filter(([, field]) => field !== undefined),
-  ) as T;
+    Object.entries(patch).filter(([, value]) => value !== undefined),
+  ) as typeof patch;
 }
 
 function isAbortError(error: unknown) {
@@ -61,6 +90,8 @@ export class DesignerAgentService {
     private readonly gateway: AgentGatewayService,
     private readonly conversations: AgentConversationsService,
     private readonly screens?: ScreensService,
+    @Optional() private readonly tags?: TagsService,
+    @Optional() private readonly moduleRef?: ModuleRef,
   ) {}
 
   async settings(screenId: string) {
@@ -131,6 +162,7 @@ export class DesignerAgentService {
       screenId,
       userId,
       controller: new AbortController(),
+      steps: [],
     };
     this.running.set(dto.conversationId, request);
     let started = false;
@@ -149,6 +181,37 @@ export class DesignerAgentService {
         dto.conversationId,
         dto.requestId,
       );
+
+      // Slash commands run the tools directly: no model, works offline.
+      if (dto.mode !== 'design' && isQuickCommand(dto.prompt)) {
+        const outcome = await this.quickCommand(screenId, dto);
+        request.controller.signal.throwIfAborted();
+        if (outcome.kind === 'answer') {
+          const saved = await this.conversations.finishTurn(
+            dto.conversationId,
+            dto.requestId,
+            { mode: 'discuss', content: outcome.message },
+          );
+          return {
+            kind: 'message' as const,
+            messageId: saved.id,
+            message: outcome.message,
+            readyToDesign: false,
+            revision: dto.revision,
+          };
+        }
+        const saved = await this.conversations.finishTurn(
+          dto.conversationId,
+          dto.requestId,
+          {
+            mode: 'design',
+            content: outcome.normalizedProposal.assistantMessage,
+            model: outcome.model,
+            proposal: outcome as unknown as Record<string, unknown>,
+          },
+        );
+        return { ...outcome, messageId: saved.id, proposalState: 'PENDING' };
+      }
 
       if (dto.mode === 'discuss') {
         const greeting = this.greeting(dto.prompt);
@@ -190,12 +253,14 @@ export class DesignerAgentService {
         );
         planConsumed = true;
       }
-      const proposal = await this.designProposal(
-        screenId,
-        dto,
-        history,
-        request.controller.signal,
-      );
+      const proposal = this.useAgentLoop()
+        ? await this.loopProposal(screenId, dto, history, request)
+        : await this.designProposal(
+            screenId,
+            dto,
+            history,
+            request.controller.signal,
+          );
       request.controller.signal.throwIfAborted();
       if (proposal.kind === 'answer') {
         const saved = await this.conversations.finishTurn(
@@ -400,6 +465,198 @@ export class DesignerAgentService {
         );
       }
     }
+  }
+
+  /** Tool-using loop unless AI_AGENT_LOOP=false (test doubles default to the single call). */
+  private useAgentLoop() {
+    return typeof this.gateway.agentLoopEnabled === 'function'
+      ? this.gateway.agentLoopEnabled()
+      : false;
+  }
+
+  /** Steps of a request in progress (the user's own). */
+  progress(screenId: string, userId: string, requestId: string) {
+    for (const request of this.running.values())
+      if (
+        request.requestId === requestId &&
+        request.screenId === screenId &&
+        request.userId === userId
+      )
+        return { running: true, steps: request.steps };
+    return { running: false, steps: [] as AgentStep[] };
+  }
+
+  /** Draft of the stored screen plus the tool context of one request. */
+  private async agentWorkspace(screenId: string, selection?: string[]) {
+    const context = await this.getContext(screenId);
+    if (context.screen.widgets.length > 1000)
+      throw new BadRequestException('Tối đa 1000 widget.');
+    const base = this.documentFromContext(context);
+    const draft = new AgentDraft(base, {
+      id: context.screen.id,
+      projectId: context.screen.projectId,
+      width: context.screen.width,
+      height: context.screen.height,
+    });
+    const tools = createToolContext(this.prisma, draft, {
+      selection,
+      browse: this.browser(context.screen.projectId),
+    });
+    return { context, base, draft, tools };
+  }
+
+  /**
+   * OPC UA browsing through the datasource service, resolved lazily so this
+   * module does not load the OPC UA client unless a tool browses.
+   */
+  private browser(projectId: string): AgentToolContext['browse'] {
+    const moduleRef = this.moduleRef;
+    if (!moduleRef) return undefined;
+    return async (datasourceId, nodeId) => {
+      const { DatasourcesService } =
+        await import('../datasources/datasources.service');
+      const service = moduleRef.get(DatasourcesService, { strict: false });
+      const result = await service.browse(projectId, datasourceId, nodeId);
+      return { nodes: result.nodes as BrowsedNode[] };
+    };
+  }
+
+  private async quickCommand(screenId: string, dto: ChatAgentDto) {
+    const { context, base, draft, tools } = await this.agentWorkspace(
+      screenId,
+      dto.selection,
+    );
+    let outcome: Awaited<ReturnType<typeof runQuickCommand>>;
+    try {
+      outcome = await runQuickCommand(dto.prompt, tools);
+    } catch (error) {
+      if (error instanceof BadRequestException)
+        return { kind: 'answer' as const, message: this.errorText(error) };
+      throw error;
+    }
+    if (outcome.kind === 'answer' || !draft.hasChanges())
+      return { kind: 'answer' as const, message: outcome.message };
+    return this.proposalFromDraft(screenId, context, base, draft, {
+      message: outcome.message,
+      model: 'lệnh nhanh',
+      revision: dto.revision,
+      appliedSkills: [],
+    });
+  }
+
+  /** Design request handled by the tool-using agent loop. */
+  private async loopProposal(
+    screenId: string,
+    dto: ChatAgentDto,
+    history: AgentHistory,
+    request: RunningRequest,
+  ) {
+    const skills = dto.skills.filter((skill) => skill.enabled);
+    if (
+      skills.reduce((total, skill) => total + skill.instructions.length, 0) >
+      32000
+    )
+      throw new BadRequestException(
+        'Tổng nội dung skill bật vượt 32000 ký tự.',
+      );
+    const { context, base, draft, tools } = await this.agentWorkspace(
+      screenId,
+      dto.selection,
+    );
+    const hasImages = Boolean(dto.images?.length);
+    const result = await runAgentLoop({
+      prompt: dto.prompt,
+      history,
+      images: dto.images,
+      skills,
+      draft,
+      tools,
+      signal: request.controller.signal,
+      complete: (messages, options) =>
+        this.gateway.complete(dto.model, messages, hasImages, options),
+      validate: async () =>
+        (
+          await this.validate(
+            screenId,
+            {
+              assistantMessage: 'Đề xuất.',
+              design: structuredClone(draft.document),
+            },
+            new Set(draft.pendingTags.keys()),
+          )
+        ).warnings,
+      applyLegacy: async (operations) => {
+        this.completeWidgetPatches(draft.document, operations);
+        const proposal = plainToInstance(ValidateAgentDesignDto, {
+          assistantMessage: 'Đề xuất.',
+          operations,
+        });
+        const errors = await validateDto(proposal, {
+          whitelist: true,
+          forbidNonWhitelisted: true,
+          forbidUnknownValues: true,
+        });
+        if (errors.length || !proposal.operations)
+          throw new BadRequestException('Thao tác không đúng schema.');
+        draft.applyOperations(proposal.operations);
+      },
+      onStep: (step) => request.steps.push(step),
+    });
+    if (result.kind === 'answer')
+      return {
+        kind: 'answer' as const,
+        message: result.message,
+        model: result.model,
+      };
+    return this.proposalFromDraft(screenId, context, base, draft, {
+      message: result.message,
+      model: result.model,
+      revision: dto.revision,
+      appliedSkills: skills.map((skill) => skill.name),
+      steps: result.steps,
+      lint: result.lint,
+    });
+  }
+
+  /** Proposal in the shape the client already reviews, plus tag operations. */
+  private async proposalFromDraft(
+    screenId: string,
+    context: Awaited<ReturnType<DesignerAgentService['getContext']>>,
+    base: SaveScreenDesignDto,
+    draft: AgentDraft,
+    meta: {
+      message: string;
+      model: string;
+      revision: number;
+      appliedSkills: string[];
+      steps?: AgentStep[];
+      lint?: LintReport;
+    },
+  ) {
+    const checked = await this.validate(
+      screenId,
+      {
+        assistantMessage: meta.message,
+        design: structuredClone(draft.document),
+      },
+      new Set(draft.pendingTags.keys()),
+    );
+    const extras: ProposalExtras = {
+      tagOperations: draft.tagOperations,
+      ...(meta.steps ? { steps: meta.steps } : {}),
+      lint: meta.lint ?? lintScreen(draft.document, draft.screen),
+    };
+    return {
+      kind: 'proposal' as const,
+      ...checked,
+      // Only what the request changed; unchanged widgets are not resent.
+      operations: this.diffOperations(base, draft.document),
+      ...extras,
+      baseVersion: context.screen.designVersion,
+      model: meta.model,
+      revision: meta.revision,
+      appliedSkills: meta.appliedSkills,
+    };
   }
 
   private errorText(error: BadGatewayException | BadRequestException) {
@@ -718,44 +975,255 @@ export class DesignerAgentService {
   }
 
   async apply(screenId: string, userId: string, dto: ApplyAgentProposalDto) {
-    if (dto.operations.length === 0)
+    const tagOperations = dto.tagOperations ?? [];
+    if (dto.operations.length === 0 && tagOperations.length === 0)
       throw new BadRequestException('Proposal must contain an operation');
     if (!this.screens)
       throw new ConflictException('Screen design service is unavailable');
+    if (tagOperations.length && !this.tags)
+      throw new ConflictException('Tag service is unavailable');
 
-    // Rebase stale operations transparently until this request claims the
-    // current revision. Users never need to regenerate a proposal solely
-    // because another editor saved while they were reviewing it.
+    const changes = tagOperations.length
+      ? await this.applyTagOperations(screenId, tagOperations)
+      : undefined;
+    try {
+      const operations = changes
+        ? this.remapTagIds(dto.operations, changes.created)
+        : dto.operations;
+      const saved = await this.saveOperations(screenId, operations);
+      const deleted = changes
+        ? await this.deleteUnusedTags(screenId, tagOperations)
+        : undefined;
+      if (dto.messageId)
+        await this.conversations
+          .markApplied({ screenId, userId }, dto.messageId)
+          .catch(() => undefined);
+      return changes
+        ? {
+            ...saved,
+            tagChanges: {
+              created: changes.created.size,
+              updated: changes.restore.length,
+              deleted: deleted?.deleted ?? 0,
+              skipped: deleted?.skipped ?? [],
+            },
+          }
+        : saved;
+    } catch (error) {
+      if (changes) await this.rollbackTagChanges(changes);
+      throw error;
+    }
+  }
+
+  /**
+   * Saves widget operations. Stale operations are rebased transparently until
+   * this request claims the current revision, so users never regenerate a
+   * proposal solely because another editor saved while they were reviewing.
+   */
+  private async saveOperations(
+    screenId: string,
+    operations: AgentDesignOperationDto[],
+  ) {
     for (let attempt = 0; attempt < MAX_APPLY_REBASE_ATTEMPTS; attempt += 1) {
       const context = await this.getContext(screenId);
       const candidate = this.applyOperations(
         this.documentFromContext(context),
-        dto.operations,
+        operations,
       );
       const checked = await this.validate(screenId, {
         assistantMessage: 'Đề xuất đã được kiểm tra.',
         design: candidate,
       });
-      const saved = await this.screens.saveDesign(
+      const saved = await this.screens!.saveDesign(
         screenId,
         checked.normalizedProposal.design,
         { expectedVersion: context.screen.designVersion },
       );
-      if (saved) {
-        if (dto.messageId)
-          await this.conversations
-            .markApplied({ screenId, userId }, dto.messageId)
-            .catch(() => undefined);
-        return saved;
-      }
+      if (saved) return saved;
     }
-
     throw new ConflictException(
       'Màn hình đang được lưu liên tục. Hãy bấm Áp dụng lại; không cần tạo lại đề xuất AI.',
     );
   }
 
-  async validate(screenId: string, proposal: ValidateAgentDesignDto) {
+  /** Creates and updates tags; returns what is needed to undo it. */
+  private async applyTagOperations(
+    screenId: string,
+    operations: AgentTagOperationDto[],
+  ) {
+    const screen = await this.prisma.screen.findUnique({
+      where: { id: screenId },
+      select: { projectId: true },
+    });
+    if (!screen) throw new NotFoundException('Screen not found');
+    const projectId = screen.projectId;
+    const created = new Map<string, string>();
+    const restore: {
+      id: string;
+      data: {
+        name: string;
+        unit?: string;
+        dataType: string;
+        metadata: Record<string, unknown>;
+      };
+    }[] = [];
+    const changes = { created, restore };
+    try {
+      const creates = operations.filter((item) => item.type === 'CREATE_TAG');
+      const groups = new Map<string, AgentTagOperationDto[]>();
+      for (const item of creates)
+        groups.set(item.tag!.datasourceId, [
+          ...(groups.get(item.tag!.datasourceId) ?? []),
+          item,
+        ]);
+      for (const [datasourceId, group] of groups)
+        for (let start = 0; start < group.length; start += 500) {
+          const chunk = group.slice(start, start + 500);
+          const rows = await this.tags!.createBulk({
+            projectId,
+            datasourceId,
+            tags: chunk.map((item) => ({
+              externalId: item.tag!.address,
+              name: item.tag!.name,
+              address: item.tag!.address,
+              dataType: item.tag!.dataType,
+              access: item.tag!.access ?? 'READ',
+              ...(item.tag!.unit ? { unit: item.tag!.unit } : {}),
+              ...(item.tag!.metadata ? { metadata: item.tag!.metadata } : {}),
+            })),
+          });
+          (rows ?? []).forEach((row, index) =>
+            created.set(chunk[index].tagId, row.id),
+          );
+        }
+
+      const updates = operations.filter((item) => item.type === 'UPDATE_TAG');
+      if (updates.length) {
+        const current = await this.prisma.tag.findMany({
+          where: { id: { in: updates.map((item) => item.tagId) }, projectId },
+          select: {
+            id: true,
+            name: true,
+            unit: true,
+            dataType: true,
+            config: true,
+          },
+        });
+        const byId = new Map(current.map((tag) => [tag.id, tag]));
+        for (const item of updates) {
+          const tag = byId.get(item.tagId);
+          if (!tag)
+            throw new BadRequestException(
+              `Tag ${item.name ?? item.tagId} không thuộc dự án.`,
+            );
+          const patch = definedPatch(item.patch ?? {});
+          if (!Object.keys(patch).length) continue;
+          await this.tags!.update(item.tagId, patch);
+          restore.push({
+            id: tag.id,
+            data: {
+              name: tag.name,
+              ...(tag.unit ? { unit: tag.unit } : {}),
+              dataType: tag.dataType,
+              metadata: this.jsonObject(tag.config as Record<string, unknown>),
+            },
+          });
+        }
+      }
+    } catch (error) {
+      await this.rollbackTagChanges(changes);
+      throw error;
+    }
+    return changes;
+  }
+
+  private async rollbackTagChanges(changes: {
+    created: Map<string, string>;
+    restore: { id: string; data: Record<string, unknown> }[];
+  }) {
+    for (const id of changes.created.values())
+      await this.tags?.remove(id).catch(() => undefined);
+    for (const item of changes.restore)
+      await this.tags?.update(item.id, item.data).catch(() => undefined);
+  }
+
+  /** Bindings and write actions that used a placeholder id use the created tag. */
+  private remapTagIds(
+    operations: AgentDesignOperationDto[],
+    created: ReadonlyMap<string, string>,
+  ): AgentDesignOperationDto[] {
+    if (!created.size) return operations;
+    return operations.map((operation) => {
+      if (!operation.widget) return operation;
+      const widget = structuredClone(operation.widget);
+      widget.bindings = widget.bindings?.map((binding) => ({
+        ...binding,
+        tagId: created.get(binding.tagId) ?? binding.tagId,
+      }));
+      widget.actions = widget.actions?.map((action) => ({
+        ...action,
+        target:
+          action.target && created.has(action.target)
+            ? created.get(action.target)
+            : action.target,
+      }));
+      return { ...operation, widget } as AgentDesignOperationDto;
+    });
+  }
+
+  /** Deletes tags of the proposal that nothing uses once the design is saved. */
+  private async deleteUnusedTags(
+    screenId: string,
+    operations: AgentTagOperationDto[],
+  ) {
+    const ids = operations
+      .filter((item) => item.type === 'DELETE_TAG')
+      .map((item) => item.tagId);
+    if (!ids.length) return { deleted: 0, skipped: [] as string[] };
+    const screen = await this.prisma.screen.findUnique({
+      where: { id: screenId },
+      select: { projectId: true },
+    });
+    const [tags, bindings, actions] = await Promise.all([
+      this.prisma.tag.findMany({
+        where: { id: { in: ids }, projectId: screen?.projectId },
+        select: { id: true, name: true },
+      }),
+      this.prisma.widgetBinding.findMany({
+        where: { tagId: { in: ids } },
+        select: { tagId: true },
+      }),
+      this.prisma.widgetAction.findMany({
+        where: { target: { in: ids } },
+        select: { target: true },
+      }),
+    ]);
+    const used = new Set([
+      ...bindings.map((item) => item.tagId),
+      ...actions.map((item) => item.target),
+    ]);
+    const skipped: string[] = [];
+    let deleted = 0;
+    for (const tag of tags) {
+      if (used.has(tag.id)) {
+        skipped.push(tag.name);
+        continue;
+      }
+      await this.tags!.remove(tag.id);
+      deleted += 1;
+    }
+    return { deleted, skipped };
+  }
+
+  /**
+   * Checks a candidate design. `pendingTagIds` are tags the same proposal
+   * creates; bindings may use them before they exist.
+   */
+  async validate(
+    screenId: string,
+    proposal: ValidateAgentDesignDto,
+    pendingTagIds: ReadonlySet<string> = new Set(),
+  ) {
     const screen = await this.prisma.screen.findUnique({
       where: { id: screenId },
       select: { projectId: true, width: true, height: true },
@@ -882,7 +1350,7 @@ export class DesignerAgentService {
           (widget.bindings ?? []).map((binding) => binding.tagId),
         ),
       ),
-    ];
+    ].filter((tagId) => !pendingTagIds.has(tagId));
     if (bindingTagIds.length > 0) {
       const validTagCount = await this.prisma.tag.count({
         where: {
@@ -991,73 +1459,7 @@ export class DesignerAgentService {
     base: SaveScreenDesignDto,
     operations: AgentDesignOperationDto[],
   ): SaveScreenDesignDto {
-    const next = structuredClone(base);
-    const widgets = new Map(next.widgets.map((widget) => [widget.id!, widget]));
-
-    for (const operation of operations) {
-      if (operation.type === 'ADD_WIDGET') {
-        if (!operation.widget || operation.widgetId || operation.screen)
-          throw new BadRequestException('Invalid ADD_WIDGET operation');
-        const widget = structuredClone(operation.widget);
-        widget.id ??= randomUUID();
-        if (widgets.has(widget.id))
-          throw new BadRequestException(`Duplicate widget ID: ${widget.id}`);
-        widgets.set(widget.id, widget);
-        continue;
-      }
-      if (operation.type === 'UPDATE_WIDGET') {
-        if (!operation.widgetId || !operation.widget || operation.screen)
-          throw new BadRequestException('Invalid UPDATE_WIDGET operation');
-        if (!widgets.has(operation.widgetId))
-          throw new BadRequestException(
-            `Widget not found: ${operation.widgetId}`,
-          );
-        if (operation.widget.id && operation.widget.id !== operation.widgetId)
-          throw new BadRequestException('Updated widget ID cannot change');
-        const current = widgets.get(operation.widgetId)!;
-        // DTO instances carry undefined keys for omitted fields; a patch only
-        // changes the fields it sets.
-        const patch = definedFields(structuredClone(operation.widget));
-        widgets.set(operation.widgetId, {
-          ...current,
-          ...patch,
-          id: operation.widgetId,
-          position: patch.position
-            ? { ...current.position, ...definedFields(patch.position) }
-            : current.position,
-          // Patches carry only changed config keys.
-          config: patch.config
-            ? { ...current.config, ...patch.config }
-            : current.config,
-          bindings: patch.bindings ?? current.bindings,
-          actions: patch.actions ?? current.actions,
-        });
-        continue;
-      }
-      if (operation.type === 'REMOVE_WIDGET') {
-        if (!operation.widgetId || operation.widget || operation.screen)
-          throw new BadRequestException('Invalid REMOVE_WIDGET operation');
-        if (!widgets.delete(operation.widgetId))
-          throw new BadRequestException(
-            `Widget not found: ${operation.widgetId}`,
-          );
-        continue;
-      }
-      if (operation.type === 'UPDATE_SCREEN') {
-        if (!operation.screen || operation.widget || operation.widgetId)
-          throw new BadRequestException('Invalid UPDATE_SCREEN operation');
-        const { name, description, background } = operation.screen;
-        next.screen = {
-          ...next.screen,
-          ...(name === undefined ? {} : { name }),
-          ...(description === undefined ? {} : { description }),
-          ...(background === undefined ? {} : { background }),
-        };
-      }
-    }
-
-    next.widgets = [...widgets.values()];
-    return next;
+    return applyDesignOperations(base, operations);
   }
 
   private diffOperations(

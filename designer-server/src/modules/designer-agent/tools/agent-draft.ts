@@ -1,0 +1,214 @@
+import { BadRequestException } from '@nestjs/common';
+import { randomUUID } from 'node:crypto';
+import type {
+  SaveScreenDesignDto,
+  ScreenDesignWidgetDto,
+} from '../../screens/dto/save-screen-design.dto';
+import type { AgentDesignOperationDto } from '../dto/agent-design-operation.dto';
+import { applyDesignOperations } from './design-operations';
+
+/** Tag changes of a proposal. CREATE_TAG ids are placeholders until applied. */
+export type AgentTagOperation =
+  | {
+      type: 'CREATE_TAG';
+      tagId: string;
+      tag: {
+        datasourceId: string;
+        name: string;
+        address: string;
+        dataType: string;
+        access?: 'READ' | 'WRITE' | 'READ_WRITE';
+        unit?: string;
+        metadata?: Record<string, unknown>;
+      };
+    }
+  | {
+      type: 'UPDATE_TAG';
+      tagId: string;
+      /** Current name, for review. */
+      name?: string;
+      patch: {
+        name?: string;
+        unit?: string;
+        dataType?: string;
+        metadata?: Record<string, unknown>;
+      };
+    }
+  | { type: 'DELETE_TAG'; tagId: string; name?: string };
+
+export interface DraftTag {
+  id: string;
+  name: string;
+  address: string;
+  dataType: string;
+  access: string;
+  unit: string | null;
+  config: unknown;
+  datasourceId?: string;
+}
+
+/**
+ * Working copy of a screen document and of project tag changes that the
+ * agent tools edit during one request. Nothing is stored until the user
+ * applies the resulting proposal.
+ */
+export class AgentDraft {
+  readonly base: SaveScreenDesignDto;
+  document: SaveScreenDesignDto;
+  readonly tagOperations: AgentTagOperation[] = [];
+  /** Tags the request creates; tools can bind them before they exist. */
+  readonly pendingTags = new Map<string, DraftTag>();
+  readonly notes: string[] = [];
+
+  constructor(
+    base: SaveScreenDesignDto,
+    readonly screen: {
+      id: string;
+      projectId: string;
+      width: number;
+      height: number;
+    },
+  ) {
+    this.base = structuredClone(base);
+    this.document = structuredClone(base);
+  }
+
+  get widgets() {
+    return this.document.widgets;
+  }
+
+  widget(id: string): ScreenDesignWidgetDto {
+    const found = this.document.widgets.find((item) => item.id === id);
+    if (!found) throw new BadRequestException(`Widget not found: ${id}`);
+    if (found.locked)
+      throw new BadRequestException(`Widget "${found.name}" đang khóa.`);
+    return found;
+  }
+
+  applyOperations(operations: AgentDesignOperationDto[]) {
+    this.document = applyDesignOperations(this.document, operations);
+  }
+
+  addWidgets(widgets: ScreenDesignWidgetDto[]) {
+    const ids: string[] = [];
+    const maxZ = Math.max(
+      0,
+      ...this.document.widgets.map((item) => item.position?.zIndex ?? 0),
+    );
+    widgets.forEach((item, index) => {
+      const copy = structuredClone(item);
+      copy.id ??= randomUUID();
+      if (this.document.widgets.some((existing) => existing.id === copy.id))
+        throw new BadRequestException(`Duplicate widget ID: ${copy.id}`);
+      copy.position = { zIndex: maxZ + 1 + index, ...copy.position };
+      this.document.widgets.push(copy);
+      ids.push(copy.id);
+    });
+    return ids;
+  }
+
+  removeWidgets(ids: string[]) {
+    for (const id of ids) this.widget(id);
+    const removed = new Set(ids);
+    // Children go with their parent.
+    let grew = true;
+    while (grew) {
+      grew = false;
+      for (const item of this.document.widgets)
+        if (
+          item.parentWidgetId &&
+          removed.has(item.parentWidgetId) &&
+          !removed.has(item.id!)
+        ) {
+          removed.add(item.id!);
+          grew = true;
+        }
+    }
+    this.document.widgets = this.document.widgets.filter(
+      (item) => !removed.has(item.id!),
+    );
+    return [...removed];
+  }
+
+  bind(
+    widgetId: string,
+    property: string,
+    tagId: string,
+    bindingType: 'READ' | 'WRITE' | 'TWO_WAY' = 'READ',
+  ) {
+    const target = this.widget(widgetId);
+    const bindings = (target.bindings ?? []).filter(
+      (item) => item.property !== property,
+    );
+    bindings.push({ tagId, property, bindingType, config: {} });
+    target.bindings = bindings;
+  }
+
+  unbind(widgetId: string, property?: string) {
+    const target = this.widget(widgetId);
+    target.bindings = property
+      ? (target.bindings ?? []).filter((item) => item.property !== property)
+      : [];
+  }
+
+  /** Records a tag change; repeated updates of one tag are merged. */
+  addTagOperation(operation: AgentTagOperation) {
+    if (operation.type === 'UPDATE_TAG') {
+      const pending = this.pendingTags.get(operation.tagId);
+      const create = this.tagOperations.find(
+        (item) => item.type === 'CREATE_TAG' && item.tagId === operation.tagId,
+      );
+      if (pending && create?.type === 'CREATE_TAG') {
+        Object.assign(create.tag, operation.patch);
+        Object.assign(pending, operation.patch);
+        return;
+      }
+      const existing = this.tagOperations.find(
+        (item) => item.type === 'UPDATE_TAG' && item.tagId === operation.tagId,
+      );
+      if (existing?.type === 'UPDATE_TAG') {
+        Object.assign(existing.patch, operation.patch);
+        return;
+      }
+    }
+    if (operation.type === 'DELETE_TAG') {
+      if (this.pendingTags.delete(operation.tagId)) {
+        const index = this.tagOperations.findIndex(
+          (item) => item.tagId === operation.tagId,
+        );
+        if (index >= 0) this.tagOperations.splice(index, 1);
+        return;
+      }
+      for (let index = this.tagOperations.length - 1; index >= 0; index -= 1)
+        if (this.tagOperations[index].tagId === operation.tagId)
+          this.tagOperations.splice(index, 1);
+    }
+    if (operation.type === 'CREATE_TAG')
+      this.pendingTags.set(operation.tagId, {
+        id: operation.tagId,
+        name: operation.tag.name,
+        address: operation.tag.address,
+        dataType: operation.tag.dataType,
+        access: operation.tag.access ?? 'READ',
+        unit: operation.tag.unit ?? null,
+        config: operation.tag.metadata ?? {},
+        datasourceId: operation.tag.datasourceId,
+      });
+    this.tagOperations.push(operation);
+  }
+
+  deletedTagIds() {
+    return new Set(
+      this.tagOperations
+        .filter((item) => item.type === 'DELETE_TAG')
+        .map((item) => item.tagId),
+    );
+  }
+
+  hasChanges() {
+    return (
+      this.tagOperations.length > 0 ||
+      JSON.stringify(this.base) !== JSON.stringify(this.document)
+    );
+  }
+}

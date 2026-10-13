@@ -1,0 +1,368 @@
+[
+  {
+    "id": "A1",
+    "phase": "A",
+    "effort": "S",
+    "title": "Tách applyDesignOperations ra tools/design-operations.ts",
+    "files": [
+      "/Users/finepro/Workspace/fine-designer/designer-server/src/modules/designer-agent/tools/design-operations.ts",
+      "/Users/finepro/Workspace/fine-designer/designer-server/src/modules/designer-agent/designer-agent.service.ts"
+    ],
+    "acceptance": [
+      "spec designer-agent cũ pass"
+    ],
+    "verify": "cd /Users/finepro/Workspace/fine-designer/designer-server && pnpm test -- src/modules/designer-agent && pnpm build",
+    "dependsOn": [],
+    "done": true,
+    "status": "done"
+  },
+  {
+    "id": "A2",
+    "phase": "A",
+    "effort": "M",
+    "title": "Công cụ thuần: tag-roles, layout, screen-lint, equipment-templates",
+    "files": [
+      "/Users/finepro/Workspace/fine-designer/designer-server/src/modules/designer-agent/tools/tag-roles.ts",
+      "/Users/finepro/Workspace/fine-designer/designer-server/src/modules/designer-agent/tools/layout.ts",
+      "/Users/finepro/Workspace/fine-designer/designer-server/src/modules/designer-agent/tools/screen-lint.ts",
+      "/Users/finepro/Workspace/fine-designer/designer-server/src/modules/designer-agent/tools/equipment-templates.ts"
+    ],
+    "acceptance": [
+      "tools.spec.ts pass"
+    ],
+    "verify": "cd /Users/finepro/Workspace/fine-designer/designer-server && pnpm test -- src/modules/designer-agent && pnpm build",
+    "dependsOn": [],
+    "done": true,
+    "status": "done"
+  },
+  {
+    "id": "A3",
+    "phase": "A",
+    "effort": "L",
+    "title": "AgentDraft + 28 công cụ đọc/đề xuất",
+    "files": [
+      "/Users/finepro/Workspace/fine-designer/designer-server/src/modules/designer-agent/tools/agent-draft.ts",
+      "/Users/finepro/Workspace/fine-designer/designer-server/src/modules/designer-agent/tools/agent-tools.ts",
+      "/Users/finepro/Workspace/fine-designer/designer-server/src/modules/designer-agent/tools/tool-args.ts",
+      "/Users/finepro/Workspace/fine-designer/designer-server/src/modules/designer-agent/tools/testing/agent-fixtures.ts"
+    ],
+    "acceptance": [
+      "thẻ thiết bị tự gắn tag",
+      "auto_bind theo tên",
+      "clone_and_remap P101→P102",
+      "create/rename/delete tag là đề xuất",
+      "từ chối xóa tag đang dùng"
+    ],
+    "verify": "cd /Users/finepro/Workspace/fine-designer/designer-server && pnpm test -- src/modules/designer-agent && pnpm build",
+    "dependsOn": [],
+    "done": true,
+    "status": "done"
+  },
+  {
+    "id": "A4",
+    "phase": "A",
+    "effort": "M",
+    "title": "Vòng lặp agent giao thức JSON",
+    "files": [
+      "/Users/finepro/Workspace/fine-designer/designer-server/src/modules/designer-agent/tools/agent-loop.ts",
+      "/Users/finepro/Workspace/fine-designer/designer-server/src/modules/designer-agent/tools/agent-loop.spec.ts"
+    ],
+    "acceptance": [
+      "lỗi công cụ trả lại model",
+      "repair khi validate lỗi",
+      "JSON lẫn văn bản",
+      "hủy được"
+    ],
+    "verify": "cd /Users/finepro/Workspace/fine-designer/designer-server && pnpm test -- src/modules/designer-agent && pnpm build",
+    "dependsOn": [],
+    "done": true,
+    "status": "done"
+  },
+  {
+    "id": "A5",
+    "phase": "A",
+    "effort": "M",
+    "title": "Lệnh nhanh /… không cần AI",
+    "files": [
+      "/Users/finepro/Workspace/fine-designer/designer-server/src/modules/designer-agent/tools/quick-commands.ts"
+    ],
+    "acceptance": [
+      "/gantag, /xep, /kiemtra, /thietbi, /doiten, /trogiup"
+    ],
+    "verify": "cd /Users/finepro/Workspace/fine-designer/designer-server && pnpm test -- src/modules/designer-agent && pnpm build",
+    "dependsOn": [],
+    "done": true,
+    "status": "done"
+  },
+  {
+    "id": "A6",
+    "phase": "A",
+    "effort": "M",
+    "title": "Service: quickCommand, loopProposal, proposalFromDraft, progress",
+    "files": [
+      "/Users/finepro/Workspace/fine-designer/designer-server/src/modules/designer-agent/designer-agent.service.ts",
+      "/Users/finepro/Workspace/fine-designer/designer-server/src/modules/designer-agent/designer-agent.controller.ts",
+      "/Users/finepro/Workspace/fine-designer/designer-server/src/modules/designer-agent/dto/chat-agent.dto.ts"
+    ],
+    "acceptance": [
+      "designer-agent.tools.spec.ts pass"
+    ],
+    "verify": "cd /Users/finepro/Workspace/fine-designer/designer-server && pnpm test -- src/modules/designer-agent && pnpm build",
+    "dependsOn": [],
+    "done": true,
+    "status": "done"
+  },
+  {
+    "id": "A7",
+    "phase": "A",
+    "effort": "M",
+    "title": "Apply tagOperations + rollback + chỉ xóa tag không dùng",
+    "files": [
+      "/Users/finepro/Workspace/fine-designer/designer-server/src/modules/designer-agent/designer-agent.service.ts",
+      "/Users/finepro/Workspace/fine-designer/designer-server/src/modules/designer-agent/dto/agent-design-operation.dto.ts"
+    ],
+    "acceptance": [
+      "id tạm được thay bằng id thật",
+      "rollback khi saveDesign lỗi"
+    ],
+    "verify": "cd /Users/finepro/Workspace/fine-designer/designer-server && pnpm test -- src/modules/designer-agent && pnpm build",
+    "dependsOn": [],
+    "done": true,
+    "status": "done"
+  },
+  {
+    "id": "A8",
+    "phase": "A",
+    "effort": "S",
+    "title": "Wiring TagsModule, AI_AGENT_LOOP",
+    "files": [
+      "/Users/finepro/Workspace/fine-designer/designer-server/src/modules/designer-agent/designer-agent.module.ts",
+      "/Users/finepro/Workspace/fine-designer/designer-server/src/modules/tags/tags.module.ts",
+      "/Users/finepro/Workspace/fine-designer/designer-server/src/config/env.validation.ts",
+      "/Users/finepro/Workspace/fine-designer/designer-server/.env.example",
+      "/Users/finepro/Workspace/fine-designer/designer-server/src/modules/designer-agent/agent-gateway.service.ts"
+    ],
+    "acceptance": [
+      "AppModule DI compile OK"
+    ],
+    "verify": "cd /Users/finepro/Workspace/fine-designer/designer-server && pnpm test -- src/modules/designer-agent && pnpm build",
+    "dependsOn": [],
+    "done": true,
+    "status": "done"
+  },
+  {
+    "id": "A9",
+    "phase": "A",
+    "effort": "M",
+    "title": "Frontend: tag ops, lint, bước, progress, selection, i18n",
+    "files": [
+      "/Users/finepro/Workspace/fine-designer/designer-web/src/features/designer/components/AgentProposalDialog.tsx",
+      "/Users/finepro/Workspace/fine-designer/designer-web/src/features/designer/components/DesignerAgentPanel.tsx",
+      "/Users/finepro/Workspace/fine-designer/designer-web/src/features/designer/types/designer-agent.types.ts",
+      "/Users/finepro/Workspace/fine-designer/designer-web/src/features/designer/hooks/useDesignerAgent.ts",
+      "/Users/finepro/Workspace/fine-designer/designer-web/src/i18n/locales/vi.ts"
+    ],
+    "acceptance": [
+      "AgentProposalDialog.test.tsx pass",
+      "build + build:runtime pass"
+    ],
+    "verify": "cd /Users/finepro/Workspace/fine-designer/designer-web && npx tsc -b && npx vitest run src/features/designer && npm run build && npm run build:runtime",
+    "dependsOn": [],
+    "done": true,
+    "status": "done"
+  },
+  {
+    "id": "A10",
+    "phase": "A",
+    "effort": "S",
+    "title": "Tài liệu docs/designer-agent.md",
+    "files": [
+      "/Users/finepro/Workspace/fine-designer/docs/designer-agent.md",
+      "/Users/finepro/Workspace/fine-designer/docs/README.md"
+    ],
+    "acceptance": [
+      "Người dùng đọc"
+    ],
+    "verify": "",
+    "dependsOn": [],
+    "done": true,
+    "status": "done"
+  },
+  {
+    "id": "R1",
+    "phase": "R",
+    "effort": "S",
+    "title": "Gateway trung lập (AI_PROVIDER, bỏ chữ 9Router trong lỗi)",
+    "files": [
+      "/Users/finepro/Workspace/fine-designer/designer-server/src/modules/designer-agent/agent-gateway.service.ts",
+      "/Users/finepro/Workspace/fine-designer/designer-server/src/config/env.validation.ts",
+      "/Users/finepro/Workspace/fine-designer/designer-server/.env.example"
+    ],
+    "acceptance": [
+      "không còn '9Router' trong thông báo trả client",
+      "spec gateway cập nhật"
+    ],
+    "verify": "cd /Users/finepro/Workspace/fine-designer/designer-server && pnpm test -- src/modules/designer-agent && pnpm build",
+    "dependsOn": [],
+    "done": false,
+    "status": "todo"
+  },
+  {
+    "id": "R2",
+    "phase": "R",
+    "effort": "M",
+    "title": "Ép JSON schema (AI_JSON_SCHEMA)",
+    "files": [
+      "/Users/finepro/Workspace/fine-designer/designer-server/src/modules/designer-agent/agent-gateway.service.ts",
+      "/Users/finepro/Workspace/fine-designer/designer-server/src/modules/designer-agent/tools/agent-loop.ts"
+    ],
+    "acceptance": [
+      "spec kiểm response_format",
+      "mặc định không đổi"
+    ],
+    "verify": "cd /Users/finepro/Workspace/fine-designer/designer-server && pnpm test -- src/modules/designer-agent && pnpm build",
+    "dependsOn": [
+      "R1"
+    ],
+    "done": false,
+    "status": "todo"
+  },
+  {
+    "id": "R3",
+    "phase": "R",
+    "effort": "M",
+    "title": "Gợi ý lệnh khi gõ '/'",
+    "files": [
+      "/Users/finepro/Workspace/fine-designer/designer-web/src/features/designer/components/DesignerAgentPanel.tsx"
+    ],
+    "acceptance": [
+      "gõ /xe thấy /xep"
+    ],
+    "verify": "cd /Users/finepro/Workspace/fine-designer/designer-web && npx tsc -b && npx vitest run src/features/designer && npm run build && npm run build:runtime",
+    "dependsOn": [],
+    "done": false,
+    "status": "todo"
+  },
+  {
+    "id": "R4",
+    "phase": "R",
+    "effort": "M",
+    "title": "Danh sách bước trực tiếp trong bong bóng đang chạy",
+    "files": [
+      "/Users/finepro/Workspace/fine-designer/designer-web/src/features/designer/components/DesignerAgentPanel.tsx"
+    ],
+    "acceptance": [
+      "test với progress giả"
+    ],
+    "verify": "cd /Users/finepro/Workspace/fine-designer/designer-web && npx tsc -b && npx vitest run src/features/designer && npm run build && npm run build:runtime",
+    "dependsOn": [
+      "R3"
+    ],
+    "done": false,
+    "status": "todo"
+  },
+  {
+    "id": "R5",
+    "phase": "R",
+    "effort": "L",
+    "title": "Học alias tag theo dự án (migration)",
+    "files": [
+      "/Users/finepro/Workspace/fine-designer/designer-server/prisma/schema.prisma",
+      "/Users/finepro/Workspace/fine-designer/database/migrations",
+      "/Users/finepro/Workspace/fine-designer/designer-server/src/modules/designer-agent/tools/tag-roles.ts",
+      "/Users/finepro/Workspace/fine-designer/designer-server/src/modules/designer-agent/tools/agent-tools.ts"
+    ],
+    "acceptance": [
+      "alias khớp được ưu tiên",
+      "chờ người dùng duyệt migration"
+    ],
+    "verify": "cd /Users/finepro/Workspace/fine-designer/designer-server && pnpm test -- src/modules/designer-agent && pnpm build",
+    "dependsOn": [],
+    "done": false,
+    "status": "blocked"
+  },
+  {
+    "id": "R6",
+    "phase": "R",
+    "effort": "L",
+    "title": "skeleton_from_layout cho dựng từ ảnh",
+    "files": [
+      "/Users/finepro/Workspace/fine-designer/designer-server/src/modules/designer-agent/tools/agent-tools.ts",
+      "/Users/finepro/Workspace/fine-designer/designer-server/src/modules/designer-agent/tools/agent-loop.ts"
+    ],
+    "acceptance": [
+      "3 bố cục mẫu không chồng, trong khung"
+    ],
+    "verify": "cd /Users/finepro/Workspace/fine-designer/designer-server && pnpm test -- src/modules/designer-agent && pnpm build",
+    "dependsOn": [],
+    "done": false,
+    "status": "todo"
+  },
+  {
+    "id": "R7",
+    "phase": "R",
+    "effort": "M",
+    "title": "Bộ đánh giá 30 ca",
+    "files": [
+      "/Users/finepro/Workspace/fine-designer/designer-server/scripts/agent-eval.ts"
+    ],
+    "acceptance": [
+      "xuất JSON chỉ số"
+    ],
+    "verify": "",
+    "dependsOn": [],
+    "done": false,
+    "status": "todo"
+  },
+  {
+    "id": "R8",
+    "phase": "R",
+    "effort": "L",
+    "title": "Thư viện thao tác dùng chung hmi-ops",
+    "files": [
+      "/Users/finepro/Workspace/fine-designer/designer-server/src/hmi-ops",
+      "/Users/finepro/Workspace/fine-designer/designer-web/vite.config.ts",
+      "/Users/finepro/Workspace/fine-designer/designer-web/tsconfig.json"
+    ],
+    "acceptance": [
+      "test FE + server pass",
+      "build cả hai pass"
+    ],
+    "verify": "cd /Users/finepro/Workspace/fine-designer/designer-server && pnpm test -- src/modules/designer-agent && pnpm build && cd /Users/finepro/Workspace/fine-designer/designer-web && npx tsc -b && npx vitest run src/features/designer && npm run build && npm run build:runtime",
+    "dependsOn": [],
+    "done": false,
+    "status": "todo"
+  },
+  {
+    "id": "R9",
+    "phase": "R",
+    "effort": "S",
+    "title": "Toast kết quả tagChanges sau khi áp dụng",
+    "files": [
+      "/Users/finepro/Workspace/fine-designer/designer-web/src/features/designer/components/DesignerAgentPanel.tsx"
+    ],
+    "acceptance": [
+      "hiện số tạo/sửa/xóa/bỏ qua"
+    ],
+    "verify": "cd /Users/finepro/Workspace/fine-designer/designer-web && npx tsc -b && npx vitest run src/features/designer && npm run build && npm run build:runtime",
+    "dependsOn": [],
+    "done": false,
+    "status": "todo"
+  },
+  {
+    "id": "R10",
+    "phase": "R",
+    "effort": "M",
+    "title": "E2E agent + DB",
+    "files": [
+      "/Users/finepro/Workspace/fine-designer/designer-server/test/designer-agent.e2e-spec.ts"
+    ],
+    "acceptance": [
+      "pnpm test:e2e pass trên DB test"
+    ],
+    "verify": "cd /Users/finepro/Workspace/fine-designer/designer-server && pnpm test:e2e",
+    "dependsOn": [],
+    "done": false,
+    "status": "todo"
+  }
+]

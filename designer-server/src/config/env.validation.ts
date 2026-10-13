@@ -219,7 +219,12 @@ export function validateEnvironment(config: Record<string, unknown>) {
       1024 * 1024,
       2 * 1024 * 1024 * 1024,
     ),
-    PROJECT_IMPORT_MAX_FILES: integer('PROJECT_IMPORT_MAX_FILES', 5000, 10, 100_000),
+    PROJECT_IMPORT_MAX_FILES: integer(
+      'PROJECT_IMPORT_MAX_FILES',
+      5000,
+      10,
+      100_000,
+    ),
     PROJECT_IMPORT_MAX_UNCOMPRESSED_BYTES: integer(
       'PROJECT_IMPORT_MAX_UNCOMPRESSED_BYTES',
       500 * 1024 * 1024,
@@ -229,6 +234,12 @@ export function validateEnvironment(config: Record<string, unknown>) {
     AI_BASE_URL: aiUrl.toString().replace(/\/$/, ''),
     AI_TIMEOUT_MS: aiTimeout,
     AI_VISION_MODELS: aiVisionModels,
+    // Tool-using agent loop; "false" keeps the single-call design agent.
+    AI_AGENT_LOOP: !['false', '0', 'off', 'no'].includes(
+      String(config.AI_AGENT_LOOP ?? 'true')
+        .trim()
+        .toLowerCase(),
+    ),
     PORT: port,
     JWT_EXPIRES_IN: config.JWT_EXPIRES_IN ?? '15m',
     REFRESH_TOKEN_TTL_DAYS: refreshTokenTtlDays,

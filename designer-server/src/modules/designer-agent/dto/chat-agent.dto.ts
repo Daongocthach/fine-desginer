@@ -57,6 +57,12 @@ export class ChatAgentDto {
   @ValidateNested({ each: true })
   @Type(() => AgentSkillDto)
   skills: AgentSkillDto[];
+  /** Widgets selected on the canvas; tools act on them by default. */
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(1000)
+  @IsUUID('all', { each: true })
+  selection?: string[];
   /** Names of the attached images, kept in the history (image data is not stored). */
   @IsOptional()
   @IsArray()

@@ -1,0 +1,387 @@
+import { arrange, findFreeArea } from './layout';
+import { lintScreen } from './screen-lint';
+import {
+  equipmentKeys,
+  matchRole,
+  matchRoles,
+  normalizeText,
+} from './tag-roles';
+import { runTool } from './agent-tools';
+import {
+  fakePrisma,
+  tag,
+  workspace,
+  DATASOURCE_ID,
+} from './testing/agent-fixtures';
+
+const P101_RUN = '10000000-0000-4000-8000-000000000001';
+const P101_FAULT = '10000000-0000-4000-8000-000000000002';
+const P101_SPEED = '10000000-0000-4000-8000-000000000003';
+const P102_RUN = '10000000-0000-4000-8000-000000000004';
+const TANK_LEVEL = '10000000-0000-4000-8000-000000000005';
+const ODD_NAME = '10000000-0000-4000-8000-000000000006';
+const P102_SPEED = '10000000-0000-4000-8000-000000000007';
+
+const TAGS = [
+  tag(P101_RUN, 'P101_Run'),
+  tag(P101_FAULT, 'BOM1_P101_LOI'),
+  tag(P101_SPEED, 'P101.TocDo', 'Float', 'Hz'),
+  tag(P102_RUN, 'P102_Run'),
+  tag(TANK_LEVEL, 'TK01 Muc nuoc', 'Double', '%'),
+  tag(ODD_NAME, 'DB10.DBX4.1'),
+  tag(P102_SPEED, 'P102.TocDo', 'Float', 'Hz'),
+];
+
+const widget = (
+  id: string,
+  name: string,
+  type: string,
+  x = 0,
+  y = 0,
+  extra: object = {},
+) => ({
+  id,
+  name,
+  type,
+  position: { x, y, width: 100, height: 60, rotation: 0, zIndex: 0 },
+  visible: true,
+  locked: false,
+  config: {},
+  bindings: [],
+  actions: [],
+  ...extra,
+});
+
+describe('tag roles', () => {
+  it('normalizes Vietnamese text and camelCase', () => {
+    expect(normalizeText('Bơm P101 TốcĐộ')).toBe('bom p101 toc do');
+    expect(equipmentKeys('Bơm P-101')).toContain('p101');
+  });
+
+  it('finds role tags of an equipment without a naming convention', () => {
+    const result = matchRoles(TAGS, ['run', 'fault', 'speed'], {
+      equipment: 'Bơm P101',
+    });
+    expect(result.run.best?.tagId).toBe(P101_RUN);
+    expect(result.fault.best?.tagId).toBe(P101_FAULT);
+    expect(result.speed.best?.tagId).toBe(P101_SPEED);
+  });
+
+  it('prefers the named equipment and reports nothing for unrelated roles', () => {
+    expect(matchRole(TAGS, 'run', { equipment: 'P102' })[0].tagId).toBe(
+      P102_RUN,
+    );
+    expect(
+      matchRoles(TAGS, ['pressure'], { equipment: 'P101' }).pressure.best,
+    ).toBeUndefined();
+  });
+
+  it('matches levels by unit and Vietnamese words', () => {
+    expect(matchRole(TAGS, 'level', { equipment: 'TK01' })[0].tagId).toBe(
+      TANK_LEVEL,
+    );
+  });
+});
+
+describe('layout', () => {
+  const boxes = [
+    { id: 'a', x: 10, y: 10, width: 50, height: 20 },
+    { id: 'b', x: 200, y: 40, width: 50, height: 40 },
+    { id: 'c', x: 90, y: 90, width: 50, height: 20 },
+  ];
+
+  it('stacks a row with a gap', () => {
+    const result = arrange(boxes, 'row', { gap: 10 });
+    expect(result.map((item) => [item.id, item.x, item.y])).toEqual([
+      ['a', 10, 10],
+      ['b', 130, 10],
+      ['c', 70, 10],
+    ]);
+  });
+
+  it('aligns, distributes and snaps', () => {
+    expect(arrange(boxes, 'align-left').every((item) => item.x === 10)).toBe(
+      true,
+    );
+    const spread = arrange(boxes, 'distribute-horizontal');
+    expect(spread.find((item) => item.id === 'c')!.x).toBe(105);
+    expect(
+      arrange([{ id: 'x', x: 13, y: 21, width: 50, height: 21 }], 'snap')[0],
+    ).toMatchObject({
+      x: 16,
+      y: 24,
+      height: 24,
+    });
+  });
+
+  it('finds a free area that does not touch existing widgets', () => {
+    const spot = findFreeArea(
+      [{ id: 'a', x: 24, y: 24, width: 400, height: 300 }],
+      { width: 200, height: 100 },
+      {
+        width: 1280,
+        height: 720,
+      },
+    );
+    expect(spot).toEqual({ x: 432, y: 24 });
+    expect(
+      findFreeArea(
+        [],
+        { width: 2000, height: 100 },
+        { width: 1280, height: 720 },
+      ),
+    ).toBeNull();
+  });
+});
+
+describe('screen lint', () => {
+  it('scores out-of-bounds, overlaps, missing units and decorative red', () => {
+    const report = lintScreen(
+      {
+        widgets: [
+          widget('1', 'Value', 'NUMERIC_VALUE', 1250, 10, {
+            bindings: [{ tagId: P101_SPEED, property: 'value' }],
+          }),
+          widget('2', 'A', 'TEXT', 100, 100),
+          widget('3', 'B', 'TEXT', 110, 110, { config: { color: '#ef4444' } }),
+          widget('4', 'Card', 'PANEL', 90, 90),
+        ],
+      },
+      { width: 1280, height: 720 },
+    );
+    const rules = report.issues.map((issue) => issue.rule);
+    expect(rules).toEqual(
+      expect.arrayContaining([
+        'out-of-bounds',
+        'overlap',
+        'missing-unit',
+        'alarm-color',
+      ]),
+    );
+    // The panel behind the texts is not an overlap.
+    expect(
+      report.issues.filter((issue) => issue.rule === 'overlap'),
+    ).toHaveLength(1);
+    expect(report.score).toBeLessThan(90);
+  });
+});
+
+describe('agent tools', () => {
+  it('adds an equipment card in free space and binds it', async () => {
+    const { draft, tools } = workspace([], fakePrisma(TAGS));
+    const result = (await runTool(
+      'add_equipment',
+      { kind: 'pump', label: 'Bơm P101' },
+      tools,
+    )) as {
+      ids: string[];
+      bound: Record<string, string>;
+      missing: string[];
+    };
+    expect(result.ids).toHaveLength(4);
+    expect(Object.keys(result.bound)).toEqual(
+      expect.arrayContaining(['run', 'fault', 'speed']),
+    );
+    expect(result.missing).toEqual(['current']);
+    const pump = draft.widgets.find((item) => item.type === 'PUMP')!;
+    expect(pump.bindings).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          property: 'running',
+          tagId: P101_RUN,
+          bindingType: 'READ',
+        }),
+        expect.objectContaining({ property: 'alarm', tagId: P101_FAULT }),
+      ]),
+    );
+  });
+
+  it('auto-binds selected widgets by their names', async () => {
+    const { draft, tools } = workspace(
+      [
+        widget('w1', 'Bơm P102', 'PUMP'),
+        widget('w2', 'P102 tốc độ', 'NUMERIC_VALUE'),
+      ],
+      fakePrisma(TAGS),
+      ['w1', 'w2'],
+    );
+    await runTool('auto_bind', {}, tools);
+    expect(draft.widget('w1').bindings).toEqual([
+      expect.objectContaining({ property: 'running', tagId: P102_RUN }),
+    ]);
+    expect(draft.widget('w2').bindings).toEqual([
+      expect.objectContaining({ property: 'value', tagId: P102_SPEED }),
+    ]);
+  });
+
+  it('rejects bindings to unknown tags or unsupported properties', async () => {
+    const { tools } = workspace(
+      [widget('w1', 'Pump', 'PUMP')],
+      fakePrisma(TAGS),
+    );
+    await expect(
+      runTool(
+        'bind_tags',
+        {
+          bindings: [{ widgetId: 'w1', property: 'running', tagId: 'missing' }],
+        },
+        tools,
+      ),
+    ).rejects.toThrow('không tồn tại');
+    await expect(
+      runTool(
+        'bind_tags',
+        { bindings: [{ widgetId: 'w1', property: 'value', tagId: P101_RUN }] },
+        tools,
+      ),
+    ).rejects.toThrow('chỉ gắn được');
+  });
+
+  it('clones a group to another equipment and remaps its tags', async () => {
+    const { draft, tools } = workspace(
+      [
+        widget('w1', 'P101 pump', 'PUMP', 10, 10, {
+          bindings: [
+            { tagId: P101_RUN, property: 'running', bindingType: 'READ' },
+          ],
+        }),
+        widget('w2', 'P101 speed', 'NUMERIC_VALUE', 10, 80, {
+          bindings: [
+            { tagId: P101_SPEED, property: 'value', bindingType: 'READ' },
+          ],
+        }),
+      ],
+      fakePrisma(TAGS),
+      ['w1', 'w2'],
+    );
+    const result = (await runTool(
+      'clone_and_remap',
+      { from: 'P101', to: 'P102', dx: 200 },
+      tools,
+    )) as {
+      ids: string[];
+      unmatchedBindings: string[];
+    };
+    expect(result.unmatchedBindings).toEqual([]);
+    const clones = result.ids.map((id) => draft.widget(id));
+    expect(clones.map((item) => item.name)).toEqual([
+      'P102 pump',
+      'P102 speed',
+    ]);
+    expect(clones[0].position?.x).toBe(210);
+    expect(
+      clones.flatMap((item) => item.bindings!.map((binding) => binding.tagId)),
+    ).toEqual([P102_RUN, P102_SPEED]);
+  });
+
+  it('creates tags that can be bound before they exist', async () => {
+    const { draft, tools } = workspace(
+      [widget('w1', 'Level', 'TANK')],
+      fakePrisma(TAGS),
+    );
+    const created = (await runTool(
+      'create_tags',
+      {
+        tags: [
+          {
+            datasourceId: DATASOURCE_ID,
+            name: 'TK02_Level',
+            address: 'ns=2;s=TK02',
+            dataType: 'Double',
+            unit: '%',
+          },
+        ],
+      },
+      tools,
+    )) as { created: { id: string }[] };
+    await runTool(
+      'bind_tags',
+      {
+        bindings: [
+          { widgetId: 'w1', property: 'value', tagId: created.created[0].id },
+        ],
+      },
+      tools,
+    );
+    expect(draft.tagOperations).toEqual([
+      expect.objectContaining({
+        type: 'CREATE_TAG',
+        tagId: created.created[0].id,
+      }),
+    ]);
+    expect(draft.pendingTags.has(created.created[0].id)).toBe(true);
+    await expect(
+      runTool(
+        'create_tags',
+        {
+          tags: [
+            {
+              datasourceId: DATASOURCE_ID,
+              name: 'P101_Run',
+              address: 'x',
+              dataType: 'Boolean',
+            },
+          ],
+        },
+        tools,
+      ),
+    ).rejects.toThrow('đã có tag');
+  });
+
+  it('renames tags by pattern and refuses to delete tags in use', async () => {
+    const { draft, tools } = workspace(
+      [],
+      fakePrisma(TAGS, [{ tagId: P101_RUN }]),
+    );
+    const renamed = (await runTool(
+      'rename_tags',
+      { find: 'P101', replace: 'Bom101' },
+      tools,
+    )) as { count: number };
+    expect(renamed.count).toBe(3);
+    const deleted = (await runTool(
+      'delete_tags',
+      { ids: [P101_RUN, ODD_NAME] },
+      tools,
+    )) as {
+      deleted: string[];
+      refusedInUse: string[];
+    };
+    expect(deleted.refusedInUse).toEqual(['Bom101_Run']);
+    expect(deleted.deleted).toEqual(['DB10.DBX4.1']);
+    expect(
+      draft.tagOperations.filter((item) => item.type === 'DELETE_TAG'),
+    ).toHaveLength(1);
+  });
+
+  it('reports tag issues', async () => {
+    const { tools } = workspace(
+      [],
+      fakePrisma(
+        [...TAGS, tag('10000000-0000-4000-8000-000000000099', 'p101_run')],
+        [{ tagId: P101_RUN }],
+      ),
+    );
+    const issues = (await runTool('find_tag_issues', {}, tools)) as {
+      unused: { count: number };
+      duplicateNames: unknown[][];
+      numericWithoutUnit: { count: number };
+    };
+    expect(issues.unused.count).toBe(7);
+    expect(issues.duplicateNames).toHaveLength(1);
+    expect(issues.numericWithoutUnit.count).toBe(0);
+  });
+
+  it('explains unknown tools and bad arguments', async () => {
+    const { tools } = workspace([], fakePrisma(TAGS));
+    await expect(runTool('nope', {}, tools)).rejects.toThrow(
+      'Không có công cụ',
+    );
+    await expect(runTool('arrange', { mode: 'row' }, tools)).rejects.toThrow(
+      'chưa chọn widget',
+    );
+    await expect(
+      runTool('match_tags', { roles: ['speed', 'bad'] }, tools),
+    ).rejects.toThrow('bad');
+  });
+});

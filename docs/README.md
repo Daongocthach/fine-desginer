@@ -10,7 +10,9 @@
 | HTML/script, sandbox thực tế          | [Project code](../designer-web/docs/project-code.md)          |
 | API, cấu hình, kiểm tra               | [Server README](../designer-server/README.md)                 |
 | Widget editor và ScreenDocument       | [HMI architecture](hmi-architecture.md)                       |
+| Trợ lý thiết kế, lệnh nhanh, công cụ  | [Designer agent](designer-agent.md)                           |
 | Release build, runtime auth, đóng gói | [Release và runtime](releases-runtime.md)                     |
+| Cài đặt offline tại nhà máy (site)    | [Triển khai site](site-deployment.md)                         |
 | PostgreSQL/MySQL/SQL Server ngoài     | [Database connections](database-connections.md)               |
 | Migration và seed                     | [Database README](../database/README.md)                      |
 | Toàn bộ model, field, index           | [Database schema](../database/docs/database-schema.md)        |

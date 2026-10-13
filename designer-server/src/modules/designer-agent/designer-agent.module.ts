@@ -1,12 +1,13 @@
 import { Module } from '@nestjs/common';
 import { ScreensModule } from '../screens/screens.module';
+import { TagsModule } from '../tags/tags.module';
 import { DesignerAgentController } from './designer-agent.controller';
 import { DesignerAgentService } from './designer-agent.service';
 import { AgentGatewayService } from './agent-gateway.service';
 import { AgentConversationsService } from './agent-conversations.service';
 
 @Module({
-  imports: [ScreensModule],
+  imports: [ScreensModule, TagsModule],
   controllers: [DesignerAgentController],
   providers: [
     DesignerAgentService,

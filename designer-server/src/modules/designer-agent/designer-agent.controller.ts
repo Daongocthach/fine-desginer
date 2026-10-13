@@ -142,6 +142,17 @@ export class DesignerAgentController {
     return this.service.cancel(id, user.id, requestId);
   }
 
+  /** Tool steps of a request in progress, polled by the chat panel. */
+  @Get(':id/chat/:requestId/progress')
+  @ProjectAccess(ProjectPermission.EDIT, 'screen')
+  progress(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Param('requestId', ParseUUIDPipe) requestId: string,
+    @CurrentUser() user: AuthUser,
+  ) {
+    return this.service.progress(id, user.id, requestId);
+  }
+
   @Get(':id/context')
   @ProjectAccess(ProjectPermission.VIEW, 'screen')
   getContext(@Param('id', ParseUUIDPipe) id: string) {
