@@ -138,7 +138,7 @@ describe('Modbus addresses', () => {
     expect(parseModbusValueKey('mb|HR|65535|FLOAT32|ABCD|1|0')).toBeNull();
   });
 
-  it('normalizes a stored tag (canonical address, derived identity, READ only)', () => {
+  it('normalizes a stored tag (canonical address, derived identity, READ default)', () => {
     expect(
       normalizeModbusTag({
         address: 'hr:100',
@@ -160,13 +160,31 @@ describe('Modbus addresses', () => {
         },
       },
     });
-    expect(() =>
+  });
+
+  it('allows writable access on coils and holding registers only', () => {
+    expect(
       normalizeModbusTag({
         address: 'HR:1',
         dataType: 'INT16',
-        access: 'READ_WRITE',
-      }),
-    ).toThrow(/read-only/);
+        access: 'read_write',
+      }).access,
+    ).toBe('READ_WRITE');
+    expect(
+      normalizeModbusTag({ address: 'CO:3', dataType: 'BOOL', access: 'WRITE' })
+        .access,
+    ).toBe('WRITE');
+    for (const address of ['IR:1', 'DI:1'])
+      expect(() =>
+        normalizeModbusTag({
+          address,
+          dataType: address.startsWith('DI') ? 'BOOL' : 'INT16',
+          access: 'READ_WRITE',
+        }),
+      ).toThrow(/read-only/);
+    expect(() =>
+      normalizeModbusTag({ address: 'HR:1', dataType: 'INT16', access: 'ALL' }),
+    ).toThrow(/access must be one of/);
   });
 });
 

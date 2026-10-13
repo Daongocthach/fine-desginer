@@ -8,6 +8,7 @@ import {
 } from './modbus-config';
 import { isBitArea } from './modbus-address';
 import { ModbusError, toModbusError } from './modbus-errors';
+import type { ModbusWritePayload } from './modbus-encoder';
 import {
   MODBUS_IDLE_CLOSE_MS,
   MODBUS_MAX_QUEUED_REQUESTS,
@@ -29,6 +30,12 @@ export interface ModbusRawRead {
   bits?: boolean[];
   /** When the response arrived (epoch ms). */
   readAt: number;
+  latencyMs: number;
+}
+
+export interface ModbusWriteResult {
+  /** When the PLC confirmed the write (epoch ms). */
+  writtenAt: number;
   latencyMs: number;
 }
 
@@ -97,6 +104,36 @@ export class ModbusClientService implements OnModuleDestroy {
     request: ModbusReadRequest,
     { ignoreBackoff = false }: { ignoreBackoff?: boolean } = {},
   ): Promise<ModbusRawRead> {
+    return this.enqueue(
+      config,
+      (client) => this.send(client, request),
+      ignoreBackoff,
+    );
+  }
+
+  /**
+   * Writes one coil (FC05) or a block of holding registers (FC06 for one
+   * register, FC16 for more) through the shared connection, queued with the
+   * reads. A write is an operator action, so reconnect backoff is ignored;
+   * it is never retried.
+   */
+  write(
+    config: ModbusConnectionConfig,
+    payload: ModbusWritePayload,
+  ): Promise<ModbusWriteResult> {
+    return this.enqueue(
+      config,
+      (client) => this.sendWrite(client, payload),
+      true,
+    );
+  }
+
+  /** Runs `operation` on the shared connection after the queued requests. */
+  private enqueue<T>(
+    config: ModbusConnectionConfig,
+    operation: (client: ModbusRTU) => Promise<T>,
+    ignoreBackoff: boolean,
+  ): Promise<T> {
     try {
       this.assertHostAllowed(config);
     } catch (error) {
@@ -107,7 +144,7 @@ export class ModbusClientService implements OnModuleDestroy {
       return Promise.reject(new ModbusError('BUSY'));
     connection.queued += 1;
     const run = connection.tail.then(() =>
-      this.runRead(connection, request, ignoreBackoff),
+      this.run(connection, operation, ignoreBackoff),
     );
     connection.tail = run.catch(() => undefined);
     return run.finally(() => {
@@ -228,11 +265,11 @@ export class ModbusClientService implements OnModuleDestroy {
     return connection;
   }
 
-  private async runRead(
+  private async run<T>(
     connection: PooledConnection,
-    request: ModbusReadRequest,
+    operation: (client: ModbusRTU) => Promise<T>,
     ignoreBackoff: boolean,
-  ): Promise<ModbusRawRead> {
+  ): Promise<T> {
     if (connection.closed) throw new ModbusError('CONNECTION_CLOSED');
     if (!connection.client?.isOpen) {
       if (
@@ -259,7 +296,7 @@ export class ModbusClientService implements OnModuleDestroy {
       connection.client = client;
     }
     try {
-      const result = await this.send(connection.client, request);
+      const result = await operation(connection.client);
       connection.failures = 0;
       connection.lastError = undefined;
       return result;
@@ -344,6 +381,30 @@ export class ModbusClientService implements OnModuleDestroy {
       readAt,
       latencyMs: readAt - start,
     };
+  }
+
+  private async sendWrite(
+    client: ModbusRTU,
+    payload: ModbusWritePayload,
+  ): Promise<ModbusWriteResult> {
+    const start = Date.now();
+    if (payload.area === 'CO') {
+      await client.writeCoil(payload.offset, payload.bit);
+    } else {
+      const { offset, registers } = payload;
+      if (
+        registers.length === 0 ||
+        registers.some(
+          (word) => !Number.isInteger(word) || word < 0 || word > 0xffff,
+        )
+      )
+        throw new ModbusError('CONFIG_ERROR');
+      if (registers.length === 1)
+        await client.writeRegister(offset, registers[0]);
+      else await client.writeRegisters(offset, registers);
+    }
+    const writtenAt = Date.now();
+    return { writtenAt, latencyMs: writtenAt - start };
   }
 
   private closeClient(client: ModbusRTU | null | undefined): void {

@@ -3,10 +3,15 @@ import {
   assertModbusPoint,
   formatModbusAddress,
   isModbusDataType,
+  isModbusWritableArea,
   normalizeModbusDecoding,
   parseModbusAddress,
 } from './modbus-address';
-import { MODBUS_DATA_TYPES } from './modbus.constants';
+import {
+  MODBUS_DATA_TYPES,
+  MODBUS_TAG_ACCESS,
+  type ModbusTagAccess,
+} from './modbus.constants';
 
 /** Fields of a tag write that matter for Modbus. */
 export interface ModbusTagInput {
@@ -20,7 +25,7 @@ export interface NormalizedModbusTag {
   /** Canonical "<AREA>:<offset>". */
   address: string;
   dataType: string;
-  access: 'READ';
+  access: ModbusTagAccess;
   /** Derived identity on the connection: one tag per address and type. */
   externalId: string;
   /** Tag.config with `modbus` normalized; other keys are kept. */
@@ -41,10 +46,15 @@ export function normalizeModbusTag(input: ModbusTagInput): NormalizedModbusTag {
     );
   assertModbusPoint(address, dataType);
   const access = (input.access ?? 'READ').trim().toUpperCase();
-  if (access !== 'READ')
+  if (!(MODBUS_TAG_ACCESS as readonly string[]).includes(access))
     throw new ModbusAddressError(
       'access',
-      'Modbus TCP tags are read-only (access READ)',
+      `access must be one of ${MODBUS_TAG_ACCESS.join(', ')}`,
+    );
+  if (access !== 'READ' && !isModbusWritableArea(address.area))
+    throw new ModbusAddressError(
+      'access',
+      'Discrete inputs (DI) and input registers (IR) are read-only (access READ)',
     );
   const metadata =
     input.metadata && typeof input.metadata === 'object' ? input.metadata : {};
@@ -53,7 +63,7 @@ export function normalizeModbusTag(input: ModbusTagInput): NormalizedModbusTag {
   return {
     address: canonical,
     dataType,
-    access: 'READ',
+    access: access as ModbusTagAccess,
     externalId: `${canonical}:${dataType}`,
     config: { ...metadata, modbus },
   };

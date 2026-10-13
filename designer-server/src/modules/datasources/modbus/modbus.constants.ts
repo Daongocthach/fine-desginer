@@ -56,6 +56,14 @@ export const MODBUS_TEST_MIN_INTERVAL_MS = 1_000;
 export const MODBUS_AREAS = ['CO', 'DI', 'HR', 'IR'] as const;
 export type ModbusArea = (typeof MODBUS_AREAS)[number];
 
+/**
+ * Tag access. Only coils (CO) and holding registers (HR) can be written;
+ * discrete inputs and input registers are read-only by the protocol.
+ */
+export const MODBUS_TAG_ACCESS = ['READ', 'READ_WRITE', 'WRITE'] as const;
+export type ModbusTagAccess = (typeof MODBUS_TAG_ACCESS)[number];
+export const MODBUS_WRITABLE_AREAS: readonly ModbusArea[] = ['CO', 'HR'];
+
 export const MODBUS_DATA_TYPES = [
   'BOOL',
   'INT16',

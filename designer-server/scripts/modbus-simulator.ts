@@ -173,6 +173,34 @@ export async function startModbusSimulator(
       getMultipleInputRegisters: registers('IR', input),
       getCoil: bit(coils),
       getDiscreteInput: bit(discrete),
+      setRegister: (
+        address: number,
+        value: number,
+        _unit: number,
+        callback: (error: Error | null) => void,
+      ) => {
+        if (silent) return;
+        if (address > lastAddress) {
+          callback(new IllegalAddress('Illegal data address'));
+          return;
+        }
+        holding.set(address, value & 0xffff);
+        callback(null);
+      },
+      setCoil: (
+        address: number,
+        value: boolean,
+        _unit: number,
+        callback: (error: Error | null) => void,
+      ) => {
+        if (silent) return;
+        if (address > lastAddress) {
+          callback(new IllegalAddress('Illegal data address'));
+          return;
+        }
+        coils.set(address, value);
+        callback(null);
+      },
     },
     { host, port: options.port || (await freePort(host)), unitID: 255 },
   );

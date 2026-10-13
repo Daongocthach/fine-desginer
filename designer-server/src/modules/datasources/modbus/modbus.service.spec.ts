@@ -453,7 +453,7 @@ describe('TagsService with Modbus TCP', () => {
     );
   });
 
-  it('rejects invalid points, writable access and taken names', async () => {
+  it('rejects invalid points, writable input registers and taken names', async () => {
     const { service } = setup(['temperature']);
     await expect(
       service.create({
@@ -475,7 +475,7 @@ describe('TagsService with Modbus TCP', () => {
       service.create({
         ...base,
         name: 'A',
-        address: 'HR:1',
+        address: 'IR:1',
         dataType: 'INT16',
         access: 'READ_WRITE',
       }),

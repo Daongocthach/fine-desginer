@@ -113,6 +113,38 @@ describe('ModbusClientService (local simulator)', () => {
     ).resolves.toEqual(expect.objectContaining({ registers: [1234] }));
   });
 
+  it('writes coils and holding registers (FC05, FC06, FC16)', async () => {
+    const config = configFor(sim.port);
+    await expect(
+      client.write(config, { area: 'CO', offset: 1, bit: true }),
+    ).resolves.toEqual(
+      expect.objectContaining({ latencyMs: expect.any(Number) }),
+    );
+    expect(sim.coils.get(1)).toBe(true);
+    await client.write(config, { area: 'HR', offset: 5, registers: [4321] });
+    expect(sim.holding.get(5)).toBe(4321);
+    await client.write(config, {
+      area: 'HR',
+      offset: 50,
+      registers: [0x41bc, 0x0000],
+    });
+    await expect(
+      client.read(config, { area: 'HR', offset: 50, quantity: 2 }),
+    ).resolves.toEqual(
+      expect.objectContaining({ registers: [0x41bc, 0x0000] }),
+    );
+  });
+
+  it('reports a refused write as a PLC exception', async () => {
+    const config = configFor(sim.port);
+    await expect(
+      client.write(config, { area: 'HR', offset: 2000, registers: [1] }),
+    ).rejects.toEqual(
+      expect.objectContaining({ code: 'MODBUS_EXCEPTION', exceptionCode: 2 }),
+    );
+    expect(client.openConnections).toBe(1);
+  });
+
   it('sends one request at a time per PLC', async () => {
     sim.setDelay(30);
     const config = configFor(sim.port);

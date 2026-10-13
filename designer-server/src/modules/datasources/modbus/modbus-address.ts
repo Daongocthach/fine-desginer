@@ -5,6 +5,7 @@ import {
   MODBUS_DATA_TYPES,
   MODBUS_MAX_ADDRESS,
   MODBUS_TAG_CONFIG_VERSION,
+  MODBUS_WRITABLE_AREAS,
   type ModbusArea,
   type ModbusByteOrder,
   type ModbusDataType,
@@ -63,6 +64,11 @@ export function isModbusDataType(value: unknown): value is ModbusDataType {
 
 export function isBitArea(area: ModbusArea): boolean {
   return area === 'CO' || area === 'DI';
+}
+
+/** Coils and holding registers; DI and IR are read-only. */
+export function isModbusWritableArea(area: ModbusArea): boolean {
+  return MODBUS_WRITABLE_AREAS.includes(area);
 }
 
 /** Registers (or bits) a value of `dataType` occupies. */
