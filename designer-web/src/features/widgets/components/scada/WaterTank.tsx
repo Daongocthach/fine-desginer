@@ -15,6 +15,8 @@ export function WaterTank({
   showScale = true,
   className,
   style,
+  fit = false,
+  valueText,
   id: customId,
 }: WaterTankProps) {
   const reactId = useId()
@@ -42,7 +44,7 @@ export function WaterTank({
     >
       <svg
         viewBox="0 0 280 370"
-        className="h-auto w-full max-w-full drop-shadow-md"
+        className={fit ? 'h-full w-full drop-shadow-md' : 'h-auto w-full max-w-full drop-shadow-md'}
         fill="none"
         xmlns="http://www.w3.org/2000/svg"
         role="img"
@@ -380,7 +382,7 @@ export function WaterTank({
           {/* Digital Readout Screen */}
           <rect x="-44" y="0" width="88" height="26" rx="5" fill="#020617" stroke="#38bdf8" strokeWidth="1.5" />
           <text x="0" y="19" fill="#38bdf8" fontSize="16" fontWeight="800" textAnchor="middle" fontFamily="monospace">
-            {Math.round(clampedLevel)} <tspan fontSize="11" fill="#94a3b8">{unit}</tspan>
+            {valueText ?? Math.round(clampedLevel)} <tspan fontSize="11" fill="#94a3b8">{unit}</tspan>
           </text>
         </g>
 

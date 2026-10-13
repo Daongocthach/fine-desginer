@@ -8,6 +8,8 @@ export function FlowMeter({
   tagCode = 'FT-101',
   className,
   style,
+  fit = false,
+  valueText,
   id: customId,
 }: FlowMeterProps) {
   const reactId = useId()
@@ -22,7 +24,7 @@ export function FlowMeter({
     >
       <svg
         viewBox="0 0 110 130"
-        className="h-auto w-full max-w-full drop-shadow-md"
+        className={fit ? 'h-full w-full drop-shadow-md' : 'h-auto w-full max-w-full drop-shadow-md'}
         fill="none"
         xmlns="http://www.w3.org/2000/svg"
         role="img"
@@ -68,7 +70,7 @@ export function FlowMeter({
             {tagCode}
           </text>
           <text x="55" y="52" fill="#38bdf8" fontSize="10" fontWeight="800" textAnchor="middle" fontFamily="monospace">
-            {clamped.toFixed(1)}
+            {valueText ?? clamped.toFixed(1)}
           </text>
         </g>
 
@@ -83,7 +85,7 @@ export function FlowMeter({
           textAnchor="middle"
           fontFamily="monospace"
         >
-          {clamped.toFixed(1)} <tspan fontSize="7" fill="#94a3b8">{unit}</tspan>
+          {valueText ?? clamped.toFixed(1)} <tspan fontSize="7" fill="#94a3b8">{unit}</tspan>
         </text>
       </svg>
     </div>

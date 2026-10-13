@@ -2,7 +2,7 @@ import { useState, useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { WidgetComponentProps } from '../types'
 import { widgetText as text } from '../utils/widget-values.utils'
-import { ChartNoData } from './SampleData'
+import { ChartNoData, SampleDataBadge } from './SampleData'
 import { ChartStatusBadge } from './ChartStatusBadge'
 import { useWidgetSampleMode } from '../hooks/useWidgetSampleMode'
 import { chartLegendSettings, normalizeChartSeries, seriesLabel } from '../utils/chart-series.utils'
@@ -49,10 +49,24 @@ export function LineChartWidget({ widget, value, values, runtime }: WidgetCompon
     typeof config.maxPoints === 'number' && config.maxPoints >= 2 ? Math.min(1000, Math.floor(config.maxPoints)) : 30
   const defaultLineWidth = typeof config.lineWidth === 'number' && config.lineWidth > 0 ? config.lineWidth : 2.5
   const unit = typeof config.unit === 'string' ? config.unit : ''
+  // Value axis (opt-in): tick labels on the left, grid lines on the ticks and a chart that fills its box.
+  const valueAxis = config.valueAxis === true
+  const valueTicks =
+    typeof config.valueTicks === 'number' && config.valueTicks >= 2 ? Math.min(11, Math.floor(config.valueTicks)) : 5
+  const timeTicks =
+    typeof config.timeTicks === 'number' && config.timeTicks >= 2 ? Math.min(13, Math.floor(config.timeTicks)) : 0
+  const timeFormat: Intl.DateTimeFormatOptions =
+    config.timeFormat === 'HH:mm' ? { hour: '2-digit', minute: '2-digit', hour12: false } : {}
+  const formatTime = (ms: number) => new Date(ms).toLocaleTimeString(undefined, timeFormat)
+  const axisTitle = typeof config.axisTitle === 'string' ? config.axisTitle : ''
+  const plotTop = valueAxis ? 6 : 30
+  const plotBottom = valueAxis ? 124 : 120
 
   // Local state for hiding/showing series in preview/runtime
   const [hiddenSeries, setHiddenSeries] = useState<Record<string, boolean>>({})
   const [hoveredIndex, setHoveredIndex] = useState<number | null>(null)
+  // Template sample curves end at the last full hour (taken once, so re-renders keep the same axis).
+  const [sampleEnd] = useState(() => Math.floor(Date.now() / 3_600_000) * 3_600_000)
 
   // Collect current live values for each series
   const currentReadings = useMemo(() => {
@@ -121,17 +135,31 @@ export function LineChartWidget({ widget, value, values, runtime }: WidgetCompon
   // Build points for rendering
   const renderedPoints: SeriesPoint[] = useMemo(() => {
     if (sample && sampleAllowed) {
-      return SAMPLE_TIMESTAMPS.map((t, idx) => {
+      // A template can bring its own illustration (`sampleSeries`, one array per series).
+      const custom = Array.isArray(config.sampleSeries)
+        ? (config.sampleSeries as unknown[]).filter(
+            (row): row is number[] => Array.isArray(row) && row.every((v) => typeof v === 'number'),
+          )
+        : []
+      const source = custom.length ? custom : SAMPLE_SERIES_VALUES
+      const count = Math.max(...source.map((row) => row.length))
+      const interval =
+        typeof config.sampleIntervalMs === 'number' && config.sampleIntervalMs > 0 ? config.sampleIntervalMs : 3000
+      const end = custom.length ? sampleEnd : (count - 1) * interval
+      return Array.from({ length: count }, (_, idx) => {
         const pointValues: Record<string, number | undefined> = {}
         seriesConfig.forEach((s, sIdx) => {
-          const sampleArr = SAMPLE_SERIES_VALUES[sIdx % SAMPLE_SERIES_VALUES.length]
+          const sampleArr = source[sIdx % source.length]
           pointValues[s.id] = sampleArr[idx]
         })
-        return { t, values: pointValues }
+        return {
+          t: custom.length ? end - (count - 1 - idx) * interval : (SAMPLE_TIMESTAMPS[idx] ?? idx * interval),
+          values: pointValues,
+        }
       })
     }
     return history.slice(-maxPoints)
-  }, [sample, sampleAllowed, history, seriesConfig, maxPoints])
+  }, [sample, sampleAllowed, history, seriesConfig, maxPoints, config.sampleSeries, config.sampleIntervalMs, sampleEnd])
 
   // Active series (configured as visible and not hidden by user toggle)
   const activeSeries = useMemo(() => {
@@ -176,6 +204,14 @@ export function LineChartWidget({ widget, value, values, runtime }: WidgetCompon
     return { min: finalMin, max: finalMax, range: r }
   }, [renderedPoints, config.autoScale, configMin, configMax, activeSeries, isStackedArea])
 
+  const axisTicks = Array.from({ length: valueTicks }, (_, i) => {
+    const tickValue = min + (range * i) / (valueTicks - 1)
+    return {
+      y: plotBottom - ((tickValue - min) / range) * (plotBottom - plotTop),
+      label: Number.isInteger(tickValue) ? String(tickValue) : tickValue.toFixed(1),
+    }
+  })
+
   const getX = (idx: number, total: number) => {
     if (total <= 1) return 200
     return (idx / (total - 1)) * 400
@@ -187,7 +223,7 @@ export function LineChartWidget({ widget, value, values, runtime }: WidgetCompon
 
     const getY = (val: number) => {
       const clamped = Math.min(max, Math.max(min, val))
-      return 120 - ((clamped - min) / range) * 90
+      return plotBottom - ((clamped - min) / range) * (plotBottom - plotTop)
     }
 
     // For stacked area, compute baseline accumulation
@@ -249,7 +285,7 @@ export function LineChartWidget({ widget, value, values, runtime }: WidgetCompon
         areaPaths,
       }
     })
-  }, [activeSeries, renderedPoints, defaultLineWidth, isArea, isStackedArea, min, max, range])
+  }, [activeSeries, renderedPoints, defaultLineWidth, isArea, isStackedArea, min, max, range, plotTop, plotBottom])
 
   const toggleSeries = (id: string) => {
     setHiddenSeries((prev) => ({ ...prev, [id]: !prev[id] }))
@@ -287,14 +323,16 @@ export function LineChartWidget({ widget, value, values, runtime }: WidgetCompon
           <ChartNoData message={t('widgets.noData', 'Chưa có dữ liệu')} />
         ) : (
           <div className="relative min-h-0 flex-1 flex flex-col">
-            <ChartStatusBadge config={config} active={isLive || (sample && sampleAllowed)} />
+            {sample && sampleAllowed && config.sampleSeries !== undefined ? (
+              <SampleDataBadge />
+            ) : (
+              <ChartStatusBadge config={config} active={isLive || (sample && sampleAllowed)} />
+            )}
 
             {/* Tooltip display */}
             {config.showTooltip !== false && hoveredPoint && (
               <div className="absolute top-1 left-2 z-20 rounded bg-slate-900/90 px-2 py-1 text-[10px] text-white backdrop-blur shadow pointer-events-none">
-                <div className="text-[9px] text-hmi-text-muted mb-0.5">
-                  {new Date(hoveredPoint.t).toLocaleTimeString()}
-                </div>
+                <div className="text-[9px] text-hmi-text-muted mb-0.5">{formatTime(hoveredPoint.t)}</div>
                 {activeSeries.map((s) => {
                   const val = hoveredPoint.values[s.id]
                   return (
@@ -308,99 +346,161 @@ export function LineChartWidget({ widget, value, values, runtime }: WidgetCompon
               </div>
             )}
 
-            <svg
-              viewBox="0 0 400 130"
-              className="min-h-0 flex-1 w-full overflow-visible"
-              onMouseLeave={() => setHoveredIndex(null)}
-            >
-              <g
-                stroke={hasCustomGrid ? text(config.gridColor) : 'currentColor'}
-                className={hasCustomGrid ? '' : 'text-slate-200 '}
-                strokeWidth="1"
+            <div className={valueAxis ? 'flex min-h-0 flex-1 gap-1' : 'contents'}>
+              {valueAxis && (
+                <div className="relative flex shrink-0 items-stretch">
+                  {axisTitle && (
+                    <span className="flex w-4 items-center justify-center">
+                      <span className="-rotate-90 whitespace-nowrap text-[10px] text-hmi-text-muted">{axisTitle}</span>
+                    </span>
+                  )}
+                  <div className="relative w-7 font-mono text-[10px] text-hmi-text-muted">
+                    {axisTicks.map((tick) => (
+                      <span
+                        key={tick.y}
+                        className="absolute right-0 -translate-y-1/2 tabular-nums"
+                        style={{ top: `${(tick.y / 130) * 100}%` }}
+                      >
+                        {tick.label}
+                      </span>
+                    ))}
+                  </div>
+                </div>
+              )}
+              <svg
+                viewBox="0 0 400 130"
+                preserveAspectRatio={valueAxis ? 'none' : undefined}
+                className="min-h-0 flex-1 w-full overflow-visible"
+                onMouseLeave={() => setHoveredIndex(null)}
               >
-                {showGrid && [20, 50, 80, 110].map((y) => <line key={y} x1="0" x2="400" y1={y} y2={y} />)}
-              </g>
+                {valueAxis && hoveredPoint && hoveredIndex !== null && (
+                  <line
+                    x1={getX(hoveredIndex, renderedPoints.length)}
+                    x2={getX(hoveredIndex, renderedPoints.length)}
+                    y1={0}
+                    y2={130}
+                    stroke="#64748b"
+                    strokeDasharray="4,3"
+                    vectorEffect="non-scaling-stroke"
+                  />
+                )}
+                <g
+                  stroke={hasCustomGrid ? text(config.gridColor) : 'currentColor'}
+                  className={hasCustomGrid ? '' : 'text-slate-200 '}
+                  strokeWidth="1"
+                >
+                  {showGrid &&
+                    (valueAxis ? axisTicks.map((tick) => tick.y) : [20, 50, 80, 110]).map((y) => (
+                      <line key={y} x1="0" x2="400" y1={y} y2={y} vectorEffect="non-scaling-stroke" />
+                    ))}
+                </g>
 
-              {/* Render Area fills if area chart */}
-              {isArea &&
-                seriesPaths.map(({ series, areaPaths }) =>
-                  areaPaths.map((d, dIdx) => (
-                    <path
-                      key={`${series.id}_area_${dIdx}`}
-                      d={d}
-                      fill={series.color}
-                      fillOpacity={0.25}
+                {/* Render Area fills if area chart */}
+                {isArea &&
+                  seriesPaths.map(({ series, areaPaths }) =>
+                    areaPaths.map((d, dIdx) => (
+                      <path
+                        key={`${series.id}_area_${dIdx}`}
+                        d={d}
+                        fill={series.color}
+                        fillOpacity={0.25}
+                        vectorEffect="non-scaling-stroke"
+                      />
+                    )),
+                  )}
+
+                {/* Render Polylines */}
+                {seriesPaths.map(({ series, lineWidth, polyline }) =>
+                  polyline.map((pts, pIdx) => (
+                    <polyline
+                      key={`${series.id}_line_${pIdx}`}
+                      points={pts}
+                      fill="none"
+                      stroke={series.color}
+                      strokeWidth={lineWidth}
+                      strokeDasharray={
+                        series.lineStyle === 'dashed' ? '5,4' : series.lineStyle === 'dotted' ? '2,2' : undefined
+                      }
                       vectorEffect="non-scaling-stroke"
                     />
                   )),
                 )}
 
-              {/* Render Polylines */}
-              {seriesPaths.map(({ series, lineWidth, polyline }) =>
-                polyline.map((pts, pIdx) => (
-                  <polyline
-                    key={`${series.id}_line_${pIdx}`}
-                    points={pts}
-                    fill="none"
-                    stroke={series.color}
-                    strokeWidth={lineWidth}
-                    strokeDasharray={
-                      series.lineStyle === 'dashed' ? '5,4' : series.lineStyle === 'dotted' ? '2,2' : undefined
-                    }
-                    vectorEffect="non-scaling-stroke"
-                  />
-                )),
-              )}
-
-              {/* Render Data Points if enabled or hovered */}
-              {seriesPaths.map(({ series, segments }) =>
-                segments.map((seg, segIdx) =>
-                  seg.map((pt, ptIdx) => {
-                    const shouldShow =
-                      (series.showPoints ?? config.showPoints ?? renderedPoints.length < 15) ||
-                      hoveredIndex === pt.index
-                    if (!shouldShow) return null
-                    return (
-                      <circle
-                        key={`${series.id}_dot_${segIdx}_${ptIdx}`}
-                        cx={pt.x}
-                        cy={pt.y}
-                        r={hoveredIndex === pt.index ? 3.5 : 2}
-                        fill={series.color}
-                        stroke="#ffffff"
-                        strokeWidth="1"
-                      />
-                    )
-                  }),
-                ),
-              )}
-
-              {/* Interactive hover columns for tooltip */}
-              {renderedPoints.map((_, idx) => {
-                const x = getX(idx, renderedPoints.length)
-                const width = 400 / Math.max(1, renderedPoints.length)
-                return (
-                  <rect
-                    key={idx}
-                    x={x - width / 2}
-                    y={0}
-                    width={width}
-                    height={130}
-                    fill="transparent"
-                    className="cursor-crosshair"
-                    onMouseEnter={() => setHoveredIndex(idx)}
-                  />
-                )
-              })}
-            </svg>
-
-            {showTimeAxis && renderedPoints.length > 0 && (
-              <div className="mt-1 flex items-center justify-between text-[9px] font-mono text-hmi-text-muted">
-                <span>{new Date(renderedPoints[0].t).toLocaleTimeString()}</span>
-                {renderedPoints.length > 2 && (
-                  <span>{new Date(renderedPoints[Math.floor(renderedPoints.length / 2)].t).toLocaleTimeString()}</span>
+                {/* Render Data Points if enabled or hovered */}
+                {seriesPaths.map(({ series, segments }) =>
+                  segments.map((seg, segIdx) =>
+                    seg.map((pt, ptIdx) => {
+                      const shouldShow =
+                        !valueAxis &&
+                        ((series.showPoints ?? config.showPoints ?? renderedPoints.length < 15) ||
+                          hoveredIndex === pt.index)
+                      if (!shouldShow) return null
+                      return (
+                        <circle
+                          key={`${series.id}_dot_${segIdx}_${ptIdx}`}
+                          cx={pt.x}
+                          cy={pt.y}
+                          r={hoveredIndex === pt.index ? 3.5 : 2}
+                          fill={series.color}
+                          stroke="#ffffff"
+                          strokeWidth="1"
+                        />
+                      )
+                    }),
+                  ),
                 )}
-                <span>{new Date(renderedPoints[renderedPoints.length - 1].t).toLocaleTimeString()}</span>
+
+                {/* Interactive hover columns for tooltip */}
+                {renderedPoints.map((_, idx) => {
+                  const x = getX(idx, renderedPoints.length)
+                  const width = 400 / Math.max(1, renderedPoints.length)
+                  return (
+                    <rect
+                      key={idx}
+                      x={x - width / 2}
+                      y={0}
+                      width={width}
+                      height={130}
+                      fill="transparent"
+                      className="cursor-crosshair"
+                      onMouseEnter={() => setHoveredIndex(idx)}
+                    />
+                  )
+                })}
+              </svg>
+            </div>
+
+            {showTimeAxis && renderedPoints.length > 0 && timeTicks > 0 && (
+              <div
+                className="relative mt-1 h-3.5 font-mono text-[10px] text-hmi-text-muted"
+                style={{ marginLeft: valueAxis ? (axisTitle ? 48 : 32) : 0 }}
+              >
+                {Array.from({ length: timeTicks }, (_, i) => {
+                  const ratio = i / (timeTicks - 1)
+                  const first = renderedPoints[0].t
+                  const last = renderedPoints[renderedPoints.length - 1].t
+                  return (
+                    <span
+                      key={i}
+                      className="absolute top-0 whitespace-nowrap"
+                      style={{
+                        left: `${ratio * 100}%`,
+                        transform: i === 0 ? undefined : i === timeTicks - 1 ? 'translateX(-100%)' : 'translateX(-50%)',
+                      }}
+                    >
+                      {formatTime(first + (last - first) * ratio)}
+                    </span>
+                  )
+                })}
+              </div>
+            )}
+            {showTimeAxis && renderedPoints.length > 0 && timeTicks === 0 && (
+              <div className="mt-1 flex items-center justify-between text-[9px] font-mono text-hmi-text-muted">
+                <span>{formatTime(renderedPoints[0].t)}</span>
+                {renderedPoints.length > 2 && (
+                  <span>{formatTime(renderedPoints[Math.floor(renderedPoints.length / 2)].t)}</span>
+                )}
+                <span>{formatTime(renderedPoints[renderedPoints.length - 1].t)}</span>
               </div>
             )}
           </div>

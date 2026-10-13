@@ -10,6 +10,8 @@ export function PressureGauge({
   tagCode = 'PT-201',
   className,
   style,
+  fit = false,
+  valueText,
   id: customId,
 }: PressureGaugeProps) {
   const reactId = useId()
@@ -27,7 +29,7 @@ export function PressureGauge({
     >
       <svg
         viewBox="0 0 140 160"
-        className="h-auto w-full max-w-full drop-shadow-md"
+        className={fit ? 'h-full w-full drop-shadow-md' : 'h-auto w-full max-w-full drop-shadow-md'}
         fill="none"
         xmlns="http://www.w3.org/2000/svg"
         role="img"
@@ -153,7 +155,7 @@ export function PressureGauge({
           textAnchor="middle"
           fontFamily="monospace"
         >
-          {clamped.toFixed(1)} <tspan fontSize="9" fill="#94a3b8">{unit}</tspan>
+          {valueText ?? clamped.toFixed(1)} <tspan fontSize="9" fill="#94a3b8">{unit}</tspan>
         </text>
       </svg>
     </div>

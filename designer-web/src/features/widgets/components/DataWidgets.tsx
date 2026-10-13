@@ -139,6 +139,11 @@ export function AlarmListWidget({ widget, values, tagSnapshot, runtime }: Widget
   let finalRows: Row[] = []
   if (parsedRows) {
     finalRows = parsedRows
+  } else if (sample && sampleAllowed && Array.isArray(config.sampleRows)) {
+    // Template illustration rows (designer and previews only).
+    finalRows = (config.sampleRows as unknown[]).filter(
+      (row): row is Row => Boolean(row) && typeof row === 'object' && !Array.isArray(row),
+    )
   } else if (sample && sampleAllowed) {
     finalRows = isEvents
       ? [
@@ -182,9 +187,16 @@ export function AlarmListWidget({ widget, values, tagSnapshot, runtime }: Widget
   }
 
   const columns: Column[] = Array.isArray(config.columns)
-    ? (config.columns as Array<{ key: string; label?: string }>)
+    ? (config.columns as Array<{ key: string; label?: string; width?: unknown; align?: unknown }>)
         .filter((col) => col && typeof col.key === 'string')
-        .map((col) => ({ key: col.key, label: col.label || col.key }))
+        .map((col) => ({
+          key: col.key,
+          label: col.label || col.key,
+          width: typeof col.width === 'number' && col.width > 0 ? col.width : undefined,
+          align: col.align === 'center' || col.align === 'right' ? col.align : undefined,
+          // Value rules per row field (e.g. a colored severity cell): `config.columnRules[<key>]`.
+          rules: columnRules(config, col.key),
+        }))
     : isEvents
       ? [
           { key: 'time', label: t('widgets.eventList.columns.time', 'Thời gian'), width: 100 },

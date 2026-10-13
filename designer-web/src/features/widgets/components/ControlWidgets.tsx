@@ -1,3 +1,4 @@
+import { useWidgetSampleMode } from '../hooks/useWidgetSampleMode'
 import { HMI_COLORS } from '../constants/hmi-colors.constants'
 import { useRef, useState, type CSSProperties, type KeyboardEvent, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -943,7 +944,7 @@ export function SliderWidget({ widget, value: boundValue, onValueChange, writePe
 import { DynamicIcon, iconNames, type IconName } from 'lucide-react/dynamic'
 const controlIconSet = new Set<string>(iconNames)
 
-export function NavigationButtonWidget({ widget, onNavigate, values }: WidgetComponentProps) {
+export function NavigationButtonWidget({ widget, onNavigate, values, runtime }: WidgetComponentProps) {
   const { t } = useTranslation()
   const config = widget.config
   const popup = widget.type.toUpperCase() === 'POPUP_BUTTON'
@@ -955,7 +956,11 @@ export function NavigationButtonWidget({ widget, onNavigate, values }: WidgetCom
   const iconName = text(config.icon)
   const IconComponent =
     iconName && controlIconSet.has(iconName as IconName) ? (
-      <DynamicIcon name={iconName as IconName} size={18} className="shrink-0" />
+      <DynamicIcon
+        name={iconName as IconName}
+        size={typeof config.iconSize === 'number' ? config.iconSize : 18}
+        className="shrink-0"
+      />
     ) : null
 
   const contentAlign = config.contentAlign === 'start' ? 'justify-start px-3' : 'justify-center px-3'
@@ -965,7 +970,15 @@ export function NavigationButtonWidget({ widget, onNavigate, values }: WidgetCom
 
   // Badge value handling (bound tag or config)
   let badgeText: string | null = null
-  const badgeVal = values?.badge !== undefined ? values.badge : config.badge
+  const sampleAllowed = useWidgetSampleMode(runtime)
+  const badgeVal =
+    values?.badge !== undefined
+      ? values.badge
+      : config.badge !== undefined
+        ? config.badge
+        : sampleAllowed
+          ? config.sampleBadge
+          : undefined
   if (badgeVal !== undefined && badgeVal !== null && badgeVal !== '') {
     const num = Number(badgeVal)
     if (Number.isFinite(num)) {
@@ -989,14 +1002,23 @@ export function NavigationButtonWidget({ widget, onNavigate, values }: WidgetCom
       className={cn(
         'flex h-full w-full items-center gap-2.5 rounded-xl border border-transparent text-sm font-medium transition shadow-xs',
         contentAlign,
-        isActive ? 'text-white' : 'text-hmi-text-secondary hover:bg-hmi-surface-muted ',
-        !isConfigured && 'border-dashed border-hmi-border opacity-80 ',
+        isActive
+          ? 'text-white'
+          : hasCustomBg
+            ? 'hover:bg-white/10'
+            : 'text-hmi-text-secondary hover:bg-hmi-surface-muted ',
+        // The "no target yet" hint is a designer aid; runtime and previews stay clean.
+        !isConfigured && !runtime && 'border-dashed border-hmi-border opacity-80 ',
         config.disabled === true && 'cursor-default opacity-50',
       )}
       style={{
         color: isActive ? activeColor : hasCustomTextColor ? text(config.textColor) : undefined,
         borderColor: hasCustomBorder ? text(config.borderColor) : undefined,
         background: isActive ? activeBg : hasCustomBg ? text(config.background) : undefined,
+        fontSize: typeof config.fontSize === 'number' ? config.fontSize : undefined,
+        fontWeight: typeof config.fontWeight === 'number' ? config.fontWeight : isActive ? 600 : undefined,
+        gap: typeof config.iconGap === 'number' ? config.iconGap : undefined,
+        boxShadow: isActive && config.activeGlow !== false ? `0 6px 16px -6px ${activeBg}` : undefined,
       }}
       onClick={() => targetScreenId && onNavigate?.(targetScreenId)}
       disabled={config.disabled === true || !targetScreenId || !onNavigate}
@@ -1008,7 +1030,7 @@ export function NavigationButtonWidget({ widget, onNavigate, values }: WidgetCom
       </span>
       {badgeText && (
         <span
-          className="ml-auto flex h-5 min-w-5 items-center justify-center rounded-full bg-rose-600 px-1.5 text-[10px] font-bold text-white shadow-xs"
+          className="ml-auto flex h-5 min-w-5 items-center justify-center rounded-full bg-rose-600 px-1.5 text-[11px] font-bold text-white shadow-xs"
           aria-label={t('widgets.navigation.badge', '{{badge}} cảnh báo', { badge: badgeText })}
         >
           {badgeText}

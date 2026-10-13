@@ -3,6 +3,8 @@ import type { CSSProperties } from 'react'
 export type MotorPumpStatus = 'running' | 'stopped' | 'fault' | 'unknown'
 
 export interface MotorPumpProps {
+  /** Stretch the drawing to the wrapper box (keeps its aspect ratio) instead of a fixed-height image. */
+  fit?: boolean
   /** SCADA operating status of the motor/pump. */
   status: MotorPumpStatus
   /** Base body tint color (e.g. green '#16a34a', grey '#64748b', red '#ef4444'). Preserves 3D highlights & shadows. */
@@ -34,6 +36,10 @@ export interface MotorPumpProps {
 }
 
 export interface WaterTankProps {
+  /** Stretch the drawing to the wrapper box (keeps its aspect ratio) instead of a fixed-height image. */
+  fit?: boolean
+  /** Text of the value readout instead of the formatted value (e.g. "—" without data). */
+  valueText?: string
   /** Water fill level from 0 to 100 percent. Clamped automatically. */
   level: number
   /** Color of the liquid water (default '#38bdf8'). */
@@ -63,6 +69,10 @@ export interface WaterTankProps {
 }
 
 export interface RawWaterBasinProps {
+  /** Color of the basin label above the drawing. */
+  labelColor?: string
+  /** Stretch the drawing to the wrapper box (keeps its aspect ratio) instead of a fixed-height image. */
+  fit?: boolean
   /** Water fill level from 0 to 100 percent. */
   level: number
   /** Color of the raw water (default '#0284c7'). */
@@ -84,6 +94,10 @@ export interface RawWaterBasinProps {
 }
 
 export interface PressureGaugeProps {
+  /** Stretch the drawing to the wrapper box (keeps its aspect ratio) instead of a fixed-height image. */
+  fit?: boolean
+  /** Text of the value readout instead of the formatted value (e.g. "—" without data). */
+  valueText?: string
   /** Current gauge reading (e.g., 3.2). */
   value: number
   /** Scale minimum value. Default 0. */
@@ -103,6 +117,10 @@ export interface PressureGaugeProps {
 }
 
 export interface FlowMeterProps {
+  /** Stretch the drawing to the wrapper box (keeps its aspect ratio) instead of a fixed-height image. */
+  fit?: boolean
+  /** Text of the value readout instead of the formatted value (e.g. "—" without data). */
+  valueText?: string
   /** Flow rate reading (e.g., 42.5). */
   value: number
   /** Engineering unit (default 'm³/h'). */

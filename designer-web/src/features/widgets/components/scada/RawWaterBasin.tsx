@@ -11,6 +11,8 @@ export function RawWaterBasin({
   transmitterValue = '2.1 m',
   className,
   style,
+  fit = false,
+  labelColor = '#1e293b',
   id: customId,
 }: RawWaterBasinProps) {
   const reactId = useId()
@@ -34,7 +36,7 @@ export function RawWaterBasin({
     >
       <svg
         viewBox="0 0 250 260"
-        className="h-auto w-full max-w-full drop-shadow-md"
+        className={fit ? 'h-full w-full drop-shadow-md' : 'h-auto w-full max-w-full drop-shadow-md'}
         fill="none"
         xmlns="http://www.w3.org/2000/svg"
         role="img"
@@ -172,7 +174,7 @@ export function RawWaterBasin({
         <text
           x="120"
           y="32"
-          fill="#1e293b"
+          fill={labelColor}
           fontSize="13"
           fontWeight="800"
           textAnchor="middle"

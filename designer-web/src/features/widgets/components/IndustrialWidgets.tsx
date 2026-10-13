@@ -36,6 +36,9 @@ import { useWidgetSampleMode } from '../hooks/useWidgetSampleMode'
 import { bindingDataState, formatLocaleNumber, isStrictData } from '../utils/data-state.utils'
 import { SampleDataBadge, SampleValueMarker } from './SampleData'
 import { scadaMaskStyle, scadaSymbolUrl } from '../utils/scada-symbols.utils'
+import { MotorPump } from './scada/MotorPump'
+import { RawWaterBasin } from './scada/RawWaterBasin'
+import { WaterTank } from './scada/WaterTank'
 
 export function IndustrialWidget({ widget, value, tagSnapshot, runtime }: WidgetComponentProps) {
   const { t } = useTranslation()
@@ -108,20 +111,56 @@ export function IndustrialWidget({ widget, value, tagSnapshot, runtime }: Widget
 
   // 1. BADGE only mode
   if (display === 'badge') {
+    // `badgeStyle: 'solid'` fills the badge with the state color (white text), like a control-room status lamp.
+    const solid = config.badgeStyle === 'solid'
     return (
       <span
-        className={`inline-flex items-center justify-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-semibold uppercase tracking-wider ${
-          hasCustomBadgeBg ? '' : 'bg-hmi-surface-muted '
+        className={`inline-flex h-full w-full items-center justify-center gap-1 whitespace-nowrap rounded-md px-2 py-0.5 text-[11px] font-bold uppercase tracking-wide ${
+          hasCustomBadgeBg || solid ? '' : 'bg-hmi-surface-muted '
         }`}
         style={{
-          background: hasCustomBadgeBg ? text(config.badgeBackground) : undefined,
-          color: hasCustomBadgeColor ? text(config.badgeColor) : color,
+          background: hasCustomBadgeBg ? text(config.badgeBackground) : solid ? color : undefined,
+          color: hasCustomBadgeColor ? text(config.badgeColor) : solid ? '#ffffff' : color,
+          fontSize: typeof config.fontSize === 'number' ? config.fontSize : undefined,
+          boxShadow: solid ? `0 4px 10px -4px ${color}` : undefined,
         }}
       >
         {isBad && <WifiOff size={11} className="text-hmi-text-muted" aria-label={t('widgets.dataState.bad')} />}
-        <span className={isSample ? 'italic opacity-90' : undefined}>{stateLabel}</span>
+        {/* No data: a dash keeps the badge small; the full text is its tooltip and accessible name. */}
+        <span className={isSample ? 'italic opacity-90' : undefined} title={stateLabel} aria-label={stateLabel}>
+          {strict && source === undefined ? '—' : stateLabel}
+        </span>
         {isSample && <SampleValueMarker />}
       </span>
+    )
+  }
+
+  // 2a. 3D equipment drawing (pump/motor skid) whose body color follows the state.
+  if (display === '3d') {
+    // Lost connection reads as "disconnected"; no binding yet is a neutral grey drawing (never "running").
+    const motorStatus = isBad ? 'unknown' : isAlarm ? 'fault' : running ? 'running' : 'stopped'
+    return (
+      <div className="relative flex h-full w-full items-center justify-center">
+        <MotorPump
+          fit
+          status={motorStatus}
+          bodyColor={typeof config.color === 'string' ? config.color : statusColor}
+          animationEnabled={config.animation !== false}
+          showBadges={false}
+          label={stateLabel}
+          className="h-full w-full"
+        />
+        {isSample && (
+          <div className="absolute right-0 top-0">
+            <SampleValueMarker />
+          </div>
+        )}
+        {isBad && (
+          <div className="absolute bottom-0 right-0 text-hmi-text-muted">
+            <WifiOff size={14} aria-label={t('widgets.dataState.bad')} />
+          </div>
+        )}
+      </div>
     )
   }
 
@@ -253,6 +292,53 @@ export function TankWidget({ widget, value, tagSnapshot, runtime }: WidgetCompon
     }
   }
 
+  // 3D drawing: a stainless cylinder (`cylinder`) or a concrete basin (`rect`/`basin`).
+  if (config.appearance === '3d') {
+    const valueText = current !== undefined ? formattedValue : '—'
+    const unitText = text(config.unit, '%')
+    const waterColor = text(config.color, text(config.fillColor, shape === 'cylinder' ? '#38bdf8' : '#0284c7'))
+    return (
+      <div className="relative flex h-full w-full items-center justify-center">
+        {shape === 'cylinder' ? (
+          <WaterTank
+            fit
+            level={hasFill ? percent : 0}
+            waveEnabled={hasFill && config.animation !== false}
+            waterColor={waterColor}
+            label={label}
+            tagCode={code}
+            unit={unitText}
+            valueText={valueText}
+            showScale={config.showScale !== false}
+            className="h-full w-full"
+          />
+        ) : (
+          <RawWaterBasin
+            fit
+            level={hasFill ? percent : 0}
+            waveEnabled={hasFill && config.animation !== false}
+            waterColor={waterColor}
+            label={label}
+            tagCode={code}
+            transmitterValue={`${valueText} ${unitText}`.trim()}
+            labelColor={hasCustomTextColor ? text(config.textColor) : undefined}
+            className="h-full w-full"
+          />
+        )}
+        {isSample && (
+          <div className="absolute right-0 top-0">
+            <SampleValueMarker />
+          </div>
+        )}
+        {isBad && (
+          <div className="absolute inset-0 flex items-center justify-center text-hmi-text-muted">
+            <WifiOff size={22} aria-label={t('widgets.dataState.bad')} />
+          </div>
+        )}
+      </div>
+    )
+  }
+
   return (
     <div className="relative flex h-full w-full flex-col items-center gap-1.5 p-1 text-hmi-text ">
       {isSample && <SampleDataBadge className="right-0 top-0" />}
@@ -324,6 +410,7 @@ export function TankWidget({ widget, value, tagSnapshot, runtime }: WidgetCompon
 export function PipeWidget({ widget }: WidgetComponentProps) {
   const config = widget.config
   const vertical = config.direction === 'vertical'
+  if (config.appearance === '3d') return <Pipe3D widget={widget} vertical={vertical} />
   return (
     <div className={`flex h-full w-full items-center justify-center ${vertical ? 'flex-col' : ''}`}>
       <div
@@ -335,6 +422,104 @@ export function PipeWidget({ widget }: WidgetComponentProps) {
             : text(config.color, HMI_COLORS.neutral),
         }}
       />
+    </div>
+  )
+}
+
+/** Shades of a pipe color for the cylindrical gradient (dark edge, highlight, body, dark edge). */
+function pipeShades(color: string) {
+  return `${color}, color-mix(in srgb, ${color} 35%, white) 32%, ${color} 58%, color-mix(in srgb, ${color} 60%, black)`
+}
+
+/**
+ * Shaded pipe: a cylinder with rounded ends (segments overlap into clean elbows),
+ * optional flanges, a flow arrow at the end and an animated flow when `flowing`.
+ */
+function Pipe3D({ widget, vertical }: { widget: WidgetComponentProps['widget']; vertical: boolean }) {
+  const config = widget.config
+  const length = vertical ? widget.height : widget.width
+  const cross = vertical ? widget.width : widget.height
+  const thickness = Math.max(4, Math.min(cross, number(config.thickness, Math.min(cross, 16))))
+  const color = text(config.color, '#3b8ee8')
+  const flowing = isActiveState(config.flowing)
+  const flanges = typeof config.flanges === 'string' ? config.flanges : 'none'
+  const arrow = config.arrow === 'end' || config.arrow === 'start' ? config.arrow : 'none'
+  const arrowSize = arrow === 'none' ? 0 : Math.round(thickness * 1.6)
+  const flangePositions =
+    flanges === 'both' ? [0.12, 0.88] : flanges === 'center' ? [0.5] : flanges === 'thirds' ? [0.33, 0.66] : []
+  const gradient = `linear-gradient(${vertical ? '90deg' : '180deg'}, ${pipeShades(color)})`
+  const flangeGradient = `linear-gradient(${vertical ? '90deg' : '180deg'}, ${pipeShades(text(config.flangeColor, '#1e5fae'))})`
+  const bodyStart = arrow === 'start' ? arrowSize - 2 : 0
+  const bodyEnd = arrow === 'end' ? arrowSize - 2 : 0
+  const along = (start: number, end: number) => (vertical ? { top: start, bottom: end } : { left: start, right: end })
+  return (
+    <div className="relative h-full w-full" aria-hidden="true">
+      <div
+        className="absolute overflow-hidden rounded-full shadow-[0_2px_3px_rgba(15,23,42,0.25)]"
+        style={{
+          ...along(bodyStart, bodyEnd),
+          ...(vertical
+            ? { left: (cross - thickness) / 2, width: thickness }
+            : { top: (cross - thickness) / 2, height: thickness }),
+          background: gradient,
+        }}
+      >
+        {flowing && (
+          <div
+            className="hmi-pipe-flow absolute inset-0 opacity-45"
+            style={{
+              backgroundImage: `repeating-linear-gradient(${vertical ? '180deg' : '90deg'}, transparent 0 14px, ${text(config.flowColor, '#e0f2fe')} 14px 22px)`,
+              animationDirection: config.flowReverse === true ? 'reverse' : undefined,
+            }}
+            data-axis={vertical ? 'vertical' : 'horizontal'}
+          />
+        )}
+      </div>
+      {flangePositions.map((position) => {
+        const flangeLength = Math.max(6, Math.round(thickness * 0.55))
+        const flangeCross = Math.round(thickness * 1.5)
+        const offset = Math.round(position * length - flangeLength / 2)
+        return (
+          <div
+            key={position}
+            className="absolute rounded-[3px] border border-slate-700/40"
+            style={{
+              ...(vertical
+                ? { top: offset, height: flangeLength, left: (cross - flangeCross) / 2, width: flangeCross }
+                : { left: offset, width: flangeLength, top: (cross - flangeCross) / 2, height: flangeCross }),
+              background: flangeGradient,
+            }}
+          />
+        )
+      })}
+      {arrow !== 'none' && (
+        <div
+          className="absolute"
+          style={{
+            ...(vertical
+              ? {
+                  left: (cross - arrowSize * 1.3) / 2,
+                  width: arrowSize * 1.3,
+                  height: arrowSize,
+                  ...(arrow === 'end' ? { bottom: 0 } : { top: 0 }),
+                }
+              : {
+                  top: (cross - arrowSize * 1.3) / 2,
+                  height: arrowSize * 1.3,
+                  width: arrowSize,
+                  ...(arrow === 'end' ? { right: 0 } : { left: 0 }),
+                }),
+            background: gradient,
+            clipPath: vertical
+              ? arrow === 'end'
+                ? 'polygon(0 0, 100% 0, 50% 100%)'
+                : 'polygon(50% 0, 100% 100%, 0 100%)'
+              : arrow === 'end'
+                ? 'polygon(0 0, 100% 50%, 0 100%)'
+                : 'polygon(100% 0, 0 50%, 100% 100%)',
+          }}
+        />
+      )}
     </div>
   )
 }

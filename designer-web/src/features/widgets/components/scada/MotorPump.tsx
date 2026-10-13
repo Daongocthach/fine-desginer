@@ -16,6 +16,7 @@ export function MotorPump({
   showBadges = true,
   className,
   style,
+  fit = false,
   id: customId,
 }: MotorPumpProps) {
   const reactId = useId()
@@ -55,7 +56,7 @@ export function MotorPump({
       {/* 3D Pseudo-Realistic Vector SVG */}
       <svg
         viewBox="0 0 360 210"
-        className="h-auto w-full max-w-full drop-shadow-md"
+        className={fit ? 'h-full w-full drop-shadow-md' : 'h-auto w-full max-w-full drop-shadow-md'}
         fill="none"
         xmlns="http://www.w3.org/2000/svg"
         role="img"
