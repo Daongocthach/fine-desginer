@@ -1,3 +1,4 @@
+import { migrateRetiredEquipment } from './retired-equipment';
 /**
  * Converts the previous flat widget model (absolute coordinates, global
  * zIndex, parentWidgetId) into a ScreenDocument without dropping data.
@@ -185,6 +186,7 @@ export function convertLegacyScreen(screen: LegacyScreen, widgets: readonly Lega
     },
     rootId,
   );
+  widgets = widgets.map((widget) => migrateRetiredEquipment({ ...widget, config: asObject(widget.config) }));
   const byId = new Map(widgets.map((widget) => [widget.id, widget]));
   const isContainer = (widget: LegacyWidget | undefined) => Boolean(widget && CONTAINER_TYPES.has(widget.type.toUpperCase()));
 

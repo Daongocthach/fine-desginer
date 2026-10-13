@@ -1,3 +1,4 @@
+import { migrateRetiredEquipment } from '../../../hmi-core/retired-equipment';
 import type { SaveScreenDesignDto } from '../../screens/dto/save-screen-design.dto';
 
 /**
@@ -33,31 +34,22 @@ export const CONTAINER_TYPES = new Set([
   'HMI_COMPONENT',
   'FRAME',
   'CONTAINER',
-  'PIPE',
   'LINE',
   'POPUP',
 ]);
 
 /** Widgets that only make sense with live data. */
 export const DATA_TYPES = new Set([
-  'PUMP',
-  'MOTOR',
-  'VALVE',
-  'TANK',
   'NUMERIC_VALUE',
   'GAUGE',
   'LINEAR_GAUGE',
   'PROGRESS_BAR',
   'INDICATOR',
   'LED',
-  'FAN',
-  'CONVEYOR',
-  'SENSOR',
-  'HEATER',
   'REALTIME_TREND',
 ]);
 
-const UNIT_TYPES = new Set(['NUMERIC_VALUE', 'GAUGE', 'LINEAR_GAUGE', 'TANK']);
+const UNIT_TYPES = new Set(['NUMERIC_VALUE', 'GAUGE', 'LINEAR_GAUGE']);
 const DECORATIVE_TYPES = new Set([
   'TEXT',
   'RECTANGLE',
@@ -108,7 +100,9 @@ export function lintScreen(
   screen: { width: number; height: number },
 ): LintReport {
   const issues: LintIssue[] = [];
-  const widgets = document.widgets.filter((widget) => widget.visible !== false);
+  const widgets = document.widgets
+    .map(migrateRetiredEquipment)
+    .filter((widget) => widget.visible !== false);
   const boxes = widgets.map(box);
 
   const outside = boxes.filter(
@@ -156,7 +150,8 @@ export function lintScreen(
       widgetIds: offGrid.map((item) => item.id),
     });
 
-  widgets.forEach((widget, index) => {
+  widgets.forEach((source, index) => {
+    const widget = migrateRetiredEquipment(source);
     const item = boxes[index];
     const config = (widget.config ?? {}) as Record<string, unknown>;
     const bindings = widget.bindings ?? [];
@@ -171,7 +166,13 @@ export function lintScreen(
         message: `"${item.name}" hiển thị số nhưng thiếu đơn vị.`,
         widgetIds: [item.id],
       });
-    if (DATA_TYPES.has(item.type) && !bindings.length)
+    if (
+      (DATA_TYPES.has(item.type) ||
+        (item.type === 'ICON' &&
+          (config.iconStatusEnabled === true ||
+            typeof config.iconLevelProperty === 'string'))) &&
+      !bindings.length
+    )
       issues.push({
         rule: 'unbound',
         severity: 'info',

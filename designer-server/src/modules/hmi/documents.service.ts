@@ -1,3 +1,4 @@
+import { migrateEquipmentDocument } from '../../hmi-core/retired-equipment';
 import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 import { Prisma, TranslationStatus } from '@prisma/client';
 import { getStringAtPath, setValueAtPath } from '../../common/localization/widget-localization';
@@ -68,7 +69,7 @@ export class DocumentsService {
     });
     if (!screen) throw new NotFoundException('Screen not found');
     if (screen.document) {
-      const document = screen.document.document as unknown as ScreenDocument;
+      const document = migrateEquipmentDocument(screen.document.document as unknown as ScreenDocument);
       // Screen size is owned by the project/screen row.
       return {
         document: { ...document, revision: screen.document.revision, screen: { ...document.screen, width: screen.width, height: screen.height } },
@@ -91,6 +92,7 @@ export class DocumentsService {
 
   /** Structural validation plus reference checks against the project. */
   async check(projectId: string, document: ScreenDocument, db: Tx | PrismaService = this.prisma, options: { forRelease?: boolean } = {}): Promise<CheckedDocument> {
+    document = migrateEquipmentDocument(document);
     if (!document || typeof document !== 'object' || !document.nodes) throw new BadRequestException('document is required');
     if (JSON.stringify(document).length > MAX_DOCUMENT_JSON_LENGTH) throw new BadRequestException('Document is too large');
     const references = collectReferences(document.nodes);
@@ -191,6 +193,7 @@ export class DocumentsService {
    * 409 with the current revision; nothing is overwritten silently.
    */
   async save(screenId: string, baseRevision: number, input: ScreenDocument, userId: string | undefined) {
+    input = migrateEquipmentDocument(input);
     return this.prisma.$transaction(
       async (tx) => {
         const screen = await tx.screen.findUnique({
@@ -237,6 +240,7 @@ export class DocumentsService {
    * the warnings (missing tags...); errors abort the import.
    */
   async importDocument(tx: Tx, projectId: string, screenId: string, input: ScreenDocument, userId: string) {
+    input = migrateEquipmentDocument(input);
     const screen = await tx.screen.findUniqueOrThrow({ where: { id: screenId }, select: { width: true, height: true } });
     const document: ScreenDocument = {
       ...input,

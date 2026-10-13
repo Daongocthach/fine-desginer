@@ -1,4 +1,8 @@
 import {
+  RETIRED_EQUIPMENT_TYPES,
+  isRetiredEquipmentType,
+} from '../../hmi-core/retired-equipment';
+import {
   ConflictException,
   Injectable,
   NotFoundException,
@@ -17,6 +21,7 @@ export class WidgetDefinitionsService {
   findAll(user: AuthUser, query: ListWidgetDefinitionsQueryDto) {
     return this.prisma.widgetDefinition.findMany({
       where: {
+        type: { notIn: [...RETIRED_EQUIPMENT_TYPES] },
         category: query.category,
         isActive:
           user.permissions?.includes('widgets.manage_catalog') &&
@@ -29,6 +34,8 @@ export class WidgetDefinitionsService {
   }
 
   async findOne(type: string, user: AuthUser) {
+    if (isRetiredEquipmentType(type))
+      throw new NotFoundException('Widget type has been replaced by ICON');
     const definition = await this.prisma.widgetDefinition.findUnique({
       where: { type: this.normalizeType(type) },
     });
@@ -43,6 +50,8 @@ export class WidgetDefinitionsService {
   }
 
   async create(dto: CreateWidgetDefinitionDto) {
+    if (isRetiredEquipmentType(dto.type))
+      throw new ConflictException('Widget type has been replaced by ICON');
     try {
       return await this.prisma.widgetDefinition.create({
         data: {
@@ -67,6 +76,8 @@ export class WidgetDefinitionsService {
   }
 
   update(type: string, dto: UpdateWidgetDefinitionDto) {
+    if (isRetiredEquipmentType(type))
+      throw new ConflictException('Widget type has been replaced by ICON');
     return this.prisma.widgetDefinition.update({
       where: { type: this.normalizeType(type) },
       data: {

@@ -1,3 +1,4 @@
+import { migrateRetiredEquipment } from '../../hmi-core/retired-equipment';
 import {
   assertTextTemplateShape,
   assertTextTemplateTags,
@@ -27,23 +28,33 @@ export class WidgetsService {
   constructor(private readonly prisma: PrismaService) {}
 
   findAll(user: AuthUser, screenId?: string) {
-    return this.prisma.widget.findMany({
-      where: {
-        screenId,
-        ...(user.role === Role.ADMIN
-          ? {}
-          : {
-              screen: {
-                project: { members: { some: { userId: user.id } } },
-              },
-            }),
-      },
-      include: widgetInclude,
-      orderBy: [{ zIndex: 'asc' }, { createdAt: 'asc' }],
-    });
+    return this.prisma.widget
+      .findMany({
+        where: {
+          screenId,
+          ...(user.role === Role.ADMIN
+            ? {}
+            : {
+                screen: {
+                  project: { members: { some: { userId: user.id } } },
+                },
+              }),
+        },
+        include: widgetInclude,
+        orderBy: [{ zIndex: 'asc' }, { createdAt: 'asc' }],
+      })
+      .then((rows) =>
+        rows.map((row) =>
+          migrateRetiredEquipment({
+            ...row,
+            config: this.jsonObject(row.config),
+          }),
+        ),
+      );
   }
 
   async create(dto: CreateWidgetDto) {
+    dto = migrateRetiredEquipment(dto);
     const type = this.normalizeType(dto.type);
     const definition = await this.requireActiveDefinition(type);
     await this.assertValidParent(dto.screenId, dto.parentWidgetId);
@@ -77,10 +88,17 @@ export class WidgetsService {
   }
 
   findOne(id: string) {
-    return this.prisma.widget.findUniqueOrThrow({
-      where: { id },
-      include: widgetInclude,
-    });
+    return this.prisma.widget
+      .findUniqueOrThrow({
+        where: { id },
+        include: widgetInclude,
+      })
+      .then((row) =>
+        migrateRetiredEquipment({
+          ...row,
+          config: this.jsonObject(row.config),
+        }),
+      );
   }
 
   async update(id: string, dto: UpdateWidgetDto) {

@@ -155,7 +155,7 @@ describe('Designer agent with tools', () => {
       lint: expect.objectContaining({ score: expect.any(Number) }),
     });
     const pump = result.normalizedProposal.design.widgets.find(
-      (item) => item.type === 'PUMP',
+      (item) => item.type === 'ICON' && item.config?.iconStatusEnabled === true,
     )!;
     expect(pump.bindings?.map((item) => item.tagId).sort()).toEqual(
       [RUN, FAULT].sort(),

@@ -1,3 +1,4 @@
+import { migrateRetiredEquipment } from '../../../hmi-core/retired-equipment';
 import { BadRequestException } from '@nestjs/common';
 import { randomUUID } from 'node:crypto';
 import type {
@@ -71,6 +72,7 @@ export class AgentDraft {
   ) {
     this.base = structuredClone(base);
     this.document = structuredClone(base);
+    this.document.widgets = this.document.widgets.map(migrateRetiredEquipment);
   }
 
   get widgets() {
@@ -87,6 +89,7 @@ export class AgentDraft {
 
   applyOperations(operations: AgentDesignOperationDto[]) {
     this.document = applyDesignOperations(this.document, operations);
+    this.document.widgets = this.document.widgets.map(migrateRetiredEquipment);
   }
 
   addWidgets(widgets: ScreenDesignWidgetDto[]) {
@@ -96,7 +99,7 @@ export class AgentDraft {
       ...this.document.widgets.map((item) => item.position?.zIndex ?? 0),
     );
     widgets.forEach((item, index) => {
-      const copy = structuredClone(item);
+      const copy = migrateRetiredEquipment(structuredClone(item));
       copy.id ??= randomUUID();
       if (this.document.widgets.some((existing) => existing.id === copy.id))
         throw new BadRequestException(`Duplicate widget ID: ${copy.id}`);

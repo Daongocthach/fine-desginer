@@ -18,10 +18,7 @@ export const CATALOG = [
   ['TEXT', 180, 40, ['text', 'visible', 'color']],
   ['NUMERIC_VALUE', 160, 64, ['value', 'visible', 'color']],
   ['PANEL', 320, 220, ['visible']],
-  ['PUMP', 120, 120, ['running', 'alarm', 'visible']],
-  ['MOTOR', 120, 120, ['running', 'alarm', 'visible']],
-  ['VALVE', 100, 100, ['open', 'alarm', 'visible']],
-  ['TANK', 140, 260, ['value', 'fillColor', 'visible']],
+  ['ICON', 120, 120, ['color', 'visible']],
   ['LED', 80, 80, ['value', 'color', 'visible']],
 ].map(([type, width, height, bindable]) => ({
   type: type as string,

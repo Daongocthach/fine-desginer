@@ -1,3 +1,4 @@
+import { migrateRetiredEquipment } from '../../hmi-core/retired-equipment';
 import {
   assertTextTemplateShape,
   assertTextTemplateTags,
@@ -88,10 +89,20 @@ export class ScreensService {
     });
   }
   findOne(id: string) {
-    return this.prisma.screen.findUniqueOrThrow({
-      where: { id },
-      include: { widgets: true },
-    });
+    return this.prisma.screen
+      .findUniqueOrThrow({
+        where: { id },
+        include: { widgets: true },
+      })
+      .then((screen) => ({
+        ...screen,
+        widgets: screen.widgets.map((widget) =>
+          migrateRetiredEquipment({
+            ...widget,
+            config: widget.config as Record<string, unknown>,
+          }),
+        ),
+      }));
   }
   async update(id: string, dto: UpdateScreenDto) {
     return this.prisma.$transaction(async (tx) => {
@@ -733,12 +744,15 @@ export class ScreensService {
   }
 
   private prepareDesignWidgets(input: ScreenDesignWidgetDto[]) {
-    const widgets = input.map((widget) => ({
-      ...widget,
-      id: widget.id ?? randomUUID(),
-      type: widget.type.trim().toUpperCase(),
-      name: widget.name.trim(),
-    }));
+    const widgets = input.map((source) => {
+      const widget = migrateRetiredEquipment(source);
+      return {
+        ...widget,
+        id: widget.id ?? randomUUID(),
+        type: widget.type.trim().toUpperCase(),
+        name: widget.name.trim(),
+      };
+    });
     const ids = new Set<string>();
     for (const widget of widgets) {
       if (!widget.name)

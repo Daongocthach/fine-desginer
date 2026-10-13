@@ -1,8 +1,38 @@
+import { WidgetCategory } from './widget-category.enum';
+import { NotFoundException, ConflictException } from '@nestjs/common';
+import { RETIRED_EQUIPMENT_TYPES } from '../../hmi-core/retired-equipment';
 import { Role } from '../../common/enums/role.enum';
 import { PrismaService } from '../../database/prisma.service';
 import { WidgetDefinitionsService } from './widget-definitions.service';
 
 describe('WidgetDefinitionsService', () => {
+  it.each(RETIRED_EQUIPMENT_TYPES)(
+    'does not recreate the retired %s type',
+    async (type) => {
+      const create = jest.fn();
+      const service = new WidgetDefinitionsService({
+        widgetDefinition: { create },
+      } as unknown as PrismaService);
+      await expect(
+        service.create({
+          type,
+          name: 'Retired',
+          category: WidgetCategory.BASIC,
+        }),
+      ).rejects.toBeInstanceOf(ConflictException);
+      expect(create).not.toHaveBeenCalled();
+      await expect(
+        service.findOne(type, {
+          id: 'u',
+          username: 'admin',
+          role: Role.ADMIN,
+          sessionId: 's',
+          permissions: ['widgets.manage_catalog'],
+        }),
+      ).rejects.toBeInstanceOf(NotFoundException);
+    },
+  );
+
   it('hides inactive definitions from non-admin users', async () => {
     const findMany = jest.fn().mockResolvedValue([]);
     const prisma = {
@@ -21,7 +51,12 @@ describe('WidgetDefinitionsService', () => {
     );
 
     expect(findMany).toHaveBeenCalledWith(
-      expect.objectContaining({ where: { isActive: true } }),
+      expect.objectContaining({
+        where: {
+          isActive: true,
+          type: { notIn: [...RETIRED_EQUIPMENT_TYPES] },
+        },
+      }),
     );
   });
 
@@ -44,7 +79,12 @@ describe('WidgetDefinitionsService', () => {
     );
 
     expect(findMany).toHaveBeenCalledWith(
-      expect.objectContaining({ where: { isActive: undefined } }),
+      expect.objectContaining({
+        where: {
+          isActive: undefined,
+          type: { notIn: [...RETIRED_EQUIPMENT_TYPES] },
+        },
+      }),
     );
   });
 });

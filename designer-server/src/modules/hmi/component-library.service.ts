@@ -1,3 +1,4 @@
+import { migrateEquipmentDocument } from '../../hmi-core/retired-equipment';
 import {
   BadRequestException,
   ConflictException,
@@ -75,6 +76,7 @@ export class ComponentLibraryService {
 
   /** Validates a source and runs render checks over sample and edge states. */
   validateSource(projectId: string, source: ComponentSource, resolverRecords: ComponentVersionRecord[] = []): ValidationReport {
+    source = migrateEquipmentDocument(source);
     void projectId;
     const issues = validateComponentSource(source, { resolver: createResolver(resolverRecords) });
     const renderChecks = issues.some((issue) => issue.severity === 'error') ? [] : checkComponentRender(source);
@@ -172,7 +174,7 @@ export class ComponentLibraryService {
       versions: definition.versions.map((version) => ({
         version: version.version,
         status: version.status,
-        source: version.source,
+        source: migrateEquipmentDocument(version.source),
         publishedAt: version.publishedAt?.toISOString() ?? null,
         createdAt: version.createdAt.toISOString(),
       })),
@@ -238,11 +240,12 @@ export class ComponentLibraryService {
       name: row.definition.name,
       category: row.definition.category,
       description: row.definition.description ?? undefined,
-      source: row.source as unknown as ComponentSource,
+      source: migrateEquipmentDocument(row.source as unknown as ComponentSource),
     };
   }
 
   private async dependencies(projectId: string, source: ComponentSource, db: Db) {
+    source = migrateEquipmentDocument(source);
     if (source.kind !== 'composite') return [];
     const refs = Object.values(source.nodes ?? {})
       .map((node) => node.component)
@@ -253,6 +256,7 @@ export class ComponentLibraryService {
   }
 
   async create(projectId: string, input: CreateComponentInput, user: AuthUser, db: Db = this.prisma) {
+    input = { ...input, source: migrateEquipmentDocument(input.source) };
     if (!hasPermission(user, 'components.manage')) throw new ForbiddenException('Missing permission components.manage');
     if (!COMPONENT_KEY_RE.test(input.key)) throw new BadRequestException('key must be lower-case letters, digits and dashes (e.g. "cooling-fan")');
     if (input.source?.kind !== 'template' && input.source?.kind !== 'composite') throw new BadRequestException('Only template and composite components can be created');
@@ -290,6 +294,7 @@ export class ComponentLibraryService {
 
   /** Saves the draft source. Creates draft `latest + 1` when only published versions exist. */
   async saveDraft(projectId: string, id: string, input: { source: ComponentSource; name?: string; description?: string; category?: string; baseVersion?: number }, user: AuthUser) {
+    input = { ...input, source: migrateEquipmentDocument(input.source) };
     if (!hasPermission(user, 'components.manage')) throw new ForbiddenException('Missing permission components.manage');
     if (!isUuid(id)) throw new BadRequestException('Built-in components cannot be edited; duplicate them into the project');
     return this.prisma.$transaction(async (tx) => {
@@ -334,7 +339,7 @@ export class ComponentLibraryService {
       const row = await tx.componentVersion.findFirst({ where: { definitionId: id, version, definition: { projectId } }, include: { definition: true } });
       if (!row) throw new NotFoundException('Component version not found');
       if (row.status === 'PUBLISHED') return { id, version, status: 'PUBLISHED' as const };
-      const source = row.source as unknown as ComponentSource;
+      const source = migrateEquipmentDocument(row.source as unknown as ComponentSource);
       const report = this.validateSource(projectId, source, await this.dependencies(projectId, source, tx));
       if (!report.valid) throw invalid('Component is invalid', report.issues);
       if (source.kind === 'composite') {

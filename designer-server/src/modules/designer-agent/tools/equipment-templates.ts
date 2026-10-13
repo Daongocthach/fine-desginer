@@ -119,9 +119,16 @@ export function buildEquipmentCard(
   const inner = { x: x + 16, y: y + 48 };
 
   if (kind === 'pump' || kind === 'motor') {
-    const type = kind === 'pump' ? 'PUMP' : 'MOTOR';
+    const icon = kind === 'pump' ? 'rotate-cw' : 'cog';
     widgets.push(
-      widget(type, `${label} - ký hiệu`, inner.x, inner.y, 112, 112, { label }),
+      widget('ICON', `${label} - ký hiệu`, inner.x, inner.y, 112, 112, {
+        label,
+        iconSet: 'lucide',
+        icon,
+        iconStatusEnabled: true,
+        iconStatusProperty: 'running',
+        iconShowStatus: true,
+      }),
       widget(
         'NUMERIC_VALUE',
         `${label} - tốc độ`,
@@ -157,8 +164,19 @@ export function buildEquipmentCard(
     );
   } else if (kind === 'valve') {
     widgets.push(
-      widget('VALVE', `${label} - ký hiệu`, inner.x, inner.y, 96, 96, {
-        label,
+      widget('ICON', `${label} - ký hiệu`, inner.x, inner.y, 96, 96, {
+        ...{
+          label,
+        },
+        ...{
+          iconSet: 'lucide',
+          icon: 'wind',
+          iconStatusEnabled: true,
+          iconStatusProperty: 'open',
+          iconStatusActiveStates: ['open', 'opened', '1', 'true', 'on'],
+          iconShowStatus: true,
+          iconHideGraphic: false,
+        },
       }),
       widget(
         'NUMERIC_VALUE',
@@ -181,10 +199,22 @@ export function buildEquipmentCard(
     );
   } else if (kind === 'tank') {
     widgets.push(
-      widget('TANK', `${label} - mức`, inner.x, inner.y, 128, 248, {
-        min: 0,
-        max: 100,
-        unit: '%',
+      widget('ICON', `${label} - mức`, inner.x, inner.y, 128, 248, {
+        ...{
+          min: 0,
+          max: 100,
+          unit: '%',
+        },
+        ...{
+          iconSet: 'scada',
+          symbol: 'cylindrical-tank',
+          iconLevelProperty: 'value',
+          iconLevelColorProperty: 'color',
+          scadaLevelMin: 0,
+          scadaLevelMax: 100,
+          scadaLevelColor: '#38bdf8',
+          iconShowValue: true,
+        },
       }),
       widget('LED', `${label} - mức cao`, inner.x + 152, inner.y + 8, 112, 64, {
         label: 'Mức cao',

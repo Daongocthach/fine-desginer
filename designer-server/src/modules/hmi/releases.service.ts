@@ -1,3 +1,4 @@
+import { migrateRetiredEquipment } from '../../hmi-core/retired-equipment';
 import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException, Optional } from '@nestjs/common';
 import { AuditService } from '../audit/audit.service';
 import { Prisma } from '@prisma/client';
@@ -158,7 +159,7 @@ export class ReleasesService {
           orderBy: [{ zIndex: 'asc' }, { createdAt: 'asc' }],
         });
         const widgetsByScreen: Record<string, unknown[]> = Object.fromEntries(project.screens.map((screen) => [screen.id, []]));
-        for (const row of widgetRows) widgetsByScreen[row.screenId]?.push(JSON.parse(JSON.stringify(row)));
+        for (const row of widgetRows) widgetsByScreen[row.screenId]?.push(JSON.parse(JSON.stringify(migrateRetiredEquipment({ ...row, config: (row.config ?? {}) as Record<string, unknown> }))));
         // Parameterized popups write the tags their openers pass as well.
         for (const screen of project.screens) {
           const instances = popupInstanceRows((widgetsByScreen[screen.id] ?? []) as LegacyWidget[]);

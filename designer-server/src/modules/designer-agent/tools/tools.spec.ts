@@ -183,7 +183,9 @@ describe('agent tools', () => {
       expect.arrayContaining(['run', 'fault', 'speed']),
     );
     expect(result.missing).toEqual(['current']);
-    const pump = draft.widgets.find((item) => item.type === 'PUMP')!;
+    const pump = draft.widgets.find(
+      (item) => item.type === 'ICON' && item.config?.iconStatusEnabled === true,
+    )!;
     expect(pump.bindings).toEqual(
       expect.arrayContaining([
         expect.objectContaining({
@@ -231,7 +233,15 @@ describe('agent tools', () => {
     await expect(
       runTool(
         'bind_tags',
-        { bindings: [{ widgetId: 'w1', property: 'value', tagId: P101_RUN }] },
+        {
+          bindings: [
+            {
+              widgetId: 'w1',
+              property: 'unsupported_property',
+              tagId: P101_RUN,
+            },
+          ],
+        },
         tools,
       ),
     ).rejects.toThrow('chỉ gắn được');

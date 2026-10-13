@@ -65,7 +65,10 @@ describe('agent loop', () => {
     expect(result.message).toBe('Đã thêm bơm P201.');
     expect(steps).toEqual(['get_screen_summary', 'add_equipment']);
     expect(
-      draft.widgets.find((item) => item.type === 'PUMP')!.bindings,
+      draft.widgets.find(
+        (item) =>
+          item.type === 'ICON' && item.config?.iconStatusEnabled === true,
+      )!.bindings,
     ).toHaveLength(2);
     const lastRequest = JSON.stringify(model.calls[2]);
     expect(lastRequest).toContain('RESULT add_equipment');

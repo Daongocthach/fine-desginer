@@ -1,3 +1,8 @@
+import { ICON_DATA_PROPERTIES } from '../../../hmi-core/icon-bindings';
+import {
+  RETIRED_EQUIPMENT_TYPES,
+  migrateRetiredEquipment,
+} from '../../../hmi-core/retired-equipment';
 import { BadRequestException } from '@nestjs/common';
 import { randomUUID } from 'node:crypto';
 import type { PrismaService } from '../../../database/prisma.service';
@@ -93,7 +98,10 @@ async function definitions(context: AgentToolContext): Promise<CatalogEntry[]> {
     context.cache.set(
       key,
       await context.prisma.widgetDefinition.findMany({
-        where: { isActive: true },
+        where: {
+          isActive: true,
+          type: { notIn: [...RETIRED_EQUIPMENT_TYPES] },
+        },
         orderBy: [{ category: 'asc' }, { sortOrder: 'asc' }],
         select: {
           type: true,
@@ -111,13 +119,16 @@ async function definitions(context: AgentToolContext): Promise<CatalogEntry[]> {
 }
 
 function bindableOf(
-  definition: { propertySchema: unknown } | undefined,
+  definition: { type?: string; propertySchema: unknown } | undefined,
 ): string[] {
   const schema = definition?.propertySchema as
     { bindable?: unknown } | undefined;
-  return Array.isArray(schema?.bindable)
+  const properties = Array.isArray(schema?.bindable)
     ? schema.bindable.filter((item): item is string => typeof item === 'string')
     : [];
+  return definition?.type === 'ICON'
+    ? [...new Set([...properties, ...ICON_DATA_PROPERTIES])]
+    : properties;
 }
 
 /** Project tags as the draft sees them: stored ones, minus deleted, plus pending. */
@@ -297,6 +308,7 @@ function targetIds(args: ToolArgs, context: AgentToolContext, key = 'ids') {
 export function widgetRoles(
   widget: ScreenDesignWidgetDto,
 ): { property: string; role: TagRole }[] {
+  widget = migrateRetiredEquipment(widget);
   const type = widget.type.toUpperCase();
   const config = (widget.config ?? {}) as Record<string, unknown>;
   const text = normalizeText(
@@ -315,21 +327,18 @@ export function widgetRoles(
     return fallback;
   };
   switch (type) {
-    case 'PUMP':
-    case 'MOTOR':
-    case 'FAN':
-    case 'CONVEYOR':
-      return [
-        { property: 'running', role: 'run' },
-        { property: 'alarm', role: 'fault' },
-      ];
-    case 'VALVE':
-      return [
-        { property: 'open', role: 'open' },
-        { property: 'alarm', role: 'fault' },
-      ];
-    case 'TANK':
-      return [{ property: 'value', role: 'level' }];
+    case 'ICON':
+      if (typeof config.iconLevelProperty === 'string')
+        return [{ property: config.iconLevelProperty, role: 'level' }];
+      if (config.iconStatusEnabled === true)
+        return [
+          {
+            property: config.iconStatusProperty === 'open' ? 'open' : 'running',
+            role: config.iconStatusProperty === 'open' ? 'open' : 'run',
+          },
+          { property: 'alarm', role: 'fault' },
+        ];
+      return [];
     case 'NUMERIC_VALUE':
     case 'GAUGE':
     case 'LINEAR_GAUGE':

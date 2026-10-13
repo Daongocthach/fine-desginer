@@ -1,3 +1,5 @@
+import { ICON_DATA_PROPERTIES } from '../../hmi-core/icon-bindings';
+import { migrateRetiredEquipment } from '../../hmi-core/retired-equipment';
 import {
   BadRequestException,
   BadGatewayException,
@@ -1232,9 +1234,11 @@ export class DesignerAgentService {
 
     if (!proposal.design)
       throw new BadRequestException('Proposal design is required');
-    const widgets = proposal.design.widgets;
+    let widgets = proposal.design.widgets;
     if (!Array.isArray(widgets) || widgets.length > 1000)
       throw new BadRequestException('Tối đa 1000 widget.');
+    widgets = widgets.map(migrateRetiredEquipment);
+    proposal.design.widgets = widgets;
     const ids = new Set<string>();
     for (const widget of widgets) {
       widget.id ??= randomUUID();
@@ -1315,6 +1319,9 @@ export class DesignerAgentService {
             ),
           )
         : undefined;
+      if (bindable && widget.type.toUpperCase() === 'ICON') {
+        for (const property of ICON_DATA_PROPERTIES) bindable.add(property);
+      }
       if (
         bindable &&
         (widget.bindings ?? []).some(
