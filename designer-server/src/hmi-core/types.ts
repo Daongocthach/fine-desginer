@@ -99,6 +99,10 @@ export interface BindingTransform {
   rules?: Array<{ op: '==' | '!=' | '>' | '>=' | '<' | '<='; value: JsonPrimitive; result: JsonPrimitive }>;
   defaultResult?: JsonPrimitive;
   format?: string;
+  /** Legacy editor formula combining the bound tag (`value`) with `formulaTags` (runs before the rest). */
+  formula?: string;
+  /** Variable name → tag id of the formula's extra tags. */
+  formulaTags?: Record<string, string>;
 }
 
 export interface Binding {
@@ -119,7 +123,14 @@ export interface NodeAction {
   type: ActionType;
   /** Screen id (navigate), popup node id or screen id (openPopup), tag id (writeTag). */
   target?: string;
-  config?: { mode?: WriteMode; value?: JsonPrimitive; confirm?: boolean };
+  config?: {
+    mode?: WriteMode;
+    value?: JsonPrimitive;
+    confirm?: boolean;
+    /** openPopup: tags passed to a parameterized popup (popup tag id → shown tag id). */
+    tagMap?: Record<string, string>;
+    tagPrefix?: string;
+  };
 }
 
 export interface ComponentRef {

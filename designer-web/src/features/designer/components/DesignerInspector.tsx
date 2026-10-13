@@ -16,6 +16,8 @@ import {
 import { useDesignerActions, useDesignerStore } from '../stores/designer.store'
 import type { InspectorTab } from '../types'
 import { applyScreenProperty, isScreenPropertyKey } from '../utils/screen-properties.utils'
+import { ScreenRuntimeSection } from './ScreenRuntimeSection'
+import { LinkedComponentBanner } from './LinkedComponentBanner'
 import { TableCellPanel } from './inspector/TableCellPanel'
 import { MultiWidgetPropertyPanel } from './MultiWidgetPropertyPanel'
 import { PropertyPanel } from './PropertyPanel'
@@ -143,6 +145,16 @@ export const DesignerInspector = memo(function DesignerInspector({
           snapToGrid={snapToGrid}
           onScreenChange={handleScreenChange}
           onOpenProjectSettings={onOpenProjectSettings}
+          runtimeSection={
+            screen ? (
+              <ScreenRuntimeSection
+                projectId={screen.projectId}
+                screenId={screen.id}
+                config={screen.config ?? undefined}
+                onChange={(config) => actions.setScreen({ ...screen, config }, { historyGroup: 'screen:runtime' })}
+              />
+            ) : undefined
+          }
         />
       )}
     </div>
@@ -190,7 +202,8 @@ function SelectedWidgetPanel({
   // Only the property panel needs the full list (parents, popups, bindings).
   const widgets = useDesignerStore(selectWidgets)
   const uploadImage = useUploadScreenImage()
-  return (
+  const linked = tab === 'design' && widget.config.symbolInstance !== undefined
+  const panel = (
     <WidgetPropertyPanel
       tab={tab}
       onOpenCode={onOpenCode}
@@ -213,5 +226,12 @@ function SelectedWidgetPanel({
         return result.url
       }}
     />
+  )
+  if (!linked) return panel
+  return (
+    <div className="flex h-full min-h-0 w-full flex-col">
+      <LinkedComponentBanner widget={widget} projectId={projectId} />
+      <div className="min-h-0 flex-1">{panel}</div>
+    </div>
   )
 }

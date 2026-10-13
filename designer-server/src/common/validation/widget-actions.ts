@@ -6,6 +6,8 @@ import {
   normalizeActionType,
   normalizeEventName,
   parseScriptExports,
+  popupTagMapOf,
+  popupTagMapProblem,
   PROJECT_EVENTS,
   runScriptTarget,
   SCREEN_EVENTS,
@@ -149,6 +151,13 @@ export function normalizeAction(
   }
   if (action === 'WRITE_TAG' && !target)
     throw new BadRequestException(`${label}: WRITE_TAG needs a target tag`);
+  if (action === 'OPEN_POPUP') {
+    const problem = popupTagMapProblem(config);
+    if (problem) throw new BadRequestException(`${label}: ${problem}`);
+    const tagMap = popupTagMapOf(config);
+    if (tagMap) config.tagMap = tagMap;
+    else delete config.tagMap;
+  }
 
   if (event === 'VALUE_CHANGE') {
     const tagIds = uuidArray(config.tagIds, 'tagIds', label);
@@ -224,6 +233,7 @@ export async function assertActionReferences(
   projectId: string,
   actions: readonly ActionToCheck[],
 ) {
+  await assertPopupTagMapReferences(db, projectId, actions);
   const scripts = actions.filter((action) => action.action === 'RUN_SCRIPT');
   if (!scripts.length) return;
   const assetIds = [
@@ -315,4 +325,29 @@ export function sameScriptReference(
     JSON.stringify(left.writeTagIds ?? []) ===
       JSON.stringify(right.writeTagIds ?? [])
   );
+}
+
+/** Tags an OPEN_POPUP passes to a parameterized popup (`config.tagMap` values) belong to the project. */
+async function assertPopupTagMapReferences(
+  db: Db,
+  projectId: string,
+  actions: readonly ActionToCheck[],
+) {
+  const ids = new Set<string>();
+  for (const action of actions) {
+    if (action.action !== 'OPEN_POPUP') continue;
+    for (const id of Object.values(popupTagMapOf(action.config) ?? {}))
+      ids.add(id);
+  }
+  if (!ids.size) return;
+  const tags = await db.tag.findMany({
+    where: { id: { in: [...ids] }, projectId },
+    select: { id: true },
+  });
+  const found = new Set(tags.map((tag) => tag.id.toLowerCase()));
+  for (const id of ids)
+    if (!found.has(id))
+      throw new BadRequestException(
+        `Popup parameter tag ${id} is not a tag of this project`,
+      );
 }

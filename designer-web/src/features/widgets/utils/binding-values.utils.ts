@@ -2,6 +2,91 @@ import type { TagValueSnapshot } from '@/features/tags/types'
 import type { DesignerWidget, WidgetBinding, WidgetConfig } from '../types'
 import { getTextTemplate, resolveTextTemplate, textTemplateTagIds } from './text-template'
 import { scriptTagIds } from './event-actions.utils'
+import { ExprError, evaluate, parseExpression, type ExprNode } from './expr.utils'
+
+/** Names a binding formula may use for its extra tags (`value` is the bound tag). */
+export const FORMULA_VARIABLE_RE = /^[a-z][a-z0-9_]{0,19}$/
+export const MAX_FORMULA_TAGS = 8
+
+/**
+ * Extra tags of a binding formula: `transform.formulaTags` maps a variable
+ * name to a tag id, e.g. `{ fault: "<tag id>" }` for `value && !fault`.
+ */
+export function formulaTagsOf(binding: WidgetBinding): Record<string, string> {
+  const raw = (binding.transform ?? binding.config ?? {}).formulaTags
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return {}
+  const result: Record<string, string> = {}
+  for (const [name, tagId] of Object.entries(raw as Record<string, unknown>).slice(0, MAX_FORMULA_TAGS)) {
+    if (FORMULA_VARIABLE_RE.test(name) && name !== 'value' && name !== 'quality' && typeof tagId === 'string' && tagId)
+      result[name] = tagId
+  }
+  return result
+}
+
+function formulaOf(binding: WidgetBinding): string | undefined {
+  const formula = (binding.transform ?? binding.config ?? {}).formula
+  return typeof formula === 'string' && formula.trim() ? formula : undefined
+}
+
+const parsedFormulas = new Map<string, ExprNode | null>()
+
+/** Parsed formula, cached; null when it does not parse. */
+function parsedFormula(source: string): ExprNode | null {
+  if (parsedFormulas.has(source)) return parsedFormulas.get(source) ?? null
+  let node: ExprNode | null = null
+  try {
+    node = parseExpression(source)
+  } catch (error) {
+    if (!(error instanceof ExprError)) throw error
+  }
+  if (parsedFormulas.size > 500) parsedFormulas.clear()
+  parsedFormulas.set(source, node)
+  return node
+}
+
+/** Problem of a formula's syntax for the editor, or null when it parses. */
+export function formulaProblem(source: string): string | null {
+  try {
+    parseExpression(source)
+    return null
+  } catch (error) {
+    return error instanceof Error ? error.message : String(error)
+  }
+}
+
+/**
+ * Value of a binding after its formula (combines several tags, e.g.
+ * `value && !fault` or `value > limit`), evaluated before scale and rules.
+ * A missing extra tag or an invalid formula gives `undefined` (no value).
+ */
+export function applyFormula(
+  value: unknown,
+  quality: unknown,
+  binding: WidgetBinding,
+  snapshot: TagValueSnapshot,
+): unknown {
+  const source = formulaOf(binding)
+  if (!source) return value
+  const node = parsedFormula(source)
+  if (!node) return undefined
+  const scope: Record<string, unknown> = { value, quality }
+  for (const [name, tagId] of Object.entries(formulaTagsOf(binding))) {
+    const reading = snapshot[tagId]
+    if (!reading || reading.value === null || reading.value === undefined) return undefined
+    scope[name] = reading.value
+  }
+  try {
+    return evaluate(node, scope)
+  } catch {
+    return undefined
+  }
+}
+
+/** Every tag a binding reads: the bound tag and its formula's extra tags. */
+export function bindingReadTagIds(binding: WidgetBinding): string[] {
+  if (!binding.tagId || binding.bindingType === 'WRITE') return []
+  return [binding.tagId, ...Object.values(formulaTagsOf(binding))]
+}
 
 function asConfig(binding: WidgetBinding): WidgetConfig {
   return binding.transform ?? binding.config ?? {}
@@ -110,7 +195,7 @@ export function resolveWidgetBindingValues(
       const isBad = !q.startsWith('GOOD') && !q.startsWith('UNCERTAIN')
       if (isBad) return values
     }
-    values[binding.property] = applyTransform(reading.value, binding)
+    values[binding.property] = applyTransform(applyFormula(reading.value, reading.quality, binding, snapshot), binding)
     return values
   }, {})
   // A text template is the text source: a legacy `text` binding does not override it.
@@ -129,7 +214,7 @@ export function boundTagIds(...widgetLists: Array<readonly DesignerWidget[] | un
   for (const widgets of widgetLists) {
     for (const widget of widgets ?? []) {
       for (const binding of widget.bindings ?? []) {
-        if (binding.property && binding.tagId && binding.bindingType !== 'WRITE') tagIds.add(binding.tagId)
+        if (binding.property) for (const tagId of bindingReadTagIds(binding)) tagIds.add(tagId)
       }
       for (const tagId of textTemplateTagIds(getTextTemplate(widget))) tagIds.add(tagId)
       // Scripts read (and write) the tags their RUN_SCRIPT actions declare.
@@ -187,7 +272,7 @@ export function sameBoundTagValues(
     )
   }
   for (const binding of widget.bindings ?? []) {
-    if (binding.tagId && binding.bindingType !== 'WRITE' && changed(binding.tagId)) return false
+    for (const tagId of bindingReadTagIds(binding)) if (changed(tagId)) return false
   }
   // Every tag of a text template counts, not only the first one.
   for (const tagId of textTemplateTagIds(getTextTemplate(widget))) if (changed(tagId)) return false

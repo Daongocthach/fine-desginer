@@ -1,6 +1,12 @@
 import { describe, expect, it } from 'vitest'
 import type { DesignerWidget } from '@/features/widgets/types'
-import { BINDABLE_PROPERTIES, bindablePropertiesOf, bindTag, defaultBindingProperty } from './binding.utils'
+import {
+  BINDABLE_PROPERTIES,
+  bindablePropertiesOf,
+  bindTag,
+  defaultBindingProperty,
+  withDynamicProperties,
+} from './binding.utils'
 
 function widget(type: string, extra: Partial<DesignerWidget> = {}): DesignerWidget {
   return { id: 'w', type, x: 0, y: 0, width: 100, height: 40, rotation: 0, zIndex: 0, config: {}, ...extra }
@@ -10,25 +16,33 @@ describe('bindablePropertiesOf', () => {
   it.each(['MOTOR', 'PUMP', 'VALVE', 'FAN', 'CONVEYOR', 'SENSOR', 'HEATER', 'CIRCUIT_BREAKER'])(
     'lists running and alarm for the %s device',
     (type) => {
-      expect(bindablePropertiesOf(widget(type))).toEqual(['state', 'running', 'alarm', 'value', 'color', 'visible'])
+      expect(bindablePropertiesOf(widget(type))).toEqual(
+        withDynamicProperties(['state', 'running', 'alarm', 'value', 'color', 'visible']),
+      )
     },
   )
 
   it('lists the properties the renderers read', () => {
-    expect(bindablePropertiesOf(widget('PIPE'))).toEqual(['flowing', 'color', 'visible'])
-    expect(bindablePropertiesOf(widget('ICON'))).toEqual(['color', 'badge', 'visible'])
-    expect(bindablePropertiesOf(widget('LINEAR_GAUGE'))).toEqual(['value', 'color', 'visible'])
-    expect(bindablePropertiesOf(widget('BUTTON'))).toEqual(['text', 'disabled', 'value', 'visible'])
-    expect(bindablePropertiesOf(widget('NAVIGATION_BUTTON'))).toEqual(['text', 'disabled', 'badge', 'visible'])
+    expect(bindablePropertiesOf(widget('PIPE'))).toEqual(withDynamicProperties(['flowing', 'color', 'visible']))
+    expect(bindablePropertiesOf(widget('ICON'))).toEqual(withDynamicProperties(['color', 'badge', 'visible']))
+    expect(bindablePropertiesOf(widget('LINEAR_GAUGE'))).toEqual(withDynamicProperties(['value', 'color', 'visible']))
+    expect(bindablePropertiesOf(widget('BUTTON'))).toEqual(
+      withDynamicProperties(['text', 'disabled', 'value', 'visible']),
+    )
+    expect(bindablePropertiesOf(widget('NAVIGATION_BUTTON'))).toEqual(
+      withDynamicProperties(['text', 'disabled', 'badge', 'visible']),
+    )
     for (const type of ['SLIDER', 'NUMERIC_INPUT', 'TEXT_INPUT', 'SELECT', 'RADIO_GROUP', 'CHECKBOX', 'ROCKER_BUTTON'])
-      expect(bindablePropertiesOf(widget(type))).toEqual(['value', 'disabled', 'visible'])
+      expect(bindablePropertiesOf(widget(type))).toEqual(withDynamicProperties(['value', 'disabled', 'visible']))
     for (const type of ['SWITCH', 'TOGGLE_BUTTON'])
-      expect(bindablePropertiesOf(widget(type))).toEqual(['value', 'state', 'disabled', 'visible'])
+      expect(bindablePropertiesOf(widget(type))).toEqual(
+        withDynamicProperties(['value', 'state', 'disabled', 'visible']),
+      )
   })
 
   it('accepts lower-case types and falls back to value and visible', () => {
-    expect(bindablePropertiesOf(widget('tank'))).toEqual(['value', 'color', 'visible'])
-    expect(bindablePropertiesOf(widget('CUSTOM_THING'))).toEqual(['value', 'visible'])
+    expect(bindablePropertiesOf(widget('tank'))).toEqual(withDynamicProperties(['value', 'color', 'visible']))
+    expect(bindablePropertiesOf(widget('CUSTOM_THING'))).toEqual(withDynamicProperties(['value', 'visible']))
   })
 
   it('returns a copy, so callers cannot change the table', () => {
@@ -41,7 +55,7 @@ describe('bindablePropertiesOf', () => {
     const custom = widget('MOTOR', {
       definition: { type: 'MOTOR', propertySchema: { bindable: ['value', 'value', 'speed'] } },
     })
-    expect(bindablePropertiesOf(custom)).toEqual(['value', 'speed'])
+    expect(bindablePropertiesOf(custom)).toEqual(withDynamicProperties(['value', 'speed']))
   })
 })
 
@@ -84,16 +98,12 @@ describe('bindable properties of SCADA symbols', () => {
     ({ id: 'i', type: 'ICON', name: 'i', x: 0, y: 0, width: 1, height: 1, rotation: 0, zIndex: 0, config }) as never
 
   it('binds the zones of a multi-color symbol instead of the one-color tint', () => {
-    expect(bindablePropertiesOf(icon({ iconSet: 'scada', symbol: 'horizontal-pipe' }))).toEqual([
-      'visible',
-      'scadaColorPrimary',
-      'scadaColorSecondary',
-      'scadaColorOutline',
-    ])
-    expect(bindablePropertiesOf(icon({ iconSet: 'scada', symbol: 'leak-sensor' }))).toEqual([
-      'visible',
-      'scadaColorPrimary',
-    ])
+    expect(bindablePropertiesOf(icon({ iconSet: 'scada', symbol: 'horizontal-pipe' }))).toEqual(
+      withDynamicProperties(['visible', 'scadaColorPrimary', 'scadaColorSecondary', 'scadaColorOutline']),
+    )
+    expect(bindablePropertiesOf(icon({ iconSet: 'scada', symbol: 'leak-sensor' }))).toEqual(
+      withDynamicProperties(['visible', 'scadaColorPrimary']),
+    )
   })
 
   it('adds the liquid level and color to tank symbols', () => {
@@ -102,8 +112,12 @@ describe('bindable properties of SCADA symbols', () => {
     )
   })
   it('keeps the tint binding of P&ID symbols and of other icon sets', () => {
-    expect(bindablePropertiesOf(icon({ iconSet: 'scada', symbol: 'pid-valveax' }))).toEqual(['color', 'visible'])
-    expect(bindablePropertiesOf(icon({ iconSet: 'lucide', icon: 'activity' }))).toEqual(['color', 'badge', 'visible'])
+    expect(bindablePropertiesOf(icon({ iconSet: 'scada', symbol: 'pid-valveax' }))).toEqual(
+      withDynamicProperties(['color', 'visible']),
+    )
+    expect(bindablePropertiesOf(icon({ iconSet: 'lucide', icon: 'activity' }))).toEqual(
+      withDynamicProperties(['color', 'badge', 'visible']),
+    )
   })
 })
 

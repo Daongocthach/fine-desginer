@@ -112,6 +112,11 @@ export function remapProjectPackage(pkg: ProjectPackage, options: RemapOptions):
     // Database connections (and their credentials) are not in packages: a
     // DATA_TABLE loses its connection and must be pointed at one of the target.
     if (key === 'dataConnectionId' && typeof value === 'string') return '';
+    // Parameterized popup tag maps are keyed by tag id: keys are remapped too.
+    if (key === 'tagMap' && value && typeof value === 'object' && !Array.isArray(value))
+      return Object.fromEntries(
+        Object.entries(value).map(([from, to]) => [remapString(from), typeof to === 'string' ? remapString(to) : to]),
+      );
     if (typeof value === 'string') return key && CODE_TEXT_KEYS.has(key) ? value : remapString(value);
     if (Array.isArray(value)) return value.map((item) => walk(item, undefined, depth + 1));
     if (value && typeof value === 'object')

@@ -30,10 +30,17 @@ import {
   type LayoutTemplateTheme,
 } from '../constants/layout-templates.constants'
 import { SYMBOL_PALETTE_TYPE, type DesignerPaletteItem } from '../constants/palette.constants'
+import { instantiateLinkedSymbol, stripSymbolLinks } from '../utils/linked-symbol.utils'
 import { useDeleteProjectSymbol, useProjectSymbols } from '../hooks/useProjectSymbols'
 import { SIDEBAR_WIDTH_LIMITS, useDesignerPreferences } from '../stores/designer-preferences.store'
 import { buildLayoutTemplate } from '../utils/layout-templates.utils'
-import { instantiateSymbol, parseSymbolDefinition, type SymbolDefinition } from '../utils/symbol.utils'
+import {
+  instantiateSymbol,
+  parseSymbolDefinition,
+  slotsOf,
+  type SymbolDefinition,
+  type TemplateSlot,
+} from '../utils/symbol.utils'
 import { isContainer } from '../utils/widget-arrange.utils'
 import { snapValue } from '../utils/precision.utils'
 import { useDesignerAutosave } from '../hooks/useDesignerAutosave'
@@ -68,6 +75,7 @@ import { ShortcutsDialog } from './ShortcutsDialog'
 import { SidebarResizer } from './SidebarResizer'
 import { ProjectTemplatesTab } from './sidebar/ProjectTemplatesTab'
 import { TagArrayDialog } from './TagArrayDialog'
+import { TemplateBindingDialog, type TemplateBindingRequest } from './TemplateBindingDialog'
 import { IconPickerDialog } from './IconPickerDialog'
 import { iconSetOf, type IconSet } from '@/features/widgets/utils/scada-symbols.utils'
 import { scadaInsertDefaults } from '@/features/widgets/utils/scada-defaults.utils'
@@ -160,6 +168,10 @@ export const DesignerWorkspace = memo(function DesignerWorkspace({ screenId }: {
     template: null,
   })
   const [symbolToDelete, setSymbolToDelete] = useState<{ id: string; name: string } | null>(null)
+  // Template waiting for its tags (binding dialog); `place` inserts it with the chosen tags.
+  const [pendingInsert, setPendingInsert] = useState<
+    (TemplateBindingRequest & { place: (slotTags: Record<string, string>) => void }) | null
+  >(null)
   const [iconPicker, setIconPicker] = useState<{ open: boolean; source: IconSet }>({ open: false, source: 'lucide' })
   const [projectName, setProjectName] = useState<string>()
   const [palettePointerDrop, setPalettePointerDrop] = useState<PalettePointerDrop | null>(null)
@@ -222,7 +234,7 @@ export const DesignerWorkspace = memo(function DesignerWorkspace({ screenId }: {
   const symbols = useMemo(
     () =>
       (symbolsQuery.data ?? []).flatMap((symbol) => {
-        const definition = parseSymbolDefinition(symbol.definition)
+        const definition = stripSymbolLinks(parseSymbolDefinition(symbol.definition))
         return definition ? [{ symbol, definition }] : []
       }),
     [symbolsQuery.data],
@@ -249,6 +261,21 @@ export const DesignerWorkspace = memo(function DesignerWorkspace({ screenId }: {
    * container, or go to the middle of the screen. The container's auto layout
    * then places them.
    */
+  /**
+   * Inserts a template right away when it has no tag slots (or the project no
+   * tags); otherwise asks for its tags first (`TemplateBindingDialog`).
+   */
+  const requestInsert = useCallback(
+    (name: string, slots: TemplateSlot[], slotPrefix: string, place: (slotTags: Record<string, string>) => void) => {
+      if (slots.length === 0 || !tagsQuery.data?.length) {
+        place({})
+        return
+      }
+      setPendingInsert({ name, slots, slotPrefix, place })
+    },
+    [tagsQuery.data],
+  )
+
   const insertTemplate = useCallback(
     (key: string, theme: LayoutTemplateTheme = 'dark', dropAt?: { x: number; y: number }) => {
       const template = LAYOUT_TEMPLATES.find((item) => item.key === key)
@@ -283,16 +310,23 @@ export const DesignerWorkspace = memo(function DesignerWorkspace({ screenId }: {
             x: Math.round(Math.max(0, Math.min(screen.width - size.width, at.x - size.width / 2))),
             y: Math.round(Math.max(0, Math.min(screen.height - size.height, at.y - size.height / 2))),
           }
-      const baseZ = Math.max(0, ...state.widgets.map((widget) => widget.zIndex)) + 1
-      const created = instantiateSymbol(definition, origin, screen.id, baseZ, { parentWidgetId: parent?.id ?? null })
-      state.actions.applyChanges({
-        add: created,
-        select: created
-          .filter((widget) => widget.parentWidgetId === (parent?.id ?? null))
-          .flatMap((widget) => (widget.id ? [widget.id] : [])),
-      })
+      const place = (slotTags: Record<string, string>) => {
+        const current = store.getState()
+        const baseZ = Math.max(0, ...current.widgets.map((widget) => widget.zIndex)) + 1
+        const created = instantiateSymbol(definition, origin, screen.id, baseZ, {
+          parentWidgetId: parent?.id ?? null,
+          slotTags,
+        })
+        current.actions.applyChanges({
+          add: created,
+          select: created
+            .filter((widget) => widget.parentWidgetId === (parent?.id ?? null))
+            .flatMap((widget) => (widget.id ? [widget.id] : [])),
+        })
+      }
+      requestInsert(t(`designer.templates.items.${template.key}.name`), definition.slots ?? [], '', place)
     },
-    [store, t],
+    [requestInsert, store, t],
   )
 
   const openBulkBinding = useCallback(() => setBulkBindingOpen(true), [])
@@ -315,14 +349,30 @@ export const DesignerWorkspace = memo(function DesignerWorkspace({ screenId }: {
       const x = Math.max(0, Math.min(state.screen.width - definition.width, at.x - definition.width / 2))
       const y = Math.max(0, Math.min(state.screen.height - definition.height, at.y - definition.height / 2))
       const snap = (value: number) => snapValue(value, state.snapToGrid, state.gridSize)
-      const baseZ = Math.max(0, ...state.widgets.map((widget) => widget.zIndex)) + 1
-      const created = instantiateSymbol(definition, { x: snap(x), y: snap(y) }, state.screen.id, baseZ)
-      state.actions.applyChanges({
-        add: created,
-        select: created.filter((widget) => !widget.parentWidgetId).flatMap((widget) => (widget.id ? [widget.id] : [])),
-      })
+      const screenId = state.screen.id
+      const place = (slotTags: Record<string, string>) => {
+        const current = store.getState()
+        const baseZ = Math.max(0, ...current.widgets.map((widget) => widget.zIndex)) + 1
+        // Copies stay linked to their component (see `linked-symbol.utils`).
+        const created = instantiateLinkedSymbol(
+          definition,
+          { x: snap(x), y: snap(y) },
+          screenId,
+          baseZ,
+          { slotTags },
+          { symbolId: entry.symbol.id, revision: entry.symbol.revision },
+        )
+        current.actions.applyChanges({
+          add: created,
+          select: created
+            .filter((widget) => !widget.parentWidgetId)
+            .flatMap((widget) => (widget.id ? [widget.id] : [])),
+        })
+      }
+      const { slots, slotPrefix } = slotsOf(definition, tagsQuery.data ?? [])
+      requestInsert(entry.symbol.name, slots, slotPrefix, place)
     },
-    [insertTemplate, store, symbols],
+    [insertTemplate, requestInsert, store, symbols, tagsQuery.data],
   )
 
   const handleSymbolAction = useCallback(
@@ -614,6 +664,20 @@ export const DesignerWorkspace = memo(function DesignerWorkspace({ screenId }: {
         projectId={projectId}
       />
       <SaveSymbolDialog open={saveSymbolOpen} onOpenChange={setSaveSymbolOpen} projectId={projectId} />
+      <TemplateBindingDialog
+        request={pendingInsert}
+        tags={tagsQuery.data ?? []}
+        onCancel={() => setPendingInsert(null)}
+        onConfirm={(slotTags) => {
+          if (!pendingInsert) return
+          pendingInsert.place(slotTags ?? {})
+          setPendingInsert(null)
+          if (slotTags)
+            toast.success(
+              t('designer.templateBinding.inserted', { count: Object.values(slotTags).filter(Boolean).length }),
+            )
+        }}
+      />
       <IconPickerDialog
         open={iconPicker.open}
         source={iconPicker.source}

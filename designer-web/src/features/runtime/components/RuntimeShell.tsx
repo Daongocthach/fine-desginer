@@ -25,6 +25,7 @@ import { RuntimeWidgetCanvas } from '@/features/widgets/components/RuntimeWidget
 import { WidgetWriteGuardProvider } from '@/features/widgets/components/WidgetWriteGuardProvider'
 import { LiveDataStaleProvider } from '@/features/widgets/hooks/useLiveDataStale'
 import { usePopupStack } from '@/features/widgets/hooks/usePopupStack'
+import { applyPopupTagMaps, remapTagIds } from '@/features/widgets/utils/popup-params.utils'
 import { DataTableSourceContext } from '@/features/widgets/hooks/useDataTableRows'
 import { TagListTableContext } from '@/features/widgets/hooks/useTagListTable'
 import type { DesignerWidget } from '@/features/widgets/types'
@@ -53,6 +54,8 @@ import { writeRuntimeTagValue } from '../services/runtime.service'
 import { RuntimeAuthScreen } from './RuntimeAuthScreen'
 import { RuntimeLiveStatus } from './RuntimeLiveStatus'
 import { RuntimeSessionBar } from './RuntimeSessionBar'
+import { ScaledStage } from './ScaledStage'
+import { composeMasterWidgets, masterScreenIdOf, resolveScaleMode } from '../utils/runtime-stage.utils'
 
 const NO_VALUES: TagValueSnapshot = {}
 const NO_WIDGETS: DesignerWidget[] = []
@@ -236,7 +239,17 @@ function RuntimeView({ projectId, credential, viewerKey, releaseId, onLoaded }: 
   const activeScreenId = screenId || snapshot?.project.defaultScreenId || undefined
   const liveEnabled = Boolean(publication && project?.status === 'RUNNING')
   const screen = snapshot?.screens.find((item) => item.id === activeScreenId)
-  const canonicalWidgets = (activeScreenId && snapshot?.widgetsByScreen[activeScreenId]) || NO_WIDGETS
+  // The master (frame) screen's widgets are drawn below the screen's own.
+  const canonicalWidgets = useMemo(() => {
+    if (!activeScreenId || !snapshot) return NO_WIDGETS
+    const config = snapshot.screens.find((item) => item.id === activeScreenId)?.config
+    const masterScreenId = masterScreenIdOf(config, activeScreenId)
+    return composeMasterWidgets(
+      snapshot.widgetsByScreen[activeScreenId] || NO_WIDGETS,
+      (masterScreenId && snapshot.widgetsByScreen[masterScreenId]) || NO_WIDGETS,
+    )
+  }, [activeScreenId, snapshot])
+  const scaleMode = resolveScaleMode(searchParams.get('scale'), screen?.config?.scaleMode)
   const languages = snapshot?.languages ?? NO_LANGUAGES
   const translations = snapshot?.translations ?? NO_TRANSLATIONS
   const defaultLocale = languages.find((language) => language.isDefault)?.locale ?? languages[0]?.locale
@@ -254,6 +267,12 @@ function RuntimeView({ projectId, credential, viewerKey, releaseId, onLoaded }: 
   )
   const popups = usePopupStack(`${projectId}:${activeScreenId ?? ''}`)
   const activePopupIsWidget = widgets.some((widget) => widget.id === popups.activeId && isPopupWidget(widget))
+  // Parameterized popups show the tags their opener passed instead of their own.
+  const stageWidgets = useMemo(() => applyPopupTagMaps(widgets, popups.tagMaps), [popups.tagMaps, widgets])
+  const liveWidgets = useMemo(
+    () => applyPopupTagMaps(canonicalWidgets, popups.tagMaps),
+    [canonicalWidgets, popups.tagMaps],
+  )
   // Only the tags of the visible screen and popup screen are polled.
   const eventHandlers = snapshot?.eventHandlers ?? NO_HANDLERS
   // Handlers of this screen and of the project read their tags too.
@@ -266,13 +285,15 @@ function RuntimeView({ projectId, credential, viewerKey, releaseId, onLoaded }: 
       [
         ...new Set([
           ...boundTagIds(
-            canonicalWidgets,
-            popups.activeId && !activePopupIsWidget ? snapshot?.widgetsByScreen[popups.activeId] : undefined,
+            liveWidgets,
+            popups.activeId && !activePopupIsWidget
+              ? remapTagIds(snapshot?.widgetsByScreen[popups.activeId], popups.activeTagMap)
+              : undefined,
           ),
           ...handlerTagIds(activeHandlers),
         ]),
       ].sort(),
-    [activeHandlers, activePopupIsWidget, canonicalWidgets, popups.activeId, snapshot],
+    [activeHandlers, activePopupIsWidget, liveWidgets, popups.activeId, popups.activeTagMap, snapshot],
   )
   const markWriteOutdated = useCallback(() => setWriteOutdated(true), [])
   // Writes carry the release on screen: an old tab cannot write with the rules of a newer release.
@@ -393,7 +414,7 @@ function RuntimeView({ projectId, credential, viewerKey, releaseId, onLoaded }: 
                     onClosePopup={popups.close}
                     onWriteTag={writeTag}
                   >
-                    <main className="h-screen h-dvh max-h-dvh overflow-auto bg-black text-foreground">
+                    <main className="h-screen h-dvh max-h-dvh overflow-hidden bg-black text-foreground">
                       {(writeOutdated || hasNewerRelease(project.activePublicationId, publication.id)) && (
                         <RuntimeReleaseNotice />
                       )}
@@ -408,36 +429,33 @@ function RuntimeView({ projectId, credential, viewerKey, releaseId, onLoaded }: 
                           onStaleChange={setStale}
                         />
                       )}
-                      <section className="min-h-full min-w-full">
-                        <div
-                          className="relative shrink-0 origin-top-left overflow-hidden"
-                          style={{
-                            width: screen.width,
-                            height: screen.height,
-                            backgroundColor: screen.background || '#ffffff',
-                          }}
-                        >
-                          <RuntimeWidgetCanvas
-                            widgets={widgets}
-                            screenId={screen.id}
-                            width={screen.width}
-                            height={screen.height}
-                            projectId={screen.projectId}
-                            locale={runtimeLocale}
-                            projectLanguages={languages}
-                            values={tagValues}
-                            popupStack={popups.stack}
-                            onLocaleChange={changeLocale}
-                            onNavigate={navigateToScreen}
-                            onOpenPopup={popups.open}
-                            onClosePopup={popups.close}
-                            onWriteTag={writeTag}
-                          />
-                        </div>
-                      </section>
+                      <ScaledStage
+                        width={screen.width}
+                        height={screen.height}
+                        background={screen.background}
+                        mode={scaleMode}
+                      >
+                        <RuntimeWidgetCanvas
+                          widgets={stageWidgets}
+                          screenId={screen.id}
+                          width={screen.width}
+                          height={screen.height}
+                          projectId={screen.projectId}
+                          locale={runtimeLocale}
+                          projectLanguages={languages}
+                          values={tagValues}
+                          popupStack={popups.stack}
+                          onLocaleChange={changeLocale}
+                          onNavigate={navigateToScreen}
+                          onOpenPopup={popups.open}
+                          onClosePopup={popups.close}
+                          onWriteTag={writeTag}
+                        />
+                      </ScaledStage>
                       {!activePopupIsWidget && (
                         <RuntimePopupDialog
                           popupScreenId={popups.activeId}
+                          tagMap={popups.activeTagMap}
                           projectId={project.id}
                           locale={runtimeLocale}
                           languages={languages}

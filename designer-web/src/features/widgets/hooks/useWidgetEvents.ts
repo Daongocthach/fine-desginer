@@ -1,3 +1,4 @@
+import type { PopupTagMap } from '@/features/widgets/utils/popup-params.utils'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useScriptHost } from '@/features/project-code/script-host/script-host.context'
 import type { TagValueSnapshot } from '@/features/tags/types'
@@ -36,7 +37,7 @@ export interface UseWidgetEventsOptions {
   widgetConfirmMessage?: string
   requestWrite: (request: WriteRequest) => Promise<boolean>
   onNavigate?: (screenId: string) => void
-  onOpenPopup?: (id: string) => void
+  onOpenPopup?: (id: string, tagMap?: PopupTagMap) => void
   onClosePopup?: () => void
   onWriteTag?: TagWriter
 }

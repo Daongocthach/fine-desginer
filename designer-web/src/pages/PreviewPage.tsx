@@ -26,6 +26,9 @@ import { RuntimeWidgetCanvas } from '@/features/widgets/components/RuntimeWidget
 import { WidgetWriteGuardProvider } from '@/features/widgets/components/WidgetWriteGuardProvider'
 import { LiveDataStaleProvider } from '@/features/widgets/hooks/useLiveDataStale'
 import { usePopupStack } from '@/features/widgets/hooks/usePopupStack'
+import { applyPopupTagMaps, remapTagIds } from '@/features/widgets/utils/popup-params.utils'
+import { ScaledStage } from '@/features/runtime/components/ScaledStage'
+import { composeMasterWidgets, masterScreenIdOf, resolveScaleMode } from '@/features/runtime/utils/runtime-stage.utils'
 import {
   DataTableSourceContext,
   DESIGNER_TAG_LIST_DATA,
@@ -65,7 +68,16 @@ export default function PreviewPage() {
   const screen = screenQuery.data
   const languagesQuery = useProjectLanguages(screen?.projectId)
   const translationsQuery = useProjectTranslations(screen?.projectId)
-  const canonicalWidgets = widgetsQuery.data ?? NO_WIDGETS
+  const screenWidgets = widgetsQuery.data ?? NO_WIDGETS
+  // The master (frame) screen's widgets are drawn below the screen's own.
+  const masterScreenId = masterScreenIdOf(screen?.config, screenId)
+  const masterWidgetsQuery = useScreenWidgets(masterScreenId)
+  const masterWidgets = masterScreenId ? (masterWidgetsQuery.data ?? NO_WIDGETS) : NO_WIDGETS
+  const canonicalWidgets = useMemo(
+    () => composeMasterWidgets(screenWidgets, masterWidgets),
+    [masterWidgets, screenWidgets],
+  )
+  const scaleMode = resolveScaleMode(searchParams.get('scale'), screen?.config?.scaleMode)
   const languages = languagesQuery.data ?? NO_LANGUAGES
   const translations = translationsQuery.data ?? NO_TRANSLATIONS
   const defaultLocale = languages.find((language) => language.isDefault)?.locale ?? languages[0]?.locale
@@ -80,6 +92,12 @@ export default function PreviewPage() {
   const error = screenQuery.error ?? widgetsQuery.error ?? languagesQuery.error ?? translationsQuery.error
   const popups = usePopupStack(screenId ?? '')
   const activePopupIsWidget = widgets.some((widget) => widget.id === popups.activeId && isPopupWidget(widget))
+  // Parameterized popups show the tags their opener passed instead of their own.
+  const stageWidgets = useMemo(() => applyPopupTagMaps(widgets, popups.tagMaps), [popups.tagMaps, widgets])
+  const liveWidgets = useMemo(
+    () => applyPopupTagMaps(canonicalWidgets, popups.tagMaps),
+    [canonicalWidgets, popups.tagMaps],
+  )
   // Same query as RuntimePopupDialog, so the popup screen's widgets are fetched once.
   const popupWidgetsQuery = useScreenWidgets(activePopupIsWidget ? undefined : popups.activeId)
   const projectQuery = useProject(screen?.projectId)
@@ -92,11 +110,14 @@ export default function PreviewPage() {
     () =>
       [
         ...new Set([
-          ...boundTagIds(canonicalWidgets, activePopupIsWidget ? undefined : popupWidgetsQuery.data),
+          ...boundTagIds(
+            liveWidgets,
+            activePopupIsWidget ? undefined : remapTagIds(popupWidgetsQuery.data, popups.activeTagMap),
+          ),
           ...handlerTagIds(activeHandlers),
         ]),
       ].sort(),
-    [activeHandlers, activePopupIsWidget, canonicalWidgets, popupWidgetsQuery.data],
+    [activeHandlers, activePopupIsWidget, liveWidgets, popupWidgetsQuery.data, popups.activeTagMap],
   )
   const writeTag = useTagWriter(screen?.projectId, 'designer')
   // Scripts write internal variables with the designer connection, like tag writes.
@@ -193,7 +214,7 @@ export default function PreviewPage() {
                     onProjectHost={setProjectHost}
                     onScreenHost={setScreenHost}
                   >
-                    <main className="h-screen h-dvh max-h-dvh overflow-auto bg-black text-foreground">
+                    <main className="h-screen h-dvh max-h-dvh overflow-hidden bg-black text-foreground">
                       <RuntimeLiveStatus
                         showBadge={false}
                         values={tagValues}
@@ -211,36 +232,33 @@ export default function PreviewPage() {
                           {t('preview.sampleNotice', 'Đang hiển thị dữ liệu mẫu — không phải dữ liệu thực')}
                         </div>
                       )}
-                      <section className="min-h-full min-w-full">
-                        <div
-                          className="relative shrink-0 origin-top-left overflow-hidden"
-                          style={{
-                            width: screen.width,
-                            height: screen.height,
-                            backgroundColor: screen.background || '#ffffff',
-                          }}
-                        >
-                          <RuntimeWidgetCanvas
-                            widgets={widgets}
-                            screenId={screen.id}
-                            width={screen.width}
-                            height={screen.height}
-                            projectId={screen.projectId}
-                            locale={previewLocale}
-                            projectLanguages={languages}
-                            values={tagValues}
-                            popupStack={popups.stack}
-                            onLocaleChange={changeLocale}
-                            onNavigate={navigateToScreen}
-                            onOpenPopup={popups.open}
-                            onClosePopup={popups.close}
-                            onWriteTag={writeTag}
-                          />
-                        </div>
-                      </section>
+                      <ScaledStage
+                        width={screen.width}
+                        height={screen.height}
+                        background={screen.background}
+                        mode={scaleMode}
+                      >
+                        <RuntimeWidgetCanvas
+                          widgets={stageWidgets}
+                          screenId={screen.id}
+                          width={screen.width}
+                          height={screen.height}
+                          projectId={screen.projectId}
+                          locale={previewLocale}
+                          projectLanguages={languages}
+                          values={tagValues}
+                          popupStack={popups.stack}
+                          onLocaleChange={changeLocale}
+                          onNavigate={navigateToScreen}
+                          onOpenPopup={popups.open}
+                          onClosePopup={popups.close}
+                          onWriteTag={writeTag}
+                        />
+                      </ScaledStage>
                       {!activePopupIsWidget && (
                         <RuntimePopupDialog
                           popupScreenId={popups.activeId}
+                          tagMap={popups.activeTagMap}
                           projectId={screen.projectId}
                           locale={previewLocale}
                           languages={languages}

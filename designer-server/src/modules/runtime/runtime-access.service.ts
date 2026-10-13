@@ -5,7 +5,12 @@ import {
 } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { PrismaService } from '../../database/prisma.service';
-import { actionTagReferences, type LegacyWidget } from '../../hmi-core';
+import {
+  actionTagReferences,
+  framePopupInstanceRows,
+  popupInstanceRows,
+  type LegacyWidget,
+} from '../../hmi-core';
 import {
   DatabaseQueryService,
   type DatabaseQueryOutcome,
@@ -24,7 +29,12 @@ import {
 import { collectWriteLimits, type WriteLimits } from './write-limits';
 
 interface SnapshotShape {
-  screens?: Array<{ id: string; width?: number; height?: number }>;
+  screens?: Array<{
+    id: string;
+    width?: number;
+    height?: number;
+    config?: unknown;
+  }>;
   widgetsByScreen?: Record<string, LegacyWidget[]>;
   translations?: Array<{ widgetId?: string }>;
   writableTagIds?: string[];
@@ -346,7 +356,7 @@ export function buildRoleView(
       roleId,
     );
     widgetsByScreen[screenId] = visible;
-    visibleWidgets.push(...visible);
+    visibleWidgets.push(...visible, ...popupInstanceRows(visible));
     visible.forEach((row) => visibleWidgetIds.add(row.id));
     for (const [id, scope] of tagListScopes(visible)) tagScopes.set(id, scope);
     for (const [id, scope] of dataTableScopes(visible))
@@ -360,6 +370,20 @@ export function buildRoleView(
       // Format 1 releases have no list; TagWriteService still checks the release.
       if (!source.writableTagIds || releaseWritable.has(id)) writable.add(id);
     }
+  }
+
+  // Parameterized popups of a master screen opened from the screens it frames.
+  for (const [screenId, rows] of Object.entries(
+    framePopupInstanceRows(source.screens ?? [], widgetsByScreen),
+  )) {
+    const references = widgetTagReferences(
+      screens.get(screenId) ?? { id: screenId },
+      rows,
+    );
+    references.tagIds.forEach((id) => readable.add(id));
+    for (const id of references.writableTagIds)
+      if (!source.writableTagIds || releaseWritable.has(id)) writable.add(id);
+    visibleWidgets.push(...rows);
   }
 
   // Screen and project event handlers run for every role: their tags are
@@ -392,12 +416,18 @@ export function buildRoleView(
   };
 }
 
-/** Widgets of every screen of a release (unrestricted viewers). */
+/** Widgets of every screen of a release (unrestricted viewers), with parameterized popup content. */
 function allWidgets(snapshot: Prisma.JsonValue): LegacyWidget[] {
   const source = (snapshot ?? {}) as SnapshotShape;
-  return Object.values(source.widgetsByScreen ?? {}).flatMap((rows) =>
-    Array.isArray(rows) ? rows : [],
-  );
+  const widgetsByScreen = source.widgetsByScreen ?? {};
+  return [
+    ...Object.values(widgetsByScreen).flatMap((rows) =>
+      Array.isArray(rows) ? [...rows, ...popupInstanceRows(rows)] : [],
+    ),
+    ...Object.values(
+      framePopupInstanceRows(source.screens ?? [], widgetsByScreen),
+    ).flat(),
+  ];
 }
 
 /** Tag list tables of every screen of a release (unrestricted viewers). */

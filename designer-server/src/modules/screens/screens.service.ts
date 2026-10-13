@@ -267,6 +267,40 @@ export class ScreensService {
       );
 
       if (bindings.length > 0) {
+        // Extra tags of binding formulas (`formulaTags`) are checked like bound tags.
+        const formulaTagIds = bindings.flatMap((binding) => {
+          const raw = binding.config.formulaTags;
+          return raw && typeof raw === 'object' && !Array.isArray(raw)
+            ? Object.values(raw as Record<string, unknown>).filter(
+                (id): id is string => typeof id === 'string',
+              )
+            : [];
+        });
+        if (formulaTagIds.length) {
+          const invalid = formulaTagIds.find(
+            (id) =>
+              !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(
+                id,
+              ),
+          );
+          if (invalid)
+            throw new BadRequestException(
+              `Binding formula tag must be a tag id: ${invalid}`,
+            );
+          const found = await tx.tag.findMany({
+            where: {
+              id: { in: [...new Set(formulaTagIds)] },
+              projectId: current.projectId,
+            },
+            select: { id: true },
+          });
+          const known = new Set(found.map((tag) => tag.id));
+          const missing = formulaTagIds.find((id) => !known.has(id));
+          if (missing)
+            throw new BadRequestException(
+              `Binding formula tag must belong to the same project: ${missing}`,
+            );
+        }
         const tags = await tx.tag.findMany({
           where: {
             id: { in: [...new Set(bindings.map((binding) => binding.tagId))] },
@@ -675,6 +709,7 @@ export class ScreensService {
       });
     }
 
+    await this.assertScreenRuntimeConfig(tx, current.projectId, id, dto.config);
     const { width: _width, height: _height, ...screenData } = dto;
     return tx.screen.update({
       where: { id },
@@ -729,6 +764,53 @@ export class ScreensService {
     }
     this.assertNoWidgetCycles(widgets);
     return widgets;
+  }
+
+  /**
+   * `config.masterScreenId` (frame screen) must be another screen of the same
+   * project that has no master itself; `config.scaleMode` one of the runtime modes.
+   */
+  private async assertScreenRuntimeConfig(
+    tx: Prisma.TransactionClient,
+    projectId: string,
+    screenId: string,
+    config: Record<string, unknown> | undefined,
+  ) {
+    if (!config) return;
+    const scaleMode = config.scaleMode;
+    if (
+      scaleMode !== undefined &&
+      scaleMode !== null &&
+      !['fit', 'fitWidth', 'stretch', 'none'].includes(String(scaleMode))
+    )
+      throw new BadRequestException(
+        'config.scaleMode must be fit, fitWidth, stretch or none',
+      );
+    const masterId = config.masterScreenId;
+    if (masterId === undefined || masterId === null || masterId === '') return;
+    if (
+      typeof masterId !== 'string' ||
+      masterId === screenId ||
+      !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(
+        masterId,
+      )
+    )
+      throw new BadRequestException(
+        'config.masterScreenId must be another screen of the project',
+      );
+    const master = await tx.screen.findFirst({
+      where: { id: masterId, projectId },
+      select: { config: true },
+    });
+    if (!master)
+      throw new BadRequestException(
+        'config.masterScreenId must be another screen of the project',
+      );
+    const masterConfig = this.jsonObject(master.config ?? {});
+    if (masterConfig.masterScreenId)
+      throw new BadRequestException(
+        'The master screen uses a master screen itself; only one level is supported',
+      );
   }
 
   private prepareDesignBindings(

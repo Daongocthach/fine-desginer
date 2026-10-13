@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Image as ImageIcon } from 'lucide-react'
 import { Button } from '@/common/components/ui/button'
@@ -19,6 +20,8 @@ interface PropertyPanelProps {
   snapToGrid?: boolean
   onScreenChange?: (key: string, value: string | number | boolean) => void
   onOpenProjectSettings?: () => void
+  /** Master screen and runtime scaling settings, shown before the grid. */
+  runtimeSection?: ReactNode
 }
 
 /**
@@ -35,6 +38,7 @@ export function PropertyPanel({
   gridColor = '#94a3b8',
   snapToGrid = true,
   onScreenChange,
+  runtimeSection,
 }: PropertyPanelProps) {
   const { t } = useTranslation()
 
@@ -115,6 +119,8 @@ export function PropertyPanel({
               </div>
             </div>
           </InspectorSection>
+
+          {runtimeSection}
 
           <InspectorSection id="screen.grid" title={t('designer.properties.gridAndSnapping')}>
             <div className="space-y-2.5">

@@ -1,3 +1,4 @@
+import type { PopupTagMap } from '@/features/widgets/utils/popup-params.utils'
 import { memo, useCallback, useMemo, useState } from 'react'
 import { NavigationSelectionContext } from '../hooks/useNavigationSelection'
 import type { ProjectLanguage } from '@/features/projects/types'
@@ -20,7 +21,7 @@ interface RuntimeWidgetCanvasProps {
   popupStack: string[]
   onLocaleChange?: (locale: string) => void
   onNavigate?: (screenId: string) => void
-  onOpenPopup?: (widgetId: string) => void
+  onOpenPopup?: (widgetId: string, tagMap?: PopupTagMap) => void
   onClosePopup: () => void
   onWriteTag?: TagWriter
 }

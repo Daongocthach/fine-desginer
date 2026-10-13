@@ -53,6 +53,8 @@ import { otherOnlineUsers } from '../utils/presence-client.utils'
 import { SUPPORTED_LANGUAGES } from '@/i18n/config'
 import { cn } from '@/utils/cn'
 import { useSimulatorStatus } from '../hooks/useSimulatorValues'
+import { ListTree } from 'lucide-react'
+import { TagUsagesDialog } from './TagUsagesDialog'
 
 /** Collaborator avatars shown in the header stack before the +N chip. */
 const MAX_STACKED_COLLABORATORS = 3
@@ -113,6 +115,7 @@ export function DesignerHeader({
   const user = useAuthStore(selectCurrentUser)
   const [projectStatusDialogOpen, setProjectStatusDialogOpen] = useState(false)
   const [publishDialogOpen, setPublishDialogOpen] = useState(false)
+  const [tagUsagesOpen, setTagUsagesOpen] = useState(false)
   const isDarkMode = resolvedTheme === 'dark'
   const isAutosaving = saveState === 'dirty' || saveState === 'saving'
   const saveFailed = saveState === 'error' || saveState === 'conflict'
@@ -162,6 +165,30 @@ export function DesignerHeader({
       </div>
 
       <div className="flex shrink-0 items-center gap-3">
+        {/* Tag cross-reference */}
+        {projectId && (
+          <>
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon"
+              onClick={() => setTagUsagesOpen(true)}
+              className="h-8 w-8 text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white"
+              title={t('designer.tagUsages.open')}
+              aria-label={t('designer.tagUsages.open')}
+            >
+              <ListTree size={16} />
+            </Button>
+            {tagUsagesOpen && (
+              <TagUsagesDialog
+                open={tagUsagesOpen}
+                onOpenChange={setTagUsagesOpen}
+                projectId={projectId}
+                screenId={screenId}
+              />
+            )}
+          </>
+        )}
         {/* Simulation */}
         {onToggleSimulator && (
           <div className="flex items-center">

@@ -7,7 +7,10 @@ import { DesignerProvider, useDesignerStoreApi, type DesignerStoreApi } from '..
 import { DesignerInspector } from './DesignerInspector'
 import { DesignerRightSidebar } from './DesignerRightSidebar'
 
-vi.mock('@/features/screens/hooks', () => ({ useUploadScreenImage: () => ({ mutateAsync: vi.fn() }) }))
+vi.mock('@/features/screens/hooks', () => ({
+  useUploadScreenImage: () => ({ mutateAsync: vi.fn() }),
+  useProjectScreens: () => ({ data: [], isLoading: false, error: null }),
+}))
 vi.mock('@/features/projects/hooks', () => ({
   useProjectTranslations: () => ({ data: [], isLoading: false, error: null }),
   useProjectLanguages: () => ({ data: [], isLoading: false, error: null }),

@@ -359,6 +359,7 @@ export function DataBindingPanel({
               <BindingTransformEditor
                 transform={bindings[transformIndex].transform ?? bindings[transformIndex].config ?? {}}
                 disabled={disabled}
+                tags={tags}
                 onChange={(next) => updateBinding(transformIndex, { transform: next, config: next })}
               />
             </div>

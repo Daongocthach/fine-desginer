@@ -1,3 +1,4 @@
+import type { PopupTagMap } from '@/features/widgets/utils/popup-params.utils'
 import { LinkedCodeWidget } from '@/features/project-code/components/LinkedCodeWidget'
 import { WidgetLocaleContext } from '../hooks/useWidgetLocale'
 import { useWidgetWrite } from '../hooks/useWidgetWrite'
@@ -20,6 +21,7 @@ import {
 import { findWriteBinding, isBindingWritable, isWritableControl, toTagWriteValue } from '../utils/binding-write.utils'
 import { isActiveState, widgetShadow } from '../utils/widget-values.utils'
 import { withoutInvalidScadaBindings } from '../utils/scada-symbol-render.utils'
+import { widgetBlinkPeriod, widgetMotionTransform } from '../utils/widget-motion.utils'
 import { getWidgetComponent } from './widget-registry'
 import type { DesignerWidget, TagWriter, WidgetComponentProps, WidgetConfig } from '../types'
 import type { TagValueSnapshot } from '@/features/tags/types'
@@ -35,7 +37,7 @@ interface WidgetRendererProps {
   value?: unknown
   values?: TagValueSnapshot
   onNavigate?: (screenId: string) => void
-  onOpenPopup?: (screenId: string) => void
+  onOpenPopup?: (screenId: string, tagMap?: PopupTagMap) => void
   onClosePopup?: () => void
   /** Runtime only: writes a value to a tag (WRITE_TAG click actions and writable controls). */
   onWriteTag?: TagWriter
@@ -190,12 +192,25 @@ function WidgetRendererComponent({
     renderContent(scriptText)
   )
   const config = effectiveConfig
+  const flip =
+    config.flipX === true || config.flipY === true
+      ? `scale(${config.flipX === true ? -1 : 1}, ${config.flipY === true ? -1 : 1})`
+      : undefined
+  // Dynamic properties (bound to tags): movement, rotation, size and blinking. Runtime only, so the
+  // designer's selection box always matches the design geometry.
+  const motion = runtime ? widgetMotionTransform(config) : undefined
+  const blinkPeriod = runtime ? widgetBlinkPeriod(config) : undefined
+  const frameClass = cn(
+    'hmi-theme h-full w-full',
+    actionEnabled &&
+      'cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-500',
+    blinkPeriod !== undefined && 'hmi-blink',
+  )
   const frame = createElement(
     'div',
     {
-      className: actionEnabled
-        ? 'hmi-theme h-full w-full cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-500'
-        : 'hmi-theme h-full w-full',
+      className: frameClass,
+      'data-blink': blinkPeriod !== undefined ? 'true' : undefined,
       role: actionEnabled ? 'button' : undefined,
       tabIndex: actionEnabled ? 0 : undefined,
       'aria-label': actionEnabled ? t('widgets.runAction', { name: widgetName }) : undefined,
@@ -222,10 +237,9 @@ function WidgetRendererComponent({
         boxShadow: widgetShadow(config.shadowSize),
         overflow: config.overflow === 'visible' ? 'visible' : 'hidden',
         // A real mirror of the content (not a rotation); the same in designer, preview and runtime.
-        transform:
-          config.flipX === true || config.flipY === true
-            ? `scale(${config.flipX === true ? -1 : 1}, ${config.flipY === true ? -1 : 1})`
-            : undefined,
+        transform: [motion, flip].filter(Boolean).join(' ') || undefined,
+        transition: motion ? 'transform 0.3s ease' : undefined,
+        ['--hmi-blink-period' as string]: blinkPeriod !== undefined ? `${blinkPeriod}ms` : undefined,
       },
     },
     createElement(WidgetLocaleContext.Provider, { value: locale }, content),

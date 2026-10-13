@@ -478,6 +478,8 @@ export function collectReferences(nodes: Readonly<Record<NodeId, DocNode>>): Doc
     }
     // Text templates only read their tags.
     for (const tagId of textTemplateTagIds(node.props)) tagIds.add(tagId);
+    // Binding formulas read their extra tags too.
+    for (const tagId of formulaTagIdsOfMeta(node.meta)) tagIds.add(tagId);
     for (const action of node.actions ?? []) {
       if (action.type === 'writeTag' && action.target) {
         tagIds.add(action.target);
@@ -506,12 +508,20 @@ export function collectReferences(nodes: Readonly<Record<NodeId, DocNode>>): Doc
   };
 }
 
+/** Extra tags of binding formulas, kept by the legacy converter in `meta.formulaTagIds`. */
+export function formulaTagIdsOfMeta(meta: unknown): string[] {
+  if (!meta || typeof meta !== 'object') return [];
+  const ids = (meta as { formulaTagIds?: unknown }).formulaTagIds;
+  return Array.isArray(ids) ? ids.filter((id): id is string => isUuid(id)) : [];
+}
+
 /** Tags a renderer must subscribe to: read bindings, text templates and relative write targets. */
 export function collectReadTagIds(nodes: Readonly<Record<NodeId, DocNode>>): string[] {
   const ids = new Set<string>();
   for (const node of Object.values(nodes)) {
     for (const binding of Object.values(node.bindings ?? {})) if (binding?.tagId && binding.mode !== 'write') ids.add(binding.tagId);
     for (const tagId of textTemplateTagIds(node.props)) ids.add(tagId);
+    for (const tagId of formulaTagIdsOfMeta(node.meta)) ids.add(tagId);
     for (const action of node.actions ?? []) {
       const mode = action.config?.mode;
       if (action.type === 'writeTag' && action.target && (mode === 'toggle' || mode === 'increment')) ids.add(action.target);

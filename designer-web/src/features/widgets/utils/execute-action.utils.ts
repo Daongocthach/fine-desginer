@@ -1,3 +1,4 @@
+import { popupTagMapOf, type PopupTagMap } from './popup-params.utils'
 import type { ScriptHostController } from '@/features/project-code/script-host/script-host'
 import type { TagValueSnapshot } from '@/features/tags/types'
 import { actionTypeOf, type RunScriptConfig } from './event-actions.utils'
@@ -15,7 +16,7 @@ export interface ActionContext {
   values?: TagValueSnapshot
   host: ScriptHostController | null
   onNavigate?: (screenId: string) => void
-  onOpenPopup?: (id: string) => void
+  onOpenPopup?: (id: string, tagMap?: PopupTagMap) => void
   onClosePopup?: () => void
   onWriteTag?: TagWriter
   /** Asks the operator before a write; absent for unattended events (timers, tag changes). */
@@ -51,7 +52,11 @@ export async function executeEventAction(
     return
   }
   if (type === 'OPEN_POPUP') {
-    if (target) context.onOpenPopup?.(target)
+    if (!target) return
+    // A parameterized popup gets the tags its opener passes.
+    const tagMap = popupTagMapOf(action.config)
+    if (tagMap) context.onOpenPopup?.(target, tagMap)
+    else context.onOpenPopup?.(target)
     return
   }
   if (type === 'CLOSE_POPUP') {

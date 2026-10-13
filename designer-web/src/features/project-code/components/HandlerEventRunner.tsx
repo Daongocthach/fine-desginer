@@ -1,3 +1,4 @@
+import type { PopupTagMap } from '@/features/widgets/utils/popup-params.utils'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import type { EventHandler } from '@/features/event-handlers/types'
 import type { TagValueSnapshot } from '@/features/tags/types'
@@ -15,7 +16,7 @@ import { useScriptHost } from '../script-host/script-host.context'
 export interface HandlerCallbacks {
   values?: TagValueSnapshot
   onNavigate?: (screenId: string) => void
-  onOpenPopup?: (id: string) => void
+  onOpenPopup?: (id: string, tagMap?: PopupTagMap) => void
   onClosePopup?: () => void
   onWriteTag?: TagWriter
 }

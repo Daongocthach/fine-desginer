@@ -1,6 +1,12 @@
 import { useWidgetSampleMode } from '../hooks/useWidgetSampleMode'
+import { NumericKeypad } from './NumericKeypad'
+import { usesKeypad } from '../utils/keypad.utils'
 import { useNavigationSelection } from '../hooks/useNavigationSelection'
-import { findClickScreenAction, getWidgetActionName, WIDGET_ACTION_NAVIGATE_SCREEN } from '../utils/widget-actions.utils'
+import {
+  findClickScreenAction,
+  getWidgetActionName,
+  WIDGET_ACTION_NAVIGATE_SCREEN,
+} from '../utils/widget-actions.utils'
 import { HMI_COLORS } from '../constants/hmi-colors.constants'
 import { useRef, useState, type CSSProperties, type KeyboardEvent, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -725,20 +731,21 @@ export function NumericInputWidget({ widget, value, onValueChange, writePending 
   const current = typeof value === 'number' ? value : typeof config.value === 'number' ? config.value : undefined
   const { draft, draftRef, setDraft } = useDraft()
   const [error, setError] = useState<string | null>(null)
+  // Touch panels: an on-screen number pad instead of the system keyboard (`keypad`: auto/always/never).
+  const [keypad] = useState(() => usesKeypad(config.keypad))
+  const [keypadOpen, setKeypadOpen] = useState(false)
 
   if (onValueChange) {
     const discard = () => {
       setDraft(null)
       setError(null)
     }
-    // Enter writes the draft when it is a number within min/max (never clamped, E7).
-    const submit = () => {
-      const raw = draftRef.current
-      if (raw === null) return
+    // Writes `raw` when it is a number within min/max (never clamped, E7); false when refused.
+    const submitText = (raw: string): boolean => {
       const parsed = raw.trim() === '' ? Number.NaN : Number(raw.trim().replace(',', '.'))
       if (!Number.isFinite(parsed)) {
         setError(t('widgets.write.invalidNumber'))
-        return
+        return false
       }
       if (!isWithinWriteLimits(config, parsed)) {
         setError(
@@ -747,76 +754,112 @@ export function NumericInputWidget({ widget, value, onValueChange, writePending 
             max: finiteOrUndefined(config.max) ?? '∞',
           }),
         )
-        return
+        return false
       }
       discard()
       void onValueChange(parsed)
+      return true
+    }
+    // Enter writes the draft.
+    const submit = () => {
+      const raw = draftRef.current
+      if (raw === null) return
+      submitText(raw)
     }
     const name = controlName(widget, t('designer.palette.items.NUMERIC_INPUT'))
+    const openKeypad = () => {
+      setError(null)
+      setKeypadOpen(true)
+    }
     return (
-      // The label carries the hit target: inputs have no ::after, and a click on the label focuses the input.
-      <label className={cn('flex h-full w-full', RUNTIME_HIT_TARGET_CLASS, writePending && 'opacity-70')}>
-        <span
-          className={cn(
-            'flex h-full w-full items-center overflow-hidden rounded-lg border border-hmi-border bg-hmi-surface ',
-            error && 'border-hmi-bad ',
-          )}
-          style={{
-            borderColor: hasCustomBorder && !error ? text(config.borderColor) : undefined,
-            color: hasCustomTextColor ? text(config.textColor) : undefined,
-            background: typeof config.background === 'string' ? config.background : undefined,
-            borderRadius: typeof config.radius === 'number' ? config.radius : undefined,
-            ...basicFontStyle(config),
-          }}
-        >
-          <input
-            inputMode="decimal"
-            aria-label={name}
-            aria-invalid={error ? true : undefined}
-            aria-busy={writePending || undefined}
-            value={draft ?? (current === undefined ? '' : formatWidgetNumber(current, config.decimals))}
-            placeholder={text(config.placeholder)}
-            onChange={(event) => {
-              setDraft(event.target.value)
+      <>
+        {/* The label carries the hit target: inputs have no ::after, and a click on the label focuses the input. */}
+        <label className={cn('flex h-full w-full', RUNTIME_HIT_TARGET_CLASS, writePending && 'opacity-70')}>
+          <span
+            className={cn(
+              'flex h-full w-full items-center overflow-hidden rounded-lg border border-hmi-border bg-hmi-surface ',
+              error && 'border-hmi-bad ',
+            )}
+            style={{
+              borderColor: hasCustomBorder && !error ? text(config.borderColor) : undefined,
+              color: hasCustomTextColor ? text(config.textColor) : undefined,
+              background: typeof config.background === 'string' ? config.background : undefined,
+              borderRadius: typeof config.radius === 'number' ? config.radius : undefined,
+              ...basicFontStyle(config),
+            }}
+          >
+            <input
+              inputMode="decimal"
+              aria-label={name}
+              aria-invalid={error ? true : undefined}
+              aria-busy={writePending || undefined}
+              value={draft ?? (current === undefined ? '' : formatWidgetNumber(current, config.decimals))}
+              placeholder={text(config.placeholder)}
+              readOnly={keypad}
+              onClick={keypad ? openKeypad : undefined}
+              onChange={(event) => {
+                setDraft(event.target.value)
+                setError(null)
+              }}
+              onKeyDown={(event) => {
+                if (keypad && (event.key === 'Enter' || event.key === ' ')) {
+                  event.preventDefault()
+                  openKeypad()
+                } else if (event.key === 'Enter') {
+                  event.preventDefault()
+                  submit()
+                } else if (event.key === 'Escape') {
+                  event.preventDefault()
+                  discard()
+                }
+              }}
+              onBlur={discard}
+              className={cn(
+                'h-full min-w-0 flex-1 bg-transparent px-3 text-right font-mono',
+                RUNTIME_FOCUS_CLASS,
+                hasCustomTextColor ? '' : 'text-hmi-text ',
+              )}
+            />
+            {error ? (
+              <span role="alert" title={error} className="max-w-[60%] truncate px-2 text-[11px] text-rose-600">
+                {error}
+              </span>
+            ) : writePending ? (
+              <span role="status" className="truncate px-2 text-[11px] text-hmi-text-muted ">
+                {t('widgets.write.pending')}
+              </span>
+            ) : text(config.unit) ? (
+              <span
+                className="border-l border-hmi-border-subtle px-2 text-xs text-hmi-text-muted "
+                style={{
+                  borderColor: hasCustomDivider ? text(config.dividerColor) : undefined,
+                  color: hasCustomUnit ? text(config.unitColor) : undefined,
+                }}
+              >
+                {text(config.unit)}
+              </span>
+            ) : null}
+          </span>
+        </label>
+        {keypadOpen && (
+          <NumericKeypad
+            open
+            title={name}
+            initial={current === undefined ? '' : String(current)}
+            unit={text(config.unit) || undefined}
+            min={finiteOrUndefined(config.min)}
+            max={finiteOrUndefined(config.max)}
+            error={error}
+            onSubmit={(raw) => {
+              if (submitText(raw)) setKeypadOpen(false)
+            }}
+            onCancel={() => {
+              setKeypadOpen(false)
               setError(null)
             }}
-            onKeyDown={(event) => {
-              if (event.key === 'Enter') {
-                event.preventDefault()
-                submit()
-              } else if (event.key === 'Escape') {
-                event.preventDefault()
-                discard()
-              }
-            }}
-            onBlur={discard}
-            className={cn(
-              'h-full min-w-0 flex-1 bg-transparent px-3 text-right font-mono',
-              RUNTIME_FOCUS_CLASS,
-              hasCustomTextColor ? '' : 'text-hmi-text ',
-            )}
           />
-          {error ? (
-            <span role="alert" title={error} className="max-w-[60%] truncate px-2 text-[11px] text-rose-600">
-              {error}
-            </span>
-          ) : writePending ? (
-            <span role="status" className="truncate px-2 text-[11px] text-hmi-text-muted ">
-              {t('widgets.write.pending')}
-            </span>
-          ) : text(config.unit) ? (
-            <span
-              className="border-l border-hmi-border-subtle px-2 text-xs text-hmi-text-muted "
-              style={{
-                borderColor: hasCustomDivider ? text(config.dividerColor) : undefined,
-                color: hasCustomUnit ? text(config.unitColor) : undefined,
-              }}
-            >
-              {text(config.unit)}
-            </span>
-          ) : null}
-        </span>
-      </label>
+        )}
+      </>
     )
   }
 

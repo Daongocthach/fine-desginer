@@ -31,6 +31,8 @@ import {
 } from '../../utils/event-actions-editor.utils'
 import type { TagOption } from '../../utils/tag-picker.utils'
 import { RunScriptActionForm, TagListField, TargetSelect, WriteTagActionForm } from './ActionForms'
+import { PopupParamsForm } from './PopupParamsForm'
+import type { DesignerWidget } from '@/features/widgets/types'
 
 export interface EventActionsEditorProps {
   actions: readonly WidgetAction[] | undefined
@@ -48,6 +50,8 @@ export interface EventActionsEditorProps {
   /** Tags the VALUE_CHANGE event may watch (the widget's bindings). */
   watchableTags?: readonly TagOption[]
   onOpenCode?: (assetId?: string) => void
+  /** Widgets of the screen: OPEN_POPUP then offers the popup's tag parameters. */
+  screenWidgets?: readonly DesignerWidget[]
 }
 
 /**
@@ -68,6 +72,7 @@ export function EventActionsEditor({
   writableTags,
   watchableTags,
   onOpenCode,
+  screenWidgets,
 }: EventActionsEditorProps) {
   const { t } = useTranslation()
   const [opened, setOpened] = useState<string[]>([])
@@ -93,6 +98,7 @@ export function EventActionsEditor({
           writableTags={writableTags}
           watchableTags={watchableTags}
           onOpenCode={onOpenCode}
+          screenWidgets={screenWidgets}
         />
       ))}
       {hidden.length > 0 && (
@@ -125,6 +131,7 @@ function EventChain({
   writableTags,
   watchableTags,
   onOpenCode,
+  screenWidgets,
 }: {
   event: string
   chain: WidgetAction[]
@@ -132,7 +139,7 @@ function EventChain({
   onChange: (chain: WidgetAction[]) => void
 } & Pick<
   EventActionsEditorProps,
-  'pages' | 'popups' | 'scripts' | 'tags' | 'writableTags' | 'watchableTags' | 'onOpenCode'
+  'pages' | 'popups' | 'scripts' | 'tags' | 'writableTags' | 'watchableTags' | 'onOpenCode' | 'screenWidgets'
 >) {
   const { t } = useTranslation()
   const [dragged, setDragged] = useState<number>()
@@ -305,6 +312,14 @@ function EventChain({
                     />
                     {popups.length === 0 && (
                       <p className="text-[11px] text-muted-foreground">{t('designer.actionsPanel.noPopupsHint')}</p>
+                    )}
+                    {screenWidgets && (
+                      <PopupParamsForm
+                        action={action}
+                        screenWidgets={screenWidgets}
+                        tags={tags}
+                        onChange={(next) => replace(index, next)}
+                      />
                     )}
                   </>
                 )}

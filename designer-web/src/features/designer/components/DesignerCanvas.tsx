@@ -77,6 +77,7 @@ import { CanvasContextMenu } from './CanvasContextMenu'
 import { CanvasRulers, RULER_SIZE } from './CanvasRulers'
 import { CanvasWidget, RESIZE_HANDLES, type ResizeHandle } from './CanvasWidget'
 import { SmartGuidesOverlay } from './SmartGuidesOverlay'
+import { MasterScreenUnderlay } from './MasterScreenUnderlay'
 import { CollaboratorsOverlay } from './CollaboratorsOverlay'
 import type { DesignerWidget, WidgetConfig } from '@/features/widgets/types'
 import type { TagValueSnapshot } from '@/features/tags/types'
@@ -2556,6 +2557,14 @@ export function DesignerCanvas({
                   }}
                   className="absolute left-0 top-0 overflow-hidden border border-border shadow-2xl"
                 >
+                  {!runtime && (
+                    <MasterScreenUnderlay
+                      screenId={screen.id}
+                      config={screen.config}
+                      projectId={screen.projectId}
+                      values={tagValues}
+                    />
+                  )}
                   {focusedPopup && (
                     <div
                       aria-hidden="true"

@@ -1030,6 +1030,16 @@ function InputDesign({ widget, onConfigChange, onChange, projectId, layout, effe
               step={0.1}
               onChange={(step) => onConfigChange({ step: step > 0 ? step : undefined })}
             />
+            <SelectControl
+              label={t('designer.inspector.fields.keypad')}
+              value={config.keypad === 'always' || config.keypad === 'never' ? config.keypad : 'auto'}
+              options={[
+                { value: 'auto', label: t('designer.inspector.fields.keypadAuto') },
+                { value: 'always', label: t('designer.inspector.fields.keypadAlways') },
+                { value: 'never', label: t('designer.inspector.fields.keypadNever') },
+              ]}
+              onChange={(keypad) => onConfigChange({ keypad: keypad === 'auto' ? undefined : keypad })}
+            />
           </Section>
         )}
         {type === 'SELECT' && (

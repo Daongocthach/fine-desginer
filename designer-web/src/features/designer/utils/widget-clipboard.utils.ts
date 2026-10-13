@@ -80,6 +80,8 @@ export function pasteWidgetInputs(
   // Copies keep their stacking order relative to each other.
   const ordered = [...clipboard].sort((left, right) => left.zIndex - right.zIndex)
   const zOf = new Map(ordered.map((widget, index) => [widget.id, maxZ + index + 1]))
+  // A pasted copy of a linked component is a new copy of it.
+  const instanceIds = new Map<string, string>()
   return clipboard.map((widget) => {
     const parentCopied = widget.parentWidgetId ? copiedIds.has(widget.parentWidgetId) : false
     const parentWidgetId = widget.parentWidgetId
@@ -104,7 +106,7 @@ export function pasteWidgetInputs(
       zIndex: zOf.get(widget.id) ?? maxZ + 1,
       visible: widget.visible,
       locked: false,
-      config: structuredClone(widget.config),
+      config: withNewInstanceId(structuredClone(widget.config), instanceIds),
       bindings: (widget.bindings ?? []).map((binding) => ({
         ...structuredClone(binding),
         id: undefined,
@@ -137,4 +139,17 @@ export function duplicateWidgetInputs(
     ...options,
     keepExternalParents: true,
   })
+}
+
+/** Config with its linked-component copy id (`symbolInstance.id`) replaced by the paste's own. */
+function withNewInstanceId(
+  config: DesignerWidget['config'],
+  instanceIds: Map<string, string>,
+): DesignerWidget['config'] {
+  const link = config.symbolInstance
+  if (!link || typeof link !== 'object' || Array.isArray(link)) return config
+  const id = (link as { id?: unknown }).id
+  if (typeof id !== 'string') return config
+  if (!instanceIds.has(id)) instanceIds.set(id, createWidgetId())
+  return { ...config, symbolInstance: { ...(link as Record<string, unknown>), id: instanceIds.get(id) } }
 }

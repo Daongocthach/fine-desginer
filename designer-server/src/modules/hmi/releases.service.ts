@@ -2,7 +2,7 @@ import { BadRequestException, ConflictException, ForbiddenException, Injectable,
 import { Prisma } from '@prisma/client';
 import { AuthUser } from '../../common/interfaces/auth-user.interface';
 import { PrismaService } from '../../database/prisma.service';
-import { actionTagReferences, collectReferences, convertLegacyScreen, runScriptTarget, scriptFunctionNames, scriptImportGraph, type ComponentVersionRecord, type Issue, type LegacyWidget, type ScreenDocument } from '../../hmi-core';
+import { actionTagReferences, collectReferences, convertLegacyScreen, framePopupInstanceRows, popupInstanceRows, runScriptTarget, scriptFunctionNames, scriptImportGraph, type ComponentVersionRecord, type Issue, type LegacyWidget, type ScreenDocument } from '../../hmi-core';
 import { ComponentLibraryService, hasPermission } from './component-library.service';
 import { DocumentsService } from './documents.service';
 import { invalid } from './hmi-errors';
@@ -157,6 +157,19 @@ export class ReleasesService {
         });
         const widgetsByScreen: Record<string, unknown[]> = Object.fromEntries(project.screens.map((screen) => [screen.id, []]));
         for (const row of widgetRows) widgetsByScreen[row.screenId]?.push(JSON.parse(JSON.stringify(row)));
+        // Parameterized popups write the tags their openers pass as well.
+        for (const screen of project.screens) {
+          const instances = popupInstanceRows((widgetsByScreen[screen.id] ?? []) as LegacyWidget[]);
+          if (!instances.length) continue;
+          const { document } = convertLegacyScreen({ id: screen.id, width: screen.width || 1, height: screen.height || 1 }, instances);
+          collectReferences(document.nodes).writableTagIds.forEach((id) => writable.add(id));
+        }
+        // …including popups of a master screen opened from the screens it frames.
+        for (const [screenId, rows] of Object.entries(framePopupInstanceRows(project.screens, widgetsByScreen as Record<string, LegacyWidget[]>))) {
+          const screen = project.screens.find((item) => item.id === screenId);
+          const { document } = convertLegacyScreen({ id: screenId, width: screen?.width || 1, height: screen?.height || 1 }, rows);
+          collectReferences(document.nodes).writableTagIds.forEach((id) => writable.add(id));
+        }
         const latest = await tx.projectPublication.findFirst({ where: { projectId }, orderBy: { sequence: 'desc' }, select: { sequence: true } });
         const sequence = (latest?.sequence ?? 0) + 1;
         const snapshot: ReleaseSnapshotV2 = {

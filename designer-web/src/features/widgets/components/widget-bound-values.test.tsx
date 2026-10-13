@@ -1,6 +1,6 @@
 import { screen } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
-import { BINDABLE_PROPERTIES } from '@/features/designer/utils/binding.utils'
+import { BINDABLE_PROPERTIES, DYNAMIC_PROPERTIES } from '@/features/designer/utils/binding.utils'
 import type { TagValueSnapshot } from '@/features/tags/types'
 import { renderWithProviders } from '@/test/render'
 import type { DesignerWidget, WidgetConfig } from '../types'
@@ -219,6 +219,16 @@ const SAMPLES: Record<string, [unknown, unknown]> = {
   headerExtra: ['Extra A', 'Extra B'],
   value2: [10, 20],
   rows: [[{ id: '1', message: 'Alert 1' }], [{ id: '2', message: 'Alert 2' }]],
+  fill: ['#ff0000', '#00ff00'],
+  stroke: ['#ff0000', '#00ff00'],
+  strokeWidth: [2, 6],
+  fillLevel: [20, 80],
+  fillLevelColor: ['#ff0000', '#00ff00'],
+  blink: [0, 1],
+  moveX: [0, 40],
+  moveY: [0, 40],
+  rotate: [0, 90],
+  scale: [1, 1.5],
 }
 
 /** Static config a type needs before a binding has something to change. */
@@ -227,6 +237,10 @@ const BASE_CONFIG: Record<string, WidgetConfig> = {
   NAVIGATION_BUTTON: { targetScreenId: 'screen-2' },
   POPUP_BUTTON: { targetScreenId: 'screen-2' },
   REALTIME_TREND: { lines: [{ label: 'In' }, { label: 'Out' }] },
+  // The fill level color only shows with a level.
+  RECTANGLE: { fillLevel: 50 },
+  ELLIPSE: { fillLevel: 50 },
+  TRIANGLE: { fillLevel: 50 },
 }
 
 /** Bindable on purpose but read by a later feature (momentary button writes, FEAT-004). */
@@ -247,6 +261,18 @@ describe('every bindable property changes the rendered output', () => {
     const html = before.container.innerHTML
     before.unmount()
     const after = render(widget, { ...coordinates, [property]: second })
+    expect(after.container.innerHTML).not.toBe(html)
+  })
+})
+
+describe('dynamic properties of every widget change the runtime output', () => {
+  it.each(DYNAMIC_PROPERTIES.map((property) => [property]))('%s', (property) => {
+    const [first, second] = SAMPLES[property]
+    const widget = bound('TEXT', [property], { text: 'Pump' })
+    const before = render(widget, { [property]: first })
+    const html = before.container.innerHTML
+    before.unmount()
+    const after = render(widget, { [property]: second })
     expect(after.container.innerHTML).not.toBe(html)
   })
 })

@@ -1,6 +1,7 @@
 import {
   collectReferences,
   convertLegacyScreen,
+  popupInstanceRows,
   type LegacyWidget,
 } from '../../hmi-core';
 
@@ -66,15 +67,20 @@ export function widgetTagReferences(
   rows: readonly LegacyWidget[],
 ): { tagIds: string[]; writableTagIds: string[] } {
   if (!rows.length) return { tagIds: [], writableTagIds: [] };
-  const { document } = convertLegacyScreen(
-    { id: screen.id, width: screen.width || 1, height: screen.height || 1 },
-    rows,
-  );
-  const references = collectReferences(document.nodes);
-  return {
-    tagIds: references.tagIds,
-    writableTagIds: references.writableTagIds,
-  };
+  const tagIds = new Set<string>();
+  const writable = new Set<string>();
+  // Parameterized popups read and write the tags their openers pass too.
+  for (const list of [rows, popupInstanceRows(rows)]) {
+    if (!list.length) continue;
+    const { document } = convertLegacyScreen(
+      { id: screen.id, width: screen.width || 1, height: screen.height || 1 },
+      list,
+    );
+    const references = collectReferences(document.nodes);
+    references.tagIds.forEach((id) => tagIds.add(id));
+    references.writableTagIds.forEach((id) => writable.add(id));
+  }
+  return { tagIds: [...tagIds], writableTagIds: [...writable] };
 }
 
 /** Columns a tag list table may show; `address` is only sent when shown. */

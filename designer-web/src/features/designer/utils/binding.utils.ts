@@ -59,6 +59,12 @@ export function defaultBindingProperty(type?: string): string {
       return 'state'
     case 'PIPE':
       return 'flowing'
+    case 'RECTANGLE':
+    case 'ELLIPSE':
+    case 'TRIANGLE':
+      return 'fill'
+    case 'LINE':
+      return 'stroke'
     case 'ALARM_LIST':
       return 'rows'
     case 'PANEL':
@@ -127,6 +133,23 @@ export const BINDABLE_PROPERTIES: Readonly<Record<string, readonly string[]>> = 
   SCATTER_CHART: ['value', 'series', 'visible'],
   ALARM_LIST: ['rows', 'visible'],
   IMAGE: ['src', 'opacity', 'visible'],
+  RECTANGLE: ['fill', 'stroke', 'fillLevel', 'fillLevelColor', 'visible'],
+  ELLIPSE: ['fill', 'stroke', 'fillLevel', 'fillLevelColor', 'visible'],
+  TRIANGLE: ['fill', 'stroke', 'fillLevel', 'fillLevelColor', 'visible'],
+  LINE: ['stroke', 'strokeWidth', 'visible'],
+}
+
+/**
+ * Dynamic properties every widget has (read by the widget frame, see
+ * `WidgetRenderer`): blinking, opacity, movement, rotation and size by tag value.
+ */
+export const DYNAMIC_PROPERTIES = ['blink', 'opacity', 'moveX', 'moveY', 'rotate', 'scale'] as const
+
+/** `properties` plus the dynamic ones, `visible` kept last. */
+export function withDynamicProperties(properties: readonly string[]): string[] {
+  const own = properties.filter((property) => property !== 'visible')
+  const extra = DYNAMIC_PROPERTIES.filter((property) => !own.includes(property))
+  return [...own, ...extra, 'visible']
 }
 
 /**
@@ -135,6 +158,10 @@ export const BINDABLE_PROPERTIES: Readonly<Record<string, readonly string[]>> = 
  * properties are kept and still resolved.
  */
 export function bindablePropertiesOf(widget: DesignerWidget): string[] {
+  return withDynamicProperties(ownBindableProperties(widget))
+}
+
+function ownBindableProperties(widget: DesignerWidget): string[] {
   const properties = baseBindableProperties(widget)
   if (widget.type.toUpperCase() === 'ICON' && widget.config.iconSet !== 'scada' && widget.config.iconSet !== 'svg') {
     // A line icon can carry a count bubble (e.g. active alarms on a bell).

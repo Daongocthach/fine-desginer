@@ -16,6 +16,7 @@
 import { legacyComponentRef, LEGACY_NATIVE_TYPES } from './builtins';
 import { createDocument, isUuid } from './document';
 import { migrateLegacyScript, normalizeEventName, sortActions } from './script-actions';
+import { popupTagMapOf } from './popup-params';
 import type { Binding, BindingTransform, CompositeComponentSource, DocNode, JsonObject, JsonValue, NodeAction, ScreenDocument } from './types';
 
 export interface LegacyBinding {
@@ -82,7 +83,7 @@ export interface ConversionReport {
 }
 
 const CONTAINER_TYPES = new Set(['GROUP', 'PANEL', 'FRAME', 'CONTAINER', 'POPUP']);
-const TRANSFORM_KEYS = ['multiplier', 'scale', 'offset', 'min', 'max', 'decimals', 'invert', 'rules', 'defaultResult', 'format'] as const;
+const TRANSFORM_KEYS = ['multiplier', 'scale', 'offset', 'min', 'max', 'decimals', 'invert', 'rules', 'defaultResult', 'format', 'formula', 'formulaTags'] as const;
 const ACTION_MAP: Record<string, NodeAction['type']> = {
   NAVIGATE_SCREEN: 'navigate',
   OPEN_POPUP: 'openPopup',
@@ -149,6 +150,11 @@ function convertAction(action: LegacyAction, fallbackId: string): NodeAction | n
     const value = config.value;
     result.config = { mode, ...(typeof value === 'number' || typeof value === 'string' || typeof value === 'boolean' ? { value } : {}) };
     if (mode === 'set' && result.config.value === undefined) return null;
+  }
+  if (type === 'openPopup') {
+    // Parameterized popup: the tags it is opened with.
+    const tagMap = popupTagMapOf(config);
+    if (tagMap) result.config = { tagMap, ...(typeof config.tagPrefix === 'string' && config.tagPrefix ? { tagPrefix: config.tagPrefix } : {}) };
   }
   return result;
 }
@@ -291,6 +297,14 @@ export function convertLegacyScreen(screen: LegacyScreen, widgets: readonly Lega
       report.bindings += 1;
     }
     if (Object.keys(bindings).length) node.bindings = bindings;
+    // Formulas of read bindings combine extra tags (`transform.formulaTags`); the runtime reads them.
+    const formulaTagIds = new Set<string>();
+    for (const legacy of widget.bindings ?? []) {
+      if ((legacy.bindingType ?? 'READ').toUpperCase() === 'WRITE') continue;
+      const formulaTags = asObject(asObject(legacy.config ?? legacy.transform).formulaTags);
+      for (const tagId of Object.values(formulaTags)) if (isUuid(tagId)) formulaTagIds.add(tagId);
+    }
+    if (formulaTagIds.size) meta.formulaTagIds = [...formulaTagIds];
     if (keptBindings.length) {
       meta.legacyBindings = keptBindings;
       report.warnings.push({ widgetId: widget.id, code: 'BINDING_KEPT_IN_META', message: `${keptBindings.length} binding(s) could not be mapped and were kept in meta.legacyBindings` });

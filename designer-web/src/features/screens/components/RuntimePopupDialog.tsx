@@ -1,3 +1,4 @@
+import { remapTagIds, type PopupTagMap } from '@/features/widgets/utils/popup-params.utils'
 import { useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { ProjectLanguage, WidgetTranslation } from '@/features/projects/types'
@@ -13,6 +14,8 @@ import type { Screen } from '../types'
 
 interface RuntimePopupDialogProps {
   popupScreenId?: string
+  /** Tags the opener passed (parameterized popup): popup tag id → shown tag id. */
+  tagMap?: PopupTagMap
   projectId: string
   locale?: string
   languages: ProjectLanguage[]
@@ -20,7 +23,7 @@ interface RuntimePopupDialogProps {
   values: TagValueSnapshot
   onLocaleChange?: (locale: string) => void
   onNavigate: (screenId: string) => void
-  onOpenPopup: (screenId: string) => void
+  onOpenPopup: (screenId: string, tagMap?: PopupTagMap) => void
   onClose: () => void
   /** Writes tags for WRITE_TAG actions and writable controls of the popup screen. */
   onWriteTag?: TagWriter
@@ -33,6 +36,7 @@ interface RuntimePopupDialogProps {
 
 export function RuntimePopupDialog({
   popupScreenId,
+  tagMap,
   projectId,
   locale,
   languages,
@@ -52,9 +56,12 @@ export function RuntimePopupDialog({
   const screen = screens?.find((item) => item.id === popupScreenId) ?? screenQuery.data
   const defaultLocale = languages.find((language) => language.isDefault)?.locale ?? languages[0]?.locale
   const widgets = useMemo(() => {
-    const source = popupScreenId ? (widgetsByScreen?.[popupScreenId] ?? widgetsQuery.data ?? []) : []
+    const source = remapTagIds(
+      popupScreenId ? (widgetsByScreen?.[popupScreenId] ?? widgetsQuery.data ?? []) : [],
+      tagMap,
+    )
     return locale && defaultLocale ? localizeWidgets(source, translations, locale, defaultLocale) : source
-  }, [defaultLocale, locale, popupScreenId, translations, widgetsByScreen, widgetsQuery.data])
+  }, [defaultLocale, locale, popupScreenId, tagMap, translations, widgetsByScreen, widgetsQuery.data])
   const error = screenQuery.error ?? widgetsQuery.error
   const invalidPopup = screen && (screen.projectId !== projectId || (screen.type as string) !== 'POPUP')
 

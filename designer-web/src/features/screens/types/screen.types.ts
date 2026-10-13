@@ -5,6 +5,7 @@ export type ScreenStatus = 'ACTIVE' | 'WARNING' | 'OFFLINE'
 export interface ScreenConfig {
   folder?: string
   status?: ScreenStatus
+  /** @deprecated Every screen is a navigation target; ignored. */
   showInNavigation?: boolean
   requireAuth?: boolean
   customId?: string
@@ -12,6 +13,10 @@ export interface ScreenConfig {
   lastUpdatedBy?: string
   resolutionName?: string
   thumbnailUrl?: string
+  /** Screen used as this screen's frame (header, menu, alarm bar), drawn below its widgets. */
+  masterScreenId?: string | null
+  /** How the screen fills the window at runtime: fit (default), fitWidth, stretch or none. */
+  scaleMode?: 'fit' | 'fitWidth' | 'stretch' | 'none'
 }
 
 export interface Screen {

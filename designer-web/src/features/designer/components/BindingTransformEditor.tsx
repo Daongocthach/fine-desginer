@@ -5,7 +5,10 @@ import { Input } from '@/common/components/ui/input'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/common/components/ui/select'
 import { Switch } from '@/common/components/ui/switch'
 import type { WidgetConfig } from '@/features/widgets/types'
+import type { TagOption } from '../utils/tag-picker.utils'
+import { TagPicker } from './TagPicker'
 import {
+  formulaProblem,
   BINDING_RULE_OPERATORS,
   type BindingRuleOperator,
   type BindingValueRule,
@@ -15,6 +18,100 @@ interface BindingTransformEditorProps {
   transform: WidgetConfig
   disabled?: boolean
   onChange: (transform: WidgetConfig) => void
+  /** Tags of the project, for the formula's extra variables. */
+  tags?: readonly TagOption[]
+}
+
+const FORMULA_NAMES = ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h']
+
+/**
+ * Formula combining the bound tag (`value`) with up to 8 other tags, e.g.
+ * `value && !a` (running and no fault) or `value > a` (above a set point).
+ * It runs before scale, limits and rules, so rules can map its result.
+ */
+function FormulaEditor({
+  transform,
+  disabled,
+  tags,
+  update,
+}: {
+  transform: WidgetConfig
+  disabled?: boolean
+  tags: readonly TagOption[]
+  update: (patch: WidgetConfig) => void
+}) {
+  const { t } = useTranslation()
+  const formula = typeof transform.formula === 'string' ? transform.formula : ''
+  const variables =
+    transform.formulaTags && typeof transform.formulaTags === 'object' && !Array.isArray(transform.formulaTags)
+      ? (transform.formulaTags as Record<string, string>)
+      : {}
+  const names = Object.keys(variables)
+  const problem = formula.trim() ? formulaProblem(formula) : null
+  const setVariables = (next: Record<string, string>) =>
+    update({ formulaTags: Object.keys(next).length ? next : undefined })
+  const nextName = FORMULA_NAMES.find((name) => !(name in variables))
+  return (
+    <div className="space-y-1.5 rounded-md bg-muted/40 p-1.5">
+      <Input
+        label={t('designer.binding.formula')}
+        hint={problem ? undefined : t('designer.binding.formulaHint')}
+        error={problem ? t('designer.binding.formulaInvalid', { message: problem }) : undefined}
+        placeholder="value && !a"
+        defaultValue={formula}
+        onBlur={(event) => update({ formula: event.target.value.trim() ? event.target.value.trim() : undefined })}
+        disabled={disabled}
+        className="h-7 rounded-lg px-2 font-mono text-xs"
+        labelClassName="text-[10px]"
+      />
+      {names.map((name) => (
+        <div key={name} className="flex items-end gap-1">
+          <span className="w-5 shrink-0 pb-1.5 text-center font-mono text-xs font-semibold">{name}</span>
+          <TagPicker
+            tags={tags}
+            value={variables[name]}
+            onChange={(tagId) => setVariables({ ...variables, [name]: tagId })}
+            ariaLabel={t('designer.binding.formulaTag', { name })}
+            className="min-w-0 flex-1"
+            disabled={disabled}
+          />
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon-xs"
+            aria-label={t('designer.binding.formulaRemoveTag', { name })}
+            onClick={() => {
+              const next = { ...variables }
+              delete next[name]
+              setVariables(next)
+            }}
+            disabled={disabled}
+            className="h-7 w-7 shrink-0 text-muted-foreground hover:text-destructive"
+          >
+            <Trash2 size={12} />
+          </Button>
+        </div>
+      ))}
+      {nextName && (
+        <TagPicker
+          tags={tags}
+          onChange={(tagId) => setVariables({ ...variables, [nextName]: tagId })}
+          disabled={disabled}
+          trigger={
+            <Button
+              type="button"
+              variant="outline"
+              size="xs"
+              className="h-6 gap-1 px-2 text-[10px]"
+              disabled={disabled}
+            >
+              <Plus size={10} /> {t('designer.binding.formulaAddTag', { name: nextName })}
+            </Button>
+          }
+        />
+      )}
+    </div>
+  )
 }
 
 /** Optional number from a text field; empty text removes the setting. */
@@ -42,7 +139,7 @@ function withoutUndefined(config: WidgetConfig): WidgetConfig {
  * invert for booleans, a `{value}` text format and value-mapping rules such as
  * thresholds that turn a value into a color or state.
  */
-export function BindingTransformEditor({ transform, disabled, onChange }: BindingTransformEditorProps) {
+export function BindingTransformEditor({ transform, disabled, onChange, tags }: BindingTransformEditorProps) {
   const { t } = useTranslation()
   const rules = Array.isArray(transform.rules) ? (transform.rules as BindingValueRule[]) : []
   const update = (patch: WidgetConfig) => onChange(withoutUndefined({ ...transform, ...patch }))
@@ -62,6 +159,7 @@ export function BindingTransformEditor({ transform, disabled, onChange }: Bindin
 
   return (
     <div className="space-y-2 rounded-lg border border-dashed border-border p-2">
+      {tags && <FormulaEditor transform={transform} disabled={disabled} tags={tags} update={update} />}
       <div className="grid grid-cols-3 gap-1.5">
         {numberField('scale', t('designer.binding.scale'))}
         {numberField('offset', t('designer.binding.offset'))}
