@@ -13,8 +13,11 @@ export function createScreen(payload: ScreenPayload) {
   return api.post<Screen>('/screens', payload)
 }
 
+/** `projectId` is fixed at creation; the server's UpdateScreenDto rejects it. */
 export function updateScreen(id: string, payload: Partial<ScreenPayload>) {
-  return api.patch<Screen>(`/screens/${id}`, payload)
+  const body = { ...payload }
+  delete body.projectId
+  return api.patch<Screen>(`/screens/${id}`, body)
 }
 
 /** Saves the whole screen document (screen, widgets, bindings and actions) at once. */
