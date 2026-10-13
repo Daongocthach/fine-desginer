@@ -95,4 +95,3 @@ export const PROJECT_NAV_ITEMS: readonly ProjectNavItemDef[] = [
     icon: Settings2,
   },
 ] as const
-
