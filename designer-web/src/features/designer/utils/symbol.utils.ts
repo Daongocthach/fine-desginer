@@ -221,7 +221,9 @@ export function instantiateSymbol(
       bindings,
       actions: (widget.actions ?? []).map((action) => {
         const isWrite = (action.action ?? action.type)?.toUpperCase() === 'WRITE_TAG'
-        return { ...structuredClone(action), target: tag && isWrite ? tag.id : action.target }
+        // Targets inside the definition (e.g. a popup a card opens) follow the new widget ids.
+        const target = tag && isWrite ? tag.id : action.target ? (idMap.get(action.target) ?? action.target) : action.target
+        return { ...structuredClone(action), target }
       }),
     }
   })

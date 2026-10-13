@@ -157,9 +157,14 @@ describe('buildLayoutTemplate', () => {
       const size = template.fullScreen ? { width: 1280, height: 720 } : template.size
       const definition = buildLayoutTemplate(key, i18n.t, size)
       expect(definition.widgets.length).toBeGreaterThan(0)
+      const ids = new Set(definition.widgets.map((widget) => widget.id))
       for (const widget of definition.widgets) {
         expect(widget.bindings).toEqual([])
-        expect(widget.actions).toEqual([])
+        // Only popup openers, pointing at a popup of the same template.
+        for (const action of widget.actions ?? []) {
+          expect(action.action).toBe('OPEN_POPUP')
+          expect(ids.has(action.target as string)).toBe(true)
+        }
         expect(widget.x).toBeGreaterThanOrEqual(0)
         expect(widget.y).toBeGreaterThanOrEqual(0)
         expect(widget.x + widget.width).toBeLessThanOrEqual(size.width)
@@ -184,7 +189,7 @@ describe('buildLayoutTemplate', () => {
       for (const theme of ['light', 'dark'] as const) {
         const definition = buildLayoutTemplate('appHeader', i18n.getFixedT(language), size, theme)
         for (const widget of definition.widgets) {
-          expect(['PANEL', 'GROUP', 'TEXT', 'ICON', 'BUTTON', 'IMAGE', 'DATETIME']).toContain(widget.type)
+          expect(['PANEL', 'GROUP', 'TEXT', 'ICON', 'INDICATOR', 'DATETIME']).toContain(widget.type)
           expect(widget.x).toBeGreaterThanOrEqual(0)
           expect(widget.y).toBeGreaterThanOrEqual(0)
           expect(widget.x + widget.width).toBeLessThanOrEqual(width)
@@ -194,10 +199,9 @@ describe('buildLayoutTemplate', () => {
             expect(widget.height).toBeGreaterThanOrEqual(Number(widget.config?.fontSize))
           }
         }
-        const logo = definition.widgets.find((w) => w.type === 'IMAGE' && w.name === 'FinePro Automation')
-        expect(logo?.config?.src).toBe(
-          theme === 'dark' ? '/images/finepro-automation-logo-dark.png' : '/images/finepro-automation-logo-light.png',
-        )
+        // The title always stays; the right cluster drops what does not fit next to it.
+        expect(definition.widgets.some((w) => w.name === 'Title')).toBe(true)
+        expect(definition.widgets.some((w) => w.type === 'INDICATOR')).toBe(width >= 1400)
       }
     }
   })
@@ -208,9 +212,9 @@ describe('buildLayoutTemplate', () => {
     for (const width of [1920, 900, 600, 360]) {
       const result = applyAutoLayout(widgets, { width, height: 720 })
       const sidebar = result.find((widget) => widget.name === 'Sidebar')!
-      expect(sidebar.width).toBe(208)
+      expect(sidebar.width).toBe(188)
       expect(sidebar.height).toBe(720)
-      expect(sidebar.x).toBe(key === 'leftSidebar' ? 0 : width - 208)
+      expect(sidebar.x).toBe(key === 'leftSidebar' ? 0 : width - 188)
       for (const widget of result) {
         expect(widget.x + widget.width).toBeLessThanOrEqual(width)
         expect(widget.y + widget.height).toBeLessThanOrEqual(720)
@@ -249,13 +253,23 @@ describe('anchored free placement', () => {
 
   it('keeps the right cluster of the header on the right edge when the screen widens', () => {
     const header = buildLayoutTemplate('appHeader', i18n.t, layoutTemplateSize('appHeader', SCREEN), 'light')
-    const account = header.widgets.find((widget) => widget.name === 'Account')!
-    expect(account.x + account.width).toBe(SCREEN.width - 16)
+    const account = header.widgets.find((widget) => widget.name === 'Session')!
+    expect(account.x + account.width).toBe(SCREEN.width - 20)
     expect(header.widgets.some((widget) => widget.config.autoLayout)).toBe(false)
     const widgets = header.widgets.map((widget) => normalizeWidget({ ...widget, screenId: 's' }))
     const wide = applyAutoLayout(widgets, { width: 1600, height: 900 })
-    const moved = wide.find((widget) => widget.name === 'Account')!
-    expect(moved.x + moved.width).toBe(1600 - 16)
+    const moved = wide.find((widget) => widget.name === 'Session')!
+    expect(moved.x + moved.width).toBe(1600 - 20)
     expect(wide.find((widget) => widget.name === 'Title')?.x).toBe(widgets.find((widget) => widget.name === 'Title')?.x)
+  })
+})
+
+describe('factory equipment template', () => {
+  it('gives every machine card a popup it opens', () => {
+    const definition = buildLayoutTemplate('factoryEquipment', i18n.t, { width: 1680, height: 945 })
+    const popups = definition.widgets.filter((widget) => widget.type === 'POPUP')
+    expect(popups).toHaveLength(30)
+    const targets = new Set(definition.widgets.flatMap((widget) => (widget.actions ?? []).map((action) => action.target)))
+    expect(popups.every((popup) => targets.has(popup.id))).toBe(true)
   })
 })

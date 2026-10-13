@@ -10,8 +10,7 @@ describe('ProjectTemplatesTab', () => {
     renderWithProviders(<ProjectTemplatesTab screenWidth={1920} screenHeight={1080} onInsert={onInsert} />)
 
     expect(view.getAllByRole('button', { name: /^Xem trước / })).toHaveLength(LAYOUT_TEMPLATES.length)
-    fireEvent.click(view.getAllByRole('button', { name: 'Light' })[0])
-    fireEvent.click(view.getByRole('button', { name: 'Xem trước Left Sidebar' }))
+    fireEvent.click(view.getByRole('button', { name: 'Xem trước Menu trái' }))
     expect(onInsert).not.toHaveBeenCalled()
 
     const dialog = view.getByRole('dialog')
@@ -23,19 +22,21 @@ describe('ProjectTemplatesTab', () => {
 
   it('filters templates by name', () => {
     renderWithProviders(<ProjectTemplatesTab screenWidth={1280} screenHeight={720} onInsert={vi.fn()} />)
-    fireEvent.change(view.getByRole('textbox', { name: 'Tìm mẫu bố cục' }), { target: { value: 'app header' } })
+    fireEvent.change(view.getByRole('textbox', { name: 'Tìm mẫu bố cục' }), { target: { value: 'header scada' } })
     expect(
       view.getAllByRole('button', { name: /^Xem trước / }).map((button) => button.getAttribute('aria-label')),
-    ).toEqual(['Xem trước App Header'])
+    ).toEqual(['Xem trước Header SCADA'])
   })
   it('includes the selected theme in drag payloads and keeps each card independent', () => {
     renderWithProviders(<ProjectTemplatesTab screenWidth={1280} screenHeight={720} onInsert={vi.fn()} />)
-    fireEvent.click(view.getAllByRole('button', { name: 'Light' })[0])
-    expect(view.getAllByRole('button', { name: 'Dark' })[1]).toHaveAttribute('aria-pressed', 'true')
+    // Cards follow the gallery order: overview, shell, header, left menu…
+    fireEvent.click(view.getAllByRole('button', { name: 'Dark' })[3])
+    expect(view.getAllByRole('button', { name: 'Light' })[0]).toHaveAttribute('aria-pressed', 'true')
+    expect(view.getAllByRole('button', { name: 'Dark' })[3]).toHaveAttribute('aria-pressed', 'true')
     const setData = vi.fn()
-    fireEvent.dragStart(view.getByRole('button', { name: 'Xem trước Left Sidebar' }), {
+    fireEvent.dragStart(view.getByRole('button', { name: 'Xem trước Menu trái' }), {
       dataTransfer: { setData, effectAllowed: '' },
     })
-    expect(JSON.parse(setData.mock.calls[0][1]).symbolId).toBe('template:leftSidebar:light')
+    expect(JSON.parse(setData.mock.calls[0][1]).symbolId).toBe('template:leftSidebar:dark')
   })
 })

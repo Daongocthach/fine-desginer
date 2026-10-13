@@ -29,7 +29,7 @@ describe('template header insets', () => {
       const sidebar = state.widgets.find((widget) => widget.name === 'Sidebar')!
       expect(sidebar.y).toBe(header.y + header.height)
       expect(sidebar.y + sidebar.height).toBe(screen.height)
-      expect(sidebar.x).toBe(key === 'leftSidebar' ? 0 : screen.width - 208)
+      expect(sidebar.x).toBe(key === 'leftSidebar' ? 0 : screen.width - 188)
       const undone = designerReducer(state, { type: 'undo' })
       expect(undone.widgets).toHaveLength(template(order[0]).length)
       expect(designerReducer(undone, { type: 'redo' }).widgets).toEqual(state.widgets)
@@ -50,7 +50,7 @@ describe('template header insets', () => {
       const first = state.widgets.find(
         (widget) => widget.parentWidgetId === sidebar.id && widget.name === 'navOverview',
       )!
-      expect(first.y).toBe(sidebar.y + 8)
+      expect(first.y).toBe(sidebar.y + 12)
     }
     state = designerReducer(state, { type: 'remove-widgets', ids: [header.id] })
     expect(state.widgets.filter((widget) => widget.name === 'Sidebar').map((widget) => widget.y)).toEqual([0, 0])

@@ -17,6 +17,16 @@ export interface TemplateNode {
   layout?: AutoLayoutConfig
   item?: LayoutItemConfig
   children?: TemplateNode[]
+  /** Template-local name other nodes' actions point at (e.g. the popup a card opens). */
+  ref?: string
+  /** Click actions; `targetRef` is resolved to the id of the node with that `ref`. */
+  actions?: TemplateNodeAction[]
+}
+
+export interface TemplateNodeAction {
+  event: string
+  action: string
+  targetRef?: string
 }
 
 export const TITLE_OFFSET = 56

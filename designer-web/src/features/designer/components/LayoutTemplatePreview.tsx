@@ -1,6 +1,7 @@
 import { useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { RuntimeWidgetCanvas } from '@/features/widgets/components/RuntimeWidgetCanvas'
+import { WidgetSampleModeContext } from '@/features/widgets/hooks/useWidgetSampleMode'
 import { normalizeWidget } from '@/features/widgets/utils/widget-model.utils'
 import { cn } from '@/utils/cn'
 import type { LayoutTemplateKey, LayoutTemplateTheme } from '../constants/layout-templates.constants'
@@ -61,7 +62,7 @@ export function LayoutTemplatePreview({
     <div ref={frameRef} className={cn('w-full', className)}>
       <div
         aria-hidden="true"
-        className="pointer-events-none relative mx-auto overflow-hidden rounded-md border border-border bg-slate-100 select-none dark:bg-slate-900"
+        className="pointer-events-none relative mx-auto overflow-hidden rounded-md border border-black/5 bg-slate-100 shadow-sm select-none dark:border-white/10 dark:bg-slate-900"
         style={{ width: Math.round(width * scale), height: Math.max(height, 1) }}
       >
         {scale > 0 && (
@@ -69,13 +70,16 @@ export function LayoutTemplatePreview({
             className="absolute left-0 top-0 origin-top-left"
             style={{ width, height: templateHeight, transform: `scale(${scale})` }}
           >
-            <RuntimeWidgetCanvas
-              widgets={widgets}
-              width={width}
-              height={templateHeight}
-              popupStack={NO_POPUPS}
-              onClosePopup={noop}
-            />
+            {/* The gallery shows the template's sample values (marked as samples), like the designer canvas. */}
+            <WidgetSampleModeContext.Provider value>
+              <RuntimeWidgetCanvas
+                widgets={widgets}
+                width={width}
+                height={templateHeight}
+                popupStack={NO_POPUPS}
+                onClosePopup={noop}
+              />
+            </WidgetSampleModeContext.Provider>
           </div>
         )}
       </div>

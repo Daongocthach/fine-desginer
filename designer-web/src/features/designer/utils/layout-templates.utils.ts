@@ -1,205 +1,91 @@
 import type { TFunction } from 'i18next'
 import { normalizeWidget } from '@/features/widgets/utils/widget-model.utils'
 import {
-  APP_HEADER_HEIGHT,
-  APP_HEADER_NARROW_WIDTH,
-  APP_HEADER_ROW2_HEIGHT,
   SIDEBAR_TEMPLATE_WIDTH,
   type LayoutTemplateKey,
   type LayoutTemplateTheme,
 } from '../constants/layout-templates.constants'
-import type { LayoutAnchorX, LayoutAnchorY, LayoutItemConfig } from '../types/auto-layout.types'
 import { applyAutoLayout } from './auto-layout.utils'
+import {
+  SCADA_OVERVIEW_SIZE,
+  buildAlarmPanel,
+  buildDailyPanel,
+  buildEventPanel,
+  buildKpiPanel,
+  buildProcessPanel,
+  buildPumpUnit,
+  buildScadaHeader,
+  buildScadaOverview,
+  buildScadaShell,
+  buildScadaSidebar,
+  buildStatusPanel,
+  buildTankUnit,
+  buildTrendPanel,
+  scadaPalette,
+  scaleTemplateNode,
+} from './scada-templates.utils'
+import {
+  FACTORY_SCREEN_SIZE,
+  buildEquipmentScreen,
+  buildHistoryScreen,
+  buildSettingsScreen,
+  buildTrendScreen,
+} from './factory-templates.utils'
 import type { SymbolDefinition } from './symbol.utils'
-import { FILL, type TemplateNode } from './template-nodes.utils'
+import type { TemplateNode } from './template-nodes.utils'
 
-/**
- * Composed exclusively from existing PANEL, TEXT, ICON, BUTTON, IMAGE and DATETIME widgets.
- * Content is freely placed (no auto layout) so every widget can be dragged and
- * resized on its own; `anchorX`/`anchorY` keep it attached to an edge when the
- * header follows the screen width or a sidebar follows the screen height.
- */
-function buildShell(
+/** Root node of a template, drawn for `size` (full-screen templates: the screen size). */
+function buildRoot(
   key: LayoutTemplateKey,
   t: TFunction,
   theme: LayoutTemplateTheme,
   size: { width: number; height: number },
 ): TemplateNode {
-  const dark = theme === 'dark'
-  const colors = dark
-    ? { surface: '#112b45', text: '#e6edf5', muted: '#a9bed2', border: '#25435e' }
-    : { surface: '#f8fafc', text: '#142e47', muted: '#526b80', border: '#d4e0eb' }
-  const anchored = (anchorX: LayoutAnchorX, anchorY: LayoutAnchorY = 'center'): LayoutItemConfig => ({
-    anchorX,
-    anchorY,
-  })
-
-  if (key !== 'appHeader') {
-    const entries = [
-      ['house', 'navOverview'],
-      ['settings', 'navEquipment'],
-      ['chart-no-axes-combined', 'navTrends'],
-      ['bell', 'navAlarms'],
-      ['history', 'navHistory'],
-      ['file-text', 'navReports'],
-      ['settings-2', 'navSettings'],
-    ]
-    const menu = entries.map(([glyph, text], index): TemplateNode => ({
-      type: 'BUTTON',
-      name: text,
-      x: 8,
-      y: 8 + index * 62,
-      width: SIDEBAR_TEMPLATE_WIDTH - 16,
-      height: 56,
-      item: anchored('stretch', 'top'),
-      config: {
-        text: t(`designer.templates.content.pumpTank.${text}`),
-        icon: glyph,
-        fontSize: 22,
-        align: 'left',
-        fontWeight: index === 0 ? 600 : 400,
-        background: index === 0 ? '#2185ed' : colors.surface,
-        textColor: index === 0 ? '#ffffff' : colors.text,
-        borderColor: index === 0 ? '#51a7ff' : colors.surface,
-        hoverBackground: dark ? '#244864' : '#e3edf7',
-      },
-    }))
-    return {
-      type: 'PANEL',
-      name: 'Sidebar',
-      item: FILL,
-      config: { background: colors.surface, borderColor: colors.border, radius: 0 },
-      children: menu,
+  const p = scadaPalette(theme)
+  const whole = { x: 0, y: 0, ...size }
+  switch (key) {
+    case 'pumpStationOverview': {
+      const { width, height } = SCADA_OVERVIEW_SIZE
+      return scaleTemplateNode(buildScadaOverview(t, p), size.width / width, size.height / height)
     }
-  }
-
-  const narrow = size.width < APP_HEADER_NARROW_WIDTH
-  const padding = 16
-  const gap = 10
-  const iconSize = 42
-  const clockWidth = 135
-  // Rows are centered on their own band; the second band only exists when narrow.
-  const row1 = { top: 0, height: APP_HEADER_HEIGHT }
-  const row2 = { top: APP_HEADER_HEIGHT - 12, height: APP_HEADER_ROW2_HEIGHT }
-  const anchorY: LayoutAnchorY = narrow ? 'top' : 'center'
-  const middle = (own: number, row = row1) => row.top + Math.round((row.height - own) / 2)
-  const text = (
-    name: string,
-    value: string,
-    rect: { x: number; y: number; width: number; height: number },
-    config: Record<string, unknown>,
-  ): TemplateNode => ({
-    type: 'TEXT',
-    name,
-    ...rect,
-    item: anchored('left', anchorY),
-    config: { text: value, align: 'left', verticalAlign: 'middle', wrap: true, lineHeight: 1.2, ...config },
-  })
-
-  // Right cluster, laid out from the right edge: [clock |] alarms | account.
-  let right = size.width - padding
-  const place = (width: number) => {
-    right -= width
-    const x = right
-    right -= gap
-    return x
-  }
-  const accountX = place(iconSize)
-  const divider2X = place(1)
-  const alarmX = place(iconSize)
-  const divider1X = place(1)
-  const clockX = narrow ? size.width - padding - clockWidth : place(clockWidth)
-  const clusterLeft = right + gap
-  const divider = (name: string, x: number): TemplateNode => ({
-    type: 'PANEL',
-    name,
-    x,
-    y: middle(32),
-    width: 1,
-    height: 32,
-    item: anchored('right', anchorY),
-    config: { background: dark ? '#1e3852' : '#cbd5e1', borderColor: 'transparent', radius: 0 },
-  })
-  const roundIcon = (name: string, x: number, config: Record<string, unknown>): TemplateNode => ({
-    type: 'ICON',
-    name,
-    x,
-    y: middle(iconSize),
-    width: iconSize,
-    height: iconSize,
-    item: anchored('right', anchorY),
-    config: { iconSet: 'lucide', strokeWidth: 2, radius: 9999, ...config },
-  })
-
-  const logoWidth = Math.max(60, Math.min(170, clusterLeft - gap - padding))
-  const titleRow = narrow ? row2 : row1
-  const titleX = narrow ? padding : padding + logoWidth + 16
-  const titleRight = clockX - gap
-  const titleWidth = Math.max(1, Math.min(560, titleRight - titleX))
-  const titleTop = middle(60, titleRow)
-  const children: TemplateNode[] = [
-    {
-      type: 'IMAGE',
-      name: 'FinePro Automation',
-      x: padding,
-      y: middle(54),
-      width: logoWidth,
-      height: 54,
-      item: anchored('left', anchorY),
-      config: {
-        src: dark ? '/images/finepro-automation-logo-dark.png' : '/images/finepro-automation-logo-light.png',
-        objectFit: 'contain',
-      },
-    },
-    text(
-      'Title',
-      t('designer.templates.headerTitle'),
-      { x: titleX, y: titleTop, width: titleWidth, height: 34 },
-      {
-        fontSize: narrow ? 22 : 26,
-        fontWeight: 700,
-        color: colors.text,
-      },
-    ),
-    text(
-      'Subtitle',
-      t('designer.templates.headerSubtitle'),
-      { x: titleX, y: titleTop + 36, width: titleWidth, height: 24 },
-      { fontSize: narrow ? 14 : 16, color: colors.muted },
-    ),
-    {
-      type: 'DATETIME',
-      name: 'Clock',
-      x: clockX,
-      y: middle(44, titleRow),
-      width: clockWidth,
-      height: 44,
-      item: anchored('right', anchorY),
-      config: { layout: 'stacked', fontSize: 15, textColor: colors.text, dateColor: colors.muted },
-    },
-    divider('Divider 1', divider1X),
-    roundIcon('Alarms', alarmX, {
-      icon: 'bell',
-      color: '#f87171',
-      background: dark ? '#361b24' : '#fee2e2',
-      borderColor: dark ? '#4d1e2e' : '#fca5a5',
-      badgeDot: true,
-      badgeColor: '#ef4444',
-    }),
-    divider('Divider 2', divider2X),
-    roundIcon('Account', accountX, {
-      icon: 'user',
-      color: dark ? '#93c5fd' : '#2563eb',
-      background: dark ? '#132c4a' : '#e0f2fe',
-      borderColor: dark ? '#1e3f66' : '#bae6fd',
-    }),
-  ]
-  return {
-    type: 'PANEL',
-    name: 'App header',
-    item: { width: 'fill' },
-    config: { background: colors.surface, borderColor: colors.border, radius: 0 },
-    children,
+    case 'scadaShell':
+      return buildScadaShell(t, p, size)
+    case 'appHeader':
+      return buildScadaHeader(t, p, size.width)
+    case 'leftSidebar':
+    case 'rightSidebar':
+      return buildScadaSidebar(t, p, size.height, SIDEBAR_TEMPLATE_WIDTH)
+    case 'processDiagram':
+      return buildProcessPanel(t, p, whole)
+    case 'pumpUnit':
+      return buildPumpUnit(t, p, whole)
+    case 'tankUnit':
+      return buildTankUnit(t, p, whole)
+    case 'kpiTiles':
+      return buildKpiPanel(t, p, whole)
+    case 'systemStatus':
+      return buildStatusPanel(t, p, whole)
+    case 'dailySummary':
+      return buildDailyPanel(t, p, whole)
+    case 'flowTrend':
+      return buildTrendPanel(t, p, whole)
+    case 'activeAlarms':
+      return buildAlarmPanel(t, p, whole)
+    case 'eventLog':
+      return buildEventPanel(t, p, whole)
+    case 'factoryEquipment':
+    case 'factorySettings':
+    case 'factoryTrends':
+    case 'factoryHistory': {
+      const build = {
+        factoryEquipment: buildEquipmentScreen,
+        factorySettings: buildSettingsScreen,
+        factoryTrends: buildTrendScreen,
+        factoryHistory: buildHistoryScreen,
+      }[key]
+      const { width, height } = FACTORY_SCREEN_SIZE
+      return scaleTemplateNode(build(t, p), size.width / width, size.height / height)
+    }
   }
 }
 
@@ -209,7 +95,7 @@ export function buildLayoutTemplate(
   size: { width: number; height: number },
   theme: LayoutTemplateTheme = 'light',
 ): SymbolDefinition {
-  const root = buildShell(key, t, theme, size)
+  const root = buildRoot(key, t, theme, size)
   root.config = { ...root.config, layoutTemplateKey: key }
   const isSidebar = key === 'leftSidebar' || key === 'rightSidebar'
   const rootWidth = isSidebar ? SIDEBAR_TEMPLATE_WIDTH : size.width
@@ -223,6 +109,19 @@ export function buildLayoutTemplate(
     node.children?.forEach((child, index) => visit(child, id, x + (child.x ?? index * 10), y + (child.y ?? index * 10)))
   }
   visit(root, null, rootX, 0)
+  // Node `ref`s give actions (e.g. a card opening its popup) the template ids of their targets.
+  const idByRef = new Map(flat.flatMap(({ node, id }) => (node.ref ? [[node.ref, id] as const] : [])))
+  const actionsById = new Map(
+    flat.map(({ node, id }) => [
+      id,
+      (node.actions ?? []).map((action) => ({
+        event: action.event,
+        action: action.action,
+        ...(action.targetRef && idByRef.has(action.targetRef) ? { target: idByRef.get(action.targetRef) } : {}),
+        config: {},
+      })),
+    ]),
+  )
 
   const widgets = flat.map(({ node, id, parentId, x, y }, index) =>
     normalizeWidget({
@@ -265,7 +164,7 @@ export function buildLayoutTemplate(
       visible: true,
       config: item.config,
       bindings: [],
-      actions: [],
+      actions: actionsById.get(item.id) ?? [],
     })),
   }
 }
