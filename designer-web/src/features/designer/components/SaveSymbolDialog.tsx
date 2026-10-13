@@ -13,10 +13,11 @@ import { FormErrorAlert } from '@/common/components/form/FormErrorAlert'
 import { Input } from '@/common/components/ui/input'
 import { Textarea } from '@/common/components/ui/textarea'
 import { toast } from '@/common/components/ui/sonner'
+import { useProjectTags } from '@/features/tags/hooks'
 import { getErrorMessage } from '@/services/api'
 import { useSaveProjectSymbol } from '../hooks/useProjectSymbols'
 import { useDesignerStoreApi } from '../stores/designer.store'
-import { createSymbolDefinition } from '../utils/symbol.utils'
+import { createSymbolDefinition, deriveSymbolSlots } from '../utils/symbol.utils'
 
 interface SaveSymbolDialogProps {
   open: boolean
@@ -29,6 +30,7 @@ export function SaveSymbolDialog({ open, onOpenChange, projectId }: SaveSymbolDi
   const { t } = useTranslation()
   const store = useDesignerStoreApi()
   const save = useSaveProjectSymbol(projectId)
+  const tagsQuery = useProjectTags(projectId, open)
   const [name, setName] = useState('')
   const [category, setCategory] = useState('')
   const [description, setDescription] = useState('')
@@ -36,8 +38,11 @@ export function SaveSymbolDialog({ open, onOpenChange, projectId }: SaveSymbolDi
 
   const submit = () => {
     const { widgets, selectedIds } = store.getState()
-    const definition = createSymbolDefinition(widgets, selectedIds)
-    if (!definition || !trimmed) return
+    const selection = createSymbolDefinition(widgets, selectedIds)
+    if (!selection || !trimmed) return
+    // Bound tags become slots, so the component can be inserted for another device (P101_ → P102_).
+    const { slots, slotPrefix } = deriveSymbolSlots(selection, tagsQuery.data ?? [])
+    const definition = slots.length ? { ...selection, slots, slotPrefix } : selection
     save.mutate(
       {
         name: trimmed,
@@ -102,7 +107,7 @@ export function SaveSymbolDialog({ open, onOpenChange, projectId }: SaveSymbolDi
             value={description}
             onChange={(event) => setDescription(event.target.value)}
           />
-          <p className="text-[11px] text-muted-foreground">{t('designer.symbols.bindingHint')}</p>
+          <p className="text-[11px] text-muted-foreground">{t('designer.symbols.slotHint')}</p>
           <DialogFooter>
             <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
               {t('common.cancel')}

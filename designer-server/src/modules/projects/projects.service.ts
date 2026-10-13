@@ -104,7 +104,7 @@ export class ProjectsService {
             height: created.screenHeight,
             isStartup: true,
             background: '#ffffff',
-            config: { showInNavigation: true },
+            config: {},
           },
         });
         return created;

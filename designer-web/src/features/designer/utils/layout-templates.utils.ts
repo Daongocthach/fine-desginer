@@ -11,7 +11,9 @@ import {
   buildAlarmPanel,
   buildDailyPanel,
   buildEventPanel,
+  buildInstrumentUnit,
   buildKpiPanel,
+  buildMotorUnit,
   buildProcessPanel,
   buildPumpUnit,
   buildScadaHeader,
@@ -21,6 +23,7 @@ import {
   buildStatusPanel,
   buildTankUnit,
   buildTrendPanel,
+  buildValveUnit,
   scadaPalette,
   scaleTemplateNode,
 } from './scada-templates.utils'
@@ -31,7 +34,8 @@ import {
   buildSettingsScreen,
   buildTrendScreen,
 } from './factory-templates.utils'
-import type { SymbolDefinition } from './symbol.utils'
+import { defaultBindingProperty } from './binding.utils'
+import type { SymbolDefinition, TemplateSlot } from './symbol.utils'
 import type { TemplateNode } from './template-nodes.utils'
 
 /** Root node of a template, drawn for `size` (full-screen templates: the screen size). */
@@ -61,6 +65,12 @@ function buildRoot(
       return buildPumpUnit(t, p, whole)
     case 'tankUnit':
       return buildTankUnit(t, p, whole)
+    case 'valveUnit':
+      return buildValveUnit(t, p, whole)
+    case 'motorUnit':
+      return buildMotorUnit(t, p, whole)
+    case 'instrumentUnit':
+      return buildInstrumentUnit(t, p, whole)
     case 'kpiTiles':
       return buildKpiPanel(t, p, whole)
     case 'systemStatus':
@@ -148,9 +158,22 @@ export function buildLayoutTemplate(
     }),
   )
   const laidOut = applyAutoLayout(widgets, size)
+  // Slots: one per suffix (widgets showing the same tag share it), in drawing order.
+  const slots: TemplateSlot[] = []
+  const slotBindingsById = new Map(
+    flat.map(({ node, id }) => [
+      id,
+      (node.slots ?? []).map((slot) => {
+        if (!slots.some((item) => item.key === slot.suffix))
+          slots.push({ key: slot.suffix, label: slot.label, suffix: slot.suffix })
+        return { property: slot.property ?? defaultBindingProperty(node.type), slot: slot.suffix }
+      }),
+    ]),
+  )
   return {
     width: size.width,
     height: size.height,
+    ...(slots.length ? { slots, slotPrefix: '' } : {}),
     widgets: laidOut.map((item) => ({
       id: item.id,
       type: item.type,
@@ -166,6 +189,7 @@ export function buildLayoutTemplate(
       config: item.config,
       bindings: [],
       actions: actionsById.get(item.id) ?? [],
+      ...(slotBindingsById.get(item.id)?.length ? { slotBindings: slotBindingsById.get(item.id) } : {}),
     })),
   }
 }

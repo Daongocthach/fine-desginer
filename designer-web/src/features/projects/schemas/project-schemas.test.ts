@@ -38,7 +38,7 @@ describe('screenSchema', () => {
       height: 1080,
       description: '',
       background: '#ffffff',
-      showInNavigation: false,
+      isStartup: false,
     }
     expect(screenSchema.safeParse(base).success).toBe(true)
     expect(screenSchema.safeParse({ ...base, width: 16385 }).success).toBe(false)

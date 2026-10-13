@@ -37,7 +37,8 @@ export function toSaveScreenDesignPayload(
           type: screen.type,
           width: screen.width,
           height: screen.height,
-          isStartup: screen.isStartup,
+          // The root screen is set from the screen form only, so a stale design
+          // save never takes the root flag back from another screen.
           background: screen.background ?? undefined,
           config: screen.config,
         }

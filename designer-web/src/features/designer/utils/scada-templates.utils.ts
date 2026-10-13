@@ -1,7 +1,7 @@
 import type { TFunction } from 'i18next'
 import type { WidgetConfig } from '@/features/widgets/types'
 import type { LayoutTemplateTheme } from '../constants/layout-templates.constants'
-import type { TemplateNode } from './template-nodes.utils'
+import type { TemplateNode, TemplateNodeSlot } from './template-nodes.utils'
 
 /**
  * SCADA template kit ("Hệ thống bơm & bồn nước" look): a navy header and menu
@@ -143,8 +143,20 @@ function section(
 
 const strict = (config: WidgetConfig): WidgetConfig => ({ strictData: true, ...config })
 
+/** `item` reading the tags of `slots` once the template is inserted with a tag prefix. */
+function withSlots(item: TemplateNode, ...slots: TemplateNodeSlot[]): TemplateNode {
+  return { ...item, slots: [...(item.slots ?? []), ...slots] }
+}
+
+/** Slot names shared by the templates, so sections of one screen bind the same tags. */
+export const SCADA_SLOTS = {
+  activeAlarms: 'Alarm_ActiveCount',
+  alarmList: 'Alarm_List',
+  eventList: 'Event_List',
+} as const
+
 /** Alarm counters use editable basic widgets instead of a renderer-owned badge. */
-function alarmCounter(name: string, rect: Rect, config: WidgetConfig = {}): TemplateNode {
+function alarmCounter(name: string, rect: Rect, config: WidgetConfig = {}, slotLabel = name): TemplateNode {
   return node('GROUP', name, rect, { background: 'transparent', ...config }, [
     node(
       'ELLIPSE',
@@ -158,20 +170,23 @@ function alarmCounter(name: string, rect: Rect, config: WidgetConfig = {}): Temp
         shadowSize: 'sm',
       },
     ),
-    node(
-      'NUMERIC_VALUE',
-      `${name} count`,
-      { x: 0, y: 0, width: rect.width, height: rect.height },
-      strict({
-        layout: 'inline',
-        sampleValue: 3,
-        decimals: 0,
-        fontSize: 11,
-        fontWeight: 700,
-        textColor: '#ffffff',
-        textAlign: 'center',
-        background: 'transparent',
-      }),
+    withSlots(
+      node(
+        'NUMERIC_VALUE',
+        `${name} count`,
+        { x: 0, y: 0, width: rect.width, height: rect.height },
+        strict({
+          layout: 'inline',
+          sampleValue: 3,
+          decimals: 0,
+          fontSize: 11,
+          fontWeight: 700,
+          textColor: '#ffffff',
+          textAlign: 'center',
+          background: 'transparent',
+        }),
+      ),
+      { suffix: SCADA_SLOTS.activeAlarms, label: slotLabel },
     ),
   ])
 }
@@ -296,7 +311,12 @@ export function buildScadaHeader(t: TFunction, p: ScadaPalette, width: number): 
           ...anchorRight,
         },
       ),
-      alarmCounter('Header alarm counter', { x: alarmX + 72, y: 5, width: 22, height: 22 }, anchorRight),
+      alarmCounter(
+        'Header alarm counter',
+        { x: alarmX + 72, y: 5, width: 22, height: 22 },
+        anchorRight,
+        k('activeAlarmCount'),
+      ),
       text(
         'Alarm label',
         k('alarms'),
@@ -426,6 +446,7 @@ export function buildScadaSidebar(
       'Sidebar alarm counter',
       { x: width - 42, y: 12 + 3 * 62 + 15, width: 22, height: 22 },
       { layoutItem: { anchorX: 'right', anchorY: 'top' } },
+      t('designer.templates.scada.activeAlarmCount'),
     ),
   )
   return node(
@@ -451,6 +472,9 @@ function pipe(name: string, rect: Rect, config: WidgetConfig = {}): TemplateNode
   })
 }
 
+/** Tag-name start of pump `index` in a station: `P101_`, `P102_`, … */
+const pumpScope = (index: number) => `P10${index}_`
+
 /** Parameter card of one pump: name, state badge and three readings. */
 function pumpCard(
   t: TFunction,
@@ -458,28 +482,44 @@ function pumpCard(
   index: number,
   rect: Rect,
   sample: { running: boolean },
+  /** Start of the card's tag names (`P101_` in a station, empty for a single pump unit). */
+  scope = pumpScope(index),
 ): TemplateNode {
   const k = (key: string) => t(`designer.templates.scada.${key}`)
-  const row = (label: string, unit: string, decimals: number, y: number, sampleValue: number): TemplateNode =>
-    node(
-      'NUMERIC_VALUE',
-      label,
-      { x: 8, y, width: rect.width - 16, height: 26 },
-      strict({
-        layout: 'row',
-        label,
-        unit,
-        decimals,
-        fontSize: 14,
-        fontWeight: 700,
-        labelColor: p.muted,
-        labelFontSize: 13,
-        textColor: p.text,
-        monospace: false,
-        sampleValue,
-      }),
-    )
   const name = t('designer.templates.scada.pumpName', { index: String(index).padStart(2, '0') })
+  const slot = (suffix: string, label: string): TemplateNodeSlot => ({
+    suffix: `${scope}${suffix}`,
+    label: `${name} · ${label}`,
+  })
+  const row = (
+    label: string,
+    unit: string,
+    decimals: number,
+    y: number,
+    sampleValue: number,
+    suffix: string,
+  ): TemplateNode =>
+    withSlots(
+      node(
+        'NUMERIC_VALUE',
+        label,
+        { x: 8, y, width: rect.width - 16, height: 26 },
+        strict({
+          layout: 'row',
+          label,
+          unit,
+          decimals,
+          fontSize: 14,
+          fontWeight: 700,
+          labelColor: p.muted,
+          labelFontSize: 13,
+          textColor: p.text,
+          monospace: false,
+          sampleValue,
+        }),
+      ),
+      slot(suffix, label),
+    )
   return node(
     'PANEL',
     `${name} card`,
@@ -492,20 +532,23 @@ function pumpCard(
         { x: 12, y: 8, width: 100, height: 26 },
         { fontSize: 16, fontWeight: 800, color: p.text },
       ),
-      node(
-        'PUMP',
-        `${name} state`,
-        { x: rect.width - 112, y: 9, width: 100, height: 24 },
-        strict({
-          display: 'badge',
-          badgeStyle: 'solid',
-          fontSize: 12,
-          sampleValue: sample.running ? 'running' : 'stopped',
-        }),
+      withSlots(
+        node(
+          'PUMP',
+          `${name} state`,
+          { x: rect.width - 112, y: 9, width: 100, height: 24 },
+          strict({
+            display: 'badge',
+            badgeStyle: 'solid',
+            fontSize: 12,
+            sampleValue: sample.running ? 'running' : 'stopped',
+          }),
+        ),
+        slot('Running', k('state')),
       ),
-      row(k('speed'), 'rpm', 0, 40, sample.running ? 1450 : 0),
-      row(k('current'), 'A', 1, 68, sample.running ? 12.4 : 0),
-      row(k('dischargePressure'), 'bar', 1, 96, sample.running ? 3.2 : 0),
+      row(k('speed'), 'rpm', 0, 40, sample.running ? 1450 : 0, 'Speed'),
+      row(k('current'), 'A', 1, 68, sample.running ? 12.4 : 0, 'Current'),
+      row(k('dischargePressure'), 'bar', 1, 96, sample.running ? 3.2 : 0, 'Pressure'),
     ],
   )
 }
@@ -529,49 +572,60 @@ export function buildProcessPanel(t: TFunction, p: ScadaPalette, rect: Rect): Te
     width: Math.round(width * s),
     height: Math.round(height * s),
   })
-  const pump = (index: number, y: number, running: boolean): TemplateNode =>
-    node(
-      'PUMP',
-      t('designer.templates.scada.pumpName', { index: String(index).padStart(2, '0') }),
-      fixed(520, y, 240, 140),
-      strict({
-        display: '3d',
-        sampleValue: running ? 'running' : 'stopped',
-      }),
+  const pump = (index: number, y: number, running: boolean): TemplateNode => {
+    const name = t('designer.templates.scada.pumpName', { index: String(index).padStart(2, '0') })
+    return withSlots(
+      node(
+        'PUMP',
+        name,
+        fixed(520, y, 240, 140),
+        strict({
+          display: '3d',
+          sampleValue: running ? 'running' : 'stopped',
+        }),
+      ),
+      { suffix: `${pumpScope(index)}Running`, label: `${name} · ${k('state')}` },
     )
+  }
 
   return section(p, 'Process diagram', k('processTitle'), rect, [
     // Raw water basin → flow meter → pump manifold.
-    node(
-      'TANK',
-      k('rawTank'),
-      fixed(22, 104, 214, 222),
-      strict({
-        appearance: '3d',
-        shape: 'rect',
-        label: k('rawTank'),
-        code: 'LT-101',
-        unit: 'm',
-        min: 0,
-        max: 3.5,
-        decimals: 1,
-        textColor: p.text,
-        sampleValue: 2.1,
-      }),
+    withSlots(
+      node(
+        'TANK',
+        k('rawTank'),
+        fixed(22, 104, 214, 222),
+        strict({
+          appearance: '3d',
+          shape: 'rect',
+          label: k('rawTank'),
+          code: 'LT-101',
+          unit: 'm',
+          min: 0,
+          max: 3.5,
+          decimals: 1,
+          textColor: p.text,
+          sampleValue: 2.1,
+        }),
+      ),
+      { suffix: 'LT101', label: `LT-101 · ${k('rawTank')}` },
     ),
     pipe('Pipe raw water', r(226, 259, 210, 16), { flanges: 'both', flowing: true }),
-    node(
-      'NUMERIC_VALUE',
-      'FT-101',
-      fixed(282, 176, 90, 106),
-      strict({
-        layout: 'instrument',
-        instrument: 'flow',
-        code: 'FT-101',
-        unit: 'm³/h',
-        decimals: 1,
-        sampleValue: 42.5,
-      }),
+    withSlots(
+      node(
+        'NUMERIC_VALUE',
+        'FT-101',
+        fixed(282, 176, 90, 106),
+        strict({
+          layout: 'instrument',
+          instrument: 'flow',
+          code: 'FT-101',
+          unit: 'm³/h',
+          decimals: 1,
+          sampleValue: 42.5,
+        }),
+      ),
+      { suffix: 'FT101', label: `FT-101 · ${k('flowIn')}` },
     ),
     pipe('Manifold', r(422, 137, 16, 164)),
     pipe('Pump 01 suction', r(422, 137, 110, 16), { flowing: true }),
@@ -588,51 +642,60 @@ export function buildProcessPanel(t: TFunction, p: ScadaPalette, rect: Rect): Te
     pumpCard(t, p, 1, r(786, 82, 200, 124), { running: true }),
     pumpCard(t, p, 2, r(786, 236, 200, 124), { running: false }),
     // Clean water tank → FT-201 / PT-201 → production.
-    node(
-      'TANK',
-      k('cleanTank'),
-      fixed(1050, 50, 234, 310),
-      strict({
-        appearance: '3d',
-        shape: 'cylinder',
-        label: k('cleanTank'),
-        code: 'LT-201',
-        unit: '%',
-        min: 0,
-        max: 100,
-        decimals: 0,
-        showScale: true,
-        sampleValue: 72,
-      }),
+    withSlots(
+      node(
+        'TANK',
+        k('cleanTank'),
+        fixed(1050, 50, 234, 310),
+        strict({
+          appearance: '3d',
+          shape: 'cylinder',
+          label: k('cleanTank'),
+          code: 'LT-201',
+          unit: '%',
+          min: 0,
+          max: 100,
+          decimals: 0,
+          showScale: true,
+          sampleValue: 72,
+        }),
+      ),
+      { suffix: 'LT201', label: `LT-201 · ${k('cleanTank')}` },
     ),
     pipe('Tank outlet', r(1258, 296, 184, 16), { flowing: true }),
-    node(
-      'NUMERIC_VALUE',
-      'FT-201',
-      fixed(1262, 222, 82, 96),
-      strict({
-        layout: 'instrument',
-        instrument: 'flow',
-        code: 'FT-201',
-        unit: 'm³/h',
-        decimals: 1,
-        sampleValue: 38.7,
-      }),
+    withSlots(
+      node(
+        'NUMERIC_VALUE',
+        'FT-201',
+        fixed(1262, 222, 82, 96),
+        strict({
+          layout: 'instrument',
+          instrument: 'flow',
+          code: 'FT-201',
+          unit: 'm³/h',
+          decimals: 1,
+          sampleValue: 38.7,
+        }),
+      ),
+      { suffix: 'FT201', label: `FT-201 · ${k('flowOut')}` },
     ),
-    node(
-      'NUMERIC_VALUE',
-      'PT-201',
-      fixed(1350, 220, 68, 78),
-      strict({
-        layout: 'instrument',
-        instrument: 'pressure',
-        code: 'PT-201',
-        unit: 'bar',
-        min: 0,
-        max: 10,
-        decimals: 1,
-        sampleValue: 3.2,
-      }),
+    withSlots(
+      node(
+        'NUMERIC_VALUE',
+        'PT-201',
+        fixed(1350, 220, 68, 78),
+        strict({
+          layout: 'instrument',
+          instrument: 'pressure',
+          code: 'PT-201',
+          unit: 'bar',
+          min: 0,
+          max: 10,
+          decimals: 1,
+          sampleValue: 3.2,
+        }),
+      ),
+      { suffix: 'PT201', label: `PT-201 · ${k('pressure')}` },
     ),
     pipe('Production riser', r(1426, 104, 16, 208), { flowing: true }),
     pipe('To production', r(1426, 96, 36, 32), { arrow: 'end', flowing: true }),
@@ -649,11 +712,11 @@ export function buildProcessPanel(t: TFunction, p: ScadaPalette, rect: Rect): Te
 
 export function buildKpiPanel(t: TFunction, p: ScadaPalette, rect: Rect): TemplateNode {
   const k = (key: string) => t(`designer.templates.scada.${key}`)
-  const tiles: Array<[string, string, string, string, number, number]> = [
-    ['flowIn', 'droplets', '#2563eb', 'm³/h', 1, 42.5],
-    ['flowOut', 'droplet', '#0ea5e9', 'm³/h', 1, 38.7],
-    ['tankLevel', 'cylinder', '#2563eb', '%', 0, 72],
-    ['pressure', 'gauge', p.muted, 'bar', 1, 3.2],
+  const tiles: Array<[string, string, string, string, number, number, string]> = [
+    ['flowIn', 'droplets', '#2563eb', 'm³/h', 1, 42.5, 'FT101'],
+    ['flowOut', 'droplet', '#0ea5e9', 'm³/h', 1, 38.7, 'FT201'],
+    ['tankLevel', 'cylinder', '#2563eb', '%', 0, 72, 'LT201'],
+    ['pressure', 'gauge', p.muted, 'bar', 1, 3.2, 'PT201'],
   ]
   const gap = 10
   const inner = rect.width - 28
@@ -663,31 +726,34 @@ export function buildKpiPanel(t: TFunction, p: ScadaPalette, rect: Rect): Templa
     'Key figures',
     k('kpiTitle'),
     rect,
-    tiles.map(([key, icon, color, unit, decimals, sampleValue], index) =>
-      node(
-        'NUMERIC_VALUE',
-        k(key),
-        { x: 14 + index * (tileWidth + gap), y: 54, width: tileWidth, height: rect.height - 68 },
-        strict({
-          layout: 'tile',
-          label: k(key),
-          icon,
-          iconSize: 32,
-          iconColor: color,
-          labelFontSize: 14,
-          unit,
-          decimals,
-          fontSize: 30,
-          fontWeight: 800,
-          textColor: p.text,
-          labelColor: p.text,
-          unitColor: p.muted,
-          background: p.soft,
-          borderColor: p.softBorder,
-          borderWidth: 1,
-          radius: 10,
-          sampleValue,
-        }),
+    tiles.map(([key, icon, color, unit, decimals, sampleValue, suffix], index) =>
+      withSlots(
+        node(
+          'NUMERIC_VALUE',
+          k(key),
+          { x: 14 + index * (tileWidth + gap), y: 54, width: tileWidth, height: rect.height - 68 },
+          strict({
+            layout: 'tile',
+            label: k(key),
+            icon,
+            iconSize: 32,
+            iconColor: color,
+            labelFontSize: 14,
+            unit,
+            decimals,
+            fontSize: 30,
+            fontWeight: 800,
+            textColor: p.text,
+            labelColor: p.text,
+            unitColor: p.muted,
+            background: p.soft,
+            borderColor: p.softBorder,
+            borderWidth: 1,
+            radius: 10,
+            sampleValue,
+          }),
+        ),
+        { suffix, label: `${suffix.replace(/^([A-Z]+)/, '$1-')} · ${k(key)}` },
       ),
     ),
   )
@@ -698,23 +764,26 @@ export function buildStatusPanel(t: TFunction, p: ScadaPalette, rect: Rect): Tem
   const rowHeight = Math.max(26, Math.floor((rect.height - 64) / 5))
   const valueBoxWidth = Math.round(Math.min(200, rect.width * 0.42))
   const row = (key: string, index: number, config: WidgetConfig): TemplateNode =>
-    node(
-      'NUMERIC_VALUE',
-      k(key),
-      { x: 10, y: 52 + index * rowHeight, width: rect.width - 20, height: rowHeight },
-      strict({
-        layout: 'row',
-        label: `${k(key)} :`,
-        labelColor: p.text,
-        labelFontSize: 14,
-        fontSize: 15,
-        fontWeight: 700,
-        textColor: p.text,
-        valueBoxWidth,
-        valueBackground: p.soft,
-        monospace: false,
-        ...config,
-      }),
+    withSlots(
+      node(
+        'NUMERIC_VALUE',
+        k(key),
+        { x: 10, y: 52 + index * rowHeight, width: rect.width - 20, height: rowHeight },
+        strict({
+          layout: 'row',
+          label: `${k(key)} :`,
+          labelColor: p.text,
+          labelFontSize: 14,
+          fontSize: 15,
+          fontWeight: 700,
+          textColor: p.text,
+          valueBoxWidth,
+          valueBackground: p.soft,
+          monospace: false,
+          ...config,
+        }),
+      ),
+      { suffix: `Station_${key[0].toUpperCase()}${key.slice(1)}`, label: k(key) },
     )
   return section(p, 'System status', k('statusTitle'), rect, [
     row('mode', 0, {
@@ -774,25 +843,28 @@ export function buildDailyPanel(t: TFunction, p: ScadaPalette, rect: Rect): Temp
         { x: 12, y: top, width: rect.width - 24, height: rowHeight * rows.length },
         { background: 'transparent', borderColor: p.softBorder, borderWidth: 1, radius: 8 },
         rows.map(([key, unit, color, decimals, sampleValue], index) =>
-          node(
-            'NUMERIC_VALUE',
-            k(key),
-            { x: 0, y: index * rowHeight, width: rect.width - 24, height: rowHeight },
-            strict({
-              layout: 'row',
-              label: k(key),
-              labelColor: p.text,
-              labelFontSize: 14,
-              unit,
-              decimals,
-              color,
-              fontSize: 21,
-              fontWeight: 800,
-              monospace: false,
-              divider: index < rows.length - 1,
-              dividerColor: p.softBorder,
-              sampleValue,
-            }),
+          withSlots(
+            node(
+              'NUMERIC_VALUE',
+              k(key),
+              { x: 0, y: index * rowHeight, width: rect.width - 24, height: rowHeight },
+              strict({
+                layout: 'row',
+                label: k(key),
+                labelColor: p.text,
+                labelFontSize: 14,
+                unit,
+                decimals,
+                color,
+                fontSize: 21,
+                fontWeight: 800,
+                monospace: false,
+                divider: index < rows.length - 1,
+                dividerColor: p.softBorder,
+                sampleValue,
+              }),
+            ),
+            { suffix: `Daily_${key[0].toUpperCase()}${key.slice(1)}`, label: k(key) },
           ),
         ),
       ),
@@ -807,34 +879,38 @@ const FLOW_OUT_SAMPLE = [36.5, 38, 37, 39, 38.5, 37.5, 39.5, 37, 38.5, 40.5, 38,
 export function buildTrendPanel(t: TFunction, p: ScadaPalette, rect: Rect): TemplateNode {
   const k = (key: string) => t(`designer.templates.scada.${key}`)
   return section(p, 'Flow trend', k('trendTitle'), rect, [
-    node(
-      'REALTIME_TREND',
-      k('trendTitle'),
-      { x: 12, y: 46, width: rect.width - 24, height: rect.height - 56 },
-      {
-        series: [
-          { id: 'series_1', name: k('flowInSeries'), color: '#2563eb', lineWidth: 2 },
-          { id: 'series_2', name: k('flowOutSeries'), color: '#16a34a', lineWidth: 2 },
-        ],
-        unit: 'm³/h',
-        min: 0,
-        max: 60,
-        valueAxis: true,
-        valueTicks: 7,
-        timeTicks: 9,
-        timeFormat: 'HH:mm',
-        axisTitle: k('flowAxis'),
-        showLegend: true,
-        legendPosition: 'top',
-        legendAlign: 'end',
-        legendShowValue: false,
-        textColor: p.text,
-        gridColor: p.softBorder,
-        maxPoints: 480,
-        showStatus: false,
-        sampleSeries: [FLOW_IN_SAMPLE, FLOW_OUT_SAMPLE],
-        sampleIntervalMs: 30 * 60 * 1000,
-      },
+    withSlots(
+      node(
+        'REALTIME_TREND',
+        k('trendTitle'),
+        { x: 12, y: 46, width: rect.width - 24, height: rect.height - 56 },
+        {
+          series: [
+            { id: 'series_1', name: k('flowInSeries'), color: '#2563eb', lineWidth: 2 },
+            { id: 'series_2', name: k('flowOutSeries'), color: '#16a34a', lineWidth: 2 },
+          ],
+          unit: 'm³/h',
+          min: 0,
+          max: 60,
+          valueAxis: true,
+          valueTicks: 7,
+          timeTicks: 9,
+          timeFormat: 'HH:mm',
+          axisTitle: k('flowAxis'),
+          showLegend: true,
+          legendPosition: 'top',
+          legendAlign: 'end',
+          legendShowValue: false,
+          textColor: p.text,
+          gridColor: p.softBorder,
+          maxPoints: 480,
+          showStatus: false,
+          sampleSeries: [FLOW_IN_SAMPLE, FLOW_OUT_SAMPLE],
+          sampleIntervalMs: 30 * 60 * 1000,
+        },
+      ),
+      { suffix: 'FT101', label: `FT-101 · ${k('flowInSeries')}`, property: 'value' },
+      { suffix: 'FT201', label: `FT-201 · ${k('flowOutSeries')}`, property: 'value2' },
     ),
   ])
 }
@@ -862,31 +938,34 @@ export function buildAlarmPanel(t: TFunction, p: ScadaPalette, rect: Rect): Temp
     k('alarmTitle'),
     rect,
     [
-      listTable(
-        p,
-        k('alarmTitle'),
-        { x: 12, y: 50, width: rect.width - 24, height: rect.height - 60 },
-        {
-          listKind: 'alarms',
-          columns: [
-            { key: 'time', label: k('colTime'), width: 78 },
-            { key: 'source', label: k('colDevice'), width: 116 },
-            { key: 'message', label: k('colDescription') },
-            { key: 'level', label: k('colSeverity'), width: 92, align: 'center' },
-          ],
-          columnRules: {
-            level: [
-              { op: 'eq', value: high, color: p.badText, background: p.badSoft, bold: true },
-              { op: 'eq', value: medium, color: p.warnText, background: p.warnSoft, bold: true },
-              { op: 'eq', value: low, color: '#1d4ed8', background: '#dbeafe', bold: true },
+      withSlots(
+        listTable(
+          p,
+          k('alarmTitle'),
+          { x: 12, y: 50, width: rect.width - 24, height: rect.height - 60 },
+          {
+            listKind: 'alarms',
+            columns: [
+              { key: 'time', label: k('colTime'), width: 78 },
+              { key: 'source', label: k('colDevice'), width: 116 },
+              { key: 'message', label: k('colDescription') },
+              { key: 'level', label: k('colSeverity'), width: 92, align: 'center' },
+            ],
+            columnRules: {
+              level: [
+                { op: 'eq', value: high, color: p.badText, background: p.badSoft, bold: true },
+                { op: 'eq', value: medium, color: p.warnText, background: p.warnSoft, bold: true },
+                { op: 'eq', value: low, color: '#1d4ed8', background: '#dbeafe', bold: true },
+              ],
+            },
+            sampleRows: [
+              { time: '09:42:15', source: k('samplePump2'), message: k('sampleOverload'), level: high },
+              { time: '09:31:10', source: k('cleanTankShort'), message: k('sampleHighLevel'), level: medium },
+              { time: '08:15:03', source: 'PT-201', message: k('sampleLowPressure'), level: medium },
             ],
           },
-          sampleRows: [
-            { time: '09:42:15', source: k('samplePump2'), message: k('sampleOverload'), level: high },
-            { time: '09:31:10', source: k('cleanTankShort'), message: k('sampleHighLevel'), level: medium },
-            { time: '08:15:03', source: 'PT-201', message: k('sampleLowPressure'), level: medium },
-          ],
-        },
+        ),
+        { suffix: SCADA_SLOTS.alarmList, label: k('alarmTitle'), property: 'rows' },
       ),
     ],
     {
@@ -907,25 +986,28 @@ export function buildEventPanel(t: TFunction, p: ScadaPalette, rect: Rect): Temp
     k('eventTitle'),
     rect,
     [
-      listTable(
-        p,
-        k('eventTitle'),
-        { x: 12, y: 50, width: rect.width - 24, height: rect.height - 60 },
-        {
-          listKind: 'events',
-          columns: [
-            { key: 'time', label: k('colTime'), width: 80 },
-            { key: 'event', label: k('colEvent'), width: 96 },
-            { key: 'detail', label: k('colDetail') },
-            { key: 'user', label: k('colUser'), width: 98 },
-          ],
-          sampleRows: [
-            { time: '09:51:22', event: k('samplePump1'), detail: k('sampleStart'), user: 'Auto' },
-            { time: '09:40:11', event: k('sampleMode'), detail: k('sampleToAuto'), user: 'operator' },
-            { time: '08:15:03', event: k('samplePump2'), detail: k('sampleStop'), user: 'Auto' },
-            { time: '08:10:45', event: k('sampleReset'), detail: k('sampleResetDetail'), user: 'operator' },
-          ],
-        },
+      withSlots(
+        listTable(
+          p,
+          k('eventTitle'),
+          { x: 12, y: 50, width: rect.width - 24, height: rect.height - 60 },
+          {
+            listKind: 'events',
+            columns: [
+              { key: 'time', label: k('colTime'), width: 80 },
+              { key: 'event', label: k('colEvent'), width: 96 },
+              { key: 'detail', label: k('colDetail') },
+              { key: 'user', label: k('colUser'), width: 98 },
+            ],
+            sampleRows: [
+              { time: '09:51:22', event: k('samplePump1'), detail: k('sampleStart'), user: 'Auto' },
+              { time: '09:40:11', event: k('sampleMode'), detail: k('sampleToAuto'), user: 'operator' },
+              { time: '08:15:03', event: k('samplePump2'), detail: k('sampleStop'), user: 'Auto' },
+              { time: '08:10:45', event: k('sampleReset'), detail: k('sampleResetDetail'), user: 'operator' },
+            ],
+          },
+        ),
+        { suffix: SCADA_SLOTS.eventList, label: k('eventTitle'), property: 'rows' },
       ),
     ],
     { titleIcon: 'calendar-clock', titleIconColor: p.text, viewAll: { label: k('viewAll') }, viewAllColor: p.accent },
@@ -935,17 +1017,22 @@ export function buildEventPanel(t: TFunction, p: ScadaPalette, rect: Rect): Temp
 /** One pump on its own: drawing plus its parameter card. */
 export function buildPumpUnit(t: TFunction, p: ScadaPalette, rect: Rect): TemplateNode {
   const k = (key: string) => t(`designer.templates.scada.${key}`)
+  const name = t('designer.templates.scada.pumpName', { index: '01' })
+  // One pump: the tag prefix names the pump itself (`P101_` + `Running`, `Speed`, …).
   return section(p, 'Pump unit', k('pumpUnitTitle'), rect, [
-    node(
-      'PUMP',
-      t('designer.templates.scada.pumpName', { index: '01' }),
-      { x: 16, y: 64, width: 250, height: 146 },
-      strict({
-        display: '3d',
-        sampleValue: 'running',
-      }),
+    withSlots(
+      node(
+        'PUMP',
+        name,
+        { x: 16, y: 64, width: 250, height: 146 },
+        strict({
+          display: '3d',
+          sampleValue: 'running',
+        }),
+      ),
+      { suffix: 'Running', label: `${name} · ${k('state')}` },
     ),
-    pumpCard(t, p, 1, { x: 280, y: 74, width: rect.width - 296, height: 124 }, { running: true }),
+    pumpCard(t, p, 1, { x: 280, y: 74, width: rect.width - 296, height: 124 }, { running: true }, ''),
   ])
 }
 
@@ -953,21 +1040,250 @@ export function buildPumpUnit(t: TFunction, p: ScadaPalette, rect: Rect): Templa
 export function buildTankUnit(t: TFunction, p: ScadaPalette, rect: Rect): TemplateNode {
   const k = (key: string) => t(`designer.templates.scada.${key}`)
   return section(p, 'Tank unit', k('tankUnitTitle'), rect, [
+    withSlots(
+      node(
+        'TANK',
+        k('cleanTank'),
+        { x: Math.round((rect.width - 210) / 2), y: 54, width: 210, height: rect.height - 64 },
+        strict({
+          appearance: '3d',
+          shape: 'cylinder',
+          label: k('cleanTank'),
+          code: 'LT-201',
+          unit: '%',
+          min: 0,
+          max: 100,
+          showScale: true,
+          sampleValue: 72,
+        }),
+      ),
+      { suffix: 'Level', label: `${k('cleanTank')} · ${k('tankLevel')}` },
+    ),
+  ])
+}
+
+/* ------------------------------------------------------------- equipment */
+
+/** Faceplate rows: a label, a framed value and its unit, reading the tag `suffix`. */
+function faceplateRow(
+  p: ScadaPalette,
+  label: string,
+  rect: Rect,
+  suffix: string,
+  slotLabel: string,
+  config: WidgetConfig,
+): TemplateNode {
+  return withSlots(
     node(
-      'TANK',
-      k('cleanTank'),
-      { x: Math.round((rect.width - 210) / 2), y: 54, width: 210, height: rect.height - 64 },
+      'NUMERIC_VALUE',
+      label,
+      rect,
       strict({
-        appearance: '3d',
-        shape: 'cylinder',
-        label: k('cleanTank'),
-        code: 'LT-201',
-        unit: '%',
-        min: 0,
-        max: 100,
-        showScale: true,
-        sampleValue: 72,
+        layout: 'row',
+        label,
+        labelColor: p.muted,
+        labelFontSize: 13,
+        fontSize: 14,
+        fontWeight: 700,
+        textColor: p.text,
+        valueBoxWidth: Math.round(rect.width * 0.46),
+        valueBackground: p.soft,
+        monospace: false,
+        ...config,
       }),
+    ),
+    { suffix, label: slotLabel },
+  )
+}
+
+/** State badge of a device (`PUMP`, `MOTOR`, `VALVE`, …) reading the tag `suffix`. */
+function stateBadge(type: string, name: string, rect: Rect, suffix: string, slotLabel: string, sample: string) {
+  return withSlots(
+    node(
+      type,
+      `${name} state`,
+      rect,
+      strict({ display: 'badge', badgeStyle: 'solid', fontSize: 12, sampleValue: sample }),
+    ),
+    { suffix, label: slotLabel },
+  )
+}
+
+/**
+ * Control valve faceplate: P&ID symbol colored by the open state, state
+ * badge, position and mode. Inserted with prefix `XV101_` it reads
+ * `XV101_Open`, `XV101_Position`, `XV101_Mode`.
+ */
+export function buildValveUnit(t: TFunction, p: ScadaPalette, rect: Rect): TemplateNode {
+  const k = (key: string) => t(`designer.templates.scada.${key}`)
+  const name = k('valveName')
+  const symbol = 'pid-valveax'
+  const right = 150
+  const rowWidth = rect.width - right - 16
+  return section(p, 'Valve unit', k('valveUnitTitle'), rect, [
+    withSlots(
+      node(
+        'VALVE',
+        name,
+        { x: 18, y: 66, width: 116, height: 116 },
+        strict({
+          display: 'symbol',
+          symbols: { running: symbol, stopped: symbol, fault: symbol },
+          runningColor: p.ok,
+          stoppedColor: p.muted,
+          sampleValue: 'open',
+        }),
+      ),
+      { suffix: 'Open', label: `${name} · ${k('state')}` },
+    ),
+    text(
+      'Valve tag',
+      name,
+      { x: 18, y: 186, width: 116, height: 24 },
+      {
+        fontSize: 14,
+        fontWeight: 800,
+        color: p.text,
+        align: 'center',
+      },
+    ),
+    stateBadge(
+      'VALVE',
+      name,
+      { x: right, y: 66, width: rowWidth, height: 28 },
+      'Open',
+      `${name} · ${k('state')}`,
+      'open',
+    ),
+    faceplateRow(
+      p,
+      k('position'),
+      { x: right, y: 104, width: rowWidth, height: 30 },
+      'Position',
+      `${name} · ${k('position')}`,
+      {
+        unit: '%',
+        decimals: 0,
+        sampleValue: 65,
+      },
+    ),
+    faceplateRow(p, k('mode'), { x: right, y: 142, width: rowWidth, height: 30 }, 'Mode', `${name} · ${k('mode')}`, {
+      format: 'text',
+      valueMap: [
+        { value: 1, label: k('modeAuto'), color: p.okText, background: p.okSoft },
+        { value: 0, label: k('modeManual'), color: p.warnText, background: p.warnSoft },
+      ],
+      sampleValue: 1,
+    }),
+  ])
+}
+
+/**
+ * Motor faceplate: symbol colored by the running state, state badge, speed,
+ * current, power and running hours (`M101_Running`, `M101_Speed`, …).
+ */
+export function buildMotorUnit(t: TFunction, p: ScadaPalette, rect: Rect): TemplateNode {
+  const k = (key: string) => t(`designer.templates.scada.${key}`)
+  const name = k('motorName')
+  const symbol = 'pid-motor'
+  const right = 170
+  const rowWidth = rect.width - right - 16
+  const row = (key: string, suffix: string, y: number, config: WidgetConfig) =>
+    faceplateRow(p, k(key), { x: right, y, width: rowWidth, height: 28 }, suffix, `${name} · ${k(key)}`, config)
+  return section(p, 'Motor unit', k('motorUnitTitle'), rect, [
+    withSlots(
+      node(
+        'MOTOR',
+        name,
+        { x: 18, y: 62, width: 136, height: 124 },
+        strict({
+          display: 'symbol',
+          symbols: { running: symbol, stopped: symbol, fault: symbol },
+          runningColor: p.ok,
+          stoppedColor: p.muted,
+          sampleValue: 'running',
+        }),
+      ),
+      { suffix: 'Running', label: `${name} · ${k('state')}` },
+    ),
+    text(
+      'Motor tag',
+      name,
+      { x: 18, y: 190, width: 136, height: 24 },
+      {
+        fontSize: 14,
+        fontWeight: 800,
+        color: p.text,
+        align: 'center',
+      },
+    ),
+    stateBadge(
+      'MOTOR',
+      name,
+      { x: right, y: 58, width: rowWidth, height: 26 },
+      'Running',
+      `${name} · ${k('state')}`,
+      'running',
+    ),
+    row('speed', 'Speed', 92, { unit: 'rpm', decimals: 0, sampleValue: 1480 }),
+    row('current', 'Current', 124, { unit: 'A', decimals: 1, sampleValue: 18.6 }),
+    row('power', 'Power', 156, { unit: 'kW', decimals: 1, sampleValue: 7.5 }),
+    row('runHours', 'RunHours', 188, { unit: k('hours'), decimals: 0, sampleValue: 1260 }),
+  ])
+}
+
+/**
+ * Analog instrument (temperature, flow, pressure, …): a large reading and a
+ * status row (`TT101_Value`, `TT101_Status`: 0 normal, 1 high, 2 low, 3 fault).
+ */
+export function buildInstrumentUnit(t: TFunction, p: ScadaPalette, rect: Rect): TemplateNode {
+  const k = (key: string) => t(`designer.templates.scada.${key}`)
+  const name = k('instrumentName')
+  return section(p, 'Instrument unit', k('instrumentUnitTitle'), rect, [
+    withSlots(
+      node(
+        'NUMERIC_VALUE',
+        name,
+        { x: 14, y: 54, width: rect.width - 28, height: rect.height - 108 },
+        strict({
+          layout: 'tile',
+          label: name,
+          icon: 'thermometer',
+          iconSize: 30,
+          iconColor: p.accent,
+          labelFontSize: 14,
+          unit: '°C',
+          decimals: 1,
+          fontSize: 32,
+          fontWeight: 800,
+          textColor: p.text,
+          labelColor: p.text,
+          unitColor: p.muted,
+          background: p.soft,
+          borderColor: p.softBorder,
+          borderWidth: 1,
+          radius: 10,
+          sampleValue: 42.5,
+        }),
+      ),
+      { suffix: 'Value', label: `${name} · ${k('measuredValue')}` },
+    ),
+    faceplateRow(
+      p,
+      k('instrumentStatus'),
+      { x: 14, y: rect.height - 46, width: rect.width - 28, height: 32 },
+      'Status',
+      `${name} · ${k('instrumentStatus')}`,
+      {
+        format: 'text',
+        valueMap: [
+          { value: 0, label: k('statusNormal'), color: p.okText, background: p.okSoft },
+          { value: 1, label: k('statusHigh'), color: p.badText, background: p.badSoft },
+          { value: 2, label: k('statusLow'), color: p.warnText, background: p.warnSoft },
+          { value: 3, label: k('stateFault'), color: p.badText, background: p.badSoft },
+        ],
+        sampleValue: 0,
+      },
     ),
   ])
 }

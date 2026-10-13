@@ -21,6 +21,29 @@ export interface SymbolDefinition {
   width: number
   height: number
   widgets: SymbolWidget[]
+  /** Tags the template needs; on insert they are matched by name (`prefix + suffix`, see `matchSlotTags`). */
+  slots?: TemplateSlot[]
+  /** Prefix of the tag names the template was saved with (e.g. `P101_`), the default on insert. */
+  slotPrefix?: string
+}
+
+/**
+ * A tag a template needs. Built-in templates bind slots through `slotBindings`;
+ * a saved component keeps its real bindings and the slot key is the tag id it
+ * was saved with, so the slot replaces that tag.
+ */
+export interface TemplateSlot {
+  key: string
+  /** Shown in the binding dialog, e.g. "Bơm 01 · Tốc độ". */
+  label: string
+  /** Tag name after the prefix, e.g. `Speed` for `P101_Speed`. */
+  suffix: string
+}
+
+/** Binding a built-in template creates when its slot gets a tag. */
+export interface SlotBinding {
+  property: string
+  slot: string
 }
 
 export interface SymbolWidget {
@@ -38,6 +61,7 @@ export interface SymbolWidget {
   config: WidgetConfig
   bindings: WidgetBinding[]
   actions: DesignerWidget['actions']
+  slotBindings?: SlotBinding[]
 }
 
 /** Placeholders replaced in texts and names when a template is repeated for tags. */
@@ -100,7 +124,176 @@ export function parseSymbolDefinition(value: unknown): SymbolDefinition | null {
     (widget): widget is SymbolWidget =>
       Boolean(widget) && typeof widget.type === 'string' && typeof widget.id === 'string',
   )
-  return widgets.length ? { width: definition.width, height: definition.height, widgets } : null
+  if (!widgets.length) return null
+  const slots = Array.isArray(definition.slots)
+    ? definition.slots.filter(
+        (slot): slot is TemplateSlot =>
+          Boolean(slot) && typeof slot.key === 'string' && typeof slot.suffix === 'string',
+      )
+    : []
+  return {
+    width: definition.width,
+    height: definition.height,
+    widgets,
+    ...(slots.length
+      ? {
+          slots: slots.map((slot) => ({ ...slot, label: typeof slot.label === 'string' ? slot.label : slot.suffix })),
+        }
+      : {}),
+    ...(typeof definition.slotPrefix === 'string' ? { slotPrefix: definition.slotPrefix } : {}),
+  }
+}
+
+/* ------------------------------------------------------------ tag slots */
+
+/** Characters a tag-name prefix may end with (`P101_`, `Line1.`, `ST-1/`). */
+const NAME_SEPARATORS = ['_', '.', '-', '/', ':', ' ']
+const ALNUM = /[\p{L}\p{N}]/u
+
+/** Name compared without case and separators, so `P101_Speed` matches `p101.speed`. */
+export function normalizeTagName(name: string): string {
+  return name.toLowerCase().replace(/[^\p{L}\p{N}]/gu, '')
+}
+
+/** Ids of the tags a definition uses (bindings, text variables, write targets), in order. */
+export function symbolTagIds(definition: SymbolDefinition): string[] {
+  const ids: string[] = []
+  const add = (id: unknown) => {
+    if (typeof id === 'string' && id && !ids.includes(id)) ids.push(id)
+  }
+  for (const widget of definition.widgets) {
+    widget.bindings.forEach((binding) => add(binding.tagId))
+    readTextTemplate(widget.config?.textTemplate)?.variables.forEach((variable) => add(variable.tagId))
+    ;(widget.actions ?? []).forEach((action) => {
+      if ((action.action ?? action.type)?.toUpperCase() === 'WRITE_TAG') add(action.target)
+    })
+  }
+  return ids
+}
+
+/** Longest common start of `names`, cut back to its last separator (never ends inside a word). */
+export function commonNamePrefix(names: readonly string[]): string {
+  if (names.length === 0) return ''
+  let prefix = names[0]
+  for (const name of names.slice(1)) {
+    let index = 0
+    while (index < prefix.length && index < name.length && prefix[index].toLowerCase() === name[index].toLowerCase())
+      index++
+    prefix = prefix.slice(0, index)
+  }
+  const cut = Math.max(...NAME_SEPARATORS.map((separator) => prefix.lastIndexOf(separator)))
+  return cut >= 0 ? prefix.slice(0, cut + 1) : ''
+}
+
+/**
+ * Slots of a saved component: one per tag it uses, named by the tag name
+ * without the prefix the tags share. Inserting it with another prefix
+ * (`P101_` → `P102_`) then binds the matching tags of the other device.
+ */
+export function deriveSymbolSlots(
+  definition: SymbolDefinition,
+  tags: ReadonlyArray<Pick<DesignerTag, 'id' | 'name'>>,
+): { slots: TemplateSlot[]; slotPrefix: string } {
+  const byId = new Map(tags.map((tag) => [tag.id, tag]))
+  const named = symbolTagIds(definition).flatMap((id) => {
+    const tag = byId.get(id)
+    return tag ? [{ id, name: tag.name }] : []
+  })
+  const slotPrefix = commonNamePrefix(named.map((item) => item.name))
+  return {
+    slotPrefix,
+    slots: named.map(({ id, name }) => ({ key: id, label: name, suffix: name.slice(slotPrefix.length) })),
+  }
+}
+
+/** Slots of a definition: stored ones, else derived from the tags it is bound to. */
+export function slotsOf(
+  definition: SymbolDefinition,
+  tags: ReadonlyArray<Pick<DesignerTag, 'id' | 'name'>>,
+): { slots: TemplateSlot[]; slotPrefix: string } {
+  if (definition.slots?.length) return { slots: definition.slots, slotPrefix: definition.slotPrefix ?? '' }
+  return deriveSymbolSlots(definition, tags)
+}
+
+/**
+ * Tag of each slot for `prefix`: the tag named `prefix + suffix` (any case),
+ * else the one whose name only differs in separators. Slots without a match
+ * are left out.
+ */
+export function matchSlotTags(
+  slots: readonly TemplateSlot[],
+  tags: ReadonlyArray<Pick<DesignerTag, 'id' | 'name'>>,
+  prefix: string,
+): Record<string, string> {
+  const exact = new Map<string, string>()
+  const loose = new Map<string, string>()
+  for (const tag of tags) {
+    const lower = tag.name.toLowerCase()
+    const normalized = normalizeTagName(tag.name)
+    if (!exact.has(lower)) exact.set(lower, tag.id)
+    if (normalized && !loose.has(normalized)) loose.set(normalized, tag.id)
+  }
+  const result: Record<string, string> = {}
+  for (const slot of slots) {
+    const name = `${prefix}${slot.suffix}`
+    const id = exact.get(name.toLowerCase()) ?? (normalizeTagName(name) ? loose.get(normalizeTagName(name)) : undefined)
+    if (id) result[slot.key] = id
+  }
+  return result
+}
+
+/** Part of `name` before its last `count` letters/digits. */
+function prefixBefore(name: string, count: number): string {
+  let index = name.length
+  let seen = 0
+  while (index > 0 && seen < count) {
+    index--
+    if (ALNUM.test(name[index])) seen++
+  }
+  return name.slice(0, index)
+}
+
+export interface SlotPrefixSuggestion {
+  prefix: string
+  /** Slots that would get a tag with this prefix. */
+  matches: number
+}
+
+/**
+ * Prefixes under which the project has tags for the slots (e.g. `P101_`,
+ * `P102_` for a pump card), best coverage first.
+ */
+export function suggestSlotPrefixes(
+  slots: readonly TemplateSlot[],
+  tags: ReadonlyArray<Pick<DesignerTag, 'id' | 'name'>>,
+  limit = 8,
+): SlotPrefixSuggestion[] {
+  const suffixes = [...new Set(slots.map((slot) => normalizeTagName(slot.suffix)).filter(Boolean))]
+  if (suffixes.length === 0) return []
+  const found = new Map<string, Set<string>>()
+  for (const tag of tags) {
+    const normalized = normalizeTagName(tag.name)
+    for (const suffix of suffixes) {
+      if (!normalized.endsWith(suffix)) continue
+      const prefix = prefixBefore(tag.name, suffix.length)
+      const set = found.get(prefix) ?? new Set<string>()
+      set.add(suffix)
+      found.set(prefix, set)
+    }
+  }
+  const minimum = Math.min(2, suffixes.length)
+  return [...found.entries()]
+    .filter(([, set]) => set.size >= minimum)
+    .map(([prefix, set]) => ({
+      prefix,
+      matches: slots.filter((slot) => set.has(normalizeTagName(slot.suffix))).length,
+    }))
+    .sort(
+      (left, right) =>
+        right.matches - left.matches ||
+        left.prefix.localeCompare(right.prefix, undefined, { numeric: true, sensitivity: 'base' }),
+    )
+    .slice(0, limit)
 }
 
 function replacePlaceholders(text: string, values: Record<string, string>): string {
@@ -136,6 +329,7 @@ function instantiateTextTemplate(
   config: WidgetConfig,
   values: Record<string, string> | null,
   tag: InstantiateOptions['tag'],
+  remap: (tagId: string | undefined) => string | undefined,
 ): WidgetConfig {
   const template = readTextTemplate(original.textTemplate)
   if (!template) return config
@@ -147,7 +341,7 @@ function instantiateTextTemplate(
     textTemplate: {
       ...template,
       source: escaped ? replacePlaceholders(template.source, escaped) : template.source,
-      variables: template.variables.map((variable) => ({ ...variable, tagId: tag ? tag.id : variable.tagId })),
+      variables: template.variables.map((variable) => ({ ...variable, tagId: tag ? tag.id : remap(variable.tagId) })),
     },
   }
 }
@@ -159,6 +353,8 @@ export interface InstantiateOptions {
   index?: number
   /** Parent of the copy's root widgets (e.g. a container it is dropped into). */
   parentWidgetId?: string | null
+  /** Tag id per slot key (see `TemplateSlot`); slots without one stay unbound. */
+  slotTags?: Readonly<Record<string, string>>
 }
 
 /**
@@ -175,6 +371,10 @@ export function instantiateSymbol(
 ): WidgetCreateInput[] {
   const idMap = new Map(definition.widgets.map((widget) => [widget.id, createWidgetId()]))
   const tag = options.tag
+  const slotTags = options.slotTags ?? {}
+  // A slot mapped to '' leaves what used its tag unbound.
+  const remap = (tagId: string | undefined) =>
+    tagId && Object.hasOwn(slotTags, tagId) ? slotTags[tagId] || undefined : tagId
   const placeholders: Record<string, string> = {
     '{{tag.name}}': tag?.name ?? '',
     '{{tag.address}}': tag?.address ?? '',
@@ -193,10 +393,15 @@ export function instantiateSymbol(
     const parentWidgetId = widget.parentWidgetId
       ? (idMap.get(widget.parentWidgetId) ?? null)
       : (options.parentWidgetId ?? null)
-    let bindings: WidgetBinding[] = widget.bindings.map((binding) => ({
-      ...structuredClone(binding),
-      tagId: tag && binding.tagId ? tag.id : binding.tagId,
-    }))
+    let bindings: WidgetBinding[] = widget.bindings.flatMap((binding) => {
+      const tagId = tag && binding.tagId ? tag.id : remap(binding.tagId)
+      return binding.tagId && !tagId ? [] : [{ ...structuredClone(binding), tagId }]
+    })
+    for (const slotBinding of widget.slotBindings ?? []) {
+      const tagId = slotTags[slotBinding.slot]
+      if (!tagId || bindings.some((binding) => binding.property === slotBinding.property)) continue
+      bindings.push({ property: slotBinding.property, tagId, bindingType: 'READ', transform: {} })
+    }
     if (tag && widget.id === autoBindId)
       bindings = [{ property: defaultBindingProperty(widget.type), tagId: tag.id, bindingType: 'READ', transform: {} }]
     return {
@@ -217,12 +422,20 @@ export function instantiateSymbol(
         replace ? replaceInConfig(widget.config ?? {}, placeholders) : structuredClone(widget.config ?? {}),
         replace ? placeholders : null,
         tag,
+        remap,
       ),
       bindings,
       actions: (widget.actions ?? []).map((action) => {
         const isWrite = (action.action ?? action.type)?.toUpperCase() === 'WRITE_TAG'
         // Targets inside the definition (e.g. a popup a card opens) follow the new widget ids.
-        const target = tag && isWrite ? tag.id : action.target ? (idMap.get(action.target) ?? action.target) : action.target
+        const target =
+          tag && isWrite
+            ? tag.id
+            : isWrite && action.target && Object.hasOwn(slotTags, action.target)
+              ? remap(action.target)
+              : action.target
+                ? (idMap.get(action.target) ?? action.target)
+                : action.target
         return { ...structuredClone(action), target }
       }),
     }

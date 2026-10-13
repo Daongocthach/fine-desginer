@@ -4,6 +4,7 @@ import { useNavigate } from 'react-router-dom'
 import { useQueryClient } from '@tanstack/react-query'
 import {
   CopyPlus,
+  House,
   LayoutGrid,
   Layers3,
   LayoutTemplate,
@@ -291,6 +292,7 @@ export function ProjectScreensTab({
                         >
                           {screen.name}
                         </span>
+                        {screen.isStartup && <RootScreenIcon label={t('designer.screensTab.root')} />}
                         <span className="ml-auto shrink-0 font-mono text-[10px] font-normal text-slate-400">
                           {screen.width}×{screen.height}
                         </span>
@@ -331,6 +333,7 @@ export function ProjectScreensTab({
                       className={cn('shrink-0', active ? 'text-blue-600 dark:text-sky-400' : 'text-slate-400')}
                     />
                     <span className="truncate">{screen.name}</span>
+                    {screen.isStartup && <RootScreenIcon label={t('designer.screensTab.root')} />}
                   </Button>
                   {renderActions(screen, 'shrink-0 opacity-0 group-hover:opacity-100 focus-visible:opacity-100')}
                 </div>
@@ -354,5 +357,14 @@ export function ProjectScreensTab({
         </AlertDialogContent>
       </AlertDialog>
     </div>
+  )
+}
+
+/** Marks the project's root (startup) screen. */
+function RootScreenIcon({ label }: { label: string }) {
+  return (
+    <House size={12} role="img" aria-label={label} className="shrink-0 text-amber-500 dark:text-amber-400">
+      <title>{label}</title>
+    </House>
   )
 }

@@ -1,7 +1,7 @@
 import { Controller, useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useTranslation } from 'react-i18next'
-import { Compass, Monitor } from 'lucide-react'
+import { House, Monitor } from 'lucide-react'
 import { FormErrorAlert, useFieldError } from '@/common/components/form'
 import { Button } from '@/common/components/ui/button'
 import { Checkbox } from '@/common/components/ui/checkbox'
@@ -18,6 +18,7 @@ import { Input } from '@/common/components/ui/input'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/common/components/ui/select'
 import { Textarea } from '@/common/components/ui/textarea'
 import { getErrorMessage } from '@/services/api'
+import { cn } from '@/utils/cn'
 import { SCREEN_DESCRIPTION_MAX_LENGTH, SCREEN_NAME_MAX_LENGTH } from '../constants'
 import { screenSchema, type ScreenFormValues } from '../schemas'
 import type { Screen, ScreenPayload } from '../types'
@@ -64,6 +65,7 @@ function ScreenForm({
   const { t } = useTranslation()
   const fieldError = useFieldError()
   const isEdit = Boolean(screenToEdit?.id)
+  const isCurrentRoot = Boolean(screenToEdit?.isStartup)
   const {
     control,
     register,
@@ -160,22 +162,28 @@ function ScreenForm({
 
       <Controller
         control={control}
-        name="showInNavigation"
+        name="isStartup"
         render={({ field: { value, onChange, ref } }) => (
-          <label className="flex cursor-pointer items-start gap-3 rounded-xl border border-border bg-card p-3">
+          <label
+            className={cn(
+              'flex items-start gap-3 rounded-xl border border-border bg-card p-3',
+              isCurrentRoot ? 'cursor-default' : 'cursor-pointer',
+            )}
+          >
             <Checkbox
               ref={ref}
               checked={value}
+              disabled={isCurrentRoot}
               onCheckedChange={(checked) => onChange(checked === true)}
               className="mt-0.5"
             />
             <span className="space-y-0.5">
               <span className="flex items-center gap-1.5 text-xs font-semibold text-foreground">
-                <Compass size={13} className="text-emerald-500 dark:text-emerald-400" aria-hidden="true" />{' '}
-                {t('screens.form.navigationTarget')}
+                <House size={13} className="text-amber-500 dark:text-amber-400" aria-hidden="true" />{' '}
+                {t('screens.form.rootScreen')}
               </span>
               <span className="block text-[11px] leading-relaxed text-muted-foreground">
-                {t('screens.form.navigationTargetHint')}
+                {t(isCurrentRoot ? 'screens.form.rootScreenCurrentHint' : 'screens.form.rootScreenHint')}
               </span>
             </span>
           </label>

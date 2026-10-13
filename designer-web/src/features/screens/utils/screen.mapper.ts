@@ -19,12 +19,18 @@ export function toScreenFormValues(
     height,
     description: screen?.description || '',
     background: screen?.background || DEFAULT_SCREEN_BACKGROUND,
-    showInNavigation: screen?.config?.showInNavigation !== false,
+    isStartup: screen?.isStartup ?? false,
   }
 }
 
-/** Keeps the screen's other config fields and its startup flag. */
+/**
+ * Keeps the screen's other config fields. The root screen cannot be unset here:
+ * a project always keeps one, and choosing another root moves the flag.
+ */
 export function toScreenPayload(values: ScreenFormValues, projectId: string, screen: Screen | null): ScreenPayload {
+  // Every screen is a navigation target, so the legacy flag is dropped.
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars
+  const { showInNavigation: _legacy, ...config } = screen?.config ?? {}
   return {
     projectId,
     name: values.name,
@@ -33,11 +39,10 @@ export function toScreenPayload(values: ScreenFormValues, projectId: string, scr
     type: 'PAGE',
     width: values.width,
     height: values.height,
-    isStartup: screen?.isStartup ?? false,
+    isStartup: Boolean(screen?.isStartup) || values.isStartup,
     config: {
-      ...(screen?.config ?? {}),
+      ...config,
       resolutionName: values.resolutionName,
-      showInNavigation: values.showInNavigation,
     },
   }
 }

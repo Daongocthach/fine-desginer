@@ -21,6 +21,16 @@ export interface TemplateNode {
   ref?: string
   /** Click actions; `targetRef` is resolved to the id of the node with that `ref`. */
   actions?: TemplateNodeAction[]
+  /** Tags this widget reads once the template is inserted with a tag prefix (see `TemplateSlot`). */
+  slots?: TemplateNodeSlot[]
+}
+
+export interface TemplateNodeSlot {
+  /** Tag name after the prefix; also the slot key, so widgets sharing a suffix share the tag. */
+  suffix: string
+  label: string
+  /** Bound property; defaults to the type's default binding property. */
+  property?: string
 }
 
 export interface TemplateNodeAction {
