@@ -1,0 +1,143 @@
+[
+  {
+    "id": "P0-01",
+    "title": "Bảng alias chi tiết (alias-map.md)",
+    "done": false,
+    "note": "Chờ người dùng duyệt"
+  },
+  {
+    "id": "P0-02",
+    "title": "Fixture all-widget-types + snapshot WidgetRenderer",
+    "done": true
+  },
+  {
+    "id": "P0-03",
+    "title": "ICON SCADA không bị gán màu từ catalog; migration 033",
+    "done": true,
+    "note": "Code save đã không trộn default từ trước (ac0ac9a); thêm spec + migration 033"
+  },
+  {
+    "id": "P1-01",
+    "title": "widget-catalog.ts + types + selectors",
+    "done": false
+  },
+  {
+    "id": "P1-02",
+    "title": "Palette, binding, inspector đọc từ catalog",
+    "done": false
+  },
+  {
+    "id": "P2-01",
+    "title": "normalizeWidget FE + server",
+    "done": false
+  },
+  {
+    "id": "P2-02",
+    "title": "BUTTON mode",
+    "done": false,
+    "note": "Chờ S2-05"
+  },
+  {
+    "id": "P2-03",
+    "title": "SWITCH checkbox",
+    "done": false,
+    "note": "Chờ S2-05"
+  },
+  {
+    "id": "P2-04",
+    "title": "NUMERIC_INPUT slider/stepper",
+    "done": false,
+    "note": "Chờ S2-05"
+  },
+  {
+    "id": "P2-05",
+    "title": "SELECT radio/segmented",
+    "done": false,
+    "note": "Chờ S2-05"
+  },
+  {
+    "id": "P2-06",
+    "title": "INDICATOR led/lamp/badge",
+    "done": false
+  },
+  {
+    "id": "P2-07",
+    "title": "GAUGE radial/linear/bar",
+    "done": false
+  },
+  {
+    "id": "P2-08",
+    "title": "NUMERIC_VALUE duration/quality",
+    "done": false
+  },
+  {
+    "id": "P2-09",
+    "title": "Chart và trend",
+    "done": false
+  },
+  {
+    "id": "P2-10",
+    "title": "IMAGE stateful, ALARM_LIST banner",
+    "done": false
+  },
+  {
+    "id": "P2-11",
+    "title": "Dọn registry",
+    "done": false
+  },
+  {
+    "id": "P3-01",
+    "title": "Sidebar theo nhóm",
+    "done": false
+  },
+  {
+    "id": "P3-02",
+    "title": "Đổi variant trong inspector",
+    "done": false
+  },
+  {
+    "id": "P4-01",
+    "title": "State mapping dùng chung",
+    "done": false
+  },
+  {
+    "id": "P4-02",
+    "title": "Alias thiết bị sang ICON scada",
+    "done": false
+  },
+  {
+    "id": "P4-03",
+    "title": "TANK, PIPE",
+    "done": false
+  },
+  {
+    "id": "P5-01",
+    "title": "Migration đánh dấu type legacy",
+    "done": false
+  },
+  {
+    "id": "P5-02",
+    "title": "Agent chỉ dùng type chuẩn",
+    "done": false
+  },
+  {
+    "id": "P5-03",
+    "title": "Template và seed dùng type chuẩn",
+    "done": false
+  },
+  {
+    "id": "P5-04",
+    "title": "Bộ chuyển màn hình cũ",
+    "done": false
+  },
+  {
+    "id": "P7-01",
+    "title": "Hồi quy toàn bộ",
+    "done": false
+  },
+  {
+    "id": "P7-02",
+    "title": "Báo cáo",
+    "done": false
+  }
+]
