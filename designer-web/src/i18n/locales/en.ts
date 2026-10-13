@@ -1499,18 +1499,15 @@ export const en: TranslationResource = {
         },
         factorySettings: {
           name: 'Settings page',
-          description:
-            'Change language, stop/resume data listening and system buttons.',
+          description: 'Change language, stop/resume data listening and system buttons.',
         },
         factoryTrends: {
           name: 'Trends page',
-          description:
-            'Pie, bar and area charts; bind tags for live data.',
+          description: 'Pie, bar and area charts; bind tags for live data.',
         },
         factoryHistory: {
           name: 'History page',
-          description:
-            'Equipment history table with a search box and status filter in the header.',
+          description: 'Equipment history table with a search box and status filter in the header.',
         },
       },
       factory: {
@@ -3631,7 +3628,7 @@ export const en: TranslationResource = {
     helpScript: {
       signature:
         '<strong>Function shape:</strong> Declare <code>export function myHandler(ctx)</code> or <code>export async function myHandler(ctx)</code>.',
-      api: '<strong>API available on ctx:</strong> <api>ctx.values</api> (tag &amp; input data), <api>ctx.event</api> (event type), <api>ctx.setText(text)</api> (update the content), <api>ctx.navigate(screenId)</api> (change screen).',
+      api: '<strong>API available on ctx:</strong> <api>ctx.values</api> (tag &amp; input data), <api>ctx.event</api> (event type), <api>ctx.setText(text)</api> (update the content), <api>ctx.navigate(screenId)</api> (change screen), <api>await ctx.setVar(name, value)</api> (write an internal variable, e.g. the JSON result of fetch).',
     },
     loadingEditor: 'Loading the code editor...',
     status: {
@@ -3679,6 +3676,9 @@ export const en: TranslationResource = {
     frameTitle: 'HTML widget',
     missingExport: 'Exported function not found: {{name}}',
     scriptError: 'Script error: {{message}}',
+    variableNameInvalid: 'setVar: invalid variable name',
+    variablesUnavailable: 'setVar only runs in Preview and Runtime',
+    variableWriteFailed: 'Could not write variable {{name}}',
   },
   widgets: {
     chart: {
@@ -4330,6 +4330,9 @@ export const en: TranslationResource = {
       unit: 'Unit',
       access: 'Access',
       accessRead: 'READ (read-only)',
+      allowWrite: 'Allow writing from widgets',
+      accessReadWrite: 'READ_WRITE (widgets can write)',
+      writeReadOnlyArea: 'Discrete inputs (DI) and input registers (IR) are read-only',
       preview: 'Test read',
       readTest: 'Test read',
       previewOutdated: 'Settings changed; test again.',
@@ -4373,6 +4376,47 @@ export const en: TranslationResource = {
         created: '{{count}} tags added',
         failed: 'Could not add the tags; none were created.',
       },
+    },
+  },
+  variables: {
+    title: 'Internal variables',
+    valueSection: 'Current value',
+    currentValue: 'Current value of the variable',
+    valueUnavailable: 'not available (Designer reads values only while the project is stopped)',
+    add: 'New internal variable',
+    edit: 'Rename / change type',
+    copySnippet: 'Copy setVar call',
+    snippetCopied: 'setVar call copied',
+    copyFailed: 'Could not copy',
+    saveFailed: 'Could not save the variable',
+    scriptHelp:
+      'In the script function of an HTML widget, call await ctx.setVar(name, value). The value must match the variable type; null clears it. The server keeps the value and shares it with every screen.',
+    types: {
+      NUMBER: 'Number',
+      STRING: 'String',
+      BOOLEAN: 'Boolean',
+      JSON: 'JSON',
+    },
+    form: {
+      createTitle: 'New internal variable',
+      editTitle: 'Edit internal variable',
+      description:
+        'A variable only has a name and a data type. Scripts (e.g. an API fetch returning JSON) write its value with ctx.setVar.',
+      name: 'Name',
+      nameHint: 'Starts with a letter or _, then letters, digits, _ or dots. Case-insensitive.',
+      nameError: {
+        required: 'Enter a name',
+        tooLong: 'At most 150 characters',
+        invalid: 'Only letters, digits, _ or dots, not starting with a digit',
+      },
+      dataType: 'Data type',
+      typeChangeHint: 'Changing the type resets the value to null.',
+      initialValue: 'Default value: null.',
+      create: 'Create variable',
+    },
+    toast: {
+      created: 'Variable {{name}} created',
+      updated: 'Variable updated',
     },
   },
   databaseConnections: {

@@ -1,8 +1,6 @@
 import { useCallback, useMemo, useState } from 'react'
-import { ArrowLeft, Maximize2 } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
-import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
-import { Button } from '@/common/components/ui/button'
+import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { paths } from '@/constants/routes'
 import { useProjectLanguages, useProjectTranslations } from '@/features/projects/hooks'
 import type { ProjectLanguage, WidgetTranslation } from '@/features/projects/types'
@@ -10,8 +8,9 @@ import { localizeWidgets, resolveConfiguredLocale } from '@/features/projects/ut
 import { RuntimePopupDialog } from '@/features/screens/components/RuntimePopupDialog'
 import { useScreen } from '@/features/screens/hooks'
 import { useTagValues, useTagWriter } from '@/features/tags/hooks'
+import { useDesignerVariableWriter, VariableWriterContext } from '@/features/variables'
 import type { TagValueSnapshot } from '@/features/tags/types'
-import { LiveDataStatusBadge } from '@/features/widgets/components/LiveDataStatusBadge'
+import { RuntimeLiveStatus } from '@/features/runtime/components/RuntimeLiveStatus'
 import { RuntimeWidgetCanvas } from '@/features/widgets/components/RuntimeWidgetCanvas'
 import { WidgetWriteGuardProvider } from '@/features/widgets/components/WidgetWriteGuardProvider'
 import { LiveDataStaleProvider } from '@/features/widgets/hooks/useLiveDataStale'
@@ -41,7 +40,10 @@ const PREVIEW_TAG_LIST_DATA: TagListTableData = {
   live: { enabled: true, consumer: 'designer' },
 }
 
-/** Runs the last saved design of a screen with live values, in a chosen project language (`?lang=`). */
+/**
+ * Runs the last saved design of a screen with live values, in a chosen project language (`?lang=`).
+ * Laid out exactly like the runtime: no header, canvas at the top-left on black.
+ */
 export default function PreviewPage() {
   const { t } = useTranslation()
   const { screenId } = useParams<{ screenId: string }>()
@@ -74,6 +76,8 @@ export default function PreviewPage() {
     [activePopupIsWidget, canonicalWidgets, popupWidgetsQuery.data],
   )
   const writeTag = useTagWriter(screen?.projectId, 'designer')
+  // Scripts write internal variables with the designer connection, like tag writes.
+  const writeVariable = useDesignerVariableWriter(screen?.projectId, 'designer')
   const tagValuesQuery = useTagValues(screen?.projectId, {
     mode: 'live',
     enabled: true,
@@ -101,16 +105,8 @@ export default function PreviewPage() {
   )
 
   const currentUser = useAuthStore(selectCurrentUser)
+  // Sample data stays available through `?demo=1`; the page itself has no chrome, like the runtime.
   const isDemo = searchParams.get('demo') === '1'
-  const toggleDemo = () => {
-    setSearchParams((prev) => {
-      const next = new URLSearchParams(prev)
-      if (isDemo) next.delete('demo')
-      else next.set('demo', '1')
-      return next
-    })
-  }
-
   const viewerContextValue = useMemo(
     () => ({
       name: currentUser?.displayName || currentUser?.username || null,
@@ -137,37 +133,13 @@ export default function PreviewPage() {
     <TagListTableContext.Provider value={PREVIEW_TAG_LIST_DATA}>
       <DataTableSourceContext.Provider value={PREVIEW_DATA_TABLE_SOURCE}>
         <WidgetWriteGuardProvider>
-          <WidgetViewerContext.Provider value={viewerContextValue}>
-            <WidgetSampleModeContext.Provider value={isDemo}>
-              <LiveDataStaleProvider stale={stale}>
-                <main className="flex h-screen h-dvh max-h-dvh flex-col overflow-hidden bg-background text-foreground">
-                  <header className="flex h-[calc(3rem+env(safe-area-inset-top,0px))] shrink-0 items-center gap-3 border-b border-border bg-card px-4 pt-[env(safe-area-inset-top,0px)] text-card-foreground">
-                    <Button
-                      asChild
-                      variant="ghost"
-                      size="icon"
-                      aria-label={t('preview.backToDesigner')}
-                      title={t('preview.backToDesigner')}
-                    >
-                      <Link to={paths.designer(screen.id)}>
-                        <ArrowLeft size={18} />
-                      </Link>
-                    </Button>
-                    <div className="min-w-0 flex-1">
-                      <h1 className="truncate text-sm font-bold text-foreground">{screen.name}</h1>
-                      <span className="text-[11px] text-muted-foreground">{t('preview.savedDesign')}</span>
-                    </div>
-                    <Button
-                      type="button"
-                      variant={isDemo ? 'default' : 'outline'}
-                      size="sm"
-                      onClick={toggleDemo}
-                      className="h-8 text-xs font-medium"
-                      aria-pressed={isDemo}
-                    >
-                      {t('preview.sampleDataToggle', 'Dữ liệu mẫu')}
-                    </Button>
-                    <LiveDataStatusBadge
+          <VariableWriterContext.Provider value={writeVariable}>
+            <WidgetViewerContext.Provider value={viewerContextValue}>
+              <WidgetSampleModeContext.Provider value={isDemo}>
+                <LiveDataStaleProvider stale={stale}>
+                  <main className="h-screen h-dvh max-h-dvh overflow-auto bg-black text-foreground">
+                    <RuntimeLiveStatus
+                      showBadge={false}
                       values={tagValues}
                       error={tagValuesQuery.error}
                       partialErrors={tagValuesQuery.data?.errors ?? []}
@@ -175,29 +147,17 @@ export default function PreviewPage() {
                       updatedAt={tagValuesQuery.dataUpdatedAt}
                       onStaleChange={setStale}
                     />
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="icon"
-                      aria-label={t('preview.fullscreen')}
-                      title={t('preview.fullscreen')}
-                      onClick={() => void document.documentElement.requestFullscreen?.()}
-                    >
-                      <Maximize2 size={17} />
-                    </Button>
-                  </header>
-                  {isDemo && (
-                    <div
-                      role="status"
-                      className="bg-amber-500/15 text-amber-700 dark:text-amber-300 border-b border-amber-500/30 px-4 py-1.5 text-center text-xs font-medium"
-                    >
-                      {t('preview.sampleNotice', 'Đang hiển thị dữ liệu mẫu — không phải dữ liệu thực')}
-                    </div>
-                  )}
-                  <section className="flex-1 overflow-auto p-6 pb-[max(1.5rem,calc(1.5rem+env(safe-area-inset-bottom,0px)))]">
-                    <div className="flex min-h-full min-w-full items-center justify-center">
+                    {isDemo && (
                       <div
-                        className="relative shrink-0 overflow-hidden border border-border shadow-2xl"
+                        role="status"
+                        className="pointer-events-none fixed bottom-2 left-1/2 z-50 -translate-x-1/2 rounded-md border border-amber-500/40 bg-amber-50/95 px-3 py-1 text-xs font-medium text-amber-800 shadow dark:bg-amber-950/90 dark:text-amber-200"
+                      >
+                        {t('preview.sampleNotice', 'Đang hiển thị dữ liệu mẫu — không phải dữ liệu thực')}
+                      </div>
+                    )}
+                    <section className="min-h-full min-w-full">
+                      <div
+                        className="relative shrink-0 origin-top-left overflow-hidden"
                         style={{
                           width: screen.width,
                           height: screen.height,
@@ -206,6 +166,7 @@ export default function PreviewPage() {
                       >
                         <RuntimeWidgetCanvas
                           widgets={widgets}
+                          screenId={screen.id}
                           width={screen.width}
                           height={screen.height}
                           projectId={screen.projectId}
@@ -220,27 +181,27 @@ export default function PreviewPage() {
                           onWriteTag={writeTag}
                         />
                       </div>
-                    </div>
-                  </section>
-                  {!activePopupIsWidget && (
-                    <RuntimePopupDialog
-                      popupScreenId={popups.activeId}
-                      projectId={screen.projectId}
-                      locale={previewLocale}
-                      languages={languages}
-                      translations={translations}
-                      values={tagValues}
-                      onLocaleChange={changeLocale}
-                      onNavigate={navigateToScreen}
-                      onOpenPopup={popups.open}
-                      onClose={popups.close}
-                      onWriteTag={writeTag}
-                    />
-                  )}
-                </main>
-              </LiveDataStaleProvider>
-            </WidgetSampleModeContext.Provider>
-          </WidgetViewerContext.Provider>
+                    </section>
+                    {!activePopupIsWidget && (
+                      <RuntimePopupDialog
+                        popupScreenId={popups.activeId}
+                        projectId={screen.projectId}
+                        locale={previewLocale}
+                        languages={languages}
+                        translations={translations}
+                        values={tagValues}
+                        onLocaleChange={changeLocale}
+                        onNavigate={navigateToScreen}
+                        onOpenPopup={popups.open}
+                        onClose={popups.close}
+                        onWriteTag={writeTag}
+                      />
+                    )}
+                  </main>
+                </LiveDataStaleProvider>
+              </WidgetSampleModeContext.Provider>
+            </WidgetViewerContext.Provider>
+          </VariableWriterContext.Provider>
         </WidgetWriteGuardProvider>
       </DataTableSourceContext.Provider>
     </TagListTableContext.Provider>

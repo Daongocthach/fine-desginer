@@ -1494,18 +1494,15 @@ export const vi = {
         },
         factorySettings: {
           name: 'Trang cài đặt',
-          description:
-            'Đổi ngôn ngữ, dừng/tiếp tục lắng nghe dữ liệu và các nút hệ thống.',
+          description: 'Đổi ngôn ngữ, dừng/tiếp tục lắng nghe dữ liệu và các nút hệ thống.',
         },
         factoryTrends: {
           name: 'Trang xu hướng',
-          description:
-            'Biểu đồ tròn, cột và miền; gán tag để dữ liệu chạy thật.',
+          description: 'Biểu đồ tròn, cột và miền; gán tag để dữ liệu chạy thật.',
         },
         factoryHistory: {
           name: 'Trang lịch sử',
-          description:
-            'Bảng lịch sử thiết bị với ô tìm kiếm và bộ lọc trạng thái ở header.',
+          description: 'Bảng lịch sử thiết bị với ô tìm kiếm và bộ lọc trạng thái ở header.',
         },
       },
       factory: {
@@ -3621,7 +3618,7 @@ export const vi = {
     helpScript: {
       signature:
         '<strong>Cấu trúc hàm:</strong> Khai báo <code>export function tenHam(ctx)</code> hoặc <code>export async function tenHam(ctx)</code>.',
-      api: '<strong>API có sẵn qua ctx:</strong> <api>ctx.values</api> (dữ liệu tag &amp; input), <api>ctx.event</api> (loại sự kiện), <api>ctx.setText(chuỗi)</api> (cập nhật nội dung), <api>ctx.navigate(screenId)</api> (chuyển trang).',
+      api: '<strong>API có sẵn qua ctx:</strong> <api>ctx.values</api> (dữ liệu tag &amp; input), <api>ctx.event</api> (loại sự kiện), <api>ctx.setText(chuỗi)</api> (cập nhật nội dung), <api>ctx.navigate(screenId)</api> (chuyển trang), <api>await ctx.setVar(tên, giá trị)</api> (ghi biến nội bộ, vd. kết quả JSON từ fetch).',
     },
     loadingEditor: 'Đang tải trình biên soạn mã...',
     status: {
@@ -3669,6 +3666,9 @@ export const vi = {
     frameTitle: 'Widget HTML',
     missingExport: 'Không tìm thấy hàm export: {{name}}',
     scriptError: 'Lỗi script: {{message}}',
+    variableNameInvalid: 'setVar: tên biến không hợp lệ',
+    variablesUnavailable: 'setVar chỉ chạy ở Preview và Runtime',
+    variableWriteFailed: 'Không ghi được biến {{name}}',
   },
   widgets: {
     chart: {
@@ -4320,6 +4320,9 @@ export const vi = {
       unit: 'Đơn vị',
       access: 'Quyền',
       accessRead: 'READ (chỉ đọc)',
+      allowWrite: 'Cho phép ghi từ widget',
+      accessReadWrite: 'READ_WRITE (widget được ghi)',
+      writeReadOnlyArea: 'Discrete input (DI) và input register (IR) chỉ đọc được',
       preview: 'Đọc thử',
       readTest: 'Đọc thử',
       previewOutdated: 'Cấu hình đã đổi, cần đọc thử lại.',
@@ -4363,6 +4366,46 @@ export const vi = {
         created: 'Đã thêm {{count}} biến',
         failed: 'Không thể thêm các biến; chưa biến nào được tạo.',
       },
+    },
+  },
+  variables: {
+    title: 'Biến nội bộ',
+    valueSection: 'Giá trị hiện tại',
+    currentValue: 'Giá trị hiện tại của biến',
+    valueUnavailable: 'chưa đọc được (designer chỉ đọc khi project đang dừng)',
+    add: 'Tạo biến nội bộ',
+    edit: 'Sửa tên / kiểu',
+    copySnippet: 'Sao chép lệnh setVar',
+    snippetCopied: 'Đã sao chép lệnh setVar',
+    copyFailed: 'Không sao chép được',
+    saveFailed: 'Không lưu được biến',
+    scriptHelp:
+      'Trong hàm script của widget HTML, gọi await ctx.setVar(tên, giá trị). Giá trị phải khớp kiểu của biến; null để xoá. Giá trị được server lưu và đồng bộ cho mọi màn hình.',
+    types: {
+      NUMBER: 'Số',
+      STRING: 'Chuỗi',
+      BOOLEAN: 'Đúng/Sai',
+      JSON: 'JSON',
+    },
+    form: {
+      createTitle: 'Tạo biến nội bộ',
+      editTitle: 'Sửa biến nội bộ',
+      description: 'Biến chỉ có tên và kiểu dữ liệu. Script (vd. fetch API trả JSON) ghi giá trị bằng ctx.setVar.',
+      name: 'Tên biến',
+      nameHint: 'Bắt đầu bằng chữ hoặc _, gồm chữ, số, _ hoặc dấu chấm. Không phân biệt hoa thường.',
+      nameError: {
+        required: 'Nhập tên biến',
+        tooLong: 'Tên biến tối đa 150 ký tự',
+        invalid: 'Tên chỉ gồm chữ, số, _ hoặc dấu chấm và không bắt đầu bằng số',
+      },
+      dataType: 'Kiểu dữ liệu',
+      typeChangeHint: 'Đổi kiểu sẽ đặt lại giá trị về null.',
+      initialValue: 'Giá trị mặc định: null.',
+      create: 'Tạo biến',
+    },
+    toast: {
+      created: 'Đã tạo biến {{name}}',
+      updated: 'Đã cập nhật biến',
     },
   },
   databaseConnections: {

@@ -1,11 +1,28 @@
 import { screen } from '@testing-library/react'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { renderWithProviders } from '@/test/render'
 import { RuntimeLiveStatus } from './RuntimeLiveStatus'
 
 const reading = (quality: string) => ({ value: 1, quality, timestamp: 't', datasourceId: 'd' })
 
 describe('RuntimeLiveStatus', () => {
+  it('still reports staleness when its badge is hidden', () => {
+    const onStaleChange = vi.fn()
+    renderWithProviders(
+      <RuntimeLiveStatus
+        showBadge={false}
+        values={{ t1: reading('Good') }}
+        error={null}
+        partialErrors={[]}
+        fetching={false}
+        updatedAt={Date.now() - 60000}
+        onStaleChange={onStaleChange}
+      />,
+    )
+    expect(screen.queryByRole('status')).not.toBeInTheDocument()
+    expect(onStaleChange).toHaveBeenCalledWith(true)
+  })
+
   it('reports an interrupted connection', () => {
     renderWithProviders(
       <RuntimeLiveStatus

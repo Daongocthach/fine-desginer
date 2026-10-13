@@ -102,10 +102,10 @@ describe('RuntimeShell', () => {
     tagValuesState.dataUpdatedAt = Date.now()
   })
 
-  it('renders RuntimeLiveStatus and widgets when project is running', () => {
+  it('renders widgets without the runtime status badge when project is running', () => {
     renderWithProviders(<RuntimeShell designerLogin="route" />)
-    expect(screen.getByRole('status')).toBeInTheDocument()
-    expect(screen.getByText('Dữ liệu live')).toBeInTheDocument()
+    expect(screen.queryByRole('status')).not.toBeInTheDocument()
+    expect(screen.queryByText('Dữ liệu live')).not.toBeInTheDocument()
     expect(screen.getByText('25.4')).toBeInTheDocument()
   })
 

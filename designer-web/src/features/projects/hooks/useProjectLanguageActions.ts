@@ -4,6 +4,7 @@ import { getErrorMessage } from '@/services/api'
 import type { ProjectLanguage, ProjectLanguageInput } from '../types'
 import { normalizeLocale } from '../utils/project-localization.utils'
 import { useAiTranslate, usePutProjectLanguages } from './useProjectLocalization'
+import { confirmDialog } from '@/common/components/feedback'
 
 function toInput({ locale, displayName, isDefault }: ProjectLanguage): ProjectLanguageInput {
   return { locale, displayName, isDefault }
@@ -44,7 +45,13 @@ export function useProjectLanguageActions(projectId: string, languages: readonly
       toast.error(t('localization.toast.cannotRemoveDefault'))
       return
     }
-    if (!window.confirm(t('localization.confirm.removeLanguage', { name: displayName }))) return
+    if (
+      !(await confirmDialog({
+        message: t('localization.confirm.removeLanguage', { name: displayName }),
+        destructive: true,
+      }))
+    )
+      return
     try {
       await putLanguages.mutateAsync(languages.filter((language) => language.locale !== locale).map(toInput))
       toast.success(t('localization.toast.languageRemoved', { name: displayName }))
@@ -55,7 +62,7 @@ export function useProjectLanguageActions(projectId: string, languages: readonly
 
   const setDefaultLanguage = async (locale: string, displayName: string) => {
     if (!canEdit || putLanguages.isPending) return
-    if (!window.confirm(t('localization.confirm.setDefault', { name: displayName }))) return
+    if (!(await confirmDialog(t('localization.confirm.setDefault', { name: displayName })))) return
     try {
       await putLanguages.mutateAsync(
         languages.map((language) => ({ ...toInput(language), isDefault: language.locale === locale })),

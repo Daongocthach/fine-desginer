@@ -1467,23 +1467,19 @@ export const zh: TranslationResource = {
         },
         factoryEquipment: {
           name: '设备页',
-          description:
-            '5 行设备卡片（图片、名称、运行/停止）；点击卡片打开详情弹窗：状态、设备编号、负责人。',
+          description: '5 行设备卡片（图片、名称、运行/停止）；点击卡片打开详情弹窗：状态、设备编号、负责人。',
         },
         factorySettings: {
           name: '设置页',
-          description:
-            '切换语言、停止/恢复数据监听及系统按钮。',
+          description: '切换语言、停止/恢复数据监听及系统按钮。',
         },
         factoryTrends: {
           name: '趋势页',
-          description:
-            '饼图、柱状图和面积图；绑定标签以显示实时数据。',
+          description: '饼图、柱状图和面积图；绑定标签以显示实时数据。',
         },
         factoryHistory: {
           name: '历史页',
-          description:
-            '设备历史表，表头带搜索框和状态筛选。',
+          description: '设备历史表，表头带搜索框和状态筛选。',
         },
       },
       factory: {
@@ -3580,7 +3576,7 @@ export const zh: TranslationResource = {
     helpScript: {
       signature:
         '<strong>函数结构：</strong>声明 <code>export function myHandler(ctx)</code> 或 <code>export async function myHandler(ctx)</code>。',
-      api: '<strong>ctx 提供的 API：</strong><api>ctx.values</api>（变量与输入数据）、<api>ctx.event</api>（事件类型）、<api>ctx.setText(文本)</api>（更新内容）、<api>ctx.navigate(screenId)</api>（切换画面）。',
+      api: '<strong>ctx 提供的 API：</strong><api>ctx.values</api>（变量与输入数据）、<api>ctx.event</api>（事件类型）、<api>ctx.setText(文本)</api>（更新内容）、<api>ctx.navigate(screenId)</api>（切换画面）、<api>await ctx.setVar(名称, 值)</api>（写入内部变量，例如 fetch 返回的 JSON）。',
     },
     loadingEditor: '正在加载代码编辑器...',
     status: {
@@ -3628,6 +3624,9 @@ export const zh: TranslationResource = {
     frameTitle: 'HTML 组件',
     missingExport: '未找到导出函数：{{name}}',
     scriptError: '脚本错误：{{message}}',
+    variableNameInvalid: 'setVar：变量名无效',
+    variablesUnavailable: 'setVar 仅在预览和运行时可用',
+    variableWriteFailed: '无法写入变量 {{name}}',
   },
   widgets: {
     chart: {
@@ -4276,6 +4275,9 @@ export const zh: TranslationResource = {
       unit: '单位',
       access: '权限',
       accessRead: 'READ（只读）',
+      allowWrite: '允许控件写入',
+      accessReadWrite: 'READ_WRITE（控件可写）',
+      writeReadOnlyArea: '离散输入 (DI) 和输入寄存器 (IR) 为只读',
       preview: '读取检测',
       readTest: '读取检测',
       previewOutdated: '配置已更改，请重新检测。',
@@ -4319,6 +4321,46 @@ export const zh: TranslationResource = {
         created: '已添加 {{count}} 个变量',
         failed: '无法添加变量；未创建任何变量。',
       },
+    },
+  },
+  variables: {
+    title: '内部变量',
+    valueSection: '当前值',
+    currentValue: '变量的当前值',
+    valueUnavailable: '无法读取（仅在项目停止时 Designer 才能读取）',
+    add: '新建内部变量',
+    edit: '重命名 / 修改类型',
+    copySnippet: '复制 setVar 调用',
+    snippetCopied: '已复制 setVar 调用',
+    copyFailed: '无法复制',
+    saveFailed: '无法保存变量',
+    scriptHelp:
+      '在 HTML 控件的脚本函数中调用 await ctx.setVar(名称, 值)。值必须符合变量类型；null 表示清空。服务器保存该值并同步到所有画面。',
+    types: {
+      NUMBER: '数字',
+      STRING: '字符串',
+      BOOLEAN: '布尔',
+      JSON: 'JSON',
+    },
+    form: {
+      createTitle: '新建内部变量',
+      editTitle: '编辑内部变量',
+      description: '变量只有名称和数据类型。脚本（例如返回 JSON 的 API 请求）通过 ctx.setVar 写入值。',
+      name: '名称',
+      nameHint: '以字母或 _ 开头，可包含字母、数字、_ 或点。不区分大小写。',
+      nameError: {
+        required: '请输入名称',
+        tooLong: '最多 150 个字符',
+        invalid: '只能包含字母、数字、_ 或点，且不能以数字开头',
+      },
+      dataType: '数据类型',
+      typeChangeHint: '修改类型会将值重置为 null。',
+      initialValue: '默认值：null。',
+      create: '创建变量',
+    },
+    toast: {
+      created: '已创建变量 {{name}}',
+      updated: '已更新变量',
     },
   },
   databaseConnections: {

@@ -10,6 +10,7 @@ import type { ProjectLanguage, WidgetTranslation } from '@/features/projects/typ
 import { localizeWidgets, resolveConfiguredLocale } from '@/features/projects/utils'
 import { RuntimePopupDialog } from '@/features/screens/components/RuntimePopupDialog'
 import { useTagValues } from '@/features/tags/hooks'
+import { VariableWriterContext, writeRuntimeVariable, type VariableWriter } from '@/features/variables'
 import type { TagValueSnapshot } from '@/features/tags/types'
 import { RuntimeWidgetCanvas } from '@/features/widgets/components/RuntimeWidgetCanvas'
 import { WidgetWriteGuardProvider } from '@/features/widgets/components/WidgetWriteGuardProvider'
@@ -254,6 +255,19 @@ function RuntimeView({ projectId, credential, viewerKey, releaseId, onLoaded }: 
   const markWriteOutdated = useCallback(() => setWriteOutdated(true), [])
   // Writes carry the release on screen: an old tab cannot write with the rules of a newer release.
   const writeTag = useRuntimeTagWriter(projectId, credential, publication?.id, markWriteOutdated)
+  // Scripts write internal variables with the release on screen, like tag writes.
+  const shownReleaseId = publication?.id
+  const writeVariable = useCallback<VariableWriter>(
+    async (name, value) => {
+      try {
+        await writeRuntimeVariable(projectId ?? '', credential, { name, value }, shownReleaseId)
+      } catch (error) {
+        if (isReleaseOutdated(error)) markWriteOutdated()
+        throw error
+      }
+    },
+    [credential, markWriteOutdated, projectId, shownReleaseId],
+  )
   const tagValuesQuery = useTagValues(projectId, {
     mode: 'live',
     enabled: liveEnabled,
@@ -320,68 +334,72 @@ function RuntimeView({ projectId, credential, viewerKey, releaseId, onLoaded }: 
       <TagListTableContext.Provider value={tagListData}>
         <DataTableSourceContext.Provider value={dataTableSource}>
           <WidgetWriteGuardProvider>
-            <WidgetViewerContext.Provider value={viewerContextValue}>
-              <LiveDataStaleProvider stale={stale}>
-                <main className="h-screen h-dvh max-h-dvh overflow-auto bg-black text-foreground">
-                  {(writeOutdated || hasNewerRelease(project.activePublicationId, publication.id)) && (
-                    <RuntimeReleaseNotice />
-                  )}
-                  {liveEnabled && (
-                    <RuntimeLiveStatus
-                      values={tagValues}
-                      error={tagValuesQuery.error}
-                      partialErrors={tagValuesQuery.data?.errors ?? []}
-                      fetching={tagValuesQuery.isFetching}
-                      updatedAt={tagValuesQuery.dataUpdatedAt}
-                      onStaleChange={setStale}
-                    />
-                  )}
-                  <section className="min-h-full min-w-full">
-                    <div
-                      className="relative shrink-0 origin-top-left overflow-hidden"
-                      style={{
-                        width: screen.width,
-                        height: screen.height,
-                        backgroundColor: screen.background || '#ffffff',
-                      }}
-                    >
-                      <RuntimeWidgetCanvas
-                        widgets={widgets}
-                        width={screen.width}
-                        height={screen.height}
-                        projectId={screen.projectId}
-                        locale={runtimeLocale}
-                        projectLanguages={languages}
+            <VariableWriterContext.Provider value={writeVariable}>
+              <WidgetViewerContext.Provider value={viewerContextValue}>
+                <LiveDataStaleProvider stale={stale}>
+                  <main className="h-screen h-dvh max-h-dvh overflow-auto bg-black text-foreground">
+                    {(writeOutdated || hasNewerRelease(project.activePublicationId, publication.id)) && (
+                      <RuntimeReleaseNotice />
+                    )}
+                    {liveEnabled && (
+                      <RuntimeLiveStatus
+                        showBadge={false}
                         values={tagValues}
-                        popupStack={popups.stack}
+                        error={tagValuesQuery.error}
+                        partialErrors={tagValuesQuery.data?.errors ?? []}
+                        fetching={tagValuesQuery.isFetching}
+                        updatedAt={tagValuesQuery.dataUpdatedAt}
+                        onStaleChange={setStale}
+                      />
+                    )}
+                    <section className="min-h-full min-w-full">
+                      <div
+                        className="relative shrink-0 origin-top-left overflow-hidden"
+                        style={{
+                          width: screen.width,
+                          height: screen.height,
+                          backgroundColor: screen.background || '#ffffff',
+                        }}
+                      >
+                        <RuntimeWidgetCanvas
+                          widgets={widgets}
+                          screenId={screen.id}
+                          width={screen.width}
+                          height={screen.height}
+                          projectId={screen.projectId}
+                          locale={runtimeLocale}
+                          projectLanguages={languages}
+                          values={tagValues}
+                          popupStack={popups.stack}
+                          onLocaleChange={changeLocale}
+                          onNavigate={navigateToScreen}
+                          onOpenPopup={popups.open}
+                          onClosePopup={popups.close}
+                          onWriteTag={writeTag}
+                        />
+                      </div>
+                    </section>
+                    {!activePopupIsWidget && (
+                      <RuntimePopupDialog
+                        popupScreenId={popups.activeId}
+                        projectId={project.id}
+                        locale={runtimeLocale}
+                        languages={languages}
+                        translations={translations}
+                        values={tagValues}
                         onLocaleChange={changeLocale}
                         onNavigate={navigateToScreen}
                         onOpenPopup={popups.open}
-                        onClosePopup={popups.close}
+                        onClose={popups.close}
                         onWriteTag={writeTag}
+                        screens={snapshot.screens}
+                        widgetsByScreen={snapshot.widgetsByScreen}
                       />
-                    </div>
-                  </section>
-                  {!activePopupIsWidget && (
-                    <RuntimePopupDialog
-                      popupScreenId={popups.activeId}
-                      projectId={project.id}
-                      locale={runtimeLocale}
-                      languages={languages}
-                      translations={translations}
-                      values={tagValues}
-                      onLocaleChange={changeLocale}
-                      onNavigate={navigateToScreen}
-                      onOpenPopup={popups.open}
-                      onClose={popups.close}
-                      onWriteTag={writeTag}
-                      screens={snapshot.screens}
-                      widgetsByScreen={snapshot.widgetsByScreen}
-                    />
-                  )}
-                </main>
-              </LiveDataStaleProvider>
-            </WidgetViewerContext.Provider>
+                    )}
+                  </main>
+                </LiveDataStaleProvider>
+              </WidgetViewerContext.Provider>
+            </VariableWriterContext.Provider>
           </WidgetWriteGuardProvider>
         </DataTableSourceContext.Provider>
       </TagListTableContext.Provider>
