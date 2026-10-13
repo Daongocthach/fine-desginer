@@ -25,6 +25,9 @@ export const MODBUS_BULK_MAX_TAGS = 500
 export const MODBUS_AREAS = ['CO', 'DI', 'HR', 'IR'] as const
 export type ModbusArea = (typeof MODBUS_AREAS)[number]
 
+/** Areas a tag can write; discrete inputs and input registers are read-only. */
+export const MODBUS_WRITABLE_AREAS: readonly ModbusArea[] = ['CO', 'HR']
+
 export const MODBUS_DATA_TYPES = ['BOOL', 'INT16', 'UINT16', 'INT32', 'UINT32', 'FLOAT32', 'STRING'] as const
 export type ModbusDataType = (typeof MODBUS_DATA_TYPES)[number]
 export type ModbusRegisterType = Exclude<ModbusDataType, 'BOOL'>

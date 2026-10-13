@@ -66,6 +66,7 @@ import {
   nextPortForType,
 } from '../utils/database-connection.utils'
 import { DatabasePasswordField } from './DatabasePasswordField'
+import { confirmDialog } from '@/common/components/feedback'
 
 interface DatabaseConnectionFormDialogProps {
   open: boolean
@@ -603,13 +604,13 @@ export function DatabaseConnectionFormDialog({
   const { t } = useTranslation()
   const formStateRef = useRef({ isDirty: false, isSaving: false })
 
-  const handleOpenChange = (nextOpen: boolean) => {
+  const handleOpenChange = async (nextOpen: boolean) => {
     if (!nextOpen) {
       if (formStateRef.current.isSaving) {
         return
       }
       if (formStateRef.current.isDirty) {
-        if (!window.confirm(t('databaseConnections.form.discardConfirm'))) {
+        if (!(await confirmDialog({ message: t('databaseConnections.form.discardConfirm'), destructive: true }))) {
           return
         }
       }
@@ -618,7 +619,7 @@ export function DatabaseConnectionFormDialog({
   }
 
   return (
-    <Dialog open={open} onOpenChange={handleOpenChange}>
+    <Dialog open={open} onOpenChange={(nextOpen) => void handleOpenChange(nextOpen)}>
       <DialogContent className="max-w-lg max-h-[90dvh] overflow-y-auto">
         <DialogHeader>
           <DialogTitle>

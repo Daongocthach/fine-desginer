@@ -10,6 +10,7 @@ import {
   MODBUS_TEST_RESULT_TTL_MS,
   MODBUS_TIMEOUT_MS,
   MODBUS_UNIT_ID,
+  MODBUS_WRITABLE_AREAS,
   type ModbusArea,
   type ModbusByteOrder,
   type ModbusDataType,
@@ -43,6 +44,11 @@ export function isModbusByteOrder(value: unknown): value is ModbusByteOrder {
 
 export function isBitArea(area: ModbusArea): boolean {
   return area === 'CO' || area === 'DI'
+}
+
+/** Coils and holding registers can be written; DI and IR are read-only. */
+export function isWritableArea(area: ModbusArea): boolean {
+  return MODBUS_WRITABLE_AREAS.includes(area)
 }
 
 /** Registers (or bits) one value occupies. */

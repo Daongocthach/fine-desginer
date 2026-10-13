@@ -21,6 +21,7 @@ import {
   dataTypesForArea,
   isBitArea,
   isIpv4,
+  isWritableArea,
   modbusConfigOf,
   modbusEndpointKey,
   modbusWidth,
@@ -99,8 +100,16 @@ export function createModbusTagSchema(others: readonly ModbusTagIdentity[]) {
         .refine((value) => value !== 0, validationMessage('modbus.tag.scaleZero')),
       valueOffset: z.number(validationMessage('validation.required')),
       unit: optionalText(MODBUS_TAG_UNIT_MAX_LENGTH),
+      /** Widgets may write the tag (access READ_WRITE); CO and HR only. */
+      writable: z.boolean(),
     })
     .superRefine((values, context) => {
+      if (values.writable && !isWritableArea(values.area))
+        context.addIssue({
+          code: 'custom',
+          path: ['writable'],
+          message: validationMessage('modbus.tag.writeReadOnlyArea'),
+        })
       if (!dataTypesForArea(values.area).includes(values.dataType))
         context.addIssue({
           code: 'custom',

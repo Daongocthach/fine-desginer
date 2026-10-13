@@ -8,6 +8,7 @@ import { Button } from '@/common/components/ui/button'
 import { Input } from '@/common/components/ui/input'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/common/components/ui/select'
 import { toast } from '@/common/components/ui/sonner'
+import { Switch } from '@/common/components/ui/switch'
 import { useCreateTag, useUpdateTag } from '@/features/tags/hooks/useTags'
 import type { Tag } from '@/features/tags/types'
 import {
@@ -42,6 +43,7 @@ import {
   dataTypesForArea,
   formatHexWord,
   isBitArea,
+  isWritableArea,
   modbusConfigOf,
   modbusRangeLabel,
   modbusWidth,
@@ -237,6 +239,8 @@ export function ModbusTagPanel({
                   const allowed = dataTypesForArea(next as ModbusArea)
                   if (!allowed.includes(getValues('dataType')))
                     setValue('dataType', allowed[0], { shouldDirty: true, shouldValidate: true })
+                  if (!isWritableArea(next as ModbusArea) && getValues('writable'))
+                    setValue('writable', false, { shouldDirty: true, shouldValidate: true })
                 }}
               >
                 <SelectTrigger
@@ -450,7 +454,32 @@ export function ModbusTagPanel({
       </fieldset>
 
       <div className="flex shrink-0 items-center justify-between gap-2 border-t border-border bg-background px-4 py-3">
-        <span className="text-[11px] text-muted-foreground">{t('modbus.tag.accessRead')}</span>
+        {isWritableArea(area) ? (
+          <Controller
+            control={control}
+            name="writable"
+            render={({ field }) => (
+              <label className="flex items-center gap-2 text-[11px] text-muted-foreground">
+                <Switch
+                  ref={field.ref}
+                  size="sm"
+                  checked={field.value}
+                  onCheckedChange={field.onChange}
+                  onBlur={field.onBlur}
+                  disabled={!canEdit}
+                  aria-describedby="modbus-tag-access-hint"
+                />
+                <span id="modbus-tag-access-hint">
+                  {field.value ? t('modbus.tag.accessReadWrite') : t('modbus.tag.allowWrite')}
+                </span>
+              </label>
+            )}
+          />
+        ) : (
+          <span className="text-[11px] text-muted-foreground" title={t('modbus.tag.writeReadOnlyArea')}>
+            {t('modbus.tag.accessRead')}
+          </span>
+        )}
         <div className="flex gap-2">
           <Button type="button" variant="outline" onClick={onClose} disabled={pending}>
             {t('common.cancel')}

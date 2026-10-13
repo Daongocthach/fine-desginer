@@ -18,6 +18,7 @@ import type { ModbusConnectionConfig, ModbusReadRequest } from '../types/modbus.
 import {
   formatModbusAddress,
   isModbusDataType,
+  isWritableArea,
   modbusConfigOf,
   modbusTagDecoding,
   parseModbusAddress,
@@ -74,9 +75,12 @@ export interface ModbusTagSource {
   name: string
   address: string
   dataType: string
+  access?: string | null
   unit?: string | null
   config?: Record<string, unknown> | null
 }
+
+const WRITABLE_ACCESS = new Set(['WRITE', 'READ_WRITE'])
 
 export function toModbusTagFormValues(tag: ModbusTagSource | null | undefined): ModbusTagFormValues {
   const address = tag ? parseModbusAddress(tag.address) : null
@@ -93,6 +97,7 @@ export function toModbusTagFormValues(tag: ModbusTagSource | null | undefined): 
     scale: decoding.scale,
     valueOffset: decoding.valueOffset,
     unit: tag?.unit ?? '',
+    writable: isWritableArea(area) && WRITABLE_ACCESS.has((tag?.access ?? '').toUpperCase()),
   }
 }
 
@@ -116,7 +121,7 @@ export function toModbusTagPayload(values: ModbusTagFormValues, projectId: strin
     name: values.name.trim(),
     address,
     dataType: values.dataType,
-    access: 'READ',
+    access: values.writable && isWritableArea(values.area) ? 'READ_WRITE' : 'READ',
     ...(unit ? { unit } : {}),
     metadata: { modbus: decodingConfig(values.dataType, values.byteOrder, values.scale, values.valueOffset) },
   }
