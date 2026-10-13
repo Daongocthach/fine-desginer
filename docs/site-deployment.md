@@ -1,0 +1,146 @@
+# Triển khai tại nhà máy (site, mạng cục bộ không Internet)
+
+Mỗi nhà máy chạy một bản FINE Designer riêng, đầy đủ từ database đến frontend: PostgreSQL, Redis, server (NestJS) và web (nginx + SPA). Dữ liệu vận hành (tài khoản runtime, phiên đăng nhập, release đã build, ảnh upload) nằm trong database và volume của site đó. Cài thêm hoặc nâng cấp một site không ảnh hưởng site khác.
+
+Toàn bộ được đóng gói ở văn phòng thành một file `.tar.gz` (gồm cả Docker images). File này được chép sang site bằng USB hoặc ổ mạng nội bộ, và cài mà không cần Internet.
+
+```text
+Văn phòng (có Internet)                 Nhà máy (LAN, không Internet)
+deploy/site/scripts/package.sh  ──USB──▶  scripts/install.sh | upgrade.sh
+  fine-designer-site-<ver>-<arch>.tar.gz    /opt/fine-designer/
+                                              docker-compose.yml, .env, certs/, backups/
+```
+
+## Thành phần
+
+| Service    | Image                         | Vai trò                                                      | Cổng ra mạng |
+| ---------- | ----------------------------- | ------------------------------------------------------------ | ------------ |
+| `web`      | `fine-designer/web:<ver>`     | nginx: SPA, HTTPS, proxy `/api` (kể cả WebSocket), `/uploads`, `/runtime*` | 80 → 443     |
+| `server`   | `fine-designer/server:<ver>`  | API NestJS; tự chạy `prisma migrate deploy` khi khởi động; chứa runtime template | không        |
+| `postgres` | `postgres:17-alpine`          | Database                                                     | không        |
+| `redis`    | `redis:7-alpine`              | Cache giá trị tag                                            | không        |
+
+Volume: `postgres_data`, `redis_data`, `uploads`, `storage` (release và import), `opcua_pki` (chứng chỉ OPC UA client).
+
+Source: [deploy/site](../deploy/site).
+
+## Vì sao bắt buộc HTTPS trong LAN
+
+Ở chế độ production, server bắt buộc `COOKIE_SECURE=true`, và trình duyệt chỉ lưu cookie Secure (refresh token) khi truy cập qua HTTPS. Vì vậy `install.sh` tự tạo:
+
+- `certs/ca.crt` / `ca.key`: CA nội bộ của site, hạn 10 năm. Cài `ca.crt` vào mục **Trusted Root Certification Authorities** trên các máy trạm, khi đó trình duyệt không còn cảnh báo.
+- `certs/server.crt` / `server.key`: chứng chỉ cho các IP/tên máy trong `SITE_ADDRESSES`, hạn 825 ngày. Gia hạn hoặc đổi IP bằng `scripts/update-addresses.sh`. CA được giữ nguyên nên máy trạm không phải cài lại.
+
+`CORS_ORIGINS` được sinh từ `SITE_ADDRESSES` + `HTTPS_PORT`. Người dùng phải truy cập đúng một trong các địa chỉ đó; địa chỉ khác sẽ bị từ chối đăng nhập (kiểm tra Origin chống CSRF).
+
+## Đóng gói (văn phòng)
+
+Yêu cầu: Docker có `buildx`, có Internet. Chạy từ gốc repo:
+
+```bash
+deploy/site/scripts/package.sh --version 1.4.0 --platform linux/amd64
+# IPC ARM: --platform linux/arm64 (cần QEMU nếu máy văn phòng là x86)
+```
+
+Kết quả nằm trong `deploy/site/out/` (thư mục bị bỏ qua khi build image):
+
+- `fine-designer-site-1.4.0-amd64.tar.gz`
+- `fine-designer-site-1.4.0-amd64.tar.gz.sha256`
+
+Mỗi gói có `VERSION`. Ghi lại site nào đang chạy phiên bản nào.
+
+## Chuẩn bị máy chủ tại site
+
+- Linux x86_64 (hoặc arm64 khớp với gói), tối thiểu 4 GB RAM và 40 GB ổ trống.
+- Docker Engine và Docker Compose v2. Khi máy không có Internet, mang theo bộ cài `.deb`/`.rpm` của Docker, hoặc giao máy đã cài sẵn.
+- Đồng bộ giờ: trỏ NTP vào nguồn giờ nội bộ (domain controller, router hoặc PLC/DCS có NTP). Giờ sai làm phiên đăng nhập hết hạn bất thường và lệch timestamp. Script sẽ cảnh báo khi đồng hồ chưa đồng bộ.
+- Mạng:
+  - Nên dùng hai card mạng: một sang mạng OT (PLC), một sang mạng văn phòng (người dùng). Không định tuyến giữa hai mạng này.
+  - Đặt `FINE_BIND_ADDRESS` bằng IP của card văn phòng để web chỉ mở trên mạng đó.
+  - Container kết nối PLC qua NAT của máy chủ, không cần mở thêm cổng.
+  - Nếu dải IP nhà máy trùng `10.254.254.0/24`, đổi `FINE_DOCKER_SUBNET`. Daemon Docker cũng có `bip`/`default-address-pools` (mặc định `172.17.0.0/16`); đổi trong `/etc/docker/daemon.json` nếu trùng mạng nhà máy.
+
+## Cài mới
+
+```bash
+sha256sum -c fine-designer-site-1.4.0-amd64.tar.gz.sha256
+tar -xzf fine-designer-site-1.4.0-amd64.tar.gz
+cd fine-designer-site-1.4.0-amd64
+sudo ./scripts/install.sh
+```
+
+Script sẽ:
+
+1. Kiểm tra checksum.
+2. Nạp images và tạo `/opt/fine-designer` (đổi bằng biến `FINE_HOME`).
+3. Hỏi tên nhà máy, IP/tên máy truy cập và PLC được phép kết nối.
+4. Sinh secrets riêng cho site (mật khẩu DB, JWT, khóa mã hóa) cùng chứng chỉ HTTPS.
+5. Tạo tài khoản quản trị đầu tiên.
+6. Khởi động hệ thống và chờ các service healthy.
+
+Để cài không tương tác, đặt sẵn biến môi trường `SITE_NAME`, `SITE_ADDRESSES`, `MODBUS_ALLOWED_HOSTS`, `OPC_UA_ALLOWED_HOSTS`, `FINE_ADMIN_USERNAME`, `FINE_ADMIN_PASSWORD`.
+
+Không chạy `prisma db seed` tại site: seed tạo dữ liệu demo với mật khẩu cố định. Tài khoản đầu tiên được tạo bằng `server/bootstrap-admin.cjs`, và script này chỉ tạo khi chưa có ADMIN nào.
+
+Sau khi cài:
+
+- Sao lưu `/opt/fine-designer/.env` và `certs/ca.key` ra nơi an toàn. Mất `DATABASE_CONNECTIONS_ENCRYPTION_KEY` thì mật khẩu kết nối database đã lưu không đọc lại được.
+- Đặt lịch backup (mục bên dưới).
+- Mang dự án từ site khác sang bằng **Export/Import package** ([releases-runtime.md](releases-runtime.md#exportimport)). Gói không mang theo tài khoản, credential hay lịch sử; cần map lại datasource sang PLC của site mới rồi publish lại.
+
+## Kiểm tra kết nối PLC (không dùng ping)
+
+Nhiều nhà máy chặn ICMP, nên ping không trả lời không có nghĩa là mất kết nối. Hãy kiểm tra đúng cổng TCP:
+
+```bash
+/opt/fine-designer/scripts/check-plc.sh 192.168.1.10 502 4840
+```
+
+Script thử kết nối từ máy chủ và từ trong container server. IP PLC còn phải nằm trong `MODBUS_ALLOWED_HOSTS` / `OPC_UA_ALLOWED_HOSTS` của `.env`. Sau khi sửa `.env`, chạy `docker compose up -d server` trong `/opt/fine-designer`.
+
+## Vận hành
+
+Chạy lệnh trong `/opt/fine-designer`:
+
+| Việc                         | Lệnh                                                       |
+| ---------------------------- | ---------------------------------------------------------- |
+| Trạng thái                   | `docker compose ps`                                        |
+| Log server                   | `docker compose logs -f --tail 200 server`                 |
+| Khởi động lại                | `docker compose restart server web`                        |
+| Backup                       | `sudo scripts/backup.sh`                                   |
+| Khôi phục                    | `sudo scripts/restore.sh backups/<tên-backup>`             |
+| Đổi IP / gia hạn chứng chỉ   | `sudo scripts/update-addresses.sh "10.10.1.25,scada.local"` |
+| Gói chẩn đoán gửi hỗ trợ     | `sudo scripts/diagnostics.sh`                              |
+
+Log Docker được xoay vòng (5 × 20 MB mỗi service) để không đầy ổ.
+
+### Backup
+
+`backup.sh` gồm `pg_dump` database, `uploads`, `storage`, `.env` và chứng chỉ, có checksum, và giữ `BACKUP_KEEP` bản gần nhất. Nên chạy hằng đêm:
+
+```cron
+15 2 * * * root /opt/fine-designer/scripts/backup.sh >> /var/log/fine-backup.log 2>&1
+```
+
+Định kỳ chép thư mục `backups/` ra ổ khác hoặc USB. Backup nằm trên cùng ổ với hệ thống thì không cứu được khi hỏng ổ.
+
+## Nâng cấp
+
+```bash
+tar -xzf fine-designer-site-1.5.0-amd64.tar.gz
+cd fine-designer-site-1.5.0-amd64
+sudo ./scripts/upgrade.sh
+```
+
+Trình tự: kiểm tra gói → backup → nạp image mới → cập nhật `docker-compose.yml`/scripts (giữ `.env`, certs, backups và thêm biến mới vào `.env`) → khởi động (server tự chạy migration) → chờ healthy.
+
+Nếu server hoặc web không healthy, script tự quay về phiên bản cũ và khôi phục database từ bản backup vừa tạo. Log lỗi được lưu tại `upgrade-failed-<ver>.log`.
+
+Vì các site nâng cấp lệch nhau và có cơ chế quay lại, migration nên theo hướng mở rộng: thêm bảng hoặc cột; việc xóa hay đổi tên cột để sang phiên bản sau, khi code không còn dùng.
+
+## Không phụ thuộc Internet
+
+- Font Inter được đóng gói kèm (`@fontsource-variable/inter`); ảnh mẫu của dự án nằm trong `designer-web/public/images/project-presets/`. Các dự án cũ còn lưu URL Unsplash được tự đổi sang ảnh cục bộ khi hiển thị.
+- Monaco editor được bundle sẵn, không tải từ CDN.
+- AI gateway (9Router) chỉ hoạt động khi có trong mạng nội bộ (`AI_BASE_URL`). Nếu không có, các tính năng AI báo mất kết nối, các phần còn lại vẫn chạy bình thường.
+- Khi thêm thư viện hoặc tài nguyên frontend, không dùng URL ngoài (CDN, Google Fonts, ảnh online). Kiểm tra bằng lệnh `grep -rE "https?://" designer-web/dist` sau khi build.

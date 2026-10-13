@@ -1,0 +1,82 @@
+# syntax=docker/dockerfile:1
+#
+# FINE Designer — images cho bản cài tại nhà máy (site), build từ thư mục gốc repo:
+#
+#   docker buildx build -f deploy/site/Dockerfile --target server -t fine-designer/server:<ver> .
+#   docker buildx build -f deploy/site/Dockerfile --target web    -t fine-designer/web:<ver> .
+#
+# Bình thường không gọi tay; dùng deploy/site/scripts/package.sh (build + đóng gói offline).
+# Image chạy hoàn toàn không cần Internet: font, ảnh, runtime template đều nằm trong image.
+
+ARG NODE_IMAGE=node:22-bookworm-slim
+ARG NGINX_IMAGE=nginx:1.27-alpine
+
+# ---------------------------------------------------------------------------
+# Frontend: designer app (dist/) và runtime template (dist-runtime/)
+# ---------------------------------------------------------------------------
+FROM ${NODE_IMAGE} AS web-build
+WORKDIR /src/designer-web
+COPY designer-web/package.json designer-web/package-lock.json ./
+RUN npm ci --no-audit --no-fund
+COPY designer-web/ ./
+# API luôn cùng origin với web (nginx proxy /api) nên dùng đường dẫn tương đối.
+ENV VITE_API_URL=/api
+RUN npm run build && npm run build:runtime
+
+# ---------------------------------------------------------------------------
+# Backend: NestJS + Prisma
+# ---------------------------------------------------------------------------
+FROM ${NODE_IMAGE} AS server-build
+# bcrypt cần trình biên dịch khi không có bản prebuilt; Prisma cần openssl.
+RUN apt-get update \
+  && apt-get install -y --no-install-recommends python3 make g++ openssl ca-certificates \
+  && rm -rf /var/lib/apt/lists/*
+RUN corepack enable && corepack prepare pnpm@11.25.0 --activate
+WORKDIR /src/designer-server
+COPY designer-server/package.json designer-server/pnpm-lock.yaml designer-server/pnpm-workspace.yaml ./
+RUN pnpm install --frozen-lockfile
+COPY designer-server/ ./
+RUN pnpm prisma:generate && pnpm build
+
+# ---------------------------------------------------------------------------
+# Image server: chạy migration rồi start API
+# ---------------------------------------------------------------------------
+FROM ${NODE_IMAGE} AS server
+RUN apt-get update \
+  && apt-get install -y --no-install-recommends openssl ca-certificates tini curl \
+  && rm -rf /var/lib/apt/lists/*
+# CHECKPOINT_DISABLE: Prisma CLI không gọi ra Internet kiểm tra phiên bản (site offline).
+ENV NODE_ENV=production \
+    PORT=3000 \
+    CHECKPOINT_DISABLE=1 \
+    PRISMA_HIDE_UPDATE_MESSAGE=1
+WORKDIR /app/designer-server
+# Giữ node_modules đầy đủ: Prisma CLI (devDependency) cần cho `migrate deploy` lúc khởi động.
+COPY --from=server-build --chown=node:node /src/designer-server/node_modules ./node_modules
+COPY --from=server-build --chown=node:node /src/designer-server/dist ./dist
+COPY --from=server-build --chown=node:node /src/designer-server/prisma ./prisma
+COPY --from=server-build --chown=node:node /src/designer-server/package.json ./package.json
+COPY --chown=node:node deploy/site/server/ ./site/
+# Mặc định RUNTIME_TEMPLATE_DIR=../designer-web/dist-runtime → /app/designer-web/dist-runtime
+COPY --from=web-build --chown=node:node /src/designer-web/dist-runtime /app/designer-web/dist-runtime
+RUN chmod +x ./site/entrypoint.sh \
+  && mkdir -p uploads storage/releases storage/work /home/node/.config \
+  && chown -R node:node uploads storage /home/node/.config
+USER node
+EXPOSE 3000
+HEALTHCHECK --interval=15s --timeout=5s --start-period=90s --retries=5 \
+  CMD curl -fsS http://127.0.0.1:3000/api/health || exit 1
+ENTRYPOINT ["/usr/bin/tini", "--", "./site/entrypoint.sh"]
+CMD ["node", "dist/main.js"]
+
+# ---------------------------------------------------------------------------
+# Image web: nginx phục vụ SPA, HTTPS nội bộ và proxy về server
+# ---------------------------------------------------------------------------
+FROM ${NGINX_IMAGE} AS web
+RUN rm -f /etc/nginx/conf.d/default.conf
+# Image nginx chính thức render templates/*.template → conf.d/ bằng envsubst lúc khởi động.
+COPY deploy/site/nginx/fine-designer.conf.template /etc/nginx/templates/fine-designer.conf.template
+COPY --from=web-build /src/designer-web/dist /usr/share/nginx/html
+EXPOSE 80 443
+HEALTHCHECK --interval=15s --timeout=5s --start-period=10s --retries=5 \
+  CMD wget -q --spider http://127.0.0.1/nginx-health || exit 1

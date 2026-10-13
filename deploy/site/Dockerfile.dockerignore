@@ -1,0 +1,18 @@
+# Build context = gốc repo. Chỉ gửi source; mọi thứ build lại trong image.
+**/node_modules
+**/dist
+**/dist-runtime
+**/coverage
+**/*.tsbuildinfo
+**/.env
+**/.env.*
+!**/.env.example
+**/.local
+**/uploads
+**/storage
+.git
+.agents
+deploy/site/out
+deploy/site/.work
+opcua-simulator
+semantic-review

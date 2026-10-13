@@ -17,6 +17,7 @@ FINE Designer là ứng dụng Web SCADA/HMI gồm:
 - `designer-web/`: React + TypeScript + Vite + Tailwind CSS + shadcn/ui.
 - `designer-server/`: NestJS + Prisma.
 - `database/`: PostgreSQL migrations, seed và tài liệu thiết kế.
+- `deploy/site/`: đóng gói và cài offline tại nhà máy (Docker images, compose, script cài/nâng cấp/backup). Xem `docs/site-deployment.md`.
 
 Luồng chính:
 

@@ -1,0 +1,124 @@
+# FINE Designer — bản cài tại một nhà máy (site).
+#
+# Mọi image được nạp sẵn từ gói offline (docker load), compose không build và không pull.
+# Cấu hình nằm trong .env cạnh file này (install.sh tạo từ .env.example).
+# Chỉ container "web" mở cổng ra mạng; PostgreSQL và Redis chỉ nằm trong mạng nội bộ của Docker.
+
+name: fine-designer
+
+x-logging: &logging
+  driver: json-file
+  options:
+    max-size: "20m"
+    max-file: "5"
+
+services:
+  postgres:
+    image: ${POSTGRES_IMAGE:-postgres:17-alpine}
+    pull_policy: never
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: fine_designer
+      POSTGRES_USER: fine
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD chưa đặt trong .env}
+      TZ: ${TZ:-Asia/Ho_Chi_Minh}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U fine -d fine_designer"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+    logging: *logging
+
+  redis:
+    image: ${REDIS_IMAGE:-redis:7-alpine}
+    pull_policy: never
+    restart: unless-stopped
+    command: ["redis-server", "--appendonly", "yes"]
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+    logging: *logging
+
+  server:
+    image: fine-designer/server:${FINE_VERSION:?FINE_VERSION chưa đặt trong .env}
+    pull_policy: never
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    environment:
+      NODE_ENV: production
+      PORT: 3000
+      TZ: ${TZ:-Asia/Ho_Chi_Minh}
+      DATABASE_URL: postgresql://fine:${POSTGRES_PASSWORD}@postgres:5432/fine_designer
+      REDIS_URL: redis://redis:6379
+      REDIS_KEY_PREFIX: "fine:"
+      JWT_SECRET: ${JWT_SECRET:?JWT_SECRET chưa đặt trong .env}
+      JWT_EXPIRES_IN: ${JWT_EXPIRES_IN:-15m}
+      REFRESH_TOKEN_TTL_DAYS: ${REFRESH_TOKEN_TTL_DAYS:-7}
+      COOKIE_SECURE: "true"
+      COOKIE_SAME_SITE: lax
+      CORS_ORIGINS: ${CORS_ORIGINS:?CORS_ORIGINS chưa đặt trong .env}
+      # Một proxy (nginx) đứng trước server.
+      TRUST_PROXY: 1
+      UPLOAD_DIR: uploads
+      RELEASE_STORAGE_DIR: storage/releases
+      RELEASE_WORK_DIR: storage/work
+      RUNTIME_TEMPLATE_DIR: ../designer-web/dist-runtime
+      OPC_UA_ALLOWED_HOSTS: ${OPC_UA_ALLOWED_HOSTS:?OPC_UA_ALLOWED_HOSTS chưa đặt trong .env}
+      MODBUS_ALLOWED_HOSTS: ${MODBUS_ALLOWED_HOSTS:?MODBUS_ALLOWED_HOSTS chưa đặt trong .env}
+      OPC_UA_SUBSCRIPTIONS_ENABLED: ${OPC_UA_SUBSCRIPTIONS_ENABLED:-true}
+      OPC_UA_SIMULATOR_ENABLED: "false"
+      DATABASE_CONNECTIONS_ENCRYPTION_KEY: ${DATABASE_CONNECTIONS_ENCRYPTION_KEY:-}
+      # Site không có Internet: AI gateway chỉ dùng khi có 9Router trong mạng nội bộ.
+      AI_BASE_URL: ${AI_BASE_URL:-http://127.0.0.1:20128/v1}
+      AI_API_KEY: ${AI_API_KEY:-}
+      AI_MODEL: ${AI_MODEL:-}
+    volumes:
+      - uploads:/app/designer-server/uploads
+      - storage:/app/designer-server/storage
+      - opcua_pki:/home/node/.config
+    # Container ra PLC qua NAT của máy chủ (dùng card mạng OT của máy chủ), không cần mở cổng.
+    logging: *logging
+
+  web:
+    image: fine-designer/web:${FINE_VERSION}
+    pull_policy: never
+    restart: unless-stopped
+    depends_on:
+      server:
+        condition: service_healthy
+    environment:
+      TZ: ${TZ:-Asia/Ho_Chi_Minh}
+      # Cổng HTTPS người dùng thấy, để chuyển hướng http → https đúng cổng.
+      FINE_PUBLIC_HTTPS_PORT: ${HTTPS_PORT:-443}
+    ports:
+      - "${FINE_BIND_ADDRESS:-0.0.0.0}:${HTTP_PORT:-80}:80"
+      - "${FINE_BIND_ADDRESS:-0.0.0.0}:${HTTPS_PORT:-443}:443"
+    volumes:
+      - ./certs/server.crt:/etc/nginx/certs/server.crt:ro
+      - ./certs/server.key:/etc/nginx/certs/server.key:ro
+    logging: *logging
+
+# Subnet nội bộ của Docker. Đổi FINE_DOCKER_SUBNET nếu trùng dải IP của nhà máy
+# (mặc định Docker dùng 172.17-172.31.x.x, hay trùng mạng OT/văn phòng).
+networks:
+  default:
+    ipam:
+      config:
+        - subnet: ${FINE_DOCKER_SUBNET:-10.254.254.0/24}
+
+volumes:
+  postgres_data:
+  redis_data:
+  uploads:
+  storage:
+  opcua_pki:

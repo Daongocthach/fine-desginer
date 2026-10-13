@@ -1,0 +1,82 @@
+#!/usr/bin/env bash
+# Nâng cấp bản cài tại site lên phiên bản trong gói này, KHÔNG cần Internet.
+#
+# Chạy từ thư mục gói MỚI đã giải nén:
+#   sudo ./scripts/upgrade.sh [--yes]
+#
+# Trình tự: kiểm tra gói → backup → nạp image mới → cập nhật compose/scripts → khởi động
+# (server tự chạy migration) → kiểm tra health. Nếu lỗi: tự quay về phiên bản cũ và khôi phục
+# database từ bản backup vừa tạo.
+
+PACKAGE_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+# shellcheck source=common.sh
+source "$PACKAGE_DIR/scripts/common.sh"
+
+require_docker
+[ -f "$PACKAGE_DIR/VERSION" ] || die "Chạy script từ thư mục gói cài mới (thiếu VERSION)."
+[ -f "$FINE_HOME/.env" ] || die "Chưa có bản cài tại $FINE_HOME. Dùng scripts/install.sh."
+
+NEW_VERSION="$(cat "$PACKAGE_DIR/VERSION")"
+OLD_VERSION="$(env_get FINE_VERSION)"
+log "Nâng cấp $OLD_VERSION → $NEW_VERSION tại $FINE_HOME"
+
+if [ "$NEW_VERSION" = "$OLD_VERSION" ]; then
+  warn "Phiên bản giống bản đang chạy; tiếp tục sẽ cài lại."
+fi
+if [ "${1:-}" != "--yes" ] && [ -t 0 ]; then
+  read -r -p "Hệ thống sẽ dừng vài phút trong lúc nâng cấp. Tiếp tục? [y/N] " answer
+  [[ "$answer" =~ ^[yY]$ ]] || die "Đã hủy."
+fi
+
+verify_package "$PACKAGE_DIR"
+check_time_sync
+
+# 1. Backup bằng phiên bản đang chạy.
+log "Backup trước khi nâng cấp..."
+BACKUP_PATH="$("$FINE_HOME/scripts/backup.sh" | tail -n 1)"
+[ -d "$BACKUP_PATH" ] || die "Backup thất bại, dừng nâng cấp (chưa thay đổi gì)."
+log "Backup: $BACKUP_PATH"
+
+# 2. Giữ bản sao file cấu hình cũ để quay lại.
+ROLLBACK_DIR="$FINE_HOME/.rollback-$OLD_VERSION"
+rm -rf "$ROLLBACK_DIR"
+mkdir -p "$ROLLBACK_DIR"
+cp -r "$FINE_HOME/docker-compose.yml" "$FINE_HOME/scripts" "$ROLLBACK_DIR/"
+cp "$FINE_HOME/.env" "$ROLLBACK_DIR/env"
+
+rollback() {
+  trap - ERR
+  warn "Nâng cấp lỗi — quay về $OLD_VERSION và khôi phục database từ backup."
+  dc logs --tail 200 server >"$FINE_HOME/upgrade-failed-$NEW_VERSION.log" 2>&1 || true
+  dc down >/dev/null 2>&1 || true
+  cp "$ROLLBACK_DIR/docker-compose.yml" "$FINE_HOME/docker-compose.yml"
+  rm -rf "$FINE_HOME/scripts" && cp -r "$ROLLBACK_DIR/scripts" "$FINE_HOME/scripts"
+  install -m 600 "$ROLLBACK_DIR/env" "$FINE_HOME/.env"
+  "$FINE_HOME/scripts/restore.sh" "$BACKUP_PATH" --yes
+  die "Đã quay về $OLD_VERSION. Log lỗi: $FINE_HOME/upgrade-failed-$NEW_VERSION.log"
+}
+
+# 3. Nạp image và cập nhật file của bản cài (giữ .env, certs, backups).
+load_images "$PACKAGE_DIR"
+cp "$PACKAGE_DIR/docker-compose.yml" "$PACKAGE_DIR/.env.example" "$PACKAGE_DIR/VERSION" "$FINE_HOME/"
+cp "$PACKAGE_DIR"/scripts/*.sh "$FINE_HOME/scripts/"
+chmod +x "$FINE_HOME"/scripts/*.sh
+[ -d "$PACKAGE_DIR/docs" ] && rm -rf "$FINE_HOME/docs" && cp -r "$PACKAGE_DIR/docs" "$FINE_HOME/"
+
+# Biến mới trong .env.example mà .env cũ chưa có: thêm với giá trị mặc định.
+while IFS= read -r line; do
+  key="${line%%=*}"
+  grep -q "^${key}=" "$FINE_HOME/.env" || { echo "$line" >>"$FINE_HOME/.env"; log "Thêm biến mới vào .env: $key"; }
+done < <(grep -E '^[A-Z_][A-Z0-9_]*=' "$PACKAGE_DIR/.env.example")
+env_set FINE_VERSION "$NEW_VERSION"
+
+# 4. Khởi động phiên bản mới (migration chạy trong entrypoint của server).
+trap rollback ERR
+dc up -d --remove-orphans
+wait_healthy server 300
+wait_healthy web 60
+trap - ERR
+
+log "Đã nâng cấp lên $NEW_VERSION. Backup trước nâng cấp: $BACKUP_PATH"
+log "Kiểm tra nhanh: đăng nhập, mở một dự án, xem runtime và giá trị tag."
+log "Image cũ vẫn giữ để có thể quay lại; dọn khi đã ổn định: docker image rm fine-designer/server:$OLD_VERSION fine-designer/web:$OLD_VERSION"
