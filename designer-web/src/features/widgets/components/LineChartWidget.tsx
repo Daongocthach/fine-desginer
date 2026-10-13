@@ -1,4 +1,5 @@
 import { useState, useMemo } from 'react'
+import { useTagHistory } from '@/features/monitoring/hooks/useMonitoring'
 import { useTranslation } from 'react-i18next'
 import type { WidgetComponentProps } from '../types'
 import { widgetText as text } from '../utils/widget-values.utils'
@@ -21,7 +22,7 @@ const SAMPLE_SERIES_VALUES: number[][] = [
   [5, 12, 15, 20, 25, 30, 35, 40, 45, 48, 50, 52],
 ]
 
-export function LineChartWidget({ widget, value, values, runtime }: WidgetComponentProps) {
+export function LineChartWidget({ widget, value, values, runtime, projectId }: WidgetComponentProps) {
   const { t } = useTranslation()
   const config = widget.config
   const sampleAllowed = useWidgetSampleMode(runtime)
@@ -45,8 +46,15 @@ export function LineChartWidget({ widget, value, values, runtime }: WidgetCompon
   const configMin = typeof config.min === 'number' && Number.isFinite(config.min) ? config.min : 0
   const configMax =
     typeof config.max === 'number' && Number.isFinite(config.max) && config.max > configMin ? config.max : 100
+  // Historian: the last `historyMinutes` are loaded when the chart opens, then live values follow.
+  const historyMinutes =
+    typeof config.historyMinutes === 'number' && config.historyMinutes > 0 ? Math.min(10_080, config.historyMinutes) : 0
   const maxPoints =
-    typeof config.maxPoints === 'number' && config.maxPoints >= 2 ? Math.min(1000, Math.floor(config.maxPoints)) : 30
+    typeof config.maxPoints === 'number' && config.maxPoints >= 2
+      ? Math.min(historyMinutes ? 5000 : 1000, Math.floor(config.maxPoints))
+      : historyMinutes
+        ? 1000
+        : 30
   const defaultLineWidth = typeof config.lineWidth === 'number' && config.lineWidth > 0 ? config.lineWidth : 2.5
   const unit = typeof config.unit === 'string' ? config.unit : ''
   // Value axis (opt-in): tick labels on the left, grid lines on the ticks and a chart that fills its box.
@@ -99,6 +107,52 @@ export function LineChartWidget({ widget, value, values, runtime }: WidgetCompon
     return map
   }, [seriesConfig, values, value, config.value])
 
+  const seriesTags = useMemo(
+    () =>
+      seriesConfig.flatMap((s, idx) => {
+        const property = idx === 0 ? ['value', 'series'] : idx === 1 ? ['value2'] : []
+        const tagId =
+          s.tagId ?? widget.bindings?.find((binding) => binding.property && property.includes(binding.property))?.tagId
+        return tagId ? [[s.id, tagId] as const] : []
+      }),
+    [seriesConfig, widget.bindings],
+  )
+  const [openedAt] = useState(() => Date.now())
+  const historyQuery = useMemo(
+    () =>
+      runtime && historyMinutes && seriesTags.length
+        ? {
+            tagIds: [...new Set(seriesTags.map(([, tagId]) => tagId))],
+            from: new Date(openedAt - historyMinutes * 60_000).toISOString(),
+            to: new Date(openedAt).toISOString(),
+            maxPoints,
+          }
+        : null,
+    [historyMinutes, maxPoints, openedAt, runtime, seriesTags],
+  )
+  const historyResult = useTagHistory(projectId, historyQuery)
+  const storedPoints = useMemo<SeriesPoint[]>(() => {
+    const series = historyResult.data?.series ?? []
+    if (!series.length) return []
+    const byTag = new Map(series.map((item) => [item.tagId, item.points]))
+    const times = [...new Set(series.flatMap((item) => item.points.map((point) => point.ts)))].sort((a, b) => a - b)
+    const last: Record<string, number | undefined> = {}
+    const cursor: Record<string, number> = {}
+    return times.map((time) => {
+      for (const [seriesId, tagId] of seriesTags) {
+        const points = byTag.get(tagId) ?? []
+        let index = cursor[seriesId] ?? 0
+        while (index < points.length && points[index].ts <= time) {
+          const point = points[index]
+          last[seriesId] = typeof point.value === 'number' ? point.value : undefined
+          index++
+        }
+        cursor[seriesId] = index
+      }
+      return { t: time, values: { ...last } }
+    })
+  }, [historyResult.data, seriesTags])
+
   const [prevReadings, setPrevReadings] = useState<Record<string, number | undefined>>({})
   const [history, setHistory] = useState<SeriesPoint[]>([])
 
@@ -129,7 +183,7 @@ export function LineChartWidget({ widget, value, values, runtime }: WidgetCompon
   }
 
   const isLive = Object.values(currentReadings).some((v) => v !== undefined && Number.isFinite(v))
-  const sample = !isLive && history.length === 0
+  const sample = !isLive && history.length === 0 && storedPoints.length === 0
   const noData = seriesConfig.length === 0 || (!sampleAllowed && sample)
 
   // Build points for rendering
@@ -158,8 +212,19 @@ export function LineChartWidget({ widget, value, values, runtime }: WidgetCompon
         }
       })
     }
-    return history.slice(-maxPoints)
-  }, [sample, sampleAllowed, history, seriesConfig, maxPoints, config.sampleSeries, config.sampleIntervalMs, sampleEnd])
+    const firstLive = history[0]?.t ?? Infinity
+    return [...storedPoints.filter((point) => point.t < firstLive), ...history].slice(-maxPoints)
+  }, [
+    sample,
+    sampleAllowed,
+    history,
+    storedPoints,
+    seriesConfig,
+    maxPoints,
+    config.sampleSeries,
+    config.sampleIntervalMs,
+    sampleEnd,
+  ])
 
   // Active series (configured as visible and not hidden by user toggle)
   const activeSeries = useMemo(() => {

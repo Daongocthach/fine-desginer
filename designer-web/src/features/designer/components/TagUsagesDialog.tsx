@@ -11,7 +11,7 @@ import { paths } from '@/constants/routes'
 import { useProjectTags } from '@/features/tags/hooks'
 import { tagBelongsToProject } from '@/features/widgets/utils/binding-values.utils'
 import { getErrorMessage } from '@/services/api'
-import { getTagUsages, type TagUsage } from '../services/tag-usages.service'
+import { getTagUsages, replaceTagInProject, type TagUsage } from '../services/tag-usages.service'
 import { useOptionalDesignerStore } from '../stores/designer.store'
 import { replaceTagInWidgets } from '../utils/tag-replace.utils'
 import { TagPicker } from './TagPicker'
@@ -37,6 +37,8 @@ export function TagUsagesDialog({ open, onOpenChange, projectId, screenId }: Tag
   const [view, setView] = useState<View>('tag')
   const [tagId, setTagId] = useState<string>()
   const [replacement, setReplacement] = useState<string>()
+  const [replacingAll, setReplacingAll] = useState(false)
+  const [confirmAll, setConfirmAll] = useState(false)
   const tagsQuery = useProjectTags(projectId, open)
   const usagesQuery = useQuery({
     queryKey: ['tag-usages', projectId ?? ''],
@@ -87,6 +89,26 @@ export function TagUsagesDialog({ open, onOpenChange, projectId, screenId }: Tag
       }),
     )
     void usagesQuery.refetch()
+  }
+
+  const replaceEverywhere = async () => {
+    if (!tagId || !replacement || !projectId) return
+    setReplacingAll(true)
+    try {
+      const result = await replaceTagInProject(projectId, tagId, replacement)
+      toast.success(
+        t('designer.tagUsages.replacedProject', {
+          screens: result.screenIds.length,
+          count: result.changes + result.handlers,
+        }),
+      )
+      setConfirmAll(false)
+      void usagesQuery.refetch()
+    } catch (error) {
+      toast.error(getErrorMessage(error, t('designer.tagUsages.replaceProjectError')))
+    } finally {
+      setReplacingAll(false)
+    }
   }
 
   const usageList = (items: readonly TagUsage[], showTag = false) =>
@@ -207,6 +229,22 @@ export function TagUsagesDialog({ open, onOpenChange, projectId, screenId }: Tag
                         onClick={replaceOnScreen}
                       >
                         {t('designer.tagUsages.replace')}
+                      </Button>
+                    </div>
+                    <div className="flex items-center justify-between gap-2 border-t border-border pt-2">
+                      <span className="text-[11px] text-muted-foreground">
+                        {confirmAll
+                          ? t('designer.tagUsages.replaceProjectConfirm')
+                          : t('designer.tagUsages.replaceProjectHint')}
+                      </span>
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant={confirmAll ? 'destructive' : 'outline'}
+                        disabled={!replacement || replacement === tagId || replacingAll || usages.length === 0}
+                        onClick={() => (confirmAll ? void replaceEverywhere() : setConfirmAll(true))}
+                      >
+                        {confirmAll ? t('designer.tagUsages.replaceProjectGo') : t('designer.tagUsages.replaceProject')}
                       </Button>
                     </div>
                   </div>

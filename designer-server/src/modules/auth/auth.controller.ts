@@ -114,6 +114,16 @@ export class AuthController {
     this.clearRefreshCookie(response);
   }
 
+  @Public()
+  @Get('options')
+  @ApiOperation({ summary: 'Sign-in options shown on the login page' })
+  options() {
+    return {
+      allowRegistration:
+        this.config.get<boolean>('ALLOW_REGISTRATION') !== false,
+    };
+  }
+
   @Get('me')
   @Header('Cache-Control', 'no-store')
   @ApiBearerAuth()

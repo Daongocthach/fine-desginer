@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react'
+import { MonitoringSourceContext, runtimeMonitoringSource } from '@/features/monitoring/hooks/useMonitoring'
 import { useTranslation } from 'react-i18next'
 import { useShallow } from 'zustand/react/shallow'
 import { Navigate, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom'
@@ -344,6 +345,7 @@ function RuntimeView({ projectId, credential, viewerKey, releaseId, onLoaded }: 
   // Tag list tables read their own page of tags; keyed by release so a reload never mixes filters.
   const tagListData = useRuntimeTagListData(credential, `${viewerKey}:${publication?.id ?? ''}`, tagSource, liveEnabled)
   const dataTableSource = useRuntimeDataTableSource(credential, `${viewerKey}:${publication?.id ?? ''}`)
+  const monitoringSource = useMemo(() => runtimeMonitoringSource(credential, viewerKey), [credential, viewerKey])
   const [stale, setStale] = useState(false)
   const snapshotProjectId = snapshot?.project.id
   const { clear: clearPopups } = popups
@@ -398,84 +400,86 @@ function RuntimeView({ projectId, credential, viewerKey, releaseId, onLoaded }: 
     <RuntimeCodeContext.Provider value={snapshot.codeAssets}>
       <TagListTableContext.Provider value={tagListData}>
         <DataTableSourceContext.Provider value={dataTableSource}>
-          <WidgetWriteGuardProvider>
-            <VariableWriterContext.Provider value={writeVariable}>
-              <WidgetViewerContext.Provider value={viewerContextValue}>
-                <LiveDataStaleProvider stale={stale}>
-                  <ScriptRuntime
-                    projectId={project.id}
-                    projectName={snapshot.project.name}
-                    screen={{ id: screen.id, name: screen.name }}
-                    handlers={activeHandlers}
-                    writers={scriptWriters}
-                    values={tagValues}
-                    onNavigate={navigateToScreen}
-                    onOpenPopup={popups.open}
-                    onClosePopup={popups.close}
-                    onWriteTag={writeTag}
-                  >
-                    <main className="h-screen h-dvh max-h-dvh overflow-hidden bg-black text-foreground">
-                      {(writeOutdated || hasNewerRelease(project.activePublicationId, publication.id)) && (
-                        <RuntimeReleaseNotice />
-                      )}
-                      {liveEnabled && (
-                        <RuntimeLiveStatus
-                          showBadge={false}
-                          values={tagValues}
-                          error={tagValuesQuery.error}
-                          partialErrors={tagValuesQuery.data?.errors ?? []}
-                          fetching={tagValuesQuery.isFetching}
-                          updatedAt={tagValuesQuery.dataUpdatedAt}
-                          onStaleChange={setStale}
-                        />
-                      )}
-                      <ScaledStage
-                        width={screen.width}
-                        height={screen.height}
-                        background={screen.background}
-                        mode={scaleMode}
-                      >
-                        <RuntimeWidgetCanvas
-                          widgets={stageWidgets}
-                          screenId={screen.id}
+          <MonitoringSourceContext.Provider value={monitoringSource}>
+            <WidgetWriteGuardProvider>
+              <VariableWriterContext.Provider value={writeVariable}>
+                <WidgetViewerContext.Provider value={viewerContextValue}>
+                  <LiveDataStaleProvider stale={stale}>
+                    <ScriptRuntime
+                      projectId={project.id}
+                      projectName={snapshot.project.name}
+                      screen={{ id: screen.id, name: screen.name }}
+                      handlers={activeHandlers}
+                      writers={scriptWriters}
+                      values={tagValues}
+                      onNavigate={navigateToScreen}
+                      onOpenPopup={popups.open}
+                      onClosePopup={popups.close}
+                      onWriteTag={writeTag}
+                    >
+                      <main className="h-screen h-dvh max-h-dvh overflow-hidden bg-black text-foreground">
+                        {(writeOutdated || hasNewerRelease(project.activePublicationId, publication.id)) && (
+                          <RuntimeReleaseNotice />
+                        )}
+                        {liveEnabled && (
+                          <RuntimeLiveStatus
+                            showBadge={false}
+                            values={tagValues}
+                            error={tagValuesQuery.error}
+                            partialErrors={tagValuesQuery.data?.errors ?? []}
+                            fetching={tagValuesQuery.isFetching}
+                            updatedAt={tagValuesQuery.dataUpdatedAt}
+                            onStaleChange={setStale}
+                          />
+                        )}
+                        <ScaledStage
                           width={screen.width}
                           height={screen.height}
-                          projectId={screen.projectId}
-                          locale={runtimeLocale}
-                          projectLanguages={languages}
-                          values={tagValues}
-                          popupStack={popups.stack}
-                          onLocaleChange={changeLocale}
-                          onNavigate={navigateToScreen}
-                          onOpenPopup={popups.open}
-                          onClosePopup={popups.close}
-                          onWriteTag={writeTag}
-                        />
-                      </ScaledStage>
-                      {!activePopupIsWidget && (
-                        <RuntimePopupDialog
-                          popupScreenId={popups.activeId}
-                          tagMap={popups.activeTagMap}
-                          projectId={project.id}
-                          locale={runtimeLocale}
-                          languages={languages}
-                          translations={translations}
-                          values={tagValues}
-                          onLocaleChange={changeLocale}
-                          onNavigate={navigateToScreen}
-                          onOpenPopup={popups.open}
-                          onClose={popups.close}
-                          onWriteTag={writeTag}
-                          screens={snapshot.screens}
-                          widgetsByScreen={snapshot.widgetsByScreen}
-                        />
-                      )}
-                    </main>
-                  </ScriptRuntime>
-                </LiveDataStaleProvider>
-              </WidgetViewerContext.Provider>
-            </VariableWriterContext.Provider>
-          </WidgetWriteGuardProvider>
+                          background={screen.background}
+                          mode={scaleMode}
+                        >
+                          <RuntimeWidgetCanvas
+                            widgets={stageWidgets}
+                            screenId={screen.id}
+                            width={screen.width}
+                            height={screen.height}
+                            projectId={screen.projectId}
+                            locale={runtimeLocale}
+                            projectLanguages={languages}
+                            values={tagValues}
+                            popupStack={popups.stack}
+                            onLocaleChange={changeLocale}
+                            onNavigate={navigateToScreen}
+                            onOpenPopup={popups.open}
+                            onClosePopup={popups.close}
+                            onWriteTag={writeTag}
+                          />
+                        </ScaledStage>
+                        {!activePopupIsWidget && (
+                          <RuntimePopupDialog
+                            popupScreenId={popups.activeId}
+                            tagMap={popups.activeTagMap}
+                            projectId={project.id}
+                            locale={runtimeLocale}
+                            languages={languages}
+                            translations={translations}
+                            values={tagValues}
+                            onLocaleChange={changeLocale}
+                            onNavigate={navigateToScreen}
+                            onOpenPopup={popups.open}
+                            onClose={popups.close}
+                            onWriteTag={writeTag}
+                            screens={snapshot.screens}
+                            widgetsByScreen={snapshot.widgetsByScreen}
+                          />
+                        )}
+                      </main>
+                    </ScriptRuntime>
+                  </LiveDataStaleProvider>
+                </WidgetViewerContext.Provider>
+              </VariableWriterContext.Provider>
+            </WidgetWriteGuardProvider>
+          </MonitoringSourceContext.Provider>
         </DataTableSourceContext.Provider>
       </TagListTableContext.Provider>
     </RuntimeCodeContext.Provider>

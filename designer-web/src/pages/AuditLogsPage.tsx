@@ -1,83 +1,136 @@
 import { useState } from 'react'
-import { Download, RotateCcw } from 'lucide-react'
+import { useInfiniteQuery } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
+import { RefreshCw } from 'lucide-react'
+import { Badge } from '@/common/components/ui/badge'
 import { Button } from '@/common/components/ui/button'
-import { toast } from '@/common/components/ui/sonner'
-import { AuditLogDetailDialog } from '@/features/system/components/audit-logs/AuditLogDetailDialog'
-import { AuditLogFilters } from '@/features/system/components/audit-logs/AuditLogFilters'
-import { AuditLogPagination } from '@/features/system/components/audit-logs/AuditLogPagination'
-import { AuditLogStats } from '@/features/system/components/audit-logs/AuditLogStats'
-import { AuditLogTable } from '@/features/system/components/audit-logs/AuditLogTable'
-import { useAuditLogList } from '@/features/system/hooks/useAuditLogList'
-import { MOCK_AUDIT_LOGS } from '@/features/system/mocks/audit-log.mock'
-import type { AuditLogEntry } from '@/features/system/types'
-import { auditLogsToCsv, downloadTextFile } from '@/features/system/utils/audit-log.utils'
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/common/components/ui/select'
+import { listAuditLogs } from '@/features/monitoring/services/monitoring.service'
+import type { AuditLogEntry } from '@/features/monitoring/types/monitoring.types'
 import { DashboardLayout } from '@/layouts/DashboardLayout'
+import { getErrorMessage } from '@/services/api'
 
-/**
- * Audit trail UI backed by sample data. It is not routed yet: `/audit-logs`
- * shows the placeholder page until the server exposes audit records.
- */
+const FILTERS = [
+  ['all', ''],
+  ['tagWrite', 'tag.write'],
+  ['auth', 'auth.'],
+  ['release', 'release.'],
+  ['projectStatus', 'project.status'],
+  ['alarmAck', 'alarm.ack'],
+  ['tagMonitoring', 'tag.monitoring'],
+] as const
+const ALL = '__all__'
+
+/** Translation key of an action (`tag.write` → `tag_write`). */
+const actionKey = (action: string) => `auditLogs.actionNames.${action.replace(/\./g, '_')}`
+
+function detailText(entry: AuditLogEntry): string {
+  const detail = entry.detail ?? {}
+  if (entry.action === 'tag.write')
+    return `${String(detail.address ?? '')} = ${JSON.stringify(detail.value)} (${String(detail.status ?? '')}, ${String(detail.consumer ?? '')})`
+  const text = JSON.stringify(detail)
+  return text === '{}' ? '' : text
+}
+
+/** Audit trail: tag writes, sign-ins, publishing, start/stop, alarm acknowledgements (administrators). */
 export default function AuditLogsPage() {
   const { t } = useTranslation()
-  const [logs, setLogs] = useState<AuditLogEntry[]>(MOCK_AUDIT_LOGS)
-  const [selectedEntry, setSelectedEntry] = useState<AuditLogEntry | null>(null)
-  const list = useAuditLogList(logs)
-  const fileDate = new Date().toISOString().slice(0, 10)
-
-  const exportCsv = () => {
-    downloadTextFile(auditLogsToCsv(list.filtered, t), `audit_logs_${fileDate}.csv`, 'text/csv')
-    toast.success(t('auditLogs.exported', { count: list.filtered.length, format: 'CSV' }))
-  }
-
-  const exportJson = () => {
-    downloadTextFile(JSON.stringify(list.filtered, null, 2), `audit_logs_${fileDate}.json`, 'application/json')
-    toast.success(t('auditLogs.exported', { count: list.filtered.length, format: 'JSON' }))
-  }
+  const [action, setAction] = useState<string>('')
+  const query = useInfiniteQuery({
+    queryKey: ['audit-logs', action],
+    queryFn: ({ pageParam, signal }) =>
+      listAuditLogs({ action: action || undefined, before: pageParam || undefined, limit: 100 }, signal),
+    initialPageParam: '',
+    getNextPageParam: (page) => page.nextBefore ?? undefined,
+  })
+  const items = query.data?.pages.flatMap((page) => page.items) ?? []
 
   return (
     <DashboardLayout
       title={t('auditLogs.title')}
       breadcrumb={t('auditLogs.breadcrumb')}
       action={
-        <div className="flex flex-wrap items-center gap-2">
-          <Button type="button" variant="outline" size="sm" onClick={exportCsv}>
-            <Download size={14} />
-            <span>{t('auditLogs.exportCsv')}</span>
-          </Button>
-          <Button type="button" variant="outline" size="sm" onClick={exportJson}>
-            <Download size={14} />
-            <span>{t('auditLogs.exportJson')}</span>
-          </Button>
-          <Button type="button" size="sm" onClick={() => setLogs([...MOCK_AUDIT_LOGS])}>
-            <RotateCcw size={14} />
-            <span>{t('common.refresh')}</span>
-          </Button>
-        </div>
+        <Button type="button" size="sm" onClick={() => void query.refetch()} disabled={query.isFetching}>
+          <RefreshCw size={14} className={query.isFetching ? 'animate-spin' : ''} />
+          <span>{t('auditLogs.refresh')}</span>
+        </Button>
       }
     >
-      <div className="space-y-5">
-        <AuditLogStats logs={logs} />
-        <AuditLogFilters
-          query={list.query}
-          category={list.category}
-          severity={list.severity}
-          onQueryChange={list.setQuery}
-          onCategoryChange={list.setCategory}
-          onSeverityChange={list.setSeverity}
-          onReset={list.resetFilters}
-        />
-        <div className="bg-white border border-slate-200 dark:bg-[#0d1627] dark:border-slate-800 rounded-2xl overflow-hidden shadow-sm">
-          <AuditLogTable
-            entries={list.pagination.pageItems}
-            onInspect={setSelectedEntry}
-            onClearFilters={list.resetFilters}
-          />
-          <AuditLogPagination pagination={list.pagination} />
+      <div className="space-y-4">
+        <div className="max-w-xs">
+          <Select value={action || ALL} onValueChange={(value) => setAction(value === ALL ? '' : value)}>
+            <SelectTrigger label={t('auditLogs.filter')} className="h-9 text-sm">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {FILTERS.map(([key, value]) => (
+                <SelectItem key={key} value={value || ALL}>
+                  {t(`auditLogs.filters.${key}`)}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
         </div>
+        {query.error ? (
+          <p role="alert" className="text-sm text-destructive">
+            {getErrorMessage(query.error, t('auditLogs.loadError'))}
+          </p>
+        ) : (
+          <div className="overflow-x-auto rounded-xl border border-border">
+            <table className="w-full text-left text-sm">
+              <thead className="bg-muted/50 text-xs text-muted-foreground">
+                <tr>
+                  <th className="px-3 py-2 font-medium">{t('auditLogs.table.time')}</th>
+                  <th className="px-3 py-2 font-medium">{t('auditLogs.table.actor')}</th>
+                  <th className="px-3 py-2 font-medium">{t('auditLogs.table.action')}</th>
+                  <th className="px-3 py-2 font-medium">{t('auditLogs.table.target')}</th>
+                  <th className="px-3 py-2 font-medium">{t('auditLogs.table.detail')}</th>
+                  <th className="px-3 py-2 font-medium">{t('auditLogs.table.ip')}</th>
+                </tr>
+              </thead>
+              <tbody>
+                {items.length === 0 && (
+                  <tr>
+                    <td colSpan={6} className="px-3 py-8 text-center text-muted-foreground">
+                      {query.isLoading ? t('auditLogs.loading') : t('auditLogs.empty.title')}
+                    </td>
+                  </tr>
+                )}
+                {items.map((entry) => (
+                  <tr key={entry.id} className="border-t border-border align-top">
+                    <td className="whitespace-nowrap px-3 py-2 font-mono text-xs">
+                      {new Date(entry.createdAt).toLocaleString()}
+                    </td>
+                    <td className="px-3 py-2">{entry.actor ?? entry.userId ?? '—'}</td>
+                    <td className="px-3 py-2">
+                      <Badge variant={entry.action === 'auth.login_failed' ? 'destructive' : 'secondary'}>
+                        {t(actionKey(entry.action), entry.action)}
+                      </Badge>
+                    </td>
+                    <td className="max-w-48 truncate px-3 py-2 font-mono text-xs" title={entry.target ?? ''}>
+                      {entry.target ?? ''}
+                    </td>
+                    <td className="max-w-md break-all px-3 py-2 font-mono text-xs text-muted-foreground">
+                      {detailText(entry)}
+                    </td>
+                    <td className="px-3 py-2 font-mono text-xs">{entry.ip ?? ''}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+        {query.hasNextPage && (
+          <Button
+            type="button"
+            variant="outline"
+            onClick={() => void query.fetchNextPage()}
+            disabled={query.isFetchingNextPage}
+          >
+            {t('auditLogs.more')}
+          </Button>
+        )}
       </div>
-
-      <AuditLogDetailDialog entry={selectedEntry} onClose={() => setSelectedEntry(null)} />
     </DashboardLayout>
   )
 }

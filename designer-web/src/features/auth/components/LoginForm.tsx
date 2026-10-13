@@ -1,4 +1,6 @@
 import { useForm } from 'react-hook-form'
+import { useQuery } from '@tanstack/react-query'
+import { getAuthOptions } from '../services/auth.service'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router-dom'
@@ -16,6 +18,13 @@ export function LoginForm() {
   const login = useLogin()
   const redirectAfterAuth = useRedirectAfterAuth()
   const fieldError = useFieldError()
+  // The register link is hidden when the server does not allow self-registration.
+  const options = useQuery({
+    queryKey: ['auth', 'options'],
+    queryFn: ({ signal }) => getAuthOptions(signal),
+    staleTime: 60_000,
+  })
+  const registrationOpen = options.data?.allowRegistration === true
   const {
     register,
     handleSubmit,
@@ -72,12 +81,14 @@ export function LoginForm() {
         {isSubmitting ? t('auth.signingIn') : t('auth.signIn')}
       </button>
 
-      <div className="login-card-footer">
-        <span>{t('auth.noAccount')}</span>
-        <Link to={ROUTES.register} className="login-create-link">
-          {t('auth.createAccount')}
-        </Link>
-      </div>
+      {registrationOpen && (
+        <div className="login-card-footer">
+          <span>{t('auth.noAccount')}</span>
+          <Link to={ROUTES.register} className="login-create-link">
+            {t('auth.createAccount')}
+          </Link>
+        </div>
+      )}
     </form>
   )
 }

@@ -45,6 +45,7 @@ import { TagWriteService } from './tag-write.service';
   ],
   exports: [
     TagMetadataCache,
+    TagValuesService,
     DatasourcesService,
     InternalVariableStore,
     TagValueStore,

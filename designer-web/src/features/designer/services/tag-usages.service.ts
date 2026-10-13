@@ -22,3 +22,11 @@ export interface TagUsageReport {
 export function getTagUsages(projectId: string, signal?: AbortSignal) {
   return api.get<TagUsageReport>(`/projects/${encodeURIComponent(projectId)}/tag-usages`, { signal })
 }
+
+/** Replaces a tag by another on every screen and event handler of the project (server side). */
+export function replaceTagInProject(projectId: string, fromTagId: string, toTagId: string) {
+  return api.post<{ changes: number; handlers: number; screenIds: string[] }>(
+    `/projects/${encodeURIComponent(projectId)}/tag-usages/replace`,
+    { fromTagId, toTagId },
+  )
+}

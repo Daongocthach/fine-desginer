@@ -181,6 +181,18 @@ export function validateEnvironment(config: Record<string, unknown>) {
   if (!['true', 'false'].includes(releaseWorkerEnabled))
     throw new Error('RELEASE_WORKER_ENABLED must be true or false');
 
+  const allowRegistration = String(
+    config.ALLOW_REGISTRATION ??
+      (config.NODE_ENV === 'production' ? 'false' : 'true'),
+  ).toLowerCase();
+  if (!['true', 'false'].includes(allowRegistration))
+    throw new Error('ALLOW_REGISTRATION must be true or false');
+  const monitoringEnabled = String(
+    config.MONITORING_ENABLED ?? 'true',
+  ).toLowerCase();
+  if (!['true', 'false'].includes(monitoringEnabled))
+    throw new Error('MONITORING_ENABLED must be true or false');
+
   const dbCredentialsKey = String(
     config.DATABASE_CONNECTIONS_ENCRYPTION_KEY ?? '',
   ).trim();
@@ -205,6 +217,14 @@ export function validateEnvironment(config: Record<string, unknown>) {
       '../designer-web/dist-runtime',
     ),
     RELEASE_WORKER_ENABLED: releaseWorkerEnabled === 'true',
+    // Self-registration of designer accounts (off by default in production).
+    ALLOW_REGISTRATION: allowRegistration === 'true',
+    // Alarm evaluation and historian of running projects.
+    MONITORING_ENABLED: monitoringEnabled === 'true',
+    HISTORY_RETENTION_DAYS: integer('HISTORY_RETENTION_DAYS', 90, 1, 3650),
+    ALARM_RETENTION_DAYS: integer('ALARM_RETENTION_DAYS', 365, 1, 3650),
+    AUDIT_RETENTION_DAYS: integer('AUDIT_RETENTION_DAYS', 365, 1, 3650),
+    LOGIN_MAX_FAILURES: integer('LOGIN_MAX_FAILURES', 5, 1, 100),
     RELEASE_BUILD_CONCURRENCY: integer('RELEASE_BUILD_CONCURRENCY', 1, 1, 4),
     RELEASE_BUILD_TIMEOUT_MS: integer(
       'RELEASE_BUILD_TIMEOUT_MS',

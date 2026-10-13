@@ -16,7 +16,9 @@ import { PrismaModule } from './database/prisma.module';
 import { RedisModule } from './database/redis.module';
 import { HealthController } from './health.controller';
 import { AccessControlModule } from './modules/access-control/access-control.module';
+import { AuditModule } from './modules/audit/audit.module';
 import { AuthModule } from './modules/auth/auth.module';
+import { MonitoringModule } from './modules/monitoring/monitoring.module';
 import { DatabaseConnectionsModule } from './modules/database-connections/database-connections.module';
 import { DatasourcesModule } from './modules/datasources/datasources.module';
 import { DesignerAgentModule } from './modules/designer-agent/designer-agent.module';
@@ -40,6 +42,8 @@ import { WidgetsModule } from './modules/widgets/widgets.module';
     PrismaModule,
     RedisModule,
     ProjectChangesModule,
+    AuditModule,
+    MonitoringModule,
     AuthModule,
     AccessControlModule,
     UsersModule,

@@ -9,6 +9,7 @@ import { ProjectLocalizationController } from './project-localization.controller
 import { ProjectLocalizationService } from './project-localization.service';
 import { ProjectSymbolsController } from './project-symbols.controller';
 import { ProjectSymbolsService } from './project-symbols.service';
+import { ProjectTagReplaceService } from './project-tag-replace.service';
 import { ProjectTagUsagesController } from './project-tag-usages.controller';
 import { ProjectsController } from './projects.controller';
 import { ProjectsService } from './projects.service';
@@ -28,6 +29,7 @@ import { ProjectsService } from './projects.service';
     ProjectCodeService,
     ProjectLocalizationService,
     ProjectSymbolsService,
+    ProjectTagReplaceService,
   ],
 })
 export class ProjectsModule {}

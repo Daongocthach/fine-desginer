@@ -1,4 +1,5 @@
 import { HMI_COLORS } from '../constants/hmi-colors.constants'
+import { ServerAlarmList } from '@/features/monitoring/components/ServerAlarmList'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { ChevronLeft, ChevronRight, TriangleAlert } from 'lucide-react'
@@ -66,7 +67,12 @@ interface RemotePaging {
 import { useWidgetSampleMode } from '../hooks/useWidgetSampleMode'
 import { bindingDataState } from '../utils/data-state.utils'
 
-export function AlarmListWidget({ widget, values, tagSnapshot, runtime }: WidgetComponentProps) {
+/** ALARM_LIST: alarm events of the alarm engine (`source: 'server'`) or rows of a bound tag. */
+export function AlarmListWidget(props: WidgetComponentProps) {
+  return props.widget.config.source === 'server' ? <ServerAlarmList {...props} /> : <TagAlarmListWidget {...props} />
+}
+
+function TagAlarmListWidget({ widget, values, tagSnapshot, runtime }: WidgetComponentProps) {
   const { t } = useTranslation()
   const config = widget.config
   const listKind = config.listKind === 'events' ? 'events' : 'alarms'

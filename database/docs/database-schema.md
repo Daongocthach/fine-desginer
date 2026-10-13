@@ -835,3 +835,26 @@ Khóa/index khai báo trong Prisma:
 @@unique([projectId, nameKey], map: "uq_project_database_connections_project_name_key")
 @@index([projectId, name, id], map: "idx_project_database_connections_project_name")
 ```
+
+## Tag (bổ sung 036) — tags
+
+| Field             | Column             | Type      | Ghi chú                                      |
+| ----------------- | ------------------ | --------- | -------------------------------------------- |
+| `historyEnabled`  | `history_enabled`  | `Boolean` | `@default(false)`: lưu lịch sử khi dự án chạy |
+| `historyDeadband` | `history_deadband` | `Float`   | `@default(0)`: thay đổi tối thiểu để lưu      |
+
+## TagAlarm — tag_alarms
+
+Điều kiện báo động của một biến. `kind`: HIHI, HI, LO, LOLO (dùng `limit_value`), ON, OFF, EQ, NE (dùng `limit_text` hoặc `limit_value`). `deadband` là vùng trễ khi hết báo động, `delay_ms` là thời gian điều kiện phải giữ trước khi báo, `priority` từ 1 (khẩn) đến 4 (thấp). Xoá cascade theo `projects` và `tags`. Index: `project_id`, `tag_id`.
+
+## AlarmEvent — alarm_events
+
+Mỗi lần báo động: `raised_at`, `cleared_at` (null khi đang báo), `acked_at`/`acked_by` (null khi chưa xác nhận), `priority`, `message` và `value` (JSONB) chụp lại tại thời điểm báo. Xoá cascade theo `projects` và `tag_alarms`. Index: `(project_id, raised_at DESC)`, `(project_id, cleared_at, acked_at)`, `alarm_id`.
+
+## TagSample — tag_samples
+
+Mẫu lịch sử: khoá chính `(tag_id, ts)`, `value_num` (số/bool) hoặc `value_text`, `quality`. Không có foreign key, để ghi nhanh; dữ liệu cũ hơn `HISTORY_RETENTION_DAYS` bị dọn mỗi giờ. Index: `ts`.
+
+## AuditLog — audit_logs
+
+Nhật ký kiểm toán: `action` (ví dụ `tag.write`, `auth.login_failed`, `release.publish`), `actor`, `user_id`, `project_id`, `target`, `detail` (JSONB), `ip`, `created_at`. Không có foreign key, để giữ nhật ký khi xoá tài khoản hoặc dự án. Index: `(created_at DESC)`, `(project_id, created_at DESC)`, `action`.

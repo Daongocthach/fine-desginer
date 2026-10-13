@@ -8,6 +8,7 @@ import {
   NotFoundException,
   Optional,
 } from '@nestjs/common';
+import { AuditService } from '../audit/audit.service';
 import { PrismaService } from '../../database/prisma.service';
 import { ReleasesService } from '../hmi/releases.service';
 import { TagValueConsumer } from './dto/read-tag-values.dto';
@@ -67,6 +68,7 @@ export class TagWriteService {
     @Optional() private readonly store?: TagValueStore,
     @Optional() private readonly variables?: InternalVariableStore,
     @Optional() private readonly modbus?: ModbusClientService,
+    @Optional() private readonly audit?: AuditService,
   ) {}
 
   /** ID of the project's internal variable called `name`, or 404. */
@@ -161,10 +163,17 @@ export class TagWriteService {
             tag.address,
             value,
           );
-    // Audit trail of PLC writes (ids and status only).
+    // Audit trail of PLC writes.
     this.logger.log(
       `Tag write project=${projectId} tag=${tag.id} user=${userId ?? 'unknown'} status=${status}`,
     );
+    this.audit?.log({
+      action: 'tag.write',
+      projectId,
+      userId,
+      target: tag.id,
+      detail: { value, status, consumer, address: tag.address },
+    });
     if (status !== 'Good')
       throw new ConflictException(
         `OPC UA server rejected the write: ${status}`,

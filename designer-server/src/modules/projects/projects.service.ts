@@ -4,6 +4,7 @@ import {
   Injectable,
   Optional,
 } from '@nestjs/common';
+import { AuditService } from '../audit/audit.service';
 import { Prisma, Role } from '@prisma/client';
 import { AuthUser } from '../../common/interfaces/auth-user.interface';
 import { PrismaService } from '../../database/prisma.service';
@@ -24,6 +25,7 @@ export class ProjectsService {
     private readonly prisma: PrismaService,
     private readonly projectImages: ProjectImagesService,
     @Optional() private readonly datasources?: DatasourcesService,
+    @Optional() private readonly audit?: AuditService,
   ) {}
 
   async findAll(user: AuthUser) {
@@ -171,6 +173,15 @@ export class ProjectsService {
       ) {
         await this.projectImages.remove(previousThumbnailUrl, id);
       }
+      if (dto.status)
+        this.audit?.log({
+          action: 'project.status',
+          projectId: id,
+          userId: user.id,
+          actor: user.username,
+          target: id,
+          detail: { status: dto.status },
+        });
       return this.findOne(id, user);
     } catch (error) {
       this.throwKnownConflict(error);

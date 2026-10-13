@@ -191,7 +191,10 @@ export function DesignerProjectSidebar({
           ) : tab === 'code' ? (
             <ProjectCodeTab projectId={projectId} openAssetId={openCodeAssetId} onCloseAsset={onCloseCodeAsset} />
           ) : tab === 'alarms' ? (
-            <ProjectAlarmsTab />
+            <ProjectAlarmsTab
+              projectId={projectId}
+              canAcknowledge={Boolean(project && project.accessPermission !== 'VIEW')}
+            />
           ) : tab === 'languages' ? (
             designerPanel
           ) : tab === 'settings' && project ? (

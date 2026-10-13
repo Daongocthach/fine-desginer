@@ -22,3 +22,8 @@ export function updateProfile(payload: UpdateProfilePayload) {
 export function changePassword(payload: ChangePasswordPayload) {
   return api.patch<null>('/auth/password', payload)
 }
+
+/** Sign-in options of the server (self-registration on or off). */
+export function getAuthOptions(signal?: AbortSignal) {
+  return api.get<{ allowRegistration: boolean }>('/auth/options', { signal })
+}

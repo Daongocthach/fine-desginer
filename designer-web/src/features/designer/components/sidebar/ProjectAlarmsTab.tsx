@@ -1,28 +1,125 @@
+import { useState } from 'react'
 import { BellRing, CheckCheck } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { Button } from '@/common/components/ui/button'
+import { PRIORITY_COLORS } from '@/features/monitoring/constants/alarm-colors.constants'
+import {
+  MonitoringSourceContext,
+  PREVIEW_MONITORING_SOURCE,
+  useAcknowledgeAlarms,
+  useAlarmEvents,
+} from '@/features/monitoring/hooks/useMonitoring'
+import { getErrorMessage } from '@/services/api'
+import { cn } from '@/utils/cn'
 
-/** Placeholder until the server offers alarms; no simulated alarms are shown. */
-export function ProjectAlarmsTab() {
+/** Alarms of the project from the alarm engine: active ones (acknowledge) and the history. */
+export function ProjectAlarmsTab({
+  projectId,
+  canAcknowledge = false,
+}: {
+  projectId?: string
+  canAcknowledge?: boolean
+}) {
+  return (
+    <MonitoringSourceContext.Provider value={PREVIEW_MONITORING_SOURCE}>
+      <AlarmsPanel projectId={projectId} canAcknowledge={canAcknowledge} />
+    </MonitoringSourceContext.Provider>
+  )
+}
+
+function AlarmsPanel({ projectId, canAcknowledge }: { projectId?: string; canAcknowledge: boolean }) {
   const { t } = useTranslation()
+  const [view, setView] = useState<'active' | 'history'>('active')
+  const query = useAlarmEvents(
+    projectId,
+    { view, limit: view === 'active' ? 500 : 300 },
+    view === 'active' ? 3000 : 15000,
+  )
+  const ack = useAcknowledgeAlarms(projectId)
+  const rows = query.data ?? []
+  const unacked = rows.filter((row) => !row.ackedAt).length
   return (
     <div className="flex h-full flex-col bg-background">
-      <div className="flex h-12 items-center justify-between border-b border-border bg-muted/30 px-3.5">
+      <div className="flex h-12 items-center justify-between gap-2 border-b border-border bg-muted/30 px-3.5">
         <div className="flex items-center gap-2">
           <BellRing size={15} className="text-blue-600 dark:text-blue-400" aria-hidden="true" />
           <h2 className="text-xs font-semibold">{t('designer.alarmsTab.title')}</h2>
         </div>
-        <Button size="sm" variant="outline" disabled className="h-7 gap-1 px-2 text-[11px]">
+        <Button
+          size="sm"
+          variant="outline"
+          disabled={!canAcknowledge || unacked === 0 || ack.isPending}
+          className="h-7 gap-1 px-2 text-[11px]"
+          onClick={() => ack.mutate(undefined)}
+        >
           <CheckCheck size={12} aria-hidden="true" />
           {t('designer.alarmsTab.acknowledgeAll')}
         </Button>
       </div>
-      <div className="grid min-h-0 flex-1 place-items-center p-6 text-center">
-        <div className="max-w-xs rounded-md border border-dashed border-border p-5">
-          <BellRing className="mx-auto mb-3 text-muted-foreground" size={24} aria-hidden="true" />
-          <p className="text-sm font-medium">{t('designer.alarmsTab.unsupportedTitle')}</p>
-          <p className="mt-1 text-xs text-muted-foreground">{t('designer.alarmsTab.unsupportedDescription')}</p>
-        </div>
+      <div className="flex gap-1 border-b border-border px-3 py-1.5" role="tablist">
+        {(['active', 'history'] as const).map((item) => (
+          <Button
+            key={item}
+            type="button"
+            role="tab"
+            aria-selected={view === item}
+            size="xs"
+            variant={view === item ? 'secondary' : 'ghost'}
+            onClick={() => setView(item)}
+          >
+            {t(`designer.alarmsTab.views.${item}`)}
+          </Button>
+        ))}
+      </div>
+      <div className="min-h-0 flex-1 overflow-y-auto p-2 text-xs">
+        {query.error ? (
+          <p role="alert" className="p-3 text-destructive">
+            {getErrorMessage(query.error, t('widgets.serverAlarms.loadError'))}
+          </p>
+        ) : rows.length === 0 ? (
+          <div className="grid h-full place-items-center p-6 text-center text-muted-foreground">
+            <div>
+              <BellRing className="mx-auto mb-2" size={22} aria-hidden="true" />
+              <p>{query.isLoading ? t('designer.alarmsTab.loading') : t('widgets.serverAlarms.empty')}</p>
+              <p className="mt-1 text-[11px]">{t('designer.alarmsTab.hint')}</p>
+            </div>
+          </div>
+        ) : (
+          <ul className="space-y-1.5">
+            {rows.map((row) => (
+              <li
+                key={row.id}
+                className={cn('rounded-md border border-border p-2', row.state === 'ACTIVE' && 'border-l-4')}
+                style={row.state === 'ACTIVE' ? { borderLeftColor: PRIORITY_COLORS[row.priority] } : undefined}
+              >
+                <div className="flex items-center gap-2">
+                  <span
+                    className="rounded px-1.5 text-[10px] font-semibold text-white"
+                    style={{ backgroundColor: PRIORITY_COLORS[row.priority] ?? PRIORITY_COLORS[2] }}
+                  >
+                    {t(`widgets.serverAlarms.priorities.${row.priority}`)}
+                  </span>
+                  <span className="min-w-0 flex-1 truncate font-medium">{row.message}</span>
+                  {canAcknowledge && !row.ackedAt && (
+                    <Button
+                      size="xs"
+                      variant="outline"
+                      className="h-6 px-2 text-[10px]"
+                      onClick={() => ack.mutate([row.id])}
+                    >
+                      {t('widgets.serverAlarms.ack')}
+                    </Button>
+                  )}
+                </div>
+                <p className="mt-1 text-[11px] text-muted-foreground">
+                  <span className="font-mono">{row.tagName}</span> · {new Date(row.raisedAt).toLocaleString()} ·{' '}
+                  {t(`widgets.serverAlarms.states.${row.state}`)}
+                  {row.ackedAt && ` · ${row.ackedBy ?? ''}`}
+                </p>
+              </li>
+            ))}
+          </ul>
+        )}
       </div>
     </div>
   )

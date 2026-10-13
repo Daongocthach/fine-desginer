@@ -67,6 +67,7 @@ Danh mục SQL hiện có:
 - `033_fix_icon_default_config.sql`
 - `034_widget_actions_sort_order.sql`
 - `035_event_handlers.sql`
+- `036_alarms_history_audit.sql`
 
 ## Các nhóm dữ liệu
 

@@ -153,6 +153,8 @@ model Project {
   runtimeUsers         ProjectRuntimeUser[]
   databaseConnections  ProjectDatabaseConnection[]
   datasources          Datasource[]
+  alarms               TagAlarm[]
+  alarmEvents          AlarmEvent[]
   createdAt       DateTime            @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt       DateTime            @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
 
@@ -282,9 +284,14 @@ model Tag {
   access       String          @default("READ") @db.VarChar(50)
   unit         String?         @db.VarChar(50)
   config       Json            @default("{}")
+  /// Historian: store this tag's values (see tag_samples) while the project runs.
+  historyEnabled  Boolean      @default(false) @map("history_enabled")
+  /// Minimum numeric change before a new sample is stored (0 = every change).
+  historyDeadband Float        @default(0) @map("history_deadband")
   project      Project         @relation(fields: [projectId], references: [id], onDelete: Cascade, onUpdate: NoAction)
   datasource   Datasource      @relation(fields: [projectId, datasourceId], references: [projectId, id], onDelete: Cascade, onUpdate: NoAction, map: "tags_project_id_datasource_id_fkey")
   bindings     WidgetBinding[]
+  alarms       TagAlarm[]
   createdAt    DateTime        @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt    DateTime        @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
 
@@ -723,4 +730,86 @@ model ProjectDatabaseConnection {
   @@unique([projectId, nameKey], map: "uq_project_database_connections_project_name_key")
   @@index([projectId, name, id], map: "idx_project_database_connections_project_name")
   @@map("project_database_connections")
+}
+
+/// Alarm condition on a tag, evaluated by the monitoring service while the project runs.
+model TagAlarm {
+  id         String       @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  projectId  String       @map("project_id") @db.Uuid
+  tagId      String       @map("tag_id") @db.Uuid
+  /// HIHI, HI, LO, LOLO (numeric limit), ON, OFF (boolean state) or EQ / NE (value).
+  kind       String       @db.VarChar(20)
+  limit      Float?       @map("limit_value")
+  /// Text value compared by EQ / NE.
+  limitText  String?      @map("limit_text") @db.VarChar(200)
+  /// Hysteresis before the alarm clears.
+  deadband   Float        @default(0)
+  /// Condition must hold this long before the alarm is raised.
+  delayMs    Int          @default(0) @map("delay_ms")
+  /// 1 = critical … 4 = low.
+  priority   Int          @default(2)
+  message    String       @db.VarChar(500)
+  enabled    Boolean      @default(true)
+  project    Project      @relation(fields: [projectId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  tag        Tag          @relation(fields: [tagId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  events     AlarmEvent[]
+  createdAt  DateTime     @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt  DateTime     @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  @@index([projectId], map: "idx_tag_alarms_project_id")
+  @@index([tagId], map: "idx_tag_alarms_tag_id")
+  @@map("tag_alarms")
+}
+
+/// One occurrence of an alarm: raised, then cleared and acknowledged (in any order).
+model AlarmEvent {
+  id          String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  projectId   String    @map("project_id") @db.Uuid
+  alarmId     String    @map("alarm_id") @db.Uuid
+  tagId       String    @map("tag_id") @db.Uuid
+  priority    Int
+  message     String    @db.VarChar(500)
+  value       Json?
+  raisedAt    DateTime  @default(now()) @map("raised_at") @db.Timestamptz(6)
+  clearedAt   DateTime? @map("cleared_at") @db.Timestamptz(6)
+  ackedAt     DateTime? @map("acked_at") @db.Timestamptz(6)
+  ackedBy     String?   @map("acked_by") @db.VarChar(200)
+  project     Project   @relation(fields: [projectId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  alarm       TagAlarm  @relation(fields: [alarmId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@index([projectId, raisedAt(sort: Desc)], map: "idx_alarm_events_project_raised")
+  @@index([projectId, clearedAt, ackedAt], map: "idx_alarm_events_project_open")
+  @@index([alarmId], map: "idx_alarm_events_alarm_id")
+  @@map("alarm_events")
+}
+
+/// Historian sample of a tag (see Tag.historyEnabled).
+model TagSample {
+  tagId     String   @map("tag_id") @db.Uuid
+  ts        DateTime @db.Timestamptz(3)
+  valueNum  Float?   @map("value_num")
+  valueText String?  @map("value_text") @db.VarChar(500)
+  quality   String   @db.VarChar(50)
+
+  @@id([tagId, ts])
+  @@index([ts], map: "idx_tag_samples_ts")
+  @@map("tag_samples")
+}
+
+/// Who did what: tag writes, sign-ins, publishing, project start/stop, alarm acknowledgements.
+model AuditLog {
+  id        String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  projectId String?  @map("project_id") @db.Uuid
+  userId    String?  @map("user_id") @db.Uuid
+  actor     String?  @db.VarChar(200)
+  action    String   @db.VarChar(100)
+  target    String?  @db.VarChar(255)
+  detail    Json     @default("{}")
+  ip        String?  @db.VarChar(100)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  @@index([createdAt(sort: Desc)], map: "idx_audit_logs_created_at")
+  @@index([projectId, createdAt(sort: Desc)], map: "idx_audit_logs_project_created")
+  @@index([action], map: "idx_audit_logs_action")
+  @@map("audit_logs")
 }

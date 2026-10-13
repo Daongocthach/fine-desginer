@@ -184,3 +184,60 @@ export function stripSymbolLinks(definition: SymbolDefinition | null): SymbolDef
     }),
   }
 }
+
+/**
+ * Updates the outdated copies of component `symbol` on every screen of the
+ * project except `skipScreenId` (the open one, updated in the designer). Each
+ * changed screen is saved at the version it was read with, so a screen edited
+ * meanwhile is left alone (reported in `conflicts`).
+ */
+export async function updateLinkedCopiesInProject(
+  projectId: string,
+  symbol: { id: string; revision: number; definition: SymbolDefinition },
+  skipScreenId?: string,
+): Promise<{ screens: number; copies: number; conflicts: string[] }> {
+  const [
+    { listProjectScreens, saveScreenDesign },
+    { listScreenWidgets },
+    { toDesignerScreen, toSaveScreenDesignPayload },
+    { normalizeWidget },
+  ] = await Promise.all([
+    import('@/features/screens/services/screen.service'),
+    import('@/features/widgets/services/widget.service'),
+    import('./design-payload.utils'),
+    import('@/features/widgets/utils/widget-model.utils'),
+  ])
+  const screens = await listProjectScreens(projectId)
+  let changedScreens = 0
+  let copies = 0
+  const conflicts: string[] = []
+  for (const screen of screens) {
+    if (screen.id === skipScreenId) continue
+    let widgets: DesignerWidget[] = await listScreenWidgets(screen.id)
+    const outdated = [...outdatedInstances(widgets, [symbol]).keys()]
+    if (!outdated.length) continue
+    for (const instanceId of outdated) {
+      const changes = updateSymbolInstance(
+        widgets,
+        instanceId,
+        symbol.definition,
+        { symbolId: symbol.id, revision: symbol.revision },
+        screen.id,
+      )
+      if (!changes) continue
+      const removed = new Set(changes.remove)
+      widgets = [...widgets.filter((widget) => !removed.has(widget.id)), ...changes.add.map(normalizeWidget)]
+      copies++
+    }
+    try {
+      await saveScreenDesign(screen.id, {
+        ...toSaveScreenDesignPayload(toDesignerScreen(screen), widgets),
+        expectedVersion: screen.designVersion,
+      })
+      changedScreens++
+    } catch {
+      conflicts.push(screen.name)
+    }
+  }
+  return { screens: changedScreens, copies, conflicts }
+}

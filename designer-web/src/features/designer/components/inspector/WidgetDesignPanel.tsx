@@ -132,6 +132,8 @@ export function WidgetDesignPanel(props: WidgetDesignPanelProps) {
       return <ChartDesign {...props} layout={layout()} effects={effects} />
     case 'TAG_TABLE':
       return <TableDesign {...props} layout={layout()} effects={effects} />
+    case 'ALARM_LIST':
+      return <AlarmListDesign {...props} layout={layout()} effects={effects} />
     case 'DATA_TABLE':
       return props.projectId ? (
         <DataTableDesign
@@ -1364,6 +1366,22 @@ function ChartDesign({ widget, onConfigChange, onChange, projectId, layout, effe
   return (
     <>
       <DesignGroup kind="content">
+        {isTrend && (
+          <Section id="history" title={t('designer.inspector.groups.history')}>
+            <NumberControl
+              label={t('designer.inspector.fields.historyMinutes')}
+              value={configNumber(config, 'historyMinutes', 0)}
+              min={0}
+              max={10080}
+              onChange={(historyMinutes) =>
+                onConfigChange({ historyMinutes: historyMinutes > 0 ? historyMinutes : undefined })
+              }
+            />
+            <p className="text-[11px] leading-relaxed text-muted-foreground">
+              {t('designer.inspector.fields.historyHint')}
+            </p>
+          </Section>
+        )}
         <Section
           id="series"
           title={isPie ? t('designer.inspector.series.slices') : t('designer.inspector.groups.series')}
@@ -1720,6 +1738,74 @@ function DateTimeDesign({ widget, widgets, onChange, onConfigChange }: TypeDesig
       />
 
       <StandardEffectsGroup widget={widget} onConfigChange={onConfigChange} />
+    </>
+  )
+}
+
+/** ALARM_LIST: alarms of the alarm engine (server) or rows of a bound tag. */
+function AlarmListDesign({ widget, onConfigChange, onChange, layout, effects }: TypeDesignProps) {
+  const { t } = useTranslation()
+  const config = widget.config
+  const server = config.source === 'server'
+  return (
+    <>
+      <DesignGroup kind="content">
+        <Section id="alarms" title={t('designer.inspector.groups.alarms')}>
+          <SelectControl
+            label={t('designer.inspector.fields.alarmSource')}
+            value={server ? 'server' : 'tag'}
+            options={[
+              { value: 'server', label: t('designer.inspector.fields.alarmSourceServer') },
+              { value: 'tag', label: t('designer.inspector.fields.alarmSourceTag') },
+            ]}
+            onChange={(source) => onConfigChange({ source: source === 'server' ? 'server' : undefined })}
+          />
+          {server && (
+            <>
+              <SelectControl
+                label={t('designer.inspector.fields.alarmView')}
+                value={config.alarmView === 'history' ? 'history' : 'active'}
+                options={[
+                  { value: 'active', label: t('designer.inspector.fields.alarmViewActive') },
+                  { value: 'history', label: t('designer.inspector.fields.alarmViewHistory') },
+                ]}
+                onChange={(alarmView) => onConfigChange({ alarmView: alarmView === 'history' ? 'history' : undefined })}
+              />
+              <TextControl
+                enableSymbols
+                label={t('designer.properties.title')}
+                value={configString(config, 'title')}
+                onChange={(title) => onConfigChange({ title: title || undefined })}
+              />
+              <NumberControl
+                label={t('designer.inspector.fields.maxRows')}
+                value={configNumber(config, 'maxRows', 200)}
+                min={1}
+                max={1000}
+                onChange={(maxRows) => onConfigChange({ maxRows })}
+              />
+              <ToggleControl
+                label={t('designer.inspector.fields.allowAck')}
+                value={config.allowAck !== false}
+                onChange={(allowAck) => onConfigChange({ allowAck: allowAck ? undefined : false })}
+              />
+              <ToggleControl
+                label={t('designer.inspector.fields.blinkUnacked')}
+                value={config.blinkUnacked !== false}
+                onChange={(blink) => onConfigChange({ blinkUnacked: blink ? undefined : false })}
+              />
+            </>
+          )}
+          <p className="text-[11px] leading-relaxed text-muted-foreground">
+            {server ? t('designer.inspector.fields.alarmServerHint') : t('designer.inspector.fields.alarmTagHint')}
+          </p>
+        </Section>
+      </DesignGroup>
+      <DesignGroup kind="layout">{layout}</DesignGroup>
+      <StandardStyleGroup widget={widget} onChange={onChange} onConfigChange={onConfigChange} />
+      <DesignGroup kind="effects" configured={hasShadowEffect(config)}>
+        {effects}
+      </DesignGroup>
     </>
   )
 }

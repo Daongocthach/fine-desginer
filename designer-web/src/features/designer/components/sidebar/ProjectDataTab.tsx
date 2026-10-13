@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState, type DragEvent, type ReactNo
 import { useTranslation } from 'react-i18next'
 import {
   Activity,
+  BellRing,
   ArrowRight,
   Binary,
   Braces,
@@ -60,6 +61,7 @@ import { DESIGNER_TAG_MIME } from '../../constants/palette.constants'
 import type { TagDragPayload } from '../../utils/binding.utils'
 import { buildTagListLayout, resolveTagListRow } from '../../utils/tag-list-layout.utils'
 import { RenameTagDialog } from './RenameTagDialog'
+import { TagMonitoringDialog } from '@/features/monitoring/components/TagMonitoringDialog'
 
 export interface ProjectDataTabProps {
   projectId: string
@@ -113,8 +115,7 @@ function getTypeBadgeProps(type: string): { label: string; icon: typeof Hash; cl
     return {
       label: 'FLOAT',
       icon: Hash,
-      className:
-        'border-sky-500/25 bg-sky-50 text-sky-700 dark:border-sky-500/30 dark:bg-sky-950/40 dark:text-sky-300',
+      className: 'border-sky-500/25 bg-sky-50 text-sky-700 dark:border-sky-500/30 dark:bg-sky-950/40 dark:text-sky-300',
     }
   }
   if (t === 'string' || t === 'str') {
@@ -186,6 +187,7 @@ export function ProjectDataTab({ projectId, canEdit = false }: ProjectDataTabPro
   const [selected, setSelected] = useState<TableTagItem | null>(null)
   const [deletingTag, setDeletingTag] = useState<TableTagItem | null>(null)
   const [renamingTag, setRenamingTag] = useState<TableTagItem | null>(null)
+  const [monitoringTag, setMonitoringTag] = useState<TableTagItem | null>(null)
   const [collapsedGroups, setCollapsedGroups] = useState<Record<string, boolean>>({})
   const [copiedSnippet, setCopiedSnippet] = useState(false)
 
@@ -332,7 +334,9 @@ export function ProjectDataTab({ projectId, canEdit = false }: ProjectDataTabPro
     }
   }
 
-  const isSelectedTagVariable = Boolean(selectedVariable || (selectedTag && selectedTag.datasourceId === internalDatasourceId))
+  const isSelectedTagVariable = Boolean(
+    selectedVariable || (selectedTag && selectedTag.datasourceId === internalDatasourceId),
+  )
   const selectedBadge = selectedTag ? getTypeBadgeProps(selectedTag.type) : null
   const SelectedTypeIcon = selectedBadge ? selectedBadge.icon : Hash
 
@@ -356,7 +360,9 @@ export function ProjectDataTab({ projectId, canEdit = false }: ProjectDataTabPro
               </Badge>
             </div>
             <p className="text-[11px] text-muted-foreground flex items-center gap-1.5 mt-0.5">
-              <span>{groups.length} {t('designer.dataTab.connectionCount', { count: groups.length }).toLowerCase()}</span>
+              <span>
+                {groups.length} {t('designer.dataTab.connectionCount', { count: groups.length }).toLowerCase()}
+              </span>
               <span>•</span>
               <span className="flex items-center gap-1 text-emerald-600 dark:text-emerald-400">
                 <Radio size={11} className="animate-pulse" />
@@ -514,12 +520,14 @@ export function ProjectDataTab({ projectId, canEdit = false }: ProjectDataTabPro
                           {collapsed ? <ChevronRight size={14} /> : <ChevronDown size={14} />}
                         </span>
 
-                        <div className={cn(
-                          'flex h-6 w-6 shrink-0 items-center justify-center rounded-md',
-                          isInternal
-                            ? 'bg-purple-500/15 text-purple-600 dark:text-purple-400'
-                            : 'bg-primary/10 text-primary',
-                        )}>
+                        <div
+                          className={cn(
+                            'flex h-6 w-6 shrink-0 items-center justify-center rounded-md',
+                            isInternal
+                              ? 'bg-purple-500/15 text-purple-600 dark:text-purple-400'
+                              : 'bg-primary/10 text-primary',
+                          )}
+                        >
                           {isInternal ? <Variable size={13} /> : <Cable size={13} />}
                         </div>
 
@@ -580,17 +588,15 @@ export function ProjectDataTab({ projectId, canEdit = false }: ProjectDataTabPro
                       )}
                     >
                       {/* Active indicator bar on selection */}
-                      {isSelected && (
-                        <span className="absolute left-0 top-0 bottom-0 w-1 bg-primary rounded-r" />
-                      )}
+                      {isSelected && <span className="absolute left-0 top-0 bottom-0 w-1 bg-primary rounded-r" />}
 
                       <div className="flex min-w-0 items-center gap-2 pr-3">
-                        <span className={cn(
-                          'flex h-2 w-2 shrink-0 rounded-full',
-                          isTagInternal
-                            ? 'bg-purple-500/70'
-                            : 'bg-sky-500/70',
-                        )} />
+                        <span
+                          className={cn(
+                            'flex h-2 w-2 shrink-0 rounded-full',
+                            isTagInternal ? 'bg-purple-500/70' : 'bg-sky-500/70',
+                          )}
+                        />
                         <span className="truncate font-mono text-[12px]" title={tag.name}>
                           {tag.name}
                         </span>
@@ -647,18 +653,25 @@ export function ProjectDataTab({ projectId, canEdit = false }: ProjectDataTabPro
                 <div className="flex items-start justify-between gap-3">
                   <div className="min-w-0 flex-1">
                     <div className="flex items-center gap-2 mb-1.5">
-                      <span className={cn(
-                        'inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-semibold border',
-                        isSelectedTagVariable
-                          ? 'border-purple-500/30 bg-purple-500/10 text-purple-700 dark:text-purple-300'
-                          : 'border-blue-500/30 bg-blue-500/10 text-blue-700 dark:text-blue-300',
-                      )}>
+                      <span
+                        className={cn(
+                          'inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-semibold border',
+                          isSelectedTagVariable
+                            ? 'border-purple-500/30 bg-purple-500/10 text-purple-700 dark:text-purple-300'
+                            : 'border-blue-500/30 bg-blue-500/10 text-blue-700 dark:text-blue-300',
+                        )}
+                      >
                         {isSelectedTagVariable ? <Variable size={10} /> : <Cable size={10} />}
                         {isSelectedTagVariable ? t('variables.title') : t('designer.dataTab.sections.source')}
                       </span>
 
                       {selectedBadge && (
-                        <span className={cn('inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-semibold border', selectedBadge.className)}>
+                        <span
+                          className={cn(
+                            'inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-semibold border',
+                            selectedBadge.className,
+                          )}
+                        >
                           <SelectedTypeIcon size={10} />
                           {selectedBadge.label}
                         </span>
@@ -670,6 +683,17 @@ export function ProjectDataTab({ projectId, canEdit = false }: ProjectDataTabPro
                     </h3>
                   </div>
 
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={() => setMonitoringTag(selectedTag)}
+                    className="h-8 shrink-0 gap-1.5 rounded-lg text-xs"
+                    title={t('monitoring.tagDialog.open')}
+                  >
+                    <BellRing size={13} aria-hidden="true" />
+                    <span>{t('monitoring.tagDialog.open')}</span>
+                  </Button>
                   {canEdit && (
                     <div className="flex shrink-0 items-center gap-1.5">
                       <Button
@@ -677,7 +701,9 @@ export function ProjectDataTab({ projectId, canEdit = false }: ProjectDataTabPro
                         variant="outline"
                         size="sm"
                         onClick={() =>
-                          selectedVariable ? setVariableForm({ variable: selectedVariable }) : setRenamingTag(selectedTag)
+                          selectedVariable
+                            ? setVariableForm({ variable: selectedVariable })
+                            : setRenamingTag(selectedTag)
                         }
                         className="h-8 gap-1.5 rounded-lg text-xs"
                       >
@@ -770,7 +796,11 @@ export function ProjectDataTab({ projectId, canEdit = false }: ProjectDataTabPro
                 <div className="space-y-2.5">
                   <DetailRow label={t('designer.dataTab.fields.connection')} value={selectedTag.source} />
                   <DetailRow label={t('designer.dataTab.fields.address')} value={selectedTag.address || '—'} mono />
-                  <DetailRow label={t('designer.dataTab.fields.externalId')} value={selectedTag.externalId || '—'} mono />
+                  <DetailRow
+                    label={t('designer.dataTab.fields.externalId')}
+                    value={selectedTag.externalId || '—'}
+                    mono
+                  />
                 </div>
               </DetailSection>
 
@@ -799,6 +829,14 @@ export function ProjectDataTab({ projectId, canEdit = false }: ProjectDataTabPro
       </div>
 
       <RenameTagDialog projectId={projectId} tag={renamingTag} onClose={() => setRenamingTag(null)} />
+      {monitoringTag && (
+        <TagMonitoringDialog
+          projectId={projectId}
+          tag={monitoringTag}
+          canEdit={canEdit}
+          onClose={() => setMonitoringTag(null)}
+        />
+      )}
       {variableForm && (
         <VariableFormDialog
           key={variableForm.variable?.id ?? 'new'}
@@ -839,15 +877,7 @@ export function ProjectDataTab({ projectId, canEdit = false }: ProjectDataTabPro
   )
 }
 
-function DetailSection({
-  title,
-  icon,
-  children,
-}: {
-  title: string
-  icon?: ReactNode
-  children: ReactNode
-}) {
+function DetailSection({ title, icon, children }: { title: string; icon?: ReactNode; children: ReactNode }) {
   return (
     <section className="px-5 py-4">
       <h4 className="mb-3 flex items-center gap-2 text-[11px] font-bold tracking-wider text-muted-foreground uppercase">
@@ -864,10 +894,7 @@ function DetailRow({ label, value, mono = false }: { label: string; value: strin
     <div className="flex items-center justify-between gap-3 rounded-lg border border-border/60 bg-card/60 px-3 py-2 text-xs">
       <dt className="text-[11px] text-muted-foreground">{label}</dt>
       <dd
-        className={cn(
-          'max-w-[200px] truncate font-medium text-foreground text-right',
-          mono && 'font-mono text-[11px]',
-        )}
+        className={cn('max-w-[200px] truncate font-medium text-foreground text-right', mono && 'font-mono text-[11px]')}
         title={value}
       >
         {value}

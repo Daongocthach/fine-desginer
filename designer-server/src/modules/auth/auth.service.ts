@@ -1,8 +1,11 @@
 import {
   ConflictException,
+  ForbiddenException,
   Injectable,
+  Optional,
   UnauthorizedException,
 } from '@nestjs/common';
+import { AuditService } from '../audit/audit.service';
 import { ConfigService } from '@nestjs/config';
 import { JwtService } from '@nestjs/jwt';
 import { Prisma } from '@prisma/client';
@@ -53,9 +56,28 @@ export class AuthService {
     private readonly prisma: PrismaService,
     private readonly jwt: JwtService,
     private readonly config: ConfigService,
+    @Optional() private readonly audit?: AuditService,
   ) {}
 
+  /** Too many failed sign-ins for this username in the last 15 minutes. */
+  private async lockedOut(username: string): Promise<boolean> {
+    if (!this.audit) return false;
+    const max = this.config.get<number>('LOGIN_MAX_FAILURES') ?? 5;
+    const failures = await this.prisma.auditLog.count({
+      where: {
+        action: 'auth.login_failed',
+        target: username,
+        createdAt: { gte: new Date(Date.now() - 15 * 60_000) },
+      },
+    });
+    return failures >= max;
+  }
+
   async register(dto: RegisterDto, metadata: SessionMetadata) {
+    if (this.config.get<boolean>('ALLOW_REGISTRATION') === false)
+      throw new ForbiddenException(
+        'Self-registration is disabled; ask an administrator for an account',
+      );
     const username = dto.username.trim().toLowerCase();
     if (await this.prisma.user.findUnique({ where: { username } })) {
       throw new ConflictException('Username is already registered');
@@ -68,12 +90,24 @@ export class AuthService {
       },
       select: publicUserSelect,
     });
+    this.audit?.log({
+      action: 'auth.register',
+      userId: user.id,
+      actor: username,
+      target: username,
+      ip: metadata.ipAddress,
+    });
     return this.issueSession(this.serializeUser(user), metadata);
   }
 
   async login(dto: LoginDto, metadata: SessionMetadata) {
+    const username = dto.username.trim().toLowerCase();
+    if (await this.lockedOut(username))
+      throw new UnauthorizedException(
+        'Too many failed sign-ins; try again in 15 minutes',
+      );
     const user = await this.prisma.user.findUnique({
-      where: { username: dto.username.trim().toLowerCase() },
+      where: { username },
       select: { ...publicUserSelect, passwordHash: true },
     });
     // Always run bcrypt so response time does not reveal whether a user exists.
@@ -82,8 +116,22 @@ export class AuthService {
       user?.passwordHash ?? DUMMY_PASSWORD_HASH,
     );
     if (!user || user.status !== 'ACTIVE' || !passwordMatches) {
+      this.audit?.log({
+        action: 'auth.login_failed',
+        userId: user?.id,
+        actor: username,
+        target: username,
+        ip: metadata.ipAddress,
+      });
       throw new UnauthorizedException('Invalid username or password');
     }
+    this.audit?.log({
+      action: 'auth.login',
+      userId: user.id,
+      actor: username,
+      target: username,
+      ip: metadata.ipAddress,
+    });
     const { passwordHash: _, ...selectedUser } = user;
     return this.issueSession(this.serializeUser(selectedUser), metadata);
   }

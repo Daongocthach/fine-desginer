@@ -1,4 +1,5 @@
-import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException, Optional } from '@nestjs/common';
+import { AuditService } from '../audit/audit.service';
 import { Prisma } from '@prisma/client';
 import { AuthUser } from '../../common/interfaces/auth-user.interface';
 import { PrismaService } from '../../database/prisma.service';
@@ -83,6 +84,7 @@ export class ReleasesService {
     private readonly documents: DocumentsService,
     private readonly components: ComponentLibraryService,
     private readonly signal: ReleaseBuildSignal = new ReleaseBuildSignal(),
+    @Optional() private readonly audit?: AuditService,
   ) {}
 
   /**
@@ -230,6 +232,7 @@ export class ReleasesService {
       { timeout: 60_000, isolationLevel: Prisma.TransactionIsolationLevel.ReadCommitted },
     );
     this.signal.notify();
+    this.audit?.log({ action: 'release.publish', projectId, userId: user.id, actor: user.username, target: release.id, detail: { version: release.version, note: options.note } });
     return this.toRelease(release, false);
   }
 
@@ -322,6 +325,7 @@ export class ReleasesService {
       await tx.project.update({ where: { id: projectId }, data: { activePublicationId: found.id } });
       return found;
     });
+    this.audit?.log({ action: 'release.activate', projectId, target: release.id, detail: { version: release.version } });
     return { id: release.id, version: release.version, status: release.status, active: true };
   }
 

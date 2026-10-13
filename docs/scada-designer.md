@@ -52,8 +52,30 @@ Các tính năng dưới đây dùng chung cho Designer, Preview và Runtime. Ph
 - `NUMERIC_INPUT` có `keypad`: `auto` (màn hình cảm ứng), `always` hoặc `never`.
 - Bàn phím số trên màn hình hiển thị khoảng cho phép. Giá trị chỉ được ghi khi bấm Ghi và nằm trong min/max; server vẫn kiểm tra giới hạn ghi.
 
-## Chưa có
+## Báo động, lịch sử và nhật ký (server)
 
-- Alarm engine và historian phía server. Widget alarm và trend vẫn đọc tag JSON hoặc bộ nhớ trình duyệt.
-- Cập nhật component liên kết trên mọi màn hình cùng lúc: hiện mỗi màn hình được cập nhật khi mở.
-- Thay biến hàng loạt trên nhiều màn hình: hiện thay theo từng màn hình.
+- **Báo động** (`tag_alarms`, `alarm_events`, module `monitoring`):
+  - Khai báo theo biến ở tab Dữ liệu → **Báo động & lịch sử**: HIHI/HI/LO/LOLO (ngưỡng + vùng trễ), ON/OFF, EQ/NE, độ trễ, mức ưu tiên 1–4, nội dung.
+  - `MonitoringService` (một instance giữ lease) đọc các biến này mỗi giây khi dự án RUNNING, kể cả khi không ai mở màn hình. Nó ghi sự kiện bật/hết và khôi phục trạng thái khi khởi động lại.
+  - API: `GET/PUT /api/projects/:id/tags/:tagId/monitoring`, `GET /api/projects/:id/alarms?view=active|history`, `POST .../alarms/ack`. Runtime: `GET /api/runtime/:id/alarms`, `POST /api/runtime/:id/alarms/ack` (vai trò được ghi).
+  - Widget `ALARM_LIST` với `source: 'server'`: danh sách, nhấp nháy khi chưa xác nhận, xác nhận từng dòng hoặc tất cả. Tab Cảnh báo của Designer dùng cùng API.
+- **Lịch sử** (`tag_samples`):
+  - Bật **Lưu lịch sử** theo biến, có ngưỡng thay đổi; giá trị lưu khi thay đổi, tối đa 1 lần/giây, tối thiểu 1 lần/phút.
+  - API: `GET /api/projects/:id/tag-history` và `/api/runtime/:id/tag-history` (chỉ biến người xem được đọc); dữ liệu giảm điểm theo min/max.
+  - Trend (`REALTIME_TREND`/`AREA_CHART`) có `historyMinutes` để tải lịch sử khi mở.
+- **Nhật ký kiểm toán** (`audit_logs`):
+  - Ghi lại: ghi biến (designer/runtime/script), đăng nhập (thành công/sai), đăng ký, xuất bản/kích hoạt, chạy/dừng dự án, xác nhận báo động, cấu hình báo động, thay biến toàn dự án.
+  - Trang `/audit-logs` dành cho quyền `users.manage`; API `GET /api/audit-logs`, `GET /api/projects/:id/audit-logs`.
+- **Bảo mật**:
+  - `ALLOW_REGISTRATION` (mặc định tắt ở production; trang đăng nhập ẩn link đăng ký).
+  - Khoá đăng nhập 15 phút sau `LOGIN_MAX_FAILURES` lần sai.
+  - `/scada-demo` chỉ còn cho người đã đăng nhập.
+- **Lưu trữ**: `HISTORY_RETENTION_DAYS`, `ALARM_RETENTION_DAYS`, `AUDIT_RETENTION_DAYS` (dọn mỗi giờ).
+- **Migration**: Prisma `20261020000000_alarms_history_audit` = `database/migrations/036_alarms_history_audit.sql`.
+- **Thay biến toàn dự án**: `POST /api/projects/:id/tag-usages/replace` (nút trong Tra cứu biến). Component liên kết có nút cập nhật trên các màn hình khác.
+
+## Giới hạn còn lại
+
+- Lịch sử dùng bảng PostgreSQL thường (không phải TimescaleDB). Với hàng nghìn biến ghi mỗi giây, nên cân nhắc partition hoặc TimescaleDB.
+- Báo động chỉ chạy khi dự án RUNNING; dừng dự án sẽ đóng các báo động đang mở.
+- Chưa gửi thông báo ra ngoài (email/SMS) và chưa có báo cáo in sẵn.

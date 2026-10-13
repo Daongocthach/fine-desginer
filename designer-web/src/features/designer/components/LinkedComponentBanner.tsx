@@ -1,4 +1,4 @@
-import { useMemo } from 'react'
+import { useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Component, RefreshCw, Unlink } from 'lucide-react'
 import { Button } from '@/common/components/ui/button'
@@ -11,6 +11,7 @@ import {
   detachSymbolInstance,
   outdatedInstances,
   stripSymbolLinks,
+  updateLinkedCopiesInProject,
   symbolInstanceOf,
   updateSymbolInstance,
 } from '../utils/linked-symbol.utils'
@@ -27,12 +28,34 @@ export function LinkedComponentBanner({ widget, projectId }: { widget: DesignerW
   const widgets = useDesignerStore(selectWidgets)
   const screen = useDesignerStore(selectScreen)
   const ref = symbolInstanceOf(widget)
+  const [updatingProject, setUpdatingProject] = useState(false)
   const symbolsQuery = useProjectSymbols(ref ? projectId : undefined)
   const symbols = useMemo(() => symbolsQuery.data ?? [], [symbolsQuery.data])
   const outdated = useMemo(() => (ref ? outdatedInstances(widgets, symbols) : new Map()), [ref, symbols, widgets])
   if (!ref) return null
   const symbol = symbols.find((item) => item.id === ref.symbolId)
   const latest = outdated.get(ref.id)
+
+  const updateProject = async () => {
+    const definition = symbol ? stripSymbolLinks(parseSymbolDefinition(symbol.definition)) : null
+    if (!symbol || !definition || !projectId) return
+    setUpdatingProject(true)
+    try {
+      const result = await updateLinkedCopiesInProject(
+        projectId,
+        { id: symbol.id, revision: symbol.revision, definition },
+        screen?.id,
+      )
+      if (result.conflicts.length)
+        toast.warning(t('designer.linkedComponent.projectConflicts', { names: result.conflicts.join(', ') }))
+      else
+        toast.success(t('designer.linkedComponent.projectUpdated', { copies: result.copies, screens: result.screens }))
+    } catch {
+      toast.error(t('designer.linkedComponent.projectError'))
+    } finally {
+      setUpdatingProject(false)
+    }
+  }
 
   const update = (instanceIds: string[]) => {
     if (!screen) return
@@ -84,6 +107,17 @@ export function LinkedComponentBanner({ widget, projectId }: { widget: DesignerW
           <Button type="button" size="xs" className="gap-1" onClick={() => update([ref.id])}>
             <RefreshCw size={12} aria-hidden="true" />
             {t('designer.linkedComponent.update')}
+          </Button>
+        )}
+        {latest && (
+          <Button
+            type="button"
+            size="xs"
+            variant="outline"
+            disabled={updatingProject}
+            onClick={() => void updateProject()}
+          >
+            {t('designer.linkedComponent.updateProject')}
           </Button>
         )}
         {outdated.size > 1 && (

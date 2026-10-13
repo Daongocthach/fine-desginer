@@ -17,6 +17,7 @@ const loginPage = lazy(() => import('@/pages/LoginPage'))
 const newProjectPage = lazy(() => import('@/pages/NewProjectPage'))
 const notFoundPage = lazy(() => import('@/pages/NotFoundPage'))
 const placeholderPage = lazy(() => import('@/pages/PlaceholderPage'))
+const auditLogsPage = lazy(() => import('@/pages/AuditLogsPage'))
 const previewPage = lazy(() => import('@/pages/PreviewPage'))
 const runtimePage = lazy(() => import('@/pages/RuntimePage'))
 const profilePage = lazy(() => import('@/pages/ProfilePage'))
@@ -79,7 +80,10 @@ export const router = createBrowserRouter([
           { path: ROUTES.connections, element: <Navigate to={ROUTES.projects} replace /> },
           { path: ROUTES.apiDocs, element: lazyRoute(placeholderPage, { pageKey: 'api-docs' }) },
           { path: ROUTES.systemHealth, element: lazyRoute(systemHealthPage, {}) },
-          { path: ROUTES.auditLogs, element: lazyRoute(placeholderPage, { pageKey: 'audit-logs' }) },
+          {
+            element: <PermissionRoute permissions={[PERMISSIONS.usersManage]} />,
+            children: [{ path: ROUTES.auditLogs, element: lazyRoute(auditLogsPage, {}) }],
+          },
           { path: ROUTES.settings, element: lazyRoute(settingsPage, {}) },
           { path: ROUTES.helpCenter, element: lazyRoute(helpCenterPage, {}) },
           { path: ROUTES.feedback, element: lazyRoute(feedbackPage, {}) },
@@ -90,7 +94,6 @@ export const router = createBrowserRouter([
           { path: ROUTES.scadaDemo, element: lazyRoute(scadaDemoPage, {}) },
         ],
       },
-      { path: ROUTES.scadaDemo, element: lazyRoute(scadaDemoPage, {}) },
       // The runtime page decides access itself from the project's runtime mode
       // (designer accounts, the project's runtime accounts, or public).
       { path: ROUTE_PATTERNS.runtime, element: lazyRoute(runtimePage, {}) },

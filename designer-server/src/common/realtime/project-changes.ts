@@ -51,6 +51,9 @@ const ROUTE_SCOPES: Array<[RegExp, ProjectChangeScope]> = [
   [/^\/screens\/:id\/assets\//, 'library'],
   [/^\/screens(\/:id)?$/, 'screens'],
   [/^\/tags(\/bulk|\/:id)?$/, 'tags'],
+  // Replacing a tag rewrites screens: open designers reload their design.
+  [/^\/projects\/:projectId\/tag-usages\/replace$/, 'design'],
+  [/^\/projects\/:projectId\/tags\/:tagId\/monitoring$/, 'tags'],
   [/^\/projects\/:projectId\/datasources(\/:id)?$/, 'datasources'],
   [/^\/projects\/:projectId\/symbols(\/:id)?$/, 'symbols'],
   [/^\/projects\/:projectId\/code(\/:id)?$/, 'code'],
