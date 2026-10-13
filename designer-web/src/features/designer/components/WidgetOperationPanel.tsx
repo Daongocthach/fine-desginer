@@ -116,6 +116,7 @@ export function WidgetOperationPanel({
             widgets={widgets}
             showTitle={false}
             onChange={(actions) => onChange({ actions })}
+            onOpenCode={onOpenCode}
           />
         </OperationSection>
       )}

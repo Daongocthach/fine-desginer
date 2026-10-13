@@ -18,6 +18,8 @@ export interface SaveScreenActionPayload {
   type?: string
   target?: string
   config?: WidgetConfig
+  /** Position in the chain of the same event (0 runs first). */
+  sortOrder?: number
 }
 
 export interface SaveScreenWidgetPayload {

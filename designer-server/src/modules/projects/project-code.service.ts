@@ -176,7 +176,8 @@ export class ProjectCodeService {
       );
       const next = { id, name, source: dto.source };
       this.assertScript(next, others);
-      if (!dto.force) await this.assertKeepsReferences(projectId, current, next, others);
+      if (!dto.force)
+        await this.assertKeepsReferences(projectId, current, next, others);
     }
     try {
       const result = await this.prisma.projectCodeAsset.updateMany({
@@ -312,7 +313,8 @@ export class ProjectCodeService {
     const { edges } = scriptImportGraph(all);
     return all.filter(
       (script) =>
-        script.id !== asset.id && (edges.get(script.id) ?? []).includes(asset.id),
+        script.id !== asset.id &&
+        (edges.get(script.id) ?? []).includes(asset.id),
     );
   }
 

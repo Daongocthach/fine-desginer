@@ -23,10 +23,19 @@ async function main() {
   try {
     const changes = await migrateScriptActions(prisma, { apply, projectId });
     for (const change of changes) {
-      const added = change.added.map((action) => `${action.event} → ${String(action.config.function)}()`).join(', ') || 'no action (no function)';
-      console.log(`${apply ? 'migrated' : 'would migrate'} screen=${change.screenId} widget=${change.widgetId} "${change.widgetName}": remove ${change.removedKeys.join('/')}; add ${added}`);
+      const added =
+        change.added
+          .map(
+            (action) => `${action.event} → ${String(action.config.function)}()`,
+          )
+          .join(', ') || 'no action (no function)';
+      console.log(
+        `${apply ? 'migrated' : 'would migrate'} screen=${change.screenId} widget=${change.widgetId} "${change.widgetName}": remove ${change.removedKeys.join('/')}; add ${added}`,
+      );
     }
-    console.log(`${changes.length} widget(s) ${apply ? 'migrated' : 'to migrate (dry run, nothing written; add --apply to write)'}`);
+    console.log(
+      `${changes.length} widget(s) ${apply ? 'migrated' : 'to migrate (dry run, nothing written; add --apply to write)'}`,
+    );
   } finally {
     await prisma.$disconnect();
   }

@@ -1,3 +1,4 @@
+import { migrateLegacyScript } from './event-actions.utils'
 import type { DesignerWidget, WidgetCreateInput, WidgetType } from '../types'
 
 /** Popups are hidden containers opened by widget actions; they are positioned and rendered differently. */
@@ -17,7 +18,13 @@ export function createWidgetId(): string {
 /** Fills defaults and flattens `position` so every widget has the canvas shape. */
 export function normalizeWidget(widget: DesignerWidget | WidgetCreateInput): DesignerWidget {
   const position = 'position' in widget ? widget.position : undefined
-  const config = widget.config ?? widget.props ?? {}
+  // Legacy script keys (scriptAssetId/scriptFunction/scriptEvent) become RUN_SCRIPT actions.
+  const migration = migrateLegacyScript({
+    type: widget.type,
+    config: widget.config ?? widget.props ?? {},
+    actions: widget.actions,
+  })
+  const config = migration.config
   return {
     id: widget.id ?? createWidgetId(),
     screenId: widget.screenId,
@@ -34,7 +41,7 @@ export function normalizeWidget(widget: DesignerWidget | WidgetCreateInput): Des
     locked: widget.locked ?? false,
     config,
     bindings: widget.bindings ?? [],
-    actions: widget.actions ?? [],
+    actions: migration.changed ? [...(widget.actions ?? []), ...migration.added] : (widget.actions ?? []),
     definition: 'definition' in widget ? widget.definition : undefined,
     createdAt: 'createdAt' in widget ? widget.createdAt : undefined,
     updatedAt: 'updatedAt' in widget ? widget.updatedAt : undefined,

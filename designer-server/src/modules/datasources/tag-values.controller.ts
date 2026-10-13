@@ -121,7 +121,8 @@ export class ProjectTagValuesController {
   @ProjectAccess(ProjectPermission.VIEW, 'project')
   @ApiOperation({
     summary: 'Read an internal variable by name',
-    description: 'Used by scripts (getVar). 404 when the project has no variable with this name.',
+    description:
+      'Used by scripts (getVar). 404 when the project has no variable with this name.',
   })
   async readVariable(
     @Param('projectId', ParseUUIDPipe) projectId: string,
@@ -133,6 +134,10 @@ export class ProjectTagValuesController {
       mode: 'live',
       consumer: dto.consumer ?? 'designer',
     });
-    return { name: dto.name, tagId, ...(response.values[tagId] ?? { value: null }) };
+    return {
+      name: dto.name,
+      tagId,
+      ...(response.values[tagId] ?? { value: null }),
+    };
   }
 }

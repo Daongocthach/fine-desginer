@@ -145,6 +145,23 @@ export function parseProjectPackage(pkg: ReadPackage): ProjectPackage {
   });
   unique(P.codeAssets, codeAssets, (asset) => asset.id, 'code asset');
   unique(P.codeAssets, codeAssets, (asset) => asset.name, 'code asset name');
+  const screenIds = new Set(screens.map((screen) => screen.id));
+  const eventHandlers = (pkg.json.has(P.eventHandlers) ? array(P.eventHandlers, readJson(pkg, P.eventHandlers), 5000) : []).map((raw) => {
+    if (!isObject(raw)) fail(P.eventHandlers, 'items must be objects');
+    const screenId = raw.screenId === null || raw.screenId === undefined ? null : uuid(P.eventHandlers, raw.screenId, 'screenId');
+    if (screenId && !screenIds.has(screenId)) fail(P.eventHandlers, `screen ${screenId} is not in the package`);
+    if (raw.config !== undefined && raw.config !== null && !isObject(raw.config)) fail(P.eventHandlers, 'config must be an object');
+    return {
+      id: uuid(P.eventHandlers, raw.id, 'id'),
+      screenId,
+      event: str(P.eventHandlers, raw.event, 'event', 50),
+      action: str(P.eventHandlers, raw.action, 'action', 100),
+      target: nullableStr(P.eventHandlers, raw.target, 'target', 255),
+      config: (raw.config ?? {}) as unknown,
+      sortOrder: raw.sortOrder === undefined ? 0 : int(P.eventHandlers, raw.sortOrder, 'sortOrder', 0, 1000),
+    };
+  });
+  unique(P.eventHandlers, eventHandlers, (handler) => handler.id, 'event handler');
 
   const languages = array(P.languages, readJson(pkg, P.languages), 100).map((raw) => {
     if (!isObject(raw)) fail(P.languages, 'items must be objects');
@@ -248,5 +265,5 @@ export function parseProjectPackage(pkg: ReadPackage): ProjectPackage {
   });
   unique(P.media, media, (item) => item.url, 'media url');
 
-  return { project, screens, documents, components, codeAssets, languages, translations, tags, datasources, runtimeRoles, assets, media };
+  return { project, screens, documents, components, codeAssets, eventHandlers, languages, translations, tags, datasources, runtimeRoles, assets, media };
 }

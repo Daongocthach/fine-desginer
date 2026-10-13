@@ -27,11 +27,7 @@ import {
 } from '../../common/localization/widget-localization';
 import { AuthUser } from '../../common/interfaces/auth-user.interface';
 import { PrismaService } from '../../database/prisma.service';
-import {
-  convertLegacyScreen,
-  migrateLegacyScript,
-  type LegacyWidget,
-} from '../../hmi-core';
+import { migrateLegacyScript } from '../../hmi-core';
 import { CreateScreenDto } from './dto/create-screen.dto';
 import {
   SaveScreenDesignDto,
@@ -44,7 +40,6 @@ import {
   designWidgetInclude,
   syncScreenDocument,
 } from './screen-document-sync';
-
 
 /** 409 code of a design save based on an outdated `designVersion`. */
 export const DESIGN_VERSION_CONFLICT = 'DESIGN_VERSION_CONFLICT';

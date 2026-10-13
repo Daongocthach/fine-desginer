@@ -1,0 +1,81 @@
+{
+  "assetId": "d0000000-0000-4000-8000-000000000001",
+  "widgets": [
+    {
+      "name": "onClick button",
+      "widget": {
+        "type": "BUTTON",
+        "config": { "text": "Go", "scriptAssetId": "d0000000-0000-4000-8000-000000000001", "scriptFunction": "start", "scriptEvent": "onClick" },
+        "actions": [{ "event": "CLICK", "action": "WRITE_TAG", "target": "e0000000-0000-4000-8000-000000000001", "config": { "mode": "set", "value": 1 }, "sortOrder": 0 }]
+      },
+      "expected": {
+        "config": { "text": "Go" },
+        "added": [{ "event": "CLICK", "action": "RUN_SCRIPT", "target": null, "config": { "assetId": "d0000000-0000-4000-8000-000000000001", "function": "start" }, "sortOrder": 1 }]
+      }
+    },
+    {
+      "name": "onLoad text",
+      "widget": {
+        "type": "TEXT",
+        "config": { "text": "-", "scriptAssetId": "d0000000-0000-4000-8000-000000000001", "scriptFunction": "load", "scriptEvent": "onLoad" }
+      },
+      "expected": {
+        "config": { "text": "-" },
+        "added": [{ "event": "LOAD", "action": "RUN_SCRIPT", "target": null, "config": { "assetId": "d0000000-0000-4000-8000-000000000001", "function": "load" }, "sortOrder": 0 }]
+      }
+    },
+    {
+      "name": "onChange text without HTML",
+      "widget": {
+        "type": "TEXT",
+        "config": { "scriptAssetId": "d0000000-0000-4000-8000-000000000001", "scriptFunction": "update", "scriptEvent": "onChange" }
+      },
+      "expected": {
+        "config": {},
+        "added": [{ "event": "VALUE_CHANGE", "action": "RUN_SCRIPT", "target": null, "config": { "assetId": "d0000000-0000-4000-8000-000000000001", "function": "update" }, "sortOrder": 0 }]
+      }
+    },
+    {
+      "name": "onChange with inline HTML also runs on input changes",
+      "widget": {
+        "type": "TEXT",
+        "config": { "htmlSource": "<input id=\"sp\">", "scriptAssetId": "d0000000-0000-4000-8000-000000000001", "scriptFunction": "update", "scriptEvent": "onChange" }
+      },
+      "expected": {
+        "config": { "htmlSource": "<input id=\"sp\">" },
+        "added": [
+          { "event": "VALUE_CHANGE", "action": "RUN_SCRIPT", "target": null, "config": { "assetId": "d0000000-0000-4000-8000-000000000001", "function": "update" }, "sortOrder": 0 },
+          { "event": "INPUT_CHANGE", "action": "RUN_SCRIPT", "target": null, "config": { "assetId": "d0000000-0000-4000-8000-000000000001", "function": "update" }, "sortOrder": 0 }
+        ]
+      }
+    },
+    {
+      "name": "no event defaults to click",
+      "widget": {
+        "type": "BUTTON",
+        "config": { "scriptAssetId": "d0000000-0000-4000-8000-000000000001", "scriptFunction": "main" }
+      },
+      "expected": {
+        "config": {},
+        "added": [{ "event": "CLICK", "action": "RUN_SCRIPT", "target": null, "config": { "assetId": "d0000000-0000-4000-8000-000000000001", "function": "main" }, "sortOrder": 0 }]
+      }
+    },
+    {
+      "name": "script without function ran nothing: keys removed, no action",
+      "widget": {
+        "type": "TEXT",
+        "config": { "scriptAssetId": "d0000000-0000-4000-8000-000000000001", "scriptFunction": "", "scriptEvent": "onClick" }
+      },
+      "expected": { "config": {}, "added": [] }
+    },
+    {
+      "name": "already migrated: no duplicate",
+      "widget": {
+        "type": "BUTTON",
+        "config": { "scriptAssetId": "d0000000-0000-4000-8000-000000000001", "scriptFunction": "start", "scriptEvent": "onClick" },
+        "actions": [{ "event": "click", "action": "run_script", "config": { "assetId": "d0000000-0000-4000-8000-000000000001", "function": "start" } }]
+      },
+      "expected": { "config": {}, "added": [] }
+    }
+  ]
+}

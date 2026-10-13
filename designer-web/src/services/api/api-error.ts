@@ -6,6 +6,8 @@ export interface ApiErrorOptions {
   code?: string
   /** Individual messages returned by the server, e.g. one per failed validation rule. */
   details?: string[]
+  /** Structured fields of the error body (e.g. `line`, `usages`), when the server sends them. */
+  data?: Record<string, unknown>
   cause?: unknown
 }
 
@@ -15,14 +17,16 @@ export class ApiError extends Error {
   readonly retryAfterMs?: number
   readonly code?: string
   readonly details: string[]
+  readonly data: Record<string, unknown>
 
-  constructor(message: string, { status, code, details = [], cause, retryAfterMs }: ApiErrorOptions = {}) {
+  constructor(message: string, { status, code, details = [], data = {}, cause, retryAfterMs }: ApiErrorOptions = {}) {
     super(message, cause === undefined ? undefined : { cause })
     this.name = 'ApiError'
     this.retryAfterMs = retryAfterMs
     this.status = status
     this.code = code
     this.details = details
+    this.data = data
   }
 }
 
@@ -56,7 +60,14 @@ export async function toApiError(response: Response, fallback: string): Promise<
     retryAfterMs: parseRetryAfter(response.headers.get('Retry-After')),
     code: extractErrorCode(body),
     details: messages,
+    data: extractErrorData(body),
   })
+}
+
+/** Structured fields of the NestJS error shape `{ message: { ...fields } }`. */
+export function extractErrorData(body: unknown): Record<string, unknown> {
+  if (!isRecord(body)) return {}
+  return isRecord(body.message) ? body.message : {}
 }
 
 /** Machine-readable error code (`{ code }` or the NestJS shape `{ message: { code } }`), e.g. `RELEASE_OUTDATED`. */

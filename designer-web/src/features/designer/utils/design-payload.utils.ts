@@ -78,6 +78,7 @@ export function toSaveScreenDesignPayload(
           action: (action.action ?? action.type) as string,
           target: action.target ?? undefined,
           config: action.config ?? {},
+          ...(typeof action.sortOrder === 'number' ? { sortOrder: action.sortOrder } : {}),
         })),
     })),
   }

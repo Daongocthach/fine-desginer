@@ -1,4 +1,15 @@
 import { useCallback, useMemo, useState } from 'react'
+import { Terminal } from 'lucide-react'
+import { Button } from '@/common/components/ui/button'
+import { useEventHandlers } from '@/features/event-handlers/hooks'
+import { ScriptConsolePanel } from '@/features/project-code/components/ScriptConsolePanel'
+import { ScriptRuntime, type ScriptWriters } from '@/features/project-code/components/ScriptRuntime'
+import type { ScriptHostController } from '@/features/project-code/script-host/script-host'
+import { useProject } from '@/features/projects/hooks'
+import { writeTagValue } from '@/features/tags/services/tag.service'
+import { readProjectVariable } from '@/features/variables'
+import type { TagWriteValue } from '@/features/widgets/types'
+import { handlerTagIds } from '@/features/widgets/utils/event-actions.utils'
 import { useTranslation } from 'react-i18next'
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { paths } from '@/constants/routes'
@@ -71,13 +82,43 @@ export default function PreviewPage() {
   const activePopupIsWidget = widgets.some((widget) => widget.id === popups.activeId && isPopupWidget(widget))
   // Same query as RuntimePopupDialog, so the popup screen's widgets are fetched once.
   const popupWidgetsQuery = useScreenWidgets(activePopupIsWidget ? undefined : popups.activeId)
+  const projectQuery = useProject(screen?.projectId)
+  const handlersQuery = useEventHandlers(screen?.projectId)
+  const activeHandlers = useMemo(
+    () => (handlersQuery.data ?? []).filter((handler) => !handler.screenId || handler.screenId === screenId),
+    [handlersQuery.data, screenId],
+  )
   const visibleTagIds = useMemo(
-    () => boundTagIds(canonicalWidgets, activePopupIsWidget ? undefined : popupWidgetsQuery.data),
-    [activePopupIsWidget, canonicalWidgets, popupWidgetsQuery.data],
+    () =>
+      [
+        ...new Set([
+          ...boundTagIds(canonicalWidgets, activePopupIsWidget ? undefined : popupWidgetsQuery.data),
+          ...handlerTagIds(activeHandlers),
+        ]),
+      ].sort(),
+    [activeHandlers, activePopupIsWidget, canonicalWidgets, popupWidgetsQuery.data],
   )
   const writeTag = useTagWriter(screen?.projectId, 'designer')
   // Scripts write internal variables with the designer connection, like tag writes.
   const writeVariable = useDesignerVariableWriter(screen?.projectId, 'designer')
+  const previewProjectId = screen?.projectId
+  // Scripts write with the designer connection; failures reject with the server error.
+  const scriptWriters = useMemo<ScriptWriters | null>(
+    () =>
+      previewProjectId
+        ? {
+            writeTag: async (tagId, value) => {
+              await writeTagValue(previewProjectId, { tagId, value: value as TagWriteValue, consumer: 'designer' })
+            },
+            getVar: async (name) => (await readProjectVariable(previewProjectId, { name, consumer: 'designer' })).value,
+            setVar: writeVariable,
+          }
+        : null,
+    [previewProjectId, writeVariable],
+  )
+  const [consoleOpen, setConsoleOpen] = useState(false)
+  const [projectHost, setProjectHost] = useState<ScriptHostController | null>(null)
+  const [screenHost, setScreenHost] = useState<ScriptHostController | null>(null)
   const tagValuesQuery = useTagValues(screen?.projectId, {
     mode: 'live',
     enabled: true,
@@ -137,67 +178,102 @@ export default function PreviewPage() {
             <WidgetViewerContext.Provider value={viewerContextValue}>
               <WidgetSampleModeContext.Provider value={isDemo}>
                 <LiveDataStaleProvider stale={stale}>
-                  <main className="h-screen h-dvh max-h-dvh overflow-auto bg-black text-foreground">
-                    <RuntimeLiveStatus
-                      showBadge={false}
-                      values={tagValues}
-                      error={tagValuesQuery.error}
-                      partialErrors={tagValuesQuery.data?.errors ?? []}
-                      fetching={tagValuesQuery.isFetching}
-                      updatedAt={tagValuesQuery.dataUpdatedAt}
-                      onStaleChange={setStale}
-                    />
-                    {isDemo && (
-                      <div
-                        role="status"
-                        className="pointer-events-none fixed bottom-2 left-1/2 z-50 -translate-x-1/2 rounded-md border border-amber-500/40 bg-amber-50/95 px-3 py-1 text-xs font-medium text-amber-800 shadow dark:bg-amber-950/90 dark:text-amber-200"
-                      >
-                        {t('preview.sampleNotice', 'Đang hiển thị dữ liệu mẫu — không phải dữ liệu thực')}
-                      </div>
-                    )}
-                    <section className="min-h-full min-w-full">
-                      <div
-                        className="relative shrink-0 origin-top-left overflow-hidden"
-                        style={{
-                          width: screen.width,
-                          height: screen.height,
-                          backgroundColor: screen.background || '#ffffff',
-                        }}
-                      >
-                        <RuntimeWidgetCanvas
-                          widgets={widgets}
-                          screenId={screen.id}
-                          width={screen.width}
-                          height={screen.height}
+                  <ScriptRuntime
+                    projectId={screen.projectId}
+                    projectName={projectQuery.data?.name ?? ''}
+                    screen={{ id: screen.id, name: screen.name }}
+                    handlers={activeHandlers}
+                    writers={scriptWriters}
+                    values={tagValues}
+                    onNavigate={navigateToScreen}
+                    onOpenPopup={popups.open}
+                    onClosePopup={popups.close}
+                    onWriteTag={writeTag}
+                    showErrors={!consoleOpen}
+                    onProjectHost={setProjectHost}
+                    onScreenHost={setScreenHost}
+                  >
+                    <main className="h-screen h-dvh max-h-dvh overflow-auto bg-black text-foreground">
+                      <RuntimeLiveStatus
+                        showBadge={false}
+                        values={tagValues}
+                        error={tagValuesQuery.error}
+                        partialErrors={tagValuesQuery.data?.errors ?? []}
+                        fetching={tagValuesQuery.isFetching}
+                        updatedAt={tagValuesQuery.dataUpdatedAt}
+                        onStaleChange={setStale}
+                      />
+                      {isDemo && (
+                        <div
+                          role="status"
+                          className="pointer-events-none fixed bottom-2 left-1/2 z-50 -translate-x-1/2 rounded-md border border-amber-500/40 bg-amber-50/95 px-3 py-1 text-xs font-medium text-amber-800 shadow dark:bg-amber-950/90 dark:text-amber-200"
+                        >
+                          {t('preview.sampleNotice', 'Đang hiển thị dữ liệu mẫu — không phải dữ liệu thực')}
+                        </div>
+                      )}
+                      <section className="min-h-full min-w-full">
+                        <div
+                          className="relative shrink-0 origin-top-left overflow-hidden"
+                          style={{
+                            width: screen.width,
+                            height: screen.height,
+                            backgroundColor: screen.background || '#ffffff',
+                          }}
+                        >
+                          <RuntimeWidgetCanvas
+                            widgets={widgets}
+                            screenId={screen.id}
+                            width={screen.width}
+                            height={screen.height}
+                            projectId={screen.projectId}
+                            locale={previewLocale}
+                            projectLanguages={languages}
+                            values={tagValues}
+                            popupStack={popups.stack}
+                            onLocaleChange={changeLocale}
+                            onNavigate={navigateToScreen}
+                            onOpenPopup={popups.open}
+                            onClosePopup={popups.close}
+                            onWriteTag={writeTag}
+                          />
+                        </div>
+                      </section>
+                      {!activePopupIsWidget && (
+                        <RuntimePopupDialog
+                          popupScreenId={popups.activeId}
                           projectId={screen.projectId}
                           locale={previewLocale}
-                          projectLanguages={languages}
+                          languages={languages}
+                          translations={translations}
                           values={tagValues}
-                          popupStack={popups.stack}
                           onLocaleChange={changeLocale}
                           onNavigate={navigateToScreen}
                           onOpenPopup={popups.open}
-                          onClosePopup={popups.close}
+                          onClose={popups.close}
                           onWriteTag={writeTag}
                         />
+                      )}
+                      <div className="fixed bottom-2 right-2 z-[20001] flex flex-col items-end gap-2">
+                        {consoleOpen && (
+                          <ScriptConsolePanel
+                            hosts={[screenHost, projectHost]}
+                            className="h-64 w-[min(720px,calc(100vw-1rem))] rounded-xl border shadow-xl"
+                          />
+                        )}
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant={consoleOpen ? 'secondary' : 'outline'}
+                          className="gap-1.5 shadow"
+                          aria-pressed={consoleOpen}
+                          onClick={() => setConsoleOpen((open) => !open)}
+                        >
+                          <Terminal size={14} aria-hidden="true" />
+                          {t('scripts.console.toggle')}
+                        </Button>
                       </div>
-                    </section>
-                    {!activePopupIsWidget && (
-                      <RuntimePopupDialog
-                        popupScreenId={popups.activeId}
-                        projectId={screen.projectId}
-                        locale={previewLocale}
-                        languages={languages}
-                        translations={translations}
-                        values={tagValues}
-                        onLocaleChange={changeLocale}
-                        onNavigate={navigateToScreen}
-                        onOpenPopup={popups.open}
-                        onClose={popups.close}
-                        onWriteTag={writeTag}
-                      />
-                    )}
-                  </main>
+                    </main>
+                  </ScriptRuntime>
                 </LiveDataStaleProvider>
               </WidgetSampleModeContext.Provider>
             </WidgetViewerContext.Provider>

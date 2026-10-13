@@ -12,10 +12,15 @@ export function createProjectCode(projectId: string, input: CodeInput) {
 }
 
 /** `revision` must be the one last read; the server rejects stale updates. */
-export function updateProjectCode(projectId: string, id: string, input: CodeInput & { revision?: number }) {
+export function updateProjectCode(
+  projectId: string,
+  id: string,
+  input: CodeInput & { revision?: number; force?: boolean },
+) {
   return api.patch<CodeAsset>(`${base(projectId)}/${id}`, input)
 }
 
-export function deleteProjectCode(projectId: string, id: string) {
-  return api.delete<{ id: string }>(`${base(projectId)}/${id}`)
+/** `force` deletes code that widgets, handlers or other scripts still use (409 otherwise). */
+export function deleteProjectCode(projectId: string, id: string, force = false) {
+  return api.delete<{ id: string }>(`${base(projectId)}/${id}${force ? '?force=true' : ''}`)
 }

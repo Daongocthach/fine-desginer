@@ -1,6 +1,7 @@
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { PanelLeftOpen, PanelRightOpen } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
+import { useSearchParams } from 'react-router-dom'
 import { FOCUS_TEXT_TEMPLATE_EVENT } from '../constants/text-template.constants'
 import { FOCUS_CHART_SERIES_EVENT } from '@/features/widgets/utils/chart-series.utils'
 import {
@@ -95,6 +96,21 @@ export const DesignerWorkspace = memo(function DesignerWorkspace({ screenId }: {
   const primarySelectedId = useDesignerStore(selectPrimarySelectedId)
   const projectId = screen?.projectId
   const [openCodeAssetId, setOpenCodeAssetId] = useState<string>()
+  // `?select=<widgetId>` (e.g. a code usage opened from the Code tab) selects that widget once loaded.
+  const [searchParams, setSearchParams] = useSearchParams()
+  const selectRequest = searchParams.get('select')
+  useEffect(() => {
+    if (!selectRequest || !widgetCount) return
+    if (store.getState().widgets.some((widget) => widget.id === selectRequest)) actions.select([selectRequest])
+    setSearchParams(
+      (current) => {
+        const next = new URLSearchParams(current)
+        next.delete('select')
+        return next
+      },
+      { replace: true },
+    )
+  }, [actions, selectRequest, setSearchParams, store, widgetCount])
   const showGrid = useDesignerPreferences((prefs) => prefs.showGrid)
   const gridColor = useDesignerPreferences((prefs) => prefs.gridColor)
   const leftSidebarOpen = useDesignerPreferences((prefs) => prefs.leftSidebarOpen)

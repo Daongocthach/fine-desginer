@@ -43,7 +43,8 @@ Có **32 model** trong schema hiện tại.
 | `Widget`                     | `widgets`                        | Widget rows dùng bởi frontend hiện tại; đồng bộ với ScreenDocument qua service.  |
 | `WidgetTranslation`          | `widget_translations`            | Bản dịch widget/property/locale; sourceValue phục vụ xác định bản dịch cũ.       |
 | `WidgetBinding`              | `widget_bindings`                | Binding widget property với tag.                                                 |
-| `WidgetAction`               | `widget_actions`                 | Event/action của widget; target là chuỗi, không tự coi là foreign key.           |
+| `WidgetAction`               | `widget_actions`                 | Chuỗi hành động theo sự kiện của widget; target là chuỗi, không phải foreign key. |
+| `EventHandler`               | `event_handlers`                 | Chuỗi hành động theo sự kiện của màn hình (screen_id) hoặc dự án (screen_id null). |
 | `ProjectCodeAsset`           | `project_code_assets`            | HTML/SCRIPT dùng chung trong project, quản lý revision.                          |
 | `ProjectSymbol`              | `project_symbols`                | Symbol widget có thể tái sử dụng trong editor hiện hành.                         |
 | `ScreenDocumentRow`          | `screen_documents`               | Document JSON của screen; revision dùng optimistic concurrency ở API document.   |
@@ -483,7 +484,7 @@ Khóa/index khai báo trong Prisma:
 
 ## WidgetAction — widget_actions
 
-Event/action của widget; target là chuỗi, không tự coi là foreign key.
+Chuỗi hành động theo sự kiện của widget. `event`: `CLICK`, `LOAD`, `VALUE_CHANGE`, `INPUT_CHANGE`, `TIMER`. `action_type`: `NAVIGATE_SCREEN`, `OPEN_POPUP`, `CLOSE_POPUP`, `WRITE_TAG`, `RUN_SCRIPT` (server chuẩn hoá và kiểm tra khi lưu `/design`). Các hành động cùng widget và sự kiện chạy tuần tự theo `sort_order`. `config` của `RUN_SCRIPT`: `{ assetId, function, args?, readTagIds?, writeTagIds? }`; `config` của `VALUE_CHANGE`: `{ tagIds?, debounceMs? }`. Target là chuỗi, không tự coi là foreign key.
 
 | Field Prisma | Cột SQL       | Kiểu       | Khai báo                                                           |
 | ------------ | ------------- | ---------- | ------------------------------------------------------------------ |
@@ -493,6 +494,7 @@ Event/action của widget; target là chuỗi, không tự coi là foreign key.
 | `action`     | `action_type` | `String`   | `@map("action_type") @db.VarChar(100)`                             |
 | `target`     | `target`      | `String?`  | `@db.VarChar(255)`                                                 |
 | `config`     | `config`      | `Json`     | `@default("{}")`                                                   |
+| `sortOrder`  | `sort_order`  | `Int`      | `@default(0) @map("sort_order")`                                   |
 | `createdAt`  | `created_at`  | `DateTime` | `@default(now()) @map("created_at") @db.Timestamptz(6)`            |
 | `updatedAt`  | `updated_at`  | `DateTime` | `@default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)` |
 
@@ -500,6 +502,31 @@ Khóa/index khai báo trong Prisma:
 
 ```prisma
 @@index([widgetId], map: "idx_widget_actions_widget_id")
+@@index([widgetId, event, sortOrder], map: "idx_widget_actions_widget_event_order")
+```
+
+## EventHandler — event_handlers
+
+Chuỗi hành động theo sự kiện không gắn với widget: màn hình (`screen_id` có giá trị; `SCREEN_OPEN`, `SCREEN_CLOSE`, `TIMER` với `config.intervalMs ≥ 1000`) hoặc dự án (`screen_id` null; `RUNTIME_START`, `TAG_CHANGE` với `config.tagIds`). Cùng mô hình hành động với `widget_actions`. Snapshot release lưu bảng này trong `eventHandlers`.
+
+| Field Prisma | Cột SQL       | Kiểu       | Khai báo                                                           |
+| ------------ | ------------- | ---------- | ------------------------------------------------------------------ |
+| `id`         | `id`          | `String`   | `@id @default(dbgenerated("gen_random_uuid()")) @db.Uuid`          |
+| `projectId`  | `project_id`  | `String`   | `@map("project_id") @db.Uuid`                                      |
+| `screenId`   | `screen_id`   | `String?`  | `@map("screen_id") @db.Uuid`                                       |
+| `event`      | `event`       | `String`   | `@db.VarChar(50)`                                                  |
+| `action`     | `action_type` | `String`   | `@map("action_type") @db.VarChar(100)`                             |
+| `target`     | `target`      | `String?`  | `@db.VarChar(255)`                                                 |
+| `config`     | `config`      | `Json`     | `@default("{}")`                                                   |
+| `sortOrder`  | `sort_order`  | `Int`      | `@default(0) @map("sort_order")`                                   |
+| `createdAt`  | `created_at`  | `DateTime` | `@default(now()) @map("created_at") @db.Timestamptz(6)`            |
+| `updatedAt`  | `updated_at`  | `DateTime` | `@default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)` |
+
+Khóa/index khai báo trong Prisma:
+
+```prisma
+@@index([projectId, screenId, event, sortOrder], map: "idx_event_handlers_scope_order")
+@@index([screenId], map: "idx_event_handlers_screen_id")
 ```
 
 ## ProjectCodeAsset — project_code_assets

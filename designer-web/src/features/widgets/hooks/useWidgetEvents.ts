@@ -1,0 +1,140 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useScriptHost } from '@/features/project-code/script-host/script-host.context'
+import type { TagValueSnapshot } from '@/features/tags/types'
+import { createEventQueue, runActionChain } from '../utils/action-chain.utils'
+import { actionsForEvent, DEFAULT_VALUE_CHANGE_DEBOUNCE_MS, eventOptionsOf } from '../utils/event-actions.utils'
+import { executeEventAction } from '../utils/execute-action.utils'
+import type { DesignerWidget, TagWriter, WidgetAction } from '../types'
+
+export interface WidgetEventData {
+  targetId?: string
+  value?: unknown
+  checked?: boolean
+  tagId?: string
+}
+
+interface WriteRequest {
+  name: string
+  value: unknown
+  confirm: boolean
+  message?: string
+}
+
+export interface UseWidgetEventsOptions {
+  /** Widget with its effective actions (legacy script keys already converted). */
+  widget: DesignerWidget
+  runtime?: boolean
+  disabled: boolean
+  widgetName: string
+  /** Bound values of the widget (what `ctx.values` sees). */
+  boundValues: Record<string, unknown>
+  values?: TagValueSnapshot
+  /** The control already writes this tag itself: a CLICK write of the same tag is skipped. */
+  skipWriteTagId?: string
+  /** The widget asks before writing (a button's "require confirmation"). */
+  widgetConfirms: boolean
+  widgetConfirmMessage?: string
+  requestWrite: (request: WriteRequest) => Promise<boolean>
+  onNavigate?: (screenId: string) => void
+  onOpenPopup?: (id: string) => void
+  onClosePopup?: () => void
+  onWriteTag?: TagWriter
+}
+
+/**
+ * Runs the action chains of a widget's events at runtime: CLICK and
+ * INPUT_CHANGE when dispatched, LOAD once on mount, VALUE_CHANGE when the
+ * watched bound values change (debounced). Each (widget, event) has a queue:
+ * one run at a time and at most one waiting, the newest.
+ */
+export function useWidgetEvents(options: UseWidgetEventsOptions) {
+  const host = useScriptHost()
+  const latest = useRef(options)
+  const hostRef = useRef(host)
+  useEffect(() => {
+    latest.current = options
+    hostRef.current = host
+  })
+  const [queue] = useState(createEventQueue)
+  const { widget, runtime } = options
+  const chains = useMemo(() => {
+    const actions = widget.actions ?? []
+    return {
+      CLICK: actionsForEvent(actions, 'CLICK'),
+      LOAD: actionsForEvent(actions, 'LOAD'),
+      VALUE_CHANGE: actionsForEvent(actions, 'VALUE_CHANGE'),
+      INPUT_CHANGE: actionsForEvent(actions, 'INPUT_CHANGE'),
+    }
+  }, [widget.actions])
+
+  const execute = useCallback((action: WidgetAction, event: string, data: WidgetEventData) => {
+    const current = latest.current
+    return executeEventAction(action, event, data, {
+      values: current.values,
+      host: hostRef.current,
+      onNavigate: current.onNavigate,
+      onOpenPopup: current.onOpenPopup,
+      onClosePopup: current.onClosePopup,
+      onWriteTag: current.onWriteTag,
+      confirmWrite: (value, message) =>
+        current.requestWrite({
+          name: current.widgetName,
+          value,
+          confirm: true,
+          message: message || current.widgetConfirmMessage,
+        }),
+      alwaysConfirm: current.widgetConfirms,
+      skipWriteTagId: current.skipWriteTagId,
+      widget: { id: current.widget.id, name: current.widgetName },
+      boundValues: current.boundValues,
+      source: `${current.widgetName} · ${event}`,
+    })
+  }, [])
+
+  const dispatch = useCallback(
+    (event: keyof typeof chains, data: WidgetEventData = {}) => {
+      if (!latest.current.runtime || latest.current.disabled) return
+      const chain = chains[event]
+      if (!chain.length) return
+      queue.enqueue(event, () => runActionChain(chain, (action) => execute(action, event, data)))
+    },
+    [chains, execute, queue],
+  )
+
+  // LOAD: once per mounted widget at runtime.
+  const loaded = useRef(false)
+  useEffect(() => {
+    if (!runtime || loaded.current || !chains.LOAD.length) return
+    loaded.current = true
+    dispatch('LOAD')
+  }, [chains.LOAD.length, dispatch, runtime])
+
+  // VALUE_CHANGE: the watched tags (or every bound value) changed.
+  const valueOptions = useMemo(() => eventOptionsOf(chains.VALUE_CHANGE), [chains.VALUE_CHANGE])
+  const watched = valueOptions.tagIds?.length
+    ? JSON.stringify(valueOptions.tagIds.map((tagId) => options.values?.[tagId]?.value ?? null))
+    : JSON.stringify(options.boundValues)
+  const previous = useRef<string | undefined>(undefined)
+  useEffect(() => {
+    if (!runtime || !chains.VALUE_CHANGE.length) return
+    const before = previous.current
+    previous.current = watched
+    // The first values are not a change (like the legacy onChange).
+    if (before === undefined || before === watched) return
+    const changedTag = valueOptions.tagIds?.find((tagId, index) => {
+      const old = (JSON.parse(before) as unknown[])[index]
+      return JSON.stringify(old) !== JSON.stringify(latest.current.values?.[tagId]?.value ?? null)
+    })
+    const timer = setTimeout(
+      () =>
+        dispatch('VALUE_CHANGE', {
+          tagId: changedTag,
+          value: changedTag ? latest.current.values?.[changedTag]?.value : undefined,
+        }),
+      valueOptions.debounceMs ?? DEFAULT_VALUE_CHANGE_DEBOUNCE_MS,
+    )
+    return () => clearTimeout(timer)
+  }, [chains.VALUE_CHANGE.length, dispatch, runtime, valueOptions.debounceMs, valueOptions.tagIds, watched])
+
+  return { chains, dispatch }
+}

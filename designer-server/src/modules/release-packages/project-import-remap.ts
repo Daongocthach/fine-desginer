@@ -5,6 +5,7 @@ import type {
   PackageAsset,
   PackageCodeAsset,
   PackageComponent,
+  PackageEventHandler,
   PackageRuntimeRole,
   PackageScreen,
   PackageTag,
@@ -42,6 +43,7 @@ export interface RemappedProject {
   documents: Record<string, ScreenDocument>;
   components: PackageComponent[];
   codeAssets: PackageCodeAsset[];
+  eventHandlers: PackageEventHandler[];
   translations: PackageTranslation[];
   /** Tags whose connection is mapped, with the target connection. */
   tags: PackageTag[];
@@ -85,6 +87,7 @@ export function remapProjectPackage(pkg: ProjectPackage, options: RemapOptions):
   // Unmapped tags get fresh ids too: their bindings must never point at a tag of another project.
   pkg.tags.forEach((tag) => register(tag.id, 'tag'));
   pkg.codeAssets.forEach((asset) => register(asset.id, 'code asset'));
+  (pkg.eventHandlers ?? []).forEach((handler) => register(handler.id, 'event handler'));
   pkg.assets.forEach((asset) => register(asset.id, 'asset'));
   pkg.runtimeRoles.forEach((role) => register(role.id, 'runtime role'));
 
@@ -196,6 +199,14 @@ export function remapProjectPackage(pkg: ProjectPackage, options: RemapOptions):
       versions: component.versions.map((version) => ({ ...version, source: walk(version.source) })),
     })),
     codeAssets: pkg.codeAssets.map((asset) => ({ ...asset, id: mapId(asset.id) })),
+    // Targets (screens, popups, tags) and config ids (script, tags) follow the new ids.
+    eventHandlers: (pkg.eventHandlers ?? []).map((handler) => ({
+      ...handler,
+      id: mapId(handler.id),
+      screenId: handler.screenId ? mapId(handler.screenId) : null,
+      target: handler.target ? (walk(handler.target) as string) : null,
+      config: walk(handler.config),
+    })),
     translations,
     tags,
     runtimeRoles: pkg.runtimeRoles.map((role) => ({ ...role, id: mapId(role.id) })),

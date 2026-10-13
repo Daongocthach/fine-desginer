@@ -316,6 +316,20 @@ export class ProjectImportService implements OnModuleInit, OnModuleDestroy {
             const issues = await this.documents.importDocument(tx, projectId, screen.id, remapped.documents[screen.id], user.id);
             documentWarnings += issues.length;
           }
+          // Event handlers after their screens; tags that were not created stay as dangling ids (like bindings).
+          if (remapped.eventHandlers.length)
+            await tx.eventHandler.createMany({
+              data: remapped.eventHandlers.map((handler) => ({
+                id: handler.id,
+                projectId,
+                screenId: handler.screenId,
+                event: handler.event,
+                action: handler.action,
+                target: handler.target,
+                config: (handler.config ?? {}) as Prisma.InputJsonValue,
+                sortOrder: handler.sortOrder,
+              })),
+            });
           if (documentWarnings)
             warnings.push({ code: 'DOCUMENT_WARNINGS', message: `${documentWarnings} design warnings (e.g. bindings to tags that were not created)`, params: { count: documentWarnings } });
 

@@ -5,12 +5,21 @@ import { Navigate, useLocation, useNavigate, useParams, useSearchParams } from '
 import { RefreshCw } from 'lucide-react'
 import { Button } from '@/common/components/ui/button'
 import { paths, ROUTES } from '@/constants/routes'
+import { ScriptRuntime, type ScriptWriters } from '@/features/project-code/components/ScriptRuntime'
 import { RuntimeCodeContext } from '@/features/project-code/hooks/useRuntimeCodeAssets'
 import type { ProjectLanguage, WidgetTranslation } from '@/features/projects/types'
 import { localizeWidgets, resolveConfiguredLocale } from '@/features/projects/utils'
 import { RuntimePopupDialog } from '@/features/screens/components/RuntimePopupDialog'
 import { useTagValues } from '@/features/tags/hooks'
-import { VariableWriterContext, writeRuntimeVariable, type VariableWriter } from '@/features/variables'
+import {
+  readRuntimeVariable,
+  VariableWriterContext,
+  writeRuntimeVariable,
+  type VariableWriter,
+} from '@/features/variables'
+import { handlerTagIds } from '@/features/widgets/utils/event-actions.utils'
+import type { EventHandler } from '@/features/event-handlers/types'
+import type { TagWriteValue } from '@/features/widgets/types'
 import type { TagValueSnapshot } from '@/features/tags/types'
 import { RuntimeWidgetCanvas } from '@/features/widgets/components/RuntimeWidgetCanvas'
 import { WidgetWriteGuardProvider } from '@/features/widgets/components/WidgetWriteGuardProvider'
@@ -40,6 +49,7 @@ import type { RuntimeCredential } from '../types/runtime.types'
 import { runtimeViewerKey } from '../utils/runtime-auth.utils'
 import { designerLoginUrl } from '../utils/runtime-navigation.utils'
 import { hasNewerRelease, isReleaseOutdated } from '../utils/runtime-release.utils'
+import { writeRuntimeTagValue } from '../services/runtime.service'
 import { RuntimeAuthScreen } from './RuntimeAuthScreen'
 import { RuntimeLiveStatus } from './RuntimeLiveStatus'
 import { RuntimeSessionBar } from './RuntimeSessionBar'
@@ -48,6 +58,7 @@ const NO_VALUES: TagValueSnapshot = {}
 const NO_WIDGETS: DesignerWidget[] = []
 const NO_LANGUAGES: ProjectLanguage[] = []
 const NO_TRANSLATIONS: WidgetTranslation[] = []
+const NO_HANDLERS: EventHandler[] = []
 
 function RuntimeMessage({
   tone = 'muted',
@@ -244,13 +255,24 @@ function RuntimeView({ projectId, credential, viewerKey, releaseId, onLoaded }: 
   const popups = usePopupStack(`${projectId}:${activeScreenId ?? ''}`)
   const activePopupIsWidget = widgets.some((widget) => widget.id === popups.activeId && isPopupWidget(widget))
   // Only the tags of the visible screen and popup screen are polled.
+  const eventHandlers = snapshot?.eventHandlers ?? NO_HANDLERS
+  // Handlers of this screen and of the project read their tags too.
+  const activeHandlers = useMemo(
+    () => eventHandlers.filter((handler) => !handler.screenId || handler.screenId === activeScreenId),
+    [activeScreenId, eventHandlers],
+  )
   const visibleTagIds = useMemo(
     () =>
-      boundTagIds(
-        canonicalWidgets,
-        popups.activeId && !activePopupIsWidget ? snapshot?.widgetsByScreen[popups.activeId] : undefined,
-      ),
-    [activePopupIsWidget, canonicalWidgets, popups.activeId, snapshot],
+      [
+        ...new Set([
+          ...boundTagIds(
+            canonicalWidgets,
+            popups.activeId && !activePopupIsWidget ? snapshot?.widgetsByScreen[popups.activeId] : undefined,
+          ),
+          ...handlerTagIds(activeHandlers),
+        ]),
+      ].sort(),
+    [activeHandlers, activePopupIsWidget, canonicalWidgets, popups.activeId, snapshot],
   )
   const markWriteOutdated = useCallback(() => setWriteOutdated(true), [])
   // Writes carry the release on screen: an old tab cannot write with the rules of a newer release.
@@ -267,6 +289,28 @@ function RuntimeView({ projectId, credential, viewerKey, releaseId, onLoaded }: 
       }
     },
     [credential, markWriteOutdated, projectId, shownReleaseId],
+  )
+  // Scripts write through the same runtime endpoints as widgets (role, release and limits checked by the
+  // server); unlike the widget writer they reject with the server error instead of showing a toast.
+  const scriptWriters = useMemo<ScriptWriters>(
+    () => ({
+      writeTag: async (tagId, value) => {
+        try {
+          await writeRuntimeTagValue(
+            projectId ?? '',
+            credential,
+            { tagId, value: value as TagWriteValue },
+            shownReleaseId,
+          )
+        } catch (error) {
+          if (isReleaseOutdated(error)) markWriteOutdated()
+          throw error
+        }
+      },
+      getVar: async (name) => (await readRuntimeVariable(projectId ?? '', credential, name)).value,
+      setVar: writeVariable,
+    }),
+    [credential, markWriteOutdated, projectId, shownReleaseId, writeVariable],
   )
   const tagValuesQuery = useTagValues(projectId, {
     mode: 'live',
@@ -337,66 +381,79 @@ function RuntimeView({ projectId, credential, viewerKey, releaseId, onLoaded }: 
             <VariableWriterContext.Provider value={writeVariable}>
               <WidgetViewerContext.Provider value={viewerContextValue}>
                 <LiveDataStaleProvider stale={stale}>
-                  <main className="h-screen h-dvh max-h-dvh overflow-auto bg-black text-foreground">
-                    {(writeOutdated || hasNewerRelease(project.activePublicationId, publication.id)) && (
-                      <RuntimeReleaseNotice />
-                    )}
-                    {liveEnabled && (
-                      <RuntimeLiveStatus
-                        showBadge={false}
-                        values={tagValues}
-                        error={tagValuesQuery.error}
-                        partialErrors={tagValuesQuery.data?.errors ?? []}
-                        fetching={tagValuesQuery.isFetching}
-                        updatedAt={tagValuesQuery.dataUpdatedAt}
-                        onStaleChange={setStale}
-                      />
-                    )}
-                    <section className="min-h-full min-w-full">
-                      <div
-                        className="relative shrink-0 origin-top-left overflow-hidden"
-                        style={{
-                          width: screen.width,
-                          height: screen.height,
-                          backgroundColor: screen.background || '#ffffff',
-                        }}
-                      >
-                        <RuntimeWidgetCanvas
-                          widgets={widgets}
-                          screenId={screen.id}
-                          width={screen.width}
-                          height={screen.height}
-                          projectId={screen.projectId}
-                          locale={runtimeLocale}
-                          projectLanguages={languages}
+                  <ScriptRuntime
+                    projectId={project.id}
+                    projectName={snapshot.project.name}
+                    screen={{ id: screen.id, name: screen.name }}
+                    handlers={activeHandlers}
+                    writers={scriptWriters}
+                    values={tagValues}
+                    onNavigate={navigateToScreen}
+                    onOpenPopup={popups.open}
+                    onClosePopup={popups.close}
+                    onWriteTag={writeTag}
+                  >
+                    <main className="h-screen h-dvh max-h-dvh overflow-auto bg-black text-foreground">
+                      {(writeOutdated || hasNewerRelease(project.activePublicationId, publication.id)) && (
+                        <RuntimeReleaseNotice />
+                      )}
+                      {liveEnabled && (
+                        <RuntimeLiveStatus
+                          showBadge={false}
                           values={tagValues}
-                          popupStack={popups.stack}
+                          error={tagValuesQuery.error}
+                          partialErrors={tagValuesQuery.data?.errors ?? []}
+                          fetching={tagValuesQuery.isFetching}
+                          updatedAt={tagValuesQuery.dataUpdatedAt}
+                          onStaleChange={setStale}
+                        />
+                      )}
+                      <section className="min-h-full min-w-full">
+                        <div
+                          className="relative shrink-0 origin-top-left overflow-hidden"
+                          style={{
+                            width: screen.width,
+                            height: screen.height,
+                            backgroundColor: screen.background || '#ffffff',
+                          }}
+                        >
+                          <RuntimeWidgetCanvas
+                            widgets={widgets}
+                            screenId={screen.id}
+                            width={screen.width}
+                            height={screen.height}
+                            projectId={screen.projectId}
+                            locale={runtimeLocale}
+                            projectLanguages={languages}
+                            values={tagValues}
+                            popupStack={popups.stack}
+                            onLocaleChange={changeLocale}
+                            onNavigate={navigateToScreen}
+                            onOpenPopup={popups.open}
+                            onClosePopup={popups.close}
+                            onWriteTag={writeTag}
+                          />
+                        </div>
+                      </section>
+                      {!activePopupIsWidget && (
+                        <RuntimePopupDialog
+                          popupScreenId={popups.activeId}
+                          projectId={project.id}
+                          locale={runtimeLocale}
+                          languages={languages}
+                          translations={translations}
+                          values={tagValues}
                           onLocaleChange={changeLocale}
                           onNavigate={navigateToScreen}
                           onOpenPopup={popups.open}
-                          onClosePopup={popups.close}
+                          onClose={popups.close}
                           onWriteTag={writeTag}
+                          screens={snapshot.screens}
+                          widgetsByScreen={snapshot.widgetsByScreen}
                         />
-                      </div>
-                    </section>
-                    {!activePopupIsWidget && (
-                      <RuntimePopupDialog
-                        popupScreenId={popups.activeId}
-                        projectId={project.id}
-                        locale={runtimeLocale}
-                        languages={languages}
-                        translations={translations}
-                        values={tagValues}
-                        onLocaleChange={changeLocale}
-                        onNavigate={navigateToScreen}
-                        onOpenPopup={popups.open}
-                        onClose={popups.close}
-                        onWriteTag={writeTag}
-                        screens={snapshot.screens}
-                        widgetsByScreen={snapshot.widgetsByScreen}
-                      />
-                    )}
-                  </main>
+                      )}
+                    </main>
+                  </ScriptRuntime>
                 </LiveDataStaleProvider>
               </WidgetViewerContext.Provider>
             </VariableWriterContext.Provider>

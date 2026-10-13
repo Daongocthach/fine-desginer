@@ -44,3 +44,26 @@ export function writeRuntimeVariable(
     body: { ...payload, consumer: 'runtime', ...(releaseId ? { releaseId } : {}) },
   })
 }
+
+/** Value of a variable read by name (scripts: `ctx.getVar`). */
+export interface VariableReadResult {
+  name: string
+  tagId: string
+  value: unknown
+  quality?: string
+  timestamp?: string
+}
+
+/** Designer preview: reads a variable by name. */
+export function readProjectVariable(projectId: string, payload: { name: string; consumer: TagValueConsumer }) {
+  return api.post<VariableReadResult>(`/projects/${encodeURIComponent(projectId)}/tag-values/variables/read`, payload)
+}
+
+/** Runtime: reads a variable by name. */
+export function readRuntimeVariable(projectId: string, credential: RuntimeCredential, name: string) {
+  return runtimeRequest<VariableReadResult>(projectId, '/tag-values/variables/read', {
+    credential,
+    method: 'POST',
+    body: { name },
+  })
+}

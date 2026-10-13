@@ -1,4 +1,5 @@
 import type { CodeAsset } from '@/features/project-code/types'
+import type { EventHandler } from '@/features/event-handlers/types'
 import type { Screen } from '@/features/screens/types'
 import type { DesignerWidget } from '@/features/widgets/types'
 import type { UserRole, UserStatus } from '@/types/user.types'
@@ -51,6 +52,8 @@ export interface ProjectPublication {
     languages: ProjectLanguage[]
     translations: WidgetTranslation[]
     codeAssets: CodeAsset[]
+    /** Screen and project event handlers (absent in releases published before them). */
+    eventHandlers?: EventHandler[]
   }
 }
 

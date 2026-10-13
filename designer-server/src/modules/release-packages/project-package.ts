@@ -28,6 +28,7 @@ interface SnapshotShape {
   languages?: Array<{ locale: string; displayName: string; isDefault: boolean }>;
   translations?: Array<{ widgetId: string; property: string; locale: string; value: string; status: string; sourceValue?: string | null }>;
   codeAssets?: Array<{ id: string; kind: string; name: string; source: string }>;
+  eventHandlers?: Array<{ id: string; screenId: string | null; event: string; action: string; target: string | null; config: unknown; sortOrder?: number }>;
 }
 
 function collectUploadUrls(value: unknown, into: Set<string>, depth = 0) {
@@ -131,6 +132,15 @@ export function buildProjectPackage(
       documents,
       components: [...components.values()].sort((a, b) => a.key.localeCompare(b.key)),
       codeAssets: (snapshot.codeAssets ?? []).map((asset) => ({ id: asset.id, kind: asset.kind, name: asset.name, source: asset.source })),
+      eventHandlers: (snapshot.eventHandlers ?? []).map((handler) => ({
+        id: handler.id,
+        screenId: handler.screenId ?? null,
+        event: handler.event,
+        action: handler.action,
+        target: handler.target ?? null,
+        config: handler.config ?? {},
+        sortOrder: handler.sortOrder ?? 0,
+      })),
       languages: (snapshot.languages ?? []).map((language) => ({ locale: language.locale, displayName: language.displayName, isDefault: language.isDefault })),
       translations: (snapshot.translations ?? []).map((translation) => ({
         widgetId: translation.widgetId,

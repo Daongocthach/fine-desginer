@@ -8,6 +8,7 @@ roles ─ role_permissions ─ permissions
 users ─ auth_sessions ─ refresh_tokens
   ├─ projects ─ project_members ─ users
   │    ├─ screens ─ screen_documents
+  │    │    ├─ event_handlers (screen_id; null = cấp dự án)
   │    │    ├─ widgets ─ widget_bindings ─ tags ─ datasources (theo project)
   │    │    │    ├─ widget_actions
   │    │    │    └─ widget_translations ─ project_languages
@@ -53,6 +54,8 @@ Mỗi hàng mô tả phía chứa FK → model được tham chiếu. Nullable c
 | `widget_bindings`                | `widgetId` (widget)                         | `widgets` → `id`                          | Không    | Cascade           |
 | `widget_bindings`                | `tagId` (tag)                               | `tags` → `id`                             | Không    | Cascade           |
 | `widget_actions`                 | `widgetId` (widget)                         | `widgets` → `id`                          | Không    | Cascade           |
+| `event_handlers`                 | `projectId` (project)                       | `projects` → `id`                         | Không    | Cascade           |
+| `event_handlers`                 | `screenId` (screen)                         | `screens` → `id`                          | Có       | Cascade           |
 | `project_code_assets`            | `projectId` (project)                       | `projects` → `id`                         | Không    | Cascade           |
 | `project_symbols`                | `projectId` (project)                       | `projects` → `id`                         | Không    | Cascade           |
 | `screen_documents`               | `screenId` (screen)                         | `screens` → `id`                          | Không    | Cascade           |

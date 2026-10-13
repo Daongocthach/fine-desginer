@@ -18,6 +18,7 @@ vi.mock('@/features/runtime/hooks/useRuntimeAdmin', () => ({
 vi.mock('./AutoLayoutSection', () => ({ AutoLayoutSection: () => null }))
 vi.mock('./WidgetAccessSection', () => ({ WidgetAccessSection: () => null }))
 vi.mock('@/features/project-code/components/WidgetCodePanel', () => ({ WidgetCodePanel: () => null }))
+vi.mock('./actions/ScreenEventsSection', () => ({ ScreenEventsSection: () => <p>screen events</p> }))
 vi.mock('./DataBindingPanel', () => ({
   DataBindingPanel: ({ widget }: { widget: DesignerWidget }) => <p>bindings of {widget.name}</p>,
 }))
@@ -127,6 +128,8 @@ describe('DesignerRightSidebar', () => {
     expect(screen.getByLabelText('Hiện lưới')).toBeInTheDocument()
     fireEvent.click(tab('Dữ liệu'))
     expect(screen.getByText('Chưa chọn đối tượng')).toBeInTheDocument()
+    // Without a selection the Data tab also edits the screen's own events.
+    expect(screen.getByText('screen events')).toBeInTheDocument()
     expect(screen.queryByRole('heading', { level: 3 })).not.toBeInTheDocument()
   })
 

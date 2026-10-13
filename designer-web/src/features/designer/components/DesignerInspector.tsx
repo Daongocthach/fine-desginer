@@ -20,6 +20,7 @@ import { TableCellPanel } from './inspector/TableCellPanel'
 import { MultiWidgetPropertyPanel } from './MultiWidgetPropertyPanel'
 import { PropertyPanel } from './PropertyPanel'
 import { WidgetPropertyPanel } from './WidgetPropertyPanel'
+import { ScreenEventsSection } from './actions/ScreenEventsSection'
 
 /** Enter and Escape close the current undo step of the inspector (see DesignerInspector). */
 function endHistoryGroupOnKey(event: KeyboardEvent, end: () => void) {
@@ -94,9 +95,15 @@ export const DesignerInspector = memo(function DesignerInspector({
       onBlurCapture={actions.endHistoryGroup}
       onKeyDownCapture={(event) => endHistoryGroupOnKey(event, actions.endHistoryGroup)}
     >
-      {tab === 'operation' && (multipleSelected || !selectedWidget) ? (
+      {tab === 'operation' && multipleSelected ? (
         // Operation settings (data, actions, access, code) apply to one widget at a time.
-        <OperationHint selectedCount={multipleSelected ? selectedCount : 0} />
+        <OperationHint selectedCount={selectedCount} />
+      ) : tab === 'operation' && !selectedWidget ? (
+        // Nothing selected: the hint, then the events of the screen itself (open, close, timer).
+        <div>
+          <OperationHint selectedCount={0} compact />
+          <ScreenEventsSection projectId={screen?.projectId} screenId={screenId} onOpenCode={onOpenCode} />
+        </div>
       ) : multipleSelected ? (
         <MultiWidgetPropertyPanel
           onBulkBinding={onBulkBinding}
@@ -142,10 +149,16 @@ export const DesignerInspector = memo(function DesignerInspector({
   )
 })
 
-function OperationHint({ selectedCount }: { selectedCount: number }) {
+function OperationHint({ selectedCount, compact = false }: { selectedCount: number; compact?: boolean }) {
   const { t } = useTranslation()
   return (
-    <div className="flex h-full flex-col items-center justify-center gap-2 p-6 text-center text-xs text-muted-foreground">
+    <div
+      className={
+        compact
+          ? 'flex flex-col items-center gap-1.5 border-b border-border/60 px-6 py-4 text-center text-xs text-muted-foreground'
+          : 'flex h-full flex-col items-center justify-center gap-2 p-6 text-center text-xs text-muted-foreground'
+      }
+    >
       <MousePointerClick size={28} aria-hidden="true" className="text-muted-foreground/60" />
       <p className="font-semibold text-foreground">
         {selectedCount > 1

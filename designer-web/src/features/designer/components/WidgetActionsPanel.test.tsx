@@ -1,4 +1,6 @@
-import { fireEvent, screen } from '@testing-library/react'
+import { fireEvent, screen, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { useState } from 'react'
 import { beforeAll, describe, expect, it, vi } from 'vitest'
 import { renderWithProviders } from '@/test/render'
 import type { DesignerWidget, WidgetAction } from '@/features/widgets/types'
@@ -15,6 +17,21 @@ vi.mock('@/features/tags/hooks', () => ({
   }),
 }))
 
+vi.mock('@/features/project-code/hooks/useProjectCode', () => ({
+  useProjectCode: () => ({
+    data: [
+      {
+        id: 'script-1',
+        projectId: 'p1',
+        kind: 'SCRIPT',
+        name: 'pumps/start.js',
+        source: 'export const start = (ctx) => ctx\nexport async function stop(ctx) {}',
+        revision: 1,
+        usages: [],
+      },
+    ],
+  }),
+}))
 beforeAll(() => {
   // Radix Select needs these in jsdom.
   Element.prototype.hasPointerCapture ??= () => false
@@ -84,5 +101,64 @@ describe('WidgetActionsPanel WRITE_TAG safety', () => {
     fireEvent.change(message, { target: { value: ' Khởi động bơm? ' } })
     fireEvent.blur(message)
     expect(lastConfig()).toMatchObject({ confirm: true, confirmMessage: 'Khởi động bơm?' })
+  })
+})
+
+describe('WidgetActionsPanel chains', () => {
+  function Stateful({ onSave }: { onSave: (actions: WidgetAction[]) => void }) {
+    const [actions, setActions] = useState<WidgetAction[]>([])
+    const widget: DesignerWidget = { ...buttonWith({}), actions }
+    return (
+      <WidgetActionsPanel
+        projectId="p1"
+        widget={widget}
+        widgets={[]}
+        onChange={(next) => {
+          setActions(next)
+          onSave(next)
+        }}
+      />
+    )
+  }
+
+  it('adds Write tag then Run script to CLICK, reorders them, and saves the shown order as sortOrder', async () => {
+    const user = userEvent.setup()
+    const onSave = vi.fn<(actions: WidgetAction[]) => void>()
+    renderWithProviders(<Stateful onSave={onSave} />)
+    const click = screen.getByRole('region', { name: 'Khi nhấn' })
+    await user.click(within(click).getByRole('button', { name: 'Thêm hành động' }))
+    await user.click(await screen.findByRole('menuitem', { name: 'Ghi tag' }))
+    await user.click(within(click).getByRole('button', { name: 'Thêm hành động' }))
+    await user.click(await screen.findByRole('menuitem', { name: 'Chạy script' }))
+    let saved = onSave.mock.lastCall![0]
+    expect(saved.map((action) => [action.event, action.action, action.sortOrder])).toEqual([
+      ['CLICK', 'WRITE_TAG', 0],
+      ['CLICK', 'RUN_SCRIPT', 1],
+    ])
+    // The script form lists the exported functions (no free text); the first one is chosen.
+    expect(saved[1].config).toMatchObject({ assetId: 'script-1', function: 'start' })
+
+    const steps = within(click).getAllByRole('listitem')
+    await user.click(within(steps[1]).getByRole('button', { name: 'Chuyển lên' }))
+    saved = onSave.mock.lastCall![0]
+    expect(saved.map((action) => [action.action, action.sortOrder])).toEqual([
+      ['RUN_SCRIPT', 0],
+      ['WRITE_TAG', 1],
+    ])
+  })
+
+  it('flags a function the script no longer exports', () => {
+    renderWithProviders(
+      <WidgetActionsPanel
+        projectId="p1"
+        widget={{
+          ...buttonWith({}),
+          actions: [{ event: 'CLICK', action: 'RUN_SCRIPT', config: { assetId: 'script-1', function: 'main' } }],
+        }}
+        widgets={[]}
+        onChange={vi.fn()}
+      />,
+    )
+    expect(screen.getByText('Hàm "main" không tồn tại trong file')).toBeInTheDocument()
   })
 })

@@ -44,10 +44,7 @@ export async function syncScreenDocument(
   if (current) {
     // Keep the root id so document clients see the same tree identity.
     const previousRoot = (current.document as { rootId?: unknown }).rootId;
-    if (
-      typeof previousRoot === 'string' &&
-      previousRoot !== document.rootId
-    ) {
+    if (typeof previousRoot === 'string' && previousRoot !== document.rootId) {
       const root = document.nodes[document.rootId];
       delete document.nodes[document.rootId];
       document.nodes[previousRoot] = { ...root, id: previousRoot };

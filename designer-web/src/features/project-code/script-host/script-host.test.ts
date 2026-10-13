@@ -1,0 +1,208 @@
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { ApiError } from '@/services/api/api-error'
+import { bundleScript, MODULE_TOKEN_PREFIX } from '../utils/script-bundle.utils'
+import { SCRIPT_HOST_CHANNEL } from '../utils/script-host-document.utils'
+import { ScriptHostController, type ScriptAsset, type ScriptHostBridge } from './script-host'
+
+const MAIN: ScriptAsset = {
+  id: 'main',
+  name: 'pumps/start.js',
+  kind: 'SCRIPT',
+  source: "import { fmt } from '../lib/fmt.js'\nexport function start(ctx) { ctx.setText(fmt(1)) }",
+}
+const LIB: ScriptAsset = {
+  id: 'lib',
+  name: 'lib/fmt.js',
+  kind: 'SCRIPT',
+  source: 'export const fmt = (value) => `#${value}`',
+}
+
+type Posted = { channel: string; type: string; [key: string]: unknown }
+
+/** A host whose frame is driven by the test: messages to the frame are recorded, replies are dispatched. */
+function createHost(options: { mode?: 'live' | 'mock'; bridge?: Partial<ScriptHostBridge> } = {}) {
+  const posted: Posted[] = []
+  const bridge: ScriptHostBridge = {
+    readTags: (ids) => Object.fromEntries(ids.map((id) => [id, 1])),
+    writeTag: vi.fn(() => Promise.resolve()),
+    getVar: vi.fn(() => Promise.resolve(7)),
+    setVar: vi.fn(() => Promise.resolve()),
+    navigate: vi.fn(),
+    openPopup: vi.fn(),
+    closePopup: vi.fn(),
+    ...options.bridge,
+  }
+  const host = new ScriptHostController({
+    mode: options.mode ?? 'live',
+    screen: { id: 'screen', name: 'Main' },
+    getAssets: () => [MAIN, LIB],
+    getBridge: () => bridge,
+  })
+  const frame = () => document.querySelector<HTMLIFrameElement>('iframe[data-script-host]')
+  const fromFrame = (data: Record<string, unknown>) =>
+    window.dispatchEvent(
+      new MessageEvent('message', {
+        data: { channel: SCRIPT_HOST_CHANNEL, ...data },
+        origin: 'null',
+        source: frame()!.contentWindow,
+      }),
+    )
+  /** Makes the frame ready and starts recording what is posted to it. */
+  const ready = () => {
+    vi.spyOn(frame()!.contentWindow!, 'postMessage').mockImplementation((message: unknown) => {
+      posted.push(message as Posted)
+    })
+    fromFrame({ type: 'ready' })
+  }
+  return { host, bridge, posted, frame, fromFrame, ready }
+}
+
+afterEach(() => {
+  document.querySelectorAll('iframe').forEach((frame) => frame.remove())
+  vi.restoreAllMocks()
+})
+
+describe('bundleScript', () => {
+  it('loads imports first and rewrites local specifiers to module tokens', () => {
+    const modules = bundleScript([MAIN, LIB], 'main')
+    expect(modules.map((module) => module.id)).toEqual(['lib', 'main'])
+    expect(modules[1].source).toContain(JSON.stringify(`${MODULE_TOKEN_PREFIX}lib`))
+    expect(modules[1].source).not.toContain('../lib/fmt.js')
+  })
+
+  it('rejects missing imports and cycles', () => {
+    expect(() => bundleScript([MAIN], 'main')).toThrow('does not exist')
+    const cyclic = { ...LIB, source: "import { start } from '../pumps/start.js'\nexport const fmt = start" }
+    expect(() => bundleScript([MAIN, cyclic], 'main')).toThrow('Import cycle')
+  })
+})
+
+describe('ScriptHostController', () => {
+  it('runs 20 widgets of one screen in one frame and loads the module once', async () => {
+    const { host, posted, ready, fromFrame } = createHost()
+    const runs = Array.from({ length: 20 }, (_, index) =>
+      host.run({
+        assetId: 'main',
+        fn: 'start',
+        event: { type: 'CLICK' },
+        widget: { id: `w${index}`, name: `W${index}` },
+      }),
+    )
+    expect(document.querySelectorAll('iframe[data-script-host]')).toHaveLength(1)
+    expect(host.framesCreated).toBe(1)
+    ready()
+    const loads = posted.filter((message) => message.type === 'load')
+    expect(loads).toHaveLength(1)
+    expect((loads[0].modules as Array<{ id: string }>).map((module) => module.id)).toEqual(['lib', 'main'])
+    const calls = posted.filter((message) => message.type === 'run')
+    expect(calls).toHaveLength(20)
+    calls.forEach((message) => fromFrame({ type: 'result', callId: message.callId, durationMs: 1 }))
+    await expect(Promise.all(runs)).resolves.toHaveLength(20)
+    // A later run of the same script loads nothing again.
+    void host.run({ assetId: 'main', fn: 'start', event: { type: 'CLICK' } }).catch(() => undefined)
+    expect(posted.filter((message) => message.type === 'load')).toHaveLength(1)
+    host.dispose()
+  })
+
+  it('setText changes the text of the calling widget', async () => {
+    const { host, posted, ready, fromFrame } = createHost()
+    const run = host.run({
+      assetId: 'main',
+      fn: 'start',
+      event: { type: 'LOAD' },
+      widget: { id: 'label', name: 'Label' },
+    })
+    ready()
+    const { callId } = posted.find((message) => message.type === 'run')!
+    fromFrame({ type: 'notify', callId, op: 'setText', args: ['#1'] })
+    fromFrame({ type: 'result', callId })
+    await run
+    expect(host.texts.get().get('label')).toBe('#1')
+    host.dispose()
+  })
+
+  it('writeTag of a viewer without write permission rejects with the 403 error', async () => {
+    const forbidden = new ApiError('Your role cannot write tags', { status: 403 })
+    const { host, posted, ready, fromFrame, bridge } = createHost({
+      bridge: { writeTag: vi.fn(() => Promise.reject(forbidden)) },
+    })
+    void host
+      .run({ assetId: 'main', fn: 'start', event: { type: 'CLICK' }, writeTagIds: ['tag-1'] })
+      .catch(() => undefined)
+    ready()
+    const { callId } = posted.find((message) => message.type === 'run')!
+    fromFrame({ type: 'call', callId, replyId: 1, op: 'writeTag', args: ['tag-1', true] })
+    await vi.waitFor(() => expect(posted.some((message) => message.type === 'reply')).toBe(true))
+    expect(bridge.writeTag).toHaveBeenCalledWith('tag-1', true)
+    expect(posted.find((message) => message.type === 'reply')).toMatchObject({
+      replyId: 1,
+      error: 'Your role cannot write tags',
+    })
+    host.dispose()
+  })
+
+  it('refuses writes to tags the action does not declare', async () => {
+    const { host, posted, ready, fromFrame, bridge } = createHost()
+    void host.run({ assetId: 'main', fn: 'start', event: { type: 'CLICK' } }).catch(() => undefined)
+    ready()
+    const { callId } = posted.find((message) => message.type === 'run')!
+    fromFrame({ type: 'call', callId, replyId: 2, op: 'writeTag', args: ['other', 1] })
+    await vi.waitFor(() => expect(posted.some((message) => message.type === 'reply')).toBe(true))
+    expect(bridge.writeTag).not.toHaveBeenCalled()
+    expect(posted.find((message) => message.type === 'reply')?.error).toContain('other')
+    host.dispose()
+  })
+
+  it('test run (mock mode): writeTag is recorded in the console and the tag API is not called', async () => {
+    const { host, posted, ready, fromFrame, bridge } = createHost({ mode: 'mock' })
+    const run = host.run({ assetId: 'main', fn: 'start', event: { type: 'CLICK' } })
+    ready()
+    const { callId } = posted.find((message) => message.type === 'run')!
+    fromFrame({ type: 'call', callId, replyId: 3, op: 'writeTag', args: ['P101.Start', true] })
+    fromFrame({ type: 'notify', callId, op: 'log', args: ['done'] })
+    await vi.waitFor(() => expect(posted.some((message) => message.type === 'reply')).toBe(true))
+    fromFrame({ type: 'result', callId, durationMs: 4 })
+    await run
+    const texts = host.console.get().map((entry) => entry.text)
+    expect(texts).toContain('writeTag("P101.Start", true)')
+    expect(texts).toContain('done')
+    expect(host.console.get().at(-1)).toMatchObject({ level: 'info', durationMs: 4, assetName: 'pumps/start.js' })
+    expect(bridge.writeTag).not.toHaveBeenCalled()
+    host.dispose()
+  })
+
+  it('reports a run over 10 s and restarts a frame stuck for 30 s', async () => {
+    vi.useFakeTimers()
+    try {
+      const onError = vi.fn()
+      const host = new ScriptHostController({
+        mode: 'live',
+        screen: { id: 's', name: 'S' },
+        getAssets: () => [MAIN, LIB],
+        getBridge: () => null,
+        onError,
+      })
+      const run = host.run({ assetId: 'main', fn: 'start', event: { type: 'CLICK' } })
+      const failed = expect(run).rejects.toThrow('10')
+      await vi.advanceTimersByTimeAsync(10_000)
+      await failed
+      expect(onError).toHaveBeenCalledTimes(1)
+      expect(document.querySelectorAll('iframe[data-script-host]')).toHaveLength(1)
+      await vi.advanceTimersByTimeAsync(20_000)
+      expect(document.querySelectorAll('iframe[data-script-host]')).toHaveLength(0)
+      void host.run({ assetId: 'main', fn: 'start', event: { type: 'CLICK' } }).catch(() => undefined)
+      expect(host.framesCreated).toBe(2)
+      host.dispose()
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('keeps the last 200 console lines', () => {
+    const { host } = createHost()
+    for (let index = 0; index < 250; index += 1) host.log({ level: 'log', text: String(index) })
+    expect(host.console.get()).toHaveLength(200)
+    expect(host.console.get()[0].text).toBe('50')
+    host.dispose()
+  })
+})

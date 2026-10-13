@@ -1,6 +1,7 @@
 import type { TagValueSnapshot } from '@/features/tags/types'
 import type { DesignerWidget, WidgetBinding, WidgetConfig } from '../types'
 import { getTextTemplate, resolveTextTemplate, textTemplateTagIds } from './text-template'
+import { scriptTagIds } from './event-actions.utils'
 
 function asConfig(binding: WidgetBinding): WidgetConfig {
   return binding.transform ?? binding.config ?? {}
@@ -131,6 +132,8 @@ export function boundTagIds(...widgetLists: Array<readonly DesignerWidget[] | un
         if (binding.property && binding.tagId && binding.bindingType !== 'WRITE') tagIds.add(binding.tagId)
       }
       for (const tagId of textTemplateTagIds(getTextTemplate(widget))) tagIds.add(tagId)
+      // Scripts read (and write) the tags their RUN_SCRIPT actions declare.
+      for (const tagId of scriptTagIds(widget.actions)) tagIds.add(tagId)
       // Toggle and increment actions write relative to the current value, so they read it too.
       for (const action of widget.actions ?? []) {
         const name = (action.action ?? action.type)?.trim().toUpperCase()

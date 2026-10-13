@@ -22,7 +22,10 @@ export function scriptFolder(name: string): string {
 }
 
 /** Resolves an import specifier of the script `fromName` to a script name of the project. */
-export function resolveScriptImport(fromName: string, specifier: string): ScriptImport {
+export function resolveScriptImport(
+  fromName: string,
+  specifier: string,
+): ScriptImport {
   if (EXTERNAL_RE.test(specifier)) return { kind: 'external', specifier };
   let base: string[];
   let path: string;
@@ -33,23 +36,43 @@ export function resolveScriptImport(fromName: string, specifier: string): Script
     base = scriptFolder(fromName).split('/').filter(Boolean);
     path = specifier;
   } else {
-    return { kind: 'invalid', specifier, reason: `Use a relative path to import a project script (for example "./${specifier}")` };
+    return {
+      kind: 'invalid',
+      specifier,
+      reason: `Use a relative path to import a project script (for example "./${specifier}")`,
+    };
   }
   const parts = [...base];
   for (const segment of path.split('/')) {
     if (segment === '' || segment === '.') continue;
     if (segment === '..') {
-      if (!parts.length) return { kind: 'invalid', specifier, reason: 'The path goes above the root folder of the project scripts' };
+      if (!parts.length)
+        return {
+          kind: 'invalid',
+          specifier,
+          reason: 'The path goes above the root folder of the project scripts',
+        };
       parts.pop();
     } else parts.push(segment);
   }
-  if (!parts.length) return { kind: 'invalid', specifier, reason: 'The path does not name a script' };
+  if (!parts.length)
+    return {
+      kind: 'invalid',
+      specifier,
+      reason: 'The path does not name a script',
+    };
   return { kind: 'local', specifier, name: parts.join('/') };
 }
 
 /** Finds a script by resolved name; `fmt` also matches `fmt.js`. */
-export function findScriptByName<T extends { name: string }>(scripts: readonly T[], name: string): T | undefined {
-  return scripts.find((script) => script.name === name) ?? scripts.find((script) => script.name === `${name}.js`);
+export function findScriptByName<T extends { name: string }>(
+  scripts: readonly T[],
+  name: string,
+): T | undefined {
+  return (
+    scripts.find((script) => script.name === name) ??
+    scripts.find((script) => script.name === `${name}.js`)
+  );
 }
 
 export interface ScriptSource {
@@ -59,7 +82,8 @@ export interface ScriptSource {
 }
 
 export interface ScriptGraphProblem {
-  code: 'SCRIPT_IMPORT_NOT_FOUND' | 'SCRIPT_IMPORT_INVALID' | 'SCRIPT_IMPORT_CYCLE';
+  code:
+    'SCRIPT_IMPORT_NOT_FOUND' | 'SCRIPT_IMPORT_INVALID' | 'SCRIPT_IMPORT_CYCLE';
   message: string;
   /** Script whose import fails. */
   scriptName: string;
@@ -69,7 +93,10 @@ export interface ScriptGraphProblem {
 }
 
 /** Local imports of each script: script id → imported script ids (in source order). */
-export function scriptImportGraph(scripts: readonly ScriptSource[]): { edges: Map<string, string[]>; problems: ScriptGraphProblem[] } {
+export function scriptImportGraph(scripts: readonly ScriptSource[]): {
+  edges: Map<string, string[]>;
+  problems: ScriptGraphProblem[];
+} {
   const edges = new Map<string, string[]>();
   const problems: ScriptGraphProblem[] = [];
   for (const script of scripts) {
@@ -78,12 +105,22 @@ export function scriptImportGraph(scripts: readonly ScriptSource[]): { edges: Ma
       const resolved = resolveScriptImport(script.name, specifier);
       if (resolved.kind === 'external') continue;
       if (resolved.kind === 'invalid') {
-        problems.push({ code: 'SCRIPT_IMPORT_INVALID', message: `${script.name}: import "${specifier}": ${resolved.reason}`, scriptName: script.name, specifier });
+        problems.push({
+          code: 'SCRIPT_IMPORT_INVALID',
+          message: `${script.name}: import "${specifier}": ${resolved.reason}`,
+          scriptName: script.name,
+          specifier,
+        });
         continue;
       }
       const target = findScriptByName(scripts, resolved.name);
       if (!target) {
-        problems.push({ code: 'SCRIPT_IMPORT_NOT_FOUND', message: `${script.name}: imported script "${resolved.name}" does not exist`, scriptName: script.name, specifier });
+        problems.push({
+          code: 'SCRIPT_IMPORT_NOT_FOUND',
+          message: `${script.name}: imported script "${resolved.name}" does not exist`,
+          scriptName: script.name,
+          specifier,
+        });
         continue;
       }
       if (!targets.includes(target.id)) targets.push(target.id);
@@ -94,12 +131,16 @@ export function scriptImportGraph(scripts: readonly ScriptSource[]): { edges: Ma
 }
 
 /** First import cycle reachable from `startIds`, as script ids (first repeated at the end). */
-export function findImportCycle(edges: ReadonlyMap<string, readonly string[]>, startIds: readonly string[] = [...edges.keys()]): string[] | undefined {
+export function findImportCycle(
+  edges: ReadonlyMap<string, readonly string[]>,
+  startIds: readonly string[] = [...edges.keys()],
+): string[] | undefined {
   const state = new Map<string, 'visiting' | 'done'>();
   const stack: string[] = [];
   const visit = (id: string): string[] | undefined => {
     if (state.get(id) === 'done') return undefined;
-    if (state.get(id) === 'visiting') return [...stack.slice(stack.indexOf(id)), id];
+    if (state.get(id) === 'visiting')
+      return [...stack.slice(stack.indexOf(id)), id];
     state.set(id, 'visiting');
     stack.push(id);
     for (const next of edges.get(id) ?? []) {
@@ -121,7 +162,10 @@ export function findImportCycle(edges: ReadonlyMap<string, readonly string[]>, s
  * The scripts `rootIds` need, dependencies first (each once). Throws on a
  * cycle; ignores unknown ids.
  */
-export function scriptLoadOrder(edges: ReadonlyMap<string, readonly string[]>, rootIds: readonly string[]): string[] {
+export function scriptLoadOrder(
+  edges: ReadonlyMap<string, readonly string[]>,
+  rootIds: readonly string[],
+): string[] {
   const cycle = findImportCycle(edges, rootIds);
   if (cycle) throw new Error(`Import cycle: ${cycle.join(' → ')}`);
   const order: string[] = [];

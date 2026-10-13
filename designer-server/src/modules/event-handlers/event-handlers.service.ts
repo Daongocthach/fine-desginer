@@ -50,7 +50,13 @@ export class EventHandlersService {
     const screenId = dto.screenId ?? null;
     return this.prisma.$transaction(async (tx) => {
       await this.assertScreen(tx, projectId, screenId);
-      const normalized = await this.check(tx, projectId, screenId, [dto], new Map());
+      const normalized = await this.check(
+        tx,
+        projectId,
+        screenId,
+        [dto],
+        new Map(),
+      );
       const count = await tx.eventHandler.count({
         where: { projectId, screenId, event: normalized[0].event },
       });
@@ -67,7 +73,9 @@ export class EventHandlersService {
 
   async update(projectId: string, id: string, dto: EventHandlerDto) {
     return this.prisma.$transaction(async (tx) => {
-      const current = await tx.eventHandler.findFirst({ where: { id, projectId } });
+      const current = await tx.eventHandler.findFirst({
+        where: { id, projectId },
+      });
       if (!current) throw new NotFoundException('Event handler not found');
       const normalized = await this.check(
         tx,
@@ -87,7 +95,9 @@ export class EventHandlersService {
   }
 
   async remove(projectId: string, id: string) {
-    const result = await this.prisma.eventHandler.deleteMany({ where: { id, projectId } });
+    const result = await this.prisma.eventHandler.deleteMany({
+      where: { id, projectId },
+    });
     if (!result.count) throw new NotFoundException('Event handler not found');
     return { id };
   }
@@ -97,9 +107,17 @@ export class EventHandlersService {
     const screenId = dto.screenId ?? null;
     return this.prisma.$transaction(async (tx) => {
       await this.assertScreen(tx, projectId, screenId);
-      const previous = await tx.eventHandler.findMany({ where: { projectId, screenId } });
+      const previous = await tx.eventHandler.findMany({
+        where: { projectId, screenId },
+      });
       const normalized = withSortOrder(
-        await this.check(tx, projectId, screenId, dto.handlers, new Map(previous.map((row) => [row.id, row]))),
+        await this.check(
+          tx,
+          projectId,
+          screenId,
+          dto.handlers,
+          new Map(previous.map((row) => [row.id, row])),
+        ),
       );
       await tx.eventHandler.deleteMany({ where: { projectId, screenId } });
       if (normalized.length)
@@ -112,14 +130,27 @@ export class EventHandlersService {
             sortOrder: handler.sortOrder,
           })),
         });
-      return tx.eventHandler.findMany({ where: { projectId, screenId }, orderBy: ORDER });
+      return tx.eventHandler.findMany({
+        where: { projectId, screenId },
+        orderBy: ORDER,
+      });
     });
   }
 
-  private async assertScreen(tx: Tx, projectId: string, screenId: string | null) {
+  private async assertScreen(
+    tx: Tx,
+    projectId: string,
+    screenId: string | null,
+  ) {
     if (!screenId) return;
-    const screen = await tx.screen.findFirst({ where: { id: screenId, projectId }, select: { id: true } });
-    if (!screen) throw new BadRequestException('screenId must be a screen of this project');
+    const screen = await tx.screen.findFirst({
+      where: { id: screenId, projectId },
+      select: { id: true },
+    });
+    if (!screen)
+      throw new BadRequestException(
+        'screenId must be a screen of this project',
+      );
   }
 
   private async check(
@@ -133,7 +164,10 @@ export class EventHandlersService {
     const ids = new Set<string>();
     const normalized = handlers.map((handler, index) => {
       if (handler.id) {
-        if (ids.has(handler.id)) throw new BadRequestException(`Duplicate event handler id ${handler.id}`);
+        if (ids.has(handler.id))
+          throw new BadRequestException(
+            `Duplicate event handler id ${handler.id}`,
+          );
         ids.add(handler.id);
       }
       return {
@@ -148,13 +182,20 @@ export class EventHandlersService {
       projectId,
       normalized.map((handler) => ({
         ...handler,
-        unchanged: handler.id ? sameScriptReference(handler, previous.get(handler.id)) : false,
+        unchanged: handler.id
+          ? sameScriptReference(handler, previous.get(handler.id))
+          : false,
       })),
     );
     return normalized;
   }
 
-  private data(handler: { event: string; action: string; target: string | null; config: Record<string, unknown> }) {
+  private data(handler: {
+    event: string;
+    action: string;
+    target: string | null;
+    config: Record<string, unknown>;
+  }) {
     return {
       event: handler.event,
       action: handler.action,

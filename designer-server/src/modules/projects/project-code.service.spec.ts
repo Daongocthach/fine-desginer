@@ -40,7 +40,10 @@ describe('ProjectCodeService', () => {
     widget,
     eventHandler,
   } as unknown as PrismaService);
-  const widgetUsing = (actions: unknown[], config: Record<string, unknown> = {}) => ({
+  const widgetUsing = (
+    actions: unknown[],
+    config: Record<string, unknown> = {},
+  ) => ({
     id: 'w',
     name: 'Widget',
     screenId: 's',
@@ -55,8 +58,9 @@ describe('ProjectCodeService', () => {
   });
   /** Scripts of the project; `findMany` with `kind: SCRIPT` returns them. */
   const withScripts = (...rows: Array<typeof script>) =>
-    code.findMany.mockImplementation(({ where }: { where: { kind?: string } }) =>
-      Promise.resolve(where.kind === 'SCRIPT' ? rows : [asset, ...rows]),
+    code.findMany.mockImplementation(
+      ({ where }: { where: { kind?: string } }) =>
+        Promise.resolve(where.kind === 'SCRIPT' ? rows : [asset, ...rows]),
     );
 
   beforeEach(() => {
@@ -67,7 +71,9 @@ describe('ProjectCodeService', () => {
   });
 
   it('lists actual widget usages in a project', async () => {
-    widget.findMany.mockResolvedValue([widgetUsing([], { htmlAssetId: asset.id })]);
+    widget.findMany.mockResolvedValue([
+      widgetUsing([], { htmlAssetId: asset.id }),
+    ]);
     const result = await service.list('project');
     expect(result[0].usages).toEqual([
       {
@@ -89,18 +95,39 @@ describe('ProjectCodeService', () => {
   it('counts RUN_SCRIPT actions, legacy keys and event handlers as usages', async () => {
     code.findMany.mockResolvedValue([script]);
     widget.findMany.mockResolvedValue([
-      widgetUsing([runScript('main'), { ...runScript('stop'), event: 'LOAD' }], {
-        scriptAssetId: script.id,
-        scriptFunction: 'main',
-        scriptEvent: 'onChange',
-      }),
+      widgetUsing(
+        [runScript('main'), { ...runScript('stop'), event: 'LOAD' }],
+        {
+          scriptAssetId: script.id,
+          scriptFunction: 'main',
+          scriptEvent: 'onChange',
+        },
+      ),
     ]);
     eventHandler.findMany.mockResolvedValue([
-      { id: 'h', event: 'TIMER', action: 'RUN_SCRIPT', config: { assetId: script.id, function: 'main' }, screenId: 's', screen: { name: 'Main' } },
-      { id: 'p', event: 'RUNTIME_START', action: 'RUN_SCRIPT', config: { assetId: script.id, function: 'main' }, screenId: null, screen: null },
+      {
+        id: 'h',
+        event: 'TIMER',
+        action: 'RUN_SCRIPT',
+        config: { assetId: script.id, function: 'main' },
+        screenId: 's',
+        screen: { name: 'Main' },
+      },
+      {
+        id: 'p',
+        event: 'RUNTIME_START',
+        action: 'RUN_SCRIPT',
+        config: { assetId: script.id, function: 'main' },
+        screenId: null,
+        screen: null,
+      },
     ]);
     const [result] = await service.list('project');
-    expect(result.usages.map((usage) => `${usage.kind}:${usage.event}:${usage.function}`)).toEqual([
+    expect(
+      result.usages.map(
+        (usage) => `${usage.kind}:${usage.event}:${usage.function}`,
+      ),
+    ).toEqual([
       'widget:VALUE_CHANGE:main',
       'widget:CLICK:main',
       'widget:LOAD:stop',
@@ -166,54 +193,115 @@ describe('ProjectCodeService', () => {
 
     it('rejects a syntax error with its line and column (422)', async () => {
       const error = await service
-        .update('project', script.id, { ...script, source: 'export function main(ctx) {\n  const = 1\n}' })
+        .update('project', script.id, {
+          ...script,
+          source: 'export function main(ctx) {\n  const = 1\n}',
+        })
         .catch((caught: unknown) => caught);
       expect(error).toBeInstanceOf(UnprocessableEntityException);
-      expect((error as UnprocessableEntityException).getResponse()).toMatchObject({ code: 'SCRIPT_SYNTAX_ERROR', line: 2, column: 9 });
+      expect(
+        (error as UnprocessableEntityException).getResponse(),
+      ).toMatchObject({ code: 'SCRIPT_SYNTAX_ERROR', line: 2, column: 9 });
       expect(code.updateMany).not.toHaveBeenCalled();
     });
 
     it('renaming main to run while an action calls main: 409, then 200 with force', async () => {
       widget.findMany.mockResolvedValue([widgetUsing([runScript('main')])]);
-      const renamed = { ...script, source: 'export function run(ctx) {}\nexport const stop = () => {}' };
-      const error = await service.update('project', script.id, renamed).catch((caught: unknown) => caught);
+      const renamed = {
+        ...script,
+        source: 'export function run(ctx) {}\nexport const stop = () => {}',
+      };
+      const error = await service
+        .update('project', script.id, renamed)
+        .catch((caught: unknown) => caught);
       expect(error).toBeInstanceOf(ConflictException);
       expect((error as ConflictException).getResponse()).toMatchObject({
         code: 'SCRIPT_FUNCTION_IN_USE',
         missing: ['main'],
-        usages: [expect.objectContaining({ widgetId: 'w', screenId: 's', function: 'main' })],
+        usages: [
+          expect.objectContaining({
+            widgetId: 'w',
+            screenId: 's',
+            function: 'main',
+          }),
+        ],
       });
       expect(code.updateMany).not.toHaveBeenCalled();
-      await expect(service.update('project', script.id, { ...renamed, force: true })).resolves.toMatchObject({ revision: 2 });
+      await expect(
+        service.update('project', script.id, { ...renamed, force: true }),
+      ).resolves.toMatchObject({ revision: 2 });
       expect(code.updateMany).toHaveBeenCalledTimes(1);
     });
 
     it('imports: a missing script or a cycle is rejected (422)', async () => {
-      const utils = { ...script, id: 'utils', name: 'utils.js', source: "import { main } from './pumps/start.js'\nexport const fmt = () => ''" };
+      const utils = {
+        ...script,
+        id: 'utils',
+        name: 'utils.js',
+        source:
+          "import { main } from './pumps/start.js'\nexport const fmt = () => ''",
+      };
       withScripts(script, utils);
       await expect(
-        service.update('project', script.id, { ...script, source: "import { x } from './missing.js'\nexport function main() {}\nexport const stop = () => {}" }),
-      ).rejects.toMatchObject({ response: expect.objectContaining({ code: 'SCRIPT_IMPORT_NOT_FOUND' }) });
+        service.update('project', script.id, {
+          ...script,
+          source:
+            "import { x } from './missing.js'\nexport function main() {}\nexport const stop = () => {}",
+        }),
+      ).rejects.toMatchObject({
+        response: expect.objectContaining({ code: 'SCRIPT_IMPORT_NOT_FOUND' }),
+      });
       await expect(
-        service.update('project', script.id, { ...script, source: "import { fmt } from '../utils.js'\nexport function main() {}\nexport const stop = () => {}" }),
-      ).rejects.toMatchObject({ response: expect.objectContaining({ code: 'SCRIPT_IMPORT_CYCLE', cycle: ['pumps/start.js', 'utils.js', 'pumps/start.js'] }) });
+        service.update('project', script.id, {
+          ...script,
+          source:
+            "import { fmt } from '../utils.js'\nexport function main() {}\nexport const stop = () => {}",
+        }),
+      ).rejects.toMatchObject({
+        response: expect.objectContaining({
+          code: 'SCRIPT_IMPORT_CYCLE',
+          cycle: ['pumps/start.js', 'utils.js', 'pumps/start.js'],
+        }),
+      });
       await expect(
-        service.update('project', script.id, { ...script, source: "import x from 'lodash'\nexport function main() {}\nexport const stop = () => {}" }),
-      ).rejects.toMatchObject({ response: expect.objectContaining({ code: 'SCRIPT_IMPORT_INVALID' }) });
+        service.update('project', script.id, {
+          ...script,
+          source:
+            "import x from 'lodash'\nexport function main() {}\nexport const stop = () => {}",
+        }),
+      ).rejects.toMatchObject({
+        response: expect.objectContaining({ code: 'SCRIPT_IMPORT_INVALID' }),
+      });
     });
 
     it('renaming a script other scripts import: 409 unless forced', async () => {
-      const utils = { ...script, id: 'utils', name: 'utils.js', source: "import { main } from './pumps/start.js'\nexport const fmt = () => ''" };
+      const utils = {
+        ...script,
+        id: 'utils',
+        name: 'utils.js',
+        source:
+          "import { main } from './pumps/start.js'\nexport const fmt = () => ''",
+      };
       withScripts(script, utils);
-      await expect(service.update('project', script.id, { ...script, name: 'pumps/begin.js' })).rejects.toMatchObject({
-        response: expect.objectContaining({ code: 'SCRIPT_IMPORTED', importedBy: ['utils.js'] }),
+      await expect(
+        service.update('project', script.id, {
+          ...script,
+          name: 'pumps/begin.js',
+        }),
+      ).rejects.toMatchObject({
+        response: expect.objectContaining({
+          code: 'SCRIPT_IMPORTED',
+          importedBy: ['utils.js'],
+        }),
       });
     });
   });
 
   it('blocks deletion of referenced code unless forced', async () => {
     code.findFirst.mockResolvedValue(asset);
-    widget.findMany.mockResolvedValue([widgetUsing([], { htmlAssetId: asset.id })]);
+    widget.findMany.mockResolvedValue([
+      widgetUsing([], { htmlAssetId: asset.id }),
+    ]);
     await expect(service.remove('project', asset.id)).rejects.toThrow(
       ConflictException,
     );

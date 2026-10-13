@@ -1,0 +1,77 @@
+import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { useTranslation } from 'react-i18next'
+import { toast } from '@/common/components/ui/sonner'
+import { useProjectCode } from '../hooks/useProjectCode'
+import { ScriptHostController, type ScriptAsset, type ScriptHostBridge } from '../script-host/script-host'
+import { ScriptHostContext } from '../script-host/script-host.context'
+
+/** Grace period for runs started while the screen closes (SCREEN_CLOSE handlers). */
+const CLOSE_GRACE_MS = 3000
+
+/**
+ * One script frame for the screen it wraps (`key` it by screen id). Widgets,
+ * screen and project handlers below run their RUN_SCRIPT actions through it.
+ * The frame is created on the first run only.
+ */
+export function ScriptHost({
+  projectId,
+  screen,
+  bridge,
+  assets,
+  mode = 'live',
+  showErrors = true,
+  onReady,
+  children,
+}: {
+  projectId?: string
+  screen: { id: string; name: string }
+  bridge: ScriptHostBridge | null
+  /** Code assets to run; defaults to the project's (the published ones inside runtime). */
+  assets?: readonly ScriptAsset[]
+  mode?: 'live' | 'mock'
+  /** Show run errors as short toasts (runtime has no console). */
+  showErrors?: boolean
+  onReady?: (host: ScriptHostController) => void
+  children: ReactNode
+}) {
+  const { t } = useTranslation()
+  const query = useProjectCode(assets ? undefined : projectId)
+  const assetsRef = useRef<readonly ScriptAsset[]>([])
+  const bridgeRef = useRef(bridge)
+  const showErrorsRef = useRef(showErrors)
+  useEffect(() => {
+    assetsRef.current = assets ?? query.data ?? []
+    bridgeRef.current = bridge
+    showErrorsRef.current = showErrors
+  })
+  const [host] = useState(
+    () =>
+      new ScriptHostController({
+        mode,
+        screen,
+        getAssets: () => assetsRef.current,
+        getBridge: () => bridgeRef.current,
+        messages: {
+          timeout: (seconds) => t('scripts.host.timeout', { seconds }),
+          reset: t('scripts.host.reset'),
+          scriptNotFound: t('scripts.host.scriptNotFound'),
+          writeNotAllowed: (tagId) => t('scripts.host.writeNotAllowed', { tagId }),
+          unavailable: t('scripts.host.unavailable'),
+        },
+        onError: (message, request) => {
+          if (showErrorsRef.current)
+            toast.error(t('scripts.host.errorToast', { source: request.source ?? request.fn, message }), {
+              id: `script-error:${request.source ?? request.fn}`,
+            })
+        },
+      }),
+  )
+  useEffect(() => {
+    onReady?.(host)
+  }, [host, onReady])
+  useEffect(() => {
+    host.retain()
+    return () => host.release(CLOSE_GRACE_MS)
+  }, [host])
+  return <ScriptHostContext.Provider value={host}>{children}</ScriptHostContext.Provider>
+}

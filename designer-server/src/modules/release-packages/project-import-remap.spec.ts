@@ -178,4 +178,27 @@ describe('remapProjectPackage', () => {
     expect(node.props?.dataConnectionId).toBe('');
     expect(node.props?.dataQuery).toBe(sql);
   });
+
+  it('remaps event handlers: screen, script and tags', () => {
+    const base = pkg();
+    const handlerId = id(700);
+    const projectHandlerId = id(701);
+    const result = remapProjectPackage(
+      {
+        ...base,
+        eventHandlers: [
+          { id: handlerId, screenId: S1, event: 'TIMER', action: 'RUN_SCRIPT', target: null, config: { intervalMs: 1000, assetId: CODE, function: 'tick', writeTagIds: [TAG] }, sortOrder: 0 },
+          { id: projectHandlerId, screenId: null, event: 'TAG_CHANGE', action: 'NAVIGATE_SCREEN', target: S1, config: { tagIds: [TAG] }, sortOrder: 0 },
+        ],
+      },
+      { datasources: new Map([[DS, id(900)]]), urls: new Map(), newId },
+    );
+    const [screenHandler, projectHandler] = result.eventHandlers;
+    expect(screenHandler).toMatchObject({
+      id: result.ids.get(handlerId),
+      screenId: result.ids.get(S1),
+      config: { intervalMs: 1000, assetId: result.ids.get(CODE), function: 'tick', writeTagIds: [result.ids.get(TAG)] },
+    });
+    expect(projectHandler).toMatchObject({ screenId: null, target: result.ids.get(S1), config: { tagIds: [result.ids.get(TAG)] } });
+  });
 });

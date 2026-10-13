@@ -8,24 +8,45 @@
  * (same rules, same fixture in tests).
  */
 
-export const WIDGET_EVENTS = ['CLICK', 'LOAD', 'VALUE_CHANGE', 'INPUT_CHANGE', 'TIMER'] as const;
+export const WIDGET_EVENTS = [
+  'CLICK',
+  'LOAD',
+  'VALUE_CHANGE',
+  'INPUT_CHANGE',
+  'TIMER',
+] as const;
 export const SCREEN_EVENTS = ['SCREEN_OPEN', 'SCREEN_CLOSE', 'TIMER'] as const;
 export const PROJECT_EVENTS = ['RUNTIME_START', 'TAG_CHANGE'] as const;
-export const ACTION_TYPES = ['NAVIGATE_SCREEN', 'OPEN_POPUP', 'CLOSE_POPUP', 'WRITE_TAG', 'RUN_SCRIPT'] as const;
+export const ACTION_TYPES = [
+  'NAVIGATE_SCREEN',
+  'OPEN_POPUP',
+  'CLOSE_POPUP',
+  'WRITE_TAG',
+  'RUN_SCRIPT',
+] as const;
 
 export type WidgetEvent = (typeof WIDGET_EVENTS)[number];
 export type ScreenEvent = (typeof SCREEN_EVENTS)[number];
 export type ProjectEvent = (typeof PROJECT_EVENTS)[number];
 export type EventActionType = (typeof ACTION_TYPES)[number];
 
-export const LEGACY_SCRIPT_KEYS = ['scriptAssetId', 'scriptFunction', 'scriptEvent'] as const;
+export const LEGACY_SCRIPT_KEYS = [
+  'scriptAssetId',
+  'scriptFunction',
+  'scriptEvent',
+] as const;
 export const MIN_TIMER_INTERVAL_MS = 1000;
 export const DEFAULT_VALUE_CHANGE_DEBOUNCE_MS = 250;
 
-const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
-const isUuidString = (value: unknown): value is string => typeof value === 'string' && UUID_RE.test(value);
+const UUID_RE =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+const isUuidString = (value: unknown): value is string =>
+  typeof value === 'string' && UUID_RE.test(value);
 
-const EVENT_ALIASES: Record<string, string> = { ONCLICK: 'CLICK', ONLOAD: 'LOAD' };
+const EVENT_ALIASES: Record<string, string> = {
+  ONCLICK: 'CLICK',
+  ONLOAD: 'LOAD',
+};
 const ACTION_ALIASES: Record<string, EventActionType> = {
   NAVIGATE: 'NAVIGATE_SCREEN',
   NAVIGATESCREEN: 'NAVIGATE_SCREEN',
@@ -49,7 +70,10 @@ export function normalizeActionType(value: unknown): string {
   const upper = String(value ?? '')
     .trim()
     .toUpperCase();
-  return ACTION_ALIASES[upper.replace(/[_\s-]+/g, '')] ?? upper.replace(/[\s-]+/g, '_');
+  return (
+    ACTION_ALIASES[upper.replace(/[_\s-]+/g, '')] ??
+    upper.replace(/[\s-]+/g, '_')
+  );
 }
 
 export interface ActionLike {
@@ -73,7 +97,9 @@ export interface RunScriptConfig {
 }
 
 function record(value: unknown): Record<string, unknown> {
-  return value && typeof value === 'object' && !Array.isArray(value) ? (value as Record<string, unknown>) : {};
+  return value && typeof value === 'object' && !Array.isArray(value)
+    ? (value as Record<string, unknown>)
+    : {};
 }
 
 function actionName(action: ActionLike): string {
@@ -81,27 +107,40 @@ function actionName(action: ActionLike): string {
 }
 
 /** `{ assetId, function }` of a RUN_SCRIPT action; undefined for other actions. */
-export function runScriptTarget(action: ActionLike): { assetId: string; function: string } | undefined {
+export function runScriptTarget(
+  action: ActionLike,
+): { assetId: string; function: string } | undefined {
   if (actionName(action) !== 'RUN_SCRIPT') return undefined;
   const config = record(action.config);
   return typeof config.assetId === 'string' && config.assetId
-    ? { assetId: config.assetId, function: typeof config.function === 'string' ? config.function : '' }
+    ? {
+        assetId: config.assetId,
+        function: typeof config.function === 'string' ? config.function : '',
+      }
     : undefined;
 }
 
 /** Widget HTML that can emit input events: inline HTML or a linked legacy HTML asset. */
-export function widgetHasHtml(config: Record<string, unknown>, type?: string): boolean {
+export function widgetHasHtml(
+  config: Record<string, unknown>,
+  type?: string,
+): boolean {
   return (
-    (typeof config.htmlSource === 'string' && config.htmlSource.trim() !== '') ||
+    (typeof config.htmlSource === 'string' &&
+      config.htmlSource.trim() !== '') ||
     (typeof config.htmlAssetId === 'string' && config.htmlAssetId !== '') ||
     type?.toUpperCase() === 'HTML'
   );
 }
 
 /** Events the legacy `scriptEvent` ran on (see the old sandbox: onChange also fired for HTML inputs). */
-export function legacyScriptEvents(scriptEvent: unknown, hasHtml: boolean): WidgetEvent[] {
+export function legacyScriptEvents(
+  scriptEvent: unknown,
+  hasHtml: boolean,
+): WidgetEvent[] {
   if (scriptEvent === 'onLoad') return ['LOAD'];
-  if (scriptEvent === 'onChange') return hasHtml ? ['VALUE_CHANGE', 'INPUT_CHANGE'] : ['VALUE_CHANGE'];
+  if (scriptEvent === 'onChange')
+    return hasHtml ? ['VALUE_CHANGE', 'INPUT_CHANGE'] : ['VALUE_CHANGE'];
   return ['CLICK'];
 }
 
@@ -131,22 +170,40 @@ export function migrateLegacyScript<T extends ActionLike = ActionLike>(
   newId?: () => string,
 ): LegacyScriptMigration<T> {
   const source = record(widget.config);
-  if (!hasLegacyScriptKeys(source)) return { config: source, added: [], changed: false };
+  if (!hasLegacyScriptKeys(source))
+    return { config: source, added: [], changed: false };
   const config: Record<string, unknown> = { ...source };
   for (const key of LEGACY_SCRIPT_KEYS) delete config[key];
-  const assetId = typeof source.scriptAssetId === 'string' ? source.scriptAssetId.trim() : '';
-  const fn = typeof source.scriptFunction === 'string' ? source.scriptFunction.trim() : '';
+  const assetId =
+    typeof source.scriptAssetId === 'string' ? source.scriptAssetId.trim() : '';
+  const fn =
+    typeof source.scriptFunction === 'string'
+      ? source.scriptFunction.trim()
+      : '';
   if (!assetId || !fn) return { config, added: [], changed: true };
   const actions = [...(widget.actions ?? [])];
   const added: T[] = [];
-  for (const event of legacyScriptEvents(source.scriptEvent, widgetHasHtml(source, widget.type))) {
-    const sameEvent = [...actions, ...added].filter((action) => normalizeEventName(action.event) === event);
+  for (const event of legacyScriptEvents(
+    source.scriptEvent,
+    widgetHasHtml(source, widget.type),
+  )) {
+    const sameEvent = [...actions, ...added].filter(
+      (action) => normalizeEventName(action.event) === event,
+    );
     const exists = sameEvent.some((action) => {
       const target = runScriptTarget(action);
       return target?.assetId === assetId && target.function === fn;
     });
     if (exists) continue;
-    const sortOrder = sameEvent.reduce((max, action) => Math.max(max, typeof action.sortOrder === 'number' ? action.sortOrder : 0), -1) + 1;
+    const sortOrder =
+      sameEvent.reduce(
+        (max, action) =>
+          Math.max(
+            max,
+            typeof action.sortOrder === 'number' ? action.sortOrder : 0,
+          ),
+        -1,
+      ) + 1;
     added.push({
       ...(newId ? { id: newId() } : {}),
       event,
@@ -164,14 +221,18 @@ function uuidList(value: unknown): string[] {
 }
 
 /** Tags read and written by actions that the document model cannot represent (kept in `meta.legacyActions`). */
-export function actionTagReferences(actions: readonly unknown[]): { tagIds: string[]; writableTagIds: string[] } {
+export function actionTagReferences(actions: readonly unknown[]): {
+  tagIds: string[];
+  writableTagIds: string[];
+} {
   const read = new Set<string>();
   const write = new Set<string>();
   for (const item of actions) {
     const action = record(item) as ActionLike;
     const name = actionName(action);
     // A project TAG_CHANGE handler watches its tags.
-    if (normalizeEventName(action.event) === 'TAG_CHANGE') uuidList(record(action.config).tagIds).forEach((id) => read.add(id));
+    if (normalizeEventName(action.event) === 'TAG_CHANGE')
+      uuidList(record(action.config).tagIds).forEach((id) => read.add(id));
     if (name === 'WRITE_TAG' && isUuidString(action.target)) {
       read.add(action.target);
       write.add(action.target);
@@ -189,9 +250,15 @@ export function actionTagReferences(actions: readonly unknown[]): { tagIds: stri
 }
 
 /** Actions sorted by `sortOrder`, then by their position (stable). */
-export function sortActions<T extends { sortOrder?: number }>(actions: readonly T[]): T[] {
+export function sortActions<T extends { sortOrder?: number }>(
+  actions: readonly T[],
+): T[] {
   return actions
     .map((action, index) => ({ action, index }))
-    .sort((a, b) => (a.action.sortOrder ?? 0) - (b.action.sortOrder ?? 0) || a.index - b.index)
+    .sort(
+      (a, b) =>
+        (a.action.sortOrder ?? 0) - (b.action.sortOrder ?? 0) ||
+        a.index - b.index,
+    )
     .map((item) => item.action);
 }

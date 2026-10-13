@@ -1,1 +1,1 @@
-export type { CodeAsset, CodeInput, SaveCodeInput } from './code.types'
+export type { CodeAsset, CodeInput, CodeUsage, SaveCodeInput } from './code.types'

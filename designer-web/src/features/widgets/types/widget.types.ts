@@ -133,6 +133,8 @@ export interface WidgetAction {
   type?: string
   target?: string | null
   config?: WidgetConfig
+  /** Position in the chain of actions of the same event (0 runs first). */
+  sortOrder?: number
   [key: string]: unknown
 }
 

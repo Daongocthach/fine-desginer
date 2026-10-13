@@ -1,6 +1,6 @@
 import { useForm, useWatch } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
-import { FileText, LayoutGrid, Monitor, Save, Settings2 } from 'lucide-react'
+import { FileText, LayoutGrid, Monitor, Save, Settings2, Zap } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { FormErrorAlert, useFieldError } from '@/common/components/form'
 import { Button } from '@/common/components/ui/button'
@@ -19,6 +19,7 @@ import type { Project } from '@/features/projects/types'
 import { toProjectSettingsPayload, toProjectSettingsValues } from '@/features/projects/utils'
 import { getErrorMessage } from '@/services/api'
 import { cn } from '@/utils/cn'
+import { EventHandlersPanel } from '../actions/EventHandlersPanel'
 
 export interface ProjectSettingsTabProps {
   project: Project
@@ -189,6 +190,21 @@ function ProjectSettingsForm({ project, onSaved }: ProjectSettingsTabProps) {
           <Save size={13} aria-hidden="true" />
           <span>{isSubmitting ? t('designer.projectSettings.savingAll') : t('designer.projectSettings.saveAll')}</span>
         </Button>
+
+        {/* Saved on its own (not part of the settings form above). */}
+        <section
+          aria-labelledby="project-events-title"
+          className="space-y-2.5 rounded-xl border border-slate-200/80 bg-slate-50/40 p-3 dark:border-slate-800/80 dark:bg-[#0c1527]/40"
+        >
+          <h3
+            id="project-events-title"
+            className="flex items-center gap-1.5 text-xs font-semibold text-slate-800 dark:text-slate-200"
+          >
+            <Zap size={14} className="text-blue-600 dark:text-blue-400" aria-hidden="true" />
+            <span>{t('scripts.handlers.projectTitle')}</span>
+          </h3>
+          <EventHandlersPanel projectId={project.id} screenId={null} canEdit={project.accessPermission !== 'VIEW'} />
+        </section>
       </div>
     </form>
   )

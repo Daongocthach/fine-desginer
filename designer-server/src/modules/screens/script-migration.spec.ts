@@ -44,8 +44,14 @@ describe('planScriptMigration', () => {
       changes.map((change) => change.added.map((action) => action.event)),
     ).toEqual([['CLICK'], ['LOAD'], ['VALUE_CHANGE']]);
     for (const change of changes) {
-      expect(Object.keys(change.config).some((key) => key.startsWith('script'))).toBe(false);
-      expect(change.removedKeys).toEqual(['scriptAssetId', 'scriptFunction', 'scriptEvent']);
+      expect(
+        Object.keys(change.config).some((key) => key.startsWith('script')),
+      ).toBe(false);
+      expect(change.removedKeys).toEqual([
+        'scriptAssetId',
+        'scriptFunction',
+        'scriptEvent',
+      ]);
     }
     // After the onClick widget's WRITE_TAG (sortOrder 0).
     expect(changes[0].added[0].sortOrder).toBe(1);
@@ -65,7 +71,9 @@ describe('planScriptMigration', () => {
 describe('migrateScriptActions', () => {
   it('dry run reads but never writes', async () => {
     const db = {
-      $queryRaw: jest.fn().mockResolvedValue(widgets.map((widget) => ({ id: widget.id }))),
+      $queryRaw: jest
+        .fn()
+        .mockResolvedValue(widgets.map((widget) => ({ id: widget.id }))),
       widget: { findMany: jest.fn().mockResolvedValue(widgets) },
       $transaction: jest.fn(),
     };
@@ -80,20 +88,38 @@ describe('migrateScriptActions', () => {
       widgetAction: { createMany: jest.fn() },
       screen: {
         update: jest.fn(),
-        findUniqueOrThrow: jest.fn().mockResolvedValue({ id: 'screen', width: 100, height: 100, background: null, widgets: [] }),
+        findUniqueOrThrow: jest
+          .fn()
+          .mockResolvedValue({
+            id: 'screen',
+            width: 100,
+            height: 100,
+            background: null,
+            widgets: [],
+          }),
       },
-      screenDocumentRow: { findUnique: jest.fn().mockResolvedValue(null), upsert: jest.fn() },
+      screenDocumentRow: {
+        findUnique: jest.fn().mockResolvedValue(null),
+        upsert: jest.fn(),
+      },
     };
     const db = {
-      $queryRaw: jest.fn().mockResolvedValue(widgets.map((widget) => ({ id: widget.id }))),
+      $queryRaw: jest
+        .fn()
+        .mockResolvedValue(widgets.map((widget) => ({ id: widget.id }))),
       widget: { findMany: jest.fn().mockResolvedValue(widgets) },
-      $transaction: jest.fn((run: (client: typeof tx) => Promise<unknown>) => run(tx)),
+      $transaction: jest.fn((run: (client: typeof tx) => Promise<unknown>) =>
+        run(tx),
+      ),
     };
     await migrateScriptActions(db as never, { apply: true });
     expect(db.$transaction).toHaveBeenCalledTimes(1);
     expect(tx.widget.update).toHaveBeenCalledTimes(3);
     expect(tx.widgetAction.createMany).toHaveBeenCalledTimes(3);
-    expect(tx.screen.update).toHaveBeenCalledWith({ where: { id: 'screen' }, data: { designVersion: { increment: 1 } } });
+    expect(tx.screen.update).toHaveBeenCalledWith({
+      where: { id: 'screen' },
+      data: { designVersion: { increment: 1 } },
+    });
     expect(tx.screenDocumentRow.upsert).toHaveBeenCalled();
   });
 });

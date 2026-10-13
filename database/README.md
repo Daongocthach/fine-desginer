@@ -65,6 +65,8 @@ Danh mục SQL hiện có:
 - `031_add_project_member_manage_flag.sql`
 - `032_add_triangle_widget.sql`
 - `033_fix_icon_default_config.sql`
+- `034_widget_actions_sort_order.sql`
+- `035_event_handlers.sql`
 
 ## Các nhóm dữ liệu
 

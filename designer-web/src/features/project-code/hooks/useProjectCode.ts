@@ -28,7 +28,7 @@ export function useSaveCodeAsset(projectId: string) {
 export function useDeleteCodeAsset(projectId: string) {
   const queryClient = useQueryClient()
   return useMutation({
-    mutationFn: (id: string) => deleteProjectCode(projectId, id),
+    mutationFn: ({ id, force }: { id: string; force?: boolean }) => deleteProjectCode(projectId, id, force),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: codeKeys.project(projectId) }),
   })
 }

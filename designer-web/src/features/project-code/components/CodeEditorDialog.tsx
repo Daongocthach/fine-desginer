@@ -22,6 +22,7 @@ import {
   AlertTriangle,
   Info,
   Loader2,
+  Play,
 } from 'lucide-react'
 import { Button } from '@/common/components/ui/button'
 import { Input } from '@/common/components/ui/input'
@@ -37,8 +38,11 @@ import {
 } from '@/common/components/ui/dropdown-menu'
 import { toast } from '@/common/components/ui/sonner'
 import { selectResolvedTheme, useThemeStore } from '@/providers/theme'
-import { useDeleteCodeAsset, useSaveCodeAsset } from '../hooks/useProjectCode'
-import type { CodeAsset } from '../types'
+import { ApiError } from '@/services/api'
+import { useDeleteCodeAsset, useProjectCode, useSaveCodeAsset } from '../hooks/useProjectCode'
+import type { CodeAsset, CodeUsage } from '../types'
+import { parseScriptExports } from '../utils/script-exports'
+import { ScriptTestRunPanel } from './ScriptTestRunPanel'
 import { INLINE_HTML_MAX_LENGTH, INLINE_HTML_NAME_MAX_LENGTH } from '../utils/inline-html.utils'
 import '../utils/monaco-setup'
 
@@ -79,15 +83,37 @@ function starterSource(kind: CodeAsset['kind'], t: TFunction): string {
     ` * ${t('codeEditor.templates.handlerComment')}`,
     ' * @param {ScadaContext} ctx',
     ' */',
-    'export function main(ctx) {',
+    'export async function main(ctx) {',
     '  const eventType = ctx.event?.type || "unknown";',
     `  ctx.setText(${JSON.stringify(t('codeEditor.templates.eventMessage'))} + eventType);`,
+    `  ctx.log(${JSON.stringify(t('scripts.template.logMessage'))}, ctx.values);`,
+    `  // ${t('scripts.template.writeTagComment')}`,
+    '  // await ctx.writeTag("<tag-id>", true);',
+    `  // ${t('scripts.template.setVarComment')}`,
+    '  // await ctx.setVar("lastEvent", eventType);',
     '}',
     '',
   ].join('\n')
 }
 
 const CODE_CLASS_NAME = 'rounded bg-muted px-1.5 py-0.5 text-foreground font-mono'
+
+/** Marker owners: live parse of the editor content, and the last server rejection. */
+const SYNTAX_MARKER_OWNER = 'fine-syntax'
+const SAVE_MARKER_OWNER = 'fine-save'
+
+/** "Pump 1 (Main)", "Main (screen)", "Project": where a usage is, for confirmations. */
+function usageLabel(usage: CodeUsage, t: TFunction): string {
+  const what = usage.kind === 'project' ? t('scripts.usage.project') : usage.widgetName || usage.screenName || ''
+  const where =
+    usage.kind === 'widget' && usage.screenName
+      ? ` (${usage.screenName})`
+      : usage.kind === 'screen'
+        ? ` (${t('scripts.usage.screen')})`
+        : ''
+  const call = usage.function ? ` → ${usage.function}()` : ''
+  return `${what}${where}${call}`
+}
 const INLINE_CODE_CLASS_NAME = 'rounded bg-muted px-1 text-foreground font-mono'
 
 /** Code kept inside the widget config instead of a project code asset. */
@@ -131,7 +157,8 @@ export function CodeEditorDialog({
   const [selectionCount, setSelectionCount] = useState(0)
 
   const [confirmDelete, setConfirmDelete] = useState(false)
-  const [confirmSave, setConfirmSave] = useState(false)
+  const [showTestRun, setShowTestRun] = useState(false)
+  const projectCode = useProjectCode(projectId)
 
   const editorRef = useRef<MonacoType.editor.IStandaloneCodeEditor | null>(null)
   const monacoRef = useRef<typeof MonacoType | null>(null)
@@ -164,29 +191,99 @@ export function CodeEditorDialog({
       onClose()
       return
     }
-    try {
-      await save.mutateAsync({
-        id: asset?.id,
-        revision: baseRevision,
-        kind,
-        name: name.trim(),
-        source,
-      })
-      toast.success(asset ? t('codeEditor.toast.saved') : t('codeEditor.toast.created'))
-      onClose()
-    } catch {
-      /* Mutation error is displayed in UI */
+    // One retry with `force` after the user confirms a breaking change.
+    const attempt = async (force: boolean): Promise<void> => {
+      try {
+        await save.mutateAsync({
+          id: asset?.id,
+          revision: baseRevision,
+          kind,
+          name: name.trim(),
+          source,
+          ...(force ? { force: true } : {}),
+        })
+        toast.success(asset ? t('codeEditor.toast.saved') : t('codeEditor.toast.created'))
+        onClose()
+      } catch (error) {
+        if (!(error instanceof ApiError)) return
+        const data = error.data
+        // Syntax error found by the server: mark it in the editor.
+        if (error.code === 'SCRIPT_SYNTAX_ERROR' && typeof data.line === 'number' && monacoRef.current) {
+          const model = editorRef.current?.getModel()
+          if (model)
+            monacoRef.current.editor.setModelMarkers(model, SAVE_MARKER_OWNER, [
+              {
+                severity: monacoRef.current.MarkerSeverity.Error,
+                message: String(data.error ?? error.message),
+                startLineNumber: data.line,
+                startColumn: typeof data.column === 'number' ? data.column : 1,
+                endLineNumber: data.line,
+                endColumn: (typeof data.column === 'number' ? data.column : 1) + 1,
+              },
+            ])
+          editorRef.current?.revealLineInCenter(data.line)
+        }
+        // Breaking change for actions or importing scripts: list them and offer to save anyway.
+        if (!force && (error.code === 'SCRIPT_FUNCTION_IN_USE' || error.code === 'SCRIPT_IMPORTED')) {
+          const affected =
+            error.code === 'SCRIPT_FUNCTION_IN_USE'
+              ? ((data.usages as CodeUsage[] | undefined) ?? []).map((usage) => usageLabel(usage, t))
+              : ((data.importedBy as string[] | undefined) ?? [])
+          const confirmed = await confirmDialog({
+            title:
+              error.code === 'SCRIPT_FUNCTION_IN_USE'
+                ? t('scripts.save.functionInUseTitle')
+                : t('scripts.save.importedTitle'),
+            message:
+              error.code === 'SCRIPT_FUNCTION_IN_USE'
+                ? t('scripts.save.functionInUseMessage', {
+                    functions: ((data.missing as string[] | undefined) ?? []).join(', '),
+                    list: affected.join('; '),
+                  })
+                : t('scripts.save.importedMessage', { list: affected.join('; ') }),
+            confirmLabel: t('scripts.save.saveAnyway'),
+            destructive: true,
+          })
+          if (confirmed) {
+            save.reset()
+            await attempt(true)
+          }
+        }
+      }
     }
+    await attempt(false)
   }, [asset, baseRevision, kind, name, onClose, onInlineSave, save, source, t])
 
   const handleSave = useCallback(() => {
     if (!canEdit || pending || !dirty || !name.trim()) return
-    if (asset?.usages.length && !confirmSave) {
-      setConfirmSave(true)
-      return
-    }
     void persist()
-  }, [canEdit, pending, dirty, name, asset?.usages.length, confirmSave, persist])
+  }, [canEdit, pending, dirty, name, persist])
+
+  // Live syntax check of scripts (same parser as the server); the server also checks on save.
+  const analysis = kind === 'SCRIPT' && !inline ? parseScriptExports(source) : undefined
+  const syntaxError = analysis?.syntaxError
+  useEffect(() => {
+    const monaco = monacoRef.current
+    const model = editorRef.current?.getModel()
+    if (!monaco || !model) return
+    monaco.editor.setModelMarkers(model, SAVE_MARKER_OWNER, [])
+    monaco.editor.setModelMarkers(
+      model,
+      SYNTAX_MARKER_OWNER,
+      syntaxError
+        ? [
+            {
+              severity: monaco.MarkerSeverity.Error,
+              message: syntaxError.message,
+              startLineNumber: syntaxError.line,
+              startColumn: syntaxError.column,
+              endLineNumber: syntaxError.line,
+              endColumn: syntaxError.column + 1,
+            },
+          ]
+        : [],
+    )
+  }, [syntaxError])
 
   useEffect(() => {
     handleSaveRef.current = handleSave
@@ -390,16 +487,35 @@ export function CodeEditorDialog({
                     {t('codeEditor.linkedWidgets', { count: asset!.usages.length })}
                   </DropdownMenuLabel>
                   <DropdownMenuSeparator />
-                  {asset!.usages.map((u) => (
-                    <DropdownMenuItem key={u.widgetId} className="text-xs flex flex-col items-start gap-0.5">
-                      <span className="font-medium text-foreground">{u.widgetName}</span>
+                  {asset!.usages.map((u, index) => (
+                    <DropdownMenuItem
+                      key={`${u.widgetId ?? u.handlerId ?? ''}:${u.event ?? ''}:${index}`}
+                      className="text-xs flex flex-col items-start gap-0.5"
+                    >
+                      <span className="font-medium text-foreground">{usageLabel(u, t)}</span>
                       <span className="text-[10px] text-muted-foreground">
-                        {t('codeEditor.usageScreen', { name: u.screenName })}
+                        {u.screenName
+                          ? t('codeEditor.usageScreen', { name: u.screenName })
+                          : t('scripts.usage.project')}
+                        {u.event ? ` · ${t(`scripts.events.${u.event}`, u.event)}` : ''}
                       </span>
                     </DropdownMenuItem>
                   ))}
                 </DropdownMenuContent>
               </DropdownMenu>
+            )}
+
+            {kind === 'SCRIPT' && !inline && (
+              <Button
+                variant={showTestRun ? 'secondary' : 'outline'}
+                size="sm"
+                onClick={() => setShowTestRun(!showTestRun)}
+                aria-pressed={showTestRun}
+                className="h-8 gap-1.5 text-xs"
+              >
+                <Play size={13} />
+                <span className="hidden sm:inline">{t('scripts.testRun.toggle')}</span>
+              </Button>
             )}
 
             {/* Toggle Trợ giúp / Hướng dẫn API */}
@@ -509,6 +625,13 @@ export function CodeEditorDialog({
           />
         </div>
 
+        {showTestRun && kind === 'SCRIPT' && (
+          <ScriptTestRunPanel
+            asset={{ id: asset?.id ?? 'unsaved-script', name: name.trim() || 'script.js', kind: 'SCRIPT', source }}
+            scripts={(projectCode.data ?? []).filter((item) => item.kind === 'SCRIPT')}
+          />
+        )}
+
         {/* Thanh trạng thái phong cách VS Code (Status Bar) */}
         <div className="flex h-6 shrink-0 items-center justify-between border-t border-border/40 bg-slate-900 px-3 text-[11px] text-slate-300 dark:bg-[#181818] dark:text-slate-400 select-none">
           <div className="flex items-center gap-3">
@@ -536,10 +659,10 @@ export function CodeEditorDialog({
                 {error.message}
               </p>
             )}
-            {confirmSave && !error && (
-              <p role="alert" className="flex items-center gap-1.5 font-medium text-amber-500 truncate">
+            {syntaxError && !error && (
+              <p role="alert" className="flex items-center gap-1.5 font-medium text-destructive truncate">
                 <AlertTriangle size={14} className="shrink-0" />
-                {t('codeEditor.confirmSaveMessage', { count: asset?.usages.length ?? 0 })}
+                {t('scripts.actions.syntaxError', { line: syntaxError.line, message: syntaxError.message })}
               </p>
             )}
             {confirmDelete && !error && (
@@ -548,7 +671,7 @@ export function CodeEditorDialog({
                 {t('codeEditor.confirmDeleteMessage')}
               </p>
             )}
-            {!error && !confirmSave && !confirmDelete && (
+            {!error && !syntaxError && !confirmDelete && (
               <span className="text-muted-foreground hidden sm:inline">
                 {dirty ? t('codeEditor.dirtyStatus') : t('codeEditor.cleanStatus')}
               </span>
@@ -561,19 +684,48 @@ export function CodeEditorDialog({
               <Button
                 variant="destructive"
                 size="sm"
-                disabled={pending || Boolean(asset.usages.length)}
-                title={asset.usages.length ? t('codeEditor.deleteBlocked') : t('codeEditor.deleteTitle')}
+                disabled={pending}
+                title={t('codeEditor.deleteTitle')}
                 onClick={async () => {
                   if (!confirmDelete) {
                     setConfirmDelete(true)
                     return
                   }
+                  let force = false
+                  if (asset.usages.length) {
+                    force = await confirmDialog({
+                      title: t('scripts.delete.inUseTitle'),
+                      message: t('scripts.delete.inUseMessage', {
+                        list: asset.usages.map((usage) => usageLabel(usage, t)).join('; '),
+                      }),
+                      confirmLabel: t('scripts.delete.deleteAnyway'),
+                      destructive: true,
+                    })
+                    if (!force) return
+                  }
                   try {
-                    await remove.mutateAsync(asset.id)
+                    await remove.mutateAsync({ id: asset.id, force })
                     toast.success(t('codeEditor.toast.deleted'))
                     onClose()
-                  } catch {
-                    /* Shown above */
+                  } catch (deleteError) {
+                    // Other scripts import it: ask again, then delete anyway.
+                    if (
+                      deleteError instanceof ApiError &&
+                      deleteError.code === 'SCRIPT_IN_USE' &&
+                      (await confirmDialog({
+                        title: t('scripts.delete.inUseTitle'),
+                        message: t('scripts.delete.importedMessage', {
+                          list: ((deleteError.data.importedBy as string[] | undefined) ?? []).join('; '),
+                        }),
+                        confirmLabel: t('scripts.delete.deleteAnyway'),
+                        destructive: true,
+                      }))
+                    ) {
+                      remove.reset()
+                      await remove.mutateAsync({ id: asset.id, force: true })
+                      toast.success(t('codeEditor.toast.deleted'))
+                      onClose()
+                    }
                   }
                 }}
               >
@@ -590,19 +742,11 @@ export function CodeEditorDialog({
               <Button
                 size="sm"
                 disabled={pending || !name.trim() || !dirty}
-                onClick={() => {
-                  if (asset?.usages.length && !confirmSave) {
-                    setConfirmSave(true)
-                    return
-                  }
-                  void persist()
-                }}
+                onClick={() => void persist()}
                 className="gap-1.5 font-medium"
               >
                 <Save size={14} />
-                <span>
-                  {pending ? t('common.saving') : confirmSave ? t('codeEditor.confirmSave') : t('codeEditor.save')}
-                </span>
+                <span>{pending ? t('common.saving') : t('codeEditor.save')}</span>
               </Button>
             )}
           </div>

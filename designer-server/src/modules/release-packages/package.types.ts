@@ -16,6 +16,8 @@ export const PROJECT_FILES = {
   documents: 'project/documents.json',
   components: 'project/components.json',
   codeAssets: 'project/code-assets.json',
+  /** Optional: absent in packages built before event handlers. */
+  eventHandlers: 'project/event-handlers.json',
   languages: 'project/languages.json',
   translations: 'project/translations.json',
   tags: 'project/tags.json',
@@ -84,6 +86,17 @@ export interface PackageComponent {
   category: string;
   description: string | null;
   versions: Array<{ version: number; source: unknown }>;
+}
+
+/** Screen-level (screenId) or project-level (null) event handler. */
+export interface PackageEventHandler {
+  id: string;
+  screenId: string | null;
+  event: string;
+  action: string;
+  target: string | null;
+  config: unknown;
+  sortOrder: number;
 }
 
 export interface PackageCodeAsset {
@@ -162,6 +175,7 @@ export interface ProjectPackage {
   documents: Record<string, ScreenDocument>;
   components: PackageComponent[];
   codeAssets: PackageCodeAsset[];
+  eventHandlers?: PackageEventHandler[];
   languages: PackageLanguage[];
   translations: PackageTranslation[];
   tags: PackageTag[];

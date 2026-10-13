@@ -139,6 +139,10 @@ export class RuntimeTagValuesController {
       mode: 'live',
       consumer: 'runtime',
     });
-    return { name: dto.name, tagId, ...(response.values[tagId] ?? { value: null }) };
+    return {
+      name: dto.name,
+      tagId,
+      ...(response.values[tagId] ?? { value: null }),
+    };
   }
 }

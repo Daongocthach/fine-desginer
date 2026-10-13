@@ -144,6 +144,7 @@ export class ReleaseBuilderService {
       await add(PROJECT_FILES.documents, json(data.documents));
       await add(PROJECT_FILES.components, json(data.components));
       await add(PROJECT_FILES.codeAssets, json(data.codeAssets));
+      await add(PROJECT_FILES.eventHandlers, json(data.eventHandlers));
       await add(PROJECT_FILES.languages, json(data.languages));
       await add(PROJECT_FILES.translations, json(data.translations));
       await add(PROJECT_FILES.tags, json(data.tags));

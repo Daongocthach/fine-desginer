@@ -18,18 +18,29 @@ import {
 
 /** One action of the chain of a screen or project event. */
 export class EventHandlerDto {
-  @ApiPropertyOptional({ format: 'uuid', description: 'Kept when given (PUT); generated otherwise' })
+  @ApiPropertyOptional({
+    format: 'uuid',
+    description: 'Kept when given (PUT); generated otherwise',
+  })
   @IsOptional()
   @IsUUID()
   id?: string;
 
-  @ApiProperty({ example: 'TIMER', description: 'Screen: SCREEN_OPEN, SCREEN_CLOSE, TIMER. Project: RUNTIME_START, TAG_CHANGE.' })
+  @ApiProperty({
+    example: 'TIMER',
+    description:
+      'Screen: SCREEN_OPEN, SCREEN_CLOSE, TIMER. Project: RUNTIME_START, TAG_CHANGE.',
+  })
   @IsString()
   @MinLength(1)
   @MaxLength(50)
   event: string;
 
-  @ApiProperty({ example: 'RUN_SCRIPT', description: 'NAVIGATE_SCREEN, OPEN_POPUP, CLOSE_POPUP, WRITE_TAG, RUN_SCRIPT' })
+  @ApiProperty({
+    example: 'RUN_SCRIPT',
+    description:
+      'NAVIGATE_SCREEN, OPEN_POPUP, CLOSE_POPUP, WRITE_TAG, RUN_SCRIPT',
+  })
   @IsString()
   @MinLength(1)
   @MaxLength(100)
@@ -41,7 +52,11 @@ export class EventHandlerDto {
   @MaxLength(255)
   target?: string;
 
-  @ApiPropertyOptional({ type: Object, description: 'RUN_SCRIPT: { assetId, function, args? }; TIMER: { intervalMs }; TAG_CHANGE: { tagIds }' })
+  @ApiPropertyOptional({
+    type: Object,
+    description:
+      'RUN_SCRIPT: { assetId, function, args? }; TIMER: { intervalMs }; TAG_CHANGE: { tagIds }',
+  })
   @IsOptional()
   @IsObject()
   config?: Record<string, unknown>;
@@ -55,7 +70,11 @@ export class EventHandlerDto {
 }
 
 export class CreateEventHandlerDto extends EventHandlerDto {
-  @ApiPropertyOptional({ format: 'uuid', nullable: true, description: 'Screen of the handler; null or missing for a project handler' })
+  @ApiPropertyOptional({
+    format: 'uuid',
+    nullable: true,
+    description: 'Screen of the handler; null or missing for a project handler',
+  })
   @IsOptional()
   @ValidateIf((dto: CreateEventHandlerDto) => dto.screenId !== null)
   @IsUUID()
