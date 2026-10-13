@@ -48,6 +48,12 @@ declare interface ScadaContext {
   setText: (text: string | number) => void;
   /** Điều hướng sang màn hình SCADA khác trong dự án */
   navigate: (screenId: string) => void;
+  /**
+   * Ghi giá trị vào biến nội bộ của dự án (tạo ở tab Biến nội bộ). Giá trị phải khớp kiểu
+   * của biến (NUMBER, STRING, BOOLEAN, JSON); null để xoá. Resolve khi server đã lưu.
+   * @example await ctx.setVar('weather', await (await fetch(url)).json())
+   */
+  setVar: (name: string, value: any) => Promise<void>;
 }
 `
   monaco.typescript?.javascriptDefaults?.addExtraLib(scadaCtxDefs, 'ts:scada-context.d.ts')

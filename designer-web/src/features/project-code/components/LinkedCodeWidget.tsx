@@ -4,6 +4,9 @@ import { useProjectCode } from '../hooks/useProjectCode'
 import { inlineHtmlOf, sourceHash } from '../utils/inline-html.utils'
 import { sandboxDocument } from '../utils/sandbox-document.utils'
 import type { DesignerWidget } from '@/features/widgets/types'
+import { useVariableWriter } from '@/features/variables/hooks'
+import type { VariableWriter } from '@/features/variables/types'
+import { getErrorMessage } from '@/services/api'
 
 export function LinkedCodeWidget({
   widget,
@@ -22,6 +25,7 @@ export function LinkedCodeWidget({
 }) {
   const { t } = useTranslation()
   const query = useProjectCode(projectId)
+  const writeVariable = useVariableWriter()
   // HTML written on the widget wins; a linked HTML asset is the legacy fallback.
   const inlineHtml = inlineHtmlOf(widget.config)
   const linkedHtml = inlineHtml
@@ -66,6 +70,7 @@ export function LinkedCodeWidget({
       eventName={event}
       values={values}
       onNavigate={onNavigate}
+      writeVariable={writeVariable}
       runtime={runtime}
       title={widget.name || t('codeWidget.frameTitle')}
     >
@@ -82,6 +87,7 @@ function CodeFrame({
   eventName,
   values,
   onNavigate,
+  writeVariable,
   runtime,
   title,
   children,
@@ -93,6 +99,7 @@ function CodeFrame({
   eventName: string
   values: Record<string, unknown>
   onNavigate?: (id: string) => void
+  writeVariable?: VariableWriter | null
   runtime?: boolean
   title: string
   children: (text?: string) => ReactNode
@@ -117,10 +124,28 @@ function CodeFrame({
       if (type === 'text' && typeof value === 'string') setText(value.slice(0, 10000))
       if (type === 'navigate' && runtime && typeof value === 'string' && /^[0-9a-f-]{36}$/i.test(value))
         onNavigate?.(value)
+      if (type === 'setVar') void setVariable(value)
+    }
+    /** `ctx.setVar(name, value)`: written through the page's writer, the result goes back to the script. */
+    async function setVariable(request: unknown) {
+      const frame = ref.current?.contentWindow
+      const { id, name, value } = (request ?? {}) as { id?: unknown; name?: unknown; value?: unknown }
+      if (!frame || typeof id !== 'number') return
+      const reply = (error?: string) =>
+        frame.postMessage({ channel: 'fine-code', type: 'setVarResult', value: { id, error } }, '*')
+      if (typeof name !== 'string' || !name.trim() || name.length > 150)
+        return reply(t('codeWidget.variableNameInvalid'))
+      if (!runtime || !writeVariable) return reply(t('codeWidget.variablesUnavailable'))
+      try {
+        await writeVariable(name.trim(), value ?? null)
+        reply()
+      } catch (error) {
+        reply(getErrorMessage(error, t('codeWidget.variableWriteFailed', { name })).slice(0, 500))
+      }
     }
     window.addEventListener('message', receive)
     return () => window.removeEventListener('message', receive)
-  }, [onNavigate, runtime])
+  }, [onNavigate, runtime, t, writeVariable])
   useEffect(() => {
     if (ready) ref.current?.contentWindow?.postMessage({ channel: 'fine-code', type: 'values', value: values }, '*')
   }, [ready, values])

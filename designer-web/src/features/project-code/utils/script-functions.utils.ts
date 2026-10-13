@@ -1,6 +1,6 @@
-/** Names of the entry points of a script: its named, exported function declarations. */
+import { scriptFunctionNames } from './script-exports'
+
+/** Names of the entry points of a script: every exported function (declaration, `const f = () =>`, `export { a as b }`). */
 export function scriptFunctions(source: string): string[] {
-  return [
-    ...new Set([...source.matchAll(/^\s*export\s+(?:async\s+)?function\s+([\w$]+)\s*\(/gm)].map((match) => match[1])),
-  ]
+  return scriptFunctionNames(source)
 }

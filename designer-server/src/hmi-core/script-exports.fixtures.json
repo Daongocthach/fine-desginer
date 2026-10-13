@@ -1,0 +1,65 @@
+[
+  {
+    "name": "export function declaration",
+    "source": "export function main(ctx) {\n  ctx.setText('hi')\n}\n",
+    "expected": {
+      "functions": [{ "name": "main", "params": ["ctx"], "async": false }],
+      "imports": []
+    }
+  },
+  {
+    "name": "export async function declaration",
+    "source": "export async function load(ctx, { retries = 3 } = {}, ...rest) {\n  await ctx.setVar('x', 1)\n}\n",
+    "expected": {
+      "functions": [{ "name": "load", "params": ["ctx", "{ retries = 3 }", "...rest"], "async": true }],
+      "imports": []
+    }
+  },
+  {
+    "name": "export const arrow and function expressions",
+    "source": "export const start = (ctx) => ctx.navigate('s1')\nexport const stop = async function (ctx) {}\nexport const LIMIT = 10\n",
+    "expected": {
+      "functions": [
+        { "name": "start", "params": ["ctx"], "async": false },
+        { "name": "stop", "params": ["ctx"], "async": true }
+      ],
+      "imports": []
+    }
+  },
+  {
+    "name": "export specifiers with rename",
+    "source": "function a(ctx) {}\nconst b = async (ctx, value) => value\nconst notAFunction = 1\nexport { a as run, b, notAFunction }\n",
+    "expected": {
+      "functions": [
+        { "name": "run", "params": ["ctx"], "async": false },
+        { "name": "b", "params": ["ctx", "value"], "async": true }
+      ],
+      "imports": []
+    }
+  },
+  {
+    "name": "imports and re-exports",
+    "source": "import { fmt } from './utils.js'\nimport './side-effect.js'\nexport { helper } from './helpers/index.js'\nexport * from './utils.js'\nexport function main(ctx) { return fmt(ctx.values) }\n",
+    "expected": {
+      "functions": [{ "name": "main", "params": ["ctx"], "async": false }],
+      "imports": ["./utils.js", "./side-effect.js", "./helpers/index.js"]
+    }
+  },
+  {
+    "name": "default export and non-exported functions are not entry points",
+    "source": "function local() {}\nexport default function (ctx) {}\nexport class Pump {}\n",
+    "expected": {
+      "functions": [],
+      "imports": []
+    }
+  },
+  {
+    "name": "syntax error",
+    "source": "export function main(ctx) {\n  const x = ;\n}\n",
+    "expected": {
+      "functions": [],
+      "imports": [],
+      "syntaxError": { "line": 2, "column": 13 }
+    }
+  }
+]

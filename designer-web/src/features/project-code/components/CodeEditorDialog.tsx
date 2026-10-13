@@ -1,3 +1,4 @@
+import { confirmDialog } from '@/common/components/feedback'
 import { useState, useRef, useEffect, useCallback } from 'react'
 import type { TFunction } from 'i18next'
 import { Trans, useTranslation } from 'react-i18next'
@@ -141,8 +142,9 @@ export function CodeEditorDialog({
   const pending = save.isPending || remove.isPending
   const dirty = name !== (initial?.name ?? '') || source !== (initial?.source ?? '')
 
-  function close() {
-    if (!pending && (!dirty || window.confirm(t('codeEditor.discardConfirm')))) {
+  async function close() {
+    if (pending) return
+    if (!dirty || (await confirmDialog({ message: t('codeEditor.discardConfirm'), destructive: true }))) {
       onClose()
     }
   }
@@ -259,7 +261,7 @@ export function CodeEditorDialog({
     <Dialog
       open
       onOpenChange={(open) => {
-        if (!open) close()
+        if (!open) void close()
       }}
     >
       <DialogContent
@@ -427,7 +429,7 @@ export function CodeEditorDialog({
             <Button
               variant="ghost"
               size="icon-sm"
-              onClick={close}
+              onClick={() => void close()}
               title={t('codeEditor.closeHint')}
               aria-label={t('common.close')}
               className="text-muted-foreground hover:text-foreground"
@@ -580,7 +582,7 @@ export function CodeEditorDialog({
               </Button>
             )}
 
-            <Button variant="outline" size="sm" disabled={pending} onClick={close}>
+            <Button variant="outline" size="sm" disabled={pending} onClick={() => void close()}>
               {t('common.close')}
             </Button>
 

@@ -51,6 +51,19 @@ export function sandboxDocument(
   const eventName = ${json(eventName)};
   let values = {}, loaded = false, busy = false;
   let modulePromise;
+  let variableSeq = 0;
+  const variableCalls = new Map();
+  // Writes an internal variable of the project; resolves once the server stored it.
+  function setVar(name, value) {
+    return new Promise((resolve, reject) => {
+      let payload;
+      try { payload = value === undefined ? null : JSON.parse(JSON.stringify(value)); }
+      catch (error) { reject(new Error('setVar: value must be JSON')); return; }
+      const id = ++variableSeq;
+      variableCalls.set(id, { resolve, reject });
+      send('setVar', { id, name: String(name), value: payload });
+    });
+  }
   function module() {
     if (!modulePromise) {
       const url = URL.createObjectURL(new Blob([source], { type: 'text/javascript' }));
@@ -66,7 +79,8 @@ export function sandboxDocument(
       if (typeof exports[functionName] !== 'function') throw new Error(${json(missingExportMessage)});
       await exports[functionName]({ values: structuredClone(values), event,
         setText: text => { const value = String(text).slice(0, 10000); if (${json(html)} !== '') root.textContent = value; send('text', value); },
-        navigate: screenId => send('navigate', String(screenId))
+        navigate: screenId => send('navigate', String(screenId)),
+        setVar
       });
       send('error', '');
     } catch (error) { send('error', String(error && error.message || error).slice(0, 500)); }
@@ -82,6 +96,13 @@ export function sandboxDocument(
       else if (changed && eventName === 'onChange') void run({ type: 'onChange' });
     }
     if (event.data.type === 'event' && event.data.value?.type === eventName) void run(event.data.value);
+    if (event.data.type === 'setVarResult') {
+      const result = event.data.value || {};
+      const call = variableCalls.get(result.id);
+      if (!call) return;
+      variableCalls.delete(result.id);
+      if (result.error) call.reject(new Error(String(result.error))); else call.resolve();
+    }
   });
   document.addEventListener('click', event => { if (event.target.closest('a')) event.preventDefault(); if (eventName === 'onClick') void run({ type: 'onClick', targetId: event.target.id || '' }); });
   document.addEventListener('submit', event => event.preventDefault());
