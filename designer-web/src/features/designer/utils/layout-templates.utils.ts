@@ -139,6 +139,7 @@ export function buildLayoutTemplate(
       visible: true,
       config: {
         ...node.config,
+        ...(node.children && !node.layout ? { scaleTemplateChildren: true } : {}),
         ...(node.layout ? { autoLayout: node.layout } : {}),
         ...(node.item ? { layoutItem: node.item } : {}),
       },

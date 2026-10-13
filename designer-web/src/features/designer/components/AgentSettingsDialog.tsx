@@ -23,6 +23,7 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/common/components/ui/select'
 import { cn } from '@/utils/cn'
 import type { AgentSettings, AgentSkill } from '@/features/designer/types'
+import { confirmDialog } from '@/common/components/feedback'
 
 const SKILL_ICONS: Record<string, ComponentType<{ className?: string }>> = {
   'hmi-layout': LayoutDashboard,
@@ -64,8 +65,10 @@ export function AgentSettingsDialog({
   const dirty = model !== initialModel || JSON.stringify(skills) !== JSON.stringify(initialSkills)
   const selectedModel = settings.models.find((item) => item.id === model)
 
-  function close() {
-    if (!dirty || window.confirm(t('designer.agent.settings.discardConfirm'))) onClose()
+  async function close() {
+    if (!dirty || (await confirmDialog({ message: t('designer.agent.settings.discardConfirm'), destructive: true }))) {
+      onClose()
+    }
   }
 
   function toggleSkill(id: string, enabled: boolean) {
@@ -76,7 +79,7 @@ export function AgentSettingsDialog({
     <Dialog
       open
       onOpenChange={(open) => {
-        if (!open) close()
+        if (!open) void close()
       }}
     >
       <DialogContent className="flex max-h-[92vh] w-[calc(100%-2rem)] max-w-5xl flex-col gap-0 overflow-hidden border-border/70 p-0 shadow-2xl">
@@ -278,7 +281,7 @@ export function AgentSettingsDialog({
             {confirmReset ? t('designer.agent.settings.confirmReset') : t('designer.agent.settings.restoreDefaults')}
           </Button>
           <div className="ml-auto flex gap-2">
-            <Button variant="outline" onClick={close}>
+            <Button variant="outline" onClick={() => void close()}>
               {t('common.cancel')}
             </Button>
             <Button

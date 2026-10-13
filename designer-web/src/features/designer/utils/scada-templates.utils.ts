@@ -143,6 +143,39 @@ function section(
 
 const strict = (config: WidgetConfig): WidgetConfig => ({ strictData: true, ...config })
 
+/** Alarm counters use editable basic widgets instead of a renderer-owned badge. */
+function alarmCounter(name: string, rect: Rect, config: WidgetConfig = {}): TemplateNode {
+  return node('GROUP', name, rect, { background: 'transparent', ...config }, [
+    node(
+      'ELLIPSE',
+      `${name} circle`,
+      { x: 0, y: 0, width: rect.width, height: rect.height },
+      {
+        fill: '#dc2626',
+        stroke: '#f87171',
+        background: '#dc2626',
+        radius: 999,
+        shadowSize: 'sm',
+      },
+    ),
+    node(
+      'NUMERIC_VALUE',
+      `${name} count`,
+      { x: 0, y: 0, width: rect.width, height: rect.height },
+      strict({
+        layout: 'inline',
+        sampleValue: 3,
+        decimals: 0,
+        fontSize: 11,
+        fontWeight: 700,
+        textColor: '#ffffff',
+        textAlign: 'center',
+        background: 'transparent',
+      }),
+    ),
+  ])
+}
+
 /* ------------------------------------------------------------------ header */
 
 export function buildScadaHeader(t: TFunction, p: ScadaPalette, width: number): TemplateNode {
@@ -183,34 +216,17 @@ export function buildScadaHeader(t: TFunction, p: ScadaPalette, width: number): 
 
   const children: TemplateNode[] = [
     node(
-      'ICON',
-      'Logo',
-      { x: 18, y: 16, width: 38, height: 44 },
+      'IMAGE',
+      'Finepro logo',
+      { x: 18, y: 16, width: narrow ? 38 : 168, height: 44 },
       {
-        iconSet: 'lucide',
-        icon: 'droplet',
-        color: '#38bdf8',
-        strokeWidth: 2.25,
+        src: '/images/finepro-automation-logo-dark.png',
+        alt: 'Finepro Automation',
+        objectFit: 'contain',
       },
     ),
   ]
-  if (!narrow) {
-    children.push(
-      text(
-        'Brand',
-        'SCADA',
-        { x: 62, y: 12, width: 124, height: 36 },
-        { fontSize: 28, fontWeight: 800, color: p.chromeText },
-      ),
-      text(
-        'Brand caption',
-        k('brandCaption'),
-        { x: 64, y: 46, width: 124, height: 16 },
-        { fontSize: 10, color: p.chromeMuted },
-      ),
-      divider('Brand divider', 198),
-    )
-  }
+  if (!narrow) children.push(divider('Brand divider', 198))
   const titleWidth = Math.max(1, Math.min(600, cursor - titleX - 16))
   children.push(
     text(
@@ -236,18 +252,31 @@ export function buildScadaHeader(t: TFunction, p: ScadaPalette, width: number): 
   connectionX.forEach(([key, x], index) => {
     children.push(
       node(
-        'INDICATOR',
+        'PANEL',
         k(`conn.${key}`),
-        { x: x + 8, y: 14, width: 174, height: 48 },
-        strict({
-          layout: 'stacked',
-          label: k(`conn.${key}`),
-          textColor: p.chromeText,
-          fontSize: 13,
-          stateFrom: key === 'opcua' ? 'quality' : 'value',
-          sampleValue: 1,
+        { x: x + 8, y: 8, width: 174, height: 60 },
+        {
+          background: p.chrome,
+          borderColor: p.chromeBorder,
+          borderWidth: 1,
+          radius: 10,
+          shadowSize: 'sm',
           ...anchorRight,
-        }),
+        },
+        [
+          node(
+            'ELLIPSE',
+            `${k(`conn.${key}`)} status`,
+            { x: 77, y: 7, width: 20, height: 20 },
+            { fill: p.ok, stroke: p.okText, background: p.ok, radius: 999, shadowSize: 'md' },
+          ),
+          text(
+            `${k(`conn.${key}`)} label`,
+            k(`conn.${key}`),
+            { x: 4, y: 33, width: 166, height: 18 },
+            { color: p.chromeText, fontSize: 13, align: 'center' },
+          ),
+        ],
       ),
     )
     if (index > 0) children.push(divider(`Connection divider ${index}`, x + 2))
@@ -264,10 +293,10 @@ export function buildScadaHeader(t: TFunction, p: ScadaPalette, width: number): 
           icon: 'bell',
           color: '#ef4444',
           strokeWidth: 2.2,
-          sampleBadge: 3,
           ...anchorRight,
         },
       ),
+      alarmCounter('Header alarm counter', { x: alarmX + 72, y: 5, width: 22, height: 22 }, anchorRight),
       text(
         'Alarm label',
         k('alarms'),
@@ -388,9 +417,15 @@ export function buildScadaSidebar(
         activeBackground: p.accent,
         textColor: p.chromeMuted,
         background: 'transparent',
-        ...(key === 'alarms' ? { sampleBadge: 3 } : {}),
         layoutItem: { anchorX: 'stretch', anchorY: 'top' },
       },
+    ),
+  )
+  items.push(
+    alarmCounter(
+      'Sidebar alarm counter',
+      { x: width - 42, y: 12 + 3 * 62 + 15, width: 22, height: 22 },
+      { layoutItem: { anchorX: 'right', anchorY: 'top' } },
     ),
   )
   return node(

@@ -189,7 +189,17 @@ describe('buildLayoutTemplate', () => {
       for (const theme of ['light', 'dark'] as const) {
         const definition = buildLayoutTemplate('appHeader', i18n.getFixedT(language), size, theme)
         for (const widget of definition.widgets) {
-          expect(['PANEL', 'GROUP', 'TEXT', 'ICON', 'INDICATOR', 'DATETIME']).toContain(widget.type)
+          expect([
+            'PANEL',
+            'GROUP',
+            'TEXT',
+            'ICON',
+            'IMAGE',
+            'ELLIPSE',
+            'NUMERIC_VALUE',
+            'INDICATOR',
+            'DATETIME',
+          ]).toContain(widget.type)
           expect(widget.x).toBeGreaterThanOrEqual(0)
           expect(widget.y).toBeGreaterThanOrEqual(0)
           expect(widget.x + widget.width).toBeLessThanOrEqual(width)
@@ -201,7 +211,7 @@ describe('buildLayoutTemplate', () => {
         }
         // The title always stays; the right cluster drops what does not fit next to it.
         expect(definition.widgets.some((w) => w.name === 'Title')).toBe(true)
-        expect(definition.widgets.some((w) => w.type === 'INDICATOR')).toBe(width >= 1400)
+        expect(definition.widgets.some((w) => w.type === 'ELLIPSE' && w.name?.endsWith('status'))).toBe(width >= 1400)
       }
     }
   })
@@ -269,7 +279,9 @@ describe('factory equipment template', () => {
     const definition = buildLayoutTemplate('factoryEquipment', i18n.t, { width: 1680, height: 945 })
     const popups = definition.widgets.filter((widget) => widget.type === 'POPUP')
     expect(popups).toHaveLength(30)
-    const targets = new Set(definition.widgets.flatMap((widget) => (widget.actions ?? []).map((action) => action.target)))
+    const targets = new Set(
+      definition.widgets.flatMap((widget) => (widget.actions ?? []).map((action) => action.target)),
+    )
     expect(popups.every((popup) => targets.has(popup.id))).toBe(true)
   })
 })

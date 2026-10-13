@@ -106,6 +106,22 @@ describe('widget clipboard', () => {
     expect(pasted.map((item) => item.zIndex)).toEqual([8, 9, 10])
     expect(panel).toMatchObject({ x: 30, y: 40 })
   })
+
+  it('points open-popup actions at the copied popup and keeps outside targets', () => {
+    const clipboard = [
+      widget('card', {
+        actions: [
+          { event: 'CLICK', action: 'OPEN_POPUP', target: 'popup' },
+          { event: 'CLICK', action: 'OPEN_POPUP', target: 'not-copied' },
+          { event: 'CLICK', action: 'WRITE_TAG', target: 'tag-1' },
+        ],
+      }),
+      widget('popup', { type: 'POPUP' }),
+    ]
+    const [card, popup] = pasteWidgetInputs(clipboard, [], 0, 'screen-2')
+
+    expect(card.actions?.map((action) => action.target)).toEqual([popup.id, 'not-copied', 'tag-1'])
+  })
 })
 
 describe('applyScreenProperty', () => {

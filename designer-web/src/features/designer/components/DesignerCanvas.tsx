@@ -1,3 +1,4 @@
+import { resizeTemplateChildren } from '../utils/template-resize.utils'
 import {
   useCallback,
   useEffect,
@@ -189,7 +190,14 @@ function prepareGesture(
 
   let childBounds: GesturePrep['childBounds'] = null
   // Auto-layout containers re-arrange their children instead, so they may shrink freely.
-  if (interaction.kind === 'resize' && subject && isContainerType(subject.type) && !readAutoLayout(subject.config)) {
+  if (
+    interaction.kind === 'resize' &&
+    subject &&
+    isContainerType(subject.type) &&
+    !readAutoLayout(subject.config) &&
+    subject.config.scaleTemplateChildren !== true &&
+    !subject.config.layoutTemplateKey
+  ) {
     const bounds = { left: Infinity, top: Infinity, right: -Infinity, bottom: -Infinity }
     let hasChildren = false
     for (const widget of widgets) {
@@ -262,6 +270,23 @@ function applyInteractionStyles(interaction: Interaction) {
     element.style.top = `${interaction.y}px`
     element.style.width = `${interaction.width}px`
     element.style.height = `${interaction.height}px`
+    const preview = resizeTemplateChildren(
+      interaction.prep.source.map((widget) =>
+        widget.id === interaction.id
+          ? { ...widget, x: interaction.x, y: interaction.y, width: interaction.width, height: interaction.height }
+          : widget,
+      ),
+      interaction.prep.source,
+    )
+    for (const widget of preview) {
+      if (widget.id === interaction.id) continue
+      const child = interaction.elements.get(widget.id)
+      if (!child) continue
+      child.style.left = `${widget.x}px`
+      child.style.top = `${widget.y}px`
+      child.style.width = `${widget.width}px`
+      child.style.height = `${widget.height}px`
+    }
     return
   }
   for (const [id, element] of interaction.elements) {
@@ -299,6 +324,15 @@ function restoreInteractionStyles(interaction: Interaction) {
     element.style.top = `${interaction.startY}px`
     element.style.width = `${interaction.startWidth}px`
     element.style.height = `${interaction.startHeight}px`
+    for (const widget of interaction.prep.source) {
+      if (widget.id === interaction.id) continue
+      const child = interaction.elements.get(widget.id)
+      if (!child) continue
+      child.style.left = `${widget.x}px`
+      child.style.top = `${widget.y}px`
+      child.style.width = `${widget.width}px`
+      child.style.height = `${widget.height}px`
+    }
     return
   }
   for (const item of interaction.affected) {
@@ -1206,6 +1240,9 @@ export function DesignerCanvas({
           )
         : [widget]
     const affectedIds = new Set(affectedWidgets.map((item) => item.id))
+    if (kind === 'resize' && (widget.config.scaleTemplateChildren === true || widget.config.layoutTemplateKey)) {
+      for (const id of descendantIds) affectedIds.add(id)
+    }
     const elements = new Map<string, HTMLElement>()
     canvasRef.current?.querySelectorAll<HTMLElement>(':scope > [data-widget-id]').forEach((element) => {
       const id = element.dataset.widgetId

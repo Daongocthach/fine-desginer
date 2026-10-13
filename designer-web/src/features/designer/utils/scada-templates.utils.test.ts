@@ -6,6 +6,46 @@ import { buildLayoutTemplate } from './layout-templates.utils'
 const DATA_TYPES = new Set(['NUMERIC_VALUE', 'TANK', 'PUMP', 'INDICATOR'])
 
 describe('SCADA templates', () => {
+  it('uses separate circle and numeric widgets for both alarm counters', () => {
+    const { widgets } = buildLayoutTemplate('pumpStationOverview', i18n.t, { width: 1680, height: 945 }, 'light')
+    for (const name of ['Header alarm counter', 'Sidebar alarm counter']) {
+      const group = widgets.find((widget) => widget.name === name)!
+      expect(group.type).toBe('GROUP')
+      expect(widgets.filter((widget) => widget.parentWidgetId === group.id).map((widget) => widget.type)).toEqual([
+        'ELLIPSE',
+        'NUMERIC_VALUE',
+      ])
+    }
+    for (const widget of widgets) expect(widget.config).not.toHaveProperty('sampleBadge')
+  })
+
+  it('builds every header connection from an editable panel, circle and text widget', () => {
+    const { widgets } = buildLayoutTemplate('appHeader', i18n.t, { width: 1680, height: 76 }, 'dark')
+    for (const key of ['plc', 'opcua', 'database']) {
+      const name = i18n.t(`designer.templates.scada.conn.${key}`)
+      const panel = widgets.find((widget) => widget.name === name)!
+      expect(panel.type).toBe('PANEL')
+      expect(panel.config.background).toBeTruthy()
+      expect(panel.config.shadowSize).toBe('sm')
+      const children = widgets.filter((widget) => widget.parentWidgetId === panel.id)
+      expect(children.map((widget) => widget.type)).toEqual(['ELLIPSE', 'TEXT'])
+      const circle = children[0]
+      expect(circle.width).toBe(circle.height)
+      expect(circle.config.fill).toBeTruthy()
+      expect(circle.config.shadowSize).toBe('md')
+    }
+    expect(widgets.some((widget) => widget.type === 'INDICATOR')).toBe(false)
+  })
+
+  it.each(['appHeader', 'pumpStationOverview', 'scadaShell'] as const)('%s uses the Finepro logo image', (key) => {
+    const { widgets } = buildLayoutTemplate(key, i18n.t, layoutTemplateSize(key, { width: 1680, height: 945 }), 'light')
+    const logo = widgets.find((widget) => widget.name === 'Finepro logo')!
+    expect(logo.type).toBe('IMAGE')
+    expect(logo.config.src).toBe('/images/finepro-automation-logo-dark.png')
+    expect(logo.config.objectFit).toBe('contain')
+    expect(widgets.some((widget) => widget.name === 'Brand')).toBe(false)
+  })
+
   it.each([
     [1680, 945],
     [1280, 720],

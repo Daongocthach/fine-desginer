@@ -115,6 +115,8 @@ export function pasteWidgetInputs(
         ...structuredClone(action),
         id: undefined,
         widgetId: undefined,
+        // A popup copied together with its opener is opened by the copy.
+        target: action.target ? (idMap.get(action.target) ?? action.target) : action.target,
       })),
     }
   })
