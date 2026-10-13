@@ -132,6 +132,8 @@ model Project {
   tags            Tag[]
   screens         Screen[]
   codeAssets      ProjectCodeAsset[]
+  /// Screen-level (screenId set) and project-level (screenId null) event handlers.
+  eventHandlers   EventHandler[]
   symbols         ProjectSymbol[]
   languages       ProjectLanguage[]
   publications    ProjectPublication[] @relation("ProjectPublications")
@@ -313,6 +315,7 @@ model Screen {
   /// Derived projection of the document (localization, code usage); written only by DocumentsService.
   widgets       Widget[]
   document      ScreenDocumentRow?
+  eventHandlers EventHandler[]
   agentConversations AgentConversation[]
   createdAt     DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt     DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
@@ -420,12 +423,37 @@ model WidgetAction {
   action    String   @map("action_type") @db.VarChar(100)
   target    String?  @db.VarChar(255)
   config    Json     @default("{}")
+  /// Position within the actions of the same widget and event (0 runs first).
+  sortOrder Int      @default(0) @map("sort_order")
   widget    Widget   @relation(fields: [widgetId], references: [id], onDelete: Cascade, onUpdate: NoAction)
   createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
 
   @@index([widgetId], map: "idx_widget_actions_widget_id")
+  @@index([widgetId, event, sortOrder], map: "idx_widget_actions_widget_event_order")
   @@map("widget_actions")
+}
+
+/// Event of a screen (SCREEN_OPEN, SCREEN_CLOSE, TIMER) or of the project
+/// (RUNTIME_START, TAG_CHANGE; screenId null) running one action of an ordered
+/// chain. Same action model as widget_actions.
+model EventHandler {
+  id        String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  projectId String   @map("project_id") @db.Uuid
+  screenId  String?  @map("screen_id") @db.Uuid
+  event     String   @db.VarChar(50)
+  action    String   @map("action_type") @db.VarChar(100)
+  target    String?  @db.VarChar(255)
+  config    Json     @default("{}")
+  sortOrder Int      @default(0) @map("sort_order")
+  project   Project  @relation(fields: [projectId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  screen    Screen?  @relation(fields: [screenId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  @@index([projectId, screenId, event, sortOrder], map: "idx_event_handlers_scope_order")
+  @@index([screenId], map: "idx_event_handlers_screen_id")
+  @@map("event_handlers")
 }
 
 model ProjectCodeAsset {
