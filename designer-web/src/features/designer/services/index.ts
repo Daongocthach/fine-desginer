@@ -4,6 +4,7 @@ export {
   createAgentConversation,
   deleteAgentConversation,
   getDesignerAgentContext,
+  getDesignerAgentProgress,
   getDesignerAgentSettings,
   listAgentConversations,
   listAgentMessages,

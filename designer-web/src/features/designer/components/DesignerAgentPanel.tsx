@@ -34,6 +34,7 @@ import { Textarea } from '@/common/components/ui/textarea'
 import {
   useAgentConversations,
   useAgentMessages,
+  useAgentProgress,
   useAgentSettings,
   useApplyAgentProposal,
   useCreateAgentConversation,
@@ -66,6 +67,7 @@ interface Attachment {
 }
 
 const MAX_ATTACHMENTS = 3
+const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 
 type MessageStatus = 'queued' | 'running' | 'cancelled' | 'failed'
 
@@ -195,6 +197,8 @@ export function DesignerAgentPanel({ screenId, screenName, widgetCount = 0, onAp
         skills,
         images,
         imageNames: task.imageNames,
+        // Unsaved widgets have no server id yet; the server ignores unknown ids.
+        selection: current.selectedIds.filter((id) => UUID_PATTERN.test(id)).slice(0, 1000),
       }
     },
     onResult: async (task, result) => {
@@ -220,6 +224,8 @@ export function DesignerAgentPanel({ screenId, screenName, widgetCount = 0, onAp
 
   const run = conversationRun(runner.runs, activeId)
   const activeTask = run.active
+  const progressQuery = useAgentProgress(screenId, activeTask && run.phase === 'responding' ? activeTask.id : undefined)
+  const lastStep = activeTask ? progressQuery.data?.steps.at(-1) : undefined
   const runEntries = Object.entries(runner.runs)
   const busyIds = new Set(runEntries.filter(([, item]) => isRunBusy(item)).map(([id]) => id))
   const unreadIds = new Set(runEntries.filter(([, item]) => item.unread).map(([id]) => id))
@@ -402,6 +408,7 @@ export function DesignerAgentPanel({ screenId, screenName, widgetCount = 0, onAp
       const saved = await applyProposalMutation.mutateAsync({
         baseVersion: proposal.baseVersion,
         operations: proposal.operations,
+        tagOperations: proposal.tagOperations?.length ? proposal.tagOperations : undefined,
         messageId,
       })
       onApplied(saved)
@@ -428,6 +435,8 @@ export function DesignerAgentPanel({ screenId, screenName, widgetCount = 0, onAp
       !canEdit ||
       !proposal.valid ||
       proposal.operations.length === 0 ||
+      // Project-wide tag changes are always reviewed first.
+      (proposal.tagOperations?.length ?? 0) > 0 ||
       applyProposalMutation.isPending ||
       (saveState !== 'idle' && saveState !== 'saved')
     )
@@ -766,7 +775,9 @@ export function DesignerAgentPanel({ screenId, screenName, widgetCount = 0, onAp
               ? run.cancelling
                 ? t('designer.agent.progress.stopping')
                 : run.phase === 'responding'
-                  ? t('designer.agent.progress.responding')
+                  ? lastStep
+                    ? t('designer.agent.progress.step', { step: lastStep.summary })
+                    : t('designer.agent.progress.responding')
                   : t('designer.agent.progress.preparing')
               : t('designer.agent.progress.waiting')}
           </span>

@@ -3,6 +3,7 @@ import type {
   AgentChatInput,
   AgentChatResponse,
   AgentConversation,
+  AgentProgress,
   AgentSettings,
   AgentStoredMessage,
   AppliedAgentDesign,
@@ -26,6 +27,11 @@ export function sendDesignerAgentChat(screenId: string, input: AgentChatInput, s
 
 export function cancelDesignerAgentChat(screenId: string, requestId: string, signal?: AbortSignal) {
   return api.post<{ cancelled: boolean }>(`${base(screenId)}/chat/${requestId}/cancel`, undefined, { signal })
+}
+
+/** Tool steps of a request the server is still processing. */
+export function getDesignerAgentProgress(screenId: string, requestId: string, signal?: AbortSignal) {
+  return api.get<AgentProgress>(`${base(screenId)}/chat/${requestId}/progress`, { signal })
 }
 
 export function listAgentConversations(screenId: string, signal?: AbortSignal) {

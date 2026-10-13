@@ -1,5 +1,5 @@
 import { useTranslation } from 'react-i18next'
-import type { AgentProposal } from '@/features/designer/types'
+import type { AgentProposal, AgentTagOperation } from '@/features/designer/types'
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/common/components/ui/dialog'
 import { Button } from '@/common/components/ui/button'
 import { WidgetRenderer } from '@/features/widgets/components/WidgetRenderer'
@@ -36,6 +36,13 @@ export function AgentProposalDialog({
   const removed = proposal.operations.filter((operation) => operation.type === 'REMOVE_WIDGET').length
   const screenUpdated = proposal.operations.some((operation) => operation.type === 'UPDATE_SCREEN')
   const summaryValues = { total: proposal.operations.length, added, updated, removed, model: proposal.model }
+  const tagOperations = proposal.tagOperations ?? []
+  const tagCounts = {
+    created: tagOperations.filter((operation) => operation.type === 'CREATE_TAG').length,
+    updated: tagOperations.filter((operation) => operation.type === 'UPDATE_TAG').length,
+    deleted: tagOperations.filter((operation) => operation.type === 'DELETE_TAG').length,
+  }
+  const changeCount = proposal.operations.length + tagOperations.length
   return (
     <Dialog
       open
@@ -53,6 +60,11 @@ export function AgentProposalDialog({
             ? t('designer.agent.proposal.summaryWithScreen', summaryValues)
             : t('designer.agent.proposal.summary', summaryValues)}
         </p>
+        {proposal.lint && (
+          <p className="text-xs text-muted-foreground">
+            {t('designer.agent.proposal.lint', { score: proposal.lint.score })}
+          </p>
+        )}
         <div className="min-h-40 flex-1 overflow-auto rounded-md border border-border bg-muted p-3">
           <div
             className="relative overflow-hidden"
@@ -88,20 +100,96 @@ export function AgentProposalDialog({
             ))}
           </ul>
         )}
+        {tagOperations.length > 0 && <TagOperationList operations={tagOperations} counts={tagCounts} />}
+        {proposal.steps && proposal.steps.length > 0 && (
+          <details className="text-xs text-muted-foreground">
+            <summary className="cursor-pointer select-none">
+              {t('designer.agent.proposal.steps', { count: proposal.steps.length })}
+            </summary>
+            <ol className="mt-1 max-h-28 list-decimal overflow-auto pl-5">
+              {proposal.steps.map((step, index) => (
+                <li key={index} className={step.ok ? undefined : 'text-amber-700 dark:text-amber-300'}>
+                  {step.summary}
+                </li>
+              ))}
+            </ol>
+          </details>
+        )}
         <p className="text-xs text-muted-foreground">{t('designer.agent.proposal.note')}</p>
         <div className="flex justify-end gap-2">
           <Button variant="outline" onClick={onClose}>
             {t('common.close')}
           </Button>
-          <Button disabled={applied || applying || proposal.operations.length === 0} onClick={onApply}>
+          <Button disabled={applied || applying || changeCount === 0} onClick={onApply}>
             {applied
               ? t('designer.agent.proposal.applied')
               : applying
                 ? t('designer.agent.proposal.applying')
-                : t('designer.agent.proposal.apply', { count: proposal.operations.length })}
+                : tagOperations.length > 0
+                  ? t('designer.agent.proposal.applyWithTags', { count: changeCount })
+                  : t('designer.agent.proposal.apply', { count: proposal.operations.length })}
           </Button>
         </div>
       </DialogContent>
     </Dialog>
+  )
+}
+
+const TAG_PREVIEW_LIMIT = 200
+
+/** Tag changes of a proposal, before → after. */
+function TagOperationList({
+  operations,
+  counts,
+}: {
+  operations: AgentTagOperation[]
+  counts: { created: number; updated: number; deleted: number }
+}) {
+  const { t } = useTranslation()
+  const label = (operation: AgentTagOperation) =>
+    operation.type === 'CREATE_TAG'
+      ? t('designer.agent.proposal.tagCreate')
+      : operation.type === 'UPDATE_TAG'
+        ? t('designer.agent.proposal.tagUpdate')
+        : t('designer.agent.proposal.tagDelete')
+  const detail = (operation: AgentTagOperation) => {
+    if (operation.type === 'CREATE_TAG')
+      return `${operation.tag.name} — ${operation.tag.dataType}${operation.tag.unit ? `, ${operation.tag.unit}` : ''} (${operation.tag.address})`
+    if (operation.type === 'DELETE_TAG') return operation.name ?? operation.tagId
+    const changes = Object.entries(operation.patch)
+      .filter(([key]) => key !== 'metadata')
+      .map(([key, value]) => `${key}: ${String(value)}`)
+    if (operation.patch.metadata && 'group' in operation.patch.metadata)
+      changes.push(`group: ${String(operation.patch.metadata.group)}`)
+    return `${operation.name ?? operation.tagId} → ${changes.join(', ')}`
+  }
+  return (
+    <section className="rounded-md border border-border p-2 text-xs">
+      <p className="font-medium">
+        {t('designer.agent.proposal.tagTitle')} · {t('designer.agent.proposal.tagSummary', counts)}
+      </p>
+      {counts.deleted > 0 && (
+        <p className="mt-1 text-amber-700 dark:text-amber-300">{t('designer.agent.proposal.tagDeleteWarning')}</p>
+      )}
+      <ul className="mt-1 max-h-32 overflow-auto">
+        {operations.slice(0, TAG_PREVIEW_LIMIT).map((operation) => (
+          <li key={`${operation.type}-${operation.tagId}`} className="truncate">
+            <span
+              className={
+                operation.type === 'DELETE_TAG'
+                  ? 'text-destructive'
+                  : operation.type === 'CREATE_TAG'
+                    ? 'text-emerald-700 dark:text-emerald-400'
+                    : 'text-muted-foreground'
+              }
+            >
+              {label(operation)}
+            </span>{' '}
+            {detail(operation)}
+          </li>
+        ))}
+        {operations.length > TAG_PREVIEW_LIMIT && <li>… +{operations.length - TAG_PREVIEW_LIMIT}</li>}
+      </ul>
+    </section>
   )
 }

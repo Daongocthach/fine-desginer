@@ -3,6 +3,8 @@ export const designerAgentKeys = {
   context: (screenId: string) => [...designerAgentKeys.all, 'context', screenId] as const,
   settings: (screenId: string) => [...designerAgentKeys.all, 'settings', screenId] as const,
   conversations: (screenId: string) => [...designerAgentKeys.all, 'conversations', screenId] as const,
+  progress: (screenId: string, requestId: string) =>
+    [...designerAgentKeys.all, 'progress', screenId, requestId] as const,
   messages: (screenId: string, conversationId: string) =>
     [...designerAgentKeys.conversations(screenId), conversationId, 'messages'] as const,
 }

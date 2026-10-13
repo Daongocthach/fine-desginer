@@ -40,6 +40,8 @@ export interface AgentChatInput {
   images?: string[]
   /** Names of the attached images, kept in the history (image data is not stored). */
   imageNames?: string[]
+  /** Saved widgets selected on the canvas; the assistant's tools act on them by default. */
+  selection?: string[]
 }
 
 export type AgentDesignOperation =
@@ -47,6 +49,55 @@ export type AgentDesignOperation =
   | { type: 'UPDATE_WIDGET'; widgetId: string; widget: SaveScreenDesignPayload['widgets'][number] }
   | { type: 'REMOVE_WIDGET'; widgetId: string }
   | { type: 'UPDATE_SCREEN'; screen: NonNullable<SaveScreenDesignPayload['screen']> }
+
+/** Project tag change proposed by the assistant. CREATE_TAG ids are placeholders until applied. */
+export type AgentTagOperation =
+  | {
+      type: 'CREATE_TAG'
+      tagId: string
+      tag: {
+        datasourceId: string
+        name: string
+        address: string
+        dataType: string
+        access?: 'READ' | 'WRITE' | 'READ_WRITE'
+        unit?: string
+        metadata?: Record<string, unknown>
+      }
+    }
+  | {
+      type: 'UPDATE_TAG'
+      tagId: string
+      name?: string
+      patch: { name?: string; unit?: string; dataType?: string; metadata?: Record<string, unknown> }
+    }
+  | { type: 'DELETE_TAG'; tagId: string; name?: string }
+
+/** One tool call of the assistant. */
+export interface AgentStep {
+  tool: string
+  ok: boolean
+  summary: string
+}
+
+export interface AgentLintIssue {
+  rule: string
+  severity: 'error' | 'warning' | 'info'
+  message: string
+  widgetIds: string[]
+}
+
+/** Rule-based review of the proposed screen (0–100). */
+export interface AgentLintReport {
+  score: number
+  counts: Record<AgentLintIssue['severity'], number>
+  issues: AgentLintIssue[]
+}
+
+export interface AgentProgress {
+  running: boolean
+  steps: AgentStep[]
+}
 
 export interface AgentProposal {
   kind: 'proposal'
@@ -58,11 +109,16 @@ export interface AgentProposal {
   operations: AgentDesignOperation[]
   appliedSkills: string[]
   normalizedProposal: { assistantMessage: string; design: SaveScreenDesignPayload }
+  /** Tag changes applied together with the widget operations. */
+  tagOperations?: AgentTagOperation[]
+  steps?: AgentStep[]
+  lint?: AgentLintReport
 }
 
 export interface ApplyAgentProposalInput {
   baseVersion: number
   operations: AgentDesignOperation[]
+  tagOperations?: AgentTagOperation[]
   /** Assistant message carrying the proposal; the server marks it applied. */
   messageId?: string
 }

@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { screenKeys } from '@/features/screens/screens.keys'
 import { widgetKeys } from '@/features/widgets/widgets.keys'
+import { tagKeys } from '@/features/tags/tags.keys'
 import { designerAgentKeys } from '../designer.keys'
 import {
   applyDesignerAgentProposal,
@@ -8,6 +9,7 @@ import {
   createAgentConversation,
   deleteAgentConversation,
   getDesignerAgentContext,
+  getDesignerAgentProgress,
   getDesignerAgentSettings,
   listAgentConversations,
   listAgentMessages,
@@ -30,6 +32,20 @@ export function useDesignerAgentContext(screenId?: string) {
     queryFn: ({ signal }) => getDesignerAgentContext(screenId ?? '', signal),
     enabled: Boolean(screenId),
     staleTime: 30_000,
+  })
+}
+
+/** Polling interval of the assistant's tool steps while a request runs. */
+const PROGRESS_POLL_MS = 1500
+
+/** Tool steps of the request in progress, refreshed while it runs. */
+export function useAgentProgress(screenId: string, requestId: string | undefined) {
+  return useQuery({
+    queryKey: designerAgentKeys.progress(screenId, requestId ?? ''),
+    queryFn: ({ signal }) => getDesignerAgentProgress(screenId, requestId ?? '', signal),
+    enabled: Boolean(requestId),
+    refetchInterval: (query) => (query.state.data?.running === false ? false : PROGRESS_POLL_MS),
+    retry: false,
   })
 }
 
@@ -118,6 +134,8 @@ export function useApplyAgentProposal(screenId: string) {
       void queryClient.invalidateQueries({ queryKey: designerAgentKeys.context(screenId) })
       // The proposal message is now marked applied on the server.
       if (input.messageId) void queryClient.invalidateQueries({ queryKey: designerAgentKeys.conversations(screenId) })
+      // Created, renamed or deleted tags show up in the tag lists and pickers.
+      if (input.tagOperations?.length) void queryClient.invalidateQueries({ queryKey: tagKeys.all })
     },
   })
 }
