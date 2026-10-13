@@ -1,6 +1,8 @@
-import { ApiProperty } from '@nestjs/swagger';
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import {
+  IsBoolean,
   IsIn,
+  IsOptional,
   IsInt,
   IsString,
   Matches,
@@ -32,4 +34,12 @@ export class UpdateProjectCodeDto extends CreateProjectCodeDto {
   @IsInt()
   @Min(1)
   revision: number;
+
+  @ApiPropertyOptional({
+    description:
+      'Save even when a function still called by an action is removed, or a script imported by others is renamed (409 otherwise).',
+  })
+  @IsOptional()
+  @IsBoolean()
+  force?: boolean;
 }

@@ -4,6 +4,13 @@ import {
 } from '../../common/validation/text-template';
 import { validateWidgetCode } from '../../common/validation/widget-code';
 import {
+  assertActionReferences,
+  MAX_ACTIONS_PER_SOURCE,
+  normalizeAction,
+  sameScriptReference,
+  withSortOrder,
+} from '../../common/validation/widget-actions';
+import {
   BadRequestException,
   ConflictException,
   Injectable,
@@ -20,7 +27,11 @@ import {
 } from '../../common/localization/widget-localization';
 import { AuthUser } from '../../common/interfaces/auth-user.interface';
 import { PrismaService } from '../../database/prisma.service';
-import { convertLegacyScreen, type LegacyWidget } from '../../hmi-core';
+import {
+  convertLegacyScreen,
+  migrateLegacyScript,
+  type LegacyWidget,
+} from '../../hmi-core';
 import { CreateScreenDto } from './dto/create-screen.dto';
 import {
   SaveScreenDesignDto,
@@ -29,14 +40,11 @@ import {
 } from './dto/save-screen-design.dto';
 import { UpdateScreenDto } from './dto/update-screen.dto';
 import { ScreenDesignEvents } from './screen-design-events.service';
+import {
+  designWidgetInclude,
+  syncScreenDocument,
+} from './screen-document-sync';
 
-const designWidgetInclude = {
-  definition: {
-    select: { type: true, name: true, category: true, icon: true },
-  },
-  bindings: true,
-  actions: true,
-} satisfies Prisma.WidgetInclude;
 
 /** 409 code of a design save based on an outdated `designVersion`. */
 export const DESIGN_VERSION_CONFLICT = 'DESIGN_VERSION_CONFLICT';
@@ -286,6 +294,32 @@ export class ScreensService {
         }
       }
 
+      // RUN_SCRIPT references: a new or changed action must point at an
+      // exported function; an unchanged one was accepted before (a script
+      // saved with `force` may have dropped the function since) and does not
+      // block saving the rest of the screen.
+      const previousActions = new Map(
+        (actions.some((action) => action.action === 'RUN_SCRIPT')
+          ? await tx.widgetAction.findMany({
+              where: { widget: { screenId: id }, action: 'RUN_SCRIPT' },
+              select: { id: true, action: true, config: true },
+            })
+          : []
+        ).map((action) => [action.id, action]),
+      );
+      await assertActionReferences(
+        tx,
+        current.projectId,
+        actions.map((action) => ({
+          ...action,
+          label: `Widget ${action.widgetName}`,
+          unchanged: sameScriptReference(
+            action,
+            previousActions.get(action.id),
+          ),
+        })),
+      );
+
       if (dto.screen) {
         await this.updateDesignScreen(tx, id, dto.screen);
       }
@@ -332,7 +366,25 @@ export class ScreensService {
             }
           }
         }
-        persistedConfigByWidget.set(widget.id, persistedConfig);
+        // Legacy script keys merged back from the stored config (editing a
+        // translation) become RUN_SCRIPT actions too; rows never keep them.
+        const migration = migrateLegacyScript({
+          type: widget.type,
+          config: persistedConfig,
+          actions: actions.filter((action) => action.widgetId === widget.id),
+        });
+        for (const added of migration.added)
+          actions.push({
+            id: randomUUID(),
+            widgetId: widget.id,
+            widgetName: widget.name,
+            event: String(added.event),
+            action: 'RUN_SCRIPT',
+            target: null,
+            config: added.config as Record<string, unknown>,
+            sortOrder: added.sortOrder ?? 0,
+          });
+        persistedConfigByWidget.set(widget.id, migration.config);
       }
 
       // Widget rows are replaced as one document. Translation rows are copied
@@ -422,6 +474,7 @@ export class ScreensService {
               action: action.action,
               target: action.target,
               config: action.config as Prisma.InputJsonValue,
+              sortOrder: action.sortOrder,
             })),
           });
         }
@@ -525,7 +578,7 @@ export class ScreensService {
           },
         },
       });
-      await this.syncDocumentFromWidgets(tx, saved);
+      await syncScreenDocument(tx, saved);
       return saved;
     });
     // After commit: open editors of the screen learn about the new version.
@@ -539,59 +592,6 @@ export class ScreensService {
     return result;
   }
 
-  /**
-   * Transition path for the legacy editor: a widget-list save also rewrites
-   * the screen document (converted from the saved rows) in the same
-   * transaction, so the document stays the single, current source for
-   * preview, releases and the new editor. The revision is bumped so a
-   * concurrent document editor gets a 409 instead of overwriting it.
-   */
-  private async syncDocumentFromWidgets(
-    tx: Prisma.TransactionClient,
-    screen: Prisma.ScreenGetPayload<{
-      include: { widgets: { include: typeof designWidgetInclude } };
-    }>,
-  ) {
-    const { document } = convertLegacyScreen(
-      {
-        id: screen.id,
-        width: screen.width,
-        height: screen.height,
-        background: screen.background,
-      },
-      screen.widgets.map(
-        (widget) =>
-          ({
-            ...widget,
-            createdAt: widget.createdAt,
-          }) as unknown as LegacyWidget,
-      ),
-    );
-    const current = await tx.screenDocumentRow.findUnique({
-      where: { screenId: screen.id },
-      select: { revision: true, document: true },
-    });
-    if (current) {
-      // Keep the root id so document clients see the same tree identity.
-      const previousRoot = (current.document as { rootId?: unknown }).rootId;
-      if (
-        typeof previousRoot === 'string' &&
-        previousRoot !== document.rootId
-      ) {
-        const root = document.nodes[document.rootId];
-        delete document.nodes[document.rootId];
-        document.nodes[previousRoot] = { ...root, id: previousRoot };
-        document.rootId = previousRoot;
-      }
-    }
-    const revision = (current?.revision ?? 0) + 1;
-    const json = { ...document, revision } as unknown as Prisma.InputJsonValue;
-    await tx.screenDocumentRow.upsert({
-      where: { screenId: screen.id },
-      create: { screenId: screen.id, revision, document: json },
-      update: { revision, document: json },
-    });
-  }
   remove(id: string) {
     return this.prisma.$transaction(
       async (tx) => {
@@ -778,28 +778,35 @@ export class ScreensService {
     return bindings;
   }
 
+  /**
+   * Actions of every widget, normalized (upper-case names, aliases resolved),
+   * checked against the event model and numbered within each event chain.
+   */
   private prepareDesignActions(
     widgets: Array<ScreenDesignWidgetDto & { id: string }>,
   ) {
-    return widgets.flatMap((widget) =>
-      (widget.actions ?? []).map((action) => {
-        const event = action.event.trim();
-        const actionType = (action.action ?? action.type)?.trim();
-        if (!event || !actionType) {
+    return widgets.flatMap((widget) => {
+      const list = widget.actions ?? [];
+      if (list.length > MAX_ACTIONS_PER_SOURCE)
+        throw new BadRequestException(
+          `Widget ${widget.name}: at most ${MAX_ACTIONS_PER_SOURCE} actions`,
+        );
+      const normalized = list.map((action) => {
+        if (!action.event.trim() || !(action.action ?? action.type)?.trim()) {
           throw new BadRequestException(
             'Widget action event and action are required',
           );
         }
         return {
+          ...normalizeAction(action, 'widget', `Widget ${widget.name}`),
           id: action.id ?? randomUUID(),
           widgetId: widget.id,
-          event,
-          action: actionType,
-          target: action.target?.trim() || null,
-          config: action.config ?? {},
+          widgetName: widget.name,
+          sortOrder: action.sortOrder,
         };
-      }),
-    );
+      });
+      return withSortOrder(normalized);
+    });
   }
 
   private assertValidPosition(widget: ScreenDesignWidgetDto) {

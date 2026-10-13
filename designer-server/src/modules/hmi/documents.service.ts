@@ -11,7 +11,11 @@ import {
   createResolver,
   isUuid,
   LEGACY_NATIVE_TYPES,
+  normalizeActionType,
+  normalizeEventName,
+  runScriptTarget,
   SCREEN_DOCUMENT_SCHEMA_VERSION,
+  scriptFunctionNames,
   textTemplateProblems,
   validateDocument,
   type ComponentVersionRecord,
@@ -143,7 +147,32 @@ export class DocumentsService {
         }
       }
     }
+    issues.push(...(await this.scriptIssues(db, projectId, document, options.forRelease === true)));
     return { issues, records };
+  }
+
+  /** RUN_SCRIPT actions (kept in meta.legacyActions) must call an exported function of a script of the project. */
+  private async scriptIssues(db: Tx | PrismaService, projectId: string, document: ScreenDocument, forRelease: boolean): Promise<Issue[]> {
+    const calls: Array<{ path: string; assetId: string; fn: string }> = [];
+    for (const node of Object.values(document.nodes)) {
+      const kept = Array.isArray(node.meta?.legacyActions) ? node.meta.legacyActions : [];
+      kept.forEach((item, index) => {
+        const target = item && typeof item === 'object' && !Array.isArray(item) ? runScriptTarget(item as Record<string, unknown>) : undefined;
+        if (target) calls.push({ path: `nodes.${node.id}.meta.legacyActions[${index}]`, assetId: target.assetId, fn: target.function });
+      });
+    }
+    if (!calls.length) return [];
+    const ids = [...new Set(calls.map((call) => call.assetId).filter(isUuid))];
+    const assets = ids.length ? await db.projectCodeAsset.findMany({ where: { id: { in: ids }, projectId, kind: 'SCRIPT' }, select: { id: true, name: true, source: true } }) : [];
+    const byId = new Map(assets.map((asset) => [asset.id, { name: asset.name, names: new Set(scriptFunctionNames(asset.source)) }]));
+    const severity = forRelease ? 'error' : 'warning';
+    const issues: Issue[] = [];
+    for (const call of calls) {
+      const asset = byId.get(call.assetId);
+      if (!asset) issues.push({ path: call.path, message: `Script ${call.assetId} is not a script of this project`, severity });
+      else if (!asset.names.has(call.fn)) issues.push({ path: call.path, message: `Script "${asset.name}" does not export a function "${call.fn}"`, severity });
+    }
+    return issues;
   }
 
   /**
@@ -384,4 +413,40 @@ export class DocumentsService {
       await tx.screenDocumentRow.update({ where: { screenId }, data: { document: document as unknown as Prisma.InputJsonValue, revision: row.revision + 1 } });
     }
   }
+}
+
+/**
+ * Widget-row actions of a node: document actions (clicks) plus the actions
+ * kept in `meta.legacyActions` (other events, RUN_SCRIPT), in chain order.
+ */
+export function projectedActions(node: DocNode) {
+  const order = (node.meta?.actionOrder ?? {}) as Record<string, unknown>;
+  const rows: Array<{ widgetId: string; event: string; action: string; target: string | null; config: Prisma.InputJsonValue; sortOrder: number }> = [];
+  (node.actions ?? []).forEach((action, index) =>
+    rows.push({
+      widgetId: node.id,
+      event: normalizeEventName(action.event).slice(0, 50),
+      action: LEGACY_ACTION[action.type] ?? action.type,
+      target: action.target?.slice(0, 255) ?? null,
+      config: (action.config ?? {}) as Prisma.InputJsonValue,
+      sortOrder: typeof order[action.id] === 'number' ? (order[action.id] as number) : index,
+    }),
+  );
+  const kept = Array.isArray(node.meta?.legacyActions) ? node.meta.legacyActions : [];
+  kept.forEach((item, index) => {
+    if (!item || typeof item !== 'object' || Array.isArray(item)) return;
+    const legacy = item as Record<string, unknown>;
+    const event = normalizeEventName(legacy.event);
+    const action = normalizeActionType(legacy.action ?? legacy.type);
+    if (!event || !action) return;
+    rows.push({
+      widgetId: node.id,
+      event: event.slice(0, 50),
+      action: action.slice(0, 100),
+      target: typeof legacy.target === 'string' ? legacy.target.slice(0, 255) : null,
+      config: (legacy.config && typeof legacy.config === 'object' ? legacy.config : {}) as Prisma.InputJsonValue,
+      sortOrder: typeof legacy.sortOrder === 'number' ? legacy.sortOrder : (node.actions?.length ?? 0) + index,
+    });
+  });
+  return rows;
 }
