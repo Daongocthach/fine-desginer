@@ -23,13 +23,16 @@ import {
   CreateDatabaseConnectionDto,
   DatabaseConnectionListQueryDto,
   DraftDatabaseConnectionTestDto,
+  DraftDatabaseListDto,
   SavedDatabaseConnectionTestDto,
+  SavedDatabaseListDto,
   UpdateDatabaseConnectionDto,
 } from './dto/database-connection.dto';
 import {
   DatabaseConnectionListResponseDto,
   DatabaseConnectionResponseDto,
   DatabaseConnectionTestResponseDto,
+  DatabaseListResponseDto,
 } from './dto/database-connection-response.dto';
 
 function nameKeyOf(name: string): string {
@@ -367,6 +370,79 @@ export class DatabaseConnectionsService {
       projectId,
       userId,
       mode: 'draft',
+      config,
+    });
+  }
+
+  /** Lists the databases of a draft server configuration (connection form). */
+  async listDraftDatabases(
+    projectId: string,
+    dto: DraftDatabaseListDto,
+    userId?: string,
+  ): Promise<DatabaseListResponseDto> {
+    await this.assertProject(projectId);
+    this.credentials.assertAvailable();
+
+    const config = resolveConfig(
+      { ...dto, databaseName: dto.databaseName ?? '' },
+      dto.password,
+    );
+    return this.tester.listDatabases({
+      projectId,
+      userId,
+      mode: 'draft',
+      config,
+    });
+  }
+
+  /**
+   * Lists the databases while editing a saved connection; the saved password
+   * is used when none is given. Nothing is recorded on the connection.
+   */
+  async listSavedDatabases(
+    projectId: string,
+    connectionId: string,
+    dto: SavedDatabaseListDto,
+    userId?: string,
+  ): Promise<DatabaseListResponseDto> {
+    this.credentials.assertAvailable();
+
+    const row = await this.prisma.projectDatabaseConnection.findFirst({
+      where: { id: connectionId, projectId },
+      select: {
+        tlsEnabled: true,
+        tlsVerifyCertificate: true,
+        connectTimeoutMs: true,
+        encryptedPassword: true,
+        encryptionVersion: true,
+      },
+    });
+    if (!row) {
+      throw new NotFoundException({
+        message: 'Database connection not found',
+        code: 'DATABASE_CONNECTION_NOT_FOUND',
+      });
+    }
+
+    const password =
+      dto.password ??
+      this.credentials.decrypt(
+        {
+          encryptedPassword: row.encryptedPassword,
+          encryptionVersion: row.encryptionVersion,
+        },
+        { projectId, connectionId },
+      );
+    const config = resolveConfig(
+      { ...dto, databaseName: dto.databaseName ?? '' },
+      password,
+      savedBaseOf(row),
+    );
+    return this.tester.listDatabases({
+      projectId,
+      connectionId,
+      userId,
+      mode: 'saved',
       config,
     });
   }

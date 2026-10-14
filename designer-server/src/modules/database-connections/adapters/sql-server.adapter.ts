@@ -280,6 +280,10 @@ class SqlServerTestSession extends BaseTestSession {
 
 export class SqlServerAdapter implements DatabaseAdapter {
   readonly type = 'SQL_SERVER' as const;
+  readonly bootstrapDatabases = ['master'];
+  /** database_id > 4 skips master, tempdb, model and msdb; state 0 = ONLINE. */
+  readonly listDatabasesSql =
+    'SELECT name FROM sys.databases WHERE database_id > 4 AND state = 0 AND HAS_DBACCESS(name) = 1 ORDER BY name';
 
   createSession(config: ResolvedDatabaseConfig): DatabaseTestSession {
     return new SqlServerTestSession(config);

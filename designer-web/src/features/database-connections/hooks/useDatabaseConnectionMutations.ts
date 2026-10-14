@@ -5,12 +5,15 @@ import {
   createDatabaseConnection,
   deleteDatabaseConnection,
   executeDatabaseQuery,
+  listDraftDatabases,
+  listSavedDatabases,
   testDraftDatabaseConnection,
   testSavedDatabaseConnection,
   updateDatabaseConnection,
 } from '../services'
 import {
   CreateDatabaseConnectionPayload,
+  DatabaseListPayload,
   DatabaseQueryPayload,
   DraftDatabaseConnectionTestPayload,
   SavedDatabaseConnectionTestPayload,
@@ -120,6 +123,17 @@ export function useExecuteDatabaseQuery(projectId: string) {
   return useMutation({
     mutationFn: ({ connectionId, payload }: { connectionId: string; payload: DatabaseQueryPayload }) =>
       executeDatabaseQuery(projectId, connectionId, payload),
+    gcTime: 0,
+  })
+}
+
+/** "Load databases" of the connection form: draft config, or a saved connection being edited. */
+export function useDatabaseConnectionFormDatabases(projectId: string) {
+  return useMutation({
+    mutationFn: ({ connectionId, payload }: { connectionId?: string; payload: DatabaseListPayload }) =>
+      connectionId
+        ? listSavedDatabases(projectId, connectionId, payload)
+        : listDraftDatabases(projectId, payload),
     gcTime: 0,
   })
 }

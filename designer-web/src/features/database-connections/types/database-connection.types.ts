@@ -96,6 +96,30 @@ export interface DatabaseConnectionTestResult {
   message: string
 }
 
+/** Server settings used to list the databases before one is chosen. */
+export interface DatabaseListPayload {
+  type: DatabaseType
+  host: string
+  port: number
+  username: string
+  /** Required for a draft; omitted while editing to use the saved password. */
+  password?: string
+  /** Database to log in to first (edit mode); the server default is tried next. */
+  databaseName?: string
+  tlsEnabled: boolean
+  tlsVerifyCertificate: boolean
+  connectTimeoutMs: number
+}
+
+/** Databases the user can open; failures are `success: false` with an `errorCode`. */
+export interface DatabaseListResult {
+  success: boolean
+  durationMs: number
+  databases: string[]
+  errorCode?: DatabaseTestErrorCode
+  message: string
+}
+
 /** Error codes of a DATA_TABLE query (designer preview and runtime). */
 export const DATABASE_QUERY_ERROR_CODES = [
   'INVALID_QUERY',

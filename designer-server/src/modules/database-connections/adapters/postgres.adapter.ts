@@ -175,6 +175,9 @@ class PostgresTestSession extends BaseTestSession {
 
 export class PostgresAdapter implements DatabaseAdapter {
   readonly type = 'POSTGRESQL' as const;
+  readonly bootstrapDatabases = ['postgres', 'template1'];
+  readonly listDatabasesSql =
+    "SELECT datname FROM pg_database WHERE NOT datistemplate AND datallowconn AND has_database_privilege(datname, 'CONNECT') ORDER BY datname";
 
   createSession(config: ResolvedDatabaseConfig): DatabaseTestSession {
     return new PostgresTestSession(config);

@@ -5,6 +5,8 @@ import {
   DatabaseConnectionListParams,
   DatabaseConnectionPage,
   DatabaseConnectionTestResult,
+  DatabaseListPayload,
+  DatabaseListResult,
   DatabaseQueryPayload,
   DatabaseQueryResult,
   DraftDatabaseConnectionTestPayload,
@@ -77,4 +79,21 @@ export function executeDatabaseQuery(
   signal?: AbortSignal,
 ): Promise<DatabaseQueryResult> {
   return api.post<DatabaseQueryResult>(`${base(projectId)}/${id}/query`, payload, { signal })
+}
+
+/** Lists the databases of a draft server configuration (connection form). */
+export function listDraftDatabases(
+  projectId: string,
+  payload: DatabaseListPayload,
+): Promise<DatabaseListResult> {
+  return api.post<DatabaseListResult>(`${base(projectId)}/databases`, payload)
+}
+
+/** Lists the databases while editing a saved connection (saved password if none is given). */
+export function listSavedDatabases(
+  projectId: string,
+  id: string,
+  payload: DatabaseListPayload,
+): Promise<DatabaseListResult> {
+  return api.post<DatabaseListResult>(`${base(projectId)}/${id}/databases`, payload)
 }

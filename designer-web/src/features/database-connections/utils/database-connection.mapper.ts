@@ -2,6 +2,7 @@ import {
   CreateDatabaseConnectionPayload,
   DatabaseConnection,
   DatabaseConnectionConfigPayload,
+  DatabaseListPayload,
   DraftDatabaseConnectionTestPayload,
   SavedDatabaseConnectionTestPayload,
   UpdateDatabaseConnectionPayload,
@@ -102,5 +103,21 @@ export function toTestOverridePayload(
       ...config,
       ...(values.password !== '' && { password: values.password }),
     },
+  }
+}
+
+/**
+ * Payload of "load databases". The password is left out when editing with an
+ * empty password field (the server uses the saved one); the current database
+ * name is sent so the server can log in to it first.
+ */
+export function toDatabaseListPayload(
+  values: DatabaseConnectionFormValues,
+): DatabaseListPayload {
+  const { databaseName, ...config } = toConfigPayload(values)
+  return {
+    ...config,
+    ...(databaseName !== '' && { databaseName }),
+    ...(values.password !== '' && { password: values.password }),
   }
 }

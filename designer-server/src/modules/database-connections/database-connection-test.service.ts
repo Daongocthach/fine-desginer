@@ -13,6 +13,7 @@ import {
   CLEANUP_TIMEOUT_MS,
   DatabaseTestErrorCode,
   DatabaseType,
+  MAX_LISTED_DATABASES,
   QUERY_TIMEOUT_MS,
   TEST_RESULT_MESSAGES,
 } from './database-connections.constants';
@@ -48,6 +49,118 @@ export class DatabaseConnectionTestService {
     errorCode?: DatabaseTestErrorCode;
     message: string;
   }> {
+    const testedAt = new Date().toISOString();
+    const outcome = await this.runSession(input, (session) =>
+      session.ping(),
+    );
+    if (!outcome.ok) {
+      return {
+        success: false,
+        testedAt,
+        durationMs: outcome.durationMs,
+        errorCode: outcome.errorCode,
+        message: TEST_RESULT_MESSAGES[outcome.errorCode],
+      };
+    }
+    this.logger.debug(
+      `Database connection test succeeded for project ${input.projectId} in ${outcome.durationMs}ms`,
+    );
+    return {
+      success: true,
+      testedAt,
+      durationMs: outcome.durationMs,
+      message: TEST_RESULT_MESSAGES.SUCCESS,
+    };
+  }
+
+  /**
+   * Lists the databases the configured user can open. `config.databaseName`
+   * (when set) is tried first, then the adapter's bootstrap databases; the
+   * next one is tried only when the previous one does not exist or is denied.
+   */
+  async listDatabases(input: {
+    projectId: string;
+    connectionId?: string;
+    userId?: string;
+    mode: 'draft' | 'saved';
+    config: ResolvedDatabaseConfig;
+  }): Promise<{
+    success: boolean;
+    durationMs: number;
+    databases: string[];
+    errorCode?: DatabaseTestErrorCode;
+    message: string;
+  }> {
+    const adapter = this.adapters.get(input.config.type);
+    if (!adapter) {
+      return {
+        success: false,
+        durationMs: 0,
+        databases: [],
+        errorCode: 'INVALID_CONFIG',
+        message: TEST_RESULT_MESSAGES.INVALID_CONFIG,
+      };
+    }
+
+    const candidates = [
+      ...new Set([input.config.databaseName, ...adapter.bootstrapDatabases]),
+    ].filter((name) => name !== '' || adapter.bootstrapDatabases.includes(''));
+
+    let totalMs = 0;
+    let lastError: DatabaseTestErrorCode = 'CONNECTION_FAILED';
+    for (const [index, databaseName] of candidates.entries()) {
+      const outcome = await this.runSession(
+        { ...input, config: { ...input.config, databaseName } },
+        async (session) => {
+          const result = await session.query(
+            adapter.listDatabasesSql,
+            MAX_LISTED_DATABASES,
+          );
+          return result.rows
+            .map((row) => (row[0] == null ? '' : String(row[0])))
+            .filter((name) => name !== '');
+        },
+      );
+      totalMs += outcome.durationMs;
+      if (outcome.ok) {
+        return {
+          success: true,
+          durationMs: totalMs,
+          databases: outcome.value,
+          message: TEST_RESULT_MESSAGES.SUCCESS,
+        };
+      }
+      lastError = outcome.errorCode;
+      const hasNext = index < candidates.length - 1;
+      if (!hasNext || outcome.errorCode !== 'DATABASE_NOT_FOUND') break;
+    }
+
+    return {
+      success: false,
+      durationMs: totalMs,
+      databases: [],
+      errorCode: lastError,
+      message: TEST_RESULT_MESSAGES[lastError],
+    };
+  }
+
+  /**
+   * Opens one session (connect phase, then `work` in the query phase) under
+   * the concurrency limit and always closes it. Driver failures become an
+   * error code; only a full limiter throws (429 DATABASE_TEST_BUSY).
+   */
+  private async runSession<T>(
+    input: {
+      projectId: string;
+      connectionId?: string;
+      mode: string;
+      config: ResolvedDatabaseConfig;
+    },
+    work: (session: DatabaseTestSession) => Promise<T>,
+  ): Promise<
+    | { ok: true; value: T; durationMs: number }
+    | { ok: false; errorCode: DatabaseTestErrorCode; durationMs: number }
+  > {
     const release = this.limiter.tryAcquire(input.projectId);
     if (!release) {
       throw new HttpException(
@@ -59,37 +172,24 @@ export class DatabaseConnectionTestService {
       );
     }
 
-    const testedAt = new Date().toISOString();
     const start = performance.now();
+    const elapsed = () => Math.round(performance.now() - start);
     let session: DatabaseTestSession | undefined;
     let phase: 'connect' | 'query' = 'connect';
 
     const adapter = this.adapters.get(input.config.type);
     if (!adapter) {
       release();
-      return {
-        success: false,
-        testedAt,
-        durationMs: 0,
-        errorCode: 'INVALID_CONFIG',
-        message: TEST_RESULT_MESSAGES.INVALID_CONFIG,
-      };
+      return { ok: false, errorCode: 'INVALID_CONFIG', durationMs: 0 };
     }
 
     try {
       try {
         session = adapter.createSession(input.config);
       } catch {
-        return {
-          success: false,
-          testedAt,
-          durationMs: Math.round(performance.now() - start),
-          errorCode: 'INVALID_CONFIG',
-          message: TEST_RESULT_MESSAGES.INVALID_CONFIG,
-        };
+        return { ok: false, errorCode: 'INVALID_CONFIG', durationMs: elapsed() };
       }
 
-      // Phase 1: Connect
       phase = 'connect';
       await this.withDeadline(
         session.connect(),
@@ -98,28 +198,17 @@ export class DatabaseConnectionTestService {
         session,
       );
 
-      // Phase 2: Ping / Query
       phase = 'query';
-      await this.withDeadline(
-        session.ping(),
+      const value = await this.withDeadline(
+        work(session),
         QUERY_TIMEOUT_MS,
         'TEST_TIMEOUT',
         session,
       );
 
-      const durationMs = Math.round(performance.now() - start);
-      this.logger.debug(
-        `Database connection test succeeded for project ${input.projectId} in ${durationMs}ms`,
-      );
-
-      return {
-        success: true,
-        testedAt,
-        durationMs,
-        message: TEST_RESULT_MESSAGES.SUCCESS,
-      };
+      return { ok: true, value, durationMs: elapsed() };
     } catch (error) {
-      const durationMs = Math.round(performance.now() - start);
+      const durationMs = elapsed();
       const errorCode = classifyTestError(error, adapter, {
         phase,
         tlsEnabled: input.config.tlsEnabled,
@@ -134,13 +223,7 @@ export class DatabaseConnectionTestService {
         durationMs,
       });
 
-      return {
-        success: false,
-        testedAt,
-        durationMs,
-        errorCode,
-        message: TEST_RESULT_MESSAGES[errorCode],
-      };
+      return { ok: false, errorCode, durationMs };
     } finally {
       if (!session) {
         release();

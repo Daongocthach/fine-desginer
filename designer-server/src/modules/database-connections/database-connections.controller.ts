@@ -32,13 +32,16 @@ import {
   CreateDatabaseConnectionDto,
   DatabaseConnectionListQueryDto,
   DraftDatabaseConnectionTestDto,
+  DraftDatabaseListDto,
   SavedDatabaseConnectionTestDto,
+  SavedDatabaseListDto,
   UpdateDatabaseConnectionDto,
 } from './dto/database-connection.dto';
 import {
   DatabaseConnectionListResponseDto,
   DatabaseConnectionResponseDto,
   DatabaseConnectionTestResponseDto,
+  DatabaseListResponseDto,
 } from './dto/database-connection-response.dto';
 import {
   DatabaseQueryResponseDto,
@@ -125,6 +128,49 @@ export class DatabaseConnectionsController {
     @CurrentUser() user: AuthUser,
   ): Promise<DatabaseConnectionTestResponseDto> {
     return this.service.testDraft(projectId, dto, user.id);
+  }
+
+  @Post('databases')
+  @HttpCode(200)
+  @ProjectAccess(ProjectPermission.ADMIN, 'project')
+  @UseGuards(UserThrottlerGuard)
+  @Throttle({ default: { limit: 20, ttl: 60_000 } })
+  @ApiOperation({
+    summary: 'List the databases of a draft server configuration',
+    description:
+      'Logs in with the given credentials and returns the databases the user can open. Failures are a 200 response with success false and an errorCode.',
+  })
+  @ApiOkResponse({ type: DatabaseListResponseDto })
+  listDraftDatabases(
+    @Param('projectId', ParseUUIDPipe) projectId: string,
+    @Body() dto: DraftDatabaseListDto,
+    @CurrentUser() user: AuthUser,
+  ): Promise<DatabaseListResponseDto> {
+    return this.service.listDraftDatabases(projectId, dto, user.id);
+  }
+
+  @Post(':connectionId/databases')
+  @HttpCode(200)
+  @ProjectAccess(ProjectPermission.ADMIN, 'project')
+  @UseGuards(UserThrottlerGuard)
+  @Throttle({ default: { limit: 20, ttl: 60_000 } })
+  @ApiOperation({
+    summary: 'List databases while editing a saved connection',
+    description: 'The saved password is used when password is omitted.',
+  })
+  @ApiOkResponse({ type: DatabaseListResponseDto })
+  listSavedDatabases(
+    @Param('projectId', ParseUUIDPipe) projectId: string,
+    @Param('connectionId', ParseUUIDPipe) connectionId: string,
+    @Body() dto: SavedDatabaseListDto,
+    @CurrentUser() user: AuthUser,
+  ): Promise<DatabaseListResponseDto> {
+    return this.service.listSavedDatabases(
+      projectId,
+      connectionId,
+      dto,
+      user.id,
+    );
   }
 
   @Post(':connectionId/test')

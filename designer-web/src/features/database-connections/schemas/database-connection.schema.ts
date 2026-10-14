@@ -50,3 +50,18 @@ export const TEST_FIELD_NAMES = [
   'tlsVerifyCertificate',
   'connectTimeoutSeconds',
 ] as const
+
+/** Fields of step 1 (general information) of the connection form. */
+export const GENERAL_STEP_FIELDS = ['name', 'type'] as const
+
+/** Fields that must be valid before the database list can be loaded. */
+export const DATABASE_LIST_FIELD_NAMES = [
+  'type',
+  'host',
+  'port',
+  'username',
+  'password',
+  'tlsEnabled',
+  'tlsVerifyCertificate',
+  'connectTimeoutSeconds',
+] as const

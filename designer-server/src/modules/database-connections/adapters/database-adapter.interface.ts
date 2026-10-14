@@ -32,6 +32,13 @@ export interface ErrorLike {
 
 export interface DatabaseAdapter {
   readonly type: DatabaseType;
+  /**
+   * Databases to log in to, in order, when listing the server's databases
+   * before one is chosen ('' = no database, where the driver allows it).
+   */
+  readonly bootstrapDatabases: readonly string[];
+  /** Read-only SELECT whose first column is the name of each database the user can open. */
+  readonly listDatabasesSql: string;
   createSession(config: ResolvedDatabaseConfig): DatabaseTestSession;
   classifyDriverError(
     error: ErrorLike,

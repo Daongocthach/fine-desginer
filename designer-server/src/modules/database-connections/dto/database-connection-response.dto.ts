@@ -91,3 +91,20 @@ export class DatabaseConnectionTestResponseDto {
   @ApiProperty()
   message!: string;
 }
+
+export class DatabaseListResponseDto {
+  @ApiProperty()
+  success!: boolean;
+
+  @ApiProperty()
+  durationMs!: number;
+
+  @ApiProperty({ type: [String] })
+  databases!: string[];
+
+  @ApiPropertyOptional()
+  errorCode?: DatabaseTestErrorCode;
+
+  @ApiProperty()
+  message!: string;
+}

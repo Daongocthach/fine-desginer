@@ -278,6 +278,91 @@ export class SavedDatabaseConnectionTestDto {
   override?: DatabaseConnectionTestOverrideDto;
 }
 
+/** Server settings used to list databases before one is chosen. */
+export class DatabaseListConfigDto {
+  @ApiProperty({ enum: DATABASE_TYPES })
+  @IsIn(DATABASE_TYPES)
+  type!: DatabaseType;
+
+  @ApiProperty({ maxLength: CONNECTION_HOST_MAX_LENGTH })
+  @Transform(trimString)
+  @IsString()
+  @MinLength(1)
+  @MaxLength(CONNECTION_HOST_MAX_LENGTH)
+  @IsDatabaseHost()
+  host!: string;
+
+  @ApiProperty({ minimum: 1, maximum: 65535 })
+  @IsInt()
+  @Min(1)
+  @Max(65535)
+  port!: number;
+
+  @ApiProperty({ maxLength: DATABASE_USERNAME_MAX_LENGTH })
+  @Transform(trimString)
+  @IsString()
+  @MinLength(1)
+  @MaxLength(DATABASE_USERNAME_MAX_LENGTH)
+  username!: string;
+
+  @ApiPropertyOptional({
+    maxLength: DATABASE_NAME_MAX_LENGTH,
+    description: 'Database to log in to first; the server default is tried next',
+  })
+  @IsOptional()
+  @Transform(trimToUndefined)
+  @IsString()
+  @MaxLength(DATABASE_NAME_MAX_LENGTH)
+  databaseName?: string;
+
+  @ApiPropertyOptional({ default: false })
+  @ValidateIf((_, v) => v !== undefined)
+  @IsBoolean()
+  tlsEnabled?: boolean;
+
+  @ApiPropertyOptional({ default: true })
+  @ValidateIf((_, v) => v !== undefined)
+  @IsBoolean()
+  tlsVerifyCertificate?: boolean;
+
+  @ApiPropertyOptional({
+    default: 10000,
+    description:
+      'Whole seconds expressed in milliseconds (1000–60000, multiple of 1000)',
+  })
+  @ValidateIf((_, v) => v !== undefined)
+  @IsInt()
+  @Min(1000)
+  @Max(60000)
+  @IsDivisibleBy(1000)
+  connectTimeoutMs?: number;
+}
+
+export class DraftDatabaseListDto extends DatabaseListConfigDto {
+  @ApiProperty({
+    format: 'password',
+    writeOnly: true,
+    maxLength: DATABASE_PASSWORD_MAX_LENGTH,
+  })
+  @IsString()
+  @MinLength(1)
+  @MaxLength(DATABASE_PASSWORD_MAX_LENGTH)
+  password!: string;
+}
+
+export class SavedDatabaseListDto extends DatabaseListConfigDto {
+  @ApiPropertyOptional({
+    format: 'password',
+    writeOnly: true,
+    description: 'Omit to use the saved password',
+  })
+  @ValidateIf((_, v) => v !== undefined)
+  @IsString()
+  @MinLength(1)
+  @MaxLength(DATABASE_PASSWORD_MAX_LENGTH)
+  password?: string;
+}
+
 export class DatabaseConnectionListQueryDto {
   @ApiPropertyOptional({ maxLength: DATABASE_SEARCH_MAX_LENGTH })
   @IsOptional()

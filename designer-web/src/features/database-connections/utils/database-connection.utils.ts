@@ -60,3 +60,10 @@ export function toServerPagination({
   }
 }
 
+
+/** Identifies the server settings a database list was loaded for (database name excluded). */
+export function serverFingerprint(values: DatabaseConnectionFormValues): string {
+  const config: Partial<ReturnType<typeof toConfigPayload>> = toConfigPayload(values)
+  delete config.databaseName
+  return JSON.stringify({ ...config, password: values.password })
+}

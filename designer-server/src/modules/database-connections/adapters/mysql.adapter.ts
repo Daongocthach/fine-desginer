@@ -54,7 +54,8 @@ class MySqlTestSession extends BaseTestSession {
       port: config.port,
       user: config.username,
       password: config.password,
-      database: config.databaseName,
+      // Empty: log in without a default database (listing databases).
+      database: config.databaseName || undefined,
       ssl: config.tlsEnabled
         ? {
             rejectUnauthorized: config.tlsVerifyCertificate,
@@ -206,6 +207,9 @@ class MySqlTestSession extends BaseTestSession {
 
 export class MySqlAdapter implements DatabaseAdapter {
   readonly type = 'MYSQL' as const;
+  readonly bootstrapDatabases = [''];
+  readonly listDatabasesSql =
+    "SELECT SCHEMA_NAME FROM information_schema.SCHEMATA WHERE SCHEMA_NAME NOT IN ('mysql', 'information_schema', 'performance_schema', 'sys') ORDER BY SCHEMA_NAME";
 
   createSession(config: ResolvedDatabaseConfig): DatabaseTestSession {
     return new MySqlTestSession(config);
