@@ -9,6 +9,7 @@ import { cn } from '@/utils/cn'
 import { TAG_TOKEN_CLASS_NAME } from '../../constants/inspector.constants'
 import { bindTag } from '../../utils/binding.utils'
 import { isBindingWritable, WRITABLE_CONTROL_TYPES } from '@/features/widgets/utils/binding-write.utils'
+import { TagManagerDialog } from '../TagManagerDialog'
 import { TagSearchCommand } from '../text-template/TagSearchCommand'
 import { PropRow, SegmentedControl } from './InspectorControls'
 import { TagTokenDetails } from './TagTokenDetails'
@@ -42,6 +43,7 @@ export function InlineTagBinding({
 }: InlineTagBindingProps) {
   const { t } = useTranslation()
   const [open, setOpen] = useState(false)
+  const [managerOpen, setManagerOpen] = useState(false)
   const [searching, setSearching] = useState(false)
   const query = useProjectTags(projectId)
   const tags = useMemo(
@@ -64,6 +66,10 @@ export function InlineTagBinding({
       <Popover
         open={open}
         onOpenChange={(next) => {
+          if (next && !binding && projectId) {
+            setManagerOpen(true)
+            return
+          }
           setOpen(next)
           if (!next) setSearching(false)
         }}
@@ -96,7 +102,12 @@ export function InlineTagBinding({
                 delete rest.decimals
                 updateBinding({ transform: next === null ? rest : { ...rest, decimals: next }, config: undefined })
               }}
-              onChangeTag={() => setSearching(true)}
+              onChangeTag={() => {
+                if (projectId) {
+                  setOpen(false)
+                  setManagerOpen(true)
+                } else setSearching(true)
+              }}
               onUnbind={() => {
                 onBindingsChange((widget.bindings ?? []).filter((item) => item !== binding))
                 setOpen(false)
@@ -170,6 +181,25 @@ export function InlineTagBinding({
           )}
         </PopoverContent>
       </Popover>
+      {projectId && binding && (
+        <Button type="button" variant="ghost" size="xs" onClick={() => setManagerOpen(true)}>
+          {t('tagManager.change')}
+        </Button>
+      )}
+      {projectId && (
+        <TagManagerDialog
+          projectId={projectId}
+          open={managerOpen}
+          onOpenChange={setManagerOpen}
+          attachedTagIds={binding?.tagId ? [binding.tagId] : []}
+          onPickTag={(picked) => {
+            onBindingsChange(
+              bindTag(widget, picked.id, property, binding?.bindingType ?? (showMode ? 'TWO_WAY' : 'READ')),
+            )
+            setManagerOpen(false)
+          }}
+        />
+      )}
     </PropRow>
   )
 }

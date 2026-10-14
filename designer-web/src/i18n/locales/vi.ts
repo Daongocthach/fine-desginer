@@ -4155,6 +4155,23 @@ export const vi = {
     symbolMissing: 'Không tìm thấy ký hiệu',
     svgInvalid: 'Mã SVG không hợp lệ',
   },
+  tagManager: {
+    attach: 'Gắn tag',
+    change: 'Đổi',
+    replaceHint: 'Chọn biến để thay cho {{name}}.',
+  },
+  tagWatch: {
+    collapse: 'Thu gọn theo dõi biến',
+    expand: 'Mở rộng theo dõi biến',
+    title: 'Theo dõi biến',
+    choose: 'Chọn biến theo dõi',
+    empty: 'Chọn biến để xem giá trị realtime tại đây.',
+    search: 'Tìm biến theo tên hoặc địa chỉ',
+    remove: 'Bỏ theo dõi {{name}}',
+    loadError: 'Không tải được danh sách biến.',
+    noResults: 'Không có biến phù hợp.',
+    readError: 'Không đọc được giá trị biến.',
+  },
   liveData: {
     writeSuccess: 'Đã ghi {{value}}',
     writeFailed: 'Không ghi được giá trị',

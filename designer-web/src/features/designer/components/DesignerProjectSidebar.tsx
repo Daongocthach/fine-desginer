@@ -21,6 +21,7 @@ import { ProjectScreensTab } from './sidebar/ProjectScreensTab'
 import { ProjectCommunicationTab } from './sidebar/ProjectCommunicationTab'
 import { DatabaseConnectionsSidebarPanel } from '@/features/database-connections/components/DatabaseConnectionsSidebarPanel'
 import { ProjectDataTab } from './sidebar/ProjectDataTab'
+import { TagWatchPanel } from './sidebar/TagWatchPanel'
 import { ProjectCodeTab } from './sidebar/ProjectCodeTab'
 import { ProjectAlarmsTab } from './sidebar/ProjectAlarmsTab'
 import { ProjectSettingsTab } from './sidebar/ProjectSettingsTab'
@@ -162,50 +163,56 @@ export function DesignerProjectSidebar({
       />
 
       {/* Tab Content Panel */}
-      <div className="min-h-0 min-w-0 flex-1 overflow-hidden">
-        <div className={cn('h-full', tab !== 'agent' && 'hidden')} aria-hidden={tab !== 'agent'}>
-          {agentPanel}
+      <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
+        <div className="min-h-0 flex-1 overflow-hidden">
+          <div className={cn('h-full', tab !== 'agent' && 'hidden')} aria-hidden={tab !== 'agent'}>
+            {agentPanel}
+          </div>
+          {tab !== 'agent' &&
+            (tab === 'widgets' || tab === 'components' ? (
+              designerPanel
+            ) : tab === 'templates' ? (
+              templatesPanel
+            ) : tab === 'screens' ? (
+              <ProjectScreensTab
+                projectId={projectId}
+                currentScreenId={screenId}
+                screens={screens}
+                onRefresh={async () => {
+                  await screensQuery.refetch()
+                }}
+                onOpenCreateModal={handleOpenCreateModal}
+                onOpenEditModal={handleOpenEditModal}
+              />
+            ) : tab === 'communication' ? (
+              <ProjectCommunicationTab projectId={projectId} />
+            ) : tab === 'database' ? (
+              <DatabaseConnectionsSidebarPanel
+                projectId={projectId}
+                canManage={project?.accessPermission === 'ADMIN'}
+              />
+            ) : tab === 'tags' || tab === 'data' ? (
+              <ProjectDataTab projectId={projectId} canEdit={Boolean(project && project.accessPermission !== 'VIEW')} />
+            ) : tab === 'code' ? (
+              <ProjectCodeTab projectId={projectId} openAssetId={openCodeAssetId} onCloseAsset={onCloseCodeAsset} />
+            ) : tab === 'alarms' ? (
+              <ProjectAlarmsTab
+                projectId={projectId}
+                canAcknowledge={Boolean(project && project.accessPermission !== 'VIEW')}
+              />
+            ) : tab === 'languages' ? (
+              designerPanel
+            ) : tab === 'settings' && project ? (
+              <ProjectSettingsTab
+                project={project}
+                onSaved={(next) => {
+                  onProjectLoaded?.(next)
+                  onProjectSettingsSaved?.(next)
+                }}
+              />
+            ) : null)}
         </div>
-        {tab !== 'agent' &&
-          (tab === 'widgets' || tab === 'components' ? (
-            designerPanel
-          ) : tab === 'templates' ? (
-            templatesPanel
-          ) : tab === 'screens' ? (
-            <ProjectScreensTab
-              projectId={projectId}
-              currentScreenId={screenId}
-              screens={screens}
-              onRefresh={async () => {
-                await screensQuery.refetch()
-              }}
-              onOpenCreateModal={handleOpenCreateModal}
-              onOpenEditModal={handleOpenEditModal}
-            />
-          ) : tab === 'communication' ? (
-            <ProjectCommunicationTab projectId={projectId} />
-          ) : tab === 'database' ? (
-            <DatabaseConnectionsSidebarPanel projectId={projectId} canManage={project?.accessPermission === 'ADMIN'} />
-          ) : tab === 'tags' || tab === 'data' ? (
-            <ProjectDataTab projectId={projectId} canEdit={Boolean(project && project.accessPermission !== 'VIEW')} />
-          ) : tab === 'code' ? (
-            <ProjectCodeTab projectId={projectId} openAssetId={openCodeAssetId} onCloseAsset={onCloseCodeAsset} />
-          ) : tab === 'alarms' ? (
-            <ProjectAlarmsTab
-              projectId={projectId}
-              canAcknowledge={Boolean(project && project.accessPermission !== 'VIEW')}
-            />
-          ) : tab === 'languages' ? (
-            designerPanel
-          ) : tab === 'settings' && project ? (
-            <ProjectSettingsTab
-              project={project}
-              onSaved={(next) => {
-                onProjectLoaded?.(next)
-                onProjectSettingsSaved?.(next)
-              }}
-            />
-          ) : null)}
+        <TagWatchPanel key={projectId} projectId={projectId} />
       </div>
 
       {/* Screen Edit/Create Modal */}

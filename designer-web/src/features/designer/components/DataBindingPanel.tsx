@@ -31,6 +31,7 @@ import { cn } from '@/utils/cn'
 import { useSimulatorOverrides, useSimulatorStatus } from '../hooks/useSimulatorValues'
 import { BindingTransformEditor } from './BindingTransformEditor'
 import { ForceValueDialog } from './ForceValueDialog'
+import { TagManagerDialog } from './TagManagerDialog'
 import { TagPicker } from './TagPicker'
 import type { TagOption } from '../utils/tag-picker.utils'
 import { bindablePropertiesOf, bindingPropertyLabel, defaultBindingPropertyOf } from '../utils/binding.utils'
@@ -108,6 +109,7 @@ export function DataBindingPanel({
   const setFilter = (next: string) => setView({ widgetId, page: 0, filter: next })
   const setPage = (next: number) => setView({ ...currentView, widgetId, page: next })
 
+  const [pickNewOpen, setPickNewOpen] = useState(false)
   const [transformIndex, setTransformIndex] = useState<number | null>(null)
 
   const availableProperties = useMemo(() => {
@@ -187,6 +189,10 @@ export function DataBindingPanel({
 
   const addBinding = useStableCallback(() => {
     if (!widget) return
+    if (projectId) {
+      setPickNewOpen(true)
+      return
+    }
     const firstTag = tags[0]
     if (!firstTag) return
     addBindingForTag(firstTag.id)
@@ -216,6 +222,7 @@ export function DataBindingPanel({
   const canAdd = !disabled && tags.length > 0
   const addPicker = (
     <TagPicker
+      projectId={projectId}
       tags={tags}
       disabled={!canAdd}
       onChange={addBindingForTag}
@@ -238,6 +245,17 @@ export function DataBindingPanel({
 
   return (
     <div className={className || 'space-y-2'} aria-label={t('designer.properties.binding')}>
+      {projectId && (
+        <TagManagerDialog
+          projectId={projectId}
+          open={pickNewOpen}
+          onOpenChange={setPickNewOpen}
+          onPickTag={(tag) => {
+            addBindingForTag(tag.id)
+            setPickNewOpen(false)
+          }}
+        />
+      )}
       <div className="flex min-h-7 items-center justify-between gap-2">
         {showTitle ? (
           <span className="flex min-w-0 items-center gap-1.5 text-xs font-semibold text-foreground">
@@ -294,6 +312,7 @@ export function DataBindingPanel({
         <ul className="space-y-1.5">
           {pageEntries.map(({ binding, index }) => (
             <BindingCard
+              projectId={projectId}
               key={binding.id ?? `${binding.tagId}-${binding.property}-${index}`}
               widget={widget}
               binding={binding}
@@ -367,6 +386,7 @@ export function DataBindingPanel({
 }
 
 interface BindingCardProps {
+  projectId?: string
   widget: DesignerWidget
   binding: WidgetBinding
   index: number
@@ -381,6 +401,7 @@ interface BindingCardProps {
 }
 
 const BindingCard = memo(function BindingCard({
+  projectId,
   widget,
   binding,
   index,
@@ -456,6 +477,7 @@ const BindingCard = memo(function BindingCard({
       {/* Row 1: the tag (searchable picker) and delete */}
       <div className="flex items-center gap-1">
         <TagPicker
+          projectId={projectId}
           tags={tags}
           value={binding.tagId}
           disabled={disabled}

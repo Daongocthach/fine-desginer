@@ -5,6 +5,8 @@
 export const STORAGE_KEYS = {
   theme: 'fine_designer_theme',
   designerPreferences: 'fine-designer:designer-preferences',
+  tagWatchCollapsed: (projectId: string) => `fine-designer:tag-watch-collapsed:${projectId}`,
+  watchedTags: (projectId: string) => `fine-designer:watched-tags:${projectId}`,
   /** `quick` (one-step design, default) or `discuss` (plan first). */
   agentMode: 'fine-designer:agent-mode',
   /** Widgets copied in the designer; shared by every tab so they can be pasted into another project. */

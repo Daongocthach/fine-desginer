@@ -79,3 +79,13 @@ export function useRefreshTagList(projectId: string | undefined) {
     [projectId, queryClient],
   )
 }
+
+/** Bounded server-side search for the sidebar watch list, loaded only while choosing tags. */
+export function useWatchTagSearch(projectId: string, search: string, enabled: boolean) {
+  return useQuery({
+    queryKey: tagKeys.page(projectId, search, '', 0, 100),
+    queryFn: ({ signal }) => listProjectTagPage(projectId, { q: search || undefined, offset: 0, limit: 100 }, signal),
+    enabled,
+    staleTime: TAG_LIST_STALE_MS,
+  })
+}

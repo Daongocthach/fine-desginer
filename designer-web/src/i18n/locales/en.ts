@@ -4167,6 +4167,23 @@ export const en: TranslationResource = {
     symbolMissing: 'Symbol not found',
     svgInvalid: 'Invalid SVG code',
   },
+  tagManager: {
+    attach: 'Attach tag',
+    change: 'Change',
+    replaceHint: 'Choose a variable to replace {{name}}.',
+  },
+  tagWatch: {
+    collapse: 'Collapse variable watch',
+    expand: 'Expand variable watch',
+    title: 'Watch variables',
+    choose: 'Choose variables to watch',
+    empty: 'Choose variables to see their live values here.',
+    search: 'Search by name or address',
+    remove: 'Stop watching {{name}}',
+    loadError: 'Could not load variables.',
+    noResults: 'No matching variables.',
+    readError: 'Could not read variable values.',
+  },
   liveData: {
     writeSuccess: 'Wrote {{value}}',
     writeFailed: 'Could not write the value',

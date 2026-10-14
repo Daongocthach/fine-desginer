@@ -4107,6 +4107,23 @@ export const zh: TranslationResource = {
     symbolMissing: '找不到符号',
     svgInvalid: 'SVG 代码无效',
   },
+  tagManager: {
+    attach: '绑定标签',
+    change: '更换',
+    replaceHint: '选择变量以替换 {{name}}。',
+  },
+  tagWatch: {
+    collapse: '收起变量监视',
+    expand: '展开变量监视',
+    title: '变量监视',
+    choose: '选择监视变量',
+    empty: '选择变量以查看实时值。',
+    search: '按名称或地址搜索',
+    remove: '取消监视 {{name}}',
+    loadError: '无法加载变量。',
+    noResults: '没有匹配的变量。',
+    readError: '无法读取变量值。',
+  },
   liveData: {
     writeSuccess: '已写入 {{value}}',
     writeFailed: '写入失败',

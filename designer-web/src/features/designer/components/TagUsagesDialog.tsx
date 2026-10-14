@@ -191,6 +191,7 @@ export function TagUsagesDialog({ open, onOpenChange, projectId, screenId }: Tag
           {view === 'tag' && (
             <>
               <TagPicker
+                projectId={projectId}
                 tags={tags}
                 value={tagId}
                 onChange={(id) => {
@@ -211,6 +212,7 @@ export function TagUsagesDialog({ open, onOpenChange, projectId, screenId }: Tag
                       {t('designer.tagUsages.replaceTitle')}
                     </div>
                     <TagPicker
+                      projectId={projectId}
                       tags={tags}
                       value={replacement}
                       onChange={setReplacement}

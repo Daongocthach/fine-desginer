@@ -25,6 +25,7 @@ import {
 } from '@/features/widgets/utils/flow-condition.utils'
 import { cn } from '@/utils/cn'
 import { TAG_TOKEN_CLASS_NAME } from '../../constants/inspector.constants'
+import { TagPicker as ProjectTagPicker } from '../TagPicker'
 import { TagSearchCommand } from '../text-template/TagSearchCommand'
 import { CompactSelect, InspectorHint, SegmentedControl, ToggleControl } from './InspectorControls'
 
@@ -98,6 +99,7 @@ export function AnimationConditionEditor({
             </span>
           )}
           <TagPicker
+            projectId={projectId}
             label={t('designer.properties.condition.tag', { index: index + 1 })}
             tagId={row.tagId}
             tagName={row.tagId ? tagName(row.tagId) : undefined}
@@ -194,6 +196,7 @@ function operatorKey(op: BindingRuleOperator): string {
 }
 
 function TagPicker({
+  projectId,
   label,
   tagId,
   tagName,
@@ -203,6 +206,7 @@ function TagPicker({
   onRetry,
   onSelect,
 }: {
+  projectId?: string
   label: string
   tagId: string
   tagName?: string
@@ -214,6 +218,17 @@ function TagPicker({
 }) {
   const { t } = useTranslation()
   const [open, setOpen] = useState(false)
+  if (projectId)
+    return (
+      <ProjectTagPicker
+        projectId={projectId}
+        placeholder={t('designer.properties.condition.pickTag')}
+        tags={tags}
+        value={tagId || undefined}
+        onChange={onSelect}
+        ariaLabel={tagName ? `${label}: ${tagName}` : label}
+      />
+    )
   return (
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger asChild>

@@ -52,6 +52,7 @@ export function TableCellContent({
       <div className="space-y-1.5 rounded-md bg-muted/40 p-1.5">
         <div className="flex items-end gap-1">
           <TagPicker
+            projectId={projectId}
             tags={tags}
             value={binding?.tagId}
             label={t('designer.properties.tagTable.cellTag', { column: label })}

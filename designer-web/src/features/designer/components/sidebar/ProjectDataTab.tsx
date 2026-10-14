@@ -66,6 +66,8 @@ import { TagMonitoringDialog } from '@/features/monitoring/components/TagMonitor
 export interface ProjectDataTabProps {
   projectId: string
   canEdit?: boolean
+  onPickTag?: (tag: { id: string; name: string; unit?: string | null }) => void
+  attachedTagIds?: readonly string[]
 }
 
 interface TableTagItem {
@@ -172,7 +174,7 @@ function startTagDrag(event: DragEvent<HTMLElement>, tagIds: string[]) {
  * are loaded (`GET /projects/:id/tags/page`), so a project with 100k tags
  * never transfers or filters them all in the browser. Search runs on the server.
  */
-export function ProjectDataTab({ projectId, canEdit = false }: ProjectDataTabProps) {
+export function ProjectDataTab({ projectId, canEdit = false, onPickTag, attachedTagIds = [] }: ProjectDataTabProps) {
   const { t } = useTranslation()
   const deleteTag = useDeleteTag()
   const refreshTagList = useRefreshTagList(projectId)
@@ -587,59 +589,71 @@ export function ProjectDataTab({ projectId, canEdit = false }: ProjectDataTabPro
                   const valueText = hasValue ? formatVariableValue(reading.value, 120) : '—'
 
                   return (
-                    <Button
-                      key={tag.id}
-                      style={style}
-                      draggable
-                      onDragStart={(event) => startTagDrag(event, [tag.id])}
-                      title={t('designer.tools.dragTagHint')}
-                      onClick={() => handleSelectRow(tag)}
-                      type="button"
-                      variant="ghost"
-                      className={cn(
-                        'group/row relative grid h-10.5 w-full grid-cols-[minmax(0,1fr)_90px_minmax(90px,0.6fr)] items-center justify-start rounded-none border-b border-border/40 px-4 pl-11 text-left text-xs transition-all',
-                        isSelected
-                          ? 'bg-primary/10 font-semibold text-primary shadow-inner dark:bg-primary/15'
-                          : 'text-foreground/90 hover:bg-muted/60',
-                      )}
-                    >
-                      {/* Active indicator bar on selection */}
-                      {isSelected && <span className="absolute left-0 top-0 bottom-0 w-1 bg-primary rounded-r" />}
-
-                      <div className="flex min-w-0 items-center gap-2 pr-3">
-                        <span
-                          className={cn(
-                            'flex h-2 w-2 shrink-0 rounded-full',
-                            isTagInternal ? 'bg-purple-500/70' : 'bg-sky-500/70',
-                          )}
-                        />
-                        <span className="truncate font-mono text-[12px]" title={tag.name}>
-                          {tag.name}
-                        </span>
-                      </div>
-
-                      <div className="flex items-center justify-end">
-                        <span
-                          className={cn(
-                            'inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-[10px] font-semibold tracking-tight border',
-                            typeBadge.className,
-                          )}
-                        >
-                          <TypeIcon size={10} className="shrink-0" />
-                          <span>{typeBadge.label}</span>
-                        </span>
-                      </div>
-                      <span
-                        data-tag-value={tag.id}
+                    <div key={tag.id} style={style} className="relative">
+                      <Button
+                        draggable
+                        onDragStart={(event) => startTagDrag(event, [tag.id])}
+                        title={t('designer.tools.dragTagHint')}
+                        onClick={() => handleSelectRow(tag)}
+                        type="button"
+                        variant="ghost"
                         className={cn(
-                          'min-w-0 truncate pl-4 text-right font-mono text-[11px] tabular-nums',
-                          !hasValue && 'text-muted-foreground',
+                          'group/row relative grid h-full w-full grid-cols-[minmax(0,1fr)_90px_minmax(90px,0.6fr)] items-center justify-start rounded-none border-b border-border/40 px-4 pl-11 text-left text-xs transition-all',
+                          onPickTag && 'pr-24',
+                          isSelected
+                            ? 'bg-primary/10 font-semibold text-primary shadow-inner dark:bg-primary/15'
+                            : 'text-foreground/90 hover:bg-muted/60',
                         )}
-                        title={hasValue ? `${valueText} · ${reading.quality}` : t('variables.valueUnavailable')}
                       >
-                        {valueText}
-                      </span>
-                    </Button>
+                        {/* Active indicator bar on selection */}
+                        {isSelected && <span className="absolute left-0 top-0 bottom-0 w-1 bg-primary rounded-r" />}
+
+                        <div className="flex min-w-0 items-center gap-2 pr-3">
+                          <span
+                            className={cn(
+                              'flex h-2 w-2 shrink-0 rounded-full',
+                              isTagInternal ? 'bg-purple-500/70' : 'bg-sky-500/70',
+                            )}
+                          />
+                          <span className="truncate font-mono text-[12px]" title={tag.name}>
+                            {tag.name}
+                          </span>
+                        </div>
+
+                        <div className="flex items-center justify-end">
+                          <span
+                            className={cn(
+                              'inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-[10px] font-semibold tracking-tight border',
+                              typeBadge.className,
+                            )}
+                          >
+                            <TypeIcon size={10} className="shrink-0" />
+                            <span>{typeBadge.label}</span>
+                          </span>
+                        </div>
+                        <span
+                          data-tag-value={tag.id}
+                          className={cn(
+                            'min-w-0 truncate pl-4 text-right font-mono text-[11px] tabular-nums',
+                            !hasValue && 'text-muted-foreground',
+                          )}
+                          title={hasValue ? `${valueText} · ${reading.quality}` : t('variables.valueUnavailable')}
+                        >
+                          {valueText}
+                        </span>
+                      </Button>
+                      {onPickTag && (
+                        <Button
+                          type="button"
+                          variant={attachedTagIds.includes(tag.id) ? 'outline' : 'default'}
+                          size="xs"
+                          className="absolute right-3 top-1/2 h-7 -translate-y-1/2"
+                          onClick={() => onPickTag(tag)}
+                        >
+                          {t(attachedTagIds.includes(tag.id) ? 'tagManager.change' : 'tagManager.attach')}
+                        </Button>
+                      )}
+                    </div>
                   )
                 })}
               </div>

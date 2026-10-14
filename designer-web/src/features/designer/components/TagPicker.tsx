@@ -13,6 +13,7 @@ import {
 import { FormField } from '@/common/components/ui/form-field'
 import { fieldSurfaceClassName } from '@/common/components/ui/form-field.utils'
 import { Input } from '@/common/components/ui/input'
+import { TagManagerDialog } from './TagManagerDialog'
 import { cn } from '@/utils/cn'
 import {
   filterTags,
@@ -23,6 +24,7 @@ import {
 } from '../utils/tag-picker.utils'
 
 export interface TagPickerProps {
+  projectId?: string
   tags: readonly TagOption[]
   value?: string
   onChange: (tagId: string) => void
@@ -57,7 +59,7 @@ function getBadgeColor(dataType?: string | null): string {
  * Features a composite input trigger (icon + monospace name + data type badge + unbind button + browse button)
  * and a rich "Select Item" dialog with real-time search and data type filter chips.
  */
-export const TagPicker = memo(function TagPicker({
+const LocalTagPicker = memo(function LocalTagPicker({
   tags,
   value,
   onChange,
@@ -358,4 +360,55 @@ export const TagPicker = memo(function TagPicker({
   }
 
   return <div className={className}>{content}</div>
+})
+
+export const TagPicker = memo(function TagPicker(props: TagPickerProps) {
+  const { t } = useTranslation()
+  const [open, setOpen] = useState(false)
+  if (!props.projectId) return <LocalTagPicker {...props} />
+  const selected = props.tags.find((tag) => tag.id === props.value)
+  return (
+    <div className={props.className}>
+      {props.label && <span className="mb-1 block text-[10px] text-muted-foreground">{props.label}</span>}
+      <span onClick={() => !props.disabled && setOpen(true)}>
+        {props.trigger ?? (
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            className="h-8 w-full justify-between gap-2 text-xs"
+            disabled={props.disabled}
+            aria-label={props.ariaLabel ?? props.label}
+          >
+            <span className="truncate">
+              {selected?.name ?? props.value ?? props.placeholder ?? t('designer.properties.bindingTag')}
+            </span>
+            <span className="shrink-0 text-primary">{t(props.value ? 'tagManager.change' : 'tagManager.attach')}</span>
+          </Button>
+        )}
+      </span>
+      {props.onClear && props.value && (
+        <Button
+          type="button"
+          variant="ghost"
+          size="icon-xs"
+          aria-label={t('common.clear')}
+          disabled={props.disabled}
+          onClick={props.onClear}
+        >
+          <X size={12} />
+        </Button>
+      )}
+      <TagManagerDialog
+        projectId={props.projectId}
+        open={open}
+        onOpenChange={setOpen}
+        attachedTagIds={props.value ? [props.value] : []}
+        onPickTag={(tag) => {
+          props.onChange(tag.id)
+          setOpen(false)
+        }}
+      />
+    </div>
+  )
 })
