@@ -29,10 +29,10 @@ describe('ProjectTemplatesTab', () => {
   })
   it('includes the selected theme in drag payloads and keeps each card independent', () => {
     renderWithProviders(<ProjectTemplatesTab screenWidth={1280} screenHeight={720} onInsert={vi.fn()} />)
-    // Cards follow the gallery order: overview, shell, header, left menu…
-    fireEvent.click(view.getAllByRole('button', { name: 'Dark' })[3])
+    // Cards follow the gallery order: header, left menu, right menu.
+    fireEvent.click(view.getAllByRole('button', { name: 'Dark' })[1])
     expect(view.getAllByRole('button', { name: 'Light' })[0]).toHaveAttribute('aria-pressed', 'true')
-    expect(view.getAllByRole('button', { name: 'Dark' })[3]).toHaveAttribute('aria-pressed', 'true')
+    expect(view.getAllByRole('button', { name: 'Dark' })[1]).toHaveAttribute('aria-pressed', 'true')
     const setData = vi.fn()
     fireEvent.dragStart(view.getByRole('button', { name: 'Xem trước Menu trái' }), {
       dataTransfer: { setData, effectAllowed: '' },

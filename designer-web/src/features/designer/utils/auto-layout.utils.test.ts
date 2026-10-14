@@ -199,6 +199,7 @@ describe('buildLayoutTemplate', () => {
             'NUMERIC_VALUE',
             'INDICATOR',
             'DATETIME',
+            'LANGUAGE_SELECTOR',
           ]).toContain(widget.type)
           expect(widget.x).toBeGreaterThanOrEqual(0)
           expect(widget.y).toBeGreaterThanOrEqual(0)
@@ -211,7 +212,7 @@ describe('buildLayoutTemplate', () => {
         }
         // The title always stays; the right cluster drops what does not fit next to it.
         expect(definition.widgets.some((w) => w.name === 'Title')).toBe(true)
-        expect(definition.widgets.some((w) => w.type === 'ELLIPSE' && w.name?.endsWith('status'))).toBe(width >= 1400)
+        expect(definition.widgets.some((w) => w.type === 'LANGUAGE_SELECTOR')).toBe(true)
       }
     }
   })
@@ -271,17 +272,5 @@ describe('anchored free placement', () => {
     const moved = wide.find((widget) => widget.name === 'Session')!
     expect(moved.x + moved.width).toBe(1600 - 20)
     expect(wide.find((widget) => widget.name === 'Title')?.x).toBe(widgets.find((widget) => widget.name === 'Title')?.x)
-  })
-})
-
-describe('factory equipment template', () => {
-  it('gives every machine card a popup it opens', () => {
-    const definition = buildLayoutTemplate('factoryEquipment', i18n.t, { width: 1680, height: 945 })
-    const popups = definition.widgets.filter((widget) => widget.type === 'POPUP')
-    expect(popups).toHaveLength(30)
-    const targets = new Set(
-      definition.widgets.flatMap((widget) => (widget.actions ?? []).map((action) => action.target)),
-    )
-    expect(popups.every((popup) => targets.has(popup.id))).toBe(true)
   })
 })

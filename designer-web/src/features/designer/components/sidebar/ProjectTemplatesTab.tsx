@@ -1,6 +1,6 @@
 import { useMemo, useState, type DragEvent } from 'react'
 import { useTranslation } from 'react-i18next'
-import { LayoutTemplate, Maximize2, Moon, Plus, Search, Sparkles, Sun, X } from 'lucide-react'
+import { LayoutTemplate, Maximize2, Moon, Plus, Search, Sun, X } from 'lucide-react'
 import { Badge } from '@/common/components/ui/badge'
 import { Button } from '@/common/components/ui/button'
 import {
@@ -170,16 +170,10 @@ export function ProjectTemplatesTab({
                   const name = t(`designer.templates.items.${template.key}.name`)
                   const Icon = template.icon
                   const size = sizeOf(template)
-                  const featured = template.key === 'pumpStationOverview'
                   return (
                     <div
                       key={template.key}
-                      className={cn(
-                        'group/card min-w-0 overflow-hidden rounded-xl border bg-card shadow-xs transition hover:border-blue-400 hover:shadow-md dark:hover:border-blue-500',
-                        featured
-                          ? 'border-blue-300 ring-1 ring-blue-200/70 dark:border-blue-800 dark:ring-blue-900/60'
-                          : 'border-border',
-                      )}
+                      className="group/card min-w-0 overflow-hidden rounded-xl border border-border bg-card shadow-xs transition hover:border-blue-400 hover:shadow-md dark:hover:border-blue-500"
                     >
                       {/* The live thumbnail contains widget buttons, so the card button is an overlay, not its parent. */}
                       <div className="relative">
@@ -195,15 +189,9 @@ export function ProjectTemplatesTab({
                             templateKey={template.key}
                             theme={themeOf(template.key)}
                             size={size}
-                            maxHeight={featured ? 220 : 150}
+                            maxHeight={150}
                           />
                         </div>
-                        {featured && (
-                          <span className="pointer-events-none absolute left-3 top-3 flex items-center gap-1 rounded-full bg-blue-600 px-2 py-0.5 text-[10px] font-semibold text-white shadow">
-                            <Sparkles size={11} aria-hidden="true" />
-                            {t('designer.templatesTab.recommended')}
-                          </span>
-                        )}
                         <Button
                           type="button"
                           variant="ghost"

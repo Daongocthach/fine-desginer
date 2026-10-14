@@ -6,34 +6,7 @@ import {
   type LayoutTemplateTheme,
 } from '../constants/layout-templates.constants'
 import { applyAutoLayout } from './auto-layout.utils'
-import {
-  SCADA_OVERVIEW_SIZE,
-  buildAlarmPanel,
-  buildDailyPanel,
-  buildEventPanel,
-  buildInstrumentUnit,
-  buildKpiPanel,
-  buildMotorUnit,
-  buildProcessPanel,
-  buildPumpUnit,
-  buildScadaHeader,
-  buildScadaOverview,
-  buildScadaShell,
-  buildScadaSidebar,
-  buildStatusPanel,
-  buildTankUnit,
-  buildTrendPanel,
-  buildValveUnit,
-  scadaPalette,
-  scaleTemplateNode,
-} from './scada-templates.utils'
-import {
-  FACTORY_SCREEN_SIZE,
-  buildEquipmentScreen,
-  buildHistoryScreen,
-  buildSettingsScreen,
-  buildTrendScreen,
-} from './factory-templates.utils'
+import { buildScadaHeader, buildScadaSidebar, scadaPalette } from './scada-templates.utils'
 import { defaultBindingProperty } from './binding.utils'
 import type { SymbolDefinition, TemplateSlot } from './symbol.utils'
 import type { TemplateNode } from './template-nodes.utils'
@@ -46,56 +19,12 @@ function buildRoot(
   size: { width: number; height: number },
 ): TemplateNode {
   const p = scadaPalette(theme)
-  const whole = { x: 0, y: 0, ...size }
   switch (key) {
-    case 'pumpStationOverview': {
-      const { width, height } = SCADA_OVERVIEW_SIZE
-      return scaleTemplateNode(buildScadaOverview(t, p), size.width / width, size.height / height)
-    }
-    case 'scadaShell':
-      return buildScadaShell(t, p, size)
     case 'appHeader':
       return buildScadaHeader(t, p, size.width)
     case 'leftSidebar':
     case 'rightSidebar':
       return buildScadaSidebar(t, p, size.height, SIDEBAR_TEMPLATE_WIDTH)
-    case 'processDiagram':
-      return buildProcessPanel(t, p, whole)
-    case 'pumpUnit':
-      return buildPumpUnit(t, p, whole)
-    case 'tankUnit':
-      return buildTankUnit(t, p, whole)
-    case 'valveUnit':
-      return buildValveUnit(t, p, whole)
-    case 'motorUnit':
-      return buildMotorUnit(t, p, whole)
-    case 'instrumentUnit':
-      return buildInstrumentUnit(t, p, whole)
-    case 'kpiTiles':
-      return buildKpiPanel(t, p, whole)
-    case 'systemStatus':
-      return buildStatusPanel(t, p, whole)
-    case 'dailySummary':
-      return buildDailyPanel(t, p, whole)
-    case 'flowTrend':
-      return buildTrendPanel(t, p, whole)
-    case 'activeAlarms':
-      return buildAlarmPanel(t, p, whole)
-    case 'eventLog':
-      return buildEventPanel(t, p, whole)
-    case 'factoryEquipment':
-    case 'factorySettings':
-    case 'factoryTrends':
-    case 'factoryHistory': {
-      const build = {
-        factoryEquipment: buildEquipmentScreen,
-        factorySettings: buildSettingsScreen,
-        factoryTrends: buildTrendScreen,
-        factoryHistory: buildHistoryScreen,
-      }[key]
-      const { width, height } = FACTORY_SCREEN_SIZE
-      return scaleTemplateNode(build(t, p), size.width / width, size.height / height)
-    }
   }
 }
 

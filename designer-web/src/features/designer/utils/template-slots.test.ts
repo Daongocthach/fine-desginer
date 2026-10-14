@@ -49,43 +49,18 @@ describe('template slots', () => {
     ])
   })
 
-  it('binds every slot of a built-in template to the chosen tag', () => {
-    const definition = buildLayoutTemplate('pumpUnit', i18n.t, { width: 520, height: 230 }, 'light')
-    expect(definition.slots?.map((slot) => slot.suffix)).toEqual(['Running', 'Speed', 'Current', 'Pressure'])
-    const slotTags = matchSlotTags(definition.slots ?? [], tags, 'P101_')
-    const created = instantiateSymbol(definition, { x: 0, y: 0 }, 's1', 1, { slotTags })
-    const bound = created.flatMap((widget) => widget.bindings ?? []).map((binding) => binding.tagId)
-    // Both pump widgets (3D drawing and badge) read the running tag.
-    expect(bound.sort()).toEqual(['t1', 't1', 't2', 't3', 't4'])
+  it('binds the slots of a built-in template to the chosen tag', () => {
+    const definition = buildLayoutTemplate('leftSidebar', i18n.t, { width: 1680, height: 945 }, 'light')
+    expect(definition.slots?.map((slot) => slot.suffix)).toEqual(['Alarm_ActiveCount'])
+    const created = instantiateSymbol(definition, { x: 0, y: 0 }, 's1', 1, { slotTags: { Alarm_ActiveCount: 't9' } })
+    expect(created.flatMap((widget) => widget.bindings ?? []).map((binding) => binding.tagId)).toEqual(['t9'])
     expect(created.every((widget) => !('slotBindings' in widget))).toBe(true)
   })
 
   it('leaves a built-in template unbound without tags', () => {
-    const definition = buildLayoutTemplate('kpiTiles', i18n.t, { width: 575, height: 210 }, 'light')
+    const definition = buildLayoutTemplate('appHeader', i18n.t, { width: 1680, height: 76 }, 'light')
     const created = instantiateSymbol(definition, { x: 0, y: 0 }, 's1', 1)
     expect(created.flatMap((widget) => widget.bindings ?? [])).toEqual([])
-  })
-
-  it('shares one slot between sections of the overview that show the same tag', () => {
-    const definition = buildLayoutTemplate('pumpStationOverview', i18n.t, { width: 1680, height: 945 }, 'light')
-    const suffixes = definition.slots?.map((slot) => slot.suffix) ?? []
-    expect(new Set(suffixes).size).toBe(suffixes.length)
-    expect(suffixes).toEqual(
-      expect.arrayContaining(['FT101', 'FT201', 'LT201', 'PT201', 'P101_Running', 'P102_Speed', 'Alarm_List']),
-    )
-    const created = instantiateSymbol(definition, { x: 0, y: 0 }, 's1', 1, { slotTags: { FT101: 't7' } })
-    // Process instrument, KPI tile and trend series 1 all read FT101.
-    const ft101 = created.flatMap((widget) => (widget.bindings ?? []).filter((binding) => binding.tagId === 't7'))
-    expect(ft101.length).toBe(3)
-    expect(ft101.map((binding) => binding.property)).toContain('value')
-  })
-
-  it.each(['valveUnit', 'motorUnit', 'instrumentUnit'] as const)('%s declares its tag slots', (key) => {
-    const definition = buildLayoutTemplate(key, i18n.t, { width: 440, height: 236 }, 'light')
-    expect(definition.slots?.length).toBeGreaterThanOrEqual(2)
-    for (const widget of definition.widgets)
-      for (const slotBinding of widget.slotBindings ?? [])
-        expect(definition.slots?.some((slot) => slot.key === slotBinding.slot)).toBe(true)
   })
 
   it('turns the tags of a saved component into slots and rebinds them for another prefix', () => {

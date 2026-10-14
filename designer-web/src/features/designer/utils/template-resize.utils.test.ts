@@ -1,20 +1,45 @@
 import { describe, expect, it } from 'vitest'
-import i18n from '@/i18n/config'
-import { buildLayoutTemplate } from './layout-templates.utils'
-import { instantiateSymbol } from './symbol.utils'
+import { instantiateSymbol, type SymbolDefinition } from './symbol.utils'
 import { createInitialDesignerState, designerReducer } from '../stores/designer.reducer'
 import { scadaSymbol, scadaSymbolUrl } from '@/features/widgets/utils/scada-symbols.utils'
 
 const screen = { id: 's', width: 1680, height: 945 }
 
+const item = (
+  id: string,
+  type: string,
+  parentWidgetId: string | null,
+  rect: { x: number; y: number; width: number; height: number },
+  config: Record<string, unknown> = {},
+) => ({
+  id,
+  type,
+  name: id,
+  parentWidgetId,
+  ...rect,
+  rotation: 0,
+  zIndex: 0,
+  visible: true,
+  config,
+  bindings: [],
+  actions: [],
+})
+
+/** A template block whose children scale with it, like an inserted layout template. */
+const block = {
+  width: 800,
+  height: 400,
+  widgets: [
+    item('r', 'PANEL', null, { x: 0, y: 0, width: 800, height: 400 }, { scaleTemplateChildren: true }),
+    item('a', 'TEXT', 'r', { x: 20, y: 20, width: 400, height: 40 }, { fontSize: 24 }),
+    item('b', 'PANEL', 'r', { x: 40, y: 100, width: 300, height: 200 }),
+    item('c', 'TEXT', 'b', { x: 60, y: 140, width: 200, height: 60 }, { fontSize: 32 }),
+  ],
+} as unknown as SymbolDefinition
+
 describe('template resizing', () => {
   it('shrinks every nested widget once and restores the document with undo/redo', () => {
-    const widgets = instantiateSymbol(
-      buildLayoutTemplate('pumpStationOverview', i18n.t, screen, 'light'),
-      { x: 0, y: 0 },
-      screen.id,
-      1,
-    )
+    const widgets = instantiateSymbol(block, { x: 0, y: 0 }, screen.id, 1)
     const initial = designerReducer(createInitialDesignerState({ screen, widgets: [] }), {
       type: 'add-widgets',
       widgets,

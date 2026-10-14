@@ -7,39 +7,26 @@ import { buildLayoutTemplate } from './layout-templates.utils'
 const DATA_TYPES = new Set(['NUMERIC_VALUE', 'INDICATOR'])
 
 describe('SCADA templates', () => {
-  it('uses separate circle and numeric widgets for both alarm counters', () => {
-    const { widgets } = buildLayoutTemplate('pumpStationOverview', i18n.t, { width: 1680, height: 945 }, 'light')
-    for (const name of ['Header alarm counter', 'Sidebar alarm counter']) {
-      const group = widgets.find((widget) => widget.name === name)!
-      expect(group.type).toBe('GROUP')
-      expect(widgets.filter((widget) => widget.parentWidgetId === group.id).map((widget) => widget.type)).toEqual([
-        'ELLIPSE',
-        'NUMERIC_VALUE',
-      ])
-    }
+  it('uses separate circle and numeric widgets for the sidebar alarm counter', () => {
+    const { widgets } = buildLayoutTemplate('leftSidebar', i18n.t, { width: 1680, height: 945 }, 'light')
+    const group = widgets.find((widget) => widget.name === 'Sidebar alarm counter')!
+    expect(group.type).toBe('GROUP')
+    expect(widgets.filter((widget) => widget.parentWidgetId === group.id).map((widget) => widget.type)).toEqual([
+      'ELLIPSE',
+      'NUMERIC_VALUE',
+    ])
     for (const widget of widgets) expect(widget.config).not.toHaveProperty('sampleBadge')
   })
 
-  it('builds every header connection from an editable panel, circle and text widget', () => {
+  it('has no connection cards or alarm bell in the header', () => {
     const { widgets } = buildLayoutTemplate('appHeader', i18n.t, { width: 1680, height: 76 }, 'dark')
-    for (const key of ['plc', 'opcua', 'database']) {
-      const name = i18n.t(`designer.templates.scada.conn.${key}`)
-      const panel = widgets.find((widget) => widget.name === name)!
-      expect(panel.type).toBe('PANEL')
-      expect(panel.config.background).toBeTruthy()
-      expect(panel.config.shadowSize).toBe('sm')
-      const children = widgets.filter((widget) => widget.parentWidgetId === panel.id)
-      expect(children.map((widget) => widget.type)).toEqual(['ELLIPSE', 'TEXT'])
-      const circle = children[0]
-      expect(circle.width).toBe(circle.height)
-      expect(circle.config.fill).toBeTruthy()
-      expect(circle.config.shadowSize).toBe('md')
-    }
-    expect(widgets.some((widget) => widget.type === 'INDICATOR')).toBe(false)
+    expect(widgets.some((widget) => widget.type === 'ELLIPSE')).toBe(false)
+    expect(widgets.some((widget) => widget.config.icon === 'bell')).toBe(false)
+    expect(widgets.some((widget) => widget.name === 'Header alarm counter')).toBe(false)
   })
 
-  it.each(['appHeader', 'pumpStationOverview', 'scadaShell'] as const)('%s uses the Finepro logo image', (key) => {
-    const { widgets } = buildLayoutTemplate(key, i18n.t, layoutTemplateSize(key, { width: 1680, height: 945 }), 'light')
+  it('uses the Finepro logo image in the header', () => {
+    const { widgets } = buildLayoutTemplate('appHeader', i18n.t, { width: 1680, height: 76 }, 'light')
     const logo = widgets.find((widget) => widget.name === 'Finepro logo')!
     expect(logo.type).toBe('IMAGE')
     expect(logo.config.src).toBe('/images/finepro-automation-logo-dark.png')
@@ -48,19 +35,19 @@ describe('SCADA templates', () => {
   })
 
   it.each([
-    [1680, 945],
-    [1280, 720],
-    [1920, 1080],
-  ])('lays the pump station overview out inside a %s × %s screen', (width, height) => {
-    const size = layoutTemplateSize('pumpStationOverview', { width, height })
-    const { widgets } = buildLayoutTemplate('pumpStationOverview', i18n.t, size, 'light')
-    expect(widgets.length).toBeGreaterThan(60)
-    for (const widget of widgets) {
-      expect(widget.x).toBeGreaterThanOrEqual(0)
-      expect(widget.y).toBeGreaterThanOrEqual(0)
-      expect(widget.x + widget.width).toBeLessThanOrEqual(width)
-      expect(widget.y + widget.height).toBeLessThanOrEqual(height)
-    }
+    [1680, true],
+    [900, true],
+    [360, false],
+  ])('puts the language selector before the clock at %s px (label: %s)', (width, labelled) => {
+    const { widgets } = buildLayoutTemplate('appHeader', i18n.t, { width, height: 76 }, 'dark')
+    const selector = widgets.find((widget) => widget.type === 'LANGUAGE_SELECTOR')!
+    expect(selector).toBeDefined()
+    expect(selector.config.layoutItem).toMatchObject({ anchorX: 'right' })
+    expect(widgets.some((widget) => widget.name === 'Language label')).toBe(labelled)
+    const clock = widgets.find((widget) => widget.name === 'Clock')
+    if (clock) expect(selector.x + selector.width).toBeLessThanOrEqual(clock.x)
+    const title = widgets.find((widget) => widget.name === 'Title')!
+    expect(title.x + title.width).toBeLessThanOrEqual(selector.x)
   })
 
   it.each(LAYOUT_TEMPLATES.map((template) => template.key))(
@@ -92,11 +79,8 @@ describe('SCADA templates', () => {
     },
   )
 
-  it('keeps the menu below the header and the active item first', () => {
-    const { widgets } = buildLayoutTemplate('pumpStationOverview', i18n.t, { width: 1680, height: 945 }, 'light')
-    const header = widgets.find((widget) => widget.name === 'App header')!
-    const sidebar = widgets.find((widget) => widget.name === 'Sidebar')!
-    expect(sidebar.y).toBe(header.y + header.height)
+  it('keeps the active menu item first', () => {
+    const { widgets } = buildLayoutTemplate('leftSidebar', i18n.t, { width: 1680, height: 945 }, 'light')
     const items = widgets.filter((widget) => widget.type === 'NAVIGATION_BUTTON')
     expect(items).toHaveLength(7)
     expect(items[0].config.active).toBe(true)
