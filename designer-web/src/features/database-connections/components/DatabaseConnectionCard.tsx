@@ -1,4 +1,17 @@
-import { Clock3, Database, Loader2, Lock, Pencil, PlugZap, Trash2, User } from 'lucide-react'
+import {
+  ChevronDown,
+  ChevronRight,
+  Clock3,
+  Database,
+  Loader2,
+  Lock,
+  Pencil,
+  PlugZap,
+  Table2,
+  Trash2,
+  User,
+} from 'lucide-react'
+import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 import { Button } from '@/common/components/ui/button'
@@ -9,6 +22,7 @@ import { DATABASE_TYPE_LABELS } from '../constants'
 import { useTestSavedDatabaseConnection } from '../hooks'
 import type { DatabaseConnection, DatabaseType } from '../types'
 import { databaseTestErrorKey, getDatabaseConnectionErrorMessage } from '../utils/database-connection-errors'
+import { DatabaseSchemaBrowser } from './DatabaseSchemaBrowser'
 
 /** Short engine mark and accent colors for the card's type tile. */
 const TYPE_TILE: Record<DatabaseType, { mark: string; className: string }> = {
@@ -45,6 +59,8 @@ export function DatabaseConnectionCard({
   const { t, i18n } = useTranslation()
   const testMutation = useTestSavedDatabaseConnection(projectId)
   const testing = testMutation.isPending
+  const [schemaOpen, setSchemaOpen] = useState(false)
+  const schemaPanelId = `db-schema-panel-${connection.id}`
 
   const handleTest = () => {
     testMutation.mutate(
@@ -175,6 +191,31 @@ export function DatabaseConnectionCard({
             {failureText}
           </p>
         )}
+
+        {/* Tables and columns of the database */}
+        <div className="space-y-2">
+          <Button
+            type="button"
+            variant="ghost"
+            onClick={() => setSchemaOpen((open) => !open)}
+            aria-expanded={schemaOpen}
+            aria-controls={schemaPanelId}
+            className="h-7 w-full justify-start gap-1.5 rounded-lg px-1.5 text-[11px] font-medium text-muted-foreground hover:text-foreground"
+          >
+            {schemaOpen ? (
+              <ChevronDown className="size-3" aria-hidden />
+            ) : (
+              <ChevronRight className="size-3" aria-hidden />
+            )}
+            <Table2 className="size-3.5" aria-hidden />
+            {t('databaseConnections.schema.toggle')}
+          </Button>
+          {schemaOpen && (
+            <div id={schemaPanelId}>
+              <DatabaseSchemaBrowser projectId={projectId} connectionId={connection.id} />
+            </div>
+          )}
+        </div>
       </div>
 
       {/* Footer */}

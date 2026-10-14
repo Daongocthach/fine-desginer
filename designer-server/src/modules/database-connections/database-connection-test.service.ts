@@ -14,6 +14,7 @@ import {
   DatabaseTestErrorCode,
   DatabaseType,
   MAX_LISTED_DATABASES,
+  MAX_SCHEMA_COLUMNS,
   QUERY_TIMEOUT_MS,
   TEST_RESULT_MESSAGES,
 } from './database-connections.constants';
@@ -23,6 +24,7 @@ import {
   PhaseTimeoutError,
 } from './database-error-classifier';
 import { TestConcurrencyLimiter } from './test-concurrency-limiter';
+import { DatabaseSchemaTable, groupSchemaColumns } from './database-schema';
 
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
@@ -141,6 +143,54 @@ export class DatabaseConnectionTestService {
       databases: [],
       errorCode: lastError,
       message: TEST_RESULT_MESSAGES[lastError],
+    };
+  }
+
+  /** Reads the tables, views and columns of the configured database. */
+  async readSchema(input: {
+    projectId: string;
+    connectionId: string;
+    userId?: string;
+    config: ResolvedDatabaseConfig;
+  }): Promise<{
+    success: boolean;
+    durationMs: number;
+    tables: DatabaseSchemaTable[];
+    truncated: boolean;
+    errorCode?: DatabaseTestErrorCode;
+    message: string;
+  }> {
+    const adapter = this.adapters.get(input.config.type);
+    if (!adapter) {
+      return {
+        success: false,
+        durationMs: 0,
+        tables: [],
+        truncated: false,
+        errorCode: 'INVALID_CONFIG',
+        message: TEST_RESULT_MESSAGES.INVALID_CONFIG,
+      };
+    }
+    const outcome = await this.runSession(
+      { ...input, mode: 'schema' },
+      (session) => session.query(adapter.schemaColumnsSql, MAX_SCHEMA_COLUMNS),
+    );
+    if (!outcome.ok) {
+      return {
+        success: false,
+        durationMs: outcome.durationMs,
+        tables: [],
+        truncated: false,
+        errorCode: outcome.errorCode,
+        message: TEST_RESULT_MESSAGES[outcome.errorCode],
+      };
+    }
+    return {
+      success: true,
+      durationMs: outcome.durationMs,
+      tables: groupSchemaColumns(outcome.value.rows),
+      truncated: outcome.value.truncated,
+      message: TEST_RESULT_MESSAGES.SUCCESS,
     };
   }
 

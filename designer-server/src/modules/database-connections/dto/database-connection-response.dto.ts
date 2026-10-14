@@ -92,6 +92,51 @@ export class DatabaseConnectionTestResponseDto {
   message!: string;
 }
 
+export class DatabaseSchemaColumnDto {
+  @ApiProperty()
+  name!: string;
+
+  @ApiProperty({ description: 'Data type as information_schema reports it' })
+  dataType!: string;
+
+  @ApiProperty()
+  nullable!: boolean;
+}
+
+export class DatabaseSchemaTableDto {
+  @ApiProperty({ description: 'Schema (PostgreSQL, SQL Server) or database (MySQL)' })
+  schema!: string;
+
+  @ApiProperty()
+  name!: string;
+
+  @ApiProperty({ enum: ['TABLE', 'VIEW'] })
+  kind!: 'TABLE' | 'VIEW';
+
+  @ApiProperty({ type: [DatabaseSchemaColumnDto] })
+  columns!: DatabaseSchemaColumnDto[];
+}
+
+export class DatabaseSchemaResponseDto {
+  @ApiProperty()
+  success!: boolean;
+
+  @ApiProperty()
+  durationMs!: number;
+
+  @ApiProperty({ type: [DatabaseSchemaTableDto] })
+  tables!: DatabaseSchemaTableDto[];
+
+  @ApiProperty({ description: 'The column limit was reached; the list is incomplete' })
+  truncated!: boolean;
+
+  @ApiPropertyOptional()
+  errorCode?: DatabaseTestErrorCode;
+
+  @ApiProperty()
+  message!: string;
+}
+
 export class DatabaseListResponseDto {
   @ApiProperty()
   success!: boolean;

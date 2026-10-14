@@ -33,6 +33,7 @@ import {
   DatabaseConnectionResponseDto,
   DatabaseConnectionTestResponseDto,
   DatabaseListResponseDto,
+  DatabaseSchemaResponseDto,
 } from './dto/database-connection-response.dto';
 
 function nameKeyOf(name: string): string {
@@ -445,6 +446,59 @@ export class DatabaseConnectionsService {
       mode: 'saved',
       config,
     });
+  }
+
+  /** Tables, views and columns of a saved connection's database (designer browsing). */
+  async readSchema(
+    projectId: string,
+    connectionId: string,
+    userId?: string,
+  ): Promise<DatabaseSchemaResponseDto> {
+    this.credentials.assertAvailable();
+
+    const row = await this.prisma.projectDatabaseConnection.findFirst({
+      where: { id: connectionId, projectId },
+      select: {
+        type: true,
+        host: true,
+        port: true,
+        databaseName: true,
+        username: true,
+        tlsEnabled: true,
+        tlsVerifyCertificate: true,
+        connectTimeoutMs: true,
+        encryptedPassword: true,
+        encryptionVersion: true,
+      },
+    });
+    if (!row) {
+      throw new NotFoundException({
+        message: 'Database connection not found',
+        code: 'DATABASE_CONNECTION_NOT_FOUND',
+      });
+    }
+
+    const password = this.credentials.decrypt(
+      {
+        encryptedPassword: row.encryptedPassword,
+        encryptionVersion: row.encryptionVersion,
+      },
+      { projectId, connectionId },
+    );
+    const config = resolveConfig(
+      {
+        type: row.type as CreateDatabaseConnectionDto['type'],
+        host: row.host,
+        port: row.port,
+        databaseName: row.databaseName,
+        username: row.username,
+        tlsEnabled: row.tlsEnabled,
+        tlsVerifyCertificate: row.tlsVerifyCertificate,
+        connectTimeoutMs: row.connectTimeoutMs,
+      },
+      password,
+    );
+    return this.tester.readSchema({ projectId, connectionId, userId, config });
   }
 
   async testSaved(

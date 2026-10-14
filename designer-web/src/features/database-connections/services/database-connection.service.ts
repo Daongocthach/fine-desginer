@@ -7,6 +7,7 @@ import {
   DatabaseConnectionTestResult,
   DatabaseListPayload,
   DatabaseListResult,
+  DatabaseSchemaResult,
   DatabaseQueryPayload,
   DatabaseQueryResult,
   DraftDatabaseConnectionTestPayload,
@@ -96,4 +97,13 @@ export function listSavedDatabases(
   payload: DatabaseListPayload,
 ): Promise<DatabaseListResult> {
   return api.post<DatabaseListResult>(`${base(projectId)}/${id}/databases`, payload)
+}
+
+/** Tables, views and columns of a saved connection (EDIT permission). */
+export function getDatabaseSchema(
+  projectId: string,
+  id: string,
+  signal?: AbortSignal,
+): Promise<DatabaseSchemaResult> {
+  return api.get<DatabaseSchemaResult>(`${base(projectId)}/${id}/schema`, { signal })
 }

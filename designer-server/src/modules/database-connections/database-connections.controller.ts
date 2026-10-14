@@ -42,6 +42,7 @@ import {
   DatabaseConnectionResponseDto,
   DatabaseConnectionTestResponseDto,
   DatabaseListResponseDto,
+  DatabaseSchemaResponseDto,
 } from './dto/database-connection-response.dto';
 import {
   DatabaseQueryResponseDto,
@@ -223,6 +224,24 @@ export class DatabaseConnectionsController {
     @CurrentUser() user: AuthUser,
   ): Promise<DatabaseConnectionTestResponseDto> {
     return this.service.testSaved(projectId, connectionId, dto ?? {}, user.id);
+  }
+
+  @Get(':connectionId/schema')
+  @ProjectAccess(ProjectPermission.EDIT, 'project')
+  @UseGuards(UserThrottlerGuard)
+  @Throttle({ default: { limit: 30, ttl: 60_000 } })
+  @ApiOperation({
+    summary: 'List the tables, views and columns of a saved connection',
+    description:
+      'Reads information_schema of the connection database with its saved credentials. Failures are a 200 response with success false and an errorCode.',
+  })
+  @ApiOkResponse({ type: DatabaseSchemaResponseDto })
+  schema(
+    @Param('projectId', ParseUUIDPipe) projectId: string,
+    @Param('connectionId', ParseUUIDPipe) connectionId: string,
+    @CurrentUser() user: AuthUser,
+  ): Promise<DatabaseSchemaResponseDto> {
+    return this.service.readSchema(projectId, connectionId, user.id);
   }
 
   @Post(':connectionId/query')

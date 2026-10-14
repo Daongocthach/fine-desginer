@@ -19,6 +19,8 @@ export const MAX_CONCURRENT_TESTS_PER_PROJECT = 2;
 export const TEST_QUERY = 'SELECT 1';
 /** Upper bound of the database list returned to the connection form. */
 export const MAX_LISTED_DATABASES = 1000;
+/** Upper bound of columns read when browsing a connection's tables. */
+export const MAX_SCHEMA_COLUMNS = 20000;
 
 export const DATABASE_TEST_ERROR_CODES = [
   'INVALID_CONFIG',

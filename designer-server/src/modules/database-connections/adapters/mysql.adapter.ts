@@ -210,6 +210,8 @@ export class MySqlAdapter implements DatabaseAdapter {
   readonly bootstrapDatabases = [''];
   readonly listDatabasesSql =
     "SELECT SCHEMA_NAME FROM information_schema.SCHEMATA WHERE SCHEMA_NAME NOT IN ('mysql', 'information_schema', 'performance_schema', 'sys') ORDER BY SCHEMA_NAME";
+  readonly schemaColumnsSql =
+    'SELECT c.TABLE_SCHEMA, c.TABLE_NAME, t.TABLE_TYPE, c.COLUMN_NAME, c.DATA_TYPE, c.IS_NULLABLE FROM information_schema.COLUMNS c JOIN information_schema.TABLES t ON t.TABLE_SCHEMA = c.TABLE_SCHEMA AND t.TABLE_NAME = c.TABLE_NAME WHERE c.TABLE_SCHEMA = DATABASE() ORDER BY c.TABLE_NAME, c.ORDINAL_POSITION';
 
   createSession(config: ResolvedDatabaseConfig): DatabaseTestSession {
     return new MySqlTestSession(config);

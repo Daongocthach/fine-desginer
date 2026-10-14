@@ -284,6 +284,8 @@ export class SqlServerAdapter implements DatabaseAdapter {
   /** database_id > 4 skips master, tempdb, model and msdb; state 0 = ONLINE. */
   readonly listDatabasesSql =
     'SELECT name FROM sys.databases WHERE database_id > 4 AND state = 0 AND HAS_DBACCESS(name) = 1 ORDER BY name';
+  readonly schemaColumnsSql =
+    "SELECT c.TABLE_SCHEMA, c.TABLE_NAME, t.TABLE_TYPE, c.COLUMN_NAME, c.DATA_TYPE, c.IS_NULLABLE FROM INFORMATION_SCHEMA.COLUMNS c JOIN INFORMATION_SCHEMA.TABLES t ON t.TABLE_SCHEMA = c.TABLE_SCHEMA AND t.TABLE_NAME = c.TABLE_NAME WHERE c.TABLE_SCHEMA NOT IN ('sys', 'INFORMATION_SCHEMA') ORDER BY c.TABLE_SCHEMA, c.TABLE_NAME, c.ORDINAL_POSITION";
 
   createSession(config: ResolvedDatabaseConfig): DatabaseTestSession {
     return new SqlServerTestSession(config);

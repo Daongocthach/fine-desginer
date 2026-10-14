@@ -120,6 +120,32 @@ export interface DatabaseListResult {
   message: string
 }
 
+/** One column of a table or view, as information_schema reports it. */
+export interface DatabaseSchemaColumn {
+  name: string
+  dataType: string
+  nullable: boolean
+}
+
+export interface DatabaseSchemaTable {
+  /** Schema (PostgreSQL, SQL Server) or database (MySQL) of the table. */
+  schema: string
+  name: string
+  kind: 'TABLE' | 'VIEW'
+  columns: DatabaseSchemaColumn[]
+}
+
+/** Tables of a saved connection; failures are `success: false` with an `errorCode`. */
+export interface DatabaseSchemaResult {
+  success: boolean
+  durationMs: number
+  tables: DatabaseSchemaTable[]
+  /** The server's column limit was reached: the list is incomplete. */
+  truncated: boolean
+  errorCode?: DatabaseTestErrorCode
+  message: string
+}
+
 /** Error codes of a DATA_TABLE query (designer preview and runtime). */
 export const DATABASE_QUERY_ERROR_CODES = [
   'INVALID_QUERY',

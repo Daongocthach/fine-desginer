@@ -44,9 +44,13 @@ export function useUpdateDatabaseConnection(projectId: string) {
       id: string
       payload: UpdateDatabaseConnectionPayload
     }) => updateDatabaseConnection(projectId, id, payload),
-    onSuccess: () => {
+    onSuccess: (_data, variables) => {
       queryClient.invalidateQueries({
         queryKey: databaseConnectionKeys.lists(projectId),
+      })
+      // The server or database may have changed: browse its tables again.
+      queryClient.removeQueries({
+        queryKey: databaseConnectionKeys.schema(projectId, variables.id),
       })
     },
     gcTime: 0,

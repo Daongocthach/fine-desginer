@@ -56,6 +56,7 @@ function setup(
     type: 'POSTGRESQL',
     bootstrapDatabases,
     listDatabasesSql: 'SELECT datname FROM pg_database',
+    schemaColumnsSql: 'SELECT columns',
     createSession: jest.fn((resolved: ResolvedDatabaseConfig) => {
       const session = new FakeSession(resolved.databaseName, behaviour);
       sessions.push(session);
@@ -155,5 +156,58 @@ describe('DatabaseConnectionTestService.listDatabases', () => {
     await service.listDatabases({ projectId: PROJECT, mode: 'draft', config });
 
     expect(sessions.map((s) => s.databaseName)).toEqual(['']);
+  });
+});
+
+describe('DatabaseConnectionTestService.readSchema', () => {
+  it('groups the information_schema rows into tables and views', async () => {
+    const { service } = setup(() =>
+      Promise.resolve([
+        ['public', 'tank', 'BASE TABLE', 'id', 'integer', 'NO'],
+        ['public', 'tank', 'BASE TABLE', 'level', 'double precision', 'YES'],
+        ['public', 'tank_view', 'VIEW', 'level', 'double precision', 'YES'],
+      ]),
+    );
+
+    const result = await service.readSchema({
+      projectId: PROJECT,
+      connectionId: 'conn-1',
+      config: { ...config, databaseName: 'plant' },
+    });
+
+    expect(result).toMatchObject({ success: true, truncated: false });
+    expect(result.tables).toEqual([
+      {
+        schema: 'public',
+        name: 'tank',
+        kind: 'TABLE',
+        columns: [
+          { name: 'id', dataType: 'integer', nullable: false },
+          { name: 'level', dataType: 'double precision', nullable: true },
+        ],
+      },
+      {
+        schema: 'public',
+        name: 'tank_view',
+        kind: 'VIEW',
+        columns: [{ name: 'level', dataType: 'double precision', nullable: true }],
+      },
+    ]);
+  });
+
+  it('reports the driver error code', async () => {
+    const { service } = setup(missing);
+
+    const result = await service.readSchema({
+      projectId: PROJECT,
+      connectionId: 'conn-1',
+      config: { ...config, databaseName: 'gone' },
+    });
+
+    expect(result).toMatchObject({
+      success: false,
+      tables: [],
+      errorCode: 'DATABASE_NOT_FOUND',
+    });
   });
 });

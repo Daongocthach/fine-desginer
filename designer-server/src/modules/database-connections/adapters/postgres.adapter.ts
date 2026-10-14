@@ -178,6 +178,8 @@ export class PostgresAdapter implements DatabaseAdapter {
   readonly bootstrapDatabases = ['postgres', 'template1'];
   readonly listDatabasesSql =
     "SELECT datname FROM pg_database WHERE NOT datistemplate AND datallowconn AND has_database_privilege(datname, 'CONNECT') ORDER BY datname";
+  readonly schemaColumnsSql =
+    "SELECT c.table_schema, c.table_name, t.table_type, c.column_name, c.data_type, c.is_nullable FROM information_schema.columns c JOIN information_schema.tables t ON t.table_schema = c.table_schema AND t.table_name = c.table_name WHERE c.table_schema NOT IN ('pg_catalog', 'information_schema') AND c.table_schema NOT LIKE 'pg_toast%' ORDER BY c.table_schema, c.table_name, c.ordinal_position";
 
   createSession(config: ResolvedDatabaseConfig): DatabaseTestSession {
     return new PostgresTestSession(config);

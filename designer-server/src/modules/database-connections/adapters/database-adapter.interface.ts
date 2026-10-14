@@ -39,6 +39,12 @@ export interface DatabaseAdapter {
   readonly bootstrapDatabases: readonly string[];
   /** Read-only SELECT whose first column is the name of each database the user can open. */
   readonly listDatabasesSql: string;
+  /**
+   * Read-only SELECT over the columns of the connection's database, ordered by
+   * table then column position: schema, table, table type, column, data type,
+   * is_nullable ('YES'/'NO').
+   */
+  readonly schemaColumnsSql: string;
   createSession(config: ResolvedDatabaseConfig): DatabaseTestSession;
   classifyDriverError(
     error: ErrorLike,
