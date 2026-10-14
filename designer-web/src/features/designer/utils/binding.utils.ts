@@ -66,6 +66,7 @@ export function defaultBindingProperty(type?: string): string {
 export function defaultBindingPropertyOf(widget: Pick<DesignerWidget, 'type' | 'config'>): string {
   if (widget.type.toUpperCase() === 'ICON' && typeof widget.config.iconLevelProperty === 'string')
     return widget.config.iconLevelProperty
+  if (widget.type.toUpperCase() === 'ICON' && widget.config.iconSet === 'pipe') return 'flowing'
   if (widget.type.toUpperCase() === 'ICON' && widget.config.iconStatusEnabled === true)
     return typeof widget.config.iconStatusProperty === 'string' ? widget.config.iconStatusProperty : 'state'
   if (
@@ -141,7 +142,19 @@ export function bindablePropertiesOf(widget: DesignerWidget): string[] {
   return withDynamicProperties(ownBindableProperties(widget))
 }
 
+/** Tag-driven properties of a flexible pipe: flow on/off and direction, speed and colors. */
+export const PIPE_BINDABLE = [
+  'flowing',
+  'flowValue',
+  'flowReverse',
+  'flowSpeed',
+  'flowColor',
+  'pipeColor',
+  'visible',
+] as const
+
 function ownBindableProperties(widget: DesignerWidget): string[] {
+  if (widget.type.toUpperCase() === 'ICON' && widget.config.iconSet === 'pipe') return [...PIPE_BINDABLE]
   const properties = baseBindableProperties(widget)
   if (widget.type.toUpperCase() === 'ICON' && widget.config.iconStatusEnabled === true) {
     return withDynamicProperties(

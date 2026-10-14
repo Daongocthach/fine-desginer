@@ -21,12 +21,13 @@ const SYMBOL_BY_ID = new Map(SCADA_SYMBOLS.map((symbol) => [symbol.id, symbol]))
 
 /**
  * Icon sets of the ICON widget: Lucide glyphs (tintable), SCADA symbols (fixed
- * colors) or SVG code (built-in presets or code written by the user).
+ * colors), SVG code (built-in presets or code written by the user) or flexible
+ * pipes drawn at the frame size with an animated flow.
  */
-export type IconSet = 'lucide' | 'scada' | 'svg'
+export type IconSet = 'lucide' | 'scada' | 'svg' | 'pipe'
 
 export function iconSetOf(config: WidgetConfig): IconSet {
-  return config.iconSet === 'scada' || config.iconSet === 'svg' ? config.iconSet : 'lucide'
+  return config.iconSet === 'scada' || config.iconSet === 'svg' || config.iconSet === 'pipe' ? config.iconSet : 'lucide'
 }
 
 export function scadaSymbol(id: unknown): ScadaSymbol | undefined {

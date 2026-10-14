@@ -18,6 +18,7 @@ import { cn } from '@/utils/cn'
 import { selectResolvedTheme, useThemeStore } from '@/providers/theme'
 import lucideCategoriesJson from '../constants/lucide-categories.json'
 import { SvgIconPickerBody, type SvgIconSelection } from './SvgIconPickerBody'
+import { PipePickerBody, type PipeIconSelection } from './PipePickerBody'
 
 export interface IconCustomizerConfig {
   color: string
@@ -31,6 +32,7 @@ export type IconPickerSelection =
   | { iconSet: 'lucide'; icon: string; config: IconCustomizerConfig }
   | { iconSet: 'scada'; symbol: string }
   | SvgIconSelection
+  | PipeIconSelection
 
 export interface IconPickerDialogProps {
   open: boolean
@@ -47,6 +49,8 @@ export interface IconPickerDialogProps {
   initialSvg?: string
   /** SVG source: open the preset library or the code editor. */
   initialView?: 'library' | 'code'
+  /** Pipe source: look of the pipe being replaced. */
+  initialPipe?: Partial<PipeIconSelection['config']>
 }
 
 interface PickerItem {
@@ -115,7 +119,15 @@ export function IconPickerDialog(props: IconPickerDialogProps) {
     <Dialog open={props.open} onOpenChange={props.onOpenChange}>
       {/* A fresh body per opening and source: the customizer starts from the widget look each time. */}
       {props.open &&
-        (props.source === 'svg' ? (
+        (props.source === 'pipe' ? (
+          <PipePickerBody
+            onOpenChange={props.onOpenChange}
+            onSelect={props.onSelect}
+            mode={props.mode ?? 'insert'}
+            current={props.current}
+            initial={props.initialPipe}
+          />
+        ) : props.source === 'svg' ? (
           <SvgIconPickerBody
             key={`svg-${props.initialView ?? 'library'}`}
             onOpenChange={props.onOpenChange}

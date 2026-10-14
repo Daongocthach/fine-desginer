@@ -17,6 +17,8 @@ import {
 } from '../utils/widget-values.utils'
 import { svgIconUrl } from '../utils/svg-icon.utils'
 import { ScadaMaskView, ScadaSymbolView } from './ScadaSymbolView'
+import { FlexPipeView } from './FlexPipeView'
+import { pipeConditionUnavailable } from '../utils/flex-pipe.utils'
 import { svgIconPreset } from '../constants/svg-icons.constants'
 import { DEFAULT_DATE_TIME_FORMAT, formatDateTime, resolveDisplayDate } from '../utils/date-time-widget.utils'
 
@@ -596,10 +598,21 @@ export function PanelWidget({ widget, onNavigate, runtime }: WidgetComponentProp
   )
 }
 
-function IconGraphic({ widget, values, runtime }: WidgetComponentProps) {
+function IconGraphic({ widget, values, runtime, tagSnapshot }: WidgetComponentProps) {
   const config = widget.config
   const sampleAllowed = useWidgetSampleMode(runtime)
   // The widget frame (WidgetRenderer) paints background, border and radius.
+  if (iconSetOf(config) === 'pipe') {
+    return (
+      <FlexPipeView
+        config={config}
+        width={widget.width}
+        height={widget.height}
+        alt={text(config.alt, widget.name ?? '')}
+        stopped={runtime === true && pipeConditionUnavailable(widget, tagSnapshot, values)}
+      />
+    )
+  }
   if (iconSetOf(config) === 'svg') {
     return (
       <SvgCodeIcon

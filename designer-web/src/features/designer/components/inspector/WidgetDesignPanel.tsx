@@ -25,6 +25,10 @@ import { DEFAULT_SVG_ICON_COLOR, svgIconHeight, svgIconUrl } from '@/features/wi
 import { svgIconPreset } from '@/features/widgets/constants/svg-icons.constants'
 import { IconPickerDialog } from '../IconPickerDialog'
 import { ScadaColorControls, ScadaLevelControls, ScadaSizeControls } from './ScadaSymbolControls'
+import { PipeControls } from './PipeControls'
+import { FlexPipeView } from '@/features/widgets/components/FlexPipeView'
+import { pipeInsertDefaults, pipeShapeOf, replacePipeShape } from '@/features/widgets/utils/flex-pipe.utils'
+import { PIPE_KEYS } from '@/features/widgets/constants/flex-pipe.constants'
 import { replaceScadaSymbol } from '@/features/widgets/utils/scada-defaults.utils'
 import { isStretchSymbol } from '@/features/widgets/utils/scada-stretch.utils'
 import { ScreenTargetSelect } from './ScreenTargetSelect'
@@ -308,8 +312,24 @@ function PanelDesign({ widget, widgets, onChange, onConfigChange, projectId }: T
   )
 }
 
+/** Look settings a pipe keeps when it changes to another kind of fitting. */
+function pipeLook(config: WidgetConfig, wasPipe: boolean): WidgetConfig {
+  if (!wasPipe) return {}
+  const keys = [
+    PIPE_KEYS.diameter,
+    PIPE_KEYS.flanges,
+    PIPE_KEYS.flowing,
+    PIPE_KEYS.reverse,
+    PIPE_KEYS.speed,
+    PIPE_KEYS.size,
+    PIPE_KEYS.spacing,
+    PIPE_KEYS.fluidFill,
+  ]
+  return Object.fromEntries(keys.filter((key) => config[key] !== undefined).map((key) => [key, config[key]]))
+}
+
 /** Symbol (ICON widget): a tintable Lucide glyph or a fixed-color SCADA symbol. */
-function IconDesign({ widget, widgets, onChange, onConfigChange }: TypeDesignProps) {
+function IconDesign({ widget, widgets, onChange, onConfigChange, projectId }: TypeDesignProps) {
   const { t } = useTranslation()
   const config = widget.config
   const iconSet = iconSetOf(config)
@@ -317,18 +337,24 @@ function IconDesign({ widget, widgets, onChange, onConfigChange }: TypeDesignPro
   const [svgView, setSvgView] = useState<'library' | 'code'>('library')
   const scada = iconSet === 'scada'
   const svg = iconSet === 'svg'
+  const pipe = iconSet === 'pipe'
   const symbol = scadaSymbol(config.symbol)
   const svgCode = configString(config, 'svg')
-  const current = scada
-    ? configString(config, 'symbol')
-    : svg
-      ? configString(config, 'svgPreset')
-      : configString(config, 'icon', 'activity')
-  const currentLabel = scada
-    ? (symbol?.title ?? current)
-    : svg
-      ? (svgIconPreset(current)?.title ?? t('designer.properties.svgCustom'))
-      : current
+  const pipeShape = pipeShapeOf(config[PIPE_KEYS.shape])
+  const current = pipe
+    ? pipeShape.id
+    : scada
+      ? configString(config, 'symbol')
+      : svg
+        ? configString(config, 'svgPreset')
+        : configString(config, 'icon', 'activity')
+  const currentLabel = pipe
+    ? t(`designer.palette.iconDialog.pipeShapes.${pipeShape.id}`)
+    : scada
+      ? (symbol?.title ?? current)
+      : svg
+        ? (svgIconPreset(current)?.title ?? t('designer.properties.svgCustom'))
+        : current
   const svgPreviewUrl = svg ? svgIconUrl(svgCode, config.color) : undefined
   const openPicker = (source: IconSet, view: 'library' | 'code' = 'library') => {
     setSvgView(view)
@@ -345,6 +371,7 @@ function IconDesign({ widget, widgets, onChange, onConfigChange }: TypeDesignPro
               { value: 'lucide', label: t('designer.palette.items.LUCIDE_ICONS') },
               { value: 'scada', label: t('designer.palette.items.SCADA_ICONS') },
               { value: 'svg', label: t('designer.palette.items.SVG_ICONS') },
+              { value: 'pipe', label: t('designer.palette.items.PIPE_ICONS') },
             ]}
             onChange={(next) => next !== iconSet && openPicker(next)}
           />
@@ -356,7 +383,16 @@ function IconDesign({ widget, widgets, onChange, onConfigChange }: TypeDesignPro
             aria-label={t('designer.properties.chooseSymbolNamed', { name: currentLabel })}
           >
             <span className="flex size-10 shrink-0 items-center justify-center rounded-lg border border-border/80 bg-background">
-              {svg ? (
+              {pipe ? (
+                <span className="block h-8 w-8">
+                  <FlexPipeView
+                    config={{ ...config, [PIPE_KEYS.diameter]: 7, [PIPE_KEYS.flanges]: false }}
+                    width={32}
+                    height={32}
+                    alt=""
+                  />
+                </span>
+              ) : svg ? (
                 svgPreviewUrl && <img src={svgPreviewUrl} alt="" className="h-8 w-8 object-contain" />
               ) : scada ? (
                 scadaSymbolTintable(current) ? (
@@ -378,7 +414,9 @@ function IconDesign({ widget, widgets, onChange, onConfigChange }: TypeDesignPro
             <span className="min-w-0 flex-1 truncate text-left font-mono">{currentLabel}</span>
             <span className="shrink-0 text-[11px] text-muted-foreground">{t('designer.properties.replaceSymbol')}</span>
           </Button>
-          {svg ? (
+          {pipe ? (
+            <PipeControls widget={widget} projectId={projectId} onChange={onChange} onConfigChange={onConfigChange} />
+          ) : svg ? (
             <>
               <Button
                 type="button"
@@ -484,6 +522,18 @@ function IconDesign({ widget, widgets, onChange, onConfigChange }: TypeDesignPro
         current={picker === iconSet ? current : undefined}
         initialSvg={svg ? svgCode : undefined}
         initialView={svgView}
+        initialPipe={
+          pipe
+            ? {
+                pipeRender: config[PIPE_KEYS.render] === 'flat' ? 'flat' : '3d',
+                flowAnimation: config[PIPE_KEYS.animation] as never,
+                flowColor:
+                  typeof config[PIPE_KEYS.flowColor] === 'string' ? (config[PIPE_KEYS.flowColor] as string) : undefined,
+                pipeColor:
+                  typeof config[PIPE_KEYS.color] === 'string' ? (config[PIPE_KEYS.color] as string) : undefined,
+              }
+            : undefined
+        }
         initialConfig={{
           color: typeof config.color === 'string' ? config.color : undefined,
           strokeWidth: typeof config.strokeWidth === 'number' ? config.strokeWidth : undefined,
@@ -492,7 +542,20 @@ function IconDesign({ widget, widgets, onChange, onConfigChange }: TypeDesignPro
         }}
         onOpenChange={(open) => !open && setPicker(null)}
         onSelect={(selection) => {
-          if (selection.iconSet === 'svg') {
+          if (selection.iconSet === 'pipe') {
+            const next = pipeShapeOf(selection.shape)
+            if (pipe && next.kind === pipeShape.kind) {
+              // Same kind of fitting: the frame stays, only the shape and the look change.
+              onConfigChange({ ...replacePipeShape(config, selection.shape), ...selection.config })
+            } else {
+              // Another kind (or another icon set): the frame takes the proportions of the new shape.
+              const defaults = pipeInsertDefaults(selection.shape, selection.config)
+              onChange({
+                ...defaults.size,
+                config: { ...replacePipeShape(config, selection.shape), ...defaults.config, ...pipeLook(config, pipe) },
+              })
+            }
+          } else if (selection.iconSet === 'svg') {
             // Same position and width; the height follows the new icon's proportions.
             onChange({
               height: svgIconHeight(selection.svg, widget.width),
