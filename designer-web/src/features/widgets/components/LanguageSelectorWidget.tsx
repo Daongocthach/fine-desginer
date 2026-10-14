@@ -1,4 +1,4 @@
-import { Globe2 } from 'lucide-react'
+import { Languages } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { Button } from '@/common/components/ui/button'
 import {
@@ -31,7 +31,7 @@ export function LanguageSelectorWidget({
       title={canSelectLanguage ? t('common.selectLanguage') : t('widgets.languageSelector.unavailable')}
       onPointerDown={canSelectLanguage ? (event) => event.stopPropagation() : undefined}
     >
-      <Globe2 aria-hidden="true" size={iconSize} style={{ color: iconColor }} />
+      <Languages aria-hidden="true" size={iconSize} style={{ color: iconColor }} />
     </Button>
   )
 
