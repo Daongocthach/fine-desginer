@@ -13,6 +13,7 @@ import {
 } from './scada-stretch.utils'
 import { SCADA_ZONE_CONFIG_KEYS } from './scada-svg.utils'
 import { scadaSymbol, scadaSymbolHeight, scadaSymbolZones } from './scada-symbols.utils'
+import { supportsScadaLevel } from './scada-tank-level.utils'
 
 export interface ScadaFrame {
   x: number
@@ -54,6 +55,9 @@ export function scadaInsertDefaults(
     }
   }
   const config: WidgetConfig = { iconSet: 'scada', symbol: symbolId }
+  // A new tank comes with its level on (value, min–max, liquid in the body), ready to bind.
+  if (supportsScadaLevel(symbolId))
+    Object.assign(config, { scadaLevel: 50, scadaLevelMin: 0, scadaLevelMax: 100, scadaLevelBody: true })
   // Symbols resize like a rectangle: a side handle changes one dimension and the drawing stretches with it.
   return { size: { width, height: scadaSymbolHeight(symbolId, width) }, config }
 }

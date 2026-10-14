@@ -9,15 +9,7 @@ import { mapMotorPlcToMotorProps, mapTankPlcToTankProps } from './scada-adapter'
 
 describe('SCADA MotorPump Component', () => {
   it('renders running status with telemetry readouts and badge', () => {
-    render(
-      <MotorPump
-        status="running"
-        label="BƠM 01"
-        speedRpm={1450}
-        currentA={12.4}
-        pressureBar={3.2}
-      />,
-    )
+    render(<MotorPump status="running" label="BƠM 01" speedRpm={1450} currentA={12.4} pressureBar={3.2} />)
 
     expect(screen.getByRole('img', { name: /BƠM 01 - running/i })).toBeInTheDocument()
     expect(screen.getByText('RUNNING')).toBeInTheDocument()
@@ -91,7 +83,7 @@ describe('SCADA RawWaterBasin, PressureGauge and FlowMeter', () => {
   it('renders pressure gauge with needle rotation', () => {
     const { container } = render(<PressureGauge value={3.2} max={10} tagCode="PT-201" />)
     expect(screen.getByRole('img', { name: /PT-201 - 3.2 bar/i })).toBeInTheDocument()
-    const needle = container.querySelector('#gauge-needle')
+    const needle = container.querySelector('[data-gauge-needle]')
     expect(needle).toBeInTheDocument()
   })
 

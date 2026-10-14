@@ -173,6 +173,7 @@ export function PositionSection({ widget, widgets, onChange, onConfigChange }: P
             prefix="X"
             ariaLabel={t('designer.properties.positionX')}
             value={widget.x}
+            step={0.1}
             unit="px"
             disabled={fixed}
             onChange={(x) => onChange({ x })}
@@ -181,6 +182,7 @@ export function PositionSection({ widget, widgets, onChange, onConfigChange }: P
             prefix="Y"
             ariaLabel={t('designer.properties.positionY')}
             value={widget.y}
+            step={0.1}
             unit="px"
             disabled={fixed}
             onChange={(y) => onChange({ y })}

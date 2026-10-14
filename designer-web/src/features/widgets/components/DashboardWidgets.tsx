@@ -18,6 +18,9 @@ import {
 import { svgIconUrl } from '../utils/svg-icon.utils'
 import { ScadaMaskView, ScadaSymbolView } from './ScadaSymbolView'
 import { FlexPipeView } from './FlexPipeView'
+import { ScadaDialView } from './ScadaDialView'
+import { ScadaAnimationLayer } from './ScadaAnimationLayer'
+import { isScadaAnimationRunning, readScadaAnimation, scadaAnimationModeOf } from '../utils/scada-animation.utils'
 import { pipeConditionUnavailable } from '../utils/flex-pipe.utils'
 import { svgIconPreset } from '../constants/svg-icons.constants'
 import { DEFAULT_DATE_TIME_FORMAT, formatDateTime, resolveDisplayDate } from '../utils/date-time-widget.utils'
@@ -600,8 +603,12 @@ export function PanelWidget({ widget, onNavigate, runtime }: WidgetComponentProp
 
 function IconGraphic({ widget, values, runtime, tagSnapshot }: WidgetComponentProps) {
   const config = widget.config
+  const locale = useWidgetLocale()
   const sampleAllowed = useWidgetSampleMode(runtime)
   // The widget frame (WidgetRenderer) paints background, border and radius.
+  if (iconSetOf(config) === 'gauge') {
+    return <ScadaDialView config={config} alt={text(config.alt, widget.name ?? '')} locale={locale} />
+  }
   if (iconSetOf(config) === 'pipe') {
     return (
       <FlexPipeView
@@ -625,23 +632,34 @@ function IconGraphic({ widget, values, runtime, tagSnapshot }: WidgetComponentPr
   if (iconSetOf(config) === 'scada') {
     const url = scadaSymbolUrl(config.symbol)
     const symbol = scadaSymbol(config.symbol)
-    if (url && symbol?.style === 'pid') {
-      return (
+    const fill = scadaFillsFrame(config)
+    const graphic =
+      url && symbol?.style === 'pid' ? (
         <ScadaMaskView
           symbolId={symbol.id}
           color={scadaTintColor(config.color)}
           alt={text(config.alt, symbol.title)}
-          fill={scadaFillsFrame(config)}
+          fill={fill}
+        />
+      ) : (
+        <ScadaSymbolView
+          config={config}
+          width={widget.width}
+          height={widget.height}
+          alt={text(config.alt, symbol?.title ?? '')}
         />
       )
-    }
+    if (!symbol || scadaAnimationModeOf(config) === 'off') return graphic
     return (
-      <ScadaSymbolView
-        config={config}
-        width={widget.width}
-        height={widget.height}
-        alt={text(config.alt, symbol?.title ?? '')}
-      />
+      <ScadaAnimationLayer
+        viewWidth={symbol.width}
+        viewHeight={symbol.height}
+        fill={fill}
+        settings={readScadaAnimation(config)}
+        running={isScadaAnimationRunning(widget, { runtime, snapshot: tagSnapshot, values })}
+      >
+        {graphic}
+      </ScadaAnimationLayer>
     )
   }
   const requestedIcon = text(config.icon, 'activity')

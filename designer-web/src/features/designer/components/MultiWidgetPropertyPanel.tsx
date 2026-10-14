@@ -90,7 +90,7 @@ export const MultiWidgetPropertyPanel = memo(function MultiWidgetPropertyPanel({
       <Input
         key={`${key}:${value ?? 'mixed'}`}
         label={label}
-        inputMode="numeric"
+        inputMode="decimal"
         defaultValue={value === undefined ? '' : String(value)}
         placeholder={t('designer.multiEdit.mixed')}
         onKeyDown={commitOnEnter}
@@ -99,7 +99,7 @@ export const MultiWidgetPropertyPanel = memo(function MultiWidgetPropertyPanel({
           const next = Number(text)
           if (!text || !Number.isFinite(next) || next === value) return
           const minimum = key === 'width' || key === 'height' ? 1 : key === 'rotation' ? -360 : 0
-          patchAll({ [key]: Math.max(minimum, Math.round(next)) })
+          patchAll({ [key]: Math.max(minimum, Math.round(next * 10) / 10) })
         }}
         className={INSPECTOR_FIELD_CLASS}
         labelClassName={INSPECTOR_FIELD_LABEL_CLASS}

@@ -214,7 +214,7 @@ export function DataBindingPanel({
   }
 
   const canAdd = !disabled && tags.length > 0
-  const addPicker = (variant: 'header' | 'empty') => (
+  const addPicker = (
     <TagPicker
       tags={tags}
       disabled={!canAdd}
@@ -222,18 +222,15 @@ export function DataBindingPanel({
       trigger={
         <Button
           type="button"
-          variant={variant === 'empty' ? 'default' : 'ghost'}
+          variant="ghost"
           size="sm"
           disabled={!canAdd}
           title={t('designer.binding.addHint')}
           aria-label={t('designer.properties.addBinding')}
-          className={cn(
-            'gap-1 text-xs',
-            variant === 'empty' ? 'h-8 rounded-lg px-3' : 'h-7 rounded-md px-2 text-primary hover:text-primary',
-          )}
+          className="h-7 gap-1 rounded-md px-2 text-xs text-primary hover:text-primary"
         >
           <Plus size={13} aria-hidden="true" />
-          {variant === 'empty' ? t('designer.properties.addBinding') : t('designer.binding.add')}
+          {t('designer.binding.add')}
         </Button>
       }
     />
@@ -255,7 +252,7 @@ export function DataBindingPanel({
         ) : (
           <span />
         )}
-        {bindings.length > 0 && addPicker('header')}
+        {addPicker}
       </div>
 
       {loading && (
@@ -290,7 +287,6 @@ export function DataBindingPanel({
           <p className="max-w-56 text-[11px] leading-relaxed text-muted-foreground">
             {!loading && tags.length === 0 ? t('designer.binding.noTags') : t('designer.binding.emptyHint')}
           </p>
-          {tags.length > 0 && addPicker('empty')}
         </div>
       ) : pageEntries.length === 0 ? (
         <p className="py-4 text-center text-xs text-muted-foreground">{t('designer.properties.noMatchingTags')}</p>

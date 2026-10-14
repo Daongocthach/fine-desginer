@@ -1,9 +1,33 @@
 import { HMI_COLORS } from '../constants/hmi-colors.constants'
 import type { WidgetComponentProps } from '../types'
+import { PressureGauge } from './scada/PressureGauge'
+import { bindingDataState } from '../utils/data-state.utils'
 import { formatWidgetNumber } from '../utils/widget-values.utils'
 
-export function GaugeWidget({ widget, value }: WidgetComponentProps) {
+export function GaugeWidget({ widget, value, tagSnapshot, runtime }: WidgetComponentProps) {
   const config = widget.config
+  if (config.layout === 'dial') {
+    const min = typeof config.min === 'number' && Number.isFinite(config.min) ? config.min : 0
+    const max =
+      typeof config.max === 'number' && Number.isFinite(config.max) && config.max > min ? config.max : min + 100
+    const bound = (widget.bindings ?? []).some((binding) => binding.property === 'value' && binding.tagId)
+    const unavailable = runtime && bound && bindingDataState(widget, 'value', tagSnapshot) !== 'good'
+    const raw = value ?? (bound && runtime ? undefined : config.value)
+    const numeric = typeof raw === 'number' ? raw : typeof raw === 'string' && raw.trim() ? Number(raw) : Number.NaN
+    const usable = !unavailable && Number.isFinite(numeric)
+    return (
+      <PressureGauge
+        fit
+        className="h-full w-full"
+        value={usable ? numeric : min}
+        min={min}
+        max={max}
+        unit={typeof config.unit === 'string' ? config.unit : ''}
+        tagCode={typeof config.label === 'string' ? config.label : ''}
+        valueText={usable ? formatWidgetNumber(numeric, config.decimals) : '—'}
+      />
+    )
+  }
   const min = typeof config.min === 'number' ? config.min : 0
   const max = typeof config.max === 'number' ? config.max : 100
   const raw = typeof value === 'number' ? value : typeof config.value === 'number' ? config.value : min

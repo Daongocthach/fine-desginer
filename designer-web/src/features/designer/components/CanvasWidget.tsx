@@ -1,6 +1,7 @@
 import { memo, useRef, type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 import { RotateCw } from 'lucide-react'
+import { Button } from '@/common/components/ui/button'
 import type { ProjectLanguage } from '@/features/projects/types'
 import type { TagValueSnapshot } from '@/features/tags/types'
 import { WidgetRenderer } from '@/features/widgets/components/WidgetRenderer'
@@ -22,49 +23,49 @@ export const RESIZE_HANDLES: Array<{
   {
     direction: 'nw',
     labelKey: 'designer.canvas.resizeHandle.topLeft',
-    className: '-left-1.5 -top-1.5',
+    className: 'left-0 top-0 -translate-x-1/2 -translate-y-1/2',
     cursor: 'nwse-resize',
   },
   {
     direction: 'n',
     labelKey: 'designer.canvas.resizeHandle.top',
-    className: 'left-1/2 -top-1.5 -translate-x-1/2',
+    className: 'left-1/2 top-0 -translate-x-1/2 -translate-y-1/2',
     cursor: 'ns-resize',
   },
   {
     direction: 'ne',
     labelKey: 'designer.canvas.resizeHandle.topRight',
-    className: '-right-1.5 -top-1.5',
+    className: 'right-0 top-0 translate-x-1/2 -translate-y-1/2',
     cursor: 'nesw-resize',
   },
   {
     direction: 'e',
     labelKey: 'designer.canvas.resizeHandle.right',
-    className: '-right-1.5 top-1/2 -translate-y-1/2',
+    className: 'right-0 top-1/2 translate-x-1/2 -translate-y-1/2',
     cursor: 'ew-resize',
   },
   {
     direction: 'se',
     labelKey: 'designer.canvas.resizeHandle.bottomRight',
-    className: '-bottom-1.5 -right-1.5',
+    className: 'bottom-0 right-0 translate-x-1/2 translate-y-1/2',
     cursor: 'nwse-resize',
   },
   {
     direction: 's',
     labelKey: 'designer.canvas.resizeHandle.bottom',
-    className: '-bottom-1.5 left-1/2 -translate-x-1/2',
+    className: 'bottom-0 left-1/2 -translate-x-1/2 translate-y-1/2',
     cursor: 'ns-resize',
   },
   {
     direction: 'sw',
     labelKey: 'designer.canvas.resizeHandle.bottomLeft',
-    className: '-bottom-1.5 -left-1.5',
+    className: 'bottom-0 left-0 -translate-x-1/2 translate-y-1/2',
     cursor: 'nesw-resize',
   },
   {
     direction: 'w',
     labelKey: 'designer.canvas.resizeHandle.left',
-    className: '-left-1.5 top-1/2 -translate-y-1/2',
+    className: 'left-0 top-1/2 -translate-x-1/2 -translate-y-1/2',
     cursor: 'ew-resize',
   },
 ]
@@ -73,6 +74,7 @@ export interface CanvasWidgetProps {
   widget: DesignerWidget
   /** What the renderer shows; popups are always shown on the canvas. */
   renderedWidget: DesignerWidget
+  zoom?: number
   zIndex: number
   selected: boolean
   /** Key of the table cell selected inside this widget (each cell is a Text widget). */
@@ -122,6 +124,7 @@ function CanvasWidgetComponent({
   focused = false,
   focusedContainer = false,
   handActive,
+  zoom = 1,
   values,
   projectId,
   runtime,
@@ -503,18 +506,26 @@ function CanvasWidgetComponent({
         !handActive &&
         !widget.locked &&
         RESIZE_HANDLES.filter((handle) => resizeRules.handles.includes(handle.direction)).map((handle) => (
-          <button
+          <Button
+            variant="ghost"
             key={handle.direction}
             type="button"
             data-resize-handle={handle.direction}
             aria-label={t(handle.labelKey)}
             onPointerDown={(event) => onResizeStart(event, widget, handle.direction)}
-            className={`absolute z-10 h-3 w-3 touch-none rounded-sm border border-background bg-primary ${handle.className}`}
-            style={{ cursor: handle.cursor }}
+            className={`absolute z-10 min-h-0 touch-none rounded-sm border border-background bg-primary p-0 hover:bg-primary ${handle.className}`}
+            style={{
+              cursor: handle.cursor,
+              width: 10 / zoom,
+              height: 10 / zoom,
+              borderWidth: 1 / zoom,
+              borderRadius: 2 / zoom,
+            }}
           />
         ))}
       {selected && showResizeHandles && !handActive && !widget.locked && !popupWidget && onRotateCommit && (
-        <button
+        <Button
+          variant="ghost"
           type="button"
           aria-label={t('designer.tools.rotate')}
           title={t('designer.tools.rotateHint')}
@@ -522,11 +533,11 @@ function CanvasWidgetComponent({
           onPointerMove={moveRotate}
           onPointerUp={(event) => endRotate(event)}
           onPointerCancel={(event) => endRotate(event, true)}
-          className="absolute -top-7 left-1/2 z-10 flex h-5 w-5 -translate-x-1/2 touch-none items-center justify-center rounded-full border border-primary bg-background text-primary shadow-sm"
-          style={{ cursor: 'grab' }}
+          className="absolute left-1/2 z-10 flex min-h-0 p-0 -translate-x-1/2 touch-none items-center justify-center rounded-full border border-primary bg-background text-primary shadow-sm"
+          style={{ cursor: 'grab', top: -28 / zoom, width: 20 / zoom, height: 20 / zoom, borderWidth: 1 / zoom }}
         >
-          <RotateCw size={11} aria-hidden="true" />
-        </button>
+          <RotateCw style={{ width: 11 / zoom, height: 11 / zoom }} aria-hidden="true" />
+        </Button>
       )}
     </div>
   )

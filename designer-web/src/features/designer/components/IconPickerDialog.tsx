@@ -18,7 +18,11 @@ import { cn } from '@/utils/cn'
 import { selectResolvedTheme, useThemeStore } from '@/providers/theme'
 import lucideCategoriesJson from '../constants/lucide-categories.json'
 import { SvgIconPickerBody, type SvgIconSelection } from './SvgIconPickerBody'
-import { PipePickerBody, type PipeIconSelection } from './PipePickerBody'
+import type { PipeIconSelection } from './PipePickerBody'
+import { PIPE_DEFAULTS, PIPE_SHAPES, type PipeShape } from '@/features/widgets/constants/flex-pipe.constants'
+import { FlexPipeView } from '@/features/widgets/components/FlexPipeView'
+import { ScadaDialView } from '@/features/widgets/components/ScadaDialView'
+import { DIAL_STYLES, type DialStyle } from '@/features/widgets/constants/scada-dial.constants'
 
 export interface IconCustomizerConfig {
   color: string
@@ -33,6 +37,13 @@ export type IconPickerSelection =
   | { iconSet: 'scada'; symbol: string }
   | SvgIconSelection
   | PipeIconSelection
+  | DialIconSelection
+
+/** A dial gauge face (value, range and unit are set in the inspector). */
+export interface DialIconSelection {
+  iconSet: 'gauge'
+  style: DialStyle
+}
 
 export interface IconPickerDialogProps {
   open: boolean
@@ -60,6 +71,8 @@ interface PickerItem {
   search: string
   /** Drawing style of a SCADA symbol (filtered separately from the category). */
   style?: ScadaSymbolStyle
+  pipeShape?: PipeShape
+  dialStyle?: DialStyle
 }
 
 interface PickerCategory {
@@ -105,6 +118,29 @@ const SCADA_ITEMS: PickerItem[] = SCADA_SYMBOLS.map((symbol) => ({
   style: symbol.style,
 }))
 
+SCADA_ITEMS.unshift(
+  ...PIPE_SHAPES.map((shape) => ({
+    id: `dynamic-pipe-${shape.id}`,
+    label: shape.id,
+    categories: ['pipes'],
+    search: `pipe water ống nước dong chay ${shape.kind} ${shape.id}`,
+    pipeShape: shape.id,
+    style: '3d' as const,
+  })),
+)
+
+// Dial gauge faces drawn in code (value, min–max and unit configurable), with the meters.
+SCADA_ITEMS.unshift(
+  ...DIAL_STYLES.map((dial) => ({
+    id: `dynamic-dial-${dial.id}`,
+    label: dial.id,
+    categories: ['meters'],
+    search: `gauge dial meter đồng hồ dong ho kim áp suất ap suat ${dial.id}`,
+    dialStyle: dial.id,
+    style: '3d' as const,
+  })),
+)
+
 const DEFAULT_STROKE = 2
 const DEFAULT_SIZE = 32
 
@@ -119,15 +155,7 @@ export function IconPickerDialog(props: IconPickerDialogProps) {
     <Dialog open={props.open} onOpenChange={props.onOpenChange}>
       {/* A fresh body per opening and source: the customizer starts from the widget look each time. */}
       {props.open &&
-        (props.source === 'pipe' ? (
-          <PipePickerBody
-            onOpenChange={props.onOpenChange}
-            onSelect={props.onSelect}
-            mode={props.mode ?? 'insert'}
-            current={props.current}
-            initial={props.initialPipe}
-          />
-        ) : props.source === 'svg' ? (
+        (props.source === 'svg' ? (
           <SvgIconPickerBody
             key={`svg-${props.initialView ?? 'library'}`}
             onOpenChange={props.onOpenChange}
@@ -152,14 +180,17 @@ function IconPickerBody({
   mode = 'insert',
   current,
   initialConfig,
+  initialPipe,
 }: IconPickerDialogProps) {
   const { t } = useTranslation()
   const theme = useThemeStore(selectResolvedTheme)
   const themeColor = theme === 'dark' ? '#f8fafc' : '#0f172a'
-  const scada = source === 'scada'
+  const scada = source === 'scada' || source === 'pipe' || source === 'gauge'
 
   const [search, setSearch] = useState('')
-  const [selectedCategory, setSelectedCategory] = useState<string | null>(null)
+  const [selectedCategory, setSelectedCategory] = useState<string | null>(
+    source === 'pipe' ? 'pipes' : source === 'gauge' ? 'meters' : null,
+  )
   const [style, setStyle] = useState<ScadaSymbolStyle | 'all'>('all')
   const deferredSearch = useDeferredValue(search)
   // Infinite scroll count; a new search, category or style starts again from the first page.
@@ -174,8 +205,30 @@ function IconPickerBody({
   const [absoluteStrokeWidth, setAbsoluteStrokeWidth] = useState(initialConfig?.absoluteStrokeWidth ?? false)
 
   const items = useMemo(
-    () => (scada ? SCADA_ITEMS.filter((item) => style === 'all' || item.style === style) : LUCIDE_ITEMS),
-    [scada, style],
+    () =>
+      scada
+        ? SCADA_ITEMS.filter(
+            (item) =>
+              style === 'all' || item.style === style || ((item.pipeShape || item.dialStyle) && style === 'flat'),
+          ).map((item) =>
+            item.pipeShape
+              ? {
+                  ...item,
+                  label: t(`designer.palette.iconDialog.pipeShapes.${item.pipeShape}`),
+                  search:
+                    `${item.search} ${t(`designer.palette.iconDialog.pipeShapes.${item.pipeShape}`)}`.toLowerCase(),
+                }
+              : item.dialStyle
+                ? {
+                    ...item,
+                    label: t(`designer.palette.iconDialog.dialStyles.${item.dialStyle}`),
+                    search:
+                      `${item.search} ${t(`designer.palette.iconDialog.dialStyles.${item.dialStyle}`)}`.toLowerCase(),
+                  }
+                : item,
+          )
+        : LUCIDE_ITEMS,
+    [scada, style, t],
   )
   const categories = useMemo<PickerCategory[]>(
     () =>
@@ -208,6 +261,27 @@ function IconPickerBody({
   const effectiveStrokeWidth = absoluteStrokeWidth ? (strokeWidth * 24) / size : strokeWidth
 
   const handleSelect = (id: string) => {
+    const dial = items.find((item) => item.id === id && item.dialStyle)
+    if (dial?.dialStyle) {
+      onSelect({ iconSet: 'gauge', style: dial.dialStyle })
+      onOpenChange(false)
+      return
+    }
+    const pipe = items.find((item) => item.id === id && item.pipeShape)
+    if (pipe?.pipeShape) {
+      onSelect({
+        iconSet: 'pipe',
+        shape: pipe.pipeShape,
+        config: {
+          pipeRender: style === 'flat' ? 'flat' : (initialPipe?.pipeRender ?? PIPE_DEFAULTS.render),
+          flowAnimation: initialPipe?.flowAnimation ?? PIPE_DEFAULTS.animation,
+          flowColor: initialPipe?.flowColor ?? PIPE_DEFAULTS.flowColor,
+          pipeColor: initialPipe?.pipeColor ?? PIPE_DEFAULTS.color,
+        },
+      })
+      onOpenChange(false)
+      return
+    }
     onSelect(
       scada
         ? { iconSet: 'scada', symbol: id }
@@ -427,7 +501,10 @@ function IconPickerBody({
                 )}
               >
                 {visible.map((item) => {
-                  const selected = item.id === current
+                  const selected =
+                    item.id === current ||
+                    (source === 'pipe' && item.pipeShape === current) ||
+                    (source === 'gauge' && item.dialStyle === current)
                   return (
                     <Button
                       key={item.id}
@@ -446,7 +523,36 @@ function IconPickerBody({
                     >
                       {scada ? (
                         <>
-                          <ScadaThumbnail id={item.id} tinted={item.style === 'pid'} />
+                          {item.dialStyle ? (
+                            <span className="flex h-20 w-full items-center justify-center rounded-lg bg-white p-1">
+                              <ScadaDialView
+                                config={{
+                                  iconSet: 'gauge',
+                                  gaugeStyle: item.dialStyle,
+                                  value: 6.2,
+                                  min: 0,
+                                  max: 10,
+                                  unit: 'bar',
+                                }}
+                                alt=""
+                              />
+                            </span>
+                          ) : item.pipeShape ? (
+                            <span className="flex h-20 w-full items-center justify-center rounded-lg bg-white p-2">
+                              <FlexPipeView
+                                config={{
+                                  pipeShape: item.pipeShape,
+                                  pipeRender: style === 'flat' ? 'flat' : '3d',
+                                  pipeDiameter: 12,
+                                }}
+                                width={96}
+                                height={64}
+                                alt=""
+                              />
+                            </span>
+                          ) : (
+                            <ScadaThumbnail id={item.id} tinted={item.style === 'pid'} />
+                          )}
                           <span className="w-full truncate text-center text-[10px] font-normal text-muted-foreground">
                             {item.label}
                           </span>

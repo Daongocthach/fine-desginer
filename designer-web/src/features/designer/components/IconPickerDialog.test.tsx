@@ -7,6 +7,22 @@ function search(value: string) {
 }
 
 describe('IconPickerDialog', () => {
+  it('inserts an animated pipe from the SCADA pipes category', () => {
+    const onSelect = vi.fn()
+    render(<IconPickerDialog open source="scada" onOpenChange={vi.fn()} onSelect={onSelect} />)
+    search('ống nước')
+    const pipes = document.querySelectorAll('[data-pipe-shape]')
+    expect(pipes.length).toBe(11)
+    fireEvent.click(pipes[0].closest('button')!)
+    expect(onSelect).toHaveBeenCalledWith(
+      expect.objectContaining({
+        iconSet: 'pipe',
+        shape: 'lr',
+        config: expect.objectContaining({ flowAnimation: 'dash' }),
+      }),
+    )
+  })
+
   it('renders the Lucide customizer controls', () => {
     render(<IconPickerDialog open onOpenChange={vi.fn()} onSelect={vi.fn()} />)
     expect(screen.getByRole('dialog')).toBeInTheDocument()

@@ -24,10 +24,15 @@ const SYMBOL_BY_ID = new Map(SCADA_SYMBOLS.map((symbol) => [symbol.id, symbol]))
  * colors), SVG code (built-in presets or code written by the user) or flexible
  * pipes drawn at the frame size with an animated flow.
  */
-export type IconSet = 'lucide' | 'scada' | 'svg' | 'pipe'
+export type IconSet = 'lucide' | 'scada' | 'svg' | 'pipe' | 'gauge'
 
 export function iconSetOf(config: WidgetConfig): IconSet {
-  return config.iconSet === 'scada' || config.iconSet === 'svg' || config.iconSet === 'pipe' ? config.iconSet : 'lucide'
+  return config.iconSet === 'scada' ||
+    config.iconSet === 'svg' ||
+    config.iconSet === 'pipe' ||
+    config.iconSet === 'gauge'
+    ? config.iconSet
+    : 'lucide'
 }
 
 export function scadaSymbol(id: unknown): ScadaSymbol | undefined {

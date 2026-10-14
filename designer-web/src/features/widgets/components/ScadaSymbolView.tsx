@@ -1,7 +1,10 @@
 import { useId, useMemo } from 'react'
 import type { ScadaStretchSpec } from '../constants/scada-stretch.constants'
 import { useScadaSvgSource } from '../hooks/useScadaSvgSource'
-import { isScadaLevelEnabled } from '../utils/scada-tank-level.utils'
+import { isScadaLevelEnabled, scadaLevelWindow } from '../utils/scada-tank-level.utils'
+import { isTankBodyLiquidOn, scadaTankBody } from '../utils/scada-tank-body.utils'
+import { useWidgetLocale } from '../hooks/useWidgetLocale'
+import { ScadaTankLiquid } from './ScadaTankLiquid'
 import { ScadaLevelView } from './ScadaLevelView'
 import { ScadaPlainImage } from './ScadaPlainImage'
 import {
@@ -41,11 +44,36 @@ function useIdPrefix(): string {
  * length changes while thickness and connectors keep their size. The same component draws the
  * designer canvas, preview and runtime.
  */
-export function ScadaSymbolView({ config, width, height, alt }: ScadaSymbolViewProps) {
+export function ScadaSymbolView(props: ScadaSymbolViewProps) {
+  const { config } = props
+  const symbolId = typeof config.symbol === 'string' ? config.symbol : undefined
+  const locale = useWidgetLocale()
+  const graphic = <ScadaSymbolGraphic {...props} />
+  const body = isTankBodyLiquidOn(config) ? scadaTankBody(symbolId) : undefined
+  const symbol = scadaSymbol(symbolId)
+  if (!body || !symbol) return graphic
+  // The liquid of the level fills the tank body, over the drawing.
+  return (
+    <div className="relative h-full w-full">
+      {graphic}
+      <ScadaTankLiquid
+        body={body}
+        config={config}
+        viewWidth={symbol.width}
+        viewHeight={symbol.height}
+        fill={scadaFillsFrame(config)}
+        locale={locale}
+      />
+    </div>
+  )
+}
+
+function ScadaSymbolGraphic({ config, width, height, alt }: ScadaSymbolViewProps) {
   const symbolId = typeof config.symbol === 'string' ? config.symbol : undefined
   const colors = readScadaZoneColors(config)
   const fill = scadaFillsFrame(config)
-  if (symbolId && isScadaLevelEnabled(config)) {
+  // Tanks with a sight glass move its bar; the others are drawn as they are (the body shows the level).
+  if (symbolId && isScadaLevelEnabled(config) && scadaLevelWindow(symbolId)) {
     return <ScadaLevelView symbolId={symbolId} config={config} alt={alt} fill={fill} />
   }
   const spec = isStretchSymbol(config) ? scadaStretchSpec(symbolId) : undefined

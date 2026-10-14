@@ -17,16 +17,14 @@ export function PressureGauge({
   const reactId = useId()
   const uid = (customId || reactId).replace(/[:]/g, '_')
 
-  // Clamp gauge reading
-  const clamped = Math.max(min, Math.min(max, Number.isFinite(value) ? value : min))
+  const lower = Number.isFinite(min) ? min : 0
+  const upper = Number.isFinite(max) && max > lower ? max : lower + 100
+  const clamped = Math.max(lower, Math.min(upper, Number.isFinite(value) ? value : lower))
   // Range is 240 degrees total: -120 deg (min) to +120 deg (max)
-  const angle = -120 + ((clamped - min) / Math.max(1, max - min)) * 240
+  const angle = -120 + ((clamped - lower) / (upper - lower)) * 240
 
   return (
-    <div
-      className={cn('relative inline-flex flex-col items-center select-none', className)}
-      style={style}
-    >
+    <div className={cn('relative inline-flex flex-col items-center select-none', className)} style={style}>
       <svg
         viewBox="0 0 140 160"
         className={fit ? 'h-full w-full drop-shadow-md' : 'h-auto w-full max-w-full drop-shadow-md'}
@@ -64,7 +62,7 @@ export function PressureGauge({
         <circle cx="70" cy="65" r="46" fill={`url(#${uid}-dialShade)`} />
 
         {/* Scale Arc Ticks & Numbers */}
-        <g id="dial-ticks">
+        <g data-gauge-scale="true">
           {/* Green normal zone arc (0 to 6 bar) */}
           <circle
             cx="70"
@@ -90,13 +88,45 @@ export function PressureGauge({
             opacity="0.8"
           />
 
-          {/* Dial major tick numbers */}
-          <text x="44" y="90" fontSize="8" fontWeight="700" fill="#334155" fontFamily="monospace" textAnchor="middle">0</text>
-          <text x="38" y="68" fontSize="8" fontWeight="700" fill="#334155" fontFamily="monospace" textAnchor="middle">2</text>
-          <text x="48" y="48" fontSize="8" fontWeight="700" fill="#334155" fontFamily="monospace" textAnchor="middle">4</text>
-          <text x="70" y="38" fontSize="8" fontWeight="700" fill="#334155" fontFamily="monospace" textAnchor="middle">6</text>
-          <text x="92" y="48" fontSize="8" fontWeight="700" fill="#334155" fontFamily="monospace" textAnchor="middle">8</text>
-          <text x="98" y="68" fontSize="8" fontWeight="700" fill="#ef4444" fontFamily="monospace" textAnchor="middle">10</text>
+          {/* Tick positions and labels follow the configured measurement range. */}
+          {Array.from({ length: 31 }, (_, index) => {
+            const radians = ((-120 + index * 8) * Math.PI) / 180
+            const major = index % 6 === 0
+            const point = (radius: number) => ({
+              x: 70 + Math.sin(radians) * radius,
+              y: 65 - Math.cos(radians) * radius,
+            })
+            const outer = point(42)
+            const inner = point(major ? 36 : 39)
+            const label = point(29)
+            const tickValue = lower + ((upper - lower) * index) / 30
+            return (
+              <g key={index}>
+                <line
+                  x1={inner.x}
+                  y1={inner.y}
+                  x2={outer.x}
+                  y2={outer.y}
+                  stroke="#334155"
+                  strokeWidth={major ? 1.2 : 0.6}
+                />
+                {major && (
+                  <text
+                    x={label.x}
+                    y={label.y}
+                    dy="0.35em"
+                    fontSize="7"
+                    fontWeight="700"
+                    fill="#334155"
+                    fontFamily="monospace"
+                    textAnchor="middle"
+                  >
+                    {Number(tickValue.toPrecision(5))}
+                  </text>
+                )}
+              </g>
+            )
+          })}
 
           {/* Unit caption inside dial */}
           <text x="70" y="56" fontSize="7" fontWeight="600" fill="#64748b" fontFamily="system-ui" textAnchor="middle">
@@ -106,7 +136,7 @@ export function PressureGauge({
 
         {/* Rotating Needle (Smooth CSS transform) */}
         <g
-          id="gauge-needle"
+          data-gauge-needle="true"
           style={{
             transformOrigin: '70px 65px',
             transform: `rotate(${angle}deg)`,
@@ -114,7 +144,16 @@ export function PressureGauge({
           }}
         >
           {/* Needle shadow */}
-          <line x1="72" y1="67" x2="72" y2="33" stroke="#000000" strokeWidth="2.5" strokeOpacity="0.3" strokeLinecap="round" />
+          <line
+            x1="72"
+            y1="67"
+            x2="72"
+            y2="33"
+            stroke="#000000"
+            strokeWidth="2.5"
+            strokeOpacity="0.3"
+            strokeLinecap="round"
+          />
           {/* Red indicator needle */}
           <line x1="70" y1="73" x2="70" y2="31" stroke="#dc2626" strokeWidth="2" strokeLinecap="round" />
           <polygon points="70,27 68,34 72,34" fill="#dc2626" />
@@ -125,37 +164,20 @@ export function PressureGauge({
         <circle cx="70" cy="65" r="3" fill="#cbd5e1" />
 
         {/* Glass reflection glare */}
-        <path
-          d="M34 50 A46 46 0 0 1 106 50 Z"
-          fill="#ffffff"
-          fillOpacity="0.22"
-        />
+        <path d="M34 50 A46 46 0 0 1 106 50 Z" fill="#ffffff" fillOpacity="0.22" />
 
         {/* Tag code plate */}
-        <text
-          x="70"
-          y="18"
-          fill="#0f172a"
-          fontSize="10"
-          fontWeight="800"
-          textAnchor="middle"
-          fontFamily="monospace"
-        >
+        <text x="70" y="18" fill="#0f172a" fontSize="10" fontWeight="800" textAnchor="middle" fontFamily="monospace">
           {tagCode}
         </text>
 
         {/* Digital value box */}
         <rect x="36" y="138" width="68" height="20" rx="3" fill="#020617" stroke="#475569" strokeWidth="1" />
-        <text
-          x="70"
-          y="152"
-          fill="#f8fafc"
-          fontSize="11"
-          fontWeight="700"
-          textAnchor="middle"
-          fontFamily="monospace"
-        >
-          {valueText ?? clamped.toFixed(1)} <tspan fontSize="9" fill="#94a3b8">{unit}</tspan>
+        <text x="70" y="152" fill="#f8fafc" fontSize="11" fontWeight="700" textAnchor="middle" fontFamily="monospace">
+          {valueText ?? clamped.toFixed(1)}{' '}
+          <tspan fontSize="9" fill="#94a3b8">
+            {unit}
+          </tspan>
         </text>
       </svg>
     </div>

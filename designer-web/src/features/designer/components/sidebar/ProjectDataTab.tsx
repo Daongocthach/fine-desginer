@@ -314,11 +314,23 @@ export function ProjectDataTab({ projectId, canEdit = false }: ProjectDataTabPro
   const selectedTag = loadedSelected ?? selected ?? (firstGroup ? tagAt(firstGroup, 0) : undefined)
   const loading = summaryQuery.isFetching || pagesResult.isFetching
   const selectedVariable = selectedTag ? variableById.get(selectedTag.id) : undefined
+  const visibleTagIds = useMemo(() => {
+    const ids = new Set<string>()
+    for (const { index } of virtualRows) {
+      const row = resolveTagListRow(layout, index)
+      if (row.kind !== 'tag') continue
+      const group = layout.groups[row.groupIndex]
+      const offset = pageOffset(row.position)
+      const tag = pageByKey.get(pageKey(group.datasourceId, offset))?.items[row.position - offset]
+      if (tag) ids.add(tag.id)
+    }
+    if (selectedVariable) ids.add(selectedVariable.id)
+    return [...ids]
+  }, [layout, pageByKey, selectedVariable, virtualRows])
   const variableValues = useTagValues(projectId, {
     mode: 'live',
     consumer: 'designer',
-    enabled: Boolean(selectedVariable),
-    tagIds: selectedVariable ? [selectedVariable.id] : [],
+    tagIds: visibleTagIds,
   })
   const variableReading = selectedVariable ? variableValues.data?.values[selectedVariable.id] : undefined
 
@@ -432,7 +444,7 @@ export function ProjectDataTab({ projectId, canEdit = false }: ProjectDataTabPro
           </div>
 
           {/* Table Header Bar */}
-          <div className="grid shrink-0 grid-cols-[minmax(0,1fr)_120px] items-center border-b border-border/80 bg-muted/40 px-4 py-2 text-[11px] font-semibold tracking-wider text-muted-foreground uppercase">
+          <div className="grid shrink-0 grid-cols-[minmax(0,1fr)_90px_minmax(90px,0.6fr)] items-center border-b border-border/80 bg-muted/40 px-4 py-2 text-[11px] font-semibold tracking-wider text-muted-foreground uppercase">
             <div className="flex items-center gap-1.5">
               <Tag size={12} className="text-muted-foreground/70" />
               <span>{t('designer.dataTab.fields.name')}</span>
@@ -441,6 +453,7 @@ export function ProjectDataTab({ projectId, canEdit = false }: ProjectDataTabPro
               <Binary size={12} className="text-muted-foreground/70" />
               <span>{t('designer.dataTab.fields.type')}</span>
             </div>
+            <div className="pl-4 text-right">{t('designer.properties.value')}</div>
           </div>
 
           {/* Virtual Tag & Group Rows List */}
@@ -557,7 +570,7 @@ export function ProjectDataTab({ projectId, canEdit = false }: ProjectDataTabPro
                         key={`pending:${group.datasourceId}:${row.position}`}
                         style={style}
                         aria-hidden="true"
-                        className="grid h-10.5 grid-cols-[minmax(0,1fr)_120px] items-center border-b border-border/40 px-4 pl-12"
+                        className="grid h-10.5 grid-cols-[minmax(0,1fr)_90px_minmax(90px,0.6fr)] items-center border-b border-border/40 px-4 pl-12"
                       >
                         <span className="h-3 w-2/5 animate-pulse rounded bg-muted" />
                         <span className="ml-auto h-3 w-12 animate-pulse rounded bg-muted" />
@@ -569,6 +582,9 @@ export function ProjectDataTab({ projectId, canEdit = false }: ProjectDataTabPro
                   const isTagInternal = tag.datasourceId === internalDatasourceId
                   const typeBadge = getTypeBadgeProps(tag.type)
                   const TypeIcon = typeBadge.icon
+                  const reading = variableValues.data?.values[tag.id]
+                  const hasValue = reading && !/^bad/i.test(reading.quality) && reading.value !== undefined
+                  const valueText = hasValue ? formatVariableValue(reading.value, 120) : '—'
 
                   return (
                     <Button
@@ -581,7 +597,7 @@ export function ProjectDataTab({ projectId, canEdit = false }: ProjectDataTabPro
                       type="button"
                       variant="ghost"
                       className={cn(
-                        'group/row relative grid h-10.5 w-full grid-cols-[minmax(0,1fr)_120px] items-center justify-start rounded-none border-b border-border/40 px-4 pl-11 text-left text-xs transition-all',
+                        'group/row relative grid h-10.5 w-full grid-cols-[minmax(0,1fr)_90px_minmax(90px,0.6fr)] items-center justify-start rounded-none border-b border-border/40 px-4 pl-11 text-left text-xs transition-all',
                         isSelected
                           ? 'bg-primary/10 font-semibold text-primary shadow-inner dark:bg-primary/15'
                           : 'text-foreground/90 hover:bg-muted/60',
@@ -613,6 +629,16 @@ export function ProjectDataTab({ projectId, canEdit = false }: ProjectDataTabPro
                           <span>{typeBadge.label}</span>
                         </span>
                       </div>
+                      <span
+                        data-tag-value={tag.id}
+                        className={cn(
+                          'min-w-0 truncate pl-4 text-right font-mono text-[11px] tabular-nums',
+                          !hasValue && 'text-muted-foreground',
+                        )}
+                        title={hasValue ? `${valueText} · ${reading.quality}` : t('variables.valueUnavailable')}
+                      >
+                        {valueText}
+                      </span>
                     </Button>
                   )
                 })}

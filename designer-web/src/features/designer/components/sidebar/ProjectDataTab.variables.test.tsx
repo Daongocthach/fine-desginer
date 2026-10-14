@@ -86,6 +86,7 @@ describe('ProjectDataTab internal variables', () => {
   it('shows the current value of the selected variable', async () => {
     renderTab()
     await waitFor(() => expect(screen.getByLabelText('Giá trị hiện tại của biến')).toHaveTextContent('"temp": 31'))
+    expect(document.querySelector('[data-tag-value="v1"]')).toHaveTextContent('{"temp":31}')
     expect(screen.getByRole('button', { name: 'Sửa tên / kiểu' })).toBeInTheDocument()
   })
 })

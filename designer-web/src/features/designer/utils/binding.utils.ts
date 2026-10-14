@@ -67,6 +67,7 @@ export function defaultBindingPropertyOf(widget: Pick<DesignerWidget, 'type' | '
   if (widget.type.toUpperCase() === 'ICON' && typeof widget.config.iconLevelProperty === 'string')
     return widget.config.iconLevelProperty
   if (widget.type.toUpperCase() === 'ICON' && widget.config.iconSet === 'pipe') return 'flowing'
+  if (widget.type.toUpperCase() === 'ICON' && widget.config.iconSet === 'gauge') return 'value'
   if (widget.type.toUpperCase() === 'ICON' && widget.config.iconStatusEnabled === true)
     return typeof widget.config.iconStatusProperty === 'string' ? widget.config.iconStatusProperty : 'state'
   if (
@@ -153,8 +154,29 @@ export const PIPE_BINDABLE = [
   'visible',
 ] as const
 
+/** Tag-driven properties of a dial gauge: the reading, its range and thresholds. */
+export const DIAL_BINDABLE = [
+  'value',
+  'min',
+  'max',
+  'gaugeLow',
+  'gaugeHigh',
+  'gaugeNeedleColor',
+  'gaugeUnitColor',
+  'visible',
+] as const
+
 function ownBindableProperties(widget: DesignerWidget): string[] {
   if (widget.type.toUpperCase() === 'ICON' && widget.config.iconSet === 'pipe') return [...PIPE_BINDABLE]
+  if (widget.type.toUpperCase() === 'ICON' && widget.config.iconSet === 'gauge') return [...DIAL_BINDABLE]
+  const properties = iconBindableProperties(widget)
+  // An animated SCADA symbol can run on a condition (see ScadaAnimationControls).
+  if (widget.type.toUpperCase() === 'ICON' && widget.config.iconSet === 'scada' && !properties.includes('animActive'))
+    return [...properties, 'animActive']
+  return properties
+}
+
+function iconBindableProperties(widget: DesignerWidget): string[] {
   const properties = baseBindableProperties(widget)
   if (widget.type.toUpperCase() === 'ICON' && widget.config.iconStatusEnabled === true) {
     return withDynamicProperties(

@@ -55,7 +55,9 @@ describe('bindablePropertiesOf', () => {
   })
 
   it('accepts lower-case types and falls back to value and visible', () => {
-    expect(bindablePropertiesOf(widget('tank'))).toEqual(withDynamicProperties(['color', 'value', 'visible']))
+    expect(bindablePropertiesOf(widget('tank'))).toEqual(
+      withDynamicProperties(['color', 'value', 'visible', 'animActive']),
+    )
     expect(bindablePropertiesOf(widget('CUSTOM_THING'))).toEqual(withDynamicProperties(['value', 'visible']))
   })
 
@@ -107,10 +109,10 @@ describe('bindable properties of SCADA symbols', () => {
 
   it('binds the zones of a multi-color symbol instead of the one-color tint', () => {
     expect(bindablePropertiesOf(icon({ iconSet: 'scada', symbol: 'horizontal-pipe' }))).toEqual(
-      withDynamicProperties(['visible', 'scadaColorPrimary', 'scadaColorSecondary', 'scadaColorOutline']),
+      withDynamicProperties(['visible', 'scadaColorPrimary', 'scadaColorSecondary', 'scadaColorOutline', 'animActive']),
     )
     expect(bindablePropertiesOf(icon({ iconSet: 'scada', symbol: 'leak-sensor' }))).toEqual(
-      withDynamicProperties(['visible', 'scadaColorPrimary']),
+      withDynamicProperties(['visible', 'scadaColorPrimary', 'animActive']),
     )
   })
 
@@ -121,7 +123,7 @@ describe('bindable properties of SCADA symbols', () => {
   })
   it('keeps the tint binding of P&ID symbols and of other icon sets', () => {
     expect(bindablePropertiesOf(icon({ iconSet: 'scada', symbol: 'pid-valveax' }))).toEqual(
-      withDynamicProperties(['color', 'visible']),
+      withDynamicProperties(['color', 'visible', 'animActive']),
     )
     expect(bindablePropertiesOf(icon({ iconSet: 'lucide', icon: 'activity' }))).toEqual(
       withDynamicProperties(['color', 'badge', 'visible']),

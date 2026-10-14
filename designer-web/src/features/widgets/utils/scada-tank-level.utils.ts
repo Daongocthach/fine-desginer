@@ -9,6 +9,7 @@
  */
 import type { WidgetConfig } from '../types'
 import { scadaZoneColorValue } from './scada-svg.utils'
+import { SCADA_TANK_BODIES } from '../constants/scada-tank-body.constants'
 
 /** Config keys of the level (the first one is also the binding property name). */
 export const SCADA_LEVEL_KEY = 'scadaLevel'
@@ -55,8 +56,12 @@ export function scadaLevelWindow(symbolId: unknown): ScadaLevelWindow | undefine
   return typeof symbolId === 'string' ? SCADA_TANK_WINDOWS[symbolId] : undefined
 }
 
+/** Tank symbols with a level: a sight glass (moving bar) and/or a known body (liquid in the tank). */
 export function supportsScadaLevel(symbolId: unknown): boolean {
-  return scadaLevelWindow(symbolId) !== undefined
+  return (
+    scadaLevelWindow(symbolId) !== undefined ||
+    (typeof symbolId === 'string' && SCADA_TANK_BODIES[symbolId] !== undefined)
+  )
 }
 
 function finiteNumber(value: unknown): number | undefined {
@@ -123,4 +128,32 @@ export function markScadaLiquid(root: Element, color?: string): { rectBottom: nu
     }
   }
   return { rectBottom: -y }
+}
+
+/**
+ * Config keys that hold the level value and its range. Tanks made from templates or migrated
+ * from the old TANK widget read their level from `iconLevelProperty` (usually `value`) and their
+ * range from `min` / `max`, which take precedence (see resolveIconConfig); the others use the
+ * `scadaLevel*` keys.
+ */
+export function scadaLevelKeys(config: WidgetConfig): { value: string; min: string; max: string } {
+  if (typeof config.iconLevelProperty === 'string' && config.iconLevelProperty)
+    return {
+      value: config.iconLevelProperty,
+      min: config.min !== undefined || config[SCADA_LEVEL_MIN_KEY] === undefined ? 'min' : SCADA_LEVEL_MIN_KEY,
+      max: config.max !== undefined || config[SCADA_LEVEL_MAX_KEY] === undefined ? 'max' : SCADA_LEVEL_MAX_KEY,
+    }
+  return { value: SCADA_LEVEL_KEY, min: SCADA_LEVEL_MIN_KEY, max: SCADA_LEVEL_MAX_KEY }
+}
+
+/** The config as the renderer sees the level (value and range under the `scadaLevel*` keys). */
+export function scadaLevelView(config: WidgetConfig): WidgetConfig {
+  if (typeof config.iconLevelProperty !== 'string' || !config.iconLevelProperty) return config
+  const keys = scadaLevelKeys(config)
+  return {
+    ...config,
+    [SCADA_LEVEL_KEY]: config[keys.value] ?? config[SCADA_LEVEL_KEY] ?? config.min ?? config[SCADA_LEVEL_MIN_KEY] ?? 0,
+    [SCADA_LEVEL_MIN_KEY]: config[keys.min],
+    [SCADA_LEVEL_MAX_KEY]: config[keys.max],
+  }
 }

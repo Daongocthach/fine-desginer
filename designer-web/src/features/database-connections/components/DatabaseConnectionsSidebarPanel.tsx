@@ -126,12 +126,6 @@ export function DatabaseConnectionsSidebarPanel({ projectId, canManage }: Databa
                 ? t('databaseConnections.empty.noMatchDescription')
                 : t('databaseConnections.empty.description')}
             </p>
-            {canManage && !debouncedSearch && (
-              <Button type="button" size="sm" onClick={() => setFormState({ connection: null })} className="gap-1.5">
-                <Plus className="size-4" />
-                <span>{t('databaseConnections.add')}</span>
-              </Button>
-            )}
           </div>
         ) : (
           <ul className="space-y-2.5">

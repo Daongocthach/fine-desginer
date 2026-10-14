@@ -32,10 +32,14 @@ import {
   SCADA_LEVEL_MIN_KEY,
   SCADA_LEVEL_MS_KEY,
   isScadaLevelEnabled,
+  scadaLevelKeys,
+  scadaLevelView,
   scadaLevelDuration,
   supportsScadaLevel,
 } from '@/features/widgets/utils/scada-tank-level.utils'
 import { ColorControl, InspectorHint, NumberControl, SegmentedControl, ToggleControl } from './InspectorControls'
+import { TankLiquidControls } from './TankLiquidControls'
+import { SCADA_TANK_KEYS } from '@/features/widgets/constants/scada-tank-body.constants'
 
 interface ScadaControlsProps {
   widget: DesignerWidget
@@ -103,12 +107,16 @@ function numberOr(value: unknown, fallback: number): number {
   return typeof value === 'number' && Number.isFinite(value) ? value : fallback
 }
 
-/** Moving liquid level of a tank symbol: value and range, speed and liquid color. */
+/** Moving liquid level of a tank symbol: value and range (min–max), speed and liquid color. */
 export function ScadaLevelControls({ widget, onConfigChange }: Pick<ScadaControlsProps, 'widget' | 'onConfigChange'>) {
   const { t } = useTranslation()
   const config = widget.config
   if (!supportsScadaLevel(config.symbol)) return null
-  const enabled = isScadaLevelEnabled(config)
+  // Template / migrated tanks keep their level in `value` and `min` / `max`.
+  const keys = scadaLevelKeys(config)
+  const view = scadaLevelView(config)
+  const linked = keys.value !== SCADA_LEVEL_KEY
+  const enabled = linked || isScadaLevelEnabled(config)
   return (
     <>
       <ToggleControl
@@ -117,28 +125,42 @@ export function ScadaLevelControls({ widget, onConfigChange }: Pick<ScadaControl
         onChange={(on) =>
           onConfigChange(
             on
-              ? { [SCADA_LEVEL_KEY]: numberOr(config[SCADA_LEVEL_KEY], 50) }
-              : Object.fromEntries(LEVEL_KEYS.map((key) => [key, undefined])),
+              ? // A newly enabled level fills the tank body too.
+                {
+                  [SCADA_LEVEL_KEY]: numberOr(config[SCADA_LEVEL_KEY], 50),
+                  [SCADA_LEVEL_MIN_KEY]: numberOr(config[SCADA_LEVEL_MIN_KEY], 0),
+                  [SCADA_LEVEL_MAX_KEY]: numberOr(config[SCADA_LEVEL_MAX_KEY], 100),
+                  [SCADA_TANK_KEYS.body]: true,
+                }
+              : Object.fromEntries(
+                  [...LEVEL_KEYS, ...Object.values(SCADA_TANK_KEYS), 'iconLevelProperty', 'iconLevelColorProperty'].map(
+                    (key) => [key, undefined],
+                  ),
+                ),
           )
         }
       />
+      {!enabled && <InspectorHint>{t('designer.properties.scadaLevelOffHint')}</InspectorHint>}
       {enabled && (
         <>
           <NumberControl
             label={t('designer.properties.scadaLevelValue')}
-            value={numberOr(config[SCADA_LEVEL_KEY], 0)}
-            onChange={(value) => onConfigChange({ [SCADA_LEVEL_KEY]: value })}
+            value={numberOr(Number(view[SCADA_LEVEL_KEY]), 0)}
+            onChange={(value) => onConfigChange({ [keys.value]: value })}
           />
-          <NumberControl
-            label={t('designer.properties.scadaLevelMin')}
-            value={numberOr(config[SCADA_LEVEL_MIN_KEY], 0)}
-            onChange={(value) => onConfigChange({ [SCADA_LEVEL_MIN_KEY]: value })}
-          />
-          <NumberControl
-            label={t('designer.properties.scadaLevelMax')}
-            value={numberOr(config[SCADA_LEVEL_MAX_KEY], 100)}
-            onChange={(value) => onConfigChange({ [SCADA_LEVEL_MAX_KEY]: value })}
-          />
+          <div className="grid grid-cols-2 gap-x-2">
+            <NumberControl
+              label={t('designer.properties.scadaLevelMin')}
+              value={numberOr(Number(view[SCADA_LEVEL_MIN_KEY] ?? 0), 0)}
+              onChange={(value) => onConfigChange({ [keys.min]: value })}
+            />
+            <NumberControl
+              label={t('designer.properties.scadaLevelMax')}
+              value={numberOr(Number(view[SCADA_LEVEL_MAX_KEY] ?? 100), 100)}
+              onChange={(value) => onConfigChange({ [keys.max]: value })}
+            />
+          </div>
+          <InspectorHint>{t('designer.properties.scadaLevelRangeHint')}</InspectorHint>
           <NumberControl
             label={t('designer.properties.scadaLevelMs')}
             value={scadaLevelDuration(config)}
@@ -158,6 +180,7 @@ export function ScadaLevelControls({ widget, onConfigChange }: Pick<ScadaControl
             onChange={(color) => onConfigChange({ [SCADA_LEVEL_COLOR_KEY]: color })}
             onClear={() => onConfigChange({ [SCADA_LEVEL_COLOR_KEY]: undefined })}
           />
+          <TankLiquidControls widget={{ ...widget, config: view }} onConfigChange={onConfigChange} />
         </>
       )}
     </>

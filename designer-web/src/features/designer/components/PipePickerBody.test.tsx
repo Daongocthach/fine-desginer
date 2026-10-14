@@ -13,9 +13,17 @@ vi.mock('@/features/tags/hooks', () => ({
 describe('flexible pipe picker', () => {
   it('lists every shape with an animated preview and returns the chosen look', () => {
     const onSelect = vi.fn<(selection: IconPickerSelection) => void>()
-    renderWithProviders(<IconPickerDialog open source="pipe" onOpenChange={vi.fn()} onSelect={onSelect} />)
-    expect(screen.getByText('Chọn ống nước động')).toBeInTheDocument()
-    fireEvent.click(screen.getByRole('button', { name: 'Mũi tên' }))
+    renderWithProviders(
+      <IconPickerDialog
+        open
+        source="pipe"
+        initialPipe={{ flowAnimation: 'arrows' }}
+        onOpenChange={vi.fn()}
+        onSelect={onSelect}
+      />,
+    )
+    expect(screen.getByRole('dialog')).toBeInTheDocument()
+    expect(document.querySelectorAll('[data-pipe-shape]')).toHaveLength(11)
     fireEvent.click(screen.getByRole('button', { name: 'Tê nhánh dưới' }))
     expect(onSelect).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -69,7 +77,7 @@ describe('flexible pipe inspector', () => {
         onConfigChange={onConfigChange}
       />,
     )
-    fireEvent.click(screen.getByRole('radio', { name: 'Theo điều kiện' }))
+    fireEvent.click(screen.getByRole('radio', { name: 'Điều kiện' }))
     expect(onConfigChange).toHaveBeenCalledWith({ flowMode: 'condition' })
     unmount()
     const conditional = { ...pipe, config: { ...pipe.config, flowMode: 'condition' } }

@@ -15,6 +15,7 @@ import {
   PieChart,
   ScatterChart,
   Factory,
+  Gauge,
   FileCode,
   Hash,
   Image as ImageIcon,
@@ -36,11 +37,9 @@ import {
   TrendingUp,
   Triangle,
   Type,
-  Waves,
 } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
 import { DEFAULT_SVG_ICON_PRESET, svgIconPreset } from '@/features/widgets/constants/svg-icons.constants'
-import { pipeInsertDefaults } from '@/features/widgets/utils/flex-pipe.utils'
 import { DEFAULT_SERIES_COLORS } from '@/features/widgets/utils/chart-series.utils'
 import type { ChartSeriesConfig } from '@/features/widgets/types/chart.types'
 
@@ -208,18 +207,6 @@ const CORE_PALETTE_ITEMS: readonly DesignerPaletteItem[] = [
       svgPreset: DEFAULT_SVG_ICON_PRESET,
       color: '#2563eb',
     },
-  },
-
-  {
-    paletteId: 'ICON_PIPE',
-    type: 'ICON',
-    label: 'Flexible pipes',
-    labelKey: 'designer.palette.items.PIPE_ICONS',
-    descriptionKey: 'designer.palette.descriptions.PIPE_ICONS',
-    category: 'Symbol',
-    icon: Waves,
-    defaultSize: pipeInsertDefaults('lr').size,
-    defaultConfig: pipeInsertDefaults('lr').config,
   },
 
   // Controls
@@ -475,6 +462,14 @@ export const EXTENDED_PALETTE_ITEMS: readonly DesignerPaletteItem[] = [
     icon: Lightbulb,
     defaultSize: { width: 80, height: 60 },
     defaultConfig: { label: 'Status', state: 'on' },
+  },
+  {
+    type: 'GAUGE',
+    label: 'Dial Gauge',
+    category: 'Display',
+    icon: Gauge,
+    defaultSize: { width: 220, height: 250 },
+    defaultConfig: { layout: 'dial', label: '', min: 0, max: 100, value: 50, unit: '%', decimals: 1 },
   },
   {
     type: 'LINEAR_GAUGE',

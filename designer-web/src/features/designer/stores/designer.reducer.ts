@@ -131,7 +131,7 @@ export function createInitialDesignerState(snapshot: Partial<DesignerSnapshot> =
     zoom: 1,
     pan: { x: 0, y: 0 },
     gridSize: DEFAULT_GRID_SIZE,
-    snapToGrid: true,
+    snapToGrid: false,
     saveState: 'idle',
     serverVersion: snapshot.screen?.designVersion ?? 1,
     saveConflict: false,

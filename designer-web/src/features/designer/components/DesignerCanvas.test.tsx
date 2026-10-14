@@ -62,6 +62,27 @@ describe('DesignerCanvas', () => {
   })
   afterEach(() => vi.restoreAllMocks())
 
+  it('keeps resize handles the same screen size as zoom changes', () => {
+    const { store, element } = renderCanvas([widget('a', { x: 100, y: 100 })])
+    fireEvent.doubleClick(element('a'))
+    const handle = () => element('a').querySelector<HTMLElement>('[data-resize-handle="se"]')!
+    expect(handle().style.width).toBe('10px')
+    act(() => store.getState().actions.setZoom(4))
+    expect(handle().style.width).toBe('2.5px')
+    expect(handle().style.height).toBe('2.5px')
+  })
+
+  it('moves by a fractional pixel at high zoom without enabling grid snapping', () => {
+    const { store, element } = renderCanvas([widget('a', { x: 100, y: 100 })])
+    act(() => store.getState().actions.setZoom(4))
+    expect(store.getState().snapToGrid).toBe(false)
+    fireEvent.doubleClick(element('a'))
+    pointer('pointerdown', element('a'), 0, 0)
+    pointer('pointermove', window, 5, 0)
+    pointer('pointerup', window, 5, 0)
+    expect(store.getState().widgets[0].x).toBe(101.3)
+  })
+
   it('keeps a dragged child inside its parent and commits once on release', () => {
     const { store, element } = renderCanvas([
       widget('panel', { type: 'PANEL', x: 100, y: 100, width: 200, height: 100 }),

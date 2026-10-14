@@ -26,6 +26,10 @@ import { svgIconPreset } from '@/features/widgets/constants/svg-icons.constants'
 import { IconPickerDialog } from '../IconPickerDialog'
 import { ScadaColorControls, ScadaLevelControls, ScadaSizeControls } from './ScadaSymbolControls'
 import { PipeControls } from './PipeControls'
+import { DialControls } from './DialControls'
+import { ScadaDialView } from '@/features/widgets/components/ScadaDialView'
+import { dialInsertDefaults, dialStyleOf } from '@/features/widgets/utils/scada-dial.utils'
+import { ScadaAnimationControls } from './ScadaAnimationControls'
 import { FlexPipeView } from '@/features/widgets/components/FlexPipeView'
 import { pipeInsertDefaults, pipeShapeOf, replacePipeShape } from '@/features/widgets/utils/flex-pipe.utils'
 import { PIPE_KEYS } from '@/features/widgets/constants/flex-pipe.constants'
@@ -338,23 +342,29 @@ function IconDesign({ widget, widgets, onChange, onConfigChange, projectId }: Ty
   const scada = iconSet === 'scada'
   const svg = iconSet === 'svg'
   const pipe = iconSet === 'pipe'
+  const gauge = iconSet === 'gauge'
+  const dialStyle = dialStyleOf(config.gaugeStyle)
   const symbol = scadaSymbol(config.symbol)
   const svgCode = configString(config, 'svg')
   const pipeShape = pipeShapeOf(config[PIPE_KEYS.shape])
-  const current = pipe
-    ? pipeShape.id
-    : scada
-      ? configString(config, 'symbol')
-      : svg
-        ? configString(config, 'svgPreset')
-        : configString(config, 'icon', 'activity')
-  const currentLabel = pipe
-    ? t(`designer.palette.iconDialog.pipeShapes.${pipeShape.id}`)
-    : scada
-      ? (symbol?.title ?? current)
-      : svg
-        ? (svgIconPreset(current)?.title ?? t('designer.properties.svgCustom'))
-        : current
+  const current = gauge
+    ? dialStyle.id
+    : pipe
+      ? pipeShape.id
+      : scada
+        ? configString(config, 'symbol')
+        : svg
+          ? configString(config, 'svgPreset')
+          : configString(config, 'icon', 'activity')
+  const currentLabel = gauge
+    ? t(`designer.palette.iconDialog.dialStyles.${dialStyle.id}`)
+    : pipe
+      ? t(`designer.palette.iconDialog.pipeShapes.${pipeShape.id}`)
+      : scada
+        ? (symbol?.title ?? current)
+        : svg
+          ? (svgIconPreset(current)?.title ?? t('designer.properties.svgCustom'))
+          : current
   const svgPreviewUrl = svg ? svgIconUrl(svgCode, config.color) : undefined
   const openPicker = (source: IconSet, view: 'library' | 'code' = 'library') => {
     setSvgView(view)
@@ -366,12 +376,11 @@ function IconDesign({ widget, widgets, onChange, onConfigChange, projectId }: Ty
         <Section id="symbol" title={t('designer.inspector.groups.symbol')} defaultOpen>
           <SegmentedControl
             label={t('designer.properties.symbolSource')}
-            value={iconSet}
+            value={pipe || gauge ? 'scada' : iconSet}
             options={[
               { value: 'lucide', label: t('designer.palette.items.LUCIDE_ICONS') },
               { value: 'scada', label: t('designer.palette.items.SCADA_ICONS') },
               { value: 'svg', label: t('designer.palette.items.SVG_ICONS') },
-              { value: 'pipe', label: t('designer.palette.items.PIPE_ICONS') },
             ]}
             onChange={(next) => next !== iconSet && openPicker(next)}
           />
@@ -383,7 +392,11 @@ function IconDesign({ widget, widgets, onChange, onConfigChange, projectId }: Ty
             aria-label={t('designer.properties.chooseSymbolNamed', { name: currentLabel })}
           >
             <span className="flex size-10 shrink-0 items-center justify-center rounded-lg border border-border/80 bg-background">
-              {pipe ? (
+              {gauge ? (
+                <span className="block h-9 w-9">
+                  <ScadaDialView config={config} alt="" />
+                </span>
+              ) : pipe ? (
                 <span className="block h-8 w-8">
                   <FlexPipeView
                     config={{ ...config, [PIPE_KEYS.diameter]: 7, [PIPE_KEYS.flanges]: false }}
@@ -414,7 +427,9 @@ function IconDesign({ widget, widgets, onChange, onConfigChange, projectId }: Ty
             <span className="min-w-0 flex-1 truncate text-left font-mono">{currentLabel}</span>
             <span className="shrink-0 text-[11px] text-muted-foreground">{t('designer.properties.replaceSymbol')}</span>
           </Button>
-          {pipe ? (
+          {gauge ? (
+            <DialControls widget={widget} onChange={onChange} onConfigChange={onConfigChange} />
+          ) : pipe ? (
             <PipeControls widget={widget} projectId={projectId} onChange={onChange} onConfigChange={onConfigChange} />
           ) : svg ? (
             <>
@@ -461,6 +476,12 @@ function IconDesign({ widget, widgets, onChange, onConfigChange, projectId }: Ty
                 <ScadaColorControls widget={widget} onConfigChange={onConfigChange} />
               ) : null}
               <ScadaLevelControls widget={widget} onConfigChange={onConfigChange} />
+              <ScadaAnimationControls
+                widget={widget}
+                projectId={projectId}
+                onChange={onChange}
+                onConfigChange={onConfigChange}
+              />
               <ScadaSizeControls widget={widget} onChange={onChange} onConfigChange={onConfigChange} />
               {!isStretchSymbol(config) && (
                 <Button
@@ -542,7 +563,14 @@ function IconDesign({ widget, widgets, onChange, onConfigChange, projectId }: Ty
         }}
         onOpenChange={(open) => !open && setPicker(null)}
         onSelect={(selection) => {
-          if (selection.iconSet === 'pipe') {
+          if (selection.iconSet === 'gauge') {
+            // Same width; the height follows the proportions of the dial (round or semicircle).
+            const defaults = dialInsertDefaults(selection.style, widget.width)
+            onChange({
+              height: defaults.size.height,
+              config: gauge ? { ...config, gaugeStyle: selection.style } : { ...config, ...defaults.config },
+            })
+          } else if (selection.iconSet === 'pipe') {
             const next = pipeShapeOf(selection.shape)
             if (pipe && next.kind === pipeShape.kind) {
               // Same kind of fitting: the frame stays, only the shape and the look change.

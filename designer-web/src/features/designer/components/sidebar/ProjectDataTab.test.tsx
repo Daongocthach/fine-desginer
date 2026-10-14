@@ -1,6 +1,6 @@
 import { fireEvent, screen, waitFor } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { getProjectTagSummary, listProjectTagPage } from '@/features/tags/services'
+import { getProjectTagSummary, listProjectTagPage, readTagValues } from '@/features/tags/services'
 import type { TagListItem, TagListPageParams } from '@/features/tags/types'
 import { renderWithProviders } from '@/test/render'
 import { DesignerProvider } from '../../stores/designer.store'
@@ -24,9 +24,26 @@ vi.mock('@/features/tags/services', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/features/tags/services')>()),
   getProjectTagSummary: vi.fn(),
   listProjectTagPage: vi.fn(),
+  readTagValues: vi.fn(),
 }))
 
 beforeEach(() => {
+  vi.mocked(readTagValues).mockImplementation(async (_projectId, tagIds) => ({
+    mode: 'live',
+    timestamp: '2026-10-14T00:00:00Z',
+    errors: [],
+    values: Object.fromEntries(
+      tagIds.map((id) => [
+        id,
+        {
+          value: Number(id.replace('tag-', '')),
+          quality: 'Good',
+          timestamp: '2026-10-14T00:00:00Z',
+          datasourceId: 'ds-1',
+        },
+      ]),
+    ),
+  }))
   vi.mocked(getProjectTagSummary).mockImplementation((_projectId: string, q?: string) => {
     const matched = matching(q).length
     return Promise.resolve({
@@ -63,6 +80,10 @@ describe('ProjectDataTab with many tags', () => {
     expect(header).toHaveTextContent((50_000).toLocaleString())
     await waitFor(() => expect(rows()[0]).toHaveTextContent('Load.Tag00001'))
     expect(rows().length).toBeLessThan(40)
+    await waitFor(() => expect(document.querySelector('[data-tag-value="tag-0"]')).toHaveTextContent('0'))
+    const requestedIds = vi.mocked(readTagValues).mock.calls.at(-1)![1]
+    expect(requestedIds.length).toBeLessThan(40)
+    expect(requestedIds).not.toContain('tag-49999')
     expect(listProjectTagPage).toHaveBeenCalledTimes(1)
     expect(vi.mocked(listProjectTagPage).mock.calls[0][1]).toEqual({
       q: undefined,
@@ -79,6 +100,25 @@ describe('ProjectDataTab with many tags', () => {
     const offsets = vi.mocked(listProjectTagPage).mock.calls.map(([, params]) => params.offset)
     expect(offsets).toContain(29_800)
     expect(offsets.length).toBeLessThan(5)
+    await waitFor(() => expect(document.querySelector('[data-tag-value="tag-29999"]')).toHaveTextContent('29999'))
+    expect(vi.mocked(readTagValues).mock.calls.at(-1)![1].length).toBeLessThan(40)
+  })
+
+  it('keeps false and null values and marks bad readings as unavailable', async () => {
+    vi.mocked(readTagValues).mockResolvedValue({
+      mode: 'live',
+      timestamp: '',
+      errors: [],
+      values: {
+        'tag-0': { value: false, quality: 'Good', timestamp: '', datasourceId: 'ds-1' },
+        'tag-1': { value: null, quality: 'Good', timestamp: '', datasourceId: 'ds-1' },
+        'tag-2': { value: 999, quality: 'Bad', timestamp: '', datasourceId: 'ds-1' },
+      },
+    })
+    renderTab()
+    await waitFor(() => expect(document.querySelector('[data-tag-value="tag-0"]')).toHaveTextContent('false'))
+    expect(document.querySelector('[data-tag-value="tag-1"]')).toHaveTextContent('null')
+    expect(document.querySelector('[data-tag-value="tag-2"]')).toHaveTextContent('—')
   })
 
   it('searches on the server', async () => {

@@ -229,13 +229,24 @@ function LegacyDesignPanel({ widget, widgets, onChange, onConfigChange, projectI
     if (RANGE_TYPES.includes(type)) {
       return (
         <>
-          {type !== 'GAUGE' && text('label', t('designer.properties.label'))}
+          {text('label', t('designer.properties.label'))}
 
           <PropPair>
             {num('value', t('designer.properties.value'), 0)}
             {text('unit', t('designer.properties.unit'))}
-            {num('min', t('designer.properties.min'), 0)}
-            {num('max', t('designer.properties.max'), 100)}
+            {num(
+              'min',
+              t('designer.properties.min'),
+              0,
+              type === 'GAUGE' ? { step: 0.1, max: numberValue(config.max, 100) - 0.1 } : undefined,
+            )}
+            {num(
+              'max',
+              t('designer.properties.max'),
+              100,
+              type === 'GAUGE' ? { step: 0.1, min: numberValue(config.min, 0) + 0.1 } : undefined,
+            )}
+            {type === 'GAUGE' && num('decimals', t('designer.properties.decimals'), 1, { min: 0, max: 6 })}
           </PropPair>
         </>
       )

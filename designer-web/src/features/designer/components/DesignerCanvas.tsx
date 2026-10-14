@@ -2303,6 +2303,7 @@ export function DesignerCanvas({
           <CanvasWidget
             key={widget.id}
             widget={widget}
+            zoom={state.zoom}
             renderedWidget={shownPopups.get(widget.id) ?? widget}
             zIndex={focusedPopupLayer ? 10001 + (popupWidget ? 0 : widget.zIndex + 1) : widget.zIndex}
             selected={selectedIdSet.has(widget.id)}
@@ -2335,6 +2336,7 @@ export function DesignerCanvas({
         )
       }),
     [
+      state.zoom,
       cull,
       editingWidgetId,
       focusedContainerId,
@@ -2595,13 +2597,20 @@ export function DesignerCanvas({
                       }}
                     >
                       {RESIZE_HANDLES.map((handle) => (
-                        <button
+                        <Button
+                          variant="ghost"
                           key={handle.direction}
                           type="button"
                           aria-label={t(handle.labelKey)}
                           onPointerDown={(event) => onMultiResizeStart(event, handle.direction)}
-                          className={`pointer-events-auto absolute z-10 h-3 w-3 touch-none rounded-sm border border-background bg-primary ${handle.className}`}
-                          style={{ cursor: handle.cursor }}
+                          className={`pointer-events-auto absolute z-10 min-h-0 touch-none rounded-sm border border-background bg-primary p-0 hover:bg-primary ${handle.className}`}
+                          style={{
+                            cursor: handle.cursor,
+                            width: 10 / state.zoom,
+                            height: 10 / state.zoom,
+                            borderWidth: 1 / state.zoom,
+                            borderRadius: 2 / state.zoom,
+                          }}
                         />
                       ))}
                     </div>

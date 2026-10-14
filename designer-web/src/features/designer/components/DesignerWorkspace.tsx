@@ -79,6 +79,7 @@ import { TemplateBindingDialog, type TemplateBindingRequest } from './TemplateBi
 import { IconPickerDialog } from './IconPickerDialog'
 import { iconSetOf, type IconSet } from '@/features/widgets/utils/scada-symbols.utils'
 import { pipeInsertDefaults } from '@/features/widgets/utils/flex-pipe.utils'
+import { dialInsertDefaults } from '@/features/widgets/utils/scada-dial.utils'
 import { scadaInsertDefaults } from '@/features/widgets/utils/scada-defaults.utils'
 import { svgIconHeight } from '@/features/widgets/utils/svg-icon.utils'
 
@@ -686,41 +687,48 @@ export const DesignerWorkspace = memo(function DesignerWorkspace({ screenId }: {
         onSelect={(selection) => {
           palettePointerDropIdRef.current += 1
           const item =
-            selection.iconSet === 'pipe'
+            selection.iconSet === 'gauge'
               ? {
                   type: 'ICON',
-                  label: t('designer.palette.items.PIPE_ICONS'),
-                  defaultSize: pipeInsertDefaults(selection.shape).size,
-                  defaultConfig: pipeInsertDefaults(selection.shape, selection.config).config,
+                  label: t('designer.palette.items.SCADA_ICONS'),
+                  defaultSize: dialInsertDefaults(selection.style).size,
+                  defaultConfig: dialInsertDefaults(selection.style).config,
                 }
-              : selection.iconSet === 'svg'
+              : selection.iconSet === 'pipe'
                 ? {
                     type: 'ICON',
-                    label: t('designer.palette.items.SVG_ICONS'),
-                    defaultSize: { width: 64, height: svgIconHeight(selection.svg, 64) },
-                    defaultConfig: {
-                      iconSet: 'svg',
-                      svg: selection.svg,
-                      svgPreset: selection.preset,
-                      color: selection.color,
-                    },
+                    label: t('designer.palette.items.PIPE_ICONS'),
+                    defaultSize: pipeInsertDefaults(selection.shape).size,
+                    defaultConfig: pipeInsertDefaults(selection.shape, selection.config).config,
                   }
-                : selection.iconSet === 'scada'
+                : selection.iconSet === 'svg'
                   ? {
                       type: 'ICON',
-                      label: t('designer.palette.items.SCADA_ICONS'),
-                      defaultSize: scadaInsertDefaults(selection.symbol).size,
-                      defaultConfig: scadaInsertDefaults(selection.symbol).config,
-                    }
-                  : {
-                      type: 'ICON',
-                      label: t('designer.palette.items.LUCIDE_ICONS'),
-                      defaultSize: {
-                        width: Math.max(selection.config.size, 48),
-                        height: Math.max(selection.config.size, 48),
+                      label: t('designer.palette.items.SVG_ICONS'),
+                      defaultSize: { width: 64, height: svgIconHeight(selection.svg, 64) },
+                      defaultConfig: {
+                        iconSet: 'svg',
+                        svg: selection.svg,
+                        svgPreset: selection.preset,
+                        color: selection.color,
                       },
-                      defaultConfig: { iconSet: 'lucide', icon: selection.icon, ...selection.config },
                     }
+                  : selection.iconSet === 'scada'
+                    ? {
+                        type: 'ICON',
+                        label: t('designer.palette.items.SCADA_ICONS'),
+                        defaultSize: scadaInsertDefaults(selection.symbol).size,
+                        defaultConfig: scadaInsertDefaults(selection.symbol).config,
+                      }
+                    : {
+                        type: 'ICON',
+                        label: t('designer.palette.items.LUCIDE_ICONS'),
+                        defaultSize: {
+                          width: Math.max(selection.config.size, 48),
+                          height: Math.max(selection.config.size, 48),
+                        },
+                        defaultConfig: { iconSet: 'lucide', icon: selection.icon, ...selection.config },
+                      }
           setPalettePointerDrop({ id: palettePointerDropIdRef.current, item })
         }}
       />
