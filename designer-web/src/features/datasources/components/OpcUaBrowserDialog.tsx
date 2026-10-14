@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Check, ChevronDown, RefreshCw, X } from 'lucide-react'
+import { ChevronDown, RefreshCw, X } from 'lucide-react'
 import { Badge } from '@/common/components/ui/badge'
 import { Button } from '@/common/components/ui/button'
 import { Dialog, DialogContent, DialogTitle } from '@/common/components/ui/dialog'
@@ -10,7 +10,7 @@ import { useOpcUaBrowser } from '../hooks/useOpcUaBrowser'
 import { OPC_UA_NODE_VALUES_REFRESH_MS, useOpcUaNodeValues } from '../hooks/useOpcUaNodeValues'
 import type { Datasource, OpcUaBrowseNode } from '../types'
 import { isImportableVariable, isVariableNode, ROOT_NODE_KEY, ROOT_OBJECTS_NODE } from '../utils/opc-ua.utils'
-import { CreateTagFromNodeForm } from './opc-ua/CreateTagFromNodeForm'
+import { CreateTagFromNodeButton } from './opc-ua/CreateTagFromNodeButton'
 import { OpcUaNodeDetails } from './opc-ua/OpcUaNodeDetails'
 import { OpcUaTree } from './opc-ua/OpcUaTree'
 
@@ -156,6 +156,20 @@ function OpcUaBrowser({
             selectedNodeId={selectedNode.nodeId}
             linkedNodeIds={linkedNodeIds}
             values={nodeValues.values}
+            renderNodeAction={(node) =>
+              canCreateTag &&
+              !tagsQuery.isPending &&
+              !tagsQuery.isError &&
+              isImportableVariable(node) &&
+              !linkedNodeIds.has(node.nodeId) ? (
+                <CreateTagFromNodeButton
+                  key={node.nodeId}
+                  node={node}
+                  projectId={projectId}
+                  datasourceId={datasource.id}
+                />
+              ) : null
+            }
             onSelect={setSelectedNode}
             onVisibleVariablesChange={setVisibleIds}
           />
@@ -173,22 +187,6 @@ function OpcUaBrowser({
             value={nodeValues.values.get(selectedNode.nodeId)}
             valueError={valueError}
           />
-          {isImportableVariable(selectedNode) && canCreateTag && (
-            <div className="pt-2">
-              {linkedNodeIds.has(selectedNode.nodeId) ? (
-                <div className="flex items-center gap-1.5 rounded-md bg-emerald-500/10 border border-emerald-500/30 px-3 py-2 text-xs text-emerald-600 dark:text-emerald-400 font-medium">
-                  <Check size={14} aria-hidden="true" /> {t('ioBrowser.linkedTagSuccess')}
-                </div>
-              ) : (
-                <CreateTagFromNodeForm
-                  key={selectedNode.nodeId}
-                  node={selectedNode}
-                  projectId={projectId}
-                  datasourceId={datasource.id}
-                />
-              )}
-            </div>
-          )}
         </div>
       </div>
     </>

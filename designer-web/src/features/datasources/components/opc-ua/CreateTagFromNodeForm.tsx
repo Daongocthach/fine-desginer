@@ -19,11 +19,12 @@ type TagNameFormValues = z.input<typeof tagNameSchema>
 interface CreateTagFromNodeFormProps {
   node: OpcUaBrowseNode
   projectId: string
+  onCreated?: () => void
   datasourceId: string
 }
 
 /** Creates a project tag bound to the selected OPC UA variable. Mount with `key={node.nodeId}`. */
-export function CreateTagFromNodeForm({ node, projectId, datasourceId }: CreateTagFromNodeFormProps) {
+export function CreateTagFromNodeForm({ node, projectId, datasourceId, onCreated }: CreateTagFromNodeFormProps) {
   const { t } = useTranslation()
   const fieldError = useFieldError()
   const createTag = useCreateTag()
@@ -42,6 +43,7 @@ export function CreateTagFromNodeForm({ node, projectId, datasourceId }: CreateT
     try {
       await createTag.mutateAsync(tagPayloadFromNode(node, values.name, projectId, datasourceId))
       toast.success(t('ioBrowser.tagCreated', { name: values.name }))
+      onCreated?.()
     } catch (error) {
       toast.error(getErrorMessage(error, t('ioBrowser.tagCreateFailed')))
     }

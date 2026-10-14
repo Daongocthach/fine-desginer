@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo } from 'react'
+import { useCallback, useEffect, useMemo, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Check, ChevronDown, ChevronRight, CircleDot, Folder, FolderOpen, RefreshCw } from 'lucide-react'
 import { useVirtualRows } from '@/hooks'
@@ -32,6 +32,7 @@ interface OpcUaTreeProps {
   onSelect: (node: OpcUaBrowseNode) => void
   /** Readable variables in (and near) the viewport, for reading their values. */
   onVisibleVariablesChange?: (nodeIds: string[]) => void
+  renderNodeAction?: (node: OpcUaBrowseNode) => ReactNode
   className?: string
 }
 
@@ -115,6 +116,7 @@ export function OpcUaTree({
   linkedNodeIds,
   values,
   onSelect,
+  renderNodeAction,
   onVisibleVariablesChange,
   className,
 }: OpcUaTreeProps) {
@@ -243,6 +245,7 @@ export function OpcUaTree({
             {name}
           </span>
           <ValueBadge entry={values?.get(node.nodeId)} />
+          {renderNodeAction?.(node)}
           {linkedNodeIds.has(node.nodeId) && (
             <span
               className="flex items-center gap-1 text-[11px] font-medium text-emerald-600 dark:text-emerald-400 shrink-0 ml-auto pr-1"
@@ -273,6 +276,7 @@ export function OpcUaTree({
         />
         <FolderIcon open={expanded} />
         <span className="min-w-0 flex-1 truncate font-medium text-foreground">{name}</span>
+        {renderNodeAction?.(node)}
         {expanded && total !== undefined && (
           <span className="shrink-0 rounded-full bg-muted px-1.5 text-[10px] text-muted-foreground tabular-nums">
             {total.toLocaleString()}

@@ -2,6 +2,7 @@ import { fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { renderWithProviders } from '@/test/render'
 import { browseOpcUa, readOpcUaNodes } from '../services'
+import { createTag, listProjectTags } from '@/features/tags/services'
 import type { Datasource, OpcUaBrowseNode } from '../types'
 import { OpcUaBrowserDialog } from './OpcUaBrowserDialog'
 
@@ -39,6 +40,7 @@ vi.mock('../services', async (importOriginal) => ({
 vi.mock('@/features/tags/services', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/features/tags/services')>()),
   listProjectTags: vi.fn(() => Promise.resolve([])),
+  createTag: vi.fn(),
 }))
 
 const LOAD_COUNT = 50_000
@@ -63,6 +65,8 @@ const loadFolder: OpcUaBrowseNode = {
 }
 
 beforeEach(() => {
+  vi.mocked(listProjectTags).mockResolvedValue([])
+  vi.mocked(createTag).mockResolvedValue({ id: 'new-tag' } as never)
   fakeSocket.status = 'open'
   fakeSocket.watched = []
   vi.mocked(readOpcUaNodes).mockClear()
@@ -144,11 +148,39 @@ describe('OpcUaBrowserDialog (read-only)', () => {
     expect(screen.getByText('Giá trị đọc trực tiếp từ kết nối, cập nhật mỗi 2 giây.')).toBeInTheDocument()
   })
 
-  it('keeps the create-tag form when tag creation is allowed', async () => {
+  it('creates a tag from its row and keeps the details pane read-only', async () => {
     renderWithProviders(<OpcUaBrowserDialog datasource={datasource} projectId="p1" canCreateTag onClose={() => {}} />)
     const tree = await screen.findByRole('tree')
-    fireEvent.click(await within(tree).findByText('Temperature'))
-    expect(screen.getByText('Tạo tag dự án')).toBeInTheDocument()
+    const row = (await within(tree).findByText('Temperature')).closest('[role="treeitem"]') as HTMLElement
+    const add = await within(row).findByRole('button', { name: 'Tạo tag' })
+    fireEvent.click(within(row).getByText('Temperature'))
+    expect(screen.queryByText('Tạo tag dự án')).not.toBeInTheDocument()
+    fireEvent.click(add)
+    const form = await screen.findByRole('dialog', { name: 'Tạo tag dự án' })
+    expect(within(form).getByLabelText('Tên tag')).toHaveValue('Temperature')
+    fireEvent.click(within(form).getByRole('button', { name: 'Tạo tag' }))
+    await waitFor(() =>
+      expect(createTag).toHaveBeenCalledWith(
+        expect.objectContaining({
+          projectId: 'p1',
+          datasourceId: 'ds-1',
+          externalId: 'ns=2;s=Temperature',
+          name: 'Temperature',
+        }),
+      ),
+    )
+    await waitFor(() => expect(within(row).queryByRole('button', { name: 'Tạo tag' })).not.toBeInTheDocument())
+  })
+
+  it('hides the add button on nodes already linked to this connection', async () => {
+    vi.mocked(listProjectTags).mockResolvedValue([{ datasourceId: 'ds-1', externalId: 'ns=2;s=Temperature' }] as never)
+    renderWithProviders(<OpcUaBrowserDialog datasource={datasource} projectId="p1" canCreateTag onClose={() => {}} />)
+    const tree = await screen.findByRole('tree')
+    await waitFor(() => expect(within(tree).getByText('Đã liên kết biến này thành tag dự án')).toBeInTheDocument())
+    const row = within(tree).getByText('Temperature').closest('[role="treeitem"]') as HTMLElement
+    expect(within(row).queryByRole('button', { name: 'Tạo tag' })).not.toBeInTheDocument()
+    const other = within(tree).getByText('Running').closest('[role="treeitem"]') as HTMLElement
+    expect(within(other).getByRole('button', { name: 'Tạo tag' })).toBeInTheDocument()
   })
 
   it('pages a 50k-node folder with infinite scroll and mounts only the visible rows', async () => {
