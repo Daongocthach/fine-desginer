@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Check, ChevronDown, ChevronRight, CircleDot, Folder, FolderOpen, RefreshCw } from 'lucide-react'
+import { Check, ChevronDown, ChevronRight, RefreshCw } from 'lucide-react'
 import { useVirtualRows } from '@/hooks'
 import { cn } from '@/utils/cn'
 import type { OpcUaBrowseNode, OpcUaNodeValue } from '../../types'
@@ -41,7 +41,7 @@ const ROW_HEIGHT = 34
 const rowHeight = () => ROW_HEIGHT
 
 const rowClassName =
-  'group flex h-8 items-center gap-1.5 rounded-md px-2 text-xs cursor-pointer select-none transition-colors'
+  'group flex h-8 items-center gap-1.5 rounded-lg px-2 text-xs cursor-pointer select-none transition-colors'
 
 function ExpandButton({
   expanded,
@@ -83,19 +83,11 @@ function ValueBadge({ entry }: { entry?: OpcUaNodeValue }) {
     <span
       className={cn(
         'ml-2 max-w-[45%] shrink-0 truncate font-mono text-[11px] tabular-nums',
-        good ? 'text-sky-700 dark:text-sky-300' : 'text-amber-600 dark:text-amber-400',
+        good ? 'text-foreground/80' : 'text-amber-600 dark:text-amber-400',
       )}
       title={good ? formatNodeValue(entry.value, 2_000) : entry.quality}
     >
       {good ? formatNodeValue(entry.value, 40) : entry.quality}
-    </span>
-  )
-}
-
-function FolderIcon({ open }: { open: boolean }) {
-  return (
-    <span className="flex h-5 w-5 shrink-0 items-center justify-center text-amber-500" aria-hidden="true">
-      {open ? <FolderOpen size={15} /> : <Folder size={15} />}
     </span>
   )
 }
@@ -181,7 +173,6 @@ export function OpcUaTree({
             label={toggleLabel(objectsExpanded, name)}
             onToggle={onToggleObjects}
           />
-          <FolderIcon open={objectsExpanded} />
           <span className="min-w-0 flex-1 truncate font-medium text-foreground">{name}</span>
         </div>
       )
@@ -189,7 +180,7 @@ export function OpcUaTree({
 
     if (row.kind === 'status') {
       const root = row.parentKey === ROOT_NODE_KEY
-      const leaf = { paddingLeft: `${indent(row.depth) + 24}px` }
+      const leaf = { paddingLeft: `${indent(row.depth) + 26}px` }
       if (row.status === 'loading')
         return (
           <div className="flex h-8 items-center gap-2 text-[11px] text-muted-foreground" style={leaf} role="status">
@@ -236,12 +227,9 @@ export function OpcUaTree({
         <div
           {...common}
           className={cn(rowClassName, 'hover:bg-muted/40', selected && 'bg-primary/10 text-primary font-semibold')}
-          style={{ paddingLeft: `${indent(depth) + 24}px` }}
+          style={{ paddingLeft: `${indent(depth) + 26}px` }}
         >
-          <span className="flex h-5 w-5 shrink-0 items-center justify-center text-sky-500" aria-hidden="true">
-            <CircleDot size={13} />
-          </span>
-          <span className="min-w-0 flex-1 truncate text-foreground font-medium" title={name}>
+          <span className="min-w-0 flex-1 truncate text-foreground" title={name}>
             {name}
           </span>
           <ValueBadge entry={values?.get(node.nodeId)} />
@@ -274,13 +262,10 @@ export function OpcUaTree({
           label={toggleLabel(expanded, name)}
           onToggle={() => tree.toggleNode(node.nodeId)}
         />
-        <FolderIcon open={expanded} />
         <span className="min-w-0 flex-1 truncate font-medium text-foreground">{name}</span>
         {renderNodeAction?.(node)}
         {expanded && total !== undefined && (
-          <span className="shrink-0 rounded-full bg-muted px-1.5 text-[10px] text-muted-foreground tabular-nums">
-            {total.toLocaleString()}
-          </span>
+          <span className="shrink-0 text-[10px] text-muted-foreground tabular-nums">{total.toLocaleString()}</span>
         )}
       </div>
     )

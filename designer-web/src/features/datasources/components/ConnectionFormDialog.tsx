@@ -138,7 +138,7 @@ function ConnectionForm({
   })
 
   return (
-    <DialogContent className="max-h-[90dvh] max-w-md overflow-y-auto">
+    <DialogContent className="max-h-[92dvh] w-[500px] max-w-[calc(100vw-1.5rem)] overflow-y-auto p-5 sm:p-6">
       <form onSubmit={(event) => void onSubmit(event)} noValidate>
         <DialogHeader>
           <DialogTitle>
@@ -150,15 +150,17 @@ function ConnectionForm({
         </DialogHeader>
 
         <div className="space-y-4 py-5">
-          <FormSelect
-            control={control}
-            name="protocol"
-            id="connection-protocol"
-            label={t('connections.form.protocol')}
-            disabled={editing || !protocolSelectable}
-            options={CONNECTION_PROTOCOL_IDS.map((id) => ({ value: id, label: CONNECTION_PROTOCOLS[id].label }))}
-            onValueChange={chooseProtocol}
-          />
+          {/* The title already names a fixed protocol; the picker only shows when it can change. */}
+          {protocolSelectable && !editing && (
+            <FormSelect
+              control={control}
+              name="protocol"
+              id="connection-protocol"
+              label={t('connections.form.protocol')}
+              options={CONNECTION_PROTOCOL_IDS.map((id) => ({ value: id, label: CONNECTION_PROTOCOLS[id].label }))}
+              onValueChange={chooseProtocol}
+            />
+          )}
           <Input
             id="connection-name"
             label={t('connections.form.name')}

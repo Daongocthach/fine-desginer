@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
+import { cn } from '@/utils/cn'
 import type { OpcUaBrowseNode, OpcUaNodeValue } from '../../types'
 import {
   formatNodeValue,
@@ -9,26 +10,19 @@ import {
   parseNodeIdentifier,
 } from '../../utils/opc-ua.utils'
 
-function Section({ title, children, divider = true }: { title: string; children: ReactNode; divider?: boolean }) {
-  return (
-    <div>
-      <div className="text-xs font-semibold text-muted-foreground mb-1.5">{title}</div>
-      {children}
-      {divider && <div className="mt-2 h-px w-full bg-sky-400/60 dark:bg-sky-500/50" />}
-    </div>
-  )
-}
+const SECTION_TITLE = 'text-[11px] font-semibold tracking-wide text-muted-foreground uppercase'
 
+/** Label/value rows. */
 function Pairs({ rows }: { rows: Array<[string, ReactNode]> }) {
   return (
-    <div className="grid grid-cols-[90px_1fr] gap-y-1 text-xs">
+    <dl className="space-y-2 text-xs">
       {rows.map(([label, value]) => (
-        <div key={label} className="contents">
-          <span className="text-muted-foreground">{label}</span>
-          <span className="font-mono text-foreground break-all">{value}</span>
+        <div key={label} className="grid grid-cols-[8.5rem_minmax(0,1fr)] gap-3">
+          <dt className="text-muted-foreground">{label}</dt>
+          <dd className="font-mono break-all text-foreground">{value}</dd>
         </div>
       ))}
-    </div>
+    </dl>
   )
 }
 
@@ -65,29 +59,36 @@ function NodeValue({ node, value, error }: { node: OpcUaBrowseNode | null; value
     const good = value.quality.startsWith('Good')
     const timestamp = new Date(value.timestamp)
     body = (
-      <Pairs
-        rows={[
-          [
-            t('ioBrowser.value'),
-            <span className={good ? 'font-semibold text-sky-700 dark:text-sky-300' : 'text-muted-foreground'}>
-              {formatNodeValue(value.value, 2_000)}
-            </span>,
-          ],
-          [
-            t('ioBrowser.quality'),
-            <span className={good ? 'text-emerald-600 dark:text-emerald-400' : 'text-amber-600 dark:text-amber-400'}>
-              {value.quality}
-            </span>,
-          ],
-          [t('ioBrowser.sourceTime'), Number.isNaN(timestamp.getTime()) ? value.timestamp : timestamp.toLocaleString()],
-        ]}
-      />
+      <div className="space-y-2">
+        <p
+          className={cn(
+            'font-mono text-2xl font-semibold tracking-tight break-all tabular-nums',
+            good ? 'text-foreground' : 'text-muted-foreground',
+          )}
+          aria-label={t('ioBrowser.value')}
+        >
+          {formatNodeValue(value.value, 2_000)}
+        </p>
+        <div className="flex flex-wrap items-center gap-x-1.5 gap-y-1 text-[11px] text-muted-foreground">
+          <span
+            title={t('ioBrowser.quality')}
+            className={cn(!good && 'font-medium text-amber-700 dark:text-amber-400')}
+          >
+            {value.quality}
+          </span>
+          <span aria-hidden="true">·</span>
+          <span className="tabular-nums" title={t('ioBrowser.sourceTime')}>
+            {Number.isNaN(timestamp.getTime()) ? value.timestamp : timestamp.toLocaleString()}
+          </span>
+        </div>
+      </div>
     )
   }
   return (
-    <Section title={t('ioBrowser.currentValue')}>
+    <section className="space-y-2 border-y border-border py-4">
+      <h4 className={SECTION_TITLE}>{t('ioBrowser.currentValue')}</h4>
       <div aria-live="polite">{body}</div>
-    </Section>
+    </section>
   )
 }
 
@@ -96,50 +97,35 @@ export function OpcUaNodeDetails({ node, value, showValue = false, valueError }:
   const { t } = useTranslation()
   const browseName = parseBrowseName(node)
   const identifier = parseNodeIdentifier(node)
+  const name = node ? node.displayName || node.browseName : t('ioBrowser.noneDisplayName')
 
   return (
-    <>
+    <div className="space-y-5">
+      <div className="min-w-0">
+        <p className="truncate text-base font-semibold text-foreground" title={name}>
+          {name}
+        </p>
+        <p className="mt-0.5 truncate text-xs text-muted-foreground">
+          {nodeTypeLabel(node, t)}
+          {node?.dataType && (
+            <>
+              <span aria-hidden="true"> · </span>
+              <span className="sr-only">{t('ioBrowser.dataType')}: </span>
+              <span className="font-mono">{node.dataType}</span>
+            </>
+          )}
+        </p>
+      </div>
+
       {showValue && <NodeValue node={node} value={value} error={valueError} />}
-      <div>
-        <div className="text-xs font-semibold text-muted-foreground mb-1">{t('ioBrowser.displayName')}</div>
-        <div className="text-xs font-medium text-foreground pb-1.5 truncate">
-          {node ? node.displayName || node.browseName : t('ioBrowser.noneDisplayName')}
-        </div>
-        <div className="h-px w-full bg-sky-400/60 dark:bg-sky-500/50" />
-      </div>
 
-      <div>
-        <div className="text-xs font-semibold text-muted-foreground mb-1">{t('ioBrowser.type')}</div>
-        <div className="text-xs font-medium text-foreground pb-1.5">{nodeTypeLabel(node, t)}</div>
-        <div className="h-px w-full bg-sky-400/60 dark:bg-sky-500/50" />
-      </div>
-
-      <Section title={t('ioBrowser.browseName')}>
-        <Pairs
-          rows={[
-            [t('ioBrowser.node'), browseName.node],
-            [t('ioBrowser.namespace'), browseName.namespace],
-          ]}
-        />
-      </Section>
-
-      <Section title={t('ioBrowser.dataType')}>
-        <Pairs
-          rows={[
-            [t('ioBrowser.type'), node?.dataType || t('ioBrowser.none')],
-            [t('ioBrowser.extendedType'), t('ioBrowser.none')],
-          ]}
-        />
-      </Section>
-
-      <Section title={t('ioBrowser.identifier')} divider={false}>
-        <Pairs
-          rows={[
-            [t('ioBrowser.node'), identifier.node],
-            [t('ioBrowser.namespace'), identifier.namespace],
-          ]}
-        />
-      </Section>
-    </>
+      <Pairs
+        rows={[
+          [t('ioBrowser.identifier'), identifier.node],
+          [t('ioBrowser.browseName'), browseName.node],
+          [t('ioBrowser.namespace'), identifier.namespace],
+        ]}
+      />
+    </div>
   )
 }

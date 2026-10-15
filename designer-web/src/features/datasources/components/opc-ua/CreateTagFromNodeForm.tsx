@@ -1,6 +1,7 @@
 import { useForm, useWatch } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useTranslation } from 'react-i18next'
+import { Plus } from 'lucide-react'
 import { z } from 'zod'
 import { useFieldError } from '@/common/components/form'
 import { Button } from '@/common/components/ui/button'
@@ -51,12 +52,8 @@ export function CreateTagFromNodeForm({ node, projectId, datasourceId, onCreated
 
   const pending = isSubmitting || createTag.isPending
   return (
-    <form
-      className="rounded-md border border-border bg-card p-3 space-y-2 shadow-2xs"
-      onSubmit={(event) => void onSubmit(event)}
-      noValidate
-    >
-      <span className="text-xs font-semibold text-foreground">{t('ioBrowser.createProjectTag')}</span>
+    <form className="space-y-3 p-4" onSubmit={(event) => void onSubmit(event)} noValidate>
+      <p className="text-sm font-semibold text-foreground">{t('ioBrowser.createProjectTag')}</p>
       <FormField
         label={t('ioBrowser.tagName')}
         htmlFor="right-tag-name"
@@ -70,10 +67,12 @@ export function CreateTagFromNodeForm({ node, projectId, datasourceId, onCreated
             maxLength={TAG_NAME_MAX_LENGTH}
             aria-invalid={errors.name ? true : undefined}
             aria-describedby={errors.name ? 'right-tag-name-error' : undefined}
-            className="h-8 text-xs flex-1 font-mono"
+            containerClassName="min-w-0 flex-1"
+            className="font-mono"
             {...register('name')}
           />
-          <Button type="submit" size="sm" disabled={pending || !name.trim()} className="h-8 px-3 text-xs shrink-0">
+          <Button type="submit" disabled={pending || !name.trim()} className="shrink-0" aria-busy={pending}>
+            <Plus className="size-4" aria-hidden="true" />
             {pending ? t('ioBrowser.creatingTag') : t('ioBrowser.createTagBtn')}
           </Button>
         </div>

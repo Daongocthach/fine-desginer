@@ -24,8 +24,8 @@ export function CreateTagFromNodeButton({
     <span className="ml-auto shrink-0" onClick={(event) => event.stopPropagation()}>
       <Popover open={open} onOpenChange={setOpen}>
         <PopoverTrigger asChild>
-          <Button type="button" variant="outline" size="xs" className="h-6 gap-1 px-2 text-[10px]">
-            <Plus size={11} aria-hidden="true" />
+          <Button type="button" variant="outline" size="xs" className="gap-1">
+            <Plus className="size-3.5" aria-hidden="true" />
             {t('ioBrowser.createTagBtn')}
           </Button>
         </PopoverTrigger>

@@ -1,11 +1,11 @@
 import { useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { ChevronDown, RefreshCw, X } from 'lucide-react'
-import { Badge } from '@/common/components/ui/badge'
+import { RefreshCw, X } from 'lucide-react'
 import { Button } from '@/common/components/ui/button'
-import { Dialog, DialogContent, DialogTitle } from '@/common/components/ui/dialog'
+import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/common/components/ui/dialog'
 import { useProjectTags } from '@/features/tags/hooks'
 import { getErrorMessage } from '@/services/api'
+import { cn } from '@/utils/cn'
 import { useOpcUaBrowser } from '../hooks/useOpcUaBrowser'
 import { OPC_UA_NODE_VALUES_REFRESH_MS, useOpcUaNodeValues } from '../hooks/useOpcUaNodeValues'
 import type { Datasource, OpcUaBrowseNode } from '../types'
@@ -29,9 +29,8 @@ export function OpcUaBrowserDialog({ datasource, projectId, canCreateTag, onClos
   return (
     <Dialog open={datasource !== null} onOpenChange={(open) => !open && onClose()}>
       <DialogContent
-        aria-describedby={undefined}
         showCloseButton={false}
-        className="flex h-[620px] max-h-[92vh] w-[980px] max-w-[96vw] flex-col gap-0 overflow-hidden rounded-xl p-0 focus:outline-none border-0 shadow-2xl"
+        className="flex h-[680px] max-h-[92dvh] w-[1040px] max-w-[96vw] flex-col gap-0 overflow-hidden rounded-2xl border border-border bg-background p-0 shadow-2xl sm:max-w-[96vw]"
       >
         {datasource && (
           <OpcUaBrowser
@@ -81,61 +80,46 @@ function OpcUaBrowser({
     browser.refresh()
   }
 
+  const endpoint = typeof datasource.config?.endpoint === 'string' ? datasource.config.endpoint : ''
+
   return (
     <>
-      <div className="flex h-10 shrink-0 items-center justify-between border-b border-border bg-slate-100 dark:bg-slate-850 px-4 text-foreground select-none">
-        <DialogTitle className="text-sm font-semibold tracking-wide text-foreground">
-          {t('ioBrowser.title')}
-        </DialogTitle>
-        <Button
-          type="button"
-          variant="ghost"
-          size="icon-xs"
-          onClick={onClose}
-          aria-label={t('ioBrowser.closeAria')}
-          className="h-7 w-7 rounded-md text-muted-foreground hover:bg-muted hover:text-foreground"
-        >
-          <X size={16} />
-        </Button>
-      </div>
-
-      <div className="flex h-14 shrink-0 items-center justify-between border-b border-border bg-muted/30 px-4">
-        <div className="flex items-center gap-3">
-          <div className="flex flex-col">
-            <span className="text-[10px] text-muted-foreground leading-none mb-1">{t('ioBrowser.ioHandler')}</span>
-            <div
-              title={datasource.name}
-              className="flex h-7 w-72 items-center justify-between rounded-lg border border-input bg-field px-2.5 text-xs text-foreground"
-            >
-              <span className="font-medium truncate">{datasource.name}</span>
-              <ChevronDown size={13} className="text-muted-foreground shrink-0 ml-1.5" aria-hidden="true" />
-            </div>
-          </div>
+      <DialogDescription className="sr-only">{t('ioBrowser.title')}</DialogDescription>
+      <header className="flex shrink-0 items-center gap-3 border-b border-border px-5 py-3">
+        <div className="min-w-0 flex-1">
+          <DialogTitle className="truncate text-base font-semibold text-foreground" title={datasource.name}>
+            {datasource.name}
+          </DialogTitle>
+          {endpoint && (
+            <p className="mt-0.5 truncate font-mono text-xs text-muted-foreground" title={endpoint}>
+              {endpoint}
+            </p>
+          )}
+        </div>
+        <div className="flex shrink-0 items-center gap-1">
           <Button
             type="button"
-            variant="outline"
-            size="icon-xs"
+            variant="ghost"
+            size="icon-sm"
             onClick={refresh}
             disabled={rootLoading}
             title={t('ioBrowser.refresh')}
             aria-label={t('ioBrowser.refresh')}
-            className="mt-3.5 h-7 w-7"
           >
-            <RefreshCw size={13} className={rootLoading ? 'animate-spin' : ''} />
+            <RefreshCw className={cn('size-4', rootLoading && 'animate-spin')} aria-hidden="true" />
+          </Button>
+          <Button type="button" variant="ghost" size="icon-sm" onClick={onClose} aria-label={t('ioBrowser.closeAria')}>
+            <X className="size-4" aria-hidden="true" />
           </Button>
         </div>
-        <Badge variant="active" shape="pill" className="gap-1.5 font-medium lowercase">
-          <span className="h-1.5 w-1.5 rounded-full bg-emerald-500 shadow-xs shadow-emerald-500/50" />
-          {t('ioBrowser.connected')}
-        </Badge>
-      </div>
+      </header>
 
-      <div className="flex min-h-0 flex-1 divide-x divide-border bg-background">
-        <div className="min-h-0 w-[58%] flex flex-col">
+      <div className="flex min-h-0 flex-1 divide-x divide-border">
+        <div className="flex min-h-0 w-[58%] flex-col">
           {browser.truncated && (
             <div
               role="alert"
-              className="m-2 rounded-md border border-amber-500/30 bg-amber-500/10 px-3 py-1.5 text-xs text-amber-800 dark:text-amber-300"
+              className="mx-3 mt-3 rounded-lg border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-xs text-amber-800 dark:text-amber-300"
             >
               {t('ioBrowser.truncatedWarning')}
             </div>
@@ -143,7 +127,7 @@ function OpcUaBrowser({
           {browser.error && (
             <div
               role="alert"
-              className="m-2 rounded-md border border-destructive/30 bg-destructive/10 px-3 py-1.5 text-xs text-destructive"
+              className="mx-3 mt-3 rounded-lg border border-destructive/30 bg-destructive/10 px-3 py-2 text-xs text-destructive"
             >
               {browser.error}
             </div>
@@ -173,14 +157,15 @@ function OpcUaBrowser({
             onSelect={setSelectedNode}
             onVisibleVariablesChange={setVisibleIds}
           />
-          <div className="shrink-0 border-t border-border px-3 py-1.5 text-[11px] text-muted-foreground">
+          <div className="flex shrink-0 items-center gap-1.5 border-t border-border px-4 py-2 text-[11px] text-muted-foreground">
+            {!browser.error && <span aria-hidden="true" className="size-1.5 shrink-0 rounded-full bg-emerald-500" />}
             {nodeValues.transport === 'push'
               ? t('ioBrowser.livePush')
               : t('ioBrowser.liveRefresh', { seconds: OPC_UA_NODE_VALUES_REFRESH_MS / 1000 })}
           </div>
         </div>
 
-        <div className="min-h-0 flex-1 overflow-y-auto p-5 space-y-4 bg-muted/15">
+        <div className="min-h-0 flex-1 overflow-y-auto bg-muted/20 p-5">
           <OpcUaNodeDetails
             node={selectedNode}
             showValue
