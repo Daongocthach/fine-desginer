@@ -211,3 +211,11 @@ export function tankScaleTicks(settings: TankLiquidSettings, locale?: string): {
   const format = new Intl.NumberFormat(locale, { maximumFractionDigits: Math.abs(span) >= 20 ? 0 : 2 })
   return [0, 0.25, 0.5, 0.75, 1].map((fraction) => ({ fraction, label: format.format(settings.min + span * fraction) }))
 }
+
+/** Titles embedded in the two decorative tank assets. Empty overrides intentionally hide them. */
+export function tankTitle(config: WidgetConfig): string {
+  if (typeof config.scadaTankTitle === 'string') return config.scadaTankTitle
+  if (config.symbol === 'template-water-tank') return 'BỒN NƯỚC SẠCH'
+  if (config.symbol === 'template-raw-water-basin') return 'BỂ NƯỚC THÔ'
+  return ''
+}

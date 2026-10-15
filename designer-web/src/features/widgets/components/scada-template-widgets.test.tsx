@@ -17,6 +17,29 @@ function widget(
 const good = (value: unknown) => ({ 'tag-1': { datasourceId: 'ds', value, quality: 'Good', timestamp: '' } })
 
 describe('SCADA template widgets', () => {
+  it.each(['template-water-tank', 'template-raw-water-basin'])(
+    'keeps the title and level inside %s without the legacy footer',
+    (symbol) => {
+      const tank = widget('ICON', {
+        iconSet: 'scada',
+        symbol,
+        label: 'Bồn nước sạch',
+        scadaTankTitle: 'BỒN NƯỚC SẠCH',
+        scadaLevel: 72,
+        iconShowValue: true,
+        iconShowStatus: true,
+        iconDisplayValue: 72,
+        unit: '%',
+      })
+      const { container } = render(<IconWidget widget={tank} />)
+      expect(screen.getByRole('img')).toBeInTheDocument()
+      expect(container.querySelector('[data-tank-level="72"]')).toBeInTheDocument()
+      expect(screen.queryByText('Bồn nước sạch')).not.toBeInTheDocument()
+      expect(container.querySelector('strong')).toBeNull()
+      expect(container.querySelector('span')).toBeNull()
+    },
+  )
+
   it('KPI tile shows the sample value in the designer but a dash at runtime', () => {
     const tile = widget('NUMERIC_VALUE', {
       layout: 'tile',

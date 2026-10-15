@@ -990,6 +990,13 @@ export function IconWidget(props: WidgetComponentProps) {
   const { config } = props.widget
   const showStatus = config.iconShowStatus === true
   const showValue = config.iconShowValue === true
+  // These tanks include their title and level in the drawing, including on saved widgets
+  // that still enable the old footer readout.
+  if (
+    config.iconSet === 'scada' &&
+    (config.symbol === 'template-water-tank' || config.symbol === 'template-raw-water-basin')
+  )
+    return <IconGraphic {...props} />
   if (!showStatus && !showValue) return <IconGraphic {...props} />
   const state = text(config.iconResolvedState, 'stopped')
   const label = text(config.label)

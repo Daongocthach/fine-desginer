@@ -7,17 +7,6 @@ import { buildLayoutTemplate } from './layout-templates.utils'
 const DATA_TYPES = new Set(['NUMERIC_VALUE', 'INDICATOR'])
 
 describe('SCADA templates', () => {
-  it('uses separate circle and numeric widgets for the sidebar alarm counter', () => {
-    const { widgets } = buildLayoutTemplate('leftSidebar', i18n.t, { width: 1680, height: 945 }, 'light')
-    const group = widgets.find((widget) => widget.name === 'Sidebar alarm counter')!
-    expect(group.type).toBe('GROUP')
-    expect(widgets.filter((widget) => widget.parentWidgetId === group.id).map((widget) => widget.type)).toEqual([
-      'ELLIPSE',
-      'NUMERIC_VALUE',
-    ])
-    for (const widget of widgets) expect(widget.config).not.toHaveProperty('sampleBadge')
-  })
-
   it('has no connection cards or alarm bell in the header', () => {
     const { widgets } = buildLayoutTemplate('appHeader', i18n.t, { width: 1680, height: 76 }, 'dark')
     expect(widgets.some((widget) => widget.type === 'ELLIPSE')).toBe(false)
@@ -79,10 +68,17 @@ describe('SCADA templates', () => {
     },
   )
 
-  it('keeps the active menu item first', () => {
-    const { widgets } = buildLayoutTemplate('leftSidebar', i18n.t, { width: 1680, height: 945 }, 'light')
+  it.each(['leftSidebar', 'rightSidebar'] as const)('%s has five items with Overview active', (key) => {
+    const { widgets } = buildLayoutTemplate(key, i18n.t, { width: 1680, height: 945 }, 'light')
     const items = widgets.filter((widget) => widget.type === 'NAVIGATION_BUTTON')
-    expect(items).toHaveLength(7)
+    expect(items.map((item) => item.name)).toEqual([
+      'navOverview',
+      'navEquipment',
+      'navTrends',
+      'navHistory',
+      'navSettings',
+    ])
+    expect(widgets.some((widget) => widget.name === 'Sidebar alarm counter')).toBe(false)
     expect(items[0].config.active).toBe(true)
     expect(items.slice(1).every((item) => item.config.active === false)).toBe(true)
   })

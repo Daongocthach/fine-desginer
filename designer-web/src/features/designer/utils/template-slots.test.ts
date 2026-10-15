@@ -49,12 +49,11 @@ describe('template slots', () => {
     ])
   })
 
-  it('binds the slots of a built-in template to the chosen tag', () => {
-    const definition = buildLayoutTemplate('leftSidebar', i18n.t, { width: 1680, height: 945 }, 'light')
-    expect(definition.slots?.map((slot) => slot.suffix)).toEqual(['Alarm_ActiveCount'])
-    const created = instantiateSymbol(definition, { x: 0, y: 0 }, 's1', 1, { slotTags: { Alarm_ActiveCount: 't9' } })
-    expect(created.flatMap((widget) => widget.bindings ?? []).map((binding) => binding.tagId)).toEqual(['t9'])
-    expect(created.every((widget) => !('slotBindings' in widget))).toBe(true)
+  it.each(['leftSidebar', 'rightSidebar'] as const)('%s needs no alarm tag bindings', (key) => {
+    const definition = buildLayoutTemplate(key, i18n.t, { width: 1680, height: 945 }, 'light')
+    expect(definition.slots ?? []).toEqual([])
+    const created = instantiateSymbol(definition, { x: 0, y: 0 }, 's1', 1)
+    expect(created.flatMap((widget) => widget.bindings ?? [])).toEqual([])
   })
 
   it('leaves a built-in template unbound without tags', () => {

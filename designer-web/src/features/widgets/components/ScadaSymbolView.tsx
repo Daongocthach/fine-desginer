@@ -1,8 +1,8 @@
 import { useId, useMemo } from 'react'
 import type { ScadaStretchSpec } from '../constants/scada-stretch.constants'
 import { useScadaSvgSource } from '../hooks/useScadaSvgSource'
-import { isScadaLevelEnabled, scadaLevelWindow } from '../utils/scada-tank-level.utils'
-import { isTankBodyLiquidOn, scadaTankBody } from '../utils/scada-tank-body.utils'
+import { isScadaLevelEnabled, scadaLevelWindow, supportsScadaLevel } from '../utils/scada-tank-level.utils'
+import { isTankBodyLiquidOn, scadaTankBody, tankTitle } from '../utils/scada-tank-body.utils'
 import { useWidgetLocale } from '../hooks/useWidgetLocale'
 import { ScadaTankLiquid } from './ScadaTankLiquid'
 import { ScadaLevelView } from './ScadaLevelView'
@@ -51,19 +51,51 @@ export function ScadaSymbolView(props: ScadaSymbolViewProps) {
   const graphic = <ScadaSymbolGraphic {...props} />
   const body = isTankBodyLiquidOn(config) ? scadaTankBody(symbolId) : undefined
   const symbol = scadaSymbol(symbolId)
-  if (!body || !symbol) return graphic
+  const templateTank = symbolId === 'template-water-tank' || symbolId === 'template-raw-water-basin'
+  const title = !templateTank && supportsScadaLevel(symbolId) ? tankTitle(config) : ''
+  if (!symbol || (!body && !title)) return graphic
   // The liquid of the level fills the tank body, over the drawing.
   return (
     <div className="relative h-full w-full">
       {graphic}
-      <ScadaTankLiquid
-        body={body}
-        config={config}
-        viewWidth={symbol.width}
-        viewHeight={symbol.height}
-        fill={scadaFillsFrame(config)}
-        locale={locale}
-      />
+      {title && (
+        <svg
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0 z-10 h-full w-full"
+          viewBox={`0 0 ${symbol.width} ${symbol.height}`}
+          preserveAspectRatio={scadaFillsFrame(config) ? 'none' : 'xMidYMid meet'}
+        >
+          <text
+            x={symbolId === 'template-raw-water-basin' ? 120 : symbol.width / 2}
+            y={
+              symbolId === 'template-water-tank'
+                ? 62
+                : symbolId === 'template-raw-water-basin'
+                  ? 32
+                  : symbol.height * 0.12
+            }
+            textAnchor="middle"
+            fontSize={Math.min(symbol.width, symbol.height) * 0.05}
+            fontWeight={800}
+            fill="#1e293b"
+            stroke="#ffffff"
+            strokeWidth={Math.min(symbol.width, symbol.height) * 0.004}
+            paintOrder="stroke"
+          >
+            {title}
+          </text>
+        </svg>
+      )}
+      {body && (
+        <ScadaTankLiquid
+          body={body}
+          config={config}
+          viewWidth={symbol.width}
+          viewHeight={symbol.height}
+          fill={scadaFillsFrame(config)}
+          locale={locale}
+        />
+      )}
     </div>
   )
 }
@@ -90,6 +122,9 @@ function ScadaSymbolGraphic({ config, width, height, alt }: ScadaSymbolViewProps
       />
     )
   }
+  if (symbolId === 'template-water-tank' || symbolId === 'template-raw-water-basin') {
+    return <ScadaColoredView symbolId={symbolId} colors={colors} alt={alt} fill={fill} title={tankTitle(config)} />
+  }
   if (symbolId && fill) return <ScadaColoredView symbolId={symbolId} colors={colors} alt={alt} fill />
   if (symbolId && hasZoneColors(colors)) return <ScadaColoredView symbolId={symbolId} colors={colors} alt={alt} />
   return <ScadaPlainImage symbolId={symbolId} alt={alt} />
@@ -100,9 +135,11 @@ function ScadaColoredView({
   colors,
   alt,
   fill = false,
+  title,
 }: {
   symbolId: string
   colors: ScadaZoneColors
+  title?: string
   alt: string
   /** Stretch the drawing over the whole frame instead of keeping its proportions. */
   fill?: boolean
@@ -113,8 +150,16 @@ function ScadaColoredView({
   const url = useMemo(() => {
     if (!source) return undefined
     const zoneColors = JSON.parse(colorKey) as ScadaZoneColors
-    return fill ? renderFillSymbol(source, zoneColors, prefix) : renderColoredSymbol(source, zoneColors, prefix)
-  }, [source, colorKey, prefix, fill])
+    let drawing = source
+    if (title !== undefined) {
+      const root = source.root.cloneNode(true) as SVGSVGElement
+      // The equipment title is the direct child text; instrument labels live inside groups.
+      const label = [...root.children].find((element) => element.localName === 'text')
+      if (label) label.textContent = title
+      drawing = { ...source, root }
+    }
+    return fill ? renderFillSymbol(drawing, zoneColors, prefix) : renderColoredSymbol(drawing, zoneColors, prefix)
+  }, [source, colorKey, prefix, fill, title])
   // While the file loads (or if it cannot be read) the original image stays visible.
   if (!url) return <ScadaPlainImage symbolId={symbolId} alt={alt} />
   return (

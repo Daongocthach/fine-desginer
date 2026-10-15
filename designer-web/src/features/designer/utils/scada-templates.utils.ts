@@ -1,7 +1,7 @@
 import type { TFunction } from 'i18next'
 import type { WidgetConfig } from '@/features/widgets/types'
 import type { LayoutTemplateTheme } from '../constants/layout-templates.constants'
-import type { TemplateNode, TemplateNodeSlot } from './template-nodes.utils'
+import type { TemplateNode } from './template-nodes.utils'
 
 /**
  * SCADA template kit: the navy app frame — header (with the language
@@ -58,54 +58,6 @@ function text(name: string, value: string, rect: Rect, config: WidgetConfig = {}
     lineHeight: 1.2,
     ...config,
   })
-}
-
-const strict = (config: WidgetConfig): WidgetConfig => ({ strictData: true, ...config })
-
-/** `item` reading the tags of `slots` once the template is inserted with a tag prefix. */
-function withSlots(item: TemplateNode, ...slots: TemplateNodeSlot[]): TemplateNode {
-  return { ...item, slots: [...(item.slots ?? []), ...slots] }
-}
-
-/** Slot names shared by the templates, so sections of one screen bind the same tags. */
-export const SCADA_SLOTS = {
-  activeAlarms: 'Alarm_ActiveCount',
-} as const
-
-/** Alarm counters use editable basic widgets instead of a renderer-owned badge. */
-function alarmCounter(name: string, rect: Rect, config: WidgetConfig = {}, slotLabel = name): TemplateNode {
-  return node('GROUP', name, rect, { background: 'transparent', ...config }, [
-    node(
-      'ELLIPSE',
-      `${name} circle`,
-      { x: 0, y: 0, width: rect.width, height: rect.height },
-      {
-        fill: '#dc2626',
-        stroke: '#f87171',
-        background: '#dc2626',
-        radius: 999,
-        shadowSize: 'sm',
-      },
-    ),
-    withSlots(
-      node(
-        'NUMERIC_VALUE',
-        `${name} count`,
-        { x: 0, y: 0, width: rect.width, height: rect.height },
-        strict({
-          layout: 'inline',
-          sampleValue: 3,
-          decimals: 0,
-          fontSize: 11,
-          fontWeight: 700,
-          textColor: '#ffffff',
-          textAlign: 'center',
-          background: 'transparent',
-        }),
-      ),
-      { suffix: SCADA_SLOTS.activeAlarms, label: slotLabel },
-    ),
-  ])
 }
 
 /* ------------------------------------------------------------------ header */
@@ -281,9 +233,7 @@ export const SCADA_MENU = [
   ['house', 'overview'],
   ['cog', 'equipment'],
   ['chart-spline', 'trends'],
-  ['bell', 'alarms'],
   ['clock', 'history'],
-  ['file-text', 'reports'],
   ['settings', 'settings'],
 ] as const
 
@@ -312,14 +262,6 @@ export function buildScadaSidebar(
         background: 'transparent',
         layoutItem: { anchorX: 'stretch', anchorY: 'top' },
       },
-    ),
-  )
-  items.push(
-    alarmCounter(
-      'Sidebar alarm counter',
-      { x: width - 42, y: 12 + 3 * 62 + 15, width: 22, height: 22 },
-      { layoutItem: { anchorX: 'right', anchorY: 'top' } },
-      t('designer.templates.scada.activeAlarmCount'),
     ),
   )
   return node(

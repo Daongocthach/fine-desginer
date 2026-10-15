@@ -37,7 +37,15 @@ import {
   scadaLevelDuration,
   supportsScadaLevel,
 } from '@/features/widgets/utils/scada-tank-level.utils'
-import { ColorControl, InspectorHint, NumberControl, SegmentedControl, ToggleControl } from './InspectorControls'
+import {
+  ColorControl,
+  InspectorHint,
+  NumberControl,
+  SegmentedControl,
+  TextControl,
+  ToggleControl,
+} from './InspectorControls'
+import { tankTitle } from '@/features/widgets/utils/scada-tank-body.utils'
 import { TankLiquidControls } from './TankLiquidControls'
 import { SCADA_TANK_KEYS } from '@/features/widgets/constants/scada-tank-body.constants'
 
@@ -119,6 +127,12 @@ export function ScadaLevelControls({ widget, onConfigChange }: Pick<ScadaControl
   const enabled = linked || isScadaLevelEnabled(config)
   return (
     <>
+      <TextControl
+        label={t('designer.properties.tankLiquid.tankTitle')}
+        value={tankTitle(config)}
+        commitOnBlur
+        onChange={(value) => onConfigChange({ scadaTankTitle: value })}
+      />
       <ToggleControl
         label={t('designer.properties.scadaLevelEnabled')}
         value={enabled}

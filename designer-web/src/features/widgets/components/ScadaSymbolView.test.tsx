@@ -34,6 +34,25 @@ function coloredSvg(name: string) {
 }
 
 describe('SCADA multi-color symbols', () => {
+  it.each(['template-water-tank', 'template-raw-water-basin'])(
+    'replaces and clears the embedded title of %s',
+    async (symbol) => {
+      const { rerender } = renderWithProviders(
+        <WidgetRenderer widget={widget({ symbol, scadaTankTitle: 'Bồn <số 1>' })} />,
+      )
+      await waitFor(() => {
+        const svg = decode(screen.getByRole('img').getAttribute('src'))
+        expect(svg).toContain('Bồn &lt;số 1&gt;')
+        expect(svg).not.toContain('>BỂ NƯỚC THÔ<')
+      })
+      rerender(<WidgetRenderer widget={widget({ symbol, scadaTankTitle: '' })} />)
+      await waitFor(() => {
+        const svg = decode(screen.getByRole('img').getAttribute('src'))
+        expect(svg).not.toContain('Bồn &lt;số 1&gt;')
+        expect(svg).not.toContain('>BỂ NƯỚC THÔ<')
+      })
+    },
+  )
   it('keeps drawing the bundled image when no zone color is set (old screens)', () => {
     renderWithProviders(
       <WidgetRenderer

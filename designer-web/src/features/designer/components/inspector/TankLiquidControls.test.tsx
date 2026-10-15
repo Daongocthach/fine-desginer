@@ -36,6 +36,27 @@ function renderPanel(widget: DesignerWidget) {
 }
 
 describe('tank liquid controls', () => {
+  it.each([
+    ['template-water-tank', 'BỒN NƯỚC SẠCH'],
+    ['template-raw-water-basin', 'BỂ NƯỚC THÔ'],
+  ])('exposes the existing title of %s with the level off', (symbol, title) => {
+    const onConfigChange = renderPanel(tank({ symbol }))
+    const input = screen.getByLabelText('Tiêu đề bồn/bể')
+    expect(input).toHaveValue(title)
+    fireEvent.change(input, { target: { value: 'Bể mới' } })
+    fireEvent.blur(input)
+    expect(onConfigChange).toHaveBeenCalledWith({ scadaTankTitle: 'Bể mới' })
+  })
+
+  it('edits the tank title while the dynamic level is off', () => {
+    const onConfigChange = renderPanel(tank({ scadaTankTitle: 'Bồn số 1' }))
+    const input = screen.getByLabelText('Tiêu đề bồn/bể')
+    expect(input).toHaveValue('Bồn số 1')
+    fireEvent.change(input, { target: { value: 'Bồn số 2' } })
+    fireEvent.blur(input)
+    expect(onConfigChange).toHaveBeenCalledWith({ scadaTankTitle: 'Bồn số 2' })
+  })
+
   it('turns the level on for a flat water tank and fills its body', () => {
     const onConfigChange = renderPanel(tank({}))
     fireEvent.click(screen.getByRole('switch', { name: 'Mực nước động' }))
