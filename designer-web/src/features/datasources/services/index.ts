@@ -5,6 +5,7 @@ export {
   getDatasourceUsage,
   listProjectDatasources,
   readModbus,
+  writeModbus,
   readOpcUaNodes,
   testDatasourceConnection,
   testModbusConnection,

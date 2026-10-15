@@ -18,6 +18,8 @@ export type {
   ModbusProbeTarget,
   ModbusReadRange,
   ModbusReadRequest,
+  ModbusWriteRequest,
+  ModbusWriteResult,
   ModbusReadResult,
   ModbusTagDecoding,
   ModbusTestRequest,

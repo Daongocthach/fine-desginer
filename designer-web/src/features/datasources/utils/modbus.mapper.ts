@@ -16,6 +16,7 @@ import type { ModbusConnectionFormValues, ModbusTagFormValues } from '../schemas
 import type { Datasource, DatasourcePayload, DatasourceUpdatePayload } from '../types/datasource.types'
 import type { ModbusConnectionConfig, ModbusReadRequest } from '../types/modbus.types'
 import {
+  dataTypesForArea,
   formatModbusAddress,
   isModbusDataType,
   isWritableArea,
@@ -98,6 +99,17 @@ export function toModbusTagFormValues(tag: ModbusTagSource | null | undefined): 
     valueOffset: decoding.valueOffset,
     unit: tag?.unit ?? '',
     writable: isWritableArea(area) && WRITABLE_ACCESS.has((tag?.access ?? '').toUpperCase()),
+  }
+}
+
+/** Empty row to type a new tag by hand; selects start on usable values. */
+export function emptyModbusTagValues(area: ModbusArea = 'HR'): ModbusTagFormValues {
+  return {
+    ...toModbusTagFormValues(null),
+    name: '',
+    area,
+    offset: Number.NaN,
+    dataType: dataTypesForArea(area)[0],
   }
 }
 

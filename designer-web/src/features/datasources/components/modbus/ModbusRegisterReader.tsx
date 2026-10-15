@@ -1,8 +1,8 @@
+import { ModbusDirectWrite } from './ModbusDirectWrite'
 import { useMemo, useState } from 'react'
 import { Controller, useForm, useWatch } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useTranslation } from 'react-i18next'
-import { ListPlus, ScanSearch, Search } from 'lucide-react'
 import { FormErrorAlert, useFieldError } from '@/common/components/form'
 import { Button } from '@/common/components/ui/button'
 import { Checkbox } from '@/common/components/ui/checkbox'
@@ -259,7 +259,6 @@ export function ModbusRegisterReader({
             {...register('quantity', { valueAsNumber: true })}
           />
           <Button type="submit" disabled={read.isPending} className="col-span-2 sm:col-span-1 sm:mt-[22px]">
-            <Search className="size-4" aria-hidden="true" />
             {read.isPending ? t('modbus.status.testing') : t('modbus.tag.readTest')}
           </Button>
         </form>
@@ -270,10 +269,7 @@ export function ModbusRegisterReader({
       {result?.status !== 'OK' ? (
         <div className="flex min-h-0 flex-1 items-center justify-center px-5 pb-5">
           <div className="flex max-w-md flex-col items-center rounded-2xl border border-dashed border-border px-8 py-10 text-center">
-            <span className="flex size-11 items-center justify-center rounded-xl bg-primary/10 text-primary">
-              <ScanSearch className="size-5" aria-hidden="true" />
-            </span>
-            <h3 className="mt-3 text-sm font-semibold text-foreground">{t('modbus.reader.emptyTitle')}</h3>
+            <h3 className="text-sm font-semibold text-foreground">{t('modbus.reader.emptyTitle')}</h3>
             <p className="mt-1 text-xs leading-relaxed text-muted-foreground">{t('modbus.reader.explanation')}</p>
           </div>
         </div>
@@ -342,6 +338,11 @@ export function ModbusRegisterReader({
                     <TableHead className="h-10 w-40 px-3">{t('modbus.reader.rawWords')}</TableHead>
                     <TableHead className="h-10 w-36 px-3 text-right">{t('modbus.columns.value')}</TableHead>
                     <TableHead className="h-10 min-w-44 px-3">{t('modbus.columns.name')}</TableHead>
+                    {canEdit && (
+                      <TableHead className="w-10">
+                        <span className="sr-only">{t('modbus.directWrite.title')}</span>
+                      </TableHead>
+                    )}
                   </TableRow>
                 </TableHeader>
                 <TableBody>
@@ -406,6 +407,30 @@ export function ModbusRegisterReader({
                             )
                           )}
                         </TableCell>
+                        {canEdit && (
+                          <TableCell className="px-1" onClick={(event) => event.stopPropagation()}>
+                            {!row.incomplete && (rowArea === 'HR' || rowArea === 'CO') && (
+                              <ModbusDirectWrite
+                                projectId={projectId}
+                                datasourceId={datasource.id}
+                                target={{ area: rowArea, offset: row.offset, dataType: effectiveType, byteOrder }}
+                                currentValue={row.value}
+                                onWritten={async () => {
+                                  try {
+                                    const response = await read.mutateAsync({
+                                      area: result.area,
+                                      offset: result.offset,
+                                      quantity: result.quantity,
+                                    })
+                                    setResult(response)
+                                  } catch {
+                                    /* Read errors are displayed above the table. */
+                                  }
+                                }}
+                              />
+                            )}
+                          </TableCell>
+                        )}
                       </TableRow>
                     )
                   })}
@@ -439,7 +464,6 @@ export function ModbusRegisterReader({
                 }
                 aria-busy={createTags.isPending}
               >
-                <ListPlus className="size-4" aria-hidden="true" />
                 {createTags.isPending ? t('common.saving') : t('modbus.reader.addN', { count: selectedRows.length })}
               </Button>
             </div>

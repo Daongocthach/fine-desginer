@@ -1,3 +1,5 @@
+import type { ModbusWriteDto } from '../dto/modbus-write.dto';
+import { encodeModbusWrite, ModbusValueError } from './modbus-encoder';
 import {
   BadRequestException,
   HttpException,
@@ -177,6 +179,42 @@ export class ModbusService {
     );
     this.tests.set(key, test);
     return test;
+  }
+
+  /** Direct operator write; no tag is created and writes are never retried. */
+  async write(
+    datasource: Pick<DatasourceRow, 'id' | 'type' | 'config'>,
+    dto: ModbusWriteDto,
+  ) {
+    this.assertModbus(datasource.type);
+    const { point } = this.readRequest(dto);
+    if (!point || !['number', 'boolean', 'string'].includes(typeof dto.value))
+      throw new BadRequestException(
+        'A data type and primitive value are required',
+      );
+    try {
+      const payload = encodeModbusWrite(point, dto.value);
+      const result = await this.client.write(
+        normalizeModbusConfig(datasource.config),
+        payload,
+      );
+      return { datasourceId: datasource.id, status: 'OK' as const, ...result };
+    } catch (error) {
+      if (
+        error instanceof ModbusValueError ||
+        error instanceof ModbusConfigError
+      )
+        throw new BadRequestException({
+          message: error.message,
+          code: 'MODBUS_INVALID_REQUEST',
+        });
+      if (error instanceof ModbusError)
+        throw new HttpException(
+          { message: error.message, code: error.code },
+          HttpStatus.CONFLICT,
+        );
+      throw error;
+    }
   }
 
   /** Reads an address range (optionally decoded) of a connection without tags. */

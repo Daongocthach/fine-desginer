@@ -1,3 +1,5 @@
+import type { ModbusWriteDto } from './dto/modbus-write.dto';
+import { AuditService } from '../audit/audit.service';
 import {
   BadRequestException,
   ConflictException,
@@ -51,6 +53,7 @@ export class DatasourcesService {
     @Optional() private readonly modbusClient?: ModbusClientService,
     @Optional() private readonly collector?: TagValueCollector,
     @Optional() private readonly variables?: InternalVariableStore,
+    @Optional() private readonly audit?: AuditService,
   ) {}
   /** Connections of one project, with how many tags use each. */
   async findAll(projectId: string) {
@@ -391,6 +394,35 @@ export class DatasourcesService {
       readAt: new Date().toISOString(),
       values,
     };
+  }
+
+  async modbusWrite(
+    projectId: string,
+    id: string,
+    dto: ModbusWriteDto,
+    userId: string,
+  ) {
+    const datasource = await this.findOwned(projectId, id, {
+      id: true,
+      type: true,
+      config: true,
+    });
+    if (!this.modbus)
+      throw new BadRequestException('Modbus writing is not available');
+    const result = await this.modbus.write(datasource, dto);
+    this.audit?.log({
+      action: 'modbus.write',
+      projectId,
+      userId,
+      target: id,
+      detail: {
+        area: dto.area,
+        offset: dto.offset,
+        dataType: dto.dataType,
+        value: dto.value,
+      },
+    });
+    return result;
   }
 
   /** Reads Modbus registers or bits of a MODBUS_TCP connection (no tags involved). */

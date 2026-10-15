@@ -1,3 +1,6 @@
+import { ModbusWriteDto } from './dto/modbus-write.dto';
+import { CurrentUser } from '../../common/decorators/current-user.decorator';
+import type { AuthUser } from '../../common/interfaces/auth-user.interface';
 import {
   Body,
   Controller,
@@ -85,6 +88,24 @@ export class DatasourcesController {
     @Body() dto: TestConnectionDto,
   ) {
     return this.service.testConnection(projectId, id, dto ?? {});
+  }
+
+  @Post(':id/modbus/write')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({
+    summary: 'Write a Modbus value directly without creating a tag',
+  })
+  @ProjectAccess(ProjectPermission.EDIT, 'project')
+  @Permissions('designer.access')
+  @UseGuards(UserThrottlerGuard)
+  @Throttle({ default: { limit: 60, ttl: 60_000 } })
+  modbusWrite(
+    @Param('projectId', ParseUUIDPipe) projectId: string,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: ModbusWriteDto,
+    @CurrentUser() user: AuthUser,
+  ) {
+    return this.service.modbusWrite(projectId, id, dto, user.id);
   }
 
   // Reads only; POST because the request carries a decoding description.

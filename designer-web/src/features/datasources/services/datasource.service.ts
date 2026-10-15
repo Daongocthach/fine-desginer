@@ -7,6 +7,8 @@ import type {
   DatasourceUpdatePayload,
   DatasourceUsage,
   ModbusReadRequest,
+  ModbusWriteRequest,
+  ModbusWriteResult,
   ModbusReadResult,
   ModbusTestRequest,
   ModbusTestResult,
@@ -69,4 +71,8 @@ export function browseOpcUa(
 /** Current values of OPC UA nodes, read straight from the connection (no project tags). */
 export function readOpcUaNodes(projectId: string, id: string, nodeIds: readonly string[], signal?: AbortSignal) {
   return api.post<OpcUaReadNodesResult>(`${base(projectId)}/${id}/read`, { nodeIds }, { signal })
+}
+
+export function writeModbus(projectId: string, id: string, request: ModbusWriteRequest) {
+  return api.post<ModbusWriteResult>(`${base(projectId)}/${id}/modbus/write`, request)
 }

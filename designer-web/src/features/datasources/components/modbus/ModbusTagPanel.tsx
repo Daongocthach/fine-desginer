@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { Controller, useForm, useWatch, type FieldErrors } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useTranslation } from 'react-i18next'
-import { BookOpenCheck, Info, X } from 'lucide-react'
+import { Info, X } from 'lucide-react'
 import { FormErrorAlert, useFieldError } from '@/common/components/form'
 import { Button } from '@/common/components/ui/button'
 import { Input } from '@/common/components/ui/input'
@@ -404,7 +404,6 @@ export function ModbusTagPanel({
               onClick={() => void runPreview()}
               disabled={read.isPending}
             >
-              <BookOpenCheck className="size-3.5" aria-hidden="true" />
               {read.isPending ? t('modbus.status.testing') : t('modbus.tag.readTest')}
             </Button>
           </div>

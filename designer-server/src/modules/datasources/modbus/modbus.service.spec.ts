@@ -61,6 +61,68 @@ describe('ModbusService (simulator)', () => {
     service = new ModbusService(prisma as unknown as PrismaService, client);
   });
 
+  it('writes and reads a holding register directly without tag lookup', async () => {
+    const ds = datasource(sim.port);
+    await expect(
+      service.write(ds, {
+        area: 'HR',
+        offset: 3,
+        dataType: 'UINT16',
+        value: '321',
+      }),
+    ).resolves.toMatchObject({ status: 'OK' });
+    const result = await service.read(ds, {
+      area: 'HR',
+      offset: 3,
+      quantity: 1,
+    });
+    expect(result.registers).toEqual([321]);
+    expect(tags).toEqual([]);
+  });
+
+  it('writes a coil directly', async () => {
+    const ds = datasource(sim.port);
+    await service.write(ds, {
+      area: 'CO',
+      offset: 2,
+      dataType: 'BOOL',
+      value: '1',
+    });
+    expect(
+      (await service.read(ds, { area: 'CO', offset: 2, quantity: 1 })).bits,
+    ).toEqual([true]);
+  });
+
+  it('rejects read-only areas and invalid values before sending a write', async () => {
+    const spy = jest.spyOn(client, 'write');
+    const ds = datasource(sim.port);
+    for (const request of [
+      { area: 'IR' as const, offset: 0, dataType: 'UINT16' as const, value: 1 },
+      {
+        area: 'HR' as const,
+        offset: 0,
+        dataType: 'UINT16' as const,
+        value: 65536,
+      },
+      {
+        area: 'HR' as const,
+        offset: 65535,
+        dataType: 'FLOAT32' as const,
+        value: 1,
+      },
+      {
+        area: 'CO' as const,
+        offset: 0,
+        dataType: 'BOOL' as const,
+        value: 'oops',
+      },
+    ])
+      await expect(service.write(ds, request)).rejects.toBeInstanceOf(
+        BadRequestException,
+      );
+    expect(spy).not.toHaveBeenCalled();
+  });
+
   afterEach(async () => {
     await client.onModuleDestroy();
     await sim.close();

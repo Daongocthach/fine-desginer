@@ -108,3 +108,17 @@ export interface ModbusReadResult {
   timestamp: string
   latencyMs: number
 }
+
+export interface ModbusWriteRequest {
+  area: 'CO' | 'HR'
+  offset: number
+  dataType: ModbusDataType
+  byteOrder: ModbusByteOrder
+  value: string | number | boolean
+}
+export interface ModbusWriteResult {
+  datasourceId: string
+  status: 'OK'
+  writtenAt: number
+  latencyMs: number
+}

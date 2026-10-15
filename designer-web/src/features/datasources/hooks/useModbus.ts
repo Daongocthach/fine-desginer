@@ -1,10 +1,11 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { datasourceKeys } from '../datasources.keys'
-import { createDatasource, readModbus, testModbusConnection, updateDatasource } from '../services'
+import { writeModbus, createDatasource, readModbus, testModbusConnection, updateDatasource } from '../services'
 import type {
   DatasourcePayload,
   DatasourceUpdatePayload,
   ModbusReadRequest,
+  ModbusWriteRequest,
   ModbusTestRequest,
   ModbusTestResult,
 } from '../types'
@@ -68,5 +69,12 @@ export function useModbusTest(projectId: string) {
 export function useModbusRead(projectId: string, datasourceId: string) {
   return useMutation({
     mutationFn: (request: ModbusReadRequest) => readModbus(projectId, datasourceId, request),
+  })
+}
+
+export function useModbusWrite(projectId: string, datasourceId: string) {
+  return useMutation({
+    mutationFn: (request: ModbusWriteRequest) => writeModbus(projectId, datasourceId, request),
+    retry: false,
   })
 }
