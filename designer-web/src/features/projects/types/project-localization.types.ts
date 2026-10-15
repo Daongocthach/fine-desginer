@@ -65,5 +65,7 @@ export interface AiTranslationPayload {
 
 export interface AiTranslationResult {
   translated: number
+  /** Fields AI could not translate this run; retry translates only those. */
+  failed?: number
   model: string | null
 }

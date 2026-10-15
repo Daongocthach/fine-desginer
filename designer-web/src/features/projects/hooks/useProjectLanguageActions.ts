@@ -81,6 +81,7 @@ export function useProjectLanguageActions(projectId: string, languages: readonly
     }
     try {
       const result = await aiTranslate.mutateAsync({ targetLocales })
+      if (result.failed) toast.warning(t('localization.toast.aiPartial', { failed: result.failed }))
       toast.success(
         result.translated
           ? t('localization.toast.aiTranslated', { count: result.translated })

@@ -8,12 +8,26 @@ import { ProjectLocalizationService } from './project-localization.service';
 const projectId = '10000000-0000-4000-8000-000000000001';
 const widgetId = '50000000-0000-4000-8000-000000000001';
 
+type TestWidget = {
+  id: string;
+  config: Record<string, unknown>;
+  translations: Array<{
+    property: string;
+    locale: string;
+    value: string;
+    sourceValue: string;
+    status: TranslationStatus;
+  }>;
+};
+
 function createService(options?: {
   translationStatus?: TranslationStatus;
   aiValue?: string;
+  widgets?: TestWidget[];
+  targetLocales?: string[];
 }) {
   const upsert = jest.fn().mockResolvedValue({});
-  const widget = {
+  const widget: TestWidget = {
     id: widgetId,
     config: { text: 'Nhiệt độ: {{value}} °C' },
     translations:
@@ -29,14 +43,19 @@ function createService(options?: {
             },
           ],
   };
+  const widgets = options?.widgets ?? [widget];
   const prisma = {
     project: {
       findUnique: jest.fn().mockResolvedValue({
         languages: [
           { locale: 'vi', displayName: 'Tiếng Việt', isDefault: true },
-          { locale: 'en', displayName: 'English', isDefault: false },
+          ...(options?.targetLocales ?? ['en']).map((locale) => ({
+            locale,
+            displayName: locale,
+            isDefault: false,
+          })),
         ],
-        screens: [{ widgets: [widget] }],
+        screens: [{ widgets }],
       }),
     },
     $transaction: jest.fn().mockImplementation((callback) =>
@@ -44,35 +63,47 @@ function createService(options?: {
         widget: {
           findMany: jest
             .fn()
-            .mockResolvedValue([{ id: widgetId, config: widget.config }]),
+            .mockResolvedValue(
+              widgets.map((item) => ({ id: item.id, config: item.config })),
+            ),
         },
         widgetTranslation: {
-          findUnique: jest
-            .fn()
-            .mockResolvedValue(
-              options?.translationStatus
-                ? { status: options.translationStatus }
-                : null,
+          findMany: jest.fn().mockResolvedValue(
+            widgets.flatMap((item) =>
+              item.translations.map((translation) => ({
+                widgetId: item.id,
+                property: translation.property,
+                locale: translation.locale,
+                status: translation.status,
+              })),
             ),
+          ),
           upsert,
         },
       }),
     ),
   };
   const gateway = {
-    complete: jest.fn().mockResolvedValue({
-      model: 'test-model',
-      content: JSON.stringify({
-        translations: [
-          {
-            widgetId,
-            property: 'text',
-            locale: 'en',
-            value: options?.aiValue ?? 'Temperature: {{value}} °C',
-          },
-        ],
-      }),
-    }),
+    complete: jest
+      .fn()
+      .mockImplementation(
+        (_model: string, messages: Array<{ content: string }>) => {
+          const { strings } = JSON.parse(messages[1].content) as {
+            strings: Record<string, string>;
+          };
+          return Promise.resolve({
+            model: 'test-model',
+            content: JSON.stringify({
+              translations: Object.fromEntries(
+                Object.entries(strings).map(([id, text]) => [
+                  id,
+                  options?.aiValue ?? `T-${text}`,
+                ]),
+              ),
+            }),
+          });
+        },
+      ),
   };
   return {
     service: new ProjectLocalizationService(
@@ -90,6 +121,7 @@ describe('ProjectLocalizationService', () => {
 
     await expect(service.aiTranslate(projectId, {})).resolves.toEqual({
       translated: 1,
+      failed: 0,
       model: 'test-model',
     });
     expect(gateway.complete).toHaveBeenCalledTimes(1);
@@ -112,6 +144,7 @@ describe('ProjectLocalizationService', () => {
 
     await expect(service.aiTranslate(projectId, {})).resolves.toEqual({
       translated: 0,
+      failed: 0,
       model: null,
     });
     expect(gateway.complete).not.toHaveBeenCalled();
@@ -288,5 +321,70 @@ describe('ProjectLocalizationService', () => {
       BadGatewayException,
     );
     expect(upsert).not.toHaveBeenCalled();
+  });
+  it('sends each unique string once per locale, in parallel requests', async () => {
+    const widgets: TestWidget[] = [1, 2, 3].map((n) => ({
+      id: `50000000-0000-4000-8000-00000000000${n}`,
+      config: { text: 'Bắt đầu' },
+      translations: [],
+    }));
+    const { service, gateway, upsert } = createService({
+      widgets,
+      targetLocales: ['en', 'ja'],
+    });
+
+    await expect(service.aiTranslate(projectId, {})).resolves.toEqual({
+      translated: 6,
+      failed: 0,
+      model: 'test-model',
+    });
+    expect(gateway.complete).toHaveBeenCalledTimes(2);
+    for (const call of gateway.complete.mock.calls) {
+      expect(JSON.parse(call[1][1].content)).toEqual({
+        strings: { '1': 'Bắt đầu' },
+      });
+    }
+    expect(upsert).toHaveBeenCalledTimes(6);
+  });
+
+  it('reuses existing translations and skips strings without words', async () => {
+    const widgets: TestWidget[] = [
+      {
+        id: '50000000-0000-4000-8000-000000000001',
+        config: { text: 'Dừng' },
+        translations: [
+          {
+            property: 'text',
+            locale: 'en',
+            value: 'Stop',
+            sourceValue: 'Dừng',
+            status: TranslationStatus.MANUAL,
+          },
+        ],
+      },
+      {
+        id: '50000000-0000-4000-8000-000000000002',
+        config: { text: 'Dừng' },
+        translations: [],
+      },
+      {
+        id: '50000000-0000-4000-8000-000000000003',
+        config: { text: '{{value}} %' },
+        translations: [],
+      },
+    ];
+    const { service, gateway, upsert } = createService({ widgets });
+
+    await expect(service.aiTranslate(projectId, {})).resolves.toEqual({
+      translated: 2,
+      failed: 0,
+      model: null,
+    });
+    expect(gateway.complete).not.toHaveBeenCalled();
+    expect(upsert).toHaveBeenCalledWith(
+      expect.objectContaining({
+        create: expect.objectContaining({ value: 'Stop' }),
+      }),
+    );
   });
 });
