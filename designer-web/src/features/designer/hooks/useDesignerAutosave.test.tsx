@@ -16,7 +16,7 @@ vi.mock('@/features/screens/services', () => ({ saveScreenDesign: vi.fn() }))
 // The leave prompt needs a data router; it is not what these tests cover.
 vi.mock('react-router-dom', async (importOriginal) => ({
   ...(await importOriginal<typeof import('react-router-dom')>()),
-  unstable_usePrompt: vi.fn(),
+  useBlocker: vi.fn(() => ({ state: 'unblocked' })),
   useBeforeUnload: vi.fn(),
 }))
 

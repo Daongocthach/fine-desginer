@@ -14,6 +14,8 @@ export const MIN_SCREEN_HEIGHT = 240
 
 /** Pause after the last edit before the design is saved. */
 export const AUTOSAVE_DELAY_MS = 800
+/** Longest time leaving the editor waits for pending edits to be saved before asking. */
+export const LEAVE_SAVE_WAIT_MS = 4_000
 /** Pause before retrying a failed save. */
 export const AUTOSAVE_RETRY_DELAY_MS = 5_000
 /** How often an open editor checks whether the screen design was saved elsewhere. */

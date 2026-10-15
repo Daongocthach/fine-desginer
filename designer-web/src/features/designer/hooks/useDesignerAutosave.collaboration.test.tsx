@@ -15,7 +15,7 @@ import type { DesignerCollaboration } from './useDesignerCollaboration'
 vi.mock('@/features/screens/services', () => ({ saveScreenDesign: vi.fn() }))
 vi.mock('react-router-dom', async (importOriginal) => ({
   ...(await importOriginal<typeof import('react-router-dom')>()),
-  unstable_usePrompt: vi.fn(),
+  useBlocker: vi.fn(() => ({ state: 'unblocked' })),
   useBeforeUnload: vi.fn(),
 }))
 

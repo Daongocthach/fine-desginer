@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useRef } from 'react'
 import { useTranslation } from 'react-i18next'
-import { useBeforeUnload, unstable_usePrompt } from 'react-router-dom'
 import { toast } from '@/common/components/ui/sonner'
 import { useSaveScreenDesign } from '@/features/screens/hooks'
 import { isDesignVersionConflict } from '@/features/screens/utils'
@@ -22,6 +21,7 @@ import {
 } from '../stores/designer.store'
 import { toSaveScreenDesignPayload } from '../utils/design-payload.utils'
 import { useActivePointers } from './useActivePointers'
+import { useUnsavedChangesGuard } from './useUnsavedChangesGuard'
 import type { DesignerCollaboration } from './useDesignerCollaboration'
 
 /** Saves repeated in a row after collaborators' versions were adopted, before giving up with a conflict. */
@@ -47,7 +47,7 @@ interface DesignerAutosaveOptions {
  * based on: when the screen was saved elsewhere since, the server rejects it
  * and saving stops (`saveConflict`) until the latest design is loaded, so
  * widgets deleted elsewhere are never brought back. Leaving the page with
- * unsaved changes asks first.
+ * unsaved changes saves them first and asks (in-app dialog) only if that fails.
  */
 export function useDesignerAutosave({
   screenId,
@@ -193,15 +193,7 @@ export function useDesignerAutosave({
     return () => collaboration?.registerFlush(null)
   }, [collaboration, flush])
 
-  useBeforeUnload(
-    useCallback(
-      (event) => {
-        if (hasUnsavedChanges) event.preventDefault()
-      },
-      [hasUnsavedChanges],
-    ),
-  )
-  unstable_usePrompt({ when: hasUnsavedChanges, message: t('designer.page.leavePrompt') })
+  useUnsavedChangesGuard(hasUnsavedChanges, flush)
 
   return { flush, saveState, hasUnsavedChanges }
 }
