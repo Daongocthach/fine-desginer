@@ -1,28 +1,18 @@
 import { useCallback, useEffect, useMemo, useState, type DragEvent, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import {
-  Activity,
   BellRing,
-  ArrowRight,
-  Binary,
-  Braces,
   Cable,
   Check,
   ChevronDown,
   ChevronRight,
   Copy,
   Database,
-  Hash,
-  Layers,
   Pencil,
   Plus,
-  Radio,
   RefreshCw,
   Search,
-  Sparkles,
-  Tag,
   Trash2,
-  Type,
   Variable,
   X,
 } from 'lucide-react'
@@ -36,7 +26,6 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from '@/common/components/ui/alert-dialog'
-import { Badge } from '@/common/components/ui/badge'
 import { Button } from '@/common/components/ui/button'
 import { Input } from '@/common/components/ui/input'
 import { toast } from '@/common/components/ui/sonner'
@@ -103,45 +92,12 @@ function normalizeDataType(rawType?: string | null): string {
   return t || 'int'
 }
 
-function getTypeBadgeProps(type: string): { label: string; icon: typeof Hash; className: string } {
+function typeLabel(type: string): string {
   const t = type.toLowerCase()
-  if (t === 'bool' || t === 'boolean') {
-    return {
-      label: 'BOOL',
-      icon: Binary,
-      className:
-        'border-emerald-500/25 bg-emerald-50 text-emerald-700 dark:border-emerald-500/30 dark:bg-emerald-950/40 dark:text-emerald-300',
-    }
-  }
-  if (t === 'float' || t === 'real' || t === 'double') {
-    return {
-      label: 'FLOAT',
-      icon: Hash,
-      className: 'border-sky-500/25 bg-sky-50 text-sky-700 dark:border-sky-500/30 dark:bg-sky-950/40 dark:text-sky-300',
-    }
-  }
-  if (t === 'string' || t === 'str') {
-    return {
-      label: 'STRING',
-      icon: Type,
-      className:
-        'border-amber-500/25 bg-amber-50 text-amber-700 dark:border-amber-500/30 dark:bg-amber-950/40 dark:text-amber-300',
-    }
-  }
-  if (t === 'json') {
-    return {
-      label: 'JSON',
-      icon: Braces,
-      className:
-        'border-purple-500/25 bg-purple-50 text-purple-700 dark:border-purple-500/30 dark:bg-purple-950/40 dark:text-purple-300',
-    }
-  }
-  return {
-    label: type.toUpperCase(),
-    icon: Hash,
-    className:
-      'border-blue-500/25 bg-blue-50 text-blue-700 dark:border-blue-500/30 dark:bg-blue-950/40 dark:text-blue-300',
-  }
+  if (t === 'boolean') return 'BOOL'
+  if (t === 'real' || t === 'double') return 'FLOAT'
+  if (t === 'str') return 'STRING'
+  return type.toUpperCase()
 }
 
 function toTableItem(tag: TagListItem, source: string): TableTagItem {
@@ -351,84 +307,65 @@ export function ProjectDataTab({ projectId, canEdit = false, onPickTag, attached
   const isSelectedTagVariable = Boolean(
     selectedVariable || (selectedTag && selectedTag.datasourceId === internalDatasourceId),
   )
-  const selectedBadge = selectedTag ? getTypeBadgeProps(selectedTag.type) : null
-  const SelectedTypeIcon = selectedBadge ? selectedBadge.icon : Hash
 
   return (
     <div className="flex h-full min-h-0 flex-col bg-background text-foreground select-none">
-      {/* Modern Glassmorphic Top Header Bar */}
-      <header className="relative flex h-16 shrink-0 items-center justify-between border-b border-border/80 bg-gradient-to-r from-background via-muted/30 to-background px-6">
-        <div className="flex items-center gap-3">
-          <div className="relative flex h-10 w-10 items-center justify-center rounded-xl bg-gradient-to-br from-blue-500 to-indigo-600 text-white shadow-md shadow-blue-500/20">
-            <Database size={18} className="drop-shadow-xs" aria-hidden="true" />
-            <span className="absolute -bottom-0.5 -right-0.5 flex h-3 w-3">
-              <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-60" />
-              <span className="relative inline-flex h-3 w-3 rounded-full border-2 border-background bg-emerald-500" />
-            </span>
+      {/* Header */}
+      <header className="flex h-14 shrink-0 items-center justify-between gap-3 border-b border-border px-5">
+        <div className="flex min-w-0 items-center gap-3">
+          <div className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary ring-1 ring-primary/20 ring-inset">
+            <Database size={17} aria-hidden="true" />
           </div>
-          <div>
+          <div className="min-w-0">
             <div className="flex items-center gap-2">
-              <h2 className="text-base font-semibold tracking-tight text-foreground">{t('designer.dataTab.title')}</h2>
-              <Badge variant="secondary" shape="pill" size="sm" className="font-mono text-[10px] font-semibold">
+              <h2 className="truncate text-sm font-semibold text-foreground">{t('designer.dataTab.title')}</h2>
+              <span className="rounded-full bg-muted px-2 py-0.5 text-[10px] font-medium text-muted-foreground tabular-nums">
                 {(summary?.total ?? 0).toLocaleString()}
-              </Badge>
+              </span>
             </div>
-            <p className="text-[11px] text-muted-foreground flex items-center gap-1.5 mt-0.5">
-              <span>
-                {groups.length} {t('designer.dataTab.connectionCount', { count: groups.length }).toLowerCase()}
-              </span>
-              <span>•</span>
-              <span className="flex items-center gap-1 text-emerald-600 dark:text-emerald-400">
-                <Radio size={11} className="animate-pulse" />
-                Live Ready
-              </span>
+            <p className="mt-0.5 truncate text-[11px] text-muted-foreground">
+              {t('designer.dataTab.connectionCount', { count: groups.length })}
             </p>
           </div>
         </div>
 
-        <div className="flex items-center gap-2 pr-8 sm:pr-0">
+        <div className="flex shrink-0 items-center gap-1.5 pr-8 sm:pr-0">
           <Button
-            size="sm"
+            type="button"
+            size="icon-sm"
             variant="ghost"
             onClick={refreshData}
             disabled={loading}
-            className="h-8.5 w-8.5 rounded-lg p-0 text-muted-foreground hover:bg-muted hover:text-foreground"
+            className="text-muted-foreground hover:text-foreground"
             title={t('designer.dataTab.refresh')}
             aria-label={t('designer.dataTab.refresh')}
           >
             <RefreshCw size={14} className={cn(loading && 'animate-spin')} />
           </Button>
-
           {canEdit && (
-            <Button
-              type="button"
-              size="sm"
-              onClick={() => setVariableForm({ variable: null })}
-              className="h-8.5 gap-1.5 rounded-lg bg-primary px-3.5 text-xs font-medium text-primary-foreground shadow-sm transition-all hover:bg-primary/90 hover:shadow-md hover:shadow-primary/20"
-            >
-              <Plus size={14} aria-hidden="true" />
+            <Button type="button" size="sm" onClick={() => setVariableForm({ variable: null })}>
+              <Plus className="size-4" aria-hidden="true" />
               <span>{t('variables.add')}</span>
             </Button>
           )}
         </div>
       </header>
 
-      {/* Main Content Area */}
-      <div className="grid min-h-0 flex-1 grid-cols-1 md:grid-cols-[minmax(0,1fr)_370px]">
-        {/* Left Section: Search + Virtual List */}
-        <section className="flex min-h-0 flex-col border-r border-border bg-card/40">
-          {/* Search Bar with Quick Filter */}
-          <div className="shrink-0 border-b border-border/70 p-3.5">
+      <div className="grid min-h-0 flex-1 grid-cols-1 md:grid-cols-[minmax(0,1fr)_360px]">
+        {/* List */}
+        <section className="flex min-h-0 flex-col border-r border-border">
+          <div className="shrink-0 border-b border-border px-4 py-3">
             <div className="relative">
               <Input
                 id="tag-search-input"
                 type="text"
                 label={t('designer.dataTab.searchLabel')}
+                labelClassName="sr-only"
                 startIcon={<Search size={14} className="text-muted-foreground" />}
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
                 placeholder={t('designer.dataTab.searchPlaceholder')}
-                className="h-9 pr-8 text-xs bg-background/80 rounded-lg border-border/80 focus:border-primary focus:ring-1 focus:ring-primary/20"
+                className="pr-8"
               />
               {search && (
                 <Button
@@ -437,7 +374,7 @@ export function ProjectDataTab({ projectId, canEdit = false, onPickTag, attached
                   size="icon-xs"
                   onClick={() => setSearch('')}
                   aria-label={t('common.clearSearch')}
-                  className="absolute bottom-1.5 right-1.5 h-6 w-6 text-muted-foreground hover:text-foreground"
+                  className="absolute top-1/2 right-1.5 h-6 w-6 -translate-y-1/2 text-muted-foreground hover:text-foreground"
                 >
                   <X size={12} />
                 </Button>
@@ -445,57 +382,44 @@ export function ProjectDataTab({ projectId, canEdit = false, onPickTag, attached
             </div>
           </div>
 
-          {/* Table Header Bar */}
-          <div className="grid shrink-0 grid-cols-[minmax(0,1fr)_90px_minmax(90px,0.6fr)] items-center border-b border-border/80 bg-muted/40 px-4 py-2 text-[11px] font-semibold tracking-wider text-muted-foreground uppercase">
-            <div className="flex items-center gap-1.5">
-              <Tag size={12} className="text-muted-foreground/70" />
-              <span>{t('designer.dataTab.fields.name')}</span>
-            </div>
-            <div className="flex items-center justify-end gap-1.5 text-right">
-              <Binary size={12} className="text-muted-foreground/70" />
-              <span>{t('designer.dataTab.fields.type')}</span>
-            </div>
-            <div className="pl-4 text-right">{t('designer.properties.value')}</div>
+          {/* Column headings */}
+          <div className="grid shrink-0 grid-cols-[minmax(0,1fr)_80px_minmax(90px,0.6fr)] items-center border-b border-border bg-muted/40 px-4 py-2 text-[11px] font-semibold tracking-wide text-muted-foreground uppercase">
+            <span className="pl-7">{t('designer.dataTab.fields.name')}</span>
+            <span className="text-right">{t('designer.dataTab.fields.type')}</span>
+            <span className="pl-4 text-right">{t('designer.properties.value')}</span>
           </div>
 
-          {/* Virtual Tag & Group Rows List */}
+          {/* Virtual group and tag rows */}
           <div
             ref={setScrollContainer}
             onScroll={onVirtualScroll}
-            className="min-h-0 flex-1 overflow-y-auto font-sans"
+            className="min-h-0 flex-1 overflow-y-auto"
             aria-busy={loading}
           >
             {!summary && summaryQuery.isError ? (
-              <div className="px-6 py-16 text-center" role="alert">
-                <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-destructive/10 text-destructive mb-3">
-                  <X size={20} />
-                </div>
+              <div className="space-y-3 px-6 py-16 text-center" role="alert">
                 <p className="text-xs font-medium text-destructive">
                   {getErrorMessage(summaryQuery.error, t('designer.dataTab.loadError'))}
                 </p>
-                <Button variant="outline" size="sm" onClick={refreshData} className="mt-3 h-8 text-xs">
+                <Button variant="outline" size="sm" onClick={refreshData}>
                   {t('designer.dataTab.refresh')}
                 </Button>
               </div>
             ) : !summary ? (
-              <div className="flex flex-col items-center justify-center py-20 text-center" role="status">
-                <RefreshCw size={24} className="animate-spin text-primary/70 mb-3" />
-                <p className="text-xs text-muted-foreground font-medium">{t('designer.dataTab.loadingTags')}</p>
+              <div className="flex items-center justify-center gap-2 py-16 text-xs text-muted-foreground" role="status">
+                <RefreshCw size={14} className="animate-spin" aria-hidden="true" />
+                {t('designer.dataTab.loadingTags')}
               </div>
             ) : groups.length === 0 ? (
-              <div className="flex flex-col items-center justify-center py-20 px-6 text-center">
-                <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-muted text-muted-foreground mb-3">
-                  <Search size={20} />
-                </div>
+              <div className="px-6 py-16 text-center">
                 <p className="text-xs font-medium text-foreground">
                   {q ? t('designer.dataTab.noMatch', { search: q }) : t('designer.dataTab.empty')}
                 </p>
-                <p className="text-[11px] text-muted-foreground mt-1 max-w-xs">
+                <p className="mx-auto mt-1 max-w-xs text-[11px] text-muted-foreground">
                   {q ? t('designer.sidebar.clearFilter') : t('designer.dataTab.selectHint')}
                 </p>
               </div>
             ) : (
-              /* Virtual Canvas Wrapper */
               <div className="relative w-full" style={{ height: virtualTotalHeight }}>
                 {virtualRows.map(({ index, top, height }) => {
                   const row = resolveTagListRow(layout, index)
@@ -507,6 +431,7 @@ export function ProjectDataTab({ projectId, canEdit = false, onPickTag, attached
                     const name = groupName(group)
                     const dragIds = groupTagIds(group)
                     const isInternal = group.datasourceId === internalDatasourceId
+                    const GroupIcon = isInternal ? Variable : Cable
 
                     return (
                       <Button
@@ -524,43 +449,24 @@ export function ProjectDataTab({ projectId, canEdit = false, onPickTag, attached
                         }
                         aria-expanded={!collapsed}
                         aria-label={t('designer.dataTab.connectionGroup', { name })}
-                        className={cn(
-                          'group/grp flex h-11 w-full items-center justify-start gap-2.5 rounded-none border-b border-border/80 px-4 text-left font-medium transition-colors',
-                          isInternal
-                            ? 'bg-purple-500/5 hover:bg-purple-500/10 text-purple-900 dark:text-purple-200'
-                            : 'bg-muted/50 hover:bg-muted text-foreground',
-                        )}
+                        className="flex h-full w-full items-center justify-start gap-2 rounded-none border-b border-border bg-muted/30 px-4 text-left hover:bg-muted/60"
                       >
-                        <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-md text-muted-foreground transition-transform group-hover/grp:text-foreground">
-                          {collapsed ? <ChevronRight size={14} /> : <ChevronDown size={14} />}
-                        </span>
-
-                        <div
-                          className={cn(
-                            'flex h-6 w-6 shrink-0 items-center justify-center rounded-md',
-                            isInternal
-                              ? 'bg-purple-500/15 text-purple-600 dark:text-purple-400'
-                              : 'bg-primary/10 text-primary',
-                          )}
-                        >
-                          {isInternal ? <Variable size={13} /> : <Cable size={13} />}
-                        </div>
-
-                        <span className="min-w-0 flex-1 truncate text-xs font-semibold" title={name}>
+                        {collapsed ? (
+                          <ChevronRight size={14} className="shrink-0 text-muted-foreground" aria-hidden="true" />
+                        ) : (
+                          <ChevronDown size={14} className="shrink-0 text-muted-foreground" aria-hidden="true" />
+                        )}
+                        <GroupIcon
+                          size={13}
+                          className={cn('shrink-0', isInternal ? 'text-primary' : 'text-muted-foreground')}
+                          aria-hidden="true"
+                        />
+                        <span className="min-w-0 flex-1 truncate text-xs font-semibold text-foreground" title={name}>
                           {name}
                         </span>
-
-                        <Badge
-                          variant={isInternal ? 'default' : 'secondary'}
-                          size="sm"
-                          shape="pill"
-                          className={cn(
-                            'shrink-0 font-mono text-[10px]',
-                            isInternal && 'bg-purple-500 text-white hover:bg-purple-600',
-                          )}
-                        >
+                        <span className="shrink-0 text-[11px] font-medium text-muted-foreground tabular-nums">
                           {group.count.toLocaleString()}
-                        </Badge>
+                        </span>
                       </Button>
                     )
                   }
@@ -572,18 +478,15 @@ export function ProjectDataTab({ projectId, canEdit = false, onPickTag, attached
                         key={`pending:${group.datasourceId}:${row.position}`}
                         style={style}
                         aria-hidden="true"
-                        className="grid h-10.5 grid-cols-[minmax(0,1fr)_90px_minmax(90px,0.6fr)] items-center border-b border-border/40 px-4 pl-12"
+                        className="grid grid-cols-[minmax(0,1fr)_80px_minmax(90px,0.6fr)] items-center border-b border-border/50 px-4 pl-11"
                       >
                         <span className="h-3 w-2/5 animate-pulse rounded bg-muted" />
-                        <span className="ml-auto h-3 w-12 animate-pulse rounded bg-muted" />
+                        <span className="ml-auto h-3 w-10 animate-pulse rounded bg-muted" />
                       </div>
                     )
                   }
 
                   const isSelected = selectedTag?.id === tag.id
-                  const isTagInternal = tag.datasourceId === internalDatasourceId
-                  const typeBadge = getTypeBadgeProps(tag.type)
-                  const TypeIcon = typeBadge.icon
                   const reading = variableValues.data?.values[tag.id]
                   const hasValue = reading && !/^bad/i.test(reading.quality) && reading.value !== undefined
                   const valueText = hasValue ? formatVariableValue(reading.value, 120) : '—'
@@ -598,44 +501,28 @@ export function ProjectDataTab({ projectId, canEdit = false, onPickTag, attached
                         type="button"
                         variant="ghost"
                         className={cn(
-                          'group/row relative grid h-full w-full grid-cols-[minmax(0,1fr)_90px_minmax(90px,0.6fr)] items-center justify-start rounded-none border-b border-border/40 px-4 pl-11 text-left text-xs transition-all',
+                          'grid h-full w-full grid-cols-[minmax(0,1fr)_80px_minmax(90px,0.6fr)] items-center justify-start rounded-none border-b border-border/50 px-4 pl-11 text-left text-xs font-normal',
                           onPickTag && 'pr-24',
-                          isSelected
-                            ? 'bg-primary/10 font-semibold text-primary shadow-inner dark:bg-primary/15'
-                            : 'text-foreground/90 hover:bg-muted/60',
+                          isSelected ? 'bg-primary/10 hover:bg-primary/15' : 'hover:bg-muted/60',
                         )}
                       >
-                        {/* Active indicator bar on selection */}
-                        {isSelected && <span className="absolute left-0 top-0 bottom-0 w-1 bg-primary rounded-r" />}
-
-                        <div className="flex min-w-0 items-center gap-2 pr-3">
-                          <span
-                            className={cn(
-                              'flex h-2 w-2 shrink-0 rounded-full',
-                              isTagInternal ? 'bg-purple-500/70' : 'bg-sky-500/70',
-                            )}
-                          />
-                          <span className="truncate font-mono text-[12px]" title={tag.name}>
-                            {tag.name}
-                          </span>
-                        </div>
-
-                        <div className="flex items-center justify-end">
-                          <span
-                            className={cn(
-                              'inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-[10px] font-semibold tracking-tight border',
-                              typeBadge.className,
-                            )}
-                          >
-                            <TypeIcon size={10} className="shrink-0" />
-                            <span>{typeBadge.label}</span>
-                          </span>
-                        </div>
+                        <span
+                          className={cn(
+                            'truncate pr-3 font-mono text-xs',
+                            isSelected ? 'font-semibold text-primary' : 'text-foreground',
+                          )}
+                          title={tag.name}
+                        >
+                          {tag.name}
+                        </span>
+                        <span className="flex justify-end">
+                          <TypeChip type={tag.type} />
+                        </span>
                         <span
                           data-tag-value={tag.id}
                           className={cn(
                             'min-w-0 truncate pl-4 text-right font-mono text-[11px] tabular-nums',
-                            !hasValue && 'text-muted-foreground',
+                            hasValue ? 'text-foreground' : 'text-muted-foreground',
                           )}
                           title={hasValue ? `${valueText} · ${reading.quality}` : t('variables.valueUnavailable')}
                         >
@@ -645,9 +532,9 @@ export function ProjectDataTab({ projectId, canEdit = false, onPickTag, attached
                       {onPickTag && (
                         <Button
                           type="button"
-                          variant={attachedTagIds.includes(tag.id) ? 'outline' : 'default'}
+                          variant="outline"
                           size="xs"
-                          className="absolute right-3 top-1/2 h-7 -translate-y-1/2"
+                          className="absolute top-1/2 right-3 -translate-y-1/2"
                           onClick={() => onPickTag(tag)}
                         >
                           {t(attachedTagIds.includes(tag.id) ? 'tagManager.change' : 'tagManager.attach')}
@@ -669,199 +556,141 @@ export function ProjectDataTab({ projectId, canEdit = false, onPickTag, attached
             </div>
           )}
 
-          {/* Footer Summary Bar */}
-          <div className="flex shrink-0 items-center justify-between border-t border-border bg-muted/30 px-4 py-2.5 text-[11px] text-muted-foreground">
-            <span className="flex items-center gap-1.5">
-              <Layers size={12} className="text-muted-foreground/70" />
+          <div className="flex shrink-0 items-center justify-between gap-3 border-t border-border px-4 py-2 text-[11px] text-muted-foreground">
+            <span className="truncate tabular-nums">
               {t('designer.dataTab.summary', {
                 tags: t('designer.dataTab.tagCount', { count: summary?.matched ?? 0 }),
                 connections: t('designer.dataTab.connectionCount', { count: groups.length }),
               })}
             </span>
-            <span className="text-[10px] text-muted-foreground/60 hidden sm:inline">
-              Kéo thả vào màn hình để gán widget
-            </span>
+            <span className="hidden truncate sm:inline">{t('designer.tools.dragTagHint')}</span>
           </div>
         </section>
 
-        {/* Right Section: Tag / Variable Inspector & Live Value Panel */}
-        <aside className="min-h-0 overflow-y-auto bg-gradient-to-b from-card/30 to-background">
+        {/* Details of the selected tag or variable */}
+        <aside className="min-h-0 overflow-y-auto bg-muted/20">
           {selectedTag ? (
-            <div className="divide-y divide-border/70">
-              {/* Selected Item Hero Header */}
-              <div className="p-5 bg-card/60 backdrop-blur-xs">
-                <div className="flex items-start justify-between gap-3">
-                  <div className="min-w-0 flex-1">
-                    <div className="flex items-center gap-2 mb-1.5">
-                      <span
-                        className={cn(
-                          'inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-semibold border',
-                          isSelectedTagVariable
-                            ? 'border-purple-500/30 bg-purple-500/10 text-purple-700 dark:text-purple-300'
-                            : 'border-blue-500/30 bg-blue-500/10 text-blue-700 dark:text-blue-300',
-                        )}
-                      >
-                        {isSelectedTagVariable ? <Variable size={10} /> : <Cable size={10} />}
-                        {isSelectedTagVariable ? t('variables.title') : t('designer.dataTab.sections.source')}
-                      </span>
-
-                      {selectedBadge && (
-                        <span
-                          className={cn(
-                            'inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-semibold border',
-                            selectedBadge.className,
-                          )}
-                        >
-                          <SelectedTypeIcon size={10} />
-                          {selectedBadge.label}
-                        </span>
+            <div className="space-y-5 p-5">
+              <div className="space-y-3">
+                <div className="min-w-0">
+                  <h3 className="truncate font-mono text-sm font-semibold text-foreground" title={selectedTag.name}>
+                    {selectedTag.name}
+                  </h3>
+                  <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
+                    <span className="inline-flex items-center gap-1 rounded-md border border-border bg-background px-1.5 py-0.5 text-[10px] font-medium text-muted-foreground">
+                      {isSelectedTagVariable ? (
+                        <Variable size={10} aria-hidden="true" />
+                      ) : (
+                        <Cable size={10} aria-hidden="true" />
                       )}
-                    </div>
-
-                    <h3 className="truncate font-mono text-base font-bold text-foreground" title={selectedTag.name}>
-                      {selectedTag.name}
-                    </h3>
+                      {isSelectedTagVariable ? t('variables.title') : selectedTag.source}
+                    </span>
+                    <TypeChip type={selectedTag.type} />
                   </div>
-
+                </div>
+                <div className="flex flex-wrap gap-1.5">
                   <Button
                     type="button"
                     variant="outline"
-                    size="sm"
+                    size="xs"
                     onClick={() => setMonitoringTag(selectedTag)}
-                    className="h-8 shrink-0 gap-1.5 rounded-lg text-xs"
                     title={t('monitoring.tagDialog.open')}
                   >
-                    <BellRing size={13} aria-hidden="true" />
+                    <BellRing aria-hidden="true" />
                     <span>{t('monitoring.tagDialog.open')}</span>
                   </Button>
                   {canEdit && (
-                    <div className="flex shrink-0 items-center gap-1.5">
+                    <>
                       <Button
                         type="button"
                         variant="outline"
-                        size="sm"
+                        size="xs"
                         onClick={() =>
                           selectedVariable
                             ? setVariableForm({ variable: selectedVariable })
                             : setRenamingTag(selectedTag)
                         }
-                        className="h-8 gap-1.5 rounded-lg text-xs"
                       >
-                        <Pencil size={13} aria-hidden="true" />
+                        <Pencil aria-hidden="true" />
                         <span>{selectedVariable ? t('variables.edit') : t('designer.dataTab.renameTag')}</span>
                       </Button>
                       <Button
                         type="button"
-                        variant="outline"
-                        size="sm"
+                        variant="ghost"
+                        size="icon-xs"
                         onClick={() => setDeletingTag(selectedTag)}
-                        className="h-8 w-8 rounded-lg p-0 border-destructive/30 text-destructive hover:bg-destructive/10 hover:text-destructive"
+                        className="ml-auto text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
                         title={t('designer.dataTab.deleteTag')}
+                        aria-label={t('designer.dataTab.deleteTag')}
                       >
-                        <Trash2 size={13} aria-hidden="true" />
+                        <Trash2 aria-hidden="true" />
                       </Button>
-                    </div>
+                    </>
                   )}
                 </div>
               </div>
 
-              {/* Internal Variable Special Value & Scripting Box */}
               {selectedVariable && (
-                <DetailSection
-                  title={t('variables.valueSection')}
-                  icon={<Activity size={13} className="text-purple-500" />}
-                >
-                  <div className="space-y-3">
-                    <div className="relative group/val rounded-xl border border-border bg-muted/40 p-3 shadow-inner">
-                      <div className="flex items-center justify-between pb-2 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground border-b border-border/50">
-                        <span className="flex items-center gap-1">
-                          <Radio size={11} className="text-emerald-500 animate-pulse" />
-                          <span>{t('variables.currentValue')}</span>
-                        </span>
-                        <span className="font-mono text-muted-foreground/80">
-                          {variableReading?.quality ?? 'Quality: Good'}
-                        </span>
-                      </div>
-                      <pre
-                        className="mt-2.5 max-h-40 overflow-auto font-mono text-[11px] leading-relaxed text-foreground whitespace-pre-wrap break-all select-text"
-                        aria-label={t('variables.currentValue')}
-                      >
-                        {variableReading
-                          ? JSON.stringify(variableReading.value ?? null, null, 2)
-                          : formatVariableValue(undefined) + ' · ' + t('variables.valueUnavailable')}
-                      </pre>
-                    </div>
-
-                    <div className="flex items-center gap-2">
-                      <Button
-                        type="button"
-                        variant="outline"
-                        size="sm"
-                        onClick={() => void copySetVar(selectedVariable.name)}
-                        className="h-8 flex-1 gap-1.5 rounded-lg border-purple-500/30 text-xs font-medium text-purple-700 hover:bg-purple-500/10 dark:text-purple-300"
-                      >
-                        {copiedSnippet ? <Check size={13} className="text-emerald-500" /> : <Copy size={13} />}
-                        <span>{t('variables.copySnippet')}</span>
-                      </Button>
-                    </div>
-
-                    <div className="rounded-lg border border-border/60 bg-muted/20 p-2.5 text-[11px] text-muted-foreground">
-                      <p className="flex items-start gap-1.5">
-                        <Sparkles size={13} className="shrink-0 text-purple-500 mt-0.5" />
-                        <span>{t('variables.scriptHelp')}</span>
+                <DetailSection title={t('variables.valueSection')}>
+                  <div className="space-y-2 rounded-xl border border-border bg-background p-3">
+                    {variableReading && (
+                      <p className="text-right font-mono text-[10px] text-muted-foreground">
+                        {variableReading.quality}
                       </p>
-                    </div>
+                    )}
+                    <pre
+                      className="max-h-40 overflow-auto font-mono text-[11px] leading-relaxed break-all whitespace-pre-wrap text-foreground select-text"
+                      aria-label={t('variables.currentValue')}
+                    >
+                      {variableReading
+                        ? JSON.stringify(variableReading.value ?? null, null, 2)
+                        : formatVariableValue(undefined) + ' · ' + t('variables.valueUnavailable')}
+                    </pre>
                   </div>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={() => void copySetVar(selectedVariable.name)}
+                    className="w-full"
+                  >
+                    {copiedSnippet ? (
+                      <Check className="text-emerald-500" aria-hidden="true" />
+                    ) : (
+                      <Copy aria-hidden="true" />
+                    )}
+                    <span>{t('variables.copySnippet')}</span>
+                  </Button>
+                  <p className="text-[11px] leading-relaxed text-muted-foreground">{t('variables.scriptHelp')}</p>
                 </DetailSection>
               )}
 
-              {/* General Specs */}
-              <DetailSection
-                title={t('designer.dataTab.sections.general')}
-                icon={<Layers size={13} className="text-sky-500" />}
-              >
-                <div className="space-y-2.5">
-                  <DetailRow label={t('designer.dataTab.fields.name')} value={selectedTag.name} mono />
-                  <DetailRow label={t('designer.dataTab.fields.type')} value={selectedTag.type.toUpperCase()} />
-                  <DetailRow label={t('designer.dataTab.fields.access')} value={selectedTag.access || 'READ_WRITE'} />
-                  <DetailRow label={t('designer.dataTab.fields.unit')} value={selectedTag.unit || '—'} />
-                </div>
+              <DetailSection title={t('designer.dataTab.sections.general')}>
+                <DetailList
+                  rows={[
+                    [t('designer.dataTab.fields.name'), selectedTag.name, true],
+                    [t('designer.dataTab.fields.type'), selectedTag.type.toUpperCase()],
+                    [t('designer.dataTab.fields.access'), selectedTag.access || 'READ_WRITE'],
+                    [t('designer.dataTab.fields.unit'), selectedTag.unit || '—'],
+                  ]}
+                />
               </DetailSection>
 
-              {/* Source & Hardware Details */}
-              <DetailSection
-                title={t('designer.dataTab.sections.source')}
-                icon={<Cable size={13} className="text-blue-500" />}
-              >
-                <div className="space-y-2.5">
-                  <DetailRow label={t('designer.dataTab.fields.connection')} value={selectedTag.source} />
-                  <DetailRow label={t('designer.dataTab.fields.address')} value={selectedTag.address || '—'} mono />
-                  <DetailRow
-                    label={t('designer.dataTab.fields.externalId')}
-                    value={selectedTag.externalId || '—'}
-                    mono
-                  />
-                </div>
+              <DetailSection title={t('designer.dataTab.sections.source')}>
+                <DetailList
+                  rows={[
+                    [t('designer.dataTab.fields.connection'), selectedTag.source],
+                    [t('designer.dataTab.fields.address'), selectedTag.address || '—', true],
+                    [t('designer.dataTab.fields.externalId'), selectedTag.externalId || '—', true],
+                  ]}
+                />
               </DetailSection>
-
-              {/* Canvas Binding Tip */}
-              <div className="p-5">
-                <div className="flex items-center gap-2 rounded-xl border border-primary/20 bg-primary/5 p-3 text-xs text-primary">
-                  <ArrowRight size={14} className="shrink-0" />
-                  <span className="text-[11px] leading-tight">
-                    Có thể kéo trực tiếp biến này vào Canvas hoặc vào ô thuộc tính trong Inspector để liên kết.
-                  </span>
-                </div>
-              </div>
             </div>
           ) : (
-            <div className="grid h-full place-items-center p-8 text-center text-xs text-muted-foreground">
-              <div className="space-y-2">
-                <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-muted text-muted-foreground">
-                  <Tag size={20} />
-                </div>
-                <p className="font-medium text-foreground">{t('designer.dataTab.detailTitle')}</p>
-                <p className="text-[11px] max-w-xs">{t('designer.dataTab.selectHint')}</p>
+            <div className="grid h-full place-items-center p-8 text-center">
+              <div className="space-y-1">
+                <p className="text-xs font-medium text-foreground">{t('designer.dataTab.detailTitle')}</p>
+                <p className="max-w-xs text-[11px] text-muted-foreground">{t('designer.dataTab.selectHint')}</p>
               </div>
             </div>
           )}
@@ -887,26 +716,22 @@ export function ProjectDataTab({ projectId, canEdit = false, onPickTag, attached
       )}
 
       <AlertDialog open={Boolean(deletingTag)} onOpenChange={(open) => !open && setDeletingTag(null)}>
-        <AlertDialogContent className="rounded-2xl">
+        <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle className="text-destructive font-semibold">
-              {t('designer.dataTab.deleteDialog.title')}
-            </AlertDialogTitle>
-            <AlertDialogDescription className="text-xs leading-relaxed">
+            <AlertDialogTitle>{t('designer.dataTab.deleteDialog.title')}</AlertDialogTitle>
+            <AlertDialogDescription>
               {t('designer.dataTab.deleteDialog.description', { name: deletingTag?.name ?? '' })}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel disabled={deleteTag.isPending} className="rounded-xl">
-              {t('common.cancel')}
-            </AlertDialogCancel>
+            <AlertDialogCancel disabled={deleteTag.isPending}>{t('common.cancel')}</AlertDialogCancel>
             <AlertDialogAction
               disabled={deleteTag.isPending}
               onClick={(event) => {
                 event.preventDefault()
                 void removeTag()
               }}
-              className="rounded-xl bg-destructive text-destructive-foreground hover:bg-destructive/90"
+              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
             >
               {deleteTag.isPending ? t('common.deleting') : t('designer.dataTab.deleteTag')}
             </AlertDialogAction>
@@ -917,28 +742,38 @@ export function ProjectDataTab({ projectId, canEdit = false, onPickTag, attached
   )
 }
 
-function DetailSection({ title, icon, children }: { title: string; icon?: ReactNode; children: ReactNode }) {
+/** Data type as one neutral chip; the label carries the meaning, not the colour. */
+function TypeChip({ type }: { type: string }) {
   return (
-    <section className="px-5 py-4">
-      <h4 className="mb-3 flex items-center gap-2 text-[11px] font-bold tracking-wider text-muted-foreground uppercase">
-        {icon}
-        <span>{title}</span>
-      </h4>
+    <span className="inline-flex h-5 items-center rounded-md border border-border bg-background px-1.5 font-mono text-[10px] font-semibold text-muted-foreground">
+      {typeLabel(type)}
+    </span>
+  )
+}
+
+function DetailSection({ title, children }: { title: string; children: ReactNode }) {
+  return (
+    <section className="space-y-2">
+      <h4 className="text-[11px] font-semibold tracking-wide text-muted-foreground uppercase">{title}</h4>
       {children}
     </section>
   )
 }
 
-function DetailRow({ label, value, mono = false }: { label: string; value: string; mono?: boolean }) {
+function DetailList({ rows }: { rows: Array<[label: string, value: string, mono?: boolean]> }) {
   return (
-    <div className="flex items-center justify-between gap-3 rounded-lg border border-border/60 bg-card/60 px-3 py-2 text-xs">
-      <dt className="text-[11px] text-muted-foreground">{label}</dt>
-      <dd
-        className={cn('max-w-[200px] truncate font-medium text-foreground text-right', mono && 'font-mono text-[11px]')}
-        title={value}
-      >
-        {value}
-      </dd>
-    </div>
+    <dl className="divide-y divide-border/70 overflow-hidden rounded-xl border border-border bg-background text-xs">
+      {rows.map(([label, value, mono]) => (
+        <div key={label} className="flex items-center justify-between gap-3 px-3 py-2">
+          <dt className="shrink-0 text-muted-foreground">{label}</dt>
+          <dd
+            className={cn('min-w-0 truncate text-right font-medium text-foreground', mono && 'font-mono text-[11px]')}
+            title={value}
+          >
+            {value}
+          </dd>
+        </div>
+      ))}
+    </dl>
   )
 }
