@@ -136,6 +136,7 @@ model Project {
   eventHandlers   EventHandler[]
   symbols         ProjectSymbol[]
   languages       ProjectLanguage[]
+  glossaryTerms   ProjectGlossaryTerm[]
   publications    ProjectPublication[] @relation("ProjectPublications")
   /// Release served to runtime. Null means the latest publication (pre-rollback behaviour).
   activePublicationId String?            @map("active_publication_id") @db.Uuid
@@ -233,6 +234,21 @@ model ProjectLanguage {
   @@unique([projectId, locale], map: "uq_project_languages_project_locale")
   @@index([projectId], map: "idx_project_languages_project_id")
   @@map("project_languages")
+}
+
+/// Project glossary: a shared term used in widget texts as `{t.key}`. `texts`
+/// maps a project language locale to its text (`{ "vi": "...", "en": "..." }`).
+model ProjectGlossaryTerm {
+  id        String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  projectId String   @map("project_id") @db.Uuid
+  key       String   @db.VarChar(100)
+  texts     Json     @default("{}")
+  project   Project  @relation(fields: [projectId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  @@unique([projectId, key], map: "uq_project_glossary_terms_project_key")
+  @@map("project_glossary_terms")
 }
 
 /// Connection (OPC UA, simulator...) owned by one project. Only that project's

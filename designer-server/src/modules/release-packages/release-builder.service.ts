@@ -147,6 +147,7 @@ export class ReleaseBuilderService {
       await add(PROJECT_FILES.eventHandlers, json(data.eventHandlers));
       await add(PROJECT_FILES.languages, json(data.languages));
       await add(PROJECT_FILES.translations, json(data.translations));
+      await add(PROJECT_FILES.glossary, json(data.glossary ?? []));
       await add(PROJECT_FILES.tags, json(data.tags));
       await add(PROJECT_FILES.datasources, json(data.datasources));
       await add(PROJECT_FILES.runtimeRoles, json(data.runtimeRoles));

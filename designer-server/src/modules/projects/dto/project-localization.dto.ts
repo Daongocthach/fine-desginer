@@ -5,6 +5,7 @@ import {
   IsArray,
   IsBoolean,
   IsInt,
+  IsObject,
   IsOptional,
   IsString,
   IsUUID,
@@ -15,6 +16,10 @@ import {
   MinLength,
   ValidateNested,
 } from 'class-validator';
+import {
+  GLOSSARY_KEY_PATTERN,
+  GLOSSARY_MAX_TERMS,
+} from '../../../common/localization/widget-localization';
 
 const LOCALE_PATTERN = /^[A-Za-z]{2,3}(?:-[A-Za-z0-9]{2,8})*$/;
 
@@ -98,4 +103,22 @@ export class AiTranslateDto {
   @IsOptional()
   @IsBoolean()
   overwriteManual?: boolean;
+}
+
+export class GlossaryTermDto {
+  @IsString()
+  @Matches(GLOSSARY_KEY_PATTERN)
+  key: string;
+
+  /** Text per project language locale; values are checked by the service. */
+  @IsObject()
+  texts: Record<string, string>;
+}
+
+export class PutGlossaryDto {
+  @IsArray()
+  @ArrayMaxSize(GLOSSARY_MAX_TERMS)
+  @ValidateNested({ each: true })
+  @Type(() => GlossaryTermDto)
+  terms: GlossaryTermDto[];
 }

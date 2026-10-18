@@ -13,6 +13,11 @@ export const TRANSLATABLE_CONFIG_KEYS = new Set([
 /** Config paths translated although their key is not in `TRANSLATABLE_CONFIG_KEYS` (TEXT widget templates). */
 export const TRANSLATABLE_CONFIG_PATHS = new Set(['textTemplate.source']);
 
+/** Glossary term key, referenced in widget texts as `{t.key}`. */
+export const GLOSSARY_KEY_PATTERN = /^[A-Za-z_][\w.-]{0,99}$/;
+export const GLOSSARY_TEXT_MAX_LENGTH = 500;
+export const GLOSSARY_MAX_TERMS = 2000;
+
 export interface TranslatableValue {
   property: string;
   value: string;

@@ -5,12 +5,39 @@ import { projectKeys } from '../projects.keys'
 import {
   aiTranslate,
   listAllTranslations,
+  listProjectGlossary,
   listProjectLanguages,
   listTranslations,
+  putProjectGlossary,
   putProjectLanguages,
   putTranslations,
 } from '../services'
-import type { AiTranslationPayload, ProjectLanguage, ProjectLanguageInput, TranslationInput } from '../types'
+import type {
+  AiTranslationPayload,
+  ProjectGlossaryTerm,
+  ProjectLanguage,
+  ProjectLanguageInput,
+  TranslationInput,
+} from '../types'
+
+/** Project glossary; its texts are resolved for `{t.key}` in widget texts. */
+export function useProjectGlossary(projectId?: string) {
+  return useQuery({
+    queryKey: projectKeys.glossary(projectId ?? ''),
+    queryFn: ({ signal }) => listProjectGlossary(projectId ?? '', signal),
+    enabled: Boolean(projectId),
+  })
+}
+
+export function usePutProjectGlossary(projectId: string) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (terms: ProjectGlossaryTerm[]) => putProjectGlossary(projectId, terms),
+    onSuccess: (terms) => {
+      queryClient.setQueryData(projectKeys.glossary(projectId), terms)
+    },
+  })
+}
 
 export function useProjectLanguages(projectId?: string) {
   return useQuery({

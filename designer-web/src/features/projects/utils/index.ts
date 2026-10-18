@@ -8,6 +8,13 @@ export {
 } from './project-list.utils'
 export type { ProjectSortField, ProjectStatusFilter } from './project-list.utils'
 export {
+  applyGlossaryToWidgets,
+  glossaryToken,
+  GLOSSARY_KEY_PATTERN,
+  GLOSSARY_TEXT_MAX_LENGTH,
+  resolveGlossaryTokens,
+} from './project-glossary.utils'
+export {
   extractTranslatableValues,
   getStringAtPath,
   languageDisplayName,

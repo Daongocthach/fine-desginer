@@ -3,6 +3,7 @@ import type {
   AiTranslationPayload,
   AiTranslationResult,
   PaginatedTranslations,
+  ProjectGlossaryTerm,
   ProjectLanguage,
   ProjectLanguageInput,
   TranslationInput,
@@ -16,6 +17,15 @@ export function listProjectLanguages(projectId: string, signal?: AbortSignal) {
 /** Replaces the language list; exactly one language is the default. */
 export function putProjectLanguages(projectId: string, languages: ProjectLanguageInput[]) {
   return api.put<ProjectLanguage[]>(`/projects/${projectId}/languages`, { languages })
+}
+
+export function listProjectGlossary(projectId: string, signal?: AbortSignal) {
+  return api.get<ProjectGlossaryTerm[]>(`/projects/${projectId}/glossary`, { signal })
+}
+
+/** Replaces the whole glossary; the server keeps only texts of the project's languages. */
+export function putProjectGlossary(projectId: string, terms: ProjectGlossaryTerm[]) {
+  return api.put<ProjectGlossaryTerm[]>(`/projects/${projectId}/glossary`, { terms })
 }
 
 export function listTranslations(projectId: string, page = 1, pageSize = 50, signal?: AbortSignal) {

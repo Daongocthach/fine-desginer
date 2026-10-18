@@ -2,6 +2,7 @@ export type {
   AiTranslationPayload,
   AiTranslationResult,
   PaginatedTranslations,
+  ProjectGlossaryTerm,
   ProjectLanguage,
   ProjectLanguageInput,
   TranslationField,

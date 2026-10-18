@@ -1,8 +1,10 @@
 export {
   aiTranslate,
   listAllTranslations,
+  listProjectGlossary,
   listProjectLanguages,
   listTranslations,
+  putProjectGlossary,
   putProjectLanguages,
   putTranslations,
 } from './project-localization.service'

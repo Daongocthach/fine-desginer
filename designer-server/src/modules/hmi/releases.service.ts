@@ -65,6 +65,8 @@ export interface ReleaseSnapshotV2 {
   widgetsByScreen: Record<string, unknown[]>;
   languages: unknown[];
   translations: unknown[];
+  /** Project glossary (absent in releases published before it). */
+  glossary?: unknown[];
   codeAssets: unknown[];
   /** Screen- and project-level event handlers (absent in releases published before them). */
   eventHandlers?: unknown[];
@@ -152,6 +154,7 @@ export class ReleasesService {
           ? Object.fromEntries((await tx.projectAsset.findMany({ where: { projectId, id: { in: [...assetIds] } }, select: { id: true, url: true } })).map((row) => [row.id, row.url]))
           : {};
         const translations = await tx.widgetTranslation.findMany({ where: { projectId } });
+        const glossary = await tx.projectGlossaryTerm.findMany({ where: { projectId }, orderBy: { key: 'asc' } });
         // Compatibility for the legacy runtime page, which renders widget rows.
         const widgetRows = await tx.widget.findMany({
           where: { screen: { projectId } },
@@ -197,6 +200,7 @@ export class ReleasesService {
           widgetsByScreen,
           languages: JSON.parse(JSON.stringify(project.languages)) as unknown[],
           translations: JSON.parse(JSON.stringify(translations)) as unknown[],
+          glossary: glossary.map((term) => ({ key: term.key, texts: term.texts })) as unknown[],
           // Only the code the release runs: referenced scripts/HTML and the scripts they import.
           codeAssets: JSON.parse(JSON.stringify(releaseCodeAssets(project.codeAssets, widgetRows, project.eventHandlers))) as unknown[],
           eventHandlers: JSON.parse(JSON.stringify(project.eventHandlers)) as unknown[],

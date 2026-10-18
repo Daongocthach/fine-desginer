@@ -42,6 +42,7 @@ Có **32 model** trong schema hiện tại.
 | `WidgetDefinition`           | `widget_definitions`             | Catalog widget truyền thống và config/property schema mặc định.                  |
 | `Widget`                     | `widgets`                        | Widget rows dùng bởi frontend hiện tại; đồng bộ với ScreenDocument qua service.  |
 | `WidgetTranslation`          | `widget_translations`            | Bản dịch widget/property/locale; sourceValue phục vụ xác định bản dịch cũ.       |
+| `ProjectGlossaryTerm`        | `project_glossary_terms`         | Từ điển dự án: khóa dùng chung `{t.key}` trong nội dung widget, texts theo locale (JSONB). |
 | `WidgetBinding`              | `widget_bindings`                | Binding widget property với tag.                                                 |
 | `WidgetAction`               | `widget_actions`                 | Chuỗi hành động theo sự kiện của widget; target là chuỗi, không phải foreign key. |
 | `EventHandler`               | `event_handlers`                 | Chuỗi hành động theo sự kiện của màn hình (screen_id) hoặc dự án (screen_id null). |
@@ -457,6 +458,25 @@ Khóa/index khai báo trong Prisma:
 @@unique([widgetId, property, locale], map: "uq_widget_translations_widget_property_locale")
 @@index([projectId, locale], map: "idx_widget_translations_project_locale")
 @@index([widgetId], map: "idx_widget_translations_widget_id")
+```
+
+## ProjectGlossaryTerm — project_glossary_terms
+
+Từ điển dự án. `key` được viết trong nội dung widget dưới dạng `{t.key}`; `texts` là JSON `{ "<locale>": "<nội dung>" }` chỉ gồm các ngôn ngữ của dự án. Ghi đè toàn bộ từ điển qua `PUT /projects/:id/glossary`.
+
+| Field Prisma | Cột SQL     | Kiểu       | Khai báo                                                           |
+| ------------ | ----------- | ---------- | ------------------------------------------------------------------ |
+| `id`         | `id`        | `String`   | `@id @default(dbgenerated("gen_random_uuid()")) @db.Uuid`          |
+| `projectId`  | `project_id`| `String`   | `@map("project_id") @db.Uuid`                                      |
+| `key`        | `key`       | `String`   | `@db.VarChar(100)`                                                 |
+| `texts`      | `texts`     | `Json`     | `@default("{}")` (JSONB)                                           |
+| `createdAt`  | `created_at`| `DateTime` | `@default(now()) @map("created_at") @db.Timestamptz(6)`            |
+| `updatedAt`  | `updated_at`| `DateTime` | `@default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)` |
+
+Khóa/index khai báo trong Prisma:
+
+```prisma
+@@unique([projectId, key], map: "uq_project_glossary_terms_project_key")
 ```
 
 ## WidgetBinding — widget_bindings

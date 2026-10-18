@@ -1,5 +1,10 @@
 import { UnprocessableEntityException } from '@nestjs/common';
 import { isUuid, type ScreenDocument } from '../../hmi-core';
+import {
+  GLOSSARY_KEY_PATTERN,
+  GLOSSARY_MAX_TERMS,
+  GLOSSARY_TEXT_MAX_LENGTH,
+} from '../../common/localization/widget-localization';
 import { packageError, type ReadPackage } from './package-zip';
 import { PROJECT_FILES, SUPPORTED_RELEASE_FORMATS, type ProjectPackage } from './package.types';
 
@@ -189,6 +194,23 @@ export function parseProjectPackage(pkg: ReadPackage): ProjectPackage {
     };
   });
 
+  // Optional: packages built before the glossary have no file. Texts of locales
+  // that are not languages of the package are dropped.
+  const glossary = (pkg.json.has(P.glossary) ? array(P.glossary, readJson(pkg, P.glossary), GLOSSARY_MAX_TERMS) : []).map((raw) => {
+    if (!isObject(raw)) fail(P.glossary, 'items must be objects');
+    const key = str(P.glossary, raw.key, 'key', 100);
+    if (!GLOSSARY_KEY_PATTERN.test(key)) fail(P.glossary, `invalid glossary key ${key}`);
+    if (!isObject(raw.texts)) fail(P.glossary, 'texts must be an object');
+    const texts: Record<string, string> = {};
+    for (const [locale, value] of Object.entries(raw.texts)) {
+      if (!locales.has(locale)) continue;
+      if (typeof value !== 'string' || value.length > GLOSSARY_TEXT_MAX_LENGTH) fail(P.glossary, `invalid glossary text for ${key}`);
+      texts[locale] = value;
+    }
+    return { key, texts };
+  });
+  unique(P.glossary, glossary, (term) => term.key, 'glossary key');
+
   const datasources = array(P.datasources, readJson(pkg, P.datasources), 1000).map((raw) => {
     if (!isObject(raw)) fail(P.datasources, 'items must be objects');
     return {
@@ -265,5 +287,5 @@ export function parseProjectPackage(pkg: ReadPackage): ProjectPackage {
   });
   unique(P.media, media, (item) => item.url, 'media url');
 
-  return { project, screens, documents, components, codeAssets, eventHandlers, languages, translations, tags, datasources, runtimeRoles, assets, media };
+  return { project, screens, documents, components, codeAssets, eventHandlers, languages, translations, glossary, tags, datasources, runtimeRoles, assets, media };
 }

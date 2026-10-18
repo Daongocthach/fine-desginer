@@ -3,7 +3,7 @@ import type { EventHandler } from '@/features/event-handlers/types'
 import type { Screen } from '@/features/screens/types'
 import type { DesignerWidget } from '@/features/widgets/types'
 import type { UserRole, UserStatus } from '@/types/user.types'
-import type { ProjectLanguage, WidgetTranslation } from './project-localization.types'
+import type { ProjectGlossaryTerm, ProjectLanguage, WidgetTranslation } from './project-localization.types'
 import type { ProjectRelease, ProjectReleaseSummary } from './release.types'
 
 export type ProjectStatusType = 'STOPPED' | 'RUNNING'
@@ -51,6 +51,8 @@ export interface ProjectPublication {
     widgetsByScreen: Record<string, DesignerWidget[]>
     languages: ProjectLanguage[]
     translations: WidgetTranslation[]
+    /** Project glossary (absent in releases published before it). */
+    glossary?: ProjectGlossaryTerm[]
     codeAssets: CodeAsset[]
     /** Screen and project event handlers (absent in releases published before them). */
     eventHandlers?: EventHandler[]

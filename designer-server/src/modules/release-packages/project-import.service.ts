@@ -333,6 +333,16 @@ export class ProjectImportService implements OnModuleInit, OnModuleDestroy {
           if (documentWarnings)
             warnings.push({ code: 'DOCUMENT_WARNINGS', message: `${documentWarnings} design warnings (e.g. bindings to tags that were not created)`, params: { count: documentWarnings } });
 
+          // Project glossary: project-wide terms, the project is new so keys cannot clash.
+          if (remapped.glossary.length)
+            await tx.projectGlossaryTerm.createMany({
+              data: remapped.glossary.map((term) => ({
+                projectId,
+                key: term.key,
+                texts: term.texts as Prisma.InputJsonObject,
+              })),
+            });
+
           // Translations of the package win over the source texts the projection just wrote.
           if (remapped.translations.length) {
             const widgets = new Set(

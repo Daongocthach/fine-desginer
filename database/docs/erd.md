@@ -41,6 +41,7 @@ Mỗi hàng mô tả phía chứa FK → model được tham chiếu. Nullable c
 | `project_members`                | `projectId` (project)                       | `projects` → `id`                         | Không    | Cascade           |
 | `project_members`                | `userId` (user)                             | `users` → `id`                            | Không    | Cascade           |
 | `project_languages`              | `projectId` (project)                       | `projects` → `id`                         | Không    | Cascade           |
+| `project_glossary_terms`         | `projectId` (project)                       | `projects` → `id`                         | Không    | Cascade           |
 | `datasources`                    | `projectId` (project)                       | `projects` → `id`                         | Không    | Cascade           |
 | `datasource_legacy_ids`          | `projectId, datasourceId` (datasource)      | `datasources` → `projectId, id`           | Không    | Cascade           |
 | `tags`                           | `projectId` (project)                       | `projects` → `id`                         | Không    | Cascade           |

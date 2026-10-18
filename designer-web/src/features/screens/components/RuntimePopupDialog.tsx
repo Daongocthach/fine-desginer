@@ -1,16 +1,18 @@
 import { remapTagIds, type PopupTagMap } from '@/features/widgets/utils/popup-params.utils'
 import { useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
-import type { ProjectLanguage, WidgetTranslation } from '@/features/projects/types'
+import type { ProjectGlossaryTerm, ProjectLanguage, WidgetTranslation } from '@/features/projects/types'
 import { useScreen } from '@/features/screens/hooks'
 import { WidgetRenderer } from '@/features/widgets/components/WidgetRenderer'
 import { useScreenWidgets } from '@/features/widgets/hooks'
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/common/components/ui/dialog'
-import { localizeWidgets } from '@/features/projects/utils'
+import { applyGlossaryToWidgets, localizeWidgets } from '@/features/projects/utils'
 import type { TagValueSnapshot } from '@/features/tags/types'
 import type { DesignerWidget, TagWriter } from '@/features/widgets/types'
 import { getErrorMessage } from '@/services/api'
 import type { Screen } from '../types'
+
+const NO_GLOSSARY: ProjectGlossaryTerm[] = []
 
 interface RuntimePopupDialogProps {
   popupScreenId?: string
@@ -20,6 +22,8 @@ interface RuntimePopupDialogProps {
   locale?: string
   languages: ProjectLanguage[]
   translations: WidgetTranslation[]
+  /** Project glossary resolving `{t.key}` in the popup texts. */
+  glossary?: ProjectGlossaryTerm[]
   values: TagValueSnapshot
   onLocaleChange?: (locale: string) => void
   onNavigate: (screenId: string) => void
@@ -41,6 +45,7 @@ export function RuntimePopupDialog({
   locale,
   languages,
   translations,
+  glossary = NO_GLOSSARY,
   values,
   onLocaleChange,
   onNavigate,
@@ -60,8 +65,15 @@ export function RuntimePopupDialog({
       popupScreenId ? (widgetsByScreen?.[popupScreenId] ?? widgetsQuery.data ?? []) : [],
       tagMap,
     )
-    return locale && defaultLocale ? localizeWidgets(source, translations, locale, defaultLocale) : source
-  }, [defaultLocale, locale, popupScreenId, tagMap, translations, widgetsByScreen, widgetsQuery.data])
+    return locale && defaultLocale
+      ? applyGlossaryToWidgets(
+          localizeWidgets(source, translations, locale, defaultLocale),
+          glossary,
+          locale,
+          defaultLocale,
+        )
+      : source
+  }, [defaultLocale, glossary, locale, popupScreenId, tagMap, translations, widgetsByScreen, widgetsQuery.data])
   const error = screenQuery.error ?? widgetsQuery.error
   const invalidPopup = screen && (screen.projectId !== projectId || (screen.type as string) !== 'POPUP')
 

@@ -27,6 +27,7 @@ interface SnapshotShape {
   assets?: Record<string, string>;
   languages?: Array<{ locale: string; displayName: string; isDefault: boolean }>;
   translations?: Array<{ widgetId: string; property: string; locale: string; value: string; status: string; sourceValue?: string | null }>;
+  glossary?: Array<{ key: string; texts: Record<string, string> }>;
   codeAssets?: Array<{ id: string; kind: string; name: string; source: string }>;
   eventHandlers?: Array<{ id: string; screenId: string | null; event: string; action: string; target: string | null; config: unknown; sortOrder?: number }>;
 }
@@ -69,6 +70,7 @@ export function buildProjectPackage(
   packageData: ReleasePackageData,
 ): { data: ProjectPackage; files: Array<{ url: string; file: string }> } {
   const snapshot = (publication.snapshot ?? {}) as SnapshotShape;
+  const languageLocales = new Set((snapshot.languages ?? []).map((language) => language.locale));
   const documents = releaseDocuments(snapshot);
   const screens: PackageScreen[] = (snapshot.screens ?? []).map((screen) => ({
     id: screen.id,
@@ -149,6 +151,13 @@ export function buildProjectPackage(
         value: translation.value,
         status: translation.status,
         sourceValue: translation.sourceValue ?? null,
+      })),
+      // Texts of locales that are no longer project languages are not exported.
+      glossary: (snapshot.glossary ?? []).map((term) => ({
+        key: term.key,
+        texts: Object.fromEntries(
+          Object.entries(term.texts).filter(([locale]) => languageLocales.has(locale)),
+        ),
       })),
       tags: packageData.tags,
       datasources: packageData.datasources,

@@ -15,6 +15,7 @@ import {
   AiTranslateDto,
   BulkUpsertTranslationsDto,
   GetTranslationsQueryDto,
+  PutGlossaryDto,
   PutProjectLanguagesDto,
 } from './dto/project-localization.dto';
 import { ProjectLocalizationService } from './project-localization.service';
@@ -38,6 +39,21 @@ export class ProjectLocalizationController {
     @Body() dto: PutProjectLanguagesDto,
   ) {
     return this.service.putLanguages(projectId, dto);
+  }
+
+  @Get('glossary')
+  @ProjectAccess(ProjectPermission.VIEW, 'project')
+  glossary(@Param('projectId', ParseUUIDPipe) projectId: string) {
+    return this.service.getGlossary(projectId);
+  }
+
+  @Put('glossary')
+  @ProjectAccess(ProjectPermission.EDIT, 'project')
+  putGlossary(
+    @Param('projectId', ParseUUIDPipe) projectId: string,
+    @Body() dto: PutGlossaryDto,
+  ) {
+    return this.service.putGlossary(projectId, dto);
   }
 
   @Get('translations')

@@ -6,6 +6,7 @@ import type {
   PackageCodeAsset,
   PackageComponent,
   PackageEventHandler,
+  PackageGlossaryTerm,
   PackageRuntimeRole,
   PackageScreen,
   PackageTag,
@@ -45,6 +46,7 @@ export interface RemappedProject {
   codeAssets: PackageCodeAsset[];
   eventHandlers: PackageEventHandler[];
   translations: PackageTranslation[];
+  glossary: PackageGlossaryTerm[];
   /** Tags whose connection is mapped, with the target connection. */
   tags: PackageTag[];
   runtimeRoles: PackageRuntimeRole[];
@@ -213,6 +215,8 @@ export function remapProjectPackage(pkg: ProjectPackage, options: RemapOptions):
       config: walk(handler.config),
     })),
     translations,
+    // Project-wide terms: nothing to remap.
+    glossary: pkg.glossary ?? [],
     tags,
     runtimeRoles: pkg.runtimeRoles.map((role) => ({ ...role, id: mapId(role.id) })),
     defaultRoleId: pkg.project.runtime.defaultRoleId ? (ids.get(pkg.project.runtime.defaultRoleId) ?? null) : null,

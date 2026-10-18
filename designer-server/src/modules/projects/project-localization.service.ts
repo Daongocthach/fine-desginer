@@ -11,6 +11,7 @@ import { Prisma, TranslationStatus } from '@prisma/client';
 import {
   extractTranslatableValues,
   getStringAtPath,
+  GLOSSARY_TEXT_MAX_LENGTH,
   hasSamePlaceholders,
   isTranslatableProperty,
   normalizeLocale,
@@ -24,6 +25,7 @@ import {
   AiTranslateDto,
   BulkUpsertTranslationsDto,
   GetTranslationsQueryDto,
+  PutGlossaryDto,
   PutProjectLanguagesDto,
 } from './dto/project-localization.dto';
 
@@ -188,6 +190,64 @@ export class ProjectLocalizationService {
       });
     });
     return this.getLanguages(projectId);
+  }
+
+  async getGlossary(projectId: string) {
+    await this.assertProject(projectId);
+    const rows = await this.prisma.projectGlossaryTerm.findMany({
+      where: { projectId },
+      orderBy: { key: 'asc' },
+    });
+    return rows.map((row) => ({
+      key: row.key,
+      texts: row.texts as Record<string, string>,
+    }));
+  }
+
+  /** Replaces the whole glossary; texts only for the project's languages. */
+  async putGlossary(projectId: string, dto: PutGlossaryDto) {
+    const keys = dto.terms.map((term) => term.key);
+    if (new Set(keys).size !== keys.length)
+      throw new BadRequestException('Glossary keys must be unique');
+
+    await this.prisma.$transaction(async (tx) => {
+      await tx.project.findUniqueOrThrow({ where: { id: projectId } });
+      const locales = new Set(
+        (
+          await tx.projectLanguage.findMany({
+            where: { projectId },
+            select: { locale: true },
+          })
+        ).map((language) => language.locale),
+      );
+      const rows = dto.terms.map((term) => {
+        const texts: Record<string, string> = {};
+        for (const [locale, value] of Object.entries(term.texts)) {
+          if (!locales.has(locale))
+            throw new BadRequestException(
+              `Glossary text for ${locale} needs a project language`,
+            );
+          if (
+            typeof value !== 'string' ||
+            value.length > GLOSSARY_TEXT_MAX_LENGTH
+          )
+            throw new BadRequestException(
+              `Glossary text must be a string of at most ${GLOSSARY_TEXT_MAX_LENGTH} characters`,
+            );
+          const text = value.trim();
+          if (text) texts[locale] = text;
+        }
+        return {
+          projectId,
+          key: term.key,
+          texts: texts as Prisma.InputJsonObject,
+        };
+      });
+
+      await tx.projectGlossaryTerm.deleteMany({ where: { projectId } });
+      if (rows.length) await tx.projectGlossaryTerm.createMany({ data: rows });
+    });
+    return this.getGlossary(projectId);
   }
 
   async getTranslations(projectId: string, query: GetTranslationsQueryDto) {

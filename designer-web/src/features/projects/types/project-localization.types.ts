@@ -44,6 +44,12 @@ export interface PaginatedTranslations {
   hasNextPage: boolean
 }
 
+/** Shared term used in widget texts as `{t.key}`; `texts` maps a locale to its text. */
+export interface ProjectGlossaryTerm {
+  key: string
+  texts: Record<string, string>
+}
+
 export interface ProjectLanguageInput {
   locale: string
   displayName: string

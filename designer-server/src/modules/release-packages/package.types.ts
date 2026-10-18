@@ -20,6 +20,8 @@ export const PROJECT_FILES = {
   eventHandlers: 'project/event-handlers.json',
   languages: 'project/languages.json',
   translations: 'project/translations.json',
+  /** Optional: absent in packages built before the glossary. */
+  glossary: 'project/glossary.json',
   tags: 'project/tags.json',
   datasources: 'project/datasources.json',
   runtimeRoles: 'project/runtime-roles.json',
@@ -121,6 +123,11 @@ export interface PackageTranslation {
   sourceValue: string | null;
 }
 
+export interface PackageGlossaryTerm {
+  key: string;
+  texts: Record<string, string>;
+}
+
 export interface PackageTag {
   id: string;
   datasourceId: string;
@@ -178,6 +185,8 @@ export interface ProjectPackage {
   eventHandlers?: PackageEventHandler[];
   languages: PackageLanguage[];
   translations: PackageTranslation[];
+  /** Optional: absent in packages built before the glossary. */
+  glossary?: PackageGlossaryTerm[];
   tags: PackageTag[];
   datasources: PackageDatasource[];
   runtimeRoles: PackageRuntimeRole[];

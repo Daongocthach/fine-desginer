@@ -4,6 +4,8 @@ export type { ProjectViewMode } from './useProjectList'
 export {
   useAiTranslate,
   useInfiniteProjectTranslations,
+  usePutProjectGlossary,
+  useProjectGlossary,
   useProjectLanguages,
   useProjectTranslations,
   usePutProjectLanguages,

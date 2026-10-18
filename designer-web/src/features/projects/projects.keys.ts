@@ -16,4 +16,5 @@ export const projectKeys = {
   translationPages: (projectId: string, pageSize: number) =>
     [...projectKeys.translations(projectId), 'pages', pageSize] as const,
   allTranslations: (projectId: string) => [...projectKeys.translations(projectId), 'all'] as const,
+  glossary: (projectId: string) => [...projectKeys.localization(projectId), 'glossary'] as const,
 }

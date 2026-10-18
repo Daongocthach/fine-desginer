@@ -8,8 +8,8 @@ import { Button } from '@/common/components/ui/button'
 import { paths, ROUTES } from '@/constants/routes'
 import { ScriptRuntime, type ScriptWriters } from '@/features/project-code/components/ScriptRuntime'
 import { RuntimeCodeContext } from '@/features/project-code/hooks/useRuntimeCodeAssets'
-import type { ProjectLanguage, WidgetTranslation } from '@/features/projects/types'
-import { localizeWidgets, resolveConfiguredLocale } from '@/features/projects/utils'
+import type { ProjectGlossaryTerm, ProjectLanguage, WidgetTranslation } from '@/features/projects/types'
+import { applyGlossaryToWidgets, localizeWidgets, resolveConfiguredLocale } from '@/features/projects/utils'
 import { RuntimePopupDialog } from '@/features/screens/components/RuntimePopupDialog'
 import { useTagValues } from '@/features/tags/hooks'
 import {
@@ -62,6 +62,7 @@ const NO_VALUES: TagValueSnapshot = {}
 const NO_WIDGETS: DesignerWidget[] = []
 const NO_LANGUAGES: ProjectLanguage[] = []
 const NO_TRANSLATIONS: WidgetTranslation[] = []
+const NO_GLOSSARY: ProjectGlossaryTerm[] = []
 const NO_HANDLERS: EventHandler[] = []
 
 function RuntimeMessage({
@@ -253,6 +254,7 @@ function RuntimeView({ projectId, credential, viewerKey, releaseId, onLoaded }: 
   const scaleMode = resolveScaleMode(searchParams.get('scale'), screen?.config?.scaleMode)
   const languages = snapshot?.languages ?? NO_LANGUAGES
   const translations = snapshot?.translations ?? NO_TRANSLATIONS
+  const glossary = snapshot?.glossary ?? NO_GLOSSARY
   const defaultLocale = languages.find((language) => language.isDefault)?.locale ?? languages[0]?.locale
   const runtimeLocale = resolveConfiguredLocale(languages, [
     searchParams.get('lang'),
@@ -262,9 +264,14 @@ function RuntimeView({ projectId, credential, viewerKey, releaseId, onLoaded }: 
   const widgets = useMemo(
     () =>
       runtimeLocale && defaultLocale
-        ? localizeWidgets(canonicalWidgets, translations, runtimeLocale, defaultLocale)
+        ? applyGlossaryToWidgets(
+            localizeWidgets(canonicalWidgets, translations, runtimeLocale, defaultLocale),
+            glossary,
+            runtimeLocale,
+            defaultLocale,
+          )
         : canonicalWidgets,
-    [canonicalWidgets, defaultLocale, runtimeLocale, translations],
+    [canonicalWidgets, defaultLocale, glossary, runtimeLocale, translations],
   )
   const popups = usePopupStack(`${projectId}:${activeScreenId ?? ''}`)
   const activePopupIsWidget = widgets.some((widget) => widget.id === popups.activeId && isPopupWidget(widget))
@@ -463,6 +470,7 @@ function RuntimeView({ projectId, credential, viewerKey, releaseId, onLoaded }: 
                             locale={runtimeLocale}
                             languages={languages}
                             translations={translations}
+                            glossary={glossary}
                             values={tagValues}
                             onLocaleChange={changeLocale}
                             onNavigate={navigateToScreen}

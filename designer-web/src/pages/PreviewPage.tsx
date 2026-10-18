@@ -14,9 +14,9 @@ import { handlerTagIds } from '@/features/widgets/utils/event-actions.utils'
 import { useTranslation } from 'react-i18next'
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { paths } from '@/constants/routes'
-import { useProjectLanguages, useProjectTranslations } from '@/features/projects/hooks'
-import type { ProjectLanguage, WidgetTranslation } from '@/features/projects/types'
-import { localizeWidgets, resolveConfiguredLocale } from '@/features/projects/utils'
+import { useProjectGlossary, useProjectLanguages, useProjectTranslations } from '@/features/projects/hooks'
+import type { ProjectGlossaryTerm, ProjectLanguage, WidgetTranslation } from '@/features/projects/types'
+import { applyGlossaryToWidgets, localizeWidgets, resolveConfiguredLocale } from '@/features/projects/utils'
 import { RuntimePopupDialog } from '@/features/screens/components/RuntimePopupDialog'
 import { useScreen } from '@/features/screens/hooks'
 import { useTagValues, useTagWriter } from '@/features/tags/hooks'
@@ -48,6 +48,7 @@ const NO_VALUES: TagValueSnapshot = {}
 const NO_WIDGETS: DesignerWidget[] = []
 const NO_LANGUAGES: ProjectLanguage[] = []
 const NO_TRANSLATIONS: WidgetTranslation[] = []
+const NO_GLOSSARY: ProjectGlossaryTerm[] = []
 /** Tag list tables of the saved design: project tag pages with live values. */
 const PREVIEW_TAG_LIST_DATA: TagListTableData = {
   ...DESIGNER_TAG_LIST_DATA,
@@ -69,6 +70,7 @@ export default function PreviewPage() {
   const screen = screenQuery.data
   const languagesQuery = useProjectLanguages(screen?.projectId)
   const translationsQuery = useProjectTranslations(screen?.projectId)
+  const glossaryQuery = useProjectGlossary(screen?.projectId)
   const screenWidgets = widgetsQuery.data ?? NO_WIDGETS
   // The master (frame) screen's widgets are drawn below the screen's own.
   const masterScreenId = masterScreenIdOf(screen?.config, screenId)
@@ -81,16 +83,23 @@ export default function PreviewPage() {
   const scaleMode = resolveScaleMode(searchParams.get('scale'), screen?.config?.scaleMode)
   const languages = languagesQuery.data ?? NO_LANGUAGES
   const translations = translationsQuery.data ?? NO_TRANSLATIONS
+  const glossary = glossaryQuery.data ?? NO_GLOSSARY
   const defaultLocale = languages.find((language) => language.isDefault)?.locale ?? languages[0]?.locale
   const previewLocale = resolveConfiguredLocale(languages, [searchParams.get('lang'), defaultLocale])
   const widgets = useMemo(
     () =>
       previewLocale && defaultLocale
-        ? localizeWidgets(canonicalWidgets, translations, previewLocale, defaultLocale)
+        ? applyGlossaryToWidgets(
+            localizeWidgets(canonicalWidgets, translations, previewLocale, defaultLocale),
+            glossary,
+            previewLocale,
+            defaultLocale,
+          )
         : canonicalWidgets,
-    [canonicalWidgets, defaultLocale, previewLocale, translations],
+    [canonicalWidgets, defaultLocale, glossary, previewLocale, translations],
   )
-  const error = screenQuery.error ?? widgetsQuery.error ?? languagesQuery.error ?? translationsQuery.error
+  const error =
+    screenQuery.error ?? widgetsQuery.error ?? languagesQuery.error ?? translationsQuery.error ?? glossaryQuery.error
   const popups = usePopupStack(screenId ?? '')
   const activePopupIsWidget = widgets.some((widget) => widget.id === popups.activeId && isPopupWidget(widget))
   // Parameterized popups show the tags their opener passed instead of their own.
@@ -185,7 +194,7 @@ export default function PreviewPage() {
         {getErrorMessage(error, t('preview.loadError'))}
       </main>
     )
-  if (!screen || languagesQuery.isLoading || translationsQuery.isLoading)
+  if (!screen || languagesQuery.isLoading || translationsQuery.isLoading || glossaryQuery.isLoading)
     return (
       <main role="status" className="grid h-screen place-items-center bg-background text-muted-foreground">
         {t('preview.loading')}
@@ -265,6 +274,7 @@ export default function PreviewPage() {
                             locale={previewLocale}
                             languages={languages}
                             translations={translations}
+                            glossary={glossary}
                             values={tagValues}
                             onLocaleChange={changeLocale}
                             onNavigate={navigateToScreen}
