@@ -154,7 +154,7 @@ export class ReleasesService {
           ? Object.fromEntries((await tx.projectAsset.findMany({ where: { projectId, id: { in: [...assetIds] } }, select: { id: true, url: true } })).map((row) => [row.id, row.url]))
           : {};
         const translations = await tx.widgetTranslation.findMany({ where: { projectId } });
-        const glossary = await tx.projectGlossaryTerm.findMany({ where: { projectId }, orderBy: { key: 'asc' } });
+        const glossary = await tx.projectGlossaryTerm.findMany({ where: { projectId }, orderBy: [{ sortOrder: 'asc' }, { key: 'asc' }] });
         // Compatibility for the legacy runtime page, which renders widget rows.
         const widgetRows = await tx.widget.findMany({
           where: { screen: { projectId } },

@@ -470,6 +470,7 @@ Từ điển dự án. `key` được viết trong nội dung widget dưới d�
 | `projectId`  | `project_id`| `String`   | `@map("project_id") @db.Uuid`                                      |
 | `key`        | `key`       | `String`   | `@db.VarChar(100)`                                                 |
 | `texts`      | `texts`     | `Json`     | `@default("{}")` (JSONB)                                           |
+| `sortOrder`  | `sort_order`| `Int`      | `@default(0) @map("sort_order")` — vị trí trong bảng (kéo thả)      |
 | `createdAt`  | `created_at`| `DateTime` | `@default(now()) @map("created_at") @db.Timestamptz(6)`            |
 | `updatedAt`  | `updated_at`| `DateTime` | `@default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)` |
 

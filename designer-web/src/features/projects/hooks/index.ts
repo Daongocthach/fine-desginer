@@ -2,7 +2,6 @@ export { useProjectLanguageActions } from './useProjectLanguageActions'
 export { useProjectList } from './useProjectList'
 export type { ProjectViewMode } from './useProjectList'
 export {
-  useAddStarterGlossary,
   useAiTranslate,
   usePutProjectGlossary,
   useProjectGlossary,

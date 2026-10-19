@@ -64,11 +64,6 @@ export interface GlossaryTranslateResult {
   model: string | null
 }
 
-export interface StarterGlossaryResult {
-  added: number
-  terms: ProjectGlossaryTerm[]
-}
-
 export interface ProjectLanguageInput {
   locale: string
   displayName: string

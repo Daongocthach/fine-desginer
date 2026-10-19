@@ -3,7 +3,6 @@ import { screenKeys } from '@/features/screens/screens.keys'
 import { widgetKeys } from '@/features/widgets/widgets.keys'
 import { projectKeys } from '../projects.keys'
 import {
-  addStarterGlossary,
   aiTranslate,
   listAllTranslations,
   listProjectGlossary,
@@ -94,16 +93,6 @@ export function usePutTranslations(projectId: string) {
         sourceChanged ? queryClient.invalidateQueries({ queryKey: widgetKeys.all }) : undefined,
         sourceChanged ? queryClient.invalidateQueries({ queryKey: screenKeys.all }) : undefined,
       ])
-    },
-  })
-}
-
-export function useAddStarterGlossary(projectId: string) {
-  const queryClient = useQueryClient()
-  return useMutation({
-    mutationFn: () => addStarterGlossary(projectId),
-    onSuccess: (result) => {
-      queryClient.setQueryData(projectKeys.glossary(projectId), result.terms)
     },
   })
 }

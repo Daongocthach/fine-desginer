@@ -29,7 +29,6 @@ import {
   PutProjectLanguagesDto,
   TranslateGlossaryDto,
 } from './dto/project-localization.dto';
-import { STARTER_GLOSSARY } from './project-starter-glossary';
 
 interface TranslationCandidate {
   widgetId: string;
@@ -198,7 +197,7 @@ export class ProjectLocalizationService {
     await this.assertProject(projectId);
     const rows = await this.prisma.projectGlossaryTerm.findMany({
       where: { projectId },
-      orderBy: { key: 'asc' },
+      orderBy: [{ sortOrder: 'asc' }, { key: 'asc' }],
     });
     return rows.map((row) => ({
       key: row.key,
@@ -222,7 +221,7 @@ export class ProjectLocalizationService {
           })
         ).map((language) => language.locale),
       );
-      const rows = dto.terms.map((term) => {
+      const rows = dto.terms.map((term, sortOrder) => {
         const texts: Record<string, string> = {};
         for (const [locale, value] of Object.entries(term.texts)) {
           if (!locales.has(locale))
@@ -243,6 +242,7 @@ export class ProjectLocalizationService {
           projectId,
           key: term.key,
           texts: texts as Prisma.InputJsonObject,
+          sortOrder,
         };
       });
 
@@ -250,30 +250,6 @@ export class ProjectLocalizationService {
       if (rows.length) await tx.projectGlossaryTerm.createMany({ data: rows });
     });
     return this.getGlossary(projectId);
-  }
-
-  /** Adds the starter terms the project does not have yet (texts of its languages only). */
-  async addStarterGlossary(projectId: string) {
-    await this.assertProject(projectId);
-    const locales = new Set(
-      (
-        await this.prisma.projectLanguage.findMany({
-          where: { projectId },
-          select: { locale: true },
-        })
-      ).map((language) => language.locale),
-    );
-    const result = await this.prisma.projectGlossaryTerm.createMany({
-      data: STARTER_GLOSSARY.map((term) => ({
-        projectId,
-        key: term.key,
-        texts: Object.fromEntries(
-          Object.entries(term.texts).filter(([locale]) => locales.has(locale)),
-        ),
-      })),
-      skipDuplicates: true,
-    });
-    return { added: result.count, terms: await this.getGlossary(projectId) };
   }
 
   /**

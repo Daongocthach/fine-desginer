@@ -85,10 +85,11 @@ export class ProjectsService {
           ],
         });
         await tx.projectGlossaryTerm.createMany({
-          data: STARTER_GLOSSARY.map((term) => ({
+          data: STARTER_GLOSSARY.map((term, sortOrder) => ({
             projectId: created.id,
             key: term.key,
             texts: term.texts,
+            sortOrder,
           })),
         });
         await tx.projectMember.create({

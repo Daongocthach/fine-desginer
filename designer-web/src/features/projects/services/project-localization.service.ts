@@ -8,7 +8,6 @@ import type {
   ProjectGlossaryTerm,
   ProjectLanguage,
   ProjectLanguageInput,
-  StarterGlossaryResult,
   TranslationInput,
   WidgetTranslation,
 } from '../types'
@@ -29,11 +28,6 @@ export function listProjectGlossary(projectId: string, signal?: AbortSignal) {
 /** Replaces the whole glossary; the server keeps only texts of the project's languages. */
 export function putProjectGlossary(projectId: string, terms: ProjectGlossaryTerm[]) {
   return api.put<ProjectGlossaryTerm[]>(`/projects/${projectId}/glossary`, { terms })
-}
-
-/** Adds the starter terms the project does not have yet. */
-export function addStarterGlossary(projectId: string) {
-  return api.post<StarterGlossaryResult>(`/projects/${projectId}/glossary/starter`, {})
 }
 
 /** AI translation of glossary texts; the result is not stored. */

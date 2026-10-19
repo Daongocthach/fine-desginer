@@ -7,7 +7,6 @@ export type {
   ProjectGlossaryTerm,
   ProjectLanguage,
   ProjectLanguageInput,
-  StarterGlossaryResult,
   TranslationField,
   TranslationInput,
   TranslationStatus,

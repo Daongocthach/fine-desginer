@@ -336,10 +336,11 @@ export class ProjectImportService implements OnModuleInit, OnModuleDestroy {
           // Project glossary: project-wide terms, the project is new so keys cannot clash.
           if (remapped.glossary.length)
             await tx.projectGlossaryTerm.createMany({
-              data: remapped.glossary.map((term) => ({
+              data: remapped.glossary.map((term, sortOrder) => ({
                 projectId,
                 key: term.key,
                 texts: term.texts as Prisma.InputJsonObject,
+                sortOrder,
               })),
             });
 

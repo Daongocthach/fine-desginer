@@ -1,5 +1,4 @@
 export {
-  addStarterGlossary,
   aiTranslate,
   listAllTranslations,
   listProjectGlossary,
