@@ -3698,16 +3698,15 @@ export const en: TranslationResource = {
   localization: {
     glossary: {
       title: 'Project glossary',
+      actions: 'Actions',
       termCount_one: '{{count}} term',
       termCount_other: '{{count}} terms',
       newKeyPlaceholder: 'Add a new key…',
       dragHandle: 'Drag to move {{key}}',
       dragDisabled: 'Clear the search to reorder by dragging',
       clearSelection: 'Clear selection',
-      keyboardHint: 'Enter: next row · Drag ⋮⋮ to reorder',
       searchLabel: 'Search tags',
       searchPlaceholder: 'Search by name, data type or connection…',
-      hint: 'Write {t.key} in a widget text to use a term of this table.',
       keyLabel: 'Key',
       keyPlaceholder: 'e.g. start_pump',
       textLabel: '{{language}} text',

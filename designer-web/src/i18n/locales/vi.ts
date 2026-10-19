@@ -3687,16 +3687,15 @@ export const vi = {
   localization: {
     glossary: {
       title: 'Từ điển dự án',
+      actions: 'Thao tác',
       termCount_one: '{{count}} từ',
       termCount_other: '{{count}} từ',
       newKeyPlaceholder: 'Thêm khóa mới…',
       dragHandle: 'Kéo để đổi vị trí {{key}}',
       dragDisabled: 'Xóa ô tìm kiếm để kéo đổi vị trí',
       clearSelection: 'Bỏ chọn',
-      keyboardHint: 'Enter: xuống ô dưới · Kéo ⋮⋮ để đổi vị trí',
       searchLabel: 'Tìm kiếm biến',
       searchPlaceholder: 'Tìm theo tên, kiểu biến hoặc kết nối…',
-      hint: 'Viết {t.khóa} trong nội dung widget để dùng từ trong bảng.',
       keyLabel: 'Khóa',
       keyPlaceholder: 'vd: start_pump',
       textLabel: 'Nội dung {{language}}',

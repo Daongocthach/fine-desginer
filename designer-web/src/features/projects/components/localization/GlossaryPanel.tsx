@@ -29,7 +29,7 @@ const newRowId = () => ++lastRowId
 
 /** Grid cell editor: reads as plain text; the cell shows a selection frame only while focused. */
 const CELL_INPUT_CLASS =
-  'h-9 w-full rounded-none border-0 bg-transparent px-2.5 text-[13px] shadow-none focus-visible:border-0 focus-visible:bg-transparent focus-visible:ring-0'
+  'h-9 w-full bg-transparent px-2.5 text-[13px] text-foreground outline-none placeholder:text-muted-foreground/60 disabled:cursor-not-allowed disabled:text-muted-foreground'
 const FOCUS_FRAME_CLASS = 'focus-within:z-[1] focus-within:shadow-[inset_0_0_0_2px_var(--color-primary)]'
 
 interface GlossaryRow {
@@ -451,15 +451,19 @@ function GlossaryEditor({
           <thead className="sticky top-0 z-20">
             <tr>
               <th className={cn(headerCell, 'sticky left-0 z-30 w-[84px] min-w-[84px] px-2')}>
-                <div className="flex items-center justify-center">
-                  <Checkbox
-                    aria-label={t('localization.glossary.selectAll')}
-                    checked={allSelected ? true : selectedCount > 0 ? 'indeterminate' : false}
-                    disabled={selectableRows.length === 0}
-                    onCheckedChange={(checked) =>
-                      setSelected(checked === true ? new Set(selectableRows.map((row) => row.id)) : new Set())
-                    }
-                  />
+                <div className="flex h-9 items-center gap-1">
+                  <span className="w-5" aria-hidden="true" />
+                  <span className="flex w-4 justify-center">
+                    <Checkbox
+                      aria-label={t('localization.glossary.selectAll')}
+                      checked={allSelected ? true : selectedCount > 0 ? 'indeterminate' : false}
+                      disabled={selectableRows.length === 0}
+                      onCheckedChange={(checked) =>
+                        setSelected(checked === true ? new Set(selectableRows.map((row) => row.id)) : new Set())
+                      }
+                    />
+                  </span>
+                  <span className="w-6" aria-hidden="true" />
                 </div>
               </th>
               <th className={cn(headerCell, 'w-[220px] min-w-[220px]')}>{t('localization.glossary.keyLabel')}</th>
@@ -517,7 +521,9 @@ function GlossaryEditor({
                   </div>
                 </th>
               ))}
-              <th className={cn(headerCell, 'w-[76px] min-w-[76px] border-r-0')} aria-hidden="true" />
+              <th className={cn(headerCell, 'w-[88px] min-w-[88px] border-r-0 text-center')}>
+                {t('localization.glossary.actions')}
+              </th>
             </tr>
           </thead>
           <tbody>
@@ -555,7 +561,9 @@ function GlossaryEditor({
                   <td className={cn(bodyCell, 'sticky left-0 z-10 bg-card px-1.5')}>
                     <div className="flex h-9 items-center gap-1">
                       {blank ? (
-                        <Plus size={14} className="mx-auto text-muted-foreground/60" aria-hidden="true" />
+                        <span className="grid w-5 place-items-center">
+                          <Plus size={14} className="text-muted-foreground/60" aria-hidden="true" />
+                        </span>
                       ) : (
                         <>
                           <span
@@ -574,19 +582,21 @@ function GlossaryEditor({
                           >
                             <GripVertical size={14} aria-hidden="true" />
                           </span>
-                          <Checkbox
-                            aria-label={t('localization.glossary.selectRow', { key: label })}
-                            checked={isSelected}
-                            onCheckedChange={(checked) =>
-                              setSelected((current) => {
-                                const next = new Set(current)
-                                if (checked === true) next.add(row.id)
-                                else next.delete(row.id)
-                                return next
-                              })
-                            }
-                          />
-                          <span className="ml-auto w-6 text-right font-mono text-[11px] text-muted-foreground">
+                          <span className="flex w-4 justify-center">
+                            <Checkbox
+                              aria-label={t('localization.glossary.selectRow', { key: label })}
+                              checked={isSelected}
+                              onCheckedChange={(checked) =>
+                                setSelected((current) => {
+                                  const next = new Set(current)
+                                  if (checked === true) next.add(row.id)
+                                  else next.delete(row.id)
+                                  return next
+                                })
+                              }
+                            />
+                          </span>
+                          <span className="w-6 text-right font-mono text-[11px] text-muted-foreground">
                             {rowNumbers.get(row.id)}
                           </span>
                         </>
@@ -594,7 +604,7 @@ function GlossaryEditor({
                     </div>
                   </td>
                   <td className={cn(bodyCell, FOCUS_FRAME_CLASS, error && 'bg-destructive/5')} title={error}>
-                    <Input
+                    <input
                       data-cell={`${rowIndex}:0`}
                       aria-label={t('localization.glossary.keyLabel')}
                       aria-invalid={error ? true : undefined}
@@ -614,7 +624,7 @@ function GlossaryEditor({
                   </td>
                   {languages.map((language, languageIndex) => (
                     <td key={language.locale} className={cn(bodyCell, FOCUS_FRAME_CLASS)}>
-                      <Input
+                      <input
                         data-cell={`${rowIndex}:${languageIndex + 1}`}
                         aria-label={t('localization.glossary.textLabel', { language: language.displayName })}
                         value={row.texts[language.locale] ?? ''}
@@ -632,12 +642,7 @@ function GlossaryEditor({
                   ))}
                   <td className={cn(bodyCell, 'border-r-0 px-1')}>
                     {!blank && (
-                      <div
-                        className={cn(
-                          'flex h-9 items-center justify-end gap-0.5 opacity-0 transition-opacity focus-within:opacity-100 group-hover:opacity-100',
-                          (isSelected || translating) && 'opacity-100',
-                        )}
-                      >
+                      <div className="flex h-9 items-center justify-center gap-0.5">
                         <Button
                           type="button"
                           variant="ghost"
@@ -678,11 +683,6 @@ function GlossaryEditor({
           </tbody>
         </table>
       </div>
-
-      <footer className="flex h-8 shrink-0 items-center justify-between gap-4 border-t border-border bg-muted/40 px-5 text-[11px] text-muted-foreground">
-        <span className="truncate">{t('localization.glossary.hint')}</span>
-        <span className="hidden shrink-0 sm:inline">{t('localization.glossary.keyboardHint')}</span>
-      </footer>
     </div>
   )
 }

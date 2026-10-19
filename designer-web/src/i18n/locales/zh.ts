@@ -3639,16 +3639,15 @@ export const zh: TranslationResource = {
   localization: {
     glossary: {
       title: '项目词典',
+      actions: '操作',
       termCount_one: '{{count}} 个词条',
       termCount_other: '{{count}} 个词条',
       newKeyPlaceholder: '添加新键名…',
       dragHandle: '拖动以移动 {{key}}',
       dragDisabled: '清除搜索后可拖动排序',
       clearSelection: '取消选择',
-      keyboardHint: 'Enter：下一行 · 拖动 ⋮⋮ 调整顺序',
       searchLabel: '搜索变量',
       searchPlaceholder: '按名称、数据类型或连接搜索…',
-      hint: '在控件文本中输入 {t.键名} 即可使用本表中的词条。',
       keyLabel: '键名',
       keyPlaceholder: '例如：start_pump',
       textLabel: '{{language}} 文本',
