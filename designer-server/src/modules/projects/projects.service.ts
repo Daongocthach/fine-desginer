@@ -17,6 +17,7 @@ import {
 } from './dto/project-tag-list.dto';
 import { UpdateProjectDto } from './dto/update-project.dto';
 import { ProjectImagesService } from './project-images.service';
+import { STARTER_GLOSSARY } from './project-starter-glossary';
 import { TAG_LIST_ORDER, tagListWhere } from './tag-list-query';
 
 @Injectable()
@@ -82,6 +83,13 @@ export class ProjectsService {
               isDefault: false,
             },
           ],
+        });
+        await tx.projectGlossaryTerm.createMany({
+          data: STARTER_GLOSSARY.map((term) => ({
+            projectId: created.id,
+            key: term.key,
+            texts: term.texts,
+          })),
         });
         await tx.projectMember.create({
           data: {
