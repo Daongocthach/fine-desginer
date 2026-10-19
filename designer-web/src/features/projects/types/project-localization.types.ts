@@ -50,6 +50,25 @@ export interface ProjectGlossaryTerm {
   texts: Record<string, string>
 }
 
+export interface GlossaryTranslatePayload {
+  /** `source` is the default-language text (or the key when it has none). */
+  items: Array<{ key: string; source: string }>
+  targetLocales: string[]
+}
+
+/** AI texts per item, in the order of the request; nothing is stored. */
+export interface GlossaryTranslateResult {
+  items: ProjectGlossaryTerm[]
+  translated: number
+  failed: number
+  model: string | null
+}
+
+export interface StarterGlossaryResult {
+  added: number
+  terms: ProjectGlossaryTerm[]
+}
+
 export interface ProjectLanguageInput {
   locale: string
   displayName: string

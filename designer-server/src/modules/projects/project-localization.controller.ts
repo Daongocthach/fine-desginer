@@ -17,6 +17,7 @@ import {
   GetTranslationsQueryDto,
   PutGlossaryDto,
   PutProjectLanguagesDto,
+  TranslateGlossaryDto,
 } from './dto/project-localization.dto';
 import { ProjectLocalizationService } from './project-localization.service';
 
@@ -54,6 +55,21 @@ export class ProjectLocalizationController {
     @Body() dto: PutGlossaryDto,
   ) {
     return this.service.putGlossary(projectId, dto);
+  }
+
+  @Post('glossary/starter')
+  @ProjectAccess(ProjectPermission.EDIT, 'project')
+  addStarterGlossary(@Param('projectId', ParseUUIDPipe) projectId: string) {
+    return this.service.addStarterGlossary(projectId);
+  }
+
+  @Post('glossary/translate')
+  @ProjectAccess(ProjectPermission.EDIT, 'project')
+  translateGlossary(
+    @Param('projectId', ParseUUIDPipe) projectId: string,
+    @Body() dto: TranslateGlossaryDto,
+  ) {
+    return this.service.translateGlossary(projectId, dto);
   }
 
   @Get('translations')

@@ -27,7 +27,9 @@ import {
   GetTranslationsQueryDto,
   PutGlossaryDto,
   PutProjectLanguagesDto,
+  TranslateGlossaryDto,
 } from './dto/project-localization.dto';
+import { STARTER_GLOSSARY } from './project-starter-glossary';
 
 interface TranslationCandidate {
   widgetId: string;
@@ -248,6 +250,92 @@ export class ProjectLocalizationService {
       if (rows.length) await tx.projectGlossaryTerm.createMany({ data: rows });
     });
     return this.getGlossary(projectId);
+  }
+
+  /** Adds the starter terms the project does not have yet (texts of its languages only). */
+  async addStarterGlossary(projectId: string) {
+    await this.assertProject(projectId);
+    const locales = new Set(
+      (
+        await this.prisma.projectLanguage.findMany({
+          where: { projectId },
+          select: { locale: true },
+        })
+      ).map((language) => language.locale),
+    );
+    const result = await this.prisma.projectGlossaryTerm.createMany({
+      data: STARTER_GLOSSARY.map((term) => ({
+        projectId,
+        key: term.key,
+        texts: Object.fromEntries(
+          Object.entries(term.texts).filter(([locale]) => locales.has(locale)),
+        ),
+      })),
+      skipDuplicates: true,
+    });
+    return { added: result.count, terms: await this.getGlossary(projectId) };
+  }
+
+  /**
+   * AI translation of glossary texts from the default language. Nothing is
+   * stored: the editor puts the results in its unsaved rows.
+   */
+  async translateGlossary(projectId: string, dto: TranslateGlossaryDto) {
+    await this.assertProject(projectId);
+    const languages = await this.prisma.projectLanguage.findMany({
+      where: { projectId },
+    });
+    const defaultLocale = languages.find(
+      (language) => language.isDefault,
+    )?.locale;
+    if (!defaultLocale)
+      throw new BadRequestException('The project has no default language');
+    const known = new Set(languages.map((language) => language.locale));
+    const targets = [...new Set(dto.targetLocales)].filter(
+      (locale) => locale !== defaultLocale,
+    );
+    for (const locale of targets)
+      if (!known.has(locale))
+        throw new BadRequestException(`Unknown project language: ${locale}`);
+
+    const sources = [
+      ...new Set(dto.items.map((item) => item.source.trim()).filter(Boolean)),
+    ];
+    const jobs = targets.flatMap((locale) =>
+      chunkStrings(sources).map((texts) => ({ locale, texts })),
+    );
+    const resolved = new Map<string, string>();
+    const { model, lastError } = await this.runTranslationJobs(
+      dto.model,
+      defaultLocale,
+      jobs,
+      resolved,
+      GLOSSARY_TEXT_MAX_LENGTH,
+    );
+
+    const items = dto.items.map((item) => ({
+      key: item.key,
+      texts: Object.fromEntries(
+        targets.flatMap((locale) => {
+          const value = resolved.get(memoryKey(locale, item.source.trim()));
+          return value === undefined ? [] : [[locale, value.trim()]];
+        }),
+      ) as Record<string, string>,
+    }));
+    const translated = items.reduce(
+      (sum, item) => sum + Object.keys(item.texts).length,
+      0,
+    );
+    if (jobs.length > 0 && translated === 0)
+      throw lastError instanceof Error
+        ? lastError
+        : new BadGatewayException('AI translation failed');
+    return {
+      items,
+      translated,
+      failed: dto.items.length * targets.length - translated,
+      model,
+    };
   }
 
   async getTranslations(projectId: string, query: GetTranslationsQueryDto) {
@@ -554,49 +642,13 @@ export class ProjectLocalizationService {
         'Too many translations for one AI request; reduce target languages',
       );
     }
-    let model: string | null = null;
-    let lastError: unknown;
-    await runPool(jobs, AI_CONCURRENCY, async (job) => {
-      let remaining = job.texts;
-      for (let attempt = 0; attempt < 2 && remaining.length > 0; attempt++) {
-        try {
-          const result = await this.gateway.complete(
-            dto.model,
-            this.translationMessages(
-              defaultLanguage.locale,
-              job.locale,
-              remaining,
-            ),
-            false,
-            { maxTokens: 16000 },
-          );
-          model ??= result.model;
-          const values = parseAiChunk(result.content);
-          remaining = remaining.filter((text, index) => {
-            const value = values[String(index + 1)];
-            if (
-              typeof value !== 'string' ||
-              !value.trim() ||
-              value.length > 20000 ||
-              !hasSamePlaceholders(text, value)
-            ) {
-              return true;
-            }
-            resolved.set(memoryKey(job.locale, text), value);
-            return false;
-          });
-          if (remaining.length > 0) {
-            lastError = new BadGatewayException(
-              'AI returned incomplete or invalid translations',
-            );
-          }
-        } catch (error) {
-          // Wrong model/config will not succeed on retry.
-          if (error instanceof BadRequestException) throw error;
-          lastError = error;
-        }
-      }
-    });
+    const { model, lastError } = await this.runTranslationJobs(
+      dto.model,
+      defaultLanguage.locale,
+      jobs,
+      resolved,
+      20000,
+    );
 
     const rows = candidates.flatMap((candidate) => {
       const value = resolved.get(
@@ -690,6 +742,59 @@ export class ProjectLocalizationService {
         `${Date.now() - startedAt}ms`,
     );
     return { translated, failed, model };
+  }
+
+  /**
+   * Sends translation jobs (one locale and chunk each) to AI, two attempts per
+   * chunk; translations are stored in `resolved` by `memoryKey`.
+   */
+  private async runTranslationJobs(
+    model: string | undefined,
+    sourceLocale: string,
+    jobs: Array<{ locale: string; texts: string[] }>,
+    resolved: Map<string, string>,
+    maxLength: number,
+  ) {
+    let usedModel: string | null = null;
+    let lastError: unknown;
+    await runPool(jobs, AI_CONCURRENCY, async (job) => {
+      let remaining = job.texts;
+      for (let attempt = 0; attempt < 2 && remaining.length > 0; attempt++) {
+        try {
+          const result = await this.gateway.complete(
+            model,
+            this.translationMessages(sourceLocale, job.locale, remaining),
+            false,
+            { maxTokens: 16000 },
+          );
+          usedModel ??= result.model;
+          const values = parseAiChunk(result.content);
+          remaining = remaining.filter((text, index) => {
+            const value = values[String(index + 1)];
+            if (
+              typeof value !== 'string' ||
+              !value.trim() ||
+              value.length > maxLength ||
+              !hasSamePlaceholders(text, value)
+            ) {
+              return true;
+            }
+            resolved.set(memoryKey(job.locale, text), value);
+            return false;
+          });
+          if (remaining.length > 0) {
+            lastError = new BadGatewayException(
+              'AI returned incomplete or invalid translations',
+            );
+          }
+        } catch (error) {
+          // Wrong model/config will not succeed on retry.
+          if (error instanceof BadRequestException) throw error;
+          lastError = error;
+        }
+      }
+    });
+    return { model: usedModel, lastError };
   }
 
   private buildTranslationMemory(

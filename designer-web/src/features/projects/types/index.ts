@@ -1,10 +1,13 @@
 export type {
   AiTranslationPayload,
   AiTranslationResult,
+  GlossaryTranslatePayload,
+  GlossaryTranslateResult,
   PaginatedTranslations,
   ProjectGlossaryTerm,
   ProjectLanguage,
   ProjectLanguageInput,
+  StarterGlossaryResult,
   TranslationField,
   TranslationInput,
   TranslationStatus,

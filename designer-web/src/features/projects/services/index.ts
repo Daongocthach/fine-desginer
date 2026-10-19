@@ -1,4 +1,5 @@
 export {
+  addStarterGlossary,
   aiTranslate,
   listAllTranslations,
   listProjectGlossary,
@@ -7,6 +8,7 @@ export {
   putProjectGlossary,
   putProjectLanguages,
   putTranslations,
+  translateGlossary,
 } from './project-localization.service'
 export {
   addProjectMember,

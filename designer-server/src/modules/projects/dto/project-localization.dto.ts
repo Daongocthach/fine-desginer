@@ -19,6 +19,7 @@ import {
 import {
   GLOSSARY_KEY_PATTERN,
   GLOSSARY_MAX_TERMS,
+  GLOSSARY_TEXT_MAX_LENGTH,
 } from '../../../common/localization/widget-localization';
 
 const LOCALE_PATTERN = /^[A-Za-z]{2,3}(?:-[A-Za-z0-9]{2,8})*$/;
@@ -121,4 +122,37 @@ export class PutGlossaryDto {
   @ValidateNested({ each: true })
   @Type(() => GlossaryTermDto)
   terms: GlossaryTermDto[];
+}
+
+export class GlossaryTranslateItemDto {
+  @IsString()
+  @Matches(GLOSSARY_KEY_PATTERN)
+  key: string;
+
+  /** Text in the default language (or the key when it has none). */
+  @IsString()
+  @MinLength(1)
+  @MaxLength(GLOSSARY_TEXT_MAX_LENGTH)
+  source: string;
+}
+
+export class TranslateGlossaryDto {
+  @IsArray()
+  @ArrayMinSize(1)
+  @ArrayMaxSize(500)
+  @ValidateNested({ each: true })
+  @Type(() => GlossaryTranslateItemDto)
+  items: GlossaryTranslateItemDto[];
+
+  @IsArray()
+  @ArrayMinSize(1)
+  @ArrayMaxSize(50)
+  @IsString({ each: true })
+  @Matches(LOCALE_PATTERN, { each: true })
+  targetLocales: string[];
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(200)
+  model?: string;
 }
