@@ -4,7 +4,6 @@ export type { ProjectViewMode } from './useProjectList'
 export {
   useAddStarterGlossary,
   useAiTranslate,
-  useInfiniteProjectTranslations,
   usePutProjectGlossary,
   useProjectGlossary,
   useProjectLanguages,
@@ -30,7 +29,6 @@ export {
   useUpdateProject,
   useUploadProjectThumbnail,
 } from './useProjects'
-export { useTranslationDrafts } from './useTranslationDrafts'
 export { useCancelProjectImport, useCommitProjectImport, useInspectProjectImport } from './useProjectImport'
 export {
   useActivateRelease,

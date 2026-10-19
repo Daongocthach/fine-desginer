@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState, type MutableRefObject } from 'react'
-import { ListPlus, Loader2, Plus, Save, Sparkles, Trash2 } from 'lucide-react'
+import { ListPlus, Loader2, Plus, Save, Sparkles, Star, Trash2 } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
+import { Badge } from '@/common/components/ui/badge'
 import { Button } from '@/common/components/ui/button'
 import { Checkbox } from '@/common/components/ui/checkbox'
 import { Input } from '@/common/components/ui/input'
@@ -34,10 +35,15 @@ interface GlossaryPanelProps {
   canEdit: boolean
   /** Set to false while terms are unsaved, so the owner can keep the panel open. */
   closeGuardRef?: MutableRefObject<boolean>
+  /** Shows only the terms whose key or texts contain it. */
+  search?: string
+  languagesPending?: boolean
+  onSetDefaultLanguage?: (language: ProjectLanguage) => void
+  onRemoveLanguage?: (language: ProjectLanguage) => void
 }
 
 /** Shared terms of the project: `{t.key}` in a widget text shows the term in the language in use. */
-export function GlossaryPanel({ projectId, languages = NO_LANGUAGES, canEdit, closeGuardRef }: GlossaryPanelProps) {
+export function GlossaryPanel({ projectId, languages = NO_LANGUAGES, ...editorProps }: GlossaryPanelProps) {
   const { t } = useTranslation()
   const query = useProjectGlossary(projectId)
 
@@ -70,8 +76,7 @@ export function GlossaryPanel({ projectId, languages = NO_LANGUAGES, canEdit, cl
       projectId={projectId}
       languages={languages}
       terms={query.data ?? []}
-      canEdit={canEdit}
-      closeGuardRef={closeGuardRef}
+      {...editorProps}
     />
   )
 }
@@ -93,13 +98,11 @@ function GlossaryEditor({
   terms,
   canEdit,
   closeGuardRef,
-}: {
-  projectId: string
-  languages: ProjectLanguage[]
-  terms: ProjectGlossaryTerm[]
-  canEdit: boolean
-  closeGuardRef?: MutableRefObject<boolean>
-}) {
+  search = '',
+  languagesPending = false,
+  onSetDefaultLanguage,
+  onRemoveLanguage,
+}: Omit<GlossaryPanelProps, 'languages'> & { languages: ProjectLanguage[]; terms: ProjectGlossaryTerm[] }) {
   const { t } = useTranslation()
   const putGlossary = usePutProjectGlossary(projectId)
   const translateGlossary = useTranslateGlossary(projectId)
@@ -122,16 +125,29 @@ function GlossaryEditor({
     const key = row.key.trim()
     if (key) keyCounts.set(key, (keyCounts.get(key) ?? 0) + 1)
   }
-  const keyErrors = rows.map((row) => {
+  const keyErrors = new Map(rows.map((row) => [row.id, keyError(row)] as const))
+  function keyError(row: GlossaryRow) {
     const key = row.key.trim()
     if (!key) return t('localization.glossary.keyRequired')
     if (!GLOSSARY_KEY_PATTERN.test(key)) return t('localization.glossary.keyInvalid')
     if ((keyCounts.get(key) ?? 0) > 1) return t('localization.glossary.keyDuplicate')
     return undefined
-  })
-  const hasErrors = keyErrors.some(Boolean)
-  const selectedCount = rows.filter((row) => selected.has(row.id)).length
-  const allSelected = rows.length > 0 && selectedCount === rows.length
+  }
+  const hasErrors = [...keyErrors.values()].some(Boolean)
+  const needle = search.trim().toLocaleLowerCase()
+  const visibleRows = needle
+    ? rows.filter(
+        (row) =>
+          row.key.toLocaleLowerCase().includes(needle) ||
+          Object.values(row.texts).some((text) => text.toLocaleLowerCase().includes(needle)),
+      )
+    : rows
+  // Bulk actions only reach the selected rows the search shows.
+  const visibleSelected: ReadonlySet<number> = new Set(
+    visibleRows.filter((row) => selected.has(row.id)).map((row) => row.id),
+  )
+  const selectedCount = visibleSelected.size
+  const allSelected = visibleRows.length > 0 && selectedCount === visibleRows.length
 
   useEffect(() => {
     if (closeGuardRef) closeGuardRef.current = !dirty
@@ -229,7 +245,7 @@ function GlossaryEditor({
     }
   }
 
-  const translatingSelection = rows.some((row) => selected.has(row.id) && translatingIds.has(row.id))
+  const translatingSelection = [...visibleSelected].some((id) => translatingIds.has(id))
 
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-hidden p-4 sm:p-5">
@@ -292,7 +308,7 @@ function GlossaryEditor({
             size="sm"
             className="h-7 gap-1.5 rounded-lg px-2.5 text-xs"
             disabled={!canEdit || targetLocales.length === 0 || translatingSelection}
-            onClick={() => void translateRows(selected)}
+            onClick={() => void translateRows(visibleSelected)}
           >
             {translatingSelection ? (
               <Loader2 size={13} className="animate-spin" aria-hidden="true" />
@@ -311,7 +327,7 @@ function GlossaryEditor({
             size="sm"
             className="h-7 gap-1.5 rounded-lg px-2.5 text-xs text-destructive hover:text-destructive"
             disabled={!canEdit}
-            onClick={() => deleteRows(selected)}
+            onClick={() => deleteRows(visibleSelected)}
           >
             <Trash2 size={13} aria-hidden="true" />
             <span>{t('localization.glossary.deleteSelected')}</span>
@@ -326,8 +342,10 @@ function GlossaryEditor({
       )}
 
       <div className="relative flex min-h-0 flex-1 overflow-auto rounded-xl border border-border bg-card shadow-xs">
-        {rows.length === 0 ? (
-          <p className="m-auto p-6 text-center text-sm text-muted-foreground">{t('localization.glossary.empty')}</p>
+        {rows.length === 0 || visibleRows.length === 0 ? (
+          <p className="m-auto p-6 text-center text-sm text-muted-foreground">
+            {rows.length === 0 ? t('localization.glossary.empty') : t('localization.noResults.title')}
+          </p>
         ) : (
           <table className="w-full min-w-[720px] border-collapse text-xs">
             <thead className="sticky top-0 z-10 bg-muted text-left text-muted-foreground">
@@ -337,21 +355,67 @@ function GlossaryEditor({
                     aria-label={t('localization.glossary.selectAll')}
                     checked={allSelected ? true : selectedCount > 0 ? 'indeterminate' : false}
                     onCheckedChange={(checked) =>
-                      setSelected(checked === true ? new Set(rows.map((row) => row.id)) : new Set())
+                      setSelected(checked === true ? new Set(visibleRows.map((row) => row.id)) : new Set())
                     }
                   />
                 </th>
                 <th className="px-3 py-2 font-medium">{t('localization.glossary.keyLabel')}</th>
                 {languages.map((language) => (
                   <th key={language.locale} className="px-3 py-2 font-medium">
-                    {language.displayName}
+                    <div className="flex items-center justify-between gap-1.5">
+                      <div className="flex items-center gap-1.5 truncate">
+                        <span className="truncate font-semibold text-foreground">{language.displayName}</span>
+                        {language.isDefault && (
+                          <Badge
+                            variant="active"
+                            size="sm"
+                            shape="pill"
+                            className="h-4.5 px-1.5 text-[9px] font-semibold tracking-wider"
+                          >
+                            {t('localization.defaultBadge')}
+                          </Badge>
+                        )}
+                      </div>
+                      {!language.isDefault && canEdit && (onSetDefaultLanguage || onRemoveLanguage) && (
+                        <div className="flex shrink-0 items-center gap-1">
+                          {onSetDefaultLanguage && (
+                            <Button
+                              type="button"
+                              variant="ghost"
+                              size="xs"
+                              className="h-6 gap-1 rounded-lg px-1.5 text-[10px] text-muted-foreground hover:bg-primary/10 hover:text-primary"
+                              disabled={languagesPending || dirty}
+                              onClick={() => onSetDefaultLanguage(language)}
+                              title={t('localization.setDefaultTitle', { name: language.displayName })}
+                            >
+                              <Star size={11} aria-hidden="true" />
+                              <span>{t('localization.setDefault')}</span>
+                            </Button>
+                          )}
+                          {onRemoveLanguage && (
+                            <Button
+                              type="button"
+                              variant="ghost"
+                              size="icon-xs"
+                              className="h-6 w-6 rounded-lg text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
+                              disabled={languagesPending}
+                              onClick={() => onRemoveLanguage(language)}
+                              title={t('localization.removeLanguageTitle', { name: language.displayName })}
+                              aria-label={t('localization.removeLanguageTitle', { name: language.displayName })}
+                            >
+                              <Trash2 size={12} />
+                            </Button>
+                          )}
+                        </div>
+                      )}
+                    </div>
                   </th>
                 ))}
                 <th className="w-20 px-3 py-2" aria-hidden="true" />
               </tr>
             </thead>
             <tbody>
-              {rows.map((row, index) => {
+              {visibleRows.map((row) => {
                 const label = row.key.trim() || '—'
                 const translating = translatingIds.has(row.id)
                 return (
@@ -371,12 +435,12 @@ function GlossaryEditor({
                         aria-label={t('localization.glossary.keyLabel')}
                         value={row.key}
                         placeholder={t('localization.glossary.keyPlaceholder')}
-                        error={keyErrors[index]}
+                        error={keyErrors.get(row.id)}
                         disabled={!canEdit}
                         onChange={(event) => updateRow(row.id, { key: event.target.value })}
                         className="text-xs"
                       />
-                      {row.key.trim() && !keyErrors[index] && (
+                      {row.key.trim() && !keyErrors.get(row.id) && (
                         <code className="mt-1 block text-[11px] text-muted-foreground">
                           {glossaryToken(row.key.trim())}
                         </code>

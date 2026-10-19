@@ -3696,9 +3696,10 @@ export const en: TranslationResource = {
     backToProjects: 'Back to projects',
   },
   localization: {
-    tabs: { table: 'Translation table', glossary: 'Glossary' },
     glossary: {
       title: 'Project glossary',
+      searchLabel: 'Search tags',
+      searchPlaceholder: 'Search by name, data type or connection…',
       hint: 'Add shared terms, then write {t.key} in a widget text (for example {t.start_pump}). When shown, {t.key} is replaced by the text of the language in use.',
       addTerm: 'Add term',
       keyLabel: 'Key',

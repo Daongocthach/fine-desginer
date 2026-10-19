@@ -1,4 +1,4 @@
-import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { screenKeys } from '@/features/screens/screens.keys'
 import { widgetKeys } from '@/features/widgets/widgets.keys'
 import { projectKeys } from '../projects.keys'
@@ -8,7 +8,6 @@ import {
   listAllTranslations,
   listProjectGlossary,
   listProjectLanguages,
-  listTranslations,
   putProjectGlossary,
   putProjectLanguages,
   putTranslations,
@@ -55,17 +54,6 @@ export function useProjectTranslations(projectId?: string) {
   return useQuery({
     queryKey: projectKeys.allTranslations(projectId ?? ''),
     queryFn: ({ signal }) => listAllTranslations(projectId ?? '', signal),
-    enabled: Boolean(projectId),
-  })
-}
-
-/** Translation fields page by page, for the translation table. */
-export function useInfiniteProjectTranslations(projectId?: string, pageSize = 50) {
-  return useInfiniteQuery({
-    queryKey: projectKeys.translationPages(projectId ?? '', pageSize),
-    queryFn: ({ pageParam, signal }) => listTranslations(projectId ?? '', pageParam, pageSize, signal),
-    initialPageParam: 1,
-    getNextPageParam: (lastPage) => (lastPage.hasNextPage ? lastPage.page + 1 : undefined),
     enabled: Boolean(projectId),
   })
 }

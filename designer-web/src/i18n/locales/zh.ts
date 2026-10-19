@@ -3637,9 +3637,10 @@ export const zh: TranslationResource = {
     backToProjects: '返回项目列表',
   },
   localization: {
-    tabs: { table: '翻译表', glossary: '词典' },
     glossary: {
       title: '项目词典',
+      searchLabel: '搜索变量',
+      searchPlaceholder: '按名称、数据类型或连接搜索…',
       hint: '添加共用词条，然后在控件文本中输入 {t.键名}（例如 {t.start_pump}）。显示时，{t.键名} 会替换为当前语言的文本。',
       addTerm: '添加词条',
       keyLabel: '键名',

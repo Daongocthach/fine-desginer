@@ -33,15 +33,5 @@ export {
   toProjectSettingsValues,
   toUpdateProjectPayload,
 } from './project.mapper'
-export {
-  compareTranslationGroups,
-  filterTranslationGroups,
-  toTranslationGroup,
-  TRANSLATABLE_PROPERTY_LABELS,
-  translatableProperty,
-  TRANSLATION_SORTS,
-  translationCellKey,
-} from './translation-table.utils'
-export type { TranslationGroup, TranslationSort } from './translation-table.utils'
 export { isPendingRelease, isServableRelease, releasePackageFileName, saveBlob } from './release.utils'
 export { toProjectImportFormValues, toProjectImportPayload } from './project-import.mapper'

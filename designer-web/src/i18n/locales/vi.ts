@@ -3685,9 +3685,10 @@ export const vi = {
     backToProjects: 'Về danh sách dự án',
   },
   localization: {
-    tabs: { table: 'Bảng dịch', glossary: 'Từ điển' },
     glossary: {
       title: 'Từ điển dự án',
+      searchLabel: 'Tìm kiếm biến',
+      searchPlaceholder: 'Tìm theo tên, kiểu biến hoặc kết nối…',
       hint: 'Thêm từ dùng chung rồi viết {t.khóa} vào nội dung widget (ví dụ {t.start_pump}). Khi hiển thị, {t.khóa} được thay bằng bản dịch của ngôn ngữ đang chọn.',
       addTerm: 'Thêm từ',
       keyLabel: 'Khóa',
