@@ -55,6 +55,7 @@ Tiến trình hiển thị ở thanh trạng thái qua `GET /api/designer-agent/
 | `AI_BASE_URL` | `http://127.0.0.1:20128/v1` | Endpoint OpenAI-compatible (`/models`, `/chat/completions`) |
 | `AI_MODEL` | (model đầu tiên) | Model mặc định |
 | `AI_TIMEOUT_MS` | 120000 | Timeout mỗi lần gọi model |
+| `AI_REASONING_EFFORT` | (trống) | Mức suy nghĩ gửi kèm `reasoning_effort` (`none`, `minimal`, `low`, `medium`, `high`; tùy model). Thấp hơn thì rẻ và nhanh hơn |
 | `AI_AGENT_LOOP` | `true` | Bật vòng lặp công cụ |
 
 Lệnh nhanh không cần biến nào.

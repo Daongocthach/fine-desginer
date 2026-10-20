@@ -32,6 +32,18 @@ export function validateEnvironment(config: Record<string, unknown>) {
     throw new Error(
       'AI_VISION_MODELS must be comma-separated model id patterns (letters, digits, . _ - / : and *)',
     );
+  // Thinking depth sent as `reasoning_effort`; empty leaves the model default.
+  const aiReasoningEffort =
+    String(config.AI_REASONING_EFFORT ?? '')
+      .trim()
+      .toLowerCase() || undefined;
+  if (
+    aiReasoningEffort &&
+    !['none', 'minimal', 'low', 'medium', 'high'].includes(aiReasoningEffort)
+  )
+    throw new Error(
+      'AI_REASONING_EFFORT must be none, minimal, low, medium or high',
+    );
   const required = ['DATABASE_URL', 'JWT_SECRET'];
   for (const key of required) {
     if (!config[key])
@@ -254,6 +266,7 @@ export function validateEnvironment(config: Record<string, unknown>) {
     AI_BASE_URL: aiUrl.toString().replace(/\/$/, ''),
     AI_TIMEOUT_MS: aiTimeout,
     AI_VISION_MODELS: aiVisionModels,
+    AI_REASONING_EFFORT: aiReasoningEffort,
     // Tool-using agent loop; "false" keeps the single-call design agent.
     AI_AGENT_LOOP: !['false', '0', 'off', 'no'].includes(
       String(config.AI_AGENT_LOOP ?? 'true')

@@ -287,6 +287,7 @@ export class AgentGatewayService {
       throw new BadRequestException(
         'Model này chưa công bố hỗ trợ ảnh. Chọn model có Vision.',
       );
+    const reasoningEffort = this.config.get<string>('AI_REASONING_EFFORT');
     const result = (await this.request(
       '/chat/completions',
       {
@@ -295,6 +296,7 @@ export class AgentGatewayService {
         stream: false,
         max_tokens: options.maxTokens ?? 16000,
         response_format: { type: 'json_object' },
+        ...(reasoningEffort ? { reasoning_effort: reasoningEffort } : {}),
       },
       options.signal,
     )) as {

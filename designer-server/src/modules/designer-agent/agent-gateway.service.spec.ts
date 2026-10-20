@@ -55,11 +55,33 @@ describe('9Router gateway', () => {
       model: 'test-model',
       max_tokens: 123,
     });
+    expect(JSON.parse(options.body)).not.toHaveProperty('reasoning_effort');
     expect(fetchMock.mock.calls[0][1].signal.aborted).toBe(false);
     expect(options.signal.aborted).toBe(false);
     controller.abort();
     expect(fetchMock.mock.calls[0][1].signal.aborted).toBe(true);
     expect(options.signal.aborted).toBe(true);
+  });
+  it('forwards AI_REASONING_EFFORT as reasoning_effort', async () => {
+    service = new AgentGatewayService(
+      new ConfigService({
+        AI_BASE_URL: 'http://localhost:20128/v1',
+        AI_API_KEY: 'test-only-key',
+        AI_MODEL: 'test-model',
+        AI_REASONING_EFFORT: 'low',
+      }),
+    );
+    fetchMock.mockResolvedValueOnce(models()).mockResolvedValueOnce(
+      new Response(
+        JSON.stringify({
+          choices: [{ message: { content: '{}' }, finish_reason: 'stop' }],
+        }),
+      ),
+    );
+    await service.complete(undefined, [{ role: 'user', content: 'Hi' }], false);
+    expect(JSON.parse(fetchMock.mock.calls[1][1].body)).toMatchObject({
+      reasoning_effort: 'low',
+    });
   });
   it('rejects unknown models and images sent to a nonvision model', async () => {
     fetchMock.mockResolvedValueOnce(models());
