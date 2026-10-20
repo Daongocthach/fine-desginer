@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { DatabaseSchemaTable } from '../types'
-import { filterSchemaTables } from './database-schema.utils'
+import { filterSchemaTables, tableSelectQuery } from './database-schema.utils'
 
 const tables: DatabaseSchemaTable[] = [
   {
@@ -35,5 +35,27 @@ describe('filterSchemaTables', () => {
       ['tank', ['level']],
       ['pump', ['speed_level']],
     ])
+  })
+})
+
+describe('tableSelectQuery', () => {
+  it.each([
+    ['POSTGRESQL', 'SELECT * FROM "public"."tank" LIMIT 100;'],
+    ['MYSQL', 'SELECT * FROM `public`.`tank` LIMIT 100;'],
+    ['SQL_SERVER', 'SELECT TOP (100) * FROM [public].[tank];'],
+  ] as const)('generates a bounded SELECT for %s', (type, sql) => {
+    expect(tableSelectQuery(tables[0], type, 100)).toBe(sql)
+  })
+
+  it('escapes schema and table identifiers independently', () => {
+    expect(tableSelectQuery({ schema: 'my"schema', name: 'a.b"; DROP TABLE x;--' }, 'POSTGRESQL', 500)).toBe(
+      'SELECT * FROM "my""schema"."a.b""; DROP TABLE x;--" LIMIT 500;',
+    )
+    expect(tableSelectQuery({ schema: 'a`b', name: 'x`y' }, 'MYSQL', 100)).toBe(
+      'SELECT * FROM `a``b`.`x``y` LIMIT 100;',
+    )
+    expect(tableSelectQuery({ schema: 'a]b', name: 'x]y' }, 'SQL_SERVER', 100)).toBe(
+      'SELECT TOP (100) * FROM [a]]b].[x]]y];',
+    )
   })
 })

@@ -4895,6 +4895,18 @@ export const en: TranslationResource = {
       databasesStale: 'The server settings changed; click Load list to refresh.',
     },
     schema: {
+      tableActions: 'Actions for {{table}}',
+      selectRows: 'SELECT {{count}} rows',
+      editSelect: 'Open SELECT in editor',
+      queryTitle: 'Query {{table}}',
+      queryHint: 'Read-only, up to {{count}} rows. Row order is not guaranteed without ORDER BY.',
+      runQuery: 'Run query',
+      queryRunning: 'Running query…',
+      queryFailed: 'Unable to run query.',
+      querySummary: '{{count}} rows · {{duration}} ms',
+      queryTruncated: 'The result reached the row limit.',
+      queryEmpty: 'No rows returned.',
+
       toggle: 'Tables and columns',
       title: 'Database tables',
       searchPlaceholder: 'Search tables or columns',

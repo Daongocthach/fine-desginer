@@ -4826,6 +4826,18 @@ export const zh: TranslationResource = {
       databasesStale: '服务器配置已更改；请点击“加载列表”刷新。',
     },
     schema: {
+      tableActions: '{{table}} 操作',
+      selectRows: 'SELECT {{count}} 行',
+      editSelect: '打开 SELECT 编辑器',
+      queryTitle: '查询 {{table}}',
+      queryHint: '只读，最多 {{count}} 行。没有 ORDER BY 时不保证行顺序。',
+      runQuery: '运行查询',
+      queryRunning: '正在查询…',
+      queryFailed: '无法运行查询。',
+      querySummary: '{{count}} 行 · {{duration}} ms',
+      queryTruncated: '结果已达到行数限制。',
+      queryEmpty: '没有数据。',
+
       toggle: '表和字段',
       title: '数据库表',
       searchPlaceholder: '搜索表或字段',

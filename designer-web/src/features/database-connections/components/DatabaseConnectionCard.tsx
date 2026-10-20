@@ -212,7 +212,11 @@ export function DatabaseConnectionCard({
           </Button>
           {schemaOpen && (
             <div id={schemaPanelId}>
-              <DatabaseSchemaBrowser projectId={projectId} connectionId={connection.id} />
+              <DatabaseSchemaBrowser
+                projectId={projectId}
+                connectionId={connection.id}
+                databaseType={connection.type}
+              />
             </div>
           )}
         </div>
