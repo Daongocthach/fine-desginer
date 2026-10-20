@@ -75,10 +75,30 @@ export function stringList(
   return list as string[];
 }
 
+/** Page sizes and limits: a value above the cap is lowered instead of failing the call. */
+export function optLimit(
+  args: ToolArgs,
+  key: string,
+  max: number,
+): number | undefined {
+  const value = optNumber(args, key, { min: 1 });
+  return value === undefined ? undefined : Math.min(Math.floor(value), max);
+}
+
+/**
+ * List of item objects. An empty list is a no-op; a single object, or the
+ * item fields given directly in args, count as a list of one.
+ */
 export function objectList(args: ToolArgs, key: string, max = 100): ToolArgs[] {
-  const value = args[key];
-  if (!Array.isArray(value) || !value.length)
-    fail(`"${key}" phải là mảng đối tượng, không rỗng.`);
+  let value = args[key];
+  if (value === undefined || value === null) {
+    const rest = { ...args };
+    delete rest[key];
+    if (!Object.keys(rest).length) fail(`Thiếu "${key}" (mảng đối tượng).`);
+    value = [rest];
+  } else if (typeof value === 'object' && !Array.isArray(value))
+    value = [value];
+  if (!Array.isArray(value)) fail(`"${key}" phải là mảng đối tượng.`);
   if (value.length > max) fail(`"${key}" tối đa ${max} phần tử.`);
   return value.map((item, index) => {
     if (!item || typeof item !== 'object' || Array.isArray(item))

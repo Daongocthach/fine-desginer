@@ -1,5 +1,6 @@
 import { BadRequestException } from '@nestjs/common';
 import { runAgentLoop, type CompleteFn } from './agent-loop';
+import { IdAliases, compact } from './model-format';
 import { runQuickCommand } from './quick-commands';
 import { fakePrisma, tag, workspace } from './testing/agent-fixtures';
 
@@ -147,6 +148,175 @@ describe('agent loop', () => {
     await expect(
       runAgentLoop(loopInput(recovering).input),
     ).resolves.toMatchObject({ message: 'ok' });
+  });
+
+  it('accepts common protocol slips without an extra round trip', async () => {
+    const model = scripted(
+      // Tool name as the action, OpenAI-like call shape, "final" as a tool.
+      { action: 'get_screen_summary', args: {} },
+      {
+        action: 'tools',
+        calls: [
+          {
+            name: 'add_widgets',
+            arguments: JSON.stringify({
+              widgets: [{ type: 'TEXT', name: 'Tiêu đề', x: 24, y: 24 }],
+            }),
+          },
+          { tool: 'final', args: { message: 'Đã thêm tiêu đề.' } },
+        ],
+      },
+    );
+    const { input, draft } = loopInput(model.complete);
+    const steps: string[] = [];
+    const result = await runAgentLoop({
+      ...input,
+      onStep: (step) => steps.push(`${step.tool}:${step.ok}`),
+    });
+    expect(result).toMatchObject({
+      kind: 'proposal',
+      message: 'Đã thêm tiêu đề.',
+    });
+    expect(steps).toEqual(['get_screen_summary:true', 'add_widgets:true']);
+    expect(draft.widgets).toHaveLength(1);
+    expect(model.calls).toHaveLength(2);
+  });
+
+  it('does not finish through a "final" tool when another call failed', async () => {
+    const model = scripted(
+      {
+        action: 'tools',
+        calls: [
+          { tool: 'add_widgets', args: { widgets: [{ type: 'NOPE' }] } },
+          { tool: 'final', args: { message: 'xong' } },
+        ],
+      },
+      { action: 'done', message: 'không đổi gì' },
+    );
+    const { input } = loopInput(model.complete);
+    const result = await runAgentLoop(input);
+    expect(result).toMatchObject({ kind: 'answer', message: 'không đổi gì' });
+    expect(JSON.stringify(model.calls[1])).toContain('Not finished');
+  });
+
+  it('sends the screen and tags up front with short ids and no repeated keys', async () => {
+    const PANEL = '30000000-0000-4000-8000-000000000001';
+    const model = scripted(
+      {
+        action: 'tools',
+        calls: [
+          {
+            tool: 'bind_tags',
+            args: {
+              bindings: [{ widgetId: '@1', property: 'value', tagId: '@2' }],
+            },
+          },
+        ],
+      },
+      { action: 'final', message: 'Đã gắn @2 cho @1.' },
+    );
+    const { input, draft } = loopInput(model.complete, {
+      widgets: [
+        {
+          id: PANEL,
+          name: 'Đèn bơm',
+          type: 'LED',
+          position: { x: 0, y: 0, width: 80, height: 80 },
+          config: {},
+          bindings: [],
+          actions: [],
+        },
+      ],
+    });
+    input.tools.selection = [PANEL];
+    const result = await runAgentLoop(input);
+    const first = String(
+      (model.calls[0].at(-1) as { content: string }).content,
+    );
+    expect(first).not.toMatch(/[0-9a-f]{8}-[0-9a-f]{4}-/);
+    expect(JSON.parse(first)).toMatchObject({
+      selection: ['@1'],
+      widgets: [{ id: '@1', name: 'Đèn bơm', type: 'LED' }],
+      tags: {
+        cols: ['id', 'name', 'type'],
+        rows: [
+          ['@2', 'P201_Run', 'Boolean'],
+          ['@3', 'P201_Fault', 'Boolean'],
+        ],
+      },
+      bindable: { LED: ['value', 'color', 'visible'] },
+    });
+    expect(draft.widget(PANEL).bindings).toEqual([
+      expect.objectContaining({ property: 'value', tagId: RUN }),
+    ]);
+    expect(result.message).toBe('Đã gắn P201_Run cho Đèn bơm.');
+  });
+
+  it('shortens old tool results and resends replies without prose', async () => {
+    const lookups = Array.from({ length: 4 }, () => ({
+      action: 'tools',
+      calls: [{ tool: 'get_screen_summary', args: {} }],
+    }));
+    const replies = [...lookups, { action: 'answer', message: 'ok' }];
+    const calls: { role: string; content: string }[][] = [];
+    const complete: CompleteFn = async (messages) => {
+      calls.push(
+        structuredClone(messages) as { role: string; content: string }[],
+      );
+      return {
+        content: `Sure:\n${JSON.stringify(replies.shift())}`,
+        model: 'm',
+      };
+    };
+    const widgets = Array.from({ length: 60 }, (_, index) => ({
+      id: `w${index}`,
+      name: `Đèn ${index}`,
+      type: 'LED',
+      position: { x: index * 10, y: 0, width: 8, height: 8 },
+      config: {},
+      bindings: [],
+      actions: [],
+    }));
+    await runAgentLoop(loopInput(complete, { widgets }).input);
+    const last = calls.at(-1)!;
+    const results = last.filter((item) => item.content.startsWith('RESULT'));
+    expect(results).toHaveLength(4);
+    expect(
+      results.slice(0, 2).every((item) => item.content.length < 1300),
+    ).toBe(true);
+    expect(results[3].content.length).toBeGreaterThan(1300);
+    expect(
+      last
+        .filter((item) => item.role === 'assistant')
+        .map((item) => item.content),
+    ).toContain(JSON.stringify(lookups[0]));
+  });
+
+  it('formats lists as tables and maps ids both ways', () => {
+    expect(
+      compact({
+        a: null,
+        b: {},
+        c: '',
+        list: [
+          { id: 1, name: 'x' },
+          { id: 2, unit: 'Hz' },
+        ],
+      }),
+    ).toEqual({
+      list: {
+        cols: ['id', 'name', 'unit'],
+        rows: [
+          [1, 'x', null],
+          [2, null, 'Hz'],
+        ],
+      },
+    });
+    const ids = new IdAliases();
+    expect(ids.text(`${RUN} ${FAULT} ${RUN}`)).toBe('@1 @2 @1');
+    expect(ids.resolve({ ids: ['@2', '@9', 'Bơm 1'] })).toEqual({
+      ids: [FAULT, '@9', 'Bơm 1'],
+    });
   });
 
   it('stops when cancelled', async () => {

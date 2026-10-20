@@ -33,6 +33,7 @@ import {
   objectList,
   oneOf,
   optBoolean,
+  optLimit,
   optNumber,
   optRecord,
   optString,
@@ -116,6 +117,15 @@ async function definitions(context: AgentToolContext): Promise<CatalogEntry[]> {
       }),
     );
   return context.cache.get(key) as CatalogEntry[];
+}
+
+/** Whether the type declares its bindable properties; save validation then rejects any other one, even with an empty list. */
+function restrictsBindings(
+  definition: { propertySchema: unknown } | undefined,
+) {
+  const schema = definition?.propertySchema as
+    { bindable?: unknown } | undefined;
+  return Array.isArray(schema?.bindable);
 }
 
 function bindableOf(
@@ -364,11 +374,20 @@ const tools: AgentTool[] = [
     name: 'get_screen_summary',
     kind: 'read',
     description:
-      'Kích thước, nền và danh sách rút gọn widget của bản nháp (id, tên, loại, vị trí, thuộc tính đã gắn).',
-    args: '{"limit"?:number≤300}',
+      'All widgets in short form (the request already has the start of it).',
+    args: '{limit?}',
     async run(args, context) {
-      const limit = optNumber(args, 'limit', { min: 1, max: 300 }) ?? 150;
+      const limit = optLimit(args, 'limit', 300) ?? 150;
       const { draft } = context;
+      const catalog = new Map(
+        (await definitions(context)).map((item) => [item.type, item]),
+      );
+      const bindable = Object.fromEntries(
+        [...new Set(draft.widgets.map((widget) => widget.type.toUpperCase()))]
+          // An empty list means the type takes no bindings at all.
+          .filter((type) => restrictsBindings(catalog.get(type)))
+          .map((type) => [type, bindableOf(catalog.get(type))]),
+      );
       return {
         screen: {
           width: draft.screen.width,
@@ -381,6 +400,7 @@ const tools: AgentTool[] = [
         ...(draft.widgets.length > limit
           ? { truncated: draft.widgets.length - limit }
           : {}),
+        bindable,
       };
     },
   },
@@ -388,13 +408,13 @@ const tools: AgentTool[] = [
     name: 'read_widgets',
     kind: 'read',
     description:
-      'Đọc đầy đủ widget (config, bindings kèm tên tag, actions) theo id, loại hoặc từ khóa tên.',
-    args: '{"ids"?:string[],"type"?:string,"query"?:string,"limit"?:number≤30}',
+      'Full widgets (config, bindings with tag names, actions) by ids, type or name words.',
+    args: '{ids?,type?,query?,limit?≤30}',
     async run(args, context) {
       const ids = new Set(stringList(args, 'ids', 100));
       const type = optString(args, 'type', 100)?.toUpperCase();
       const query = optString(args, 'query', 200);
-      const limit = optNumber(args, 'limit', { min: 1, max: 30 }) ?? 20;
+      const limit = optLimit(args, 'limit', 30) ?? 20;
       const words = query ? normalizeText(query).split(' ') : [];
       const tags = new Map(
         (await projectTags(context)).map((tag) => [tag.id, tag.name]),
@@ -402,18 +422,23 @@ const tools: AgentTool[] = [
       return context.draft.widgets
         .filter(
           (widget) =>
-            (!ids.size || ids.has(widget.id!)) &&
+            (!ids.size || ids.has(widget.id!) || ids.has(widget.name)) &&
             (!type || widget.type.toUpperCase() === type) &&
             (!words.length ||
               words.every((word) => normalizeText(widget.name).includes(word))),
         )
         .slice(0, limit)
-        .map((widget) => ({
+        .map(({ bindings, actions, ...widget }) => ({
           ...widget,
-          bindings: (widget.bindings ?? []).map((binding) => ({
-            ...binding,
-            tagName: tags.get(binding.tagId) ?? '(không tồn tại)',
-          })),
+          ...(bindings?.length
+            ? {
+                bindings: bindings.map((binding) => ({
+                  ...binding,
+                  tagName: tags.get(binding.tagId) ?? '(không tồn tại)',
+                })),
+              }
+            : {}),
+          ...(actions?.length ? { actions } : {}),
         }));
     },
   },
@@ -421,8 +446,8 @@ const tools: AgentTool[] = [
     name: 'search_widget_types',
     kind: 'read',
     description:
-      'Tìm loại widget trong catalog (type, tên, nhóm, kích thước mặc định, thuộc tính gắn tag được).',
-    args: '{"query"?:string,"category"?:string}',
+      'Catalog widget types with default size and bindable properties.',
+    args: '{query?,category?}',
     async run(args, context) {
       const query = optString(args, 'query', 200);
       const category = optString(args, 'category', 50)?.toUpperCase();
@@ -450,8 +475,8 @@ const tools: AgentTool[] = [
   {
     name: 'inspect_widget_type',
     kind: 'read',
-    description: 'Cấu hình mặc định và schema thuộc tính của một loại widget.',
-    args: '{"type":string}',
+    description: 'Default config and property schema of a widget type.',
+    args: '{type}',
     async run(args, context) {
       const type = reqString(args, 'type', 100).toUpperCase();
       const found = (await definitions(context)).find(
@@ -465,7 +490,7 @@ const tools: AgentTool[] = [
   {
     name: 'list_screens',
     kind: 'read',
-    description: 'Các màn hình của dự án (để tạo nút điều hướng).',
+    description: 'Project screens (navigation targets).',
     args: '{}',
     async run(_args, context) {
       return context.prisma.screen.findMany({
@@ -479,7 +504,7 @@ const tools: AgentTool[] = [
   {
     name: 'list_datasources',
     kind: 'read',
-    description: 'Các kết nối dữ liệu (OPC UA, Modbus…) của dự án và số tag.',
+    description: 'Data connections and their tag counts.',
     args: '{}',
     async run(_args, context) {
       const rows = await context.prisma.datasource.findMany({
@@ -503,47 +528,68 @@ const tools: AgentTool[] = [
     name: 'search_tags',
     kind: 'read',
     description:
-      'Tìm tag/biến của dự án theo từ khóa (bỏ dấu), kết nối, kiểu; "unused":true chỉ lấy tag chưa dùng.',
-    args: '{"query"?:string,"datasourceId"?:string,"dataType"?:string,"unused"?:boolean,"page"?:number,"pageSize"?:number≤50}',
+      'Find tags by words (accents ignored), datasource or type; unused:true = not used anywhere. Empty result also lists the closest tags.',
+    args: '{query?,datasourceId?,dataType?,unused?,page?,pageSize?≤50}',
     async run(args, context) {
       const query = optString(args, 'query', 200);
       const datasourceId = optString(args, 'datasourceId', 100);
       const dataType = optString(args, 'dataType', 50)?.toLowerCase();
       const unused = optBoolean(args, 'unused');
       const page = optNumber(args, 'page', { min: 1, max: 10000 }) ?? 1;
-      const pageSize = optNumber(args, 'pageSize', { min: 1, max: 50 }) ?? 30;
+      const pageSize = optLimit(args, 'pageSize', 50) ?? 30;
       const words = query
         ? normalizeText(query).split(' ').filter(Boolean)
         : [];
       const used = unused ? await usedTagIds(context) : undefined;
-      const tags = (await projectTags(context)).filter((tag) => {
-        if (datasourceId && tag.datasourceId !== datasourceId) return false;
-        if (dataType && !tag.dataType.toLowerCase().includes(dataType))
-          return false;
-        if (used?.has(tag.id)) return false;
-        if (!words.length) return true;
+      const scope = (await projectTags(context)).filter(
+        (tag) =>
+          (!datasourceId || tag.datasourceId === datasourceId) &&
+          (!dataType || tag.dataType.toLowerCase().includes(dataType)) &&
+          !used?.has(tag.id),
+      );
+      const hits = (tag: DraftTag) => {
         const text = normalizeText(tagText(tag));
         const compact = compactText(tagText(tag));
-        return words.every(
+        return words.filter(
           (word) =>
             text.includes(word) || compact.includes(word.replace(/\s/g, '')),
+        ).length;
+      };
+      const tags = words.length
+        ? scope.filter((tag) => hits(tag) === words.length)
+        : scope;
+      const show = (list: DraftTag[]) =>
+        list.map((tag) =>
+          compactTag(tag, context.draft.pendingTags.has(tag.id)),
         );
-      });
+      // Nothing matched every word: the closest tags save another search round.
+      const closest =
+        !tags.length && words.length > 1
+          ? scope
+              .map((tag) => ({ tag, score: hits(tag) }))
+              .filter((item) => item.score > 0)
+              .sort((left, right) => right.score - left.score)
+              .slice(0, 10)
+              .map((item) => item.tag)
+          : [];
       return {
         total: tags.length,
         page,
-        tags: tags
-          .slice((page - 1) * pageSize, page * pageSize)
-          .map((tag) => compactTag(tag, context.draft.pendingTags.has(tag.id))),
+        tags: show(tags.slice((page - 1) * pageSize, page * pageSize)),
+        ...(closest.length ? { closest: show(closest) } : {}),
+        ...(!tags.length && !closest.length
+          ? {
+              note: `Không có tag khớp trong ${scope.length} tag; đừng tìm lại với từ đồng nghĩa nếu danh sách tag đã có trong ngữ cảnh.`,
+            }
+          : {}),
       };
     },
   },
   {
     name: 'inspect_tags',
     kind: 'read',
-    description:
-      'Chi tiết tag (địa chỉ, kiểu, đơn vị, cấu hình) và nơi đang dùng.',
-    args: '{"ids":string[]≤50}',
+    description: 'Tag details and where each tag is used.',
+    args: '{ids[]}',
     async run(args, context) {
       const ids = stringList(args, 'ids', 50, true);
       const tags = (await projectTags(context)).filter((tag) =>
@@ -559,8 +605,8 @@ const tools: AgentTool[] = [
   {
     name: 'match_tags',
     kind: 'read',
-    description: `Đoán tag cho từng vai trò của một thiết bị kể cả khi tên không theo quy ước. Vai trò: ${TAG_ROLE_NAMES.join(', ')}.`,
-    args: '{"roles":string[],"equipment"?:string,"candidates"?:number≤5}',
+    description: `Best tags for each role of one equipment, even without a naming convention. Roles: ${TAG_ROLE_NAMES.join(', ')}.`,
+    args: '{roles[],equipment?,candidates?≤5}',
     async run(args, context) {
       const roles = stringList(args, 'roles', 13, true);
       const invalid = roles.filter(
@@ -571,7 +617,7 @@ const tools: AgentTool[] = [
           `Vai trò không hợp lệ: ${invalid.join(', ')}.`,
         );
       const equipment = optString(args, 'equipment', 200);
-      const candidates = optNumber(args, 'candidates', { min: 1, max: 5 }) ?? 3;
+      const candidates = optLimit(args, 'candidates', 5) ?? 3;
       return matchRoles(await projectTags(context), roles as TagRole[], {
         equipment,
         candidates,
@@ -582,7 +628,7 @@ const tools: AgentTool[] = [
     name: 'find_tag_issues',
     kind: 'read',
     description:
-      'Rà soát biến: tag chưa dùng, trùng tên, trùng địa chỉ, số thiếu đơn vị, binding trỏ tới tag không còn.',
+      'Unused, duplicate name/address, numeric without unit, broken bindings.',
     args: '{}',
     async run(_args, context) {
       const tags = await projectTags(context);
@@ -639,9 +685,8 @@ const tools: AgentTool[] = [
   {
     name: 'browse_datasource',
     kind: 'read',
-    description:
-      'Duyệt node của kết nối OPC UA (con trực tiếp của nodeId; mặc định thư mục Objects).',
-    args: '{"datasourceId":string,"nodeId"?:string}',
+    description: 'Child nodes of an OPC UA node (default Objects).',
+    args: '{datasourceId,nodeId?}',
     async run(args, context) {
       if (!context.browse)
         throw new BadRequestException(
@@ -676,7 +721,7 @@ const tools: AgentTool[] = [
     name: 'lint_screen',
     kind: 'read',
     description:
-      'Chấm điểm bản nháp 0–100 và liệt kê lỗi bố cục, màu cảnh báo, thiếu đơn vị, chưa gắn tag.',
+      'Score 0-100 and layout/color/unit/binding issues of the draft.',
     args: '{}',
     async run(_args, context) {
       const report = lintScreen(context.draft.document, context.draft.screen);
@@ -686,8 +731,7 @@ const tools: AgentTool[] = [
   {
     name: 'list_templates',
     kind: 'read',
-    description:
-      'Mẫu thẻ thiết bị dựng sẵn (bơm, động cơ, van, bồn, cảm biến) và vai trò tag của từng mẫu.',
+    description: 'Equipment card templates and their tag roles.',
     args: '{}',
     async run() {
       return Object.values(EQUIPMENT_TEMPLATES);
@@ -698,9 +742,8 @@ const tools: AgentTool[] = [
   {
     name: 'add_widgets',
     kind: 'propose',
-    description:
-      'Thêm widget từ catalog vào bản nháp (vị trí tuyệt đối, px). Trả id mới để dùng tiếp.',
-    args: '{"widgets":[{"type":string,"name":string,"x":number,"y":number,"width"?:number,"height"?:number,"config"?:object,"parentWidgetId"?:string}]}≤100',
+    description: 'Add catalog widgets (absolute px). Returns new ids.',
+    args: '{widgets:[{type,name,x,y,width?,height?,config?,parentWidgetId?}]}',
     async run(args, context) {
       const items = objectList(args, 'widgets', 100);
       const catalog = new Map(
@@ -715,8 +758,10 @@ const tools: AgentTool[] = [
           throw new BadRequestException(
             `widgets[${index}]: không có loại ${type}. Dùng search_widget_types.`,
           );
-        const parent = optString(item, 'parentWidgetId', 100);
-        if (parent) context.draft.widget(parent);
+        const parentRef = optString(item, 'parentWidgetId', 200);
+        const parent = parentRef
+          ? context.draft.widget(parentRef).id
+          : undefined;
         return {
           id: randomUUID(),
           name: reqString(item, 'name', 200),
@@ -747,8 +792,8 @@ const tools: AgentTool[] = [
     name: 'update_widgets',
     kind: 'propose',
     description:
-      'Sửa widget: tên, vị trí, kích thước, ẩn/hiện, zIndex, config (gộp vào config hiện tại).',
-    args: '{"updates":[{"id":string,"name"?:string,"x"?,"y"?,"width"?,"height"?,"zIndex"?,"visible"?:boolean,"config"?:object}]}≤200',
+      'Change name, position, size, zIndex, visible or config (merged).',
+    args: '{updates:[{id,name?,x?,y?,width?,height?,zIndex?,visible?,config?}]}',
     async run(args, context) {
       const updates = objectList(args, 'updates', 200);
       for (const update of updates) {
@@ -776,8 +821,8 @@ const tools: AgentTool[] = [
   {
     name: 'remove_widgets',
     kind: 'propose',
-    description: 'Xóa widget khỏi bản nháp (con của chúng bị xóa theo).',
-    args: '{"ids":string[]}',
+    description: 'Remove widgets and their children.',
+    args: '{ids[]}',
     async run(args, context) {
       return {
         removed: context.draft.removeWidgets(
@@ -789,8 +834,8 @@ const tools: AgentTool[] = [
   {
     name: 'set_screen',
     kind: 'propose',
-    description: 'Đổi màu nền màn hình.',
-    args: '{"background":string}',
+    description: 'Set the screen background color.',
+    args: '{background}',
     async run(args, context) {
       const background = reqString(args, 'background', 100);
       context.draft.document.screen = {
@@ -803,8 +848,8 @@ const tools: AgentTool[] = [
   {
     name: 'arrange',
     kind: 'propose',
-    description: `Sắp xếp widget (mặc định là widget đang chọn): ${LAYOUT_MODES.join(', ')}.`,
-    args: '{"ids"?:string[],"mode":string,"gap"?:number,"columns"?:number,"x"?:number,"y"?:number}',
+    description: `Arrange widgets (default: selection): ${LAYOUT_MODES.join(', ')}.`,
+    args: '{ids?,mode,gap?,columns?,x?,y?}',
     async run(args, context) {
       const ids = targetIds(args, context);
       const mode = oneOf(args, 'mode', LAYOUT_MODES) as LayoutMode;
@@ -848,8 +893,8 @@ const tools: AgentTool[] = [
     name: 'bind_tags',
     kind: 'propose',
     description:
-      'Gắn tag vào thuộc tính widget. Mặc định READ; WRITE/TWO_WAY chỉ khi người dùng yêu cầu rõ.',
-    args: '{"bindings":[{"widgetId":string,"property":string,"tagId":string,"mode"?:"READ"|"WRITE"|"TWO_WAY"}]}≤200',
+      'Bind tags to widget properties; property must be bindable for the widget type. mode READ by default; WRITE/TWO_WAY only when asked.',
+    args: '{bindings:[{widgetId,property,tagId,mode?}]}',
     async run(args, context) {
       const items = objectList(args, 'bindings', 200);
       const tags = new Map(
@@ -858,35 +903,55 @@ const tools: AgentTool[] = [
       const catalog = new Map(
         (await definitions(context)).map((item) => [item.type, item]),
       );
+      // Check every item first so one reply can fix all mistakes and nothing is half applied.
+      const valid: Parameters<AgentDraft['bind']>[] = [];
+      const errors: string[] = [];
       for (const [index, item] of items.entries()) {
-        const widget = context.draft.widget(reqString(item, 'widgetId', 100));
-        const property = reqString(item, 'property', 100);
-        const tagId = reqString(item, 'tagId', 100);
-        if (!tags.has(tagId))
-          throw new BadRequestException(
-            `bindings[${index}]: tag ${tagId} không tồn tại. Dùng search_tags.`,
+        try {
+          const widget = context.draft.widget(reqString(item, 'widgetId', 200));
+          const tagId = reqString(item, 'tagId', 100);
+          if (!tags.has(tagId))
+            throw new BadRequestException(
+              `tag ${tagId} không tồn tại. Dùng search_tags.`,
+            );
+          const definition = catalog.get(widget.type.toUpperCase());
+          const bindable = bindableOf(definition);
+          const requested = reqString(item, 'property', 100);
+          const property =
+            bindable.find(
+              (name) => name.toLowerCase() === requested.toLowerCase(),
+            ) ?? requested;
+          if (restrictsBindings(definition) && !bindable.includes(property))
+            throw new BadRequestException(
+              bindable.length
+                ? `${widget.type} không gắn được "${requested}"; chỉ gắn được ${bindable.join(', ')}.`
+                : `${widget.type} không có thuộc tính gắn tag; cấu hình qua config (xem inspect_widget_type).`,
+            );
+          const mode = oneOf(
+            item,
+            'mode',
+            ['READ', 'WRITE', 'TWO_WAY'] as const,
+            'READ',
           );
-        const bindable = bindableOf(catalog.get(widget.type.toUpperCase()));
-        if (bindable.length && !bindable.includes(property))
-          throw new BadRequestException(
-            `bindings[${index}]: ${widget.type} chỉ gắn được ${bindable.join(', ')}.`,
-          );
-        const mode = oneOf(
-          item,
-          'mode',
-          ['READ', 'WRITE', 'TWO_WAY'] as const,
-          'READ',
-        );
-        context.draft.bind(widget.id!, property, tagId, mode);
+          valid.push([widget.id!, property, tagId, mode]);
+        } catch (error) {
+          if (!(error instanceof BadRequestException)) throw error;
+          errors.push(`bindings[${index}]: ${error.message}`);
+        }
       }
+      if (errors.length)
+        throw new BadRequestException(
+          `${errors.join(' ')} Không gắn mục nào; sửa rồi gửi lại cả danh sách.`,
+        );
+      for (const binding of valid) context.draft.bind(...binding);
       return { bound: items.length };
     },
   },
   {
     name: 'unbind_tags',
     kind: 'propose',
-    description: 'Bỏ gắn tag (một thuộc tính hoặc toàn bộ widget).',
-    args: '{"bindings":[{"widgetId":string,"property"?:string}]}',
+    description: 'Remove one binding, or all of a widget without property.',
+    args: '{bindings:[{widgetId,property?}]}',
     async run(args, context) {
       const items = objectList(args, 'bindings', 200);
       for (const item of items)
@@ -901,8 +966,8 @@ const tools: AgentTool[] = [
     name: 'auto_bind',
     kind: 'propose',
     description:
-      'Tự gắn tag cho widget thiết bị/giá trị chưa gắn (mặc định: đang chọn, hoặc cả màn hình) theo tên widget hoặc "equipment".',
-    args: '{"ids"?:string[],"equipment"?:string,"minConfidence"?:number}',
+      'Bind unbound equipment/value widgets (default: selection, else screen) by widget name or equipment.',
+    args: '{ids?,equipment?,minConfidence?}',
     async run(args, context) {
       const ids = stringList(args, 'ids', WIDGET_LIMIT);
       const chosen = ids.length ? ids : context.selection;
@@ -969,8 +1034,8 @@ const tools: AgentTool[] = [
   {
     name: 'add_equipment',
     kind: 'propose',
-    description: `Thêm thẻ thiết bị dựng sẵn (${EQUIPMENT_KINDS.join(', ')}) vào chỗ trống và tự gắn tag theo vai trò.`,
-    args: '{"kind":string,"label":string,"equipment"?:string,"x"?:number,"y"?:number,"autoBind"?:boolean}',
+    description: `Add a ready equipment card (${EQUIPMENT_KINDS.join(', ')}) in free space and bind its tags by role.`,
+    args: '{kind,label,equipment?,x?,y?,autoBind?}',
     async run(args, context) {
       const kind = oneOf(args, 'kind', EQUIPMENT_KINDS) as EquipmentKind;
       const label = reqString(args, 'label', 150);
@@ -1037,8 +1102,8 @@ const tools: AgentTool[] = [
     name: 'clone_and_remap',
     kind: 'propose',
     description:
-      'Nhân bản cụm widget sang thiết bị khác: đổi "from" → "to" trong tên widget và tên tag đã gắn (vd P101 → P102).',
-    args: '{"ids"?:string[],"from":string,"to":string,"dx"?:number,"dy"?:number}',
+      'Copy widgets for another equipment, replacing from→to in widget names and bound tag names (P101→P102).',
+    args: '{ids?,from,to,dx?,dy?}',
     async run(args, context) {
       const ids = targetIds(args, context);
       const from = reqString(args, 'from', 100);
@@ -1096,9 +1161,8 @@ const tools: AgentTool[] = [
   {
     name: 'create_tags',
     kind: 'propose',
-    description:
-      'Đề xuất tạo tag mới (id tạm dùng để gắn ngay). Cần datasourceId từ list_datasources.',
-    args: '{"tags":[{"datasourceId":string,"name":string,"address":string,"dataType":string,"access"?:"READ"|"WRITE"|"READ_WRITE","unit"?:string}]}≤200',
+    description: 'Propose new tags (temporary ids can be bound at once).',
+    args: '{tags:[{datasourceId,name,address,dataType,access?,unit?}]}',
     async run(args, context) {
       const items = objectList(args, 'tags', 200);
       const sources = new Set(
@@ -1156,9 +1220,8 @@ const tools: AgentTool[] = [
   {
     name: 'import_from_datasource',
     kind: 'propose',
-    description:
-      'Đề xuất tạo tag từ các node OPC UA đã duyệt bằng browse_datasource (tên = tiền tố + tên node).',
-    args: '{"datasourceId":string,"nodeIds":string[]≤200,"prefix"?:string}',
+    description: 'Propose tags from OPC UA nodes seen with browse_datasource.',
+    args: '{datasourceId,nodeIds[],prefix?}',
     async run(args, context) {
       const datasourceId = reqString(args, 'datasourceId', 100);
       const nodeIds = stringList(args, 'nodeIds', 200, true);
@@ -1216,9 +1279,8 @@ const tools: AgentTool[] = [
   {
     name: 'update_tags',
     kind: 'propose',
-    description:
-      'Đề xuất sửa tên, đơn vị, kiểu dữ liệu hoặc nhóm (group) của tag.',
-    args: '{"updates":[{"id":string,"name"?:string,"unit"?:string,"dataType"?:string,"group"?:string}]}≤500',
+    description: 'Propose tag name/unit/dataType/group changes.',
+    args: '{updates:[{id,name?,unit?,dataType?,group?}]}',
     async run(args, context) {
       const updates = objectList(args, 'updates', 500);
       const tags = new Map(
@@ -1261,8 +1323,8 @@ const tools: AgentTool[] = [
     name: 'rename_tags',
     kind: 'propose',
     description:
-      'Đổi tên hàng loạt: thay "find" bằng "replace" trong tên tag (regex nếu "regex":true). Lọc theo ids hoặc datasourceId.',
-    args: '{"find":string,"replace":string,"regex"?:boolean,"ids"?:string[],"datasourceId"?:string}',
+      'Bulk rename: find→replace in tag names (regex:true for regex), filtered by ids or datasourceId.',
+    args: '{find,replace,regex?,ids?,datasourceId?}',
     async run(args, context) {
       const find = reqString(args, 'find', 200);
       const replace = optString(args, 'replace', 200) ?? '';
@@ -1315,8 +1377,8 @@ const tools: AgentTool[] = [
     name: 'delete_tags',
     kind: 'propose',
     description:
-      'Đề xuất xóa tag KHÔNG được dùng ở bất kỳ màn hình nào (tag đang dùng bị từ chối). Người dùng phải duyệt riêng.',
-    args: '{"ids":string[]≤500}',
+      'Propose deleting tags that no screen uses (used ones are refused).',
+    args: '{ids[]}',
     async run(args, context) {
       const ids = stringList(args, 'ids', 500, true);
       const tags = new Map(
@@ -1353,9 +1415,38 @@ export function describeTools() {
   return tools
     .map(
       (tool) =>
-        `- ${tool.name} ${tool.args} — ${tool.kind === 'read' ? '[đọc] ' : ''}${tool.description}`,
+        `${tool.name}${tool.kind === 'read' ? '*' : ''} ${tool.args} ${tool.description}`,
     )
     .join('\n');
+}
+
+/** Names models invent for existing tools. */
+const TOOL_ALIASES: Record<string, string> = {
+  search_widgets: 'read_widgets',
+  find_widgets: 'read_widgets',
+  get_widgets: 'read_widgets',
+  get_widget: 'read_widgets',
+  list_widgets: 'get_screen_summary',
+  get_screen: 'get_screen_summary',
+  screen_summary: 'get_screen_summary',
+  list_widget_types: 'search_widget_types',
+  get_widget_type: 'inspect_widget_type',
+  find_tags: 'search_tags',
+  list_tags: 'search_tags',
+  get_tags: 'inspect_tags',
+  delete_widgets: 'remove_widgets',
+};
+
+/** Tool for a name, accepting known aliases, case and singular/plural slips. */
+export function resolveToolName(name: string): string | undefined {
+  const key = name
+    .trim()
+    .toLowerCase()
+    .replace(/[\s-]+/g, '_');
+  const alias = TOOL_ALIASES[key] ?? key;
+  for (const candidate of [alias, `${alias}s`, alias.replace(/s$/, '')])
+    if (AGENT_TOOLS.has(candidate)) return candidate;
+  return undefined;
 }
 
 export async function runTool(
@@ -1363,8 +1454,11 @@ export async function runTool(
   rawArgs: unknown,
   context: AgentToolContext,
 ) {
-  const tool = AGENT_TOOLS.get(name);
-  if (!tool) throw new BadRequestException(`Không có công cụ "${name}".`);
+  const tool = AGENT_TOOLS.get(resolveToolName(name) ?? '');
+  if (!tool)
+    throw new BadRequestException(
+      `Không có công cụ "${name}". Công cụ có: ${[...AGENT_TOOLS.keys()].join(', ')}. "final", "answer" và "ask" là action, không phải công cụ.`,
+    );
   return tool.run(asArgs(rawArgs), context);
 }
 

@@ -79,12 +79,32 @@ export class AgentDraft {
     return this.document.widgets;
   }
 
+  /** Finds a widget by id, or by its name when exactly one widget has it. */
   widget(id: string): ScreenDesignWidgetDto {
-    const found = this.document.widgets.find((item) => item.id === id);
-    if (!found) throw new BadRequestException(`Widget not found: ${id}`);
+    const found =
+      this.document.widgets.find((item) => item.id === id) ??
+      this.widgetByName(id);
     if (found.locked)
       throw new BadRequestException(`Widget "${found.name}" đang khóa.`);
     return found;
+  }
+
+  private widgetByName(name: string): ScreenDesignWidgetDto {
+    const key = name.trim().toLowerCase();
+    const named = this.document.widgets.filter(
+      (item) => item.name?.trim().toLowerCase() === key,
+    );
+    if (named.length === 1) return named[0];
+    if (named.length > 1)
+      throw new BadRequestException(
+        `Có ${named.length} widget tên "${name}": ${named
+          .slice(0, 10)
+          .map((item) => item.id)
+          .join(', ')}. Dùng id.`,
+      );
+    throw new BadRequestException(
+      `Widget not found: ${name}. Dùng id từ get_screen_summary hoặc read_widgets.`,
+    );
   }
 
   applyOperations(operations: AgentDesignOperationDto[]) {
@@ -111,8 +131,7 @@ export class AgentDraft {
   }
 
   removeWidgets(ids: string[]) {
-    for (const id of ids) this.widget(id);
-    const removed = new Set(ids);
+    const removed = new Set(ids.map((id) => this.widget(id).id!));
     // Children go with their parent.
     let grew = true;
     while (grew) {

@@ -382,10 +382,119 @@ describe('agent tools', () => {
     expect(issues.numericWithoutUnit.count).toBe(0);
   });
 
+  it('checks every binding before applying and lists allowed properties', async () => {
+    const { draft, tools } = workspace(
+      [
+        widget('w1', 'Bơm 1 Tốc độ', 'NUMERIC_VALUE'),
+        widget('w2', 'Bơm 1', 'ICON'),
+        widget('w3', 'Xu hướng', 'REALTIME_TREND'),
+      ],
+      fakePrisma(TAGS),
+    );
+    const message = await runTool(
+      'bind_tags',
+      {
+        bindings: [
+          { widgetId: 'w1', property: 'value', tagId: P101_SPEED },
+          { widgetId: 'w2', property: 'level', tagId: P101_RUN },
+          { widgetId: 'w2', property: 'speed', tagId: P101_RUN },
+        ],
+      },
+      tools,
+    ).then(
+      () => '',
+      (caught: Error) => caught.message,
+    );
+    expect(message).toContain('bindings[1]');
+    expect(message).toContain('bindings[2]');
+    expect(message).toContain('running');
+    await expect(
+      runTool(
+        'bind_tags',
+        { widgetId: 'w3', property: 'value', tagId: P101_SPEED },
+        tools,
+      ),
+    ).rejects.toThrow('không có thuộc tính gắn tag');
+    expect(draft.widget('w1').bindings).toEqual([]);
+
+    // Names resolve to ids, property case is forgiven, a flat item counts as one.
+    await runTool(
+      'bind_tags',
+      { widgetId: 'Bơm 1 Tốc độ', property: 'Value', tagId: P101_SPEED },
+      tools,
+    );
+    expect(draft.widget('w1').bindings).toEqual([
+      expect.objectContaining({ property: 'value', tagId: P101_SPEED }),
+    ]);
+    await expect(
+      runTool('bind_tags', { bindings: [] }, tools),
+    ).resolves.toEqual({ bound: 0 });
+    const summary = (await runTool('get_screen_summary', {}, tools)) as {
+      bindable: Record<string, string[]>;
+    };
+    expect(summary.bindable.NUMERIC_VALUE).toEqual([
+      'value',
+      'visible',
+      'color',
+    ]);
+    expect(summary.bindable.ICON).toContain('running');
+    expect(summary.bindable.REALTIME_TREND).toEqual([]);
+  });
+
+  it('resolves widget names, clamps limits and aliases tool names', async () => {
+    const { draft, tools } = workspace(
+      [
+        widget('w1', 'Bơm 1', 'LED'),
+        widget('w2', 'Trùng', 'LED'),
+        widget('w3', 'Trùng', 'LED'),
+      ],
+      fakePrisma(TAGS),
+    );
+    await runTool('update_widgets', { updates: { id: 'bơm 1', x: 40 } }, tools);
+    expect(draft.widget('w1').position?.x).toBe(40);
+    await expect(
+      runTool('update_widgets', { updates: [{ id: 'Trùng', x: 1 }] }, tools),
+    ).rejects.toThrow('w2, w3');
+    await expect(
+      runTool('remove_widgets', { ids: ['Missing'] }, tools),
+    ).rejects.toThrow('Widget not found: Missing');
+    expect(await runTool('remove_widgets', { ids: ['Bơm 1'] }, tools)).toEqual({
+      removed: ['w1'],
+    });
+    await expect(
+      runTool('read_widgets', { limit: 500 }, tools),
+    ).resolves.toHaveLength(2);
+    await expect(
+      runTool('search_widgets', { query: 'trung', limit: 1 }, tools),
+    ).resolves.toHaveLength(1);
+    await expect(
+      runTool('add_widget', { widgets: [] }, tools),
+    ).resolves.toEqual({ ids: [] });
+    await expect(runTool('add_widgets', {}, tools)).rejects.toThrow(
+      'Thiếu "widgets"',
+    );
+  });
+
+  it('suggests the closest tags when no tag matches every word', async () => {
+    const { tools } = workspace([], fakePrisma(TAGS));
+    const result = (await runTool(
+      'search_tags',
+      { query: 'P101 nhiệt độ' },
+      tools,
+    )) as { total: number; closest: { name: string }[] };
+    expect(result.total).toBe(0);
+    expect(result.closest.map((item) => item.name)).toEqual(
+      expect.arrayContaining(['P101_Run', 'P101.TocDo']),
+    );
+  });
+
   it('explains unknown tools and bad arguments', async () => {
     const { tools } = workspace([], fakePrisma(TAGS));
     await expect(runTool('nope', {}, tools)).rejects.toThrow(
       'Không có công cụ',
+    );
+    await expect(runTool('final', {}, tools)).rejects.toThrow(
+      'là action, không phải công cụ',
     );
     await expect(runTool('arrange', { mode: 'row' }, tools)).rejects.toThrow(
       'chưa chọn widget',
