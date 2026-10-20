@@ -6,7 +6,7 @@ import { SETTINGS_INTERACTIVE_ROW_CLASS } from '../constants/settings.constants'
 import { SettingsRowChevron, SettingsRowContent, type SettingsRowTone } from './SettingsRow'
 
 /** Settings that open a page of their own. */
-export type SettingsLinkKey = 'helpCenter' | 'feedback' | 'terms' | 'privacy' | 'deviceInfo'
+export type SettingsLinkKey = 'helpCenter' | 'feedback' | 'terms' | 'privacy' | 'deviceInfo' | 'accessTokens'
 
 interface SettingsLinkRowProps {
   settingKey: SettingsLinkKey

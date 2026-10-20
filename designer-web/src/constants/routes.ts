@@ -18,6 +18,7 @@ export const ROUTES = {
   terms: '/settings/terms',
   privacy: '/settings/privacy',
   deviceInfo: '/settings/device-info',
+  accessTokens: '/settings/access-tokens',
   profile: '/profile',
   scadaDemo: '/scada-demo',
 } as const

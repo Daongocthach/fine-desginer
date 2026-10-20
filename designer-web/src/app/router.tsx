@@ -9,6 +9,7 @@ import RouteErrorPage from '@/pages/RouteErrorPage'
 
 const designerPage = lazy(() => import('@/pages/DesignerPage'))
 const deviceInfoPage = lazy(() => import('@/pages/DeviceInfoPage'))
+const accessTokensPage = lazy(() => import('@/pages/AccessTokensPage'))
 const feedbackPage = lazy(() => import('@/pages/FeedbackPage'))
 const helpCenterPage = lazy(() => import('@/pages/HelpCenterPage'))
 const legalDocumentPage = lazy(() => import('@/pages/LegalDocumentPage'))
@@ -90,6 +91,7 @@ export const router = createBrowserRouter([
           { path: ROUTES.terms, element: lazyRoute(legalDocumentPage, { documentKey: 'terms' }) },
           { path: ROUTES.privacy, element: lazyRoute(legalDocumentPage, { documentKey: 'privacy' }) },
           { path: ROUTES.deviceInfo, element: lazyRoute(deviceInfoPage, {}) },
+          { path: ROUTES.accessTokens, element: lazyRoute(accessTokensPage, {}) },
           { path: ROUTES.profile, element: lazyRoute(profilePage, {}) },
           { path: ROUTES.scadaDemo, element: lazyRoute(scadaDemoPage, {}) },
         ],

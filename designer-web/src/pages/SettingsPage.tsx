@@ -4,6 +4,7 @@ import {
   CodeXml,
   FileText,
   Info,
+  KeyRound,
   LifeBuoy,
   Link2,
   LogOut,
@@ -43,6 +44,7 @@ export default function SettingsPage() {
           <PlaceholderSettingRow settingKey="developerMode" icon={CodeXml} />
           <LanguageSettingRow />
           <PlaceholderSettingRow settingKey="connectionUrls" icon={Link2} />
+          <SettingsLinkRow settingKey="accessTokens" to={ROUTES.accessTokens} icon={KeyRound} />
         </SettingsSection>
 
         <SettingsSection title={t('settings.support')} className="xl:col-start-2 xl:row-span-2 xl:row-start-2">
