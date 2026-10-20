@@ -31,6 +31,7 @@ Có **32 model** trong schema hiện tại.
 | `RolePermission`             | `role_permissions`               | Liên kết nhiều-nhiều role và permission.                                         |
 | `AuthSession`                | `auth_sessions`                  | Phiên designer, thời hạn và trạng thái thu hồi.                                  |
 | `RefreshToken`               | `refresh_tokens`                 | Hash refresh token designer, thời điểm dùng/thu hồi.                             |
+| `PersonalAccessToken`        | `personal_access_tokens`         | Hash token truy cập cá nhân cho công cụ ngoài (MCP), phạm vi READ/WRITE.          |
 | `Project`                    | `projects`                       | Dự án, owner, trạng thái, kích thước màn hình, active release và runtime access. |
 | `ProjectPublication`         | `project_publications`           | Snapshot release, phiên bản và trạng thái job build/artifact.                    |
 | `ProjectMember`              | `project_members`                | Quyền VIEW/EDIT/ADMIN của thành viên dự án.                                      |
@@ -141,6 +142,29 @@ Khóa/index khai báo trong Prisma:
 ```prisma
 @@index([userId], map: "idx_auth_sessions_user_id")
 @@index([expiresAt], map: "idx_auth_sessions_expires_at")
+```
+
+## PersonalAccessToken — personal_access_tokens
+
+Token truy cập cá nhân cho công cụ ngoài (MCP: Claude Code, VSCode). Chỉ lưu hash SHA-256; `scope` READ chỉ cho công cụ đọc, WRITE cho phép áp dụng thay đổi (vẫn giới hạn theo quyền project).
+
+| Field Prisma | Cột SQL        | Kiểu        | Khai báo                                                  |
+| ------------ | -------------- | ----------- | --------------------------------------------------------- |
+| `id`         | `id`           | `String`    | `@id @default(dbgenerated("gen_random_uuid()")) @db.Uuid` |
+| `userId`     | `user_id`      | `String`    | `@map("user_id") @db.Uuid`                                |
+| `name`       | `name`         | `String`    | `@db.VarChar(100)`                                        |
+| `tokenHash`  | `token_hash`   | `String`    | `@unique @map("token_hash") @db.VarChar(64)`              |
+| `prefix`     | `prefix`       | `String`    | `@db.VarChar(16)`                                         |
+| `scope`      | `scope`        | `String`    | `@default("READ") @db.VarChar(20)`                        |
+| `expiresAt`  | `expires_at`   | `DateTime?` | `@map("expires_at") @db.Timestamptz(6)`                   |
+| `lastUsedAt` | `last_used_at` | `DateTime?` | `@map("last_used_at") @db.Timestamptz(6)`                 |
+| `revokedAt`  | `revoked_at`   | `DateTime?` | `@map("revoked_at") @db.Timestamptz(6)`                   |
+| `createdAt`  | `created_at`   | `DateTime`  | `@default(now()) @map("created_at") @db.Timestamptz(6)`   |
+
+Khóa/index khai báo trong Prisma:
+
+```prisma
+@@index([userId], map: "idx_personal_access_tokens_user_id")
 ```
 
 ## RefreshToken — refresh_tokens

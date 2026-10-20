@@ -260,6 +260,12 @@ export function validateEnvironment(config: Record<string, unknown>) {
         .trim()
         .toLowerCase(),
     ),
+    // MCP endpoint (/api/mcp) for Claude Code, VSCode...; "false" turns it off.
+    MCP_ENABLED: !['false', '0', 'off', 'no'].includes(
+      String(config.MCP_ENABLED ?? 'true')
+        .trim()
+        .toLowerCase(),
+    ),
     PORT: port,
     JWT_EXPIRES_IN: config.JWT_EXPIRES_IN ?? '15m',
     REFRESH_TOKEN_TTL_DAYS: refreshTokenTtlDays,

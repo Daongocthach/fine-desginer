@@ -79,6 +79,11 @@ function definedPatch(patch: {
   ) as typeof patch;
 }
 
+/** Draft of one screen and the tool context that edits it. */
+export type AgentWorkspace = Awaited<
+  ReturnType<DesignerAgentService['createWorkspace']>
+>;
+
 function isAbortError(error: unknown) {
   return error instanceof Error && error.name === 'AbortError';
 }
@@ -505,6 +510,26 @@ export class DesignerAgentService {
       browse: this.browser(context.screen.projectId),
     });
     return { context, base, draft, tools };
+  }
+
+  /**
+   * Draft and tool context of the stored screen for an external agent (MCP).
+   * The caller keeps it between tool calls; nothing is stored until the
+   * resulting proposal is applied.
+   */
+  createWorkspace(screenId: string) {
+    return this.agentWorkspace(screenId);
+  }
+
+  /** Proposal of a workspace draft, in the shape `apply` accepts. */
+  reviewWorkspace(workspace: AgentWorkspace, message: string) {
+    return this.proposalFromDraft(
+      workspace.draft.screen.id,
+      workspace.context,
+      workspace.base,
+      workspace.draft,
+      { message, model: 'mcp', revision: 0, appliedSkills: [] },
+    );
   }
 
   /**

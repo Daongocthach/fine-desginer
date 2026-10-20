@@ -23,6 +23,24 @@ type AuthRequest = Request & { user: AuthUser; projectId?: string };
 const PERMISSION_RANK = { VIEW: 1, EDIT: 2, ADMIN: 3 } as const;
 
 /**
+ * Whether a project member holds `required`. OPERATOR accounts are read-only,
+ * but still need project membership. Admin bypass is left to the caller.
+ */
+export function memberPermissionAllows(
+  user: Pick<AuthUser, 'role'>,
+  permission: string | undefined,
+  required: ProjectPermission,
+): boolean {
+  if (!permission) return false;
+  const effective =
+    user.role === Role.OPERATOR ? ProjectPermission.VIEW : permission;
+  return (
+    (PERMISSION_RANK[effective as keyof typeof PERMISSION_RANK] ?? 0) >=
+    PERMISSION_RANK[required]
+  );
+}
+
+/**
  * Authorizes project-scoped routes.
  *
  * Security rule: when a route addresses an existing resource (`:id` or
@@ -66,13 +84,12 @@ export class ProjectAccessGuard implements CanActivate {
       where: { projectId_userId: { projectId, userId: request.user.id } },
       select: { permission: true, canManageMembers: true },
     });
-    const effectivePermission = this.effectivePermission(
-      request.user,
-      membership?.permission,
-    );
     if (
-      effectivePermission &&
-      this.allows(effectivePermission, metadata.permission)
+      memberPermissionAllows(
+        request.user,
+        membership?.permission,
+        metadata.permission,
+      )
     ) {
       return true;
     }
@@ -84,19 +101,6 @@ export class ProjectAccessGuard implements CanActivate {
       return true;
     }
     throw new ForbiddenException('Insufficient project permission');
-  }
-
-  /** OPERATOR accounts are read-only, but still need project membership. */
-  private effectivePermission(user: AuthUser, permission?: string) {
-    if (!permission) return undefined;
-    return user.role === Role.OPERATOR ? ProjectPermission.VIEW : permission;
-  }
-
-  private allows(actual: string, required: ProjectPermission): boolean {
-    return (
-      (PERMISSION_RANK[actual as keyof typeof PERMISSION_RANK] ?? 0) >=
-      PERMISSION_RANK[required]
-    );
   }
 
   private async resolveProjectId(

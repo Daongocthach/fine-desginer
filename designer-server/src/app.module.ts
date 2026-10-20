@@ -23,6 +23,7 @@ import { DatabaseConnectionsModule } from './modules/database-connections/databa
 import { DatasourcesModule } from './modules/datasources/datasources.module';
 import { DesignerAgentModule } from './modules/designer-agent/designer-agent.module';
 import { HmiModule } from './modules/hmi/hmi.module';
+import { McpModule } from './modules/mcp/mcp.module';
 import { ProjectMembersModule } from './modules/project-members/project-members.module';
 import { ProjectsModule } from './modules/projects/projects.module';
 import { ReleasePackagesModule } from './modules/release-packages/release-packages.module';
@@ -55,6 +56,7 @@ import { WidgetsModule } from './modules/widgets/widgets.module';
     DatasourcesModule,
     DatabaseConnectionsModule,
     DesignerAgentModule,
+    McpModule,
     TagsModule,
     ScreensModule,
     WidgetDefinitionsModule,

@@ -37,11 +37,33 @@ model User {
   projects     Project[]       @relation("ProjectOwner")
   memberships  ProjectMember[]
   authSessions AuthSession[]
+  accessTokens PersonalAccessToken[]
   agentConversations AgentConversation[]
   createdAt    DateTime        @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt    DateTime        @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
 
   @@map("users")
+}
+
+/// Long-lived token of external tools (MCP clients such as Claude Code or
+/// VSCode). Only the SHA-256 hash of the token is stored.
+model PersonalAccessToken {
+  id         String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId     String    @map("user_id") @db.Uuid
+  name       String    @db.VarChar(100)
+  tokenHash  String    @unique @map("token_hash") @db.VarChar(64)
+  /// First characters of the token, shown to tell tokens apart.
+  prefix     String    @db.VarChar(16)
+  /// READ: read tools only. WRITE: may also apply changes (still capped by project permission).
+  scope      String    @default("READ") @db.VarChar(20)
+  expiresAt  DateTime? @map("expires_at") @db.Timestamptz(6)
+  lastUsedAt DateTime? @map("last_used_at") @db.Timestamptz(6)
+  revokedAt  DateTime? @map("revoked_at") @db.Timestamptz(6)
+  user       User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  createdAt  DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  @@index([userId], map: "idx_personal_access_tokens_user_id")
+  @@map("personal_access_tokens")
 }
 
 model AccessRole {

@@ -6,6 +6,7 @@ Sơ đồ phân nhóm và bảng quan hệ dưới đây được đối chiếu
 roles ─ role_permissions ─ permissions
   │
 users ─ auth_sessions ─ refresh_tokens
+  ├─ personal_access_tokens
   ├─ projects ─ project_members ─ users
   │    ├─ screens ─ screen_documents
   │    │    ├─ event_handlers (screen_id; null = cấp dự án)
@@ -34,6 +35,7 @@ Mỗi hàng mô tả phía chứa FK → model được tham chiếu. Nullable c
 | `role_permissions`               | `permissionId` (permission)                 | `permissions` → `id`                      | Không    | Cascade           |
 | `auth_sessions`                  | `userId` (user)                             | `users` → `id`                            | Không    | Cascade           |
 | `refresh_tokens`                 | `sessionId` (session)                       | `auth_sessions` → `id`                    | Không    | Cascade           |
+| `personal_access_tokens`         | `userId` (user)                             | `users` → `id`                            | Không    | Cascade           |
 | `projects`                       | `ownerId` (owner)                           | `users` → `id`                            | Không    | Mặc định Prisma   |
 | `projects`                       | `activePublicationId` (activePublication)   | `project_publications` → `id`             | Có       | SetNull           |
 | `projects`                       | `runtimeDefaultRoleId` (runtimeDefaultRole) | `project_runtime_roles` → `id`            | Có       | SetNull           |

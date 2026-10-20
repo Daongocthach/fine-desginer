@@ -9,7 +9,7 @@
 | **Lệnh nhanh** `/…` | Không | Xưởng không có mạng, việc lặp lại, cần kết quả chắc chắn |
 | **Chat tự do** | Có (model OpenAI-compatible, cấu hình `AI_BASE_URL`) | Câu tự do, dựng từ ảnh, sáng tạo bố cục, đoán tag khó |
 
-Cả hai gọi **cùng một bộ công cụ** (`tools/agent-tools.ts`). Mọi thay đổi chỉ là **đề xuất**: người dùng xem trước trong hộp thoại rồi mới áp dụng. Không có công cụ nào ghi giá trị PLC, publish hay xóa màn hình.
+Cả hai gọi **cùng một bộ công cụ** (`tools/agent-tools.ts`); Claude Code/VSCode cũng dùng bộ này qua [MCP](mcp.md). Mọi thay đổi chỉ là **đề xuất**: người dùng xem trước trong hộp thoại rồi mới áp dụng. Không có công cụ nào ghi giá trị PLC, publish hay xóa màn hình.
 
 ## Lệnh nhanh
 

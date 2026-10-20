@@ -11,6 +11,7 @@
 | API, cấu hình, kiểm tra               | [Server README](../designer-server/README.md)                 |
 | Widget editor và ScreenDocument       | [HMI architecture](hmi-architecture.md)                       |
 | Trợ lý thiết kế, lệnh nhanh, công cụ  | [Designer agent](designer-agent.md)                           |
+| Claude Code/VSCode qua MCP, token     | [MCP](mcp.md)                                                 |
 | Faceplate, animation, khung, tra cứu biến | [Thiết kế SCADA](scada-designer.md)                      |
 | Release build, runtime auth, đóng gói | [Release và runtime](releases-runtime.md)                     |
 | Cài đặt offline tại nhà máy (site)    | [Triển khai site](site-deployment.md)                         |
