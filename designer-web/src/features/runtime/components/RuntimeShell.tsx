@@ -46,6 +46,7 @@ import {
   useRuntimeTagWriter,
 } from '../hooks/useRuntimeData'
 import { useRestoreRuntimeSession } from '../hooks/useRuntimeSession'
+import { useRuntimeReleaseReload } from '../hooks/useRuntimeReleaseReload'
 import { useRuntimeSessionStore } from '../stores/runtime-session.store'
 import type { RuntimeCredential } from '../types/runtime.types'
 import { runtimeViewerKey } from '../utils/runtime-auth.utils'
@@ -214,8 +215,8 @@ interface RuntimeViewProps {
 /**
  * Operator view of the published snapshot of a project. Live values flow only
  * while the project is running; the language comes from `?lang=`, the last
- * choice on this device, or the browser. A publish or rollback shows a notice
- * instead of replacing the design on screen.
+ * choice on this device, or the browser. A publish or rollback reloads the page
+ * to load the active release and its matching Runtime build.
  */
 function RuntimeView({ projectId, credential, viewerKey, releaseId, onLoaded }: RuntimeViewProps) {
   const designerUser = useAuthStore(selectCurrentUser)
@@ -237,6 +238,11 @@ function RuntimeView({ projectId, credential, viewerKey, releaseId, onLoaded }: 
   const tagSource = useRuntimeTagSource(credential)
   const project = projectQuery.data
   const publication = publicationQuery.data
+  useRuntimeReleaseReload(
+    writeOutdated ||
+      hasNewerRelease(project?.activePublicationId, publication?.id ?? releaseId) ||
+      isReleaseOutdated(publicationQuery.error),
+  )
   const snapshot = publication?.snapshot
   const activeScreenId = screenId || snapshot?.project.defaultScreenId || undefined
   const liveEnabled = Boolean(publication && project?.status === 'RUNNING')
