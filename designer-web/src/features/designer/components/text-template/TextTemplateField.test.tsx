@@ -23,6 +23,41 @@ const tags = [
 const tagsQuery = { data: tags as unknown, isLoading: false, error: null as unknown, refetch: vi.fn() }
 vi.mock('@/features/tags/hooks', () => ({ useProjectTags: () => tagsQuery }))
 
+// The tag manager popup has its own tests; here it lists the project tags and picks one.
+vi.mock('../TagManagerDialog', () => ({
+  TagManagerDialog: ({
+    open,
+    onOpenChange,
+    attachedTagIds,
+    description,
+    onPickTag,
+  }: {
+    open: boolean
+    onOpenChange: (open: boolean) => void
+    attachedTagIds?: readonly string[]
+    description?: string
+    onPickTag: (tag: { id: string; name: string }) => void
+  }) =>
+    open ? (
+      <div role="dialog" aria-label="Quản lý tag">
+        {description && <p>{description}</p>}
+        {tags.map((tag) => (
+          <button
+            key={tag.id}
+            type="button"
+            aria-current={attachedTagIds?.includes(tag.id) ? 'true' : undefined}
+            onClick={() => onPickTag(tag)}
+          >
+            {tag.name}
+          </button>
+        ))}
+        <button type="button" onClick={() => onOpenChange(false)}>
+          close-manager
+        </button>
+      </div>
+    ) : null,
+}))
+
 beforeAll(() => {
   // jsdom has no layout: CodeMirror and Radix measure through these.
   Range.prototype.getClientRects ??= () => [] as unknown as DOMRectList
@@ -50,31 +85,43 @@ function textWidget(config: Record<string, unknown>, bindings: DesignerWidget['b
 
 const reading = (value: unknown) => ({ value, quality: 'Good', timestamp: String(value), datasourceId: 'd' })
 
-function Harness({ snapshot, onStore }: { snapshot: TagValueSnapshot; onStore: (store: DesignerStoreApi) => void }) {
+function Harness({
+  snapshot,
+  onStore,
+  projectId,
+}: {
+  snapshot: TagValueSnapshot
+  onStore: (store: DesignerStoreApi) => void
+  projectId?: string
+}) {
   onStore(useDesignerStoreApi())
   const widget = useDesignerStore((state) => state.widgets[0])
   return (
     <SimulatorValuesContext.Provider value={snapshot}>
-      <TextTemplateField widget={widget} projectId="p1" />
+      <TextTemplateField widget={widget} projectId={projectId} />
     </SimulatorValuesContext.Provider>
   )
 }
 
-/** Field inside a real designer store, like the inspector (store updates re-render it). */
-function setup(widget: DesignerWidget, snapshot: TagValueSnapshot = {}) {
+/**
+ * Field inside a real designer store, like the inspector (store updates re-render it).
+ * Without a project, tags are picked in the search popover instead of the tag manager.
+ */
+function setup(widget: DesignerWidget, snapshot: TagValueSnapshot = {}, withProject = true) {
+  const projectId = withProject ? 'p1' : undefined
   let store!: DesignerStoreApi
   const capture = (api: DesignerStoreApi) => {
     store = api
   }
   const view = renderWithProviders(
     <DesignerProvider initial={{ widgets: [widget] }}>
-      <Harness snapshot={snapshot} onStore={capture} />
+      <Harness snapshot={snapshot} onStore={capture} projectId={projectId} />
     </DesignerProvider>,
   )
   const rerenderWithSnapshot = (next: TagValueSnapshot) =>
     view.rerender(
       <DesignerProvider initial={{ widgets: [widget] }}>
-        <Harness snapshot={next} onStore={capture} />
+        <Harness snapshot={next} onStore={capture} projectId={projectId} />
       </DesignerProvider>,
     )
   const editor = () => EditorView.findFromDOM(view.container.querySelector('.cm-editor') as HTMLElement)!
@@ -120,10 +167,8 @@ describe('TextTemplateField', () => {
     type(editor(), 'Nhiệt độ:  °C')
     placeCaret(editor(), 'Nhiệt độ: '.length)
     await user.click(screen.getByRole('button', { name: 'Chèn biến từ tag' }))
-    const search = await screen.findByRole('combobox', { name: 'Tìm tag' })
-    await user.type(search, 'nhiet do lo')
-    expect(screen.queryByText('Nhiệt độ phòng')).not.toBeInTheDocument()
-    await user.keyboard('{Enter}')
+    const manager = await screen.findByRole('dialog', { name: 'Quản lý tag' })
+    await user.click(within(manager).getByText('Nhiệt độ lò'))
     expect(widgetConfig().textTemplate).toEqual({
       version: 1,
       source: 'Nhiệt độ: {{nhiet_do_lo}} °C',
@@ -171,8 +216,10 @@ describe('TextTemplateField', () => {
     expect(within(dialog).getByText('28')).toBeInTheDocument()
     expect(within(dialog).getByText('Double')).toBeInTheDocument()
     await user.click(within(dialog).getByRole('button', { name: 'Đổi tag' }))
-    expect(within(dialog).getByRole('option', { name: /Nhiệt độ lò/ })).toHaveAttribute('aria-current', 'true')
-    await user.click(within(dialog).getByText('Nhiệt độ phòng'))
+    const manager = await screen.findByRole('dialog', { name: 'Quản lý tag' })
+    expect(within(manager).getByText('Biến: temp')).toBeInTheDocument()
+    expect(within(manager).getByRole('button', { name: 'Nhiệt độ lò' })).toHaveAttribute('aria-current', 'true')
+    await user.click(within(manager).getByText('Nhiệt độ phòng'))
     expect(widgetConfig().textTemplate).toEqual({
       version: 1,
       source,
@@ -239,6 +286,24 @@ describe('TextTemplateField', () => {
     expect(widgetConfig().textTemplate).toMatchObject({ source: 'Nhiệt độ:  °C{{nhiet_do_lo}}' })
   })
 
+  it('opens the tag manager straight away when an unlinked variable is clicked', async () => {
+    const user = userEvent.setup()
+    const { widgetConfig } = setup(
+      textWidget({ textTemplate: { version: 1, source: 'T: {{temperature}}', variables: [] } }),
+    )
+    fireEvent.click(document.querySelector('[data-template-token]')!)
+    const manager = await screen.findByRole('dialog', { name: 'Quản lý tag' })
+    expect(screen.getAllByRole('dialog')).toHaveLength(1)
+    expect(within(manager).getByText('Biến: temperature')).toBeInTheDocument()
+    await user.click(within(manager).getByText('Nhiệt độ phòng'))
+    expect(widgetConfig().textTemplate).toEqual({
+      version: 1,
+      source: 'T: {{temperature}}',
+      variables: [{ alias: 'temperature', tagId: 'tag-room' }],
+    })
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+  })
+
   it('unlinks a variable but keeps its syntax, which then shows as unlinked', async () => {
     const user = userEvent.setup()
     const { widgetConfig } = setup(
@@ -281,10 +346,10 @@ describe('TextTemplateField', () => {
     // "Insert" puts the sample at the end and, its alias being unlinked, opens tag selection instead of the help.
     await user.click(screen.getByRole('button', { name: 'Chèn mẫu Số chữ số thập phân' }))
     expect(widgetConfig().textTemplate).toMatchObject({ source: 'A{{temp | fixed:1}}', variables: [] })
-    const dialogs = await screen.findAllByRole('dialog')
-    expect(dialogs).toHaveLength(1)
-    expect(dialogs[0]).toHaveAccessibleName('Biến: temp')
-    await user.click(within(dialogs[0]).getByText('Nhiệt độ lò'))
+    await waitFor(() => expect(screen.getAllByRole('dialog')).toHaveLength(1))
+    const manager = screen.getByRole('dialog', { name: 'Quản lý tag' })
+    expect(within(manager).getByText('Biến: temp')).toBeInTheDocument()
+    await user.click(within(manager).getByText('Nhiệt độ lò'))
     expect(widgetConfig().textTemplate).toMatchObject({
       source: 'A{{temp | fixed:1}}',
       variables: [{ alias: 'temp', tagId: 'tag-oven' }],
@@ -365,12 +430,12 @@ describe('TextTemplateField with a legacy text binding', () => {
   })
 })
 
-describe('TagSearchCommand states', () => {
+describe('TagSearchCommand states (no project)', () => {
   it('shows loading, errors with retry and empty projects', async () => {
     const user = userEvent.setup()
     tagsQuery.isLoading = true
     tagsQuery.data = undefined
-    const first = setup(textWidget({ text: '' }))
+    const first = setup(textWidget({ text: '' }), {}, false)
     await user.click(screen.getByRole('button', { name: 'Chèn biến từ tag' }))
     expect(await screen.findByText('Đang tải tag…')).toBeInTheDocument()
     await user.keyboard('{Escape}')
@@ -378,7 +443,7 @@ describe('TagSearchCommand states', () => {
 
     tagsQuery.isLoading = false
     tagsQuery.error = new Error('500')
-    const second = setup(textWidget({ text: '' }))
+    const second = setup(textWidget({ text: '' }), {}, false)
     await user.click(screen.getByRole('button', { name: 'Chèn biến từ tag' }))
     expect(await screen.findByRole('alert')).toHaveTextContent('Không thể tải danh sách tag.')
     await user.click(screen.getByRole('button', { name: 'Thử lại' }))
@@ -387,14 +452,14 @@ describe('TagSearchCommand states', () => {
 
     tagsQuery.error = null
     tagsQuery.data = []
-    setup(textWidget({ text: '' }))
+    setup(textWidget({ text: '' }), {}, false)
     await user.click(screen.getByRole('button', { name: 'Chèn biến từ tag' }))
     expect(await screen.findByText('Dự án chưa có tag.')).toBeInTheDocument()
   })
 
   it('navigates results with the arrow keys and searches addresses', async () => {
     const user = userEvent.setup()
-    const { widgetConfig } = setup(textWidget({ text: '' }))
+    const { widgetConfig } = setup(textWidget({ text: '' }), {}, false)
     await user.click(screen.getByRole('button', { name: 'Chèn biến từ tag' }))
     await user.type(await screen.findByRole('combobox', { name: 'Tìm tag' }), 'plant.')
     expect(screen.getAllByRole('option')).toHaveLength(3)

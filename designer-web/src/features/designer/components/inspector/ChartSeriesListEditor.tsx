@@ -34,11 +34,12 @@ import {
   type FocusChartSeriesDetail,
 } from '@/features/widgets/utils/chart-series.utils'
 import { useInspectorSection } from '../../hooks/useInspectorSections'
+import { TagManagerDialog } from '../TagManagerDialog'
 import { TagSearchCommand } from '../text-template/TagSearchCommand'
 import { TagTokenDetails } from './TagTokenDetails'
 import { TAG_TOKEN_CLASS_NAME } from '../../constants/inspector.constants'
 import { INSPECTOR_FIELD_CLASS } from './inspector-styles'
-import { ColorControl, InspectorHint, NumberControl, SegmentedControl } from './InspectorControls'
+import { ColorControl, NumberControl, SegmentedControl } from './InspectorControls'
 import { cn } from '@/utils/cn'
 
 interface ChartSeriesListEditorProps {
@@ -337,6 +338,7 @@ export function ChartSeriesListEditor({
                   tagId={item.tagId}
                   tag={tag}
                   tags={tags}
+                  projectId={projectId}
                   isLoading={query.isLoading}
                   error={query.error ? t('designer.textTemplate.loadTagsError') : null}
                   onRetry={() => void query.refetch()}
@@ -371,6 +373,7 @@ export function ChartSeriesListEditor({
                     tagId={item.xTagId}
                     tag={tags.find((entry) => entry.id === item.xTagId)}
                     tags={tags}
+                    projectId={projectId}
                     isLoading={query.isLoading}
                     error={query.error ? t('designer.textTemplate.loadTagsError') : null}
                     onRetry={() => void query.refetch()}
@@ -427,7 +430,6 @@ export function ChartSeriesListEditor({
       >
         <Plus size={13} /> {isPie ? t('designer.inspector.series.addSlice') : t('designer.inspector.series.add')}
       </Button>
-      {series.length > 0 && <InspectorHint>{t('designer.inspector.series.hint')}</InspectorHint>}
     </div>
   )
 }
@@ -488,6 +490,8 @@ interface SeriesTagPickerProps {
   tagId?: string
   tag?: { id: string; name: string; dataType?: string | null; address?: string | null }
   tags: Array<{ id: string; name: string; dataType?: string | null; address?: string | null }>
+  /** Picks tags in the project's tag manager popup instead of the search popover. */
+  projectId?: string
   isLoading: boolean
   error: string | null
   onRetry: () => void
@@ -500,6 +504,7 @@ function SeriesTagPicker({
   tagId,
   tag,
   tags,
+  projectId,
   isLoading,
   error,
   onRetry,
@@ -509,6 +514,7 @@ function SeriesTagPicker({
   const { t } = useTranslation()
   const [open, setOpen] = useState(false)
   const [searching, setSearching] = useState(false)
+  const [managerOpen, setManagerOpen] = useState(false)
 
   const tokenText = tagId ? `{${tag?.name ?? tagId}}` : '{ + }'
 
@@ -516,6 +522,10 @@ function SeriesTagPicker({
     <Popover
       open={open}
       onOpenChange={(next) => {
+        if (next && !tagId && projectId) {
+          setManagerOpen(true)
+          return
+        }
         setOpen(next)
         if (!next) setSearching(false)
       }}
@@ -542,7 +552,12 @@ function SeriesTagPicker({
           <TagTokenDetails
             tagId={tagId}
             tag={tag}
-            onChangeTag={() => setSearching(true)}
+            onChangeTag={() => {
+              if (projectId) {
+                setOpen(false)
+                setManagerOpen(true)
+              } else setSearching(true)
+            }}
             onUnbind={() => {
               onUnbind()
               setOpen(false)
@@ -566,6 +581,18 @@ function SeriesTagPicker({
           </div>
         )}
       </PopoverContent>
+      {projectId && (
+        <TagManagerDialog
+          projectId={projectId}
+          open={managerOpen}
+          onOpenChange={setManagerOpen}
+          attachedTagIds={tagId ? [tagId] : []}
+          onPickTag={(picked) => {
+            onSelect(picked)
+            setManagerOpen(false)
+          }}
+        />
+      )}
     </Popover>
   )
 }

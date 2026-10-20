@@ -24,7 +24,10 @@ export function TagManagerDialog({
   const { t } = useTranslation()
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="flex h-[min(820px,calc(100dvh-32px))] w-[min(1240px,calc(100vw-32px))] max-w-none flex-col gap-0 overflow-hidden p-0">
+      <DialogContent
+        showCloseButton={false}
+        className="flex h-[min(820px,calc(100dvh-32px))] w-[min(1240px,calc(100vw-32px))] max-w-none flex-col gap-0 overflow-hidden rounded-2xl p-0"
+      >
         <DialogTitle className="sr-only">{t('designer.sidebar.tagManagerDialogTitle')}</DialogTitle>
         <DialogDescription
           className={description ? 'shrink-0 border-b border-border px-6 py-2 text-xs text-primary' : 'sr-only'}
@@ -32,7 +35,12 @@ export function TagManagerDialog({
           {description ?? t('designer.sidebar.tagManagerDialogDescription')}
         </DialogDescription>
         <DesignerProvider key={projectId} initial={{}}>
-          <ProjectDataTab projectId={projectId} onPickTag={onPickTag} attachedTagIds={attachedTagIds} />
+          <ProjectDataTab
+            projectId={projectId}
+            onPickTag={onPickTag}
+            attachedTagIds={attachedTagIds}
+            onClose={() => onOpenChange(false)}
+          />
         </DesignerProvider>
       </DialogContent>
     </Dialog>

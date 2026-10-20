@@ -27,7 +27,7 @@ import { cn } from '@/utils/cn'
 import { TAG_TOKEN_CLASS_NAME } from '../../constants/inspector.constants'
 import { TagPicker as ProjectTagPicker } from '../TagPicker'
 import { TagSearchCommand } from '../text-template/TagSearchCommand'
-import { CompactSelect, InspectorHint, SegmentedControl, ToggleControl } from './InspectorControls'
+import { CompactSelect, SegmentedControl, ToggleControl } from './InspectorControls'
 
 interface AnimationConditionEditorProps {
   widget: DesignerWidget
@@ -186,7 +186,6 @@ export function AnimationConditionEditor({
           {t(`designer.properties.condition.problems.${problem}`)}
         </p>
       )}
-      <InspectorHint>{t('designer.properties.condition.hint')}</InspectorHint>
     </div>
   )
 }

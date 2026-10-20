@@ -51,6 +51,7 @@ import {
   type LegacyConversionChange,
 } from '../../utils/text-template-field.utils'
 import { TagTokenDetails } from '../inspector/TagTokenDetails'
+import { TagManagerDialog } from '../TagManagerDialog'
 import { TagSearchCommand } from './TagSearchCommand'
 import { TextTemplateEditor, type TextTemplateEditorHandle, type TextTemplateRange } from './TextTemplateEditor'
 import { TextTemplateHelp } from './TextTemplateHelp'
@@ -61,6 +62,9 @@ type PopoverState =
   | { kind: 'insert'; range: TextTemplateRange }
   | { kind: 'help' }
   | null
+
+/** Tag manager popup: insert a new variable at `range`, or link the tag of `alias`. */
+type TagDialogState = { kind: 'insert'; range: TextTemplateRange } | { kind: 'link'; alias: string } | null
 
 const MAX_LISTED_ISSUES = 3
 
@@ -127,6 +131,7 @@ function TemplateContent({ widget, projectId }: TextTemplateFieldProps) {
   const sessionRef = useRef(0)
   const pendingCursorRef = useRef<number | null>(null)
   const [popover, setPopover] = useState<PopoverState>(null)
+  const [tagDialog, setTagDialog] = useState<TagDialogState>(null)
   const [notice, setNotice] = useState<string | null>(null)
   const [, setContentSectionOpen] = useInspectorSection('design.content', true)
   const [highlighted, setHighlighted] = useState(false)
@@ -136,8 +141,10 @@ function TemplateContent({ widget, projectId }: TextTemplateFieldProps) {
 
   // Popovers are anchored at the clicked token or at the button that opened them.
   const popoverRef = useRef<PopoverState>(null)
+  const boundAliasesRef = useRef(boundAliases)
   useLayoutEffect(() => {
     popoverRef.current = popover
+    boundAliasesRef.current = boundAliases
   })
   const virtualAnchor = useRef({
     getBoundingClientRect: (): DOMRect => {
@@ -212,17 +219,27 @@ function TemplateContent({ widget, projectId }: TextTemplateFieldProps) {
     editorRef.current?.getSelection() ?? { from: source.length, to: source.length }
 
   /** `{+}` button: at the caret while the editor is focused, otherwise at the end of the text. */
-  const toggleInsert = () =>
-    setPopover((current) => {
-      if (current?.kind === 'insert') return null
-      const focused = editorRef.current?.hasFocus() ?? false
-      const range = focused ? insertionRange() : { from: source.length, to: source.length }
-      return { kind: 'insert', range }
-    })
+  const toggleInsert = () => {
+    const focused = editorRef.current?.hasFocus() ?? false
+    const range = focused ? insertionRange() : { from: source.length, to: source.length }
+    if (projectId) {
+      setPopover(null)
+      setTagDialog({ kind: 'insert', range })
+      return
+    }
+    setPopover((current) => (current?.kind === 'insert' ? null : { kind: 'insert', range }))
+  }
 
-  const insertVariable = (tag: TagOption) => {
+  /** Picks the tag of `alias` in the tag manager popup (search popover without a project). */
+  const chooseTagFor = (alias: string, from: number, to: number) => {
+    if (projectId) {
+      setPopover(null)
+      setTagDialog({ kind: 'link', alias })
+    } else setPopover({ kind: 'token', alias, from, to, mode: 'search' })
+  }
+
+  const insertVariable = (tag: Pick<TagOption, 'id' | 'name'>, range: TextTemplateRange) => {
     const alias = aliasForTag(base, tag)
-    const range = popover?.kind === 'insert' ? popover.range : { from: source.length, to: source.length }
     const result = replaceSourceRange(source, range.from, range.to, `{{${alias}}}`)
     setPopover(null)
     if (!result) {
@@ -244,12 +261,21 @@ function TemplateContent({ widget, projectId }: TextTemplateFieldProps) {
     commit({ ...base, source: result.source }, result.cursor)
     const from = result.cursor - syntax.length
     // An unlinked sample alias goes straight to tag selection (replacing the help popover).
-    setPopover(boundAliases.has(alias) ? null : { kind: 'token', alias, from, to: result.cursor })
+    if (boundAliases.has(alias)) setPopover(null)
+    else chooseTagFor(alias, from, result.cursor)
   }
 
-  const linkAlias = (alias: string, tag: TagOption) => {
+  const linkAlias = (alias: string, tag: Pick<TagOption, 'id'>) => {
     commit(setTemplateVariable(base, alias, tag.id))
     setPopover(null)
+  }
+
+  const pickFromTagDialog = (tag: Pick<TagOption, 'id' | 'name'>) => {
+    const target = tagDialog
+    setTagDialog(null)
+    if (target?.kind === 'insert') insertVariable(tag, target.range)
+    else if (target?.kind === 'link') linkAlias(target.alias, tag)
+    editorRef.current?.focus()
   }
 
   const unlinkAlias = (alias: string) => {
@@ -262,9 +288,18 @@ function TemplateContent({ widget, projectId }: TextTemplateFieldProps) {
     actions.applyChanges({ patches: [{ id: widget.id, patch: { config: staticTextConfig(widget.config) } }] })
   }
 
-  const openToken = useCallback((token: { alias?: string; from: number; to: number }) => {
-    setPopover({ kind: 'token', alias: token.alias, from: token.from, to: token.to })
-  }, [])
+  // An unlinked variable opens the tag manager right away; linked ones show their details first.
+  const openToken = useCallback(
+    (token: { alias?: string; from: number; to: number }) => {
+      if (projectId && token.alias && !boundAliasesRef.current.has(token.alias)) {
+        setPopover(null)
+        setTagDialog({ kind: 'link', alias: token.alias })
+        return
+      }
+      setPopover({ kind: 'token', alias: token.alias, from: token.from, to: token.to })
+    },
+    [projectId],
+  )
 
   const toggleHelp = () => setPopover((current) => (current?.kind === 'help' ? null : { kind: 'help' }))
 
@@ -290,7 +325,13 @@ function TemplateContent({ widget, projectId }: TextTemplateFieldProps) {
     popoverContent = <TextTemplateHelp onInsert={insertSample} />
   } else if (popover?.kind === 'insert') {
     popoverContent = (
-      <TagSearchCommand tags={tags} loading={loading} error={error} onRetry={retry} onSelect={insertVariable} />
+      <TagSearchCommand
+        tags={tags}
+        loading={loading}
+        error={error}
+        onRetry={retry}
+        onSelect={(tag) => insertVariable(tag, popover.range)}
+      />
     )
   } else if (popover?.kind === 'token' && tokenAlias && tokenTagId && popover.mode !== 'search') {
     popoverContent = (
@@ -300,7 +341,7 @@ function TemplateContent({ widget, projectId }: TextTemplateFieldProps) {
         decimals={placeholderDecimals(source, popover.from)}
         onDecimalsChange={changeDecimals}
         disabled={documentLocked}
-        onChangeTag={() => setPopover({ ...popover, mode: 'search' })}
+        onChangeTag={() => chooseTagFor(tokenAlias, popover.from, popover.to)}
         onUnbind={() => unlinkAlias(tokenAlias)}
       >
         {tokenUses > 1 && (
@@ -478,6 +519,24 @@ function TemplateContent({ widget, projectId }: TextTemplateFieldProps) {
           {popoverContent}
         </PopoverContent>
       </Popover>
+      {projectId && (
+        <TagManagerDialog
+          projectId={projectId}
+          open={tagDialog !== null}
+          onOpenChange={(open) => !open && setTagDialog(null)}
+          description={
+            tagDialog?.kind === 'link' ? t('designer.textTemplate.variable', { alias: tagDialog.alias }) : undefined
+          }
+          attachedTagIds={
+            tagDialog?.kind === 'link'
+              ? base.variables
+                  .filter((variable) => variable.alias === tagDialog.alias)
+                  .map((variable) => variable.tagId)
+              : []
+          }
+          onPickTag={pickFromTagDialog}
+        />
+      )}
       {(listedIssues.length > 0 || notice) && (
         <ul id={issuesId} className="flex flex-col gap-1 text-[11px]">
           {notice && (

@@ -258,12 +258,16 @@ export function DesignerProjectSidebar({
       </Dialog>
       <Dialog open={dataManagerOpen} onOpenChange={setDataManagerOpen}>
         <DialogContent
-          showCloseButton
+          showCloseButton={false}
           className="flex h-[min(820px,calc(100dvh-32px))] w-[min(1240px,calc(100vw-32px))] max-w-none flex-col gap-0 overflow-hidden rounded-2xl border border-border bg-card p-0 shadow-2xl"
         >
           <DialogTitle className="sr-only">{t('designer.sidebar.tagManagerDialogTitle')}</DialogTitle>
           <DialogDescription className="sr-only">{t('designer.sidebar.tagManagerDialogDescription')}</DialogDescription>
-          <ProjectDataTab projectId={projectId} canEdit={Boolean(project && project.accessPermission !== 'VIEW')} />
+          <ProjectDataTab
+            projectId={projectId}
+            canEdit={Boolean(project && project.accessPermission !== 'VIEW')}
+            onClose={() => setDataManagerOpen(false)}
+          />
         </DialogContent>
       </Dialog>
     </aside>
