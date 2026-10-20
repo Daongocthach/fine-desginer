@@ -109,7 +109,7 @@ describe('ModbusManagerDialog', () => {
     expect(await screen.findByText('Chưa có biến nào')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Thêm biến' })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: /Đọc một dải từ PLC/ })).toBeInTheDocument()
-    expect(screen.getByText('Chưa kiểm tra')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Kết nối · Chưa kiểm tra' })).toBeInTheDocument()
   })
 
   it('lists tags read-only for a viewer, and shows "—" instead of 0 before any reading', async () => {

@@ -1,18 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
-import {
-  Activity,
-  ArrowDown,
-  ArrowUp,
-  ArrowUpDown,
-  Cpu,
-  Plus,
-  Save,
-  ScanSearch,
-  Search,
-  Settings2,
-  X,
-} from 'lucide-react'
+import { Activity, ArrowDown, ArrowUp, ArrowUpDown, Plus, Save, ScanSearch, Search, Settings2, X } from 'lucide-react'
 import {
   AlertDialog,
   AlertDialogAction,
@@ -25,6 +13,14 @@ import {
 } from '@/common/components/ui/alert-dialog'
 import { Button } from '@/common/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/common/components/ui/dialog'
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from '@/common/components/ui/dropdown-menu'
 import { Input } from '@/common/components/ui/input'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/common/components/ui/tabs'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/common/components/ui/table'
@@ -46,9 +42,9 @@ import {
   modbusRangeLabel,
   modbusTagDecoding,
   parseModbusAddress,
+  type ModbusStatusKind,
 } from '../../utils/modbus.utils'
 import { ModbusRegisterReader } from './ModbusRegisterReader'
-import { ModbusStatusBadge } from './ModbusStatusBadge'
 import { emptyModbusTagValues } from '../../utils/modbus.mapper'
 import { LiveCells, ModbusTagRow } from './ModbusTagRow'
 import { ModbusTestResultView } from './ModbusTestResultView'
@@ -68,6 +64,18 @@ const AREA_CHIP: Record<ModbusArea, string> = {
   IR: 'bg-violet-500/10 text-violet-700 ring-violet-500/20 dark:text-violet-300',
   CO: 'bg-amber-500/10 text-amber-700 ring-amber-500/20 dark:text-amber-300',
   DI: 'bg-emerald-500/10 text-emerald-700 ring-emerald-500/20 dark:text-emerald-300',
+}
+
+/** Dot on the connection icon; nothing while untested so the header stays quiet. */
+const STATUS_DOT: Partial<Record<ModbusStatusKind, string>> = {
+  testing: 'bg-sky-500 animate-pulse',
+  readOk: 'bg-emerald-500',
+  tcpOnly: 'bg-amber-500',
+  exception: 'bg-amber-500',
+  timeout: 'bg-destructive',
+  refused: 'bg-destructive',
+  config: 'bg-destructive',
+  error: 'bg-destructive',
 }
 
 interface TagRow {
@@ -327,7 +335,7 @@ function ManagerBody({
           type="button"
           onClick={() => toggleSort(field)}
           className={cn(
-            'inline-flex cursor-pointer items-center gap-1 rounded-md uppercase transition-colors hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none',
+            'inline-flex cursor-pointer items-center gap-1 rounded-md transition-colors hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none',
             active && 'text-foreground',
           )}
         >
@@ -346,43 +354,67 @@ function ManagerBody({
       <DialogDescription className="sr-only">{t('modbus.manager.description')}</DialogDescription>
 
       {/* Header */}
-      <header className="shrink-0 border-b border-border px-5 pt-4 pb-3">
-        <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-3">
-          <div className="flex min-w-0 items-center gap-3">
-            <div className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary ring-1 ring-primary/20 ring-inset">
-              <Cpu className="size-5" aria-hidden="true" />
-            </div>
-            <div className="min-w-0">
-              <div className="flex min-w-0 items-center gap-2">
-                <DialogTitle className="truncate text-base font-semibold text-foreground" title={datasource.name}>
-                  {datasource.name}
-                </DialogTitle>
-                <span className="shrink-0 rounded-md bg-muted px-1.5 py-0.5 text-[10px] font-semibold tracking-wide text-muted-foreground">
-                  MODBUS TCP
-                </span>
-              </div>
-              <p className="mt-0.5 truncate text-xs text-muted-foreground">
-                <span className="font-mono">{modbusEndpointLabel(datasource)}</span>
-                <span aria-hidden="true"> · </span>
-                {t('modbus.form.unitShort', { unitId: config.unitId })}
-                <span aria-hidden="true"> · </span>
-                {t('modbus.manager.pollEvery', { ms: config.pollIntervalMs })}
-              </p>
-            </div>
-          </div>
+      <header className="shrink-0 border-b border-border px-6 py-3">
+        <div className="flex items-center justify-between gap-4">
+          <DialogTitle className="min-w-0 truncate text-base font-semibold text-foreground" title={datasource.name}>
+            {datasource.name}
+          </DialogTitle>
 
-          <div className="flex items-center gap-2">
-            <ModbusStatusBadge kind={status.kind} label={status.label} className="h-8 px-3" />
-            <Button type="button" variant="outline" size="sm" onClick={runTest} disabled={test.isPending}>
-              <Activity className={cn('size-4', test.isPending && 'animate-pulse')} aria-hidden="true" />
-              {t('modbus.manager.test')}
-            </Button>
-            {canEdit && onConfigure && (
-              <Button type="button" variant="outline" size="sm" onClick={() => onConfigure(datasource)}>
-                <Settings2 className="size-4" aria-hidden="true" />
-                {t('modbus.manager.configure')}
-              </Button>
-            )}
+          <div className="flex shrink-0 items-center gap-1">
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon-sm"
+                  className="relative"
+                  aria-label={`${t('modbus.manager.connectionMenu')} · ${status.label}`}
+                  title={status.label}
+                >
+                  <Settings2 className="size-4" aria-hidden="true" />
+                  {STATUS_DOT[status.kind] && (
+                    <span
+                      aria-hidden="true"
+                      className={cn(
+                        'absolute top-1 right-1 size-1.5 rounded-full ring-2 ring-background',
+                        STATUS_DOT[status.kind],
+                      )}
+                    />
+                  )}
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end" className="w-60">
+                <DropdownMenuLabel className="font-normal">
+                  <span className="block truncate font-medium text-foreground">{modbusEndpointLabel(datasource)}</span>
+                  <span className="mt-0.5 block truncate text-muted-foreground">
+                    {t('modbus.form.unitShort', { unitId: config.unitId })}
+                    <span aria-hidden="true"> · </span>
+                    {t('modbus.manager.pollEvery', { ms: config.pollIntervalMs })}
+                  </span>
+                  <span className="mt-1.5 flex items-center gap-1.5 text-muted-foreground">
+                    <span
+                      aria-hidden="true"
+                      className={cn(
+                        'size-1.5 shrink-0 rounded-full',
+                        STATUS_DOT[status.kind] ?? 'bg-muted-foreground/40',
+                      )}
+                    />
+                    <span className="truncate">{status.label}</span>
+                  </span>
+                </DropdownMenuLabel>
+                <DropdownMenuSeparator />
+                <DropdownMenuItem onSelect={runTest} disabled={test.isPending}>
+                  <Activity className="size-4" aria-hidden="true" />
+                  {t('modbus.manager.testConnection')}
+                </DropdownMenuItem>
+                {canEdit && onConfigure && (
+                  <DropdownMenuItem onSelect={() => onConfigure(datasource)}>
+                    <Settings2 className="size-4" aria-hidden="true" />
+                    {t('modbus.manager.configure')}
+                  </DropdownMenuItem>
+                )}
+              </DropdownMenuContent>
+            </DropdownMenu>
             <Button type="button" variant="ghost" size="icon-sm" onClick={requestClose} aria-label={t('common.close')}>
               <X className="size-4" aria-hidden="true" />
             </Button>
@@ -416,21 +448,17 @@ function ManagerBody({
         onValueChange={(next) => setView(next as ModbusManagerTab)}
         className="flex min-h-0 flex-1 flex-col"
       >
-        <TabsList aria-label={t('modbus.manager.tabs')} className="shrink-0 gap-5 border-b border-border px-5">
+        <TabsList aria-label={t('modbus.manager.tabs')} className="shrink-0 gap-5 border-b border-border px-6">
           <TabsTrigger
             value="tags"
             className="-mb-px h-10 border-b-2 border-transparent text-muted-foreground hover:text-foreground data-[state=active]:border-primary data-[state=active]:text-foreground"
           >
             {t('modbus.manager.tabTags')}
-            <span className="rounded-full bg-muted px-1.5 text-[11px] font-semibold text-muted-foreground tabular-nums">
-              {tags.length}
-            </span>
           </TabsTrigger>
           <TabsTrigger
             value="reader"
             className="-mb-px h-10 border-b-2 border-transparent text-muted-foreground hover:text-foreground data-[state=active]:border-primary data-[state=active]:text-foreground"
           >
-            <ScanSearch className="size-4" aria-hidden="true" />
             {t('modbus.manager.tabReader')}
           </TabsTrigger>
         </TabsList>
@@ -439,7 +467,7 @@ function ManagerBody({
         <TabsContent value="tags" forceMount className="flex min-h-0 flex-1 data-[state=inactive]:hidden">
           <div className="flex min-w-0 flex-1 flex-col">
             {/* Toolbar */}
-            <div className="flex shrink-0 flex-wrap items-center gap-2 px-5 py-3">
+            <div className="flex shrink-0 flex-wrap items-center gap-2 px-6 py-3">
               {rows.length > 0 && (
                 <>
                   <Input
@@ -457,8 +485,7 @@ function ManagerBody({
                   >
                     {(['ALL', ...MODBUS_AREAS] as const).map((item) => {
                       const active = areaFilter === item
-                      const count = item === 'ALL' ? rows.length : areaCounts[item]
-                      if (item !== 'ALL' && count === 0) return null
+                      if (item !== 'ALL' && areaCounts[item] === 0) return null
                       return (
                         <Button
                           key={item}
@@ -469,14 +496,13 @@ function ManagerBody({
                           title={item === 'ALL' ? undefined : t(`modbus.areas.${item}`)}
                           onClick={() => setAreaFilter(item)}
                           className={cn(
-                            'h-7 gap-1.5 rounded-lg px-2.5 text-xs font-medium shadow-none',
+                            'h-7 rounded-lg px-2.5 text-xs font-medium shadow-none',
                             active
                               ? 'bg-background text-foreground shadow-xs hover:bg-background'
                               : 'text-muted-foreground hover:bg-transparent hover:text-foreground',
                           )}
                         >
                           {item === 'ALL' ? t('modbus.manager.filterAll') : <span className="font-mono">{item}</span>}
-                          <span className="text-[11px] text-muted-foreground tabular-nums">{count}</span>
                         </Button>
                       )
                     })}
@@ -502,14 +528,14 @@ function ManagerBody({
             {connectionError && (
               <p
                 role="alert"
-                className="mx-5 mb-2 rounded-lg border border-destructive/30 bg-destructive/10 px-3 py-2 text-xs text-destructive"
+                className="mx-6 mb-2 rounded-lg border border-destructive/30 bg-destructive/10 px-3 py-2 text-xs text-destructive"
               >
                 {connectionError}
               </p>
             )}
 
             {/* List */}
-            <div className="min-h-0 flex-1 overflow-auto px-5">
+            <div className="min-h-0 flex-1 overflow-auto px-6">
               {tagsQuery.isLoading ? (
                 <p role="status" className="p-10 text-center text-sm text-muted-foreground">
                   {t('modbus.manager.loading')}
@@ -530,9 +556,9 @@ function ManagerBody({
                   {query ? t('modbus.manager.noMatch', { search }) : t('modbus.manager.noMatchFilter')}
                 </p>
               ) : (
-                <div className="overflow-hidden rounded-xl border border-border">
+                <div className="border-t border-border/70">
                   <Table wrapperClassName="overflow-visible" className={canEdit ? 'min-w-[1080px]' : undefined}>
-                    <TableHeader className="sticky top-0 z-10 bg-muted/70 backdrop-blur">
+                    <TableHeader className="sticky top-0 z-10 bg-background/95 backdrop-blur [&_th]:text-xs [&_th]:font-medium [&_th]:tracking-normal [&_th]:normal-case">
                       {canEdit ? (
                         <TableRow className="hover:bg-transparent">
                           {sortHeader('name', t('modbus.columns.name'), 'min-w-40')}
@@ -648,17 +674,11 @@ function ManagerBody({
             </div>
 
             {/* Status bar */}
-            <footer className="flex shrink-0 items-center justify-between gap-3 px-5 py-2.5 text-[11px] text-muted-foreground">
+            <footer className="flex shrink-0 items-center justify-between gap-3 border-t border-border/70 px-6 py-2.5 text-[11px] text-muted-foreground">
               <span className="tabular-nums">
                 {visible.length === rows.length
                   ? t('modbus.manager.count', { count: rows.length })
                   : t('modbus.manager.countFiltered', { shown: visible.length, count: rows.length })}
-                {canEdit && rows.length + drafts.length > 0 && (
-                  <>
-                    <span aria-hidden="true"> · </span>
-                    {t('modbus.manager.inlineHint')}
-                  </>
-                )}
               </span>
               {lastUpdate && (
                 <span className="inline-flex items-center gap-1.5 tabular-nums">

@@ -4598,6 +4598,8 @@ export const vi = {
       },
     },
     manager: {
+      connectionMenu: 'Kết nối',
+      testConnection: 'Kiểm tra kết nối',
       pollEvery: 'Chu kỳ {{ms}} ms',
       hideTest: 'Ẩn kết quả kiểm tra',
       filterArea: 'Lọc theo vùng nhớ',

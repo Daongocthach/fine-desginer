@@ -165,7 +165,11 @@ export function OpcUaTree({
           aria-expanded={objectsExpanded}
           aria-selected={selected}
           onClick={() => onSelect(ROOT_OBJECTS_NODE)}
-          className={cn(rowClassName, 'hover:bg-muted/50', selected && 'bg-primary/10 text-primary font-semibold')}
+          className={cn(
+            rowClassName,
+            'hover:bg-muted/50',
+            selected && 'bg-primary/10 font-semibold hover:bg-primary/15',
+          )}
         >
           <ExpandButton
             expanded={objectsExpanded}
@@ -173,7 +177,9 @@ export function OpcUaTree({
             label={toggleLabel(objectsExpanded, name)}
             onToggle={onToggleObjects}
           />
-          <span className="min-w-0 flex-1 truncate font-medium text-foreground">{name}</span>
+          <span className={cn('min-w-0 flex-1 truncate font-medium', selected ? 'text-primary' : 'text-foreground')}>
+            {name}
+          </span>
         </div>
       )
     }
@@ -226,10 +232,14 @@ export function OpcUaTree({
       return (
         <div
           {...common}
-          className={cn(rowClassName, 'hover:bg-muted/40', selected && 'bg-primary/10 text-primary font-semibold')}
+          className={cn(
+            rowClassName,
+            'hover:bg-muted/40',
+            selected && 'bg-primary/10 font-semibold hover:bg-primary/15',
+          )}
           style={{ paddingLeft: `${indent(depth) + 26}px` }}
         >
-          <span className="min-w-0 flex-1 truncate text-foreground" title={name}>
+          <span className={cn('min-w-0 flex-1 truncate', selected ? 'text-primary' : 'text-foreground')} title={name}>
             {name}
           </span>
           <ValueBadge entry={values?.get(node.nodeId)} />
@@ -253,7 +263,7 @@ export function OpcUaTree({
       <div
         {...common}
         aria-expanded={expanded}
-        className={cn(rowClassName, 'hover:bg-muted/50', selected && 'bg-primary/10 text-primary font-semibold')}
+        className={cn(rowClassName, 'hover:bg-muted/50', selected && 'bg-primary/10 font-semibold hover:bg-primary/15')}
         style={{ paddingLeft: `${indent(depth)}px` }}
       >
         <ExpandButton
@@ -262,7 +272,9 @@ export function OpcUaTree({
           label={toggleLabel(expanded, name)}
           onToggle={() => tree.toggleNode(node.nodeId)}
         />
-        <span className="min-w-0 flex-1 truncate font-medium text-foreground">{name}</span>
+        <span className={cn('min-w-0 flex-1 truncate font-medium', selected ? 'text-primary' : 'text-foreground')}>
+          {name}
+        </span>
         {renderNodeAction?.(node)}
         {expanded && total !== undefined && (
           <span className="shrink-0 text-[10px] text-muted-foreground tabular-nums">{total.toLocaleString()}</span>

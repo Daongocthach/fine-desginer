@@ -518,7 +518,10 @@ export function LiveCells({ reading, unit, draft }: { reading?: TagValueState; u
     <>
       <TableCell className="px-3 py-2.5 text-right align-top whitespace-nowrap">
         <span
-          className={cn('font-mono tabular-nums', hasValue ? 'font-semibold text-foreground' : 'text-muted-foreground')}
+          className={cn(
+            'font-mono text-xs tabular-nums',
+            hasValue ? 'font-medium text-foreground' : 'text-muted-foreground',
+          )}
         >
           {formatModbusValue(reading?.value, i18n.language)}
         </span>

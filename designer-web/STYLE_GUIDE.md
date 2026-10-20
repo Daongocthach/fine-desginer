@@ -6,6 +6,8 @@
 
 Ưu tiên shadcn/ui/Radix primitives có sẵn cùng Tailwind CSS. Dùng `Button`, `Input`, `Select`, `Textarea`, `NumberInput`, `ColorInput`, `Dialog`, `AlertDialog`, `Card`, `Badge`, `Chip` thay vì dựng lại tương tác bằng thẻ HTML và class rời rạc. `cn()` nằm tại `@/utils/cn`.
 
+Panel chi tiết chỉ đọc (Tag Manager, OPC UA, Modbus) dùng `DetailSection`, `DetailList` và `DetailBadge` trong `@/common/components/ui/detail-list`: tiêu đề section `text-sm font-semibold` (không viết hoa), danh sách nhãn/giá trị trong khung `rounded-xl`, badge kiểu dữ liệu `neutral` trong bảng và `primary` ở phần chi tiết. Tiêu đề cột bảng dùng chữ thường `text-xs font-medium`.
+
 Dùng các token `bg-background`, `text-foreground`, `bg-primary`, `border-border`, `text-muted-foreground`, `ring-ring`. Form control dùng `bg-field`, `bg-field-hover`, `border-input`; tránh gán màu trắng/navy riêng làm mất đồng bộ theme.
 
 | Thành phần                      | Bo góc                      |

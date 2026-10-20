@@ -85,18 +85,18 @@ function OpcUaBrowser({
   return (
     <>
       <DialogDescription className="sr-only">{t('ioBrowser.title')}</DialogDescription>
-      <header className="flex shrink-0 items-center gap-3 border-b border-border px-5 py-3">
+      <header className="flex shrink-0 items-center gap-3 border-b border-border px-6 py-4">
         <div className="min-w-0 flex-1">
           <DialogTitle className="truncate text-base font-semibold text-foreground" title={datasource.name}>
             {datasource.name}
           </DialogTitle>
           {endpoint && (
-            <p className="mt-0.5 truncate font-mono text-xs text-muted-foreground" title={endpoint}>
+            <p className="mt-0.5 truncate text-xs text-muted-foreground" title={endpoint}>
               {endpoint}
             </p>
           )}
         </div>
-        <div className="flex shrink-0 items-center gap-1">
+        <div className="flex shrink-0 items-center gap-1.5">
           <Button
             type="button"
             variant="ghost"
@@ -115,7 +115,7 @@ function OpcUaBrowser({
       </header>
 
       <div className="flex min-h-0 flex-1 divide-x divide-border">
-        <div className="flex min-h-0 w-[58%] flex-col">
+        <div className="flex min-h-0 w-[54%] flex-col">
           {browser.truncated && (
             <div
               role="alert"
@@ -133,7 +133,7 @@ function OpcUaBrowser({
             </div>
           )}
           <OpcUaTree
-            className="flex-1 p-2"
+            className="flex-1 px-3 py-2"
             tree={browser}
             objectsExpanded={objectsExpanded}
             onToggleObjects={() => setObjectsExpanded((expanded) => !expanded)}
@@ -157,7 +157,7 @@ function OpcUaBrowser({
             onSelect={setSelectedNode}
             onVisibleVariablesChange={setVisibleIds}
           />
-          <div className="flex shrink-0 items-center gap-1.5 border-t border-border px-4 py-2 text-[11px] text-muted-foreground">
+          <div className="flex shrink-0 items-center gap-1.5 border-t border-border/70 px-5 py-2.5 text-[11px] text-muted-foreground">
             {!browser.error && <span aria-hidden="true" className="size-1.5 shrink-0 rounded-full bg-emerald-500" />}
             {nodeValues.transport === 'push'
               ? t('ioBrowser.livePush')
@@ -165,7 +165,7 @@ function OpcUaBrowser({
           </div>
         </div>
 
-        <div className="min-h-0 flex-1 overflow-y-auto bg-muted/20 p-5">
+        <div className="min-h-0 flex-1 overflow-y-auto bg-background p-6">
           <OpcUaNodeDetails
             node={selectedNode}
             showValue

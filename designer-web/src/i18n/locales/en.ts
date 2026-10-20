@@ -4611,6 +4611,8 @@ export const en: TranslationResource = {
     },
     manager: {
       pollEvery: 'Every {{ms}} ms',
+      connectionMenu: 'Connection',
+      testConnection: 'Test connection',
       hideTest: 'Hide test result',
       filterArea: 'Filter by area',
       filterAll: 'All',

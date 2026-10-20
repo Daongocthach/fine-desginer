@@ -4547,6 +4547,8 @@ export const zh: TranslationResource = {
     },
     manager: {
       pollEvery: '周期 {{ms}} ms',
+      connectionMenu: '连接',
+      testConnection: '测试连接',
       hideTest: '隐藏测试结果',
       filterArea: '按存储区筛选',
       filterAll: '全部',
