@@ -37,10 +37,11 @@ describe('Designer agent with tools', () => {
     },
     widgetDefinition: {
       findMany: jest.fn(
-        async (query?: { where?: { type?: { in: string[] } } }) =>
+        async (query?: { where?: { type?: { in?: string[] } } }) =>
           CATALOG.filter(
             (item) =>
-              !query?.where?.type || query.where.type.in.includes(item.type),
+              !query?.where?.type?.in ||
+              query.where.type.in.includes(item.type),
           ),
       ),
     },
@@ -165,6 +166,55 @@ describe('Designer agent with tools', () => {
       expect.any(String),
       expect.objectContaining({ mode: 'design', content: 'Đã thêm bơm.' }),
     );
+  });
+
+  it('keeps saved bindings the catalog does not list, such as chart series', async () => {
+    storedWidgets.push({
+      id: '30000000-0000-4000-8000-000000000020',
+      name: 'Line Chart',
+      type: 'REALTIME_TREND',
+      parentWidgetId: null,
+      position: { x: 0, y: 0, width: 480, height: 260 },
+      visible: true,
+      locked: false,
+      config: {},
+      bindings: [
+        {
+          id: randomUUID(),
+          tagId: RUN,
+          property: 'series_2',
+          bindingType: 'READ',
+          config: {},
+        },
+      ],
+      actions: [],
+    });
+    try {
+      gateway.complete
+        .mockResolvedValueOnce({
+          model: 'local',
+          content: JSON.stringify({
+            action: 'tools',
+            calls: [
+              {
+                tool: 'add_widgets',
+                args: {
+                  widgets: [{ type: 'TEXT', name: 'Tiêu đề', x: 600, y: 24 }],
+                },
+              },
+            ],
+          }),
+        })
+        .mockResolvedValueOnce({
+          model: 'local',
+          content: JSON.stringify({ action: 'final', message: 'ok' }),
+        });
+      const result = await chat('Thêm tiêu đề');
+      expect(result.kind).toBe('proposal');
+      expect(gateway.complete).toHaveBeenCalledTimes(2);
+    } finally {
+      storedWidgets.pop();
+    }
   });
 
   it('runs slash commands without calling the model', async () => {

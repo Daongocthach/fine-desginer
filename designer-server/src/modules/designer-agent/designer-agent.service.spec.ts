@@ -441,6 +441,41 @@ describe('Designer agent', () => {
       }),
     ).rejects.toThrow(BadRequestException);
   });
+  it('accepts per-series chart bindings saved by the designer', async () => {
+    const tagId = randomUUID();
+    prisma.widgetDefinition.findMany.mockResolvedValue([
+      definition,
+      {
+        type: 'REALTIME_TREND',
+        defaultWidth: 400,
+        defaultHeight: 240,
+        defaultConfig: {},
+        propertySchema: { bindable: ['series', 'visible'] },
+      },
+    ]);
+    prisma.tag.findMany.mockResolvedValue([{ id: tagId }]);
+    prisma.tag.count.mockResolvedValue(1);
+    const trend = (property: string) => ({
+      id,
+      name: 'Line Chart',
+      type: 'REALTIME_TREND',
+      config: {},
+      bindings: [{ property, tagId }],
+    });
+    for (const property of ['series_1', 'series_mv95plsm_2', 'value', 'value2'])
+      await expect(
+        service.validate(id, {
+          assistantMessage: 'x',
+          design: { widgets: [trend(property)] },
+        }),
+      ).resolves.toBeDefined();
+    await expect(
+      service.validate(id, {
+        assistantMessage: 'x',
+        design: { widgets: [trend('color')] },
+      }),
+    ).rejects.toThrow('contains a binding not supported by REALTIME_TREND');
+  });
   it('rejects duplicate IDs and cyclic parents', async () => {
     await expect(
       service.validate(id, {
