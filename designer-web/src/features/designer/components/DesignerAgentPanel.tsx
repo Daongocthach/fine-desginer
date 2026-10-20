@@ -17,19 +17,16 @@ import {
   Clock3,
   History,
   ImagePlus,
-  MessagesSquare,
   Paperclip,
   Plus,
   Settings,
   Sparkles,
   Square,
-  WandSparkles,
   X,
   Zap,
 } from 'lucide-react'
 import { Button } from '@/common/components/ui/button'
 import { toast } from '@/common/components/ui/sonner'
-import { STORAGE_KEYS, storage } from '@/utils/storage'
 import { Textarea } from '@/common/components/ui/textarea'
 import {
   useAgentConversations,
@@ -39,7 +36,6 @@ import {
   useApplyAgentProposal,
   useCreateAgentConversation,
   useDeleteAgentConversation,
-  useDesignerAgentContext,
 } from '@/features/designer/hooks/useDesignerAgent'
 import {
   conversationRun,
@@ -118,7 +114,7 @@ function localMessage(task: AgentTask, status: MessageStatus, error?: string): C
   return { id: task.id, role: 'user', content: task.content, imageNames: task.imageNames, status, error }
 }
 
-export function DesignerAgentPanel({ screenId, screenName, widgetCount = 0, onApplied }: DesignerAgentPanelProps) {
+export function DesignerAgentPanel({ screenId, onApplied }: DesignerAgentPanelProps) {
   const { t } = useTranslation()
   const queryClient = useQueryClient()
   const state = useDesignerStore(
@@ -133,7 +129,6 @@ export function DesignerAgentPanel({ screenId, screenName, widgetCount = 0, onAp
   const project = useProject(state.screen?.projectId)
   const canEdit = !!project.data && project.data.accessPermission !== 'VIEW'
   const conversationsQuery = useAgentConversations(screenId, canEdit)
-  const contextQuery = useDesignerAgentContext(screenId)
   const [settingsOpen, setSettingsOpen] = useState(false)
   const [openProposal, setOpenProposal] = useState<OpenProposal>()
   const [panelError, setPanelError] = useState('')
@@ -146,8 +141,6 @@ export function DesignerAgentPanel({ screenId, screenName, widgetCount = 0, onAp
   const documentReady = state.documentReady
   const isApplying = applyProposalMutation.isPending
   const [prompt, setPrompt] = useState('')
-  /** Quick mode designs and applies in one step; otherwise the AI discusses a plan first. */
-  const [quickMode, setQuickMode] = useState(() => storage.get(STORAGE_KEYS.agentMode) !== 'discuss')
   const [attachments, setAttachments] = useState<Attachment[]>([])
   const [dragging, setDragging] = useState(false)
   const fileInputRef = useRef<HTMLInputElement>(null)
@@ -358,12 +351,7 @@ export function DesignerAgentPanel({ screenId, screenName, widgetCount = 0, onAp
       }
     }
     const files = attachments.map((attachment) => attachment.file)
-    const task = newTask(
-      conversationId,
-      quickMode ? 'auto' : 'discuss',
-      content || t('designer.agent.imageOnlyPrompt'),
-      files,
-    )
+    const task = newTask(conversationId, 'auto', content || t('designer.agent.imageOnlyPrompt'), files)
     runner.enqueue(task, interrupt)
     // The previews stay for this message; their URLs are released when the panel unmounts.
     if (attachments.length > 0)
@@ -452,12 +440,6 @@ export function DesignerAgentPanel({ screenId, screenName, widgetCount = 0, onAp
     return true
   }
 
-  const toggleQuickMode = () => {
-    const next = !quickMode
-    setQuickMode(next)
-    storage.set(STORAGE_KEYS.agentMode, next ? 'quick' : 'discuss')
-  }
-
   const handleKeyDown = (event: KeyboardEvent<HTMLTextAreaElement>) => {
     if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing) {
       event.preventDefault()
@@ -496,40 +478,6 @@ export function DesignerAgentPanel({ screenId, screenName, widgetCount = 0, onAp
       }}
       onDrop={handleDrop}
     >
-      <header className="flex h-12 shrink-0 items-center gap-2 border-b border-slate-200/80 px-3 dark:border-slate-800/80">
-        <div className="flex h-7 w-7 items-center justify-center rounded-md bg-blue-600 text-white shadow-xs">
-          <Sparkles size={14} aria-hidden="true" />
-        </div>
-        <div className="min-w-0 flex-1">
-          <h2 className="text-xs font-semibold">{t('designer.agent.title')}</h2>
-          <p className="truncate text-[10px] text-slate-500 dark:text-slate-400">
-            {t('designer.agent.subtitle', {
-              screen: screenName || t('designer.agent.currentScreen'),
-              count: widgetCount,
-            })}
-          </p>
-        </div>
-        <span
-          className={cn(
-            'rounded-md border px-1.5 py-0.5 text-[9px] font-medium',
-            contextQuery.isSuccess
-              ? 'border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-900/70 dark:bg-emerald-950/40 dark:text-emerald-300'
-              : contextQuery.isError
-                ? 'border-rose-200 bg-rose-50 text-rose-700 dark:border-rose-900/70 dark:bg-rose-950/40 dark:text-rose-300'
-                : 'border-amber-200 bg-amber-50 text-amber-700 dark:border-amber-900/70 dark:bg-amber-950/40 dark:text-amber-300',
-          )}
-          title={settingsQuery.data?.message}
-        >
-          {contextQuery.isSuccess
-            ? settingsQuery.data?.connected
-              ? '9Router'
-              : t('designer.agent.notConnected')
-            : contextQuery.isError
-              ? t('designer.agent.resourceError')
-              : t('designer.agent.loading')}
-        </span>
-      </header>
-
       {canEdit && (
         <div className="flex h-9 shrink-0 items-center gap-1 border-b border-slate-200/70 px-2 dark:border-slate-800/70">
           <Button
@@ -611,17 +559,6 @@ export function DesignerAgentPanel({ screenId, screenName, widgetCount = 0, onAp
                 <Bot size={20} aria-hidden="true" />
               </div>
               <h3 className="text-sm font-semibold">{t('designer.agent.howCanIHelp')}</h3>
-              <p className="mt-1 max-w-72 text-[11px] leading-5 text-slate-500 dark:text-slate-400">
-                {quickMode ? t('designer.agent.quickModeHint') : t('designer.agent.discussFirstHint')}
-              </p>
-              {contextQuery.data && (
-                <p className="mt-1 text-[10px] text-slate-400">
-                  {t('designer.agent.stats', {
-                    widgetTypes: contextQuery.data.widgetDefinitions.length,
-                    tags: contextQuery.data.tags.length,
-                  })}
-                </p>
-              )}
               <div className="mt-4 grid w-full gap-1.5">
                 {[
                   t('designer.agent.suggestion1'),
@@ -884,19 +821,6 @@ export function DesignerAgentPanel({ screenId, screenName, widgetCount = 0, onAp
               <span className="truncate">{model ? model.split('/').at(-1) : t('designer.agent.aiSettings')}</span>
             </Button>
 
-            <Button
-              type="button"
-              variant={quickMode ? 'secondary' : 'ghost'}
-              size="sm"
-              className="shrink-0 px-2 text-[10px] font-normal"
-              aria-pressed={quickMode}
-              title={quickMode ? t('designer.agent.mode.quickTitle') : t('designer.agent.mode.discussTitle')}
-              onClick={toggleQuickMode}
-            >
-              {quickMode ? <WandSparkles size={14} /> : <MessagesSquare size={14} />}
-              {quickMode ? t('designer.agent.mode.quick') : t('designer.agent.mode.discuss')}
-            </Button>
-
             {activeTask && (
               <Button
                 type="button"
@@ -924,9 +848,6 @@ export function DesignerAgentPanel({ screenId, screenName, widgetCount = 0, onAp
             </Button>
           </div>
         </div>
-        <p className="mt-1.5 text-center text-[9px] text-slate-400">
-          {activeTask ? t('designer.agent.queueShortcutHint') : t('designer.agent.sendShortcutHint')}
-        </p>
       </div>
 
       {settingsOpen && settingsQuery.data && (
