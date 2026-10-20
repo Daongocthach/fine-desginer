@@ -13,7 +13,6 @@ import {
 import { useTranslation } from 'react-i18next'
 import {
   Check,
-  Grid3X3,
   Hand,
   Keyboard,
   Languages,
@@ -51,8 +50,10 @@ import { widgetResizeRules, type WidgetResizeRules } from '../utils/widget-resiz
 import { boundsOf, topLevelSelection, topZIndex } from '../utils/widget-arrange.utils'
 import { formatShortcut } from '../utils/shortcut.utils'
 import { snapValue } from '../utils/precision.utils'
+import { registerCanvasElement, trackCanvasPointer } from '../utils/canvas-pointer.utils'
 import { useDesignerActions, useDesignerStore } from '../stores/designer.store'
 import { selectSelectedCell } from '../stores/designer.selectors'
+import { withDescendantIds } from '../stores/designer.reducer'
 import { isTableWidget, tableCellKeyAt, tableColumnResizeAt } from '../utils/table-cell.utils'
 import { tableCellMenuSections } from '../utils/table-cell-menu.utils'
 import { isTableCellTextEditable, withColumnWidth, type TableColumnRef } from '@/features/widgets/utils/tag-table.utils'
@@ -520,6 +521,11 @@ export function DesignerCanvas({
   const selectedCell = useDesignerStore(selectSelectedCell)
   const actions = useDesignerActions()
   const canvasRef = useRef<HTMLDivElement>(null)
+  // Pastes land under the mouse: the canvas is what its pointer position maps to. Re-registered each render in case the element changed.
+  useEffect(() => {
+    registerCanvasElement(canvasRef.current)
+    return () => registerCanvasElement(null)
+  })
   /** Zoom-sized box around the canvas; receives the transient pinch transform. */
   const stageRef = useRef<HTMLDivElement>(null)
   const scrollportRef = useRef<HTMLDivElement>(null)
@@ -1087,27 +1093,29 @@ export function DesignerCanvas({
           const movedWidgets = state.widgets.map((widget) =>
             current.positions[widget.id] ? { ...widget, ...current.positions[widget.id] } : widget,
           )
-          const primary = movedWidgets.find((w) => w.id === current.id)
-          if (primary && !isContainerType(primary.type)) {
-            const cx = primary.x + primary.width / 2
-            const cy = primary.y + primary.height / 2
-            const targetParent = [...movedWidgets]
-              .reverse()
-              .find(
-                (w) =>
-                  w.id !== primary.id &&
-                  isContainerType(w.type) &&
-                  cx >= w.x &&
-                  cx <= w.x + w.width &&
-                  cy >= w.y &&
-                  cy <= w.y + w.height,
-              )
-            if (targetParent && primary.parentWidgetId !== targetParent.id) {
-              primary.parentWidgetId = targetParent.id
+          // Every dropped widget (not only the pressed one) joins the container it lands in, or
+          // leaves its container when dropped outside, so cards keep everything drawn on them.
+          const movedIds = new Set(current.affected.map((item) => item.id))
+          const containersTopFirst = movedWidgets
+            .map((w, index) => ({ w, index }))
+            .filter(({ w }) => isContainerType(w.type) && w.visible !== false)
+            .sort((left, right) => right.w.zIndex - left.w.zIndex || right.index - left.index)
+            .map(({ w }) => w)
+          for (const dropped of movedWidgets) {
+            if (!movedIds.has(dropped.id) || isContainerType(dropped.type)) continue
+            // Children of a moved card stay in that card.
+            if (dropped.parentWidgetId && movedIds.has(dropped.parentWidgetId)) continue
+            const cx = dropped.x + dropped.width / 2
+            const cy = dropped.y + dropped.height / 2
+            const targetParent = containersTopFirst.find(
+              (w) => cx >= w.x && cx <= w.x + w.width && cy >= w.y && cy <= w.y + w.height,
+            )
+            if (targetParent && dropped.parentWidgetId !== targetParent.id) {
+              dropped.parentWidgetId = targetParent.id
               // Moved into a container: bring it above the parent so it stays visible.
-              if (primary.zIndex <= targetParent.zIndex) primary.zIndex = topZIndex(movedWidgets, primary.id)
-            } else if (!targetParent && primary.parentWidgetId) {
-              primary.parentWidgetId = null
+              if (dropped.zIndex <= targetParent.zIndex) dropped.zIndex = topZIndex(movedWidgets, dropped.id)
+            } else if (!targetParent && dropped.parentWidgetId) {
+              dropped.parentWidgetId = null
             }
           }
           actions.replaceWidgets(movedWidgets)
@@ -1213,33 +1221,14 @@ export function DesignerCanvas({
     onWidgetSelect?.(widget.id)
     if (widget.locked) return
     event.currentTarget.setPointerCapture(event.pointerId)
-    const descendantIds = new Set<string>()
-    if (isContainerType(widget.type)) {
-      let changed = true
-      while (changed) {
-        changed = false
-        for (const item of state.widgets)
-          if (
-            item.parentWidgetId &&
-            (item.parentWidgetId === widget.id || descendantIds.has(item.parentWidgetId)) &&
-            !descendantIds.has(item.id)
-          ) {
-            descendantIds.add(item.id)
-            changed = true
-          }
-      }
-    }
-    const affectedWidgets =
-      kind === 'move'
-        ? state.widgets.filter(
-            (item) =>
-              item.id === widget.id ||
-              descendantIds.has(item.id) ||
-              (state.selectedIds.length > 1 &&
-                state.selectedIds.includes(widget.id) &&
-                state.selectedIds.includes(item.id)),
-          )
-        : [widget]
+    // Dragging a widget of a multi-selection moves the whole selection.
+    const movingIds =
+      kind === 'move' && state.selectedIds.length > 1 && state.selectedIds.includes(widget.id)
+        ? state.selectedIds
+        : [widget.id]
+    // Children follow their card/group — for every moved container, not only the pressed one.
+    const descendantIds = withDescendantIds(state.widgets, kind === 'move' ? movingIds : [widget.id])
+    const affectedWidgets = kind === 'move' ? state.widgets.filter((item) => descendantIds.has(item.id)) : [widget]
     const affectedIds = new Set(affectedWidgets.map((item) => item.id))
     if (kind === 'resize' && (widget.config.scaleTemplateChildren === true || widget.config.layoutTemplateKey)) {
       for (const id of descendantIds) affectedIds.add(id)
@@ -1493,6 +1482,7 @@ export function DesignerCanvas({
   }
 
   function handleViewportPointerMove(event: ReactPointerEvent<HTMLDivElement>) {
+    trackCanvasPointer({ clientX: event.clientX, clientY: event.clientY })
     if (panRef.current) movePan(event)
   }
 
@@ -2500,6 +2490,7 @@ export function DesignerCanvas({
           className={`relative flex-1 min-h-0 touch-none overflow-auto [-webkit-touch-callout:none] [&_img]:[-webkit-user-drag:none] ${handActive ? (isPanning ? 'cursor-grabbing' : 'cursor-grab') : 'cursor-default'}`}
           onPointerDown={handleViewportPointerDown}
           onPointerMove={handleViewportPointerMove}
+          onPointerLeave={() => trackCanvasPointer(null)}
           onPointerUp={handleViewportPointerUp}
           onPointerCancel={handleViewportPointerUp}
           onDoubleClick={(event) => {
@@ -2629,14 +2620,6 @@ export function DesignerCanvas({
                       className="pointer-events-none absolute z-[50000] border border-primary bg-primary/15"
                       style={{ left: marquee.x, top: marquee.y, width: marquee.width, height: marquee.height }}
                     />
-                  )}
-                  {state.widgets.length === 0 && (
-                    <div className="pointer-events-none absolute inset-0 grid place-items-center text-center text-sm text-muted-foreground">
-                      <div>
-                        <Grid3X3 className="mx-auto mb-2" size={28} />
-                        {t('designer.canvas.emptyHint')}
-                      </div>
-                    </div>
                   )}
                 </div>
                 <CollaboratorsOverlay canvasRef={canvasRef} scrollportRef={scrollportRef} zoom={state.zoom} />

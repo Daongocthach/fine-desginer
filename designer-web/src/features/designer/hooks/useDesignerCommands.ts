@@ -22,7 +22,14 @@ import {
   type LayerOrder,
   type MatchSizeMode,
 } from '../utils/widget-arrange.utils'
-import { collectWithDescendants, duplicateWidgetInputs, pasteWidgetInputs } from '../utils/widget-clipboard.utils'
+import { snapValue } from '../utils/precision.utils'
+import {
+  collectCopySet,
+  duplicateWidgetInputs,
+  pastePlacement,
+  pasteWidgetInputs,
+} from '../utils/widget-clipboard.utils'
+import { toCanvasPoint, type ClientPoint } from '../utils/canvas-pointer.utils'
 import {
   createClipboardPayload,
   parseClipboardPayload,
@@ -94,8 +101,10 @@ export function useDesignerCommands() {
 
   const copy = useCallback(() => {
     const { screen, widgets, selectedIds } = store.getState()
-    const selected = collectWithDescendants(widgets, selectedIds)
+    const selected = collectCopySet(widgets, selectedIds)
     if (selected.length === 0) return false
+    const copiedIds = new Set(selected.map((widget) => widget.id))
+    const copiedRoots = selected.filter((widget) => !widget.parentWidgetId || !copiedIds.has(widget.parentWidgetId))
     const sourceTags = queryClient.getQueryData<DesignerTag[]>(tagKeys.project(screen?.projectId ?? '')) ?? []
     const payload = createClipboardPayload(selected, sourceTags, {
       screenId: screen?.id,
@@ -107,23 +116,27 @@ export function useDesignerCommands() {
     storage.set(STORAGE_KEYS.designerClipboard, text)
     // Also on the system clipboard, so the widgets can be pasted in another browser (best effort).
     void navigator.clipboard?.writeText(text).catch(() => undefined)
-    toast.info(t('designer.page.copied', { count: selectedIds.length }))
+    toast.info(t('designer.page.copied', { count: copiedRoots.length }))
     return true
   }, [queryClient, store, t])
 
   /**
    * Pastes the widgets of `text` (copied text from the system clipboard) or the
-   * last copy. Each paste of the same copy lands one more grid step away on its
-   * own screen, in place elsewhere. Into another project, tag references are
-   * matched to that project's tags by address/name; references without a match
-   * are removed.
+   * last copy. The copies are centred on the mouse (`anchor`, e.g. the point of
+   * a context menu, else the last pointer position over the canvas) and go into
+   * the panel/group under it. Without a point on the canvas, each paste of the
+   * same copy lands one more grid step away on its own screen, in place
+   * elsewhere. Into another project, tag references are matched to that
+   * project's tags by address/name; references without a match are removed.
    */
   const paste = useCallback(
-    async (text?: unknown) => {
+    async (text?: unknown, anchor?: ClientPoint | null) => {
       const target = store.getState().screen
       if (!target) return
       const payload = parseClipboardPayload(typeof text === 'string' ? text : undefined) ?? readClipboard()
       if (!payload) return
+      // Read now: the pointer may move while tags are loading.
+      const point = toCanvasPoint(store.getState().zoom, anchor)
       let source = payload.widgets
       let unmatched = 0
       if (payload.sourceProjectId && payload.sourceProjectId !== target.projectId) {
@@ -136,13 +149,21 @@ export function useDesignerCommands() {
         }
       }
       // The user may have switched screens while the tags were loading.
-      const { screen, widgets, gridSize, actions } = store.getState()
+      const { screen, widgets, gridSize, snapToGrid, actions } = store.getState()
       if (!screen || screen.id !== target.id) return
       const sameScreen = payload.sourceScreenId === screen.id
-      if (sameScreen) pasteCount += 1
-      const offset = sameScreen ? gridSize * pasteCount : 0
-      const pasted = pasteWidgetInputs(source, widgets, offset, screen.id)
-      const roots = pasted.filter((item) => !item.parentWidgetId)
+      const placement = point
+        ? pastePlacement(source, widgets, point, screen, (value) => snapValue(value, snapToGrid, gridSize))
+        : undefined
+      if (sameScreen && !placement) pasteCount += 1
+      const offset = sameScreen && !placement ? gridSize * pasteCount : 0
+      // Without a point, on its own screen a copy goes back into the card/group it was copied from.
+      const pasted = pasteWidgetInputs(source, widgets, offset, screen.id, {
+        keepExternalParents: sameScreen,
+        placement,
+      })
+      const pastedIds = new Set(pasted.map((item) => item.id))
+      const roots = pasted.filter((item) => !item.parentWidgetId || !pastedIds.has(item.parentWidgetId))
       actions.applyChanges({ add: pasted, select: roots.flatMap((item) => (item.id ? [item.id] : [])) })
       toast.info(t('designer.page.pasted', { count: roots.length }))
       if (unmatched > 0) toast.warning(t('designer.page.pasteTagsUnmatched', { count: unmatched }))

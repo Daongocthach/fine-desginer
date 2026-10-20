@@ -100,7 +100,8 @@ export function CanvasContextMenu({
         label: t('designer.tools.paste'),
         icon: ClipboardPaste,
         shortcut: ['mod', 'V'],
-        run: commands.paste,
+        // Pastes at the point the menu was opened at, even though the pointer has since moved onto the menu.
+        run: () => commands.paste(undefined, { clientX: x, clientY: y }),
         hidden: !hasClipboardWidgets(),
       },
       {

@@ -101,6 +101,42 @@ describe('DesignerCanvas', () => {
     expect(store.getState().past).toHaveLength(1)
   })
 
+  it('moves the children of every selected card when dragging a multi-selection', () => {
+    const { store, element } = renderCanvas([
+      widget('cardA', { type: 'PANEL', x: 100, y: 100, width: 100, height: 100, zIndex: 1 }),
+      widget('a1', { parentWidgetId: 'cardA', x: 110, y: 110, zIndex: 2 }),
+      widget('cardB', { type: 'PANEL', x: 300, y: 100, width: 100, height: 100, zIndex: 3 }),
+      widget('b1', { parentWidgetId: 'cardB', x: 310, y: 110, zIndex: 4 }),
+    ])
+    act(() => store.getState().actions.select(['cardA', 'cardB']))
+
+    pointer('pointerdown', element('cardA'), 0, 0)
+    pointer('pointermove', window, 50, 20)
+    pointer('pointerup', window, 50, 20)
+
+    const byId = (id: string) => store.getState().widgets.find((item) => item.id === id)
+    expect(byId('cardB')).toMatchObject({ x: 350, y: 120 })
+    expect(byId('b1')).toMatchObject({ x: 360, y: 130, parentWidgetId: 'cardB' })
+    expect(byId('a1')).toMatchObject({ x: 160, y: 130, parentWidgetId: 'cardA' })
+  })
+
+  it('puts every widget of a dropped multi-selection into the card it lands on', () => {
+    const { store, element } = renderCanvas([
+      widget('card', { type: 'PANEL', x: 300, y: 100, width: 200, height: 200, zIndex: 1 }),
+      widget('one', { x: 10, y: 110, zIndex: 2 }),
+      widget('two', { x: 10, y: 150, zIndex: 3 }),
+    ])
+    act(() => store.getState().actions.select(['one', 'two']))
+
+    pointer('pointerdown', element('one'), 0, 0)
+    pointer('pointermove', window, 320, 0)
+    pointer('pointerup', window, 320, 0)
+
+    const byId = (id: string) => store.getState().widgets.find((item) => item.id === id)
+    expect(byId('one')?.parentWidgetId).toBe('card')
+    expect(byId('two')?.parentWidgetId).toBe('card')
+  })
+
   it('uses the current document when it changes during a drag', () => {
     const { store, element } = renderCanvas([
       widget('panel', { type: 'PANEL', x: 100, y: 100, width: 200, height: 100 }),
