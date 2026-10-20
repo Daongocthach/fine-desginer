@@ -46,7 +46,6 @@ describe('SCADA symbol animation controls', () => {
   it('shows the effect, its area and the condition builder', () => {
     renderPanel(pump({ animMode: 'condition', iconStatusEnabled: true }))
     expect(screen.getByText('Chọn tag…')).toBeInTheDocument()
-    expect(screen.getByText(/chạy theo trạng thái thiết bị/)).toBeInTheDocument()
     expect(screen.getByText('Đường kính')).toBeInTheDocument()
   })
 })

@@ -1468,9 +1468,6 @@ function ChartDesign({ widget, onConfigChange, onChange, projectId, layout, effe
                 onConfigChange({ historyMinutes: historyMinutes > 0 ? historyMinutes : undefined })
               }
             />
-            <p className="text-[11px] leading-relaxed text-muted-foreground">
-              {t('designer.inspector.fields.historyHint')}
-            </p>
           </Section>
         )}
         <Section
@@ -1901,9 +1898,6 @@ function AlarmListDesign({ widget, onConfigChange, onChange, layout, effects }: 
               />
             </>
           )}
-          <p className="text-[11px] leading-relaxed text-muted-foreground">
-            {server ? t('designer.inspector.fields.alarmServerHint') : t('designer.inspector.fields.alarmTagHint')}
-          </p>
         </Section>
       </DesignGroup>
       <DesignGroup kind="layout">{layout}</DesignGroup>

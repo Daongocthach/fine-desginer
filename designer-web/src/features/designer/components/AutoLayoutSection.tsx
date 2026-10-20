@@ -153,7 +153,6 @@ export function AutoLayoutSection({ widget, widgets, onConfigChange }: AutoLayou
                   <Input
                     key={`columns:${(layout.columns ?? []).join(' ')}`}
                     label={t('designer.autoLayout.columns')}
-                    hint={t('designer.autoLayout.tracksHint')}
                     defaultValue={(layout.columns ?? ['1fr']).join(' ')}
                     onBlur={(event) => commitTracks('columns', event.target.value)}
                     onKeyDown={(event) => event.key === 'Enter' && commitTracks('columns', event.currentTarget.value)}
@@ -162,7 +161,6 @@ export function AutoLayoutSection({ widget, widgets, onConfigChange }: AutoLayou
                   <Input
                     key={`rows:${(layout.rows ?? []).join(' ')}`}
                     label={t('designer.autoLayout.rows')}
-                    hint={t('designer.autoLayout.rowsHint')}
                     defaultValue={(layout.rows ?? []).join(' ')}
                     onBlur={(event) => commitTracks('rows', event.target.value)}
                     onKeyDown={(event) => event.key === 'Enter' && commitTracks('rows', event.currentTarget.value)}

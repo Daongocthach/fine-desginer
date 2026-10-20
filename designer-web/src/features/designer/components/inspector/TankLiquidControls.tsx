@@ -8,14 +8,7 @@ import {
 import type { DesignerWidget, WidgetConfig } from '@/features/widgets/types'
 import { isTankBodyLiquidOn, readTankLiquid, scadaTankBody } from '@/features/widgets/utils/scada-tank-body.utils'
 import { scadaLevelWindow } from '@/features/widgets/utils/scada-tank-level.utils'
-import {
-  ColorControl,
-  InspectorHint,
-  NumberControl,
-  SegmentedControl,
-  TextControl,
-  ToggleControl,
-} from './InspectorControls'
+import { ColorControl, NumberControl, SegmentedControl, TextControl, ToggleControl } from './InspectorControls'
 
 interface TankLiquidControlsProps {
   widget: DesignerWidget
@@ -155,7 +148,6 @@ export function TankLiquidControls({ widget, onConfigChange }: TankLiquidControl
             value={settings.scale}
             onChange={(value) => onConfigChange({ [SCADA_TANK_KEYS.scale]: value })}
           />
-          <InspectorHint>{t(key('hint'))}</InspectorHint>
         </>
       )}
     </>

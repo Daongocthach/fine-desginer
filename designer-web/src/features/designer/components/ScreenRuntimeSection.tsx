@@ -64,7 +64,6 @@ export function ScreenRuntimeSection({ projectId, screenId, config = {}, onChang
             )}
           </SelectContent>
         </Select>
-        <p className="text-[11px] leading-relaxed text-muted-foreground">{t('designer.properties.masterScreenHint')}</p>
         <Select
           value={scaleMode}
           onValueChange={(value) => set('scaleMode', value === DEFAULT_SCREEN_SCALE_MODE ? undefined : value)}

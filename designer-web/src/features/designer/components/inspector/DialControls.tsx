@@ -3,14 +3,7 @@ import { Button } from '@/common/components/ui/button'
 import { DIAL_KEYS, DIAL_STYLES, type DialStyle } from '@/features/widgets/constants/scada-dial.constants'
 import type { DesignerWidget, WidgetConfig, WidgetPatch } from '@/features/widgets/types'
 import { readDialSettings } from '@/features/widgets/utils/scada-dial.utils'
-import {
-  ColorControl,
-  InspectorHint,
-  NumberControl,
-  SelectControl,
-  TextControl,
-  ToggleControl,
-} from './InspectorControls'
+import { ColorControl, NumberControl, SelectControl, TextControl, ToggleControl } from './InspectorControls'
 
 interface DialControlsProps {
   widget: DesignerWidget
@@ -136,7 +129,6 @@ export function DialControls({ widget, onChange, onConfigChange }: DialControlsP
       >
         {t('designer.properties.restoreAspectRatio')}
       </Button>
-      <InspectorHint>{t(key('hint'))}</InspectorHint>
     </>
   )
 }

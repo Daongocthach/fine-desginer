@@ -16,7 +16,7 @@ import {
   scadaAnimationPreset,
 } from '@/features/widgets/utils/scada-animation.utils'
 import { AnimationConditionEditor } from './AnimationConditionEditor'
-import { ColorControl, InspectorHint, NumberControl, SegmentedControl, SelectControl } from './InspectorControls'
+import { ColorControl, NumberControl, SegmentedControl, SelectControl } from './InspectorControls'
 
 interface ScadaAnimationControlsProps {
   widget: DesignerWidget
@@ -51,7 +51,6 @@ export function ScadaAnimationControls({ widget, projectId, onChange, onConfigCh
         options={SCADA_ANIMATION_MODES.map((value) => ({ value, label: t(key(`modes.${value}`)) }))}
         onChange={(animMode) => onConfigChange({ [SCADA_ANIM_KEYS.mode]: animMode })}
       />
-      <InspectorHint>{t(key(`modeHints.${mode}`))}</InspectorHint>
       {mode === 'condition' && (
         <>
           <AnimationConditionEditor
@@ -61,7 +60,6 @@ export function ScadaAnimationControls({ widget, projectId, onChange, onConfigCh
             projectId={projectId}
             onBindingsChange={(bindings) => onChange({ bindings })}
           />
-          {config.iconStatusEnabled === true && <InspectorHint>{t(key('statusFallback'))}</InspectorHint>}
         </>
       )}
       {mode !== 'off' && (
@@ -132,7 +130,6 @@ export function ScadaAnimationControls({ widget, projectId, onChange, onConfigCh
                   />
                 )}
               </div>
-              <InspectorHint>{t(key('areaHint'))}</InspectorHint>
               {custom && (
                 <Button
                   type="button"

@@ -40,13 +40,13 @@ export function OptionListEditor({
               aria-label={t('designer.inspector.options.labelOf', { index: index + 1 })}
               value={option.label}
               onChange={(event) => update(index, { label: event.target.value })}
-              className="h-7 rounded-md px-2 text-xs"
+              className="h-7 px-2 text-xs"
             />
             <Input
               aria-label={t('designer.inspector.options.valueOf', { index: index + 1 })}
               value={option.value}
               onChange={(event) => update(index, { value: event.target.value })}
-              className="h-7 rounded-md px-2 font-mono text-xs"
+              className="h-7 px-2 font-mono text-xs"
             />
             <div className="flex w-[72px] items-center justify-end opacity-60 transition-opacity group-hover:opacity-100 group-focus-within:opacity-100">
               <Button

@@ -27,7 +27,7 @@ export interface FieldChromeProps {
  * trắng ở theme sáng, navy ở theme tối) và viền dịu. Trạng thái focus do từng control bổ sung.
  */
 export const fieldSurfaceClassName =
-  'rounded-xl border border-input bg-field text-foreground shadow-xs transition-[color,background-color,border-color,box-shadow] duration-150 hover:border-foreground/20 hover:bg-field-hover'
+  'rounded-lg border border-input bg-field text-foreground shadow-xs transition-[color,background-color,border-color,box-shadow] duration-150 hover:border-foreground/20 hover:bg-field-hover'
 
 export function isRenderable(node: ReactNode) {
   return node !== undefined && node !== null && node !== false && node !== ''

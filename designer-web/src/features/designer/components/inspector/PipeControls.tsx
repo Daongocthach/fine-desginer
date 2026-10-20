@@ -15,14 +15,7 @@ import type { DesignerWidget, WidgetConfig, WidgetPatch } from '@/features/widge
 import { pipeFlowModeOf, readPipeSettings } from '@/features/widgets/utils/flex-pipe.utils'
 import { AnimationConditionEditor } from './AnimationConditionEditor'
 import { InlineTagBinding } from './InlineTagBinding'
-import {
-  ColorControl,
-  InspectorHint,
-  NumberControl,
-  SegmentedControl,
-  SelectControl,
-  ToggleControl,
-} from './InspectorControls'
+import { ColorControl, NumberControl, SegmentedControl, SelectControl, ToggleControl } from './InspectorControls'
 
 interface PipeControlsProps {
   widget: DesignerWidget
@@ -104,7 +97,6 @@ export function PipeControls({ widget, projectId, onChange, onConfigChange }: Pi
         options={PIPE_FLOW_MODES.map((value) => ({ value, label: t(`designer.properties.pipeFlex.modes.${value}`) }))}
         onChange={(flowMode) => onConfigChange({ [PIPE_KEYS.mode]: flowMode })}
       />
-      <InspectorHint>{t(`designer.properties.pipeFlex.modeHints.${mode}`)}</InspectorHint>
       {mode === 'condition' && (
         <AnimationConditionEditor
           key={widget.id}
@@ -143,7 +135,6 @@ export function PipeControls({ widget, projectId, onChange, onConfigChange }: Pi
         projectId={projectId}
         onBindingsChange={(bindings) => onChange({ bindings })}
       />
-      <InspectorHint>{t('designer.properties.pipeFlex.flowValueHint')}</InspectorHint>
       <ColorControl
         label={t('designer.properties.pipeFlex.flowColor')}
         value={
@@ -185,7 +176,6 @@ export function PipeControls({ widget, projectId, onChange, onConfigChange }: Pi
         value={settings.fluidFill}
         onChange={(fluidFill) => onConfigChange({ [PIPE_KEYS.fluidFill]: fluidFill })}
       />
-      <InspectorHint>{t('designer.properties.pipeFlex.bindHint')}</InspectorHint>
     </>
   )
 }

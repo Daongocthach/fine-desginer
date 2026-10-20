@@ -124,13 +124,13 @@ describe('DesignerRightSidebar', () => {
     expect(tab('Thiết kế')).toHaveAttribute('aria-selected', 'true')
   })
 
-  it('shows the screen without a selection and a hint in Operation', () => {
+  it('shows the screen without a selection and its events in Operation', () => {
     renderSidebar()
     expect(screen.getByLabelText('Tên màn hình')).toBeInTheDocument()
     expect(screen.getAllByLabelText('Màu nền')[0]).toBeInTheDocument()
     expect(screen.getByLabelText('Hiện lưới')).toBeInTheDocument()
     fireEvent.click(tab('Dữ liệu'))
-    expect(screen.getByText('Chưa chọn đối tượng')).toBeInTheDocument()
+    expect(screen.queryByText('Chưa chọn đối tượng')).not.toBeInTheDocument()
     // Without a selection the Data tab also edits the screen's own events.
     expect(screen.getByText('screen events')).toBeInTheDocument()
     expect(screen.queryByRole('heading', { level: 3 })).not.toBeInTheDocument()
@@ -182,7 +182,7 @@ describe('DesignerRightSidebar', () => {
     ).toEqual(['B'])
     expect(screen.getByLabelText('Tên màn hình')).toBeInTheDocument()
     fireEvent.click(tab('Dữ liệu'))
-    expect(screen.getByText('Chưa chọn đối tượng')).toBeInTheDocument()
+    expect(screen.queryByText('Chưa chọn đối tượng')).not.toBeInTheDocument()
   })
 
   it('shows the selection on top: renames, hides and locks the widget', () => {

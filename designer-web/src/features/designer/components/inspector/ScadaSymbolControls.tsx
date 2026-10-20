@@ -154,7 +154,6 @@ export function ScadaLevelControls({ widget, onConfigChange }: Pick<ScadaControl
           )
         }
       />
-      {!enabled && <InspectorHint>{t('designer.properties.scadaLevelOffHint')}</InspectorHint>}
       {enabled && (
         <>
           <NumberControl
@@ -174,7 +173,6 @@ export function ScadaLevelControls({ widget, onConfigChange }: Pick<ScadaControl
               onChange={(value) => onConfigChange({ [keys.max]: value })}
             />
           </div>
-          <InspectorHint>{t('designer.properties.scadaLevelRangeHint')}</InspectorHint>
           <NumberControl
             label={t('designer.properties.scadaLevelMs')}
             value={scadaLevelDuration(config)}
