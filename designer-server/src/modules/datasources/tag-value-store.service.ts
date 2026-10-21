@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { Injectable } from '@nestjs/common';
+import { Injectable, Logger } from '@nestjs/common';
 import type { ChainableCommander } from 'ioredis';
 import { RedisService } from '../../database/redis.service';
 import {
@@ -56,12 +56,18 @@ export interface TagChanges {
  *   tv:{id}:poll       STRING lease of the instance that reads the PLC
  *
  * Without Redis (disabled or unreachable) the same state is kept in memory,
- * which is correct for a single instance.
+ * which is correct for a single instance. The poll lease is the exception:
+ * when Redis is configured but unreachable it fails closed (see claimPoll).
  */
 @Injectable()
 export class TagValueStore {
+  private readonly logger = new Logger(TagValueStore.name);
   private readonly owner = randomUUID();
   private readonly local = new LocalTagValues();
+  /** Lease key -> when this instance's last confirmed lease expires (epoch ms). */
+  private readonly heldUntil = new Map<string, number>();
+  /** Lease keys refused while Redis is unreachable, to log once per outage. */
+  private readonly refused = new Set<string>();
 
   constructor(private readonly redis: RedisService) {}
 
@@ -238,6 +244,10 @@ export class TagValueStore {
    * instance at a time; the holder must renew it before `ttlMs` elapses.
    */
   async claimPoll(datasourceId: string, ttlMs: number): Promise<boolean> {
+    // Without Redis this instance is the only reader.
+    if (!this.redis.enabled) return true;
+    // Taken before the call, so the local expiry is never later than Redis'.
+    const start = Date.now();
     const claimed = await this.redis.run(
       'tag poll claim',
       async (client) =>
@@ -253,12 +263,34 @@ export class TagValueStore {
           String(ttlMs),
         )) === 1,
     );
-    // Without Redis this instance is the only reader.
-    return claimed ?? true;
+    if (claimed === undefined) return this.keepLease(datasourceId, start);
+    this.refused.delete(datasourceId);
+    if (claimed) this.heldUntil.set(datasourceId, start + ttlMs);
+    else this.heldUntil.delete(datasourceId);
+    return claimed;
+  }
+
+  /**
+   * Redis is configured but unreachable: other instances may be running, so
+   * the lease fails closed. A holder keeps it until its confirmed expiry (no
+   * one else can take it before then), which rides out a short blip without
+   * reconnecting the PLC; after that every instance stops reading.
+   */
+  private keepLease(datasourceId: string, now: number): boolean {
+    if (now < (this.heldUntil.get(datasourceId) ?? 0)) return true;
+    this.heldUntil.delete(datasourceId);
+    if (!this.refused.has(datasourceId)) {
+      this.refused.add(datasourceId);
+      this.logger.warn(
+        `Redis unreachable: not taking poll lease ${datasourceId} until it is back`,
+      );
+    }
+    return false;
   }
 
   /** Gives up this instance's lease, e.g. on shutdown. */
   async releasePoll(datasourceId: string): Promise<void> {
+    this.heldUntil.delete(datasourceId);
     await this.redis.run('tag poll release', async (client) => {
       await client.eval(
         `if redis.call('GET', KEYS[1]) == ARGV[1] then return redis.call('DEL', KEYS[1]) end

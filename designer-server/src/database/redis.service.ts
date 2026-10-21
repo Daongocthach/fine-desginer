@@ -1,7 +1,7 @@
 import {
   Injectable,
   Logger,
-  OnModuleDestroy,
+  OnApplicationShutdown,
   OnModuleInit,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
@@ -29,7 +29,7 @@ const HEALTH_MESSAGES: Record<RedisStatus, string> = {
  * to their in-process behaviour instead of failing requests.
  */
 @Injectable()
-export class RedisService implements OnModuleInit, OnModuleDestroy {
+export class RedisService implements OnModuleInit, OnApplicationShutdown {
   private readonly logger = new Logger(RedisService.name);
   private readonly client: Redis | null;
   private readonly prefix: string;
@@ -89,7 +89,11 @@ export class RedisService implements OnModuleInit, OnModuleDestroy {
     }
   }
 
-  async onModuleDestroy(): Promise<void> {
+  /**
+   * Global modules are destroyed first, so closing here (after every
+   * onModuleDestroy) lets the collector and monitoring release their leases.
+   */
+  async onApplicationShutdown(): Promise<void> {
     if (!this.client) return;
     try {
       await this.client.quit();

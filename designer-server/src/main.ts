@@ -15,6 +15,9 @@ async function bootstrap() {
   const app = await NestFactory.create<NestExpressApplication>(AppModule, {
     bodyParser: false,
   });
+  // SIGTERM/SIGINT run the destroy hooks: PLC sessions are closed and poll
+  // leases released instead of waiting for their TTL on every deploy.
+  app.enableShutdownHooks();
   const config = app.get(ConfigService);
   const uploadDirectory = resolve(
     __dirname,
