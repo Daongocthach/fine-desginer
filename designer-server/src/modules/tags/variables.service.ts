@@ -17,6 +17,10 @@ import { InternalVariableStore } from '../datasources/internal/internal-variable
 import { TagMetadataCache } from '../datasources/tag-metadata-cache.service';
 import { TagValueStore } from '../datasources/tag-value-store.service';
 import { CreateVariableDto, UpdateVariableDto } from './dto/variable.dto';
+import {
+  deleteTagWithBindings,
+  type TagBindingCleanup,
+} from './tag-binding-cleanup';
 
 const VARIABLE_SELECT = {
   id: true,
@@ -115,12 +119,17 @@ export class VariablesService {
     return variable;
   }
 
-  async remove(projectId: string, id: string): Promise<VariableResponse> {
+  async remove(
+    projectId: string,
+    id: string,
+  ): Promise<VariableResponse & { cleanup: TagBindingCleanup }> {
     const current = await this.find(projectId, id);
-    await this.prisma.tag.delete({ where: { id } });
+    const { cleanup } = await deleteTagWithBindings(this.prisma, id, (tx) =>
+      tx.tag.delete({ where: { id } }),
+    );
     await this.values?.remove(current.datasourceId, [variableValueKey(id)]);
     this.tagMetadata.invalidate(projectId);
-    return current;
+    return { ...current, cleanup };
   }
 
   private async reset(variable: VariableResponse): Promise<void> {

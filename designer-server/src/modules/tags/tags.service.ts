@@ -22,6 +22,7 @@ import { TagMetadataCache } from '../datasources/tag-metadata-cache.service';
 import { CreateTagDto } from './dto/create-tag.dto';
 import { CreateTagItemDto, CreateTagsDto } from './dto/create-tags.dto';
 import { UpdateTagDto } from './dto/update-tag.dto';
+import { deleteTagWithBindings } from './tag-binding-cleanup';
 
 /** Tags belong to one project and read/write through a connection of that project. */
 @Injectable()
@@ -161,17 +162,23 @@ export class TagsService {
       this.handleCreateError(error, type);
     }
   }
+  /** Deletes a tag and removes the bindings to it from every screen document (see `deleteTagWithBindings`). */
   async remove(id: string) {
-    const tag = await this.prisma.tag.delete({
-      where: { id },
-      include: { datasource: { select: { type: true } } },
-    });
+    const { tag, cleanup } = await deleteTagWithBindings(
+      this.prisma,
+      id,
+      (tx) =>
+        tx.tag.delete({
+          where: { id },
+          include: { datasource: { select: { type: true } } },
+        }),
+    );
     // The value of an internal variable goes with it.
     if (normalizeType(tag.datasource.type) === INTERNAL_TYPE)
       await this.variables?.remove(tag.datasourceId, [variableValueKey(id)]);
     this.tagMetadata.invalidate(tag.projectId);
     const { datasource: _datasource, ...row } = tag;
-    return row;
+    return { ...row, cleanup };
   }
   private tagData(
     projectId: string,

@@ -10,6 +10,8 @@ describe('VariablesService', () => {
   function setup(existingDatasource: { id: string } | null = { id: 'ds' }) {
     const tx = {
       $executeRaw: jest.fn(),
+      tag: { delete: jest.fn() },
+      widgetBinding: { findMany: jest.fn().mockResolvedValue([]) },
       datasource: {
         findFirst: jest.fn().mockResolvedValue(null),
         create: jest.fn().mockResolvedValue({ id: 'new-ds' }),
@@ -115,9 +117,10 @@ describe('VariablesService', () => {
   });
 
   it('deletes the variable and its value', async () => {
-    const { service, prisma, values } = setup();
+    const { service, tx, values } = setup();
     await service.remove(projectId, 'v1');
-    expect(prisma.tag.delete).toHaveBeenCalledWith({ where: { id: 'v1' } });
+    // In the transaction that also removes its bindings from screen documents.
+    expect(tx.tag.delete).toHaveBeenCalledWith({ where: { id: 'v1' } });
     expect(values.remove).toHaveBeenCalledWith('ds', ['iv|v1']);
   });
 
