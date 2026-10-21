@@ -74,8 +74,8 @@ describe('ProjectLocalizationService glossary', () => {
     });
     expect(tx.projectGlossaryTerm.createMany).toHaveBeenCalledWith({
       data: [
-        { projectId, key: 'pump', texts: { vi: 'Bơm' } },
-        { projectId, key: 'tank', texts: {} },
+        { projectId, key: 'pump', texts: { vi: 'Bơm' }, sortOrder: 0 },
+        { projectId, key: 'tank', texts: {}, sortOrder: 1 },
       ],
     });
   });
