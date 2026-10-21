@@ -36,7 +36,9 @@ import {
 } from '@/common/components/ui/dropdown-menu'
 import { cn } from '@/utils/cn'
 import i18n from '@/i18n/config'
-import type { ProjectLanguage } from '@/features/projects/types'
+import type { ProjectGlossaryTerm, ProjectLanguage } from '@/features/projects/types'
+import { useProjectGlossary } from '@/features/projects/hooks'
+import { applyGlossaryToWidgets } from '@/features/projects/utils'
 import { useShallow } from 'zustand/react/shallow'
 import { useStableCallback } from '@/hooks/useStableCallback'
 import { useSimulatorOverrides, useSimulatorTagValues } from '../hooks/useSimulatorValues'
@@ -474,6 +476,7 @@ const TOUCH_DRAG_THRESHOLD = 6
 const POINTER_DRAG_THRESHOLD = 3
 const NO_ALIGNMENT_GUIDES: AlignmentGuide[] = []
 const NO_DISTANCE_GUIDES: DistanceGuide[] = []
+const NO_GLOSSARY: ProjectGlossaryTerm[] = []
 
 /** Series id of the chart legend item under the pointer, if any. */
 function chartLegendSeriesAt(event: { target: EventTarget | null }): string | undefined {
@@ -610,15 +613,29 @@ export function DesignerCanvas({
     const widgetsById = new Map(state.widgets.map((widget) => [widget.id, widget]))
     return new Map(state.widgets.map((widget) => [widget.id, findPopupOwnerId(widget, widgetsById)]))
   }, [state.widgets])
+  // `{t.key}` glossary tokens show their text in the language being edited. Only the
+  // rendered copies change; the stored widgets keep the tokens, so saving does not bake them in.
+  const glossary = useProjectGlossary(screen?.projectId).data ?? NO_GLOSSARY
+  const defaultLocale =
+    projectLanguages?.find((language) => language.isDefault)?.locale ?? projectLanguages?.[0]?.locale
+  const displayWidgets = useMemo(
+    () =>
+      locale && defaultLocale ? applyGlossaryToWidgets(state.widgets, glossary, locale, defaultLocale) : state.widgets,
+    [defaultLocale, glossary, locale, state.widgets],
+  )
+  const displayWidgetsById = useMemo(
+    () => new Map(displayWidgets.map((widget) => [widget.id, widget])),
+    [displayWidgets],
+  )
   // Popups always render visible on the canvas; a stable copy keeps WidgetRenderer's memo effective.
   const shownPopups = useMemo(
     () =>
       new Map(
-        state.widgets
+        displayWidgets
           .filter((widget) => widget.type.toUpperCase() === 'POPUP')
           .map((widget) => [widget.id, { ...widget, visible: true }]),
       ),
-    [state.widgets],
+    [displayWidgets],
   )
   const focusedPopupId = useMemo(() => {
     for (const selectedId of state.selectedIds) {
@@ -2294,7 +2311,7 @@ export function DesignerCanvas({
             key={widget.id}
             widget={widget}
             zoom={state.zoom}
-            renderedWidget={shownPopups.get(widget.id) ?? widget}
+            renderedWidget={shownPopups.get(widget.id) ?? displayWidgetsById.get(widget.id) ?? widget}
             zIndex={focusedPopupLayer ? 10001 + (popupWidget ? 0 : widget.zIndex + 1) : widget.zIndex}
             selected={selectedIdSet.has(widget.id)}
             selectedCellKey={selectedCell?.widgetId === widget.id ? selectedCell.key : undefined}
@@ -2350,6 +2367,7 @@ export function DesignerCanvas({
       runtime,
       selectedIdSet,
       selectedCell,
+      displayWidgetsById,
       shownPopups,
       state.selectedIds,
       state.widgets,
