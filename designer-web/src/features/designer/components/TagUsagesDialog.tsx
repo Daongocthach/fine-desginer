@@ -1,7 +1,6 @@
 import { useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useNavigate } from 'react-router-dom'
-import { useQuery } from '@tanstack/react-query'
 import { AlertTriangle, ArrowRightLeft, Link2Off, RefreshCw } from 'lucide-react'
 import { Badge } from '@/common/components/ui/badge'
 import { Button } from '@/common/components/ui/button'
@@ -11,7 +10,8 @@ import { paths } from '@/constants/routes'
 import { useProjectTags } from '@/features/tags/hooks'
 import { tagBelongsToProject } from '@/features/widgets/utils/binding-values.utils'
 import { getErrorMessage } from '@/services/api'
-import { getTagUsages, replaceTagInProject, type TagUsage } from '../services/tag-usages.service'
+import { useTagUsages } from '../hooks/useTagUsages'
+import { replaceTagInProject, type TagUsage } from '../services/tag-usages.service'
 import { useOptionalDesignerStore } from '../stores/designer.store'
 import { replaceTagInWidgets } from '../utils/tag-replace.utils'
 import { TagPicker } from './TagPicker'
@@ -22,6 +22,8 @@ interface TagUsagesDialogProps {
   projectId?: string
   /** Screen open in the designer: its widgets can be selected and changed here. */
   screenId?: string
+  /** Tag shown when the dialog opens (e.g. "Where used" of the tag manager). */
+  initialTagId?: string
 }
 
 type View = 'tag' | 'broken' | 'unused'
@@ -31,21 +33,16 @@ type View = 'tag' | 'broken' | 'unused'
  * event handlers), references to tags that no longer exist, tags nothing
  * uses, and replacing a tag by another on the open screen (undoable).
  */
-export function TagUsagesDialog({ open, onOpenChange, projectId, screenId }: TagUsagesDialogProps) {
+export function TagUsagesDialog({ open, onOpenChange, projectId, screenId, initialTagId }: TagUsagesDialogProps) {
   const { t } = useTranslation()
   const navigate = useNavigate()
   const [view, setView] = useState<View>('tag')
-  const [tagId, setTagId] = useState<string>()
+  const [tagId, setTagId] = useState<string | undefined>(initialTagId)
   const [replacement, setReplacement] = useState<string>()
   const [replacingAll, setReplacingAll] = useState(false)
   const [confirmAll, setConfirmAll] = useState(false)
   const tagsQuery = useProjectTags(projectId, open)
-  const usagesQuery = useQuery({
-    queryKey: ['tag-usages', projectId ?? ''],
-    queryFn: ({ signal }) => getTagUsages(projectId ?? '', signal),
-    enabled: open && Boolean(projectId),
-    staleTime: 0,
-  })
+  const usagesQuery = useTagUsages(projectId, open)
   const widgets = useOptionalDesignerStore((state) => state.widgets)
   const actions = useOptionalDesignerStore((state) => state.actions)
   const tags = useMemo(
@@ -74,7 +71,9 @@ export function TagUsagesDialog({ open, onOpenChange, projectId, screenId }: Tag
       return
     }
     onOpenChange(false)
-    navigate(paths.designer(usage.screenId))
+    navigate(
+      `${paths.designer(usage.screenId)}${usage.widgetId ? `?select=${encodeURIComponent(usage.widgetId)}` : ''}`,
+    )
   }
   const replaceOnScreen = () => {
     if (!tagId || !replacement) return

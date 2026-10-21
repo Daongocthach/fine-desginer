@@ -18,6 +18,11 @@ export interface Tag {
   updatedAt?: string
 }
 
+/** Response of a tag delete: the deleted tag and the bindings removed from screen documents. */
+export interface TagDeleteResult extends Tag {
+  cleanup?: { bindings: number; screenIds: string[] }
+}
+
 export interface TagPayload {
   projectId: string
   datasourceId: string

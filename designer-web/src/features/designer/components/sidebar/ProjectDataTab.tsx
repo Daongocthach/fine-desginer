@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState, type DragEvent } from 'react'
+import { useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import {
   BellRing,
@@ -7,6 +8,7 @@ import {
   ChevronDown,
   ChevronRight,
   Copy,
+  ListTree,
   Pencil,
   Plus,
   RefreshCw,
@@ -42,7 +44,7 @@ import { VariableFormDialog } from '@/features/variables/components/VariableForm
 import { useProjectVariables } from '@/features/variables/hooks'
 import type { ProjectVariable } from '@/features/variables/types'
 import { formatVariableValue } from '@/features/variables/utils/variable.utils'
-import { useDesignerStoreApi } from '@/features/designer/stores/designer.store'
+import { useDesignerStore } from '@/features/designer/stores/designer.store'
 import { useDebouncedValue, useStableCallback, useVirtualRows } from '@/hooks'
 import { getErrorMessage } from '@/services/api'
 import { cn } from '@/utils/cn'
@@ -51,6 +53,11 @@ import type { TagDragPayload } from '../../utils/binding.utils'
 import { buildTagListLayout, resolveTagListRow } from '../../utils/tag-list-layout.utils'
 import { RenameTagDialog } from './RenameTagDialog'
 import { TagMonitoringDialog } from '@/features/monitoring/components/TagMonitoringDialog'
+import { TagUsagesDialog } from '../TagUsagesDialog'
+import { TagDeleteImpactNotice } from './TagDeleteImpactNotice'
+import { screenKeys } from '@/features/screens/screens.keys'
+import { tagUsageKeys } from '../../designer.keys'
+import { isDesignerDocumentClean } from '../../utils/design-sync.utils'
 
 export interface ProjectDataTabProps {
   projectId: string
@@ -142,7 +149,8 @@ export function ProjectDataTab({
   const { t } = useTranslation()
   const deleteTag = useDeleteTag()
   const refreshTagList = useRefreshTagList(projectId)
-  const store = useDesignerStoreApi()
+  const screenId = useDesignerStore((state) => state.screen?.id)
+  const queryClient = useQueryClient()
   const [search, setSearch] = useState('')
   const debouncedSearch = useDebouncedValue(search.trim(), SEARCH_DEBOUNCE_MS)
   const summaryQuery = useProjectTagSummary(projectId, debouncedSearch)
@@ -152,8 +160,16 @@ export function ProjectDataTab({
   const groups = summary?.groups ?? EMPTY_GROUPS
   const [selected, setSelected] = useState<TableTagItem | null>(null)
   const [deletingTag, setDeletingTag] = useState<TableTagItem | null>(null)
+  // Deleting rewrites the documents bound to the tag: the open screen must be saved first, or its next save conflicts.
+  const openScreenBusy = useDesignerStore(
+    (state) =>
+      Boolean(deletingTag) &&
+      !isDesignerDocumentClean(state) &&
+      state.widgets.some((widget) => widget.bindings?.some((binding) => binding.tagId === deletingTag?.id)),
+  )
   const [renamingTag, setRenamingTag] = useState<TableTagItem | null>(null)
   const [monitoringTag, setMonitoringTag] = useState<TableTagItem | null>(null)
+  const [usagesTagId, setUsagesTagId] = useState<string>()
   const [collapsedGroups, setCollapsedGroups] = useState<Record<string, boolean>>({})
   const [copiedSnippet, setCopiedSnippet] = useState(false)
 
@@ -238,22 +254,24 @@ export function ProjectDataTab({
 
     const tagId = deletingTag.id
     try {
-      await deleteTag.mutateAsync({ id: tagId, projectId })
+      const result = await deleteTag.mutateAsync({ id: tagId, projectId })
 
-      // Bindings to the deleted tag are removed from the open document as well.
-      const { widgets, actions } = store.getState()
-      if (widgets.some((widget) => widget.bindings?.some((binding) => binding.tagId === tagId))) {
-        actions.replaceWidgets(
-          widgets.map((widget) => ({
-            ...widget,
-            bindings: widget.bindings?.filter((binding) => binding.tagId !== tagId),
-          })),
-        )
-      }
+      // The server removed the bindings from the screen documents: the open
+      // designer (saved, see `openScreenBusy`) loads its new version at once.
+      void queryClient.invalidateQueries({ queryKey: screenKeys.all })
+      void queryClient.invalidateQueries({ queryKey: tagUsageKeys.project(projectId) })
 
       setSelected((current) => (current?.id === tagId ? null : current))
       setDeletingTag(null)
-      toast.success(t('designer.dataTab.toast.deleted'))
+      const cleanup = result.cleanup
+      toast.success(
+        cleanup?.bindings
+          ? t('designer.dataTab.toast.deletedWithBindings', {
+              count: cleanup.bindings,
+              screens: cleanup.screenIds.length,
+            })
+          : t('designer.dataTab.toast.deleted'),
+      )
     } catch (error) {
       toast.error(getErrorMessage(error, t('designer.dataTab.toast.deleteFailed')))
     }
@@ -613,6 +631,19 @@ export function ProjectDataTab({
                     <BellRing aria-hidden="true" />
                     <span>{t('monitoring.tagDialog.open')}</span>
                   </Button>
+                  {/* Not while picking: the usages dialog picks tags through this tab itself. */}
+                  {!onPickTag && (
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="xs"
+                      onClick={() => setUsagesTagId(selectedTag.id)}
+                      title={t('designer.tagUsages.whereUsed')}
+                    >
+                      <ListTree aria-hidden="true" />
+                      <span>{t('designer.tagUsages.whereUsed')}</span>
+                    </Button>
+                  )}
                   {canEdit && (
                     <>
                       <Button
@@ -722,6 +753,15 @@ export function ProjectDataTab({
       </div>
 
       <RenameTagDialog projectId={projectId} tag={renamingTag} onClose={() => setRenamingTag(null)} />
+      {usagesTagId && (
+        <TagUsagesDialog
+          open
+          onOpenChange={(open) => !open && setUsagesTagId(undefined)}
+          projectId={projectId}
+          screenId={screenId}
+          initialTagId={usagesTagId}
+        />
+      )}
       {monitoringTag && (
         <TagMonitoringDialog
           projectId={projectId}
@@ -747,10 +787,23 @@ export function ProjectDataTab({
               {t('designer.dataTab.deleteDialog.description', { name: deletingTag?.name ?? '' })}
             </AlertDialogDescription>
           </AlertDialogHeader>
+          {deletingTag && (
+            <TagDeleteImpactNotice
+              projectId={projectId}
+              tagId={deletingTag.id}
+              onShowUsages={() => {
+                setUsagesTagId(deletingTag.id)
+                setDeletingTag(null)
+              }}
+            />
+          )}
+          {openScreenBusy && (
+            <p className="text-xs text-muted-foreground">{t('designer.dataTab.deleteDialog.waitForSave')}</p>
+          )}
           <AlertDialogFooter>
             <AlertDialogCancel disabled={deleteTag.isPending}>{t('common.cancel')}</AlertDialogCancel>
             <AlertDialogAction
-              disabled={deleteTag.isPending}
+              disabled={deleteTag.isPending || openScreenBusy}
               onClick={(event) => {
                 event.preventDefault()
                 void removeTag()

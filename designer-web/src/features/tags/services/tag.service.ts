@@ -2,6 +2,7 @@ import { api, withQuery } from '@/services/api'
 import type {
   Tag,
   TagBulkPayload,
+  TagDeleteResult,
   TagListPage,
   TagListPageParams,
   TagListSummary,
@@ -47,7 +48,7 @@ export function updateTag(id: string, payload: TagUpdatePayload) {
 }
 
 export function deleteTag(id: string) {
-  return api.delete<Tag>(`/tags/${id}`)
+  return api.delete<TagDeleteResult>(`/tags/${id}`)
 }
 
 /**

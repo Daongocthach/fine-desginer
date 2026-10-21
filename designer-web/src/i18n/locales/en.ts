@@ -2962,6 +2962,7 @@ export const en: TranslationResource = {
       replaceProject: 'Replace in whole project',
       replaceProjectGo: 'Yes, replace everywhere',
       open: 'Tag cross-reference',
+      whereUsed: 'Where used',
       title: 'Tag cross-reference',
       description: 'Where tags are used across the project, broken references and unused tags.',
       views: {
@@ -3152,6 +3153,14 @@ export const en: TranslationResource = {
         title: 'Delete tag?',
         description:
           'The tag “{{name}}” will be deleted from the project and all widget bindings to it will be removed. This cannot be undone.',
+        checking: 'Checking where the tag is used…',
+        checkFailed: 'Could not check where the tag is used.',
+        unused: 'The tag is not used anywhere.',
+        used: 'Used in {{count}} places on {{screens}} screens',
+        bindingsRemoved: '{{count}} bindings will be removed from the screens.',
+        othersBroken:
+          '{{count}} other references (formulas, writes, scripts, events, text…) will become broken: fix them in the Problems tab or the tag cross-reference.',
+        waitForSave: 'The open screen has unsaved changes and uses this tag: wait until it is saved, then delete.',
       },
       renameDialog: {
         title: 'Rename tag',
@@ -3159,6 +3168,7 @@ export const en: TranslationResource = {
       },
       toast: {
         deleted: 'Tag deleted',
+        deletedWithBindings: 'Tag deleted, {{count}} bindings removed on {{screens}} screens',
         deleteFailed: 'Could not delete the tag',
         renamed: 'Tag renamed to “{{name}}”',
         renameFailed: 'Could not rename the tag',

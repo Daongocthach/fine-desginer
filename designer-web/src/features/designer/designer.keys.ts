@@ -14,3 +14,8 @@ export const symbolKeys = {
   all: ['project-symbols'] as const,
   project: (projectId: string) => [...symbolKeys.all, projectId] as const,
 }
+
+export const tagUsageKeys = {
+  all: ['tag-usages'] as const,
+  project: (projectId: string) => [...tagUsageKeys.all, projectId] as const,
+}

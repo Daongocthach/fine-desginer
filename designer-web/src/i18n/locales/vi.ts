@@ -2951,6 +2951,7 @@ export const vi = {
       replaceProject: 'Thay trong toàn dự án',
       replaceProjectGo: 'Đồng ý, thay tất cả',
       open: 'Tra cứu biến',
+      whereUsed: 'Nơi dùng',
       title: 'Tra cứu biến',
       description: 'Biến được dùng ở đâu trong dự án, liên kết hỏng và biến chưa dùng.',
       views: {
@@ -3140,6 +3141,14 @@ export const vi = {
         title: 'Xóa biến?',
         description:
           'Biến “{{name}}” sẽ bị xóa khỏi dự án và mọi liên kết widget tới biến cũng sẽ bị gỡ. Thao tác này không thể hoàn tác.',
+        checking: 'Đang kiểm tra nơi dùng biến…',
+        checkFailed: 'Không kiểm tra được nơi dùng biến.',
+        unused: 'Biến chưa được dùng ở đâu.',
+        used: 'Đang dùng ở {{count}} chỗ trên {{screens}} màn hình',
+        bindingsRemoved: '{{count}} liên kết sẽ được gỡ khỏi các màn hình.',
+        othersBroken:
+          '{{count}} chỗ khác (công thức, lệnh ghi, script, sự kiện, văn bản…) sẽ thành tham chiếu hỏng: sửa ở tab Kiểm tra hoặc Tra cứu biến.',
+        waitForSave: 'Màn hình đang mở có thay đổi chưa lưu và dùng biến này: đợi lưu xong rồi xóa.',
       },
       renameDialog: {
         title: 'Đổi tên biến',
@@ -3147,6 +3156,7 @@ export const vi = {
       },
       toast: {
         deleted: 'Đã xóa biến',
+        deletedWithBindings: 'Đã xóa biến và gỡ {{count}} liên kết trên {{screens}} màn hình',
         deleteFailed: 'Không thể xóa biến',
         renamed: 'Đã đổi tên biến thành “{{name}}”',
         renameFailed: 'Không thể đổi tên biến',

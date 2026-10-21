@@ -2915,6 +2915,7 @@ export const zh: TranslationResource = {
       replaceProject: '在整个项目中替换',
       replaceProjectGo: '确定，全部替换',
       open: '变量交叉引用',
+      whereUsed: '引用位置',
       title: '变量交叉引用',
       description: '变量在项目中的使用位置、失效引用和未使用的变量。',
       views: {
@@ -3102,6 +3103,14 @@ export const zh: TranslationResource = {
       deleteDialog: {
         title: '删除变量？',
         description: '变量“{{name}}”将从项目中删除，所有绑定到该变量的组件也会被解除绑定。此操作无法撤销。',
+        checking: '正在检查变量的引用位置…',
+        checkFailed: '无法检查变量的引用位置。',
+        unused: '该变量未被使用。',
+        used: '在 {{screens}} 个画面中被引用 {{count}} 处',
+        bindingsRemoved: '将从画面中移除 {{count}} 个绑定。',
+        othersBroken:
+          '其他 {{count}} 处引用（公式、写入、脚本、事件、文本…）将失效：请在“检查”页或变量交叉引用中修复。',
+        waitForSave: '当前打开的画面有未保存的更改且使用了此变量：请等待保存完成后再删除。',
       },
       renameDialog: {
         title: '重命名变量',
@@ -3109,6 +3118,7 @@ export const zh: TranslationResource = {
       },
       toast: {
         deleted: '已删除变量',
+        deletedWithBindings: '已删除变量，并在 {{screens}} 个画面中移除 {{count}} 个绑定',
         deleteFailed: '无法删除变量',
         renamed: '变量已重命名为“{{name}}”',
         renameFailed: '无法重命名变量',
