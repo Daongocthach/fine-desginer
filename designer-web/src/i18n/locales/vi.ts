@@ -2478,8 +2478,6 @@ export const vi = {
         pointsCount_other: '{{count}} điểm',
         showGrid: 'Hiện lưới',
         showPoints: 'Hiện điểm',
-        showStatus: 'Hiện trạng thái',
-        statusText: 'Chữ trạng thái',
         autoScale: 'Tự động co giãn',
         yMin: 'Y min',
         yMax: 'Y max',

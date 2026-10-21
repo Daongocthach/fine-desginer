@@ -34,9 +34,9 @@ export interface ChartGeneralConfig {
   title?: string
   /** @deprecated Charts no longer render a header; kept for stored documents. */
   showHeader?: boolean
-  /** Live status dot overlay (default true). */
+  /** @deprecated Charts no longer render a live status badge; kept for stored documents. */
   showStatus?: boolean
-  /** Text next to the status dot (default "LIVE"; empty shows only the dot). */
+  /** @deprecated Charts no longer render a live status badge; kept for stored documents. */
   statusText?: string
   showLegend?: boolean
   /** Side of the chart the legend sits on (default: top; pie and donut: right). */

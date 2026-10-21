@@ -2,7 +2,6 @@ import { useState, useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { WidgetComponentProps } from '../types'
 import { ChartNoData } from './SampleData'
-import { ChartStatusBadge } from './ChartStatusBadge'
 import { useWidgetSampleMode } from '../hooks/useWidgetSampleMode'
 import { chartLegendSettings, normalizeChartSeries, seriesLabel } from '../utils/chart-series.utils'
 import { ChartLegend, ChartWithLegend } from './ChartLegend'
@@ -129,7 +128,6 @@ export function PieChartWidget({ widget, value, values, runtime }: WidgetCompone
 
   return (
     <div className="relative flex h-full w-full flex-col text-hmi-text select-none">
-      <ChartStatusBadge config={config} active={isLive || (sample && sampleAllowed)} />
 
       <ChartWithLegend
         settings={legend}

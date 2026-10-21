@@ -1592,19 +1592,6 @@ function ChartDesign({ widget, onConfigChange, onChange, projectId, layout, effe
             value={configString(config, 'unit')}
             onChange={(unit) => onConfigChange({ unit })}
           />
-          <ToggleControl
-            label={t('designer.inspector.fields.showStatus')}
-            value={configBoolean(config, 'showStatus', true)}
-            onChange={(showStatus) => onConfigChange({ showStatus })}
-          />
-          {configBoolean(config, 'showStatus', true) && (
-            <TextControl
-              enableSymbols
-              label={t('designer.inspector.fields.statusText')}
-              value={configString(config, 'statusText', 'LIVE')}
-              onChange={(statusText) => onConfigChange({ statusText })}
-            />
-          )}
           {!isPie && (
             <ToggleControl
               label={t('designer.inspector.fields.showGrid')}

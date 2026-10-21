@@ -4,7 +4,6 @@ import { useTranslation } from 'react-i18next'
 import type { WidgetComponentProps } from '../types'
 import { widgetText as text } from '../utils/widget-values.utils'
 import { ChartNoData } from './SampleData'
-import { ChartStatusBadge } from './ChartStatusBadge'
 import { useWidgetSampleMode } from '../hooks/useWidgetSampleMode'
 import { chartLegendSettings, normalizeChartSeries, seriesLabel } from '../utils/chart-series.utils'
 import { ChartLegend, ChartWithLegend } from './ChartLegend'
@@ -181,7 +180,6 @@ export function BarChartWidget({ widget, value, values, runtime }: WidgetCompone
         fontSize: typeof config.fontSize === 'number' ? config.fontSize : undefined,
       }}
     >
-      <ChartStatusBadge config={config} active={isLive || (sample && sampleAllowed)} />
 
       <ChartWithLegend
         settings={legend}

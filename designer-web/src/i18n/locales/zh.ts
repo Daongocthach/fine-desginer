@@ -2447,8 +2447,6 @@ export const zh: TranslationResource = {
         pointsCount_other: '{{count}} 个点',
         showGrid: '显示网格',
         showPoints: '显示数据点',
-        showStatus: '显示状态',
-        statusText: '状态文字',
         autoScale: '自动缩放',
         yMin: 'Y 最小值',
         yMax: 'Y 最大值',

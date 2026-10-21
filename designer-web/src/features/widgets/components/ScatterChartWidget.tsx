@@ -3,7 +3,6 @@ import { useTranslation } from 'react-i18next'
 import type { WidgetComponentProps } from '../types'
 import { widgetText as text } from '../utils/widget-values.utils'
 import { ChartNoData } from './SampleData'
-import { ChartStatusBadge } from './ChartStatusBadge'
 import { useWidgetSampleMode } from '../hooks/useWidgetSampleMode'
 import { chartLegendSettings, normalizeChartSeries, seriesLabel } from '../utils/chart-series.utils'
 import { ChartLegend, ChartWithLegend } from './ChartLegend'
@@ -169,7 +168,6 @@ export function ScatterChartWidget({ widget, value, values, runtime }: WidgetCom
         fontSize: typeof config.fontSize === 'number' ? config.fontSize : undefined,
       }}
     >
-      <ChartStatusBadge config={config} active={isLive || (sample && sampleAllowed)} />
 
       {config.showTooltip !== false && hoveredPoint && (
         <div className="absolute top-1 left-2 z-20 rounded bg-slate-900/90 px-2 py-1 text-[10px] text-white shadow pointer-events-none">

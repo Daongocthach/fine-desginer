@@ -4,7 +4,6 @@ import { useTranslation } from 'react-i18next'
 import type { WidgetComponentProps } from '../types'
 import { widgetText as text } from '../utils/widget-values.utils'
 import { ChartNoData, SampleDataBadge } from './SampleData'
-import { ChartStatusBadge } from './ChartStatusBadge'
 import { useWidgetSampleMode } from '../hooks/useWidgetSampleMode'
 import { chartLegendSettings, normalizeChartSeries, seriesLabel } from '../utils/chart-series.utils'
 import { ChartLegend, ChartWithLegend } from './ChartLegend'
@@ -388,11 +387,7 @@ export function LineChartWidget({ widget, value, values, runtime, projectId }: W
           <ChartNoData message={t('widgets.noData', 'Chưa có dữ liệu')} />
         ) : (
           <div className="relative min-h-0 flex-1 flex flex-col">
-            {sample && sampleAllowed && config.sampleSeries !== undefined ? (
-              <SampleDataBadge />
-            ) : (
-              <ChartStatusBadge config={config} active={isLive || (sample && sampleAllowed)} />
-            )}
+            {sample && sampleAllowed && config.sampleSeries !== undefined && <SampleDataBadge />}
 
             {/* Tooltip display */}
             {config.showTooltip !== false && hoveredPoint && (
