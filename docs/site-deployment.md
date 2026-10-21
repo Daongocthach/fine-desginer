@@ -134,6 +134,8 @@ sudo ./scripts/upgrade.sh
 
 Trình tự: kiểm tra gói → backup → nạp image mới → cập nhật `docker-compose.yml`/scripts (giữ `.env`, certs, backups và thêm biến mới vào `.env`) → khởi động (server tự chạy migration) → chờ healthy.
 
+Server healthy khi `GET /api/health/ready` trả 200: PostgreSQL trả lời trong 2 giây và Redis (nếu có `REDIS_URL`) đang kết nối. Khi Redis đã cấu hình nhưng mất kết nối, server không nhận quyền đọc PLC và chạy cảnh báo (tránh hai instance cùng đọc), nên được coi là chưa sẵn sàng. `GET /api/health` chỉ cho biết tiến trình còn sống.
+
 Nếu server hoặc web không healthy, script tự quay về phiên bản cũ và khôi phục database từ bản backup vừa tạo. Log lỗi được lưu tại `upgrade-failed-<ver>.log`.
 
 Vì các site nâng cấp lệch nhau và có cơ chế quay lại, migration nên theo hướng mở rộng: thêm bảng hoặc cột; việc xóa hay đổi tên cột để sang phiên bản sau, khi code không còn dùng.

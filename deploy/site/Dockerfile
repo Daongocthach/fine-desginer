@@ -65,7 +65,7 @@ RUN chmod +x ./site/entrypoint.sh \
 USER node
 EXPOSE 3000
 HEALTHCHECK --interval=15s --timeout=5s --start-period=90s --retries=5 \
-  CMD curl -fsS http://127.0.0.1:3000/api/health || exit 1
+  CMD curl -fsS http://127.0.0.1:3000/api/health/ready || exit 1
 ENTRYPOINT ["/usr/bin/tini", "--", "./site/entrypoint.sh"]
 CMD ["node", "dist/main.js"]
 
