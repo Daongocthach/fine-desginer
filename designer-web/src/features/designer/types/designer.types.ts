@@ -34,9 +34,9 @@ export type ProjectSidebarTab =
   | 'data'
 
 /** Main tabs of the right sidebar. */
-export type RightSidebarTab = 'design' | 'operation' | 'layers'
+export type RightSidebarTab = 'design' | 'operation' | 'layers' | 'problems'
 /** Tabs whose content is the inspector of the selection (or of the screen). */
-export type InspectorTab = Exclude<RightSidebarTab, 'layers'>
+export type InspectorTab = Exclude<RightSidebarTab, 'layers' | 'problems'>
 
 /** A screen together with its widgets, e.g. one undo/redo history entry. */
 export interface DesignerSnapshot {

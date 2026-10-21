@@ -1687,6 +1687,7 @@ export const zh: TranslationResource = {
       tabsLabel: '属性面板',
       design: '设计',
       layers: '图层',
+      problems: '检查',
       close: '关闭属性面板',
     },
     layers: {
@@ -2880,6 +2881,31 @@ export const zh: TranslationResource = {
       popupParamsSuggestions: '有匹配变量的前缀',
       popupParamsTarget: '代替 {{name}} 显示的变量',
       popupParamsReset: '对 {{name}} 使用弹窗原变量',
+    },
+    problems: {
+      tagsLoading: '正在加载变量：尚未检查失效引用。',
+      none: '此画面未发现问题。',
+      listLabel: '画面问题',
+      badge: '{{count}} 个错误和警告',
+      missingTag: '变量已删除',
+      missingTagNamed: '变量 {{tag}} 已删除：请选择其他变量或解除绑定',
+      severity: {
+        error: '{{count}} 个错误',
+        warning: '{{count}} 个警告',
+        info: '{{count}} 个提示',
+      },
+      severityLabel: {
+        error: '错误',
+        warning: '警告',
+        info: '提示',
+      },
+      kinds: {
+        brokenTag: '引用了不存在的变量（{{property}}）',
+        writeReadOnly: '写入只读变量 {{tag}}（{{property}}）',
+        typeMismatch: '字符串变量 {{tag}} 绑定到需要数值或开关量的“{{property}}”：请添加公式或值规则',
+        emptyBinding: '绑定“{{property}}”未选择变量',
+        unbound: '未绑定任何变量',
+      },
     },
     tagUsages: {
       replacedProject: '已在 {{screens}} 个画面中替换 {{count}} 处',

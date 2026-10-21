@@ -75,6 +75,7 @@ export function WriteTagActionForm({
     <div className="space-y-2">
       <TagPicker
         tags={writableTags}
+        flagMissing={false}
         value={action.target ?? undefined}
         onChange={(tagId) => update({ target: tagId })}
         onClear={() => update({ target: null })}

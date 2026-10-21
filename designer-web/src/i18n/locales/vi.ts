@@ -1712,6 +1712,7 @@ export const vi = {
       tabsLabel: 'Bảng thuộc tính',
       design: 'Thiết kế',
       layers: 'Lớp',
+      problems: 'Kiểm tra',
       close: 'Đóng thanh thuộc tính',
     },
     layers: {
@@ -2916,6 +2917,31 @@ export const vi = {
       popupParamsSuggestions: 'Tiền tố có biến phù hợp',
       popupParamsTarget: 'Biến hiển thị thay cho {{name}}',
       popupParamsReset: 'Dùng lại biến gốc của popup cho {{name}}',
+    },
+    problems: {
+      tagsLoading: 'Đang tải danh sách biến: chưa kiểm tra liên kết hỏng.',
+      none: 'Không phát hiện vấn đề nào trên màn hình này.',
+      listLabel: 'Vấn đề của màn hình',
+      badge: '{{count}} lỗi và cảnh báo',
+      missingTag: 'Biến đã bị xóa',
+      missingTagNamed: 'Biến {{tag}} đã bị xóa: chọn biến khác hoặc gỡ liên kết',
+      severity: {
+        error: '{{count}} lỗi',
+        warning: '{{count}} cảnh báo',
+        info: '{{count}} gợi ý',
+      },
+      severityLabel: {
+        error: 'Lỗi',
+        warning: 'Cảnh báo',
+        info: 'Gợi ý',
+      },
+      kinds: {
+        brokenTag: 'Trỏ tới biến không còn tồn tại ({{property}})',
+        writeReadOnly: 'Ghi vào biến chỉ đọc {{tag}} ({{property}})',
+        typeMismatch: 'Biến chuỗi {{tag}} gắn vào "{{property}}" cần số hoặc bật/tắt: thêm công thức hoặc luật giá trị',
+        emptyBinding: 'Liên kết "{{property}}" chưa chọn biến',
+        unbound: 'Chưa gắn biến nào',
+      },
     },
     tagUsages: {
       replacedProject: 'Đã thay {{count}} chỗ trên {{screens}} màn hình',

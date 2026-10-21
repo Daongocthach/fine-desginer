@@ -51,7 +51,10 @@ export function InlineTagBinding({
     [projectId, query.data],
   )
   const binding = (widget.bindings ?? []).find((item) => item.property === property && item.tagId)
-  const tag = binding ? (tags.find((item) => item.id === binding.tagId) ?? binding.tag) : undefined
+  const liveTag = binding ? tags.find((item) => item.id.toLowerCase() === binding.tagId?.toLowerCase()) : undefined
+  const tag = liveTag ?? binding?.tag
+  // Loaded list without the tag: it was deleted (the embedded summary may still show its old name).
+  const missing = Boolean(binding && query.isSuccess && !liveTag)
   const transform = (binding?.transform ?? binding?.config ?? {}) as WidgetConfig
   const decimals = typeof transform.decimals === 'number' ? transform.decimals : null
 
@@ -81,11 +84,18 @@ export function InlineTagBinding({
               type="button"
               variant="ghost"
               aria-label={
-                binding
-                  ? t('designer.inspector.token.boundTo', { property: label, tag: tag?.name ?? binding.tagId })
-                  : t('designer.inspector.token.bind', { property: label })
+                missing
+                  ? t('designer.problems.missingTagNamed', { tag: tag?.name ?? binding?.tagId })
+                  : binding
+                    ? t('designer.inspector.token.boundTo', { property: label, tag: tag?.name ?? binding.tagId })
+                    : t('designer.inspector.token.bind', { property: label })
               }
-              className={cn(TAG_TOKEN_CLASS_NAME, 'h-auto min-w-0 truncate p-0 hover:bg-transparent active:scale-100')}
+              title={missing ? t('designer.problems.missingTagNamed', { tag: tag?.name ?? binding?.tagId }) : undefined}
+              className={cn(
+                TAG_TOKEN_CLASS_NAME,
+                'h-auto min-w-0 truncate p-0 hover:bg-transparent active:scale-100',
+                missing && 'text-destructive line-through decoration-destructive/70 hover:decoration-destructive',
+              )}
             >
               <span className="truncate">{tokenText}</span>
             </Button>

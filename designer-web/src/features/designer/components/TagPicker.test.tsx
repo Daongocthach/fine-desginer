@@ -33,6 +33,29 @@ describe('TagPicker', () => {
     expect(screen.getByRole('button', { name: 'Biến (Tag)' })).toHaveTextContent('Đổi')
   })
 
+  it('marks a value that is not a tag of the project as a deleted tag', () => {
+    renderWithProviders(
+      <TagPicker projectId="p1" tags={mockTags} value="tag-gone" onChange={() => {}} label="Biến (Tag)" />,
+    )
+    const field = screen.getByRole('button', { name: 'Biến (Tag)' })
+    expect(field).toHaveTextContent('Biến đã bị xóa')
+    expect(field).toHaveAttribute('aria-invalid', 'true')
+  })
+
+  it('does not mark a value outside a filtered list as deleted', () => {
+    renderWithProviders(
+      <TagPicker
+        projectId="p1"
+        tags={mockTags}
+        value="tag-read-only"
+        flagMissing={false}
+        onChange={() => {}}
+        label="Biến (Tag)"
+      />,
+    )
+    expect(screen.getByRole('button', { name: 'Biến (Tag)' })).not.toHaveAttribute('aria-invalid')
+  })
+
   it('calls onClear when unbind button is clicked', () => {
     const onClear = vi.fn()
     renderWithProviders(

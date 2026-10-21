@@ -12,11 +12,12 @@ import { useDesignerStore } from '../stores/designer.store'
 import type { InspectorTab, RightSidebarTab } from '../types'
 import { DesignerLayersPanel } from './DesignerLayersPanel'
 import { InspectorSelectionHeader } from './inspector/InspectorSelectionHeader'
+import { ScreenProblemsBadge, ScreenProblemsPanel } from './ScreenProblemsPanel'
 
-const TAB_ORDER: RightSidebarTab[] = ['design', 'operation', 'layers']
+const TAB_ORDER: RightSidebarTab[] = ['design', 'operation', 'layers', 'problems']
 
 /**
- * Right sidebar: Design | Operation | Layers. It owns the active tab and the
+ * Right sidebar: Design | Operation | Layers | Problems. It owns the active tab and the
  * open/closed state of the inspector groups. Both live as long as the
  * `DesignerProvider` of the screen (the sidebar is only hidden when closed),
  * so changing the selection, switching tabs or reopening the sidebar keeps
@@ -55,6 +56,7 @@ export function DesignerRightSidebar({
     design: t('designer.rightSidebar.design'),
     operation: t('designer.rightSidebar.operation'),
     layers: t('designer.rightSidebar.layers'),
+    problems: t('designer.rightSidebar.problems'),
   }
   return (
     <aside className="relative flex h-full w-full flex-col border-l border-border bg-background">
@@ -80,7 +82,7 @@ export function DesignerRightSidebar({
               aria-label={t('designer.rightSidebar.tabsLabel')}
               className={cn(
                 'grid h-full w-full p-0 bg-transparent rounded-none',
-                tabOrder.length === 2 ? 'grid-cols-2' : 'grid-cols-3',
+                tabOrder.length === 3 ? 'grid-cols-3' : 'grid-cols-4',
               )}
             >
               {tabOrder.map((id) => (
@@ -91,6 +93,7 @@ export function DesignerRightSidebar({
                   className="relative h-full w-full rounded-none border-b-2 border-transparent px-2 py-0 text-xs font-medium text-muted-foreground transition-colors hover:text-foreground data-[state=active]:border-primary data-[state=active]:text-primary data-[state=active]:font-semibold data-[state=active]:shadow-none bg-transparent"
                 >
                   {labels[id]}
+                  {id === 'problems' && <ScreenProblemsBadge />}
                 </TabsTrigger>
               ))}
             </TabsList>
@@ -106,6 +109,14 @@ export function DesignerRightSidebar({
           )}
           <TabsContent value="layers" className="min-h-0 flex-1 overflow-hidden mt-0">
             <DesignerLayersPanel onZoomToWidget={onZoomToWidget} />
+          </TabsContent>
+          <TabsContent value="problems" className="min-h-0 flex-1 overflow-hidden mt-0">
+            <ScreenProblemsPanel
+              onOpenWidget={(widgetId) => {
+                onZoomToWidget?.(widgetId)
+                setTab('operation')
+              }}
+            />
           </TabsContent>
         </Tabs>
       </InspectorSectionsContext.Provider>

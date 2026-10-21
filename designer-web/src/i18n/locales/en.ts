@@ -1717,6 +1717,7 @@ export const en: TranslationResource = {
       tabsLabel: 'Properties panel',
       design: 'Design',
       layers: 'Layers',
+      problems: 'Problems',
       close: 'Collapse properties panel',
     },
     layers: {
@@ -2926,6 +2927,32 @@ export const en: TranslationResource = {
       popupParamsSuggestions: 'Prefixes with matching tags',
       popupParamsTarget: 'Tag shown for {{name}}',
       popupParamsReset: "Use the popup's own tag for {{name}}",
+    },
+    problems: {
+      tagsLoading: 'Loading tags: broken references are not checked yet.',
+      none: 'No problems found on this screen.',
+      listLabel: 'Screen problems',
+      badge: '{{count}} errors and warnings',
+      missingTag: 'Deleted tag',
+      missingTagNamed: 'Tag {{tag}} was deleted: pick another tag or unbind',
+      severity: {
+        error: 'Errors: {{count}}',
+        warning: 'Warnings: {{count}}',
+        info: 'Hints: {{count}}',
+      },
+      severityLabel: {
+        error: 'Error',
+        warning: 'Warning',
+        info: 'Hint',
+      },
+      kinds: {
+        brokenTag: 'Refers to a tag that no longer exists ({{property}})',
+        writeReadOnly: 'Writes to read-only tag {{tag}} ({{property}})',
+        typeMismatch:
+          'Text tag {{tag}} drives "{{property}}", which needs a number or on/off: add a formula or value rules',
+        emptyBinding: 'Binding "{{property}}" has no tag',
+        unbound: 'No tag bound',
+      },
     },
     tagUsages: {
       replacedProject: 'Replaced in {{count}} places on {{screens}} screens',

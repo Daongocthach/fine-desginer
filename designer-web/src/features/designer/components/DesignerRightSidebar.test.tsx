@@ -92,11 +92,16 @@ function renderSidebar(
 const tab = (name: string) => screen.getByRole('tab', { name })
 
 describe('DesignerRightSidebar', () => {
-  it('has exactly the Design, Operation and Layers tabs and one close button', () => {
+  it('has exactly the Design, Operation, Layers and Problems tabs and one close button', () => {
     const onClose = vi.fn()
     renderSidebar(undefined, onClose)
     expect(screen.getAllByRole('tablist')).toHaveLength(1)
-    expect(screen.getAllByRole('tab').map((item) => item.textContent)).toEqual(['Thiết kế', 'Dữ liệu', 'Lớp'])
+    expect(screen.getAllByRole('tab').map((item) => item.textContent)).toEqual([
+      'Thiết kế',
+      'Dữ liệu',
+      'Lớp',
+      'Kiểm tra',
+    ])
     expect(tab('Thiết kế')).toHaveAttribute('aria-selected', 'true')
     expect(screen.getByRole('tabpanel')).toHaveAccessibleName('Thiết kế')
     const closeBtn = screen.getByRole('button', { name: 'Đóng thanh thuộc tính' })
@@ -108,7 +113,7 @@ describe('DesignerRightSidebar', () => {
   it('hides the Operation (Dữ liệu) tab when a TAG_TABLE widget is selected', () => {
     const getStore = renderSidebar([widget('T', { type: 'TAG_TABLE' })])
     act(() => getStore().getState().actions.select(['T']))
-    expect(screen.getAllByRole('tab').map((item) => item.textContent)).toEqual(['Thiết kế', 'Lớp'])
+    expect(screen.getAllByRole('tab').map((item) => item.textContent)).toEqual(['Thiết kế', 'Lớp', 'Kiểm tra'])
     expect(screen.queryByRole('tab', { name: 'Dữ liệu' })).not.toBeInTheDocument()
   })
 
@@ -119,9 +124,25 @@ describe('DesignerRightSidebar', () => {
     expect(tab('Dữ liệu')).toHaveAttribute('aria-selected', 'true')
     expect(tab('Dữ liệu')).toHaveFocus()
     fireEvent.keyDown(tab('Dữ liệu'), { key: 'End' })
-    expect(tab('Lớp')).toHaveAttribute('aria-selected', 'true')
-    fireEvent.keyDown(tab('Lớp'), { key: 'Home' })
+    expect(tab('Kiểm tra')).toHaveAttribute('aria-selected', 'true')
+    fireEvent.keyDown(tab('Kiểm tra'), { key: 'Home' })
     expect(tab('Thiết kế')).toHaveAttribute('aria-selected', 'true')
+  })
+
+  it('lists binding problems with a count on the tab and opens the widget of a problem', () => {
+    const getStore = renderSidebar([
+      widget('Speed', { type: 'NUMERIC_VALUE', bindings: [{ property: 'value' }] }),
+      widget('Title'),
+    ])
+    const problemsTab = screen.getByRole('tab', { name: /Kiểm tra/ })
+    expect(within(problemsTab).getByLabelText('1 lỗi và cảnh báo')).toHaveTextContent('1')
+    fireEvent.mouseDown(problemsTab)
+    fireEvent.click(problemsTab)
+    const list = screen.getByRole('list', { name: 'Vấn đề của màn hình' })
+    expect(within(list).getAllByRole('listitem')).toHaveLength(2)
+    fireEvent.click(within(list).getByRole('button', { name: /Liên kết .* chưa chọn biến/ }))
+    expect(getStore().getState().selectedIds).toEqual(['Speed'])
+    expect(tab('Dữ liệu')).toHaveAttribute('aria-selected', 'true')
   })
 
   it('shows the screen without a selection and its events in Operation', () => {
