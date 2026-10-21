@@ -11,6 +11,7 @@ import {
   getDesignerAgentContext,
   getDesignerAgentProgress,
   getDesignerAgentSettings,
+  getDesignerAgentUsage,
   listAgentConversations,
   listAgentMessages,
   sendDesignerAgentChat,
@@ -22,6 +23,18 @@ export function useAgentSettings(screenId: string) {
     queryKey: designerAgentKeys.settings(screenId),
     queryFn: ({ signal }) => getDesignerAgentSettings(screenId, signal),
     staleTime: 30_000,
+    retry: false,
+  })
+}
+
+/** Remaining provider quota, refreshed every minute while the panel is open. */
+export function useAgentUsage(screenId: string, enabled = true) {
+  return useQuery({
+    queryKey: designerAgentKeys.usage(screenId),
+    queryFn: ({ signal }) => getDesignerAgentUsage(screenId, signal),
+    enabled,
+    staleTime: 30_000,
+    refetchInterval: 60_000,
     retry: false,
   })
 }

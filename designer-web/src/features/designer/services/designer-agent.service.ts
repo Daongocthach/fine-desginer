@@ -6,6 +6,7 @@ import type {
   AgentProgress,
   AgentSettings,
   AgentStoredMessage,
+  AgentUsage,
   AppliedAgentDesign,
   ApplyAgentProposalInput,
   DesignerAgentContext,
@@ -19,6 +20,10 @@ export function getDesignerAgentContext(screenId: string, signal?: AbortSignal) 
 
 export function getDesignerAgentSettings(screenId: string, signal?: AbortSignal) {
   return api.get<AgentSettings>(`${base(screenId)}/settings`, { signal })
+}
+
+export function getDesignerAgentUsage(screenId: string, signal?: AbortSignal) {
+  return api.get<AgentUsage>(`${base(screenId)}/usage`, { signal })
 }
 
 export function sendDesignerAgentChat(screenId: string, input: AgentChatInput, signal?: AbortSignal) {

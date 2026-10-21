@@ -18,6 +18,23 @@ export interface AgentSettings {
   defaultSkills: AgentSkill[]
 }
 
+/** One quota window of a provider account, e.g. "Gemini (5h)". */
+export interface AgentQuotaWindow {
+  key: string
+  label: string
+  remainingPercent: number
+  resetAt: string | null
+}
+
+/** Remaining quota of the AI provider accounts behind 9Router (Antigravity). */
+export interface AgentUsage {
+  /** False when the server has no 9Router dashboard password. */
+  configured: boolean
+  accounts: { provider: string; name: string; plan?: string; quotas: AgentQuotaWindow[]; error?: string }[]
+  message?: string
+  fetchedAt: string
+}
+
 /**
  * `auto` answers or designs in one step without plan approval; `discuss` plans
  * first and `design` then generates the approved plan.

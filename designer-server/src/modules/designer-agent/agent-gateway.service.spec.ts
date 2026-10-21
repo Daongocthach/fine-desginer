@@ -4,7 +4,10 @@ import {
   BadRequestException,
   ServiceUnavailableException,
 } from '@nestjs/common';
-import { AgentGatewayService } from './agent-gateway.service';
+import {
+  AgentGatewayService,
+  parseRouterQuotas,
+} from './agent-gateway.service';
 
 describe('9Router gateway', () => {
   const originalFetch = global.fetch;
@@ -193,5 +196,125 @@ describe('9Router gateway', () => {
     await expect(service.complete(undefined, [], false)).rejects.toThrow(
       BadGatewayException,
     );
+  });
+
+  describe('remaining quota', () => {
+    const withPassword = () =>
+      new AgentGatewayService(
+        new ConfigService({
+          AI_BASE_URL: 'http://localhost:20128/v1',
+          AI_ROUTER_PASSWORD: 'test-only-password',
+        }),
+      );
+    const login = (token = 'session-1') =>
+      new Response('{"success":true}', {
+        headers: { 'Set-Cookie': `auth_token=${token}; Path=/; HttpOnly` },
+      });
+    const json = (body: unknown, status = 200) =>
+      new Response(JSON.stringify(body), { status });
+
+    it('stays hidden without a dashboard password', async () => {
+      await expect(service.usage()).resolves.toMatchObject({
+        configured: false,
+        accounts: [],
+      });
+      expect(fetchMock).not.toHaveBeenCalled();
+    });
+
+    it('logs in once and reads the quota of active Antigravity accounts', async () => {
+      const gateway = withPassword();
+      fetchMock
+        .mockResolvedValueOnce(login())
+        .mockResolvedValueOnce(
+          json({
+            connections: [
+              {
+                id: 'a1',
+                provider: 'antigravity',
+                name: 'Main',
+                isActive: true,
+              },
+              { id: 'a2', provider: 'antigravity', isActive: false },
+              { id: 'c1', provider: 'codex', name: 'Other' },
+            ],
+          }),
+        )
+        .mockResolvedValueOnce(
+          json({
+            plan: 'Pro',
+            quotas: {
+              gemini_session: {
+                remainingPercentage: 81.6,
+                resetAt: '2026-10-20T12:00:00.000Z',
+                displayName: 'Gemini (5h)',
+              },
+              gemini_weekly: { remainingPercentage: 140 },
+            },
+            subscriptionInfo: { email: 'kept-private@example.com' },
+          }),
+        );
+      const usage = await gateway.usage();
+      expect(usage).toMatchObject({
+        configured: true,
+        accounts: [
+          {
+            provider: 'antigravity',
+            name: 'Main',
+            plan: 'Pro',
+            quotas: [
+              {
+                key: 'gemini_session',
+                label: 'Gemini (5h)',
+                remainingPercent: 82,
+                resetAt: '2026-10-20T12:00:00.000Z',
+              },
+              { key: 'gemini_weekly', remainingPercent: 100, resetAt: null },
+            ],
+          },
+        ],
+      });
+      expect(JSON.stringify(usage)).not.toContain('kept-private');
+      const [loginUrl, loginOptions] = fetchMock.mock.calls[0];
+      expect(loginUrl).toBe('http://localhost:20128/api/auth/login');
+      expect(JSON.parse(loginOptions.body)).toEqual({
+        password: 'test-only-password',
+      });
+      expect(fetchMock.mock.calls[2][0]).toBe(
+        'http://localhost:20128/api/usage/a1',
+      );
+      expect(fetchMock.mock.calls[2][1].headers.Cookie).toBe(
+        'auth_token=session-1',
+      );
+      // Cached: no second round trip.
+      await gateway.usage();
+      expect(fetchMock).toHaveBeenCalledTimes(3);
+    });
+
+    it('logs in again when the session expired and reports a wrong password', async () => {
+      const gateway = withPassword();
+      fetchMock
+        .mockResolvedValueOnce(login('old'))
+        .mockResolvedValueOnce(json({ error: 'Unauthorized' }, 401))
+        .mockResolvedValueOnce(login('new'))
+        .mockResolvedValueOnce(json({ connections: [] }));
+      await expect(gateway.usage()).resolves.toMatchObject({ accounts: [] });
+      expect(fetchMock.mock.calls[3][1].headers.Cookie).toBe('auth_token=new');
+
+      const wrong = withPassword();
+      fetchMock.mockResolvedValueOnce(json({ error: 'Invalid' }, 401));
+      await expect(wrong.usage()).resolves.toMatchObject({
+        configured: true,
+        message: 'Sai mật khẩu dashboard 9Router (AI_ROUTER_PASSWORD).',
+      });
+    });
+
+    it('ignores entries without a remaining percentage', () => {
+      expect(parseRouterQuotas({ message: 'x', quotas: { a: {} } })).toEqual(
+        [],
+      );
+      expect(
+        parseRouterQuotas({ g: { remainingPercentage: 0, displayName: 'G' } }),
+      ).toEqual([{ key: 'g', label: 'G', remainingPercent: 0, resetAt: null }]);
+    });
   });
 });

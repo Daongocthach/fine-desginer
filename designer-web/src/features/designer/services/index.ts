@@ -6,6 +6,7 @@ export {
   getDesignerAgentContext,
   getDesignerAgentProgress,
   getDesignerAgentSettings,
+  getDesignerAgentUsage,
   listAgentConversations,
   listAgentMessages,
   sendDesignerAgentChat,

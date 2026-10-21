@@ -9,6 +9,7 @@ export {
   useAgentConversations,
   useAgentMessages,
   useAgentSettings,
+  useAgentUsage,
   useApplyAgentProposal,
   useCancelAgentChat,
   useCreateAgentConversation,

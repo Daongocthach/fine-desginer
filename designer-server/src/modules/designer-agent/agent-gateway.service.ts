@@ -15,6 +15,65 @@ export interface GatewayModel {
   vision: boolean;
 }
 
+/** One quota window of a provider account, e.g. "Gemini (5h)". */
+export interface QuotaWindow {
+  key: string;
+  label: string;
+  remainingPercent: number;
+  resetAt: string | null;
+}
+
+export interface RouterAccountUsage {
+  provider: string;
+  name: string;
+  plan?: string;
+  quotas: QuotaWindow[];
+  error?: string;
+}
+
+/** Remaining provider quota read from the 9Router dashboard. */
+export interface RouterUsage {
+  /** False when no dashboard password is configured. */
+  configured: boolean;
+  accounts: RouterAccountUsage[];
+  message?: string;
+  fetchedAt: string;
+}
+
+/** Providers whose remaining quota the 9Router dashboard reports. */
+const QUOTA_PROVIDERS = new Set(['antigravity']);
+const USAGE_CACHE_MS = 60_000;
+const USAGE_ERROR_CACHE_MS = 15_000;
+/** 9Router dashboard sessions last 24 hours. */
+const ROUTER_SESSION_MS = 20 * 60 * 60 * 1000;
+const ROUTER_TIMEOUT_MS = 10_000;
+
+function record(value: unknown): Record<string, unknown> {
+  return value && typeof value === 'object' && !Array.isArray(value)
+    ? (value as Record<string, unknown>)
+    : {};
+}
+
+/** Quota windows of a 9Router usage reply ({quotas:{key:{remainingPercentage,…}}}). */
+export function parseRouterQuotas(body: unknown): QuotaWindow[] {
+  const root = record(body);
+  const source = record(root.quotas ?? root);
+  return Object.entries(source).flatMap(([key, value]) => {
+    const item = record(value);
+    const remaining = Number(item.remainingPercentage);
+    if (item.remainingPercentage == null || !Number.isFinite(remaining))
+      return [];
+    return [
+      {
+        key,
+        label: typeof item.displayName === 'string' ? item.displayName : key,
+        remainingPercent: Math.round(Math.min(100, Math.max(0, remaining))),
+        resetAt: typeof item.resetAt === 'string' ? item.resetAt : null,
+      },
+    ];
+  });
+}
+
 /**
  * Model families that read images. 9Router often omits `capabilities.vision`,
  * so models it does not describe are matched against these id patterns
@@ -51,6 +110,8 @@ const MODEL_CACHE_TTL_MS = 5 * 60 * 1000;
 @Injectable()
 export class AgentGatewayService {
   private modelCache?: { models: GatewayModel[]; expiresAt: number };
+  private usageCache?: { value: RouterUsage; expiresAt: number };
+  private routerSession?: { cookie: string; expiresAt: number };
   constructor(private readonly config: ConfigService) {}
 
   /** The tool-using agent loop (AI_AGENT_LOOP, default on). */
@@ -223,6 +284,142 @@ export class AgentGatewayService {
       throw new BadGatewayException('9Router không có model khả dụng.');
     this.modelCache = { models, expiresAt: Date.now() + MODEL_CACHE_TTL_MS };
     return models;
+  }
+
+  /** Dashboard password (AI_ROUTER_PASSWORD or AI_ROUTER_PASSWORD_FILE); quota stays hidden without it. */
+  private async routerPassword() {
+    const password = this.config.get<string>('AI_ROUTER_PASSWORD');
+    if (password) return password;
+    const file = this.config.get<string>('AI_ROUTER_PASSWORD_FILE');
+    if (!file) return undefined;
+    try {
+      return (await readFile(file, 'utf8')).trim() || undefined;
+    } catch {
+      return undefined;
+    }
+  }
+
+  private routerOrigin() {
+    return new URL(this.baseUrl()).origin;
+  }
+
+  private async routerLogin(password: string) {
+    if (this.routerSession && this.routerSession.expiresAt > Date.now())
+      return this.routerSession.cookie;
+    const response = await fetch(`${this.routerOrigin()}/api/auth/login`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ password }),
+      signal: AbortSignal.timeout(ROUTER_TIMEOUT_MS),
+      redirect: 'error',
+    });
+    if (!response.ok)
+      throw new Error(
+        response.status === 401
+          ? 'Sai mật khẩu dashboard 9Router (AI_ROUTER_PASSWORD).'
+          : `Đăng nhập dashboard 9Router lỗi ${response.status}.`,
+      );
+    const cookie = response.headers
+      .getSetCookie()
+      .map((item) => /^auth_token=([^;]+)/.exec(item)?.[1])
+      .find(Boolean);
+    if (!cookie) throw new Error('9Router không trả phiên đăng nhập.');
+    this.routerSession = {
+      cookie,
+      expiresAt: Date.now() + ROUTER_SESSION_MS,
+    };
+    return cookie;
+  }
+
+  private async routerGet(
+    path: string,
+    password: string,
+    retry = true,
+  ): Promise<unknown> {
+    const cookie = await this.routerLogin(password);
+    const response = await fetch(`${this.routerOrigin()}${path}`, {
+      headers: { Cookie: `auth_token=${cookie}` },
+      signal: AbortSignal.timeout(ROUTER_TIMEOUT_MS),
+      redirect: 'error',
+    });
+    if (response.status === 401 && retry) {
+      this.routerSession = undefined;
+      return this.routerGet(path, password, false);
+    }
+    if (!response.ok) throw new Error(`9Router trả lỗi ${response.status}.`);
+    return response.json();
+  }
+
+  /** Remaining quota of each active Antigravity account in 9Router. */
+  async usage(): Promise<RouterUsage> {
+    if (this.usageCache && this.usageCache.expiresAt > Date.now())
+      return this.usageCache.value;
+    const fetchedAt = new Date().toISOString();
+    const password = await this.routerPassword();
+    if (!password) return { configured: false, accounts: [], fetchedAt };
+    let value: RouterUsage;
+    try {
+      const body = record(await this.routerGet('/api/providers', password));
+      const connections = (
+        Array.isArray(body.connections) ? body.connections : []
+      )
+        .map(record)
+        .filter(
+          (item) =>
+            QUOTA_PROVIDERS.has(String(item.provider)) &&
+            item.isActive !== false &&
+            typeof item.id === 'string',
+        );
+      const accounts = await Promise.all(
+        connections.map(async (item): Promise<RouterAccountUsage> => {
+          const id = item.id as string;
+          const account = {
+            provider: String(item.provider),
+            name: String(item.displayName || item.name || id.slice(0, 8)),
+          };
+          try {
+            const usage = record(
+              await this.routerGet(
+                `/api/usage/${encodeURIComponent(id)}`,
+                password,
+              ),
+            );
+            const quotas = parseRouterQuotas(usage);
+            return {
+              ...account,
+              ...(typeof usage.plan === 'string' ? { plan: usage.plan } : {}),
+              quotas,
+              ...(!quotas.length && typeof usage.message === 'string'
+                ? { error: usage.message.slice(0, 300) }
+                : {}),
+            };
+          } catch (error) {
+            return {
+              ...account,
+              quotas: [],
+              error: error instanceof Error ? error.message : String(error),
+            };
+          }
+        }),
+      );
+      value = { configured: true, accounts, fetchedAt };
+    } catch (error) {
+      value = {
+        configured: true,
+        accounts: [],
+        message:
+          error instanceof Error && !(error.name === 'TypeError')
+            ? error.message
+            : 'Không đọc được quota từ dashboard 9Router.',
+        fetchedAt,
+      };
+    }
+    const failed = Boolean(value.message);
+    this.usageCache = {
+      value,
+      expiresAt: Date.now() + (failed ? USAGE_ERROR_CACHE_MS : USAGE_CACHE_MS),
+    };
+    return value;
   }
 
   async status() {

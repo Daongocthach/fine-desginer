@@ -8,7 +8,8 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/common/compo
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/common/components/ui/select'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/common/components/ui/table'
 import { cn } from '@/utils/cn'
-import type { AgentSettings, AgentSkill } from '@/features/designer/types'
+import type { AgentSettings, AgentSkill, AgentUsage } from '@/features/designer/types'
+import { quotaTone } from '../utils/agent-usage.utils'
 import { confirmDialog } from '@/common/components/feedback'
 
 export function AgentSettingsDialog({
@@ -18,6 +19,9 @@ export function AgentSettingsDialog({
   canEdit,
   refreshing,
   onRefresh,
+  usage,
+  usageRefreshing = false,
+  onRefreshUsage,
   onSave,
   onClose,
 }: {
@@ -27,10 +31,13 @@ export function AgentSettingsDialog({
   canEdit: boolean
   refreshing: boolean
   onRefresh: () => void
+  usage?: AgentUsage
+  usageRefreshing?: boolean
+  onRefreshUsage?: () => void
   onSave: (skills: AgentSkill[], model: string) => void
   onClose: () => void
 }) {
-  const { t } = useTranslation()
+  const { t, i18n } = useTranslation()
   const [skills, setSkills] = useState(() => structuredClone(initialSkills))
   const [model, setModel] = useState(initialModel)
   const [confirmReset, setConfirmReset] = useState(false)
@@ -87,7 +94,11 @@ export function AgentSettingsDialog({
                           <SelectValue />
                         </SelectTrigger>
                         <SelectContent>
-                          <SelectItem value="__auto">{t('designer.agent.settings.autoRecommended')}</SelectItem>
+                          <SelectItem value="__auto">
+                            {settings.defaultModel
+                              ? t('designer.agent.settings.autoWithModel', { model: settings.defaultModel })
+                              : t('designer.agent.settings.autoRecommended')}
+                          </SelectItem>
                           {model && !settings.models.some((item) => item.id === model) && (
                             <SelectItem value={model}>
                               {t('designer.agent.settings.modelUnavailable', { model })}
@@ -137,6 +148,113 @@ export function AgentSettingsDialog({
               </Table>
             </div>
           </section>
+
+          {settings.connected && usage && (
+            <section aria-labelledby="agent-usage-heading" className="space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h3 id="agent-usage-heading" className="text-sm font-semibold">
+                  {t('designer.agent.usage.heading')}
+                </h3>
+                {onRefreshUsage && usage.configured && (
+                  <Button
+                    variant="ghost"
+                    size="icon-xs"
+                    onClick={onRefreshUsage}
+                    disabled={usageRefreshing}
+                    aria-label={t('designer.agent.usage.refresh')}
+                    title={t('designer.agent.usage.refresh')}
+                  >
+                    <RefreshCw className={cn('h-3.5 w-3.5', usageRefreshing && 'animate-spin')} />
+                  </Button>
+                )}
+              </div>
+              {!usage.configured ? (
+                <p className="text-xs leading-5 text-muted-foreground">{t('designer.agent.usage.notConfigured')}</p>
+              ) : usage.message ? (
+                <p className="break-words text-xs leading-5 text-destructive">{usage.message}</p>
+              ) : !usage.accounts.length ? (
+                <p className="text-xs leading-5 text-muted-foreground">{t('designer.agent.usage.noAccounts')}</p>
+              ) : (
+                <div className="overflow-hidden rounded-xl border border-border">
+                  <Table className="table-fixed">
+                    <TableHeader className="bg-muted/30">
+                      <TableRow>
+                        <TableHead className="px-3 text-xs font-medium normal-case tracking-normal">
+                          {t('designer.agent.usage.window')}
+                        </TableHead>
+                        <TableHead className="w-40 px-3 text-xs font-medium normal-case tracking-normal">
+                          {t('designer.agent.usage.remaining')}
+                        </TableHead>
+                        <TableHead className="w-32 px-3 text-xs font-medium normal-case tracking-normal">
+                          {t('designer.agent.usage.resetAt')}
+                        </TableHead>
+                      </TableRow>
+                    </TableHeader>
+                    <TableBody>
+                      {usage.accounts.map((account, index) => [
+                        <TableRow key={`${index}-name`} className="bg-muted/10">
+                          <TableCell colSpan={3} className="px-3 py-2 text-xs font-medium">
+                            {account.name}
+                            {account.plan ? <span className="ml-2 text-muted-foreground">{account.plan}</span> : null}
+                            {account.error ? (
+                              <span className="ml-2 break-words font-normal text-destructive">{account.error}</span>
+                            ) : null}
+                          </TableCell>
+                        </TableRow>,
+                        ...account.quotas.map((quota) => (
+                          <TableRow key={`${index}-${quota.key}`}>
+                            <TableCell className="truncate px-3 py-2 text-xs">{quota.label}</TableCell>
+                            <TableCell className="px-3 py-2">
+                              <div className="flex items-center gap-2">
+                                <div
+                                  className="h-1.5 flex-1 overflow-hidden rounded-full bg-muted"
+                                  role="progressbar"
+                                  aria-label={quota.label}
+                                  aria-valuemin={0}
+                                  aria-valuemax={100}
+                                  aria-valuenow={quota.remainingPercent}
+                                >
+                                  <div
+                                    className={cn(
+                                      'h-full rounded-full',
+                                      quota.remainingPercent <= 10
+                                        ? 'bg-destructive'
+                                        : quota.remainingPercent <= 30
+                                          ? 'bg-amber-500'
+                                          : 'bg-emerald-500',
+                                    )}
+                                    style={{ width: `${quota.remainingPercent}%` }}
+                                  />
+                                </div>
+                                <span
+                                  className={cn(
+                                    'w-10 text-right text-xs tabular-nums',
+                                    quotaTone(quota.remainingPercent),
+                                  )}
+                                >
+                                  {quota.remainingPercent}%
+                                </span>
+                              </div>
+                            </TableCell>
+                            <TableCell className="px-3 py-2 text-xs text-muted-foreground">
+                              {quota.resetAt
+                                ? new Date(quota.resetAt).toLocaleString(i18n.language, {
+                                    day: '2-digit',
+                                    month: '2-digit',
+                                    hour: '2-digit',
+                                    minute: '2-digit',
+                                  })
+                                : '—'}
+                            </TableCell>
+                          </TableRow>
+                        )),
+                      ])}
+                    </TableBody>
+                  </Table>
+                </div>
+              )}
+            </section>
+          )}
 
           <section aria-labelledby="agent-skills-heading" className="space-y-3">
             <div className="flex flex-wrap items-center justify-between gap-2">

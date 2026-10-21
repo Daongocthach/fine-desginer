@@ -14,6 +14,8 @@ export type {
   AgentStoredMessage,
   AgentStoredMessageStatus,
   AgentSettings,
+  AgentQuotaWindow,
+  AgentUsage,
   AgentSkill,
   AgentStep,
   AgentTagOperation,

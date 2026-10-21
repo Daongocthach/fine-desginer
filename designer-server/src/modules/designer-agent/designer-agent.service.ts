@@ -114,6 +114,16 @@ export class DesignerAgentService {
     };
   }
 
+  /** Remaining AI provider quota (9Router dashboard), for the screen's agent panel. */
+  async usage(screenId: string) {
+    const screen = await this.prisma.screen.findUnique({
+      where: { id: screenId },
+      select: { id: true },
+    });
+    if (!screen) throw new NotFoundException('Screen not found');
+    return this.gateway.usage();
+  }
+
   cancel(screenId: string, userId: string, requestId: string) {
     for (const [conversationId, current] of this.running) {
       if (

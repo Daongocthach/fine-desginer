@@ -33,6 +33,7 @@ import {
   useAgentMessages,
   useAgentProgress,
   useAgentSettings,
+  useAgentUsage,
   useApplyAgentProposal,
   useCreateAgentConversation,
   useDeleteAgentConversation,
@@ -48,6 +49,7 @@ import { useDesignerActions, useDesignerStore, useDesignerStoreApi } from '../st
 import { useProject } from '@/features/projects/hooks'
 import { getErrorMessage } from '@/services/api'
 import { agentDraft, agentImage, agentSkills, clipboardImageFiles } from '../utils/agent-document.utils'
+import { quotaForModel, quotaTone } from '../utils/agent-usage.utils'
 import { designerAgentKeys } from '../designer.keys'
 import type { AgentProposal, AgentProposalResponse, AgentStoredMessage } from '@/features/designer/types'
 import type { SavedScreenDesign } from '@/features/screens/types'
@@ -138,6 +140,10 @@ export function DesignerAgentPanel({ screenId, onApplied }: DesignerAgentPanelPr
   const [now, setNow] = useState(() => Date.now())
   const skills = agentSkills(state.screen?.config?.agentSkills, settingsQuery.data?.defaultSkills ?? [])
   const model = typeof state.screen?.config?.agentModel === 'string' ? state.screen.config.agentModel : ''
+  const usageQuery = useAgentUsage(screenId, Boolean(settingsQuery.data?.connected))
+  /** The model requests use: the chosen one, or the server default when automatic. */
+  const activeModel = model || settingsQuery.data?.defaultModel || ''
+  const activeQuota = quotaForModel(usageQuery.data, activeModel)
   const documentReady = state.documentReady
   const isApplying = applyProposalMutation.isPending
   const [prompt, setPrompt] = useState('')
@@ -813,12 +819,36 @@ export function DesignerAgentPanel({ screenId, onApplied }: DesignerAgentPanelPr
               size="sm"
               className="min-w-0 max-w-36 px-2 text-[10px] font-normal text-muted-foreground"
               aria-label={t('designer.agent.openSettings')}
-              title={model ? t('designer.agent.modelTitle', { model }) : t('designer.agent.autoModelTitle')}
+              title={[
+                model
+                  ? t('designer.agent.modelTitle', { model })
+                  : activeModel
+                    ? t('designer.agent.autoModelActiveTitle', { model: activeModel })
+                    : t('designer.agent.autoModelTitle'),
+                activeQuota &&
+                  t('designer.agent.usage.remainingTitle', {
+                    label: activeQuota.label,
+                    percent: activeQuota.remainingPercent,
+                  }),
+              ]
+                .filter(Boolean)
+                .join(' · ')}
               disabled={isApplying || !settingsQuery.data}
               onClick={() => setSettingsOpen(true)}
             >
               <Settings size={14} className="shrink-0" />
-              <span className="truncate">{model ? model.split('/').at(-1) : t('designer.agent.aiSettings')}</span>
+              <span className="truncate">
+                {activeModel
+                  ? model
+                    ? activeModel.split('/').at(-1)
+                    : t('designer.agent.autoModelShort', { model: activeModel.split('/').at(-1) })
+                  : t('designer.agent.aiSettings')}
+              </span>
+              {activeQuota && (
+                <span className={cn('shrink-0 tabular-nums', quotaTone(activeQuota.remainingPercent))}>
+                  {activeQuota.remainingPercent}%
+                </span>
+              )}
             </Button>
 
             {activeTask && (
@@ -858,6 +888,9 @@ export function DesignerAgentPanel({ screenId, onApplied }: DesignerAgentPanelPr
           canEdit={canEdit}
           refreshing={settingsQuery.isFetching}
           onRefresh={() => void settingsQuery.refetch()}
+          usage={usageQuery.data}
+          usageRefreshing={usageQuery.isFetching}
+          onRefreshUsage={() => void usageQuery.refetch()}
           onClose={() => setSettingsOpen(false)}
           onSave={(nextSkills, nextModel) => {
             if (state.screen)

@@ -41,6 +41,13 @@ export class DesignerAgentController {
     return this.service.settings(id);
   }
 
+  /** Remaining quota of the AI provider accounts behind 9Router. */
+  @Get(':id/usage')
+  @ProjectAccess(ProjectPermission.VIEW, 'screen')
+  usage(@Param('id', ParseUUIDPipe) id: string) {
+    return this.service.usage(id);
+  }
+
   /** The current user's conversations on the screen, most recent first. */
   @Get(':id/conversations')
   @ProjectAccess(ProjectPermission.EDIT, 'screen')
