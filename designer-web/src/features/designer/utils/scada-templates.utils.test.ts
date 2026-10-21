@@ -4,7 +4,7 @@ import i18n from '@/i18n/config'
 import { LAYOUT_TEMPLATES, layoutTemplateSize } from '../constants/layout-templates.constants'
 import { buildLayoutTemplate } from './layout-templates.utils'
 
-const DATA_TYPES = new Set(['NUMERIC_VALUE', 'INDICATOR'])
+const DATA_TYPES = new Set(['NUMERIC_VALUE'])
 
 describe('SCADA templates', () => {
   it('has no connection cards or alarm bell in the header', () => {

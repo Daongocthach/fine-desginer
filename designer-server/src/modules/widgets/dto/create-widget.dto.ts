@@ -71,7 +71,7 @@ export class CreateWidgetDto {
   @MaxLength(200)
   name: string;
 
-  @ApiProperty({ example: 'GAUGE' })
+  @ApiProperty({ example: 'NUMERIC_VALUE' })
   @IsString()
   @MaxLength(100)
   type: string;

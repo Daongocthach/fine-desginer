@@ -1,4 +1,7 @@
-/** One-way conversion of retired equipment types. No renderer or catalog entry remains. */
+/**
+ * One-way, read-time conversion of retired widget types (equipment and basic widgets).
+ * No renderer or catalog entry remains for them; the server applies the same mapping.
+ */
 export const RETIRED_EQUIPMENT_TYPES = [
   'TANK',
   'MOTOR',
@@ -10,6 +13,17 @@ export const RETIRED_EQUIPMENT_TYPES = [
   'SENSOR',
   'HEATER',
   'CIRCUIT_BREAKER',
+  'IMAGE_CHANGER',
+  'TEXT_INPUT',
+  'NUMERIC_INPUT',
+  'RADIO_GROUP',
+  'CHECKBOX_GROUP',
+  'LED',
+  'INDICATOR',
+  'GAUGE',
+  'LINEAR_GAUGE',
+  'DURATION_DISPLAY',
+  'QUALITY_DISPLAY',
 ] as const
 const ICONS: Record<string, string> = {
   MOTOR: 'cog',
@@ -20,6 +34,42 @@ const ICONS: Record<string, string> = {
   SENSOR: 'radio-tower',
   HEATER: 'flame',
   CIRCUIT_BREAKER: 'zap',
+}
+type Config = Record<string, unknown>
+/** Retired basic widgets: replacement type and the config keys written over the original. */
+const BASIC_WIDGETS: Record<string, { type: string; overrides: (original: Config) => Config }> = {
+  IMAGE_CHANGER: { type: 'IMAGE', overrides: () => ({}) },
+  TEXT_INPUT: { type: 'INPUT', overrides: () => ({ inputType: 'text' }) },
+  NUMERIC_INPUT: { type: 'INPUT', overrides: () => ({ inputType: 'number' }) },
+  RADIO_GROUP: { type: 'SELECT', overrides: () => ({}) },
+  CHECKBOX_GROUP: { type: 'NUMERIC_VALUE', overrides: () => ({ format: 'text' }) },
+  LED: { type: 'ICON', overrides: statusDot },
+  INDICATOR: { type: 'ICON', overrides: statusDot },
+  GAUGE: {
+    type: 'ICON',
+    overrides: (original) => ({
+      iconSet: 'gauge',
+      gaugeLabel: typeof original.label === 'string' ? original.label : '',
+    }),
+  },
+  LINEAR_GAUGE: {
+    type: 'PROGRESS_BAR',
+    overrides: (original) => ({ unit: typeof original.unit === 'string' ? original.unit : '', showValue: true }),
+  },
+  DURATION_DISPLAY: { type: 'NUMERIC_VALUE', overrides: () => ({ format: 'duration' }) },
+  QUALITY_DISPLAY: { type: 'NUMERIC_VALUE', overrides: () => ({ format: 'number' }) },
+}
+function statusDot(original: Config): Config {
+  return {
+    iconSet: 'lucide',
+    icon: 'circle-dot',
+    iconStatusEnabled: true,
+    iconStatusProperty: 'value',
+    iconShowStatus: original.showStateText === true || original.strictData === true,
+    runningColor: original.colorOn ?? '#22c55e',
+    stoppedColor: original.colorOff ?? '#475569',
+    noDataColor: original.colorNoData ?? '#94a3b8',
+  }
 }
 interface ConvertibleWidget {
   type: string
@@ -35,8 +85,13 @@ export function migrateRetiredEquipment<T extends ConvertibleWidget>(widget: T):
   const type = widget.type.trim().toUpperCase()
   if (!isRetiredEquipmentType(type)) return widget
   const original = widget.config ?? widget.props ?? {}
+  const basic = BASIC_WIDGETS[type]
+  let targetType = 'ICON'
   let visual: Record<string, unknown>
-  if (type === 'TANK') {
+  if (basic) {
+    targetType = basic.type
+    visual = Object.fromEntries(Object.entries(basic.overrides(original)).filter(([, value]) => value !== undefined))
+  } else if (type === 'TANK') {
     visual = {
       iconSet: 'scada',
       symbol: original.shape === 'rect' ? 'horizontal-tank' : 'cylindrical-tank',
@@ -75,7 +130,7 @@ export function migrateRetiredEquipment<T extends ConvertibleWidget>(widget: T):
       iconHideGraphic: original.display === 'badge',
     }
   }
-  const result = { ...widget, type: 'ICON', config: { ...original, ...visual } }
+  const result = { ...widget, type: targetType, config: { ...original, ...visual } }
   delete result.definition
   return result
 }

@@ -167,7 +167,7 @@ describe('screen lint', () => {
 });
 
 describe('agent tools', () => {
-  it('adds an equipment card in free space and binds it', async () => {
+  it('adds a pump as one SCADA icon in free space and binds it', async () => {
     const { draft, tools } = workspace([], fakePrisma(TAGS));
     const result = (await runTool(
       'add_equipment',
@@ -178,14 +178,21 @@ describe('agent tools', () => {
       bound: Record<string, string>;
       missing: string[];
     };
-    expect(result.ids).toHaveLength(4);
-    expect(Object.keys(result.bound)).toEqual(
-      expect.arrayContaining(['run', 'fault', 'speed']),
-    );
-    expect(result.missing).toEqual(['current']);
-    const pump = draft.widgets.find(
-      (item) => item.type === 'ICON' && item.config?.iconStatusEnabled === true,
-    )!;
+    expect(result.ids).toHaveLength(1);
+    expect(Object.keys(result.bound).sort()).toEqual(['fault', 'run']);
+    expect(result.missing).toEqual([]);
+    expect(draft.widgets).toHaveLength(1);
+    const pump = draft.widgets[0];
+    expect(pump).toMatchObject({
+      type: 'ICON',
+      name: 'Bơm P101',
+      config: {
+        iconSet: 'scada',
+        symbol: 'template-motor-pump',
+        iconStatusProperty: 'running',
+        animMode: 'condition',
+      },
+    });
     expect(pump.bindings).toEqual(
       expect.arrayContaining([
         expect.objectContaining({
@@ -196,6 +203,18 @@ describe('agent tools', () => {
         expect.objectContaining({ property: 'alarm', tagId: P101_FAULT }),
       ]),
     );
+  });
+
+  it('adds a valve as one SCADA icon bound to its open state', async () => {
+    const { draft, tools } = workspace([], fakePrisma(TAGS));
+    await runTool('add_equipment', { kind: 'valve', label: 'Van V1' }, tools);
+    expect(draft.widgets).toHaveLength(1);
+    expect(draft.widgets[0].config).toMatchObject({
+      iconSet: 'scada',
+      symbol: 'horizontal-ball-valve',
+      iconStatusProperty: 'open',
+    });
+    expect(draft.widgets[0].config?.animMode).toBeUndefined();
   });
 
   it('auto-binds selected widgets by their names', async () => {
@@ -473,6 +492,39 @@ describe('agent tools', () => {
     await expect(runTool('add_widgets', {}, tools)).rejects.toThrow(
       'Thiếu "widgets"',
     );
+  });
+
+  it('fixes CSS-like config keys of added and updated widgets', async () => {
+    const { tools, draft } = workspace([], fakePrisma(TAGS));
+    const added = (await runTool(
+      'add_widgets',
+      {
+        widgets: [
+          {
+            type: 'PANEL',
+            name: 'Card',
+            x: 24,
+            y: 24,
+            config: { backgroundColor: '#fff', borderRadius: 12 },
+          },
+        ],
+      },
+      tools,
+    )) as { ids: string[]; configKeysFixed: string[] };
+    expect(added.configKeysFixed).toEqual([
+      'backgroundColor→background',
+      'borderRadius→radius',
+    ]);
+    const card = draft.widgets.find((widget) => widget.name === 'Card')!;
+    expect(card.config).toEqual({ background: '#fff', radius: 12 });
+    await expect(
+      runTool(
+        'update_widgets',
+        { updates: [{ id: card.id, config: { fontWeight: 'bold' } }] },
+        tools,
+      ),
+    ).resolves.toEqual({ updated: 1 });
+    expect(card.config).toMatchObject({ fontWeight: 700 });
   });
 
   it('suggests the closest tags when no tag matches every word', async () => {

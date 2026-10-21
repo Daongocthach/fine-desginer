@@ -996,10 +996,10 @@ export const en: TranslationResource = {
       categoryData: 'Data',
       categoryIndustrial: 'Industrial',
       items: {
+        INPUT: 'Input',
         TEXT: 'Text',
         NUMERIC_VALUE: 'KPI Card',
         IMAGE: 'Image',
-        IMAGE_CHANGER: 'Image Changer',
         ICON: 'Icon',
         RECTANGLE: 'Rectangle',
         ELLIPSE: 'Circle',
@@ -1012,23 +1012,14 @@ export const en: TranslationResource = {
         PUSH_BUTTON: 'Push Button',
         TOGGLE_BUTTON: 'Toggle Button',
         SWITCH: 'Switch',
-        NUMERIC_INPUT: 'Numeric Input',
-        TEXT_INPUT: 'Text Input',
         SELECT: 'Select Box',
         RADIO: 'Radio',
-        RADIO_GROUP: 'Radio Group',
         CHECKBOX: 'Checkbox',
         ROCKER_BUTTON: 'Rocker Button',
         SLIDER: 'Slider',
         NAVIGATION_BUTTON: 'Navigation',
         LANGUAGE_SELECTOR: 'Language selector',
-        INDICATOR: 'Status Badge',
-        LED: 'LED',
         PROGRESS_BAR: 'Progress Bar',
-        GAUGE: 'Gauge',
-        LINEAR_GAUGE: 'Linear Gauge',
-        DURATION_DISPLAY: 'Duration Display',
-        QUALITY_DISPLAY: 'Quality Display',
         DATETIME: 'Date & Time',
         CHART: 'Bar Chart',
         REALTIME_TREND: 'Line Chart',
@@ -1983,14 +1974,10 @@ export const en: TranslationResource = {
       colorPresets: 'Color presets',
       strokeColor: 'Stroke',
       label: 'Label',
-      active: 'Active',
-      onColor: 'On Color',
-      offColor: 'Off Color',
       value: 'Value',
       min: 'Min',
       max: 'Max',
       unit: 'Unit',
-      valueBar: 'Value Bar',
       trackColor: 'Track Color',
       lineColor: 'Line Color',
       trend: 'Trend',
@@ -2295,9 +2282,6 @@ export const en: TranslationResource = {
       iconName: 'Icon name (Lucide)',
       targetScreen: 'Target screen',
       navActive: 'Active',
-      stateFrom: 'State source',
-      stateFromValue: 'Tag value',
-      stateFromQuality: 'Tag quality (Quality/Online)',
       code: 'Sensor code',
       layout: 'Layout',
       decimals: 'Decimals',
@@ -2365,6 +2349,20 @@ export const en: TranslationResource = {
       noRuntimeRolesHint: "Create roles in the project's Runtime settings to limit who sees this widget.",
     },
     inspector: {
+      imageStates: {
+        value: 'Value',
+        src: 'Image URL',
+        alt: 'Alt text',
+        valueOf: 'State {{index}} value',
+        srcOf: 'State {{index}} image URL',
+        altOf: 'State {{index}} alt text',
+        remove: 'Remove state {{name}}',
+        add: 'Add state',
+      },
+      inputType: {
+        text: 'Text',
+        number: 'Number',
+      },
       header: {
         widgetName: 'Widget name',
         more: 'More options',
@@ -2396,6 +2394,7 @@ export const en: TranslationResource = {
         add: 'Add option',
       },
       fields: {
+        inputType: 'Input type',
         historyMinutes: 'Load history (minutes)',
         historyHint:
           '0 = live values only. The trend loads stored values of its tags (tags with history enabled) when it opens.',
@@ -2624,6 +2623,7 @@ export const en: TranslationResource = {
         textInDesign: 'Text and { + } variables are edited in the Design tab. Bindings of other properties are here.',
       },
       groups: {
+        imageStates: 'Images by state',
         history: 'History',
         alarms: 'Alarms',
         position: 'Position',
@@ -4049,8 +4049,6 @@ export const en: TranslationResource = {
       openScreen: 'Open screen',
       value: 'Value',
       progress: 'Progress',
-      quality: 'Quality',
-      status: 'Status',
       activeAlarms: 'Active Alarms',
       activeAlarm: 'Active alarm',
       alarmDetails: 'Alarm details',
@@ -4092,10 +4090,6 @@ export const en: TranslationResource = {
       off: 'Off',
       normal: 'Normal',
       alarm: 'Alarm',
-    },
-    quality: {
-      withinTolerance: 'Within tolerance',
-      outOfTolerance: 'Out of tolerance',
     },
     trend: {
       lastHour: 'Last 1 Hour',
@@ -4207,7 +4201,7 @@ export const en: TranslationResource = {
       SWITCH: {
         label: 'Enable',
       },
-      TEXT_INPUT: {
+      INPUT: {
         placeholder: 'Enter value',
       },
       SELECT: {
@@ -4216,29 +4210,11 @@ export const en: TranslationResource = {
           manual: 'Manual',
         },
       },
-      RADIO_GROUP: {
-        options: {
-          auto: 'Auto',
-          manual: 'Manual',
-        },
-      },
       CHECKBOX: {
         label: 'Option',
       },
       NAVIGATION_BUTTON: {
         text: 'Overview',
-      },
-      INDICATOR: {
-        label: 'Running',
-      },
-      LED: {
-        label: 'Status',
-      },
-      LINEAR_GAUGE: {
-        label: 'Value',
-      },
-      QUALITY_DISPLAY: {
-        label: 'Quality',
       },
       REALTIME_TREND: {
         title: 'Production Trend',

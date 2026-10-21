@@ -16,7 +16,7 @@ import {
 import { WidgetCategory } from '../widget-category.enum';
 
 export class CreateWidgetDefinitionDto {
-  @ApiProperty({ example: 'GAUGE' })
+  @ApiProperty({ example: 'NUMERIC_VALUE' })
   @IsString()
   @Matches(/^[A-Za-z][A-Za-z0-9_]*$/)
   @MaxLength(100)

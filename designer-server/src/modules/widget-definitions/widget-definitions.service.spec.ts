@@ -1,12 +1,12 @@
 import { WidgetCategory } from './widget-category.enum';
 import { NotFoundException, ConflictException } from '@nestjs/common';
-import { RETIRED_EQUIPMENT_TYPES } from '../../hmi-core/retired-equipment';
+import { RETIRED_WIDGET_TYPES } from '../../hmi-core/retired-equipment';
 import { Role } from '../../common/enums/role.enum';
 import { PrismaService } from '../../database/prisma.service';
 import { WidgetDefinitionsService } from './widget-definitions.service';
 
 describe('WidgetDefinitionsService', () => {
-  it.each(RETIRED_EQUIPMENT_TYPES)(
+  it.each(RETIRED_WIDGET_TYPES)(
     'does not recreate the retired %s type',
     async (type) => {
       const create = jest.fn();
@@ -54,7 +54,7 @@ describe('WidgetDefinitionsService', () => {
       expect.objectContaining({
         where: {
           isActive: true,
-          type: { notIn: [...RETIRED_EQUIPMENT_TYPES] },
+          type: { notIn: [...RETIRED_WIDGET_TYPES] },
         },
       }),
     );
@@ -82,7 +82,7 @@ describe('WidgetDefinitionsService', () => {
       expect.objectContaining({
         where: {
           isActive: undefined,
-          type: { notIn: [...RETIRED_EQUIPMENT_TYPES] },
+          type: { notIn: [...RETIRED_WIDGET_TYPES] },
         },
       }),
     );

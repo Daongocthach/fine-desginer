@@ -3,7 +3,6 @@ import { describe, expect, it } from 'vitest'
 import type { DesignerWidget } from '../types'
 import { AlarmListWidget } from './DataWidgets'
 import { IconWidget, NumericValueWidget } from './DashboardWidgets'
-import { IndicatorWidget } from './IndicatorWidget'
 import { NavigationButtonWidget } from './ControlWidgets'
 
 function widget(
@@ -62,13 +61,6 @@ describe('SCADA template widgets', () => {
     ])
     render(<NumericValueWidget widget={tile} value={12.345} tagSnapshot={good(12.345)} runtime />)
     expect(screen.getByText('12,3')).toBeInTheDocument()
-  })
-
-  it('connection indicator never reads Online without a source at runtime', () => {
-    const indicator = widget('INDICATOR', { layout: 'stacked', strictData: true, label: 'PLC', sampleValue: 1 })
-    render(<IndicatorWidget widget={indicator} runtime />)
-    expect(screen.queryByText('Online')).not.toBeInTheDocument()
-    expect(screen.getByText('Chưa có dữ liệu')).toBeInTheDocument()
   })
 
   it('count bubbles use sample counts only outside the runtime', () => {

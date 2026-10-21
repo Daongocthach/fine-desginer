@@ -19,7 +19,6 @@ export const CATALOG = [
   ['NUMERIC_VALUE', 160, 64, ['value', 'visible', 'color']],
   ['PANEL', 320, 220, ['visible']],
   ['ICON', 120, 120, ['color', 'visible']],
-  ['LED', 80, 80, ['value', 'color', 'visible']],
   ['REALTIME_TREND', 480, 260, []],
 ].map(([type, width, height, bindable]) => ({
   type: type as string,

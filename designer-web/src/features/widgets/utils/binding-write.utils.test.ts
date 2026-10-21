@@ -16,9 +16,9 @@ function widget(type: string, config: Record<string, unknown> = {}, bindings: Wi
 describe('isWritableControl', () => {
   it('accepts the writable control types, buttons only when momentary', () => {
     expect(isWritableControl(widget('SWITCH'))).toBe(true)
-    expect(isWritableControl(widget('numeric_input'))).toBe(true)
+    expect(isWritableControl(widget('input'))).toBe(true)
     expect(isWritableControl(widget('TEXT'))).toBe(false)
-    expect(isWritableControl(widget('GAUGE'))).toBe(false)
+    expect(isWritableControl(widget('ICON'))).toBe(false)
     expect(isWritableControl(widget('BUTTON'))).toBe(false)
     expect(isWritableControl(widget('BUTTON', { behavior: 'click' }))).toBe(false)
     expect(isWritableControl(widget('BUTTON', { behavior: 'momentary' }))).toBe(true)

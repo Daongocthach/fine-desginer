@@ -3,12 +3,11 @@ import { fireEvent, render, screen } from '@testing-library/react'
 import type { DesignerWidget } from '@/features/widgets/types'
 import {
   CheckboxWidget,
-  NumericInputWidget,
-  RadioGroupWidget,
+  InputWidget,
+  RadioWidget,
   RockerButtonWidget,
   SliderWidget,
   SwitchWidget,
-  TextInputWidget,
   ToggleButtonWidget,
 } from './ControlWidgets'
 import { ButtonWidget } from './ButtonWidget'
@@ -69,11 +68,11 @@ describe('Runtime controls interaction and writing', () => {
     expect(onValueChange).toHaveBeenCalledWith(true)
   })
 
-  it('RADIO_GROUP: selects option and writes value', async () => {
+  it('RADIO with options: selects option and writes value', async () => {
     const onValueChange = vi.fn().mockResolvedValue(true)
     const widget = {
       id: 'w4',
-      type: 'RADIO_GROUP',
+      type: 'RADIO',
       config: {
         label: 'Mode',
         options: [
@@ -83,7 +82,7 @@ describe('Runtime controls interaction and writing', () => {
       },
     } as unknown as DesignerWidget
 
-    render(<RadioGroupWidget widget={widget} value="auto" onValueChange={onValueChange} />)
+    render(<RadioWidget widget={widget} value="auto" onValueChange={onValueChange} />)
     const manualRadio = screen.getByRole('radio', { name: 'Manual' })
     expect(manualRadio).toHaveAttribute('aria-checked', 'false')
 
@@ -91,15 +90,15 @@ describe('Runtime controls interaction and writing', () => {
     expect(onValueChange).toHaveBeenCalledWith('manual')
   })
 
-  it('NUMERIC_INPUT: validates range on Enter, alerts outOfRange, cancels on Esc', async () => {
+  it('INPUT number: validates range on Enter, alerts outOfRange, cancels on Esc', async () => {
     const onValueChange = vi.fn().mockResolvedValue(true)
     const widget = {
       id: 'w5',
-      type: 'NUMERIC_INPUT',
-      config: { label: 'Set Point', min: 0, max: 100 },
+      type: 'INPUT',
+      config: { inputType: 'number', label: 'Set Point', min: 0, max: 100 },
     } as unknown as DesignerWidget
 
-    render(<NumericInputWidget widget={widget} value={50} onValueChange={onValueChange} />)
+    render(<InputWidget widget={widget} value={50} onValueChange={onValueChange} />)
     const input = screen.getByRole('textbox', { name: 'Set Point' })
     expect(input).toHaveValue('50')
 
@@ -120,15 +119,15 @@ describe('Runtime controls interaction and writing', () => {
     expect(input).toHaveValue('50')
   })
 
-  it('TEXT_INPUT: commits on Enter or blur, cancels on Esc', async () => {
+  it('INPUT text: commits on Enter or blur, cancels on Esc', async () => {
     const onValueChange = vi.fn().mockResolvedValue(true)
     const widget = {
       id: 'w6',
-      type: 'TEXT_INPUT',
-      config: { label: 'Operator Name' },
+      type: 'INPUT',
+      config: { inputType: 'text', label: 'Operator Name' },
     } as unknown as DesignerWidget
 
-    render(<TextInputWidget widget={widget} value="John" onValueChange={onValueChange} />)
+    render(<InputWidget widget={widget} value="John" onValueChange={onValueChange} />)
     const input = screen.getByRole('textbox')
 
     fireEvent.change(input, { target: { value: 'Jane' } })

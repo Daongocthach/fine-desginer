@@ -2853,10 +2853,6 @@ function defaultConfig(type: string): Record<string, unknown> {
     case 'ELLIPSE':
     case 'CIRCLE':
       return { fill: '#1e293b', stroke: '#64748b' }
-    case 'INDICATOR':
-      return { label: i18n.t('widgets.fallback.status'), state: 'off' }
-    case 'GAUGE':
-      return { min: 0, max: 100, value: 50, unit: '%' }
     case 'ICON': {
       const theme = useThemeStore.getState().theme
       const isDark =

@@ -221,37 +221,37 @@ BEGIN
     RETURNING id INTO v_screen_details_id;
 
     -- 8. Create Widgets on Main Dashboard
-    -- Widget 1: LED widget bound to MotorRunning
+    -- Widget 1: status light (ICON dot) bound to MotorRunning
     INSERT INTO widgets (id, screen_id, type, name, x, y, width, height, z_index, config)
     VALUES (
         'a1000000-0000-0000-0000-000000000001',
         v_screen_main_id,
-        'LED',
+        'ICON',
         'LED_MotorRunning',
         100.0,
         120.0,
         80.0,
         80.0,
         1,
-        '{"label": "Motor Status", "color_on": "#10B981", "color_off": "#374151", "border_color": "#4B5563"}'::jsonb
+        '{"label": "Motor Status", "iconSet": "lucide", "icon": "circle-dot", "iconStatusEnabled": true, "iconStatusProperty": "value", "iconShowStatus": false, "runningColor": "#10B981", "stoppedColor": "#374151", "noDataColor": "#94a3b8"}'::jsonb
     )
     ON CONFLICT (id) DO UPDATE 
     SET name = EXCLUDED.name
     RETURNING id INTO v_widget_led_id;
 
-    -- Widget 2: Gauge widget bound to MotorSpeed
+    -- Widget 2: dial (ICON gauge) bound to MotorSpeed
     INSERT INTO widgets (id, screen_id, type, name, x, y, width, height, z_index, config)
     VALUES (
         'a1000000-0000-0000-0000-000000000002',
         v_screen_main_id,
-        'GAUGE',
+        'ICON',
         'Gauge_MotorSpeed',
         240.0,
         120.0,
         260.0,
         260.0,
         2,
-        '{"title": "Motor Speed", "min": 0, "max": 3000, "unit": "RPM", "needle_color": "#EF4444", "dial_color": "#3B82F6"}'::jsonb
+        '{"iconSet": "gauge", "gaugeLabel": "Motor Speed", "min": 0, "max": 3000, "unit": "RPM", "gaugeNeedleColor": "#EF4444"}'::jsonb
     )
     ON CONFLICT (id) DO UPDATE 
     SET name = EXCLUDED.name

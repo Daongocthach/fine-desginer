@@ -7,7 +7,7 @@ const FAULT = '22222222-2222-4222-8222-222222222222'
 
 const widget: DesignerWidget = {
   id: 'w',
-  type: 'INDICATOR',
+  type: 'ICON',
   x: 0,
   y: 0,
   width: 10,

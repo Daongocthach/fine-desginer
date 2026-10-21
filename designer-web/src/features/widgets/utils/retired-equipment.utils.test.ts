@@ -19,7 +19,7 @@ const widget = (type: string, config: Record<string, unknown> = {}) => ({
   zIndex: 3,
   visible: false,
   locked: true,
-  config: { label: 'LT201', custom: { keep: true }, ...config },
+  config: { label: 'LT201', custom: { keep: true }, ...config } as Record<string, unknown>,
   bindings: [
     {
       id: 'b1',
@@ -33,8 +33,10 @@ const widget = (type: string, config: Record<string, unknown> = {}) => ({
   actions: [{ id: 'a1', event: 'CLICK', action: 'WRITE_TAG', target: 'tag2', config: { value: true } }],
 })
 
+const EQUIPMENT_TYPES = RETIRED_EQUIPMENT_TYPES.slice(0, RETIRED_EQUIPMENT_TYPES.indexOf('CIRCUIT_BREAKER') + 1)
+
 describe('retired equipment conversion', () => {
-  it.each(RETIRED_EQUIPMENT_TYPES)('converts %s to ICON without losing data', (type) => {
+  it.each(EQUIPMENT_TYPES)('converts %s to ICON without losing data', (type) => {
     const source = widget(type)
     const result = migrateRetiredEquipment(source)
     expect(result.type).toBe('ICON')
@@ -96,5 +98,84 @@ describe('retired equipment conversion', () => {
       resolveIconConfig({ ...icon.config, state: 'closed', alarm: true }, { state: 'closed', alarm: true }, icon).color,
     ).toBe('#ef4444')
     expect(resolveIconConfig({ ...icon.config, alarm: true }, { color: '#123456' }, icon).color).toBe('#123456')
+  })
+})
+
+const STATUS_DOT = {
+  iconSet: 'lucide',
+  icon: 'circle-dot',
+  iconStatusEnabled: true,
+  iconStatusProperty: 'value',
+  iconShowStatus: false,
+  runningColor: '#22c55e',
+  stoppedColor: '#475569',
+  noDataColor: '#94a3b8',
+}
+
+describe('retired basic widget conversion', () => {
+  it.each([
+    ['IMAGE_CHANGER', 'IMAGE', {}],
+    ['TEXT_INPUT', 'INPUT', { inputType: 'text' }],
+    ['NUMERIC_INPUT', 'INPUT', { inputType: 'number' }],
+    ['RADIO_GROUP', 'SELECT', {}],
+    ['CHECKBOX_GROUP', 'NUMERIC_VALUE', { format: 'text' }],
+    ['LED', 'ICON', STATUS_DOT],
+    ['INDICATOR', 'ICON', STATUS_DOT],
+    ['GAUGE', 'ICON', { iconSet: 'gauge', gaugeLabel: 'LT201' }],
+    ['LINEAR_GAUGE', 'PROGRESS_BAR', { unit: '', showValue: true }],
+    ['DURATION_DISPLAY', 'NUMERIC_VALUE', { format: 'duration' }],
+    ['QUALITY_DISPLAY', 'NUMERIC_VALUE', { format: 'number' }],
+  ])('converts %s to %s keeping ids, geometry, bindings and actions', (type, target, overrides) => {
+    const base = widget(type)
+    const source = { ...base, definition: { type } }
+    const result = migrateRetiredEquipment(source)
+    expect(result.type).toBe(target)
+    expect(result.config).toEqual({ ...source.config, ...overrides })
+    const { type: oldType, config: oldConfig, ...unchanged } = base
+    expect(result).toMatchObject(unchanged)
+    expect(result).not.toHaveProperty('definition')
+    expect(result.bindings).toBe(source.bindings)
+    expect(result.actions).toBe(source.actions)
+    expect(source.type).toBe(oldType)
+    expect(source.config).toBe(oldConfig)
+    expect(migrateRetiredEquipment(result)).toBe(result)
+    expect(widgetRegistry[type]).toBeUndefined()
+    expect(widgetRegistry[target]).toBeDefined()
+    expect(Object.values(result.config)).not.toContain(undefined)
+  })
+
+  it('keeps the LED colors and shows the state text when the old widget did', () => {
+    const led = migrateRetiredEquipment(
+      widget('led', { colorOn: '#00ff00', colorOff: '#ff0000', colorNoData: '#cccccc', strictData: true }),
+    )
+    expect(led.type).toBe('ICON')
+    expect(led.config).toMatchObject({
+      iconShowStatus: true,
+      runningColor: '#00ff00',
+      stoppedColor: '#ff0000',
+      noDataColor: '#cccccc',
+    })
+    expect(migrateRetiredEquipment(widget('INDICATOR', { showStateText: true })).config.iconShowStatus).toBe(true)
+  })
+
+  it('keeps gauge range fields and overrides an existing format', () => {
+    const gauge = migrateRetiredEquipment(widget('GAUGE', { min: 5, max: 50, unit: 'bar', decimals: 2 }))
+    expect(gauge.config).toMatchObject({ iconSet: 'gauge', gaugeLabel: 'LT201', min: 5, max: 50, unit: 'bar' })
+    expect(migrateRetiredEquipment(widget('GAUGE', { label: undefined })).config.gaugeLabel).toBe('')
+    expect(migrateRetiredEquipment(widget('LINEAR_GAUGE', { unit: '%' })).config.unit).toBe('%')
+    expect(migrateRetiredEquipment(widget('DURATION_DISPLAY', { format: 'x' })).config.format).toBe('duration')
+  })
+
+  it('converts props-only (component) widgets into config', () => {
+    const result = migrateRetiredEquipment({ type: 'NUMERIC_INPUT', props: { value: 5 } })
+    expect(result).toMatchObject({ type: 'INPUT', config: { value: 5, inputType: 'number' } })
+  })
+
+  it('keeps equipment and current types unchanged by the new mapping', () => {
+    expect(migrateRetiredEquipment(widget('PUMP')).config).toMatchObject({ iconSet: 'lucide', icon: 'rotate-cw' })
+    for (const type of ['INPUT', 'IMAGE', 'SELECT', 'NUMERIC_VALUE', 'PROGRESS_BAR', 'ICON']) {
+      const source = widget(type)
+      expect(migrateRetiredEquipment(source)).toBe(source)
+    }
   })
 })

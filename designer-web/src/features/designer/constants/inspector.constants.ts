@@ -27,11 +27,4 @@ export const WIDGET_SHADOW_SIZES = ['none', 'sm', 'md', 'lg'] as const
 export const TOKEN_DECIMAL_OPTIONS = [null, 0, 1, 2, 3] as const
 
 /** Widget types that support the strictData toggle and sampleValue field in the inspector. */
-export const STRICT_DATA_TYPES = [
-  'NUMERIC_VALUE',
-  'INDICATOR',
-  'ICON',
-  'PANEL',
-  'REALTIME_TREND',
-  'ALARM_LIST',
-] as const
+export const STRICT_DATA_TYPES = ['NUMERIC_VALUE', 'ICON', 'PANEL', 'REALTIME_TREND', 'ALARM_LIST'] as const

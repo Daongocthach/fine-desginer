@@ -1,11 +1,13 @@
 import { randomUUID } from 'node:crypto';
+import { migrateRetiredEquipment } from '../../../hmi-core/retired-equipment';
 import type { ScreenDesignWidgetDto } from '../../screens/dto/save-screen-design.dto';
 import type { TagRole } from './tag-roles';
 
 /**
- * Equipment cards built from native catalog widgets: a panel with the
- * equipment symbol and its values. Each slot says which tag role feeds which
- * bindable property, so a card can be bound automatically.
+ * Equipment built from native catalog widgets. Pumps, motors and valves are
+ * one SCADA icon whose status colors and animation follow the bound tags;
+ * tanks and sensors are small cards. Each slot says which tag role feeds
+ * which bindable property, so the equipment can be bound automatically.
  */
 
 export type EquipmentKind = 'pump' | 'motor' | 'valve' | 'tank' | 'sensor';
@@ -30,24 +32,25 @@ export interface EquipmentTemplate {
 export const EQUIPMENT_TEMPLATES: Record<EquipmentKind, EquipmentTemplate> = {
   pump: {
     kind: 'pump',
-    name: 'Thẻ bơm',
-    description: 'Ký hiệu bơm (chạy/lỗi), tốc độ và dòng điện.',
-    size: { width: 296, height: 208 },
-    roles: ['run', 'fault', 'speed', 'current'],
+    name: 'Bơm (SCADA icon)',
+    description:
+      'Ký hiệu bơm SCADA: màu và chuyển động theo trạng thái chạy/lỗi.',
+    size: { width: 240, height: 140 },
+    roles: ['run', 'fault'],
   },
   motor: {
     kind: 'motor',
-    name: 'Thẻ động cơ',
-    description: 'Ký hiệu động cơ (chạy/lỗi), tốc độ và dòng điện.',
-    size: { width: 296, height: 208 },
-    roles: ['run', 'fault', 'speed', 'current'],
+    name: 'Động cơ (SCADA icon)',
+    description: 'Ký hiệu động cơ SCADA: màu theo trạng thái chạy/lỗi.',
+    size: { width: 200, height: 150 },
+    roles: ['run', 'fault'],
   },
   valve: {
     kind: 'valve',
-    name: 'Thẻ van',
-    description: 'Ký hiệu van (mở/lỗi) và độ mở.',
-    size: { width: 296, height: 176 },
-    roles: ['open', 'fault', 'position'],
+    name: 'Van (SCADA icon)',
+    description: 'Ký hiệu van SCADA: màu theo trạng thái mở/lỗi.',
+    size: { width: 120, height: 120 },
+    roles: ['open', 'fault'],
   },
   tank: {
     kind: 'tank',
@@ -102,7 +105,28 @@ function widget(
   };
 }
 
-/** Widgets of a card at (x, y) with the slots to bind. Positions are absolute. */
+/** Status light: an icon dot, built the way saved LED widgets are converted. */
+function light(
+  name: string,
+  x: number,
+  y: number,
+  width: number,
+  height: number,
+  config: Record<string, unknown>,
+): Widget {
+  return migrateRetiredEquipment(
+    widget('LED', name, x, y, width, height, config),
+  );
+}
+
+/** SCADA symbols drawing each kind that is a single icon. */
+const SYMBOLS: Partial<Record<EquipmentKind, string>> = {
+  pump: 'template-motor-pump',
+  motor: 'left-motor-pump',
+  valve: 'horizontal-ball-valve',
+};
+
+/** Widgets of the equipment at (x, y) with the slots to bind. Positions are absolute. */
 export function buildEquipmentCard(
   kind: EquipmentKind,
   label: string,
@@ -111,6 +135,35 @@ export function buildEquipmentCard(
 ): { widgets: Widget[]; slots: TemplateSlot[] } {
   const { size } = EQUIPMENT_TEMPLATES[kind];
   const { x, y } = origin;
+  const symbol = SYMBOLS[kind];
+  if (symbol) {
+    const valve = kind === 'valve';
+    const icon = widget('ICON', label, x, y, size.width, size.height, {
+      label,
+      iconSet: 'scada',
+      symbol,
+      iconStatusEnabled: true,
+      iconStatusProperty: valve ? 'open' : 'running',
+      ...(valve
+        ? { iconStatusActiveStates: ['open', 'opened', '1', 'true', 'on'] }
+        : {}),
+      iconShowStatus: true,
+      // Pumps and motors turn while running.
+      ...(valve ? {} : { animMode: 'condition' }),
+    });
+    icon.position = { ...icon.position, zIndex };
+    return {
+      widgets: [icon],
+      slots: [
+        {
+          role: valve ? 'open' : 'run',
+          widget: 0,
+          property: valve ? 'open' : 'running',
+        },
+        { role: 'fault', widget: 0, property: 'alarm' },
+      ],
+    };
+  }
   const panel = widget('PANEL', label, x, y, size.width, size.height, {
     title: label,
   });
@@ -118,86 +171,7 @@ export function buildEquipmentCard(
   const slots: TemplateSlot[] = [];
   const inner = { x: x + 16, y: y + 48 };
 
-  if (kind === 'pump' || kind === 'motor') {
-    const icon = kind === 'pump' ? 'rotate-cw' : 'cog';
-    widgets.push(
-      widget('ICON', `${label} - ký hiệu`, inner.x, inner.y, 112, 112, {
-        label,
-        iconSet: 'lucide',
-        icon,
-        iconStatusEnabled: true,
-        iconStatusProperty: 'running',
-        iconShowStatus: true,
-      }),
-      widget(
-        'NUMERIC_VALUE',
-        `${label} - tốc độ`,
-        inner.x + 128,
-        inner.y,
-        136,
-        52,
-        {
-          label: 'Tốc độ',
-          unit: 'Hz',
-          decimals: 1,
-        },
-      ),
-      widget(
-        'NUMERIC_VALUE',
-        `${label} - dòng điện`,
-        inner.x + 128,
-        inner.y + 60,
-        136,
-        52,
-        {
-          label: 'Dòng điện',
-          unit: 'A',
-          decimals: 1,
-        },
-      ),
-    );
-    slots.push(
-      { role: 'run', widget: 1, property: 'running' },
-      { role: 'fault', widget: 1, property: 'alarm' },
-      { role: 'speed', widget: 2, property: 'value', unit: 'Hz' },
-      { role: 'current', widget: 3, property: 'value', unit: 'A' },
-    );
-  } else if (kind === 'valve') {
-    widgets.push(
-      widget('ICON', `${label} - ký hiệu`, inner.x, inner.y, 96, 96, {
-        ...{
-          label,
-        },
-        ...{
-          iconSet: 'lucide',
-          icon: 'wind',
-          iconStatusEnabled: true,
-          iconStatusProperty: 'open',
-          iconStatusActiveStates: ['open', 'opened', '1', 'true', 'on'],
-          iconShowStatus: true,
-          iconHideGraphic: false,
-        },
-      }),
-      widget(
-        'NUMERIC_VALUE',
-        `${label} - độ mở`,
-        inner.x + 128,
-        inner.y + 20,
-        136,
-        52,
-        {
-          label: 'Độ mở',
-          unit: '%',
-          decimals: 0,
-        },
-      ),
-    );
-    slots.push(
-      { role: 'open', widget: 1, property: 'open' },
-      { role: 'fault', widget: 1, property: 'alarm' },
-      { role: 'position', widget: 2, property: 'value', unit: '%' },
-    );
-  } else if (kind === 'tank') {
+  if (kind === 'tank') {
     widgets.push(
       widget('ICON', `${label} - mức`, inner.x, inner.y, 128, 248, {
         ...{
@@ -216,22 +190,14 @@ export function buildEquipmentCard(
           iconShowValue: true,
         },
       }),
-      widget('LED', `${label} - mức cao`, inner.x + 152, inner.y + 8, 112, 64, {
+      light(`${label} - mức cao`, inner.x + 152, inner.y + 8, 112, 64, {
         label: 'Mức cao',
         colorOn: '#f59e0b',
       }),
-      widget(
-        'LED',
-        `${label} - mức thấp`,
-        inner.x + 152,
-        inner.y + 88,
-        112,
-        64,
-        {
-          label: 'Mức thấp',
-          colorOn: '#f59e0b',
-        },
-      ),
+      light(`${label} - mức thấp`, inner.x + 152, inner.y + 88, 112, 64, {
+        label: 'Mức thấp',
+        colorOn: '#f59e0b',
+      }),
     );
     slots.push(
       { role: 'level', widget: 1, property: 'value', unit: '%' },
@@ -244,7 +210,7 @@ export function buildEquipmentCard(
         label,
         decimals: 1,
       }),
-      widget('LED', `${label} - cảnh báo`, inner.x + 144, inner.y, 56, 64, {
+      light(`${label} - cảnh báo`, inner.x + 144, inner.y, 56, 64, {
         label: 'Lỗi',
         colorOn: '#ef4444',
       }),

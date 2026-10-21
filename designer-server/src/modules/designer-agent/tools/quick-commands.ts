@@ -35,7 +35,7 @@ export const QUICK_COMMAND_HELP = [
   '/tagloi — rà soát biến: chưa dùng, trùng tên, trùng địa chỉ, thiếu đơn vị',
   '/timtag <từ khóa> — tìm tag (không dấu cũng được)',
   '/gantag [thiết bị] — tự gắn tag cho widget đang chọn (hoặc cả màn hình)',
-  '/thietbi <bơm|động cơ|van|bồn|cảm biến> <tên> — thêm thẻ thiết bị và tự gắn tag',
+  '/thietbi <bơm|động cơ|van|bồn|cảm biến> <tên> — thêm thiết bị (bơm/động cơ/van là SCADA icon) và tự gắn tag',
   '/xep <ngang|doc|luoi|trai|phai|tren|duoi|giua|deungang|deudoc|thang> [khoảng cách] — sắp widget đang chọn',
   '/nhanban <từ> => <sang> — nhân bản widget đang chọn sang thiết bị khác, gắn lại tag (vd P101 => P102)',
   '/doiten <tìm> => <thay> — đổi tên tag hàng loạt',

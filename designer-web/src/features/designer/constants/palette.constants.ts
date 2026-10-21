@@ -1,6 +1,5 @@
 import {
   Code2,
-  Activity,
   BarChart3,
   Bell,
   Blocks,
@@ -15,12 +14,8 @@ import {
   PieChart,
   ScatterChart,
   Factory,
-  Gauge,
   FileCode,
-  Hash,
   Image as ImageIcon,
-  ImageDown,
-  Lightbulb,
   Languages,
   Minus,
   MousePointerClick,
@@ -33,8 +28,6 @@ import {
   TableProperties,
   ToggleRight,
   TextCursorInput,
-  Timer,
-  TrendingUp,
   Triangle,
   Type,
 } from 'lucide-react'
@@ -227,20 +220,13 @@ const CORE_PALETTE_ITEMS: readonly DesignerPaletteItem[] = [
     defaultConfig: { label: 'Enable', value: false },
   },
   {
-    type: 'NUMERIC_INPUT',
-    label: 'Numeric Input',
-    category: 'Controls',
-    icon: Hash,
-    defaultSize: { width: 160, height: 44 },
-    defaultConfig: { value: 50, unit: '%' },
-  },
-  {
-    type: 'TEXT_INPUT',
-    label: 'Text Input',
+    // One input widget; `inputType: 'number'` in the inspector turns it into numeric entry.
+    type: 'INPUT',
+    label: 'Input',
     category: 'Controls',
     icon: TextCursorInput,
     defaultSize: { width: 220, height: 44 },
-    defaultConfig: { value: '', placeholder: 'Enter value' },
+    defaultConfig: { inputType: 'text', value: '', placeholder: 'Enter value' },
   },
   {
     type: 'SELECT',
@@ -248,21 +234,6 @@ const CORE_PALETTE_ITEMS: readonly DesignerPaletteItem[] = [
     category: 'Controls',
     icon: ListFilter,
     defaultSize: { width: 220, height: 44 },
-    defaultConfig: {
-      value: 'auto',
-      options: [
-        { label: 'Automatic', value: 'auto' },
-        { label: 'Manual', value: 'manual' },
-      ],
-    },
-  },
-  // A single RADIO is not a useful control on its own; the type stays loadable for saved screens.
-  {
-    type: 'RADIO_GROUP',
-    label: 'Radio Group',
-    category: 'Controls',
-    icon: CircleDot,
-    defaultSize: { width: 260, height: 48 },
     defaultConfig: {
       value: 'auto',
       options: [
@@ -391,14 +362,6 @@ export const EXTENDED_PALETTE_ITEMS: readonly DesignerPaletteItem[] = [
     defaultConfig: {},
   },
   {
-    type: 'IMAGE_CHANGER',
-    label: 'Image Changer',
-    category: 'Basic',
-    icon: ImageDown,
-    defaultSize: { width: 200, height: 140 },
-    defaultConfig: { src: '', value: 'off', states: [] },
-  },
-  {
     type: 'GROUP',
     label: 'Group Frame',
     category: 'Layout',
@@ -454,46 +417,6 @@ export const EXTENDED_PALETTE_ITEMS: readonly DesignerPaletteItem[] = [
     icon: Languages,
     defaultSize: { width: 52, height: 52 },
     defaultConfig: { color: '#2563eb', iconSize: 22 },
-  },
-  {
-    type: 'LED',
-    label: 'LED',
-    category: 'Display',
-    icon: Lightbulb,
-    defaultSize: { width: 80, height: 60 },
-    defaultConfig: { label: 'Status', state: 'on' },
-  },
-  {
-    type: 'GAUGE',
-    label: 'Dial Gauge',
-    category: 'Display',
-    icon: Gauge,
-    defaultSize: { width: 220, height: 250 },
-    defaultConfig: { layout: 'dial', label: '', min: 0, max: 100, value: 50, unit: '%', decimals: 1 },
-  },
-  {
-    type: 'LINEAR_GAUGE',
-    label: 'Linear Gauge',
-    category: 'Display',
-    icon: TrendingUp,
-    defaultSize: { width: 260, height: 80 },
-    defaultConfig: { label: 'Value', min: 0, max: 100, value: 50, unit: '%', color: '#2563eb' },
-  },
-  {
-    type: 'DURATION_DISPLAY',
-    label: 'Duration Display',
-    category: 'Display',
-    icon: Timer,
-    defaultSize: { width: 180, height: 44 },
-    defaultConfig: { value: 3661 },
-  },
-  {
-    type: 'QUALITY_DISPLAY',
-    label: 'Quality Display',
-    category: 'Display',
-    icon: Activity,
-    defaultSize: { width: 260, height: 84 },
-    defaultConfig: { label: 'Quality', value: 98, target: 100, tolerance: 5, unit: '%' },
   },
   {
     type: 'DATETIME',

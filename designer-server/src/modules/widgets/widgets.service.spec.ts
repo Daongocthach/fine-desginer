@@ -3,7 +3,7 @@ import { PrismaService } from '../../database/prisma.service';
 import { WidgetsService } from './widgets.service';
 
 const definition = {
-  type: 'GAUGE',
+  type: 'NUMERIC_VALUE',
   name: 'Gauge',
   category: 'DISPLAY',
   description: null,
@@ -32,14 +32,14 @@ describe('WidgetsService', () => {
     await service.create({
       screenId: '10000000-0000-4000-8000-000000000001',
       name: 'Main pressure',
-      type: 'gauge',
+      type: 'numeric_value',
       config: { max: 250, unit: 'bar' },
     });
 
     expect(create).toHaveBeenCalledWith(
       expect.objectContaining({
         data: expect.objectContaining({
-          type: 'GAUGE',
+          type: 'NUMERIC_VALUE',
           width: 240,
           height: 240,
           visible: true,
@@ -109,7 +109,7 @@ describe('WidgetsService', () => {
       service.create({
         screenId: '10000000-0000-4000-8000-000000000001',
         name: 'Disabled gauge',
-        type: 'GAUGE',
+        type: 'NUMERIC_VALUE',
       }),
     ).rejects.toThrow(
       new NotFoundException('Active widget definition not found'),
@@ -132,7 +132,7 @@ describe('WidgetsService', () => {
       service.create({
         screenId: '10000000-0000-4000-8000-000000000001',
         name: 'Nested gauge',
-        type: 'GAUGE',
+        type: 'NUMERIC_VALUE',
         parentWidgetId: '30000000-0000-4000-8000-000000000003',
       }),
     ).rejects.toThrow(

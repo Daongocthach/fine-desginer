@@ -132,24 +132,21 @@ describe('TANK and PIPE read bound values', () => {
 })
 
 describe('display widgets read bound colors and decimals', () => {
-  it('LED bound color paints the dot', () => {
-    const view = render(bound('LED', ['value', 'color'], { label: 'Run' }), { value: 1, color: '#0000ff' })
-    const dot = view.container.querySelector('span[aria-hidden="true"]') as HTMLElement
-    expect(dot.style.backgroundColor).toBe('rgb(0, 0, 255)')
+  it('a saved LED converts to a status icon that follows the bound value', () => {
+    const led = bound('LED', ['value'], { label: 'Run', colorOn: '#00ff00', colorOff: '#ff0000' })
+    const on = render(led, { value: 1 })
+    expect(deviceColor(on.container)).toBe('rgb(0, 255, 0)')
+    on.unmount()
+    const off = render(led, { value: 0 })
+    expect(deviceColor(off.container)).toBe('rgb(255, 0, 0)')
   })
 
-  it('LINEAR_GAUGE applies trackColor, textColor and decimals', () => {
-    render(bound('LINEAR_GAUGE', ['value'], { trackColor: '#111111', textColor: '#222222', decimals: 2 }), {
-      value: 12.5,
-    })
-    expect(screen.getByTestId('linear-gauge-track').style.background).toBe('rgb(17, 17, 17)')
-    expect(screen.getByText('12.50', { exact: false })).toBeInTheDocument()
+  it('a saved LINEAR_GAUGE converts to a progress bar showing the bound value', () => {
+    render(bound('LINEAR_GAUGE', ['value'], { unit: '%', min: 0, max: 100 }), { value: 40 })
+    expect(screen.getByText('40%', { exact: false })).toBeInTheDocument()
   })
 
-  it('GAUGE shows decimals and NUMERIC_VALUE uses the bound color', () => {
-    const gauge = render(bound('GAUGE', ['value'], { decimals: 1 }), { value: 40 })
-    expect(screen.getByText('40.0', { exact: false })).toBeInTheDocument()
-    gauge.unmount()
+  it('NUMERIC_VALUE uses the bound color', () => {
     render(bound('NUMERIC_VALUE', ['value', 'color'], { label: 'Speed' }), { value: 7, color: '#00ff00' })
     expect(screen.getByText('7').style.color).toBe('rgb(0, 255, 0)')
   })
@@ -187,8 +184,12 @@ describe('control widgets show bound values', () => {
     expect(screen.getByRole('button', { name: 'Dừng' })).toBeDisabled()
   })
 
-  it.each(['NUMERIC_INPUT', 'TEXT_INPUT', 'SELECT'])('%s fades when bound disabled', (type) => {
-    const view = render(bound(type, ['disabled']), { disabled: 1 })
+  it.each([
+    ['INPUT', { inputType: 'number' }],
+    ['INPUT', { inputType: 'text' }],
+    ['SELECT', {}],
+  ])('%s %o fades when bound disabled', (type, config) => {
+    const view = render(bound(type, ['disabled'], config), { disabled: 1 })
     expect(view.container.querySelector('.opacity-60')).not.toBeNull()
   })
 })
@@ -230,7 +231,12 @@ const SAMPLES: Record<string, [unknown, unknown]> = {
 
 /** Static config a type needs before a binding has something to change. */
 const BASE_CONFIG: Record<string, WidgetConfig> = {
-  RADIO_GROUP: { options: ['0', '1'] },
+  IMAGE: {
+    states: [
+      { value: '0', src: '/zero.png' },
+      { value: '1', src: '/one.png' },
+    ],
+  },
   NAVIGATION_BUTTON: { targetScreenId: 'screen-2' },
   POPUP_BUTTON: { targetScreenId: 'screen-2' },
   REALTIME_TREND: { lines: [{ label: 'In' }, { label: 'Out' }] },

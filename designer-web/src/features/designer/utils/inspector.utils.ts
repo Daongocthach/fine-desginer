@@ -18,6 +18,38 @@ export function readOptions(value: unknown): OptionItem[] {
   })
 }
 
+/** One IMAGE state: the image shown while the bound `value` equals `value`. */
+export interface ImageStateItem {
+  value: string
+  src: string
+  alt: string
+}
+
+/** `config.states` of an IMAGE, normalized (values compared as text, like the renderer). */
+export function readImageStates(value: unknown): ImageStateItem[] {
+  if (!Array.isArray(value)) return []
+  return value.flatMap((state) => {
+    if (!state || typeof state !== 'object') return []
+    const record = state as Record<string, unknown>
+    return [
+      {
+        value: String(record.value ?? ''),
+        src: typeof record.src === 'string' ? record.src : '',
+        alt: typeof record.alt === 'string' ? record.alt : '',
+      },
+    ]
+  })
+}
+
+/** Static INPUT value after switching `inputType`: a number for number entry, text otherwise. */
+export function inputValueFor(inputType: string, value: unknown): string | number | undefined {
+  if (inputType === 'number') {
+    const numeric = typeof value === 'number' ? value : typeof value === 'string' ? Number(value) : Number.NaN
+    return typeof value === 'string' && value.trim() === '' ? undefined : Number.isFinite(numeric) ? numeric : undefined
+  }
+  return value === undefined || value === null ? '' : String(value)
+}
+
 export function configString(config: WidgetConfig, key: string, fallback = ''): string {
   const value = config[key]
   return typeof value === 'string' ? value : fallback
@@ -54,13 +86,10 @@ export const CONTEXTUAL_DESIGN_TYPES: ReadonlySet<string> = new Set([
   'BUTTON',
   'PUSH_BUTTON',
   'SWITCH',
-  'NUMERIC_INPUT',
-  'TEXT_INPUT',
+  'INPUT',
   'SELECT',
   'RADIO',
-  'RADIO_GROUP',
   'CHECKBOX',
-  'CHECKBOX_GROUP',
   'PROGRESS_BAR',
   'CHART',
   'REALTIME_TREND',

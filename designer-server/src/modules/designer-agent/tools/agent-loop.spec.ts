@@ -220,7 +220,7 @@ describe('agent loop', () => {
         {
           id: PANEL,
           name: 'Đèn bơm',
-          type: 'LED',
+          type: 'NUMERIC_VALUE',
           position: { x: 0, y: 0, width: 80, height: 80 },
           config: {},
           bindings: [],
@@ -236,7 +236,7 @@ describe('agent loop', () => {
     expect(first).not.toMatch(/[0-9a-f]{8}-[0-9a-f]{4}-/);
     expect(JSON.parse(first)).toMatchObject({
       selection: ['@1'],
-      widgets: [{ id: '@1', name: 'Đèn bơm', type: 'LED' }],
+      widgets: [{ id: '@1', name: 'Đèn bơm', type: 'NUMERIC_VALUE' }],
       tags: {
         cols: ['id', 'name', 'type'],
         rows: [
@@ -244,7 +244,7 @@ describe('agent loop', () => {
           ['@3', 'P201_Fault', 'Boolean'],
         ],
       },
-      bindable: { LED: ['value', 'color', 'visible'] },
+      bindable: { NUMERIC_VALUE: ['value', 'visible', 'color'] },
     });
     expect(draft.widget(PANEL).bindings).toEqual([
       expect.objectContaining({ property: 'value', tagId: RUN }),

@@ -6,7 +6,15 @@ import { Button } from '@/common/components/ui/button'
 import { resolveApiAssetUrl } from '@/services/api'
 import type { DesignerWidget, WidgetBinding, WidgetConfig, WidgetPatch } from '@/features/widgets/types'
 import { cn } from '@/utils/cn'
-import { configBoolean, configNumber, configString, hasShadowEffect, readOptions } from '../../utils/inspector.utils'
+import {
+  configBoolean,
+  configNumber,
+  configString,
+  hasShadowEffect,
+  inputValueFor,
+  readImageStates,
+  readOptions,
+} from '../../utils/inspector.utils'
 import { InspectorSection } from '../InspectorSection'
 import { DesignGroup } from './DesignGroup'
 import { DynamicIcon, type IconName } from 'lucide-react/dynamic'
@@ -62,6 +70,7 @@ import {
   ToggleControl,
 } from './InspectorControls'
 import { OptionListEditor } from './OptionListEditor'
+import { ImageStateListEditor } from './ImageStateListEditor'
 import { PRESET_IMAGES } from '../../constants/preset-images.constants'
 import { ChartSeriesListEditor } from './ChartSeriesListEditor'
 import {
@@ -120,14 +129,11 @@ export function WidgetDesignPanel(props: WidgetDesignPanelProps) {
       return <ButtonDesign {...props} layout={layout()} effects={effects} />
     case 'SWITCH':
       return <SwitchDesign {...props} layout={layout()} effects={effects} />
-    case 'NUMERIC_INPUT':
-    case 'TEXT_INPUT':
+    case 'INPUT':
     case 'SELECT':
       return <InputDesign {...props} layout={layout()} effects={effects} />
     case 'RADIO':
-    case 'RADIO_GROUP':
     case 'CHECKBOX':
-    case 'CHECKBOX_GROUP':
       return <SelectionControlDesign {...props} layout={layout()} effects={effects} />
     case 'PROGRESS_BAR':
       return <ProgressDesign {...props} layout={layout()} effects={effects} />
@@ -752,6 +758,27 @@ function ImageDesign({ widget, onConfigChange, onChange, onImageUpload, projectI
             onChange={(objectPosition) => onConfigChange({ objectPosition })}
           />
         </Section>
+        {/* A state whose value equals the bound (or static) value replaces the image and alt text. */}
+        <Section id="states" title={t('designer.inspector.groups.imageStates')}>
+          <InlineTagBinding
+            widget={widget}
+            property="value"
+            label={t('designer.properties.bindingTag')}
+            projectId={projectId}
+            onBindingsChange={(bindings) => onChange({ bindings })}
+          />
+          <TextControl
+            label={t('designer.properties.value')}
+            value={config.value === undefined || config.value === null ? '' : String(config.value)}
+            onChange={(value) => onConfigChange({ value })}
+          />
+          <ImageStateListEditor
+            states={readImageStates(config.states)}
+            onChange={(states) =>
+              onConfigChange({ states: states.map(({ alt, ...state }) => (alt ? { ...state, alt } : state)) })
+            }
+          />
+        </Section>
       </DesignGroup>
       <DesignGroup kind="layout">{layout}</DesignGroup>
       <StandardStyleGroup widget={widget} onChange={onChange} onConfigChange={onConfigChange} fill={false} />
@@ -1044,18 +1071,32 @@ function StateRow({
   )
 }
 
-/** NUMERIC_INPUT, TEXT_INPUT and SELECT share content, data and field appearance. */
+/** INPUT (text or number entry) and SELECT share content, data and field appearance. */
 function InputDesign({ widget, onConfigChange, onChange, projectId, layout, effects }: TypeDesignProps) {
   const { t } = useTranslation()
   const config = widget.config
   const type = widget.type.toUpperCase()
+  const isNumber = type === 'INPUT' && config.inputType === 'number'
+  const isText = type === 'INPUT' && !isNumber
   const bindingsChange = useBindingsChange(onChange)
   const options = readOptions(config.options)
   return (
     <>
       <DesignGroup kind="content">
         <Section id="content" title={t('designer.inspector.groups.content')}>
-          {type === 'NUMERIC_INPUT' ? (
+          {type === 'INPUT' && (
+            <SegmentedControl
+              label={t('designer.inspector.fields.inputType')}
+              value={isNumber ? 'number' : 'text'}
+              options={[
+                { value: 'text', label: t('designer.inspector.inputType.text') },
+                { value: 'number', label: t('designer.inspector.inputType.number') },
+              ]}
+              // The static value keeps its meaning when it fits the new type.
+              onChange={(inputType) => onConfigChange({ inputType, value: inputValueFor(inputType, config.value) })}
+            />
+          )}
+          {isNumber ? (
             <NumberControl
               label={t('designer.properties.value')}
               value={configNumber(config, 'value', 0)}
@@ -1081,7 +1122,7 @@ function InputDesign({ widget, onConfigChange, onChange, projectId, layout, effe
             value={configString(config, 'placeholder')}
             onChange={(placeholder) => onConfigChange({ placeholder })}
           />
-          {type === 'TEXT_INPUT' && (
+          {isText && (
             <TextControl
               enableSymbols
               label={t('designer.properties.label')}
@@ -1090,7 +1131,7 @@ function InputDesign({ widget, onConfigChange, onChange, projectId, layout, effe
             />
           )}
         </Section>
-        {type === 'NUMERIC_INPUT' && (
+        {isNumber && (
           <Section id="number" title={t('designer.inspector.groups.number')}>
             <NumberControl
               label={t('designer.inspector.fields.decimals')}
@@ -1149,7 +1190,7 @@ function InputDesign({ widget, onConfigChange, onChange, projectId, layout, effe
             showMode
             onBindingsChange={bindingsChange}
           />
-          {type === 'TEXT_INPUT' && (
+          {isText && (
             <NumberControl
               label={t('designer.inspector.fields.maxLength')}
               value={configNumber(config, 'maxLength', 0)}
@@ -1178,7 +1219,7 @@ function InputDesign({ widget, onConfigChange, onChange, projectId, layout, effe
         fill={{ unsetColor: '#ffffff' }}
         radius={{ fallback: 6 }}
         typeStyle={
-          type === 'TEXT_INPUT' ? (
+          isText ? (
             <NumberControl
               label={t('designer.inspector.fields.padding')}
               value={configNumber(config, 'padding', 12)}
@@ -1261,9 +1302,7 @@ function SelectionControlDesign({ widget, onConfigChange, onChange, projectId, l
               onChange={(value) => onConfigChange({ value })}
             />
           )}
-          {widget.type.toUpperCase() !== 'CHECKBOX_GROUP' && (
-            <WriteConfirmFields config={config} onConfigChange={onConfigChange} />
-          )}
+          <WriteConfirmFields config={config} onConfigChange={onConfigChange} />
         </Section>
       </DesignGroup>
       <DesignGroup kind="layout">{layout}</DesignGroup>

@@ -37,7 +37,7 @@ export function nextCopyName(name: string, existingNames: readonly string[]): st
   return createCopyNamer(existingNames)(name)
 }
 
-/** "TEXT_INPUT" → "Text input": the base name of a copy of a widget that has no name. */
+/** "PROGRESS_BAR" → "Progress bar": the base name of a copy of a widget that has no name. */
 function typeBaseName(type: string): string {
   const words = type.replace(/_/g, ' ').toLowerCase()
   return words.charAt(0).toUpperCase() + words.slice(1)

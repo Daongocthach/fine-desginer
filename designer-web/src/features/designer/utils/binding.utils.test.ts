@@ -39,14 +39,15 @@ describe('bindablePropertiesOf', () => {
       withDynamicProperties(['color', 'state', 'running', 'open', 'alarm', 'value', 'flowing', 'visible']),
     )
     expect(bindablePropertiesOf(widget('ICON'))).toEqual(withDynamicProperties(['color', 'badge', 'visible']))
-    expect(bindablePropertiesOf(widget('LINEAR_GAUGE'))).toEqual(withDynamicProperties(['value', 'color', 'visible']))
+    expect(bindablePropertiesOf(widget('PROGRESS_BAR'))).toEqual(withDynamicProperties(['value', 'color', 'visible']))
+    expect(bindablePropertiesOf(widget('IMAGE'))).toEqual(withDynamicProperties(['src', 'value', 'opacity', 'visible']))
     expect(bindablePropertiesOf(widget('BUTTON'))).toEqual(
       withDynamicProperties(['text', 'disabled', 'value', 'visible']),
     )
     expect(bindablePropertiesOf(widget('NAVIGATION_BUTTON'))).toEqual(
       withDynamicProperties(['text', 'disabled', 'badge', 'visible']),
     )
-    for (const type of ['SLIDER', 'NUMERIC_INPUT', 'TEXT_INPUT', 'SELECT', 'RADIO_GROUP', 'CHECKBOX', 'ROCKER_BUTTON'])
+    for (const type of ['SLIDER', 'INPUT', 'SELECT', 'CHECKBOX', 'ROCKER_BUTTON'])
       expect(bindablePropertiesOf(widget(type))).toEqual(withDynamicProperties(['value', 'disabled', 'visible']))
     for (const type of ['SWITCH', 'TOGGLE_BUTTON'])
       expect(bindablePropertiesOf(widget(type))).toEqual(
@@ -80,9 +81,8 @@ describe('defaultBindingProperty', () => {
     ['SWITCH', 'value'],
     ['TOGGLE_BUTTON', 'value'],
     ['CHECKBOX', 'value'],
-    ['RADIO_GROUP', 'value'],
     ['SELECT', 'value'],
-    ['TEXT_INPUT', 'value'],
+    ['INPUT', 'value'],
     ['ROCKER_BUTTON', 'value'],
     ['TEXT', 'text'],
     ['BUTTON', 'disabled'],

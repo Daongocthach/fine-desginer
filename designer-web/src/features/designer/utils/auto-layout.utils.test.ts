@@ -197,7 +197,6 @@ describe('buildLayoutTemplate', () => {
             'IMAGE',
             'ELLIPSE',
             'NUMERIC_VALUE',
-            'INDICATOR',
             'DATETIME',
             'LANGUAGE_SELECTOR',
           ]).toContain(widget.type)

@@ -994,10 +994,10 @@ export const vi = {
       categoryData: 'Dữ liệu',
       categoryIndustrial: 'Công nghiệp',
       items: {
+        INPUT: 'Ô nhập liệu',
         TEXT: 'Văn bản',
         NUMERIC_VALUE: 'Thẻ KPI',
         IMAGE: 'Hình ảnh',
-        IMAGE_CHANGER: 'Hình ảnh theo trạng thái',
         ICON: 'Biểu tượng',
         RECTANGLE: 'Hình chữ nhật',
         ELLIPSE: 'Hình tròn',
@@ -1010,23 +1010,14 @@ export const vi = {
         PUSH_BUTTON: 'Nút nhấn nhả',
         TOGGLE_BUTTON: 'Nút bật / tắt',
         SWITCH: 'Công tắc',
-        NUMERIC_INPUT: 'Nhập số',
-        TEXT_INPUT: 'Nhập văn bản',
         SELECT: 'Hộp lựa chọn',
         RADIO: 'Nút radio',
-        RADIO_GROUP: 'Nhóm lựa chọn',
         CHECKBOX: 'Ô đánh dấu',
         ROCKER_BUTTON: 'Nút tăng giảm',
         SLIDER: 'Thanh trượt',
         NAVIGATION_BUTTON: 'Điều hướng',
         LANGUAGE_SELECTOR: 'Chọn ngôn ngữ',
-        INDICATOR: 'Huy hiệu trạng thái',
-        LED: 'Đèn LED',
         PROGRESS_BAR: 'Thanh tiến trình',
-        GAUGE: 'Đồng hồ đo',
-        LINEAR_GAUGE: 'Đồng hồ tuyến tính',
-        DURATION_DISPLAY: 'Hiển thị thời lượng',
-        QUALITY_DISPLAY: 'Hiển thị chất lượng',
         DATETIME: 'Ngày & Giờ',
         CHART: 'Biểu đồ cột',
         REALTIME_TREND: 'Biểu đồ đường',
@@ -1978,14 +1969,10 @@ export const vi = {
       colorPresets: 'Bảng màu lưu sẵn',
       strokeColor: 'Màu viền (Stroke)',
       label: 'Nhãn',
-      active: 'Kích hoạt',
-      onColor: 'Màu bật (On)',
-      offColor: 'Màu tắt (Off)',
       value: 'Giá trị',
       min: 'Tối thiểu (Min)',
       max: 'Tối đa (Max)',
       unit: 'Đơn vị',
-      valueBar: 'Thanh giá trị',
       trackColor: 'Màu rãnh',
       lineColor: 'Màu đường vẽ',
       trend: 'Xu hướng',
@@ -2289,9 +2276,6 @@ export const vi = {
       iconName: 'Tên icon (Lucide)',
       targetScreen: 'Màn hình đích',
       navActive: 'Đang hoạt động (Active)',
-      stateFrom: 'Nguồn trạng thái',
-      stateFromValue: 'Giá trị tag (Value)',
-      stateFromQuality: 'Chất lượng tag (Quality/Online)',
       code: 'Mã cảm biến (Code)',
       layout: 'Bố cục',
       decimals: 'Số thập phân',
@@ -2359,6 +2343,20 @@ export const vi = {
       noRuntimeRolesHint: 'Tạo vai trò trong phần Runtime của dự án để giới hạn ai thấy widget này.',
     },
     inspector: {
+      imageStates: {
+        value: 'Giá trị',
+        src: 'URL ảnh',
+        alt: 'Mô tả ảnh (alt)',
+        valueOf: 'Giá trị của trạng thái {{index}}',
+        srcOf: 'URL ảnh của trạng thái {{index}}',
+        altOf: 'Mô tả ảnh của trạng thái {{index}}',
+        remove: 'Xóa trạng thái {{name}}',
+        add: 'Thêm trạng thái',
+      },
+      inputType: {
+        text: 'Văn bản',
+        number: 'Số',
+      },
       header: {
         widgetName: 'Tên widget',
         more: 'Tùy chọn khác',
@@ -2390,6 +2388,7 @@ export const vi = {
         add: 'Thêm tùy chọn',
       },
       fields: {
+        inputType: 'Kiểu nhập',
         historyMinutes: 'Tải lịch sử (phút)',
         historyHint:
           '0 = chỉ giá trị trực tiếp. Khi mở, biểu đồ tải dữ liệu đã lưu của các biến (biến đã bật lưu lịch sử).',
@@ -2618,6 +2617,7 @@ export const vi = {
         textInDesign: 'Nội dung chữ và biến { + } chỉnh ở tab Thiết kế. Tại đây là liên kết của các thuộc tính khác.',
       },
       groups: {
+        imageStates: 'Ảnh theo trạng thái',
         history: 'Lịch sử',
         alarms: 'Báo động',
         position: 'Vị trí',
@@ -4037,8 +4037,6 @@ export const vi = {
       openScreen: 'Mở màn hình',
       value: 'Giá trị',
       progress: 'Tiến độ',
-      quality: 'Chất lượng',
-      status: 'Trạng thái',
       activeAlarms: 'Cảnh báo đang hoạt động',
       activeAlarm: 'Cảnh báo hiện tại',
       alarmDetails: 'Chi tiết cảnh báo',
@@ -4080,10 +4078,6 @@ export const vi = {
       off: 'Tắt',
       normal: 'Bình thường',
       alarm: 'Báo động',
-    },
-    quality: {
-      withinTolerance: 'Trong dung sai',
-      outOfTolerance: 'Ngoài dung sai',
     },
     trend: {
       lastHour: '1 giờ qua',
@@ -4195,16 +4189,10 @@ export const vi = {
       SWITCH: {
         label: 'Kích hoạt',
       },
-      TEXT_INPUT: {
+      INPUT: {
         placeholder: 'Nhập giá trị',
       },
       SELECT: {
-        options: {
-          auto: 'Tự động',
-          manual: 'Thủ công',
-        },
-      },
-      RADIO_GROUP: {
         options: {
           auto: 'Tự động',
           manual: 'Thủ công',
@@ -4215,18 +4203,6 @@ export const vi = {
       },
       NAVIGATION_BUTTON: {
         text: 'Tổng quan',
-      },
-      INDICATOR: {
-        label: 'Đang chạy',
-      },
-      LED: {
-        label: 'Trạng thái',
-      },
-      LINEAR_GAUGE: {
-        label: 'Giá trị',
-      },
-      QUALITY_DISPLAY: {
-        label: 'Chất lượng',
       },
       REALTIME_TREND: {
         title: 'Xu hướng sản xuất',

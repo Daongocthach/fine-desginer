@@ -1,6 +1,6 @@
 import { ICON_DATA_PROPERTIES } from '../../../hmi-core/icon-bindings';
 import {
-  RETIRED_EQUIPMENT_TYPES,
+  RETIRED_WIDGET_TYPES,
   migrateRetiredEquipment,
 } from '../../../hmi-core/retired-equipment';
 import { BadRequestException } from '@nestjs/common';
@@ -16,6 +16,7 @@ import {
 } from './equipment-templates';
 import { LAYOUT_MODES, arrange, findFreeArea, type LayoutMode } from './layout';
 import { lintScreen } from './screen-lint';
+import { normalizeWidgetConfig, widgetConfigKeys } from './widget-config';
 import {
   TAG_ROLES,
   TAG_ROLE_NAMES,
@@ -101,7 +102,7 @@ async function definitions(context: AgentToolContext): Promise<CatalogEntry[]> {
       await context.prisma.widgetDefinition.findMany({
         where: {
           isActive: true,
-          type: { notIn: [...RETIRED_EQUIPMENT_TYPES] },
+          type: { notIn: [...RETIRED_WIDGET_TYPES] },
         },
         orderBy: [{ category: 'asc' }, { sortOrder: 'asc' }],
         select: {
@@ -337,26 +338,24 @@ export function widgetRoles(
     return fallback;
   };
   switch (type) {
-    case 'ICON':
+    case 'ICON': {
+      if (config.iconSet === 'gauge')
+        return [{ property: 'value', role: named('value') }];
       if (typeof config.iconLevelProperty === 'string')
         return [{ property: config.iconLevelProperty, role: 'level' }];
-      if (config.iconStatusEnabled === true)
-        return [
-          {
-            property: config.iconStatusProperty === 'open' ? 'open' : 'running',
-            role: config.iconStatusProperty === 'open' ? 'open' : 'run',
-          },
-          { property: 'alarm', role: 'fault' },
-        ];
-      return [];
+      if (config.iconStatusEnabled !== true) return [];
+      // Status dots (former LED/indicator) read "value"; equipment reads running/open.
+      if (config.iconStatusProperty === 'value')
+        return [{ property: 'value', role: named('run') }];
+      const open = config.iconStatusProperty === 'open';
+      return [
+        { property: open ? 'open' : 'running', role: open ? 'open' : 'run' },
+        { property: 'alarm', role: 'fault' },
+      ];
+    }
     case 'NUMERIC_VALUE':
-    case 'GAUGE':
-    case 'LINEAR_GAUGE':
     case 'PROGRESS_BAR':
       return [{ property: 'value', role: named('value') }];
-    case 'LED':
-    case 'INDICATOR':
-      return [{ property: 'value', role: named('run') }];
     default:
       return [];
   }
@@ -469,6 +468,9 @@ const tools: AgentTool[] = [
           category: item.category,
           size: [item.defaultWidth, item.defaultHeight],
           bindable: bindableOf(item),
+          ...(widgetConfigKeys(item.type)
+            ? { configKeys: widgetConfigKeys(item.type) }
+            : {}),
         }));
     },
   },
@@ -484,7 +486,8 @@ const tools: AgentTool[] = [
       );
       if (!found)
         throw new BadRequestException(`Không có loại widget ${type}.`);
-      return found;
+      const configKeys = widgetConfigKeys(type);
+      return configKeys ? { ...found, configKeys } : found;
     },
   },
   {
@@ -731,7 +734,8 @@ const tools: AgentTool[] = [
   {
     name: 'list_templates',
     kind: 'read',
-    description: 'Equipment card templates and their tag roles.',
+    description:
+      'Equipment templates (SCADA icons for pump/motor/valve) and their tag roles.',
     args: '{}',
     async run() {
       return Object.values(EQUIPMENT_TEMPLATES);
@@ -751,6 +755,7 @@ const tools: AgentTool[] = [
       );
       if (context.draft.widgets.length + items.length > WIDGET_LIMIT)
         throw new BadRequestException(`Tối đa ${WIDGET_LIMIT} widget.`);
+      const renamed = new Set<string>();
       const widgets = items.map((item, index) => {
         const type = reqString(item, 'type', 100).toUpperCase();
         const definition = catalog.get(type);
@@ -762,6 +767,11 @@ const tools: AgentTool[] = [
         const parent = parentRef
           ? context.draft.widget(parentRef).id
           : undefined;
+        const normalized = normalizeWidgetConfig(
+          type,
+          optRecord(item, 'config') ?? {},
+        );
+        for (const change of normalized.renamed) renamed.add(change);
         return {
           id: randomUUID(),
           name: reqString(item, 'name', 200),
@@ -780,12 +790,15 @@ const tools: AgentTool[] = [
           },
           visible: true,
           locked: false,
-          config: optRecord(item, 'config') ?? {},
+          config: normalized.config,
           bindings: [],
           actions: [],
         } as ScreenDesignWidgetDto;
       });
-      return { ids: context.draft.addWidgets(widgets) };
+      return {
+        ids: context.draft.addWidgets(widgets),
+        ...(renamed.size ? { configKeysFixed: [...renamed] } : {}),
+      };
     },
   },
   {
@@ -796,6 +809,7 @@ const tools: AgentTool[] = [
     args: '{updates:[{id,name?,x?,y?,width?,height?,zIndex?,visible?,config?}]}',
     async run(args, context) {
       const updates = objectList(args, 'updates', 200);
+      const renamed = new Set<string>();
       for (const update of updates) {
         const widget = context.draft.widget(reqString(update, 'id', 100));
         const name = optString(update, 'name', 200);
@@ -813,9 +827,16 @@ const tools: AgentTool[] = [
         const visible = optBoolean(update, 'visible');
         if (visible !== undefined) widget.visible = visible;
         const config = optRecord(update, 'config');
-        if (config) widget.config = { ...(widget.config ?? {}), ...config };
+        if (config) {
+          const normalized = normalizeWidgetConfig(widget.type, config);
+          for (const change of normalized.renamed) renamed.add(change);
+          widget.config = { ...(widget.config ?? {}), ...normalized.config };
+        }
       }
-      return { updated: updates.length };
+      return {
+        updated: updates.length,
+        ...(renamed.size ? { configKeysFixed: [...renamed] } : {}),
+      };
     },
   },
   {
@@ -1034,7 +1055,7 @@ const tools: AgentTool[] = [
   {
     name: 'add_equipment',
     kind: 'propose',
-    description: `Add a ready equipment card (${EQUIPMENT_KINDS.join(', ')}) in free space and bind its tags by role.`,
+    description: `Add equipment (${EQUIPMENT_KINDS.join(', ')}) in free space and bind its tags by role. Pump/motor/valve = one SCADA icon with run/fault status.`,
     args: '{kind,label,equipment?,x?,y?,autoBind?}',
     async run(args, context) {
       const kind = oneOf(args, 'kind', EQUIPMENT_KINDS) as EquipmentKind;
@@ -1090,7 +1111,6 @@ const tools: AgentTool[] = [
       }
       return {
         ids,
-        panelId: ids[0],
         position: { x, y },
         size: template.size,
         bound,

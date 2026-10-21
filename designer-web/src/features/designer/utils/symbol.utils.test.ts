@@ -91,7 +91,7 @@ describe('symbols', () => {
   })
 
   it('binds the first widget of a template without bindings', () => {
-    const definition = createSymbolDefinition([widget('led', { type: 'LED' })], ['led'])!
+    const definition = createSymbolDefinition([widget('led', { type: 'ICON' })], ['led'])!
     const [copy] = generateTagArray(
       definition,
       tags.slice(0, 1),
@@ -122,7 +122,7 @@ describe('bulk binding helpers', () => {
 
   it('replaces the binding of the same property', () => {
     const led = widget('led', {
-      type: 'LED',
+      type: 'ICON',
       bindings: [{ id: 'x', property: 'value', tagId: 'old', bindingType: 'READ' }],
     })
     expect(bindTag(led, 'new')).toEqual([

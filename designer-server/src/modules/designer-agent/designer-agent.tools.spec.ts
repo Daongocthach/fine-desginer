@@ -147,7 +147,7 @@ describe('Designer agent with tools', () => {
     if (result.kind !== 'proposal') throw new Error('proposal expected');
     expect(
       result.operations.filter((item) => item.type === 'ADD_WIDGET'),
-    ).toHaveLength(4);
+    ).toHaveLength(1);
     expect(result).toMatchObject({
       baseVersion: 3,
       model: 'local',

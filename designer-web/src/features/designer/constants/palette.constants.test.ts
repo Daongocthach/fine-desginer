@@ -8,7 +8,8 @@ import { DEFAULT_PALETTE, EXTENDED_PALETTE_ITEMS } from './palette.constants'
  * Widget types with an active `widget_definitions` row; saving any other type
  * fails with 404. Sources: database/migrations 003 (core catalog), 007 (HTML),
  * 012 (advanced catalog), 016 (LANGUAGE_SELECTOR), 018 (POPUP), 026
- * (RADIO, CHECKBOX_GROUP), 029 (DATA_TABLE), 030 (charts) and 032 (TRIANGLE).
+ * (RADIO), 029 (DATA_TABLE), 030 (charts), 032 (TRIANGLE) and INPUT. Retired types
+ * (equipment and basic widgets) are inactive and converted at read time.
  */
 const ACTIVE_DB_WIDGET_TYPES = new Set([
   // 003
@@ -25,13 +26,8 @@ const ACTIVE_DB_WIDGET_TYPES = new Set([
   'PUSH_BUTTON',
   'TOGGLE_BUTTON',
   'SWITCH',
-  'NUMERIC_INPUT',
   'SLIDER',
-  'LED',
-  'INDICATOR',
   'PROGRESS_BAR',
-  'GAUGE',
-  'TANK',
   'DATETIME',
   'NAVIGATION_BUTTON',
   'POPUP_BUTTON',
@@ -39,27 +35,12 @@ const ACTIVE_DB_WIDGET_TYPES = new Set([
   'REALTIME_TREND',
   'ALARM_LIST',
   'TAG_TABLE',
-  'MOTOR',
-  'PUMP',
-  'VALVE',
-  'PIPE',
-  'CONVEYOR',
-  'FAN',
-  'SENSOR',
-  'HEATER',
-  'CIRCUIT_BREAKER',
   // 007
   'HTML',
   // 012
-  'IMAGE_CHANGER',
-  'TEXT_INPUT',
   'SELECT',
-  'RADIO_GROUP',
   'CHECKBOX',
   'ROCKER_BUTTON',
-  'LINEAR_GAUGE',
-  'DURATION_DISPLAY',
-  'QUALITY_DISPLAY',
   'ALARM_INFO',
   // 016
   'LANGUAGE_SELECTOR',
@@ -67,7 +48,6 @@ const ACTIVE_DB_WIDGET_TYPES = new Set([
   'POPUP',
   // 026
   'RADIO',
-  'CHECKBOX_GROUP',
   // 029
   'DATA_TABLE',
   // 030
@@ -77,12 +57,14 @@ const ACTIVE_DB_WIDGET_TYPES = new Set([
   'SCATTER_CHART',
   // 032
   'TRIANGLE',
+  // retired basic widgets: INPUT replaces TEXT_INPUT and NUMERIC_INPUT
+  'INPUT',
 ])
 
 const itemOf = (type: string) => DEFAULT_PALETTE.find((item) => item.type === type)
 
 describe('DEFAULT_PALETTE', () => {
-  it('keeps retired industrial widgets out of the library', () => {
+  it('keeps retired widget types out of the library', () => {
     for (const type of RETIRED_EQUIPMENT_TYPES) {
       expect(itemOf(type)).toBeUndefined()
     }
@@ -98,17 +80,11 @@ describe('DEFAULT_PALETTE', () => {
     expect(itemOf('POPUP')).toMatchObject({ category: 'Layout', defaultVisible: false })
   })
 
-  it('offers a radio group instead of a single radio', () => {
+  it('offers one text input that can switch to numeric entry', () => {
     expect(DEFAULT_PALETTE.some((item) => item.type === 'RADIO')).toBe(false)
-    const group = itemOf('RADIO_GROUP')
-    expect(group?.defaultSize).toEqual({ width: 260, height: 48 })
-    expect(group?.defaultConfig).toEqual({
-      value: 'auto',
-      options: [
-        { label: 'Automatic', value: 'auto' },
-        { label: 'Manual', value: 'manual' },
-      ],
-    })
+    const input = itemOf('INPUT')
+    expect(input?.defaultSize).toEqual({ width: 220, height: 44 })
+    expect(input?.defaultConfig).toEqual({ inputType: 'text', value: '', placeholder: 'Enter value' })
   })
 
   it('draws the Bar Chart item as bars', () => {

@@ -30,13 +30,10 @@ export function defaultBindingProperty(type?: string): string {
     case 'NAVIGATION_BUTTON':
     case 'POPUP_BUTTON':
       return 'disabled'
-    case 'INDICATOR':
-    case 'LED':
-    case 'GAUGE':
     case 'PROGRESS_BAR':
     case 'SLIDER':
     case 'NUMERIC_VALUE':
-    case 'NUMERIC_INPUT':
+    case 'INPUT':
       return 'value'
     case 'IMAGE':
       return 'src'
@@ -90,18 +87,12 @@ export const BINDABLE_PROPERTIES: Readonly<Record<string, readonly string[]>> = 
   PUSH_BUTTON: ['text', 'disabled', 'value', 'visible'],
   NAVIGATION_BUTTON: ['text', 'disabled', 'badge', 'visible'],
   POPUP_BUTTON: ['text', 'disabled', 'visible'],
-  INDICATOR: ['value', 'state', 'color', 'visible'],
-  LED: ['value', 'state', 'color', 'visible'],
-  GAUGE: LEVEL_BINDABLE,
-  LINEAR_GAUGE: LEVEL_BINDABLE,
   PROGRESS_BAR: LEVEL_BINDABLE,
   NUMERIC_VALUE: ['value', 'color', 'valueBackground', 'status', 'visible'],
   PANEL: ['headerExtra', 'visible'],
   SLIDER: INPUT_BINDABLE,
-  NUMERIC_INPUT: INPUT_BINDABLE,
-  TEXT_INPUT: INPUT_BINDABLE,
+  INPUT: INPUT_BINDABLE,
   SELECT: INPUT_BINDABLE,
-  RADIO_GROUP: INPUT_BINDABLE,
   CHECKBOX: INPUT_BINDABLE,
   ROCKER_BUTTON: INPUT_BINDABLE,
   SWITCH: TWO_STATE_BINDABLE,
@@ -114,7 +105,7 @@ export const BINDABLE_PROPERTIES: Readonly<Record<string, readonly string[]>> = 
   DONUT_CHART: ['value', 'series', 'visible'],
   SCATTER_CHART: ['value', 'series', 'visible'],
   ALARM_LIST: ['rows', 'visible'],
-  IMAGE: ['src', 'opacity', 'visible'],
+  IMAGE: ['src', 'value', 'visible', 'opacity'],
   RECTANGLE: ['fill', 'stroke', 'fillLevel', 'fillLevelColor', 'visible'],
   ELLIPSE: ['fill', 'stroke', 'fillLevel', 'fillLevelColor', 'visible'],
   TRIANGLE: ['fill', 'stroke', 'fillLevel', 'fillLevelColor', 'visible'],
@@ -323,7 +314,7 @@ export function filterTagsByPattern<T extends { name: string; address?: string }
 
 /**
  * A value display bound to `tag`, for a tag dropped on empty canvas: a KPI
- * card for numbers, an LED for booleans, a text otherwise.
+ * card for numbers, a status dot icon for booleans, a text otherwise.
  */
 /** Fields of a tag needed to build a widget for it. */
 export type TagSummary = Pick<DesignerTag, 'id' | 'name'> & { dataType?: string | null; unit?: string | null }
@@ -337,11 +328,21 @@ export function createWidgetFromTag(
   const dataType = (tag.dataType ?? '').toUpperCase()
   const isBoolean = dataType.includes('BOOL')
   const isText = dataType.includes('STRING') || dataType.includes('TEXT')
-  const type = isBoolean ? 'LED' : isText ? 'TEXT' : 'NUMERIC_VALUE'
+  const type = isBoolean ? 'ICON' : isText ? 'TEXT' : 'NUMERIC_VALUE'
   const size = isBoolean ? { width: 48, height: 48 } : isText ? { width: 200, height: 40 } : { width: 220, height: 84 }
   const property = isText ? 'text' : 'value'
   const config: WidgetConfig = isBoolean
-    ? { label: tag.name }
+    ? {
+        label: tag.name,
+        iconSet: 'lucide',
+        icon: 'circle-dot',
+        iconStatusEnabled: true,
+        iconStatusProperty: 'value',
+        iconShowStatus: false,
+        runningColor: '#22c55e',
+        stoppedColor: '#475569',
+        noDataColor: '#94a3b8',
+      }
     : isText
       ? { text: tag.name, fontSize: 16 }
       : { label: tag.name, title: tag.name, unit: tag.unit ?? '', value: 0 }

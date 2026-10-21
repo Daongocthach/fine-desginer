@@ -47,9 +47,14 @@ Các tính năng dưới đây dùng chung cho Designer, Preview và Runtime. Ph
   - Chỉnh sửa tay bên trong bản chèn sẽ bị thay.
 - Dán (paste) một bản chèn sẽ tạo bản chèn mới.
 
+## Widget đã gộp (chuyển đổi một chiều)
+
+- `TEXT_INPUT`, `NUMERIC_INPUT` → `INPUT`; `IMAGE_CHANGER` → `IMAGE` (đổi ảnh theo giá trị qua `states`); `RADIO_GROUP` → `SELECT`; `CHECKBOX_GROUP`, `DURATION_DISPLAY`, `QUALITY_DISPLAY` → `NUMERIC_VALUE`; `LED`, `INDICATOR` → `ICON` (chấm trạng thái); `GAUGE` → `ICON` dạng đồng hồ; `LINEAR_GAUGE` → `PROGRESS_BAR`.
+- Dữ liệu cũ đổi bằng migration `retire_basic_widgets` và khi đọc (`hmi-core/retired-equipment.ts`); id, vị trí, binding và hành động giữ nguyên.
+
 ## Nhập liệu vận hành
 
-- `NUMERIC_INPUT` có `keypad`: `auto` (màn hình cảm ứng), `always` hoặc `never`.
+- `INPUT` (một widget nhập cho chữ và số, `inputType`: `text` | `number`). Kiểu số có `keypad`: `auto` (màn hình cảm ứng), `always` hoặc `never`.
 - Bàn phím số trên màn hình hiển thị khoảng cho phép. Giá trị chỉ được ghi khi bấm Ghi và nằm trong min/max; server vẫn kiểm tra giới hạn ghi.
 
 ## Báo động, lịch sử và nhật ký (server)

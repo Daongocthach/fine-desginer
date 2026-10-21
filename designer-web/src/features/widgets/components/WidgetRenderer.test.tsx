@@ -362,7 +362,7 @@ describe('WidgetRenderer WRITE_TAG actions', () => {
 
 describe('WidgetRenderer data quality indicator', () => {
   const boundWidget = (property = 'value') =>
-    widgetOf('NUMERIC_INPUT', { value: 10 }, [{ property, tagId: 't1', bindingType: 'READ' }])
+    widgetOf('INPUT', { inputType: 'number', value: 10 }, [{ property, tagId: 't1', bindingType: 'READ' }])
 
   it('does not render quality indicator when not in runtime', () => {
     const { container } = renderWithProviders(

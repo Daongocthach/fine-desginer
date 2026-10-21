@@ -126,7 +126,7 @@ function WidgetVisualPreview({ item }: { item: DesignerPaletteItem }) {
           </div>
         </div>
       )
-    case 'NUMERIC_INPUT':
+    case 'INPUT':
       return (
         <div className="flex h-5 w-14 items-center justify-between rounded border border-slate-300 bg-white px-1 font-mono text-[8.5px] text-slate-800 shadow-2xs dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100">
           <span>50%</span>
@@ -152,12 +152,6 @@ function WidgetVisualPreview({ item }: { item: DesignerPaletteItem }) {
           <div className="h-1.5 w-full overflow-hidden rounded-full bg-slate-200 dark:bg-slate-700">
             <div className="h-full w-[87%] rounded-full bg-blue-600" />
           </div>
-        </div>
-      )
-    case 'LED':
-      return (
-        <div className="flex h-5 w-5 items-center justify-center rounded-full bg-emerald-500 shadow-xs shadow-emerald-500 ring-2 ring-emerald-300 dark:ring-emerald-800">
-          <div className="h-1.5 w-1.5 rounded-full bg-white opacity-80" />
         </div>
       )
     case 'DATETIME':

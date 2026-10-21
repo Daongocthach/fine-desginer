@@ -41,15 +41,11 @@ export const CONTAINER_TYPES = new Set([
 /** Widgets that only make sense with live data. */
 export const DATA_TYPES = new Set([
   'NUMERIC_VALUE',
-  'GAUGE',
-  'LINEAR_GAUGE',
   'PROGRESS_BAR',
-  'INDICATOR',
-  'LED',
   'REALTIME_TREND',
 ]);
 
-const UNIT_TYPES = new Set(['NUMERIC_VALUE', 'GAUGE', 'LINEAR_GAUGE']);
+const UNIT_TYPES = new Set(['NUMERIC_VALUE']);
 const DECORATIVE_TYPES = new Set([
   'TEXT',
   'RECTANGLE',

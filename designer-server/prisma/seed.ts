@@ -1,5 +1,6 @@
-import { PrismaClient, ProjectStatus, Role } from '@prisma/client';
+import { Prisma, PrismaClient, ProjectStatus, Role } from '@prisma/client';
 import * as bcrypt from 'bcrypt';
+import { migrateRetiredEquipment } from '../src/hmi-core/retired-equipment';
 const prisma = new PrismaClient();
 async function main() {
   const [adminPasswordHash, engineerPasswordHash, operatorPasswordHash] =
@@ -1604,7 +1605,13 @@ async function main() {
     },
   ];
 
-  for (const widget of widgets) {
+  for (const source of widgets) {
+    // Demo widgets of retired types (status indicators, gauges) are stored as their replacements.
+    const converted = migrateRetiredEquipment(source);
+    const widget = {
+      ...converted,
+      config: converted.config as Prisma.InputJsonValue,
+    };
     await prisma.widget.upsert({
       where: { id: widget.id },
       update: {

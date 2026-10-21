@@ -98,7 +98,12 @@ function useDraft() {
   return { draft, draftRef: ref, setDraft }
 }
 
-export function TextInputWidget({ widget, value, onValueChange, writePending }: WidgetComponentProps) {
+/** One input control: `inputType: 'number'` is the numeric entry (limits, keypad), anything else free text. */
+export function InputWidget(props: WidgetComponentProps) {
+  return props.widget.config.inputType === 'number' ? <NumericInput {...props} /> : <TextInput {...props} />
+}
+
+function TextInput({ widget, value, onValueChange, writePending }: WidgetComponentProps) {
   const { t } = useTranslation()
   const config = widget.config
   const padding = typeof config.padding === 'number' ? config.padding : undefined
@@ -123,7 +128,7 @@ export function TextInputWidget({ widget, value, onValueChange, writePending }: 
         {config.label ? <span className="truncate">{text(config.label)}</span> : null}
         <input
           value={draft ?? current}
-          aria-label={config.label ? undefined : controlName(widget, t('designer.palette.items.TEXT_INPUT'))}
+          aria-label={config.label ? undefined : controlName(widget, t('designer.palette.items.INPUT'))}
           aria-busy={writePending || undefined}
           maxLength={typeof config.maxLength === 'number' && config.maxLength > 0 ? config.maxLength : undefined}
           placeholder={text(config.placeholder, t('widgets.fallback.enterValue'))}
@@ -313,7 +318,7 @@ export function RadioWidget(props: WidgetComponentProps) {
   )
 }
 
-export function RadioGroupWidget({ widget, value, onValueChange, writePending }: WidgetComponentProps) {
+function RadioGroupWidget({ widget, value, onValueChange, writePending }: WidgetComponentProps) {
   const { t } = useTranslation()
   const config = widget.config
   const options = optionList(config.options)
@@ -350,7 +355,7 @@ export function RadioGroupWidget({ widget, value, onValueChange, writePending }:
         choose(index)
       }
     }
-    const groupName = controlName(widget, t('designer.palette.items.RADIO_GROUP'))
+    const groupName = controlName(widget, t('designer.palette.items.RADIO'))
     return (
       <div
         role="radiogroup"
@@ -429,7 +434,7 @@ export function RadioGroupWidget({ widget, value, onValueChange, writePending }:
   )
 }
 
-export function CheckboxGroupWidget({ widget, value }: WidgetComponentProps) {
+function CheckboxGroupWidget({ widget, value }: WidgetComponentProps) {
   const config = widget.config
   const options = optionList(config.options)
   const selectedValues = Array.isArray(value)
@@ -721,7 +726,7 @@ export function ToggleButtonWidget({ widget, value, onValueChange, writePending 
   )
 }
 
-export function NumericInputWidget({ widget, value, onValueChange, writePending }: WidgetComponentProps) {
+function NumericInput({ widget, value, onValueChange, writePending }: WidgetComponentProps) {
   const { t } = useTranslation()
   const config = widget.config
   const hasCustomBorder = typeof config.borderColor === 'string'
@@ -766,7 +771,7 @@ export function NumericInputWidget({ widget, value, onValueChange, writePending 
       if (raw === null) return
       submitText(raw)
     }
-    const name = controlName(widget, t('designer.palette.items.NUMERIC_INPUT'))
+    const name = controlName(widget, t('designer.palette.items.INPUT'))
     const openKeypad = () => {
       setError(null)
       setKeypadOpen(true)

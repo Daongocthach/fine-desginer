@@ -335,7 +335,10 @@ describe('WidgetPropertyPanel — write safety', () => {
   })
 
   it('edits optional min/max limits of a numeric input', () => {
-    const { onConfigChange } = renderPanel('design', makeWidget({ type: 'NUMERIC_INPUT', config: { max: 100 } }))
+    const { onConfigChange } = renderPanel(
+      'design',
+      makeWidget({ type: 'INPUT', config: { inputType: 'number', max: 100 } }),
+    )
     const min = screen.getByLabelText('Tối thiểu (Min)')
     const max = screen.getByLabelText('Tối đa (Max)')
     expect(min).toHaveValue('')
@@ -347,6 +350,34 @@ describe('WidgetPropertyPanel — write safety', () => {
     fireEvent.blur(max)
     expect(onConfigChange).toHaveBeenCalledWith({ max: undefined })
     expect(screen.getByLabelText('Bước')).toBeInTheDocument()
+  })
+
+  it('switches an input between text and number entry, numeric settings only for number', () => {
+    const { onConfigChange } = renderPanel(
+      'design',
+      makeWidget({ type: 'INPUT', config: { inputType: 'text', value: '12' } }),
+    )
+    expect(screen.queryByLabelText('Tối thiểu (Min)')).toBeNull()
+    expect(screen.queryByLabelText('Bước')).toBeNull()
+    fireEvent.click(screen.getByRole('radio', { name: 'Số' }))
+    expect(onConfigChange).toHaveBeenCalledWith({ inputType: 'number', value: 12 })
+  })
+
+  it('edits the image states of an image', () => {
+    const { onConfigChange } = renderPanel(
+      'design',
+      makeWidget({ type: 'IMAGE', config: { states: [{ value: 'on', src: '/on.png' }] } }),
+    )
+    expect(screen.getByLabelText('URL ảnh của trạng thái 1')).toHaveValue('/on.png')
+    fireEvent.change(screen.getByLabelText('URL ảnh của trạng thái 1'), { target: { value: '/run.png' } })
+    expect(onConfigChange).toHaveBeenCalledWith({ states: [{ value: 'on', src: '/run.png' }] })
+    fireEvent.click(screen.getByRole('button', { name: 'Thêm trạng thái' }))
+    expect(onConfigChange).toHaveBeenCalledWith({
+      states: [
+        { value: 'on', src: '/on.png' },
+        { value: '1', src: '' },
+      ],
+    })
   })
 
   it('shows step and confirmation for legacy writing controls', () => {

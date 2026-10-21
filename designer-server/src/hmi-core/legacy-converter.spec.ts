@@ -243,7 +243,7 @@ describe('RADIO and CHECKBOX_GROUP widgets', () => {
     ).toEqual({ id: 'builtin:legacy.RADIO', version: 1 });
     expect(
       document.nodes['bbbbbbbb-0000-4000-8000-000000000002'].component,
-    ).toEqual({ id: 'builtin:legacy.CHECKBOX_GROUP', version: 1 });
+    ).toEqual({ id: 'builtin:legacy.NUMERIC_VALUE', version: 1 });
     const errors = validateDocument(document, {
       resolver: createResolver(),
     }).filter((issue) => issue.severity === 'error');

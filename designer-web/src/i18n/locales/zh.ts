@@ -982,10 +982,10 @@ export const zh: TranslationResource = {
       categoryData: '数据',
       categoryIndustrial: '工业',
       items: {
+        INPUT: '输入框',
         TEXT: '文本',
         NUMERIC_VALUE: 'KPI 卡片',
         IMAGE: '图片',
-        IMAGE_CHANGER: '状态图片',
         ICON: '图标',
         RECTANGLE: '矩形',
         ELLIPSE: '圆形',
@@ -998,23 +998,14 @@ export const zh: TranslationResource = {
         PUSH_BUTTON: '自复位按钮',
         TOGGLE_BUTTON: '切换按钮',
         SWITCH: '开关',
-        NUMERIC_INPUT: '数值输入',
-        TEXT_INPUT: '文本输入',
         SELECT: '下拉选择框',
         RADIO: '单选框',
-        RADIO_GROUP: '单选按钮组',
         CHECKBOX: '复选框',
         ROCKER_BUTTON: '增减按钮',
         SLIDER: '滑块',
         NAVIGATION_BUTTON: '导航按钮',
         LANGUAGE_SELECTOR: '语言选择器',
-        INDICATOR: '状态指示',
-        LED: 'LED 指示灯',
         PROGRESS_BAR: '进度条',
-        GAUGE: '仪表盘',
-        LINEAR_GAUGE: '线性仪表',
-        DURATION_DISPLAY: '时长显示',
-        QUALITY_DISPLAY: '质量显示',
         DATETIME: '日期与时间',
         CHART: '柱状图',
         REALTIME_TREND: '折线图',
@@ -1952,14 +1943,10 @@ export const zh: TranslationResource = {
       colorPresets: '颜色预设',
       strokeColor: '描边颜色',
       label: '标签',
-      active: '激活状态',
-      onColor: '开启颜色',
-      offColor: '关闭颜色',
       value: '数值',
       min: '最小值',
       max: '最大值',
       unit: '单位',
-      valueBar: '数值条',
       trackColor: '轨道背景色',
       lineColor: '线条颜色',
       trend: '趋势',
@@ -2260,9 +2247,6 @@ export const zh: TranslationResource = {
       iconName: '图标名称（Lucide）',
       targetScreen: '目标画面',
       navActive: '活动状态',
-      stateFrom: '状态来源',
-      stateFromValue: '变量值',
-      stateFromQuality: '变量质量（质量/在线）',
       code: '传感器编码',
       layout: '布局',
       decimals: '小数位数',
@@ -2330,6 +2314,20 @@ export const zh: TranslationResource = {
       noRuntimeRolesHint: '在项目的运行时设置中创建角色，以限制谁能看到此控件。',
     },
     inspector: {
+      imageStates: {
+        value: '值',
+        src: '图片 URL',
+        alt: '替代文本',
+        valueOf: '状态 {{index}} 的值',
+        srcOf: '状态 {{index}} 的图片 URL',
+        altOf: '状态 {{index}} 的替代文本',
+        remove: '删除状态 {{name}}',
+        add: '添加状态',
+      },
+      inputType: {
+        text: '文本',
+        number: '数字',
+      },
       header: {
         widgetName: '控件名称',
         more: '更多选项',
@@ -2361,6 +2359,7 @@ export const zh: TranslationResource = {
         add: '添加选项',
       },
       fields: {
+        inputType: '输入类型',
         historyMinutes: '加载历史（分钟）',
         historyHint: '0 = 仅实时值。打开时趋势图加载其变量（已启用历史）的存储数据。',
         alarmSource: '数据源',
@@ -2587,6 +2586,7 @@ export const zh: TranslationResource = {
         textInDesign: '文本和 { + } 变量在“设计”选项卡中编辑。此处为其他属性的绑定。',
       },
       groups: {
+        imageStates: '按状态切换图片',
         history: '历史',
         alarms: '报警',
         position: '位置',
@@ -3988,8 +3988,6 @@ export const zh: TranslationResource = {
       openScreen: '打开画面',
       value: '数值',
       progress: '进度',
-      quality: '质量',
-      status: '状态',
       activeAlarms: '活动报警',
       activeAlarm: '当前报警',
       alarmDetails: '报警详情',
@@ -4031,10 +4029,6 @@ export const zh: TranslationResource = {
       off: '关',
       normal: '正常',
       alarm: '报警',
-    },
-    quality: {
-      withinTolerance: '在公差范围内',
-      outOfTolerance: '超出公差',
     },
     trend: {
       lastHour: '最近 1 小时',
@@ -4146,16 +4140,10 @@ export const zh: TranslationResource = {
       SWITCH: {
         label: '启用',
       },
-      TEXT_INPUT: {
+      INPUT: {
         placeholder: '输入值',
       },
       SELECT: {
-        options: {
-          auto: '自动',
-          manual: '手动',
-        },
-      },
-      RADIO_GROUP: {
         options: {
           auto: '自动',
           manual: '手动',
@@ -4166,18 +4154,6 @@ export const zh: TranslationResource = {
       },
       NAVIGATION_BUTTON: {
         text: '总览',
-      },
-      INDICATOR: {
-        label: '运行中',
-      },
-      LED: {
-        label: '状态',
-      },
-      LINEAR_GAUGE: {
-        label: '数值',
-      },
-      QUALITY_DISPLAY: {
-        label: '质量',
       },
       REALTIME_TREND: {
         title: '生产趋势',

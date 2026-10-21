@@ -1,4 +1,8 @@
-/** One-way conversion of retired equipment types. No renderer or catalog entry remains. */
+/**
+ * One-way conversion of retired widget types: the equipment widgets (now
+ * icons) and the basic widgets folded into other types. No renderer or
+ * catalog entry remains for any of them.
+ */
 export const RETIRED_EQUIPMENT_TYPES = [
   'TANK',
   'MOTOR',
@@ -11,6 +15,73 @@ export const RETIRED_EQUIPMENT_TYPES = [
   'HEATER',
   'CIRCUIT_BREAKER',
 ] as const;
+/** Basic widgets folded into a kept type, with the config the new type needs. */
+const BASIC_TARGETS: Record<
+  string,
+  {
+    type: string;
+    config: (original: Record<string, unknown>) => Record<string, unknown>;
+  }
+> = {
+  IMAGE_CHANGER: { type: 'IMAGE', config: () => ({}) },
+  TEXT_INPUT: { type: 'INPUT', config: () => ({ inputType: 'text' }) },
+  NUMERIC_INPUT: { type: 'INPUT', config: () => ({ inputType: 'number' }) },
+  RADIO_GROUP: { type: 'SELECT', config: () => ({}) },
+  CHECKBOX_GROUP: { type: 'NUMERIC_VALUE', config: () => ({ format: 'text' }) },
+  LED: { type: 'ICON', config: statusDot },
+  INDICATOR: { type: 'ICON', config: statusDot },
+  GAUGE: {
+    type: 'ICON',
+    config: (original) => ({
+      iconSet: 'gauge',
+      gaugeLabel: typeof original.label === 'string' ? original.label : '',
+    }),
+  },
+  LINEAR_GAUGE: {
+    type: 'PROGRESS_BAR',
+    config: (original) => ({
+      unit: typeof original.unit === 'string' ? original.unit : '',
+      showValue: true,
+    }),
+  },
+  DURATION_DISPLAY: {
+    type: 'NUMERIC_VALUE',
+    config: () => ({ format: 'duration' }),
+  },
+  QUALITY_DISPLAY: {
+    type: 'NUMERIC_VALUE',
+    config: () => ({ format: 'number' }),
+  },
+};
+
+/** LED and status indicator as an icon dot with the same on/off/no-data colors. */
+function statusDot(original: Record<string, unknown>) {
+  return {
+    iconSet: 'lucide',
+    icon: 'circle-dot',
+    iconStatusEnabled: true,
+    iconStatusProperty: 'value',
+    iconShowStatus:
+      original.showStateText === true || original.strictData === true,
+    runningColor: original.colorOn ?? '#22c55e',
+    stoppedColor: original.colorOff ?? '#475569',
+    noDataColor: original.colorNoData ?? '#94a3b8',
+  };
+}
+
+export const RETIRED_BASIC_TYPES = Object.keys(BASIC_TARGETS);
+
+/** Every retired type: hidden from the catalog and converted when read. */
+export const RETIRED_WIDGET_TYPES: readonly string[] = [
+  ...RETIRED_EQUIPMENT_TYPES,
+  ...RETIRED_BASIC_TYPES,
+];
+
+/** Type a retired widget becomes. */
+export function retiredTargetType(type: string): string {
+  return BASIC_TARGETS[type.trim().toUpperCase()]?.type ?? 'ICON';
+}
+
 const ICONS: Record<string, string> = {
   MOTOR: 'cog',
   PUMP: 'rotate-cw',
@@ -27,10 +98,9 @@ interface ConvertibleWidget {
   props?: Record<string, unknown>;
   definition?: unknown;
 }
+/** Whether a type is retired (equipment or basic). */
 export function isRetiredEquipmentType(type: string): boolean {
-  return (RETIRED_EQUIPMENT_TYPES as readonly string[]).includes(
-    type.trim().toUpperCase(),
-  );
+  return RETIRED_WIDGET_TYPES.includes(type.trim().toUpperCase());
 }
 /** IDs, geometry, actions, translations and every binding/transform are preserved verbatim. */
 export function migrateRetiredEquipment<T extends ConvertibleWidget>(
@@ -39,6 +109,21 @@ export function migrateRetiredEquipment<T extends ConvertibleWidget>(
   const type = widget.type.trim().toUpperCase();
   if (!isRetiredEquipmentType(type)) return widget;
   const original = widget.config ?? widget.props ?? {};
+  const basic = BASIC_TARGETS[type];
+  if (basic) {
+    const overrides = Object.fromEntries(
+      Object.entries(basic.config(original)).filter(
+        ([, value]) => value !== undefined,
+      ),
+    );
+    const result = {
+      ...widget,
+      type: basic.type,
+      config: { ...original, ...overrides },
+    };
+    delete result.definition;
+    return result;
+  }
   let visual: Record<string, unknown>;
   if (type === 'TANK') {
     visual = {
@@ -134,10 +219,13 @@ export function migrateEquipmentDocument<T>(value: T): T {
         config: (source.props ?? {}) as Record<string, unknown>,
       });
       if (result === source) result = { ...source };
-      result.component = { ...component, id: 'builtin:legacy.ICON' };
+      result.component = {
+        ...component,
+        id: `builtin:legacy.${converted.type}`,
+      };
       result.props = converted.config;
       if (source.meta && typeof source.meta === 'object')
-        result.meta = { ...source.meta, legacyType: 'ICON' };
+        result.meta = { ...source.meta, legacyType: converted.type };
     }
   }
   return result as T;

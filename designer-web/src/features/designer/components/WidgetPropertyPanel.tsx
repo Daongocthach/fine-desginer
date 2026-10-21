@@ -41,7 +41,7 @@ type WidgetDesignPanelProps = Omit<WidgetPropertyPanelProps, 'tab' | 'onDelete' 
 
 /** Legacy widgets (no longer in the widget sidebar) kept editable for screens that still use them. */
 const BUTTON_TEXT_TYPES = ['NAVIGATION_BUTTON', 'POPUP_BUTTON']
-const RANGE_TYPES = ['GAUGE', 'SLIDER', 'LINEAR_GAUGE']
+const RANGE_TYPES = ['SLIDER']
 const WRITE_CONTROL_TYPES = ['TOGGLE_BUTTON', 'SLIDER', 'ROCKER_BUTTON']
 
 /**
@@ -149,27 +149,6 @@ function LegacyDesignPanel({ widget, widgets, onChange, onConfigChange, projectI
       )
     }
     if (type === 'POPUP') return text('title', t('designer.properties.popupTitle'), t('designer.palette.items.POPUP'))
-    if (type === 'INDICATOR' || type === 'LED') {
-      return (
-        <>
-          {text('label', t('designer.properties.label'))}
-          <SelectControl
-            label={t('designer.properties.stateFrom')}
-            value={stringValue(config.stateFrom, 'value')}
-            options={[
-              { value: 'value', label: t('designer.properties.stateFromValue') },
-              { value: 'quality', label: t('designer.properties.stateFromQuality') },
-            ]}
-            onChange={(stateFrom) => onConfigChange({ stateFrom })}
-          />
-          <InspectorToggle
-            label={t('designer.properties.active')}
-            value={config.state === 'on'}
-            onChange={(active) => onConfigChange({ state: active ? 'on' : 'off' })}
-          />
-        </>
-      )
-    }
     if (type === 'NUMERIC_VALUE') {
       return (
         <>
@@ -234,19 +213,8 @@ function LegacyDesignPanel({ widget, widgets, onChange, onConfigChange, projectI
           <PropPair>
             {num('value', t('designer.properties.value'), 0)}
             {text('unit', t('designer.properties.unit'))}
-            {num(
-              'min',
-              t('designer.properties.min'),
-              0,
-              type === 'GAUGE' ? { step: 0.1, max: numberValue(config.max, 100) - 0.1 } : undefined,
-            )}
-            {num(
-              'max',
-              t('designer.properties.max'),
-              100,
-              type === 'GAUGE' ? { step: 0.1, min: numberValue(config.min, 0) + 0.1 } : undefined,
-            )}
-            {type === 'GAUGE' && num('decimals', t('designer.properties.decimals'), 1, { min: 0, max: 6 })}
+            {num('min', t('designer.properties.min'), 0)}
+            {num('max', t('designer.properties.max'), 100)}
           </PropPair>
         </>
       )
@@ -362,19 +330,6 @@ function LegacyDesignPanel({ widget, widgets, onChange, onConfigChange, projectI
         </>
       )
     }
-    if (type === 'INDICATOR' || type === 'LED') {
-      return (
-        <>
-          <FontSizeControl
-            label={t('designer.properties.fontSize')}
-            value={numberValue(config.fontSize, 13)}
-            onChange={(fontSize) => onConfigChange({ fontSize })}
-          />
-          {color(textColorKey, t('designer.properties.textColor'), '#0f172a')}
-        </>
-      )
-    }
-    if (type === 'GAUGE') return color(textColorKey, t('designer.properties.textColor'), '#1e293b')
     if (type === 'DATETIME') {
       return (
         <>
@@ -398,22 +353,6 @@ function LegacyDesignPanel({ widget, widgets, onChange, onConfigChange, projectI
           {type !== 'LINE' && color('fill', t('designer.properties.fill'), 'transparent')}
           {color('stroke', t('designer.properties.strokeColor'), '#475569')}
           {type === 'LINE' && num('strokeWidth', t('designer.properties.strokeWidth'), 2, { min: 1 })}
-        </>
-      )
-    }
-    if (type === 'INDICATOR' || type === 'LED') {
-      return (
-        <>
-          {color('colorOn', t('designer.properties.onColor'), HMI_COLORS.ok)}
-          {color('colorOff', t('designer.properties.offColor'), '#475569')}
-        </>
-      )
-    }
-    if (type === 'GAUGE' || type === 'LINEAR_GAUGE') {
-      return (
-        <>
-          {color('color', t('designer.properties.valueBar'), HMI_COLORS.accent)}
-          {color('trackColor', t('designer.properties.trackColor'), '#e2e8f0')}
         </>
       )
     }
