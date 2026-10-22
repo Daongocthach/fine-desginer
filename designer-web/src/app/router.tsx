@@ -7,31 +7,49 @@ import { ProtectedRoute } from '@/features/auth/components/ProtectedRoute'
 import { PERMISSIONS } from '@/features/auth/constants'
 import RouteErrorPage from '@/pages/RouteErrorPage'
 
-const designerPage = lazy(() => import('@/pages/DesignerPage'))
-const deviceInfoPage = lazy(() => import('@/pages/DeviceInfoPage'))
-const accessTokensPage = lazy(() => import('@/pages/AccessTokensPage'))
-const feedbackPage = lazy(() => import('@/pages/FeedbackPage'))
-const helpCenterPage = lazy(() => import('@/pages/HelpCenterPage'))
-const legalDocumentPage = lazy(() => import('@/pages/LegalDocumentPage'))
-const liveDashboardPage = lazy(() => import('@/pages/LiveDashboardPage'))
-const loginPage = lazy(() => import('@/pages/LoginPage'))
-const newProjectPage = lazy(() => import('@/pages/NewProjectPage'))
-const notFoundPage = lazy(() => import('@/pages/NotFoundPage'))
-const placeholderPage = lazy(() => import('@/pages/PlaceholderPage'))
-const auditLogsPage = lazy(() => import('@/pages/AuditLogsPage'))
-const previewPage = lazy(() => import('@/pages/PreviewPage'))
-const runtimePage = lazy(() => import('@/pages/RuntimePage'))
-const profilePage = lazy(() => import('@/pages/ProfilePage'))
-const projectDatabasePage = lazy(() => import('@/pages/ProjectDatabasePage'))
-const projectDetailPage = lazy(() => import('@/pages/ProjectDetailPage'))
-const projectsPage = lazy(() => import('@/pages/ProjectsPage'))
-const registerPage = lazy(() => import('@/pages/RegisterPage'))
-const rolesPage = lazy(() => import('@/pages/RolesPage'))
-const screenManagerPage = lazy(() => import('@/pages/ScreenManagerPage'))
-const settingsPage = lazy(() => import('@/pages/SettingsPage'))
-const systemHealthPage = lazy(() => import('@/pages/SystemHealthPage'))
-const usersPage = lazy(() => import('@/pages/UsersPage'))
-const scadaDemoPage = lazy(() => import('@/pages/ScadaDemoPage'))
+const pageImporters: Array<() => Promise<unknown>> = []
+
+/** Queues a page chunk for background prefetch, so later clicks switch pages at once. */
+function prefetchable<TModule>(importer: () => Promise<TModule>) {
+  pageImporters.push(importer)
+  return importer
+}
+
+const designerPage = lazy(prefetchable(() => import('@/pages/DesignerPage')))
+const deviceInfoPage = lazy(prefetchable(() => import('@/pages/DeviceInfoPage')))
+const accessTokensPage = lazy(prefetchable(() => import('@/pages/AccessTokensPage')))
+const feedbackPage = lazy(prefetchable(() => import('@/pages/FeedbackPage')))
+const helpCenterPage = lazy(prefetchable(() => import('@/pages/HelpCenterPage')))
+const legalDocumentPage = lazy(prefetchable(() => import('@/pages/LegalDocumentPage')))
+const liveDashboardPage = lazy(prefetchable(() => import('@/pages/LiveDashboardPage')))
+const loginPage = lazy(prefetchable(() => import('@/pages/LoginPage')))
+const newProjectPage = lazy(prefetchable(() => import('@/pages/NewProjectPage')))
+const notFoundPage = lazy(prefetchable(() => import('@/pages/NotFoundPage')))
+const placeholderPage = lazy(prefetchable(() => import('@/pages/PlaceholderPage')))
+const auditLogsPage = lazy(prefetchable(() => import('@/pages/AuditLogsPage')))
+const previewPage = lazy(prefetchable(() => import('@/pages/PreviewPage')))
+const runtimePage = lazy(prefetchable(() => import('@/pages/RuntimePage')))
+const profilePage = lazy(prefetchable(() => import('@/pages/ProfilePage')))
+const projectDatabasePage = lazy(prefetchable(() => import('@/pages/ProjectDatabasePage')))
+const projectDetailPage = lazy(prefetchable(() => import('@/pages/ProjectDetailPage')))
+const projectsPage = lazy(prefetchable(() => import('@/pages/ProjectsPage')))
+const registerPage = lazy(prefetchable(() => import('@/pages/RegisterPage')))
+const rolesPage = lazy(prefetchable(() => import('@/pages/RolesPage')))
+const screenManagerPage = lazy(prefetchable(() => import('@/pages/ScreenManagerPage')))
+const settingsPage = lazy(prefetchable(() => import('@/pages/SettingsPage')))
+const systemHealthPage = lazy(prefetchable(() => import('@/pages/SystemHealthPage')))
+const usersPage = lazy(prefetchable(() => import('@/pages/UsersPage')))
+const scadaDemoPage = lazy(prefetchable(() => import('@/pages/ScadaDemoPage')))
+
+/**
+ * Navigations run in a transition, so React keeps the old page on screen until the next page's chunk
+ * arrives. Download every page chunk once the browser is idle so clicks don't wait on the network.
+ */
+function prefetchPages() {
+  const run = () => pageImporters.forEach((load) => void load().catch(() => undefined))
+  if ('requestIdleCallback' in window) window.requestIdleCallback(run, { timeout: 3000 })
+  else setTimeout(run, 1500)
+}
 
 function lazyRoute<TProps extends object>(Page: LazyExoticComponent<ComponentType<TProps>>, props: TProps) {
   return (
@@ -104,3 +122,5 @@ export const router = createBrowserRouter([
     ],
   },
 ])
+
+prefetchPages()

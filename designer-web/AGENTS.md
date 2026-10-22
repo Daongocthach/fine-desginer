@@ -12,7 +12,7 @@ Frontend cung cấp đăng nhập, quản trị (người dùng, vai trò, kết
 - React Hook Form 7 + Zod 4 (`@hookform/resolvers`) cho form.
 - i18next/react-i18next với ba ngôn ngữ `vi` (nguồn), `en`, `zh`.
 - Tailwind CSS 4, shadcn/ui primitives (Radix), class-variance-authority, clsx, tailwind-merge; Lucide React cho icon; Sonner cho toast.
-- Monaco Editor (lazy) cho trình sửa code dự án.
+- Monaco Editor (lazy, chỉ phần editor; dialog mở ngay với textarea tạm) cho trình sửa code dự án.
 - Vitest 4 + jsdom + Testing Library cho test.
 - Fetch API qua client dùng chung; không dùng Axios.
 - npm với `package-lock.json`.
@@ -114,7 +114,7 @@ route → page → feature component → hook → service → @/services/api →
 
 ## Components, UI và styling
 
-- **Quy chuẩn Design System (`STYLE_GUIDE.md`)**: Toàn bộ UI tuân thủ hướng dẫn chi tiết tại `STYLE_GUIDE.md`. Button và form control (`Input`, `SelectTrigger`, `Textarea`, `NumberInput`, `ColorInput`) bo **`rounded-xl`**, kích thước mặc định **`md`** (`h-9` / 36px); control nhỏ `h-7` dùng `rounded-lg`. Form control dùng nền token **`bg-field`** (trắng ở theme sáng, navy ở theme tối) và viền `border-input`; không override bằng `bg-white`/`dark:bg-[#...]`.
+- **Quy chuẩn Design System (`STYLE_GUIDE.md`)**: Toàn bộ UI tuân thủ hướng dẫn chi tiết tại `STYLE_GUIDE.md`. Button, form control (`Input`, `SelectTrigger`, `Textarea`, `NumberInput`, `ColorInput`), `Card`, `Badge` và ảnh UI bo **`rounded-lg`** (8px, `--radius: 0.5rem`) ở mọi kích thước, kích thước mặc định **`md`** (`h-9` / 36px). Không ghi đè bo góc hay màu của Button bằng className. Form control dùng nền token **`bg-field`** (trắng ở theme sáng, navy ở theme tối) và viền `border-input`; không override bằng `bg-white`/`dark:bg-[#...]`.
 - **Form field luôn có nhãn**: Dùng prop `label` (kèm `hint`, `error`, `required`, `labelPlacement`) của control hoặc `FormField` cho control tuỳ biến/nhóm control. Chỉ dùng `aria-label` khi ngữ cảnh đã có nhãn hiển thị rõ (ví dụ ô tìm kiếm dưới tiêu đề panel sidebar).
 - **Ưu tiên shadcn/ui và Tailwind CSS**: Khi dựng giao diện mới hoặc refactor/sửa đổi UI hiện có, luôn ưu tiên sử dụng các component của **shadcn/ui** và utility classes của **Tailwind CSS**. Tuyệt đối không viết thẻ `<button>` trần với inline class rời rạc mà luôn sử dụng `<Button>` từ `@/common/components/ui/button`.
 - **Tái sử dụng UI primitives**: Sử dụng và mở rộng các component trong `src/common/components/ui/` (`Button`, `Badge`, `Chip`, `Input`, `Label`, `FormField`, `Textarea`, `Select`, `NumberInput`, `ColorInput`, `Card`, `Dialog`, `AlertDialog`, v.v.). Khi cần primitive mới, thêm theo chuẩn shadcn/ui (`components.json` đã trỏ alias về `@/common/components/ui` và `@/utils/cn`).
@@ -124,6 +124,7 @@ route → page → feature component → hook → service → @/services/api →
 - Component feature-specific ở trong feature; chỉ đưa vào `src/common/components` khi nhiều feature dùng.
 - Dùng semantic HTML. Control tương tác phải có keyboard behavior và accessible name phù hợp.
 - Icon-only button cần nội dung, `aria-label` hoặc label liên kết.
+- **Bấm là hiện ngay**: Mọi thao tác mở trang, dialog, popup, sheet hoặc panel phải hiển thị khung giao diện (header, nút đóng, layout) ngay lập tức; phần đang tải (chunk lazy, dữ liệu API, thư viện nặng như Monaco) hiển thị fallback như `Loader2`/skeleton/thông báo loading, hoặc control thay thế dùng được (ví dụ textarea trước khi Monaco tải xong). Không dùng `<Suspense fallback={null}>` hay chờ tải xong mới render dialog. Chỉ lazy phần nặng bên trong, không lazy cả dialog; nếu lazy thì preload khi trình duyệt rảnh hoặc khi hover.
 - Lỗi động dùng `role="alert"` (ví dụ `FormErrorAlert`) khi cần thông báo ngay.
 - Khi sửa layout, kiểm tra các breakpoint hiện có ở `900px` và `600px` nếu màn hình bị ảnh hưởng.
 

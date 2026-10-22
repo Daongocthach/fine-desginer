@@ -131,11 +131,7 @@ const SelectContent = React.forwardRef<
     >
       <SelectScrollUpButton />
       <SelectPrimitive.Viewport
-        className={cn(
-          'p-1.5',
-          position === 'popper' &&
-            'w-full min-w-[var(--radix-select-trigger-width)]',
-        )}
+        className={cn('p-1.5', position === 'popper' && 'w-full min-w-[var(--radix-select-trigger-width)]')}
       >
         {children}
       </SelectPrimitive.Viewport>

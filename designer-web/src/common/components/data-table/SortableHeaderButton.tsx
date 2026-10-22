@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react'
-import { ArrowUpDown } from 'lucide-react'
+import { ChevronsUpDown } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import type { SortOrder } from '@/hooks/useSortState'
 import { cn } from '@/utils/cn'
@@ -29,12 +29,21 @@ export function SortableHeaderButton({
       type="button"
       onClick={onSort}
       className={cn(
-        'inline-flex items-center gap-1.5 hover:text-slate-900 dark:hover:text-slate-200 transition cursor-pointer',
+        'group inline-flex items-center gap-1.5 hover:text-slate-900 dark:hover:text-slate-200 transition-colors cursor-pointer select-none font-semibold text-slate-600 dark:text-slate-400',
         className,
       )}
     >
       <span>{children}</span>
-      {!hideIcon && <ArrowUpDown size={12} aria-hidden="true" />}
+      {!hideIcon && (
+        <ChevronsUpDown
+          size={13}
+          className={cn(
+            'transition-colors shrink-0',
+            activeOrder ? 'text-primary' : 'text-slate-400 group-hover:text-slate-600 dark:group-hover:text-slate-300',
+          )}
+          aria-hidden="true"
+        />
+      )}
       {activeOrder && (
         <span className="sr-only">
           {activeOrder === 'asc' ? t('table.sortedAscending') : t('table.sortedDescending')}

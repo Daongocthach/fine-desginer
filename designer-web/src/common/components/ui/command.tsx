@@ -19,7 +19,7 @@ const CommandInput = React.forwardRef<
   React.ElementRef<typeof CommandPrimitive.Input>,
   React.ComponentPropsWithoutRef<typeof CommandPrimitive.Input>
 >(({ className, ...props }, ref) => (
-  <div className="flex h-9 items-center gap-2 rounded-xl border border-input bg-field px-3 focus-within:border-primary">
+  <div className="flex h-9 items-center gap-2 rounded-lg border border-input bg-field px-3 focus-within:border-primary">
     <Search className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
     <CommandPrimitive.Input
       ref={ref}

@@ -77,7 +77,7 @@ export function DetailBadge({
   return (
     <span
       className={cn(
-        'inline-flex h-5 shrink-0 items-center rounded-md px-1.5 font-mono text-[10px] font-semibold tracking-wide whitespace-nowrap',
+        'inline-flex h-5 shrink-0 items-center rounded-lg px-1.5 font-mono text-[10px] font-semibold tracking-wide whitespace-nowrap',
         DETAIL_BADGE_TONE[tone],
         className,
       )}

@@ -115,7 +115,7 @@ const NumberInput = React.forwardRef<HTMLInputElement, NumberInputProps>(
 
     const handleKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
       if (disabled) return
-      const mult = e.shiftKey ? 10 : (e.altKey || e.ctrlKey) ? 0.1 : 1
+      const mult = e.shiftKey ? 10 : e.altKey || e.ctrlKey ? 0.1 : 1
       if (e.key === 'ArrowUp') {
         e.preventDefault()
         handleIncrement(mult)
@@ -200,7 +200,7 @@ const NumberInput = React.forwardRef<HTMLInputElement, NumberInputProps>(
             onMouseDown={(e) => {
               if (e.button !== 0) return
               e.preventDefault()
-              const mult = e.shiftKey ? 10 : (e.altKey || e.ctrlKey) ? 0.1 : 1
+              const mult = e.shiftKey ? 10 : e.altKey || e.ctrlKey ? 0.1 : 1
               startTimer(() => handleIncrement(mult))
             }}
             onMouseUp={stopTimer}
@@ -217,7 +217,7 @@ const NumberInput = React.forwardRef<HTMLInputElement, NumberInputProps>(
             onMouseDown={(e) => {
               if (e.button !== 0) return
               e.preventDefault()
-              const mult = e.shiftKey ? 10 : (e.altKey || e.ctrlKey) ? 0.1 : 1
+              const mult = e.shiftKey ? 10 : e.altKey || e.ctrlKey ? 0.1 : 1
               startTimer(() => handleDecrement(mult))
             }}
             onMouseUp={stopTimer}

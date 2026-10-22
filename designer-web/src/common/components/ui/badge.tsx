@@ -23,7 +23,7 @@ const badgeVariants = cva(
           'border-slate-400/25 bg-slate-500/10 text-slate-500 dark:border-slate-600/30 dark:bg-slate-700/20 dark:text-slate-400',
       },
       shape: {
-        default: 'rounded-md',
+        default: 'rounded-lg',
         pill: 'rounded-full',
       },
       size: {

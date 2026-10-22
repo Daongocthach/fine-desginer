@@ -10,14 +10,18 @@ Panel chi tiết chỉ đọc (Tag Manager, OPC UA, Modbus) dùng `DetailSection
 
 Dùng các token `bg-background`, `text-foreground`, `bg-primary`, `border-border`, `text-muted-foreground`, `ring-ring`. Form control dùng `bg-field`, `bg-field-hover`, `border-input`; tránh gán màu trắng/navy riêng làm mất đồng bộ theme.
 
-| Thành phần                      | Bo góc                      |
-| ------------------------------- | --------------------------- |
-| Button và form control mặc định | rounded-xl                  |
-| Control h-7, icon-xs            | rounded-lg                  |
-| Dialog, AlertDialog, Card       | rounded-2xl                 |
-| Dropdown/select content         | rounded-xl; item rounded-lg |
-| Badge                           | rounded-md hoặc shape pill  |
-| Chip                            | rounded-lg hoặc pill        |
+Bo góc dùng class Tailwind (`rounded-*`), không dùng giá trị tùy ý như `rounded-[8px]`. Token `--radius` trong `src/styles/globals.css` là `0.5rem`, nên thang bo góc trùng mặc định Tailwind: `rounded-sm` 4px, `rounded-md` 6px, `rounded-lg` 8px, `rounded-xl` 12px, `rounded-2xl` 16px.
+
+| Thành phần                                         | Bo góc                       |
+| -------------------------------------------------- | ---------------------------- |
+| Button, Input, Select, Textarea, NumberInput, Card | rounded-lg (8px)             |
+| Badge (`Badge`, `DetailBadge`)                     | rounded-lg (8px) hoặc pill   |
+| Ảnh UI (thumbnail, preview, ô ảnh đính kèm)        | rounded-lg (8px)             |
+| Dialog, AlertDialog                                | rounded-2xl                  |
+| Dropdown/select content                            | rounded-xl; item rounded-lg  |
+| Chip                                               | rounded-lg hoặc pill         |
+
+Ảnh nằm trong Button hoặc khung `overflow-hidden` nhận bo góc của khung, không cần class riêng. Icon/ảnh nhỏ (≤ 24px) có thể dùng `rounded-md`.
 
 ## Button
 
@@ -30,11 +34,13 @@ Import từ `@/common/components/ui/button`. Variant: default, secondary, outlin
 | md, default / icon | h-9 / 36 × 36  |
 | lg / icon-lg       | h-10 / 40 × 40 |
 
-Nút chỉ có icon phải có accessible name qua aria-label hoặc nội dung đọc được. Dùng disabled khi hành động không khả dụng; hiển thị pending khi mutation đang chạy. `asChild` hỗ trợ phối hợp với link mà không lồng button bên trong link.
+Button có chữ đặt icon Lucide trước chữ (`size={14}`, `aria-hidden`), giúp nhận ra hành động nhanh. Nút chỉ có icon phải có accessible name qua aria-label hoặc nội dung đọc được. Dùng disabled khi hành động không khả dụng; hiển thị pending khi mutation đang chạy. `asChild` hỗ trợ phối hợp với link mà không lồng button bên trong link.
 
 ## Form control
 
 Các control hỗ trợ label, hint, error, required, labelPlacement, containerClassName và labelClassName. Label mặc định nằm trên; labelPlacement left dành cho hàng control. Input hỗ trợ startIcon. Đặt label của Select trên SelectTrigger.
+
+Label chỉ có chữ, không đặt icon trước label (`Label`, prop `label`, nhãn checkbox/switch, `INSPECTOR_LABEL_CLASS`). Icon dành cho Button; `<label>` bọc control và trông như nút (ví dụ nút mở bộ chọn màu hệ thống) theo quy tắc Button.
 
 ```tsx
 <Input label={t('common.searchLabel')} value={query} onChange={(event) => setQuery(event.target.value)} />
@@ -48,7 +54,7 @@ Prop error cung cấp trạng thái invalid và thông báo field. Lỗi server 
 
 ## Bố cục, trạng thái và theme
 
-Form/toolbar/dialog mặc định h-9; sidebar và inspector dày đặc có thể dùng h-8, text-xs. Control rất nhỏ h-7 giữ rounded-lg. Tránh thay toàn bộ kích thước mặc định chỉ để giải quyết một layout cục bộ.
+Form/toolbar/dialog mặc định h-9; sidebar và inspector dày đặc có thể dùng h-8, text-xs. Mọi kích thước Button, Input, Select, Textarea, Card và Badge đều bo rounded-lg (8px): không ghi đè bằng rounded-md/xl/2xl, `rounded-[...]` hay màu riêng (bg-blue-*, text-white) trên Button; chọn variant/size thay vì className. Ngoại lệ: rounded-none/-l/-r cho nhóm nút liền nhau, rounded-full cho avatar và tay nắm trên canvas. Tránh thay toàn bộ kích thước mặc định chỉ để giải quyết một layout cục bộ.
 
 Dùng LoadingState, EmptyState, ErrorBanner, RouteFallback và data-table primitives có sẵn. Kiểm tra loading, empty, error, disabled, focus và selected; không chỉ kiểm tra dữ liệu thành công. Giữ focus ring và keyboard behavior của Radix.
 

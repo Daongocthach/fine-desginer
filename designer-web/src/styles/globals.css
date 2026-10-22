@@ -63,9 +63,9 @@
   --destructive-foreground: #ffffff;
   --border: #e2e8f0;
   /* Form controls (Input, Select, Textarea, NumberInput): nền trắng + viền rõ ở theme sáng */
-  --input: #d5dde7;
+  --input: #e2e8f0;
   --field: #ffffff;
-  --field-hover: #ffffff;
+  --field-hover: #f8fafc;
   --ring: #2563eb;
   --radius: 0.5rem;
 
