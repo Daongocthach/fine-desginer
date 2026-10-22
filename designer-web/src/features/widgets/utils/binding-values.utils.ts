@@ -2,6 +2,7 @@ import type { TagValueSnapshot } from '@/features/tags/types'
 import type { DesignerWidget, WidgetBinding, WidgetConfig } from '../types'
 import { getTextTemplate, resolveTextTemplate, textTemplateTagIds } from './text-template'
 import { scriptTagIds } from './event-actions.utils'
+import { htmlTagRefIds } from '@/features/project-code/utils/html-tag-refs.utils'
 import { ExprError, evaluate, parseExpression, type ExprNode } from './expr.utils'
 
 /** Names a binding formula may use for its extra tags (`value` is the bound tag). */
@@ -219,6 +220,8 @@ export function boundTagIds(...widgetLists: Array<readonly DesignerWidget[] | un
       for (const tagId of textTemplateTagIds(getTextTemplate(widget))) tagIds.add(tagId)
       // Scripts read (and write) the tags their RUN_SCRIPT actions declare.
       for (const tagId of scriptTagIds(widget.actions)) tagIds.add(tagId)
+      // HTML widgets read the tags their code names (`fine.readTag`, `data-tag`).
+      for (const tagId of htmlTagRefIds(widget.config)) tagIds.add(tagId)
       // Toggle and increment actions write relative to the current value, so they read it too.
       for (const action of widget.actions ?? []) {
         const name = (action.action ?? action.type)?.trim().toUpperCase()
@@ -276,6 +279,7 @@ export function sameBoundTagValues(
   }
   // Every tag of a text template counts, not only the first one.
   for (const tagId of textTemplateTagIds(getTextTemplate(widget))) if (changed(tagId)) return false
+  for (const tagId of htmlTagRefIds(widget.config)) if (changed(tagId)) return false
   return true
 }
 

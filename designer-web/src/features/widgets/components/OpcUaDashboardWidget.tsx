@@ -389,7 +389,7 @@ export function OpcUaDashboardWidget({
                 setSelectedGroup('ALL')
                 setPage(1)
               }}
-              className={`h-8 rounded-xl text-xs ${
+              className={`h-8 text-xs ${
                 selectedGroup === 'ALL'
                   ? 'bg-blue-600 text-white font-semibold shadow'
                   : 'border-slate-700 bg-slate-900 text-slate-300 hover:bg-slate-800'
@@ -406,7 +406,7 @@ export function OpcUaDashboardWidget({
                 setPage(1)
               }}
             >
-              <SelectTrigger className="h-8 w-60 rounded-xl border-slate-700 bg-slate-900 text-xs text-slate-200">
+              <SelectTrigger className="h-8 w-60 border-slate-700 bg-slate-900 text-xs text-slate-200">
                 <SelectValue placeholder="Chọn nhóm cụ thể..." />
               </SelectTrigger>
               <SelectContent className="max-h-72 border-slate-800 bg-slate-900 text-slate-200">
@@ -431,7 +431,7 @@ export function OpcUaDashboardWidget({
                     setSelectedGroup(grp)
                     setPage(1)
                   }}
-                  className={`h-7 px-2.5 text-[11px] font-mono rounded-lg ${
+                  className={`h-7 px-2.5 text-[11px] font-mono ${
                     selectedGroup === grp
                       ? 'bg-cyan-950 text-cyan-300 border border-cyan-700/60'
                       : 'text-slate-400 hover:text-slate-200'
@@ -457,7 +457,7 @@ export function OpcUaDashboardWidget({
       <main className="flex-1 flex flex-col min-h-0 overflow-y-auto p-6 space-y-4">
         {/* KPI Cards */}
         <section className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-5">
-          <Card className="rounded-xl border-slate-800 bg-slate-900/60 shadow-sm">
+          <Card className="border-slate-800 bg-slate-900/60 shadow-sm">
             <CardContent className="p-3.5">
               <span className="text-xs font-medium text-slate-400">Tổng tag dự án</span>
               <div className="mt-1 flex items-baseline justify-between">
@@ -469,7 +469,7 @@ export function OpcUaDashboardWidget({
             </CardContent>
           </Card>
 
-          <Card className="rounded-xl border-slate-800 bg-slate-900/60 shadow-sm">
+          <Card className="border-slate-800 bg-slate-900/60 shadow-sm">
             <CardContent className="p-3.5">
               <span className="text-xs font-medium text-slate-400">Tag đang xem</span>
               <div className="mt-1 flex items-baseline justify-between">
@@ -483,7 +483,7 @@ export function OpcUaDashboardWidget({
             </CardContent>
           </Card>
 
-          <Card className="rounded-xl border-slate-800 bg-slate-900/60 shadow-sm">
+          <Card className="border-slate-800 bg-slate-900/60 shadow-sm">
             <CardContent className="p-3.5">
               <span className="text-xs font-medium text-slate-400">Thiết bị BẬT (trang này)</span>
               <div className="mt-1 flex items-baseline justify-between">
@@ -493,7 +493,7 @@ export function OpcUaDashboardWidget({
             </CardContent>
           </Card>
 
-          <Card className="rounded-xl border-slate-800 bg-slate-900/60 shadow-sm">
+          <Card className="border-slate-800 bg-slate-900/60 shadow-sm">
             <CardContent className="p-3.5">
               <span className="text-xs font-medium text-slate-400">Tỷ lệ Quality Tốt</span>
               <div className="mt-1 flex items-baseline justify-between">
@@ -503,7 +503,7 @@ export function OpcUaDashboardWidget({
             </CardContent>
           </Card>
 
-          <Card className="rounded-xl border-slate-800 bg-slate-900/60 shadow-sm">
+          <Card className="border-slate-800 bg-slate-900/60 shadow-sm">
             <CardContent className="p-3.5">
               <span className="text-xs font-medium text-slate-400">Giá trị trung bình</span>
               <div className="mt-1 flex items-baseline justify-between">
@@ -528,7 +528,7 @@ export function OpcUaDashboardWidget({
                   setSearch(e.target.value)
                   setPage(1)
                 }}
-                className="h-9 w-full rounded-xl border-slate-700 bg-slate-950 pl-9 text-xs text-white placeholder:text-slate-400"
+                className="h-9 w-full border-slate-700 bg-slate-950 pl-9 text-xs text-white placeholder:text-slate-400"
               />
             </div>
 
@@ -540,7 +540,7 @@ export function OpcUaDashboardWidget({
                 setPage(1)
               }}
             >
-              <SelectTrigger className="h-9 w-40 rounded-xl border-slate-700 bg-slate-950 text-xs text-slate-200">
+              <SelectTrigger className="h-9 w-40 border-slate-700 bg-slate-950 text-xs text-slate-200">
                 <SelectValue placeholder="Kiểu dữ liệu" />
               </SelectTrigger>
               <SelectContent className="border-slate-800 bg-slate-900 text-slate-200">
@@ -561,7 +561,7 @@ export function OpcUaDashboardWidget({
                 setPage(1)
               }}
             >
-              <SelectTrigger className="h-9 w-36 rounded-xl border-slate-700 bg-slate-950 text-xs text-slate-200">
+              <SelectTrigger className="h-9 w-36 border-slate-700 bg-slate-950 text-xs text-slate-200">
                 <SelectValue placeholder="Quality" />
               </SelectTrigger>
               <SelectContent className="border-slate-800 bg-slate-900 text-slate-200">
@@ -582,7 +582,7 @@ export function OpcUaDashboardWidget({
                 setPage(1)
               }}
             >
-              <SelectTrigger className="h-8 w-24 rounded-xl border-slate-700 bg-slate-950 text-xs text-slate-200">
+              <SelectTrigger className="h-8 w-24 border-slate-700 bg-slate-950 text-xs text-slate-200">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent className="border-slate-800 bg-slate-900 text-slate-200">
@@ -705,7 +705,7 @@ export function OpcUaDashboardWidget({
                       <TableCell>
                         <Badge
                           variant="secondary"
-                          className={`text-[10px] font-mono px-2 py-0.5 rounded-md ${
+                          className={`text-[10px] font-mono px-2 py-0.5 ${
                             tag.dataType === 'DOUBLE' || tag.dataType === 'FLOAT'
                               ? 'bg-blue-950 text-blue-300 border border-blue-800/50'
                               : tag.dataType === 'BOOLEAN'
@@ -807,7 +807,7 @@ export function OpcUaDashboardWidget({
               disabled={safePage <= 1}
               onClick={() => handlePageChange(1)}
               title="Trang đầu"
-              className="h-8 w-8 rounded-xl border-slate-700 bg-slate-900 text-slate-300 hover:bg-slate-800 disabled:opacity-40"
+              className="h-8 w-8 border-slate-700 bg-slate-900 text-slate-300 hover:bg-slate-800 disabled:opacity-40"
             >
               <ChevronsLeft size={14} />
             </Button>
@@ -819,7 +819,7 @@ export function OpcUaDashboardWidget({
               size="sm"
               disabled={safePage <= 1}
               onClick={() => handlePageChange(safePage - 1)}
-              className="h-8 rounded-xl border-slate-700 bg-slate-900 text-xs text-slate-300 hover:bg-slate-800 disabled:opacity-40"
+              className="h-8 border-slate-700 bg-slate-900 text-xs text-slate-300 hover:bg-slate-800 disabled:opacity-40"
             >
               <ChevronLeft size={14} className="mr-0.5" />
               Trước
@@ -834,7 +834,7 @@ export function OpcUaDashboardWidget({
                 onChange={(e) => setPageInput(e.target.value)}
                 onBlur={handlePageInputBlurOrEnter}
                 onKeyDown={(e) => e.key === 'Enter' && handlePageInputBlurOrEnter()}
-                className="h-7 w-12 text-center rounded-lg border-slate-700 bg-slate-950 font-mono text-xs text-white p-0"
+                className="h-7 w-12 text-center border-slate-700 bg-slate-950 font-mono text-xs text-white p-0"
               />
               <span>/ {totalPages.toLocaleString()}</span>
             </div>
@@ -846,7 +846,7 @@ export function OpcUaDashboardWidget({
               size="sm"
               disabled={safePage >= totalPages}
               onClick={() => handlePageChange(safePage + 1)}
-              className="h-8 rounded-xl border-slate-700 bg-slate-900 text-xs text-slate-300 hover:bg-slate-800 disabled:opacity-40"
+              className="h-8 border-slate-700 bg-slate-900 text-xs text-slate-300 hover:bg-slate-800 disabled:opacity-40"
             >
               Sau
               <ChevronRight size={14} className="ml-0.5" />
@@ -860,7 +860,7 @@ export function OpcUaDashboardWidget({
               disabled={safePage >= totalPages}
               onClick={() => handlePageChange(totalPages)}
               title="Trang cuối"
-              className="h-8 w-8 rounded-xl border-slate-700 bg-slate-900 text-slate-300 hover:bg-slate-800 disabled:opacity-40"
+              className="h-8 w-8 border-slate-700 bg-slate-900 text-slate-300 hover:bg-slate-800 disabled:opacity-40"
             >
               <ChevronsRight size={14} />
             </Button>

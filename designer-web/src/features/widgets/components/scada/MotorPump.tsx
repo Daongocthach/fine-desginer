@@ -25,13 +25,7 @@ export function MotorPump({
   // Status-driven color defaults if bodyColor is not explicitly passed
   const resolvedBodyColor =
     bodyColor ||
-    (status === 'running'
-      ? '#16a34a'
-      : status === 'stopped'
-        ? '#64748b'
-        : status === 'fault'
-          ? '#ef4444'
-          : '#94a3b8')
+    (status === 'running' ? '#16a34a' : status === 'stopped' ? '#64748b' : status === 'fault' ? '#ef4444' : '#94a3b8')
 
   const isRunning = status === 'running'
   const isFault = status === 'fault'
@@ -49,10 +43,7 @@ export function MotorPump({
           : { text: 'NO COMM', bg: 'bg-amber-600 text-white' }
 
   return (
-    <div
-      className={cn('relative inline-flex flex-col items-center select-none', className)}
-      style={style}
-    >
+    <div className={cn('relative inline-flex flex-col items-center select-none', className)} style={style}>
       {/* 3D Pseudo-Realistic Vector SVG */}
       <svg
         viewBox="0 0 360 210"
@@ -64,14 +55,7 @@ export function MotorPump({
       >
         <defs>
           {/* Base plate shadow */}
-          <radialGradient
-            id={`${uid}-groundShadow`}
-            cx="50%"
-            cy="50%"
-            r="50%"
-            fx="50%"
-            fy="50%"
-          >
+          <radialGradient id={`${uid}-groundShadow`} cx="50%" cy="50%" r="50%" fx="50%" fy="50%">
             <stop offset="0%" stopColor="#0f172a" stopOpacity="0.45" />
             <stop offset="70%" stopColor="#0f172a" stopOpacity="0.15" />
             <stop offset="100%" stopColor="#0f172a" stopOpacity="0" />
@@ -224,9 +208,26 @@ export function MotorPump({
         {/* 3. CENTRIFUGAL PUMP HEAD (VOLUTE CASING & FLANGES) */}
         <g id="pump-head">
           {/* Suction Nozzle (Left inlet pipe stub & flange) */}
-          <rect x="20" y="88" width="46" height="36" fill={`url(#${uid}-pumpVolute)`} stroke="#1e293b" strokeWidth="1.5" />
+          <rect
+            x="20"
+            y="88"
+            width="46"
+            height="36"
+            fill={`url(#${uid}-pumpVolute)`}
+            stroke="#1e293b"
+            strokeWidth="1.5"
+          />
           {/* Suction Flange plate */}
-          <rect x="14" y="80" width="10" height="52" rx="2" fill={`url(#${uid}-flangeGrad)`} stroke="#334155" strokeWidth="1.5" />
+          <rect
+            x="14"
+            y="80"
+            width="10"
+            height="52"
+            rx="2"
+            fill={`url(#${uid}-flangeGrad)`}
+            stroke="#334155"
+            strokeWidth="1.5"
+          />
           {/* Flange connection bolts */}
           <g fill="#f1f5f9" stroke="#475569" strokeWidth="1">
             <circle cx="19" cy="88" r="2.5" />
@@ -236,9 +237,23 @@ export function MotorPump({
           </g>
 
           {/* Discharge Nozzle (Vertical outlet neck & flange) */}
-          <path d="M72 40 L106 40 L102 75 L76 75 Z" fill={`url(#${uid}-pumpVolute)`} stroke="#1e293b" strokeWidth="1.5" />
+          <path
+            d="M72 40 L106 40 L102 75 L76 75 Z"
+            fill={`url(#${uid}-pumpVolute)`}
+            stroke="#1e293b"
+            strokeWidth="1.5"
+          />
           {/* Discharge Flange rim */}
-          <rect x="68" y="34" width="42" height="9" rx="2" fill={`url(#${uid}-flangeGrad)`} stroke="#334155" strokeWidth="1.5" />
+          <rect
+            x="68"
+            y="34"
+            width="42"
+            height="9"
+            rx="2"
+            fill={`url(#${uid}-flangeGrad)`}
+            stroke="#334155"
+            strokeWidth="1.5"
+          />
           <circle cx="77" cy="38.5" r="2" fill="#fff" />
           <circle cx="89" cy="38.5" r="2" fill="#fff" />
           <circle cx="101" cy="38.5" r="2" fill="#fff" />
@@ -269,16 +284,7 @@ export function MotorPump({
           <rect x="136" y="80" width="40" height="52" rx="3" fill="#334155" stroke="#1e293b" strokeWidth="1.5" />
 
           {/* Inspection Window */}
-          <rect
-            x="142"
-            y="85"
-            width="28"
-            height="42"
-            rx="4"
-            fill="#090d16"
-            stroke="#1e293b"
-            strokeWidth="1.5"
-          />
+          <rect x="142" y="85" width="28" height="42" rx="4" fill="#090d16" stroke="#1e293b" strokeWidth="1.5" />
 
           {/* Inside the inspection window: Visible Shaft & Flexible Coupling */}
           <g clipPath={`url(#${uid}-couplingClip)`}>
@@ -328,14 +334,7 @@ export function MotorPump({
           />
 
           {/* 3D Cylindrical Light & Shadow Shading Overlay */}
-          <rect
-            x="186"
-            y="65"
-            width="114"
-            height="82"
-            rx="5"
-            fill={`url(#${uid}-cylinderCyl)`}
-          />
+          <rect x="186" y="65" width="114" height="82" rx="5" fill={`url(#${uid}-cylinderCyl)`} />
 
           {/* Horizontal Cooling Fins (Gân tản nhiệt kim loại dập nổi dọc thân) */}
           <g>
@@ -357,17 +356,9 @@ export function MotorPump({
           {/* Motor Terminal Box (Hộp đấu dây điện phía trên) */}
           <g id="terminal-box">
             {/* Box base */}
-            <path
-              d="M214 42 L266 42 L270 66 L210 66 Z"
-              fill={resolvedBodyColor}
-              stroke="#1e293b"
-              strokeWidth="1.5"
-            />
+            <path d="M214 42 L266 42 L270 66 L210 66 Z" fill={resolvedBodyColor} stroke="#1e293b" strokeWidth="1.5" />
             {/* Box shading overlay */}
-            <path
-              d="M214 42 L266 42 L270 66 L210 66 Z"
-              fill={`url(#${uid}-terminalGrad)`}
-            />
+            <path d="M214 42 L266 42 L270 66 L210 66 Z" fill={`url(#${uid}-terminalGrad)`} />
             {/* Terminal box cover lid */}
             <rect x="210" y="38" width="60" height="7" rx="2" fill="#334155" stroke="#1e293b" strokeWidth="1" />
             <rect x="212" y="39" width="56" height="2" fill="#94a3b8" fillOpacity="0.6" />
@@ -440,7 +431,15 @@ export function MotorPump({
         {isUnknown && (
           <g id="unknown-marker" opacity="0.85">
             <rect x="130" y="24" width="100" height="24" rx="12" fill="#334155" stroke="#94a3b8" strokeWidth="1.5" />
-            <text x="180" y="40" fill="#f8fafc" fontSize="11" fontWeight="700" textAnchor="middle" fontFamily="monospace">
+            <text
+              x="180"
+              y="40"
+              fill="#f8fafc"
+              fontSize="11"
+              fontWeight="700"
+              textAnchor="middle"
+              fontFamily="monospace"
+            >
               DISCONNECTED
             </text>
           </g>
@@ -452,9 +451,7 @@ export function MotorPump({
         <div className="mt-1 flex w-full flex-col gap-1 px-1">
           {/* Header row: Label + Status Badge */}
           <div className="flex items-center justify-between gap-2">
-            <span className="font-bold text-xs tracking-wider text-hmi-text uppercase ">
-              {label || 'BƠM'}
-            </span>
+            <span className="font-bold text-xs tracking-wider text-hmi-text uppercase ">{label || 'BƠM'}</span>
             <span
               className={cn(
                 'inline-flex items-center justify-center rounded-sm px-2 py-0.5 font-bold text-[10px] tracking-wider uppercase',

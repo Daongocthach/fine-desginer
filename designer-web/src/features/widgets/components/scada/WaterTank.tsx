@@ -38,10 +38,7 @@ export function WaterTank({
   const liquidY = windowY + windowHeight - fillHeight
 
   return (
-    <div
-      className={cn('relative inline-flex flex-col items-center select-none', className)}
-      style={style}
-    >
+    <div className={cn('relative inline-flex flex-col items-center select-none', className)} style={style}>
       <svg
         viewBox="0 0 280 370"
         className={fit ? 'h-full w-full drop-shadow-md' : 'h-auto w-full max-w-full drop-shadow-md'}
@@ -52,15 +49,7 @@ export function WaterTank({
       >
         <defs>
           {/* Ground cast shadow under tank skirt */}
-          <ellipse
-            id={`${uid}-groundShadow`}
-            cx="140"
-            cy="352"
-            rx="120"
-            ry="14"
-            fill="#0f172a"
-            fillOpacity="0.35"
-          />
+          <ellipse id={`${uid}-groundShadow`} cx="140" cy="352" rx="120" ry="14" fill="#0f172a" fillOpacity="0.35" />
 
           {/* Stainless steel cylindrical gradient (Specular light reflection on 1/3 right) */}
           <linearGradient id={`${uid}-stainlessCylinder`} x1="0%" y1="0%" x2="100%" y2="0%">
@@ -75,14 +64,7 @@ export function WaterTank({
           </linearGradient>
 
           {/* Domed top head gradient */}
-          <radialGradient
-            id={`${uid}-domedGrad`}
-            cx="65%"
-            cy="40%"
-            r="65%"
-            fx="65%"
-            fy="40%"
-          >
+          <radialGradient id={`${uid}-domedGrad`} cx="65%" cy="40%" r="65%" fx="65%" fy="40%">
             <stop offset="0%" stopColor="#ffffff" />
             <stop offset="35%" stopColor="#e2e8f0" />
             <stop offset="75%" stopColor="#94a3b8" />
@@ -121,20 +103,12 @@ export function WaterTank({
 
           {/* Strict Clip Path confining all liquid strictly inside the tank window */}
           <clipPath id={`${uid}-liquidWindowClip`}>
-            <rect
-              x={windowX}
-              y={windowY}
-              width={windowWidth}
-              height={windowHeight}
-              rx="12"
-            />
+            <rect x={windowX} y={windowY} width={windowWidth} height={windowHeight} rx="12" />
           </clipPath>
 
           {/* Clip path for the tank body silhouette */}
           <clipPath id={`${uid}-tankSilhouetteClip`}>
-            <path
-              d="M36 65 C36 40, 75 22, 140 22 C205 22, 244 40, 244 65 L244 320 C244 330, 215 338, 140 338 C65 338, 36 330, 36 320 Z"
-            />
+            <path d="M36 65 C36 40, 75 22, 140 22 C205 22, 244 40, 244 65 L244 320 C244 330, 215 338, 140 338 C65 338, 36 330, 36 320 Z" />
           </clipPath>
         </defs>
 
@@ -255,14 +229,7 @@ export function WaterTank({
           />
 
           {/* Inner back-wall background (empty tank interior) */}
-          <rect
-            x={windowX}
-            y={windowY}
-            width={windowWidth}
-            height={windowHeight}
-            rx="12"
-            fill="#e2e8f0"
-          />
+          <rect x={windowX} y={windowY} width={windowWidth} height={windowHeight} rx="12" fill="#e2e8f0" />
 
           {/* Tank internal rear shadow (creates depth behind liquid) */}
           <rect
@@ -337,24 +304,69 @@ export function WaterTank({
         {showScale && (
           <g id="tank-scale" fontFamily="monospace" fontSize="9" fontWeight="600" fill="#64748b">
             {/* 100% */}
-            <line x1={windowX - 12} y1={windowY + 12} x2={windowX - 4} y2={windowY + 12} stroke="#475569" strokeWidth="1.5" />
-            <text x={windowX - 16} y={windowY + 15} textAnchor="end">100</text>
+            <line
+              x1={windowX - 12}
+              y1={windowY + 12}
+              x2={windowX - 4}
+              y2={windowY + 12}
+              stroke="#475569"
+              strokeWidth="1.5"
+            />
+            <text x={windowX - 16} y={windowY + 15} textAnchor="end">
+              100
+            </text>
 
             {/* 75% */}
-            <line x1={windowX - 10} y1={windowY + 68} x2={windowX - 4} y2={windowY + 68} stroke="#475569" strokeWidth="1.2" />
-            <text x={windowX - 16} y={windowY + 71} textAnchor="end">75</text>
+            <line
+              x1={windowX - 10}
+              y1={windowY + 68}
+              x2={windowX - 4}
+              y2={windowY + 68}
+              stroke="#475569"
+              strokeWidth="1.2"
+            />
+            <text x={windowX - 16} y={windowY + 71} textAnchor="end">
+              75
+            </text>
 
             {/* 50% */}
-            <line x1={windowX - 12} y1={windowY + 124} x2={windowX - 4} y2={windowY + 124} stroke="#475569" strokeWidth="1.5" />
-            <text x={windowX - 16} y={windowY + 127} textAnchor="end">50</text>
+            <line
+              x1={windowX - 12}
+              y1={windowY + 124}
+              x2={windowX - 4}
+              y2={windowY + 124}
+              stroke="#475569"
+              strokeWidth="1.5"
+            />
+            <text x={windowX - 16} y={windowY + 127} textAnchor="end">
+              50
+            </text>
 
             {/* 25% */}
-            <line x1={windowX - 10} y1={windowY + 180} x2={windowX - 4} y2={windowY + 180} stroke="#475569" strokeWidth="1.2" />
-            <text x={windowX - 16} y={windowY + 183} textAnchor="end">25</text>
+            <line
+              x1={windowX - 10}
+              y1={windowY + 180}
+              x2={windowX - 4}
+              y2={windowY + 180}
+              stroke="#475569"
+              strokeWidth="1.2"
+            />
+            <text x={windowX - 16} y={windowY + 183} textAnchor="end">
+              25
+            </text>
 
             {/* 0% */}
-            <line x1={windowX - 12} y1={windowY + windowHeight - 8} x2={windowX - 4} y2={windowY + windowHeight - 8} stroke="#475569" strokeWidth="1.5" />
-            <text x={windowX - 16} y={windowY + windowHeight - 5} textAnchor="end">0</text>
+            <line
+              x1={windowX - 12}
+              y1={windowY + windowHeight - 8}
+              x2={windowX - 4}
+              y2={windowY + windowHeight - 8}
+              stroke="#475569"
+              strokeWidth="1.5"
+            />
+            <text x={windowX - 16} y={windowY + windowHeight - 5} textAnchor="end">
+              0
+            </text>
 
             {/* Minor scale ticks */}
             {[0.125, 0.375, 0.625, 0.875].map((pct, i) => (
@@ -374,7 +386,17 @@ export function WaterTank({
         {/* 8. INSTRUMENTATION DISPLAY BADGE ON TANK (LT-201 & VALUE %) */}
         <g id="instrument-display" transform="translate(140, 114)">
           {/* Instrument Tag Plate */}
-          <rect x="-38" y="-22" width="76" height="18" rx="4" fill="#0f172a" fillOpacity="0.8" stroke="#64748b" strokeWidth="1" />
+          <rect
+            x="-38"
+            y="-22"
+            width="76"
+            height="18"
+            rx="4"
+            fill="#0f172a"
+            fillOpacity="0.8"
+            stroke="#64748b"
+            strokeWidth="1"
+          />
           <text x="0" y="-9" fill="#94a3b8" fontSize="10" fontWeight="700" textAnchor="middle" fontFamily="monospace">
             {tagCode}
           </text>
@@ -382,7 +404,10 @@ export function WaterTank({
           {/* Digital Readout Screen */}
           <rect x="-44" y="0" width="88" height="26" rx="5" fill="#020617" stroke="#38bdf8" strokeWidth="1.5" />
           <text x="0" y="19" fill="#38bdf8" fontSize="16" fontWeight="800" textAnchor="middle" fontFamily="monospace">
-            {valueText ?? Math.round(clampedLevel)} <tspan fontSize="11" fill="#94a3b8">{unit}</tspan>
+            {valueText ?? Math.round(clampedLevel)}{' '}
+            <tspan fontSize="11" fill="#94a3b8">
+              {unit}
+            </tspan>
           </text>
         </g>
 

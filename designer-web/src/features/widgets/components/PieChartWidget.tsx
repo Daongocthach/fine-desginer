@@ -128,7 +128,6 @@ export function PieChartWidget({ widget, value, values, runtime }: WidgetCompone
 
   return (
     <div className="relative flex h-full w-full flex-col text-hmi-text select-none">
-
       <ChartWithLegend
         settings={legend}
         legend={

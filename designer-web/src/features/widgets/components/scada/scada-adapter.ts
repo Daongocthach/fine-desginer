@@ -44,7 +44,10 @@ export interface TankAdapterResult {
  * - Disconnected (quality = BAD) or missing critical tags produce 'unknown' status.
  * - Stale data is flagged explicitly without pretending to be fresh normal status.
  */
-export function mapMotorPlcToMotorProps(tags: MotorPlcTags, options?: { defaultColorRunning?: string; defaultColorStopped?: string }): MotorAdapterResult {
+export function mapMotorPlcToMotorProps(
+  tags: MotorPlcTags,
+  options?: { defaultColorRunning?: string; defaultColorStopped?: string },
+): MotorAdapterResult {
   const runningTag = tags.running
   const faultTag = tags.fault
 
@@ -121,8 +124,7 @@ export function mapTankPlcToTankProps(tags: TankPlcTags): TankAdapterResult {
   const clampedLevel = Math.max(0, Math.min(100, Math.round(rawLevel * 10) / 10))
 
   const alarmActive = Boolean(
-    (highAlarmTag?.value && highAlarmTag?.quality !== 'BAD') ||
-    (lowAlarmTag?.value && lowAlarmTag?.quality !== 'BAD')
+    (highAlarmTag?.value && highAlarmTag?.quality !== 'BAD') || (lowAlarmTag?.value && lowAlarmTag?.quality !== 'BAD'),
   )
 
   return {

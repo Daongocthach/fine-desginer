@@ -168,7 +168,6 @@ export function ScatterChartWidget({ widget, value, values, runtime }: WidgetCom
         fontSize: typeof config.fontSize === 'number' ? config.fontSize : undefined,
       }}
     >
-
       {config.showTooltip !== false && hoveredPoint && (
         <div className="absolute top-1 left-2 z-20 rounded bg-slate-900/90 px-2 py-1 text-[10px] text-white shadow pointer-events-none">
           <div className="flex items-center gap-1.5 font-medium">

@@ -277,7 +277,7 @@ export function RadioWidget(props: WidgetComponentProps) {
   const active = text(config.activeColor ?? config.checkedColor, HMI_COLORS.accent)
   const inactive = text(config.inactiveColor ?? config.uncheckedColor, HMI_COLORS.neutral)
   const dotColor = text(config.checkColor ?? config.dotColor, active)
-  const hasLabel = Boolean(config.label)
+  const hasLabel = Boolean(typeof config.label === 'string' ? config.label.trim() : config.label)
   // A single radio can only be selected, not cleared, by the user.
   const interactive = onValueChange
     ? {
@@ -294,7 +294,7 @@ export function RadioWidget(props: WidgetComponentProps) {
   return (
     <div
       className={withRuntimeControl(
-        `flex h-full w-full items-center justify-center ${hasLabel ? 'gap-2 px-2' : 'p-1'} text-sm text-hmi-text-secondary `,
+        `flex h-full w-full items-center justify-start ${hasLabel ? 'gap-2 px-2' : 'px-2'} text-sm text-hmi-text-secondary `,
         Boolean(onValueChange),
         writePending,
       )}
@@ -302,14 +302,8 @@ export function RadioWidget(props: WidgetComponentProps) {
       {...interactive}
     >
       <div
-        className={`flex items-center justify-center shrink-0 ${
-          hasLabel ? 'aspect-square max-h-full h-full w-auto' : 'aspect-square max-h-full max-w-full w-full h-auto'
-        }`}
-        style={
-          hasLabel
-            ? { height: '100%', width: 'auto', maxHeight: '100%' }
-            : { width: '100%', height: 'auto', maxWidth: '100%', maxHeight: '100%' }
-        }
+        className="flex items-center justify-center shrink-0 aspect-square max-h-full h-full w-auto"
+        style={{ height: '100%', width: 'auto', maxHeight: '100%', maxWidth: '100%' }}
       >
         <RadioDot checked={checked} active={active} inactive={inactive} dotColor={dotColor} />
       </div>
@@ -499,7 +493,7 @@ export function CheckboxWidget({ widget, value, onValueChange, writePending }: W
   const checkedColor = text(config.checkedColor ?? config.activeColor, HMI_COLORS.accent)
   const uncheckedColor = text(config.uncheckedColor ?? config.inactiveColor, HMI_COLORS.neutral)
   const checkColor = text(config.checkColor ?? config.dotColor, '#ffffff')
-  const hasLabel = Boolean(config.label)
+  const hasLabel = Boolean(typeof config.label === 'string' ? config.label.trim() : config.label)
   const interactive = onValueChange
     ? {
         role: 'checkbox',
@@ -513,7 +507,7 @@ export function CheckboxWidget({ widget, value, onValueChange, writePending }: W
   return (
     <div
       className={withRuntimeControl(
-        `flex h-full w-full items-center justify-center ${hasLabel ? 'gap-2 px-2' : 'p-1'} text-sm text-hmi-text-secondary${disabledClass(config)}`,
+        `flex h-full w-full items-center justify-start ${hasLabel ? 'gap-2 px-2' : 'px-2'} text-sm text-hmi-text-secondary${disabledClass(config)}`,
         Boolean(onValueChange),
         writePending,
       )}
@@ -521,14 +515,8 @@ export function CheckboxWidget({ widget, value, onValueChange, writePending }: W
       {...interactive}
     >
       <div
-        className={`flex items-center justify-center shrink-0 ${
-          hasLabel ? 'aspect-square max-h-full h-full w-auto' : 'aspect-square max-h-full max-w-full w-full h-auto'
-        }`}
-        style={
-          hasLabel
-            ? { height: '100%', width: 'auto', maxHeight: '100%' }
-            : { width: '100%', height: 'auto', maxWidth: '100%', maxHeight: '100%' }
-        }
+        className="flex items-center justify-center shrink-0 aspect-square max-h-full h-full w-auto"
+        style={{ height: '100%', width: 'auto', maxHeight: '100%', maxWidth: '100%' }}
       >
         <svg
           viewBox="0 0 100 100"

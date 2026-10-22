@@ -30,10 +30,7 @@ export function RawWaterBasin({
   const liquidY = basinY + basinHeight - fillHeight
 
   return (
-    <div
-      className={cn('relative inline-flex flex-col items-center select-none', className)}
-      style={style}
-    >
+    <div className={cn('relative inline-flex flex-col items-center select-none', className)} style={style}>
       <svg
         viewBox="0 0 250 260"
         className={fit ? 'h-full w-full drop-shadow-md' : 'h-auto w-full max-w-full drop-shadow-md'}
@@ -88,7 +85,16 @@ export function RawWaterBasin({
         <rect x="18" y="246" width="204" height="4" fill="#0f172a" />
 
         {/* Outer basin thick walls */}
-        <rect x="26" y="44" width="188" height="194" rx="6" fill={`url(#${uid}-concreteGrad)`} stroke="#334155" strokeWidth="2" />
+        <rect
+          x="26"
+          y="44"
+          width="188"
+          height="194"
+          rx="6"
+          fill={`url(#${uid}-concreteGrad)`}
+          stroke="#334155"
+          strokeWidth="2"
+        />
         <rect x="28" y="46" width="184" height="6" fill="#cbd5e1" fillOpacity="0.6" />
 
         {/* 2. BASIN INTERIOR LIQUID (KHOANG CHỨA NƯỚC CẮT LỚP) */}

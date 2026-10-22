@@ -2,7 +2,8 @@ import { useWidgetSampleMode } from '../hooks/useWidgetSampleMode'
 import { migrateRetiredEquipment } from '../utils/retired-equipment.utils'
 import { resolveIconConfig } from '../utils/icon-presentation.utils'
 import type { PopupTagMap } from '@/features/widgets/utils/popup-params.utils'
-import { LinkedCodeWidget } from '@/features/project-code/components/LinkedCodeWidget'
+import { LinkedCodeWidget, type HtmlTagWriter } from '@/features/project-code/components/LinkedCodeWidget'
+import { htmlTagRefsOf } from '@/features/project-code/utils/html-tag-refs.utils'
 import { WidgetLocaleContext } from '../hooks/useWidgetLocale'
 import { useWidgetWrite } from '../hooks/useWidgetWrite'
 import { useWidgetWriteGuard } from '../hooks/useWidgetWriteGuard'
@@ -26,7 +27,7 @@ import { isActiveState, widgetShadow } from '../utils/widget-values.utils'
 import { withoutInvalidScadaBindings } from '../utils/scada-symbol-render.utils'
 import { widgetBlinkPeriod, widgetMotionTransform } from '../utils/widget-motion.utils'
 import { getWidgetComponent } from './widget-registry'
-import type { DesignerWidget, TagWriter, WidgetComponentProps, WidgetConfig } from '../types'
+import type { DesignerWidget, TagWriter, TagWriteValue, WidgetComponentProps, WidgetConfig } from '../types'
 import type { TagValueSnapshot } from '@/features/tags/types'
 import { cn } from '@/utils/cn'
 
@@ -75,6 +76,12 @@ function WidgetRendererComponent({
   const boundValues = resolveWidgetBindingValues(widget, values, {
     requireUsableQuality: widget.config.strictData === true,
   })
+  // Values of the tags an HTML widget's code names, keyed by the name the code uses.
+  const htmlTagRefs = widget.config.htmlTagRefs
+  const htmlTags = useMemo(() => {
+    const refs = htmlTagRefsOf({ htmlTagRefs })
+    return refs.length ? Object.fromEntries(refs.map((ref) => [ref.name, values?.[ref.tagId]?.value])) : undefined
+  }, [htmlTagRefs, values])
   const boundDisabled =
     'disabled' in boundValues ? isActiveState(boundValues.disabled) : widget.config.disabled === true
   const widgetName = widget.name || widget.type
@@ -162,6 +169,27 @@ function WidgetRendererComponent({
     actionEnabled && legacyNavigationWidget ? () => undefined : popupButton ? onOpenPopup : onNavigate
   const executeClickAction = () => events.dispatch('CLICK')
   const shownValue = write.pending ? write.pendingValue : resolvedValue
+  // `fine.writeTag` of an HTML widget: only tags its code names for writing, with the widget's confirmation.
+  const htmlWriteTag: HtmlTagWriter | undefined =
+    runtime && onWriteTag && linked && effectiveConfig.disabled !== true
+      ? async (name, value) => {
+          const ref = htmlTagRefsOf(widget.config).find((item) => item.name === name && item.write)
+          if (!ref || !['number', 'boolean', 'string'].includes(typeof value)) return false
+          if (typeof value === 'number' && !Number.isFinite(value)) return false
+          const granted = await requestWrite({
+            name: widgetName,
+            value,
+            confirm: widgetConfirms,
+            message: typeof effectiveConfig.confirmMessage === 'string' ? effectiveConfig.confirmMessage : undefined,
+          })
+          if (!granted) return false
+          try {
+            return (await onWriteTag(ref.tagId, value as TagWriteValue)) !== false
+          } catch {
+            return false
+          }
+        }
+      : undefined
   const renderContent = (text?: string) =>
     Component
       ? createElement(Component as ComponentType<WidgetComponentProps>, {
@@ -187,6 +215,8 @@ function WidgetRendererComponent({
       projectId={projectId}
       runtime={runtime}
       values={boundValues}
+      tags={htmlTags}
+      onWriteTag={htmlWriteTag}
       text={scriptText}
       onEvent={(event) =>
         event.type === 'CLICK'

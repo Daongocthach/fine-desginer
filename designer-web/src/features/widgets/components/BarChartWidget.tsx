@@ -180,7 +180,6 @@ export function BarChartWidget({ widget, value, values, runtime }: WidgetCompone
         fontSize: typeof config.fontSize === 'number' ? config.fontSize : undefined,
       }}
     >
-
       <ChartWithLegend
         settings={legend}
         legend={

@@ -94,7 +94,7 @@ export function DataTableWidget({ widget, projectId, runtime }: WidgetComponentP
                 placeholder={t('widgets.dataTable.searchPlaceholder')}
                 aria-label={t('widgets.dataTable.searchLabel')}
                 startIcon={<Search size={12} />}
-                className="h-7 rounded-lg pl-7 text-xs"
+                className="h-7 pl-7 text-xs"
               />
             </div>
           )}

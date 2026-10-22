@@ -25,7 +25,7 @@ export function LanguageSelectorWidget({
       type="button"
       variant="ghost"
       size="icon"
-      className="h-full w-full rounded-md"
+      className="h-full w-full"
       aria-label={t('widgets.languageSelector.label')}
       aria-disabled={!canSelectLanguage}
       title={canSelectLanguage ? t('common.selectLanguage') : t('widgets.languageSelector.unavailable')}

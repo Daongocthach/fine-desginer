@@ -485,8 +485,7 @@ export default function ScadaDemoPage() {
 
               {/* Cảnh báo mức cao alarmActive */}
               <div className="flex items-center justify-between">
-                <Label htmlFor="alarm-toggle" className="text-slate-300 cursor-pointer flex items-center gap-1.5">
-                  <AlertTriangle size={13} className="text-rose-400" />
+                <Label htmlFor="alarm-toggle" className="text-slate-300 cursor-pointer">
                   Kích hoạt cảnh báo (alarmActive)
                 </Label>
                 <Switch

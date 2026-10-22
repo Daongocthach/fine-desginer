@@ -52,6 +52,56 @@ describe('Runtime controls interaction and writing', () => {
     expect(onValueChange).toHaveBeenCalledWith(false)
   })
 
+  it('CHECKBOX without label: left-aligned, renders box without text and writes value', async () => {
+    const onValueChange = vi.fn().mockResolvedValue(true)
+    const widget = {
+      id: 'w2-nolabel',
+      name: 'chk_pump',
+      type: 'CHECKBOX',
+      config: { label: '' },
+    } as unknown as DesignerWidget
+
+    const { container } = render(<CheckboxWidget widget={widget} value={false} onValueChange={onValueChange} />)
+    const checkboxEl = screen.getByRole('checkbox')
+    expect(checkboxEl).toHaveClass('justify-start')
+    expect(checkboxEl).toHaveAttribute('aria-checked', 'false')
+    expect(container.querySelector('span')).toBeNull()
+
+    fireEvent.click(checkboxEl)
+    expect(onValueChange).toHaveBeenCalledWith(true)
+  })
+
+  it('RADIO without label: left-aligned, renders dot without text and writes value', async () => {
+    const onValueChange = vi.fn().mockResolvedValue(true)
+    const widget = {
+      id: 'w2-radio-nolabel',
+      name: 'radio_item',
+      type: 'RADIO',
+      config: { label: '' },
+    } as unknown as DesignerWidget
+
+    const { container } = render(<RadioWidget widget={widget} value={false} onValueChange={onValueChange} />)
+    const radioEl = screen.getByRole('radio')
+    expect(radioEl).toHaveClass('justify-start')
+    expect(radioEl).toHaveAttribute('aria-checked', 'false')
+    expect(container.querySelector('span')).toBeNull()
+
+    fireEvent.click(radioEl)
+    expect(onValueChange).toHaveBeenCalledWith(true)
+  })
+
+  it('RADIO with label: left-aligned with text', () => {
+    const widget = {
+      id: 'w2-radio-label',
+      type: 'RADIO',
+      config: { label: 'Option A' },
+    } as unknown as DesignerWidget
+
+    const { container } = render(<RadioWidget widget={widget} value={true} />)
+    expect(container.firstChild).toHaveClass('justify-start')
+    expect(screen.getByText('Option A')).toBeInTheDocument()
+  })
+
   it('TOGGLE_BUTTON: writes !active on click', async () => {
     const onValueChange = vi.fn().mockResolvedValue(true)
     const widget = {

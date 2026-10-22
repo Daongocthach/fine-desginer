@@ -18,10 +18,7 @@ export function FlowMeter({
   const clamped = Number.isFinite(value) ? value : 0
 
   return (
-    <div
-      className={cn('relative inline-flex flex-col items-center select-none', className)}
-      style={style}
-    >
+    <div className={cn('relative inline-flex flex-col items-center select-none', className)} style={style}>
       <svg
         viewBox="0 0 110 130"
         className={fit ? 'h-full w-full drop-shadow-md' : 'h-auto w-full max-w-full drop-shadow-md'}
@@ -76,16 +73,11 @@ export function FlowMeter({
 
         {/* Digital value label plate */}
         <rect x="18" y="112" width="74" height="16" rx="3" fill="#020617" stroke="#334155" strokeWidth="1" />
-        <text
-          x="55"
-          y="124"
-          fill="#f8fafc"
-          fontSize="9"
-          fontWeight="700"
-          textAnchor="middle"
-          fontFamily="monospace"
-        >
-          {valueText ?? clamped.toFixed(1)} <tspan fontSize="7" fill="#94a3b8">{unit}</tspan>
+        <text x="55" y="124" fill="#f8fafc" fontSize="9" fontWeight="700" textAnchor="middle" fontFamily="monospace">
+          {valueText ?? clamped.toFixed(1)}{' '}
+          <tspan fontSize="7" fill="#94a3b8">
+            {unit}
+          </tspan>
         </text>
       </svg>
     </div>
