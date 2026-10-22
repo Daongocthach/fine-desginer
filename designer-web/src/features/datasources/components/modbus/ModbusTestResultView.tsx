@@ -33,7 +33,7 @@ export function ModbusTestResultView({ status, config, className }: ModbusTestRe
   const result: ModbusTestResult | null = status.result
   if (!result || status.kind === 'testing')
     return (
-      <div className={cn('rounded-xl border border-dashed border-border px-3 py-2.5', className)} role="status">
+      <div className={cn('rounded-lg border border-dashed border-border px-3 py-2.5', className)} role="status">
         <ModbusStatusBadge kind={status.kind} label={status.label} />
       </div>
     )
@@ -41,7 +41,7 @@ export function ModbusTestResultView({ status, config, className }: ModbusTestRe
   const read = result.modbus.read
   return (
     <div
-      className={cn('rounded-xl border px-3 py-2.5', TONE[tone], className)}
+      className={cn('rounded-lg border px-3 py-2.5', TONE[tone], className)}
       role={tone === 'error' ? 'alert' : 'status'}
       aria-live="polite"
     >

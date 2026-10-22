@@ -102,7 +102,7 @@ export function ModbusTestSection({ projectId, datasource, tags }: ModbusTestSec
           </Select>
         </div>
       ) : (
-        <div className="space-y-2 rounded-xl border border-border bg-muted/30 p-3">
+        <div className="space-y-2 rounded-lg border border-border bg-muted/30 p-3">
           <div className="flex items-start gap-2">
             <Checkbox
               id={`modbus-probe-${datasource.id}`}

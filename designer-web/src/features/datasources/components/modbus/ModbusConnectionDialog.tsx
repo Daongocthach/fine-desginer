@@ -208,14 +208,14 @@ function ConnectionForm({
             />
           </div>
 
-          <div className="rounded-xl border border-border">
+          <div className="rounded-lg border border-border">
             <Button
               type="button"
               variant="ghost"
               onClick={() => setAdvancedOpen((current) => !current)}
               aria-expanded={advancedOpen}
               aria-controls="modbus-connection-advanced"
-              className="w-full justify-start gap-1.5 rounded-xl px-3 text-sm font-medium"
+              className="w-full justify-start gap-1.5 px-3 text-sm font-medium"
             >
               {advancedOpen ? <ChevronDown aria-hidden="true" /> : <ChevronRight aria-hidden="true" />}
               {t('modbus.form.advanced')}
@@ -310,7 +310,7 @@ function CreatedStep({
         <DialogDescription>{t('modbus.created.description')}</DialogDescription>
       </DialogHeader>
       <div className="space-y-4 py-4">
-        <div className="rounded-xl border border-border bg-muted/30 px-3 py-2.5">
+        <div className="rounded-lg border border-border bg-muted/30 px-3 py-2.5">
           <p className="text-sm font-semibold text-foreground break-words">{datasource.name}</p>
           <p className="mt-0.5 font-mono text-xs text-muted-foreground">
             {modbusEndpointLabel(datasource)} · {t('modbus.form.unitShort', { unitId: config.unitId })}

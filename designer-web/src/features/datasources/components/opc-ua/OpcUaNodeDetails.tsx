@@ -34,7 +34,7 @@ function ValueNote({
     <p
       role={role}
       className={cn(
-        'rounded-xl border border-dashed border-border px-3.5 py-3 text-xs',
+        'rounded-lg border border-dashed border-border px-3.5 py-3 text-xs',
         tone === 'error' ? 'border-destructive/40 text-destructive' : 'text-muted-foreground',
       )}
     >

@@ -356,9 +356,14 @@ function ManagerBody({
       {/* Header */}
       <header className="shrink-0 border-b border-border px-6 py-3">
         <div className="flex items-center justify-between gap-4">
-          <DialogTitle className="min-w-0 truncate text-base font-semibold text-foreground" title={datasource.name}>
-            {datasource.name}
-          </DialogTitle>
+          <div className="min-w-0 flex-1">
+            <DialogTitle className="truncate text-base font-semibold text-foreground" title={datasource.name}>
+              {datasource.name}
+            </DialogTitle>
+            <p className="mt-0.5 truncate text-xs text-muted-foreground">
+              {modbusEndpointLabel(datasource)} · {t('modbus.form.unitShort', { unitId: config.unitId })}
+            </p>
+          </div>
 
           <div className="flex shrink-0 items-center gap-1">
             <DropdownMenu>
@@ -496,7 +501,7 @@ function ManagerBody({
                           title={item === 'ALL' ? undefined : t(`modbus.areas.${item}`)}
                           onClick={() => setAreaFilter(item)}
                           className={cn(
-                            'h-7 rounded-lg px-2.5 text-xs font-medium shadow-none',
+                            'h-7 px-2.5 text-xs font-medium shadow-none',
                             active
                               ? 'bg-background text-foreground shadow-xs hover:bg-background'
                               : 'text-muted-foreground hover:bg-transparent hover:text-foreground',
@@ -788,7 +793,7 @@ function EmptyChoice({
       type="button"
       variant="outline"
       onClick={onClick}
-      className="h-auto flex-col items-start gap-2 rounded-2xl p-4 text-left whitespace-normal hover:border-primary/50 hover:bg-primary/5"
+      className="h-auto flex-col items-start gap-2 p-4 text-left whitespace-normal hover:border-primary/50 hover:bg-primary/5"
     >
       <span
         className={cn(

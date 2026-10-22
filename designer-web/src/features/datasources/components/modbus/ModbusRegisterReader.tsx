@@ -268,7 +268,7 @@ export function ModbusRegisterReader({
 
       {result?.status !== 'OK' ? (
         <div className="flex min-h-0 flex-1 items-center justify-center px-5 pb-5">
-          <div className="flex max-w-md flex-col items-center rounded-2xl border border-dashed border-border px-8 py-10 text-center">
+          <div className="flex max-w-md flex-col items-center rounded-lg border border-dashed border-border px-8 py-10 text-center">
             <h3 className="text-sm font-semibold text-foreground">{t('modbus.reader.emptyTitle')}</h3>
             <p className="mt-1 text-xs leading-relaxed text-muted-foreground">{t('modbus.reader.explanation')}</p>
           </div>
@@ -322,7 +322,7 @@ export function ModbusRegisterReader({
           </div>
 
           <div className="min-h-0 flex-1 overflow-auto px-5">
-            <div className="overflow-hidden rounded-xl border border-border">
+            <div className="overflow-hidden rounded-lg border border-border">
               <Table wrapperClassName="overflow-visible">
                 <TableHeader className="sticky top-0 z-10 bg-muted/70 backdrop-blur">
                   <TableRow className="hover:bg-transparent">
@@ -397,7 +397,7 @@ export function ModbusRegisterReader({
                               maxLength={MODBUS_TAG_NAME_MAX_LENGTH}
                               onChange={(event) => patchDraft(row.offset, { name: event.target.value })}
                               error={problem}
-                              className="h-8 rounded-lg text-xs"
+                              className="h-8 text-xs"
                             />
                           ) : (
                             !row.incomplete && (

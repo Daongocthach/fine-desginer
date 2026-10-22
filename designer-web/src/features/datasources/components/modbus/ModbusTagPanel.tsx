@@ -390,7 +390,7 @@ export function ModbusTagPanel({
 
         <section
           aria-labelledby="modbus-tag-preview-title"
-          className="space-y-2.5 rounded-xl border border-border bg-background p-3"
+          className="space-y-2.5 rounded-lg border border-border bg-background p-3"
           aria-live="polite"
         >
           <div className="flex items-center justify-between gap-2">
