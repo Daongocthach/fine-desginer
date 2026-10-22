@@ -15,20 +15,18 @@ export function HealthOverviewBanner({ healthy, service, lastCheckTime, latencyM
     <div
       role="status"
       className={cn(
-        'p-5 rounded-xl border flex items-center justify-between gap-4 transition-all shadow-xs',
-        healthy
-          ? 'bg-emerald-500/10 border-emerald-500/30 text-emerald-800 dark:text-emerald-300'
-          : 'bg-destructive/10 border-destructive/30 text-destructive',
+        'px-4 py-3.5 rounded-xl border bg-card flex items-center justify-between gap-4 transition-all shadow-xs',
+        healthy ? 'border-emerald-500/30' : 'border-destructive/30',
       )}
     >
       <div className="flex items-center gap-3.5">
         <div
           className={cn(
-            'w-11 h-11 rounded-lg flex items-center justify-center shrink-0',
-            healthy ? 'bg-emerald-500/20 text-emerald-600 dark:text-emerald-400' : 'bg-destructive/20 text-destructive',
+            'w-10 h-10 rounded-lg flex items-center justify-center shrink-0',
+            healthy ? 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400' : 'bg-destructive/10 text-destructive',
           )}
         >
-          {healthy ? <CheckCircle2 size={24} aria-hidden="true" /> : <AlertTriangle size={24} aria-hidden="true" />}
+          {healthy ? <CheckCircle2 size={22} aria-hidden="true" /> : <AlertTriangle size={22} aria-hidden="true" />}
         </div>
         <div>
           <div className="flex items-center gap-2">
@@ -53,18 +51,18 @@ export function HealthOverviewBanner({ healthy, service, lastCheckTime, latencyM
 
       <div className="hidden sm:flex items-center gap-3 text-xs">
         <div
-          className="bg-card border border-border px-3 py-1.5 rounded-md flex items-center gap-1.5 text-muted-foreground shadow-xs"
+          className="bg-white dark:bg-card border border-border px-3 py-1.5 rounded-md flex items-center gap-1.5 text-muted-foreground shadow-xs"
           title={t('systemHealth.lastChecked')}
         >
           <Clock size={13} aria-hidden="true" />
-          <span className="font-mono text-foreground">{lastCheckTime || '--:--:--'}</span>
+          <span className="tabular-nums font-medium text-foreground">{lastCheckTime || '--:--:--'}</span>
         </div>
         <div
-          className="bg-card border border-border px-3 py-1.5 rounded-md flex items-center gap-1.5 text-muted-foreground shadow-xs"
+          className="bg-white dark:bg-card border border-border px-3 py-1.5 rounded-md flex items-center gap-1.5 text-muted-foreground shadow-xs"
           title={t('systemHealth.cards.latency')}
         >
           <Zap size={13} className="text-amber-500" aria-hidden="true" />
-          <span className="font-mono text-emerald-600 dark:text-emerald-400 font-semibold">
+          <span className="tabular-nums font-semibold text-foreground">
             {latencyMs !== undefined ? `${latencyMs} ms` : '--'}
           </span>
         </div>
