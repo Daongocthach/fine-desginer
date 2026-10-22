@@ -3,10 +3,13 @@ import {
   ConflictException,
   Injectable,
   NotFoundException,
+  UnauthorizedException,
 } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import * as bcrypt from 'bcrypt';
 import { PrismaService } from '../../database/prisma.service';
+import { RuntimeAccountsStore } from '../runtime-store/runtime-accounts.store';
+import { RuntimeLoginDto } from './dto/runtime-auth.dto';
 import {
   CreateRuntimeRoleDto,
   CreateRuntimeUserDto,
@@ -15,11 +18,15 @@ import {
   UpdateRuntimeUserDto,
 } from './dto/runtime-admin.dto';
 import {
-  RuntimeAuthService,
-  runtimeUserSelect,
-  serializeRuntimeUser,
+  normalizeEmployeeCode,
+  serializeRuntimeAccount,
 } from './runtime-auth.service';
-import { DEFAULT_RUNTIME_ROLES } from './runtime.constants';
+import { buildRuntimeAccessPolicy, type RuntimePolicyRole } from './runtime-policy';
+import {
+  DEFAULT_RUNTIME_ROLES,
+  RUNTIME_LOGIN_FAILURE_WINDOW_MS,
+  RUNTIME_LOGIN_MAX_FAILURES,
+} from './runtime.constants';
 
 const roleSelect = {
   id: true,
@@ -27,23 +34,31 @@ const roleSelect = {
   code: true,
   name: true,
   description: true,
-  canWrite: true,
+  permissions: true,
+  startupScreenId: true,
+  isSystem: true,
   sortOrder: true,
   createdAt: true,
   updatedAt: true,
-  _count: { select: { users: true } },
 } satisfies Prisma.ProjectRuntimeRoleSelect;
 
 type RoleRecord = Prisma.ProjectRuntimeRoleGetPayload<{
   select: typeof roleSelect;
 }>;
 
-/** Runtime access settings, roles and accounts of a project (designer side). */
+/** Number of sign-in events listed per account. */
+const EVENT_LIMIT = 50;
+
+/**
+ * Runtime access of a project, managed from the designer: settings and roles
+ * (design data, applied when published) and the runtime accounts (runtime
+ * data in the project schema, applied at once).
+ */
 @Injectable()
 export class RuntimeAdminService {
   constructor(
     private readonly prisma: PrismaService,
-    private readonly auth: RuntimeAuthService,
+    private readonly accounts: RuntimeAccountsStore,
   ) {}
 
   async settings(projectId: string) {
@@ -52,14 +67,20 @@ export class RuntimeAdminService {
       select: {
         runtimeAuthMode: true,
         runtimeAllowRegister: true,
+        runtimeRequireApproval: true,
         runtimeDefaultRoleId: true,
+        runtimeAccessTokenTtlMinutes: true,
+        runtimeRefreshTokenTtlDays: true,
       },
     });
     if (!project) throw new NotFoundException('Project not found');
     return {
       mode: project.runtimeAuthMode,
       allowRegister: project.runtimeAllowRegister,
+      requireApproval: project.runtimeRequireApproval,
       defaultRoleId: project.runtimeDefaultRoleId,
+      accessTokenTtlMinutes: project.runtimeAccessTokenTtlMinutes,
+      refreshTokenTtlDays: project.runtimeRefreshTokenTtlDays,
     };
   }
 
@@ -70,7 +91,10 @@ export class RuntimeAdminService {
       data: {
         runtimeAuthMode: dto.mode,
         runtimeAllowRegister: dto.allowRegister,
+        runtimeRequireApproval: dto.requireApproval,
         runtimeDefaultRoleId: dto.defaultRoleId,
+        runtimeAccessTokenTtlMinutes: dto.accessTokenTtlMinutes,
+        runtimeRefreshTokenTtlDays: dto.refreshTokenTtlDays,
       },
     });
     return this.settings(projectId);
@@ -78,15 +102,19 @@ export class RuntimeAdminService {
 
   async roles(projectId: string) {
     await this.ensureDefaultRoles(projectId);
-    const roles = await this.prisma.projectRuntimeRole.findMany({
-      where: { projectId },
-      orderBy: [{ sortOrder: 'asc' }, { createdAt: 'asc' }],
-      select: roleSelect,
-    });
-    return roles.map(serializeRole);
+    const [roles, counts] = await Promise.all([
+      this.prisma.projectRuntimeRole.findMany({
+        where: { projectId },
+        orderBy: [{ sortOrder: 'asc' }, { createdAt: 'asc' }],
+        select: roleSelect,
+      }),
+      this.accounts.countByRole(projectId),
+    ]);
+    return roles.map((role) => ({ ...role, userCount: counts.get(role.id) ?? 0 }));
   }
 
   async createRole(projectId: string, dto: CreateRuntimeRoleDto) {
+    if (dto.startupScreenId) await this.findScreen(projectId, dto.startupScreenId);
     const last = await this.prisma.projectRuntimeRole.findFirst({
       where: { projectId },
       orderBy: { sortOrder: 'desc' },
@@ -99,12 +127,13 @@ export class RuntimeAdminService {
           code: dto.code.trim().toUpperCase(),
           name: dto.name.trim(),
           description: dto.description?.trim() || null,
-          canWrite: dto.canWrite ?? false,
+          permissions: dto.permissions ?? [],
+          startupScreenId: dto.startupScreenId ?? null,
           sortOrder: dto.sortOrder ?? (last?.sortOrder ?? 0) + 10,
         },
         select: roleSelect,
       });
-      return serializeRole(role);
+      return { ...role, userCount: 0 };
     } catch (error) {
       if (isUniqueViolation(error))
         throw new ConflictException('A role with this code already exists');
@@ -112,29 +141,30 @@ export class RuntimeAdminService {
     }
   }
 
-  async updateRole(
-    projectId: string,
-    roleId: string,
-    dto: UpdateRuntimeRoleDto,
-  ) {
+  async updateRole(projectId: string, roleId: string, dto: UpdateRuntimeRoleDto) {
     await this.findRole(projectId, roleId);
+    if (dto.startupScreenId) await this.findScreen(projectId, dto.startupScreenId);
     const role = await this.prisma.projectRuntimeRole.update({
       where: { id: roleId },
       data: {
         name: dto.name?.trim(),
         description: dto.description === null ? null : dto.description?.trim(),
-        canWrite: dto.canWrite,
+        permissions: dto.permissions,
+        startupScreenId: dto.startupScreenId,
         sortOrder: dto.sortOrder,
       },
       select: roleSelect,
     });
-    return serializeRole(role);
+    const counts = await this.accounts.countByRole(projectId);
+    return { ...role, userCount: counts.get(role.id) ?? 0 };
   }
 
-  /** Widgets that still list the role keep the stale id, which matches nobody. */
+  /** Widgets and screens that still list the role keep the stale id, which matches nobody. */
   async deleteRole(projectId: string, roleId: string) {
     const role = await this.findRole(projectId, roleId);
-    if (role._count.users)
+    if (role.isSystem)
+      throw new ConflictException('Default roles cannot be deleted');
+    if ((await this.accounts.countByRole(projectId)).get(roleId))
       throw new ConflictException(
         'Move the accounts of this role to another role first',
       );
@@ -147,77 +177,88 @@ export class RuntimeAdminService {
   }
 
   async users(projectId: string) {
-    const users = await this.prisma.projectRuntimeUser.findMany({
-      where: { projectId },
-      orderBy: [{ status: 'desc' }, { username: 'asc' }],
-      select: runtimeUserSelect,
-    });
-    return users.map(serializeRuntimeUser);
+    const [accounts, roles] = await Promise.all([
+      this.accounts.listUsers(projectId),
+      this.draftRoles(projectId),
+    ]);
+    return accounts.map((account) => serializeRuntimeAccount(account, { roles }));
+  }
+
+  /** Departments and workshops already used, for suggestions. */
+  organization(projectId: string) {
+    return this.accounts.organization(projectId);
   }
 
   async createUser(projectId: string, dto: CreateRuntimeUserDto) {
     await this.findRole(projectId, dto.roleId);
-    try {
-      const user = await this.prisma.projectRuntimeUser.create({
-        data: {
-          projectId,
-          username: dto.username.trim().toLowerCase(),
-          displayName: dto.displayName?.trim() || null,
-          passwordHash: await bcrypt.hash(dto.password, 12),
-          roleId: dto.roleId,
-          status: dto.status ?? 'ACTIVE',
-        },
-        select: runtimeUserSelect,
-      });
-      return serializeRuntimeUser(user);
-    } catch (error) {
-      if (isUniqueViolation(error))
-        throw new ConflictException('Username is already used in this project');
-      throw error;
-    }
+    const account = await this.accounts.createUser(projectId, {
+      employeeCode: normalizeEmployeeCode(dto.employeeCode),
+      passwordHash: await bcrypt.hash(dto.password, 12),
+      department: dto.department?.trim() || null,
+      workshop: dto.workshop?.trim() || null,
+      roleId: dto.roleId,
+      status: dto.status ?? 'ACTIVE',
+    });
+    return serializeRuntimeAccount(account, { roles: await this.draftRoles(projectId) });
   }
 
-  /** Disabling, un-approving or a new password signs the account out everywhere. */
-  async updateUser(
-    projectId: string,
-    userId: string,
-    dto: UpdateRuntimeUserDto,
-  ) {
-    const existing = await this.prisma.projectRuntimeUser.findFirst({
-      where: { id: userId, projectId },
-      select: { id: true },
-    });
-    if (!existing) throw new NotFoundException('Runtime user not found');
+  /** Locking or a new password signs the account out everywhere. */
+  async updateUser(projectId: string, userId: string, dto: UpdateRuntimeUserDto) {
     if (dto.roleId) await this.findRole(projectId, dto.roleId);
-    const passwordHash = dto.password
-      ? await bcrypt.hash(dto.password, 12)
-      : undefined;
-    return this.prisma.$transaction(async (tx) => {
-      const user = await tx.projectRuntimeUser.update({
-        where: { id: userId },
-        data: {
-          displayName:
-            dto.displayName === null ? null : dto.displayName?.trim(),
-          roleId: dto.roleId,
-          status: dto.status,
-          passwordHash,
-        },
-        select: runtimeUserSelect,
-      });
-      if (passwordHash || (dto.status && dto.status !== 'ACTIVE'))
-        await this.auth.revokeUserSessions(userId, tx);
-      return serializeRuntimeUser(user);
+    const account = await this.accounts.updateUser(projectId, userId, {
+      department: dto.department === undefined ? undefined : dto.department?.trim() || null,
+      workshop: dto.workshop === undefined ? undefined : dto.workshop?.trim() || null,
+      roleId: dto.roleId,
+      status: dto.status,
+      passwordHash: dto.password ? await bcrypt.hash(dto.password, 12) : undefined,
+      revokeTokens: Boolean(dto.password) || (dto.status !== undefined && dto.status !== 'ACTIVE'),
     });
+    if (!account) throw new NotFoundException('Runtime user not found');
+    return serializeRuntimeAccount(account, { roles: await this.draftRoles(projectId) });
   }
 
   async deleteUser(projectId: string, userId: string) {
-    const deleted = await this.prisma.projectRuntimeUser.deleteMany({
-      where: { id: userId, projectId },
-    });
-    if (!deleted.count) throw new NotFoundException('Runtime user not found');
+    if (!(await this.accounts.deleteUser(projectId, userId)))
+      throw new NotFoundException('Runtime user not found');
   }
 
-  /** Projects created before roles existed (or by import) get the default roles. */
+  /** Recent sign-in events of an account (login, failed login, registration). */
+  async userEvents(projectId: string, userId: string) {
+    if (!(await this.accounts.findById(projectId, userId)))
+      throw new NotFoundException('Runtime user not found');
+    return this.accounts.listEvents(projectId, userId, EVENT_LIMIT);
+  }
+
+  /**
+   * Designer preview signed in as a test account: checks the credentials and
+   * returns the account with its draft role. No runtime token is issued.
+   */
+  async previewLogin(projectId: string, dto: RuntimeLoginDto) {
+    const employeeCode = normalizeEmployeeCode(dto.employeeCode);
+    const since = new Date(Date.now() - RUNTIME_LOGIN_FAILURE_WINDOW_MS);
+    if ((await this.accounts.countFailures(projectId, employeeCode, since)) >= RUNTIME_LOGIN_MAX_FAILURES)
+      throw new UnauthorizedException('Too many failed sign-ins; try again in 15 minutes');
+    const account = await this.accounts.findByCode(projectId, employeeCode);
+    if (!account || !(await bcrypt.compare(dto.password, account.passwordHash))) {
+      await this.accounts.logEvent(projectId, { userId: account?.id, employeeCode, action: 'login_failed' });
+      throw new UnauthorizedException('Invalid employee code or password');
+    }
+    if (account.status !== 'ACTIVE')
+      throw new UnauthorizedException('Account is not active');
+    await this.accounts.logEvent(projectId, {
+      userId: account.id,
+      employeeCode: account.employeeCode,
+      action: 'preview_login',
+    });
+    const { passwordHash: _, ...record } = account;
+    return serializeRuntimeAccount(record, { roles: await this.draftRoles(projectId) });
+  }
+
+  private async draftRoles(projectId: string): Promise<RuntimePolicyRole[]> {
+    return (await buildRuntimeAccessPolicy(this.prisma, projectId)).roles;
+  }
+
+  /** Projects created before roles existed get the default roles. */
   private async ensureDefaultRoles(projectId: string) {
     const count = await this.prisma.projectRuntimeRole.count({
       where: { projectId },
@@ -234,10 +275,7 @@ export class RuntimeAdminService {
     });
   }
 
-  private async findRole(
-    projectId: string,
-    roleId: string,
-  ): Promise<RoleRecord> {
+  private async findRole(projectId: string, roleId: string): Promise<RoleRecord> {
     const role = await this.prisma.projectRuntimeRole.findFirst({
       where: { id: roleId, projectId },
       select: roleSelect,
@@ -246,10 +284,15 @@ export class RuntimeAdminService {
       throw new BadRequestException('Role does not belong to this project');
     return role;
   }
-}
 
-function serializeRole({ _count, ...role }: RoleRecord) {
-  return { ...role, userCount: _count.users };
+  private async findScreen(projectId: string, screenId: string) {
+    const screen = await this.prisma.screen.findFirst({
+      where: { id: screenId, projectId },
+      select: { id: true },
+    });
+    if (!screen)
+      throw new BadRequestException('Screen does not belong to this project');
+  }
 }
 
 function isUniqueViolation(error: unknown) {

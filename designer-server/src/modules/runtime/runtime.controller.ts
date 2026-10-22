@@ -25,8 +25,8 @@ import {
 import type { RuntimeViewer } from './runtime-viewer.interface';
 
 /**
- * Data of a published project for the runtime page. Accepts a runtime token,
- * a designer token with project access, or none (PUBLIC projects).
+ * Data of a published project for the runtime page. Accepts a runtime token of
+ * the project, or none (PUBLIC projects).
  */
 @ApiTags('Runtime')
 @ApiBearerAuth()
@@ -42,7 +42,7 @@ export class RuntimeController {
   @Get('publication')
   @ApiOperation({
     summary:
-      "Active release, without the widgets the viewer's role may not see",
+      "Active release, without the screens and widgets the viewer's role may not see",
   })
   @ApiQuery({
     name: 'releaseId',

@@ -8,14 +8,13 @@ vi.mock('react-router-dom', async (importOriginal) => {
   return {
     ...actual,
     useParams: () => ({ projectId: 'p-1', screenId: 's-1' }),
-    useLocation: () => ({ pathname: '/runtime/p-1', search: '' }),
     useNavigate: () => vi.fn(),
     useSearchParams: () => [new URLSearchParams(), vi.fn()],
   }
 })
 
 const accessState = {
-  data: { mode: 'PUBLIC', allowAnonymous: true },
+  data: { projectId: 'p-1', projectName: 'Line 1', mode: 'PUBLIC', allowRegister: false, requireApproval: true },
   error: null,
 }
 
@@ -70,7 +69,7 @@ vi.mock('../hooks/useRuntimeData', () => ({
   useRuntimeAccess: () => accessState,
   useRuntimeState: () => projectState,
   useRuntimePublication: () => publicationState,
-  useRuntimeTagSource: () => 'poll',
+  RUNTIME_TAG_SOURCE: {},
   useRuntimeTagWriter: () => vi.fn().mockResolvedValue(true),
   useRuntimeTagListData: () => ({}),
   useRuntimeDataTableSource: () => ({}),
@@ -85,7 +84,14 @@ vi.mock('../stores/runtime-session.store', () => ({
     selector({
       projectId: 'p-1',
       status: 'authenticated',
-      user: { id: 'u-1', username: 'operator', displayName: 'Operator', role: { id: 'r-1', name: 'Vận hành' } },
+      user: {
+        id: 'u-1',
+        employeeCode: 'NV001',
+        department: 'Sản xuất',
+        workshop: 'Xưởng 1',
+        roleId: 'r-1',
+        role: { id: 'r-1', code: 'OPERATOR', name: 'Vận hành', permissions: ['tags.write'] },
+      },
     }),
 }))
 
@@ -103,7 +109,7 @@ describe('RuntimeShell', () => {
   })
 
   it('renders widgets without the runtime status badge when project is running', () => {
-    renderWithProviders(<RuntimeShell designerLogin="route" />)
+    renderWithProviders(<RuntimeShell />)
     expect(screen.queryByRole('status')).not.toBeInTheDocument()
     expect(screen.queryByText('Dữ liệu live')).not.toBeInTheDocument()
     expect(screen.getByText('25.4')).toBeInTheDocument()
@@ -111,15 +117,29 @@ describe('RuntimeShell', () => {
 
   it('does not mount RuntimeLiveStatus when project is not RUNNING', () => {
     projectState.data = { id: 'p-1', status: 'STOPPED', activePublicationId: 'pub-1' }
-    renderWithProviders(<RuntimeShell designerLogin="route" />)
+    renderWithProviders(<RuntimeShell />)
     expect(screen.queryByText('Dữ liệu live')).not.toBeInTheDocument()
   })
 
   it('renders stale indicator on bound widget when data becomes stale', () => {
     // 10s old updatedAt
     tagValuesState.dataUpdatedAt = Date.now() - 10_000
-    const { container } = renderWithProviders(<RuntimeShell designerLogin="route" />)
+    const { container } = renderWithProviders(<RuntimeShell />)
     const staleWidget = container.querySelector('[data-quality="stale"]')
     expect(staleWidget).not.toBeNull()
+  })
+
+  it('shows the employee code and role of the signed-in account', () => {
+    renderWithProviders(<RuntimeShell />)
+    expect(screen.getByText('NV001')).toBeInTheDocument()
+    expect(screen.getByText('· Vận hành')).toBeInTheDocument()
+  })
+
+  it('tells the account when its role may open no screen', () => {
+    const screens = publicationState.data.snapshot.screens
+    publicationState.data.snapshot.screens = []
+    renderWithProviders(<RuntimeShell />)
+    expect(screen.getByRole('alert')).toHaveTextContent('Role của bạn không được mở màn hình nào')
+    publicationState.data.snapshot.screens = screens
   })
 })

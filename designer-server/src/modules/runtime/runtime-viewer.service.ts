@@ -3,15 +3,12 @@ import {
   NotFoundException,
   UnauthorizedException,
 } from '@nestjs/common';
-import { ConfigService } from '@nestjs/config';
-import { JwtService } from '@nestjs/jwt';
-import { ProjectPermission } from '../../common/enums/project-permission.enum';
-import { Role } from '../../common/enums/role.enum';
-import type { AuthUser } from '../../common/interfaces/auth-user.interface';
 import { PrismaService } from '../../database/prisma.service';
-import { JwtStrategy } from '../auth/jwt.strategy';
 import { RuntimeAuthService } from './runtime-auth.service';
-import type { RuntimeAuthMode } from './runtime.constants';
+import {
+  RuntimePolicyService,
+  type RuntimeAccessPolicy,
+} from './runtime-policy';
 import type {
   RuntimeJwtPayload,
   RuntimeViewer,
@@ -20,24 +17,21 @@ import type {
 /** Thrown when the runtime needs a sign-in; the client shows its login page. */
 export const RUNTIME_LOGIN_REQUIRED = 'Runtime login required';
 
-const WRITE_RANK: Record<string, number> = { VIEW: 1, EDIT: 2, ADMIN: 3 };
-
 /**
  * Resolves who is viewing a project's runtime from an optional bearer token:
  *
- * - a runtime token of this project (modes PROJECT and PUBLIC);
- * - a designer token of a user with project access (any mode, sees everything,
- *   so engineers can check the runtime without a runtime account);
+ * - a runtime access token of this project: the account and its role, with
+ *   the permissions published with the active release;
  * - no token: anonymous, only in mode PUBLIC.
+ *
+ * Designer tokens are not accepted: the runtime has its own accounts.
  */
 @Injectable()
 export class RuntimeViewerService {
   constructor(
     private readonly prisma: PrismaService,
-    private readonly jwt: JwtService,
-    private readonly config: ConfigService,
-    private readonly jwtStrategy: JwtStrategy,
     private readonly runtimeAuth: RuntimeAuthService,
+    private readonly policies: RuntimePolicyService,
   ) {}
 
   async resolve(
@@ -46,121 +40,60 @@ export class RuntimeViewerService {
   ): Promise<RuntimeViewer> {
     const project = await this.prisma.project.findUnique({
       where: { id: projectId },
-      select: { runtimeAuthMode: true },
+      select: { id: true },
     });
     if (!project) throw new NotFoundException('Project not found');
-    const mode = project.runtimeAuthMode as RuntimeAuthMode;
+    const policy = await this.policies.current(projectId);
 
     if (!token) {
-      if (mode === 'PUBLIC') return anonymousViewer(projectId);
+      if (policy.mode === 'PUBLIC') return anonymousViewer(projectId, policy);
       throw new UnauthorizedException(RUNTIME_LOGIN_REQUIRED);
     }
-
-    const runtimePayload = await this.runtimeAuth.verifyAccessToken(token);
-    if (runtimePayload) {
-      const viewer = await this.fromRuntimePayload(
-        projectId,
-        mode,
-        runtimePayload,
-      );
-      if (!viewer) throw new UnauthorizedException(RUNTIME_LOGIN_REQUIRED);
-      return viewer;
-    }
-
-    const designer = await this.designerUser(token);
-    if (!designer) throw new UnauthorizedException(RUNTIME_LOGIN_REQUIRED);
-    const viewer = await this.fromDesignerUser(projectId, mode, designer);
+    const payload = await this.runtimeAuth.verifyAccessToken(token);
+    const viewer = payload
+      ? await this.fromRuntimePayload(projectId, payload, policy)
+      : undefined;
     if (!viewer) throw new UnauthorizedException(RUNTIME_LOGIN_REQUIRED);
     return viewer;
   }
 
-  /** Viewer of a runtime session; undefined when the session is invalid for this project. */
+  /** Viewer of a runtime access token; undefined when the token is not valid for this project anymore. */
   async fromRuntimePayload(
     projectId: string,
-    mode: RuntimeAuthMode | undefined,
     payload: RuntimeJwtPayload,
+    policy?: RuntimeAccessPolicy,
   ): Promise<RuntimeViewer | undefined> {
     if (payload.pid !== projectId) return undefined;
-    const currentMode =
-      mode ??
-      ((
-        await this.prisma.project.findUnique({
-          where: { id: projectId },
-          select: { runtimeAuthMode: true },
-        })
-      )?.runtimeAuthMode as RuntimeAuthMode | undefined);
-    // Switching the project back to designer accounts ends runtime sessions.
-    if (!currentMode || currentMode === 'DESIGNER') return undefined;
-    const user = await this.runtimeAuth.sessionUser(payload);
-    if (!user) return undefined;
+    const account = await this.runtimeAuth.tokenAccount(payload);
+    if (!account) return undefined;
+    const rules = policy ?? (await this.policies.current(projectId));
+    const role = rules.roles.find((item) => item.id === account.roleId) ?? null;
+    const permissions = role?.permissions ?? [];
     return {
       kind: 'runtime',
       projectId,
-      mode: currentMode,
-      unrestricted: false,
-      roleId: user.role.id,
-      canWrite: user.role.canWrite,
-      userId: user.id,
+      mode: rules.mode,
+      roleId: account.roleId,
+      role,
+      permissions,
+      canWrite: permissions.includes('tags.write'),
+      userId: account.id,
+      employeeCode: account.employeeCode,
     };
-  }
-
-  /** Viewer of a designer account; undefined without project access. */
-  async fromDesignerUser(
-    projectId: string,
-    mode: RuntimeAuthMode,
-    user: AuthUser,
-  ): Promise<RuntimeViewer | undefined> {
-    let permission: string | undefined;
-    if (user.role === Role.ADMIN) permission = ProjectPermission.ADMIN;
-    else {
-      const membership = await this.prisma.projectMember.findUnique({
-        where: { projectId_userId: { projectId, userId: user.id } },
-        select: { permission: true },
-      });
-      if (!membership) return undefined;
-      // OPERATOR accounts are read-only (same rule as ProjectAccessGuard).
-      permission =
-        user.role === Role.OPERATOR
-          ? ProjectPermission.VIEW
-          : membership.permission;
-    }
-    return {
-      kind: 'designer',
-      projectId,
-      mode,
-      unrestricted: true,
-      roleId: null,
-      canWrite: (WRITE_RANK[permission] ?? 0) >= WRITE_RANK.EDIT,
-      userId: user.id,
-    };
-  }
-
-  private async designerUser(token: string): Promise<AuthUser | undefined> {
-    try {
-      const payload = await this.jwt.verifyAsync<{
-        sub: string;
-        username: string;
-        role: string;
-        sid: string;
-      }>(token, {
-        secret: this.config.getOrThrow<string>('JWT_SECRET'),
-        issuer: 'fine-designer-server',
-        audience: 'fine-designer-api',
-      });
-      return (await this.jwtStrategy.validate(payload)) as AuthUser;
-    } catch {
-      return undefined;
-    }
   }
 }
 
-function anonymousViewer(projectId: string): RuntimeViewer {
+function anonymousViewer(
+  projectId: string,
+  policy: RuntimeAccessPolicy,
+): RuntimeViewer {
   return {
     kind: 'anonymous',
     projectId,
-    mode: 'PUBLIC',
-    unrestricted: false,
+    mode: policy.mode,
     roleId: null,
+    role: null,
+    permissions: [],
     canWrite: false,
   };
 }

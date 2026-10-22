@@ -1,6 +1,5 @@
 import { createContext, useContext, useEffect, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import type { RuntimeCredential } from '@/features/runtime/types/runtime.types'
 import {
   acknowledgeAlarms,
   acknowledgeRuntimeAlarms,
@@ -41,13 +40,13 @@ export const PREVIEW_MONITORING_SOURCE: MonitoringSource = {
   history: getTagHistory,
 }
 
-/** Runtime page: the runtime API with the viewer's credential. */
-export function runtimeMonitoringSource(credential: RuntimeCredential, key: string): MonitoringSource {
+/** Runtime page: the runtime API with the viewer's runtime session. */
+export function runtimeMonitoringSource(key: string): MonitoringSource {
   return {
     key: `runtime:${key}`,
-    alarms: (projectId, query, signal) => listRuntimeAlarms(projectId, credential, query, signal),
-    acknowledge: (projectId, eventIds) => acknowledgeRuntimeAlarms(projectId, credential, eventIds),
-    history: (projectId, query, signal) => getRuntimeTagHistory(projectId, credential, query, signal),
+    alarms: listRuntimeAlarms,
+    acknowledge: acknowledgeRuntimeAlarms,
+    history: getRuntimeTagHistory,
   }
 }
 

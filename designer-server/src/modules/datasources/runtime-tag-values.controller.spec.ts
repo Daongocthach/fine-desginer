@@ -14,25 +14,21 @@ const USER = '00000000-0000-4000-8000-0000000000a1';
 
 function setup(
   options: {
-    writable?: string[] | undefined;
+    writable?: string[];
     limits?: WriteLimits;
   } = {},
 ) {
-  const writable = 'writable' in options ? options.writable : [TAG];
+  const writable = options.writable ?? [TAG];
   const values = { read: jest.fn() } as unknown as TagValuesService;
   const write = jest.fn().mockResolvedValue({ tagId: TAG, ok: true });
   const writer = { write } as unknown as TagWriteService;
   const access = {
     assertActiveRelease: jest.fn().mockResolvedValue(undefined),
-    tagAccess: jest.fn().mockResolvedValue(
-      writable
-        ? {
-            readableTagIds: new Set(writable),
-            writableTagIds: new Set(writable),
-            tagScopes: new Map(),
-          }
-        : undefined,
-    ),
+    tagAccess: jest.fn().mockResolvedValue({
+      readableTagIds: new Set(writable),
+      writableTagIds: new Set(writable),
+      tagScopes: new Map(),
+    }),
     writeLimits: jest
       .fn()
       .mockResolvedValue(
@@ -52,8 +48,9 @@ function viewer(extra: Partial<RuntimeViewer> = {}): RuntimeViewer {
     kind: 'runtime',
     projectId: PROJECT,
     mode: 'PROJECT',
-    unrestricted: false,
     roleId: '00000000-0000-4000-8000-0000000000a2',
+    role: null,
+    permissions: ['tags.write'],
     canWrite: true,
     userId: USER,
     ...extra,
@@ -111,23 +108,6 @@ describe('RuntimeTagValuesController.write', () => {
       { tagId: TAG, value: 50, consumer: 'runtime' },
       USER,
     );
-  });
-
-  it('still checks the limits of unrestricted viewers', async () => {
-    const { controller, write, access } = setup({ writable: undefined });
-    const designer = viewer({
-      kind: 'designer',
-      unrestricted: true,
-      roleId: null,
-    });
-    await expect(
-      controller.write(designer, { tagId: TAG, value: 101 }),
-    ).rejects.toBeInstanceOf(BadRequestException);
-    expect(access.writeLimits).toHaveBeenCalledWith(designer);
-    expect(write).not.toHaveBeenCalled();
-    // Unrestricted viewers may write any tag; the release check stays in TagWriteService.
-    await controller.write(designer, { tagId: OTHER, value: 1_000 });
-    expect(write).toHaveBeenCalledTimes(1);
   });
 
   it('does not limit booleans and strings', async () => {

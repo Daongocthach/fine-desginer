@@ -37,7 +37,7 @@ export interface ReleasePackageData {
   }>;
   /** Connections of the exported tags: identification only, never their configuration. */
   datasources: Array<{ id: string; name: string; type: string; externalId: string }>;
-  runtimeRoles: Array<{ id: string; code: string; name: string; description: string | null; canWrite: boolean; sortOrder: number }>;
+  runtimeRoles: Array<{ id: string; code: string; name: string; description: string | null; permissions: string[]; startupScreenId: string | null; sortOrder: number }>;
   assets: Array<{ id: string; name: string; kind: string; url: string; mimeType: string; size: number; width: number | null; height: number | null }>;
 }
 
@@ -124,7 +124,8 @@ export async function collectPackageData(db: Db, projectId: string, snapshot: un
       code: role.code,
       name: role.name,
       description: role.description,
-      canWrite: role.canWrite,
+      permissions: role.permissions,
+      startupScreenId: role.startupScreenId,
       sortOrder: role.sortOrder,
     })),
     assets: assets.map((asset) => ({

@@ -1,15 +1,18 @@
+import { useState } from 'react'
 import { ExternalLink } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { Button } from '@/common/components/ui/button'
+import { NumberInput } from '@/common/components/ui/number-input'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/common/components/ui/select'
 import { toast } from '@/common/components/ui/sonner'
 import { Switch } from '@/common/components/ui/switch'
 import { paths } from '@/constants/routes'
 import { getErrorMessage } from '@/services/api'
+import { RUNTIME_ACCESS_TOKEN_TTL_MINUTES, RUNTIME_REFRESH_TOKEN_TTL_DAYS } from '../constants/runtime.constants'
 import { useRuntimeSettings, useUpdateRuntimeSettings } from '../hooks/useRuntimeAdmin'
 import type { RuntimeAuthMode, RuntimeRole, RuntimeSettingsPayload } from '../types/runtime.types'
 
-const MODES: readonly RuntimeAuthMode[] = ['DESIGNER', 'PROJECT', 'PUBLIC']
+const MODES: readonly RuntimeAuthMode[] = ['PROJECT', 'PUBLIC']
 const FIRST_ROLE = '__first__'
 
 export interface RuntimeSettingsSectionProps {
@@ -18,7 +21,10 @@ export interface RuntimeSettingsSectionProps {
   canManage: boolean
 }
 
-/** Runtime sign-in mode, self-registration and the role of new accounts. Saved on change. */
+/**
+ * Runtime sign-in mode, self-registration, approval, the role of new accounts
+ * and token lifetimes. Saved on change; the runtime applies them once published.
+ */
 export function RuntimeSettingsSection({ projectId, roles, canManage }: RuntimeSettingsSectionProps) {
   const { t } = useTranslation()
   const settingsQuery = useRuntimeSettings(projectId)
@@ -78,43 +84,139 @@ export function RuntimeSettingsSection({ projectId, roles, canManage }: RuntimeS
       </Select>
       <p className="text-xs leading-relaxed text-muted-foreground">{t(`runtime.access.modeHints.${settings.mode}`)}</p>
 
-      {settings.mode !== 'DESIGNER' && (
+      <SwitchRow
+        id="runtime-allow-register"
+        label={t('runtime.access.allowRegister')}
+        hint={t('runtime.access.allowRegisterHint')}
+        checked={settings.allowRegister}
+        disabled={disabled}
+        onChange={(allowRegister) => save({ allowRegister })}
+      />
+      {settings.allowRegister && (
         <>
-          <div className="flex items-center justify-between gap-3">
-            <div>
-              <p id="runtime-allow-register" className="text-sm font-medium">
-                {t('runtime.access.allowRegister')}
-              </p>
-              <p className="text-xs text-muted-foreground">{t('runtime.access.allowRegisterHint')}</p>
-            </div>
-            <Switch
-              checked={settings.allowRegister}
-              onCheckedChange={(allowRegister) => save({ allowRegister })}
-              disabled={disabled}
-              aria-labelledby="runtime-allow-register"
-            />
-          </div>
-          {settings.allowRegister && (
-            <Select
-              value={settings.defaultRoleId ?? FIRST_ROLE}
-              onValueChange={(value) => save({ defaultRoleId: value === FIRST_ROLE ? null : value })}
-              disabled={disabled}
-            >
-              <SelectTrigger label={t('runtime.access.defaultRole')}>
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value={FIRST_ROLE}>{t('runtime.access.firstRole')}</SelectItem>
-                {roles.map((role) => (
-                  <SelectItem key={role.id} value={role.id}>
-                    {role.name}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          )}
+          <SwitchRow
+            id="runtime-require-approval"
+            label={t('runtime.access.requireApproval')}
+            hint={t('runtime.access.requireApprovalHint')}
+            checked={settings.requireApproval}
+            disabled={disabled}
+            onChange={(requireApproval) => save({ requireApproval })}
+          />
+          <Select
+            value={settings.defaultRoleId ?? FIRST_ROLE}
+            onValueChange={(value) => save({ defaultRoleId: value === FIRST_ROLE ? null : value })}
+            disabled={disabled}
+          >
+            <SelectTrigger label={t('runtime.access.defaultRole')}>
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value={FIRST_ROLE}>{t('runtime.access.firstRole')}</SelectItem>
+              {roles.map((role) => (
+                <SelectItem key={role.id} value={role.id}>
+                  {role.name}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
         </>
       )}
+
+      <div className="grid gap-3 sm:grid-cols-2">
+        <TtlField
+          key={`access:${settings.accessTokenTtlMinutes}`}
+          label={t('runtime.access.accessTokenTtl')}
+          hint={t('runtime.access.accessTokenTtlHint')}
+          unit={t('runtime.access.minutes')}
+          range={RUNTIME_ACCESS_TOKEN_TTL_MINUTES}
+          value={settings.accessTokenTtlMinutes}
+          disabled={disabled}
+          onSave={(accessTokenTtlMinutes) => save({ accessTokenTtlMinutes })}
+        />
+        <TtlField
+          key={`refresh:${settings.refreshTokenTtlDays}`}
+          label={t('runtime.access.refreshTokenTtl')}
+          hint={t('runtime.access.refreshTokenTtlHint')}
+          unit={t('runtime.access.days')}
+          range={RUNTIME_REFRESH_TOKEN_TTL_DAYS}
+          value={settings.refreshTokenTtlDays}
+          disabled={disabled}
+          onSave={(refreshTokenTtlDays) => save({ refreshTokenTtlDays })}
+        />
+      </div>
+      <p role="note" className="text-[11px] leading-relaxed text-muted-foreground">
+        {t('runtime.access.appliesOnPublish')}
+      </p>
     </section>
+  )
+}
+
+function SwitchRow({
+  id,
+  label,
+  hint,
+  checked,
+  disabled,
+  onChange,
+}: {
+  id: string
+  label: string
+  hint: string
+  checked: boolean
+  disabled: boolean
+  onChange: (checked: boolean) => void
+}) {
+  return (
+    <div className="flex items-center justify-between gap-3">
+      <div>
+        <p id={id} className="text-sm font-medium">
+          {label}
+        </p>
+        <p className="text-xs text-muted-foreground">{hint}</p>
+      </div>
+      <Switch checked={checked} onCheckedChange={onChange} disabled={disabled} aria-labelledby={id} />
+    </div>
+  )
+}
+
+/** Whole number within `range`, saved when the field loses focus. */
+function TtlField({
+  label,
+  hint,
+  unit,
+  range,
+  value,
+  disabled,
+  onSave,
+}: {
+  label: string
+  hint: string
+  unit: string
+  range: { min: number; max: number }
+  value: number
+  disabled: boolean
+  onSave: (value: number) => void
+}) {
+  const [draft, setDraft] = useState(value)
+  const commit = () => {
+    const next = Math.min(range.max, Math.max(range.min, Math.round(draft)))
+    setDraft(next)
+    if (next !== value) onSave(next)
+  }
+  return (
+    <NumberInput
+      label={label}
+      hint={hint}
+      unit={unit}
+      min={range.min}
+      max={range.max}
+      value={draft}
+      disabled={disabled}
+      onValueChange={setDraft}
+      onBlur={commit}
+      onKeyDown={(event) => {
+        if (event.key === 'Enter') commit()
+      }}
+    />
   )
 }

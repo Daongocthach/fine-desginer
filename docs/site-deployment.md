@@ -1,6 +1,6 @@
 # Triển khai tại nhà máy (site, mạng cục bộ không Internet)
 
-Mỗi nhà máy chạy một bản FINE Designer riêng, đầy đủ từ database đến frontend: PostgreSQL, Redis, server (NestJS) và web (nginx + SPA). Dữ liệu vận hành (tài khoản runtime, phiên đăng nhập, release đã build, ảnh upload) nằm trong database và volume của site đó. Cài thêm hoặc nâng cấp một site không ảnh hưởng site khác.
+Mỗi nhà máy chạy một bản FINE Designer riêng, đầy đủ từ database đến frontend: PostgreSQL, Redis, server (NestJS) và web (nginx + SPA). Dữ liệu vận hành (tài khoản runtime, phiên đăng nhập, release đã build, ảnh upload) nằm trong database và volume của site đó; tài khoản runtime của mỗi project nằm trong schema PostgreSQL riêng `proj_<id>` (xem bên dưới). Cài thêm hoặc nâng cấp một site không ảnh hưởng site khác.
 
 Toàn bộ được đóng gói ở văn phòng thành một file `.tar.gz` (gồm cả Docker images). File này được chép sang site bằng USB hoặc ổ mạng nội bộ, và cài mà không cần Internet.
 
@@ -139,6 +139,13 @@ Server healthy khi `GET /api/health/ready` trả 200: PostgreSQL trả lời tro
 Nếu server hoặc web không healthy, script tự quay về phiên bản cũ và khôi phục database từ bản backup vừa tạo. Log lỗi được lưu tại `upgrade-failed-<ver>.log`.
 
 Vì các site nâng cấp lệch nhau và có cơ chế quay lại, migration nên theo hướng mở rộng: thêm bảng hoặc cột; việc xóa hay đổi tên cột để sang phiên bản sau, khi code không còn dùng.
+
+### Tài khoản runtime (từ migration 042)
+
+- Runtime có tài khoản riêng của từng project (mã số nhân viên, mật khẩu, bộ phận, xưởng), lưu trong schema `proj_<id>`; tài khoản thiết kế không còn mở được runtime. Server tạo schema khi tạo/import project và tự nâng version schema khi khởi động; `backup.sh` (`pg_dump`) đã gồm các schema này.
+- Khi nâng cấp, project đang ở chế độ "tài khoản thiết kế" chuyển sang "tài khoản riêng của dự án". Nếu project chưa có tài khoản runtime, quản trị dự án tạo tài khoản trong Designer (Đăng nhập vận hành → Tài khoản vận hành) trước khi người vận hành đăng nhập. Tài khoản runtime cũ được chép sang (tên đăng nhập thành mã số nhân viên viết hoa); người đang đăng nhập không phải đăng nhập lại.
+- Role, quyền, chế độ đăng nhập và thời hạn token có hiệu lực ở runtime sau khi xuất bản (chép vào release); thay đổi tài khoản có hiệu lực ngay.
+- Các bảng `project_runtime_users/_sessions/_refresh_tokens` và cột `can_write` cũ được giữ để quay lại phiên bản trước; phiên bản sau sẽ xóa.
 
 ## Không phụ thuộc Internet
 

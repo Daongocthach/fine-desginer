@@ -69,7 +69,7 @@ function pkg(): ProjectPackage {
       { id: DS, name: 'PLC', type: 'OPC_UA', externalId: 'plc' },
       { id: DS2, name: 'Meter', type: 'OPC_UA', externalId: 'meter' },
     ],
-    runtimeRoles: [{ id: ROLE, code: 'OPERATOR', name: 'Operator', description: null, canWrite: true, sortOrder: 1 }],
+    runtimeRoles: [{ id: ROLE, code: 'OPERATOR', name: 'Operator', description: null, permissions: ['tags.write'], startupScreenId: null, sortOrder: 1 }],
     assets: [{ id: ASSET, name: 'a.webp', kind: 'IMAGE', mimeType: 'image/webp', size: 3, width: 1, height: 1, url: `/uploads/projects/old/assets/${ASSET}.webp`, file: 'project/assets/a.webp' }],
     media: [{ url: '/uploads/screens/old/bg.png', file: 'project/media/0001.png' }],
   };

@@ -21,7 +21,7 @@ const TEMPLATE_HTML =
 const packageData: ReleasePackageData = {
   version: 1,
   capturedAt: new Date().toISOString(),
-  project: { code: 'PRJ-1', description: null, runtime: { authMode: 'DESIGNER', allowRegister: false, defaultRoleId: null } },
+  project: { code: 'PRJ-1', description: null, runtime: { authMode: 'PROJECT', allowRegister: false, defaultRoleId: null } },
   screens: {},
   tags: [],
   datasources: [],

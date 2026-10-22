@@ -23,6 +23,11 @@ import { useTagValues, useTagWriter } from '@/features/tags/hooks'
 import { useDesignerVariableWriter, VariableWriterContext } from '@/features/variables'
 import type { TagValueSnapshot } from '@/features/tags/types'
 import { RuntimeLiveStatus } from '@/features/runtime/components/RuntimeLiveStatus'
+import { RuntimePreviewAccessBar } from '@/features/runtime/components/RuntimePreviewAccessBar'
+import { useRuntimeRoles } from '@/features/runtime/hooks/useRuntimeAdmin'
+import type { RuntimePreviewViewer } from '@/features/runtime/types/runtime.types'
+import { filterWidgetsForRole, isAllowedForRole } from '@/features/runtime/utils/widget-access.utils'
+import { toast } from '@/common/components/ui/sonner'
 import { RuntimeWidgetCanvas } from '@/features/widgets/components/RuntimeWidgetCanvas'
 import { WidgetWriteGuardProvider } from '@/features/widgets/components/WidgetWriteGuardProvider'
 import { LiveDataStaleProvider } from '@/features/widgets/hooks/useLiveDataStale'
@@ -58,7 +63,8 @@ const PREVIEW_TAG_LIST_DATA: TagListTableData = {
 
 /**
  * Runs the last saved design of a screen with live values, in a chosen project language (`?lang=`).
- * Laid out exactly like the runtime: no header, canvas at the top-left on black.
+ * Laid out exactly like the runtime: no header, canvas at the top-left on black. The designer can
+ * run it as a runtime role or signed in with a runtime test account to check what each role sees.
  */
 export default function PreviewPage() {
   const { t } = useTranslation()
@@ -76,10 +82,20 @@ export default function PreviewPage() {
   const masterScreenId = masterScreenIdOf(screen?.config, screenId)
   const masterWidgetsQuery = useScreenWidgets(masterScreenId)
   const masterWidgets = masterScreenId ? (masterWidgetsQuery.data ?? NO_WIDGETS) : NO_WIDGETS
-  const canonicalWidgets = useMemo(
-    () => composeMasterWidgets(screenWidgets, masterWidgets),
-    [masterWidgets, screenWidgets],
-  )
+  // Run as the designer (everything), a runtime role or a runtime test account (its role).
+  const [previewViewer, setPreviewViewer] = useState<RuntimePreviewViewer>({ kind: 'designer' })
+  const rolesQuery = useRuntimeRoles(screen?.projectId)
+  const previewRoleId =
+    previewViewer.kind === 'role'
+      ? previewViewer.roleId
+      : previewViewer.kind === 'account'
+        ? previewViewer.user.roleId
+        : undefined
+  const previewRole = rolesQuery.data?.find((role) => role.id === previewRoleId)
+  const canonicalWidgets = useMemo(() => {
+    const composed = composeMasterWidgets(screenWidgets, masterWidgets)
+    return previewRoleId === undefined ? composed : filterWidgetsForRole(composed, previewRoleId)
+  }, [masterWidgets, previewRoleId, screenWidgets])
   const scaleMode = resolveScaleMode(searchParams.get('scale'), screen?.config?.scaleMode)
   const languages = languagesQuery.data ?? NO_LANGUAGES
   const translations = translationsQuery.data ?? NO_TRANSLATIONS
@@ -129,7 +145,16 @@ export default function PreviewPage() {
       ].sort(),
     [activeHandlers, activePopupIsWidget, liveWidgets, popupWidgetsQuery.data, popups.activeTagMap],
   )
-  const writeTag = useTagWriter(screen?.projectId, 'designer')
+  const designerWriteTag = useTagWriter(screen?.projectId, 'designer')
+  const roleCanWrite = previewRoleId === undefined || Boolean(previewRole?.permissions.includes('tags.write'))
+  const writeTag = useCallback(
+    async (tagId: string, value: TagWriteValue) => {
+      if (roleCanWrite) return designerWriteTag(tagId, value)
+      toast.error(t('runtime.preview.cannotWrite'))
+      return false
+    },
+    [designerWriteTag, roleCanWrite, t],
+  )
   // Scripts write internal variables with the designer connection, like tag writes.
   const writeVariable = useDesignerVariableWriter(screen?.projectId, 'designer')
   const previewProjectId = screen?.projectId
@@ -181,9 +206,12 @@ export default function PreviewPage() {
   const isDemo = searchParams.get('demo') === '1'
   const viewerContextValue = useMemo(
     () => ({
-      name: currentUser?.displayName || currentUser?.username || null,
+      name:
+        previewViewer.kind === 'account'
+          ? previewViewer.user.employeeCode
+          : currentUser?.displayName || currentUser?.username || null,
     }),
-    [currentUser],
+    [currentUser, previewViewer],
   )
 
   const [stale, setStale] = useState(false)
@@ -199,6 +227,24 @@ export default function PreviewPage() {
       <main role="status" className="grid h-screen place-items-center bg-background text-muted-foreground">
         {t('preview.loading')}
       </main>
+    )
+
+  const accessBar = (
+    <RuntimePreviewAccessBar
+      projectId={screen.projectId}
+      roles={rolesQuery.data ?? []}
+      viewer={previewViewer}
+      onChange={setPreviewViewer}
+    />
+  )
+  if (previewRoleId !== undefined && !isAllowedForRole(screen.config, previewRoleId))
+    return (
+      <>
+        <main role="alert" className="grid h-screen place-items-center bg-background p-6 text-center text-destructive">
+          {t('runtime.preview.screenHidden', { name: previewRole?.name ?? '' })}
+        </main>
+        {accessBar}
+      </>
     )
 
   return (
@@ -283,6 +329,7 @@ export default function PreviewPage() {
                             onWriteTag={writeTag}
                           />
                         )}
+                        {accessBar}
                         <div className="fixed bottom-2 right-2 z-[20001] flex flex-col items-end gap-2">
                           {consoleOpen && (
                             <ScriptConsolePanel

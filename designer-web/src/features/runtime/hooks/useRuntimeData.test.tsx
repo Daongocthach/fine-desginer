@@ -28,21 +28,16 @@ describe('useRuntimeTagWriter', () => {
 
   it('writes with the release on screen and resolves true', async () => {
     vi.mocked(runtimeService.writeRuntimeTagValue).mockResolvedValue({ tagId: 't1', value: 42 } as never)
-    const ok = await write(() => useRuntimeTagWriter('p1', 'runtime', 'rel-1'))
+    const ok = await write(() => useRuntimeTagWriter('p1', 'rel-1'))
     expect(ok).toBe(true)
-    expect(runtimeService.writeRuntimeTagValue).toHaveBeenCalledWith(
-      'p1',
-      'runtime',
-      { tagId: 't1', value: 42 },
-      'rel-1',
-    )
+    expect(runtimeService.writeRuntimeTagValue).toHaveBeenCalledWith('p1', { tagId: 't1', value: 42 }, 'rel-1')
     expect(toast.success).toHaveBeenCalledTimes(1)
   })
 
   it('resolves false and toasts the error on failure', async () => {
     vi.mocked(runtimeService.writeRuntimeTagValue).mockRejectedValue(new ApiError('Forbidden', { status: 403 }))
     const onOutdated = vi.fn()
-    const ok = await write(() => useRuntimeTagWriter('p1', 'runtime', 'rel-1', onOutdated))
+    const ok = await write(() => useRuntimeTagWriter('p1', 'rel-1', onOutdated))
     expect(ok).toBe(false)
     expect(toast.error).toHaveBeenCalledWith('Forbidden')
     expect(onOutdated).not.toHaveBeenCalled()
@@ -53,7 +48,7 @@ describe('useRuntimeTagWriter', () => {
       new ApiError('Outdated', { status: 409, code: 'RELEASE_OUTDATED' }),
     )
     const onOutdated = vi.fn()
-    const ok = await write(() => useRuntimeTagWriter('p1', 'runtime', 'rel-1', onOutdated))
+    const ok = await write(() => useRuntimeTagWriter('p1', 'rel-1', onOutdated))
     expect(ok).toBe(false)
     expect(onOutdated).toHaveBeenCalledTimes(1)
     expect(toast.error).toHaveBeenCalledTimes(1)
@@ -61,7 +56,7 @@ describe('useRuntimeTagWriter', () => {
   })
 
   it('resolves false without a project', async () => {
-    const ok = await write(() => useRuntimeTagWriter(undefined, 'runtime'))
+    const ok = await write(() => useRuntimeTagWriter(undefined))
     expect(ok).toBe(false)
     expect(runtimeService.writeRuntimeTagValue).not.toHaveBeenCalled()
   })

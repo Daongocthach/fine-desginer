@@ -9,19 +9,29 @@ import { getErrorMessage } from '@/services/api'
 
 export interface WidgetAccessSectionProps {
   projectId?: string
-  widget: DesignerWidget
+  /** The widget, or the screen with `subject="screen"` (same `config.access` rule). */
+  widget: Pick<DesignerWidget, 'id' | 'config'>
   onConfigChange: (patch: WidgetConfig) => void
   /** Hide the heading when a surrounding group already shows it. */
   showTitle?: boolean
+  subject?: 'widget' | 'screen'
 }
 
 /**
- * Runtime roles that see the widget. Every role is ticked by default; untick a
- * role to hide the widget (and its children) from it. The server removes
- * hidden widgets from the runtime, so their tags can't be read or written.
+ * Runtime roles that see the widget (or open the screen). Every role is ticked
+ * by default; untick a role to hide the widget (and its children) or the
+ * screen from it. The server removes hidden widgets and screens from the
+ * runtime, so their tags can't be read or written. Applied when published.
  */
-export function WidgetAccessSection({ projectId, widget, onConfigChange, showTitle = true }: WidgetAccessSectionProps) {
+export function WidgetAccessSection({
+  projectId,
+  widget,
+  onConfigChange,
+  showTitle = true,
+  subject = 'widget',
+}: WidgetAccessSectionProps) {
   const { t } = useTranslation()
+  const texts = subject === 'screen' ? 'runtime.screenAccess' : 'runtime.widgetAccess'
   const rolesQuery = useRuntimeRoles(projectId)
   const roles = rolesQuery.data ?? []
   const roleIds = roles.map((role) => role.id)
@@ -33,7 +43,7 @@ export function WidgetAccessSection({ projectId, widget, onConfigChange, showTit
     <section
       className="space-y-2.5"
       aria-labelledby={showTitle ? `widget-access-${widget.id}` : undefined}
-      aria-label={showTitle ? undefined : t('runtime.widgetAccess.title')}
+      aria-label={showTitle ? undefined : t(`${texts}.title`)}
     >
       <div
         className={
@@ -46,7 +56,7 @@ export function WidgetAccessSection({ projectId, widget, onConfigChange, showTit
             className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground"
           >
             <ShieldCheck size={13} aria-hidden="true" />
-            {t('runtime.widgetAccess.title')}
+            {t(`${texts}.title`)}
           </h3>
         )}
         {allowed && roles.length > 0 && (
@@ -57,17 +67,17 @@ export function WidgetAccessSection({ projectId, widget, onConfigChange, showTit
             className="h-6 px-2 text-[11px]"
             onClick={() => onConfigChange(clearWidgetRoles(widget.config))}
           >
-            {t('runtime.widgetAccess.allRoles')}
+            {t(`${texts}.allRoles`)}
           </Button>
         )}
       </div>
       {rolesQuery.isError ? (
         <p role="alert" className="text-xs text-destructive">
-          {getErrorMessage(rolesQuery.error, t('runtime.widgetAccess.loadError'))}
+          {getErrorMessage(rolesQuery.error, t(`${texts}.loadError`))}
         </p>
       ) : rolesQuery.isLoading ? (
         <p role="status" className="text-xs text-muted-foreground">
-          {t('runtime.widgetAccess.loading')}
+          {t(`${texts}.loading`)}
         </p>
       ) : (
         <>
@@ -94,12 +104,12 @@ export function WidgetAccessSection({ projectId, widget, onConfigChange, showTit
           </ul>
           <p className={visibleCount === 0 ? 'text-[11px] text-destructive' : 'text-[11px] text-muted-foreground'}>
             {!allowed
-              ? t('runtime.widgetAccess.everyone')
+              ? t(`${texts}.everyone`)
               : visibleCount === 0
-                ? t('runtime.widgetAccess.nobody')
-                : t('runtime.widgetAccess.restricted', { count: visibleCount, total: roles.length })}
+                ? t(`${texts}.nobody`)
+                : t(`${texts}.restricted`, { count: visibleCount, total: roles.length })}
           </p>
-          <p className="text-[11px] leading-relaxed text-muted-foreground">{t('runtime.widgetAccess.hint')}</p>
+          <p className="text-[11px] leading-relaxed text-muted-foreground">{t(`${texts}.hint`)}</p>
         </>
       )}
     </section>

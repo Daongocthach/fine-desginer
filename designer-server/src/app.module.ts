@@ -28,6 +28,7 @@ import { ProjectMembersModule } from './modules/project-members/project-members.
 import { ProjectsModule } from './modules/projects/projects.module';
 import { ReleasePackagesModule } from './modules/release-packages/release-packages.module';
 import { RuntimeModule } from './modules/runtime/runtime.module';
+import { RuntimeStoreModule } from './modules/runtime-store/runtime-store.module';
 import { ScreensModule } from './modules/screens/screens.module';
 import { TagsModule } from './modules/tags/tags.module';
 import { UsersModule } from './modules/users/users.module';
@@ -52,6 +53,7 @@ import { WidgetsModule } from './modules/widgets/widgets.module';
     ProjectsModule,
     ReleasePackagesModule,
     ProjectMembersModule,
+    RuntimeStoreModule,
     RuntimeModule,
     DatasourcesModule,
     DatabaseConnectionsModule,

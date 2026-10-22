@@ -1,5 +1,7 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import {
+  ArrayUnique,
+  IsArray,
   IsBoolean,
   IsIn,
   IsInt,
@@ -14,12 +16,18 @@ import {
   ValidateIf,
 } from 'class-validator';
 import {
+  RUNTIME_ACCOUNT_STATUSES,
+  type RuntimeAccountStatus,
+} from '../../runtime-store/runtime-accounts.store';
+import {
+  RUNTIME_ACCESS_TOKEN_TTL_MINUTES,
   RUNTIME_AUTH_MODES,
-  RUNTIME_USER_STATUSES,
+  RUNTIME_PERMISSIONS,
+  RUNTIME_REFRESH_TOKEN_TTL_DAYS,
   type RuntimeAuthMode,
-  type RuntimeUserStatus,
+  type RuntimePermission,
 } from '../runtime.constants';
-import { RUNTIME_USERNAME_PATTERN } from './runtime-auth.dto';
+import { RUNTIME_EMPLOYEE_CODE_PATTERN } from './runtime-auth.dto';
 
 export class UpdateRuntimeSettingsDto {
   @ApiPropertyOptional({ enum: RUNTIME_AUTH_MODES })
@@ -32,6 +40,11 @@ export class UpdateRuntimeSettingsDto {
   @IsBoolean()
   allowRegister?: boolean;
 
+  @ApiPropertyOptional({ description: 'Self-registered accounts wait for approval.' })
+  @IsOptional()
+  @IsBoolean()
+  requireApproval?: boolean;
+
   @ApiPropertyOptional({
     format: 'uuid',
     nullable: true,
@@ -41,6 +54,26 @@ export class UpdateRuntimeSettingsDto {
   @ValidateIf((_, value) => value !== null)
   @IsUUID('all')
   defaultRoleId?: string | null;
+
+  @ApiPropertyOptional({
+    minimum: RUNTIME_ACCESS_TOKEN_TTL_MINUTES.min,
+    maximum: RUNTIME_ACCESS_TOKEN_TTL_MINUTES.max,
+  })
+  @IsOptional()
+  @IsInt()
+  @Min(RUNTIME_ACCESS_TOKEN_TTL_MINUTES.min)
+  @Max(RUNTIME_ACCESS_TOKEN_TTL_MINUTES.max)
+  accessTokenTtlMinutes?: number;
+
+  @ApiPropertyOptional({
+    minimum: RUNTIME_REFRESH_TOKEN_TTL_DAYS.min,
+    maximum: RUNTIME_REFRESH_TOKEN_TTL_DAYS.max,
+  })
+  @IsOptional()
+  @IsInt()
+  @Min(RUNTIME_REFRESH_TOKEN_TTL_DAYS.min)
+  @Max(RUNTIME_REFRESH_TOKEN_TTL_DAYS.max)
+  refreshTokenTtlDays?: number;
 }
 
 export class CreateRuntimeRoleDto {
@@ -69,10 +102,18 @@ export class CreateRuntimeRoleDto {
   @MaxLength(500)
   description?: string;
 
-  @ApiPropertyOptional({ default: false })
+  @ApiPropertyOptional({ enum: RUNTIME_PERMISSIONS, isArray: true })
   @IsOptional()
-  @IsBoolean()
-  canWrite?: boolean;
+  @IsArray()
+  @ArrayUnique()
+  @IsIn(RUNTIME_PERMISSIONS, { each: true })
+  permissions?: RuntimePermission[];
+
+  @ApiPropertyOptional({ format: 'uuid', nullable: true })
+  @IsOptional()
+  @ValidateIf((_, value) => value !== null)
+  @IsUUID('all')
+  startupScreenId?: string | null;
 
   @ApiPropertyOptional()
   @IsOptional()
@@ -97,10 +138,18 @@ export class UpdateRuntimeRoleDto {
   @MaxLength(500)
   description?: string | null;
 
-  @ApiPropertyOptional()
+  @ApiPropertyOptional({ enum: RUNTIME_PERMISSIONS, isArray: true })
   @IsOptional()
-  @IsBoolean()
-  canWrite?: boolean;
+  @IsArray()
+  @ArrayUnique()
+  @IsIn(RUNTIME_PERMISSIONS, { each: true })
+  permissions?: RuntimePermission[];
+
+  @ApiPropertyOptional({ format: 'uuid', nullable: true })
+  @IsOptional()
+  @ValidateIf((_, value) => value !== null)
+  @IsUUID('all')
+  startupScreenId?: string | null;
 
   @ApiPropertyOptional()
   @IsOptional()
@@ -111,14 +160,14 @@ export class UpdateRuntimeRoleDto {
 }
 
 export class CreateRuntimeUserDto {
-  @ApiProperty({ example: 'operator1' })
+  @ApiProperty({ example: 'NV001', description: 'Employee code (MSNV)' })
   @IsString()
-  @MinLength(3)
-  @MaxLength(100)
-  @Matches(RUNTIME_USERNAME_PATTERN, {
-    message: 'username may only contain letters, digits, ".", "_" and "-"',
+  @MinLength(1)
+  @MaxLength(50)
+  @Matches(RUNTIME_EMPLOYEE_CODE_PATTERN, {
+    message: 'employeeCode may only contain letters, digits, ".", "_" and "-"',
   })
-  username: string;
+  employeeCode: string;
 
   @ApiProperty({ minLength: 6 })
   @IsString()
@@ -126,20 +175,28 @@ export class CreateRuntimeUserDto {
   @MaxLength(72)
   password: string;
 
-  @ApiPropertyOptional()
+  @ApiPropertyOptional({ nullable: true })
   @IsOptional()
+  @ValidateIf((_, value) => value !== null)
   @IsString()
   @MaxLength(150)
-  displayName?: string;
+  department?: string | null;
+
+  @ApiPropertyOptional({ nullable: true })
+  @IsOptional()
+  @ValidateIf((_, value) => value !== null)
+  @IsString()
+  @MaxLength(150)
+  workshop?: string | null;
 
   @ApiProperty({ format: 'uuid' })
   @IsUUID('all')
   roleId: string;
 
-  @ApiPropertyOptional({ enum: RUNTIME_USER_STATUSES, default: 'ACTIVE' })
+  @ApiPropertyOptional({ enum: RUNTIME_ACCOUNT_STATUSES, default: 'ACTIVE' })
   @IsOptional()
-  @IsIn(RUNTIME_USER_STATUSES)
-  status?: RuntimeUserStatus;
+  @IsIn(RUNTIME_ACCOUNT_STATUSES)
+  status?: RuntimeAccountStatus;
 }
 
 export class UpdateRuntimeUserDto {
@@ -148,17 +205,27 @@ export class UpdateRuntimeUserDto {
   @ValidateIf((_, value) => value !== null)
   @IsString()
   @MaxLength(150)
-  displayName?: string | null;
+  department?: string | null;
+
+  @ApiPropertyOptional({ nullable: true })
+  @IsOptional()
+  @ValidateIf((_, value) => value !== null)
+  @IsString()
+  @MaxLength(150)
+  workshop?: string | null;
 
   @ApiPropertyOptional({ format: 'uuid' })
   @IsOptional()
   @IsUUID('all')
   roleId?: string;
 
-  @ApiPropertyOptional({ enum: RUNTIME_USER_STATUSES })
+  @ApiPropertyOptional({
+    enum: RUNTIME_ACCOUNT_STATUSES,
+    description: 'PENDING → ACTIVE approves; LOCKED signs the account out everywhere.',
+  })
   @IsOptional()
-  @IsIn(RUNTIME_USER_STATUSES)
-  status?: RuntimeUserStatus;
+  @IsIn(RUNTIME_ACCOUNT_STATUSES)
+  status?: RuntimeAccountStatus;
 
   @ApiPropertyOptional({
     minLength: 6,

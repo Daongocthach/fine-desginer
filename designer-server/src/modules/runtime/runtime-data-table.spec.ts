@@ -72,8 +72,8 @@ function setup(release = { id: 'release', snapshot }) {
   return { access, executeForRuntime, releases };
 }
 
-const viewer = (roleId: string | null, unrestricted = false) =>
-  ({ projectId: PROJECT, roleId, unrestricted }) as unknown as RuntimeViewer;
+const viewer = (roleId: string | null) =>
+  ({ projectId: PROJECT, roleId, role: null }) as unknown as RuntimeViewer;
 
 describe('dataTableScope', () => {
   it('reads the connection and query of a DATA_TABLE only', () => {
@@ -138,9 +138,6 @@ describe('RuntimeAccessService.dataTable', () => {
     expect(executeForRuntime).not.toHaveBeenCalled();
     await expect(
       access.dataTable(viewer(OPERATOR), HIDDEN_TABLE),
-    ).resolves.toMatchObject({ success: true });
-    await expect(
-      access.dataTable(viewer(null, true), HIDDEN_TABLE),
     ).resolves.toMatchObject({ success: true });
   });
 

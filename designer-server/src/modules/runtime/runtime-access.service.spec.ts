@@ -235,10 +235,10 @@ describe('runtime write access', () => {
       releases,
     };
   }
-  const viewer = (roleId: string | null, unrestricted = false) =>
-    ({ projectId: PROJECT, roleId, unrestricted }) as unknown as RuntimeViewer;
+  const viewer = (roleId: string | null) =>
+    ({ projectId: PROJECT, roleId, role: null }) as unknown as RuntimeViewer;
 
-  it('limits restricted viewers by their widgets and unrestricted viewers by every widget', async () => {
+  it('limits viewers by the widgets their role sees', async () => {
     const { access, releases } = service(() =>
       Promise.resolve({ id: 'release', snapshot }),
     );
@@ -246,10 +246,10 @@ describe('runtime write access', () => {
       min: 0,
       max: 100,
     });
-    const all = await access.writeLimits(viewer(null, true));
-    expect(all.get(SETPOINT)).toEqual({ min: 0, max: 1000 });
-    // Cached per release.
-    expect(await access.writeLimits(viewer(null, true))).toBe(all);
+    const operator = await access.writeLimits(viewer(OPERATOR));
+    expect(operator.get(SETPOINT)).toEqual({ min: 0, max: 1000 });
+    // Cached per release and role.
+    expect(await access.writeLimits(viewer(OPERATOR))).toBe(operator);
     expect(releases.active).toHaveBeenCalledWith(PROJECT);
   });
 
@@ -258,7 +258,7 @@ describe('runtime write access', () => {
       Promise.reject(new NotFoundException('No release')),
     );
     expect((await access.writeLimits(viewer(VIEWER))).size).toBe(0);
-    expect((await access.writeLimits(viewer(null, true))).size).toBe(0);
+    expect((await access.writeLimits(viewer(null))).size).toBe(0);
   });
 });
 
@@ -306,8 +306,8 @@ describe('tag list tables', () => {
         {} as DatabaseQueryService,
       ), findMany };
   }
-  const viewer = (roleId: string | null, unrestricted = false) =>
-    ({ projectId: PROJECT, roleId, unrestricted }) as unknown as RuntimeViewer;
+  const viewer = (roleId: string | null) =>
+    ({ projectId: PROJECT, roleId, role: null }) as unknown as RuntimeViewer;
 
   it('reads the filter of tag list mode only', () => {
     expect(tagListScope({ type: 'TAG_TABLE', config: {} })).toBeUndefined();
@@ -391,13 +391,79 @@ describe('tag list tables', () => {
         limit: 20,
       }),
     ).rejects.toBeInstanceOf(NotFoundException);
-    // Designer accounts see every table.
+    // Roles listed by the table see it.
     await expect(
-      access.tagListPage(viewer(null, true), {
+      access.tagListPage(viewer(OPERATOR), {
         widgetId: 'secret',
         offset: 0,
         limit: 20,
       }),
     ).resolves.toMatchObject({ total: 1 });
+  });
+});
+
+describe('screen access', () => {
+  const MAIN = 'screen-main';
+  const ADMIN_SCREEN = 'screen-admin';
+  const LINE = 'screen-line';
+  const snapshot = {
+    format: 2,
+    project: { id: 'project', defaultScreenId: ADMIN_SCREEN },
+    screens: [
+      { id: ADMIN_SCREEN, width: 800, height: 600, config: { access: { allowedRoleIds: [OPERATOR] } } },
+      { id: MAIN, width: 800, height: 600, config: {} },
+      { id: LINE, width: 800, height: 600, config: { access: { allowedRoleIds: [OPERATOR, VIEWER] } } },
+    ],
+    widgetsByScreen: {
+      [ADMIN_SCREEN]: [widget('secret', { bindings: [{ property: 'text', tagId: TAG_PANEL, bindingType: 'READ' }] })],
+      [MAIN]: [widget('value', { bindings: [{ property: 'text', tagId: TAG_READ, bindingType: 'READ' }] })],
+      [LINE]: [],
+    },
+    eventHandlers: [
+      { screenId: ADMIN_SCREEN, event: 'OPEN', actions: [] },
+      { screenId: null, event: 'START', actions: [] },
+    ],
+    runtimeAccess: { mode: 'PROJECT' },
+  } as unknown as Prisma.JsonValue;
+  type Filtered = {
+    project: { defaultScreenId: string };
+    screens: Array<{ id: string }>;
+    widgetsByScreen: Record<string, unknown[]>;
+    eventHandlers: Array<{ screenId: string | null }>;
+    runtimeAccess?: unknown;
+  };
+  const filtered = (roleId: string | null, startup: string | null = null) =>
+    buildRoleView('release', snapshot, roleId, startup).snapshot as unknown as Filtered;
+
+  it('removes the screens of other roles with their widgets, tags and handlers', () => {
+    const view = filtered(VIEWER);
+    expect(view.screens.map((screen) => screen.id)).toEqual([MAIN, LINE]);
+    expect(Object.keys(view.widgetsByScreen).sort()).toEqual([LINE, MAIN].sort());
+    expect(view.eventHandlers).toEqual([expect.objectContaining({ screenId: null })]);
+    const tags = buildRoleView('release', snapshot, VIEWER).readableTagIds;
+    expect(tags.has(TAG_READ)).toBe(true);
+    expect(tags.has(TAG_PANEL)).toBe(false);
+    // Anonymous viewers only see unrestricted screens.
+    expect(filtered(null).screens.map((screen) => screen.id)).toEqual([MAIN]);
+    // The access rules themselves never reach the browser.
+    expect(view.runtimeAccess).toBeUndefined();
+  });
+
+  it('opens the role startup screen, else the project one, else the first allowed screen', () => {
+    expect(filtered(OPERATOR, LINE).project.defaultScreenId).toBe(LINE);
+    expect(filtered(OPERATOR).project.defaultScreenId).toBe(ADMIN_SCREEN);
+    // The project startup screen is not allowed: first allowed screen; a forbidden startup is ignored.
+    expect(filtered(VIEWER, ADMIN_SCREEN).project.defaultScreenId).toBe(MAIN);
+  });
+
+  it('has no startup screen when the role may open none', () => {
+    const only = {
+      screens: [{ id: ADMIN_SCREEN, config: { access: { allowedRoleIds: [OPERATOR] } } }],
+      widgetsByScreen: { [ADMIN_SCREEN]: [] },
+      project: { defaultScreenId: ADMIN_SCREEN },
+    } as unknown as Prisma.JsonValue;
+    const view = buildRoleView('release', only, VIEWER).snapshot as unknown as Filtered;
+    expect(view.screens).toEqual([]);
+    expect(view.project.defaultScreenId).toBe('');
   });
 });

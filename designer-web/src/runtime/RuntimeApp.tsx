@@ -4,7 +4,6 @@ import { useTranslation } from 'react-i18next'
 import { Toaster } from '@/common/components/ui/sonner'
 import { ROUTE_PATTERNS } from '@/constants/routes'
 import { RuntimeShell } from '@/features/runtime/components/RuntimeShell'
-import { AuthProvider } from '@/providers/auth/AuthProvider'
 import { QueryProvider } from '@/providers/query/QueryProvider'
 import { selectResolvedTheme, ThemeProvider, useThemeStore } from '@/providers/theme'
 
@@ -19,12 +18,13 @@ function RuntimeNotFound() {
 
 /**
  * Standalone Runtime: only the runtime routes, the operator view and the
- * runtime/designer session clients. No designer, editor or admin UI.
+ * runtime session client. No designer, editor or admin UI, and no designer
+ * session: the runtime has its own accounts.
  */
 export function RuntimeApp({ releaseId }: { releaseId?: string }) {
   const resolvedTheme = useThemeStore(selectResolvedTheme)
   const router = useMemo(() => {
-    const element = <RuntimeShell pinnedReleaseId={releaseId} designerLogin="document" />
+    const element = <RuntimeShell pinnedReleaseId={releaseId} />
     return createBrowserRouter([
       { path: ROUTE_PATTERNS.runtime, element },
       { path: ROUTE_PATTERNS.runtimeScreen, element },
@@ -34,11 +34,8 @@ export function RuntimeApp({ releaseId }: { releaseId?: string }) {
   return (
     <QueryProvider>
       <ThemeProvider>
-        {/* Restores a designer session (DESIGNER-mode projects) from the refresh cookie. */}
-        <AuthProvider>
-          <RouterProvider router={router} />
-          <Toaster richColors closeButton position="top-right" theme={resolvedTheme} />
-        </AuthProvider>
+        <RouterProvider router={router} />
+        <Toaster richColors closeButton position="top-right" theme={resolvedTheme} />
       </ThemeProvider>
     </QueryProvider>
   )

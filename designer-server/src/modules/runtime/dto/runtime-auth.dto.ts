@@ -1,15 +1,15 @@
 import { ApiProperty } from '@nestjs/swagger';
 import { IsString, Matches, MaxLength, MinLength } from 'class-validator';
 
-/** Usernames: letters, digits and . _ - (case-insensitive, stored lower-case). */
-export const RUNTIME_USERNAME_PATTERN = /^[A-Za-z0-9._-]+$/;
+/** Employee codes (MSNV): letters, digits and . _ - (case-insensitive, stored upper-case). */
+export const RUNTIME_EMPLOYEE_CODE_PATTERN = /^\s*[A-Za-z0-9._-]+\s*$/;
 
 export class RuntimeLoginDto {
-  @ApiProperty({ example: 'operator1' })
+  @ApiProperty({ example: 'NV001', description: 'Employee code (MSNV)' })
   @IsString()
   @MinLength(1)
-  @MaxLength(100)
-  username: string;
+  @MaxLength(50)
+  employeeCode: string;
 
   @ApiProperty({ example: 'Operator@123' })
   @IsString()
@@ -18,14 +18,14 @@ export class RuntimeLoginDto {
 }
 
 export class RuntimeRegisterDto {
-  @ApiProperty({ example: 'operator1' })
+  @ApiProperty({ example: 'NV001', description: 'Employee code (MSNV)' })
   @IsString()
-  @MinLength(3)
-  @MaxLength(100)
-  @Matches(RUNTIME_USERNAME_PATTERN, {
-    message: 'username may only contain letters, digits, ".", "_" and "-"',
+  @MinLength(1)
+  @MaxLength(50)
+  @Matches(RUNTIME_EMPLOYEE_CODE_PATTERN, {
+    message: 'employeeCode may only contain letters, digits, ".", "_" and "-"',
   })
-  username: string;
+  employeeCode: string;
 
   @ApiProperty({ minLength: 6, example: 'Operator@123' })
   @IsString()
@@ -33,9 +33,15 @@ export class RuntimeRegisterDto {
   @MaxLength(72)
   password: string;
 
-  @ApiProperty({ example: 'Line 1 operator' })
+  @ApiProperty({ example: 'Sản xuất' })
   @IsString()
-  @MinLength(1)
+  @Matches(/\S/, { message: 'department must not be empty' })
   @MaxLength(150)
-  displayName: string;
+  department: string;
+
+  @ApiProperty({ example: 'Xưởng 1' })
+  @IsString()
+  @Matches(/\S/, { message: 'workshop must not be empty' })
+  @MaxLength(150)
+  workshop: string;
 }

@@ -9,6 +9,7 @@ import {
   Layers3,
   LayoutTemplate,
   Settings2,
+  ShieldCheck,
   type LucideIcon,
 } from 'lucide-react'
 import type { ProjectSidebarTab } from '../types/designer.types'
@@ -86,6 +87,13 @@ export const PROJECT_NAV_ITEMS: readonly ProjectNavItemDef[] = [
     labelKey: 'designer.sidebar.languagesLabel',
     shortLabelKey: 'designer.sidebar.languages',
     icon: Languages,
+  },
+  {
+    id: 'access',
+    kind: 'dialog',
+    labelKey: 'runtime.access.sidebarLabel',
+    shortLabelKey: 'runtime.access.sidebarShort',
+    icon: ShieldCheck,
   },
   {
     id: 'settings',

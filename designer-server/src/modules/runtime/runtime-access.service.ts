@@ -21,6 +21,7 @@ import type { RuntimeViewer } from './runtime-viewer.interface';
 import {
   dataTableScopes,
   filterWidgetsForRole,
+  widgetAllowed,
   tagListScopes,
   type DataTableScope,
   widgetTagReferences,
@@ -29,6 +30,7 @@ import {
 import { collectWriteLimits, type WriteLimits } from './write-limits';
 
 interface SnapshotShape {
+  project?: { defaultScreenId?: string; [key: string]: unknown };
   screens?: Array<{
     id: string;
     width?: number;
@@ -38,7 +40,7 @@ interface SnapshotShape {
   widgetsByScreen?: Record<string, LegacyWidget[]>;
   translations?: Array<{ widgetId?: string }>;
   writableTagIds?: string[];
-  eventHandlers?: unknown[];
+  eventHandlers?: Array<{ screenId?: string | null }>;
   [key: string]: unknown;
 }
 
@@ -87,17 +89,15 @@ interface DataTableCacheEntry {
 }
 
 /**
- * The active release as one runtime role sees it. Hidden widgets (and their
- * children, bindings, actions and translations) are removed on the server, so
- * they never reach the browser, and the tags a role may read or write follow
- * the widgets it sees.
+ * The active release as one runtime role sees it. Screens and widgets the role
+ * may not see (and their children, bindings, actions, handlers and
+ * translations) are removed on the server, so they never reach the browser,
+ * and the tags a role may read or write follow the widgets it sees.
  */
 @Injectable()
 export class RuntimeAccessService {
   /** Keyed by release id and role, so a new release or rollback is a new entry. */
   private readonly cache = new Map<string, RoleView>();
-  /** Write limits of unrestricted viewers (every widget), keyed by release id. */
-  private readonly unrestrictedLimits = new Map<string, WriteLimits>();
 
   /** DATA_TABLE results by release and widget (shared by all viewers). */
   private readonly dataTableCache = new Map<string, DataTableCacheEntry>();
@@ -117,8 +117,7 @@ export class RuntimeAccessService {
     const publication = await this.releases.active(viewer.projectId);
     if (releaseId && releaseId !== publication.id)
       throw releaseOutdated(publication.id);
-    if (viewer.unrestricted) return publication;
-    const view = this.view(publication.id, publication.snapshot, viewer.roleId);
+    const view = this.view(publication.id, publication.snapshot, viewer);
     return { ...publication, snapshot: view.snapshot };
   }
 
@@ -133,14 +132,10 @@ export class RuntimeAccessService {
     if (activeId !== releaseId) throw releaseOutdated(activeId);
   }
 
-  /** Readable/writable tags of a restricted viewer; undefined for unrestricted viewers (no limit). */
+  /** Readable/writable tags of the viewer's role. */
   async tagAccess(
     viewer: RuntimeViewer,
-  ): Promise<
-    | Pick<RoleView, 'readableTagIds' | 'writableTagIds' | 'tagScopes'>
-    | undefined
-  > {
-    if (viewer.unrestricted) return undefined;
+  ): Promise<Pick<RoleView, 'readableTagIds' | 'writableTagIds' | 'tagScopes'>> {
     const publication = await this.releases
       .active(viewer.projectId)
       .catch(() => null);
@@ -150,28 +145,19 @@ export class RuntimeAccessService {
         writableTagIds: new Set(),
         tagScopes: new Map(),
       };
-    return this.view(publication.id, publication.snapshot, viewer.roleId);
+    return this.view(publication.id, publication.snapshot, viewer);
   }
 
   /**
-   * Write limits from the widgets of the active release the viewer sees
-   * (every widget for unrestricted viewers). No active release: no limits.
+   * Write limits from the widgets of the active release the viewer sees. No
+   * active release: no limits.
    */
   async writeLimits(viewer: RuntimeViewer): Promise<WriteLimits> {
     const publication = await this.releases
       .active(viewer.projectId)
       .catch(() => null);
     if (!publication) return new Map();
-    if (!viewer.unrestricted)
-      return this.view(publication.id, publication.snapshot, viewer.roleId)
-        .writeLimits;
-    const cached = this.unrestrictedLimits.get(publication.id);
-    if (cached) return cached;
-    const limits = collectWriteLimits(allWidgets(publication.snapshot));
-    if (this.unrestrictedLimits.size >= CACHE_LIMIT)
-      this.unrestrictedLimits.clear();
-    this.unrestrictedLimits.set(publication.id, limits);
-    return limits;
+    return this.view(publication.id, publication.snapshot, viewer).writeLimits;
   }
 
   /**
@@ -183,7 +169,6 @@ export class RuntimeAccessService {
     tagIds: readonly string[],
   ): Promise<string[]> {
     const allowed = await this.tagAccess(viewer);
-    if (!allowed) return [...tagIds];
     const kept: string[] = [];
     const rest: string[] = [];
     for (const id of tagIds)
@@ -213,10 +198,11 @@ export class RuntimeAccessService {
    */
   async tagListPage(viewer: RuntimeViewer, query: TagListPageQuery) {
     const publication = await this.releases.active(viewer.projectId);
-    const scopes = viewer.unrestricted
-      ? allTagScopes(publication.snapshot)
-      : this.view(publication.id, publication.snapshot, viewer.roleId)
-          .tagScopes;
+    const scopes = this.view(
+      publication.id,
+      publication.snapshot,
+      viewer,
+    ).tagScopes;
     const scope = scopes.get(query.widgetId);
     if (!scope) throw new NotFoundException('Tag list table not found');
     const where = tagListWhere(viewer.projectId, scope.q, scope.datasourceId);
@@ -251,10 +237,11 @@ export class RuntimeAccessService {
     widgetId: string,
   ): Promise<RuntimeDataTableResult> {
     const publication = await this.releases.active(viewer.projectId);
-    const scopes = viewer.unrestricted
-      ? dataTableScopes(allWidgets(publication.snapshot))
-      : this.view(publication.id, publication.snapshot, viewer.roleId)
-          .dataTables;
+    const scopes = this.view(
+      publication.id,
+      publication.snapshot,
+      viewer,
+    ).dataTables;
     const scope = scopes.get(widgetId);
     if (!scope) throw new NotFoundException('Data table not found');
 
@@ -310,12 +297,18 @@ export class RuntimeAccessService {
   private view(
     publicationId: string,
     snapshot: Prisma.JsonValue,
-    roleId: string | null,
+    viewer: Pick<RuntimeViewer, 'roleId' | 'role'>,
   ): RoleView {
-    const key = `${publicationId}:${roleId ?? 'anonymous'}`;
+    const startupScreenId = viewer.role?.startupScreenId ?? null;
+    const key = `${publicationId}:${viewer.roleId ?? 'anonymous'}:${startupScreenId ?? ''}`;
     const cached = this.cache.get(key);
     if (cached) return cached;
-    const view = buildRoleView(publicationId, snapshot, roleId);
+    const view = buildRoleView(
+      publicationId,
+      snapshot,
+      viewer.roleId,
+      startupScreenId,
+    );
     if (this.cache.size >= CACHE_LIMIT) this.cache.clear();
     this.cache.set(key, view);
     return view;
@@ -332,12 +325,40 @@ export function releaseOutdated(activeReleaseId: string | null) {
   });
 }
 
+/**
+ * The release as `roleId` sees it. Screens restricted to other roles
+ * (`config.access.allowedRoleIds`, same rule as widgets) are removed with
+ * their widgets and handlers. The role opens `startupScreenId` first when it
+ * may, else the project's startup screen, else its first screen; with no
+ * screen at all `defaultScreenId` is empty.
+ */
 export function buildRoleView(
   publicationId: string,
   snapshot: Prisma.JsonValue,
   roleId: string | null,
+  startupScreenId: string | null = null,
 ): RoleView {
-  const source = (snapshot ?? {}) as SnapshotShape;
+  const all = (snapshot ?? {}) as SnapshotShape;
+  const allowedScreens = (all.screens ?? []).filter((screen) =>
+    widgetAllowed(screen.config, roleId),
+  );
+  const allowedScreenIds = new Set(allowedScreens.map((screen) => screen.id));
+  const source: SnapshotShape = {
+    ...all,
+    screens: allowedScreens,
+    widgetsByScreen: Object.fromEntries(
+      Object.entries(all.widgetsByScreen ?? {}).filter(([screenId]) =>
+        allowedScreenIds.has(screenId),
+      ),
+    ),
+    eventHandlers: (all.eventHandlers ?? []).filter(
+      (handler) => !handler.screenId || allowedScreenIds.has(handler.screenId),
+    ),
+  };
+  const defaultScreenId =
+    [startupScreenId, all.project?.defaultScreenId, allowedScreens[0]?.id].find(
+      (id): id is string => Boolean(id && allowedScreenIds.has(id)),
+    ) ?? '';
   const screens = new Map(
     (source.screens ?? []).map((screen) => [screen.id, screen]),
   );
@@ -395,15 +416,17 @@ export function buildRoleView(
 
   const filtered: SnapshotShape = {
     ...source,
+    project: { ...all.project, defaultScreenId },
     widgetsByScreen,
     translations: (source.translations ?? []).filter(
       (item) => !item.widgetId || visibleWidgetIds.has(item.widgetId),
     ),
     writableTagIds: [...writable].sort(),
     // The document form of the release is not used by the runtime page and
-    // would expose hidden nodes; restricted viewers do not receive it.
+    // would expose hidden nodes; viewers do not receive it, nor the rules.
     documents: {},
     components: {},
+    runtimeAccess: undefined,
   };
   return {
     publicationId,
@@ -414,23 +437,4 @@ export function buildRoleView(
     dataTables,
     writeLimits: collectWriteLimits(visibleWidgets),
   };
-}
-
-/** Widgets of every screen of a release (unrestricted viewers), with parameterized popup content. */
-function allWidgets(snapshot: Prisma.JsonValue): LegacyWidget[] {
-  const source = (snapshot ?? {}) as SnapshotShape;
-  const widgetsByScreen = source.widgetsByScreen ?? {};
-  return [
-    ...Object.values(widgetsByScreen).flatMap((rows) =>
-      Array.isArray(rows) ? [...rows, ...popupInstanceRows(rows)] : [],
-    ),
-    ...Object.values(
-      framePopupInstanceRows(source.screens ?? [], widgetsByScreen),
-    ).flat(),
-  ];
-}
-
-/** Tag list tables of every screen of a release (unrestricted viewers). */
-function allTagScopes(snapshot: Prisma.JsonValue): Map<string, TagListScope> {
-  return tagListScopes(allWidgets(snapshot));
 }

@@ -1,5 +1,6 @@
 import { PrismaService } from '../../database/prisma.service';
 import { DatasourcesService } from '../datasources/datasources.service';
+import type { RuntimeStoreService } from '../runtime-store/runtime-store.service';
 import { ProjectImagesService } from './project-images.service';
 import { ProjectsService } from './projects.service';
 
@@ -13,17 +14,24 @@ describe('ProjectsService connections', () => {
       .fn()
       .mockResolvedValue({ id: projectId, thumbnailUrl: null });
     const releaseConnections = jest.fn().mockResolvedValue(undefined);
+    const drop = jest.fn().mockResolvedValue(undefined);
+    const prisma = {
+      datasource: { findMany },
+      project: { delete: remove },
+      $transaction: (fn: (tx: unknown) => Promise<unknown>) => fn(prisma),
+    };
     const service = new ProjectsService(
-      {
-        datasource: { findMany },
-        project: { delete: remove },
-      } as unknown as PrismaService,
+      prisma as unknown as PrismaService,
       {
         remove: jest.fn().mockResolvedValue(undefined),
       } as unknown as ProjectImagesService,
       { releaseConnections } as unknown as DatasourcesService,
+      undefined,
+      { drop } as unknown as RuntimeStoreService,
     );
     await service.remove(projectId);
+    // The runtime schema (accounts) is dropped in the same transaction.
+    expect(drop).toHaveBeenCalledWith(projectId, prisma);
     expect(findMany).toHaveBeenCalledWith({
       where: { projectId },
       select: { id: true, config: true },

@@ -323,15 +323,17 @@ export class TagValuesGateway
     if (!this.runtimeAuth) return undefined;
     const runtime = await this.runtimeAuth.verifyAccessToken(token);
     if (!runtime) return undefined;
-    const account = await this.runtimeAuth.sessionUser(runtime);
+    const account = await this.runtimeAuth.tokenAccount(runtime);
     if (!account) return undefined;
+    // Token versions identify a runtime sign-in (they change on lock or new password).
+    const sessionId = `${account.id}:${runtime.tv}`;
     return {
-      user: runtimeAuthUser(account.id, account.username, runtime.sid),
+      user: runtimeAuthUser(account.id, account.employeeCode, sessionId),
       payload: {
         sub: runtime.sub,
-        username: account.username,
+        username: account.employeeCode,
         role: RUNTIME_ROLE,
-        sid: runtime.sid,
+        sid: sessionId,
         exp: runtime.exp,
       },
       runtime,
@@ -349,7 +351,6 @@ export class TagValuesGateway
     if (!connection.runtime) return true;
     const viewer = await this.runtimeViewers?.fromRuntimePayload(
       dto.projectId,
-      undefined,
       connection.runtime,
     );
     if (!viewer || !this.runtimeAccess) return false;
@@ -450,13 +451,13 @@ export class TagValuesGateway
     }
   }
 
-  /** Disabled accounts, revoked sessions or a mode change end runtime access. */
+  /** Locked or deleted accounts and a new password end runtime access. */
   private async revalidateRuntime(
     connection: Connection,
     runtime: RuntimeJwtPayload,
   ): Promise<void> {
     const viewer = await this.runtimeViewers
-      ?.fromRuntimePayload(runtime.pid, undefined, runtime)
+      ?.fromRuntimePayload(runtime.pid, runtime)
       .catch(() => undefined);
     if (!viewer) {
       connection.socket.close(

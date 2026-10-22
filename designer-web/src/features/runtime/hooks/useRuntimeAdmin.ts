@@ -5,14 +5,18 @@ import {
   createRuntimeUser,
   deleteRuntimeRole,
   deleteRuntimeUser,
+  getRuntimeOrganization,
   getRuntimeRoles,
   getRuntimeSettings,
+  getRuntimeUserEvents,
   getRuntimeUsers,
+  runtimePreviewLogin,
   updateRuntimeRole,
   updateRuntimeSettings,
   updateRuntimeUser,
 } from '../services/runtime.service'
 import type {
+  RuntimeLoginPayload,
   RuntimeRolePayload,
   RuntimeSettingsPayload,
   RuntimeUserCreatePayload,
@@ -35,7 +39,7 @@ export function useUpdateRuntimeSettings(projectId: string) {
   })
 }
 
-/** Runtime roles of a project (also listed by the widget access section). */
+/** Runtime roles of a project (also listed by the widget and screen access sections). */
 export function useRuntimeRoles(projectId: string | undefined) {
   return useQuery({
     queryKey: runtimeAdminKeys.roles(projectId ?? ''),
@@ -100,4 +104,27 @@ export function useUpdateRuntimeUser(projectId: string) {
 export function useDeleteRuntimeUser(projectId: string) {
   const invalidate = useInvalidateRuntimeAdmin(projectId)
   return useMutation({ mutationFn: (userId: string) => deleteRuntimeUser(projectId, userId), onSuccess: invalidate })
+}
+
+/** Sign-in history of a runtime account. */
+export function useRuntimeUserEvents(projectId: string, userId: string | undefined) {
+  return useQuery({
+    queryKey: runtimeAdminKeys.userEvents(projectId, userId ?? ''),
+    queryFn: ({ signal }) => getRuntimeUserEvents(projectId, userId ?? '', signal),
+    enabled: Boolean(userId),
+  })
+}
+
+/** Departments and workshops already used, suggested when creating accounts. */
+export function useRuntimeOrganization(projectId: string) {
+  return useQuery({
+    queryKey: runtimeAdminKeys.organization(projectId),
+    queryFn: ({ signal }) => getRuntimeOrganization(projectId, signal),
+    staleTime: 60_000,
+  })
+}
+
+/** Designer preview signed in as a test account (no runtime session). */
+export function useRuntimePreviewLogin(projectId: string) {
+  return useMutation({ mutationFn: (payload: RuntimeLoginPayload) => runtimePreviewLogin(projectId, payload) })
 }

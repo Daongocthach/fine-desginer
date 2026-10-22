@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { zodResolver } from '@hookform/resolvers/zod'
-import { Check, KeyRound, Plus, Trash2, UserX } from 'lucide-react'
+import { Check, History, KeyRound, Lock, LockOpen, Plus, Trash2 } from 'lucide-react'
 import { Controller, useForm } from 'react-hook-form'
 import { useTranslation } from 'react-i18next'
 import { FormErrorAlert, useFieldError } from '@/common/components/form'
@@ -16,52 +16,49 @@ import {
 } from '@/common/components/ui/alert-dialog'
 import { Badge } from '@/common/components/ui/badge'
 import { Button } from '@/common/components/ui/button'
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from '@/common/components/ui/dialog'
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/common/components/ui/dialog'
 import { Input } from '@/common/components/ui/input'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/common/components/ui/select'
 import { toast } from '@/common/components/ui/sonner'
 import { getErrorMessage } from '@/services/api'
+import { formatDateParts } from '@/utils/date.utils'
 import {
   useCreateRuntimeUser,
   useDeleteRuntimeUser,
+  useRuntimeOrganization,
+  useRuntimeUserEvents,
   useRuntimeUsers,
   useUpdateRuntimeUser,
 } from '../hooks/useRuntimeAdmin'
 import {
-  RUNTIME_DISPLAY_NAME_MAX_LENGTH,
+  RUNTIME_EMPLOYEE_CODE_MAX_LENGTH,
+  RUNTIME_ORGANIZATION_MAX_LENGTH,
   RUNTIME_PASSWORD_MAX_LENGTH,
   RUNTIME_PASSWORD_MIN_LENGTH,
-  RUNTIME_USERNAME_MAX_LENGTH,
   runtimeUserCreateSchema,
   type RuntimeUserCreateFormValues,
 } from '../schemas/runtime.schema'
-import type { RuntimeRole, RuntimeUser, RuntimeUserStatus, RuntimeUserUpdatePayload } from '../types/runtime.types'
-
-const STATUS_VARIANT: Record<RuntimeUserStatus, 'active' | 'warning' | 'secondary'> = {
-  ACTIVE: 'active',
-  PENDING: 'warning',
-  DISABLED: 'secondary',
-}
+import type { RuntimeRole, RuntimeUser, RuntimeUserUpdatePayload } from '../types/runtime.types'
+import { RuntimePasswordDialog } from './RuntimePasswordDialog'
+import { RuntimeUserStatusBadge } from './RuntimeUserStatusBadge'
 
 export interface RuntimeUsersSectionProps {
   projectId: string
   roles: RuntimeRole[]
 }
 
-/** Runtime accounts of the project: create, approve, change role, disable, reset password, delete. */
+/**
+ * Runtime accounts of the project (stored in the project's own schema):
+ * create, approve, change role, lock, reset password, sign-in history, delete.
+ * Changes apply at once.
+ */
 export function RuntimeUsersSection({ projectId, roles }: RuntimeUsersSectionProps) {
-  const { t } = useTranslation()
+  const { t, i18n } = useTranslation()
   const usersQuery = useRuntimeUsers(projectId)
   const updateUser = useUpdateRuntimeUser(projectId)
   const deleteUser = useDeleteRuntimeUser(projectId)
   const [passwordUser, setPasswordUser] = useState<RuntimeUser | null>(null)
+  const [historyUser, setHistoryUser] = useState<RuntimeUser | null>(null)
   const [deletingUser, setDeletingUser] = useState<RuntimeUser | null>(null)
   const users = usersQuery.data ?? []
   const pending = users.filter((user) => user.status === 'PENDING').length
@@ -70,14 +67,14 @@ export function RuntimeUsersSection({ projectId, roles }: RuntimeUsersSectionPro
     updateUser.mutate(
       { userId: user.id, payload },
       {
-        onSuccess: () => toast.success(t(successKey, { name: user.displayName || user.username })),
+        onSuccess: () => toast.success(t(successKey, { name: user.employeeCode })),
         onError: (error) => toast.error(getErrorMessage(error, t('runtime.access.saveFailed'))),
       },
     )
 
   const confirmDelete = () => {
     if (!deletingUser) return
-    const name = deletingUser.displayName || deletingUser.username
+    const name = deletingUser.employeeCode
     deleteUser.mutate(deletingUser.id, {
       onSuccess: () => {
         toast.success(t('runtime.access.userDeleted', { name }))
@@ -89,13 +86,16 @@ export function RuntimeUsersSection({ projectId, roles }: RuntimeUsersSectionPro
 
   return (
     <section className="space-y-3 rounded-xl border border-border p-4">
-      <div className="flex items-center gap-2">
-        <h3 className="text-sm font-semibold">{t('runtime.access.usersTitle')}</h3>
-        {pending > 0 && (
-          <Badge variant="warning" size="sm">
-            {t('runtime.access.pendingCount', { count: pending })}
-          </Badge>
-        )}
+      <div>
+        <div className="flex items-center gap-2">
+          <h3 className="text-sm font-semibold">{t('runtime.access.usersTitle')}</h3>
+          {pending > 0 && (
+            <Badge variant="warning" size="sm">
+              {t('runtime.access.pendingCount', { count: pending })}
+            </Badge>
+          )}
+        </div>
+        <p className="text-xs text-muted-foreground">{t('runtime.access.usersDescription')}</p>
       </div>
       <CreateUserForm projectId={projectId} roles={roles} />
 
@@ -114,24 +114,27 @@ export function RuntimeUsersSection({ projectId, roles }: RuntimeUsersSectionPro
       ) : (
         <ul className="divide-y divide-border overflow-hidden rounded-lg border border-border">
           {users.map((user) => {
-            const name = user.displayName || user.username
+            const name = user.employeeCode
+            const created = formatDateParts(user.createdAt, i18n.language)
             return (
               <li key={user.id} className="flex flex-wrap items-center gap-2 px-3 py-2 text-sm">
                 <div className="min-w-0 flex-1">
-                  <p className="truncate font-medium">{name}</p>
-                  <p className="truncate font-mono text-[11px] text-muted-foreground">{user.username}</p>
+                  <p className="truncate font-mono font-medium">{name}</p>
+                  <p className="truncate text-[11px] text-muted-foreground">
+                    {[user.department, user.workshop].filter(Boolean).join(' · ') || '—'}
+                    {' · '}
+                    {t('runtime.access.createdAt', { date: created.date })}
+                  </p>
                 </div>
-                <Badge variant={STATUS_VARIANT[user.status]} size="sm">
-                  {t(`runtime.access.status.${user.status}`)}
-                </Badge>
+                <RuntimeUserStatusBadge status={user.status} />
                 <div className="w-40">
                   <Select
-                    value={user.role.id}
+                    value={user.roleId}
                     onValueChange={(roleId) => update(user, { roleId }, 'runtime.access.userUpdated')}
                     disabled={updateUser.isPending}
                   >
                     <SelectTrigger aria-label={t('runtime.access.roleOf', { name })} className="h-8 text-xs">
-                      <SelectValue />
+                      <SelectValue placeholder={t('runtime.access.unknownRole')} />
                     </SelectTrigger>
                     <SelectContent>
                       {roles.map((role) => (
@@ -142,7 +145,19 @@ export function RuntimeUsersSection({ projectId, roles }: RuntimeUsersSectionPro
                     </SelectContent>
                   </Select>
                 </div>
-                {user.status !== 'ACTIVE' ? (
+                {user.status === 'ACTIVE' ? (
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon-xs"
+                    disabled={updateUser.isPending}
+                    onClick={() => update(user, { status: 'LOCKED' }, 'runtime.access.userLocked')}
+                    aria-label={t('runtime.access.lockUser', { name })}
+                    title={t('runtime.access.lockUser', { name })}
+                  >
+                    <Lock size={14} />
+                  </Button>
+                ) : (
                   <Button
                     type="button"
                     variant="outline"
@@ -153,26 +168,28 @@ export function RuntimeUsersSection({ projectId, roles }: RuntimeUsersSectionPro
                       update(
                         user,
                         { status: 'ACTIVE' },
-                        user.status === 'PENDING' ? 'runtime.access.userApproved' : 'runtime.access.userEnabled',
+                        user.status === 'PENDING' ? 'runtime.access.userApproved' : 'runtime.access.userUnlocked',
                       )
                     }
                   >
-                    <Check size={13} aria-hidden="true" />
-                    {user.status === 'PENDING' ? t('runtime.access.approve') : t('runtime.access.enable')}
-                  </Button>
-                ) : (
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="icon-xs"
-                    disabled={updateUser.isPending}
-                    onClick={() => update(user, { status: 'DISABLED' }, 'runtime.access.userDisabled')}
-                    aria-label={t('runtime.access.disableUser', { name })}
-                    title={t('runtime.access.disableUser', { name })}
-                  >
-                    <UserX size={14} />
+                    {user.status === 'PENDING' ? (
+                      <Check size={13} aria-hidden="true" />
+                    ) : (
+                      <LockOpen size={13} aria-hidden="true" />
+                    )}
+                    {user.status === 'PENDING' ? t('runtime.access.approve') : t('runtime.access.unlock')}
                   </Button>
                 )}
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon-xs"
+                  onClick={() => setHistoryUser(user)}
+                  aria-label={t('runtime.access.history', { name })}
+                  title={t('runtime.access.history', { name })}
+                >
+                  <History size={14} />
+                </Button>
                 <Button
                   type="button"
                   variant="ghost"
@@ -201,16 +218,25 @@ export function RuntimeUsersSection({ projectId, roles }: RuntimeUsersSectionPro
       )}
 
       {passwordUser && (
-        <ResetPasswordDialog projectId={projectId} user={passwordUser} onClose={() => setPasswordUser(null)} />
+        <RuntimePasswordDialog
+          name={passwordUser.employeeCode}
+          pending={updateUser.isPending}
+          onSubmit={async (password) => {
+            await updateUser.mutateAsync({ userId: passwordUser.id, payload: { password } })
+            toast.success(t('runtime.access.passwordReset', { name: passwordUser.employeeCode }))
+          }}
+          onClose={() => setPasswordUser(null)}
+        />
+      )}
+      {historyUser && (
+        <SignInHistoryDialog projectId={projectId} user={historyUser} onClose={() => setHistoryUser(null)} />
       )}
       <AlertDialog open={Boolean(deletingUser)} onOpenChange={(open) => !open && setDeletingUser(null)}>
         <AlertDialogContent>
           <AlertDialogHeader>
             <AlertDialogTitle>{t('runtime.access.deleteUserTitle')}</AlertDialogTitle>
             <AlertDialogDescription>
-              {t('runtime.access.deleteUserDescription', {
-                name: deletingUser?.displayName || deletingUser?.username,
-              })}
+              {t('runtime.access.deleteUserDescription', { name: deletingUser?.employeeCode })}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
@@ -236,6 +262,8 @@ function CreateUserForm({ projectId, roles }: { projectId: string; roles: Runtim
   const { t } = useTranslation()
   const fieldError = useFieldError()
   const createUser = useCreateRuntimeUser(projectId)
+  const organization = useRuntimeOrganization(projectId).data
+  const listId = `runtime-org-${projectId}`
   const {
     control,
     register,
@@ -245,43 +273,37 @@ function CreateUserForm({ projectId, roles }: { projectId: string; roles: Runtim
     formState: { errors, isSubmitting },
   } = useForm<RuntimeUserCreateFormValues>({
     resolver: zodResolver(runtimeUserCreateSchema),
-    defaultValues: { username: '', displayName: '', password: '', roleId: roles[0]?.id ?? '' },
+    defaultValues: { employeeCode: '', department: '', workshop: '', password: '', roleId: roles[0]?.id ?? '' },
   })
 
   const onSubmit = handleSubmit(async (values) => {
     try {
       const user = await createUser.mutateAsync({
-        username: values.username.trim(),
-        displayName: values.displayName?.trim() || undefined,
+        employeeCode: values.employeeCode.trim(),
+        department: values.department?.trim() || null,
+        workshop: values.workshop?.trim() || null,
         password: values.password,
         roleId: values.roleId,
       })
-      toast.success(t('runtime.access.userCreated', { name: user.displayName || user.username }))
-      reset({ username: '', displayName: '', password: '', roleId: values.roleId })
+      toast.success(t('runtime.access.userCreated', { name: user.employeeCode }))
+      reset({ employeeCode: '', department: '', workshop: '', password: '', roleId: values.roleId })
     } catch (error) {
       setError('root.server', { message: getErrorMessage(error, t('runtime.access.saveFailed')) })
     }
   })
 
   return (
-    <form className="space-y-2 rounded-lg bg-muted/40 p-3" onSubmit={(event) => void onSubmit(event)} noValidate>
+    <form className="space-y-2" onSubmit={(event) => void onSubmit(event)} noValidate>
       <FormErrorAlert message={errors.root?.server?.message} />
       <div className="grid gap-2 sm:grid-cols-2">
         <Input
-          label={t('runtime.auth.username')}
-          maxLength={RUNTIME_USERNAME_MAX_LENGTH}
+          label={t('runtime.auth.employeeCode')}
+          maxLength={RUNTIME_EMPLOYEE_CODE_MAX_LENGTH}
           autoComplete="off"
           required
-          error={fieldError(errors.username)}
-          {...register('username')}
-        />
-        <Input
-          enableSymbols
-          label={t('runtime.auth.displayName')}
-          maxLength={RUNTIME_DISPLAY_NAME_MAX_LENGTH}
-          autoComplete="off"
-          error={fieldError(errors.displayName)}
-          {...register('displayName')}
+          className="uppercase"
+          error={fieldError(errors.employeeCode)}
+          {...register('employeeCode')}
         />
         <Input
           label={t('runtime.auth.password')}
@@ -292,6 +314,24 @@ function CreateUserForm({ projectId, roles }: { projectId: string; roles: Runtim
           hint={t('runtime.access.passwordHint', { min: RUNTIME_PASSWORD_MIN_LENGTH })}
           error={fieldError(errors.password)}
           {...register('password')}
+        />
+        <Input
+          enableSymbols
+          label={t('runtime.auth.department')}
+          maxLength={RUNTIME_ORGANIZATION_MAX_LENGTH}
+          autoComplete="off"
+          list={`${listId}-departments`}
+          error={fieldError(errors.department)}
+          {...register('department')}
+        />
+        <Input
+          enableSymbols
+          label={t('runtime.auth.workshop')}
+          maxLength={RUNTIME_ORGANIZATION_MAX_LENGTH}
+          autoComplete="off"
+          list={`${listId}-workshops`}
+          error={fieldError(errors.workshop)}
+          {...register('workshop')}
         />
         <Controller
           control={control}
@@ -312,6 +352,16 @@ function CreateUserForm({ projectId, roles }: { projectId: string; roles: Runtim
           )}
         />
       </div>
+      <datalist id={`${listId}-departments`}>
+        {organization?.departments.map((value) => (
+          <option key={value} value={value} />
+        ))}
+      </datalist>
+      <datalist id={`${listId}-workshops`}>
+        {organization?.workshops.map((value) => (
+          <option key={value} value={value} />
+        ))}
+      </datalist>
       <div className="flex justify-end">
         <Button type="submit" size="sm" className="gap-1.5" disabled={isSubmitting || roles.length === 0}>
           <Plus size={14} aria-hidden="true" />
@@ -322,7 +372,7 @@ function CreateUserForm({ projectId, roles }: { projectId: string; roles: Runtim
   )
 }
 
-function ResetPasswordDialog({
+function SignInHistoryDialog({
   projectId,
   user,
   onClose,
@@ -331,60 +381,45 @@ function ResetPasswordDialog({
   user: RuntimeUser
   onClose: () => void
 }) {
-  const { t } = useTranslation()
-  const updateUser = useUpdateRuntimeUser(projectId)
-  const [password, setPassword] = useState('')
-  const [error, setError] = useState<string>()
-  const name = user.displayName || user.username
-
-  const submit = async () => {
-    if (password.length < RUNTIME_PASSWORD_MIN_LENGTH) {
-      setError(t('validation.minLength', { min: RUNTIME_PASSWORD_MIN_LENGTH }))
-      return
-    }
-    try {
-      await updateUser.mutateAsync({ userId: user.id, payload: { password } })
-      toast.success(t('runtime.access.passwordReset', { name }))
-      onClose()
-    } catch (submitError) {
-      setError(getErrorMessage(submitError, t('runtime.access.saveFailed')))
-    }
-  }
+  const { t, i18n } = useTranslation()
+  const eventsQuery = useRuntimeUserEvents(projectId, user.id)
+  const events = eventsQuery.data ?? []
 
   return (
     <Dialog open onOpenChange={(open) => !open && onClose()}>
-      <DialogContent className="max-w-sm">
+      <DialogContent className="max-w-md">
         <DialogHeader>
-          <DialogTitle>{t('runtime.access.resetPasswordTitle')}</DialogTitle>
-          <DialogDescription>{t('runtime.access.resetPasswordDescription', { name })}</DialogDescription>
+          <DialogTitle>{t('runtime.access.historyTitle')}</DialogTitle>
+          <DialogDescription>{user.employeeCode}</DialogDescription>
         </DialogHeader>
-        <form
-          className="space-y-3"
-          onSubmit={(event) => {
-            event.preventDefault()
-            void submit()
-          }}
-          noValidate
-        >
-          <Input
-            label={t('runtime.access.newPassword')}
-            type="password"
-            autoComplete="new-password"
-            maxLength={RUNTIME_PASSWORD_MAX_LENGTH}
-            required
-            value={password}
-            onChange={(event) => setPassword(event.target.value)}
-            error={error}
-          />
-          <DialogFooter>
-            <Button type="button" variant="outline" onClick={onClose}>
-              {t('common.cancel')}
-            </Button>
-            <Button type="submit" disabled={updateUser.isPending}>
-              {t('runtime.access.resetPasswordConfirm')}
-            </Button>
-          </DialogFooter>
-        </form>
+        {eventsQuery.isError ? (
+          <p role="alert" className="text-sm text-destructive">
+            {getErrorMessage(eventsQuery.error, t('runtime.access.loadError'))}
+          </p>
+        ) : eventsQuery.isLoading ? (
+          <p role="status" className="text-sm text-muted-foreground">
+            {t('runtime.access.loading')}
+          </p>
+        ) : events.length === 0 ? (
+          <p className="text-sm text-muted-foreground">{t('runtime.access.historyEmpty')}</p>
+        ) : (
+          <ul className="max-h-80 divide-y divide-border overflow-y-auto rounded-lg border border-border text-xs">
+            {events.map((event) => {
+              const when = formatDateParts(event.createdAt, i18n.language)
+              return (
+                <li key={event.id} className="flex items-center justify-between gap-3 px-3 py-2">
+                  <span className={event.action === 'login_failed' ? 'text-destructive' : undefined}>
+                    {t(`runtime.access.events.${event.action}`, { defaultValue: event.action })}
+                  </span>
+                  <span className="text-muted-foreground">
+                    {when.date} {when.time}
+                    {event.ipAddress ? ` · ${event.ipAddress}` : ''}
+                  </span>
+                </li>
+              )
+            })}
+          </ul>
+        )}
       </DialogContent>
     </Dialog>
   )

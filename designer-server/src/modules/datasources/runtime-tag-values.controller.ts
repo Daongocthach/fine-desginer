@@ -78,7 +78,7 @@ export class RuntimeTagValuesController {
     // An old tab must not write with the rules of a release it does not show.
     await this.access.assertActiveRelease(viewer.projectId, releaseId);
     const allowed = await this.access.tagAccess(viewer);
-    if (allowed && !allowed.writableTagIds.has(dto.tagId))
+    if (!allowed.writableTagIds.has(dto.tagId))
       throw new ForbiddenException(
         'No widget visible to your role writes this tag',
       );

@@ -5,9 +5,12 @@ import type { TagListTablePage } from '@/features/widgets/types'
 import { api, runtimeAuthRequest, runtimeRequest, withQuery } from '@/services/api'
 import type {
   RuntimeAccessInfo,
+  RuntimeAccountList,
+  RuntimeAccountUpdatePayload,
+  RuntimeAuthEvent,
   RuntimeAuthResponse,
-  RuntimeCredential,
   RuntimeLoginPayload,
+  RuntimeOrganization,
   RuntimeProjectState,
   RuntimeRegisterPayload,
   RuntimeRegisterResponse,
@@ -20,10 +23,10 @@ import type {
   RuntimeUserUpdatePayload,
 } from '../types/runtime.types'
 
-// Runtime page (public routes; access is decided by the project's runtime mode).
+// Runtime page (public routes; access is decided by the runtime rules of the active release).
 
 export function getRuntimeAccess(projectId: string, signal?: AbortSignal) {
-  return runtimeRequest<RuntimeAccessInfo>(projectId, '/access', { credential: 'runtime', signal })
+  return runtimeRequest<RuntimeAccessInfo>(projectId, '/access', { signal })
 }
 
 export function runtimeLogin(projectId: string, payload: RuntimeLoginPayload) {
@@ -42,31 +45,21 @@ export function runtimeLogout(projectId: string) {
  * Active release for the viewer. With `releaseId` (the release this Runtime build
  * or tab shows) the server answers 409 `RELEASE_OUTDATED` once another release is active.
  */
-export function getRuntimePublication(
-  projectId: string,
-  credential: RuntimeCredential,
-  releaseId?: string,
-  signal?: AbortSignal,
-) {
-  return runtimeRequest<ProjectPublication>(projectId, withQuery('/publication', { releaseId }), {
-    credential,
-    signal,
-  })
+export function getRuntimePublication(projectId: string, releaseId?: string, signal?: AbortSignal) {
+  return runtimeRequest<ProjectPublication>(projectId, withQuery('/publication', { releaseId }), { signal })
 }
 
-export function getRuntimeState(projectId: string, credential: RuntimeCredential, signal?: AbortSignal) {
-  return runtimeRequest<RuntimeProjectState>(projectId, '/state', { credential, signal })
+export function getRuntimeState(projectId: string, signal?: AbortSignal) {
+  return runtimeRequest<RuntimeProjectState>(projectId, '/state', { signal })
 }
 
 export function readRuntimeTagValues(
   projectId: string,
-  credential: RuntimeCredential,
   tagIds: readonly string[],
   mode: TagValueMode,
   signal?: AbortSignal,
 ) {
   return runtimeRequest<TagValueSnapshotResponse>(projectId, '/tag-values', {
-    credential,
     method: 'POST',
     body: { tagIds, mode, consumer: 'runtime' },
     signal,
@@ -76,40 +69,37 @@ export function readRuntimeTagValues(
 /** One page of the tags of a tag list table; the server applies the table's filter from the active release. */
 export function getRuntimeTagListPage(
   projectId: string,
-  credential: RuntimeCredential,
   params: { widgetId: string; offset: number; limit: number },
   signal?: AbortSignal,
 ) {
-  return runtimeRequest<TagListTablePage>(projectId, withQuery('/tags/page', params), { credential, signal })
+  return runtimeRequest<TagListTablePage>(projectId, withQuery('/tags/page', params), { signal })
 }
 /**
  * Rows of a DATA_TABLE widget of the active release. The server runs the query
  * stored in the release (never one from the client) and shares the result
  * between viewers for a few seconds.
  */
-export function getRuntimeDataTable(
-  projectId: string,
-  credential: RuntimeCredential,
-  widgetId: string,
-  signal?: AbortSignal,
-) {
-  return runtimeRequest<DatabaseQueryResult>(projectId, `/data-tables/${encodeURIComponent(widgetId)}`, {
-    credential,
-    signal,
-  })
+export function getRuntimeDataTable(projectId: string, widgetId: string, signal?: AbortSignal) {
+  return runtimeRequest<DatabaseQueryResult>(projectId, `/data-tables/${encodeURIComponent(widgetId)}`, { signal })
 }
 
 /** `releaseId`: release shown by the tab; the server refuses the write once it is not active anymore. */
-export function writeRuntimeTagValue(
-  projectId: string,
-  credential: RuntimeCredential,
-  payload: TagWritePayload,
-  releaseId?: string,
-) {
+export function writeRuntimeTagValue(projectId: string, payload: TagWritePayload, releaseId?: string) {
   return runtimeRequest<TagWriteResult>(projectId, '/tag-values/write', {
-    credential,
     method: 'POST',
     body: { ...payload, consumer: 'runtime', ...(releaseId ? { releaseId } : {}) },
+  })
+}
+
+/** Accounts of the project, for roles with `users.view` (managing needs `users.manage`). */
+export function getRuntimeAccounts(projectId: string, signal?: AbortSignal) {
+  return runtimeRequest<RuntimeAccountList>(projectId, '/accounts', { signal })
+}
+
+export function updateRuntimeAccount(projectId: string, userId: string, payload: RuntimeAccountUpdatePayload) {
+  return runtimeRequest<RuntimeUser>(projectId, `/accounts/${encodeURIComponent(userId)}`, {
+    method: 'PATCH',
+    body: payload,
   })
 }
 
@@ -155,4 +145,17 @@ export function updateRuntimeUser(projectId: string, userId: string, payload: Ru
 
 export function deleteRuntimeUser(projectId: string, userId: string) {
   return api.delete<null>(adminPath(projectId, `/users/${encodeURIComponent(userId)}`))
+}
+
+export function getRuntimeUserEvents(projectId: string, userId: string, signal?: AbortSignal) {
+  return api.get<RuntimeAuthEvent[]>(adminPath(projectId, `/users/${encodeURIComponent(userId)}/events`), { signal })
+}
+
+export function getRuntimeOrganization(projectId: string, signal?: AbortSignal) {
+  return api.get<RuntimeOrganization>(adminPath(projectId, '/users/organization'), { signal })
+}
+
+/** Designer preview signed in as a test account: checks the credentials, no runtime session is created. */
+export function runtimePreviewLogin(projectId: string, payload: RuntimeLoginPayload) {
+  return api.post<RuntimeUser>(adminPath(projectId, '/preview-login'), payload)
 }

@@ -18,7 +18,6 @@ import { ProjectAccess } from '../../common/decorators/project-access.decorator'
 import { Public } from '../../common/decorators/public.decorator';
 import { ProjectPermission } from '../../common/enums/project-permission.enum';
 import { AuthUser } from '../../common/interfaces/auth-user.interface';
-import { PrismaService } from '../../database/prisma.service';
 import { RuntimeAccessService } from '../runtime/runtime-access.service';
 import {
   CurrentRuntimeViewer,
@@ -111,7 +110,7 @@ export class MonitoringController {
   }
 }
 
-/** Alarms and history for the runtime page (any viewer reads, writers acknowledge). */
+/** Alarms and history for the runtime page (any viewer reads, roles with `alarms.ack` acknowledge). */
 @ApiTags('Runtime')
 @ApiBearerAuth()
 @Public()
@@ -121,7 +120,6 @@ export class RuntimeMonitoringController {
   constructor(
     private readonly alarms: AlarmsService,
     private readonly access: RuntimeAccessService,
-    private readonly prisma: PrismaService,
   ) {}
 
   @Get('alarms')
@@ -138,17 +136,17 @@ export class RuntimeMonitoringController {
   @Post('alarms/ack')
   @HttpCode(HttpStatus.OK)
   @ApiOperation({
-    summary: 'Acknowledges alarm events (viewers that may write)',
+    summary: 'Acknowledges alarm events (roles with alarms.ack)',
   })
   async acknowledge(
     @CurrentRuntimeViewer() viewer: RuntimeViewer,
     @Body() dto: AckAlarmsDto,
   ) {
-    if (!viewer.canWrite)
+    if (!viewer.permissions.includes('alarms.ack'))
       throw new ForbiddenException('Your role cannot acknowledge alarms');
     return this.alarms.acknowledge(viewer.projectId, dto.eventIds, {
       id: viewer.userId,
-      name: await this.viewerName(viewer),
+      name: this.viewerName(viewer),
     });
   }
 
@@ -164,19 +162,8 @@ export class RuntimeMonitoringController {
     return this.alarms.history(viewer.projectId, { ...query, tagIds });
   }
 
-  private async viewerName(viewer: RuntimeViewer): Promise<string> {
-    if (!viewer.userId) return 'anonymous';
-    if (viewer.kind === 'runtime') {
-      const user = await this.prisma.projectRuntimeUser.findUnique({
-        where: { id: viewer.userId },
-        select: { username: true, displayName: true },
-      });
-      return user?.displayName || user?.username || 'runtime';
-    }
-    const user = await this.prisma.user.findUnique({
-      where: { id: viewer.userId },
-      select: { username: true, displayName: true },
-    });
-    return user?.displayName || user?.username || 'designer';
+  private viewerName(viewer: RuntimeViewer): string {
+    return viewer.employeeCode ?? 'anonymous';
   }
+
 }

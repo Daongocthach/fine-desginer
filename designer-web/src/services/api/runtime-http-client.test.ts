@@ -7,14 +7,13 @@ import { runtimeRequest } from './runtime-http-client'
 const PROJECT = 'p-1'
 const user: RuntimeUser = {
   id: 'r-1',
-  projectId: PROJECT,
-  username: 'operator1',
-  displayName: 'Operator',
+  employeeCode: 'NV001',
+  department: 'Sản xuất',
+  workshop: 'Xưởng 1',
   status: 'ACTIVE',
-  lastLoginAt: null,
   createdAt: '2026-01-01T00:00:00.000Z',
-  updatedAt: '2026-01-01T00:00:00.000Z',
-  role: { id: 'role-op', code: 'OPERATOR', name: 'Operator', canWrite: true },
+  roleId: 'role-op',
+  role: { id: 'role-op', code: 'OPERATOR', name: 'Operator', permissions: ['tags.write'] },
 }
 
 function json(body: unknown, status = 200) {
@@ -39,7 +38,7 @@ afterEach(() => {
 })
 
 describe('runtimeRequest', () => {
-  it('never sends the designer token with runtime credentials', async () => {
+  it('never sends the designer token', async () => {
     useAuthStore.getState().setSession({
       accessToken: 'designer-token',
       user: {
@@ -54,7 +53,7 @@ describe('runtimeRequest', () => {
     })
     fetchMock.mockResolvedValue(json({ ok: true }))
 
-    await runtimeRequest(PROJECT, '/publication', { credential: 'runtime' })
+    await runtimeRequest(PROJECT, '/publication')
 
     expect(fetchMock).toHaveBeenCalledWith('/api/runtime/p-1/publication', expect.anything())
     expect(bearerOf(fetchMock.mock.calls[0][1])).toBeNull()
@@ -68,7 +67,7 @@ describe('runtimeRequest', () => {
       return Promise.resolve(bearerOf(init) === 'Bearer fresh' ? json({ ok: true }) : json({ message: 'x' }, 401))
     })
 
-    await expect(runtimeRequest(PROJECT, '/state', { credential: 'runtime' })).resolves.toEqual({ ok: true })
+    await expect(runtimeRequest(PROJECT, '/state')).resolves.toEqual({ ok: true })
     expect(useRuntimeSessionStore.getState().accessToken).toBe('fresh')
   })
 
@@ -76,7 +75,7 @@ describe('runtimeRequest', () => {
     useRuntimeSessionStore.getState().setSession(PROJECT, { accessToken: 'expired', user })
     fetchMock.mockResolvedValue(json({ message: 'Unauthorized' }, 401))
 
-    await expect(runtimeRequest(PROJECT, '/state', { credential: 'runtime' })).rejects.toMatchObject({
+    await expect(runtimeRequest(PROJECT, '/state')).rejects.toMatchObject({
       code: 'SESSION_EXPIRED',
     })
     expect(useRuntimeSessionStore.getState()).toMatchObject({ status: 'unauthenticated', accessToken: null })
@@ -84,7 +83,7 @@ describe('runtimeRequest', () => {
 
   it('reports a missing sign-in as RUNTIME_LOGIN_REQUIRED', async () => {
     fetchMock.mockResolvedValue(json({ message: 'Runtime login required' }, 401))
-    await expect(runtimeRequest(PROJECT, '/publication', { credential: 'runtime' })).rejects.toMatchObject({
+    await expect(runtimeRequest(PROJECT, '/publication')).rejects.toMatchObject({
       status: 401,
       code: 'RUNTIME_LOGIN_REQUIRED',
     })

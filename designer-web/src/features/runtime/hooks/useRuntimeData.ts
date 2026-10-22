@@ -4,7 +4,6 @@ import { useTranslation } from 'react-i18next'
 import { toast } from '@/common/components/ui/sonner'
 import { PROJECT_REFRESH_MS } from '@/features/projects/constants'
 import type { TagValuesSource } from '@/features/tags/hooks'
-import { tagValuesSocket } from '@/features/tags/services/tag-values-socket.service'
 import type { TagWritePayload } from '@/features/tags/types'
 import type { DataTableSource, TagListTableData, TagWriteValue } from '@/features/widgets/types'
 import { getErrorMessage } from '@/services/api'
@@ -20,7 +19,6 @@ import {
   writeRuntimeTagValue,
 } from '../services/runtime.service'
 import { runtimeTagValuesSocket } from '../services/runtime-socket.service'
-import type { RuntimeCredential } from '../types/runtime.types'
 
 export function useRuntimeAccess(projectId: string | undefined) {
   return useQuery({
@@ -32,7 +30,6 @@ export function useRuntimeAccess(projectId: string | undefined) {
 }
 
 interface RuntimeDataOptions {
-  credential: RuntimeCredential
   /** Session the data is read for; part of the query keys. */
   viewerKey: string
   enabled: boolean
@@ -46,12 +43,12 @@ interface RuntimeDataOptions {
  */
 export function useRuntimePublication(
   projectId: string | undefined,
-  { credential, viewerKey, enabled, releaseId }: RuntimeDataOptions & { releaseId?: string },
+  { viewerKey, enabled, releaseId }: RuntimeDataOptions & { releaseId?: string },
 ) {
   return useQuery({
     // The pin is not part of the key: once loaded, the tab keeps its release.
     queryKey: runtimeKeys.publication(projectId ?? '', viewerKey),
-    queryFn: ({ signal }) => getRuntimePublication(projectId ?? '', credential, releaseId, signal),
+    queryFn: ({ signal }) => getRuntimePublication(projectId ?? '', releaseId, signal),
     enabled: Boolean(projectId) && enabled,
     retry: false,
     staleTime: Infinity,
@@ -61,26 +58,20 @@ export function useRuntimePublication(
 }
 
 /** Running state, polled so starting/stopping the project takes effect without a reload. */
-export function useRuntimeState(projectId: string | undefined, { credential, viewerKey, enabled }: RuntimeDataOptions) {
+export function useRuntimeState(projectId: string | undefined, { viewerKey, enabled }: RuntimeDataOptions) {
   return useQuery({
     queryKey: runtimeKeys.state(projectId ?? '', viewerKey),
-    queryFn: ({ signal }) => getRuntimeState(projectId ?? '', credential, signal),
+    queryFn: ({ signal }) => getRuntimeState(projectId ?? '', signal),
     enabled: Boolean(projectId) && enabled,
     refetchInterval: PROJECT_REFRESH_MS,
     retry: false,
   })
 }
 
-/** Live values through the runtime API: designer socket for designer accounts, runtime socket otherwise. */
-export function useRuntimeTagSource(credential: RuntimeCredential): TagValuesSource {
-  return useMemo(
-    () => ({
-      socket: credential === 'designer' ? tagValuesSocket : runtimeTagValuesSocket,
-      read: (projectId, tagIds, mode, _consumer, signal) =>
-        readRuntimeTagValues(projectId, credential, tagIds, mode, signal),
-    }),
-    [credential],
-  )
+/** Live values through the runtime API and the runtime socket. */
+export const RUNTIME_TAG_SOURCE: TagValuesSource = {
+  socket: runtimeTagValuesSocket,
+  read: (projectId, tagIds, mode, _consumer, signal) => readRuntimeTagValues(projectId, tagIds, mode, signal),
 }
 
 /**
@@ -89,30 +80,29 @@ export function useRuntimeTagSource(credential: RuntimeCredential): TagValuesSou
  * viewer's role) and values from the runtime tag source.
  */
 export function useRuntimeTagListData(
-  credential: RuntimeCredential,
   viewerKey: string,
   source: TagValuesSource,
   liveEnabled: boolean,
 ): TagListTableData {
   return useMemo(
     () => ({
-      key: `runtime:${credential}:${viewerKey}`,
+      key: `runtime:${viewerKey}`,
       page: (projectId, { widgetId, offset, limit }, signal) =>
-        getRuntimeTagListPage(projectId, credential, { widgetId, offset, limit }, signal),
+        getRuntimeTagListPage(projectId, { widgetId, offset, limit }, signal),
       live: { enabled: liveEnabled, consumer: 'runtime', source },
     }),
-    [credential, liveEnabled, source, viewerKey],
+    [liveEnabled, source, viewerKey],
   )
 }
 
 /** DATA_TABLE rows of the active release; the server runs the release's query. */
-export function useRuntimeDataTableSource(credential: RuntimeCredential, viewerKey: string): DataTableSource {
+export function useRuntimeDataTableSource(viewerKey: string): DataTableSource {
   return useMemo(
     () => ({
-      key: `runtime:${credential}:${viewerKey}`,
-      fetch: (projectId, { widgetId }, signal) => getRuntimeDataTable(projectId, credential, widgetId, signal),
+      key: `runtime:${viewerKey}`,
+      fetch: (projectId, { widgetId }, signal) => getRuntimeDataTable(projectId, widgetId, signal),
     }),
-    [credential, viewerKey],
+    [viewerKey],
   )
 }
 
@@ -121,15 +111,10 @@ export function useRuntimeDataTableSource(credential: RuntimeCredential, viewerK
  * and that `releaseId` (the release on screen) is still the active one.
  * `onOutdated` runs when a write is refused because another release is active.
  */
-export function useRuntimeTagWriter(
-  projectId: string | undefined,
-  credential: RuntimeCredential,
-  releaseId?: string,
-  onOutdated?: () => void,
-) {
+export function useRuntimeTagWriter(projectId: string | undefined, releaseId?: string, onOutdated?: () => void) {
   const { t } = useTranslation()
   const { mutateAsync } = useMutation({
-    mutationFn: (payload: TagWritePayload) => writeRuntimeTagValue(projectId ?? '', credential, payload, releaseId),
+    mutationFn: (payload: TagWritePayload) => writeRuntimeTagValue(projectId ?? '', payload, releaseId),
   })
   // Resolves true on success and false on failure (after the toast); never rejects.
   return useCallback(

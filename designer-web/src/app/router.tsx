@@ -114,8 +114,8 @@ export const router = createBrowserRouter([
           { path: ROUTES.scadaDemo, element: lazyRoute(scadaDemoPage, {}) },
         ],
       },
-      // The runtime page decides access itself from the project's runtime mode
-      // (designer accounts, the project's runtime accounts, or public).
+      // The runtime page decides access itself from the project's runtime rules
+      // (the project's runtime accounts, or public); designer accounts never open it.
       { path: ROUTE_PATTERNS.runtime, element: lazyRoute(runtimePage, {}) },
       { path: ROUTE_PATTERNS.runtimeScreen, element: lazyRoute(runtimePage, {}) },
       { path: '*', element: lazyRoute(notFoundPage, {}) },

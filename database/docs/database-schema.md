@@ -55,10 +55,7 @@ Có **32 model** trong schema hiện tại.
 | `ProjectAsset`               | `project_assets`                 | Metadata ảnh upload của project; file nằm ngoài PostgreSQL.                      |
 | `AgentConversation`          | `agent_conversations`            | Hội thoại riêng của user trên screen.                                            |
 | `AgentMessage`               | `agent_messages`                 | Tin nhắn, proposal, plan, trạng thái apply; imageNames chỉ giữ tên ảnh.          |
-| `ProjectRuntimeRole`         | `project_runtime_roles`          | Vai trò vận hành theo project, có canWrite.                                      |
-| `ProjectRuntimeUser`         | `project_runtime_users`          | Tài khoản runtime của project, riêng với users; PENDING/ACTIVE/DISABLED.         |
-| `ProjectRuntimeSession`      | `project_runtime_sessions`       | Phiên tài khoản runtime.                                                         |
-| `ProjectRuntimeRefreshToken` | `project_runtime_refresh_tokens` | Hash refresh token runtime.                                                      |
+| `ProjectRuntimeRole`         | `project_runtime_roles`          | Vai trò vận hành theo project: mã quyền và màn hình mở đầu (xuất bản theo release). |
 | `ProjectDatabaseConnection`  | `project_database_connections`   | Kết nối PostgreSQL/MySQL/SQL Server ngoài, cấu hình và test; mật khẩu mã hóa.    |
 
 ## User — users
@@ -205,9 +202,12 @@ Dự án, owner, trạng thái, kích thước màn hình, active release và ru
 | `screenWidth`          | `screen_width`            | `Int`           | `@default(1920) @map("screen_width")`                                                                                                    |
 | `screenHeight`         | `screen_height`           | `Int`           | `@default(1080) @map("screen_height")`                                                                                                   |
 | `activePublicationId`  | `active_publication_id`   | `String?`       | `@map("active_publication_id") @db.Uuid`                                                                                                 |
-| `runtimeAuthMode`      | `runtime_auth_mode`       | `String`        | `@default("DESIGNER") @map("runtime_auth_mode") @db.VarChar(20)`                                                                         |
+| `runtimeAuthMode`      | `runtime_auth_mode`       | `String`        | `@default("PROJECT") @map("runtime_auth_mode") @db.VarChar(20)` (`PROJECT` \| `PUBLIC`)                                                  |
 | `runtimeAllowRegister` | `runtime_allow_register`  | `Boolean`       | `@default(false) @map("runtime_allow_register")`                                                                                         |
+| `runtimeRequireApproval` | `runtime_require_approval` | `Boolean`     | `@default(true) @map("runtime_require_approval")`                                                                                        |
 | `runtimeDefaultRoleId` | `runtime_default_role_id` | `String?`       | `@map("runtime_default_role_id") @db.Uuid`                                                                                               |
+| `runtimeAccessTokenTtlMinutes` | `runtime_access_token_ttl_minutes` | `Int` | `@default(15) @map("runtime_access_token_ttl_minutes")` (1–1440)                                                                      |
+| `runtimeRefreshTokenTtlDays` | `runtime_refresh_token_ttl_days` | `Int`   | `@default(7) @map("runtime_refresh_token_ttl_days")` (1–365)                                                                             |
 | `createdAt`            | `created_at`              | `DateTime`      | `@default(now()) @map("created_at") @db.Timestamptz(6)`                                                                                  |
 | `updatedAt`            | `updated_at`              | `DateTime`      | `@default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)`                                                                       |
 
@@ -759,19 +759,21 @@ Khóa/index khai báo trong Prisma:
 
 ## ProjectRuntimeRole — project_runtime_roles
 
-Vai trò vận hành theo project, có canWrite.
+Vai trò vận hành theo project (dữ liệu thiết kế): mã quyền runtime và màn hình mở đầu. Được chép vào `snapshot.runtimeAccess` khi xuất bản; runtime áp dụng bản của release đang chạy. Tài khoản runtime tham chiếu `id` của role mà không có khóa ngoại (chúng nằm ở schema của project, xem bên dưới).
 
-| Field Prisma  | Cột SQL       | Kiểu       | Khai báo                                                           |
-| ------------- | ------------- | ---------- | ------------------------------------------------------------------ |
-| `id`          | `id`          | `String`   | `@id @default(dbgenerated("gen_random_uuid()")) @db.Uuid`          |
-| `projectId`   | `project_id`  | `String`   | `@map("project_id") @db.Uuid`                                      |
-| `code`        | `code`        | `String`   | `@db.VarChar(50)`                                                  |
-| `name`        | `name`        | `String`   | `@db.VarChar(100)`                                                 |
-| `description` | `description` | `String?`  | `@db.VarChar(500)`                                                 |
-| `canWrite`    | `can_write`   | `Boolean`  | `@default(false) @map("can_write")`                                |
-| `sortOrder`   | `sort_order`  | `Int`      | `@default(0) @map("sort_order")`                                   |
-| `createdAt`   | `created_at`  | `DateTime` | `@default(now()) @map("created_at") @db.Timestamptz(6)`            |
-| `updatedAt`   | `updated_at`  | `DateTime` | `@default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)` |
+| Field Prisma      | Cột SQL             | Kiểu       | Khai báo                                                           |
+| ----------------- | ------------------- | ---------- | ------------------------------------------------------------------ |
+| `id`              | `id`                | `String`   | `@id @default(dbgenerated("gen_random_uuid()")) @db.Uuid`          |
+| `projectId`       | `project_id`        | `String`   | `@map("project_id") @db.Uuid`                                      |
+| `code`            | `code`              | `String`   | `@db.VarChar(50)`                                                  |
+| `name`            | `name`              | `String`   | `@db.VarChar(100)`                                                 |
+| `description`     | `description`       | `String?`  | `@db.VarChar(500)`                                                 |
+| `permissions`     | `permissions`       | `String[]` | `@default([])` — `tags.write`, `alarms.ack`, `users.view`, `users.manage` |
+| `startupScreenId` | `startup_screen_id` | `String?`  | `@map("startup_screen_id") @db.Uuid` → `screens.id` (SetNull)      |
+| `isSystem`        | `is_system`         | `Boolean`  | `@default(false) @map("is_system")` — role mặc định, không xóa được |
+| `sortOrder`       | `sort_order`        | `Int`      | `@default(0) @map("sort_order")`                                   |
+| `createdAt`       | `created_at`        | `DateTime` | `@default(now()) @map("created_at") @db.Timestamptz(6)`            |
+| `updatedAt`       | `updated_at`        | `DateTime` | `@default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)` |
 
 Khóa/index khai báo trong Prisma:
 
@@ -780,71 +782,16 @@ Khóa/index khai báo trong Prisma:
 @@index([projectId, sortOrder], map: "idx_project_runtime_roles_project_sort")
 ```
 
-## ProjectRuntimeUser — project_runtime_users
+## Schema runtime của project — proj_&lt;id&gt;
 
-Tài khoản runtime của project, riêng với users; PENDING/ACTIVE/DISABLED.
+Mỗi project có một schema PostgreSQL riêng `proj_<project id bỏ dấu ->` chứa dữ liệu runtime, ngoài Prisma. Schema được tạo cùng project (và khi import), bị xóa cùng project, và được `RuntimeStoreService` nâng version khi server khởi động (`designer-server/src/modules/runtime-store/runtime-schema.ts`, bảng `_schema_migrations`). Migration 042 tạo version 1 cho các project có sẵn và chép tài khoản cũ sang (`username` thành `employee_code` viết hoa, `DISABLED` thành `LOCKED`; refresh token còn hạn được giữ, mỗi session cũ thành một token family).
 
-| Field Prisma   | Cột SQL         | Kiểu        | Khai báo                                                           |
-| -------------- | --------------- | ----------- | ------------------------------------------------------------------ |
-| `id`           | `id`            | `String`    | `@id @default(dbgenerated("gen_random_uuid()")) @db.Uuid`          |
-| `projectId`    | `project_id`    | `String`    | `@map("project_id") @db.Uuid`                                      |
-| `username`     | `username`      | `String`    | `@db.VarChar(100)`                                                 |
-| `passwordHash` | `password_hash` | `String`    | `@map("password_hash")`                                            |
-| `displayName`  | `display_name`  | `String?`   | `@map("display_name") @db.VarChar(150)`                            |
-| `roleId`       | `role_id`       | `String`    | `@map("role_id") @db.Uuid`                                         |
-| `status`       | `status`        | `String`    | `@default("ACTIVE") @db.VarChar(20)`                               |
-| `lastLoginAt`  | `last_login_at` | `DateTime?` | `@map("last_login_at") @db.Timestamptz(6)`                         |
-| `createdAt`    | `created_at`    | `DateTime`  | `@default(now()) @map("created_at") @db.Timestamptz(6)`            |
-| `updatedAt`    | `updated_at`    | `DateTime`  | `@default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)` |
-
-Khóa/index khai báo trong Prisma:
-
-```prisma
-@@unique([projectId, username], map: "uq_project_runtime_users_project_username")
-@@index([roleId], map: "idx_project_runtime_users_role_id")
-```
-
-## ProjectRuntimeSession — project_runtime_sessions
-
-Phiên tài khoản runtime.
-
-| Field Prisma | Cột SQL      | Kiểu        | Khai báo                                                           |
-| ------------ | ------------ | ----------- | ------------------------------------------------------------------ |
-| `id`         | `id`         | `String`    | `@id @default(dbgenerated("gen_random_uuid()")) @db.Uuid`          |
-| `userId`     | `user_id`    | `String`    | `@map("user_id") @db.Uuid`                                         |
-| `expiresAt`  | `expires_at` | `DateTime`  | `@map("expires_at") @db.Timestamptz(6)`                            |
-| `revokedAt`  | `revoked_at` | `DateTime?` | `@map("revoked_at") @db.Timestamptz(6)`                            |
-| `userAgent`  | `user_agent` | `String?`   | `@map("user_agent") @db.VarChar(500)`                              |
-| `ipAddress`  | `ip_address` | `String?`   | `@map("ip_address") @db.VarChar(100)`                              |
-| `createdAt`  | `created_at` | `DateTime`  | `@default(now()) @map("created_at") @db.Timestamptz(6)`            |
-| `updatedAt`  | `updated_at` | `DateTime`  | `@default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)` |
-
-Khóa/index khai báo trong Prisma:
-
-```prisma
-@@index([userId], map: "idx_project_runtime_sessions_user_id")
-@@index([expiresAt], map: "idx_project_runtime_sessions_expires_at")
-```
-
-## ProjectRuntimeRefreshToken — project_runtime_refresh_tokens
-
-Hash refresh token runtime.
-
-| Field Prisma | Cột SQL      | Kiểu        | Khai báo                                                  |
-| ------------ | ------------ | ----------- | --------------------------------------------------------- |
-| `id`         | `id`         | `String`    | `@id @default(dbgenerated("gen_random_uuid()")) @db.Uuid` |
-| `sessionId`  | `session_id` | `String`    | `@map("session_id") @db.Uuid`                             |
-| `tokenHash`  | `token_hash` | `String`    | `@unique @map("token_hash") @db.VarChar(64)`              |
-| `expiresAt`  | `expires_at` | `DateTime`  | `@map("expires_at") @db.Timestamptz(6)`                   |
-| `usedAt`     | `used_at`    | `DateTime?` | `@map("used_at") @db.Timestamptz(6)`                      |
-| `revokedAt`  | `revoked_at` | `DateTime?` | `@map("revoked_at") @db.Timestamptz(6)`                   |
-| `createdAt`  | `created_at` | `DateTime`  | `@default(now()) @map("created_at") @db.Timestamptz(6)`   |
-
-Khóa/index khai báo trong Prisma:
-
-```prisma
-@@index([sessionId], map: "idx_project_runtime_refresh_tokens_session_id")
-```
+| Bảng             | Cột                                                                                                                                  | Ghi chú                                                                                 |
+| ---------------- | ------------------------------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------- |
+| `users`          | `id`, `employee_code` (unique), `password_hash` (bcrypt), `department`, `workshop`, `role_id`, `status`, `token_version`, `created_at`, `updated_at` | `status`: `PENDING` \| `ACTIVE` \| `LOCKED`. Tăng `token_version` (khóa, đổi mật khẩu) làm mất hiệu lực access token cũ. |
+| `refresh_tokens` | `id`, `user_id` → `users` (Cascade), `family_id`, `token_hash` (unique, SHA-256), `expires_at`, `used_at`, `created_at`               | Xoay vòng trong một family; dùng lại token đã dùng sẽ xóa cả family.                    |
+| `auth_events`    | `id`, `user_id` → `users` (SetNull), `employee_code`, `action`, `ip_address`, `detail` (JSONB), `created_at`                          | `login`, `login_failed`, `register`, `preview_login`, `account_updated`; đếm `login_failed` để chặn dò mật khẩu. |
+| `_schema_migrations` | `version`, `applied_at`                                                                                                          | Version đã áp dụng của schema project.                                                  |
 
 ## ProjectDatabaseConnection — project_database_connections
 

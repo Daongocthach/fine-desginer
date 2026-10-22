@@ -2,10 +2,10 @@ import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react
 import { MonitoringSourceContext, runtimeMonitoringSource } from '@/features/monitoring/hooks/useMonitoring'
 import { useTranslation } from 'react-i18next'
 import { useShallow } from 'zustand/react/shallow'
-import { Navigate, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom'
+import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { RefreshCw } from 'lucide-react'
 import { Button } from '@/common/components/ui/button'
-import { paths, ROUTES } from '@/constants/routes'
+import { paths } from '@/constants/routes'
 import { ScriptRuntime, type ScriptWriters } from '@/features/project-code/components/ScriptRuntime'
 import { RuntimeCodeContext } from '@/features/project-code/hooks/useRuntimeCodeAssets'
 import type { ProjectGlossaryTerm, ProjectLanguage, WidgetTranslation } from '@/features/projects/types'
@@ -32,27 +32,26 @@ import { TagListTableContext } from '@/features/widgets/hooks/useTagListTable'
 import type { DesignerWidget } from '@/features/widgets/types'
 import { boundTagIds } from '@/features/widgets/utils/binding-values.utils'
 import { isPopupWidget } from '@/features/widgets/utils/widget-model.utils'
-import { selectCurrentUser, selectIsAuthenticated, selectIsAuthLoading, useAuthStore } from '@/providers/auth/authStore'
 import { WidgetViewerContext } from '@/features/widgets/hooks'
 import { getErrorMessage } from '@/services/api'
 import { storage, STORAGE_KEYS } from '@/utils/storage'
 import {
+  RUNTIME_TAG_SOURCE,
   useRuntimeAccess,
   useRuntimePublication,
   useRuntimeState,
   useRuntimeDataTableSource,
   useRuntimeTagListData,
-  useRuntimeTagSource,
   useRuntimeTagWriter,
 } from '../hooks/useRuntimeData'
 import { useRestoreRuntimeSession } from '../hooks/useRuntimeSession'
 import { useRuntimeReleaseReload } from '../hooks/useRuntimeReleaseReload'
 import { useRuntimeSessionStore } from '../stores/runtime-session.store'
-import type { RuntimeCredential } from '../types/runtime.types'
+import type { RuntimeUser } from '../types/runtime.types'
 import { runtimeViewerKey } from '../utils/runtime-auth.utils'
-import { designerLoginUrl } from '../utils/runtime-navigation.utils'
 import { hasNewerRelease, isReleaseOutdated } from '../utils/runtime-release.utils'
 import { writeRuntimeTagValue } from '../services/runtime.service'
+import { RuntimeAccountsDialog } from './RuntimeAccountsDialog'
 import { RuntimeAuthScreen } from './RuntimeAuthScreen'
 import { RuntimeLiveStatus } from './RuntimeLiveStatus'
 import { RuntimeSessionBar } from './RuntimeSessionBar'
@@ -122,61 +121,32 @@ export interface RuntimeShellProps {
    * tab pins itself to the release it loads first.
    */
   pinnedReleaseId?: string
-  /**
-   * How a DESIGNER-mode project sends a signed-out viewer to the designer
-   * login: a router redirect inside the designer app, or a full page load from
-   * the standalone Runtime build.
-   */
-  designerLogin: 'route' | 'document'
 }
 
 /**
- * Runtime of a published project. Who may open it follows the project's
- * runtime mode: designer accounts (DESIGNER), the project's own runtime
- * accounts (PROJECT) or anyone, with optional sign-in (PUBLIC). The server
- * removes the widgets the viewer's role may not see.
+ * Runtime of a published project. It has its own accounts: the project's
+ * runtime accounts only (PROJECT) or anyone, with optional sign-in (PUBLIC);
+ * designer accounts never open it. The server removes the screens and widgets
+ * the viewer's role may not see.
  */
-export function RuntimeShell({ pinnedReleaseId, designerLogin }: RuntimeShellProps) {
+export function RuntimeShell({ pinnedReleaseId }: RuntimeShellProps) {
   const { t } = useTranslation()
   const { projectId } = useParams<{ projectId: string }>()
-  const location = useLocation()
   const accessQuery = useRuntimeAccess(projectId)
   const access = accessQuery.data
-  const ownAccounts = Boolean(access && access.mode !== 'DESIGNER')
-  useRestoreRuntimeSession(projectId, ownAccounts)
-  const designerAuthenticated = useAuthStore(selectIsAuthenticated)
-  const designerLoading = useAuthStore(selectIsAuthLoading)
+  useRestoreRuntimeSession(projectId, Boolean(access))
   const runtimeSession = useRuntimeSessionStore(
     useShallow((state) => ({ projectId: state.projectId, status: state.status, user: state.user })),
   )
   const [signingIn, setSigningIn] = useState(false)
+  const [accountsOpen, setAccountsOpen] = useState(false)
   // The first release this tab loaded; later loads (sign-in, role change) must show the same one.
   const [loadedReleaseId, setLoadedReleaseId] = useState<string>()
   const releaseId = pinnedReleaseId || loadedReleaseId
-  const sendToDesignerLogin =
-    designerLogin === 'document' && access?.mode === 'DESIGNER' && !designerLoading && !designerAuthenticated
-
-  useEffect(() => {
-    if (sendToDesignerLogin) window.location.assign(designerLoginUrl(`${location.pathname}${location.search}`))
-  }, [location.pathname, location.search, sendToDesignerLogin])
 
   if (accessQuery.error)
     return <RuntimeMessage tone="error">{getErrorMessage(accessQuery.error, t('runtime.loadError'))}</RuntimeMessage>
   if (!projectId || !access) return <RuntimeMessage>{t('runtime.loading')}</RuntimeMessage>
-
-  if (access.mode === 'DESIGNER') {
-    if (designerLoading || sendToDesignerLogin) return <RuntimeMessage>{t('auth.checkingSession')}</RuntimeMessage>
-    if (!designerAuthenticated) return <Navigate to={ROUTES.login} replace state={{ from: location.pathname }} />
-    return (
-      <RuntimeView
-        projectId={projectId}
-        credential="designer"
-        viewerKey="designer"
-        releaseId={releaseId}
-        onLoaded={setLoadedReleaseId}
-      />
-    )
-  }
 
   const ownSession = runtimeSession.projectId === projectId ? runtimeSession : null
   if (!ownSession || ownSession.status === 'idle' || ownSession.status === 'restoring')
@@ -186,27 +156,48 @@ export function RuntimeShell({ pinnedReleaseId, designerLogin }: RuntimeShellPro
     return (
       <RuntimeAuthScreen access={access} onCancel={access.mode === 'PUBLIC' ? () => setSigningIn(false) : undefined} />
     )
+  const viewerKey = runtimeViewerKey(user?.id)
+  const sessionBar = (
+    <RuntimeSessionBar
+      projectId={projectId}
+      user={user}
+      onSignIn={access.mode === 'PUBLIC' ? () => setSigningIn(true) : undefined}
+      onManageAccounts={() => setAccountsOpen(true)}
+    />
+  )
+  // The account's role is not in the active release (e.g. after a rollback).
+  if (user && !user.role)
+    return (
+      <>
+        <RuntimeMessage tone="error">{t('runtime.roleMissing')}</RuntimeMessage>
+        {sessionBar}
+      </>
+    )
   return (
     <>
       <RuntimeView
         projectId={projectId}
-        credential="runtime"
-        viewerKey={runtimeViewerKey('runtime', user?.id)}
+        user={user}
+        viewerKey={viewerKey}
         releaseId={releaseId}
         onLoaded={setLoadedReleaseId}
       />
-      <RuntimeSessionBar
-        projectId={projectId}
-        user={user}
-        onSignIn={access.mode === 'PUBLIC' ? () => setSigningIn(true) : undefined}
-      />
+      {sessionBar}
+      {accountsOpen && user && (
+        <RuntimeAccountsDialog
+          projectId={projectId}
+          viewerKey={viewerKey}
+          currentUserId={user.id}
+          onClose={() => setAccountsOpen(false)}
+        />
+      )}
     </>
   )
 }
 
 interface RuntimeViewProps {
   projectId: string
-  credential: RuntimeCredential
+  user: RuntimeUser | null
   viewerKey: string
   releaseId?: string
   onLoaded: (releaseId: string) => void
@@ -218,13 +209,8 @@ interface RuntimeViewProps {
  * choice on this device, or the browser. A publish or rollback reloads the page
  * to load the active release and its matching Runtime build.
  */
-function RuntimeView({ projectId, credential, viewerKey, releaseId, onLoaded }: RuntimeViewProps) {
-  const designerUser = useAuthStore(selectCurrentUser)
-  const runtimeUser = useRuntimeSessionStore((s) => s.user)
-  const viewerName =
-    credential === 'designer'
-      ? designerUser?.displayName || designerUser?.username || null
-      : runtimeUser?.displayName || runtimeUser?.username || null
+function RuntimeView({ projectId, user, viewerKey, releaseId, onLoaded }: RuntimeViewProps) {
+  const viewerName = user?.employeeCode ?? null
 
   const viewerContextValue = useMemo(() => ({ name: viewerName }), [viewerName])
 
@@ -233,9 +219,9 @@ function RuntimeView({ projectId, credential, viewerKey, releaseId, onLoaded }: 
   const navigate = useNavigate()
   const [searchParams, setSearchParams] = useSearchParams()
   const [writeOutdated, setWriteOutdated] = useState(false)
-  const projectQuery = useRuntimeState(projectId, { credential, viewerKey, enabled: true })
-  const publicationQuery = useRuntimePublication(projectId, { credential, viewerKey, enabled: true, releaseId })
-  const tagSource = useRuntimeTagSource(credential)
+  const projectQuery = useRuntimeState(projectId, { viewerKey, enabled: true })
+  const publicationQuery = useRuntimePublication(projectId, { viewerKey, enabled: true, releaseId })
+  const tagSource = RUNTIME_TAG_SOURCE
   const project = projectQuery.data
   const publication = publicationQuery.data
   useRuntimeReleaseReload(
@@ -311,19 +297,19 @@ function RuntimeView({ projectId, credential, viewerKey, releaseId, onLoaded }: 
   )
   const markWriteOutdated = useCallback(() => setWriteOutdated(true), [])
   // Writes carry the release on screen: an old tab cannot write with the rules of a newer release.
-  const writeTag = useRuntimeTagWriter(projectId, credential, publication?.id, markWriteOutdated)
+  const writeTag = useRuntimeTagWriter(projectId, publication?.id, markWriteOutdated)
   // Scripts write internal variables with the release on screen, like tag writes.
   const shownReleaseId = publication?.id
   const writeVariable = useCallback<VariableWriter>(
     async (name, value) => {
       try {
-        await writeRuntimeVariable(projectId ?? '', credential, { name, value }, shownReleaseId)
+        await writeRuntimeVariable(projectId ?? '', { name, value }, shownReleaseId)
       } catch (error) {
         if (isReleaseOutdated(error)) markWriteOutdated()
         throw error
       }
     },
-    [credential, markWriteOutdated, projectId, shownReleaseId],
+    [markWriteOutdated, projectId, shownReleaseId],
   )
   // Scripts write through the same runtime endpoints as widgets (role, release and limits checked by the
   // server); unlike the widget writer they reject with the server error instead of showing a toast.
@@ -331,21 +317,16 @@ function RuntimeView({ projectId, credential, viewerKey, releaseId, onLoaded }: 
     () => ({
       writeTag: async (tagId, value) => {
         try {
-          await writeRuntimeTagValue(
-            projectId ?? '',
-            credential,
-            { tagId, value: value as TagWriteValue },
-            shownReleaseId,
-          )
+          await writeRuntimeTagValue(projectId ?? '', { tagId, value: value as TagWriteValue }, shownReleaseId)
         } catch (error) {
           if (isReleaseOutdated(error)) markWriteOutdated()
           throw error
         }
       },
-      getVar: async (name) => (await readRuntimeVariable(projectId ?? '', credential, name)).value,
+      getVar: async (name) => (await readRuntimeVariable(projectId ?? '', name)).value,
       setVar: writeVariable,
     }),
-    [credential, markWriteOutdated, projectId, shownReleaseId, writeVariable],
+    [markWriteOutdated, projectId, shownReleaseId, writeVariable],
   )
   const tagValuesQuery = useTagValues(projectId, {
     mode: 'live',
@@ -356,9 +337,9 @@ function RuntimeView({ projectId, credential, viewerKey, releaseId, onLoaded }: 
   })
   const tagValues = tagValuesQuery.data?.values ?? NO_VALUES
   // Tag list tables read their own page of tags; keyed by release so a reload never mixes filters.
-  const tagListData = useRuntimeTagListData(credential, `${viewerKey}:${publication?.id ?? ''}`, tagSource, liveEnabled)
-  const dataTableSource = useRuntimeDataTableSource(credential, `${viewerKey}:${publication?.id ?? ''}`)
-  const monitoringSource = useMemo(() => runtimeMonitoringSource(credential, viewerKey), [credential, viewerKey])
+  const tagListData = useRuntimeTagListData(`${viewerKey}:${publication?.id ?? ''}`, tagSource, liveEnabled)
+  const dataTableSource = useRuntimeDataTableSource(`${viewerKey}:${publication?.id ?? ''}`)
+  const monitoringSource = useMemo(() => runtimeMonitoringSource(viewerKey), [viewerKey])
   const [stale, setStale] = useState(false)
   const snapshotProjectId = snapshot?.project.id
   const { clear: clearPopups } = popups
@@ -407,6 +388,21 @@ function RuntimeView({ projectId, credential, viewerKey, releaseId, onLoaded }: 
   }
   if (screen && screen.projectId !== project.id)
     return <RuntimeMessage tone="error">{t('runtime.foreignScreen')}</RuntimeMessage>
+  // The server removed the screens the role may not open.
+  if (!snapshot.screens.length) return <RuntimeMessage tone="error">{t('runtime.noScreenAccess')}</RuntimeMessage>
+  if (screenId && !screen)
+    return (
+      <RuntimeMessage
+        tone="error"
+        action={
+          <Button type="button" size="sm" onClick={() => navigate(paths.runtime(project.id))}>
+            {t('runtime.openStartScreen')}
+          </Button>
+        }
+      >
+        {t('runtime.screenNotAllowed')}
+      </RuntimeMessage>
+    )
   if (!activeScreenId || !screen) return <RuntimeMessage>{t('runtime.loadingStartup')}</RuntimeMessage>
 
   return (

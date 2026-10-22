@@ -7,6 +7,8 @@ export const runtimeKeys = {
   publication: (projectId: string, viewerKey: string) =>
     [...runtimeKeys.viewer(projectId, viewerKey), 'publication'] as const,
   state: (projectId: string, viewerKey: string) => [...runtimeKeys.viewer(projectId, viewerKey), 'state'] as const,
+  accounts: (projectId: string, viewerKey: string) =>
+    [...runtimeKeys.viewer(projectId, viewerKey), 'accounts'] as const,
 }
 
 /** Designer-side management of a project's runtime access. */
@@ -16,4 +18,6 @@ export const runtimeAdminKeys = {
   settings: (projectId: string) => [...runtimeAdminKeys.project(projectId), 'settings'] as const,
   roles: (projectId: string) => [...runtimeAdminKeys.project(projectId), 'roles'] as const,
   users: (projectId: string) => [...runtimeAdminKeys.project(projectId), 'users'] as const,
+  userEvents: (projectId: string, userId: string) => [...runtimeAdminKeys.users(projectId), userId, 'events'] as const,
+  organization: (projectId: string) => [...runtimeAdminKeys.users(projectId), 'organization'] as const,
 }

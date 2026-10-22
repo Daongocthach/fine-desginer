@@ -68,10 +68,16 @@ Danh mục SQL hiện có:
 - `034_widget_actions_sort_order.sql`
 - `035_event_handlers.sql`
 - `036_alarms_history_audit.sql`
+- `037_retire_equipment_widgets.sql`
+- `038_project_glossary.sql`
+- `039_project_glossary_sort_order.sql`
+- `040_personal_access_tokens.sql`
+- `041_retire_basic_widgets.sql`
+- `042_runtime_independent_accounts.sql`
 
 ## Các nhóm dữ liệu
 
-Tài khoản designer và RBAC; project/member; datasource/tag theo project; screen/widget/binding/action; ScreenDocument/component versions; localization/code/symbol/assets; publication/release build; hội thoại AI; tài khoản/session runtime; database connection ngoài.
+Tài khoản designer và RBAC; project/member; datasource/tag theo project; screen/widget/binding/action; ScreenDocument/component versions; localization/code/symbol/assets; publication/release build; hội thoại AI; role runtime và quyền; database connection ngoài. Tài khoản runtime, refresh token và lịch sử đăng nhập không nằm trong `public` mà ở schema riêng `proj_<id>` của từng project (xem [schema reference](docs/database-schema.md)); backup bằng `pg_dump` cả database đã bao gồm các schema này.
 
 [Schema reference](docs/database-schema.md) liệt kê tất cả model/field/index hiện tại; [ERD](docs/erd.md) liệt kê quan hệ và cascade. Không coi các bảng widget là nơi duy nhất lưu bản thiết kế: `/design` đồng bộ sang document, `/document` cập nhật projection theo đường riêng.
 

@@ -1,23 +1,18 @@
 import i18n from '@/i18n/config'
 // Store module directly (not the feature barrel), like http-client does for the auth store.
 import { runtimeAccessToken, useRuntimeSessionStore } from '@/features/runtime/stores/runtime-session.store'
-import type { RuntimeAuthResponse, RuntimeCredential } from '@/features/runtime/types/runtime.types'
+import type { RuntimeAuthResponse } from '@/features/runtime/types/runtime.types'
 import { ApiError, createCancelledSessionError, isAbortError, toApiError } from './api-error'
-import { API_URL, httpClient } from './http-client'
+import { API_URL } from './http-client'
 
 /**
- * Client of the runtime API (`/runtime/:projectId/...`).
- *
- * - `designer`: the designer session (bearer + refresh) of `httpClient`, for
- *   projects whose runtime uses designer accounts.
- * - `runtime`: the project's runtime session from `useRuntimeSessionStore`, or
- *   no token at all (PUBLIC projects). A 401 refreshes the runtime session
- *   once; a failed refresh ends it. The designer session is never sent, so a
- *   runtime page shows exactly what the runtime account's role may see.
+ * Client of the runtime API (`/runtime/:projectId/...`): the project's runtime
+ * session from `useRuntimeSessionStore`, or no token at all (PUBLIC projects).
+ * A 401 refreshes the runtime session once; a failed refresh ends it. The
+ * designer session is never sent: the runtime has its own accounts.
  */
 export interface RuntimeRequestOptions {
-  credential: RuntimeCredential
-  method?: 'GET' | 'POST'
+  method?: 'GET' | 'POST' | 'PATCH'
   body?: unknown
   signal?: AbortSignal
 }
@@ -65,11 +60,9 @@ export function refreshRuntimeSession(projectId: string): Promise<RuntimeAuthRes
 export async function runtimeRequest<T>(
   projectId: string,
   path: string,
-  { credential, method = 'GET', body, signal }: RuntimeRequestOptions,
+  { method = 'GET', body, signal }: RuntimeRequestOptions = {},
 ): Promise<T> {
   const init: RequestInit = { method, signal, body: body === undefined ? undefined : JSON.stringify(body) }
-  if (credential === 'designer') return httpClient<T>(runtimePath(projectId, path), init)
-
   const token = runtimeAccessToken(projectId)
   const version = useRuntimeSessionStore.getState().version
   let response = await fetchRuntime(projectId, path, init, token)

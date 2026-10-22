@@ -1,5 +1,4 @@
 import { api, runtimeRequest } from '@/services/api'
-import type { RuntimeCredential } from '@/features/runtime/types/runtime.types'
 import type { TagValueConsumer, TagWriteResult } from '@/features/tags/types'
 import type { ProjectVariable, VariablePayload } from '../types'
 
@@ -32,14 +31,8 @@ export function writeProjectVariable(
 }
 
 /** Runtime: writes a variable by name; refused once `releaseId` is not the active release. */
-export function writeRuntimeVariable(
-  projectId: string,
-  credential: RuntimeCredential,
-  payload: { name: string; value: unknown },
-  releaseId?: string,
-) {
+export function writeRuntimeVariable(projectId: string, payload: { name: string; value: unknown }, releaseId?: string) {
   return runtimeRequest<TagWriteResult>(projectId, '/tag-values/variables', {
-    credential,
     method: 'POST',
     body: { ...payload, consumer: 'runtime', ...(releaseId ? { releaseId } : {}) },
   })
@@ -60,9 +53,8 @@ export function readProjectVariable(projectId: string, payload: { name: string; 
 }
 
 /** Runtime: reads a variable by name. */
-export function readRuntimeVariable(projectId: string, credential: RuntimeCredential, name: string) {
+export function readRuntimeVariable(projectId: string, name: string) {
   return runtimeRequest<VariableReadResult>(projectId, '/tag-values/variables/read', {
-    credential,
     method: 'POST',
     body: { name },
   })

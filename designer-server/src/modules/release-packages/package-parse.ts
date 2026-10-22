@@ -6,6 +6,7 @@ import {
   GLOSSARY_TEXT_MAX_LENGTH,
 } from '../../common/localization/widget-localization';
 import { packageError, type ReadPackage } from './package-zip';
+import { RUNTIME_PERMISSIONS } from '../runtime/runtime.constants';
 import { PROJECT_FILES, SUPPORTED_RELEASE_FORMATS, type ProjectPackage } from './package.types';
 
 type Json = Record<string, unknown>;
@@ -87,7 +88,7 @@ export function parseProjectPackage(pkg: ReadPackage): ProjectPackage {
     screenHeight: int(P.project, projectRaw.screenHeight, 'screenHeight', 1, 20_000),
     defaultScreenId: uuid(P.project, projectRaw.defaultScreenId, 'defaultScreenId'),
     runtime: {
-      authMode: typeof runtimeRaw.authMode === 'string' ? runtimeRaw.authMode.slice(0, 20) : 'DESIGNER',
+      authMode: typeof runtimeRaw.authMode === 'string' ? runtimeRaw.authMode.slice(0, 20) : 'PROJECT',
       allowRegister: bool(runtimeRaw.allowRegister),
       defaultRoleId: isUuid(runtimeRaw.defaultRoleId) ? runtimeRaw.defaultRoleId.toLowerCase() : null,
     },
@@ -249,7 +250,12 @@ export function parseProjectPackage(pkg: ReadPackage): ProjectPackage {
       code: str(P.runtimeRoles, raw.code, 'code', 50),
       name: str(P.runtimeRoles, raw.name, 'name', 100),
       description: nullableStr(P.runtimeRoles, raw.description, 'description', 500),
-      canWrite: bool(raw.canWrite),
+      permissions: Array.isArray(raw.permissions)
+        ? RUNTIME_PERMISSIONS.filter((code) => (raw.permissions as unknown[]).includes(code))
+        : bool(raw.canWrite)
+          ? ['tags.write', 'alarms.ack']
+          : [],
+      startupScreenId: isUuid(raw.startupScreenId) ? raw.startupScreenId.toLowerCase() : null,
       sortOrder: int(P.runtimeRoles, raw.sortOrder ?? 0, 'sortOrder', -1_000_000, 1_000_000),
     };
   });

@@ -31,8 +31,8 @@ import type { RuntimeViewer } from './runtime-viewer.interface';
 
 /**
  * Sign-in of a project's runtime accounts. Public for the designer guard: the
- * project's runtime mode decides what is allowed. The refresh cookie is
- * HttpOnly and scoped to `/api/runtime/:projectId/auth`.
+ * runtime rules of the active release decide what is allowed. The refresh
+ * cookie is HttpOnly and scoped to `/api/runtime/:projectId/auth`.
  */
 @ApiTags('Runtime authentication')
 @Public()
@@ -65,7 +65,7 @@ export class RuntimeAuthController {
     @Req() request: Request,
   ) {
     assertTrustedOrigin(this.config, request);
-    return this.auth.register(projectId, dto);
+    return this.auth.register(projectId, dto, { ipAddress: request.ip });
   }
 
   @Post('auth/login')
@@ -82,15 +82,14 @@ export class RuntimeAuthController {
   ) {
     assertTrustedOrigin(this.config, request);
     const result = await this.auth.login(projectId, dto, {
-      userAgent: request.get('user-agent'),
       ipAddress: request.ip,
     });
     response.cookie(
       RUNTIME_REFRESH_COOKIE,
       result.refreshToken,
-      runtimeCookieOptions(this.config, projectId),
+      runtimeCookieOptions(this.config, projectId, result.refreshTtlDays),
     );
-    const { refreshToken: _, ...body } = result;
+    const { refreshToken: _, refreshTtlDays: __, ...body } = result;
     return body;
   }
 
@@ -114,9 +113,9 @@ export class RuntimeAuthController {
       response.cookie(
         RUNTIME_REFRESH_COOKIE,
         result.refreshToken,
-        runtimeCookieOptions(this.config, projectId),
+        runtimeCookieOptions(this.config, projectId, result.refreshTtlDays),
       );
-      const { refreshToken: _, ...body } = result;
+      const { refreshToken: _, refreshTtlDays: __, ...body } = result;
       return body;
     } catch (error) {
       this.clearCookie(response, projectId);
@@ -127,7 +126,7 @@ export class RuntimeAuthController {
   @Post('auth/logout')
   @HttpCode(HttpStatus.NO_CONTENT)
   @Header('Cache-Control', 'no-store')
-  @ApiOperation({ summary: 'Revoke the current runtime session' })
+  @ApiOperation({ summary: 'End the current runtime session (its refresh token family)' })
   async logout(
     @Param('projectId', ParseUUIDPipe) projectId: string,
     @Req() request: Request,
@@ -146,15 +145,18 @@ export class RuntimeAuthController {
   @Header('Cache-Control', 'no-store')
   @ApiBearerAuth()
   @ApiOperation({
-    summary: 'Who is viewing the runtime (kind, role, write permission)',
+    summary: 'Who is viewing the runtime (kind, role, permissions)',
   })
   viewer(@CurrentRuntimeViewer() viewer: RuntimeViewer) {
     return {
       kind: viewer.kind,
       mode: viewer.mode,
       roleId: viewer.roleId,
+      role: viewer.role
+        ? { id: viewer.role.id, code: viewer.role.code, name: viewer.role.name }
+        : null,
+      permissions: viewer.permissions,
       canWrite: viewer.canWrite,
-      unrestricted: viewer.unrestricted,
     };
   }
 
@@ -162,6 +164,7 @@ export class RuntimeAuthController {
     const { maxAge: _, ...options } = runtimeCookieOptions(
       this.config,
       projectId,
+      1,
     );
     response.clearCookie(RUNTIME_REFRESH_COOKIE, options);
   }

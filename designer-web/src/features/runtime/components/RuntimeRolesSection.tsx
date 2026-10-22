@@ -1,14 +1,18 @@
 import { Plus, Trash2 } from 'lucide-react'
 import { zodResolver } from '@hookform/resolvers/zod'
-import { Controller, useForm } from 'react-hook-form'
+import { useForm } from 'react-hook-form'
 import { useTranslation } from 'react-i18next'
 import { FormErrorAlert, useFieldError } from '@/common/components/form'
 import { Badge } from '@/common/components/ui/badge'
 import { Button } from '@/common/components/ui/button'
+import { Checkbox } from '@/common/components/ui/checkbox'
 import { Input } from '@/common/components/ui/input'
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/common/components/ui/select'
 import { toast } from '@/common/components/ui/sonner'
-import { Switch } from '@/common/components/ui/switch'
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/common/components/ui/table'
+import { useProjectScreens } from '@/features/screens/hooks'
 import { getErrorMessage } from '@/services/api'
+import { RUNTIME_PERMISSIONS } from '../constants/runtime.constants'
 import { useCreateRuntimeRole, useDeleteRuntimeRole, useUpdateRuntimeRole } from '../hooks/useRuntimeAdmin'
 import {
   RUNTIME_ROLE_CODE_MAX_LENGTH,
@@ -16,7 +20,9 @@ import {
   runtimeRoleCreateSchema,
   type RuntimeRoleCreateFormValues,
 } from '../schemas/runtime.schema'
-import type { RuntimeRole } from '../types/runtime.types'
+import type { RuntimePermission, RuntimeRole, RuntimeRolePayload } from '../types/runtime.types'
+
+const PROJECT_STARTUP = '__project__'
 
 export interface RuntimeRolesSectionProps {
   projectId: string
@@ -24,66 +30,141 @@ export interface RuntimeRolesSectionProps {
   canManage: boolean
 }
 
-/** Runtime roles of the project; widgets are shown or hidden per role. */
+/**
+ * Runtime roles of the project and what each may do (permission matrix) and
+ * open first. Screens and widgets are shown or hidden per role from their own
+ * properties. Applied when published.
+ */
 export function RuntimeRolesSection({ projectId, roles, canManage }: RuntimeRolesSectionProps) {
   const { t } = useTranslation()
+  const screensQuery = useProjectScreens(projectId)
+  const screens = screensQuery.data ?? []
   const updateRole = useUpdateRuntimeRole(projectId)
   const deleteRole = useDeleteRuntimeRole(projectId)
 
-  const setCanWrite = (role: RuntimeRole, canWrite: boolean) =>
+  const save = (role: RuntimeRole, payload: RuntimeRolePayload) =>
     updateRole.mutate(
-      { roleId: role.id, payload: { canWrite } },
+      { roleId: role.id, payload },
       { onError: (error) => toast.error(getErrorMessage(error, t('runtime.access.saveFailed'))) },
     )
+  const togglePermission = (role: RuntimeRole, permission: RuntimePermission, checked: boolean) =>
+    save(role, {
+      permissions: RUNTIME_PERMISSIONS.filter((code) =>
+        code === permission ? checked : role.permissions.includes(code),
+      ),
+    })
   const remove = (role: RuntimeRole) =>
     deleteRole.mutate(role.id, {
       onSuccess: () => toast.success(t('runtime.access.roleDeleted', { name: role.name })),
       onError: (error) => toast.error(getErrorMessage(error, t('runtime.access.roleDeleteFailed'))),
     })
 
+  const disabled = !canManage || updateRole.isPending
   return (
     <section className="space-y-3 rounded-xl border border-border p-4">
       <div>
         <h3 className="text-sm font-semibold">{t('runtime.access.rolesTitle')}</h3>
         <p className="text-xs text-muted-foreground">{t('runtime.access.rolesDescription')}</p>
       </div>
-      <ul className="divide-y divide-border overflow-hidden rounded-lg border border-border">
-        {roles.map((role) => (
-          <li key={role.id} className="flex flex-wrap items-center gap-3 px-3 py-2 text-sm">
-            <div className="min-w-0 flex-1">
-              <p className="truncate font-medium">{role.name}</p>
-              <p className="font-mono text-[11px] text-muted-foreground">{role.code}</p>
-            </div>
-            <Badge variant="outline" size="sm">
-              {t('runtime.access.userCount', { count: role.userCount })}
-            </Badge>
-            <span className="flex items-center gap-2 text-xs">
-              <span id={`role-write-${role.id}`}>{t('runtime.access.canWrite')}</span>
-              <Switch
-                checked={role.canWrite}
-                onCheckedChange={(value) => setCanWrite(role, value)}
-                disabled={!canManage || updateRole.isPending}
-                aria-labelledby={`role-write-${role.id}`}
-              />
-            </span>
-            {canManage && (
-              <Button
-                type="button"
-                variant="ghost"
-                size="icon-xs"
-                className="text-destructive hover:bg-destructive/10 hover:text-destructive"
-                disabled={deleteRole.isPending || role.userCount > 0 || roles.length <= 1}
-                onClick={() => remove(role)}
-                aria-label={t('runtime.access.deleteRole', { name: role.name })}
-                title={
-                  role.userCount > 0
-                    ? t('runtime.access.roleInUse')
-                    : t('runtime.access.deleteRole', { name: role.name })
-                }
-              >
-                <Trash2 size={14} />
-              </Button>
-            )}
+      <div className="overflow-x-auto rounded-lg border border-border">
+        <Table className="text-xs">
+          <TableHeader>
+            <TableRow>
+              <TableHead className="min-w-36">{t('runtime.access.role')}</TableHead>
+              <TableHead className="min-w-40">{t('runtime.access.startupScreen')}</TableHead>
+              {RUNTIME_PERMISSIONS.map((permission) => (
+                <TableHead key={permission} className="text-center" title={t(`runtime.permissions.${permission}.hint`)}>
+                  {t(`runtime.permissions.${permission}.label`)}
+                </TableHead>
+              ))}
+              <TableHead className="text-right">{t('runtime.access.accounts')}</TableHead>
+              {canManage && (
+                <TableHead>
+                  <span className="sr-only">{t('common.actions')}</span>
+                </TableHead>
+              )}
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {roles.map((role) => (
+              <TableRow key={role.id}>
+                <TableCell>
+                  <p className="truncate font-medium">{role.name}</p>
+                  <p className="font-mono text-[10px] text-muted-foreground">{role.code}</p>
+                </TableCell>
+                <TableCell>
+                  <Select
+                    value={role.startupScreenId ?? PROJECT_STARTUP}
+                    onValueChange={(value) => save(role, { startupScreenId: value === PROJECT_STARTUP ? null : value })}
+                    disabled={disabled}
+                  >
+                    <SelectTrigger
+                      aria-label={t('runtime.access.startupScreenOf', { name: role.name })}
+                      className="h-8 text-xs"
+                    >
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent className="text-xs">
+                      <SelectItem value={PROJECT_STARTUP}>{t('runtime.access.projectStartupScreen')}</SelectItem>
+                      {screens.map((screen) => (
+                        <SelectItem key={screen.id} value={screen.id}>
+                          {screen.name}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </TableCell>
+                {RUNTIME_PERMISSIONS.map((permission) => (
+                  <TableCell key={permission} className="text-center">
+                    <Checkbox
+                      checked={role.permissions.includes(permission)}
+                      onCheckedChange={(value) => togglePermission(role, permission, value === true)}
+                      disabled={disabled}
+                      aria-label={t('runtime.access.permissionOf', {
+                        permission: t(`runtime.permissions.${permission}.label`),
+                        name: role.name,
+                      })}
+                    />
+                  </TableCell>
+                ))}
+                <TableCell className="text-right">
+                  <Badge variant="outline" size="sm">
+                    {role.userCount}
+                  </Badge>
+                </TableCell>
+                {canManage && (
+                  <TableCell className="text-right">
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="icon-xs"
+                      className="text-destructive hover:bg-destructive/10 hover:text-destructive"
+                      disabled={deleteRole.isPending || role.isSystem || role.userCount > 0 || roles.length <= 1}
+                      onClick={() => remove(role)}
+                      aria-label={t('runtime.access.deleteRole', { name: role.name })}
+                      title={
+                        role.isSystem
+                          ? t('runtime.access.systemRole')
+                          : role.userCount > 0
+                            ? t('runtime.access.roleInUse')
+                            : t('runtime.access.deleteRole', { name: role.name })
+                      }
+                    >
+                      <Trash2 size={14} />
+                    </Button>
+                  </TableCell>
+                )}
+              </TableRow>
+            ))}
+          </TableBody>
+        </Table>
+      </div>
+      <ul className="space-y-0.5 text-[11px] leading-relaxed text-muted-foreground">
+        {RUNTIME_PERMISSIONS.map((permission) => (
+          <li key={permission}>
+            <span className="font-medium text-foreground">{t(`runtime.permissions.${permission}.label`)}</span>
+            {': '}
+            {t(`runtime.permissions.${permission}.hint`)}
           </li>
         ))}
       </ul>
@@ -97,7 +178,6 @@ function CreateRoleForm({ projectId }: { projectId: string }) {
   const fieldError = useFieldError()
   const createRole = useCreateRuntimeRole(projectId)
   const {
-    control,
     register,
     handleSubmit,
     reset,
@@ -105,7 +185,7 @@ function CreateRoleForm({ projectId }: { projectId: string }) {
     formState: { errors, isSubmitting },
   } = useForm<RuntimeRoleCreateFormValues>({
     resolver: zodResolver(runtimeRoleCreateSchema),
-    defaultValues: { name: '', code: '', canWrite: false },
+    defaultValues: { name: '', code: '', permissions: [] },
   })
 
   const onSubmit = handleSubmit(async (values) => {
@@ -113,7 +193,7 @@ function CreateRoleForm({ projectId }: { projectId: string }) {
       const role = await createRole.mutateAsync({
         name: values.name.trim(),
         code: values.code.trim().toUpperCase(),
-        canWrite: values.canWrite,
+        permissions: values.permissions,
       })
       toast.success(t('runtime.access.roleCreated', { name: role.name }))
       reset()
@@ -125,7 +205,7 @@ function CreateRoleForm({ projectId }: { projectId: string }) {
   return (
     <form className="space-y-2" onSubmit={(event) => void onSubmit(event)} noValidate>
       <FormErrorAlert message={errors.root?.server?.message} />
-      <div className="grid gap-2 sm:grid-cols-[1fr_1fr_auto_auto] sm:items-end">
+      <div className="grid gap-2 sm:grid-cols-[1fr_1fr_auto] sm:items-end">
         <Input
           label={t('runtime.access.roleName')}
           maxLength={RUNTIME_ROLE_NAME_MAX_LENGTH}
@@ -140,16 +220,6 @@ function CreateRoleForm({ projectId }: { projectId: string }) {
           className="font-mono uppercase"
           error={fieldError(errors.code)}
           {...register('code')}
-        />
-        <Controller
-          control={control}
-          name="canWrite"
-          render={({ field }) => (
-            <span className="flex h-9 items-center gap-2 text-xs">
-              <span id="new-role-write">{t('runtime.access.canWrite')}</span>
-              <Switch checked={field.value} onCheckedChange={field.onChange} aria-labelledby="new-role-write" />
-            </span>
-          )}
         />
         <Button type="submit" variant="outline" className="gap-1.5" disabled={isSubmitting}>
           <Plus size={14} aria-hidden="true" />

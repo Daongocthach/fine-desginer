@@ -9,8 +9,11 @@ import {
   ParseUUIDPipe,
   Patch,
   Post,
+  UseGuards,
 } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
+import { Throttle } from '@nestjs/throttler';
+import { UserThrottlerGuard } from '../../common/guards/user-throttler.guard';
 import { ProjectAccess } from '../../common/decorators/project-access.decorator';
 import { ProjectPermission } from '../../common/enums/project-permission.enum';
 import {
@@ -20,12 +23,14 @@ import {
   UpdateRuntimeSettingsDto,
   UpdateRuntimeUserDto,
 } from './dto/runtime-admin.dto';
+import { RuntimeLoginDto } from './dto/runtime-auth.dto';
 import { RuntimeAdminService } from './runtime-admin.service';
 
 /**
  * Runtime access of a project, managed from the designer. Reading the roles
- * needs VIEW (the widget property panel lists them); everything else needs
- * project ADMIN.
+ * needs VIEW (the widget and screen property panels list them) and so does
+ * signing the preview in as a test account; everything else needs project
+ * ADMIN. Settings and roles apply when published; accounts apply at once.
  */
 @ApiTags('Runtime access')
 @ApiBearerAuth()
@@ -41,7 +46,10 @@ export class RuntimeAdminController {
 
   @Patch('settings')
   @ProjectAccess(ProjectPermission.ADMIN, 'project')
-  @ApiOperation({ summary: 'Runtime sign-in mode and self-registration' })
+  @ApiOperation({
+    summary:
+      'Runtime sign-in mode, self-registration and token lifetimes (applied when published)',
+  })
   updateSettings(
     @Param('projectId', ParseUUIDPipe) projectId: string,
     @Body() dto: UpdateRuntimeSettingsDto,
@@ -90,6 +98,39 @@ export class RuntimeAdminController {
     return this.service.users(projectId);
   }
 
+  @Get('users/organization')
+  @ProjectAccess(ProjectPermission.ADMIN, 'project')
+  @ApiOperation({ summary: 'Departments and workshops already used by accounts' })
+  organization(@Param('projectId', ParseUUIDPipe) projectId: string) {
+    return this.service.organization(projectId);
+  }
+
+  @Get('users/:userId/events')
+  @ProjectAccess(ProjectPermission.ADMIN, 'project')
+  @ApiOperation({ summary: 'Recent sign-in events of a runtime account' })
+  userEvents(
+    @Param('projectId', ParseUUIDPipe) projectId: string,
+    @Param('userId', ParseUUIDPipe) userId: string,
+  ) {
+    return this.service.userEvents(projectId, userId);
+  }
+
+  @Post('preview-login')
+  @HttpCode(HttpStatus.OK)
+  @UseGuards(UserThrottlerGuard)
+  @Throttle({ default: { limit: 10, ttl: 60_000 } })
+  @ProjectAccess(ProjectPermission.VIEW, 'project')
+  @ApiOperation({
+    summary:
+      'Check a test runtime account for the designer preview (no runtime token is issued)',
+  })
+  previewLogin(
+    @Param('projectId', ParseUUIDPipe) projectId: string,
+    @Body() dto: RuntimeLoginDto,
+  ) {
+    return this.service.previewLogin(projectId, dto);
+  }
+
   @Post('users')
   @ProjectAccess(ProjectPermission.ADMIN, 'project')
   createUser(
@@ -103,7 +144,7 @@ export class RuntimeAdminController {
   @ProjectAccess(ProjectPermission.ADMIN, 'project')
   @ApiOperation({
     summary:
-      'Approve, disable, change role or reset the password of a runtime account',
+      'Approve, lock, change role or reset the password of a runtime account',
   })
   updateUser(
     @Param('projectId', ParseUUIDPipe) projectId: string,

@@ -1,160 +1,102 @@
 import { NotFoundException, UnauthorizedException } from '@nestjs/common';
-import type { ConfigService } from '@nestjs/config';
-import type { JwtService } from '@nestjs/jwt';
 import type { PrismaService } from '../../database/prisma.service';
-import type { JwtStrategy } from '../auth/jwt.strategy';
+import type { RuntimeAccessPolicy } from './runtime-access-policy';
 import type { RuntimeAuthService } from './runtime-auth.service';
+import type { RuntimePolicyService } from './runtime-policy';
 import { RuntimeViewerService } from './runtime-viewer.service';
 
 const PROJECT = '10000000-0000-4000-8000-000000000001';
 const OTHER = '10000000-0000-4000-8000-000000000002';
+const ROLE_OP = '20000000-0000-4000-8000-000000000001';
+const ROLE_GONE = '20000000-0000-4000-8000-000000000009';
+
+function policy(mode: 'PROJECT' | 'PUBLIC'): RuntimeAccessPolicy {
+  return {
+    mode,
+    registration: { allowed: false, defaultRoleId: ROLE_OP, requireApproval: true },
+    tokens: { accessTtlMinutes: 15, refreshTtlDays: 7 },
+    roles: [
+      {
+        id: ROLE_OP,
+        code: 'OPERATOR',
+        name: 'Operator',
+        permissions: ['tags.write', 'alarms.ack'],
+        startupScreenId: null,
+      },
+    ],
+  };
+}
 
 function setup(
-  mode: string | null,
-  overrides: {
-    member?: string | null;
-    runtimeToken?: boolean;
-    designerRole?: string;
-  } = {},
+  mode: 'PROJECT' | 'PUBLIC' | null,
+  account: { roleId?: string } | null = { roleId: ROLE_OP },
 ) {
   const prisma = {
     project: {
-      findUnique: jest
-        .fn()
-        .mockResolvedValue(mode ? { runtimeAuthMode: mode } : null),
-    },
-    projectMember: {
-      findUnique: jest
-        .fn()
-        .mockResolvedValue(
-          overrides.member === null
-            ? null
-            : { permission: overrides.member ?? 'EDIT' },
-        ),
+      findUnique: jest.fn().mockResolvedValue(mode ? { id: PROJECT } : null),
     },
   };
   const runtimeAuth = {
     verifyAccessToken: jest.fn((token: string) =>
       Promise.resolve(
-        overrides.runtimeToken && token.startsWith('runtime:')
-          ? {
-              sub: 'runtime-user',
-              pid: token.slice(8),
-              sid: 'session',
-              typ: 'runtime',
-            }
+        token.startsWith('runtime:')
+          ? { sub: 'runtime-user', pid: token.slice(8), tv: 0, typ: 'runtime' }
           : undefined,
       ),
     ),
-    sessionUser: jest
-      .fn()
-      .mockResolvedValue({
-        id: 'runtime-user',
-        role: { id: 'role-op', canWrite: true },
-      }),
-  };
-  const jwt = {
-    verifyAsync: jest.fn((token: string) =>
-      token === 'designer'
-        ? Promise.resolve({ sub: 'designer-user', sid: 's' })
-        : Promise.reject(new Error('bad')),
+    tokenAccount: jest.fn().mockResolvedValue(
+      account
+        ? { id: 'runtime-user', employeeCode: 'NV001', roleId: account.roleId, status: 'ACTIVE', tokenVersion: 0 }
+        : undefined,
     ),
   };
-  const jwtStrategy = {
-    validate: jest
-      .fn()
-      .mockResolvedValue({
-        id: 'designer-user',
-        role: overrides.designerRole ?? 'ENGINEER',
-      }),
+  const policies = {
+    current: jest.fn().mockResolvedValue(policy(mode ?? 'PROJECT')),
   };
-  const config = { getOrThrow: () => 'secret' };
   return new RuntimeViewerService(
     prisma as unknown as PrismaService,
-    jwt as unknown as JwtService,
-    config as unknown as ConfigService,
-    jwtStrategy as unknown as JwtStrategy,
     runtimeAuth as unknown as RuntimeAuthService,
+    policies as unknown as RuntimePolicyService,
   );
 }
 
 describe('RuntimeViewerService.resolve', () => {
   it('rejects unknown projects', async () => {
-    await expect(
-      setup(null).resolve(PROJECT, undefined),
-    ).rejects.toBeInstanceOf(NotFoundException);
+    await expect(setup(null).resolve(PROJECT, undefined)).rejects.toBeInstanceOf(NotFoundException);
   });
 
-  it('lets anonymous viewers in only for PUBLIC projects, read-only and role-filtered', async () => {
-    await expect(
-      setup('PUBLIC').resolve(PROJECT, undefined),
-    ).resolves.toMatchObject({
+  it('lets anonymous viewers in only for PUBLIC projects, without permissions', async () => {
+    await expect(setup('PUBLIC').resolve(PROJECT, undefined)).resolves.toMatchObject({
       kind: 'anonymous',
-      unrestricted: false,
       roleId: null,
+      permissions: [],
       canWrite: false,
     });
-    await expect(
-      setup('PROJECT').resolve(PROJECT, undefined),
-    ).rejects.toBeInstanceOf(UnauthorizedException);
-    await expect(
-      setup('DESIGNER').resolve(PROJECT, undefined),
-    ).rejects.toBeInstanceOf(UnauthorizedException);
+    await expect(setup('PROJECT').resolve(PROJECT, undefined)).rejects.toBeInstanceOf(UnauthorizedException);
   });
 
-  it('maps a runtime token of the project to its role', async () => {
-    const service = setup('PROJECT', { runtimeToken: true });
-    await expect(
-      service.resolve(PROJECT, `runtime:${PROJECT}`),
-    ).resolves.toMatchObject({
+  it('maps a runtime token of the project to the published role and its permissions', async () => {
+    await expect(setup('PROJECT').resolve(PROJECT, `runtime:${PROJECT}`)).resolves.toMatchObject({
       kind: 'runtime',
-      roleId: 'role-op',
+      roleId: ROLE_OP,
+      role: { code: 'OPERATOR' },
+      permissions: ['tags.write', 'alarms.ack'],
       canWrite: true,
-      unrestricted: false,
+      employeeCode: 'NV001',
     });
   });
 
-  it('rejects runtime tokens of another project and in DESIGNER mode', async () => {
+  it('gives no permissions when the active release does not have the account role', async () => {
     await expect(
-      setup('PROJECT', { runtimeToken: true }).resolve(
-        PROJECT,
-        `runtime:${OTHER}`,
-      ),
-    ).rejects.toBeInstanceOf(UnauthorizedException);
-    await expect(
-      setup('DESIGNER', { runtimeToken: true }).resolve(
-        PROJECT,
-        `runtime:${PROJECT}`,
-      ),
-    ).rejects.toBeInstanceOf(UnauthorizedException);
+      setup('PROJECT', { roleId: ROLE_GONE }).resolve(PROJECT, `runtime:${PROJECT}`),
+    ).resolves.toMatchObject({ roleId: ROLE_GONE, role: null, permissions: [], canWrite: false });
   });
 
-  it('lets project members in unrestricted; OPERATOR accounts cannot write', async () => {
-    await expect(
-      setup('DESIGNER').resolve(PROJECT, 'designer'),
-    ).resolves.toMatchObject({
-      kind: 'designer',
-      unrestricted: true,
-      canWrite: true,
-    });
-    await expect(
-      setup('DESIGNER', { member: 'VIEW' }).resolve(PROJECT, 'designer'),
-    ).resolves.toMatchObject({
-      canWrite: false,
-    });
-    await expect(
-      setup('PROJECT', { designerRole: 'OPERATOR' }).resolve(
-        PROJECT,
-        'designer',
-      ),
-    ).resolves.toMatchObject({
-      canWrite: false,
-    });
-  });
-
-  it('rejects designer accounts without project access', async () => {
-    await expect(
-      setup('DESIGNER', { member: null }).resolve(PROJECT, 'designer'),
-    ).rejects.toBeInstanceOf(UnauthorizedException);
+  it('rejects runtime tokens of another project, revoked accounts and designer tokens', async () => {
+    await expect(setup('PROJECT').resolve(PROJECT, `runtime:${OTHER}`)).rejects.toBeInstanceOf(UnauthorizedException);
+    await expect(setup('PROJECT', null).resolve(PROJECT, `runtime:${PROJECT}`)).rejects.toBeInstanceOf(
+      UnauthorizedException,
+    );
+    await expect(setup('PUBLIC').resolve(PROJECT, 'designer-token')).rejects.toBeInstanceOf(UnauthorizedException);
   });
 });

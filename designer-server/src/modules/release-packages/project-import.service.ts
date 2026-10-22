@@ -5,6 +5,7 @@ import {
   NotFoundException,
   OnModuleDestroy,
   OnModuleInit,
+  Optional,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { Prisma, ProjectStatus, TranslationStatus } from '@prisma/client';
@@ -21,6 +22,7 @@ import { normalizeModbusTag } from '../datasources/modbus/modbus-tag';
 import { DocumentsService } from '../hmi/documents.service';
 import { checksum } from '../hmi/hmi-errors';
 import { DEFAULT_RUNTIME_ROLES } from '../runtime/runtime.constants';
+import { RuntimeStoreService } from '../runtime-store/runtime-store.service';
 import type { CommitProjectImportDto } from './dto/project-import.dto';
 import { parseProjectPackage } from './package-parse';
 import { packageError, readPackageZip } from './package-zip';
@@ -71,6 +73,7 @@ export class ProjectImportService implements OnModuleInit, OnModuleDestroy {
     private readonly storage: ReleaseStorage,
     private readonly documents: DocumentsService,
     config: ConfigService,
+    @Optional() private readonly runtimeStore?: RuntimeStoreService,
   ) {
     this.maxFiles = config.get<number>('PROJECT_IMPORT_MAX_FILES', 5000);
     this.maxUncompressedBytes = config.get<number>('PROJECT_IMPORT_MAX_UNCOMPRESSED_BYTES', 500 * 1024 * 1024);
@@ -200,8 +203,8 @@ export class ProjectImportService implements OnModuleInit, OnModuleDestroy {
               status: ProjectStatus.STOPPED,
               screenWidth: data.project.screenWidth,
               screenHeight: data.project.screenHeight,
-              // Runtime access is never imported: designer accounts only until an admin changes it.
-              runtimeAuthMode: 'DESIGNER',
+              // Runtime accounts are never imported: no registration until an admin changes it.
+              runtimeAuthMode: 'PROJECT',
               runtimeAllowRegister: false,
             },
           });
@@ -215,7 +218,16 @@ export class ProjectImportService implements OnModuleInit, OnModuleDestroy {
 
           if (remapped.runtimeRoles.length) {
             await tx.projectRuntimeRole.createMany({
-              data: remapped.runtimeRoles.map((role) => ({ id: role.id, projectId, code: role.code, name: role.name, description: role.description, canWrite: role.canWrite, sortOrder: role.sortOrder })),
+              data: remapped.runtimeRoles.map((role) => ({
+                id: role.id,
+                projectId,
+                code: role.code,
+                name: role.name,
+                description: role.description,
+                permissions: role.permissions,
+                isSystem: DEFAULT_RUNTIME_ROLES.some((item) => item.code === role.code),
+                sortOrder: role.sortOrder,
+              })),
             });
             if (remapped.defaultRoleId) await tx.project.update({ where: { id: projectId }, data: { runtimeDefaultRoleId: remapped.defaultRoleId } });
           } else {
@@ -291,6 +303,12 @@ export class ProjectImportService implements OnModuleInit, OnModuleDestroy {
               config: (screen.config ?? {}) as Prisma.InputJsonValue,
             })),
           });
+          // Startup screens of roles once the screens exist.
+          for (const role of remapped.runtimeRoles)
+            if (role.startupScreenId)
+              await tx.projectRuntimeRole.update({ where: { id: role.id }, data: { startupScreenId: role.startupScreenId } });
+          // The imported project gets its own (empty) runtime account schema.
+          await this.runtimeStore?.ensure(projectId, tx);
 
           if (remapped.assets.length)
             await tx.projectAsset.createMany({

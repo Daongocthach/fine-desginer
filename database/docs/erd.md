@@ -18,10 +18,12 @@ users ─ auth_sessions ─ refresh_tokens
   │    ├─ component_definitions ─ component_versions
   │    ├─ project_assets / project_code_assets / project_symbols
   │    ├─ project_database_connections
-  │    └─ project_runtime_roles ─ project_runtime_users
-  │                                  └─ project_runtime_sessions
-  │                                       └─ project_runtime_refresh_tokens
+  │    └─ project_runtime_roles (startup_screen_id → screens)
   └─ agent_conversations
+
+Schema riêng của mỗi project (ngoài Prisma, không có FK sang public):
+proj_<id>.users ─ refresh_tokens
+           └─ auth_events
 ```
 
 ## Foreign key
@@ -69,10 +71,7 @@ Mỗi hàng mô tả phía chứa FK → model được tham chiếu. Nullable c
 | `agent_conversations`            | `userId` (user)                             | `users` → `id`                            | Không    | Cascade           |
 | `agent_messages`                 | `conversationId` (conversation)             | `agent_conversations` → `id`              | Không    | Cascade           |
 | `project_runtime_roles`          | `projectId` (project)                       | `projects` → `id`                         | Không    | Cascade           |
-| `project_runtime_users`          | `projectId` (project)                       | `projects` → `id`                         | Không    | Cascade           |
-| `project_runtime_users`          | `roleId` (role)                             | `project_runtime_roles` → `id`            | Không    | Restrict          |
-| `project_runtime_sessions`       | `userId` (user)                             | `project_runtime_users` → `id`            | Không    | Cascade           |
-| `project_runtime_refresh_tokens` | `sessionId` (session)                       | `project_runtime_sessions` → `id`         | Không    | Cascade           |
+| `project_runtime_roles`          | `startupScreenId` (startupScreen)           | `screens` → `id`                          | Có       | SetNull           |
 | `project_database_connections`   | `projectId` (project)                       | `projects` → `id`                         | Không    | Cascade           |
 
 ## Cardinality và liên kết không có FK

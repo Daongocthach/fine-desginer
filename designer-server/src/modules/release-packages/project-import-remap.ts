@@ -188,10 +188,10 @@ export function remapProjectPackage(pkg: ProjectPackage, options: RemapOptions):
       });
   }
 
-  if (pkg.project.runtime.authMode !== 'DESIGNER' || pkg.project.runtime.allowRegister)
+  if (pkg.project.runtime.authMode !== 'PROJECT' || pkg.project.runtime.allowRegister)
     warnings.push({
       code: 'RUNTIME_ACCESS_RESET',
-      message: `Runtime access was reset to designer accounts (source: ${pkg.project.runtime.authMode}); runtime accounts are never imported`,
+      message: `Runtime access was reset to project accounts without registration (source: ${pkg.project.runtime.authMode}); runtime accounts are never imported`,
       params: { mode: pkg.project.runtime.authMode },
     });
 
@@ -218,7 +218,11 @@ export function remapProjectPackage(pkg: ProjectPackage, options: RemapOptions):
     // Project-wide terms: nothing to remap.
     glossary: pkg.glossary ?? [],
     tags,
-    runtimeRoles: pkg.runtimeRoles.map((role) => ({ ...role, id: mapId(role.id) })),
+    runtimeRoles: pkg.runtimeRoles.map((role) => ({
+      ...role,
+      id: mapId(role.id),
+      startupScreenId: role.startupScreenId && ids.has(role.startupScreenId) ? mapId(role.startupScreenId) : null,
+    })),
     defaultRoleId: pkg.project.runtime.defaultRoleId ? (ids.get(pkg.project.runtime.defaultRoleId) ?? null) : null,
     assets: pkg.assets.map((asset) => ({ ...asset, id: mapId(asset.id), url: options.urls.get(asset.url) ?? asset.url })),
     warnings,

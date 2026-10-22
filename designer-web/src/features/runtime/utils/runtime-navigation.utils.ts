@@ -1,5 +1,3 @@
-import { ROUTES } from '@/constants/routes'
-
 /** Paths served by the server (Runtime builds), not by the designer app's router. */
 export function isServerRuntimePath(path: string) {
   return path === '/runtime' || path.startsWith('/runtime/')
@@ -14,9 +12,4 @@ export function safeRedirectPath(value: string | null | undefined): string | nul
   } catch {
     return null
   }
-}
-
-/** Designer login page that returns to `path` (used by the standalone Runtime build). */
-export function designerLoginUrl(path: string) {
-  return `${ROUTES.login}?redirect=${encodeURIComponent(path)}`
 }

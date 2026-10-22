@@ -10,6 +10,7 @@ import { AuthUser } from '../../common/interfaces/auth-user.interface';
 import { PrismaService } from '../../database/prisma.service';
 import { DatasourcesService } from '../datasources/datasources.service';
 import { DEFAULT_RUNTIME_ROLES } from '../runtime/runtime.constants';
+import { RuntimeStoreService } from '../runtime-store/runtime-store.service';
 import { CreateProjectDto } from './dto/create-project.dto';
 import {
   ProjectTagPageQueryDto,
@@ -27,6 +28,7 @@ export class ProjectsService {
     private readonly projectImages: ProjectImagesService,
     @Optional() private readonly datasources?: DatasourcesService,
     @Optional() private readonly audit?: AuditService,
+    @Optional() private readonly runtimeStore?: RuntimeStoreService,
   ) {}
 
   async findAll(user: AuthUser) {
@@ -99,13 +101,15 @@ export class ProjectsService {
             permission: 'ADMIN',
           },
         });
-        // Runtime roles that widgets can be restricted to.
+        // Runtime roles that screens and widgets can be restricted to, and
+        // the project's own schema for its runtime accounts.
         await tx.projectRuntimeRole.createMany({
           data: DEFAULT_RUNTIME_ROLES.map((role) => ({
             projectId: created.id,
             ...role,
           })),
         });
+        await this.runtimeStore?.ensure(created.id, tx);
         await tx.screen.create({
           data: {
             projectId: created.id,
@@ -226,15 +230,20 @@ export class ProjectsService {
   }
 
   /**
-   * The project's connections, tags and bindings cascade in the database;
-   * their OPC UA sessions and cached values are released afterwards.
+   * The project's connections, tags and bindings cascade in the database and
+   * its runtime schema (accounts) is dropped with it; OPC UA sessions and
+   * cached values are released afterwards.
    */
   async remove(id: string) {
     const connections = await this.prisma.datasource.findMany({
       where: { projectId: id },
       select: { id: true, config: true },
     });
-    const deleted = await this.prisma.project.delete({ where: { id } });
+    const deleted = await this.prisma.$transaction(async (tx) => {
+      const project = await tx.project.delete({ where: { id } });
+      await this.runtimeStore?.drop(id, tx);
+      return project;
+    });
     await this.projectImages.remove(deleted.thumbnailUrl, id);
     await this.datasources?.releaseConnections(connections, id);
     return deleted;

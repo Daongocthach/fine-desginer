@@ -10,9 +10,9 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { Input } from '@/common/components/ui/input'
 import { useRuntimeLogin, useRuntimeRegister } from '../hooks/useRuntimeSession'
 import {
-  RUNTIME_DISPLAY_NAME_MAX_LENGTH,
+  RUNTIME_EMPLOYEE_CODE_MAX_LENGTH,
+  RUNTIME_ORGANIZATION_MAX_LENGTH,
   RUNTIME_PASSWORD_MAX_LENGTH,
-  RUNTIME_USERNAME_MAX_LENGTH,
   runtimeLoginSchema,
   runtimeRegisterSchema,
   type RuntimeLoginFormValues,
@@ -27,7 +27,11 @@ export interface RuntimeAuthScreenProps {
   onCancel?: () => void
 }
 
-/** Sign-in (and optional registration) with a runtime account of the project. */
+/**
+ * Sign-in (and optional registration) with a runtime account of the project:
+ * employee code (MSNV) and password; registration also asks the department
+ * and workshop.
+ */
 export function RuntimeAuthScreen({ access, onCancel }: RuntimeAuthScreenProps) {
   const { t } = useTranslation()
   const [view, setView] = useState<'login' | 'register'>('login')
@@ -40,7 +44,7 @@ export function RuntimeAuthScreen({ access, onCancel }: RuntimeAuthScreenProps) 
           <CardTitle className="text-lg">
             {view === 'login' ? t('runtime.auth.loginTitle') : t('runtime.auth.registerTitle')}
           </CardTitle>
-          <CardDescription>{access.projectName ?? t('runtime.auth.projectFallback')}</CardDescription>
+          <CardDescription>{access.projectName || t('runtime.auth.projectFallback')}</CardDescription>
         </CardHeader>
         <CardContent className="space-y-4">
           {registered && view === 'login' && <SuccessNotice message={t('runtime.auth.registered')} />}
@@ -49,7 +53,8 @@ export function RuntimeAuthScreen({ access, onCancel }: RuntimeAuthScreenProps) 
           ) : (
             <RuntimeRegisterForm
               projectId={access.projectId}
-              onRegistered={() => {
+              requireApproval={access.requireApproval}
+              onPendingApproval={() => {
                 setRegistered(true)
                 setView('login')
               }}
@@ -89,12 +94,12 @@ function RuntimeLoginForm({ projectId }: { projectId: string }) {
     formState: { errors, isSubmitting },
   } = useForm<RuntimeLoginFormValues>({
     resolver: zodResolver(runtimeLoginSchema),
-    defaultValues: { username: '', password: '' },
+    defaultValues: { employeeCode: '', password: '' },
   })
 
   const onSubmit = handleSubmit(async (values) => {
     try {
-      await login.mutateAsync({ username: values.username.trim(), password: values.password })
+      await login.mutateAsync({ employeeCode: values.employeeCode.trim(), password: values.password })
     } catch (error) {
       setError('root.server', { message: runtimeAuthErrorMessage(error, t, 'login') })
     }
@@ -104,12 +109,13 @@ function RuntimeLoginForm({ projectId }: { projectId: string }) {
     <form className="space-y-3" onSubmit={(event) => void onSubmit(event)} noValidate>
       <FormErrorAlert message={errors.root?.server?.message} />
       <Input
-        label={t('runtime.auth.username')}
+        label={t('runtime.auth.employeeCode')}
         autoComplete="username"
-        maxLength={RUNTIME_USERNAME_MAX_LENGTH}
+        maxLength={RUNTIME_EMPLOYEE_CODE_MAX_LENGTH}
         required
-        error={fieldError(errors.username)}
-        {...register('username')}
+        className="uppercase"
+        error={fieldError(errors.employeeCode)}
+        {...register('employeeCode')}
       />
       <Input
         label={t('runtime.auth.password')}
@@ -128,10 +134,20 @@ function RuntimeLoginForm({ projectId }: { projectId: string }) {
   )
 }
 
-function RuntimeRegisterForm({ projectId, onRegistered }: { projectId: string; onRegistered: () => void }) {
+function RuntimeRegisterForm({
+  projectId,
+  requireApproval,
+  onPendingApproval,
+}: {
+  projectId: string
+  requireApproval: boolean
+  /** The account waits for approval; without approval the new account is signed in at once. */
+  onPendingApproval: () => void
+}) {
   const { t } = useTranslation()
   const fieldError = useFieldError()
   const registerAccount = useRuntimeRegister(projectId)
+  const login = useRuntimeLogin(projectId)
   const {
     register,
     handleSubmit,
@@ -139,17 +155,20 @@ function RuntimeRegisterForm({ projectId, onRegistered }: { projectId: string; o
     formState: { errors, isSubmitting },
   } = useForm<RuntimeRegisterFormValues>({
     resolver: zodResolver(runtimeRegisterSchema),
-    defaultValues: { displayName: '', username: '', password: '', confirmPassword: '' },
+    defaultValues: { employeeCode: '', department: '', workshop: '', password: '', confirmPassword: '' },
   })
 
   const onSubmit = handleSubmit(async (values) => {
     try {
-      await registerAccount.mutateAsync({
-        displayName: values.displayName.trim(),
-        username: values.username.trim(),
+      const employeeCode = values.employeeCode.trim()
+      const result = await registerAccount.mutateAsync({
+        employeeCode,
+        department: values.department.trim(),
+        workshop: values.workshop.trim(),
         password: values.password,
       })
-      onRegistered()
+      if (result.pendingApproval) onPendingApproval()
+      else await login.mutateAsync({ employeeCode, password: values.password })
     } catch (error) {
       setError('root.server', { message: runtimeAuthErrorMessage(error, t, 'register') })
     }
@@ -159,22 +178,32 @@ function RuntimeRegisterForm({ projectId, onRegistered }: { projectId: string; o
     <form className="space-y-3" onSubmit={(event) => void onSubmit(event)} noValidate>
       <FormErrorAlert message={errors.root?.server?.message} />
       <Input
-        enableSymbols
-        label={t('runtime.auth.displayName')}
-        autoComplete="name"
-        maxLength={RUNTIME_DISPLAY_NAME_MAX_LENGTH}
+        label={t('runtime.auth.employeeCode')}
+        autoComplete="username"
+        maxLength={RUNTIME_EMPLOYEE_CODE_MAX_LENGTH}
         required
-        error={fieldError(errors.displayName)}
-        {...register('displayName')}
+        className="uppercase"
+        hint={t('runtime.auth.employeeCodeHint')}
+        error={fieldError(errors.employeeCode)}
+        {...register('employeeCode')}
       />
       <Input
-        label={t('runtime.auth.username')}
-        autoComplete="username"
-        maxLength={RUNTIME_USERNAME_MAX_LENGTH}
+        enableSymbols
+        label={t('runtime.auth.department')}
+        autoComplete="organization-title"
+        maxLength={RUNTIME_ORGANIZATION_MAX_LENGTH}
         required
-        hint={t('runtime.auth.usernameHint')}
-        error={fieldError(errors.username)}
-        {...register('username')}
+        error={fieldError(errors.department)}
+        {...register('department')}
+      />
+      <Input
+        enableSymbols
+        label={t('runtime.auth.workshop')}
+        autoComplete="off"
+        maxLength={RUNTIME_ORGANIZATION_MAX_LENGTH}
+        required
+        error={fieldError(errors.workshop)}
+        {...register('workshop')}
       />
       <Input
         label={t('runtime.auth.password')}
@@ -194,7 +223,7 @@ function RuntimeRegisterForm({ projectId, onRegistered }: { projectId: string; o
         error={fieldError(errors.confirmPassword)}
         {...register('confirmPassword')}
       />
-      <p className="text-xs text-muted-foreground">{t('runtime.auth.approvalNote')}</p>
+      {requireApproval && <p className="text-xs text-muted-foreground">{t('runtime.auth.approvalNote')}</p>}
       <Button type="submit" className="w-full gap-2" disabled={isSubmitting}>
         <UserPlus size={16} aria-hidden="true" />
         {isSubmitting ? t('runtime.auth.registering') : t('runtime.auth.register')}

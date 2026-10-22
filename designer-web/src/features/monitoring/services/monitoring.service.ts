@@ -1,5 +1,4 @@
 import { api, runtimeRequest, withQuery } from '@/services/api'
-import type { RuntimeCredential } from '@/features/runtime/types/runtime.types'
 import type {
   AlarmEvent,
   AlarmEventsQuery,
@@ -45,33 +44,19 @@ export function getTagHistory(projectId: string, query: TagHistoryQuery, signal?
   return api.get<TagHistoryResponse>(withQuery(`${project(projectId)}/tag-history`, historyParams(query)), { signal })
 }
 
-export function listRuntimeAlarms(
-  projectId: string,
-  credential: RuntimeCredential,
-  query: AlarmEventsQuery,
-  signal?: AbortSignal,
-) {
-  return runtimeRequest<AlarmEvent[]>(projectId, withQuery('/alarms', { ...query }), { credential, signal })
+export function listRuntimeAlarms(projectId: string, query: AlarmEventsQuery, signal?: AbortSignal) {
+  return runtimeRequest<AlarmEvent[]>(projectId, withQuery('/alarms', { ...query }), { signal })
 }
 
-export function acknowledgeRuntimeAlarms(projectId: string, credential: RuntimeCredential, eventIds?: string[]) {
+export function acknowledgeRuntimeAlarms(projectId: string, eventIds?: string[]) {
   return runtimeRequest<{ acknowledged: number }>(projectId, '/alarms/ack', {
-    credential,
     method: 'POST',
     body: eventIds ? { eventIds } : {},
   })
 }
 
-export function getRuntimeTagHistory(
-  projectId: string,
-  credential: RuntimeCredential,
-  query: TagHistoryQuery,
-  signal?: AbortSignal,
-) {
-  return runtimeRequest<TagHistoryResponse>(projectId, withQuery('/tag-history', historyParams(query)), {
-    credential,
-    signal,
-  })
+export function getRuntimeTagHistory(projectId: string, query: TagHistoryQuery, signal?: AbortSignal) {
+  return runtimeRequest<TagHistoryResponse>(projectId, withQuery('/tag-history', historyParams(query)), { signal })
 }
 
 export function listAuditLogs(

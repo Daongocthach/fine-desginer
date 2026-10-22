@@ -152,7 +152,9 @@ export interface PackageRuntimeRole {
   code: string;
   name: string;
   description: string | null;
-  canWrite: boolean;
+  /** Runtime permission codes; packages built before permissions only had `canWrite`. */
+  permissions: string[];
+  startupScreenId: string | null;
   sortOrder: number;
 }
 

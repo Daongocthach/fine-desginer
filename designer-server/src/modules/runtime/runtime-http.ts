@@ -3,10 +3,14 @@ import type { ConfigService } from '@nestjs/config';
 import type { CookieOptions, Request } from 'express';
 import { runtimeCookiePath } from './runtime.constants';
 
-/** Same cookie policy as the designer refresh cookie, scoped to one project's runtime auth routes. */
+/**
+ * Same cookie policy as the designer refresh cookie, scoped to one project's
+ * runtime auth routes; it lives as long as the project's refresh tokens.
+ */
 export function runtimeCookieOptions(
   config: ConfigService,
   projectId: string,
+  refreshTtlDays: number,
 ): CookieOptions {
   const isProduction = config.get<string>('NODE_ENV') === 'production';
   const configured = config
@@ -23,8 +27,7 @@ export function runtimeCookieOptions(
     secure,
     sameSite,
     path: runtimeCookiePath(projectId),
-    maxAge:
-      config.get<number>('REFRESH_TOKEN_TTL_DAYS', 7) * 24 * 60 * 60 * 1000,
+    maxAge: refreshTtlDays * 24 * 60 * 60 * 1000,
   };
 }
 

@@ -6,5 +6,5 @@ import { RuntimeShell } from '@/features/runtime/components/RuntimeShell'
  * route is the fallback when the designer app itself serves the URL.
  */
 export default function RuntimePage() {
-  return <RuntimeShell designerLogin="route" />
+  return <RuntimeShell />
 }

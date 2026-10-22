@@ -165,15 +165,20 @@ model Project {
   activePublication   ProjectPublication? @relation("ActivePublication", fields: [activePublicationId], references: [id], onDelete: SetNull, onUpdate: NoAction)
   components      ComponentDefinition[]
   assets          ProjectAsset[]
-  /// Who may open the runtime: DESIGNER (designer accounts with project access), PROJECT (runtime accounts of the project), PUBLIC (anyone; runtime login optional).
-  runtimeAuthMode      String              @default("DESIGNER") @map("runtime_auth_mode") @db.VarChar(20)
-  /// Runtime self-registration; new accounts wait for approval (PENDING).
+  /// Who may open the runtime: PROJECT (runtime accounts of the project) or PUBLIC (anyone; runtime login optional).
+  /// Draft settings: the runtime applies the copy published with the active release.
+  runtimeAuthMode      String              @default("PROJECT") @map("runtime_auth_mode") @db.VarChar(20)
+  /// Runtime self-registration.
   runtimeAllowRegister Boolean             @default(false) @map("runtime_allow_register")
+  /// Self-registered accounts wait for approval (PENDING) before they can sign in.
+  runtimeRequireApproval Boolean           @default(true) @map("runtime_require_approval")
   /// Role of self-registered accounts. Null: the first role of the project.
   runtimeDefaultRoleId String?             @map("runtime_default_role_id") @db.Uuid
   runtimeDefaultRole   ProjectRuntimeRole? @relation("RuntimeDefaultRole", fields: [runtimeDefaultRoleId], references: [id], onDelete: SetNull, onUpdate: NoAction)
+  /// Lifetime of runtime access tokens (minutes) and refresh tokens (days).
+  runtimeAccessTokenTtlMinutes Int         @default(15) @map("runtime_access_token_ttl_minutes")
+  runtimeRefreshTokenTtlDays   Int         @default(7) @map("runtime_refresh_token_ttl_days")
   runtimeRoles         ProjectRuntimeRole[] @relation("ProjectRuntimeRoles")
-  runtimeUsers         ProjectRuntimeUser[]
   databaseConnections  ProjectDatabaseConnection[]
   datasources          Datasource[]
   alarms               TagAlarm[]
@@ -364,6 +369,7 @@ model Screen {
   document      ScreenDocumentRow?
   eventHandlers EventHandler[]
   agentConversations AgentConversation[]
+  runtimeStartupFor ProjectRuntimeRole[]
   createdAt     DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt     DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
 
@@ -663,78 +669,31 @@ model AgentMessage {
   @@map("agent_messages")
 }
 
-/// Role of the runtime accounts of one project. Widgets list the role ids allowed to see them (`config.access.allowedRoleIds`).
+/// Role of the runtime accounts of one project (design data, published with each release).
+/// Widgets and screens list the role ids allowed to see them (`config.access.allowedRoleIds`).
+/// Runtime accounts live in the project's own schema (`proj_<id>.users.role_id`, no foreign key).
 model ProjectRuntimeRole {
-  id          String               @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  projectId   String               @map("project_id") @db.Uuid
-  code        String               @db.VarChar(50)
-  name        String               @db.VarChar(100)
-  description String?              @db.VarChar(500)
-  /// May write tags from runtime (write actions and write bindings of the widgets it sees).
-  canWrite    Boolean              @default(false) @map("can_write")
-  sortOrder   Int                  @default(0) @map("sort_order")
-  project     Project              @relation("ProjectRuntimeRoles", fields: [projectId], references: [id], onDelete: Cascade, onUpdate: NoAction)
-  defaultFor  Project[]            @relation("RuntimeDefaultRole")
-  users       ProjectRuntimeUser[]
-  createdAt   DateTime             @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt   DateTime             @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+  id              String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  projectId       String    @map("project_id") @db.Uuid
+  code            String    @db.VarChar(50)
+  name            String    @db.VarChar(100)
+  description     String?   @db.VarChar(500)
+  /// Runtime permission codes (RUNTIME_PERMISSIONS: tags.write, alarms.ack, users.view, users.manage).
+  permissions     String[]  @default([])
+  /// Screen the role opens first. Null: the project's startup screen (or the first screen it may open).
+  startupScreenId String?   @map("startup_screen_id") @db.Uuid
+  /// Created with the project; cannot be deleted.
+  isSystem        Boolean   @default(false) @map("is_system")
+  sortOrder       Int       @default(0) @map("sort_order")
+  project         Project   @relation("ProjectRuntimeRoles", fields: [projectId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  startupScreen   Screen?   @relation(fields: [startupScreenId], references: [id], onDelete: SetNull, onUpdate: NoAction)
+  defaultFor      Project[] @relation("RuntimeDefaultRole")
+  createdAt       DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt       DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
 
   @@unique([projectId, code], map: "uq_project_runtime_roles_project_code")
   @@index([projectId, sortOrder], map: "idx_project_runtime_roles_project_sort")
   @@map("project_runtime_roles")
-}
-
-/// Runtime (HMI operator) account of one project; separate from designer users.
-model ProjectRuntimeUser {
-  id           String                  @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  projectId    String                  @map("project_id") @db.Uuid
-  username     String                  @db.VarChar(100)
-  passwordHash String                  @map("password_hash")
-  displayName  String?                 @map("display_name") @db.VarChar(150)
-  roleId       String                  @map("role_id") @db.Uuid
-  /// PENDING (self-registered, waiting for approval) | ACTIVE | DISABLED
-  status       String                  @default("ACTIVE") @db.VarChar(20)
-  lastLoginAt  DateTime?               @map("last_login_at") @db.Timestamptz(6)
-  project      Project                 @relation(fields: [projectId], references: [id], onDelete: Cascade, onUpdate: NoAction)
-  role         ProjectRuntimeRole      @relation(fields: [roleId], references: [id], onDelete: Restrict, onUpdate: NoAction)
-  sessions     ProjectRuntimeSession[]
-  createdAt    DateTime                @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt    DateTime                @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
-
-  @@unique([projectId, username], map: "uq_project_runtime_users_project_username")
-  @@index([roleId], map: "idx_project_runtime_users_role_id")
-  @@map("project_runtime_users")
-}
-
-model ProjectRuntimeSession {
-  id            String                       @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  userId        String                       @map("user_id") @db.Uuid
-  expiresAt     DateTime                     @map("expires_at") @db.Timestamptz(6)
-  revokedAt     DateTime?                    @map("revoked_at") @db.Timestamptz(6)
-  userAgent     String?                      @map("user_agent") @db.VarChar(500)
-  ipAddress     String?                      @map("ip_address") @db.VarChar(100)
-  user          ProjectRuntimeUser           @relation(fields: [userId], references: [id], onDelete: Cascade, onUpdate: NoAction)
-  refreshTokens ProjectRuntimeRefreshToken[]
-  createdAt     DateTime                     @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt     DateTime                     @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
-
-  @@index([userId], map: "idx_project_runtime_sessions_user_id")
-  @@index([expiresAt], map: "idx_project_runtime_sessions_expires_at")
-  @@map("project_runtime_sessions")
-}
-
-model ProjectRuntimeRefreshToken {
-  id        String                @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  sessionId String                @map("session_id") @db.Uuid
-  tokenHash String                @unique @map("token_hash") @db.VarChar(64)
-  expiresAt DateTime              @map("expires_at") @db.Timestamptz(6)
-  usedAt    DateTime?             @map("used_at") @db.Timestamptz(6)
-  revokedAt DateTime?             @map("revoked_at") @db.Timestamptz(6)
-  session   ProjectRuntimeSession @relation(fields: [sessionId], references: [id], onDelete: Cascade, onUpdate: NoAction)
-  createdAt DateTime              @default(now()) @map("created_at") @db.Timestamptz(6)
-
-  @@index([sessionId], map: "idx_project_runtime_refresh_tokens_session_id")
-  @@map("project_runtime_refresh_tokens")
 }
 
 /// External database connection of one project (phase 1: configuration + connection test only).

@@ -10,6 +10,7 @@ import { DocumentsService } from './documents.service';
 import { invalid } from './hmi-errors';
 import { ReleaseBuildSignal } from './release-build-signal';
 import { collectPackageData } from './release-package-data';
+import { buildRuntimeAccessPolicy, type RuntimeAccessPolicy } from '../runtime/runtime-access-policy';
 
 export const RELEASE_FORMAT = 2;
 
@@ -70,6 +71,8 @@ export interface ReleaseSnapshotV2 {
   codeAssets: unknown[];
   /** Screen- and project-level event handlers (absent in releases published before them). */
   eventHandlers?: unknown[];
+  /** Runtime roles, permissions, registration and token rules (absent in releases published before them). */
+  runtimeAccess?: RuntimeAccessPolicy;
 }
 
 /**
@@ -204,6 +207,7 @@ export class ReleasesService {
           // Only the code the release runs: referenced scripts/HTML and the scripts they import.
           codeAssets: JSON.parse(JSON.stringify(releaseCodeAssets(project.codeAssets, widgetRows, project.eventHandlers))) as unknown[],
           eventHandlers: JSON.parse(JSON.stringify(project.eventHandlers)) as unknown[],
+          runtimeAccess: await buildRuntimeAccessPolicy(tx, projectId),
         };
         // Everything the build and the package need is fixed here, in the same
         // transaction as the snapshot; the build never reads the draft.

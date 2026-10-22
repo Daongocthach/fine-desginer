@@ -1,43 +1,44 @@
 import type { ProjectStatusType } from '@/features/projects/types'
 
 /**
- * How the runtime of a project is opened:
- * - `DESIGNER`: designer accounts with project access (default).
- * - `PROJECT`: runtime accounts of the project only.
- * - `PUBLIC`: anyone; signing in with a runtime account shows role-restricted widgets.
+ * How the runtime of a project is opened (designer accounts never open it):
+ * - `PROJECT`: runtime accounts of the project only (default).
+ * - `PUBLIC`: anyone; signing in with a runtime account shows role-restricted screens and widgets.
  */
-export type RuntimeAuthMode = 'DESIGNER' | 'PROJECT' | 'PUBLIC'
+export type RuntimeAuthMode = 'PROJECT' | 'PUBLIC'
 
-export type RuntimeUserStatus = 'PENDING' | 'ACTIVE' | 'DISABLED'
+/** `PENDING`: self-registered, waiting for approval. `LOCKED`: cannot sign in. */
+export type RuntimeUserStatus = 'PENDING' | 'ACTIVE' | 'LOCKED'
 
-/** Which credentials the runtime page sends. */
-export type RuntimeCredential = 'designer' | 'runtime'
+/** What a runtime role may do besides seeing its screens and widgets (same codes as the server). */
+export type RuntimePermission = 'tags.write' | 'alarms.ack' | 'users.view' | 'users.manage'
 
 export interface RuntimeAccessInfo {
   projectId: string
+  projectName: string
   mode: RuntimeAuthMode
   allowRegister: boolean
-  /** Null in DESIGNER mode. */
-  projectName: string | null
+  requireApproval: boolean
 }
 
 export interface RuntimeRoleSummary {
   id: string
   code: string
   name: string
-  canWrite: boolean
+  permissions: RuntimePermission[]
 }
 
+/** Runtime account: employee code (MSNV), department and workshop. */
 export interface RuntimeUser {
   id: string
-  projectId: string
-  username: string
-  displayName: string | null
+  employeeCode: string
+  department: string | null
+  workshop: string | null
   status: RuntimeUserStatus
-  lastLoginAt: string | null
   createdAt: string
-  updatedAt: string
-  role: RuntimeRoleSummary
+  roleId: string
+  /** Null when the active release (or, in the designer, the draft) has no such role. */
+  role: RuntimeRoleSummary | null
 }
 
 export interface RuntimeAuthResponse {
@@ -51,12 +52,13 @@ export interface RuntimeRegisterResponse {
 }
 
 export interface RuntimeLoginPayload {
-  username: string
+  employeeCode: string
   password: string
 }
 
 export interface RuntimeRegisterPayload extends RuntimeLoginPayload {
-  displayName: string
+  department: string
+  workshop: string
 }
 
 export interface RuntimeProjectState {
@@ -67,10 +69,24 @@ export interface RuntimeProjectState {
   activePublicationId: string | null
 }
 
-/** Runtime roles and accounts managed from the designer. */
+/** Runtime accounts as listed inside the runtime (roles with `users.view`). */
+export interface RuntimeAccountList {
+  roles: Array<Pick<RuntimeRoleSummary, 'id' | 'code' | 'name'>>
+  users: RuntimeUser[]
+}
+
+export interface RuntimeAccountUpdatePayload {
+  roleId?: string
+  status?: RuntimeUserStatus
+  password?: string
+}
+
+/** Runtime roles and accounts managed from the designer (roles apply when published). */
 export interface RuntimeRole extends RuntimeRoleSummary {
   projectId: string
   description: string | null
+  startupScreenId: string | null
+  isSystem: boolean
   sortOrder: number
   userCount: number
   createdAt: string
@@ -80,7 +96,10 @@ export interface RuntimeRole extends RuntimeRoleSummary {
 export interface RuntimeSettings {
   mode: RuntimeAuthMode
   allowRegister: boolean
+  requireApproval: boolean
   defaultRoleId: string | null
+  accessTokenTtlMinutes: number
+  refreshTokenTtlDays: number
 }
 
 export type RuntimeSettingsPayload = Partial<RuntimeSettings>
@@ -89,21 +108,45 @@ export interface RuntimeRolePayload {
   code?: string
   name?: string
   description?: string | null
-  canWrite?: boolean
+  permissions?: RuntimePermission[]
+  startupScreenId?: string | null
   sortOrder?: number
 }
 
 export interface RuntimeUserCreatePayload {
-  username: string
+  employeeCode: string
   password: string
-  displayName?: string
+  department?: string | null
+  workshop?: string | null
   roleId: string
   status?: RuntimeUserStatus
 }
 
 export interface RuntimeUserUpdatePayload {
-  displayName?: string | null
+  department?: string | null
+  workshop?: string | null
   roleId?: string
   status?: RuntimeUserStatus
   password?: string
 }
+
+/** Sign-in history of a runtime account. */
+export interface RuntimeAuthEvent {
+  id: string
+  action: 'login' | 'login_failed' | 'register' | 'preview_login' | 'account_updated' | (string & {})
+  ipAddress: string | null
+  createdAt: string
+}
+
+/** Departments and workshops already used, suggested in the account forms. */
+export interface RuntimeOrganization {
+  departments: string[]
+  workshops: string[]
+}
+
+/**
+ * Who the designer preview runs as: the designer (everything), a runtime role,
+ * or a runtime test account (its role), always on the draft design.
+ */
+export type RuntimePreviewViewer =
+  { kind: 'designer' } | { kind: 'role'; roleId: string } | { kind: 'account'; user: RuntimeUser }
