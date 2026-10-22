@@ -1,4 +1,9 @@
-import { normalizeWidgetConfig, widgetConfigKeys } from './widget-config';
+import {
+  WIDGET_PURPOSES,
+  normalizeWidgetConfig,
+  widgetConfigKeys,
+} from './widget-config';
+import { LEGACY_NATIVE_TYPES } from '../../../hmi-core/builtins';
 
 describe('widget config vocabulary', () => {
   it('maps CSS-like keys and values to the keys the renderers read', () => {
@@ -48,9 +53,9 @@ describe('widget config vocabulary', () => {
     expect(
       normalizeWidgetConfig('NUMERIC_VALUE', { icon: 'energy' }).config,
     ).toEqual({ icon: 'energy' });
-    expect(
-      normalizeWidgetConfig('BUTTON', { icon: 'play' }).config,
-    ).toEqual({ icon: 'play' });
+    expect(normalizeWidgetConfig('BUTTON', { icon: 'play' }).config).toEqual({
+      icon: 'play',
+    });
   });
 
   it('keeps an explicit canonical key over its alias', () => {
@@ -68,5 +73,12 @@ describe('widget config vocabulary', () => {
     );
     expect(widgetConfigKeys('GROUP')).toEqual(widgetConfigKeys('PANEL'));
     expect(widgetConfigKeys('UNKNOWN')).toBeUndefined();
+  });
+
+  it('says what every native widget type is for', () => {
+    const missing = LEGACY_NATIVE_TYPES.filter(
+      (type) => type !== 'UNKNOWN' && !WIDGET_PURPOSES[type],
+    );
+    expect(missing).toEqual([]);
   });
 });

@@ -73,7 +73,10 @@ describe('agent loop', () => {
     ).toHaveLength(2);
     const lastRequest = JSON.stringify(model.calls[2]);
     expect(lastRequest).toContain('RESULT add_equipment');
-    expect(JSON.stringify(model.calls[0][0])).toContain('match_tags');
+    // The system prompt lists the design tools only.
+    const system = JSON.stringify(model.calls[0][0]);
+    expect(system).toContain('search_scada_symbols');
+    expect(system).not.toContain('match_tags');
   });
 
   it('returns tool errors to the model so it can correct itself', async () => {
@@ -127,6 +130,67 @@ describe('agent loop', () => {
     const result = await runAgentLoop(input);
     expect(result.message).toBe('đã sửa');
     expect(JSON.stringify(model.calls[2])).toContain('Widget A is invalid');
+  });
+
+  it('sends one round of lint fixes before finishing', async () => {
+    const pump = (name: string, x: number) => ({
+      type: 'ICON',
+      name,
+      x,
+      y: 40,
+      width: 120,
+      parentWidgetId: 'diagram',
+      config: { iconSet: 'scada', symbol: 'template-motor-pump' },
+    });
+    const model = scripted(
+      {
+        action: 'tool',
+        tool: 'add_widgets',
+        args: {
+          widgets: [
+            {
+              ref: 'diagram',
+              type: 'PANEL',
+              name: 'Sơ đồ',
+              x: 0,
+              y: 0,
+              width: 800,
+              height: 300,
+            },
+            pump('Bơm 1', 20),
+            pump('Bơm 2', 400),
+          ],
+        },
+      },
+      { action: 'final', message: 'xong' },
+      {
+        action: 'tool',
+        tool: 'add_widgets',
+        args: {
+          widgets: [
+            {
+              type: 'ICON',
+              name: 'Ống',
+              x: 140,
+              y: 80,
+              width: 260,
+              height: 20,
+              parentWidgetId: 'Sơ đồ',
+              config: { iconSet: 'scada', symbol: 'horizontal-pipe' },
+            },
+          ],
+        },
+      },
+      { action: 'final', message: 'đã nối ống' },
+    );
+    const { input } = loopInput(model.complete);
+    const result = await runAgentLoop(input);
+    expect(JSON.stringify(model.calls[2])).toContain('không có đường ống');
+    expect(result.message).toBe('đã nối ống');
+    expect(
+      result.kind === 'proposal' &&
+        result.lint.issues.some((issue) => issue.rule === 'missing-pipes'),
+    ).toBe(false);
   });
 
   it('accepts prose around the JSON and recovers from invalid replies', async () => {

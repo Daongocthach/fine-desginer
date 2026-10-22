@@ -208,7 +208,7 @@ function clamp(
   return Math.max(0, result);
 }
 
-function contentRect(rect: Rect, layout: AutoLayoutConfig): Rect {
+export function contentRect(rect: Rect, layout: AutoLayoutConfig): Rect {
   const padding = resolvePadding(layout.padding);
   return {
     x: rect.x + padding.left,

@@ -158,9 +158,8 @@ describe('Designer agent with tools', () => {
     const pump = result.normalizedProposal.design.widgets.find(
       (item) => item.type === 'ICON' && item.config?.iconStatusEnabled === true,
     )!;
-    expect(pump.bindings?.map((item) => item.tagId).sort()).toEqual(
-      [RUN, FAULT].sort(),
-    );
+    // The assistant designs UI only: users bind the pump's tags themselves.
+    expect(pump.bindings ?? []).toEqual([]);
     expect(conversations.finishTurn).toHaveBeenCalledWith(
       expect.any(String),
       expect.any(String),
@@ -309,6 +308,21 @@ describe('Designer agent with tools', () => {
       }),
     ).rejects.toThrow('db down');
     expect(tagsService.remove).toHaveBeenCalledWith('created-2');
+  });
+
+  it('applies a proposal whose removed widget was deleted meanwhile', async () => {
+    const added = randomUUID();
+    const saved = (await service.apply(screenId, userId, {
+      baseVersion: 2,
+      operations: [
+        { type: 'REMOVE_WIDGET', widgetId: randomUUID() },
+        {
+          type: 'ADD_WIDGET',
+          widget: { id: added, name: 'Header', type: 'PANEL' },
+        },
+      ],
+    })) as unknown as { design: { widgets: { id: string }[] } };
+    expect(saved.design.widgets.map((item) => item.id)).toEqual([added]);
   });
 
   it('deletes only tags that nothing uses after saving', async () => {

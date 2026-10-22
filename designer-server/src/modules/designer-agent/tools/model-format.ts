@@ -121,14 +121,19 @@ export async function startContext(
       .slice(0, START_WIDGETS);
     note = `${summary.widgetCount - widgets.length} widget khác: dùng get_screen_summary/read_widgets.`;
   }
-  const tags = await projectTags(context);
-  return {
+  const base = {
     request: prompt,
     screen: summary.screen,
     selection: context.selection,
     widgetCount: summary.widgetCount,
     widgets,
     ...(note ? { note } : {}),
+  };
+  // Designing UI only: no tags, so no bindable properties either.
+  if (context.designOnly) return base;
+  const tags = await projectTags(context);
+  return {
+    ...base,
     bindable: summary.bindable,
     tagCount: tags.length,
     ...(tags.length <= START_TAGS

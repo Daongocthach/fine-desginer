@@ -15,9 +15,16 @@ import {
   type EquipmentKind,
 } from './equipment-templates';
 import { readAutoLayout } from './auto-layout';
+import { absoluteChildPosition, hugContainers } from './fit-layout';
+import { scadaSymbol, searchScadaSymbols } from './scada-library';
+import type { ScadaSymbolRow } from './scada-symbols';
 import { LAYOUT_MODES, arrange, findFreeArea, type LayoutMode } from './layout';
 import { lintScreen } from './screen-lint';
-import { normalizeWidgetConfig, widgetConfigKeys } from './widget-config';
+import {
+  WIDGET_PURPOSES,
+  normalizeWidgetConfig,
+  widgetConfigKeys,
+} from './widget-config';
 import {
   TAG_ROLES,
   TAG_ROLE_NAMES,
@@ -68,6 +75,8 @@ export interface AgentToolContext {
   ) => Promise<{ nodes: BrowsedNode[] }>;
   /** Cache shared by the tools of one request. */
   cache: Map<string, unknown>;
+  /** The model designs UI only: tag tools are off and nothing gets bound. */
+  designOnly?: boolean;
 }
 
 export interface AgentTool {
@@ -141,6 +150,11 @@ function bindableOf(
   return definition?.type === 'ICON'
     ? [...new Set([...properties, ...ICON_DATA_PROPERTIES])]
     : properties;
+}
+
+/** What a catalog type is for: the built-in purpose, else the catalog description. */
+function purposeOf(item: CatalogEntry): string | undefined {
+  return WIDGET_PURPOSES[item.type] ?? (item.description || undefined);
 }
 
 /** Project tags as the draft sees them: stored ones, minus deleted, plus pending. */
@@ -422,6 +436,36 @@ function equipmentOf(widget: ScreenDesignWidgetDto) {
   return widget.name.split(/\s[-–:|]\s/)[0];
 }
 
+/** The library symbol an ICON shows, rejecting ids that do not exist. */
+function scadaSymbolOf(
+  type: string,
+  config: Record<string, unknown>,
+  label: string,
+): ScadaSymbolRow | undefined {
+  if (type.toUpperCase() !== 'ICON' || config.iconSet !== 'scada') return;
+  if (typeof config.symbol !== 'string') return;
+  const found = scadaSymbol(config.symbol);
+  if (!found)
+    throw new BadRequestException(
+      `${label}: không có SCADA symbol "${config.symbol}". Dùng search_scada_symbols.`,
+    );
+  return found;
+}
+
+/** Size keeping the symbol's aspect ratio when a side is not given. */
+function symbolSize(
+  symbol: ScadaSymbolRow,
+  width: number | undefined,
+  height: number | undefined,
+) {
+  const ratio = symbol[5] / symbol[4];
+  if (width !== undefined && height !== undefined) return { width, height };
+  if (width !== undefined) return { width, height: width * ratio };
+  if (height !== undefined) return { width: height / ratio, height };
+  const fallback = Math.min(symbol[4], 160);
+  return { width: fallback, height: fallback * ratio };
+}
+
 /* ------------------------------------------------------------------ tools */
 
 const tools: AgentTool[] = [
@@ -498,6 +542,21 @@ const tools: AgentTool[] = [
     },
   },
   {
+    name: 'get_widget_catalog',
+    kind: 'read',
+    description:
+      'Every widget type with its use, default size and bindable properties (no bindable: any property). Call once before adding types not on the screen.',
+    args: '{}',
+    async run(_args, context) {
+      return (await definitions(context)).map((item) => ({
+        type: item.type,
+        use: purposeOf(item),
+        size: `${item.defaultWidth}x${item.defaultHeight}`,
+        ...(restrictsBindings(item) ? { bindable: bindableOf(item) } : {}),
+      }));
+    },
+  },
+  {
     name: 'search_widget_types',
     kind: 'read',
     description:
@@ -514,7 +573,7 @@ const tools: AgentTool[] = [
             (!words.length ||
               words.some((word) =>
                 normalizeText(
-                  `${item.type.replace(/_/g, ' ')} ${item.name} ${item.description ?? ''}`,
+                  `${item.type.replace(/_/g, ' ')} ${item.name} ${item.description ?? ''} ${WIDGET_PURPOSES[item.type] ?? ''}`,
                 ).includes(word),
               )),
         )
@@ -522,12 +581,36 @@ const tools: AgentTool[] = [
           type: item.type,
           name: item.name,
           category: item.category,
+          use: purposeOf(item),
           size: [item.defaultWidth, item.defaultHeight],
           bindable: bindableOf(item),
           ...(widgetConfigKeys(item.type)
             ? { configKeys: widgetConfigKeys(item.type) }
             : {}),
         }));
+    },
+  },
+  {
+    name: 'search_scada_symbols',
+    kind: 'read',
+    description:
+      'SCADA symbol library for ICON config {"iconSet":"scada","symbol":id}: pumps, tanks, pipes, valves, meters, filters, sensors, process, electrical, energy. Query words in Vietnamese or English.',
+    args: '{query?,category?,style?:"3d"|"flat"|"pid",limit?≤40}',
+    async run(args) {
+      const limit = optLimit(args, 'limit', 40) ?? 20;
+      const found = searchScadaSymbols(optString(args, 'query', 200), {
+        category: optString(args, 'category', 50)?.toLowerCase(),
+        style: optString(args, 'style', 10)?.toLowerCase(),
+      });
+      return {
+        symbols: found.slice(0, limit).map((row) => ({
+          id: row[0],
+          title: row[1],
+          category: row[2],
+          size: `${row[4]}x${row[5]}`,
+        })),
+        ...(found.length > limit ? { more: found.length - limit } : {}),
+      };
     },
   },
   {
@@ -783,7 +866,9 @@ const tools: AgentTool[] = [
       'Score 0-100 and layout/color/unit/binding issues of the draft.',
     args: '{}',
     async run(_args, context) {
-      const report = lintScreen(context.draft.document, context.draft.screen);
+      const report = lintScreen(context.draft.document, context.draft.screen, {
+        bindings: !context.designOnly,
+      });
       return { ...report, issues: report.issues.slice(0, 40) };
     },
   },
@@ -816,6 +901,8 @@ const tools: AgentTool[] = [
       // Widgets of this call by ref, so children can name a parent added with them.
       const byRef = new Map<string, ScreenDesignWidgetDto>();
       const widgets: ScreenDesignWidgetDto[] = [];
+      // Containers added without a size, sized to their children afterwards.
+      const unsized = new Map<string, { width: boolean; height: boolean }>();
       items.forEach((item, index) => {
         const label = `widgets[${index}]`;
         const type = reqString(item, 'type', 100).toUpperCase();
@@ -838,23 +925,41 @@ const tools: AgentTool[] = [
           ...layoutConfig(item, normalized.config, label),
         };
         if (parent) assertContainer(parent, label);
+        const width = optNumber(item, 'width', { min: 1 });
+        const height = optNumber(item, 'height', { min: 1 });
+        const symbol = scadaSymbolOf(type, config, label);
+        const size = symbol
+          ? symbolSize(symbol, width, height)
+          : {
+              width: width ?? definition.defaultWidth,
+              height: height ?? definition.defaultHeight,
+            };
+        const rect = {
+          // A child placed by its parent's auto layout starts at the parent.
+          x: Math.round(optNumber(item, 'x') ?? parent?.position?.x ?? 0),
+          y: Math.round(optNumber(item, 'y') ?? parent?.position?.y ?? 0),
+          width: Math.round(size.width),
+          height: Math.round(size.height),
+        };
+        if (
+          parent &&
+          !readAutoLayout(parent.config) &&
+          optNumber(item, 'x') !== undefined &&
+          optNumber(item, 'y') !== undefined
+        )
+          Object.assign(rect, absoluteChildPosition(parent, rect));
+        const id = randomUUID();
+        if (config.autoLayout && (width === undefined || height === undefined))
+          unsized.set(id, {
+            width: width === undefined,
+            height: height === undefined,
+          });
         const widget = {
-          id: randomUUID(),
+          id,
           name: reqString(item, 'name', 200),
           type,
           parentWidgetId: parent?.id ?? null,
-          position: {
-            // A child placed by its parent's auto layout starts at the parent.
-            x: Math.round(optNumber(item, 'x') ?? parent?.position?.x ?? 0),
-            y: Math.round(optNumber(item, 'y') ?? parent?.position?.y ?? 0),
-            width: Math.round(
-              optNumber(item, 'width', { min: 1 }) ?? definition.defaultWidth,
-            ),
-            height: Math.round(
-              optNumber(item, 'height', { min: 1 }) ?? definition.defaultHeight,
-            ),
-            rotation: 0,
-          },
+          position: { ...rect, rotation: 0 },
           visible: true,
           locked: false,
           config,
@@ -869,6 +974,7 @@ const tools: AgentTool[] = [
         }
         widgets.push(widget);
       });
+      hugContainers(widgets, unsized);
       const ids = context.draft.addWidgets(widgets);
       const refs = Object.fromEntries(
         [...byRef].map(([ref, widget]) => [ref, widget.id]),
@@ -919,6 +1025,9 @@ const tools: AgentTool[] = [
             ...normalized.config,
             ...layout,
           };
+        // Only a symbol this update sets is checked; old screens may keep others.
+        if (config && ('symbol' in config || 'iconSet' in config))
+          scadaSymbolOf(widget.type, widget.config ?? {}, widget.name);
         if ('parentWidgetId' in update) {
           const parentRef = optString(update, 'parentWidgetId', 200);
           const parent = parentRef ? context.draft.widget(parentRef) : null;
@@ -1165,7 +1274,7 @@ const tools: AgentTool[] = [
   {
     name: 'add_equipment',
     kind: 'propose',
-    description: `Add equipment (${EQUIPMENT_KINDS.join(', ')}) in free space and bind its tags by role. Pump/motor/valve = one SCADA icon with run/fault status.`,
+    description: `Add equipment (${EQUIPMENT_KINDS.join(', ')}) in free space and bind its tags by role (when tags are on). Pump/motor/valve = one SCADA icon with run/fault status.`,
     args: '{kind,label,equipment?,x?,y?,autoBind?}',
     async run(args, context) {
       const kind = oneOf(args, 'kind', EQUIPMENT_KINDS) as EquipmentKind;
@@ -1203,7 +1312,7 @@ const tools: AgentTool[] = [
       const ids = draft.addWidgets(card.widgets);
       const bound: Record<string, string> = {};
       const missing: string[] = [];
-      if (optBoolean(args, 'autoBind') !== false) {
+      if (!context.designOnly && optBoolean(args, 'autoBind') !== false) {
         const matches = matchRoles(
           await projectTags(context),
           card.slots.map((slot) => slot.role),
@@ -1223,8 +1332,7 @@ const tools: AgentTool[] = [
         ids,
         position: { x, y },
         size: template.size,
-        bound,
-        missing,
+        ...(context.designOnly ? {} : { bound, missing }),
       };
     },
   },
@@ -1232,7 +1340,7 @@ const tools: AgentTool[] = [
     name: 'clone_and_remap',
     kind: 'propose',
     description:
-      'Copy widgets for another equipment, replacing from→to in widget names and bound tag names (P101→P102).',
+      'Copy widgets for another equipment, replacing from→to in widget names and, when tags are on, bound tag names (P101→P102).',
     args: '{ids?,from,to,dx?,dy?}',
     async run(args, context) {
       const ids = targetIds(args, context);
@@ -1268,16 +1376,18 @@ const tools: AgentTool[] = [
               to.replace(/"/g, '\\"'),
             ),
           ) as Record<string, unknown>;
-        copy.bindings = (copy.bindings ?? []).flatMap((binding) => {
-          const tag = tags.find((item) => item.id === binding.tagId);
-          const target = tag
-            ? byName.get(compactText(tag.name.replace(pattern, to)))
-            : undefined;
-          if (target && target.id !== binding.tagId)
-            return [{ ...binding, id: undefined, tagId: target.id }];
-          unmatched.push(`${copy.name}.${binding.property}`);
-          return [];
-        });
+        copy.bindings = context.designOnly
+          ? []
+          : (copy.bindings ?? []).flatMap((binding) => {
+              const tag = tags.find((item) => item.id === binding.tagId);
+              const target = tag
+                ? byName.get(compactText(tag.name.replace(pattern, to)))
+                : undefined;
+              if (target && target.id !== binding.tagId)
+                return [{ ...binding, id: undefined, tagId: target.id }];
+              unmatched.push(`${copy.name}.${binding.property}`);
+              return [];
+            });
         copy.actions = (copy.actions ?? []).map((action) => ({
           ...action,
           id: undefined,
@@ -1285,7 +1395,9 @@ const tools: AgentTool[] = [
         return copy;
       });
       const newIds = context.draft.addWidgets(clones);
-      return { ids: newIds, unmatchedBindings: unmatched };
+      return context.designOnly
+        ? { ids: newIds }
+        : { ids: newIds, unmatchedBindings: unmatched };
     },
   },
   {
@@ -1541,8 +1653,27 @@ export const AGENT_TOOLS: ReadonlyMap<string, AgentTool> = new Map(
 );
 
 /** Tool list for the system prompt. */
-export function describeTools() {
+/** Tools that read or change tags and bindings; off when the model designs UI only. */
+export const TAG_TOOLS: ReadonlySet<string> = new Set([
+  'list_datasources',
+  'search_tags',
+  'inspect_tags',
+  'match_tags',
+  'find_tag_issues',
+  'browse_datasource',
+  'bind_tags',
+  'unbind_tags',
+  'auto_bind',
+  'create_tags',
+  'import_from_datasource',
+  'update_tags',
+  'rename_tags',
+  'delete_tags',
+]);
+
+export function describeTools(options: { designOnly?: boolean } = {}) {
   return tools
+    .filter((tool) => !options.designOnly || !TAG_TOOLS.has(tool.name))
     .map(
       (tool) =>
         `${tool.name}${tool.kind === 'read' ? '*' : ''} ${tool.args} ${tool.description}`,
@@ -1559,7 +1690,12 @@ const TOOL_ALIASES: Record<string, string> = {
   list_widgets: 'get_screen_summary',
   get_screen: 'get_screen_summary',
   screen_summary: 'get_screen_summary',
-  list_widget_types: 'search_widget_types',
+  list_widget_types: 'get_widget_catalog',
+  search_symbols: 'search_scada_symbols',
+  scada_symbols: 'search_scada_symbols',
+  list_scada_symbols: 'search_scada_symbols',
+  get_widget_types: 'get_widget_catalog',
+  widget_catalog: 'get_widget_catalog',
   get_widget_type: 'inspect_widget_type',
   find_tags: 'search_tags',
   list_tags: 'search_tags',
@@ -1584,10 +1720,15 @@ export async function runTool(
   rawArgs: unknown,
   context: AgentToolContext,
 ) {
-  const tool = AGENT_TOOLS.get(resolveToolName(name) ?? '');
+  const resolved = resolveToolName(name) ?? '';
+  if (context.designOnly && TAG_TOOLS.has(resolved))
+    throw new BadRequestException(
+      `Công cụ "${resolved}" đã tắt: agent chỉ thiết kế giao diện, người dùng tự gắn và quản lý tag.`,
+    );
+  const tool = AGENT_TOOLS.get(resolved);
   if (!tool)
     throw new BadRequestException(
-      `Không có công cụ "${name}". Công cụ có: ${[...AGENT_TOOLS.keys()].join(', ')}. "final", "answer" và "ask" là action, không phải công cụ.`,
+      `Không có công cụ "${name}". Công cụ có: ${[...AGENT_TOOLS.keys()].filter((key) => !context.designOnly || !TAG_TOOLS.has(key)).join(', ')}. "final", "answer" và "ask" là action, không phải công cụ.`,
     );
   const result = await tool.run(asArgs(rawArgs), context);
   // Containers with auto layout place their children, so the next tool and
@@ -1599,7 +1740,11 @@ export async function runTool(
 export function createToolContext(
   prisma: PrismaService,
   draft: AgentDraft,
-  options: { selection?: string[]; browse?: AgentToolContext['browse'] } = {},
+  options: {
+    selection?: string[];
+    browse?: AgentToolContext['browse'];
+    designOnly?: boolean;
+  } = {},
 ): AgentToolContext {
   const cache = new Map<string, unknown>();
   const known = new Set(draft.widgets.map((widget) => widget.id));
@@ -1609,5 +1754,6 @@ export function createToolContext(
     selection: (options.selection ?? []).filter((id) => known.has(id)),
     browse: options.browse,
     cache,
+    designOnly: options.designOnly,
   };
 }

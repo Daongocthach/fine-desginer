@@ -6,7 +6,8 @@ import {
   matchRoles,
   normalizeText,
 } from './tag-roles';
-import { runTool } from './agent-tools';
+import { describeTools, runTool } from './agent-tools';
+import { applyDesignOperations } from './design-operations';
 import {
   fakePrisma,
   tag,
@@ -526,6 +527,133 @@ describe('agent tools', () => {
     expect(summary.bindable.REALTIME_TREND).toEqual([]);
   });
 
+  it('lists the widget catalog with each type use on demand', async () => {
+    const { tools } = workspace([], fakePrisma(TAGS));
+    const catalog = (await runTool('list_widget_types', {}, tools)) as {
+      type: string;
+    }[];
+    expect(catalog).toContainEqual({
+      type: 'NUMERIC_VALUE',
+      use: 'live number with label/unit; KPI tile',
+      size: '160x64',
+      bindable: ['value', 'visible', 'color'],
+    });
+    expect(catalog).toHaveLength(5);
+  });
+
+  it('adds SCADA symbols with their aspect ratio and rejects unknown ones', async () => {
+    const { draft, tools } = workspace([], fakePrisma(TAGS));
+    const { ids } = (await runTool(
+      'add_widgets',
+      {
+        widgets: [
+          {
+            type: 'ICON',
+            name: 'Bơm 01',
+            x: 100,
+            y: 100,
+            width: 180,
+            config: { iconSet: 'scada', symbol: 'template-motor-pump' },
+          },
+        ],
+      },
+      tools,
+    )) as { ids: string[] };
+    expect(draft.widget(ids[0]).position).toMatchObject({
+      width: 180,
+      height: 105,
+    });
+    await expect(
+      runTool(
+        'add_widgets',
+        {
+          widgets: [
+            {
+              type: 'ICON',
+              name: 'X',
+              config: { iconSet: 'scada', symbol: 'water-pump-3000' },
+            },
+          ],
+        },
+        tools,
+      ),
+    ).rejects.toThrow('search_scada_symbols');
+    const found = (await runTool(
+      'search_scada_symbols',
+      { query: 'bồn', limit: 2 },
+      tools,
+    )) as { symbols: { id: string }[]; more?: number };
+    expect(found.symbols[0].id).toBe('template-water-tank');
+    expect(found.more).toBeGreaterThan(0);
+  });
+
+  it('flags tables and charts that do not fit their card', () => {
+    const card = (id: string, title: string) =>
+      widget(id, title, 'PANEL', 0, 0, { config: { title } });
+    const report = lintScreen(
+      {
+        screen: { name: 'Main' },
+        widgets: [
+          card('a', 'Cảnh báo đang hoạt động'),
+          widget('a1', 'Bảng', 'DATA_TABLE', 0, 0, { parentWidgetId: 'a' }),
+          card('e', 'Nhật ký sự kiện'),
+          widget('e1', 'Bảng', 'TAG_TABLE', 0, 0, { parentWidgetId: 'e' }),
+          card('t', 'Xu hướng lưu lượng'),
+          widget('t1', 'Biểu đồ', 'CHART', 0, 0, { parentWidgetId: 't' }),
+          widget('ok', 'Xu hướng', 'REALTIME_TREND', 0, 0, {
+            parentWidgetId: 't',
+          }),
+        ],
+      } as never,
+      { width: 1920, height: 1080 },
+    );
+    const choices = report.issues.filter(
+      (issue) => issue.rule === 'widget-choice',
+    );
+    expect(choices.map((issue) => issue.widgetIds[0])).toEqual([
+      'a1',
+      'e1',
+      't1',
+    ]);
+    expect(choices[0].message).toContain('ALARM_LIST');
+    expect(choices[1].message).toContain('"listKind":"events"');
+    expect(choices[2].message).toContain('REALTIME_TREND');
+  });
+
+  it('turns tag tools off when the agent designs UI only', async () => {
+    const { draft, tools } = workspace([], fakePrisma(TAGS));
+    tools.designOnly = true;
+    expect(describeTools({ designOnly: true })).not.toContain('bind_tags');
+    expect(describeTools()).toContain('bind_tags');
+    await expect(
+      runTool('search_tags', { query: 'P101' }, tools),
+    ).rejects.toThrow('đã tắt');
+    const added = (await runTool(
+      'add_equipment',
+      { kind: 'pump', label: 'P101', x: 0, y: 0 },
+      tools,
+    )) as { ids: string[]; bound?: unknown };
+    expect(added.bound).toBeUndefined();
+    expect(added.ids.flatMap((id) => draft.widget(id).bindings ?? [])).toEqual(
+      [],
+    );
+  });
+
+  it('describes what each widget type is for when searching', async () => {
+    const { tools } = workspace([], fakePrisma(TAGS));
+    const found = (await runTool(
+      'search_widget_types',
+      { query: 'trend' },
+      tools,
+    )) as { type: string; use?: string }[];
+    expect(found).toEqual([
+      expect.objectContaining({
+        type: 'REALTIME_TREND',
+        use: 'live line trend of tags over time',
+      }),
+    ]);
+  });
+
   it('resolves widget names, clamps limits and aliases tool names', async () => {
     const { draft, tools } = workspace(
       [
@@ -785,7 +913,9 @@ describe('layers and auto layout', () => {
   it('moves the children of a cloned card with it', async () => {
     const { draft, tools } = workspace(
       [
-        widget('c1', 'P101 card', 'PANEL', 10, 10),
+        widget('c1', 'P101 card', 'PANEL', 10, 10, {
+          position: { x: 10, y: 10, width: 200, height: 140, zIndex: 0 },
+        }),
         widget('v1', 'P101 speed', 'NUMERIC_VALUE', 26, 58, {
           parentWidgetId: 'c1',
         }),
@@ -802,5 +932,46 @@ describe('layers and auto layout', () => {
     expect(speed.parentWidgetId).toBe(card.id);
     expect(card.position).toMatchObject({ x: 310, y: 10 });
     expect(speed.position).toMatchObject({ x: 326, y: 58 });
+  });
+});
+
+describe('design operations', () => {
+  const base = {
+    screen: { name: 'Main' },
+    widgets: [widget('w1', 'Keep', 'TEXT')],
+  } as unknown as Parameters<typeof applyDesignOperations>[0];
+  const removeMissing = [
+    { type: 'REMOVE_WIDGET' as const, widgetId: 'gone' },
+    { type: 'REMOVE_WIDGET' as const, widgetId: 'w1' },
+  ];
+
+  it('rejects removing a widget that does not exist', () => {
+    expect(() => applyDesignOperations(base, removeMissing)).toThrow(
+      'Widget not found: gone',
+    );
+  });
+
+  it('skips removing a widget that is already gone when asked', () => {
+    const next = applyDesignOperations(base, removeMissing, {
+      ignoreMissingRemovals: true,
+    });
+    expect(next.widgets).toEqual([]);
+    expect(base.widgets).toHaveLength(1);
+  });
+
+  it('still rejects updating a widget that is gone', () => {
+    expect(() =>
+      applyDesignOperations(
+        base,
+        [
+          {
+            type: 'UPDATE_WIDGET' as const,
+            widgetId: 'gone',
+            widget: { name: 'X' },
+          },
+        ] as never,
+        { ignoreMissingRemovals: true },
+      ),
+    ).toThrow('Widget not found: gone');
   });
 });

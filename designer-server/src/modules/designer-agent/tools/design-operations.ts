@@ -10,10 +10,15 @@ export function definedFields<T extends object>(value: T): T {
   ) as T;
 }
 
-/** Applies typed widget operations to a copy of a screen document. */
+/**
+ * Applies typed widget operations to a copy of a screen document.
+ * `ignoreMissingRemovals` skips removing a widget that is already gone, for
+ * proposals replayed on a newer document where someone else removed it.
+ */
 export function applyDesignOperations(
   base: SaveScreenDesignDto,
   operations: AgentDesignOperationDto[],
+  options: { ignoreMissingRemovals?: boolean } = {},
 ): SaveScreenDesignDto {
   const next = structuredClone(base);
   const widgets = new Map(next.widgets.map((widget) => [widget.id!, widget]));
@@ -61,7 +66,7 @@ export function applyDesignOperations(
     if (operation.type === 'REMOVE_WIDGET') {
       if (!operation.widgetId || operation.widget || operation.screen)
         throw new BadRequestException('Invalid REMOVE_WIDGET operation');
-      if (!widgets.delete(operation.widgetId))
+      if (!widgets.delete(operation.widgetId) && !options.ignoreMissingRemovals)
         throw new BadRequestException(
           `Widget not found: ${operation.widgetId}`,
         );

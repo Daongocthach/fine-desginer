@@ -243,7 +243,7 @@ describe('Designer agent', () => {
       proposal: expect.objectContaining({ kind: 'proposal' }),
     });
   });
-  it('sends only the relevant tags of a large project, without their config', async () => {
+  it('sends no project tags: users bind tags themselves', async () => {
     prisma.tag.findMany.mockResolvedValue(
       Array.from({ length: 400 }, (_, index) => ({
         id: randomUUID(),
@@ -261,13 +261,11 @@ describe('Designer agent', () => {
       { role: string; content: string }[],
     ];
     const context = JSON.parse(messages.at(-1)!.content) as {
-      tags: { name: string }[];
-      tagsOmitted: number;
+      tags?: unknown;
     };
-    expect(context.tags.map((tag) => tag.name)).toEqual(['Pump_Pressure']);
-    expect(context.tagsOmitted).toBe(399);
-    expect(messages.at(-1)!.content).not.toContain('secretNodeDetails');
-    expect(messages[0].content).toContain('399 more exist');
+    expect(context.tags).toBeUndefined();
+    expect(messages.at(-1)!.content).not.toContain('Pump_Pressure');
+    expect(messages[0].content).toContain('Users bind tags themselves');
   });
   it('sends the stored conversation history to the model', async () => {
     conversations.history.mockResolvedValueOnce([

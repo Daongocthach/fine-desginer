@@ -1,5 +1,7 @@
 import { migrateRetiredEquipment } from '../../../hmi-core/retired-equipment';
 import type { SaveScreenDesignDto } from '../../screens/dto/save-screen-design.dto';
+import { scadaSymbol } from './scada-library';
+import { normalizeText } from './tag-roles';
 
 /**
  * Rule-based review of a screen document: layout and layer problems, misuse
@@ -101,6 +103,7 @@ function overlapArea(left: Box, right: Box) {
 export function lintScreen(
   document: SaveScreenDesignDto,
   screen: { width: number; height: number },
+  options: { bindings?: boolean } = {},
 ): LintReport {
   const issues: LintIssue[] = [];
   const widgets = document.widgets
@@ -230,6 +233,7 @@ export function lintScreen(
         widgetIds: [item.id],
       });
     if (
+      options.bindings !== false &&
       (DATA_TYPES.has(item.type) ||
         (item.type === 'ICON' &&
           (config.iconStatusEnabled === true ||
@@ -296,6 +300,8 @@ export function lintScreen(
         widgetIds: ids,
       });
 
+  issues.push(...missingPipes(widgets), ...widgetChoice(widgets));
+
   const counts = { error: 0, warning: 0, info: 0 };
   for (const issue of issues) counts[issue.severity] += 1;
   const score = Math.max(
@@ -303,4 +309,139 @@ export function lintScreen(
     100 - counts.error * 10 - counts.warning * 3 - Math.min(counts.info, 10),
   );
   return { score, counts, issues };
+}
+
+type LintWidget = SaveScreenDesignDto['widgets'][number];
+
+/** Library category of the SCADA symbol an ICON shows. */
+function symbolCategory(widget: LintWidget): string | undefined {
+  const config = widget.config ?? {};
+  if (widget.type.toUpperCase() !== 'ICON' || config.iconSet !== 'scada')
+    return undefined;
+  return typeof config.symbol === 'string'
+    ? scadaSymbol(config.symbol)?.[2]
+    : undefined;
+}
+
+const EQUIPMENT_CATEGORIES = new Set([
+  'pumps',
+  'tanks',
+  'compressors',
+  'filters',
+]);
+
+/**
+ * A process diagram (two or more equipment symbols under one parent, or its
+ * sub-groups) needs pipe symbols between them; models leave them out or
+ * draw them with rectangles.
+ */
+function missingPipes(widgets: LintWidget[]): LintIssue[] {
+  const byId = new Map(widgets.map((widget) => [widget.id, widget]));
+  // The diagram an item belongs to: its parent, or the parent's parent when
+  // the parent is a small group around one machine.
+  const diagramOf = (widget: LintWidget) => {
+    const parent = widget.parentWidgetId
+      ? byId.get(widget.parentWidgetId)
+      : undefined;
+    const grand = parent?.parentWidgetId
+      ? byId.get(parent.parentWidgetId)
+      : undefined;
+    return (grand ?? parent)?.id ?? null;
+  };
+  const diagrams = new Map<
+    string | null,
+    { equipment: string[]; pipes: number }
+  >();
+  for (const widget of widgets) {
+    const category = symbolCategory(widget);
+    if (!category) continue;
+    for (const key of new Set([
+      widget.parentWidgetId ?? null,
+      diagramOf(widget),
+    ])) {
+      const entry = diagrams.get(key) ?? { equipment: [], pipes: 0 };
+      if (category === 'pipes') entry.pipes += 1;
+      else if (EQUIPMENT_CATEGORIES.has(category))
+        entry.equipment.push(widget.id!);
+      diagrams.set(key, entry);
+    }
+  }
+  const issues: LintIssue[] = [];
+  const reported = new Set<string>();
+  for (const [key, entry] of diagrams) {
+    if (entry.equipment.length < 2 || entry.pipes > 0) continue;
+    if (entry.equipment.every((id) => reported.has(id))) continue;
+    for (const id of entry.equipment) reported.add(id);
+    const name = key ? byId.get(key)?.name : 'màn hình';
+    issues.push({
+      rule: 'missing-pipes',
+      severity: 'warning',
+      message: `Sơ đồ "${name}" có ${entry.equipment.length} thiết bị SCADA nhưng không có đường ống: nối chúng bằng pipe symbol (horizontal-pipe, vertical-pipe, *-elbow-pipe, *-tee-pipe; search_scada_symbols "pipe"), không dùng RECTANGLE.`,
+      widgetIds: entry.equipment,
+    });
+  }
+  // Pipes drawn as rectangles.
+  const fakePipes = widgets.filter(
+    (widget) =>
+      widget.type.toUpperCase() === 'RECTANGLE' &&
+      /\b(ong|pipe)\b/.test(normalizeText(widget.name)),
+  );
+  if (fakePipes.length)
+    issues.push({
+      rule: 'missing-pipes',
+      severity: 'warning',
+      message: `${fakePipes.length} đường ống vẽ bằng RECTANGLE: đổi thành ICON pipe symbol (iconSet "scada").`,
+      widgetIds: fakePipes.map((widget) => widget.id!),
+    });
+  return issues;
+}
+
+const ALARM_WORDS = /\b(canh bao|alarms?|alert)\b/;
+const EVENT_WORDS = /\b(nhat ky|su kien|events?|log)\b/;
+const TREND_WORDS = /\b(xu huong|trends?|bieu do theo thoi gian)\b/;
+
+/** Widget types that do not fit what the widget's name or card says it shows. */
+function widgetChoice(widgets: LintWidget[]): LintIssue[] {
+  const byId = new Map(widgets.map((widget) => [widget.id, widget]));
+  const issues: LintIssue[] = [];
+  for (const widget of widgets) {
+    const type = widget.type.toUpperCase();
+    const config = widget.config ?? {};
+    const parent = widget.parentWidgetId
+      ? byId.get(widget.parentWidgetId)
+      : undefined;
+    const text = normalizeText(
+      [widget.name, config.title, parent?.name, parent?.config?.title]
+        .filter((item) => typeof item === 'string')
+        .join(' '),
+    );
+    let fix: string | undefined;
+    if (type === 'DATA_TABLE' && !(config.dataConnectionId && config.dataQuery))
+      fix = EVENT_WORDS.test(text)
+        ? 'ALARM_LIST với config {"listKind":"events"}'
+        : ALARM_WORDS.test(text)
+          ? 'ALARM_LIST'
+          : 'TAG_TABLE (giá trị tag) hoặc ALARM_LIST; DATA_TABLE cần kết nối database và câu SQL do người dùng cấu hình';
+    else if (
+      ['TAG_TABLE', 'CHART'].includes(type) &&
+      ALARM_WORDS.test(text) &&
+      !EVENT_WORDS.test(text)
+    )
+      fix = 'ALARM_LIST';
+    else if (type === 'TAG_TABLE' && EVENT_WORDS.test(text))
+      fix = 'ALARM_LIST với config {"listKind":"events"}';
+    else if (
+      ['CHART', 'SCATTER_CHART', 'TAG_TABLE', 'DATA_TABLE'].includes(type) &&
+      TREND_WORDS.test(text)
+    )
+      fix = 'REALTIME_TREND';
+    if (fix)
+      issues.push({
+        rule: 'widget-choice',
+        severity: 'warning',
+        message: `"${widget.name}" là ${type} nhưng nên dùng ${fix}: remove_widgets rồi add_widgets đúng loại.`,
+        widgetIds: [widget.id!],
+      });
+  }
+  return issues;
 }

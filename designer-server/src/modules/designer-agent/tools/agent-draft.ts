@@ -6,8 +6,8 @@ import type {
   ScreenDesignWidgetDto,
 } from '../../screens/dto/save-screen-design.dto';
 import type { AgentDesignOperationDto } from '../dto/agent-design-operation.dto';
-import { applyAutoLayout } from './auto-layout';
 import { applyDesignOperations } from './design-operations';
+import { relayoutAndFit } from './fit-layout';
 
 /** Tag changes of a proposal. CREATE_TAG ids are placeholders until applied. */
 export type AgentTagOperation =
@@ -108,9 +108,31 @@ export class AgentDraft {
     );
   }
 
-  /** Lays out the auto layout containers after an edit, as the editor does. */
+  /**
+   * Lays out the auto layout containers after an edit, as the editor does,
+   * and keeps the widgets this request added or changed inside their parent
+   * and the screen.
+   */
   relayout() {
-    return applyAutoLayout(this.document.widgets, this.screen);
+    return relayoutAndFit(
+      this.document.widgets,
+      this.screen,
+      this.changedWidgetIds(),
+    );
+  }
+
+  /** Unlocked widgets this request added or changed. */
+  changedWidgetIds(): Set<string> {
+    const base = new Map(
+      this.base.widgets.map((item) => [item.id, JSON.stringify(item)]),
+    );
+    return new Set(
+      this.document.widgets
+        .filter(
+          (item) => !item.locked && base.get(item.id) !== JSON.stringify(item),
+        )
+        .map((item) => item.id!),
+    );
   }
 
   applyOperations(operations: AgentDesignOperationDto[]) {
