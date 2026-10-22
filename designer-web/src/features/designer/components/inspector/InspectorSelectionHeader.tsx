@@ -192,7 +192,7 @@ function HeaderIconButton({
       aria-pressed={active}
       onClick={onClick}
       className={cn(
-        'h-7 w-7 rounded-md transition-colors',
+        'h-7 w-7 transition-colors',
         active ? 'bg-primary/10 text-primary hover:bg-primary/15' : 'text-muted-foreground hover:text-foreground',
       )}
     >
@@ -307,7 +307,7 @@ function SelectionMenu({ onSaveSymbol, extraItems }: { onSaveSymbol?: () => void
           size="icon-xs"
           aria-label={t('designer.inspector.header.more')}
           title={t('designer.inspector.header.more')}
-          className="h-7 w-7 rounded-md text-muted-foreground hover:text-foreground hover:bg-muted/60 transition-colors"
+          className="h-7 w-7 text-muted-foreground hover:text-foreground hover:bg-muted/60 transition-colors"
         >
           <MoreHorizontal size={15} />
         </Button>

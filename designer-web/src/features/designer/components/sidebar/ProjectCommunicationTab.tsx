@@ -224,7 +224,7 @@ export function ProjectCommunicationTab({ projectId }: ProjectCommunicationTabPr
       {/* Header */}
       <div className="flex h-12 shrink-0 items-center justify-between gap-2 border-b border-border bg-muted/30 px-3.5">
         <div className="flex min-w-0 items-center gap-2">
-          <h2 className="truncate text-xs font-semibold text-foreground">{t('designer.sidebar.communication')}</h2>
+          <h2 className="truncate text-sm font-semibold text-foreground">{t('designer.sidebar.communication')}</h2>
           <span className="rounded-full bg-muted px-2 py-0.5 text-[10px] font-medium text-muted-foreground tabular-nums">
             {totalClients}
           </span>
@@ -350,7 +350,7 @@ export function ProjectCommunicationTab({ projectId }: ProjectCommunicationTabPr
               const addLabel = t('designer.communicationTab.addConnection', { protocol: group.name })
 
               return (
-                <section key={group.id} className="rounded-xl border border-border bg-card p-1.5 shadow-xs select-none">
+                <section key={group.id} className="rounded-lg border border-border bg-card p-1.5 shadow-xs select-none">
                   {/* Protocol header */}
                   <div className="flex h-8 items-center gap-1 rounded-lg pr-1 hover:bg-muted/50">
                     <Button
@@ -358,7 +358,7 @@ export function ProjectCommunicationTab({ projectId }: ProjectCommunicationTabPr
                       variant="ghost"
                       onClick={() => toggleGroup(group.id)}
                       aria-expanded={!isCollapsed}
-                      className="h-8 min-w-0 flex-1 justify-start gap-1.5 rounded-lg px-1.5 text-[11px] font-semibold tracking-wide text-muted-foreground uppercase hover:bg-transparent hover:text-foreground"
+                      className="h-8 min-w-0 flex-1 justify-start gap-1.5 px-1.5 text-xs font-semibold text-foreground hover:bg-transparent"
                     >
                       {isCollapsed ? (
                         <ChevronRight className="size-3.5 shrink-0" aria-hidden="true" />
@@ -392,7 +392,7 @@ export function ProjectCommunicationTab({ projectId }: ProjectCommunicationTabPr
                           type="button"
                           variant="ghost"
                           onClick={() => openCreateConnection(group.protocol)}
-                          className="mt-0.5 ml-1.5 h-8 w-[calc(100%-0.375rem)] justify-start gap-1.5 rounded-lg border border-dashed border-border px-2.5 text-[11px] font-normal text-muted-foreground hover:border-primary/40 hover:text-primary"
+                          className="mt-0.5 ml-1.5 h-8 w-[calc(100%-0.375rem)] justify-start gap-1.5 border border-dashed border-border px-2.5 text-[11px] font-normal text-muted-foreground hover:border-primary/40 hover:text-primary"
                         >
                           <Plus className="size-3.5" aria-hidden="true" />
                           {addLabel}
@@ -432,7 +432,7 @@ export function ProjectCommunicationTab({ projectId }: ProjectCommunicationTabPr
                                   setActiveItem(item)
                                   setBrowserModalOpen(true)
                                 }}
-                                className="h-auto min-w-0 flex-1 items-center justify-start gap-2.5 rounded-lg py-1.5 pr-1 pl-2.5 text-left font-normal whitespace-normal hover:bg-transparent"
+                                className="h-auto min-w-0 flex-1 items-center justify-start gap-2.5 py-1.5 pr-1 pl-2.5 text-left font-normal whitespace-normal hover:bg-transparent"
                               >
                                 <span className="flex min-w-0 flex-1 flex-col gap-0.5">
                                   <span

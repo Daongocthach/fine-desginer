@@ -158,7 +158,7 @@ export function PositionSection({ widget, widgets, onChange, onConfigChange }: P
               onClick={() => align(item.mode)}
               title={item.label}
               aria-label={item.label}
-              className="h-7 w-full rounded-md text-muted-foreground"
+              className="h-7 w-full text-muted-foreground"
             >
               {item.icon}
             </Button>
@@ -345,7 +345,7 @@ export function DimensionsSection({ widget, onChange }: DimensionsSectionProps) 
             aria-label={t('designer.properties.lockRatio')}
             title={ratioLocked ? t('designer.properties.unlockRatio') : t('designer.properties.lockRatio')}
             className={cn(
-              'h-8.5 w-8.5 shrink-0 rounded-lg border border-input/70 bg-field/50 active:scale-100',
+              'h-8.5 w-8.5 shrink-0 border border-input/70 bg-field/50 active:scale-100',
               ratioLocked
                 ? 'border-primary/40 bg-primary/10 text-primary hover:bg-primary/15 hover:text-primary'
                 : 'text-muted-foreground hover:bg-muted/60 hover:text-foreground',
@@ -486,7 +486,7 @@ export function AutoLayoutSection({ widget, onChange, onConfigChange }: AutoLayo
               onClick={() => setLayout({ mode: 'flex', direction: 'row', wrap: false })}
               title={t('designer.autoLayout.directionRow')}
               className={cn(
-                'flex h-7 flex-1 items-center justify-center rounded-md cursor-pointer transition-all',
+                'flex h-7 flex-1 items-center justify-center rounded-lg cursor-pointer transition-all',
                 mode === 'flex' && direction === 'row' && !wrap
                   ? 'bg-blue-50 text-blue-600 dark:bg-blue-950/60 dark:text-blue-400 border border-blue-200/60 font-semibold shadow-2xs'
                   : 'text-muted-foreground hover:bg-muted/60 hover:text-foreground',
@@ -499,7 +499,7 @@ export function AutoLayoutSection({ widget, onChange, onConfigChange }: AutoLayo
               onClick={() => setLayout({ mode: 'flex', direction: 'column', wrap: false })}
               title={t('designer.autoLayout.directionColumn')}
               className={cn(
-                'flex h-7 flex-1 items-center justify-center rounded-md cursor-pointer transition-all',
+                'flex h-7 flex-1 items-center justify-center rounded-lg cursor-pointer transition-all',
                 mode === 'flex' && direction === 'column'
                   ? 'bg-blue-50 text-blue-600 dark:bg-blue-950/60 dark:text-blue-400 border border-blue-200/60 font-semibold shadow-2xs'
                   : 'text-muted-foreground hover:bg-muted/60 hover:text-foreground',
@@ -512,7 +512,7 @@ export function AutoLayoutSection({ widget, onChange, onConfigChange }: AutoLayo
               onClick={() => setLayout({ mode: 'flex', wrap: true })}
               title={t('designer.autoLayout.wrap')}
               className={cn(
-                'flex h-7 flex-1 items-center justify-center rounded-md cursor-pointer transition-all',
+                'flex h-7 flex-1 items-center justify-center rounded-lg cursor-pointer transition-all',
                 mode === 'flex' && wrap
                   ? 'bg-blue-50 text-blue-600 dark:bg-blue-950/60 dark:text-blue-400 border border-blue-200/60 font-semibold shadow-2xs'
                   : 'text-muted-foreground hover:bg-muted/60 hover:text-foreground',
@@ -525,7 +525,7 @@ export function AutoLayoutSection({ widget, onChange, onConfigChange }: AutoLayo
               onClick={() => setLayout({ mode: 'grid' })}
               title={t('designer.autoLayout.modeGrid')}
               className={cn(
-                'flex h-7 flex-1 items-center justify-center rounded-md cursor-pointer transition-all',
+                'flex h-7 flex-1 items-center justify-center rounded-lg cursor-pointer transition-all',
                 mode === 'grid'
                   ? 'bg-blue-50 text-blue-600 dark:bg-blue-950/60 dark:text-blue-400 border border-blue-200/60 font-semibold shadow-2xs'
                   : 'text-muted-foreground hover:bg-muted/60 hover:text-foreground',
@@ -646,7 +646,7 @@ export function AutoLayoutSection({ widget, onChange, onConfigChange }: AutoLayo
             aria-label={t('designer.properties.lockRatio')}
             title={ratioLocked ? t('designer.properties.unlockRatio') : t('designer.properties.lockRatio')}
             className={cn(
-              'h-8.5 w-8.5 shrink-0 rounded-lg border border-input/70 bg-field/50 active:scale-100',
+              'h-8.5 w-8.5 shrink-0 border border-input/70 bg-field/50 active:scale-100',
               ratioLocked
                 ? 'border-primary/40 bg-primary/10 text-primary hover:bg-primary/15 hover:text-primary'
                 : 'text-muted-foreground hover:bg-muted/60 hover:text-foreground',
@@ -996,7 +996,7 @@ function TextDecorationToggles({
             title={itemLabel}
             onClick={() => onChange(!value)}
             className={cn(
-              'h-6 w-8 rounded-[5px] px-0 shadow-none active:scale-100',
+              'h-6 w-8 px-0 shadow-none active:scale-100',
               value
                 ? 'bg-background text-primary shadow-xs hover:bg-background hover:text-primary'
                 : 'text-muted-foreground hover:bg-transparent hover:text-foreground',

@@ -1,5 +1,6 @@
 import { Annotation, EditorState, StateEffect, StateField, type Extension, type Range } from '@codemirror/state'
 import { Decoration, EditorView, WidgetType, type DecorationSet } from '@codemirror/view'
+import { findGlossaryTokens } from '@/features/projects/utils/project-glossary.utils'
 import { getParsedTextTemplate, TEXT_TEMPLATE_MAX_SOURCE_LENGTH } from '@/features/widgets/utils/text-template'
 import { TAG_TOKEN_CLASS_NAME } from '../constants/inspector.constants'
 
@@ -20,6 +21,40 @@ const boundAliasesField = StateField.define<ReadonlyMap<string, string>>({
     return value
   },
 })
+
+/**
+ * Sets the keys of the project glossary, so a `{t.key}` that names no term
+ * stands out. `null` while the glossary is unknown: every key reads as known.
+ */
+export const setGlossaryKeys = StateEffect.define<ReadonlySet<string> | null>()
+
+const glossaryKeysField = StateField.define<ReadonlySet<string> | null>({
+  create: () => null,
+  update: (value, transaction) => {
+    for (const effect of transaction.effects) if (effect.is(setGlossaryKeys)) return effect.value
+    return value
+  },
+})
+
+/** Attribute holding the key of a `{t.key}` mark in the editor DOM (clicks). */
+export const GLOSSARY_KEY_ATTRIBUTE = 'data-glossary-key'
+
+export const GLOSSARY_TOKEN_CLASS = {
+  known:
+    'cursor-pointer rounded-[3px] bg-sky-500/10 px-0.5 font-medium text-sky-700 underline decoration-sky-500/60 underline-offset-2 transition-colors hover:bg-sky-500/20 dark:text-sky-300',
+  missing:
+    'cursor-pointer rounded-[3px] px-0.5 font-medium text-amber-700 underline decoration-amber-500 decoration-dashed underline-offset-2 transition-colors hover:bg-amber-500/10 dark:text-amber-300',
+} as const
+
+/** `{t.key}` tokens outside of tag placeholders. */
+export function glossaryTokensOutsidePlaceholders(source: string) {
+  const tokens = findGlossaryTokens(source)
+  if (!tokens.length) return tokens
+  const placeholders = getParsedTextTemplate(source).placeholders
+  return tokens.filter((token) =>
+    placeholders.every((placeholder) => token.to <= placeholder.from || token.from >= placeholder.to),
+  )
+}
 
 /** Attribute that identifies placeholder marks in the editor DOM (clicks). */
 export const TOKEN_ATTRIBUTE = 'data-template-token'
@@ -89,6 +124,16 @@ function buildDecorations(state: EditorState): TokenDecorations {
       }).range(placeholder.from, placeholder.to),
     )
   }
+  const glossaryKeys = state.field(glossaryKeysField)
+  for (const token of glossaryTokensOutsidePlaceholders(state.doc.toString())) {
+    const known = !glossaryKeys || glossaryKeys.has(token.key)
+    ranges.push(
+      Decoration.mark({
+        class: GLOSSARY_TOKEN_CLASS[known ? 'known' : 'missing'],
+        attributes: { [GLOSSARY_KEY_ATTRIBUTE]: token.key },
+      }).range(token.from, token.to),
+    )
+  }
   return { all: Decoration.set(ranges, true), atomic: Decoration.set(atomic, true) }
 }
 
@@ -96,7 +141,8 @@ function buildDecorations(state: EditorState): TokenDecorations {
 const tokenDecorations = StateField.define<TokenDecorations>({
   create: buildDecorations,
   update: (value, transaction) =>
-    transaction.docChanged || transaction.effects.some((effect) => effect.is(setBoundAliases))
+    transaction.docChanged ||
+    transaction.effects.some((effect) => effect.is(setBoundAliases) || effect.is(setGlossaryKeys))
       ? buildDecorations(transaction.state)
       : value,
   provide: (field) => [
@@ -116,7 +162,7 @@ const maxLength = EditorState.transactionFilter.of((transaction) =>
 )
 
 export function textTemplateDecorations(): Extension {
-  return [boundAliasesField, tokenDecorations, maxLength]
+  return [boundAliasesField, glossaryKeysField, tokenDecorations, maxLength]
 }
 
 /** Smallest single change that turns `current` into `next`, so selections map instead of resetting. */

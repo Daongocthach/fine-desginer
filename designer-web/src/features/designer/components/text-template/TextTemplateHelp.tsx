@@ -93,9 +93,7 @@ export function TextTemplateHelp({ onInsert }: TextTemplateHelpProps) {
         </div>
         <div>
           <p className="text-xs font-semibold text-foreground">{t('designer.textTemplate.helpTitle')}</p>
-          <p className="text-[10px] text-muted-foreground">
-            {t('designer.textTemplate.helpSubtitle')}
-          </p>
+          <p className="text-[10px] text-muted-foreground">{t('designer.textTemplate.helpSubtitle')}</p>
         </div>
       </div>
 
@@ -110,7 +108,7 @@ export function TextTemplateHelp({ onInsert }: TextTemplateHelpProps) {
           return (
             <li
               key={id}
-              className="group relative flex flex-col rounded-xl border border-border/70 bg-card p-3 shadow-2xs transition-all hover:border-primary/40 hover:shadow-xs"
+              className="group relative flex flex-col rounded-lg border border-border/70 bg-card p-3 shadow-2xs transition-all hover:border-primary/40 hover:shadow-xs"
             >
               <div className="flex items-start justify-between gap-2">
                 <div className="flex items-center gap-2 min-w-0">

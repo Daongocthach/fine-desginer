@@ -41,7 +41,7 @@ export function TextTemplatePreview({ resolution, id }: TextTemplatePreviewProps
       </div>
       <div
         data-testid="text-template-preview"
-        className="min-h-8 whitespace-pre-wrap break-words rounded-xl border border-dashed border-border bg-muted/40 px-2.5 py-1.5 text-xs text-foreground [overflow-wrap:anywhere]"
+        className="min-h-8 whitespace-pre-wrap break-words rounded-lg border border-dashed border-border bg-muted/40 px-2.5 py-1.5 text-xs text-foreground [overflow-wrap:anywhere]"
       >
         {resolution.text || '\u00a0'}
       </div>

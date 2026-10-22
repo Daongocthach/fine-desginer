@@ -107,7 +107,7 @@ export function SvgIconPickerBody({
         aria-pressed={active}
         onClick={() => setCategory(active || key === null ? null : key)}
         className={cn(
-          'h-7 w-full justify-between rounded-lg px-2.5 text-xs font-normal',
+          'h-7 w-full justify-between px-2.5 text-xs font-normal',
           active
             ? 'bg-primary font-semibold text-primary-foreground hover:bg-primary hover:text-primary-foreground'
             : 'text-foreground/80 hover:bg-muted',
@@ -138,7 +138,7 @@ export function SvgIconPickerBody({
 
       <div className="flex min-h-0 flex-1 flex-col overflow-hidden md:flex-row">
         <aside className="w-full shrink-0 space-y-4 overflow-y-auto border-b border-border/80 bg-muted/30 p-4 md:w-72 md:border-r md:border-b-0">
-          <div className="space-y-3 rounded-2xl border border-border/80 bg-background p-4 shadow-xs">
+          <div className="space-y-3 rounded-lg border border-border/80 bg-background p-4 shadow-xs">
             <div role="group" aria-label={t('designer.palette.iconDialog.svgView')} className="grid grid-cols-2 gap-1">
               <Button
                 type="button"
@@ -167,7 +167,7 @@ export function SvgIconPickerBody({
               onValueChange={setColor}
               showOpacity={false}
               className="h-8 font-mono text-xs"
-              swatchClassName="h-8 w-8 rounded-md"
+              swatchClassName="h-8 w-8"
             />
             <p className="text-xs text-muted-foreground">{t('designer.palette.iconDialog.svgColorHint')}</p>
           </div>
@@ -232,7 +232,7 @@ export function SvgIconPickerBody({
                       aria-pressed={preset.id === current}
                       onClick={() => select({ svg: preset.svg, preset: preset.id })}
                       className={cn(
-                        'group h-auto w-full flex-col gap-1 rounded-xl border border-input/60 bg-background/80 p-2 transition-all',
+                        'group h-auto w-full flex-col gap-1 border border-input/60 bg-background/80 p-2 transition-all',
                         'hover:border-primary/60 hover:bg-primary/5 hover:shadow-xs active:scale-95',
                         preset.id === current && 'border-primary bg-primary/10 ring-1 ring-primary',
                       )}
@@ -268,7 +268,7 @@ export function SvgIconPickerBody({
             </div>
             <div className="flex w-full shrink-0 flex-col gap-3 lg:w-64">
               <span className="text-xs font-medium text-foreground">{t('designer.palette.iconDialog.svgPreview')}</span>
-              <div className="flex aspect-square w-full items-center justify-center rounded-2xl border border-border/80 bg-[repeating-conic-gradient(var(--muted)_0_25%,transparent_0_50%)] bg-[length:16px_16px] p-6">
+              <div className="flex aspect-square w-full items-center justify-center rounded-lg border border-border/80 bg-[repeating-conic-gradient(var(--muted)_0_25%,transparent_0_50%)] bg-[length:16px_16px] p-6">
                 {result.ok && (
                   <img
                     src={svgIconDataUrl(result.svg, color)}

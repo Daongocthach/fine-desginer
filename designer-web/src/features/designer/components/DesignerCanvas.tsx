@@ -78,7 +78,8 @@ import { useThemeStore } from '@/providers/theme'
 import type { PalettePointerDrop } from './DesignerSidebar'
 import { CanvasContextMenu } from './CanvasContextMenu'
 import { CanvasRulers, RULER_SIZE } from './CanvasRulers'
-import { CanvasWidget, RESIZE_HANDLES, type ResizeHandle } from './CanvasWidget'
+import { RESIZE_HANDLES } from '../constants/resize-handles.constants'
+import { CanvasWidget, type ResizeHandle } from './CanvasWidget'
 import { SmartGuidesOverlay } from './SmartGuidesOverlay'
 import { MasterScreenUnderlay } from './MasterScreenUnderlay'
 import { CollaboratorsOverlay } from './CollaboratorsOverlay'
@@ -359,6 +360,11 @@ function sameGuides<T extends object>(left: readonly T[], right: readonly T[]): 
   )
 }
 
+/** A second tap on the same widget within 400 ms counts as a double-click (touch has no `detail === 2`). */
+function isRepeatTap(lastTap: { widgetId: string; time: number } | null, widgetId: string): boolean {
+  return lastTap !== null && lastTap.widgetId === widgetId && Date.now() - lastTap.time < 400
+}
+
 function clearStageTransform(stage: HTMLElement | null) {
   if (!stage) return
   stage.style.transform = ''
@@ -523,6 +529,11 @@ export function DesignerCanvas({
   )
   const selectedCell = useDesignerStore(selectSelectedCell)
   const actions = useDesignerActions()
+  const selectedIdSet = useMemo(() => new Set(state.selectedIds), [state.selectedIds])
+  const selectionBounds = useMemo(
+    () => boundsOf(state.widgets.filter((widget) => selectedIdSet.has(widget.id))),
+    [selectedIdSet, state.widgets],
+  )
   const canvasRef = useRef<HTMLDivElement>(null)
   // Pastes land under the mouse: the canvas is what its pointer position maps to. Re-registered each render in case the element changed.
   useEffect(() => {
@@ -1462,12 +1473,14 @@ export function DesignerCanvas({
     setMarquee(null)
   }
 
+  const onMarqueeMove = useStableCallback(moveMarquee)
+  const onMarqueeEnd = useStableCallback(endMarquee)
   useEffect(() => {
     const handleWindowPointerMove = (event: PointerEvent) => {
-      if (marqueeRef.current) moveMarquee(event)
+      if (marqueeRef.current) onMarqueeMove(event)
     }
     const handleWindowPointerUp = (event: PointerEvent) => {
-      if (marqueeRef.current) endMarquee(event)
+      if (marqueeRef.current) onMarqueeEnd(event)
     }
     window.addEventListener('pointermove', handleWindowPointerMove)
     window.addEventListener('pointerup', handleWindowPointerUp)
@@ -1477,7 +1490,7 @@ export function DesignerCanvas({
       window.removeEventListener('pointerup', handleWindowPointerUp)
       window.removeEventListener('pointercancel', handleWindowPointerUp)
     }
-  }, [computeHitIds])
+  }, [onMarqueeMove, onMarqueeEnd])
 
   function handleViewportPointerDown(event: ReactPointerEvent<HTMLDivElement>) {
     if (editingWidgetId) {
@@ -1524,11 +1537,7 @@ export function DesignerCanvas({
       return
     }
 
-    const isDoubleClick =
-      event.detail === 2 ||
-      (lastWidgetTapRef.current !== null &&
-        lastWidgetTapRef.current.widgetId === widget.id &&
-        Date.now() - lastWidgetTapRef.current.time < 400)
+    const isDoubleClick = event.detail === 2 || isRepeatTap(lastWidgetTapRef.current, widget.id)
 
     // Right edge of a table header: drag sets the column width, double-click goes back to auto.
     const resizeColumn =
@@ -2291,12 +2300,7 @@ export function DesignerCanvas({
     setActiveRotationGuide(guideState)
   }, [])
 
-  const selectedIdSet = useMemo(() => new Set(state.selectedIds), [state.selectedIds])
   const cull = state.widgets.length > CULL_WIDGET_THRESHOLD
-  const selectionBounds = useMemo(
-    () => boundsOf(state.widgets.filter((widget) => selectedIdSet.has(widget.id))),
-    [selectedIdSet, state.widgets],
-  )
   const projectId = state.screen?.projectId
   // Built only when something the widgets show changes, not for guide, hover or marquee updates.
   const widgetElements = useMemo(
@@ -2378,7 +2382,7 @@ export function DesignerCanvas({
   return (
     <section className="relative flex min-w-0 flex-1 flex-col overflow-hidden bg-muted">
       <div
-        className="absolute bottom-12 left-1/2 z-40 flex -translate-x-1/2 items-center gap-1 rounded-xl border border-border bg-background/95 p-1.5 shadow-lg"
+        className="absolute bottom-12 left-1/2 z-40 flex -translate-x-1/2 items-center gap-1 rounded-lg border border-border bg-background/95 p-1.5 shadow-lg"
         onPointerDown={(event) => event.stopPropagation()}
       >
         <Button

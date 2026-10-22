@@ -419,7 +419,7 @@ export function DesignerLayersPanel({ onZoomToWidget }: DesignerLayersPanelProps
                   e.stopPropagation()
                   toggleCollapsed(widget.id)
                 }}
-                className="h-5 w-4 shrink-0 rounded text-muted-foreground hover:text-foreground"
+                className="h-5 w-4 shrink-0 text-muted-foreground hover:text-foreground"
                 title={isCollapsed ? t('designer.layers.expandGroup') : t('designer.layers.collapseGroup')}
                 aria-label={isCollapsed ? t('designer.layers.expandGroup') : t('designer.layers.collapseGroup')}
                 aria-expanded={!isCollapsed}
@@ -476,7 +476,7 @@ export function DesignerLayersPanel({ onZoomToWidget }: DesignerLayersPanelProps
                   }
                 }}
                 aria-pressed={isSelected}
-                className="h-auto min-w-0 flex-1 justify-start rounded-md p-0 text-left font-normal hover:bg-transparent active:scale-100"
+                className="h-auto min-w-0 flex-1 justify-start p-0 text-left font-normal hover:bg-transparent active:scale-100"
               >
                 <span
                   className={cn(
@@ -504,7 +504,7 @@ export function DesignerLayersPanel({ onZoomToWidget }: DesignerLayersPanelProps
                   e.stopPropagation()
                   actions.updateWidget(widget.id, { visible: true })
                 }}
-                className="h-6 w-6 rounded-md text-muted-foreground hover:text-foreground"
+                className="h-6 w-6 text-muted-foreground hover:text-foreground"
               >
                 <EyeOff size={13} />
               </Button>
@@ -520,7 +520,7 @@ export function DesignerLayersPanel({ onZoomToWidget }: DesignerLayersPanelProps
                   e.stopPropagation()
                   actions.updateWidget(widget.id, { locked: false })
                 }}
-                className="h-6 w-6 rounded-md text-muted-foreground hover:text-foreground"
+                className="h-6 w-6 text-muted-foreground hover:text-foreground"
               >
                 <Lock size={12} />
               </Button>
@@ -541,7 +541,7 @@ export function DesignerLayersPanel({ onZoomToWidget }: DesignerLayersPanelProps
                     openMenu(widget.id)
                   }}
                   className={cn(
-                    'h-6 w-6 rounded-md text-muted-foreground opacity-0 transition-opacity hover:text-foreground focus-visible:opacity-100 group-hover:opacity-100',
+                    'h-6 w-6 text-muted-foreground opacity-0 transition-opacity hover:text-foreground focus-visible:opacity-100 group-hover:opacity-100',
                     (menuFor === widget.id || isSelected) && 'opacity-100',
                     menuFor === widget.id && 'bg-accent text-foreground',
                   )}
@@ -574,7 +574,7 @@ export function DesignerLayersPanel({ onZoomToWidget }: DesignerLayersPanelProps
             toggleCollapsed(SCREEN_ROOT_ID)
           }}
           aria-expanded={!isScreenRootCollapsed}
-          className="h-5 w-4 shrink-0 rounded text-muted-foreground hover:text-foreground"
+          className="h-5 w-4 shrink-0 text-muted-foreground hover:text-foreground"
           aria-label={isScreenRootCollapsed ? t('designer.layers.expandScreen') : t('designer.layers.collapseScreen')}
           title={isScreenRootCollapsed ? t('designer.layers.expandScreen') : t('designer.layers.collapseScreen')}
         >
@@ -589,7 +589,7 @@ export function DesignerLayersPanel({ onZoomToWidget }: DesignerLayersPanelProps
             e.stopPropagation()
             actions.clearSelection()
           }}
-          className="block h-auto min-w-0 flex-1 truncate rounded-md p-0 text-left text-xs! font-semibold text-foreground hover:bg-transparent active:scale-100"
+          className="block h-auto min-w-0 flex-1 truncate p-0 text-left text-xs! font-semibold text-foreground hover:bg-transparent active:scale-100"
           title={state.screen?.name || t('designer.properties.screen')}
         >
           {state.screen?.name || t('designer.properties.screen')}
@@ -628,7 +628,7 @@ export function DesignerLayersPanel({ onZoomToWidget }: DesignerLayersPanelProps
             placeholder={t('designer.layers.searchPlaceholder')}
             aria-label={t('designer.layers.searchPlaceholder')}
             startIcon={<Search size={14} className="text-muted-foreground" />}
-            className="h-8 rounded-lg pl-8 pr-8 text-xs"
+            className="h-8 pl-8 pr-8 text-xs"
           />
           {search && (
             <Button

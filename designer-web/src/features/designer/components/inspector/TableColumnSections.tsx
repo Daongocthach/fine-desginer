@@ -257,7 +257,7 @@ export function TableColumnSections({ widget, column, name, part, onChange }: Ta
           type="button"
           variant="outline"
           size="sm"
-          className="h-8 w-full gap-1 rounded-lg text-[11px]"
+          className="h-8 w-full gap-1 text-[11px]"
           disabled={rules.length >= TABLE_MAX_RULES}
           onClick={() => setRules([...rules, { op: 'eq', value: '', color: '#DC2626' }], `${rules.length}:add`)}
         >

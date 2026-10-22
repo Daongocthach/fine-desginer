@@ -6,6 +6,7 @@ import { useTranslation } from 'react-i18next'
 import { PanelLeftClose } from 'lucide-react'
 import { Button } from '@/common/components/ui/button'
 import type { Project } from '@/features/projects/types'
+import type { GlossaryFocusRequest } from '@/features/projects/components/localization/GlossaryPanel'
 import { ProjectLocalizationPanel } from '@/features/projects/components/localization/ProjectLocalizationPanel'
 import { useProject } from '@/features/projects/hooks'
 import { ProjectRuntimeAccessPanel } from '@/features/runtime/components/ProjectRuntimeAccessPanel'
@@ -16,6 +17,14 @@ import { paths } from '@/constants/routes'
 import { cn } from '@/utils/cn'
 import { ProjectNavRail } from './sidebar/ProjectNavRail'
 import { readProjectPanelIntent } from '../utils/project-nav.utils'
+import {
+  INSERT_GLOSSARY_TOKEN_EVENT,
+  OPEN_GLOSSARY_TERM_EVENT,
+  type GlossaryTokenRequest,
+} from '../constants/text-template.constants'
+import { selectSelectedIds } from '../stores/designer.selectors'
+import { useDesignerActions, useDesignerStore, useDesignerStoreApi } from '../stores/designer.store'
+import { glossaryAttachPatch } from '../utils/glossary-token.utils'
 
 import { ProjectScreensTab } from './sidebar/ProjectScreensTab'
 import { ProjectCommunicationTab } from './sidebar/ProjectCommunicationTab'
@@ -45,6 +54,8 @@ export interface DesignerProjectSidebarProps {
   onProjectLoaded?: (project: Project) => void
   onProjectSettingsSaved?: (project: Project) => void
   localizationWriteDisabled?: boolean
+  /** Display name of the canvas design language when it is not the project default. */
+  translatedEditingLanguage?: string
 }
 
 export function DesignerProjectSidebar({
@@ -61,6 +72,7 @@ export function DesignerProjectSidebar({
   onProjectLoaded,
   onProjectSettingsSaved,
   localizationWriteDisabled = false,
+  translatedEditingLanguage,
 }: DesignerProjectSidebarProps) {
   const { t } = useTranslation()
   const navigate = useNavigate()
@@ -77,18 +89,28 @@ export function DesignerProjectSidebar({
   const [dataManagerOpen, setDataManagerOpen] = useState(false)
   const [accessOpen, setAccessOpen] = useState(false)
   const localizationCloseGuardRef = useRef(true)
+  const [glossaryFocus, setGlossaryFocus] = useState<GlossaryFocusRequest | null>(null)
+  const designerStore = useDesignerStoreApi()
+  const designerActions = useDesignerActions()
+  const selectedIds = useDesignerStore(selectSelectedIds)
+  const documentLocked = useDesignerStore((state) => state.documentLocked)
+
+  // A link can ask for a panel through route state: open it once per navigation, then clear the state.
+  const panelIntent = readProjectPanelIntent(location.state)
+  const [handledIntentKey, setHandledIntentKey] = useState<string | null>(null)
+  if (panelIntent && handledIntentKey !== location.key) {
+    setHandledIntentKey(location.key)
+    if (panelIntent === 'tags') setDataManagerOpen(true)
+    else if (panelIntent === 'languages') setLocalizationOpen(true)
+    else if (panelIntent === 'access') setAccessOpen(true)
+  }
 
   useEffect(() => {
-    const intent = readProjectPanelIntent(location.state)
-    if (intent) {
-      if (intent === 'tags') setDataManagerOpen(true)
-      else if (intent === 'languages') setLocalizationOpen(true)
-      else if (intent === 'access') setAccessOpen(true)
-      navigate(location.pathname + location.search, {
-        replace: true,
-        state: null,
-      })
-    }
+    if (!readProjectPanelIntent(location.state)) return
+    navigate(location.pathname + location.search, {
+      replace: true,
+      state: null,
+    })
   }, [location, navigate])
 
   const setLocalizationDialogOpen = (open: boolean) => {
@@ -97,6 +119,51 @@ export function DesignerProjectSidebar({
       return
     }
     setLocalizationOpen(open)
+    if (!open) setGlossaryFocus(null)
+  }
+
+  // A `{t.key}` clicked in a widget text opens the glossary at that term.
+  useEffect(() => {
+    let lastId = 0
+    const openTerm = (event: Event) => {
+      const key = (event as CustomEvent<{ key?: string }>).detail?.key
+      if (!key) return
+      lastId += 1
+      setGlossaryFocus({ id: lastId, key })
+      setLocalizationOpen(true)
+    }
+    window.addEventListener(OPEN_GLOSSARY_TERM_EVENT, openTerm)
+    return () => window.removeEventListener(OPEN_GLOSSARY_TERM_EVENT, openTerm)
+  }, [])
+
+  const attachDisabledReason = documentLocked
+    ? t('designer.sidebar.glossaryAttachLocked')
+    : selectedIds.length !== 1
+      ? t('designer.sidebar.glossaryAttachSelectOne')
+      : undefined
+
+  /** Writes `{t.key}` into the selected widget: the open template editor inserts at its caret, other widgets get it in their text. */
+  const attachGlossaryKey = (key: string, texts: Record<string, string>) => {
+    const widget = designerStore.getState().widgets.find((item) => item.id === selectedIds[0])
+    if (!widget || attachDisabledReason) return
+    const token = `{t.${key}}`
+    const request = new CustomEvent<GlossaryTokenRequest>(INSERT_GLOSSARY_TOKEN_EVENT, {
+      detail: { widgetId: widget.id, key, texts },
+      cancelable: true,
+    })
+    const insertedByEditor = !window.dispatchEvent(request)
+    if (!insertedByEditor) {
+      const result = glossaryAttachPatch(widget, key, texts)
+      if ('reason' in result) {
+        toast.info(t(`designer.sidebar.glossaryAttachFailed.${result.reason}`, { token }))
+        return
+      }
+      designerActions.endHistoryGroup()
+      designerActions.updateWidgetConfig(widget.id, result.patch)
+    }
+    toast.success(t('designer.sidebar.glossaryAttached', { token, widget: widget.name || widget.type }))
+    if (translatedEditingLanguage)
+      toast.warning(t('designer.sidebar.glossaryAttachedTranslation', { language: translatedEditingLanguage }))
   }
 
   useEffect(() => {
@@ -140,13 +207,12 @@ export function DesignerProjectSidebar({
       {/* Navigation Rail */}
       <ProjectNavRail
         isItemActive={(id) => {
+          if (id === 'tags') return false
           if (id === 'languages') return localizationOpen
-          if (id === 'tags') return dataManagerOpen
           if (id === 'access') return accessOpen
           return (
             (tab as string) === id ||
-            (id === 'widgets' && tab === 'components') ||
-            ((id as string) === 'tags' && tab === 'data')
+            (id === 'widgets' && tab === 'components')
           )
         }}
         onSelect={(id) => {
@@ -239,6 +305,9 @@ export function DesignerProjectSidebar({
             canEdit={project?.accessPermission !== 'VIEW' && !localizationWriteDisabled}
             closeGuardRef={localizationCloseGuardRef}
             onClose={() => setLocalizationDialogOpen(false)}
+            focusRequest={glossaryFocus}
+            onAttachKey={attachGlossaryKey}
+            attachDisabledReason={attachDisabledReason}
           />
         </DialogContent>
       </Dialog>

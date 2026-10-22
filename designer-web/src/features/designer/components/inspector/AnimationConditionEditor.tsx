@@ -79,7 +79,7 @@ export function AnimationConditionEditor({
   }))
 
   return (
-    <div className="space-y-2 rounded-xl border border-border/70 bg-muted/20 p-2">
+    <div className="space-y-2 rounded-lg border border-border/70 bg-muted/20 p-2">
       {!customFormula && (
         <SegmentedControl<ConditionJoin>
           label={t('designer.properties.condition.join')}
@@ -123,7 +123,7 @@ export function AnimationConditionEditor({
                 value={row.value}
                 onChange={(event) => updateRow(index, { value: event.target.value }, false)}
                 onBlur={() => commit(draft)}
-                className="h-7 w-16 shrink-0 rounded-lg px-2 font-mono text-xs"
+                className="h-7 w-16 shrink-0 px-2 font-mono text-xs"
               />
             </>
           )}
@@ -235,7 +235,7 @@ function TagPicker({
           type="button"
           variant="outline"
           aria-label={tagName ? `${label}: ${tagName}` : label}
-          className={cn(TAG_TOKEN_CLASS_NAME, 'h-7 min-w-0 flex-1 justify-start truncate rounded-lg px-2 text-xs')}
+          className={cn(TAG_TOKEN_CLASS_NAME, 'h-7 min-w-0 flex-1 justify-start truncate px-2 text-xs')}
         >
           <span className="truncate">{tagName ? `{${tagName}}` : t('designer.properties.condition.pickTag')}</span>
         </Button>

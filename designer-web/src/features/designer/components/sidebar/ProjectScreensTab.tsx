@@ -6,7 +6,6 @@ import {
   CopyPlus,
   House,
   LayoutGrid,
-  Layers3,
   LayoutTemplate,
   List,
   Pencil,
@@ -174,8 +173,7 @@ export function ProjectScreensTab({
     <div className="flex h-full flex-col bg-white dark:bg-[#080e1a]">
       <div className="flex min-h-12 shrink-0 items-center justify-between gap-2 border-b border-slate-200/80 bg-slate-50/50 px-3 dark:border-slate-800/80 dark:bg-[#09101d]/60">
         <div className="flex min-w-0 items-center gap-2">
-          <Layers3 size={15} className="shrink-0 text-blue-600 dark:text-blue-400" aria-hidden="true" />
-          <h2 className="text-xs font-semibold text-slate-900 dark:text-white">{t('designer.screensTab.title')}</h2>
+          <h2 className="text-sm font-semibold text-slate-900 dark:text-white">{t('designer.screensTab.title')}</h2>
           <span className="rounded-full bg-slate-200/80 px-2 py-0.5 text-[10px] font-medium text-slate-700 dark:bg-slate-800 dark:text-slate-300">
             {pages.length}
           </span>
@@ -249,10 +247,9 @@ export function ProjectScreensTab({
 
       <div className="min-h-0 flex-1 overflow-y-auto px-3 py-3 pb-8">
         <section className="space-y-1.5">
-          <div className="flex items-center gap-2 px-1 text-[10px] font-bold uppercase tracking-wider text-slate-400">
-            <LayoutTemplate size={13} aria-hidden="true" />
+          <div className="flex items-center gap-2 px-1 text-xs font-semibold text-foreground">
             <span>{t('designer.screensTab.pages')}</span>
-            <span className="ml-auto font-mono">{pages.length}</span>
+            <span className="ml-auto font-mono font-medium text-muted-foreground">{pages.length}</span>
           </div>
           {pages.length === 0 ? (
             <p className="rounded-md border border-dashed border-slate-200 px-3 py-4 text-center text-[11px] text-slate-400 dark:border-slate-800">
@@ -275,7 +272,7 @@ export function ProjectScreensTab({
                     <Button
                       type="button"
                       variant="ghost"
-                      className="h-auto w-full flex-col items-stretch gap-1.5 rounded-md p-0 text-left hover:bg-transparent dark:hover:bg-transparent"
+                      className="h-auto w-full flex-col items-stretch gap-1.5 p-0 text-left hover:bg-transparent dark:hover:bg-transparent"
                       onClick={() => navigate(paths.designer(screen.id))}
                       onMouseEnter={() => handlePrefetch(screen.id)}
                       onFocus={() => handlePrefetch(screen.id)}
@@ -321,7 +318,7 @@ export function ProjectScreensTab({
                   <Button
                     type="button"
                     variant="ghost"
-                    className="h-9 min-w-0 flex-1 justify-start gap-2 rounded-md px-2 text-xs font-medium"
+                    className="h-9 min-w-0 flex-1 justify-start gap-2 px-2 text-xs font-medium"
                     onClick={() => navigate(paths.designer(screen.id))}
                     onMouseEnter={() => handlePrefetch(screen.id)}
                     onFocus={() => handlePrefetch(screen.id)}

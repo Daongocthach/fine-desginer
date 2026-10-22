@@ -20,9 +20,9 @@ vi.mock('@/features/runtime/hooks/useRuntimeAdmin', () => ({
   useRuntimeRoles: () => rolesState,
 }))
 vi.mock('./text-template/TextTemplateField', () => ({ TextTemplateField: () => null }))
-vi.mock('./DataBindingPanel', () => ({ DataBindingPanel: () => null }))
-vi.mock('./WidgetActionsPanel', () => ({ WidgetActionsPanel: () => null }))
-vi.mock('@/features/project-code/components/WidgetCodePanel', () => ({ WidgetCodePanel: () => null }))
+vi.mock('./DataBindingPanel', () => ({ DataBindingPanel: () => <p>binding-panel</p> }))
+vi.mock('./WidgetActionsPanel', () => ({ WidgetActionsPanel: () => <p>actions-panel</p> }))
+vi.mock('@/features/project-code/components/WidgetCodePanel', () => ({ WidgetCodePanel: () => <p>code-panel</p> }))
 
 const widget: DesignerWidget = {
   id: 'w',
@@ -117,5 +117,25 @@ describe('WidgetOperationPanel', () => {
     expect(screen.getByRole('heading', { name: 'Gán dữ liệu' })).toBeInTheDocument()
     expect(screen.getByRole('heading', { name: 'Sự kiện' })).toBeInTheDocument()
     expect(screen.queryByText('Khi giá trị thay đổi')).not.toBeInTheDocument()
+  })
+
+  it('shows only the code and its tags for an HTML widget', () => {
+    renderPanel({ ...widget, type: 'HTML', config: { htmlSource: '<span data-tag="A"></span>' } })
+    expect(screen.getByText('code-panel')).toBeInTheDocument()
+    expect(screen.queryByText('binding-panel')).not.toBeInTheDocument()
+    expect(screen.queryByText('actions-panel')).not.toBeInTheDocument()
+    expect(screen.queryByRole('heading', { name: 'Sự kiện' })).not.toBeInTheDocument()
+  })
+
+  it('keeps bindings and actions an HTML widget already has', () => {
+    renderPanel({
+      ...widget,
+      type: 'HTML',
+      config: {},
+      bindings: [{ property: 'visible', tagId: 't1' }],
+      actions: [{ event: 'CLICK', action: 'NAVIGATE_SCREEN', target: 's1' }],
+    } as DesignerWidget)
+    expect(screen.getByText('binding-panel')).toBeInTheDocument()
+    expect(screen.getByText('actions-panel')).toBeInTheDocument()
   })
 })

@@ -61,7 +61,7 @@ function FormulaEditor({
         defaultValue={formula}
         onBlur={(event) => update({ formula: event.target.value.trim() ? event.target.value.trim() : undefined })}
         disabled={disabled}
-        className="h-7 rounded-lg px-2 font-mono text-xs"
+        className="h-7 px-2 font-mono text-xs"
         labelClassName="text-[10px]"
       />
       {names.map((name) => (
@@ -151,7 +151,7 @@ export function BindingTransformEditor({ transform, disabled, onChange, tags }: 
       defaultValue={typeof transform[key] === 'number' ? String(transform[key]) : ''}
       onBlur={(event) => update({ [key]: parseOptionalNumber(event.target.value) })}
       disabled={disabled}
-      className="h-7 rounded-lg px-2 text-xs"
+      className="h-7 px-2 text-xs"
       labelClassName="text-[10px]"
     />
   )
@@ -183,7 +183,7 @@ export function BindingTransformEditor({ transform, disabled, onChange, tags }: 
         defaultValue={typeof transform.format === 'string' ? transform.format : ''}
         onBlur={(event) => update({ format: event.target.value.trim() ? event.target.value : undefined })}
         disabled={disabled}
-        className="h-7 rounded-lg px-2 text-xs"
+        className="h-7 px-2 text-xs"
         labelClassName="text-[10px]"
       />
       <div className="space-y-1.5">
@@ -217,7 +217,7 @@ export function BindingTransformEditor({ transform, disabled, onChange, tags }: 
                 label={t('designer.binding.ruleWhen')}
                 labelClassName="text-[10px]"
                 containerClassName="w-16 shrink-0"
-                className="h-7 rounded-lg px-2 text-xs"
+                className="h-7 px-2 text-xs"
               >
                 <SelectValue />
               </SelectTrigger>
@@ -240,7 +240,7 @@ export function BindingTransformEditor({ transform, disabled, onChange, tags }: 
                 )
               }
               disabled={disabled}
-              className="h-7 rounded-lg px-2 text-xs"
+              className="h-7 px-2 text-xs"
             />
             <Input
               label={t('designer.binding.ruleResult')}
@@ -256,7 +256,7 @@ export function BindingTransformEditor({ transform, disabled, onChange, tags }: 
                 )
               }
               disabled={disabled}
-              className="h-7 rounded-lg px-2 text-xs"
+              className="h-7 px-2 text-xs"
             />
             <Button
               type="button"
@@ -283,7 +283,7 @@ export function BindingTransformEditor({ transform, disabled, onChange, tags }: 
               })
             }
             disabled={disabled}
-            className="h-7 rounded-lg px-2 text-xs"
+            className="h-7 px-2 text-xs"
           />
         )}
       </div>

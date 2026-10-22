@@ -6,8 +6,11 @@ import { useStableCallback } from '@/hooks/useStableCallback'
 import { cn } from '@/utils/cn'
 import {
   externalChange,
+  GLOSSARY_KEY_ATTRIBUTE,
+  glossaryTokensOutsidePlaceholders,
   minimalChange,
   setBoundAliases,
+  setGlossaryKeys,
   textTemplateDecorations,
   textTemplateEditorTheme,
   TOKEN_ATTRIBUTE,
@@ -34,6 +37,8 @@ interface TextTemplateEditorProps {
   value: string
   /** Linked aliases and the label their token shows (`{label}`). */
   boundAliases: ReadonlyMap<string, string>
+  /** Keys of the project glossary; `{t.key}` naming none of them is flagged. `null` while unknown. */
+  glossaryKeys?: ReadonlySet<string> | null
   labelledBy: string
   describedBy?: string
   placeholder: string
@@ -43,6 +48,8 @@ interface TextTemplateEditorProps {
   onChange: (source: string) => void
   /** Click on a placeholder or Alt+Enter inside one. */
   onTokenActivate: (placeholder: { alias?: string; from: number; to: number }) => void
+  /** Click on a `{t.key}` glossary token or Alt+Enter inside one. */
+  onGlossaryTokenActivate?: (key: string) => void
   onUndo: () => void
   onRedo: () => void
   onFocus?: () => void
@@ -58,6 +65,7 @@ export const TextTemplateEditor = forwardRef<TextTemplateEditorHandle, TextTempl
     {
       value,
       boundAliases,
+      glossaryKeys = null,
       labelledBy,
       describedBy,
       placeholder,
@@ -65,6 +73,7 @@ export const TextTemplateEditor = forwardRef<TextTemplateEditorHandle, TextTempl
       invalid = false,
       onChange,
       onTokenActivate,
+      onGlossaryTokenActivate,
       onUndo,
       onRedo,
       onFocus,
@@ -78,6 +87,7 @@ export const TextTemplateEditor = forwardRef<TextTemplateEditorHandle, TextTempl
     const lastEmittedRef = useRef<string | null>(null)
     const emitChange = useStableCallback(onChange)
     const activate = useStableCallback(onTokenActivate)
+    const activateGlossary = useStableCallback((key: string) => onGlossaryTokenActivate?.(key))
     const undo = useStableCallback(onUndo)
     const redo = useStableCallback(onRedo)
     const focusChanged = useStableCallback(() => onFocus?.())
@@ -87,6 +97,13 @@ export const TextTemplateEditor = forwardRef<TextTemplateEditorHandle, TextTempl
       const host = hostRef.current
       if (!host) return
       const activateAt = (view: EditorView, position: number) => {
+        const term = glossaryTokensOutsidePlaceholders(view.state.doc.toString()).find(
+          (token) => position > token.from && position < token.to,
+        )
+        if (term) {
+          activateGlossary(term.key)
+          return true
+        }
         const found = placeholderAt(getParsedTextTemplate(view.state.doc.toString()), position)
         if (!found) return false
         activate({ alias: found.alias, from: found.from, to: found.to })
@@ -130,6 +147,12 @@ export const TextTemplateEditor = forwardRef<TextTemplateEditorHandle, TextTempl
                 return false
               },
               click: (event, target) => {
+                const term = (event.target as HTMLElement | null)?.closest?.(`[${GLOSSARY_KEY_ATTRIBUTE}]`)
+                const termKey = term?.getAttribute(GLOSSARY_KEY_ATTRIBUTE)
+                if (termKey && !target.composing && event.detail === 1 && target.state.selection.main.empty) {
+                  activateGlossary(termKey)
+                  return true
+                }
                 const token = (event.target as HTMLElement | null)?.closest?.(`[${TOKEN_ATTRIBUTE}]`)
                 // Not while composing, selecting text or double-clicking a word.
                 if (!token || target.composing || event.detail > 1 || !target.state.selection.main.empty) return false
@@ -173,6 +196,10 @@ export const TextTemplateEditor = forwardRef<TextTemplateEditorHandle, TextTempl
     useEffect(() => {
       viewRef.current?.dispatch({ effects: setBoundAliases.of(boundAliases) })
     }, [boundAliases])
+
+    useEffect(() => {
+      viewRef.current?.dispatch({ effects: setGlossaryKeys.of(glossaryKeys) })
+    }, [glossaryKeys])
 
     // Read-only without recreating the view (keeps the selection).
     useEffect(() => {

@@ -174,7 +174,7 @@ function EventChain({
   const setOptions = (patch: Record<string, unknown>) => onChange(withEventOptions(chain, patch))
 
   return (
-    <section aria-labelledby={headingId} className="space-y-2 rounded-xl border border-border/70 bg-muted/20 p-2">
+    <section aria-labelledby={headingId} className="space-y-2 rounded-lg border border-border/70 bg-muted/20 p-2">
       <div className="flex items-center justify-between gap-2">
         <h4 id={headingId} className="text-xs font-semibold text-foreground">
           {label}

@@ -56,10 +56,15 @@ export function ForceValueDialog({ open, tagName, initialValue, onOpenChange, on
             className="h-9 text-xs"
           />
           <DialogFooter className="gap-2">
-            <Button type="button" variant="outline" size="sm" onClick={() => {
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => {
                 onSubmit(undefined)
                 onOpenChange(false)
-              }}>
+              }}
+            >
               {t('designer.binding.forceValueClear')}
             </Button>
             <Button type="button" variant="ghost" size="sm" onClick={() => onOpenChange(false)}>

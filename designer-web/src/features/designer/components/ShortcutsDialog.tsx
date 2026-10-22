@@ -118,7 +118,7 @@ export function ShortcutsDialog({ open, onOpenChange }: ShortcutsDialogProps) {
               <h3 className="mb-1.5 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
                 {t(group.titleKey)}
               </h3>
-              <dl className="divide-y divide-border rounded-xl border border-border">
+              <dl className="divide-y divide-border rounded-lg border border-border">
                 {group.items.map((item) => (
                   <div key={item.labelKey} className="flex items-center justify-between gap-3 px-3 py-1.5 text-xs">
                     <dt className="text-foreground">{t(item.labelKey)}</dt>

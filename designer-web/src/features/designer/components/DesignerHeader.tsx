@@ -9,7 +9,6 @@ import {
   Eye,
   Globe,
   GripVertical,
-  ListTree,
   LoaderCircle,
   MonitorPlay,
   Moon,
@@ -18,7 +17,6 @@ import {
   Square,
   Sun,
   Upload,
-  User as UserIcon,
   Users,
 } from 'lucide-react'
 import { Link, useNavigate } from 'react-router-dom'
@@ -43,18 +41,17 @@ import {
   DropdownMenuSubTrigger,
   DropdownMenuTrigger,
 } from '@/common/components/ui/dropdown-menu'
-import { Avatar, AvatarFallback, AvatarGroup } from '@/common/components/ui/avatar'
 import { Badge } from '@/common/components/ui/badge'
 import { Button } from '@/common/components/ui/button'
 import { selectResolvedTheme, useThemeStore } from '@/providers/theme'
 import { selectCurrentUser, useAuthStore } from '@/providers/auth/authStore'
 import type { ProjectPresenceUser } from '@/features/designer/types'
 import { getAvatarColor, getInitials } from '@/utils/avatar.utils'
+import { getRoleLabel } from '@/utils/role-label'
 import { otherOnlineUsers } from '../utils/presence-client.utils'
 import { SUPPORTED_LANGUAGES } from '@/i18n/config'
 import { cn } from '@/utils/cn'
 import { useSimulatorStatus } from '../hooks/useSimulatorValues'
-import { TagUsagesDialog } from './TagUsagesDialog'
 
 /** Collaborator avatars shown in the header stack before the +N chip. */
 const MAX_STACKED_COLLABORATORS = 3
@@ -115,7 +112,6 @@ export function DesignerHeader({
   const user = useAuthStore(selectCurrentUser)
   const [projectStatusDialogOpen, setProjectStatusDialogOpen] = useState(false)
   const [publishDialogOpen, setPublishDialogOpen] = useState(false)
-  const [tagUsagesOpen, setTagUsagesOpen] = useState(false)
   const isDarkMode = resolvedTheme === 'dark'
   const isAutosaving = saveState === 'dirty' || saveState === 'saving'
   const saveFailed = saveState === 'error' || saveState === 'conflict'
@@ -165,30 +161,6 @@ export function DesignerHeader({
       </div>
 
       <div className="flex shrink-0 items-center gap-3">
-        {/* Tag cross-reference */}
-        {projectId && (
-          <>
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon"
-              onClick={() => setTagUsagesOpen(true)}
-              className="h-8 w-8 text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white"
-              title={t('designer.tagUsages.open')}
-              aria-label={t('designer.tagUsages.open')}
-            >
-              <ListTree size={16} />
-            </Button>
-            {tagUsagesOpen && (
-              <TagUsagesDialog
-                open={tagUsagesOpen}
-                onOpenChange={setTagUsagesOpen}
-                projectId={projectId}
-                screenId={screenId}
-              />
-            )}
-          </>
-        )}
         {/* Simulation */}
         {onToggleSimulator && (
           <div className="flex items-center">
@@ -198,7 +170,7 @@ export function DesignerHeader({
               size="sm"
               onClick={onToggleSimulator}
               className={cn(
-                'h-7 gap-1.5 rounded-full px-2 text-[10.5px] font-medium transition-all shadow-none',
+                'h-7 gap-1.5 px-2 text-[10.5px] font-medium transition-all shadow-none',
                 simulatorEnabled
                   ? 'border-emerald-600 bg-emerald-600 text-white hover:bg-emerald-500 hover:border-emerald-500 dark:bg-emerald-600 dark:hover:bg-emerald-500'
                   : 'border-slate-200 bg-white text-slate-600 hover:border-slate-300 hover:bg-slate-50 hover:text-slate-900 dark:border-slate-700 dark:bg-[#0c1424] dark:text-slate-300 dark:hover:border-slate-600 dark:hover:bg-slate-800 dark:hover:text-white',
@@ -297,7 +269,10 @@ export function DesignerHeader({
             <Button
               type="button"
               variant="ghost"
-              className="h-9 shrink-0 gap-0 rounded-full p-0.5 hover:bg-slate-100 focus-visible:ring-2 focus-visible:ring-primary/40 dark:hover:bg-slate-800"
+              className={cn(
+                'h-9 shrink-0 gap-0 rounded-full hover:bg-slate-100 focus-visible:ring-2 focus-visible:ring-primary/40 dark:hover:bg-slate-800 transition-colors',
+                collaborators.length > 0 ? 'px-1.5 py-0' : 'p-0.5 w-9',
+              )}
               aria-label={
                 collaborators.length > 0
                   ? t('designerHeader.onlineUsers', { count: onlineCount })
@@ -305,57 +280,65 @@ export function DesignerHeader({
               }
               title={collaborators.length > 0 ? collaborators.map((person) => person.name).join(', ') : undefined}
             >
-              <AvatarGroup aria-hidden="true">
-                <Avatar
+              <div className="flex items-center -space-x-2" aria-hidden="true">
+                <span
                   data-slot="avatar"
-                  className="z-20 overflow-visible ring-2 ring-white dark:ring-[#080e1a]"
+                  className="relative z-30 flex h-7 w-7 items-center justify-center rounded-full border-2 border-white bg-gradient-to-br from-[#7928ca] via-[#8b5cf6] to-[#2563eb] text-[10px] font-bold text-white shadow-xs dark:border-[#080e1a]"
                   title={user?.displayName || user?.username}
                 >
-                  <AvatarFallback className="bg-gradient-to-br from-[#7928ca] via-[#8b5cf6] to-[#2563eb] text-[11px] font-bold text-white">
-                    {userInitials}
-                  </AvatarFallback>
-                  <span className="absolute -bottom-0.5 -right-0.5 h-2.5 w-2.5 rounded-full bg-emerald-500 ring-2 ring-white dark:ring-[#0c1424]" />
-                </Avatar>
+                  {userInitials}
+                  <span className="absolute right-0 bottom-0 h-2 w-2 rounded-full border border-white bg-emerald-500 dark:border-[#080e1a]" />
+                </span>
                 {visibleCollaborators.map((person, index) => (
-                  <Avatar
+                  <span
                     key={person.id}
                     data-slot="avatar"
                     title={person.name}
-                    style={{ zIndex: 10 - index }}
-                    className="ring-2 ring-white dark:ring-[#080e1a]"
+                    style={{ zIndex: 20 - index }}
+                    className={`relative flex h-7 w-7 items-center justify-center rounded-full border-2 border-white text-[10px] font-semibold shadow-xs dark:border-[#080e1a] ${person.avatarStyle.bg} ${person.avatarStyle.text}`}
                   >
-                    <AvatarFallback
-                      className={`text-[11px] font-semibold ${person.avatarStyle.bg} ${person.avatarStyle.text}`}
-                    >
-                      {person.initials}
-                    </AvatarFallback>
-                  </Avatar>
+                    {person.initials}
+                    <span className="absolute right-0 bottom-0 h-2 w-2 rounded-full border border-white bg-emerald-500 dark:border-[#080e1a]" />
+                  </span>
                 ))}
                 {hiddenCollaborators > 0 && (
-                  <Avatar data-slot="avatar" className="z-0 ring-2 ring-white dark:ring-[#080e1a]">
-                    <AvatarFallback className="bg-slate-100 text-[10px] font-bold text-slate-700 dark:bg-slate-800 dark:text-slate-200">
-                      +{hiddenCollaborators}
-                    </AvatarFallback>
-                  </Avatar>
+                  <span
+                    data-slot="avatar"
+                    className="relative z-0 flex h-7 w-7 items-center justify-center rounded-full border-2 border-white bg-slate-100 text-[10px] font-bold text-slate-700 shadow-xs dark:border-[#080e1a] dark:bg-slate-800 dark:text-slate-200"
+                  >
+                    +{hiddenCollaborators}
+                  </span>
                 )}
-              </AvatarGroup>
+              </div>
             </Button>
           </DropdownMenuTrigger>
-          <DropdownMenuContent align="end" className="w-64 p-2">
+          <DropdownMenuContent align="end" className="w-56 p-2">
             <div className="flex items-center gap-2.5 px-2 py-1.5">
               <span className="relative flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-[#7928ca] via-[#8b5cf6] to-[#2563eb] text-xs font-bold text-white shadow-xs">
                 {userInitials}
                 <span className="absolute -bottom-0.5 -right-0.5 h-2 w-2 rounded-full bg-emerald-500 ring-2 ring-white dark:ring-[#0c1424]" />
               </span>
               <div className="min-w-0 flex-1">
-                <p className="truncate text-xs font-semibold text-foreground">{user?.displayName || 'Fine Admin'}</p>
-                <p className="truncate text-[11px] text-muted-foreground">@{user?.username || 'admin'}</p>
+                <p className="truncate text-xs font-semibold text-foreground">
+                  {user?.displayName || user?.username || 'Fine Admin'}
+                </p>
+                <div className="flex items-center gap-1.5 mt-0.5">
+                  <Badge
+                    variant="outline"
+                    className="h-4 px-1.5 text-[10px] font-medium border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/80 text-slate-700 dark:text-slate-300"
+                  >
+                    {getRoleLabel(t, user?.role || 'ADMIN')}
+                  </Badge>
+                  <span className="text-[10px] text-muted-foreground truncate">
+                    ({t('common.you', 'Bạn')})
+                  </span>
+                </div>
               </div>
             </div>
 
             {collaborators.length > 0 && (
               <>
-                <DropdownMenuSeparator />
+                <DropdownMenuSeparator className="my-1.5" />
                 <div className="flex items-center justify-between px-2 py-1 text-[11px] font-semibold text-muted-foreground uppercase tracking-wider">
                   <span className="flex items-center gap-1.5">
                     <Users size={12} className="text-emerald-500" />
@@ -365,41 +348,37 @@ export function DesignerHeader({
                     {onlineCount}
                   </Badge>
                 </div>
-                <div className="max-h-40 space-y-0.5 overflow-y-auto">
+                <div className="max-h-48 space-y-1 overflow-y-auto pt-1">
                   {collaborators.map((person) => {
                     const { name, initials } = person
                     return (
                       <div
                         key={person.id}
-                        className="flex items-center gap-2 rounded-md px-2 py-1 text-xs hover:bg-muted"
+                        className="flex items-center gap-2.5 rounded-md px-2 py-1.5 text-xs hover:bg-muted/70 transition-colors"
                       >
                         <span
-                          className={`relative flex h-5 w-5 shrink-0 items-center justify-center rounded-full text-[9px] font-semibold ${person.avatarStyle.bg} ${person.avatarStyle.text}`}
+                          className={`relative flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-[10px] font-semibold ${person.avatarStyle.bg} ${person.avatarStyle.text}`}
                         >
                           {initials}
-                          <span className="absolute -bottom-0.5 -right-0.5 h-1.5 w-1.5 rounded-full bg-emerald-500 ring-1 ring-white dark:ring-[#0c1424]" />
+                          <span className="absolute -bottom-0.5 -right-0.5 h-2 w-2 rounded-full bg-emerald-500 ring-1 ring-white dark:ring-[#0c1424]" />
                         </span>
-                        <span className="truncate text-foreground">{name}</span>
+                        <div className="min-w-0 flex-1">
+                          <span className="block truncate font-medium text-foreground text-xs">{name}</span>
+                          {person.role && (
+                            <Badge
+                              variant="outline"
+                              className="h-4 px-1.5 text-[9px] font-normal border-slate-200 dark:border-slate-700 mt-0.5"
+                            >
+                              {getRoleLabel(t, person.role)}
+                            </Badge>
+                          )}
+                        </div>
                       </div>
                     )
                   })}
                 </div>
               </>
             )}
-
-            <DropdownMenuSeparator />
-            <DropdownMenuItem asChild className="px-2 py-1.5 text-xs cursor-pointer">
-              <Link to={ROUTES.projects} className="flex items-center gap-2">
-                <ArrowLeft size={13} />
-                <span>{t('designerHeader.projectList')}</span>
-              </Link>
-            </DropdownMenuItem>
-            <DropdownMenuItem asChild className="px-2 py-1.5 text-xs cursor-pointer">
-              <Link to="/profile" className="flex items-center gap-2">
-                <UserIcon size={13} />
-                <span>{t('common.profile')}</span>
-              </Link>
-            </DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>
 
@@ -413,7 +392,7 @@ export function DesignerHeader({
               type="button"
               variant="ghost"
               size="icon"
-              className="h-8 w-8 rounded-full bg-slate-100/90 text-slate-700 hover:bg-slate-200/80 hover:text-slate-900 dark:bg-slate-800/80 dark:text-slate-200 dark:hover:bg-slate-700/80 dark:hover:text-white transition-colors"
+              className="h-8 w-8 bg-slate-100/90 text-slate-700 hover:bg-slate-200/80 hover:text-slate-900 dark:bg-slate-800/80 dark:text-slate-200 dark:hover:bg-slate-700/80 dark:hover:text-white transition-colors"
               title={t('designerHeader.optionsMenu')}
               aria-label={t('designerHeader.optionsMenu')}
             >

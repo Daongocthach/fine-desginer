@@ -1,5 +1,5 @@
-import { useMemo, useState, lazy, Suspense } from 'react'
-import { ChevronRight, Code2, FileCode2, Folder, Plus, Search } from 'lucide-react'
+import { useEffect, useMemo, useState } from 'react'
+import { ChevronRight, FileCode2, Folder, Plus, Search } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { useNavigate } from 'react-router-dom'
 import { Badge } from '@/common/components/ui/badge'
@@ -9,13 +9,9 @@ import { paths } from '@/constants/routes'
 import { useProject } from '@/features/projects/hooks'
 import { useProjectCode } from '@/features/project-code/hooks/useProjectCode'
 import type { CodeAsset, CodeUsage } from '@/features/project-code/types'
+import { preloadCodeEditor } from '@/features/project-code/utils/code-editor-loader.utils'
+import { CodeEditorDialog } from '@/features/project-code/components/CodeEditorDialog'
 import { buildScriptTree, type ScriptFileInfo, type ScriptFolder } from '@/features/project-code/utils/code-tree.utils'
-// Monaco is large, so the editor loads only when a file is opened.
-const CodeEditorDialog = lazy(() =>
-  import('@/features/project-code/components/CodeEditorDialog').then((module) => ({
-    default: module.CodeEditorDialog,
-  })),
-)
 
 /**
  * Script library of the project: a tree of virtual folders (`/` in names),
@@ -36,6 +32,9 @@ export function ProjectCodeTab({
   const query = useProjectCode(projectId)
   const project = useProject(projectId)
   const canEdit = !!project.data && project.data.accessPermission !== 'VIEW'
+  useEffect(() => {
+    if (canEdit) preloadCodeEditor()
+  }, [canEdit])
   const [search, setSearch] = useState('')
   const [selected, setSelected] = useState<CodeAsset>()
   const [newKind, setNewKind] = useState<CodeAsset['kind']>()
@@ -68,9 +67,7 @@ export function ProjectCodeTab({
   return (
     <div className="flex h-full min-h-0 flex-col gap-3 overflow-y-auto bg-background p-3 pb-8 sm:pb-10 [padding-bottom:max(2rem,calc(1rem+env(safe-area-inset-bottom,0px)))] text-foreground">
       <div className="flex items-center justify-between gap-2">
-        <h3 className="flex items-center gap-2 font-semibold">
-          <Code2 size={16} aria-hidden="true" /> {t('designer.codeTab.title')}
-        </h3>
+        <h2 className="truncate text-sm font-semibold">{t('designer.codeTab.title')}</h2>
         <Button
           variant="ghost"
           size="icon"
@@ -150,16 +147,14 @@ export function ProjectCodeTab({
         </details>
       )}
       {(asset || newKind) && (
-        <Suspense fallback={null}>
-          <CodeEditorDialog
-            key={asset?.id ?? newKind}
-            projectId={projectId}
-            asset={asset}
-            kind={asset?.kind ?? newKind!}
-            onClose={close}
-            canEdit={canEdit}
-          />
-        </Suspense>
+        <CodeEditorDialog
+          key={asset?.id ?? newKind}
+          projectId={projectId}
+          asset={asset}
+          kind={asset?.kind ?? newKind!}
+          onClose={close}
+          canEdit={canEdit}
+        />
       )}
     </div>
   )

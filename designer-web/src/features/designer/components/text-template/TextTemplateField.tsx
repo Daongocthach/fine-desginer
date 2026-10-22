@@ -22,6 +22,8 @@ import {
 } from '@/common/components/ui/dropdown-menu'
 import { Input } from '@/common/components/ui/input'
 import { Popover, PopoverAnchor, PopoverContent } from '@/common/components/ui/popover'
+import { useProjectGlossary } from '@/features/projects/hooks/useProjectLocalization'
+import { glossaryToken } from '@/features/projects/utils/project-glossary.utils'
 import { useProjectTags } from '@/features/tags/hooks'
 import type { DesignerWidget, TextTemplateConfig, TextTemplateIssue } from '@/features/widgets/types'
 import { tagBelongsToProject } from '@/features/widgets/utils/binding-values.utils'
@@ -35,7 +37,14 @@ import {
   TEXT_TEMPLATE_MAX_SOURCE_LENGTH,
   textTemplateIssues,
 } from '@/features/widgets/utils/text-template'
-import { FOCUS_TEXT_TEMPLATE_EVENT, type TextTemplateSampleId } from '../../constants/text-template.constants'
+import {
+  FOCUS_TEXT_TEMPLATE_EVENT,
+  INSERT_GLOSSARY_TOKEN_EVENT,
+  OPEN_GLOSSARY_TERM_EVENT,
+  type GlossaryTokenRequest,
+  type TextTemplateSampleId,
+} from '../../constants/text-template.constants'
+import { withGlossaryToken } from '../../utils/glossary-token.utils'
 import { useInspectorSection } from '../../hooks/useInspectorSections'
 import { useDesignerActions, useDesignerStore } from '../../stores/designer.store'
 import type { TagOption } from '../../utils/tag-picker.utils'
@@ -122,6 +131,11 @@ function TemplateContent({ widget, projectId }: TextTemplateFieldProps) {
     [tagById, variables],
   )
   const issues = useMemo(() => textTemplateIssues(base), [base])
+  const glossaryQuery = useProjectGlossary(projectId)
+  const glossaryKeys = useMemo(
+    () => (glossaryQuery.data ? new Set(glossaryQuery.data.map((term) => term.key)) : null),
+    [glossaryQuery.data],
+  )
 
   const editorRef = useRef<TextTemplateEditorHandle>(null)
   const hostRef = useRef<HTMLDivElement>(null)
@@ -217,6 +231,34 @@ function TemplateContent({ widget, projectId }: TextTemplateFieldProps) {
 
   const insertionRange = (): TextTemplateRange =>
     editorRef.current?.getSelection() ?? { from: source.length, to: source.length }
+
+  // The glossary attaches a term to this widget: at the caret if the user placed one, else to the text.
+  const insertGlossaryRef = useRef<(request: GlossaryTokenRequest) => boolean>(() => false)
+  useLayoutEffect(() => {
+    insertGlossaryRef.current = ({ key, texts }) => {
+      if (documentLocked) return false
+      const selection = editorRef.current?.getSelection()
+      if (!selection) {
+        const next = withGlossaryToken(source, key, texts)
+        if (next === null || next.length > TEXT_TEMPLATE_MAX_SOURCE_LENGTH) return false
+        commit({ ...base, source: next }, next.length)
+        return true
+      }
+      const result = replaceSourceRange(source, selection.from, selection.to, glossaryToken(key))
+      if (!result) return false
+      commit({ ...base, source: result.source }, result.cursor)
+      return true
+    }
+  })
+  useEffect(() => {
+    const insert = (event: Event) => {
+      const request = (event as CustomEvent<GlossaryTokenRequest>).detail
+      if (request?.widgetId !== widget.id) return
+      if (insertGlossaryRef.current(request)) event.preventDefault()
+    }
+    window.addEventListener(INSERT_GLOSSARY_TOKEN_EVENT, insert)
+    return () => window.removeEventListener(INSERT_GLOSSARY_TOKEN_EVENT, insert)
+  }, [widget.id])
 
   /** `{+}` button: at the caret while the editor is focused, otherwise at the end of the text. */
   const toggleInsert = () => {
@@ -480,6 +522,7 @@ function TemplateContent({ widget, projectId }: TextTemplateFieldProps) {
             ref={editorRef}
             value={source}
             boundAliases={boundAliases}
+            glossaryKeys={glossaryKeys}
             labelledBy={labelId}
             describedBy={listedIssues.length > 0 ? issuesId : undefined}
             placeholder={t('designer.textTemplate.placeholder')}
@@ -487,6 +530,9 @@ function TemplateContent({ widget, projectId }: TextTemplateFieldProps) {
             invalid={issues.some((issue) => issue.code !== 'unbound')}
             onChange={handleSourceChange}
             onTokenActivate={openToken}
+            onGlossaryTokenActivate={(key) =>
+              window.dispatchEvent(new CustomEvent(OPEN_GLOSSARY_TERM_EVENT, { detail: { key } }))
+            }
             onUndo={actions.undo}
             onRedo={actions.redo}
             onFocus={() => {
@@ -497,7 +543,7 @@ function TemplateContent({ widget, projectId }: TextTemplateFieldProps) {
         <PopoverContent
           className={cn(
             popover?.kind === 'help' ? 'w-[420px]' : 'w-[380px]',
-            'p-3.5 shadow-xl rounded-xl border border-border/80 bg-popover text-popover-foreground',
+            'p-3.5 shadow-xl rounded-lg border border-border/80 bg-popover text-popover-foreground',
           )}
           side="bottom"
           aria-label={
@@ -659,7 +705,7 @@ function LegacyTextContent({ widget, projectId }: TextTemplateFieldProps) {
         }
         className="h-8 text-xs"
       />
-      <div className="flex flex-col gap-2 rounded-xl border border-border bg-muted/40 p-2.5">
+      <div className="flex flex-col gap-2 rounded-lg border border-border bg-muted/40 p-2.5">
         <p className="flex items-start gap-1.5 text-[11px] text-muted-foreground">
           <Link2 className="mt-px size-3.5 shrink-0" aria-hidden="true" />
           <span className="min-w-0 break-words">{t('designer.textTemplate.legacyTitle', { tag: tag.name })}</span>

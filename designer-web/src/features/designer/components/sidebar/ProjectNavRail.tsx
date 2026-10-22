@@ -28,11 +28,14 @@ export function ProjectNavRail({ isItemActive, onSelect }: ProjectNavRailProps) 
               key={item.id}
               type="button"
               variant="ghost"
-              onClick={() => onSelect(item.id)}
+              onClick={(event) => {
+                event.currentTarget.blur()
+                onSelect(item.id)
+              }}
               title={label}
               aria-label={label}
               className={cn(
-                'relative flex h-auto w-full flex-col items-center justify-center rounded-xl py-2.5 px-1 whitespace-normal transition-all gap-1.5 cursor-pointer min-h-[56px]',
+                'relative flex h-auto w-full flex-col items-center justify-center py-2.5 px-1 whitespace-normal transition-all gap-1.5 cursor-pointer min-h-[56px] focus-visible:ring-0 focus-visible:outline-none focus:outline-none',
                 active
                   ? 'bg-blue-600 text-white shadow-xs font-semibold hover:bg-blue-600 hover:text-white'
                   : 'text-slate-500 hover:bg-slate-200/70 hover:text-slate-900 dark:text-slate-400 dark:hover:bg-slate-800/80 dark:hover:text-white',

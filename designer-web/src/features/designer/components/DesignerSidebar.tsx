@@ -550,8 +550,9 @@ export function DesignerSidebar({
         <div className="flex min-h-0 flex-1 flex-col">
           <div className="shrink-0 border-b border-slate-200 bg-slate-50 dark:border-slate-800 dark:bg-[#09101d]">
             <div className="flex h-8.5 items-center gap-2 border-b border-slate-200 px-2.5 dark:border-slate-800">
-              <Blocks size={16} className="text-sky-500" aria-hidden="true" />
-              <p className="text-sm font-bold text-slate-800 dark:text-slate-100">{t('designer.sidebar.widgetList')}</p>
+              <p className="text-sm font-semibold text-slate-800 dark:text-slate-100">
+                {t('designer.sidebar.widgetList')}
+              </p>
             </div>
 
             <div className="relative p-1.5">
@@ -581,7 +582,7 @@ export function DesignerSidebar({
 
           <div className="min-h-0 flex-1 overflow-y-auto py-1 pb-8 sm:pb-10 [padding-bottom:max(2rem,calc(1rem+env(safe-area-inset-bottom,0px)))]">
             {Object.keys(groupedItems).length === 0 ? (
-              <div className="rounded-xl border border-dashed border-slate-200/90 p-6 text-center text-xs dark:border-slate-800">
+              <div className="rounded-lg border border-dashed border-slate-200/90 p-6 text-center text-xs dark:border-slate-800">
                 <p className="text-slate-500 dark:text-slate-400">{t('designer.sidebar.noWidgetFound')}</p>
                 {search && (
                   <button
@@ -609,12 +610,12 @@ export function DesignerSidebar({
                       <button
                         type="button"
                         onClick={() => toggleCategory(category)}
-                        className="flex h-8 w-full items-center gap-1.5 rounded-md px-1 text-left hover:bg-slate-100/70 dark:hover:bg-slate-800/50 transition-colors"
+                        className="flex h-8 w-full items-center gap-1.5 rounded-lg px-1 text-left hover:bg-slate-100/70 dark:hover:bg-slate-800/50 transition-colors"
                       >
                         <span className="flex size-4.5 items-center justify-center text-slate-400">
                           {collapsed ? <ChevronRight size={14} /> : <ChevronDown size={14} />}
                         </span>
-                        <span className="min-w-0 flex-1 truncate text-sm font-bold text-slate-800 dark:text-slate-100">
+                        <span className="min-w-0 flex-1 truncate text-xs font-semibold text-foreground">
                           {getCategoryLabel(category)}
                         </span>
                         <span className="ml-auto pr-1 text-xs font-mono font-medium text-muted-foreground">

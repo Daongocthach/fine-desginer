@@ -236,6 +236,10 @@ describe('WidgetPropertyPanel — Design', () => {
     // Test editing check/dot color synchronizes checkColor and dotColor
     fireEvent.change(screen.getByLabelText('Màu dấu tích'), { target: { value: '#00ff00' } })
     expect(radio.onConfigChange).toHaveBeenCalledWith({ checkColor: '#00ff00', dotColor: '#00ff00' })
+
+    // Test deleting text (clearing label)
+    fireEvent.change(screen.getByLabelText('Nhãn'), { target: { value: '' } })
+    expect(radio.onConfigChange).toHaveBeenCalledWith({ label: '' })
   })
 
   it('renders identical property sections for CHECKBOX widgets', () => {
@@ -254,6 +258,10 @@ describe('WidgetPropertyPanel — Design', () => {
 
     fireEvent.change(screen.getByLabelText('Kích cỡ'), { target: { value: '28' } })
     expect(checkbox.onConfigChange).toHaveBeenCalledWith({ boxSize: 28, size: 28 })
+
+    // Test deleting text (clearing label)
+    fireEvent.change(screen.getByLabelText('Nhãn'), { target: { value: '' } })
+    expect(checkbox.onConfigChange).toHaveBeenCalledWith({ label: '' })
   })
 })
 

@@ -39,6 +39,11 @@ export function WidgetOperationPanel({
   const designOwnsClick = type === 'BUTTON' || type === 'PUSH_BUTTON'
   const hasCode =
     Boolean(inlineHtmlOf(config)) || typeof config.htmlAssetId === 'string' || typeof config.scriptAssetId === 'string'
+  // An HTML widget reads, writes and reacts in its code: the tab shows the code and the tags it uses.
+  // Bindings and actions saved before stay listed (they still run) until they are removed.
+  const htmlWidget = type === 'HTML' || Boolean(inlineHtmlOf(config))
+  const showBindings = !htmlWidget || (widget.bindings ?? []).length > 0
+  const showEvents = !designOwnsClick && (!htmlWidget || (widget.actions ?? []).length > 0)
 
   // Roles: only the project's real runtime roles can be allowed.
   const rolesQuery = useRuntimeRoles(projectId)
@@ -65,11 +70,22 @@ export function WidgetOperationPanel({
   return (
     <div className="space-y-5 p-3.5">
       {/* 1. Data binding */}
+      {htmlWidget && (
+        <OperationSection icon={<Database size={14} />} title={t('designer.operation.dataBinding')}>
+          <WidgetCodePanel
+            embedded
+            projectId={projectId}
+            widget={widget}
+            onChange={onConfigChange}
+            onOpenCode={onOpenCode}
+          />
+        </OperationSection>
+      )}
       {/* Tables read their rows themselves (tag list, database query). */}
-      {type !== 'TAG_TABLE' && type !== 'DATA_TABLE' && (
+      {type !== 'TAG_TABLE' && type !== 'DATA_TABLE' && showBindings && (
         <OperationSection icon={<Database size={14} />} title={t('designer.operation.dataBinding')}>
           {/* Same text template input as on the Design tab */}
-          <TextTemplateField widget={widget} projectId={projectId} />
+          {!htmlWidget && <TextTemplateField widget={widget} projectId={projectId} />}
 
           <DataBindingPanel projectId={projectId} widget={widget} onChange={(bindings) => onChange({ bindings })} />
 
@@ -103,7 +119,7 @@ export function WidgetOperationPanel({
       )}
 
       {/* 2. Events: shown directly, the click action is the main setting of most controls. */}
-      {!designOwnsClick && (
+      {showEvents && (
         <OperationSection
           icon={<MousePointerClick size={14} />}
           title={t('designer.operation.events')}
@@ -175,22 +191,24 @@ export function WidgetOperationPanel({
         )}
       </OperationSection>
 
-      {/* 4. Custom code */}
-      <InspectorSection
-        id="operation.code"
-        title={t('designer.inspector.groups.code')}
-        icon={<Code2 size={13} aria-hidden="true" className="shrink-0" />}
-        defaultOpen={false}
-        meta={hasCode ? <InspectorDot label={t('designer.inspector.codeLinked')} /> : null}
-      >
-        <WidgetCodePanel
-          embedded
-          projectId={projectId}
-          widget={widget}
-          onChange={onConfigChange}
-          onOpenCode={onOpenCode}
-        />
-      </InspectorSection>
+      {/* 4. Custom code (an HTML widget shows its code at the top) */}
+      {!htmlWidget && (
+        <InspectorSection
+          id="operation.code"
+          title={t('designer.inspector.groups.code')}
+          icon={<Code2 size={13} aria-hidden="true" className="shrink-0" />}
+          defaultOpen={false}
+          meta={hasCode ? <InspectorDot label={t('designer.inspector.codeLinked')} /> : null}
+        >
+          <WidgetCodePanel
+            embedded
+            projectId={projectId}
+            widget={widget}
+            onChange={onConfigChange}
+            onOpenCode={onOpenCode}
+          />
+        </InspectorSection>
+      )}
     </div>
   )
 }

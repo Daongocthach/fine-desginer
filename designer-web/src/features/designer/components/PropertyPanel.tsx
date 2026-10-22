@@ -61,7 +61,7 @@ export function PropertyPanel({
                   value={screenName}
                   aria-label={t('designer.properties.screenName')}
                   onChange={(e) => handleField('screenName', e.target.value)}
-                  className="h-8.5 rounded-lg border-input/80 bg-field/70 px-2.5 text-xs font-normal"
+                  className="h-8.5 border-input/80 bg-field/70 px-2.5 text-xs font-normal"
                 />
               </div>
 
@@ -110,7 +110,7 @@ export function PropertyPanel({
                   variant="outline"
                   size="icon"
                   onClick={() => toast.info(t('designer.properties.chooseImageHint'))}
-                  className="h-8.5 w-8.5 shrink-0 rounded-lg border border-input/80 bg-field/70 text-muted-foreground hover:bg-muted/60 hover:text-foreground"
+                  className="h-8.5 w-8.5 shrink-0 border border-input/80 bg-field/70 text-muted-foreground hover:bg-muted/60 hover:text-foreground"
                   title={t('designer.properties.backgroundImage')}
                   aria-label={t('designer.properties.backgroundImage')}
                 >

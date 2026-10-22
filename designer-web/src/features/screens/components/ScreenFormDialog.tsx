@@ -1,7 +1,6 @@
 import { Controller, useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useTranslation } from 'react-i18next'
-import { House, Monitor } from 'lucide-react'
 import { FormErrorAlert, useFieldError } from '@/common/components/form'
 import { Button } from '@/common/components/ui/button'
 import { Checkbox } from '@/common/components/ui/checkbox'
@@ -117,12 +116,7 @@ function ScreenForm({
               ref={ref}
               disabled
               hint={t('screens.form.resolutionProjectHint')}
-              label={
-                <span className="inline-flex items-center gap-1.5">
-                  <Monitor size={13} aria-hidden="true" />
-                  {t('screens.form.resolution')}
-                </span>
-              }
+              label={t('screens.form.resolution')}
             >
               <SelectValue>{value}</SelectValue>
             </SelectTrigger>
@@ -178,10 +172,7 @@ function ScreenForm({
               className="mt-0.5"
             />
             <span className="space-y-0.5">
-              <span className="flex items-center gap-1.5 text-xs font-semibold text-foreground">
-                <House size={13} className="text-amber-500 dark:text-amber-400" aria-hidden="true" />{' '}
-                {t('screens.form.rootScreen')}
-              </span>
+              <span className="block text-xs font-semibold text-foreground">{t('screens.form.rootScreen')}</span>
               <span className="block text-[11px] leading-relaxed text-muted-foreground">
                 {t(isCurrentRoot ? 'screens.form.rootScreenCurrentHint' : 'screens.form.rootScreenHint')}
               </span>
@@ -191,10 +182,10 @@ function ScreenForm({
       />
 
       <DialogFooter className="flex items-center justify-end gap-2 border-t border-slate-200 pt-3 dark:border-slate-800">
-        <Button type="button" variant="ghost" onClick={onClose} disabled={isSubmitting} className="h-8 text-xs">
+        <Button type="button" variant="ghost" onClick={onClose} disabled={isSubmitting}>
           {t('common.cancel')}
         </Button>
-        <Button type="submit" disabled={isSubmitting} className="h-8 text-xs font-semibold">
+        <Button type="submit" disabled={isSubmitting}>
           {isSubmitting ? t('common.saving') : isEdit ? t('common.update') : t('screens.form.submitCreate')}
         </Button>
       </DialogFooter>

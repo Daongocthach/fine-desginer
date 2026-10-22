@@ -81,7 +81,7 @@ export function VariableFormDialog({ projectId, variable, onOpenChange }: Variab
             value={name}
             maxLength={VARIABLE_NAME_MAX_LENGTH}
             placeholder="temperature_chamber"
-            className="font-mono text-xs rounded-lg"
+            className="font-mono text-xs"
             onChange={(event) => {
               setName(event.target.value)
               setServerError(null)
@@ -97,7 +97,7 @@ export function VariableFormDialog({ projectId, variable, onOpenChange }: Variab
               label={t('variables.form.dataType')}
               required
               hint={typeChanged ? t('variables.form.typeChangeHint') : undefined}
-              className="text-xs rounded-lg"
+              className="text-xs"
             >
               <SelectValue />
             </SelectTrigger>
@@ -121,10 +121,10 @@ export function VariableFormDialog({ projectId, variable, onOpenChange }: Variab
           )}
 
           <DialogFooter className="pt-2">
-            <Button type="button" variant="outline" onClick={() => onOpenChange(false)} disabled={pending} className="rounded-lg text-xs">
+            <Button type="button" variant="outline" onClick={() => onOpenChange(false)} disabled={pending}>
               {t('common.cancel')}
             </Button>
-            <Button type="submit" disabled={pending} className="rounded-lg text-xs bg-primary text-primary-foreground hover:bg-primary/90">
+            <Button type="submit" disabled={pending}>
               {variable ? t('common.save') : t('variables.form.create')}
             </Button>
           </DialogFooter>

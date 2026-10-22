@@ -81,7 +81,6 @@ describe('DEFAULT_PALETTE', () => {
   })
 
   it('offers one text input that can switch to numeric entry', () => {
-    expect(DEFAULT_PALETTE.some((item) => item.type === 'RADIO')).toBe(false)
     const input = itemOf('INPUT')
     expect(input?.defaultSize).toEqual({ width: 220, height: 44 })
     expect(input?.defaultConfig).toEqual({ inputType: 'text', value: '', placeholder: 'Enter value' })
@@ -91,12 +90,17 @@ describe('DEFAULT_PALETTE', () => {
     expect(itemOf('CHART')?.defaultConfig?.chartType).toBe('bar')
   })
 
-  it('inserts switches and checkboxes unchecked, checkboxes with a label', () => {
+  it('inserts switches, checkboxes and radios unchecked, with a label', () => {
     expect(itemOf('SWITCH')?.defaultConfig?.value).toBe(false)
     const checkbox = itemOf('CHECKBOX')
     expect(checkbox?.defaultConfig).toEqual({ label: 'Option', value: false })
     expect(checkbox?.defaultSize).toEqual({ width: 160, height: 40 })
     expect(localizeWidgetDefaults('CHECKBOX', checkbox?.defaultConfig, i18n.t)?.label).toBe('Tuỳ chọn')
+
+    const radio = itemOf('RADIO')
+    expect(radio?.defaultConfig).toEqual({ label: 'Option', value: false })
+    expect(radio?.defaultSize).toEqual({ width: 160, height: 40 })
+    expect(localizeWidgetDefaults('RADIO', radio?.defaultConfig, i18n.t)?.label).toBe('Tuỳ chọn')
   })
 
   it('groups square, circle, triangle and divider under Shapes', () => {

@@ -668,7 +668,7 @@ function GridEditorBody({
     model.columns.reduce((sum, column) => sum + columnWidth(column.width), 0) +
     (canAddColumn ? ADD_COLUMN_WIDTH : 0)
   const sectionTitle = 'text-[11px] font-semibold uppercase tracking-wider text-muted-foreground'
-  const panelCard = 'space-y-2.5 rounded-xl border border-border bg-background/60 p-3'
+  const panelCard = 'space-y-2.5 rounded-lg border border-border bg-background/60 p-3'
   const tabClass =
     'h-full w-full gap-1.5 rounded-none border-b-2 border-transparent bg-transparent px-2 text-xs font-medium text-muted-foreground hover:text-foreground data-[state=active]:border-primary data-[state=active]:font-semibold data-[state=active]:text-primary'
 
@@ -710,7 +710,7 @@ function GridEditorBody({
               <div
                 role="toolbar"
                 aria-label={t('designer.tableGrid.toolbar')}
-                className="flex flex-wrap items-center gap-0.5 rounded-xl border border-border bg-card px-1.5 py-1 shadow-sm"
+                className="flex flex-wrap items-center gap-0.5 rounded-lg border border-border bg-card px-1.5 py-1 shadow-sm"
               >
                 <ToolButton label={t('designer.tableGrid.undo')} disabled={!canUndo} onClick={undo}>
                   <Undo2 size={14} />
@@ -786,7 +786,7 @@ function GridEditorBody({
               </div>
 
               <div ref={gridFrameRef} className="relative min-h-0 flex-1">
-                <div className="h-full overflow-auto rounded-xl border border-border bg-white shadow-inner">
+                <div className="h-full overflow-auto rounded-lg border border-border bg-white shadow-inner">
                   <table
                     className="border-collapse text-slate-700"
                     style={{ width: tableWidth, tableLayout: 'fixed', fontSize: bodyFontSize(viewConfig) }}

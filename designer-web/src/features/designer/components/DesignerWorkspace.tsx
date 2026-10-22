@@ -52,6 +52,9 @@ import { useDesignerSimulator } from '../hooks/useDesignerSimulator'
 import { useEditingLocale } from '../hooks/useEditingLocale'
 import { useKeyboardShortcuts } from '../hooks/useKeyboardShortcuts'
 import { useProjectPresence } from '../hooks/useProjectPresence'
+import { selectCollaborationPeers, useCollaborationStore } from '../stores/collaboration.store'
+import { getPresenceId } from '../utils/presence-client.utils'
+import type { ProjectPresenceUser } from '../types'
 import {
   selectPrimarySelectedId,
   selectSaveConflict,
@@ -187,6 +190,47 @@ export const DesignerWorkspace = memo(function DesignerWorkspace({ screenId }: {
   }, [])
 
   const onlineUsers = useProjectPresence(projectId, currentUser)
+  const collabPeers = useCollaborationStore(selectCollaborationPeers)
+
+  const activeOnlineUsers = useMemo(() => {
+    const map = new Map<string, ProjectPresenceUser>()
+
+    if (currentUser) {
+      map.set(currentUser.id, {
+        presenceId: getPresenceId(currentUser.id),
+        id: currentUser.id,
+        username: currentUser.username,
+        displayName: currentUser.displayName,
+        role: currentUser.role,
+      })
+    }
+
+    for (const u of onlineUsers) {
+      map.set(u.id, {
+        ...u,
+        role: u.role || (u.id === currentUser?.id ? currentUser?.role : undefined),
+      })
+    }
+
+    for (const peer of Object.values(collabPeers)) {
+      const existing = map.get(peer.userId)
+      if (existing) {
+        if (!existing.role && peer.role) {
+          existing.role = peer.role
+        }
+      } else {
+        map.set(peer.userId, {
+          presenceId: peer.peerId,
+          id: peer.userId,
+          username: peer.username,
+          displayName: peer.displayName,
+          role: peer.role,
+        })
+      }
+    }
+
+    return Array.from(map.values())
+  }, [currentUser, onlineUsers, collabPeers])
   const { project, toggleStatus, publish, statusPending, publishPending } = useDesignerProject(projectId)
   const simulator = useDesignerSimulator(project)
   const {
@@ -488,7 +532,7 @@ export const DesignerWorkspace = memo(function DesignerWorkspace({ screenId }: {
       <DesignerLayout
         header={
           <DesignerHeader
-            onlineUsers={onlineUsers}
+            onlineUsers={activeOnlineUsers}
             projectName={project?.name ?? projectName}
             projectId={project?.id}
             publishedAt={project?.publishedAt}
@@ -525,6 +569,9 @@ export const DesignerWorkspace = memo(function DesignerWorkspace({ screenId }: {
               onProjectLoaded={handleProjectLoaded}
               onProjectSettingsSaved={handleProjectSettingsSaved}
               localizationWriteDisabled={hasUnsavedChanges}
+              translatedEditingLanguage={
+                languages.find((language) => language.locale === editingLocale && !language.isDefault)?.displayName
+              }
               templatesPanel={
                 <ProjectTemplatesTab
                   screenWidth={screen.width}

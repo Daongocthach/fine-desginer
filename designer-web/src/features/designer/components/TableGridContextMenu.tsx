@@ -63,7 +63,7 @@ function Item({ icon, label, disabled, danger, onSelect }: ItemProps) {
       disabled={disabled}
       onClick={onSelect}
       className={cn(
-        'flex w-full cursor-pointer items-center gap-2 rounded-md px-2 py-1.5 text-left text-xs outline-none transition-colors hover:bg-muted focus-visible:bg-muted disabled:pointer-events-none disabled:opacity-40',
+        'flex w-full cursor-pointer items-center gap-2 rounded-lg px-2 py-1.5 text-left text-xs outline-none transition-colors hover:bg-muted focus-visible:bg-muted disabled:pointer-events-none disabled:opacity-40',
         danger && 'text-destructive hover:bg-destructive/10 focus-visible:bg-destructive/10',
       )}
     >

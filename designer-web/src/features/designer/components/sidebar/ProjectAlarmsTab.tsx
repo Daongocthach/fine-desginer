@@ -42,8 +42,7 @@ function AlarmsPanel({ projectId, canAcknowledge }: { projectId?: string; canAck
     <div className="flex h-full flex-col bg-background">
       <div className="flex h-12 items-center justify-between gap-2 border-b border-border bg-muted/30 px-3.5">
         <div className="flex items-center gap-2">
-          <BellRing size={15} className="text-blue-600 dark:text-blue-400" aria-hidden="true" />
-          <h2 className="text-xs font-semibold">{t('designer.alarmsTab.title')}</h2>
+          <h2 className="text-sm font-semibold">{t('designer.alarmsTab.title')}</h2>
         </div>
         <Button
           size="sm"

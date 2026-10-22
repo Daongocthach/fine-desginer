@@ -189,7 +189,7 @@ export function BulkBindingDialog({ open, onOpenChange, projectId }: BulkBinding
           </p>
         )}
         {pairs.length > 0 && (
-          <div className="max-h-64 overflow-auto rounded-xl border border-border">
+          <div className="max-h-64 overflow-auto rounded-lg border border-border">
             <table className="w-full text-xs">
               <thead className="sticky top-0 bg-muted text-left text-muted-foreground">
                 <tr>

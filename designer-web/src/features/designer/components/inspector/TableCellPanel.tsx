@@ -112,7 +112,7 @@ export function TableCellPanel({ widget, cellKey, projectId, onChange, onBack, o
           variant="ghost"
           size="sm"
           onClick={onBack}
-          className="h-7 min-w-0 gap-1 rounded-lg px-1.5 text-xs font-medium text-muted-foreground hover:text-foreground"
+          className="h-7 min-w-0 gap-1 px-1.5 text-xs font-medium text-muted-foreground hover:text-foreground"
           title={t('designer.tableCell.backHint')}
         >
           <ChevronLeft size={13} aria-hidden="true" />
@@ -127,14 +127,14 @@ export function TableCellPanel({ widget, cellKey, projectId, onChange, onBack, o
       <div className={INSPECTOR_SCROLL_CLASS_NAME}>
         <InspectorCardList>
           {ref && (ref.kind === 'body' || ref.kind === 'header') && (
-            <div className="rounded-xl border border-border/70 bg-card p-2 shadow-xs">
+            <div className="rounded-lg border border-border/70 bg-card p-2 shadow-xs">
               <Button type="button" className="w-full" size="sm" onClick={() => setGridOpen(true)}>
                 {t('designer.tableGrid.open')}
               </Button>
             </div>
           )}
           {!valid || !ref || !columnRef ? (
-            <div className="space-y-2 rounded-xl border border-border/70 bg-card p-4 shadow-xs">
+            <div className="space-y-2 rounded-lg border border-border/70 bg-card p-4 shadow-xs">
               <InspectorHint>{t('designer.tableCell.missing')}</InspectorHint>
               <Button type="button" variant="outline" size="sm" onClick={onBack}>
                 {t('designer.tableCell.backToTable')}
@@ -227,7 +227,7 @@ export function TableCellPanel({ widget, cellKey, projectId, onChange, onBack, o
                         type="button"
                         variant="outline"
                         size="sm"
-                        className="h-8 w-full justify-start gap-1.5 rounded-lg text-[11px]"
+                        className="h-8 w-full justify-start gap-1.5 text-[11px]"
                         onClick={() => onSelectCell(columnHeaderKey(columnRef))}
                       >
                         <Columns3 size={12} aria-hidden="true" />
@@ -262,7 +262,7 @@ export function TableCellPanel({ widget, cellKey, projectId, onChange, onBack, o
                         type="button"
                         variant="outline"
                         size="sm"
-                        className="h-8 w-full gap-1.5 rounded-lg text-[11px]"
+                        className="h-8 w-full gap-1.5 text-[11px]"
                         disabled={!hasOverrides}
                         onClick={resetStyle}
                       >

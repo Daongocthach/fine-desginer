@@ -90,12 +90,8 @@ export function TagSearchCommand({ tags, loading, error, onRetry, selectedTagId,
             <Database size={15} />
           </div>
           <div>
-            <h4 className="text-xs font-semibold text-foreground">
-              {t('designer.textTemplate.chooseTag')}
-            </h4>
-            <p className="text-[10px] text-muted-foreground">
-              {t('designer.textTemplate.searchTagsPrompt')}
-            </p>
+            <h4 className="text-xs font-semibold text-foreground">{t('designer.textTemplate.chooseTag')}</h4>
+            <p className="text-[10px] text-muted-foreground">{t('designer.textTemplate.searchTagsPrompt')}</p>
           </div>
         </div>
         {tags.length > 0 && (
@@ -113,7 +109,7 @@ export function TagSearchCommand({ tags, loading, error, onRetry, selectedTagId,
           onValueChange={changeQuery}
           placeholder={t('designer.textTemplate.searchTags')}
           aria-label={t('designer.textTemplate.searchTagsLabel')}
-          className="h-8 rounded-lg text-xs"
+          className="h-8 text-xs"
         />
       </div>
 

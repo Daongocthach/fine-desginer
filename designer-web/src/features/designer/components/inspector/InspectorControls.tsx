@@ -16,6 +16,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Switch } from '@/common/components/ui/switch'
 import { cn } from '@/utils/cn'
 import { FigmaColorPill, FigmaNumberField } from '../FigmaField'
+import { GlossaryTokenChips } from './GlossaryTokenChips'
 
 /*
  * Compact, Figma-like controls of the inspector: a short label above a
@@ -89,23 +90,33 @@ export function TextControl({
   commitOnBlur?: boolean
 }) {
   const [draft, setDraft] = useState<string | null>(null)
+  const input = (
+    <Input
+      enableSymbols={enableSymbols}
+      aria-label={label}
+      value={draft ?? value}
+      placeholder={placeholder}
+      onChange={(event) => (commitOnBlur ? setDraft(event.target.value) : onChange(event.target.value))}
+      onBlur={() => {
+        if (draft !== null && draft !== value) onChange(draft)
+        setDraft(null)
+      }}
+      onKeyDown={(event) => {
+        if (event.key === 'Enter') event.currentTarget.blur()
+      }}
+      className={cn(INSPECTOR_FIELD_CLASS, 'px-2.5', mono && 'font-mono')}
+    />
+  )
   return (
     <PropRow label={label}>
-      <Input
-        enableSymbols={enableSymbols}
-        aria-label={label}
-        value={draft ?? value}
-        placeholder={placeholder}
-        onChange={(event) => (commitOnBlur ? setDraft(event.target.value) : onChange(event.target.value))}
-        onBlur={() => {
-          if (draft !== null && draft !== value) onChange(draft)
-          setDraft(null)
-        }}
-        onKeyDown={(event) => {
-          if (event.key === 'Enter') event.currentTarget.blur()
-        }}
-        className={cn(INSPECTOR_FIELD_CLASS, 'px-2.5', mono && 'font-mono')}
-      />
+      {enableSymbols ? (
+        <div className="flex min-w-0 flex-1 flex-col gap-1">
+          {input}
+          <GlossaryTokenChips value={draft ?? value} />
+        </div>
+      ) : (
+        input
+      )}
     </PropRow>
   )
 }
@@ -209,7 +220,7 @@ export function CompactSelect<T extends string>({
     >
       <SelectTrigger
         aria-label={label}
-        className={cn('h-8.5 min-w-0 rounded-lg border-input/80 bg-field/70 px-2.5 text-xs', className)}
+        className={cn('h-8.5 min-w-0 border-input/80 bg-field/70 px-2.5 text-xs', className)}
       >
         <SelectValue placeholder={placeholder} />
       </SelectTrigger>
@@ -274,7 +285,7 @@ export function ColorControl({
               onClick={onClear}
               aria-label={t('designer.inspector.resetValue', { name: label })}
               title={t('designer.inspector.resetValue', { name: label })}
-              className="-mr-1 ml-1 h-6 w-5 shrink-0 rounded text-muted-foreground hover:text-foreground"
+              className="-mr-1 ml-1 h-6 w-5 shrink-0 text-muted-foreground hover:text-foreground"
             >
               <RotateCcw size={11} />
             </Button>
@@ -320,7 +331,7 @@ export function FontSizeControl({
             size="icon-xs"
             aria-label={t('designer.inspector.fontSizePresets', { name: label })}
             title={t('designer.inspector.fontSizePresets', { name: label })}
-            className="h-8.5 w-8 shrink-0 rounded-lg border-input/80 bg-field/70 text-muted-foreground"
+            className="h-8.5 w-8 shrink-0 border-input/80 bg-field/70 text-muted-foreground"
           >
             <ChevronDown size={13} />
           </Button>
@@ -391,7 +402,7 @@ export function SegmentedControl<T extends string>({
             disabled={option.disabled}
             onClick={() => onChange(option.value)}
             className={cn(
-              'h-6 min-w-0 flex-1 rounded-[5px] px-1 text-[11px] font-medium shadow-none active:scale-100',
+              'h-6 min-w-0 flex-1 px-1 text-[11px] font-medium shadow-none active:scale-100',
               active
                 ? 'bg-background text-foreground shadow-xs hover:bg-background'
                 : 'text-muted-foreground hover:bg-transparent hover:text-foreground',

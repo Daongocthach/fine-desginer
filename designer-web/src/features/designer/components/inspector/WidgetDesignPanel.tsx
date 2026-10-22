@@ -393,7 +393,7 @@ function IconDesign({ widget, widgets, onChange, onConfigChange, projectId }: Ty
           <Button
             type="button"
             variant="outline"
-            className="h-auto w-full justify-start gap-2 rounded-xl px-2.5 py-1.5 text-xs"
+            className="h-auto w-full justify-start gap-2 px-2.5 py-1.5 text-xs"
             onClick={() => openPicker(iconSet)}
             aria-label={t('designer.properties.chooseSymbolNamed', { name: currentLabel })}
           >
@@ -424,7 +424,7 @@ function IconDesign({ widget, widgets, onChange, onConfigChange, projectId }: Ty
                     )}
                   />
                 ) : (
-                  <img src={scadaSymbolUrl(current)} alt="" className="h-9 w-9 rounded bg-white object-contain" />
+                  <img src={scadaSymbolUrl(current)} alt="" className="h-9 w-9 rounded-lg bg-white object-contain" />
                 )
               ) : (
                 <DynamicIcon name={current as IconName} size={18} />
@@ -672,7 +672,7 @@ function ImageDesign({ widget, onConfigChange, onChange, onImageUpload, projectI
             <img
               src={resolveApiAssetUrl(src)}
               alt={t('designer.properties.imagePreviewAlt')}
-              className="h-24 w-full rounded-md border border-border/60 bg-muted/40 object-contain"
+              className="h-24 w-full rounded-lg border border-border/60 bg-muted/40 object-contain"
             />
           )}
           <input
@@ -687,7 +687,7 @@ function ImageDesign({ widget, onConfigChange, onChange, onImageUpload, projectI
               type="button"
               variant="outline"
               size="xs"
-              className="w-full gap-1.5 rounded-md"
+              className="w-full gap-1.5"
               disabled={uploading}
               onClick={() => inputRef.current?.click()}
             >
@@ -709,7 +709,7 @@ function ImageDesign({ widget, onConfigChange, onChange, onImageUpload, projectI
                     aria-pressed={selected}
                     onClick={() => onConfigChange({ src: preset.url })}
                     className={cn(
-                      'h-auto justify-start gap-2 rounded-lg p-1.5 text-left text-xs font-normal shadow-none active:scale-100',
+                      'h-auto justify-start gap-2 p-1.5 text-left text-xs font-normal shadow-none active:scale-100',
                       selected &&
                         'border-primary bg-primary/10 font-medium text-primary hover:bg-primary/15 hover:text-primary',
                     )}
@@ -717,7 +717,7 @@ function ImageDesign({ widget, onConfigChange, onChange, onImageUpload, projectI
                     <img
                       src={resolveApiAssetUrl(preset.url)}
                       alt={preset.name}
-                      className="h-6 w-6 shrink-0 rounded object-contain bg-muted/40 p-0.5"
+                      className="h-6 w-6 shrink-0 rounded-md object-contain bg-muted/40 p-0.5"
                     />
                     <span className="truncate text-[11px]">{preset.name}</span>
                   </Button>
@@ -972,6 +972,7 @@ function SwitchDesign({ widget, onConfigChange, onChange, projectId, layout, eff
             enableSymbols
             label={t('designer.properties.label')}
             value={configString(config, 'label')}
+            placeholder={t('designer.properties.noLabel', 'Không có nhãn')}
             onChange={(label) => onConfigChange({ label })}
           />
         </Section>
@@ -1252,6 +1253,7 @@ function SelectionControlDesign({ widget, onConfigChange, onChange, projectId, l
             enableSymbols
             label={t('designer.properties.label')}
             value={configString(config, 'label')}
+            placeholder={t('designer.properties.noLabel', 'Không có nhãn')}
             onChange={(label) => onConfigChange({ label })}
           />
         </Section>

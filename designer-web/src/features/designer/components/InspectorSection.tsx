@@ -92,7 +92,7 @@ export function InspectorSection({
         nested
           ? 'rounded-lg border border-border/70 bg-muted/20'
           : card
-            ? 'overflow-hidden rounded-xl border border-border/70 bg-card text-card-foreground shadow-xs'
+            ? 'overflow-hidden rounded-lg border border-border/70 bg-card text-card-foreground shadow-xs'
             : 'border-b border-border last:border-b-0',
       )}
     >
@@ -119,7 +119,7 @@ export function InspectorSection({
               nested ? 'font-semibold' : 'font-bold',
               'hover:bg-transparent hover:text-foreground active:scale-100',
               'focus-visible:ring-inset focus-visible:ring-offset-0',
-              nested ? 'rounded-lg px-0 text-xs' : 'rounded-none py-0 pl-3 pr-1.5 text-xs tracking-normal',
+              nested ? 'px-0 text-xs' : 'rounded-none py-0 pl-3 pr-1.5 text-xs tracking-normal',
             )}
           >
             <span className="flex min-w-0 items-center gap-1.5">

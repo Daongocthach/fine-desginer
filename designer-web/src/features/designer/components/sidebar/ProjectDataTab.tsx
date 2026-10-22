@@ -532,7 +532,7 @@ export function ProjectDataTab({
                           'grid h-full w-full grid-cols-[minmax(0,1fr)_96px_minmax(110px,0.8fr)] items-center justify-start rounded-none border-b border-border/60 pr-3 pl-9 text-left text-xs font-normal',
                           onPickTag && 'pr-24',
                           isSelected
-                            ? 'rounded-lg border-transparent bg-primary/10 hover:bg-primary/15'
+                            ? 'border-transparent bg-primary/10 hover:bg-primary/15'
                             : 'hover:rounded-lg hover:bg-muted/60',
                         )}
                       >
@@ -677,7 +677,7 @@ export function ProjectDataTab({
 
               {selectedVariable && (
                 <DetailSection title={t('variables.valueSection')}>
-                  <div className="space-y-2 rounded-xl border border-border bg-background p-3">
+                  <div className="space-y-2 rounded-lg border border-border bg-background p-3">
                     {variableReading && (
                       <p className="text-right font-mono text-[10px] text-muted-foreground">
                         {variableReading.quality}

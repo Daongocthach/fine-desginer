@@ -250,6 +250,14 @@ const CORE_PALETTE_ITEMS: readonly DesignerPaletteItem[] = [
     defaultSize: { width: 160, height: 40 },
     defaultConfig: { label: 'Option', value: false },
   },
+  {
+    type: 'RADIO',
+    label: 'Radio',
+    category: 'Controls',
+    icon: CircleDot,
+    defaultSize: { width: 160, height: 40 },
+    defaultConfig: { label: 'Option', value: false },
+  },
 
   // Display
   {

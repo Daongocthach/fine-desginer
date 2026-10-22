@@ -425,7 +425,7 @@ export function ChartSeriesListEditor({
         type="button"
         variant="outline"
         size="xs"
-        className="h-8 w-full justify-center gap-1.5 rounded-lg border-dashed text-[11px] font-medium text-primary hover:text-primary"
+        className="h-8 w-full justify-center gap-1.5 border-dashed text-[11px] font-medium text-primary hover:text-primary"
         onClick={addSeries}
       >
         <Plus size={13} /> {isPie ? t('designer.inspector.series.addSlice') : t('designer.inspector.series.add')}

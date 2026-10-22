@@ -309,7 +309,7 @@ function IconPickerBody({
         aria-pressed={active}
         onClick={() => setSelectedCategory(active || key === null ? null : key)}
         className={cn(
-          'h-7 w-full justify-between rounded-lg px-2.5 text-xs font-normal',
+          'h-7 w-full justify-between px-2.5 text-xs font-normal',
           active
             ? 'bg-primary font-semibold text-primary-foreground hover:bg-primary hover:text-primary-foreground'
             : 'text-foreground/80 hover:bg-muted',
@@ -343,7 +343,7 @@ function IconPickerBody({
       <div className="flex min-h-0 flex-1 flex-col overflow-hidden md:flex-row">
         <aside className="w-full shrink-0 space-y-4 overflow-y-auto border-b border-border/80 bg-muted/30 p-4 md:w-72 md:border-r md:border-b-0">
           {scada ? (
-            <div className="space-y-3 rounded-2xl border border-border/80 bg-background p-4 text-xs text-muted-foreground shadow-xs">
+            <div className="space-y-3 rounded-lg border border-border/80 bg-background p-4 text-xs text-muted-foreground shadow-xs">
               <div
                 role="group"
                 aria-label={t('designer.palette.iconDialog.scadaStyle')}
@@ -361,7 +361,7 @@ function IconPickerBody({
                       setSelectedCategory(null)
                     }}
                     className={cn(
-                      'h-7 rounded-md px-1 text-[11px]',
+                      'h-7 px-1 text-[11px]',
                       style === value
                         ? 'bg-background text-foreground shadow-xs hover:bg-background'
                         : 'text-muted-foreground',
@@ -375,7 +375,7 @@ function IconPickerBody({
               <p className="text-[11px]">{t('designer.palette.iconDialog.scadaAttribution')}</p>
             </div>
           ) : (
-            <div className="space-y-3.5 rounded-2xl border border-border/80 bg-background p-4 shadow-xs">
+            <div className="space-y-3.5 rounded-lg border border-border/80 bg-background p-4 shadow-xs">
               <div className="flex items-center justify-between border-b border-border/40 pb-1">
                 <span className="text-sm font-semibold text-foreground">
                   {t('designer.palette.iconDialog.customizer')}
@@ -398,7 +398,7 @@ function IconPickerBody({
                 onValueChange={setColor}
                 showOpacity={false}
                 className="h-8 font-mono text-xs"
-                swatchClassName="h-8 w-8 rounded-md"
+                swatchClassName="h-8 w-8"
               />
               <RangeField
                 label={t('designer.palette.iconDialog.strokeWidth')}
@@ -515,7 +515,7 @@ function IconPickerBody({
                       aria-pressed={selected}
                       onClick={() => handleSelect(item.id)}
                       className={cn(
-                        'group h-auto flex-col gap-1 rounded-xl border border-input/60 bg-background/80 p-1.5 transition-all',
+                        'group h-auto flex-col gap-1 border border-input/60 bg-background/80 p-1.5 transition-all',
                         'hover:border-primary/60 hover:bg-primary/5 hover:shadow-xs active:scale-95',
                         selected && 'border-primary bg-primary/10 ring-1 ring-primary',
                         scada ? 'w-full' : 'size-12',

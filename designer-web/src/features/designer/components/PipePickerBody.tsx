@@ -75,7 +75,7 @@ export function PipePickerBody({ onOpenChange, onSelect, mode, current, initial 
       aria-pressed={active}
       onClick={onClick}
       className={cn(
-        'h-7 rounded-md px-1 text-[11px]',
+        'h-7 px-1 text-[11px]',
         active ? 'bg-background text-foreground shadow-xs hover:bg-background' : 'text-muted-foreground',
       )}
     >
@@ -98,7 +98,7 @@ export function PipePickerBody({ onOpenChange, onSelect, mode, current, initial 
 
       <div className="flex min-h-0 flex-1 flex-col overflow-hidden md:flex-row">
         <aside className="w-full shrink-0 space-y-4 overflow-y-auto border-b border-border/80 bg-muted/30 p-4 md:w-72 md:border-r md:border-b-0">
-          <div className="space-y-3.5 rounded-2xl border border-border/80 bg-background p-4 shadow-xs">
+          <div className="space-y-3.5 rounded-lg border border-border/80 bg-background p-4 shadow-xs">
             <span className="block border-b border-border/40 pb-1 text-sm font-semibold text-foreground">
               {t('designer.palette.iconDialog.customizer')}
             </span>
@@ -135,7 +135,7 @@ export function PipePickerBody({ onOpenChange, onSelect, mode, current, initial 
               onValueChange={setPipeColor}
               showOpacity={false}
               className="h-8 font-mono text-xs"
-              swatchClassName="h-8 w-8 rounded-md"
+              swatchClassName="h-8 w-8"
             />
             <ColorInput
               label={t('designer.properties.pipeFlex.flowColor')}
@@ -143,7 +143,7 @@ export function PipePickerBody({ onOpenChange, onSelect, mode, current, initial 
               onValueChange={setFlowColor}
               showOpacity={false}
               className="h-8 font-mono text-xs"
-              swatchClassName="h-8 w-8 rounded-md"
+              swatchClassName="h-8 w-8"
             />
           </div>
           <p className="px-1 text-xs text-muted-foreground">{t('designer.palette.iconDialog.pipeHint')}</p>
@@ -170,7 +170,7 @@ export function PipePickerBody({ onOpenChange, onSelect, mode, current, initial 
                       aria-pressed={selected}
                       onClick={() => select(shape.id)}
                       className={cn(
-                        'group h-auto w-full flex-col gap-1 rounded-xl border border-input/60 bg-background/80 p-1.5 transition-all',
+                        'group h-auto w-full flex-col gap-1 border border-input/60 bg-background/80 p-1.5 transition-all',
                         'hover:border-primary/60 hover:bg-primary/5 hover:shadow-xs active:scale-95',
                         selected && 'border-primary bg-primary/10 ring-1 ring-primary',
                       )}

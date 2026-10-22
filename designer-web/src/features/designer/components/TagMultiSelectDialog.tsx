@@ -129,7 +129,7 @@ function TagMultiSelectBody<T extends MultiSelectTag>({
         id={listId}
         role="group"
         aria-label={title}
-        className="min-h-40 flex-1 overflow-y-auto rounded-xl border border-border p-1"
+        className="min-h-40 flex-1 overflow-y-auto rounded-lg border border-border p-1"
       >
         {items.length === 0 ? (
           <p className="py-8 text-center text-xs text-muted-foreground">{t('designer.properties.noMatchingTags')}</p>

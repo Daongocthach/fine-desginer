@@ -152,7 +152,7 @@ export function DataTableDesign({
             placeholder="SELECT id, name, value FROM measurements ORDER BY id DESC"
             spellCheck={false}
             rows={6}
-            className="min-h-[120px] rounded-lg font-mono text-xs"
+            className="min-h-[120px] font-mono text-xs"
           />
           <NumberControl
             label={t('designer.dataTable.maxRows')}
@@ -290,7 +290,7 @@ function ColumnRow({
             if (event.key === 'Enter') event.currentTarget.blur()
           }}
           aria-label={t('designer.dataTable.columnLabel', { column: column.key })}
-          className="h-7 min-w-0 flex-1 rounded-lg px-2 text-xs"
+          className="h-7 min-w-0 flex-1 px-2 text-xs"
         />
       </div>
       <div className="flex items-center gap-1.5 pl-1">

@@ -234,7 +234,7 @@ export function DataBindingPanel({
           disabled={!canAdd}
           title={t('designer.binding.addHint')}
           aria-label={t('designer.properties.addBinding')}
-          className="h-7 gap-1 rounded-md px-2 text-xs text-primary hover:text-primary"
+          className="h-7 gap-1 px-2 text-xs text-primary hover:text-primary"
         >
           <Plus size={13} aria-hidden="true" />
           {t('designer.binding.add')}
@@ -292,12 +292,12 @@ export function DataBindingPanel({
           placeholder={t('designer.binding.filterBindings')}
           aria-label={t('designer.properties.searchBindingPlaceholder')}
           startIcon={<Search size={13} />}
-          className="h-8 rounded-lg text-xs"
+          className="h-8 text-xs"
         />
       )}
 
       {bindings.length === 0 ? (
-        <div className="flex flex-col items-center gap-2 rounded-xl border border-dashed border-border bg-muted/20 px-4 py-5 text-center">
+        <div className="flex flex-col items-center gap-2 rounded-lg border border-dashed border-border bg-muted/20 px-4 py-5 text-center">
           <span className="flex size-8 items-center justify-center rounded-full bg-primary/10 text-primary">
             <Link2 size={15} aria-hidden="true" />
           </span>
@@ -454,7 +454,7 @@ const BindingCard = memo(function BindingCard({
   ]
 
   return (
-    <li className="group space-y-1.5 rounded-xl border border-border/80 bg-card p-2 shadow-xs transition-colors hover:border-border">
+    <li className="group space-y-1.5 rounded-lg border border-border/80 bg-card p-2 shadow-xs transition-colors hover:border-border">
       <ForceValueDialog
         open={forceDialogOpen}
         tagName={tagName}
@@ -510,7 +510,7 @@ const BindingCard = memo(function BindingCard({
               aria-label={t('designer.binding.propertyOf', { index: number })}
               title={duplicate ? t('designer.binding.duplicateProperty') : binding.property}
               className={cn(
-                'h-7 min-w-0 flex-1 justify-between gap-1 rounded-md bg-muted/60 px-2 text-[11px] font-medium text-foreground hover:bg-muted active:scale-100',
+                'h-7 min-w-0 flex-1 justify-between gap-1 bg-muted/60 px-2 text-[11px] font-medium text-foreground hover:bg-muted active:scale-100',
                 duplicate && 'bg-amber-500/10 text-amber-700 ring-1 ring-amber-500/40 dark:text-amber-300',
               )}
             >
@@ -549,7 +549,7 @@ const BindingCard = memo(function BindingCard({
                 disabled={disabled || (!enabled && !active)}
                 onClick={() => onUpdate(index, { bindingType: value })}
                 className={cn(
-                  'h-6 w-7 rounded-[5px] px-0 shadow-none active:scale-100',
+                  'h-6 w-7 px-0 shadow-none active:scale-100',
                   active
                     ? 'bg-background text-primary shadow-xs hover:bg-background hover:text-primary'
                     : 'text-muted-foreground hover:bg-transparent hover:text-foreground',
@@ -570,7 +570,7 @@ const BindingCard = memo(function BindingCard({
               aria-label={t('designer.binding.moreOf', { index: number })}
               title={t('designer.binding.moreOf', { index: number })}
               className={cn(
-                'relative h-7 w-7 shrink-0 rounded-md text-muted-foreground hover:text-foreground',
+                'relative h-7 w-7 shrink-0 text-muted-foreground hover:text-foreground',
                 transformed && 'text-primary',
               )}
             >

@@ -1,6 +1,6 @@
 import { useMemo, useState, type DragEvent } from 'react'
 import { useTranslation } from 'react-i18next'
-import { LayoutTemplate, Maximize2, Moon, Plus, Search, Sun, X } from 'lucide-react'
+import { Maximize2, Moon, Plus, Search, Sun, X } from 'lucide-react'
 import { Badge } from '@/common/components/ui/badge'
 import { Button } from '@/common/components/ui/button'
 import {
@@ -120,8 +120,7 @@ export function ProjectTemplatesTab({
   return (
     <div className="flex h-full flex-col bg-white dark:bg-[#080e1a]">
       <div className="flex min-h-12 shrink-0 items-center gap-2 border-b border-slate-200/80 bg-slate-50/50 px-3 dark:border-slate-800/80 dark:bg-[#09101d]/60">
-        <LayoutTemplate size={15} className="shrink-0 text-blue-600 dark:text-blue-400" aria-hidden="true" />
-        <h2 className="text-xs font-semibold text-slate-900 dark:text-white">{t('designer.templatesTab.title')}</h2>
+        <h2 className="text-sm font-semibold text-slate-900 dark:text-white">{t('designer.templatesTab.title')}</h2>
         <span className="rounded-full bg-slate-200/80 px-2 py-0.5 text-[10px] font-medium text-slate-700 dark:bg-slate-800 dark:text-slate-300">
           {LAYOUT_TEMPLATES.length}
         </span>
@@ -161,9 +160,9 @@ export function ProjectTemplatesTab({
         ) : (
           groups.map((group) => (
             <section key={group.id} aria-label={group.title} className="space-y-2">
-              <div className="sticky top-0 z-10 -mx-3 flex items-center gap-2 bg-white/90 px-4 py-1 text-[10px] font-bold uppercase tracking-wider text-slate-400 backdrop-blur dark:bg-[#080e1a]/90">
+              <div className="sticky top-0 z-10 -mx-3 flex items-center gap-2 bg-white/90 px-4 py-1 text-xs font-semibold text-foreground backdrop-blur dark:bg-[#080e1a]/90">
                 <span>{group.title}</span>
-                <span className="ml-auto font-mono">{group.items.length}</span>
+                <span className="ml-auto font-mono font-medium text-muted-foreground">{group.items.length}</span>
               </div>
               <div className="grid grid-cols-1 gap-2.5">
                 {group.items.map((template) => {
@@ -173,7 +172,7 @@ export function ProjectTemplatesTab({
                   return (
                     <div
                       key={template.key}
-                      className="group/card min-w-0 overflow-hidden rounded-xl border border-border bg-card shadow-xs transition hover:border-blue-400 hover:shadow-md dark:hover:border-blue-500"
+                      className="group/card min-w-0 overflow-hidden rounded-lg border border-border bg-card shadow-xs transition hover:border-blue-400 hover:shadow-md dark:hover:border-blue-500"
                     >
                       {/* The live thumbnail contains widget buttons, so the card button is an overlay, not its parent. */}
                       <div className="relative">
