@@ -62,16 +62,10 @@ export const SCADA_ANIM_LIMITS = {
   size: { min: 2, max: 100 },
 }
 
-const PUMP_GREEN = '#bbf7d0'
-
 /** Measured on the drawings (percent of the viewBox). */
 export const SCADA_ANIMATION_PRESETS: Readonly<Record<string, ScadaAnimationPreset>> = {
-  'centrifugal-pump': { effect: 'spin', x: 50, y: 47, width: 52, height: 52, color: PUMP_GREEN, disk: '#15803d' },
-  'pump-hp': { effect: 'spin', x: 46.4, y: 46.4, width: 53, height: 53, color: '#334155', disk: '#ffffff' },
-  'heat-pump-hp': { effect: 'spin', x: 67.7, y: 47.3, width: 43, height: 43, color: '#334155', disk: '#ffffff' },
-  'left-heat-pump': { effect: 'spin', x: 66, y: 47, width: 38, height: 38, color: '#16a34a', disk: '#f1f5f9' },
-  'right-heat-pump': { effect: 'spin', x: 34.5, y: 47, width: 38, height: 38, color: '#16a34a', disk: '#f1f5f9' },
   'template-motor-pump': { effect: 'spin', x: 26, y: 49.5, width: 20, height: 20, color: '#e2e8f0', disk: '#334155' },
+  'template-motor': { effect: 'spin', x: 81.3, y: 51.5, width: 15, height: 22, color: '#94a3b8', disk: '#0f172a' },
   'template-water-tank': { effect: 'bubbles', x: 50, y: 64, width: 56, height: 44, color: '#e0f2fe' },
   'template-raw-water-basin': { effect: 'bubbles', x: 50, y: 72, width: 64, height: 38, color: '#e0f2fe' },
 }

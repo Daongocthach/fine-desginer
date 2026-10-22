@@ -12,6 +12,8 @@ export interface AgentTask {
   content: string
   files: File[]
   imageNames: string[]
+  /** Widgets selected when the message was sent; the canvas selection at start when absent. */
+  selection?: string[]
 }
 
 /** Requests of one conversation; each conversation runs one at a time, conversations run in parallel. */

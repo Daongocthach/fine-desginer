@@ -39,12 +39,13 @@ describe('widget styles shared by designer, preview and runtime', () => {
 
   it('draws a SCADA symbol as a bundled image and reports a missing one', () => {
     const { rerender } = renderWithProviders(
-      <WidgetRenderer widget={widget('ICON', { iconSet: 'scada', symbol: 'centrifugal-pump' })} />,
+      <WidgetRenderer widget={widget('ICON', { iconSet: 'scada', symbol: 'template-motor-pump' })} />,
     )
-    const image = screen.getByRole('img', { name: 'Centrifugal pump' })
-    expect(image.getAttribute('src')).toMatch(/centrifugal-pump/)
+    const image = screen.getByRole('img', { name: 'Motor pump' })
+    expect(image.getAttribute('src')).toMatch(/template-motor-pump/)
+    // A symbol without a drawing shows its id in a placeholder.
     rerender(<WidgetRenderer widget={widget('ICON', { iconSet: 'scada', symbol: 'not-a-symbol' })} />)
-    expect(screen.getByText('Không tìm thấy ký hiệu')).toBeInTheDocument()
+    expect(screen.getByText('not-a-symbol')).toBeInTheDocument()
   })
 
   it('draws SVG code as a cleaned image in the widget color and reports invalid code', () => {
@@ -60,14 +61,6 @@ describe('widget styles shared by designer, preview and runtime', () => {
     expect(src).not.toContain('onload')
     rerender(<WidgetRenderer widget={widget('ICON', { iconSet: 'svg', svg: '<div>' })} />)
     expect(screen.getByText('Mã SVG không hợp lệ')).toBeInTheDocument()
-  })
-
-  it('tints one-color P&ID symbols with the widget color', () => {
-    renderWithProviders(
-      <WidgetRenderer widget={widget('ICON', { iconSet: 'scada', symbol: 'pid-valveax', color: '#ff0000' })} />,
-    )
-    const symbol = screen.getByRole('img', { name: 'Valve ax' })
-    expect(symbol).toHaveStyle({ backgroundColor: '#ff0000' })
   })
 
   it('scales Lucide icon to max width of frame with auto height and centered', () => {

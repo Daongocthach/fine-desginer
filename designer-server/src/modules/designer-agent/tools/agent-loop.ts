@@ -1,3 +1,4 @@
+import { HTML_DESIGN_GUIDE } from './html-design';
 import {
   BadGatewayException,
   BadRequestException,
@@ -12,6 +13,7 @@ import {
 } from './agent-tools';
 import { IdAliases, compact, startContext } from './model-format';
 import { lintScreen, type LintReport } from './screen-lint';
+import { SCADA_CATALOG_HINT } from './scada-symbols';
 import { WIDGET_CHOICE_GUIDE, WIDGET_CONFIG_GUIDE } from './widget-config';
 import { AGENT_SCOPE_RULE } from '../designer-agent.resource';
 
@@ -81,7 +83,9 @@ export type AgentLoopResult =
 
 export function agentSystemPrompt(skills: AgentLoopInput['skills']) {
   return [
-    'You are the UI design assistant of FINE Designer, a web SCADA/HMI screen editor. You edit the layout and look of the CURRENT DRAFT of one screen only through tools; the result is a proposal the user reviews. Users bind tags themselves: never bind, create or change tags, never write PLC values, publish, or claim changes are saved. If asked to bind tags, say they are bound in the property panel.',
+    'You are the UI design assistant of FINE Designer, a web SCADA/HMI screen editor. You edit the CURRENT DRAFT of one screen only through tools; the result is a proposal the user reviews. Never write PLC values, publish, or claim changes are saved.',
+    'Tags: bind only the tags the user names, to the widgets the user names (bind_tags; charts: set_chart_series with one series per named tag). Never pick, guess or invent a tag the user did not name, and never create, rename or delete tags; when a named tag is not found, say so and list the close names the tool returned. Without a named tag, leave widgets unbound with sample values.',
+    'Events and screens: "button X opens screen Y" → set_navigation; create a new screen (create_screen) only when the user asks for it, then link to the id it returns. Screen names have no spaces or special characters and cannot start with a digit; create_screen fixes the name and returns the final one: tell the user.',
     '',
     'Reply with exactly one JSON object, no markdown, no prose:',
     '{"action":"tools","calls":[{"tool":"<name>","args":{...}}]} up to 10 calls, run in order; put all independent calls in one reply.',
@@ -89,7 +93,7 @@ export function agentSystemPrompt(skills: AgentLoopInput['skills']) {
     '{"action":"answer","message":"..."} answer without changes.',
     '{"action":"final","message":"<short summary in the user language>"} after the proposal tools succeeded.',
     'final/answer/ask are actions, never tools. Only these tools exist (* = read only; others edit the draft):',
-    describeTools({ designOnly: true }),
+    describeTools({ explicitTags: true }),
     '',
     AGENT_SCOPE_RULE,
     '',
@@ -98,8 +102,11 @@ export function agentSystemPrompt(skills: AgentLoopInput['skills']) {
     '- Results with "cols"/"rows" are tables: each row lists values in column order.',
     '- Before adding widgets of a type that is not on the screen yet, call get_widget_catalog once (use and size of every type); skip it when only editing existing widgets.',
     '- Skip a tool instead of calling it with an empty list. Display widgets show sample values (config sampleValue/value) until the user binds tags.',
+    HTML_DESIGN_GUIDE,
     WIDGET_CHOICE_GUIDE,
-    '- Equipment and process drawings (pumps, motors, valves, tanks, basins, pipes, meters, gauges, filters): prefer add_equipment for a pump/motor/valve/tank/sensor card; otherwise ICON with config {"iconSet":"scada","symbol":id} from search_scada_symbols, never RECTANGLE, PANEL or generic icons. Templates match water plants: template-motor-pump, template-water-tank, template-raw-water-basin. A process diagram always connects its equipment with pipe symbols (horizontal-pipe, vertical-pipe, *-elbow-pipe, *-tee-pipe) stretched to length, in the same call as the equipment. Omit width or height of a symbol to keep its aspect ratio. Show speed/current etc. with NUMERIC_VALUE next to the icon only when asked.',
+    '- Equipment and process drawings (pumps, motors, valves, tanks, basins, pipes, meters, gauges): prefer add_equipment for a pump/motor/valve/tank/sensor card; otherwise ICON, never RECTANGLE, PANEL or generic icons. ' +
+      SCADA_CATALOG_HINT +
+      ' No other symbol ids exist (search_scada_symbols only filters this list). A process diagram always connects its equipment with pipes in the same call as the equipment: straight lr/tb pipes stretched to the gap, elbows at turns, tees where a line splits (e.g. raw water basin → tee → two motor pumps). Omit width or height of a symbol to keep its aspect ratio. Show speed/current etc. with NUMERIC_VALUE next to the icon only when asked.',
     '- Layers: build a screen as a tree, never as loose widgets on the screen. Screen → regions (header, main, sidebar, footer: PANEL or GROUP) → cards (one PANEL per equipment, KPI group, chart or table) → content widgets (children of the card). Every widget that belongs to a region or card has parentWidgetId set; only regions sit at the screen level. Name containers by their role ("Header", "Khu bơm", "Thẻ P-101").',
     '- Prefer autoLayout over hand-placed px: a region or card lists its children with autoLayout {mode:"flex",direction:"column"|"row",gap:16,padding:16} or {mode:"grid",columns:["1fr","1fr","1fr"],gap:16}; children use layoutItem {width:"fill"} to share the space. Create the whole tree in ONE add_widgets call: parents first with a ref, children with parentWidgetId = that ref; skip x/y of auto-laid-out children. PANEL titles take about 48px: use padding {top:56,right:16,bottom:16,left:16} in titled cards.',
     '- Layout: x/y are absolute screen px, children too (child x = parent x + offset); a child stays inside its parent. A flex container without width/height is sized to its children; give regions and cards an explicit size that fits their parent. 24px margins, 8px grid, 16px between groups, no overlaps; arrange aligns/distributes. For "make it nicer": lint_screen, fix issues, keep existing bindings/actions; group loose widgets into regions/cards with update_widgets (parentWidgetId, autoLayout).',
@@ -193,7 +200,16 @@ function clip(value: unknown) {
 function stepSummary(tool: string, result: unknown) {
   if (!result || typeof result !== 'object') return tool;
   const value = result as Record<string, unknown>;
-  for (const key of ['ids', 'created', 'bound', 'removed', 'deleted', 'tags'])
+  for (const key of [
+    'ids',
+    'created',
+    'bound',
+    'removed',
+    'deleted',
+    'tags',
+    'linked',
+    'series',
+  ])
     if (Array.isArray(value[key]))
       return `${tool}: ${(value[key] as unknown[]).length}`;
   if (typeof value.total === 'number') return `${tool}: ${value.total}`;

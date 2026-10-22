@@ -42,7 +42,8 @@ export function AgentProposalDialog({
     updated: tagOperations.filter((operation) => operation.type === 'UPDATE_TAG').length,
     deleted: tagOperations.filter((operation) => operation.type === 'DELETE_TAG').length,
   }
-  const changeCount = proposal.operations.length + tagOperations.length
+  const screenOperations = proposal.screenOperations ?? []
+  const changeCount = proposal.operations.length + tagOperations.length + screenOperations.length
   return (
     <Dialog
       open
@@ -100,6 +101,16 @@ export function AgentProposalDialog({
             ))}
           </ul>
         )}
+        {screenOperations.length > 0 && (
+          <section className="rounded-md border border-border p-2 text-xs">
+            <p className="font-medium">
+              {t('designer.agent.proposal.screenTitle', { count: screenOperations.length })}
+            </p>
+            <p className="mt-1 truncate text-emerald-700 dark:text-emerald-400">
+              {screenOperations.map((operation) => operation.name).join(', ')}
+            </p>
+          </section>
+        )}
         {tagOperations.length > 0 && <TagOperationList operations={tagOperations} counts={tagCounts} />}
         {proposal.steps && proposal.steps.length > 0 && (
           <details className="text-xs text-muted-foreground">
@@ -125,7 +136,7 @@ export function AgentProposalDialog({
               ? t('designer.agent.proposal.applied')
               : applying
                 ? t('designer.agent.proposal.applying')
-                : tagOperations.length > 0
+                : tagOperations.length > 0 || screenOperations.length > 0
                   ? t('designer.agent.proposal.applyWithTags', { count: changeCount })
                   : t('designer.agent.proposal.apply', { count: proposal.operations.length })}
           </Button>

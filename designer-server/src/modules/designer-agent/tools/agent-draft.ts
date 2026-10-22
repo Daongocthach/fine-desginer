@@ -38,6 +38,13 @@ export type AgentTagOperation =
     }
   | { type: 'DELETE_TAG'; tagId: string; name?: string };
 
+/** Screens a proposal adds to the project; `screenId` is a placeholder until applied. */
+export interface AgentScreenOperation {
+  type: 'CREATE_SCREEN';
+  screenId: string;
+  name: string;
+}
+
 export interface DraftTag {
   id: string;
   name: string;
@@ -58,6 +65,8 @@ export class AgentDraft {
   readonly base: SaveScreenDesignDto;
   document: SaveScreenDesignDto;
   readonly tagOperations: AgentTagOperation[] = [];
+  /** Screens the request creates; actions can target them before they exist. */
+  readonly screenOperations: AgentScreenOperation[] = [];
   /** Tags the request creates; tools can bind them before they exist. */
   readonly pendingTags = new Map<string, DraftTag>();
   readonly notes: string[] = [];
@@ -258,6 +267,7 @@ export class AgentDraft {
   hasChanges() {
     return (
       this.tagOperations.length > 0 ||
+      this.screenOperations.length > 0 ||
       JSON.stringify(this.base) !== JSON.stringify(this.document)
     );
   }

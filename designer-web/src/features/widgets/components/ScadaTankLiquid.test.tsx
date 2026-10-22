@@ -1,12 +1,15 @@
 import { act, render } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { SCADA_TANK_BODIES } from '../constants/scada-tank-body.constants'
+import { SCADA_TANK_BODIES, type ScadaTankBody } from '../constants/scada-tank-body.constants'
 import { ScadaTankLiquid } from './ScadaTankLiquid'
+
+/** A tank body without a readout panel: the level shows as a badge over the liquid. */
+const PLAIN_BODY: ScadaTankBody = { shape: 'rect', x0: 10, y0: 0, x1: 90, y1: 100 }
 
 const draw = (config: Record<string, unknown>) => (
   <ScadaTankLiquid
-    body={SCADA_TANK_BODIES['vertical-tank-hp']}
-    config={{ iconSet: 'scada', symbol: 'vertical-tank-hp', ...config }}
+    body={PLAIN_BODY}
+    config={{ iconSet: 'scada', ...config }}
     viewWidth={600}
     viewHeight={1000}
     fill={false}
@@ -24,8 +27,19 @@ describe('ScadaTankLiquid', () => {
     expect(surface().style.transition).toContain('1200ms')
     rerender(draw({ scadaLevel: 75, scadaLevelMs: 1200 }))
     expect(surface().getAttribute('data-tank-surface')).toBe('250')
-    // The flat tank's own fixed liquid is covered.
-    expect(container.querySelector('path[fill="#ebebeb"]')).not.toBeNull()
+    expect(container.querySelector('path[fill="#e2e8f0"]')).toBeNull()
+    // The template tank's own fixed liquid is covered.
+    const template = render(
+      <ScadaTankLiquid
+        body={SCADA_TANK_BODIES['template-water-tank']}
+        config={{ iconSet: 'scada', symbol: 'template-water-tank', scadaLevel: 25 }}
+        viewWidth={280}
+        viewHeight={370}
+        fill={false}
+        locale="en"
+      />,
+    )
+    expect(template.container.querySelector('path[fill="#e2e8f0"]')).not.toBeNull()
   })
 
   it('shows thresholds, the scale and the value badge', () => {

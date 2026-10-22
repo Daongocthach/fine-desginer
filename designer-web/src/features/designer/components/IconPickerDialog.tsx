@@ -7,13 +7,8 @@ import { ColorInput } from '@/common/components/ui/color-input'
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/common/components/ui/dialog'
 import { Input } from '@/common/components/ui/input'
 import { Switch } from '@/common/components/ui/switch'
-import {
-  SCADA_SYMBOL_CATEGORIES,
-  SCADA_SYMBOL_STYLES,
-  SCADA_SYMBOLS,
-  type ScadaSymbolStyle,
-} from '@/features/widgets/constants/scada-symbols.constants'
-import { scadaMaskStyle, scadaSymbolUrl, type IconSet } from '@/features/widgets/utils/scada-symbols.utils'
+import { SCADA_SYMBOL_CATEGORIES, SCADA_SYMBOLS } from '@/features/widgets/constants/scada-symbols.constants'
+import { scadaSymbolUrl, type IconSet } from '@/features/widgets/utils/scada-symbols.utils'
 import { cn } from '@/utils/cn'
 import { selectResolvedTheme, useThemeStore } from '@/providers/theme'
 import lucideCategoriesJson from '../constants/lucide-categories.json'
@@ -69,8 +64,6 @@ interface PickerItem {
   label: string
   categories: readonly string[]
   search: string
-  /** Drawing style of a SCADA symbol (filtered separately from the category). */
-  style?: ScadaSymbolStyle
   pipeShape?: PipeShape
   dialStyle?: DialStyle
 }
@@ -115,8 +108,10 @@ const SCADA_ITEMS: PickerItem[] = SCADA_SYMBOLS.map((symbol) => ({
   label: symbol.title,
   categories: [symbol.category],
   search: `${symbol.id} ${symbol.title} ${symbol.tags.join(' ')}`.toLowerCase(),
-  style: symbol.style,
 }))
+
+/** Categories of the SCADA tab: the equipment symbols, then the pipes and gauges drawn in code. */
+const SCADA_PICKER_CATEGORIES = [...SCADA_SYMBOL_CATEGORIES, 'pipes', 'meters'] as const
 
 SCADA_ITEMS.unshift(
   ...PIPE_SHAPES.map((shape) => ({
@@ -125,7 +120,6 @@ SCADA_ITEMS.unshift(
     categories: ['pipes'],
     search: `pipe water ống nước dong chay ${shape.kind} ${shape.id}`,
     pipeShape: shape.id,
-    style: '3d' as const,
   })),
 )
 
@@ -137,7 +131,6 @@ SCADA_ITEMS.unshift(
     categories: ['meters'],
     search: `gauge dial meter đồng hồ dong ho kim áp suất ap suat ${dial.id}`,
     dialStyle: dial.id,
-    style: '3d' as const,
   })),
 )
 
@@ -147,8 +140,7 @@ const DEFAULT_SIZE = 32
 /**
  * Picker of the Symbol group: Lucide icons or SCADA symbols in the same dialog
  * (search, categories, preview grid, selected state). Lucide icons can be
- * tinted and stroked before inserting; SCADA symbols keep their own colors,
- * except the one-color P&ID symbols, which follow the widget color.
+ * tinted and stroked before inserting; SCADA symbols keep their own colors.
  */
 export function IconPickerDialog(props: IconPickerDialogProps) {
   return (
@@ -191,10 +183,9 @@ function IconPickerBody({
   const [selectedCategory, setSelectedCategory] = useState<string | null>(
     source === 'pipe' ? 'pipes' : source === 'gauge' ? 'meters' : null,
   )
-  const [style, setStyle] = useState<ScadaSymbolStyle | 'all'>('all')
   const deferredSearch = useDeferredValue(search)
-  // Infinite scroll count; a new search, category or style starts again from the first page.
-  const filterKey = `${deferredSearch}|${selectedCategory ?? ''}|${style}`
+  // Infinite scroll count; a new search or category starts again from the first page.
+  const filterKey = `${deferredSearch}|${selectedCategory ?? ''}`
   const [paging, setPaging] = useState({ filterKey, count: PAGE_SIZE })
   if (paging.filterKey !== filterKey) setPaging({ filterKey, count: PAGE_SIZE })
   const displayCount = paging.filterKey === filterKey ? paging.count : PAGE_SIZE
@@ -207,10 +198,7 @@ function IconPickerBody({
   const items = useMemo(
     () =>
       scada
-        ? SCADA_ITEMS.filter(
-            (item) =>
-              style === 'all' || item.style === style || ((item.pipeShape || item.dialStyle) && style === 'flat'),
-          ).map((item) =>
+        ? SCADA_ITEMS.map((item) =>
             item.pipeShape
               ? {
                   ...item,
@@ -228,12 +216,12 @@ function IconPickerBody({
                 : item,
           )
         : LUCIDE_ITEMS,
-    [scada, style, t],
+    [scada, t],
   )
   const categories = useMemo<PickerCategory[]>(
     () =>
       scada
-        ? SCADA_SYMBOL_CATEGORIES.map((key) => ({
+        ? SCADA_PICKER_CATEGORIES.map((key) => ({
             key,
             label: t(`designer.palette.iconDialog.scadaCategories.${key}`),
             count: items.filter((item) => item.categories.includes(key)).length,
@@ -273,7 +261,7 @@ function IconPickerBody({
         iconSet: 'pipe',
         shape: pipe.pipeShape,
         config: {
-          pipeRender: style === 'flat' ? 'flat' : (initialPipe?.pipeRender ?? PIPE_DEFAULTS.render),
+          pipeRender: initialPipe?.pipeRender ?? PIPE_DEFAULTS.render,
           flowAnimation: initialPipe?.flowAnimation ?? PIPE_DEFAULTS.animation,
           flowColor: initialPipe?.flowColor ?? PIPE_DEFAULTS.flowColor,
           pipeColor: initialPipe?.pipeColor ?? PIPE_DEFAULTS.color,
@@ -344,35 +332,7 @@ function IconPickerBody({
         <aside className="w-full shrink-0 space-y-4 overflow-y-auto border-b border-border/80 bg-muted/30 p-4 md:w-72 md:border-r md:border-b-0">
           {scada ? (
             <div className="space-y-3 rounded-lg border border-border/80 bg-background p-4 text-xs text-muted-foreground shadow-xs">
-              <div
-                role="group"
-                aria-label={t('designer.palette.iconDialog.scadaStyle')}
-                className="grid grid-cols-4 gap-0.5 rounded-lg bg-muted/60 p-0.5"
-              >
-                {(['all', ...SCADA_SYMBOL_STYLES] as const).map((value) => (
-                  <Button
-                    key={value}
-                    type="button"
-                    variant="ghost"
-                    size="sm"
-                    aria-pressed={style === value}
-                    onClick={() => {
-                      setStyle(value)
-                      setSelectedCategory(null)
-                    }}
-                    className={cn(
-                      'h-7 px-1 text-[11px]',
-                      style === value
-                        ? 'bg-background text-foreground shadow-xs hover:bg-background'
-                        : 'text-muted-foreground',
-                    )}
-                  >
-                    {t(`designer.palette.iconDialog.scadaStyles.${value}`)}
-                  </Button>
-                ))}
-              </div>
-              <p>{t('designer.palette.iconDialog.scadaStylesHint')}</p>
-              <p className="text-[11px]">{t('designer.palette.iconDialog.scadaAttribution')}</p>
+              <p>{t('designer.palette.iconDialog.scadaHint')}</p>
             </div>
           ) : (
             <div className="space-y-3.5 rounded-lg border border-border/80 bg-background p-4 shadow-xs">
@@ -542,7 +502,7 @@ function IconPickerBody({
                               <FlexPipeView
                                 config={{
                                   pipeShape: item.pipeShape,
-                                  pipeRender: style === 'flat' ? 'flat' : '3d',
+                                  pipeRender: '3d',
                                   pipeDiameter: 12,
                                 }}
                                 width={96}
@@ -551,7 +511,7 @@ function IconPickerBody({
                               />
                             </span>
                           ) : (
-                            <ScadaThumbnail id={item.id} tinted={item.style === 'pid'} />
+                            <ScadaThumbnail id={item.id} />
                           )}
                           <span className="w-full truncate text-center text-[10px] font-normal text-muted-foreground">
                             {item.label}
@@ -613,17 +573,11 @@ function RangeField({
   )
 }
 
-/**
- * Lazy SCADA preview with loading and error states; keeps the aspect ratio.
- * One-color P&ID symbols are previewed in the text color, as they will be tinted.
- */
-function ScadaThumbnail({ id, tinted }: { id: string; tinted: boolean }) {
+/** Lazy SCADA preview with loading and error states; keeps the aspect ratio. */
+function ScadaThumbnail({ id }: { id: string }) {
   const { t } = useTranslation()
   const [state, setState] = useState<'loading' | 'ready' | 'error'>('loading')
   const url = scadaSymbolUrl(id)
-  if (url && tinted) {
-    return <span aria-hidden="true" className="block h-20 w-full" style={scadaMaskStyle(url, 'var(--foreground)')} />
-  }
   return (
     <span
       className={cn(

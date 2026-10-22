@@ -8,7 +8,7 @@
  * - `poly`    outline points (conical bottoms, pointed roofs).
  *
  * `cover` is the color of the empty part for drawings that paint a fixed liquid of their own
- * (flat "-hp" tanks and the template tanks): it hides that liquid so the level shows alone.
+ * (the template tanks): it hides that liquid so the level shows alone.
  */
 /**
  * Large digital readout of the decorative template tanks (center y and width in % of the
@@ -21,7 +21,7 @@ export interface ScadaTankReadout {
 
 interface ScadaTankBodyExtras {
   cover?: string
-  /** Outline redrawn over the cover (the flat tanks' border is part of the covered area). */
+  /** Outline redrawn over the cover (when the drawing's border is part of the covered area). */
   outline?: string
   readout?: ScadaTankReadout
   /** Show the scale unless turned off (the artwork's own staff is under the cover). */
@@ -35,62 +35,7 @@ export type ScadaTankBody = ScadaTankBodyExtras &
     | { shape: 'poly'; points: readonly number[] }
   )
 
-const HP_EMPTY = '#ebebeb'
-
 export const SCADA_TANK_BODIES: Readonly<Record<string, ScadaTankBody>> = {
-  'conical-tank': { shape: 'poly', points: [0, 3, 100, 3, 100, 64, 55, 99, 45, 99, 0, 64] },
-  'cylindrical-tank': { shape: 'rect', x0: 20, y0: 2, x1: 80, y1: 99 },
-  'elevated-tank': { shape: 'poly', points: [20, 10, 50, 1.5, 80, 10, 80, 59, 20, 59] },
-  'horizontal-tank': { shape: 'rect', x0: 0.5, y0: 20.5, x1: 99.5, y1: 80.5, rx: 12, ry: 30 },
-  'large-conical-tank': { shape: 'poly', points: [14.5, 2, 85.5, 2, 85.5, 74.5, 52.5, 99, 47.5, 99, 14.5, 74.5] },
-  'large-cylindrical-tank': { shape: 'rect', x0: 0, y0: 1, x1: 100, y1: 100 },
-  'large-stand-cylindrical-tank': { shape: 'rect', x0: 8.5, y0: 1, x1: 91.5, y1: 82 },
-  'large-stand-vertical-tank': { shape: 'dome', x0: 8.5, y0: 2.5, x1: 91.5, y1: 83, rx: 8, ry: 11.5 },
-  'large-vertical-tank': { shape: 'dome', x0: 0, y0: 0.5, x1: 100, y1: 100, rx: 20, ry: 17 },
-  pool: { shape: 'rect', x0: 0, y0: 5, x1: 100, y1: 100 },
-  'small-cylindrical-tank': { shape: 'rect', x0: 0.5, y0: 1, x1: 100, y1: 100 },
-  'small-spherical-tank': { shape: 'ellipse', cx: 50, cy: 50, rx: 50, ry: 50 },
-  'spherical-tank': { shape: 'ellipse', cx: 50, cy: 50, rx: 50, ry: 50 },
-  'stand-cylindrical-tank': { shape: 'rect', x0: 0, y0: 1, x1: 100, y1: 83 },
-  'stand-horizontal-tank': { shape: 'rect', x0: 0, y0: 10, x1: 100, y1: 70, rx: 10, ry: 30 },
-  'stand-vertical-short-tank': { shape: 'dome', x0: 0, y0: 0, x1: 100, y1: 75, rx: 12.5, ry: 14 },
-  'stand-vertical-tank': { shape: 'dome', x0: 0, y0: 0, x1: 100, y1: 83, rx: 25, ry: 14 },
-  'vertical-short-tank': { shape: 'dome', x0: 0, y0: 0, x1: 100, y1: 100, rx: 12, ry: 19 },
-  'vertical-tank': { shape: 'dome', x0: 20, y0: 0.5, x1: 80, y1: 100, rx: 10, ry: 17 },
-  'horizontal-tank-hp': {
-    shape: 'rect',
-    x0: 0,
-    y0: 0,
-    x1: 100,
-    y1: 100,
-    rx: 17.4,
-    ry: 40.5,
-    cover: HP_EMPTY,
-    outline: '#000000',
-  },
-  'pool-hp': { shape: 'rect', x0: 0, y0: 0, x1: 100, y1: 100, rx: 0.6, ry: 1.8, cover: HP_EMPTY, outline: '#000000' },
-  'short-vertical-tank-hp': {
-    shape: 'rect',
-    x0: 0,
-    y0: 0,
-    x1: 100,
-    y1: 100,
-    rx: 23.3,
-    ry: 20,
-    cover: HP_EMPTY,
-    outline: '#000000',
-  },
-  'vertical-tank-hp': {
-    shape: 'rect',
-    x0: 0,
-    y0: 0,
-    x1: 100,
-    y1: 100,
-    rx: 23.3,
-    ry: 12,
-    cover: HP_EMPTY,
-    outline: '#000000',
-  },
   'template-water-tank': {
     shape: 'rect',
     x0: 22.9,

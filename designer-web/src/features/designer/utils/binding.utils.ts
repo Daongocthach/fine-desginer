@@ -186,7 +186,7 @@ function iconBindableProperties(widget: DesignerWidget): string[] {
       : [...properties.filter((p) => p !== 'visible'), 'badge', 'visible']
   }
   if (widget.type.toUpperCase() !== 'ICON' || widget.config.iconSet !== 'scada') return properties
-  // A multi-color SCADA symbol is colored per zone (`color` only tints one-color P&ID symbols).
+  // A SCADA symbol is colored per zone; `color` stays only for a symbol without zones.
   const zones = scadaSymbolZones(widget.config.symbol)
   // A tank symbol also has a moving liquid level and a liquid color.
   const level = supportsScadaLevel(widget.config.symbol) ? [SCADA_LEVEL_KEY, SCADA_LEVEL_COLOR_KEY] : []

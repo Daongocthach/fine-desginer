@@ -316,19 +316,15 @@ type LintWidget = SaveScreenDesignDto['widgets'][number];
 /** Library category of the SCADA symbol an ICON shows. */
 function symbolCategory(widget: LintWidget): string | undefined {
   const config = widget.config ?? {};
-  if (widget.type.toUpperCase() !== 'ICON' || config.iconSet !== 'scada')
-    return undefined;
+  if (widget.type.toUpperCase() !== 'ICON') return undefined;
+  if (config.iconSet === 'pipe') return 'pipes';
+  if (config.iconSet !== 'scada') return undefined;
   return typeof config.symbol === 'string'
     ? scadaSymbol(config.symbol)?.[2]
     : undefined;
 }
 
-const EQUIPMENT_CATEGORIES = new Set([
-  'pumps',
-  'tanks',
-  'compressors',
-  'filters',
-]);
+const EQUIPMENT_CATEGORIES = new Set(['pumps', 'motors', 'valves', 'tanks']);
 
 /**
  * A process diagram (two or more equipment symbols under one parent, or its
@@ -376,7 +372,7 @@ function missingPipes(widgets: LintWidget[]): LintIssue[] {
     issues.push({
       rule: 'missing-pipes',
       severity: 'warning',
-      message: `Sơ đồ "${name}" có ${entry.equipment.length} thiết bị SCADA nhưng không có đường ống: nối chúng bằng pipe symbol (horizontal-pipe, vertical-pipe, *-elbow-pipe, *-tee-pipe; search_scada_symbols "pipe"), không dùng RECTANGLE.`,
+      message: `Sơ đồ "${name}" có ${entry.equipment.length} thiết bị SCADA nhưng không có đường ống: nối chúng bằng ống ICON {"iconSet":"pipe","pipeShape":"lr"|"tb"|"rb"|"lb"|"lt"|"rt"|"lrb"|"lrt"|"tbr"|"tbl"|"lrtb"}, không dùng RECTANGLE.`,
       widgetIds: entry.equipment,
     });
   }
@@ -390,7 +386,7 @@ function missingPipes(widgets: LintWidget[]): LintIssue[] {
     issues.push({
       rule: 'missing-pipes',
       severity: 'warning',
-      message: `${fakePipes.length} đường ống vẽ bằng RECTANGLE: đổi thành ICON pipe symbol (iconSet "scada").`,
+      message: `${fakePipes.length} đường ống vẽ bằng RECTANGLE: đổi thành ICON {"iconSet":"pipe","pipeShape":"lr"|"tb"}.`,
       widgetIds: fakePipes.map((widget) => widget.id!),
     });
   return issues;

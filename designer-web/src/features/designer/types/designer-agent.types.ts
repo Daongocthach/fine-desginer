@@ -68,6 +68,13 @@ export type AgentDesignOperation =
   | { type: 'UPDATE_SCREEN'; screen: NonNullable<SaveScreenDesignPayload['screen']> }
 
 /** Project tag change proposed by the assistant. CREATE_TAG ids are placeholders until applied. */
+/** Screen a proposal adds to the project; `screenId` is a placeholder until applied. */
+export interface AgentScreenOperation {
+  type: 'CREATE_SCREEN'
+  screenId: string
+  name: string
+}
+
 export type AgentTagOperation =
   | {
       type: 'CREATE_TAG'
@@ -128,6 +135,8 @@ export interface AgentProposal {
   normalizedProposal: { assistantMessage: string; design: SaveScreenDesignPayload }
   /** Tag changes applied together with the widget operations. */
   tagOperations?: AgentTagOperation[]
+  /** Screens created together with the widget operations. */
+  screenOperations?: AgentScreenOperation[]
   steps?: AgentStep[]
   lint?: AgentLintReport
 }
@@ -136,6 +145,7 @@ export interface ApplyAgentProposalInput {
   baseVersion: number
   operations: AgentDesignOperation[]
   tagOperations?: AgentTagOperation[]
+  screenOperations?: AgentScreenOperation[]
   /** Assistant message carrying the proposal; the server marks it applied. */
   messageId?: string
 }

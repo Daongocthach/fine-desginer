@@ -18,7 +18,7 @@ const pump = (config: WidgetConfig): DesignerWidget => ({
   height: 120,
   rotation: 0,
   zIndex: 0,
-  config: { iconSet: 'scada', symbol: 'centrifugal-pump', ...config },
+  config: { iconSet: 'scada', symbol: 'template-motor-pump', ...config },
 })
 
 function renderPanel(widget: DesignerWidget) {

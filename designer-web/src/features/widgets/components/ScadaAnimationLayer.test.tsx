@@ -18,26 +18,30 @@ const draw = (config: Record<string, unknown>, running = true) =>
 
 describe('ScadaAnimationLayer', () => {
   it('turns an impeller over the pump casing', () => {
-    const container = draw({ symbol: 'centrifugal-pump' })
+    const container = draw({ symbol: 'template-motor-pump' })
     expect(container.querySelector('svg')?.getAttribute('viewBox')).toBe('0 0 400 400')
     expect(container.querySelector('animateTransform[type="rotate"]')).not.toBeNull()
-    expect(container.querySelector('g[transform="translate(200 188)"]')).not.toBeNull()
+    expect(container.querySelector('g[transform="translate(104 198)"]')).not.toBeNull()
   })
 
   it('makes bubbles rise and chevrons move in a tank', () => {
-    expect(draw({ symbol: 'vertical-tank' }).querySelectorAll('circle animate[attributeName="cy"]')).toHaveLength(7)
-    expect(draw({ symbol: 'vertical-tank', animEffect: 'drain' }).querySelectorAll('animateTransform')).toHaveLength(3)
+    expect(draw({ symbol: 'template-water-tank' }).querySelectorAll('circle animate[attributeName="cy"]')).toHaveLength(
+      7,
+    )
+    expect(
+      draw({ symbol: 'template-water-tank', animEffect: 'drain' }).querySelectorAll('animateTransform'),
+    ).toHaveLength(3)
   })
 
   it('glows or shakes the whole symbol with CSS', () => {
-    const glow = draw({ symbol: 'left-motor-pump' })
+    const glow = draw({ symbol: 'template-valve' })
     expect(glow.firstElementChild?.className).toContain('hmi-anim-pulse')
     expect(glow.querySelector('svg')).toBeNull()
     expect(draw({ animEffect: 'vibrate' }).firstElementChild?.className).toContain('hmi-anim-vibrate')
   })
 
   it('draws the symbol alone when stopped', () => {
-    const container = draw({ symbol: 'centrifugal-pump' }, false)
+    const container = draw({ symbol: 'template-motor-pump' }, false)
     expect(container.querySelector('[data-scada-animation]')).toBeNull()
     expect(container.querySelector('img')).not.toBeNull()
   })

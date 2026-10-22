@@ -26,6 +26,7 @@ function workspace() {
     screen: { id: screenId, projectId, width: 1920, height: 1080 },
     widgets: [structuredClone(widget)],
     tagOperations: [] as unknown[],
+    screenOperations: [] as unknown[],
     hasChanges: jest.fn(() => false),
   };
   return {

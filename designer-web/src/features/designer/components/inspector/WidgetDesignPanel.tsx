@@ -19,12 +19,9 @@ import { InspectorSection } from '../InspectorSection'
 import { DesignGroup } from './DesignGroup'
 import { DynamicIcon, type IconName } from 'lucide-react/dynamic'
 import {
-  DEFAULT_SCADA_TINT,
   iconSetOf,
-  scadaMaskStyle,
   scadaSymbol,
   scadaSymbolHeight,
-  scadaSymbolTintable,
   scadaSymbolZones,
   scadaSymbolUrl,
   type IconSet,
@@ -42,7 +39,6 @@ import { FlexPipeView } from '@/features/widgets/components/FlexPipeView'
 import { pipeInsertDefaults, pipeShapeOf, replacePipeShape } from '@/features/widgets/utils/flex-pipe.utils'
 import { PIPE_KEYS } from '@/features/widgets/constants/flex-pipe.constants'
 import { replaceScadaSymbol } from '@/features/widgets/utils/scada-defaults.utils'
-import { isStretchSymbol } from '@/features/widgets/utils/scada-stretch.utils'
 import { ScreenTargetSelect } from './ScreenTargetSelect'
 import { TextTemplateField } from '../text-template/TextTemplateField'
 import { IconControl } from './IconControl'
@@ -414,18 +410,7 @@ function IconDesign({ widget, widgets, onChange, onConfigChange, projectId }: Ty
               ) : svg ? (
                 svgPreviewUrl && <img src={svgPreviewUrl} alt="" className="h-8 w-8 object-contain" />
               ) : scada ? (
-                scadaSymbolTintable(current) ? (
-                  <span
-                    aria-hidden="true"
-                    className="block h-9 w-9"
-                    style={scadaMaskStyle(
-                      scadaSymbolUrl(current) ?? '',
-                      configString(config, 'color', DEFAULT_SCADA_TINT),
-                    )}
-                  />
-                ) : (
-                  <img src={scadaSymbolUrl(current)} alt="" className="h-9 w-9 rounded-lg bg-white object-contain" />
-                )
+                <img src={scadaSymbolUrl(current)} alt="" className="h-9 w-9 rounded-lg bg-white object-contain" />
               ) : (
                 <DynamicIcon name={current as IconName} size={18} />
               )}
@@ -468,19 +453,9 @@ function IconDesign({ widget, widgets, onChange, onConfigChange, projectId }: Ty
             </>
           ) : scada ? (
             <>
-              {scadaSymbolTintable(config.symbol) ? (
-                // One-color P&ID symbols are drawn as a mask in this color.
-                <ColorControl
-                  alpha
-                  label={t('designer.properties.symbolColor')}
-                  value={typeof config.color === 'string' ? config.color : undefined}
-                  fallback={DEFAULT_SCADA_TINT}
-                  onChange={(color) => onConfigChange({ color })}
-                  onClear={() => onConfigChange({ color: undefined })}
-                />
-              ) : scadaSymbolZones(config.symbol).length > 0 ? (
+              {scadaSymbolZones(config.symbol).length > 0 && (
                 <ScadaColorControls widget={widget} onConfigChange={onConfigChange} />
-              ) : null}
+              )}
               <ScadaLevelControls widget={widget} onConfigChange={onConfigChange} />
               <ScadaAnimationControls
                 widget={widget}
@@ -489,18 +464,16 @@ function IconDesign({ widget, widgets, onChange, onConfigChange, projectId }: Ty
                 onConfigChange={onConfigChange}
               />
               <ScadaSizeControls widget={widget} onChange={onChange} onConfigChange={onConfigChange} />
-              {!isStretchSymbol(config) && (
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="xs"
-                  className="w-full"
-                  disabled={widget.locked === true}
-                  onClick={() => onChange({ height: scadaSymbolHeight(config.symbol, widget.width) })}
-                >
-                  {t('designer.properties.restoreAspectRatio')}
-                </Button>
-              )}
+              <Button
+                type="button"
+                variant="ghost"
+                size="xs"
+                className="w-full"
+                disabled={widget.locked === true}
+                onClick={() => onChange({ height: scadaSymbolHeight(config.symbol, widget.width) })}
+              >
+                {t('designer.properties.restoreAspectRatio')}
+              </Button>
             </>
           ) : (
             <>

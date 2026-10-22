@@ -20,8 +20,8 @@ const URL_BY_ID = new Map(
 const SYMBOL_BY_ID = new Map(SCADA_SYMBOLS.map((symbol) => [symbol.id, symbol]))
 
 /**
- * Icon sets of the ICON widget: Lucide glyphs (tintable), SCADA symbols (fixed
- * colors), SVG code (built-in presets or code written by the user) or flexible
+ * Icon sets of the ICON widget: Lucide glyphs (tintable), SCADA equipment symbols
+ * (own colors, per-zone recolor), SVG code (built-in presets or code written by the user) or flexible
  * pipes drawn at the frame size with an animated flow.
  */
 export type IconSet = 'lucide' | 'scada' | 'svg' | 'pipe' | 'gauge'
@@ -43,32 +43,6 @@ export function scadaSymbolUrl(id: unknown): string | undefined {
   return typeof id === 'string' ? URL_BY_ID.get(id) : undefined
 }
 
-/** P&ID line symbols are one color and follow the widget color; the others keep their own colors. */
-export function scadaSymbolTintable(id: unknown): boolean {
-  return scadaSymbol(id)?.style === 'pid'
-}
-
-export const DEFAULT_SCADA_TINT = '#334155'
-
-/**
- * Legacy ICON `color` default of the DB catalog (dark theme). Old design saves
- * merged it into every ICON, so on a SCADA symbol it means "no color chosen".
- */
-export const LEGACY_SCADA_ICON_LEAKED_COLOR = '#f8fafc'
-
-/** Tint of a one-color SCADA symbol: the widget color, or the default when unset or the leaked legacy color. */
-export function scadaTintColor(color: unknown): string {
-  return typeof color === 'string' && color && color.trim().toLowerCase() !== LEGACY_SCADA_ICON_LEAKED_COLOR
-    ? color
-    : DEFAULT_SCADA_TINT
-}
-
-/** CSS that draws a one-color symbol as a mask filled with `color` (keeps the aspect ratio). */
-export function scadaMaskStyle(url: string, color: string) {
-  const mask = `url("${url}") center / contain no-repeat`
-  return { backgroundColor: color, mask, WebkitMask: mask }
-}
-
 /** Height that keeps the symbol's aspect ratio for `width`. */
 export function scadaSymbolHeight(id: unknown, width: number): number {
   const symbol = scadaSymbol(id) ?? scadaSymbol(DEFAULT_SCADA_SYMBOL)
@@ -76,7 +50,7 @@ export function scadaSymbolHeight(id: unknown, width: number): number {
   return Math.max(8, Math.round((width * symbol.height) / symbol.width))
 }
 
-/** Color zones a multi-color symbol supports, in display order (none for P&ID and unknown symbols). */
+/** Color zones a symbol supports, in display order (none for unknown symbols). */
 export function scadaSymbolZones(id: unknown): ScadaColorZone[] {
   const zones = typeof id === 'string' ? SCADA_SYMBOL_ZONES[id] : undefined
   return zones ? SCADA_COLOR_ZONES.filter((zone) => zones[zone] !== undefined) : []

@@ -628,7 +628,7 @@ async function main() {
         ...{ value: 76, unit: '%', fillColor: '#38bdf8' },
         ...{
           iconSet: 'scada',
-          symbol: 'cylindrical-tank',
+          symbol: 'template-water-tank',
           iconLevelProperty: 'value',
           iconLevelColorProperty: 'color',
           scadaLevelMin: 0,
@@ -961,7 +961,7 @@ async function main() {
         ...{ value: 85, unit: '%', fillColor: '#f59e0b' },
         ...{
           iconSet: 'scada',
-          symbol: 'cylindrical-tank',
+          symbol: 'template-water-tank',
           iconLevelProperty: 'value',
           iconLevelColorProperty: 'color',
           scadaLevelMin: 0,
@@ -1065,7 +1065,7 @@ async function main() {
         ...{ value: 62, unit: '%', fillColor: '#06b6d4' },
         ...{
           iconSet: 'scada',
-          symbol: 'cylindrical-tank',
+          symbol: 'template-water-tank',
           iconLevelProperty: 'value',
           iconLevelColorProperty: 'color',
           scadaLevelMin: 0,
@@ -1124,7 +1124,7 @@ async function main() {
         ...{ value: 45, unit: '%', fillColor: '#10b981' },
         ...{
           iconSet: 'scada',
-          symbol: 'cylindrical-tank',
+          symbol: 'template-water-tank',
           iconLevelProperty: 'value',
           iconLevelColorProperty: 'color',
           scadaLevelMin: 0,

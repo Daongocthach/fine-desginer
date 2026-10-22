@@ -1,5 +1,6 @@
 import { builtinComponent } from './builtins';
 import {
+  migrateLegacyScadaSymbol,
   migrateRetiredEquipment,
   migrateEquipmentDocument,
   RETIRED_BASIC_TYPES,
@@ -138,5 +139,133 @@ describe('retired equipment migration', () => {
       nodes: {},
     };
     expect(migrateEquipmentDocument(source)).toBe(source);
+  });
+  it.each([
+    ['rect', 'template-raw-water-basin'],
+    ['cylinder', 'template-water-tank'],
+  ])('turns a %s TANK into %s', (shape, symbol) => {
+    const converted = migrateRetiredEquipment({
+      type: 'TANK',
+      config: { shape },
+    });
+    expect(converted.config).toMatchObject({ iconSet: 'scada', symbol });
+  });
+  it.each([
+    ['centrifugal-pump', 'template-motor-pump'],
+    ['left-motor-pump', 'template-motor-pump'],
+    ['pid-compressor1', 'template-motor-pump'],
+    ['pid-pipi3', 'template-motor-pump'],
+    ['pid-misc5', 'template-motor-pump'],
+    ['pid-motor', 'template-motor'],
+    ['electrical-engine-hp', 'template-motor'],
+    ['rotor-hp', 'template-motor'],
+    ['horizontal-ball-valve', 'template-valve'],
+    ['blowout-preventer-hp', 'template-valve'],
+    ['waterstop-hp', 'template-valve'],
+    ['pool', 'template-raw-water-basin'],
+    ['pool-hp', 'template-raw-water-basin'],
+    ['cylindrical-tank', 'template-water-tank'],
+    ['oil-separator-hp', 'template-water-tank'],
+  ])('maps the legacy symbol %s to %s', (old, symbol) => {
+    const bindings = [{ property: 'running', tagId: 't1' }];
+    const actions = [{ event: 'CLICK', action: 'WRITE_TAG' }];
+    const source = {
+      id: 'w1',
+      type: 'ICON',
+      x: 4,
+      width: 120,
+      config: {
+        iconSet: 'scada',
+        symbol: old,
+        label: 'P1',
+        scadaResizeMode: 'smart',
+        pipeThickness: 10,
+        pipeCapSize: 4,
+        pipeOutlineWidth: 1,
+        scadaColorPrimary: '#f00',
+      },
+      bindings,
+      actions,
+    };
+    const converted = migrateLegacyScadaSymbol(source);
+    expect(converted).toMatchObject({ id: 'w1', x: 4, width: 120 });
+    expect(converted.config).toEqual({
+      iconSet: 'scada',
+      symbol,
+      label: 'P1',
+      scadaColorPrimary: '#f00',
+    });
+    expect(converted.bindings).toBe(bindings);
+    expect(converted.actions).toBe(actions);
+    expect(migrateRetiredEquipment(source)).toEqual(converted);
+    expect(migrateLegacyScadaSymbol(converted)).toBe(converted);
+    expect(source.config.symbol).toBe(old);
+  });
+  it.each([
+    ['cross-pipe', 'lrtb'],
+    ['bottom-tee-pipe', 'lrb'],
+    ['top-tee-pipe', 'lrt'],
+    ['left-tee-pipe', 'tbl'],
+    ['right-tee-pipe', 'tbr'],
+    ['bottom-right-elbow-pipe', 'rb'],
+    ['left-bottom-elbow-pipe', 'lb'],
+    ['left-top-elbow-pipe', 'lt'],
+    ['top-right-elbow-pipe', 'rt'],
+    ['vertical-drain-pipe', 'tb'],
+    ['extra-long-vertical-pipe', 'tb'],
+    ['horizontal-pipe', 'lr'],
+    ['flange-connector-hp', 'lr'],
+  ])('turns the legacy pipe %s into a flexible %s pipe', (old, pipeShape) => {
+    const converted = migrateLegacyScadaSymbol({
+      type: 'ICON',
+      config: {
+        iconSet: 'scada',
+        symbol: old,
+        pipeThickness: 10,
+        scadaColorPrimary: '#f00',
+        scadaColorStatus: '#0f0',
+      },
+    });
+    expect(converted.config).toEqual({ iconSet: 'pipe', pipeShape });
+  });
+  it('turns legacy meters and scales into gauges', () => {
+    for (const old of ['bottom-flow-meter', 'pid-scale1'])
+      expect(
+        migrateLegacyScadaSymbol({
+          type: 'ICON',
+          config: { iconSet: 'scada', symbol: old, unit: 'bar' },
+        }).config,
+      ).toEqual({ iconSet: 'gauge', gaugeStyle: 'classic', unit: 'bar' });
+  });
+  it('keeps template symbols, unknown ids and other icon sets', () => {
+    for (const config of [
+      { iconSet: 'scada', symbol: 'template-valve', scadaResizeMode: 'smart' },
+      { iconSet: 'scada', symbol: 'pid-webcam' },
+      { iconSet: 'lucide', icon: 'pump' },
+      { iconSet: 'pipe', pipeShape: 'lr' },
+    ]) {
+      const widget = { type: 'ICON', config };
+      expect(migrateLegacyScadaSymbol(widget)).toBe(widget);
+    }
+    const text = { type: 'TEXT', config: { iconSet: 'scada', symbol: 'pump' } };
+    expect(migrateLegacyScadaSymbol(text)).toBe(text);
+  });
+  it('migrates legacy symbols inside saved documents', () => {
+    const source = {
+      widgets: [
+        {
+          id: 'w1',
+          type: 'ICON',
+          config: { iconSet: 'scada', symbol: 'horizontal-pipe' },
+        },
+      ],
+    };
+    const next = migrateEquipmentDocument(source);
+    expect(next.widgets[0].config).toEqual({
+      iconSet: 'pipe',
+      pipeShape: 'lr',
+    });
+    expect(source.widgets[0].config.symbol).toBe('horizontal-pipe');
+    expect(migrateEquipmentDocument(next)).toBe(next);
   });
 });

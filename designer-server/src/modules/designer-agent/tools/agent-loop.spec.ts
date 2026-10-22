@@ -176,7 +176,7 @@ describe('agent loop', () => {
               width: 260,
               height: 20,
               parentWidgetId: 'Sơ đồ',
-              config: { iconSet: 'scada', symbol: 'horizontal-pipe' },
+              config: { iconSet: 'pipe', pipeShape: 'lr' },
             },
           ],
         },

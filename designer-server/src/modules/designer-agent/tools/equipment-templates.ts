@@ -122,8 +122,8 @@ function light(
 /** SCADA symbols drawing each kind that is a single icon. */
 const SYMBOLS: Partial<Record<EquipmentKind, string>> = {
   pump: 'template-motor-pump',
-  motor: 'left-motor-pump',
-  valve: 'horizontal-ball-valve',
+  motor: 'template-motor',
+  valve: 'template-valve',
 };
 
 /**
@@ -184,7 +184,7 @@ export function buildEquipmentCard(
         },
         ...{
           iconSet: 'scada',
-          symbol: 'cylindrical-tank',
+          symbol: 'template-water-tank',
           iconLevelProperty: 'value',
           iconLevelColorProperty: 'color',
           scadaLevelMin: 0,

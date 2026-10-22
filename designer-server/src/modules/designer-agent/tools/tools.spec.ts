@@ -278,7 +278,7 @@ describe('agent tools', () => {
     expect(draft.widgets).toHaveLength(1);
     expect(draft.widgets[0].config).toMatchObject({
       iconSet: 'scada',
-      symbol: 'horizontal-ball-valve',
+      symbol: 'template-valve',
       iconStatusProperty: 'open',
     });
     expect(draft.widgets[0].config?.animMode).toBeUndefined();
@@ -315,7 +315,7 @@ describe('agent tools', () => {
         },
         tools,
       ),
-    ).rejects.toThrow('không tồn tại');
+    ).rejects.toThrow('không có tag "missing"');
     await expect(
       runTool(
         'bind_tags',
@@ -500,7 +500,7 @@ describe('agent tools', () => {
         { widgetId: 'w3', property: 'value', tagId: P101_SPEED },
         tools,
       ),
-    ).rejects.toThrow('không có thuộc tính gắn tag');
+    ).rejects.toThrow('set_chart_series');
     expect(draft.widget('w1').bindings).toEqual([]);
 
     // Names resolve to ids, property case is forgiven, a flat item counts as one.
@@ -538,7 +538,7 @@ describe('agent tools', () => {
       size: '160x64',
       bindable: ['value', 'visible', 'color'],
     });
-    expect(catalog).toHaveLength(5);
+    expect(catalog).toHaveLength(9);
   });
 
   it('adds SCADA symbols with their aspect ratio and rejects unknown ones', async () => {
@@ -577,14 +577,73 @@ describe('agent tools', () => {
         },
         tools,
       ),
-    ).rejects.toThrow('search_scada_symbols');
+    ).rejects.toThrow('template-raw-water-basin');
     const found = (await runTool(
       'search_scada_symbols',
-      { query: 'bồn', limit: 2 },
+      { query: 'bồn', limit: 1 },
       tools,
     )) as { symbols: { id: string }[]; more?: number };
     expect(found.symbols[0].id).toBe('template-water-tank');
     expect(found.more).toBeGreaterThan(0);
+    const pipes = (await runTool(
+      'search_scada_symbols',
+      { query: 'ống nước' },
+      tools,
+    )) as { pipes?: { shapes: unknown[] } };
+    expect(pipes.pipes?.shapes).toHaveLength(11);
+  });
+
+  it('adds flexible pipes sized by their shape and rejects unknown shapes', async () => {
+    const { draft, tools } = workspace([], fakePrisma(TAGS));
+    const { ids } = (await runTool(
+      'add_widgets',
+      {
+        widgets: [
+          {
+            type: 'ICON',
+            name: 'Ống 1',
+            config: { iconSet: 'pipe', pipeShape: 'lrb', flowing: true },
+          },
+          {
+            type: 'ICON',
+            name: 'Ống 2',
+            width: 400,
+            config: { iconSet: 'pipe' },
+          },
+        ],
+      },
+      tools,
+    )) as { ids: string[] };
+    expect(draft.widget(ids[0]).position).toMatchObject({
+      width: 160,
+      height: 96,
+    });
+    expect(draft.widget(ids[1]).position).toMatchObject({
+      width: 400,
+      height: 32,
+    });
+    await expect(
+      runTool(
+        'add_widgets',
+        {
+          widgets: [
+            {
+              type: 'ICON',
+              name: 'X',
+              config: { iconSet: 'pipe', pipeShape: 'diagonal' },
+            },
+          ],
+        },
+        tools,
+      ),
+    ).rejects.toThrow('lrtb');
+    await expect(
+      runTool(
+        'update_widgets',
+        { updates: [{ id: ids[0], config: { pipeShape: 'xx' } }] },
+        tools,
+      ),
+    ).rejects.toThrow('pipeShape');
   });
 
   it('flags tables and charts that do not fit their card', () => {
@@ -620,14 +679,22 @@ describe('agent tools', () => {
     expect(choices[2].message).toContain('REALTIME_TREND');
   });
 
-  it('turns tag tools off when the agent designs UI only', async () => {
+  it('turns guessing and tag management off in chat, keeps explicit binding', async () => {
     const { draft, tools } = workspace([], fakePrisma(TAGS));
-    tools.designOnly = true;
-    expect(describeTools({ designOnly: true })).not.toContain('bind_tags');
-    expect(describeTools()).toContain('bind_tags');
+    tools.explicitTags = true;
+    const chatTools = describeTools({ explicitTags: true });
+    expect(chatTools).toContain('bind_tags');
+    expect(chatTools).toContain('set_chart_series');
+    expect(chatTools).not.toContain('auto_bind');
+    expect(chatTools).not.toContain('create_tags');
+    expect(describeTools()).toContain('auto_bind');
+    await expect(runTool('auto_bind', {}, tools)).rejects.toThrow('đã tắt');
+    await expect(
+      runTool('rename_tags', { find: 'P101', replace: 'P1' }, tools),
+    ).rejects.toThrow('đã tắt');
     await expect(
       runTool('search_tags', { query: 'P101' }, tools),
-    ).rejects.toThrow('đã tắt');
+    ).resolves.toMatchObject({ total: 3 });
     const added = (await runTool(
       'add_equipment',
       { kind: 'pump', label: 'P101', x: 0, y: 0 },
@@ -637,6 +704,166 @@ describe('agent tools', () => {
     expect(added.ids.flatMap((id) => draft.widget(id).bindings ?? [])).toEqual(
       [],
     );
+  });
+
+  it('binds a tag the user names, never a guessed one', async () => {
+    const { draft, tools } = workspace(
+      [widget('t', 'Text A', 'TEXT')],
+      fakePrisma(TAGS),
+    );
+    tools.explicitTags = true;
+    await runTool(
+      'bind_tags',
+      { bindings: [{ widgetId: 'Text A', property: 'text', tag: 'p101_run' }] },
+      tools,
+    );
+    expect(draft.widget('t').bindings).toEqual([
+      expect.objectContaining({ property: 'text', tagId: P101_RUN }),
+    ]);
+    await expect(
+      runTool(
+        'bind_tags',
+        { bindings: [{ widgetId: 't', property: 'text', tag: 'P101' }] },
+        tools,
+      ),
+    ).rejects.toThrow('không có tag "P101"');
+  });
+
+  it('gives a chart one series per named tag, with tag names in the legend', async () => {
+    const { draft, tools } = workspace(
+      [
+        widget('pie', 'Pie', 'PIE_CHART'),
+        widget('line', 'Line', 'REALTIME_TREND', 0, 0, {
+          bindings: [{ property: 'value', tagId: P102_RUN }],
+          config: { lines: [{ label: 'old' }] },
+        }),
+        widget('xy', 'XY', 'SCATTER_CHART'),
+      ],
+      fakePrisma(TAGS),
+    );
+    await runTool(
+      'set_chart_series',
+      {
+        widgetId: 'pie',
+        series: [
+          { tag: 'P101_Run' },
+          { tag: 'P102_Run' },
+          { tag: 'TK01 Muc nuoc', name: 'Mức' },
+        ],
+      },
+      tools,
+    );
+    const pie = draft.widget('pie');
+    expect(
+      (pie.config?.series as { id: string; name: string }[]).map((item) => [
+        item.id,
+        item.name,
+      ]),
+    ).toEqual([
+      ['series_1', 'P101_Run'],
+      ['series_2', 'P102_Run'],
+      ['series_3', 'Mức'],
+    ]);
+    expect(pie.bindings?.map((item) => [item.property, item.tagId])).toEqual([
+      ['series_1', P101_RUN],
+      ['value', P101_RUN],
+      ['series_2', P102_RUN],
+      ['series_3', TANK_LEVEL],
+    ]);
+
+    await runTool(
+      'set_chart_series',
+      { widgetId: 'line', series: [{ tag: 'P101.TocDo' }] },
+      tools,
+    );
+    // Old series bindings are replaced.
+    expect(draft.widget('line').bindings?.map((item) => item.tagId)).toEqual([
+      P101_SPEED,
+      P101_SPEED,
+    ]);
+
+    await runTool(
+      'set_chart_series',
+      { widgetId: 'xy', series: [{ xTag: 'P101.TocDo', yTag: 'P102.TocDo' }] },
+      tools,
+    );
+    expect(draft.widget('xy').bindings?.map((item) => item.property)).toEqual([
+      'series_1_x',
+      'series_1_y',
+    ]);
+
+    await expect(
+      runTool(
+        'set_chart_series',
+        { widgetId: 'pie', series: [{ tag: 'P101_Run' }, { tag: 'nope' }] },
+        tools,
+      ),
+    ).rejects.toThrow('Chưa đổi series nào');
+    expect(pie.bindings).toHaveLength(4);
+  });
+
+  it('creates screens with valid names and links buttons to them', async () => {
+    const { draft, tools } = workspace(
+      [
+        widget('a', 'Button A', 'BUTTON'),
+        widget('b', 'Menu B', 'NAVIGATION_BUTTON'),
+      ],
+      fakePrisma(TAGS),
+    );
+    const created = (await runTool(
+      'create_screen',
+      { name: '2 Thống kê!' },
+      tools,
+    )) as { id: string; name: string; renamed?: string };
+    expect(created.name).toBe('Screen_2_Thong_ke');
+    expect(created.renamed).toBeDefined();
+    await expect(
+      runTool('create_screen', { name: 'main' }, tools),
+    ).rejects.toThrow('Đã có màn hình');
+
+    await runTool(
+      'set_navigation',
+      {
+        links: [
+          { widgetId: 'Button A', screen: 'Main' },
+          { widgetId: 'b', screen: created.id },
+        ],
+      },
+      tools,
+    );
+    expect(draft.widget('a').actions).toEqual([
+      expect.objectContaining({
+        event: 'CLICK',
+        action: 'NAVIGATE_SCREEN',
+        target: '00000000-0000-4000-8000-0000000000bb',
+      }),
+    ]);
+    expect(draft.widget('b').config?.targetScreenId).toBe(created.id);
+
+    // Relinking replaces the earlier navigation.
+    await runTool(
+      'set_navigation',
+      { links: [{ widgetId: 'a', screen: 'Screen_2_Thong_ke' }] },
+      tools,
+    );
+    expect(draft.widget('a').actions).toEqual([
+      expect.objectContaining({ target: created.id }),
+    ]);
+    await expect(
+      runTool(
+        'set_navigation',
+        { links: [{ widgetId: 'a', screen: 'X' }] },
+        tools,
+      ),
+    ).rejects.toThrow('không có màn hình "X"');
+    expect(draft.screenOperations).toEqual([
+      {
+        type: 'CREATE_SCREEN',
+        screenId: created.id,
+        name: 'Screen_2_Thong_ke',
+      },
+    ]);
+    expect(draft.hasChanges()).toBe(true);
   });
 
   it('describes what each widget type is for when searching', async () => {

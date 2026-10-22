@@ -39,6 +39,7 @@ export function htmlFrameDocument(html: string) {
     }
   }
   root.append(...parsed.body.childNodes);
+  const samples = new WeakMap(Array.from(root.querySelectorAll('[data-value]'), node => [node, node.textContent]));
   const send = (type, value) => parent.postMessage({ channel: CHANNEL, type, value }, '*');
   const tags = Object.create(null);
   const listeners = new Set();
@@ -71,7 +72,10 @@ export function htmlFrameDocument(html: string) {
     if (event.source !== parent || event.data?.channel !== CHANNEL) return;
     if (event.data.type === 'values') {
       const values = event.data.value || {};
-      root.querySelectorAll('[data-value]').forEach(node => { node.textContent = String(values[node.getAttribute('data-value')] ?? ''); });
+      root.querySelectorAll('[data-value]').forEach(node => {
+        const key = node.getAttribute('data-value');
+        node.textContent = Object.prototype.hasOwnProperty.call(values, key) ? String(values[key] ?? '') : (samples.get(node) ?? '');
+      });
     }
     if (event.data.type === 'tags') {
       const next = event.data.value || {};

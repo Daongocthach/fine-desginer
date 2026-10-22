@@ -1,28 +1,18 @@
 import { useId, useMemo } from 'react'
-import type { ScadaStretchSpec } from '../constants/scada-stretch.constants'
 import { useScadaSvgSource } from '../hooks/useScadaSvgSource'
-import { isScadaLevelEnabled, scadaLevelWindow, supportsScadaLevel } from '../utils/scada-tank-level.utils'
+import { supportsScadaLevel } from '../utils/scada-tank-level.utils'
 import { isTankBodyLiquidOn, scadaTankBody, tankTitle } from '../utils/scada-tank-body.utils'
 import { useWidgetLocale } from '../hooks/useWidgetLocale'
 import { ScadaTankLiquid } from './ScadaTankLiquid'
-import { ScadaLevelView } from './ScadaLevelView'
 import { ScadaPlainImage } from './ScadaPlainImage'
 import {
   hasZoneColors,
   readScadaZoneColors,
   renderColoredSymbol,
   renderFillSymbol,
-  renderStretchPieces,
-  type ScadaSvgSource,
 } from '../utils/scada-symbol-render.utils'
-import {
-  planScadaStretch,
-  resolvePipeGeometry,
-  isStretchSymbol,
-  scadaFillsFrame,
-  scadaStretchSpec,
-} from '../utils/scada-stretch.utils'
-import { scadaSymbol, scadaSymbolUrl } from '../utils/scada-symbols.utils'
+import { scadaFillsFrame } from '../utils/scada-resize.utils'
+import { scadaSymbol } from '../utils/scada-symbols.utils'
 import type { ScadaZoneColors } from '../utils/scada-svg.utils'
 import type { WidgetConfig } from '../types'
 
@@ -39,10 +29,10 @@ function useIdPrefix(): string {
 }
 
 /**
- * A multi-color SCADA symbol (3D / flat) of an ICON widget. Without any customization it is
- * the plain bundled image; zone colors draw a recolored copy; smart resize draws a pipe whose
- * length changes while thickness and connectors keep their size. The same component draws the
- * designer canvas, preview and runtime.
+ * A SCADA equipment symbol of an ICON widget. Without any customization it is the plain bundled
+ * image; zone colors draw a recolored copy. A symbol that no longer exists (the retired library)
+ * is a dashed placeholder with its id. The same component draws the designer canvas, preview and
+ * runtime.
  */
 export function ScadaSymbolView(props: ScadaSymbolViewProps) {
   const { config } = props
@@ -51,9 +41,10 @@ export function ScadaSymbolView(props: ScadaSymbolViewProps) {
   const graphic = <ScadaSymbolGraphic {...props} />
   const body = isTankBodyLiquidOn(config) ? scadaTankBody(symbolId) : undefined
   const symbol = scadaSymbol(symbolId)
+  if (!symbol) return <MissingScadaSymbol symbolId={symbolId} alt={props.alt} />
   const templateTank = symbolId === 'template-water-tank' || symbolId === 'template-raw-water-basin'
   const title = !templateTank && supportsScadaLevel(symbolId) ? tankTitle(config) : ''
-  if (!symbol || (!body && !title)) return graphic
+  if (!body && !title) return graphic
   // The liquid of the level fills the tank body, over the drawing.
   return (
     <div className="relative h-full w-full">
@@ -100,28 +91,10 @@ export function ScadaSymbolView(props: ScadaSymbolViewProps) {
   )
 }
 
-function ScadaSymbolGraphic({ config, width, height, alt }: ScadaSymbolViewProps) {
+function ScadaSymbolGraphic({ config, alt }: ScadaSymbolViewProps) {
   const symbolId = typeof config.symbol === 'string' ? config.symbol : undefined
   const colors = readScadaZoneColors(config)
   const fill = scadaFillsFrame(config)
-  // Tanks with a sight glass move its bar; the others are drawn as they are (the body shows the level).
-  if (symbolId && isScadaLevelEnabled(config) && scadaLevelWindow(symbolId)) {
-    return <ScadaLevelView symbolId={symbolId} config={config} alt={alt} fill={fill} />
-  }
-  const spec = isStretchSymbol(config) ? scadaStretchSpec(symbolId) : undefined
-  if (spec && symbolId) {
-    return (
-      <ScadaStretchView
-        symbolId={symbolId}
-        spec={spec}
-        config={config}
-        colors={colors}
-        width={width}
-        height={height}
-        alt={alt}
-      />
-    )
-  }
   if (symbolId === 'template-water-tank' || symbolId === 'template-raw-water-basin') {
     return <ScadaColoredView symbolId={symbolId} colors={colors} alt={alt} fill={fill} title={tankTitle(config)} />
   }
@@ -172,105 +145,15 @@ function ScadaColoredView({
   )
 }
 
-/**
- * A one-color P&ID symbol drawn as a mask in the widget color. In a mode that fills the frame
- * the drawing is stretched over the whole box; otherwise it keeps its proportions.
- */
-export function ScadaMaskView({
-  symbolId,
-  color,
-  alt,
-  fill,
-}: {
-  symbolId: string | undefined
-  color: string
-  alt: string
-  fill: boolean
-}) {
-  const source = useScadaSvgSource(fill ? symbolId : undefined)
-  const prefix = useIdPrefix()
-  const fillUrl = useMemo(() => (source ? renderFillSymbol(source, {}, prefix) : undefined), [source, prefix])
-  const plainUrl = scadaSymbolUrl(symbolId)
-  const url = fill ? (fillUrl ?? plainUrl) : plainUrl
-  if (!url) return <ScadaPlainImage symbolId={symbolId} alt={alt} />
-  const mask = `url("${url}") center / ${fill && fillUrl ? '100% 100%' : 'contain'} no-repeat`
+/** Placeholder of a symbol id that has no drawing (a symbol of the retired library without a replacement). */
+function MissingScadaSymbol({ symbolId, alt }: { symbolId: string | undefined; alt: string }) {
   return (
     <div
       role="img"
-      aria-label={alt}
-      className="h-full w-full"
-      style={{ backgroundColor: color, mask, WebkitMask: mask }}
-    />
-  )
-}
-
-interface ScadaStretchViewProps extends ScadaSymbolViewProps {
-  symbolId: string
-  spec: ScadaStretchSpec
-  colors: ScadaZoneColors
-}
-
-function ScadaStretchView({ symbolId, spec, config, colors, width, height, alt }: ScadaStretchViewProps) {
-  const source = useScadaSvgSource(symbolId)
-  const prefix = useIdPrefix()
-  const symbol = scadaSymbol(symbolId)
-  const thickness = config.pipeThickness
-  const capSize = config.pipeCapSize
-  const outlineWidth = config.pipeOutlineWidth
-  // The frame only seeds missing values; the length is never an input of the pieces, so dragging
-  // an end does not rebuild any image.
-  const seedWidth = typeof thickness === 'number' && typeof capSize === 'number' ? 0 : width
-  const seedHeight = typeof thickness === 'number' && typeof capSize === 'number' ? 0 : height
-  const colorKey = JSON.stringify(colors)
-  const pieces = useMemo(() => {
-    if (!source) return undefined
-    const geometry = resolvePipeGeometry(
-      spec,
-      { pipeThickness: thickness, pipeCapSize: capSize, pipeOutlineWidth: outlineWidth },
-      { width: seedWidth, height: seedHeight },
-      { width: symbol?.width ?? spec.axisLength, height: symbol?.height ?? spec.axisLength },
-    )
-    return renderStretchPieces(
-      source as ScadaSvgSource,
-      spec,
-      planScadaStretch(spec, geometry),
-      geometry,
-      JSON.parse(colorKey) as ScadaZoneColors,
-      prefix,
-    )
-  }, [source, spec, thickness, capSize, outlineWidth, seedWidth, seedHeight, symbol, colorKey, prefix])
-
-  const horizontal = spec.orientation === 'horizontal'
-  return (
-    <div
-      role="img"
-      aria-label={alt}
-      className={`pointer-events-none flex h-full w-full select-none items-center justify-center ${
-        horizontal ? 'flex-row' : 'flex-col'
-      }`}
+      aria-label={alt || symbolId}
+      className="flex h-full w-full items-center justify-center overflow-hidden rounded-md border border-dashed border-slate-400 bg-slate-50/60 p-1 text-center font-mono text-[10px] leading-tight text-slate-500"
     >
-      {pieces?.map((piece) => (
-        <img
-          key={piece.key}
-          src={piece.url}
-          alt=""
-          draggable={false}
-          className="block max-w-none object-fill"
-          style={
-            horizontal
-              ? {
-                  height: piece.cross,
-                  minWidth: 0,
-                  ...(piece.flexible ? { flex: `${piece.grow} 1 0` } : { flex: '0 0 auto', width: piece.length }),
-                }
-              : {
-                  width: piece.cross,
-                  minHeight: 0,
-                  ...(piece.flexible ? { flex: `${piece.grow} 1 0` } : { flex: '0 0 auto', height: piece.length }),
-                }
-          }
-        />
-      ))}
+      {symbolId ?? '?'}
     </div>
   )
 }

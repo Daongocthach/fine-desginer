@@ -107,7 +107,7 @@ export function migrateRetiredEquipment<T extends ConvertibleWidget>(
   widget: T,
 ): T {
   const type = widget.type.trim().toUpperCase();
-  if (!isRetiredEquipmentType(type)) return widget;
+  if (!isRetiredEquipmentType(type)) return migrateLegacyScadaSymbol(widget);
   const original = widget.config ?? widget.props ?? {};
   const basic = BASIC_TARGETS[type];
   if (basic) {
@@ -129,13 +129,19 @@ export function migrateRetiredEquipment<T extends ConvertibleWidget>(
     visual = {
       iconSet: 'scada',
       symbol:
-        original.shape === 'rect' ? 'horizontal-tank' : 'cylindrical-tank',
+        original.shape === 'rect'
+          ? 'template-raw-water-basin'
+          : 'template-water-tank',
       iconLevelProperty: 'value',
       iconLevelColorProperty: 'color',
       scadaLevelMin: original.min ?? 0,
       scadaLevelMax: original.max ?? 100,
       scadaLevelColor: original.fillColor ?? '#38bdf8',
       iconShowValue: true,
+      // The template tanks show their name in the artwork instead of a label under the icon.
+      ...(typeof original.label === 'string' && original.label
+        ? { scadaTankTitle: original.label }
+        : {}),
     };
   } else if (type === 'PIPE') {
     const vertical = original.direction === 'vertical';
@@ -175,6 +181,95 @@ export function migrateRetiredEquipment<T extends ConvertibleWidget>(
   return result;
 }
 
+/** The self-drawn SCADA symbols left after the third-party library was dropped. */
+export const SCADA_TEMPLATE_SYMBOLS: readonly string[] = [
+  'template-motor-pump',
+  'template-motor',
+  'template-valve',
+  'template-water-tank',
+  'template-raw-water-basin',
+];
+
+/** Smart-resize keys of the old library symbols. */
+const SCADA_RESIZE_KEYS = [
+  'scadaResizeMode',
+  'pipeThickness',
+  'pipeCapSize',
+  'pipeOutlineWidth',
+];
+/** Color zones of a library symbol (scada-svg.utils SCADA_ZONE_CONFIG_KEYS). */
+const SCADA_ZONE_KEYS = [
+  'scadaColorPrimary',
+  'scadaColorSecondary',
+  'scadaColorOutline',
+  'scadaColorStatus',
+];
+
+/** Flexible pipe shape of an old pipe symbol id. */
+function legacyPipeShape(id: string): string {
+  if (id.includes('cross')) return 'lrtb';
+  if (id.includes('bottom-tee')) return 'lrb';
+  if (id.includes('top-tee')) return 'lrt';
+  if (id.includes('left-tee')) return 'tbl';
+  if (id.includes('right-tee')) return 'tbr';
+  if (id.includes('bottom-right-elbow')) return 'rb';
+  if (id.includes('left-bottom-elbow')) return 'lb';
+  if (id.includes('left-top-elbow')) return 'lt';
+  if (id.includes('top-right-elbow')) return 'rt';
+  if (id.includes('drain') || id.includes('vertical')) return 'tb';
+  return 'lr';
+}
+
+/** Config changes turning an old library symbol id into what replaces it. */
+function legacySymbolTarget(
+  id: string,
+): { config: Record<string, unknown>; drop: string[] } | undefined {
+  const symbol = (value: string) => ({
+    config: { symbol: value },
+    drop: SCADA_RESIZE_KEYS,
+  });
+  if (/^pid-comp|pump|^pid-pipi|^pid-misc[56]$/.test(id))
+    return symbol('template-motor-pump');
+  if (/^pid-motor$|^electrical-engine-hp$|^rotor-hp$/.test(id))
+    return symbol('template-motor');
+  if (/valve|preventer|waterstop/.test(id)) return symbol('template-valve');
+  if (/^pool(-hp)?$/.test(id)) return symbol('template-raw-water-basin');
+  if (/tank|separator/.test(id)) return symbol('template-water-tank');
+  const drop = ['symbol', ...SCADA_RESIZE_KEYS, ...SCADA_ZONE_KEYS];
+  if (/-pipe$|-connector-hp$/.test(id))
+    return {
+      config: { iconSet: 'pipe', pipeShape: legacyPipeShape(id) },
+      drop,
+    };
+  if (/meter|scale/.test(id))
+    return { config: { iconSet: 'gauge', gaugeStyle: 'classic' }, drop };
+  return undefined;
+}
+
+/**
+ * ICON widgets showing a symbol of the dropped third-party SCADA library
+ * (ThingsBoard 3d/flat, FUXA pid) get the closest template symbol, a flexible
+ * pipe or a gauge. Unknown ids stay (the web shows a placeholder). IDs,
+ * geometry, bindings and actions are preserved; the web applies the same rules.
+ */
+export function migrateLegacyScadaSymbol<T extends ConvertibleWidget>(
+  widget: T,
+): T {
+  if (widget.type.trim().toUpperCase() !== 'ICON') return widget;
+  const key = widget.config ? 'config' : 'props';
+  const config = widget[key];
+  if (!config || config.iconSet !== 'scada') return widget;
+  const id = config.symbol;
+  if (typeof id !== 'string' || SCADA_TEMPLATE_SYMBOLS.includes(id))
+    return widget;
+  const target = legacySymbolTarget(id);
+  if (!target) return widget;
+  const next: Record<string, unknown> = { ...config };
+  for (const drop of target.drop) delete next[drop];
+  Object.assign(next, target.config);
+  return { ...widget, [key]: next };
+}
+
 /** Convert saved widget collections and ScreenDocument references without editing immutable releases. */
 export function migrateEquipmentDocument<T>(value: T): T {
   if (!value || typeof value !== 'object') return value;
@@ -198,11 +293,7 @@ export function migrateEquipmentDocument<T>(value: T): T {
     )
       set(key, migrateEquipmentDocument(child));
   }
-  if (
-    typeof source.type === 'string' &&
-    isRetiredEquipmentType(source.type) &&
-    (source.config || source.props)
-  ) {
+  if (typeof source.type === 'string' && (source.config || source.props)) {
     result = migrateRetiredEquipment(
       result as unknown as ConvertibleWidget,
     ) as unknown as Record<string, unknown>;

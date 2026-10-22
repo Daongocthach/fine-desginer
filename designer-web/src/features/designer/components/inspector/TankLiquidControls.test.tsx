@@ -18,7 +18,7 @@ const tank = (config: WidgetConfig): DesignerWidget => ({
   height: 200,
   rotation: 0,
   zIndex: 0,
-  config: { iconSet: 'scada', symbol: 'vertical-tank-hp', ...config },
+  config: { iconSet: 'scada', symbol: 'template-water-tank', ...config },
 })
 
 function renderPanel(widget: DesignerWidget) {
@@ -57,7 +57,7 @@ describe('tank liquid controls', () => {
     expect(onConfigChange).toHaveBeenCalledWith({ scadaTankTitle: 'Bồn số 2' })
   })
 
-  it('turns the level on for a flat water tank and fills its body', () => {
+  it('turns the level on for a water tank and fills its body', () => {
     const onConfigChange = renderPanel(tank({}))
     fireEvent.click(screen.getByRole('switch', { name: 'Mực nước động' }))
     expect(onConfigChange).toHaveBeenCalledWith({
@@ -83,7 +83,6 @@ describe('tank liquid controls', () => {
   it('edits min–max of a template tank on the keys its level really uses', () => {
     const onConfigChange = renderPanel(
       tank({
-        symbol: 'cylindrical-tank',
         iconLevelProperty: 'value',
         value: 2.1,
         min: 0,

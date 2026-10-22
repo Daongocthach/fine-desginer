@@ -362,6 +362,9 @@ export class McpToolsService {
     return {
       widgets: { added, updated, removed },
       tagOperations: workspace.draft.tagOperations.length,
+      ...(workspace.draft.screenOperations.length
+        ? { newScreens: workspace.draft.screenOperations.map((item) => item.name) }
+        : {}),
       hint: 'Chưa lưu. Gọi preview_changes rồi apply_changes khi người dùng đồng ý.',
     };
   }
@@ -412,6 +415,9 @@ export class McpToolsService {
             ? { name: operation.name, patch: operation.patch }
             : { name: operation.name }),
       })),
+      ...(proposal.screenOperations?.length
+        ? { newScreens: proposal.screenOperations.map((item) => item.name) }
+        : {}),
       warnings: proposal.warnings,
       lint: proposal.lint && {
         score: proposal.lint.score,
@@ -434,14 +440,18 @@ export class McpToolsService {
       'Đề xuất từ MCP.',
     );
     const tagOperations = proposal.tagOperations ?? [];
+    const screenOperations = proposal.screenOperations ?? [];
     const saved = await this.agent.apply(screenId, caller.user.id, {
       baseVersion: proposal.baseVersion,
       operations: proposal.operations,
       tagOperations,
+      screenOperations,
     } as ApplyAgentProposalDto);
     this.drafts.delete(caller.user.id, screenId);
     if (tagOperations.length)
       this.events?.emit({ projectId, scope: 'tags' });
+    if (screenOperations.length)
+      this.events?.emit({ projectId, scope: 'screens' });
     this.events?.emit({ projectId, scope: 'design', screenId });
     this.audit?.log({
       action: 'mcp.apply',

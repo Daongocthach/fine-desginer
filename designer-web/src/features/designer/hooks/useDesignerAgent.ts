@@ -149,6 +149,8 @@ export function useApplyAgentProposal(screenId: string) {
       if (input.messageId) void queryClient.invalidateQueries({ queryKey: designerAgentKeys.conversations(screenId) })
       // Created, renamed or deleted tags show up in the tag lists and pickers.
       if (input.tagOperations?.length) void queryClient.invalidateQueries({ queryKey: tagKeys.all })
+      // New screens show up in the screen list and the navigation pickers.
+      if (input.screenOperations?.length) void queryClient.invalidateQueries({ queryKey: screenKeys.all })
     },
   })
 }

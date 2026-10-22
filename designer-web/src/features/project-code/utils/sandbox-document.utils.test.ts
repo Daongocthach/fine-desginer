@@ -36,6 +36,21 @@ afterEach(() => {
 })
 
 describe('htmlFrameDocument tags', () => {
+  it('shows HTML samples until bound values arrive and restores samples after unbinding', () => {
+    const { post } = runFrame('<span id="flow" data-value="flow">125.0</span>')
+    const text = () => document.getElementById('flow')?.textContent
+    post('values', {})
+    expect(text()).toBe('125.0')
+    post('values', { flow: 0 })
+    expect(text()).toBe('0')
+    post('values', { flow: null })
+    expect(text()).toBe('')
+    post('values', { flow: false })
+    expect(text()).toBe('false')
+    post('values', {})
+    expect(text()).toBe('125.0')
+  })
+
   it('fills `data-tag` elements and feeds `fine.readTag` and `fine.subscribe`', () => {
     const { post, fine } = runFrame('<span id="level" data-tag="Tank1.Level"></span>')
     const calls: Array<Record<string, unknown>> = []

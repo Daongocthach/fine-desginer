@@ -22,7 +22,7 @@ export function scadaAnimationPreset(symbolId: unknown): ScadaAnimationPreset {
   if (typeof symbolId === 'string' && SCADA_ANIMATION_PRESETS[symbolId]) return SCADA_ANIMATION_PRESETS[symbolId]
   const category = scadaSymbol(symbolId)?.category
   if (category === 'tanks') return DEFAULT_TANK_ANIMATION
-  if (category === 'pumps' || category === 'compressors') return DEFAULT_PUMP_ANIMATION
+  if (category === 'pumps' || category === 'motors') return DEFAULT_PUMP_ANIMATION
   return DEFAULT_SCADA_ANIMATION
 }
 

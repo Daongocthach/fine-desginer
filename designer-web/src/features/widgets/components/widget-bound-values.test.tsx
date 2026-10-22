@@ -106,19 +106,22 @@ describe('device widgets read bound values', () => {
 })
 
 describe('TANK and PIPE read bound values', () => {
-  it('fills by min/max, shows the label and the bound color', () => {
+  it('fills by min/max, shows the level and the bound color', () => {
+    // A saved TANK is now a template tank: its level and readout are drawn in the tank.
     const tank = bound('TANK', ['value', 'color'], { label: 'Tank A', min: 0, max: 200, fillColor: '#38bdf8' })
     const view = render(tank, { value: 50, color: '#ff0000' })
-    expect(screen.getByText('50', { exact: false })).toBeInTheDocument()
-    expect(screen.getByText('Tank A')).toBeInTheDocument()
+    expect(view.container.querySelector('[data-tank-level]')?.getAttribute('data-tank-level')).toBe('25')
+    expect(view.container.querySelector('[data-tank-readout]')?.textContent).toBe('25 %')
+    expect(view.container.querySelector('[data-tank-surface] path[fill="#ff0000"]')).not.toBeNull()
     view.unmount()
-    render(bound('TANK', ['value'], { min: 0, max: 200, fillColor: '#00ff00' }), { value: 50 })
-    expect(screen.getByText('50', { exact: false })).toBeInTheDocument()
+    const plain = render(bound('TANK', ['value'], { min: 0, max: 200, fillColor: '#00ff00' }), { value: 50 })
+    expect(plain.container.querySelector('[data-tank-readout]')?.textContent).toBe('25 %')
+    expect(plain.container.querySelector('[data-tank-surface] path[fill="#00ff00"]')).not.toBeNull()
   })
 
-  it('shows 0% when max is not above min, and the number with decimals', () => {
-    render(bound('TANK', ['value'], { min: 100, max: 100, decimals: 1 }), { value: 42 })
-    expect(screen.getByText(/42[,.]0/)).toBeInTheDocument()
+  it('shows 0 % when max is not above min', () => {
+    const view = render(bound('TANK', ['value'], { min: 100, max: 100, decimals: 1 }), { value: 42 })
+    expect(view.container.querySelector('[data-tank-readout]')?.textContent).toBe('0 %')
   })
 
   it('PIPE "0" is not flowing, 1 is flowing', () => {

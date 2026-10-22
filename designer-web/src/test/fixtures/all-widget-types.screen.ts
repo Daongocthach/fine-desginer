@@ -95,7 +95,7 @@ const ENTRIES: readonly FixtureEntry[] = [
     type: 'ICON',
     width: 120,
     height: 120,
-    config: { iconSet: 'scada', symbol: 'centrifugal-pump' },
+    config: { iconSet: 'scada', symbol: 'template-motor-pump' },
   },
   {
     key: 'ICON_SVG',

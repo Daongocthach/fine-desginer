@@ -7,7 +7,7 @@
 | Cách | Cần AI | Dùng khi |
 | --- | --- | --- |
 | **Lệnh nhanh** `/…` | Không | Xưởng không có mạng, việc lặp lại, cần kết quả chắc chắn |
-| **Chat tự do** | Có (model OpenAI-compatible, cấu hình `AI_BASE_URL`) | Câu tự do, dựng từ ảnh, sáng tạo bố cục, đoán tag khó |
+| **Chat tự do** | Có (model OpenAI-compatible, cấu hình `AI_BASE_URL`) | Câu tự do, dựng từ ảnh, sáng tạo bố cục; gắn tag người dùng nêu tên, gắn sự kiện mở màn hình, tạo màn hình |
 
 Cả hai gọi **cùng một bộ công cụ** (`tools/agent-tools.ts`); Claude Code/VSCode cũng dùng bộ này qua [MCP](mcp.md). Mọi thay đổi chỉ là **đề xuất**: người dùng xem trước trong hộp thoại rồi mới áp dụng. Không có công cụ nào ghi giá trị PLC, publish hay xóa màn hình.
 
@@ -32,17 +32,47 @@ Gõ trong ô chat của Trợ lý. Widget đang chọn trên canvas (đã lưu) 
 
 `AI_AGENT_LOOP=true` (mặc định): model trả lời bằng giao thức JSON `{"action":"tools"|"ask"|"answer"|"final"}`, gọi tối đa 6 công cụ mỗi lượt, 12 lượt mỗi yêu cầu (`tools/agent-loop.ts`). Lỗi công cụ được trả lại để model tự sửa; trước khi trả đề xuất, bản nháp được kiểm tra (`validate`) và chấm điểm (`lint`). Giao thức không cần tool calling gốc nên chạy được với model local. `AI_AGENT_LOOP=false` dùng lại agent gọi model một lần.
 
+Chat chỉ gắn tag **người dùng nêu tên** (`explicitTags`): `bind_tags`/`set_chart_series` nhận id hoặc tên tag (không phân biệt hoa thường, dấu, `_`/khoảng trắng); không khớp hoặc khớp nhiều tag thì báo lỗi kèm tên gần giống, không tự chọn tag khác. `auto_bind`, `match_tags`, `find_tag_issues`, `list_datasources`, `browse_datasource` và các công cụ tạo/sửa/đổi tên/xóa tag tắt trong chat; `add_equipment`, `clone_and_remap` không tự gắn tag. Lệnh nhanh và MCP vẫn dùng đủ bộ.
+
+Ví dụ yêu cầu chat:
+
+| Câu | Công cụ |
+| --- | --- |
+| Gắn button A mở trang histories | `set_navigation` → hành động `CLICK` / `NAVIGATE_SCREEN` (NAVIGATION_BUTTON: `config.targetScreenId`) |
+| Tạo screen statistics | `create_screen`; tên chỉ gồm chữ, số, `_`, không bắt đầu bằng số (`Thống kê 2` → `Thong_ke_2`, `2024 report` → `Screen_2024_report`) |
+| Gắn text widget A với tag B | `bind_tags` thuộc tính `text` |
+| Biểu đồ tròn theo dõi tag A, B, C | `set_chart_series`: 3 series (`series_1..3`), legend là tên tag |
+| Biểu đồ đường 3 tag A, B, C | `REALTIME_TREND` + `set_chart_series`: 3 đường |
+| Lấy bể nước thô và gắn ống nước vào 2 bơm | `add_widgets`: 1 ICON `template-raw-water-basin`, 2 ICON `template-motor-pump`, ống ICON `iconSet: "pipe"` (thẳng `lr`/`tb`, tee `lrb` chia hai nhánh, cút ở chỗ rẽ) |
+
 Tiến trình hiển thị ở thanh trạng thái qua `GET /api/designer-agent/screens/:id/chat/:requestId/progress`.
 
 ## Danh mục công cụ
 
-Đọc: `get_screen_summary`, `read_widgets`, `search_widget_types`, `inspect_widget_type`, `list_screens`, `list_datasources`, `search_tags`, `inspect_tags`, `match_tags`, `find_tag_issues`, `browse_datasource` (OPC UA), `lint_screen`, `list_templates`.
+Đọc: `get_screen_summary`, `read_widgets`, `search_widget_types`, `inspect_widget_type`, `list_screens`, `search_scada_symbols`, `list_datasources`, `search_tags`, `inspect_tags`, `match_tags`, `find_tag_issues`, `browse_datasource` (OPC UA), `lint_screen`, `list_templates`.
 
-Đề xuất: `add_widgets`, `update_widgets`, `remove_widgets`, `set_screen`, `arrange`, `bind_tags`, `unbind_tags`, `auto_bind`, `add_equipment`, `clone_and_remap`, `create_tags`, `import_from_datasource`, `update_tags`, `rename_tags`, `delete_tags`.
+Đề xuất: `add_widgets`, `update_widgets`, `remove_widgets`, `set_screen`, `arrange`, `bind_tags`, `unbind_tags`, `set_chart_series`, `set_navigation`, `create_screen`, `auto_bind`, `add_equipment`, `clone_and_remap`, `create_tags`, `import_from_datasource`, `update_tags`, `rename_tags`, `delete_tags`.
 
 ### Phân lớp và auto layout
 
 Agent dựng màn hình theo cây: vùng (header, thân, sidebar) → thẻ (PANEL/GROUP) → widget con (`parentWidgetId`). Trong một lần gọi, `add_widgets` có thể tạo cả khung lẫn widget con: khung khai báo `ref`, widget con dùng `parentWidgetId` = `ref` đó. Khung khai báo `autoLayout` (flex/grid), widget con khai báo `layoutItem`. `update_widgets` đổi được cha và layout, nên gom được các widget đang rời rạc vào khung. Sau mỗi công cụ đề xuất, server chạy `tools/auto-layout.ts` (bản sao engine `designer-web/.../auto-layout.utils.ts`, phải sửa đồng bộ hai bản) để tính tọa độ tuyệt đối của widget con. Thẻ bồn và thẻ cảm biến của `add_equipment` cũng gắn widget con vào PANEL.
+
+### Ký hiệu SCADA, đường ống và đồng hồ
+
+Thư viện ký hiệu bên thứ ba (ThingsBoard 3d/flat, FUXA pid) đã bỏ. Agent chỉ có 5 ký hiệu tự vẽ cho ICON `{"iconSet":"scada","symbol":id}` (`tools/scada-symbols.ts`, bản sao của `designer-web/.../scada-symbols.constants.ts`; `scada-symbols.spec.ts` kiểm tra hai danh sách khớp id):
+
+| id | Thiết bị | Khung gốc |
+| --- | --- | --- |
+| `template-motor-pump` | Bơm có động cơ | 360×210 |
+| `template-motor` | Động cơ điện | 300×200 |
+| `template-valve` | Van | 240×200 |
+| `template-water-tank` | Bồn nước sạch | 280×370 |
+| `template-raw-water-basin` | Bể nước thô | 250×260 |
+
+- Đường ống không phải ký hiệu: ICON `{"iconSet":"pipe","pipeShape":...}`. `pipeShape` là các cạnh khung được nối (l/r/t/b): `lr` thẳng ngang (mặc định 240×32), `tb` thẳng dọc (32×240), cút `rb`, `lb`, `lt`, `rt` (96×96), tee `lrb`, `lrt` (160×96), `tbr`, `tbl` (96×160), chữ thập `lrtb` (160×160). Cổng nằm giữa cạnh khung nên ống cùng đường kính nối thẳng hàng; khung đổi kích thước tự do. Tùy chọn: `pipeDiameter` (24), `pipeColor`, `flowing` (gắn tag được), `flowColor`. `add_widgets` không có width/height thì dùng khung mặc định của shape.
+- Đồng hồ: ICON `{"iconSet":"gauge","gaugeStyle":"classic"|"dark"|"industrial"|"semi"|"flat"}` với `value`, `min`, `max`, `unit`.
+- Toàn bộ danh mục này nằm sẵn trong prompt (`SCADA_CATALOG_HINT`, mô tả ICON ở `widget-config.ts`) nên agent không cần tìm. `search_scada_symbols` (alias `search_symbols`, `scada_symbols`, `list_scada_symbols`) chỉ lọc 5 ký hiệu theo từ tiếng Việt/Anh; câu hỏi về ống/đồng hồ trả thêm danh sách shape ống hoặc cấu hình gauge. Id lạ, `pipeShape` hay `gaugeStyle` sai bị từ chối kèm danh sách hợp lệ. `lint_screen` cảnh báo sơ đồ có từ hai thiết bị (bơm, động cơ, van, bồn) mà không có ống `iconSet: "pipe"`.
+- Màn hình cũ được chuyển khi đọc (`migrateLegacyScadaSymbol` trong `src/hmi-core/retired-equipment.ts`, web áp dụng cùng quy tắc): bơm/máy nén → `template-motor-pump`, động cơ → `template-motor`, van → `template-valve`, `pool` → `template-raw-water-basin`, bồn/separator → `template-water-tank`, ký hiệu ống → ống `iconSet: "pipe"` với shape tương ứng, đồng hồ đo/cân → `iconSet: "gauge"`; id khác giữ nguyên (web vẽ khung giữ chỗ). Widget TANK cũ thành `template-raw-water-basin` (shape `rect`) hoặc `template-water-tank`.
 
 ### Đoán tag
 
@@ -51,6 +81,8 @@ Agent dựng màn hình theo cây: vùng (header, thân, sidebar) → thẻ (PAN
 ## Áp dụng đề xuất có thay đổi tag
 
 `POST /api/designer-agent/screens/:id/apply` nhận thêm `tagOperations` (`CREATE_TAG`, `UPDATE_TAG`, `DELETE_TAG`). Thứ tự: tạo tag (qua `TagsService.createBulk`, id tạm của bản nháp được thay bằng id thật trong binding) → sửa tag → lưu màn hình → xóa tag. Lưu màn hình lỗi thì tag vừa tạo bị xóa và tag vừa sửa được trả lại giá trị cũ. Chỉ xóa tag không còn binding/hành động ghi nào; tag đang dùng được báo trong `tagChanges.skipped`. Đề xuất có thay đổi tag không tự áp dụng ở chế độ nhanh.
+
+`screenOperations` (`CREATE_SCREEN`, tối đa 20) được tạo **trước** tag và widget; hành động `NAVIGATE_SCREEN` và `targetScreenId` trỏ tới id tạm được thay bằng id thật. Đã có màn hình cùng tên (không phân biệt hoa thường) thì dùng lại, không tạo trùng. Lưu lỗi thì màn hình vừa tạo bị xóa. Đề xuất có màn hình mới cũng không tự áp dụng ở chế độ nhanh.
 
 ## Cấu hình
 
@@ -63,3 +95,20 @@ Agent dựng màn hình theo cây: vùng (header, thân, sidebar) → thẻ (PAN
 | `AI_AGENT_LOOP` | `true` | Bật vòng lặp công cụ |
 
 Lệnh nhanh không cần biến nào.
+
+
+## Thiết kế HTML/CSS bổ sung
+
+Agent có thể dùng `HTML` khi người dùng yêu cầu HTML/CSS; bộ widget native vẫn được cung cấp đầy đủ. Tham khảo nguyên tắc tách template/style khỏi dữ liệu của [ThingsBoard](https://thingsboard.io/docs/user-guide/contribution/widgets-development/), sử dụng sandbox và API FINE hiện có; không tích hợp runtime ThingsBoard.
+
+- Công cụ `get_html_design_guide` cung cấp hợp đồng HTML và mẫu dashboard offline. Agent dùng `add_widgets` với `config.htmlSource`, `htmlFileName` và kích thước rõ ràng; sửa tiếp bằng `update_widgets` trên cùng ID.
+- HTML chứa markup và `<style>`, bố cục grid/flex, font hệ thống và SVG nội tuyến. Không CDN, thư viện mới, script sinh bởi AI hoặc thao tác ghi PLC.
+- Giá trị mẫu có nhãn; `data-value="flow"` là điểm gắn dữ liệu về sau. Người dùng gắn binding trong bảng thuộc tính; agent không tạo tag hoặc `htmlTagRefs`.
+- Một widget HTML chứa một màn hình hoặc vùng độc lập. Nội dung bên trong sửa bằng HTML/chat, không phải widget con kéo thả trên canvas.
+- Không tự chuyển đổi màn hình cũ; giữ binding/actions, tên slot và phần không liên quan. Native widget vẫn dùng cho runtime chuyên biệt như trend, alarm, điều khiển và điều hướng.
+- Cả hai chế độ agent nhận hướng dẫn HTML bổ sung; không ép HTML-only và không chặn tạo widget native.
+
+
+### Khôi phục thư viện widget
+
+Thư viện mặc định, catalog, thả tag và mẫu bố cục đã được trả về đầy đủ bộ widget trước đây trên mọi project. HTML là lựa chọn bổ sung; không còn chặn native widget trong API tạo widget hoặc agent. Không thay đổi dữ liệu màn hình đã lưu.

@@ -351,52 +351,6 @@ export function applyScadaZoneColors(root: Element, zones: readonly ScadaZoneInf
   }
 }
 
-// ---------------------------------------------------------------- slices
-
-export interface ScadaCrop {
-  x: number
-  y: number
-  width: number
-  height: number
-}
-
-export interface ScadaSliceOptions {
-  crop: ScadaCrop
-  /** Pixel size of the drawn slice. */
-  width: number
-  height: number
-  /** Stretch the crop to the size (body slices), or keep its proportions. */
-  stretch?: boolean
-  /** Outline width in px for every stroke (kept constant while the slice is scaled), or untouched when unset. */
-  outlineWidth?: number
-  idPrefix: string
-}
-
-function round(value: number): number {
-  return Math.round(value * 1000) / 1000
-}
-
-/** Serialized copy of the symbol showing only `crop`, drawn at an exact pixel size. */
-export function sliceScadaSvg(source: SVGSVGElement, options: ScadaSliceOptions): string {
-  const copy = source.cloneNode(true) as SVGSVGElement
-  const { crop } = options
-  copy.setAttribute('viewBox', `${round(crop.x)} ${round(crop.y)} ${round(crop.width)} ${round(crop.height)}`)
-  copy.setAttribute('width', String(round(options.width)))
-  copy.setAttribute('height', String(round(options.height)))
-  copy.setAttribute('preserveAspectRatio', options.stretch ? 'none' : 'xMidYMid meet')
-  copy.setAttribute('overflow', 'hidden')
-  if (options.outlineWidth !== undefined) {
-    for (const element of paintedElements(copy)) {
-      const stroke = element.getAttribute('stroke')
-      if (!stroke || stroke === 'none') continue
-      element.setAttribute('vector-effect', 'non-scaling-stroke')
-      element.setAttribute('stroke-width', String(options.outlineWidth))
-    }
-  }
-  prefixSvgIds(copy, options.idPrefix)
-  return new XMLSerializer().serializeToString(copy)
-}
-
 export function scadaSvgDataUrl(svg: string): string {
   return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`
 }

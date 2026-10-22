@@ -1,82 +1,50 @@
 import { describe, expect, it } from 'vitest'
-import { enableScadaStretch, replaceScadaSymbol, scadaInsertDefaults } from './scada-defaults.utils'
-import { isStretchSymbol } from './scada-stretch.utils'
-
-const frame = { x: 40, y: 60, width: 120, height: 120 }
+import { replaceScadaSymbol, scadaInsertDefaults } from './scada-defaults.utils'
 
 describe('inserting SCADA symbols', () => {
-  it('inserts a pipe with smart resize, a fixed thickness and a short side that fits it', () => {
-    const { size, config } = scadaInsertDefaults('horizontal-pipe')
-    expect(config).toMatchObject({ scadaResizeMode: 'stretch', pipeThickness: 29, pipeCapSize: 40 })
-    expect(size).toEqual({ width: 120, height: 40 })
-    expect(scadaInsertDefaults('vertical-pipe').size).toEqual({ width: 40, height: 120 })
-  })
-
   it('inserts other symbols with free resize, so a side handle changes one dimension only', () => {
-    expect(scadaInsertDefaults('centrifugal-pump')).toEqual({
-      size: { width: 120, height: 120 },
-      config: { iconSet: 'scada', symbol: 'centrifugal-pump' },
+    // 360×210 drawing: the height keeps its proportions at the default width.
+    expect(scadaInsertDefaults('template-motor-pump')).toEqual({
+      size: { width: 120, height: 70 },
+      config: { iconSet: 'scada', symbol: 'template-motor-pump' },
     })
-    expect(scadaInsertDefaults('pid-valveax').config).toEqual({ iconSet: 'scada', symbol: 'pid-valveax' })
   })
-})
 
-describe('turning smart resize on', () => {
-  it('keeps the way the symbol is drawn: thickness and connectors from its scale, length untouched', () => {
-    const result = enableScadaStretch({ ...frame, config: { iconSet: 'scada', symbol: 'horizontal-pipe' } })!
-    expect(result.config).toMatchObject({ scadaResizeMode: 'stretch', pipeThickness: 43.2, pipeCapSize: 60 })
-    expect(result.frame.width).toBe(120)
-    expect(result.frame.height).toBe(60)
-    // The pipe stays centered where it was.
-    expect(result.frame.y).toBe(90)
-    expect(enableScadaStretch({ ...frame, config: { iconSet: 'scada', symbol: 'centrifugal-pump' } })).toBeNull()
+  it('inserts a tank with its level on, ready to bind', () => {
+    expect(scadaInsertDefaults('template-water-tank')).toEqual({
+      size: { width: 120, height: 159 },
+      config: {
+        iconSet: 'scada',
+        symbol: 'template-water-tank',
+        scadaLevel: 50,
+        scadaLevelMin: 0,
+        scadaLevelMax: 100,
+        scadaLevelBody: true,
+      },
+    })
   })
 })
 
 describe('replacing the symbol of a widget', () => {
   const colored = {
     iconSet: 'scada',
-    symbol: 'horizontal-pipe',
-    scadaResizeMode: 'stretch',
-    pipeThickness: 20,
-    pipeCapSize: 28,
+    symbol: 'template-motor-pump',
     scadaColorPrimary: '#2563eb',
     scadaColorSecondary: '#f59e0b',
     scadaColorOutline: '#111827',
   }
 
-  it('keeps colors, thickness and length when a pipe becomes a longer pipe, also across directions', () => {
-    const widget = { x: 100, y: 100, width: 300, height: 28, config: colored }
-    const same = replaceScadaSymbol(widget, 'long-horizontal-pipe')
-    expect(same.config).toMatchObject({ ...colored, symbol: 'long-horizontal-pipe' })
-    expect(same.frame).toEqual({ x: 100, y: 100, width: 300, height: 28 })
-
-    const turned = replaceScadaSymbol(widget, 'vertical-pipe')
-    expect(isStretchSymbol(turned.config)).toBe(true)
-    expect(turned.frame).toEqual({ x: 236, y: -36, width: 28, height: 300 })
-    expect(turned.config).toMatchObject({ pipeThickness: 20, scadaColorPrimary: '#2563eb' })
-  })
-
-  it('drops what the new symbol does not support: pipe settings and unknown zones', () => {
-    const widget = { x: 100, y: 100, width: 300, height: 28, config: colored }
-    // The leak sensor only has a primary zone.
-    const sensor = replaceScadaSymbol(widget, 'leak-sensor')
-    expect(sensor.config.scadaColorPrimary).toBe('#2563eb')
-    expect(sensor.config.scadaColorSecondary).toBeUndefined()
-    expect(sensor.config.scadaColorOutline).toBeUndefined()
-    expect(sensor.config.pipeThickness).toBeUndefined()
-    expect(sensor.config.scadaResizeMode).toBe('free')
-    // Height follows the new proportions at the same width.
-    expect(sensor.frame).toMatchObject({ x: 100, y: 100, width: 300, height: 300 })
-    // One-color P&ID symbols have no zones at all.
-    const pid = replaceScadaSymbol(widget, 'pid-valveax')
-    expect(Object.keys(pid.config).filter((key) => key.startsWith('scadaColor'))).toEqual([])
-  })
-
-  it('does not turn smart resize on by itself when a device becomes a pipe', () => {
-    const widget = { ...frame, config: { iconSet: 'scada', symbol: 'centrifugal-pump', scadaResizeMode: 'free' } }
-    const result = replaceScadaSymbol(widget, 'horizontal-pipe')
-    expect(result.config.scadaResizeMode).toBe('free')
-    expect(isStretchSymbol(result.config)).toBe(false)
+  it('drops the zones the new symbol does not support', () => {
+    const widget = { x: 100, y: 100, width: 300, height: 175, config: colored }
+    // The valve has a primary and a secondary zone, no outline.
+    const valve = replaceScadaSymbol(widget, 'template-valve')
+    expect(valve.config).toMatchObject({ symbol: 'template-valve', scadaColorPrimary: '#2563eb' })
+    expect(valve.config.scadaColorSecondary).toBe('#f59e0b')
+    expect(valve.config.scadaColorOutline).toBeUndefined()
+    // Height follows the new proportions (240×200) at the same width.
+    expect(valve.frame).toEqual({ x: 100, y: 100, width: 300, height: 250 })
+    // A symbol without zones keeps no zone color at all.
+    const unknown = replaceScadaSymbol(widget, 'no-such-symbol')
+    expect(Object.keys(unknown.config).filter((key) => key.startsWith('scadaColor'))).toEqual([])
   })
 })

@@ -1,3 +1,4 @@
+import { HTML_DESIGN_GUIDE, HTML_DESIGN_EXAMPLE } from './html-design';
 import { ICON_DATA_PROPERTIES } from '../../../hmi-core/icon-bindings';
 import {
   RETIRED_WIDGET_TYPES,
@@ -16,8 +17,18 @@ import {
 } from './equipment-templates';
 import { readAutoLayout } from './auto-layout';
 import { absoluteChildPosition, hugContainers } from './fit-layout';
-import { scadaSymbol, searchScadaSymbols } from './scada-library';
-import type { ScadaSymbolRow } from './scada-symbols';
+import {
+  SCADA_SYMBOL_IDS,
+  scadaSearchNotes,
+  scadaSymbol,
+  searchScadaSymbols,
+} from './scada-library';
+import {
+  GAUGE_STYLES,
+  PIPE_SHAPES,
+  SCADA_CATALOG_HINT,
+  type ScadaSymbolRow,
+} from './scada-symbols';
 import { LAYOUT_MODES, arrange, findFreeArea, type LayoutMode } from './layout';
 import { lintScreen } from './screen-lint';
 import {
@@ -75,8 +86,11 @@ export interface AgentToolContext {
   ) => Promise<{ nodes: BrowsedNode[] }>;
   /** Cache shared by the tools of one request. */
   cache: Map<string, unknown>;
-  /** The model designs UI only: tag tools are off and nothing gets bound. */
-  designOnly?: boolean;
+  /**
+   * Chat mode: tags are bound only where the user names them (bind_tags,
+   * set_chart_series); guessed bindings and tag management are off.
+   */
+  explicitTags?: boolean;
 }
 
 export interface AgentTool {
@@ -198,6 +212,156 @@ export async function projectTags(
       ),
     ...context.draft.pendingTags.values(),
   ];
+}
+
+/**
+ * A tag by id or by the name the user gave (case, accents and separators
+ * ignored). Never a guess: no match or several matches is an error.
+ */
+function findTag(tags: DraftTag[], ref: string, label: string): DraftTag {
+  const byId = tags.find((tag) => tag.id === ref);
+  if (byId) return byId;
+  const exact = tags.filter((tag) => tag.name === ref.trim());
+  if (exact.length === 1) return exact[0];
+  const key = compactText(ref);
+  const named = key ? tags.filter((tag) => compactText(tag.name) === key) : [];
+  if (named.length === 1) return named[0];
+  if (named.length > 1)
+    throw new BadRequestException(
+      `${label}: có ${named.length} tag khớp "${ref}": ${named
+        .slice(0, 10)
+        .map((tag) => tag.name)
+        .join(', ')}. Hỏi người dùng tag nào.`,
+    );
+  const close = key
+    ? tags
+        .filter((tag) => compactText(tag.name).includes(key))
+        .slice(0, 5)
+        .map((tag) => tag.name)
+    : [];
+  throw new BadRequestException(
+    `${label}: không có tag "${ref}".${close.length ? ` Tên gần giống: ${close.join(', ')}.` : ''} Hỏi người dùng; không tự chọn tag khác.`,
+  );
+}
+
+interface ProjectScreen {
+  id: string;
+  name: string;
+  type: string;
+  pending?: boolean;
+}
+
+/** Project screens plus the ones this request creates. */
+async function projectScreens(
+  context: AgentToolContext,
+): Promise<ProjectScreen[]> {
+  const key = 'screens';
+  if (!context.cache.has(key))
+    context.cache.set(
+      key,
+      await context.prisma.screen.findMany({
+        where: { projectId: context.draft.screen.projectId },
+        select: { id: true, name: true, type: true },
+        orderBy: { name: 'asc' },
+      }),
+    );
+  return [
+    ...(context.cache.get(key) as ProjectScreen[]),
+    ...context.draft.screenOperations.map((item) => ({
+      id: item.screenId,
+      name: item.name,
+      type: 'PAGE',
+      pending: true,
+    })),
+  ];
+}
+
+/**
+ * Name of a new screen: letters, digits and "_" only, not starting with a
+ * digit ("Thống kê 2" → "Thong_ke_2", "2024 report" → "Screen_2024_report").
+ */
+export function screenName(value: string): string {
+  const name = value
+    .normalize('NFD')
+    .replace(/\p{M}/gu, '')
+    .replace(/đ/g, 'd')
+    .replace(/Đ/g, 'D')
+    .replace(/[^A-Za-z0-9]+/g, '_')
+    .replace(/^_+|_+$/g, '')
+    .slice(0, 100);
+  return /^\d/.test(name) ? `Screen_${name}` : name;
+}
+
+function findScreen(screens: ProjectScreen[], ref: string, label: string) {
+  const byId = screens.find((screen) => screen.id === ref);
+  if (byId) return byId;
+  const key = ref.trim().toLowerCase();
+  const normalized = screenName(ref).toLowerCase();
+  const named = screens.filter(
+    (screen) =>
+      screen.name.trim().toLowerCase() === key ||
+      screenName(screen.name).toLowerCase() === normalized,
+  );
+  if (named.length === 1) return named[0];
+  throw new BadRequestException(
+    named.length
+      ? `${label}: có ${named.length} màn hình tên "${ref}"; dùng id từ list_screens.`
+      : `${label}: không có màn hình "${ref}". Màn hình có: ${screens
+          .slice(0, 30)
+          .map((screen) => screen.name)
+          .join(
+            ', ',
+          )}. Chỉ tạo màn hình mới (create_screen) khi người dùng yêu cầu.`,
+  );
+}
+
+/** Chart types whose data is a list of series, one tag each (chart-series.utils.ts). */
+const CHART_TYPES = new Set([
+  'CHART',
+  'REALTIME_TREND',
+  'AREA_CHART',
+  'PIE_CHART',
+  'DONUT_CHART',
+  'SCATTER_CHART',
+]);
+
+/** DEFAULT_SERIES_COLORS of the web charts. */
+const SERIES_COLORS = [
+  '#2563eb',
+  '#16a34a',
+  '#f59e0b',
+  '#dc2626',
+  '#8b5cf6',
+  '#06b6d4',
+  '#ec4899',
+  '#14b8a6',
+];
+
+/** Binding properties of chart series, current and legacy. */
+function isSeriesProperty(property: string) {
+  return (
+    /^series(_[\w-]+)?$/.test(property) ||
+    property === 'value' ||
+    property === 'value2'
+  );
+}
+
+function upper(value: unknown) {
+  return String(value ?? '')
+    .trim()
+    .toUpperCase()
+    .replace(/[\s-]+/g, '_');
+}
+
+function isClickNavigation(action: {
+  event?: string;
+  action?: string;
+  type?: string;
+}) {
+  return (
+    upper(action.event) === 'CLICK' &&
+    upper(action.action ?? action.type) === 'NAVIGATE_SCREEN'
+  );
 }
 
 function compactTag(tag: DraftTag, pending: boolean) {
@@ -436,20 +600,55 @@ function equipmentOf(widget: ScreenDesignWidgetDto) {
   return widget.name.split(/\s[-–:|]\s/)[0];
 }
 
-/** The library symbol an ICON shows, rejecting ids that do not exist. */
+/**
+ * The library symbol an ICON shows, rejecting ids that do not exist and pipe
+ * shapes or gauge styles the renderer does not draw.
+ */
 function scadaSymbolOf(
   type: string,
   config: Record<string, unknown>,
   label: string,
 ): ScadaSymbolRow | undefined {
-  if (type.toUpperCase() !== 'ICON' || config.iconSet !== 'scada') return;
-  if (typeof config.symbol !== 'string') return;
+  if (type.toUpperCase() !== 'ICON') return;
+  if (
+    config.iconSet === 'pipe' &&
+    config.pipeShape !== undefined &&
+    !PIPE_SHAPE_SIZES.has(String(config.pipeShape))
+  )
+    throw new BadRequestException(
+      `${label}: pipeShape "${String(config.pipeShape)}" không hợp lệ. Dùng một trong: ${[...PIPE_SHAPE_SIZES.keys()].join(', ')}.`,
+    );
+  if (
+    config.iconSet === 'gauge' &&
+    config.gaugeStyle !== undefined &&
+    !GAUGE_STYLES.includes(String(config.gaugeStyle))
+  )
+    throw new BadRequestException(
+      `${label}: gaugeStyle "${String(config.gaugeStyle)}" không hợp lệ. Dùng một trong: ${GAUGE_STYLES.join(', ')}.`,
+    );
+  if (config.iconSet !== 'scada' || typeof config.symbol !== 'string') return;
   const found = scadaSymbol(config.symbol);
   if (!found)
     throw new BadRequestException(
-      `${label}: không có SCADA symbol "${config.symbol}". Dùng search_scada_symbols.`,
+      `${label}: không có SCADA symbol "${config.symbol}". Chỉ có: ${SCADA_SYMBOL_IDS.join(', ')}. Đường ống là ICON {"iconSet":"pipe","pipeShape":...}, đồng hồ là ICON {"iconSet":"gauge"}.`,
     );
   return found;
+}
+
+/** Default frame of each pipe shape. */
+const PIPE_SHAPE_SIZES = new Map(
+  PIPE_SHAPES.map((pipe) => {
+    const [width, height] = pipe.size.split('x').map(Number);
+    return [pipe.shape, { width, height }];
+  }),
+);
+
+/** Default frame of a flexible pipe ICON, or undefined for other widgets. */
+function pipeFrame(type: string, config: Record<string, unknown>) {
+  if (type.toUpperCase() !== 'ICON' || config.iconSet !== 'pipe') return;
+  return PIPE_SHAPE_SIZES.get(
+    typeof config.pipeShape === 'string' ? config.pipeShape : 'lr',
+  );
 }
 
 /** Size keeping the symbol's aspect ratio when a side is not given. */
@@ -542,6 +741,16 @@ const tools: AgentTool[] = [
     },
   },
   {
+    name: 'get_html_design_guide',
+    kind: 'read',
+    description:
+      'HTML/CSS authoring contract and offline dashboard starter. HTML is an additional design option alongside native widgets.',
+    args: '{}',
+    async run() {
+      return { instructions: HTML_DESIGN_GUIDE, example: HTML_DESIGN_EXAMPLE };
+    },
+  },
+  {
     name: 'get_widget_catalog',
     kind: 'read',
     description:
@@ -593,15 +802,15 @@ const tools: AgentTool[] = [
   {
     name: 'search_scada_symbols',
     kind: 'read',
-    description:
-      'SCADA symbol library for ICON config {"iconSet":"scada","symbol":id}: pumps, tanks, pipes, valves, meters, filters, sensors, process, electrical, energy. Query words in Vietnamese or English.',
-    args: '{query?,category?,style?:"3d"|"flat"|"pid",limit?≤40}',
+    description: `Filter the SCADA drawing catalog by Vietnamese or English words; usually not needed, the whole catalog is: ${SCADA_CATALOG_HINT}`,
+    args: '{query?,category?:"pumps"|"motors"|"valves"|"tanks",limit?}',
     async run(args) {
       const limit = optLimit(args, 'limit', 40) ?? 20;
-      const found = searchScadaSymbols(optString(args, 'query', 200), {
+      const query = optString(args, 'query', 200);
+      const found = searchScadaSymbols(query, {
         category: optString(args, 'category', 50)?.toLowerCase(),
-        style: optString(args, 'style', 10)?.toLowerCase(),
       });
+      const notes = scadaSearchNotes(query);
       return {
         symbols: found.slice(0, limit).map((row) => ({
           id: row[0],
@@ -610,6 +819,8 @@ const tools: AgentTool[] = [
           size: `${row[4]}x${row[5]}`,
         })),
         ...(found.length > limit ? { more: found.length - limit } : {}),
+        ...(notes.pipes ? { pipes: notes.pipes } : {}),
+        ...(notes.gauge ? { gauge: notes.gauge } : {}),
       };
     },
   },
@@ -632,15 +843,11 @@ const tools: AgentTool[] = [
   {
     name: 'list_screens',
     kind: 'read',
-    description: 'Project screens (navigation targets).',
+    description:
+      'Project screens (navigation targets), including ones create_screen adds.',
     args: '{}',
     async run(_args, context) {
-      return context.prisma.screen.findMany({
-        where: { projectId: context.draft.screen.projectId },
-        select: { id: true, name: true, type: true },
-        orderBy: { name: 'asc' },
-        take: 200,
-      });
+      return (await projectScreens(context)).slice(0, 200);
     },
   },
   {
@@ -867,7 +1074,7 @@ const tools: AgentTool[] = [
     args: '{}',
     async run(_args, context) {
       const report = lintScreen(context.draft.document, context.draft.screen, {
-        bindings: !context.designOnly,
+        bindings: !context.explicitTags,
       });
       return { ...report, issues: report.issues.slice(0, 40) };
     },
@@ -928,11 +1135,12 @@ const tools: AgentTool[] = [
         const width = optNumber(item, 'width', { min: 1 });
         const height = optNumber(item, 'height', { min: 1 });
         const symbol = scadaSymbolOf(type, config, label);
+        const pipe = pipeFrame(type, config);
         const size = symbol
           ? symbolSize(symbol, width, height)
           : {
-              width: width ?? definition.defaultWidth,
-              height: height ?? definition.defaultHeight,
+              width: width ?? pipe?.width ?? definition.defaultWidth,
+              height: height ?? pipe?.height ?? definition.defaultHeight,
             };
         const rect = {
           // A child placed by its parent's auto layout starts at the parent.
@@ -1026,7 +1234,12 @@ const tools: AgentTool[] = [
             ...layout,
           };
         // Only a symbol this update sets is checked; old screens may keep others.
-        if (config && ('symbol' in config || 'iconSet' in config))
+        if (
+          config &&
+          ['symbol', 'iconSet', 'pipeShape', 'gaugeStyle'].some(
+            (key) => key in config,
+          )
+        )
           scadaSymbolOf(widget.type, widget.config ?? {}, widget.name);
         if ('parentWidgetId' in update) {
           const parentRef = optString(update, 'parentWidgetId', 200);
@@ -1133,13 +1346,11 @@ const tools: AgentTool[] = [
     name: 'bind_tags',
     kind: 'propose',
     description:
-      'Bind tags to widget properties; property must be bindable for the widget type. mode READ by default; WRITE/TWO_WAY only when asked.',
-    args: '{bindings:[{widgetId,property,tagId,mode?}]}',
+      'Bind tags to widget properties (TEXT text, NUMERIC_VALUE/PROGRESS_BAR value, ...); property must be bindable for the widget type; tag = tag id or exact tag name. Charts use set_chart_series. mode READ by default; WRITE/TWO_WAY only when asked.',
+    args: '{bindings:[{widgetId,property,tag,mode?}]}',
     async run(args, context) {
       const items = objectList(args, 'bindings', 200);
-      const tags = new Map(
-        (await projectTags(context)).map((tag) => [tag.id, tag]),
-      );
+      const tags = await projectTags(context);
       const catalog = new Map(
         (await definitions(context)).map((item) => [item.type, item]),
       );
@@ -1149,10 +1360,14 @@ const tools: AgentTool[] = [
       for (const [index, item] of items.entries()) {
         try {
           const widget = context.draft.widget(reqString(item, 'widgetId', 200));
-          const tagId = reqString(item, 'tagId', 100);
-          if (!tags.has(tagId))
+          const tagId = findTag(
+            tags,
+            optString(item, 'tag', 200) ?? reqString(item, 'tagId', 200),
+            'tag',
+          ).id;
+          if (CHART_TYPES.has(widget.type.toUpperCase()))
             throw new BadRequestException(
-              `tag ${tagId} không tồn tại. Dùng search_tags.`,
+              `${widget.name} là biểu đồ: dùng set_chart_series.`,
             );
           const definition = catalog.get(widget.type.toUpperCase());
           const bindable = bindableOf(definition);
@@ -1200,6 +1415,204 @@ const tools: AgentTool[] = [
           optString(item, 'property', 100),
         );
       return { unbound: items.length };
+    },
+  },
+  {
+    name: 'set_chart_series',
+    kind: 'propose',
+    description:
+      'Set the data of a chart (REALTIME_TREND line, CHART bar, AREA_CHART, PIE_CHART/DONUT_CHART slices, SCATTER_CHART): one series per tag in order, replacing its series. The legend shows each series name (default: the tag name). tag = tag id or exact name; SCATTER_CHART series take xTag and yTag instead.',
+    args: '{widgetId,series:[{tag?,xTag?,yTag?,name?,color?}],showLegend?}',
+    async run(args, context) {
+      const widget = context.draft.widget(reqString(args, 'widgetId', 200));
+      const type = widget.type.toUpperCase();
+      if (!CHART_TYPES.has(type))
+        throw new BadRequestException(
+          `${widget.name} (${type}) không phải biểu đồ; dùng bind_tags.`,
+        );
+      const items = objectList(args, 'series', 20);
+      if (!items.length) throw new BadRequestException('"series" trống.');
+      const tags = await projectTags(context);
+      const scatter = type === 'SCATTER_CHART';
+      const series: Record<string, unknown>[] = [];
+      const bindings: { property: string; tagId: string }[] = [];
+      const errors: string[] = [];
+      items.forEach((item, index) => {
+        const label = `series[${index}]`;
+        try {
+          const id = `series_${index + 1}`;
+          const color =
+            optString(item, 'color', 50) ??
+            SERIES_COLORS[index % SERIES_COLORS.length];
+          if (scatter) {
+            const x = findTag(tags, reqString(item, 'xTag', 200), label);
+            const y = findTag(tags, reqString(item, 'yTag', 200), label);
+            series.push({
+              id,
+              name: optString(item, 'name', 100) ?? y.name,
+              color,
+              xTagId: x.id,
+              yTagId: y.id,
+              visible: true,
+            });
+            bindings.push(
+              { property: `${id}_x`, tagId: x.id },
+              { property: `${id}_y`, tagId: y.id },
+            );
+            return;
+          }
+          const tag = findTag(
+            tags,
+            optString(item, 'tag', 200) ?? reqString(item, 'tagId', 200),
+            label,
+          );
+          series.push({
+            id,
+            name: optString(item, 'name', 100) ?? tag.name,
+            color,
+            tagId: tag.id,
+            visible: true,
+            lineStyle: 'solid',
+          });
+          bindings.push({ property: id, tagId: tag.id });
+          // The first series is mirrored to "value" as the editor does (syncSeriesBindings).
+          if (index === 0) bindings.push({ property: 'value', tagId: tag.id });
+        } catch (error) {
+          if (!(error instanceof BadRequestException)) throw error;
+          errors.push(error.message);
+        }
+      });
+      if (errors.length)
+        throw new BadRequestException(
+          `${errors.join(' ')} Chưa đổi series nào.`,
+        );
+      widget.bindings = [
+        ...(widget.bindings ?? []).filter(
+          (binding) => !isSeriesProperty(binding.property),
+        ),
+        ...bindings.map((binding) => ({
+          ...binding,
+          bindingType: 'READ' as const,
+          config: {},
+        })),
+      ];
+      const showLegend = optBoolean(args, 'showLegend');
+      widget.config = {
+        ...(widget.config ?? {}),
+        series,
+        ...(showLegend !== undefined ? { showLegend } : {}),
+      };
+      return {
+        widget: widget.name,
+        series: series.map((item) => item.name),
+      };
+    },
+  },
+  {
+    name: 'set_navigation',
+    kind: 'propose',
+    description:
+      'Clicking the widget opens a screen. screen = id or name from list_screens/create_screen; null removes the link. NAVIGATION_BUTTON gets targetScreenId; other widgets (BUTTON, TEXT, ICON, ...) get a CLICK "NAVIGATE_SCREEN" action replacing an earlier one.',
+    args: '{links:[{widgetId,screen}]}',
+    async run(args, context) {
+      const items = objectList(args, 'links', 100);
+      const screens = await projectScreens(context);
+      const catalog = new Map(
+        (await definitions(context)).map((item) => [item.type, item]),
+      );
+      // Checked first so nothing is half applied.
+      const planned = items.map((item, index) => {
+        const label = `links[${index}]`;
+        const widget = context.draft.widget(reqString(item, 'widgetId', 200));
+        const type = widget.type.toUpperCase();
+        if (type === 'POPUP_BUTTON')
+          throw new BadRequestException(
+            `${label}: POPUP_BUTTON mở popup, không mở màn hình; dùng NAVIGATION_BUTTON hoặc BUTTON.`,
+          );
+        const target =
+          item.screen === null
+            ? null
+            : findScreen(screens, reqString(item, 'screen', 200), label);
+        if (target && type !== 'NAVIGATION_BUTTON') {
+          const schema = catalog.get(type)?.propertySchema as
+            { actions?: unknown } | undefined;
+          if (
+            Array.isArray(schema?.actions) &&
+            !schema.actions.some(
+              (action) => upper(action) === 'NAVIGATE_SCREEN',
+            )
+          )
+            throw new BadRequestException(
+              `${label}: ${type} không có hành động mở màn hình.`,
+            );
+        }
+        return { widget, type, target };
+      });
+      for (const { widget, type, target } of planned) {
+        if (type === 'NAVIGATION_BUTTON') {
+          widget.config = {
+            ...(widget.config ?? {}),
+            targetScreenId: target?.id ?? '',
+          };
+          continue;
+        }
+        const actions = (widget.actions ?? []).filter(
+          (action) => !isClickNavigation(action),
+        );
+        if (target)
+          actions.push({
+            event: 'CLICK',
+            action: 'NAVIGATE_SCREEN',
+            target: target.id,
+            config: {},
+            sortOrder: actions.filter(
+              (action) => upper(action.event) === 'CLICK',
+            ).length,
+          });
+        widget.actions = actions;
+      }
+      return {
+        linked: planned.map(
+          ({ widget, target }) => `${widget.name} → ${target?.name ?? '∅'}`,
+        ),
+      };
+    },
+  },
+  {
+    name: 'create_screen',
+    kind: 'propose',
+    description:
+      'Add an empty screen (page) to the project, created when the proposal is applied; only when the user asks. The name keeps letters, digits and "_" and cannot start with a digit (fixed automatically). Returns its id for set_navigation.',
+    args: '{name}',
+    async run(args, context) {
+      const requested = reqString(args, 'name', 150);
+      const name = screenName(requested);
+      if (!name)
+        throw new BadRequestException(
+          `Tên màn hình "${requested}" không có chữ hoặc số.`,
+        );
+      if (context.draft.screenOperations.length >= 20)
+        throw new BadRequestException('Tối đa 20 màn hình mới mỗi đề xuất.');
+      const existing = (await projectScreens(context)).find(
+        (screen) => screen.name.trim().toLowerCase() === name.toLowerCase(),
+      );
+      if (existing)
+        throw new BadRequestException(
+          `Đã có màn hình "${existing.name}" (${existing.id}); dùng nó, không tạo lại.`,
+        );
+      const screenId = randomUUID();
+      context.draft.screenOperations.push({
+        type: 'CREATE_SCREEN',
+        screenId,
+        name,
+      });
+      return {
+        id: screenId,
+        name,
+        ...(name !== requested.trim()
+          ? { renamed: `${requested} → ${name}` }
+          : {}),
+      };
     },
   },
   {
@@ -1312,7 +1725,7 @@ const tools: AgentTool[] = [
       const ids = draft.addWidgets(card.widgets);
       const bound: Record<string, string> = {};
       const missing: string[] = [];
-      if (!context.designOnly && optBoolean(args, 'autoBind') !== false) {
+      if (!context.explicitTags && optBoolean(args, 'autoBind') !== false) {
         const matches = matchRoles(
           await projectTags(context),
           card.slots.map((slot) => slot.role),
@@ -1332,7 +1745,7 @@ const tools: AgentTool[] = [
         ids,
         position: { x, y },
         size: template.size,
-        ...(context.designOnly ? {} : { bound, missing }),
+        ...(context.explicitTags ? {} : { bound, missing }),
       };
     },
   },
@@ -1376,7 +1789,7 @@ const tools: AgentTool[] = [
               to.replace(/"/g, '\\"'),
             ),
           ) as Record<string, unknown>;
-        copy.bindings = context.designOnly
+        copy.bindings = context.explicitTags
           ? []
           : (copy.bindings ?? []).flatMap((binding) => {
               const tag = tags.find((item) => item.id === binding.tagId);
@@ -1395,7 +1808,7 @@ const tools: AgentTool[] = [
         return copy;
       });
       const newIds = context.draft.addWidgets(clones);
-      return context.designOnly
+      return context.explicitTags
         ? { ids: newIds }
         : { ids: newIds, unmatchedBindings: unmatched };
     },
@@ -1652,17 +2065,15 @@ export const AGENT_TOOLS: ReadonlyMap<string, AgentTool> = new Map(
   tools.map((tool) => [tool.name, tool]),
 );
 
-/** Tool list for the system prompt. */
-/** Tools that read or change tags and bindings; off when the model designs UI only. */
-export const TAG_TOOLS: ReadonlySet<string> = new Set([
+/**
+ * Tools that guess bindings or change project tags; off in chat, where tags
+ * are bound only as the user names them.
+ */
+export const TAG_ADMIN_TOOLS: ReadonlySet<string> = new Set([
   'list_datasources',
-  'search_tags',
-  'inspect_tags',
   'match_tags',
   'find_tag_issues',
   'browse_datasource',
-  'bind_tags',
-  'unbind_tags',
   'auto_bind',
   'create_tags',
   'import_from_datasource',
@@ -1671,9 +2082,10 @@ export const TAG_TOOLS: ReadonlySet<string> = new Set([
   'delete_tags',
 ]);
 
-export function describeTools(options: { designOnly?: boolean } = {}) {
+/** Tool list for the system prompt. */
+export function describeTools(options: { explicitTags?: boolean } = {}) {
   return tools
-    .filter((tool) => !options.designOnly || !TAG_TOOLS.has(tool.name))
+    .filter((tool) => !options.explicitTags || !TAG_ADMIN_TOOLS.has(tool.name))
     .map(
       (tool) =>
         `${tool.name}${tool.kind === 'read' ? '*' : ''} ${tool.args} ${tool.description}`,
@@ -1721,14 +2133,14 @@ export async function runTool(
   context: AgentToolContext,
 ) {
   const resolved = resolveToolName(name) ?? '';
-  if (context.designOnly && TAG_TOOLS.has(resolved))
+  if (context.explicitTags && TAG_ADMIN_TOOLS.has(resolved))
     throw new BadRequestException(
-      `Công cụ "${resolved}" đã tắt: agent chỉ thiết kế giao diện, người dùng tự gắn và quản lý tag.`,
+      `Công cụ "${resolved}" đã tắt: chỉ gắn tag người dùng nêu tên (bind_tags, set_chart_series); không đoán tag, không tạo/sửa/xóa tag.`,
     );
   const tool = AGENT_TOOLS.get(resolved);
   if (!tool)
     throw new BadRequestException(
-      `Không có công cụ "${name}". Công cụ có: ${[...AGENT_TOOLS.keys()].filter((key) => !context.designOnly || !TAG_TOOLS.has(key)).join(', ')}. "final", "answer" và "ask" là action, không phải công cụ.`,
+      `Không có công cụ "${name}". Công cụ có: ${[...AGENT_TOOLS.keys()].filter((key) => !context.explicitTags || !TAG_ADMIN_TOOLS.has(key)).join(', ')}. "final", "answer" và "ask" là action, không phải công cụ.`,
     );
   const result = await tool.run(asArgs(rawArgs), context);
   // Containers with auto layout place their children, so the next tool and
@@ -1743,7 +2155,7 @@ export function createToolContext(
   options: {
     selection?: string[];
     browse?: AgentToolContext['browse'];
-    designOnly?: boolean;
+    explicitTags?: boolean;
   } = {},
 ): AgentToolContext {
   const cache = new Map<string, unknown>();
@@ -1754,6 +2166,6 @@ export function createToolContext(
     selection: (options.selection ?? []).filter((id) => known.has(id)),
     browse: options.browse,
     cache,
-    designOnly: options.designOnly,
+    explicitTags: options.explicitTags,
   };
 }

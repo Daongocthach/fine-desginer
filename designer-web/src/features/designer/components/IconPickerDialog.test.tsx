@@ -81,25 +81,21 @@ describe('IconPickerDialog', () => {
   it('shows SCADA symbols in the same dialog without color controls', () => {
     const handleSelect = vi.fn()
     render(
-      <IconPickerDialog open source="scada" current="vertical-tank" onOpenChange={vi.fn()} onSelect={handleSelect} />,
+      <IconPickerDialog
+        open
+        source="scada"
+        current="template-water-tank"
+        onOpenChange={vi.fn()}
+        onSelect={handleSelect}
+      />,
     )
     expect(screen.queryByText('Tùy chỉnh')).not.toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Vertical tank' })).toHaveAttribute('aria-pressed', 'true')
+    expect(screen.getByRole('button', { name: 'Water tank' })).toHaveAttribute('aria-pressed', 'true')
 
     fireEvent.click(screen.getByRole('button', { name: /^Bơm/ }))
-    expect(screen.queryByRole('button', { name: 'Vertical tank' })).not.toBeInTheDocument()
-    fireEvent.click(screen.getAllByRole('button', { name: 'Centrifugal pump' })[0])
-    expect(handleSelect).toHaveBeenCalledWith({ iconSet: 'scada', symbol: 'centrifugal-pump' })
-  })
-
-  it('filters SCADA symbols by style and previews P&ID symbols in one color', () => {
-    const handleSelect = vi.fn()
-    render(<IconPickerDialog open source="scada" onOpenChange={vi.fn()} onSelect={handleSelect} />)
-    fireEvent.click(screen.getByRole('button', { name: 'P&ID' }))
-    expect(screen.queryByRole('button', { name: 'Left motor pump' })).not.toBeInTheDocument()
-    fireEvent.click(screen.getByRole('button', { name: /^Máy nén/ }))
-    fireEvent.click(screen.getByRole('button', { name: 'Compressor reci' }))
-    expect(handleSelect).toHaveBeenCalledWith({ iconSet: 'scada', symbol: 'pid-compreci' })
+    expect(screen.queryByRole('button', { name: 'Water tank' })).not.toBeInTheDocument()
+    fireEvent.click(screen.getAllByRole('button', { name: 'Motor pump' })[0])
+    expect(handleSelect).toHaveBeenCalledWith({ iconSet: 'scada', symbol: 'template-motor-pump' })
   })
 
   it('picks a built-in SVG code icon with the chosen color', () => {

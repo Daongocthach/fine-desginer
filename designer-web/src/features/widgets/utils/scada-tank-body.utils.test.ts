@@ -28,26 +28,26 @@ describe('tank body geometry', () => {
     expect(geometry.top).toBeCloseTo(75.85)
   })
 
-  it('gives a level to the flat and template tanks too', () => {
-    expect(supportsScadaLevel('vertical-tank-hp')).toBe(true)
+  it('gives a level to the template tanks only', () => {
     expect(supportsScadaLevel('template-water-tank')).toBe(true)
-    expect(supportsScadaLevel('centrifugal-pump')).toBe(false)
+    expect(supportsScadaLevel('template-raw-water-basin')).toBe(true)
+    expect(supportsScadaLevel('template-motor-pump')).toBe(false)
   })
 })
 
 describe('tank liquid settings', () => {
-  it('fills the body by default only for tanks without a sight glass', () => {
-    expect(isTankBodyLiquidOn({ iconSet: 'scada', symbol: 'vertical-tank-hp', scadaLevel: 40 })).toBe(true)
-    expect(isTankBodyLiquidOn({ iconSet: 'scada', symbol: 'vertical-tank', scadaLevel: 40 })).toBe(false)
+  it('fills the body by default and lets it be turned off', () => {
+    expect(isTankBodyLiquidOn({ iconSet: 'scada', symbol: 'template-water-tank', scadaLevel: 40 })).toBe(true)
     expect(
-      isTankBodyLiquidOn({ iconSet: 'scada', symbol: 'vertical-tank', scadaLevel: 40, scadaLevelBody: true }),
-    ).toBe(true)
-    expect(isTankBodyLiquidOn({ iconSet: 'scada', symbol: 'vertical-tank-hp' })).toBe(false)
+      isTankBodyLiquidOn({ iconSet: 'scada', symbol: 'template-water-tank', scadaLevel: 40, scadaLevelBody: false }),
+    ).toBe(false)
+    expect(isTankBodyLiquidOn({ iconSet: 'scada', symbol: 'template-water-tank' })).toBe(false)
+    expect(isTankBodyLiquidOn({ iconSet: 'scada', symbol: 'template-motor-pump', scadaLevel: 40 })).toBe(false)
   })
 
   it('maps the value on min–max and recolors above high / below low', () => {
     const base = {
-      symbol: 'vertical-tank-hp',
+      symbol: 'template-water-tank',
       scadaLevelMin: 0,
       scadaLevelMax: 5,
       scadaLevelHigh: 4.5,

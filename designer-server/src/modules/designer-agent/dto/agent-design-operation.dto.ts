@@ -9,6 +9,7 @@ import {
   IsOptional,
   IsString,
   IsUUID,
+  Matches,
   Max,
   MaxLength,
   Min,
@@ -109,6 +110,25 @@ export class AgentTagOperationDto {
   patch?: AgentTagPatchDto;
 }
 
+/** Name rule of screens the agent creates (see `screenName`). */
+export const AGENT_SCREEN_NAME = /^[A-Za-z_][A-Za-z0-9_]*$/;
+
+export class AgentScreenOperationDto {
+  @IsIn(['CREATE_SCREEN'])
+  type: 'CREATE_SCREEN';
+
+  /** Placeholder id; navigation actions of the proposal may target it. */
+  @IsUUID() screenId: string;
+
+  @IsString()
+  @MaxLength(100)
+  @Matches(AGENT_SCREEN_NAME, {
+    message:
+      'screen name must use letters, digits and "_" and not start with a digit',
+  })
+  name: string;
+}
+
 export class ApplyAgentProposalDto {
   @IsInt()
   @Min(1)
@@ -129,6 +149,14 @@ export class ApplyAgentProposalDto {
   @ValidateNested({ each: true })
   @Type(() => AgentTagOperationDto)
   tagOperations?: AgentTagOperationDto[];
+
+  /** Screens created before the widget operations, which may navigate to them. */
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(20)
+  @ValidateNested({ each: true })
+  @Type(() => AgentScreenOperationDto)
+  screenOperations?: AgentScreenOperationDto[];
 
   /** Assistant message carrying the proposal; it is marked applied. */
   @IsOptional()

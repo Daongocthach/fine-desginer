@@ -58,6 +58,7 @@ import { AgentProposalDialog } from './AgentProposalDialog'
 import { AgentConversationList } from './AgentConversationList'
 import { AgentImagePreviewDialog, type AgentImagePreview } from './AgentImagePreviewDialog'
 import { cn } from '@/utils/cn'
+import { widgetDisplayName } from '../utils/widget-display.utils'
 
 interface Attachment {
   file: File
@@ -65,6 +66,8 @@ interface Attachment {
 }
 
 const MAX_ATTACHMENTS = 3
+/** Selected widgets shown as badges above the message box; the rest are counted. */
+const MAX_SELECTION_BADGES = 4
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 
 type MessageStatus = 'queued' | 'running' | 'cancelled' | 'failed'
@@ -121,6 +124,9 @@ export function DesignerAgentPanel({ screenId, onApplied }: DesignerAgentPanelPr
   const queryClient = useQueryClient()
   const state = useDesignerStore(
     useShallow((s) => ({ screen: s.screen, documentReady: s.saveState === 'idle' || s.saveState === 'saved' })),
+  )
+  const selectedWidgets = useDesignerStore(
+    useShallow((s) => s.selectedIds.flatMap((id) => s.widgets.find((widget) => widget.id === id) ?? [])),
   )
   const actions = useDesignerActions()
   const store = useDesignerStoreApi()
@@ -198,7 +204,7 @@ export function DesignerAgentPanel({ screenId, onApplied }: DesignerAgentPanelPr
         images,
         imageNames: task.imageNames,
         // Unsaved widgets have no server id yet; the server ignores unknown ids.
-        selection: current.selectedIds.filter((id) => UUID_PATTERN.test(id)).slice(0, 1000),
+        selection: (task.selection ?? current.selectedIds).filter((id) => UUID_PATTERN.test(id)).slice(0, 1000),
       }
     },
     onResult: async (task, result) => {
@@ -358,7 +364,11 @@ export function DesignerAgentPanel({ screenId, onApplied }: DesignerAgentPanelPr
       }
     }
     const files = attachments.map((attachment) => attachment.file)
-    const task = newTask(conversationId, 'auto', content || t('designer.agent.imageOnlyPrompt'), files)
+    const task = {
+      ...newTask(conversationId, 'auto', content || t('designer.agent.imageOnlyPrompt'), files),
+      // The badges shown when sending are what the message is about, even if it waits in the queue.
+      selection: store.getState().selectedIds,
+    }
     runner.enqueue(task, interrupt)
     // The previews stay for this message; their URLs are released when the panel unmounts.
     if (attachments.length > 0)
@@ -404,6 +414,7 @@ export function DesignerAgentPanel({ screenId, onApplied }: DesignerAgentPanelPr
         baseVersion: proposal.baseVersion,
         operations: proposal.operations,
         tagOperations: proposal.tagOperations?.length ? proposal.tagOperations : undefined,
+        screenOperations: proposal.screenOperations?.length ? proposal.screenOperations : undefined,
         messageId,
       })
       onApplied(saved)
@@ -430,8 +441,9 @@ export function DesignerAgentPanel({ screenId, onApplied }: DesignerAgentPanelPr
       !canEdit ||
       !proposal.valid ||
       proposal.operations.length === 0 ||
-      // Project-wide tag changes are always reviewed first.
+      // Project-wide tag and screen changes are always reviewed first.
       (proposal.tagOperations?.length ?? 0) > 0 ||
+      (proposal.screenOperations?.length ?? 0) > 0 ||
       applyProposalMutation.isPending ||
       (saveState !== 'idle' && saveState !== 'saved')
     )
@@ -446,6 +458,9 @@ export function DesignerAgentPanel({ screenId, onApplied }: DesignerAgentPanelPr
     })
     return true
   }
+
+  const deselectWidget = (widgetId: string) =>
+    actions.select(store.getState().selectedIds.filter((id) => id !== widgetId))
 
   const handleKeyDown = (event: KeyboardEvent<HTMLTextAreaElement>) => {
     if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing) {
@@ -778,6 +793,59 @@ export function DesignerAgentPanel({ screenId, onApplied }: DesignerAgentPanelPr
                   </Button>
                 </div>
               ))}
+            </div>
+          )}
+
+          {selectedWidgets.length > 0 && (
+            <div className="flex flex-wrap items-center gap-1 border-b border-slate-200 px-2 py-1.5 dark:border-slate-800">
+              <span className="text-[10px] text-muted-foreground">{t('designer.agent.selectionLabel')}</span>
+              {selectedWidgets.slice(0, MAX_SELECTION_BADGES).map((widget) => {
+                const name = widgetDisplayName(t, widget)
+                return (
+                  <span
+                    key={widget.id}
+                    className="inline-flex max-w-[140px] items-center gap-0.5 rounded-md bg-primary/10 py-0.5 pl-1.5 pr-0.5 text-[10px] font-medium text-primary"
+                    title={name}
+                  >
+                    <span className="truncate">{name}</span>
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="icon-xs"
+                      className="h-4 w-4 shrink-0 text-current hover:bg-primary/15 hover:text-current"
+                      onClick={() => deselectWidget(widget.id)}
+                      aria-label={t('designer.agent.removeSelection', { name })}
+                      title={t('designer.agent.removeSelection', { name })}
+                    >
+                      <X size={10} />
+                    </Button>
+                  </span>
+                )
+              })}
+              {selectedWidgets.length > MAX_SELECTION_BADGES && (
+                <span
+                  className="rounded-md bg-muted px-1.5 py-0.5 text-[10px] text-muted-foreground"
+                  title={selectedWidgets
+                    .slice(MAX_SELECTION_BADGES)
+                    .map((widget) => widgetDisplayName(t, widget))
+                    .join(', ')}
+                >
+                  {t('designer.agent.selectionMore', { count: selectedWidgets.length - MAX_SELECTION_BADGES })}
+                </span>
+              )}
+              {selectedWidgets.length > 1 && (
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon-xs"
+                  className="ml-auto h-5 w-5 text-muted-foreground"
+                  onClick={() => actions.clearSelection()}
+                  aria-label={t('designer.agent.clearSelection')}
+                  title={t('designer.agent.clearSelection')}
+                >
+                  <X size={11} />
+                </Button>
+              )}
             </div>
           )}
 

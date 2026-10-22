@@ -83,7 +83,7 @@ export function isRetiredEquipmentType(type: string): boolean {
 /** IDs, geometry, actions, translations and every binding/transform are preserved verbatim. */
 export function migrateRetiredEquipment<T extends ConvertibleWidget>(widget: T): T {
   const type = widget.type.trim().toUpperCase()
-  if (!isRetiredEquipmentType(type)) return widget
+  if (!isRetiredEquipmentType(type)) return migrateLegacyScadaSymbol(widget)
   const original = widget.config ?? widget.props ?? {}
   const basic = BASIC_WIDGETS[type]
   let targetType = 'ICON'
@@ -94,13 +94,15 @@ export function migrateRetiredEquipment<T extends ConvertibleWidget>(widget: T):
   } else if (type === 'TANK') {
     visual = {
       iconSet: 'scada',
-      symbol: original.shape === 'rect' ? 'horizontal-tank' : 'cylindrical-tank',
+      symbol: original.shape === 'rect' ? 'template-raw-water-basin' : 'template-water-tank',
       iconLevelProperty: 'value',
       iconLevelColorProperty: 'color',
       scadaLevelMin: original.min ?? 0,
       scadaLevelMax: original.max ?? 100,
       scadaLevelColor: original.fillColor ?? '#38bdf8',
       iconShowValue: true,
+      // The template tanks show their name in the artwork instead of a label under the icon.
+      ...(typeof original.label === 'string' && original.label ? { scadaTankTitle: original.label } : {}),
     }
   } else if (type === 'PIPE') {
     const vertical = original.direction === 'vertical'
@@ -133,4 +135,65 @@ export function migrateRetiredEquipment<T extends ConvertibleWidget>(widget: T):
   const result = { ...widget, type: targetType, config: { ...original, ...visual } }
   delete result.definition
   return result
+}
+
+/** Symbols drawn for FINE Designer; every other `symbol` comes from the retired third-party library. */
+const TEMPLATE_SYMBOLS = new Set([
+  'template-motor-pump',
+  'template-motor',
+  'template-valve',
+  'template-water-tank',
+  'template-raw-water-basin',
+])
+/** Smart-resize settings of the retired library pipes, and the per-zone colors of a symbol. */
+const STRETCH_KEYS = ['scadaResizeMode', 'pipeThickness', 'pipeCapSize', 'pipeOutlineWidth']
+const ZONE_KEYS = ['scadaColorPrimary', 'scadaColorSecondary', 'scadaColorOutline', 'scadaColorStatus']
+/** Flexible pipe shape of a retired library pipe or connector. */
+function legacyPipeShape(id: string): string {
+  if (id.includes('cross')) return 'lrtb'
+  const fittings: Array<[string, string]> = [
+    ['bottom-tee', 'lrb'],
+    ['top-tee', 'lrt'],
+    ['left-tee', 'tbl'],
+    ['right-tee', 'tbr'],
+    ['bottom-right-elbow', 'rb'],
+    ['left-bottom-elbow', 'lb'],
+    ['left-top-elbow', 'lt'],
+    ['top-right-elbow', 'rt'],
+  ]
+  const fitting = fittings.find(([name]) => id.includes(name))
+  if (fitting) return fitting[1]
+  return id.includes('drain') || id.includes('vertical') ? 'tb' : 'lr'
+}
+/** Config keys written over a retired library symbol, or null when it has no replacement. */
+function legacySymbolOverrides(id: string): Config | null {
+  if (/^pid-comp|pump|^pid-pipi|^pid-misc[56]$/.test(id)) return { symbol: 'template-motor-pump' }
+  if (/^pid-motor$|^electrical-engine-hp$|^rotor-hp$/.test(id)) return { symbol: 'template-motor' }
+  if (/valve|preventer|waterstop/.test(id)) return { symbol: 'template-valve' }
+  if (/^pool(-hp)?$/.test(id)) return { symbol: 'template-raw-water-basin' }
+  if (/tank|separator/.test(id)) return { symbol: 'template-water-tank' }
+  if (/-pipe$|-connector-hp$/.test(id)) return { iconSet: 'pipe', pipeShape: legacyPipeShape(id) }
+  if (/meter|scale/.test(id)) return { iconSet: 'gauge', gaugeStyle: 'classic' }
+  return null
+}
+/**
+ * One-way, read-time conversion of an ICON whose SCADA symbol came from the retired third-party
+ * library (ThingsBoard / FUXA): pumps, motors, valves and tanks become the matching template,
+ * pipes a flexible pipe and meters a dial gauge. A symbol without a replacement is kept (the
+ * renderer shows a placeholder with its id). The server applies the same mapping.
+ */
+export function migrateLegacyScadaSymbol<T extends ConvertibleWidget>(widget: T): T {
+  if (widget.type.trim().toUpperCase() !== 'ICON') return widget
+  const original = widget.config ?? widget.props
+  const id = original?.symbol
+  if (!original || original.iconSet !== 'scada' || typeof id !== 'string' || TEMPLATE_SYMBOLS.has(id)) return widget
+  const overrides = legacySymbolOverrides(id)
+  if (!overrides) return widget
+  const config: Config = { ...original, ...overrides }
+  for (const key of STRETCH_KEYS) delete config[key]
+  if (overrides.iconSet) {
+    delete config.symbol
+    for (const key of ZONE_KEYS) delete config[key]
+  }
+  return widget.config ? { ...widget, config } : { ...widget, props: config }
 }

@@ -20,6 +20,10 @@ export const CATALOG = [
   ['PANEL', 320, 220, ['visible']],
   ['ICON', 120, 120, ['color', 'visible']],
   ['REALTIME_TREND', 480, 260, []],
+  ['BUTTON', 140, 44, ['text', 'disabled', 'visible']],
+  ['NAVIGATION_BUTTON', 160, 48, undefined],
+  ['PIE_CHART', 360, 260, undefined],
+  ['SCATTER_CHART', 460, 260, undefined],
 ].map(([type, width, height, bindable]) => ({
   type: type as string,
   name: String(type),
@@ -28,7 +32,12 @@ export const CATALOG = [
   defaultWidth: width as number,
   defaultHeight: height as number,
   defaultConfig: {},
-  propertySchema: { bindable },
+  propertySchema:
+    type === 'NAVIGATION_BUTTON'
+      ? { actions: ['navigate_screen'] }
+      : bindable
+        ? { bindable }
+        : {},
 }));
 
 export function tag(

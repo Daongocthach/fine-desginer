@@ -7,8 +7,8 @@ import type { LucideIcon } from 'lucide-react'
 import { DynamicIcon, iconNames, type IconName } from 'lucide-react/dynamic'
 import type { WidgetComponentProps } from '../types'
 import { useWidgetLocale } from '../hooks/useWidgetLocale'
-import { scadaTintColor, iconSetOf, scadaSymbol, scadaSymbolUrl } from '../utils/scada-symbols.utils'
-import { scadaFillsFrame } from '../utils/scada-stretch.utils'
+import { iconSetOf, scadaSymbol } from '../utils/scada-symbols.utils'
+import { scadaFillsFrame } from '../utils/scada-resize.utils'
 import {
   basicFontStyle,
   formatWidgetNumber,
@@ -16,7 +16,7 @@ import {
   widgetText as text,
 } from '../utils/widget-values.utils'
 import { svgIconUrl } from '../utils/svg-icon.utils'
-import { ScadaMaskView, ScadaSymbolView } from './ScadaSymbolView'
+import { ScadaSymbolView } from './ScadaSymbolView'
 import { FlexPipeView } from './FlexPipeView'
 import { ScadaDialView } from './ScadaDialView'
 import { ScadaAnimationLayer } from './ScadaAnimationLayer'
@@ -630,25 +630,16 @@ function IconGraphic({ widget, values, runtime, tagSnapshot }: WidgetComponentPr
     )
   }
   if (iconSetOf(config) === 'scada') {
-    const url = scadaSymbolUrl(config.symbol)
     const symbol = scadaSymbol(config.symbol)
     const fill = scadaFillsFrame(config)
-    const graphic =
-      url && symbol?.style === 'pid' ? (
-        <ScadaMaskView
-          symbolId={symbol.id}
-          color={scadaTintColor(config.color)}
-          alt={text(config.alt, symbol.title)}
-          fill={fill}
-        />
-      ) : (
-        <ScadaSymbolView
-          config={config}
-          width={widget.width}
-          height={widget.height}
-          alt={text(config.alt, symbol?.title ?? '')}
-        />
-      )
+    const graphic = (
+      <ScadaSymbolView
+        config={config}
+        width={widget.width}
+        height={widget.height}
+        alt={text(config.alt, symbol?.title ?? '')}
+      />
+    )
     if (!symbol || scadaAnimationModeOf(config) === 'off') return graphic
     return (
       <ScadaAnimationLayer

@@ -7,7 +7,6 @@ import {
 } from '@/features/widgets/constants/scada-tank-body.constants'
 import type { DesignerWidget, WidgetConfig } from '@/features/widgets/types'
 import { isTankBodyLiquidOn, readTankLiquid, scadaTankBody } from '@/features/widgets/utils/scada-tank-body.utils'
-import { scadaLevelWindow } from '@/features/widgets/utils/scada-tank-level.utils'
 import { ColorControl, NumberControl, SegmentedControl, TextControl, ToggleControl } from './InspectorControls'
 
 interface TankLiquidControlsProps {
@@ -34,13 +33,11 @@ export function TankLiquidControls({ widget, onConfigChange }: TankLiquidControl
   const span = settings.max - settings.min
   return (
     <>
-      {scadaLevelWindow(config.symbol) && (
-        <ToggleControl
-          label={t(key('body'))}
-          value={on}
-          onChange={(value) => onConfigChange({ [SCADA_TANK_KEYS.body]: value })}
-        />
-      )}
+      <ToggleControl
+        label={t(key('body'))}
+        value={on}
+        onChange={(value) => onConfigChange({ [SCADA_TANK_KEYS.body]: value })}
+      />
       {on && (
         <>
           <ToggleControl

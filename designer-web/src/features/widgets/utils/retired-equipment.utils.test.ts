@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { migrateRetiredEquipment, RETIRED_EQUIPMENT_TYPES } from './retired-equipment.utils'
+import { migrateLegacyScadaSymbol, migrateRetiredEquipment, RETIRED_EQUIPMENT_TYPES } from './retired-equipment.utils'
 import { normalizeWidget } from './widget-model.utils'
 import { resolveIconConfig } from './icon-presentation.utils'
 import { scadaLevelFraction } from './scada-tank-level.utils'
@@ -177,5 +177,65 @@ describe('retired basic widget conversion', () => {
       const source = widget(type)
       expect(migrateRetiredEquipment(source)).toBe(source)
     }
+  })
+})
+
+describe('retired SCADA library symbols', () => {
+  const icon = (symbol: string, extra: Record<string, unknown> = {}) =>
+    widget('ICON', { iconSet: 'scada', symbol, ...extra })
+
+  it.each([
+    ['centrifugal-pump', 'template-motor-pump'],
+    ['pid-compscrew', 'template-motor-pump'],
+    ['pid-pipi3', 'template-motor-pump'],
+    ['pid-motor', 'template-motor'],
+    ['electrical-engine-hp', 'template-motor'],
+    ['horizontal-ball-valve', 'template-valve'],
+    ['gas-preventer-hp', 'template-valve'],
+    ['pool', 'template-raw-water-basin'],
+    ['cylindrical-tank', 'template-water-tank'],
+    ['small-vertical-separator-hp', 'template-water-tank'],
+  ])('replaces %s with %s and keeps colors, level and bindings', (from, to) => {
+    const source = icon(from, { scadaColorPrimary: '#2563eb', scadaLevel: 40, scadaResizeMode: 'stretch' })
+    const result = migrateLegacyScadaSymbol(source)
+    expect(result.config).toMatchObject({ iconSet: 'scada', symbol: to, scadaColorPrimary: '#2563eb', scadaLevel: 40 })
+    expect(result.config).not.toHaveProperty('scadaResizeMode')
+    expect(result.bindings).toBe(source.bindings)
+    expect(result).toMatchObject({ id: 'w1', x: 12, y: 24, width: 150, height: 240 })
+  })
+
+  it.each([
+    ['horizontal-pipe', 'lr'],
+    ['long-vertical-connector-hp', 'tb'],
+    ['right-drain-pipe', 'tb'],
+    ['bottom-right-elbow-pipe', 'rb'],
+    ['left-top-elbow-connector-hp', 'lt'],
+    ['top-tee-pipe', 'lrt'],
+    ['left-tee-connector-hp', 'tbl'],
+    ['cross-pipe', 'lrtb'],
+  ])('turns the library pipe %s into the flexible pipe %s', (from, shape) => {
+    const result = migrateLegacyScadaSymbol(icon(from, { pipeThickness: 20, scadaColorPrimary: '#fff' }))
+    expect(result.config).toMatchObject({ iconSet: 'pipe', pipeShape: shape })
+    for (const key of ['symbol', 'pipeThickness', 'scadaColorPrimary']) expect(result.config).not.toHaveProperty(key)
+  })
+
+  it('turns meters into a dial gauge', () => {
+    expect(migrateLegacyScadaSymbol(icon('bottom-flow-meter')).config).toMatchObject({
+      iconSet: 'gauge',
+      gaugeStyle: 'classic',
+    })
+  })
+
+  it('keeps templates, symbols without a replacement and other widgets as they are', () => {
+    for (const source of [icon('template-valve'), icon('solar-panel-hp'), widget('ICON', { icon: 'pump' })])
+      expect(migrateLegacyScadaSymbol(source)).toBe(source)
+  })
+
+  it('runs when a saved widget is normalized, and converts a retired TANK to a template tank', () => {
+    expect(normalizeWidget(icon('vertical-tank')).config.symbol).toBe('template-water-tank')
+    expect(normalizeWidget(widget('TANK', { shape: 'rect' })).config.symbol).toBe('template-raw-water-basin')
+    expect(normalizeWidget(widget('TANK')).config.symbol).toBe('template-water-tank')
+    // The old label becomes the name drawn on the tank.
+    expect(normalizeWidget(widget('TANK')).config.scadaTankTitle).toBe('LT201')
   })
 })

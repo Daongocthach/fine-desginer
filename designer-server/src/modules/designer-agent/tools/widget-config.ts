@@ -4,6 +4,7 @@
  * lists bindable properties, so models guessed CSS-like keys
  * (backgroundColor, borderRadius, fontWeight "bold") that render nothing.
  */
+import { SCADA_CATALOG_HINT } from './scada-symbols';
 
 /** Frame keys every widget accepts (WidgetRenderer). */
 const FRAME_KEYS = [
@@ -20,6 +21,7 @@ const FONT_KEYS = ['fontSize', 'fontWeight', 'fontFamily', 'lineHeight'];
 
 /** Main content keys per type, beyond FRAME_KEYS. */
 export const WIDGET_CONFIG_KEYS: Record<string, string[]> = {
+  HTML: ['htmlSource', 'htmlFileName', 'htmlTagRefs'],
   PANEL: [
     'title',
     'titleIcon',
@@ -74,7 +76,23 @@ export const WIDGET_CONFIG_KEYS: Record<string, string[]> = {
     'fontSize',
     'fontWeight',
   ],
-  ICON: ['iconSet', 'symbol', 'color', 'label', 'unit', 'iconShowValue'],
+  ICON: [
+    'iconSet',
+    'symbol',
+    'color',
+    'label',
+    'unit',
+    'iconShowValue',
+    'pipeShape',
+    'pipeDiameter',
+    'pipeColor',
+    'flowing',
+    'flowColor',
+    'gaugeStyle',
+    'value',
+    'min',
+    'max',
+  ],
   PROGRESS_BAR: [
     'value',
     'min',
@@ -201,7 +219,7 @@ export const WIDGET_PURPOSES: Record<string, string> = {
   POPUP: 'hidden modal container opened by POPUP_BUTTON',
   TEXT: 'titles, labels, status pills',
   NUMERIC_VALUE: 'live number with label/unit; KPI tile',
-  ICON: 'SCADA symbol (pump, tank, pipe, valve, meter; see search_scada_symbols) or status icon',
+  ICON: `SCADA drawing or status icon. ${SCADA_CATALOG_HINT}`,
   IMAGE: 'static picture or logo',
   PROGRESS_BAR: 'level or percentage (tank level, load); vertical for tanks',
   DATETIME: 'current date and time in headers',
@@ -232,14 +250,14 @@ export const WIDGET_PURPOSES: Record<string, string> = {
   ELLIPSE: 'round shape or indicator lamp',
   TRIANGLE: 'arrow or direction mark',
   LINE: 'divider line',
-  HTML: 'custom HTML; only when the user asks for it',
+  HTML: 'custom HTML/CSS composition; config.htmlSource and htmlFileName',
   OPC_UA_DASHBOARD:
     'full 1920x1080 generated OPC UA dashboard; only when asked',
 };
 
 /** Prompt lines mapping what the user needs to the widget to use. */
 export const WIDGET_CHOICE_GUIDE = [
-  '- Pick widgets by need, from the catalog only: live number/KPI → NUMERIC_VALUE; trend over time → REALTIME_TREND (never CHART) (AREA_CHART for stacked totals); compare values → CHART with config {"chartType":"bar"} (barMode "grouped"|"stacked"); share of total → PIE_CHART or DONUT_CHART; x/y correlation → SCATTER_CHART; tank level or % → PROGRESS_BAR (orientation "vertical"); pump/motor/valve/tank/pipe/meter → add_equipment when that tool exists, else ICON scada symbol; running/fault state → ICON color or TEXT status pill; alarm list → ALARM_LIST; event log → ALARM_LIST with config {"listKind":"events"}; single alarm banner → ALARM_INFO; tag values table → TAG_TABLE; database rows → DATA_TABLE (only when asked: it needs a connection and SQL the user sets); date/time → DATETIME; titles and labels → TEXT; cards → PANEL; regions → GROUP or PANEL; screen menu/tabs → NAVIGATION_BUTTON; dialog → POPUP + POPUP_BUTTON; logo → IMAGE; dividers → LINE.',
+  '- Pick widgets by need, from the catalog only: live number/KPI → NUMERIC_VALUE; trend over time → REALTIME_TREND (never CHART) (AREA_CHART for stacked totals); compare values → CHART with config {"chartType":"bar"} (barMode "grouped"|"stacked"); share of total → PIE_CHART or DONUT_CHART; x/y correlation → SCATTER_CHART; tank level or % → PROGRESS_BAR (orientation "vertical"); pump/motor/valve/tank/basin → add_equipment when that tool exists, else ICON scada symbol; pipe → ICON iconSet "pipe"; meter/gauge → ICON iconSet "gauge"; running/fault state → ICON color or TEXT status pill; alarm list → ALARM_LIST; event log → ALARM_LIST with config {"listKind":"events"}; single alarm banner → ALARM_INFO; tag values table → TAG_TABLE; database rows → DATA_TABLE (only when asked: it needs a connection and SQL the user sets); date/time → DATETIME; titles and labels → TEXT; cards → PANEL; regions → GROUP or PANEL; screen menu/tabs → NAVIGATION_BUTTON; dialog → POPUP + POPUP_BUTTON; logo → IMAGE; dividers → LINE.',
   '- Operator input (BUTTON, PUSH_BUTTON, TOGGLE_BUTTON, SWITCH, SLIDER, INPUT, ROCKER_BUTTON, SELECT, CHECKBOX) only when the user asks for control; display widgets otherwise. Never draw a chart, table or gauge from TEXT/RECTANGLE pieces.',
 ].join('\n');
 

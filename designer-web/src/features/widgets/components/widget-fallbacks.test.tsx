@@ -229,23 +229,10 @@ describe('widget fallback text', () => {
 })
 
 describe('ICON colors leaked from the old DB default', () => {
-  const tint = (config: Record<string, unknown>) => {
-    const { container, unmount } = render(<IconWidget widget={widget('ICON', config)} />)
-    const element = container.firstElementChild as HTMLElement
-    const result = { background: element.style.backgroundColor, color: element.style.color }
-    unmount()
-    return result
-  }
-  const scada = { iconSet: 'scada', symbol: 'pid-centrifugal' }
-
-  it('ignores #f8fafc on SCADA symbols (same as no color)', () => {
-    expect(tint({ ...scada, color: '#f8fafc' })).toEqual(tint(scada))
-    expect(tint({ ...scada, color: '#F8FAFC' })).toEqual(tint(scada))
-    expect(tint(scada).background).toBe('rgb(51, 65, 85)')
-  })
-
-  it('keeps other SCADA colors and #f8fafc on Lucide icons', () => {
-    expect(tint({ ...scada, color: '#ef4444' }).background).toBe('rgb(239, 68, 68)')
-    expect(tint({ iconSet: 'lucide', icon: 'activity', color: '#f8fafc' }).color).toBe('rgb(248, 250, 252)')
+  it('keeps #f8fafc on Lucide icons', () => {
+    const { container } = render(
+      <IconWidget widget={widget('ICON', { iconSet: 'lucide', icon: 'activity', color: '#f8fafc' })} />,
+    )
+    expect((container.firstElementChild as HTMLElement).style.color).toBe('rgb(248, 250, 252)')
   })
 })

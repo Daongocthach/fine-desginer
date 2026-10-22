@@ -16,7 +16,6 @@ import {
   scadaLevelColorValue,
   scadaLevelDuration,
   scadaLevelFraction,
-  scadaLevelWindow,
 } from './scada-tank-level.utils'
 
 export function scadaTankBody(symbolId: unknown): ScadaTankBody | undefined {
@@ -130,11 +129,11 @@ function fractionOf(value: number, min: number, max: number): number {
   return max > min ? Math.max(0, Math.min(1, (value - min) / (max - min))) : 0
 }
 
-/** True when the tank shows its liquid in the body (default: on for tanks without a sight glass). */
+/** True when the tank shows its liquid in the body (default: on). */
 export function isTankBodyLiquidOn(config: WidgetConfig): boolean {
   if (!isScadaLevelEnabled(config) || !scadaTankBody(config.symbol)) return false
   const setting = config[SCADA_TANK_KEYS.body]
-  return typeof setting === 'boolean' ? setting : scadaLevelWindow(config.symbol) === undefined
+  return typeof setting === 'boolean' ? setting : true
 }
 
 export function readTankLiquid(config: WidgetConfig): TankLiquidSettings {

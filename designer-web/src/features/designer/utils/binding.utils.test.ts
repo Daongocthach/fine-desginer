@@ -107,24 +107,21 @@ describe('bindable properties of SCADA symbols', () => {
   const icon = (config: Record<string, unknown>) =>
     ({ id: 'i', type: 'ICON', name: 'i', x: 0, y: 0, width: 1, height: 1, rotation: 0, zIndex: 0, config }) as never
 
-  it('binds the zones of a multi-color symbol instead of the one-color tint', () => {
-    expect(bindablePropertiesOf(icon({ iconSet: 'scada', symbol: 'horizontal-pipe' }))).toEqual(
+  it('binds the zones of a multi-color symbol instead of the color', () => {
+    expect(bindablePropertiesOf(icon({ iconSet: 'scada', symbol: 'template-motor-pump' }))).toEqual(
       withDynamicProperties(['visible', 'scadaColorPrimary', 'scadaColorSecondary', 'scadaColorOutline', 'animActive']),
     )
-    expect(bindablePropertiesOf(icon({ iconSet: 'scada', symbol: 'leak-sensor' }))).toEqual(
-      withDynamicProperties(['visible', 'scadaColorPrimary', 'animActive']),
+    expect(bindablePropertiesOf(icon({ iconSet: 'scada', symbol: 'template-valve' }))).toEqual(
+      withDynamicProperties(['visible', 'scadaColorPrimary', 'scadaColorSecondary', 'animActive']),
     )
   })
 
   it('adds the liquid level and color to tank symbols', () => {
-    expect(bindablePropertiesOf(icon({ iconSet: 'scada', symbol: 'vertical-tank' }))).toEqual(
+    expect(bindablePropertiesOf(icon({ iconSet: 'scada', symbol: 'template-water-tank' }))).toEqual(
       expect.arrayContaining(['scadaLevel', 'scadaLevelColor', 'scadaColorPrimary']),
     )
   })
-  it('keeps the tint binding of P&ID symbols and of other icon sets', () => {
-    expect(bindablePropertiesOf(icon({ iconSet: 'scada', symbol: 'pid-valveax' }))).toEqual(
-      withDynamicProperties(['color', 'visible', 'animActive']),
-    )
+  it('keeps the color binding of other icon sets', () => {
     expect(bindablePropertiesOf(icon({ iconSet: 'lucide', icon: 'activity' }))).toEqual(
       withDynamicProperties(['color', 'badge', 'visible']),
     )
@@ -135,7 +132,7 @@ describe('default binding property of SCADA tanks', () => {
   const icon = (config: Record<string, unknown>) =>
     ({ id: 'i', type: 'ICON', name: 'i', x: 0, y: 0, width: 1, height: 1, rotation: 0, zIndex: 0, config }) as never
   it('binds a dropped tag to the liquid level and offers it first', () => {
-    const tank = icon({ iconSet: 'scada', symbol: 'vertical-tank' })
+    const tank = icon({ iconSet: 'scada', symbol: 'template-water-tank' })
     expect(bindTag(tank, 'tag-1')[0]).toMatchObject({ property: 'scadaLevel', tagId: 'tag-1' })
     expect(bindablePropertiesOf(tank)[0]).toBe('scadaLevel')
   })

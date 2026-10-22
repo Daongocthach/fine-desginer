@@ -47,8 +47,7 @@ import { MAX_ZOOM, MIN_ZOOM } from '../constants'
 import { useDesignerPreferences } from '../stores/designer-preferences.store'
 import { bindTag, createWidgetFromTag, parseTagDragPayload, type TagSummary } from '../utils/binding.utils'
 import { layoutItemPatchForResize, readAutoLayout } from '../utils/auto-layout.utils'
-import { resizePipeAlongAxis, scalePipeLength } from '../utils/pipe-resize.utils'
-import { widgetResizeRules, type WidgetResizeRules } from '../utils/widget-resize.utils'
+import { widgetResizeRules } from '../utils/widget-resize.utils'
 import { boundsOf, topLevelSelection, topZIndex } from '../utils/widget-arrange.utils'
 import { formatShortcut } from '../utils/shortcut.utils'
 import { snapValue } from '../utils/precision.utils'
@@ -127,10 +126,6 @@ interface Interaction {
   captureTarget: Element
   kind: 'move' | 'resize'
   resizeHandle?: ResizeHandle
-  /** Rotation of the resized widget (degrees), so a stretch pipe is resized along its own axis. */
-  rotation: number
-  /** Smart-resize pipe: only the length changes. */
-  pipe?: WidgetResizeRules['pipe']
   /** Corner drags keep this width / height ratio. */
   aspectRatio?: number
   startClientX: number
@@ -925,21 +920,6 @@ export function DesignerCanvas({
           next = { ...current, x: snap(rawX), y: snap(rawY) }
           showGuides(NO_ALIGNMENT_GUIDES, NO_DISTANCE_GUIDES)
         }
-      } else if (current.pipe) {
-        // Smart-resize pipe: the length follows the pointer along the pipe's own axis; grid snap
-        // applies to the length. The smart guides align frames, so they stay out of this gesture.
-        const frame = resizePipeAlongAxis({
-          frame: { x: current.startX, y: current.startY, width: current.startWidth, height: current.startHeight },
-          rotation: current.rotation,
-          spec: current.pipe.spec,
-          handle: (current.resizeHandle ?? 'e') as 'e' | 'w' | 'n' | 's',
-          dx,
-          dy,
-          minLength: current.pipe.minLength,
-          snapLength: (length) => snapValue(length, state.snapToGrid, state.gridSize),
-        })
-        next = { ...current, ...frame }
-        showGuides(NO_ALIGNMENT_GUIDES, NO_DISTANCE_GUIDES)
       } else if (current.aspectRatio) {
         next = resizeKeepingRatio(current, current.aspectRatio, dx, dy, (value) =>
           snapValue(value, state.snapToGrid, state.gridSize),
@@ -988,7 +968,6 @@ export function DesignerCanvas({
           }
           const scaleX = current.startWidth > 0 ? next.width / current.startWidth : 1
           const scaleY = current.startHeight > 0 ? next.height / current.startHeight : 1
-          const scaledWidgets = new Map(prep.source.map((widget) => [widget.id, widget]))
           next.positions = Object.fromEntries(
             current.affected.map((item) => {
               const origW = item.width ?? MIN_WIDGET_SIZE
@@ -997,15 +976,7 @@ export function DesignerCanvas({
               const newH = Math.round(Math.max(MIN_WIDGET_SIZE, origH * scaleY) * 10) / 10
               const newX = Math.round((next.x + (item.x - current.startX) * scaleX) * 10) / 10
               const newY = Math.round((next.y + (item.y - current.startY) * scaleY) * 10) / 10
-              const scaled = { x: newX, y: newY, width: newW, height: newH }
-              // A smart-resize pipe follows the scale along its length only; its thickness is never scaled.
-              const source = scaledWidgets.get(item.id)
-              const pipe = source ? widgetResizeRules(source).pipe : undefined
-              if (pipe) {
-                const frame = { x: item.x, y: item.y, width: origW, height: origH }
-                return [item.id, scalePipeLength(pipe.spec, frame, scaled, pipe.minLength)]
-              }
-              return [item.id, scaled]
+              return [item.id, { x: newX, y: newY, width: newW, height: newH }]
             }),
           )
         } else {
@@ -1273,7 +1244,6 @@ export function DesignerCanvas({
       captureTarget: event.currentTarget,
       kind,
       resizeHandle,
-      rotation: widget.rotation,
       ...(kind === 'resize' ? resizeRulesOf(widget) : {}),
       startClientX: event.clientX,
       startClientY: event.clientY,
@@ -1329,7 +1299,6 @@ export function DesignerCanvas({
       captureTarget: event.currentTarget,
       kind: 'resize',
       resizeHandle: handle,
-      rotation: 0,
       startClientX: event.clientX,
       startClientY: event.clientY,
       startX: selectionBounds.x,
@@ -2802,9 +2771,8 @@ export function DesignerCanvas({
 }
 
 /** The parts of the resize rules a gesture carries (the handles are filtered by CanvasWidget). */
-function resizeRulesOf(widget: DesignerWidget): Pick<Interaction, 'pipe' | 'aspectRatio'> {
-  const rules = widgetResizeRules(widget)
-  return { pipe: rules.pipe, aspectRatio: rules.aspectRatio }
+function resizeRulesOf(widget: DesignerWidget): Pick<Interaction, 'aspectRatio'> {
+  return { aspectRatio: widgetResizeRules(widget).aspectRatio }
 }
 
 /** Corner drag that keeps the width / height ratio of the start; the larger pointer change leads. */

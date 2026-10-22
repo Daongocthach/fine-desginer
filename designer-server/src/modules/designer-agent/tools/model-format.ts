@@ -129,8 +129,6 @@ export async function startContext(
     widgets,
     ...(note ? { note } : {}),
   };
-  // Designing UI only: no tags, so no bindable properties either.
-  if (context.designOnly) return base;
   const tags = await projectTags(context);
   return {
     ...base,

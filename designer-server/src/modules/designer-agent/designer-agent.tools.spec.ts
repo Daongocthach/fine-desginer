@@ -167,6 +167,90 @@ describe('Designer agent with tools', () => {
     );
   });
 
+  it('binds named tags, creates a screen and links a button to it on apply', async () => {
+    gateway.complete
+      .mockResolvedValueOnce({
+        model: 'local',
+        content: JSON.stringify({
+          action: 'tools',
+          calls: [
+            {
+              tool: 'add_widgets',
+              args: {
+                widgets: [
+                  { type: 'BUTTON', name: 'Button B', x: 24, y: 24 },
+                  { type: 'TEXT', name: 'Text A', x: 24, y: 96 },
+                ],
+              },
+            },
+            { tool: 'create_screen', args: { name: 'statistics' } },
+            {
+              tool: 'set_navigation',
+              args: { links: [{ widgetId: 'Button B', screen: 'statistics' }] },
+            },
+            {
+              tool: 'bind_tags',
+              args: {
+                bindings: [
+                  { widgetId: 'Text A', property: 'text', tag: 'P301_Run' },
+                ],
+              },
+            },
+          ],
+        }),
+      })
+      .mockResolvedValueOnce({
+        model: 'local',
+        content: JSON.stringify({ action: 'final', message: 'Xong.' }),
+      });
+    const result = await chat('Tạo screen statistics, button B mở nó');
+    if (result.kind !== 'proposal') throw new Error('proposal expected');
+    expect(result.steps?.every((step) => step.ok)).toBe(true);
+    const [created] = result.screenOperations ?? [];
+    expect(created).toMatchObject({ type: 'CREATE_SCREEN', name: 'statistics' });
+    const widgets = result.normalizedProposal.design.widgets;
+    const button = widgets.find((item) => item.name === 'Button B')!;
+    expect(button.actions).toEqual([
+      expect.objectContaining({
+        event: 'CLICK',
+        action: 'NAVIGATE_SCREEN',
+        target: created.screenId,
+      }),
+    ]);
+    expect(widgets.find((item) => item.name === 'Text A')!.bindings).toEqual([
+      expect.objectContaining({ property: 'text', tagId: RUN }),
+    ]);
+
+    const realId = randomUUID();
+    const create = jest.fn(async () => ({ id: realId }));
+    const remove = jest.fn(async () => ({}));
+    Object.assign(screens, { create, remove });
+    const saved = (await service.apply(screenId, userId, {
+      baseVersion: 3,
+      operations: result.operations,
+      screenOperations: result.screenOperations,
+    })) as unknown as {
+      screenChanges: { created: number };
+      design: { widgets: { name: string; actions?: { target: string }[] }[] };
+    };
+    expect(create).toHaveBeenCalledWith({ projectId, name: 'statistics' });
+    expect(saved.screenChanges.created).toBe(1);
+    expect(
+      saved.design.widgets.find((item) => item.name === 'Button B')!
+        .actions![0].target,
+    ).toBe(realId);
+
+    screens.saveDesign.mockRejectedValueOnce(new Error('db down'));
+    await expect(
+      service.apply(screenId, userId, {
+        baseVersion: 3,
+        operations: result.operations,
+        screenOperations: result.screenOperations,
+      }),
+    ).rejects.toThrow('db down');
+    expect(remove).toHaveBeenCalledWith(realId);
+  });
+
   it('keeps saved bindings the catalog does not list, such as chart series', async () => {
     storedWidgets.push({
       id: '30000000-0000-4000-8000-000000000020',
