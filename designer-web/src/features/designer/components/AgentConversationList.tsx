@@ -87,7 +87,7 @@ export function AgentConversationList({
                     type="button"
                     variant="ghost"
                     className={cn(
-                      'h-auto w-full justify-start gap-2 rounded-lg px-2.5 py-2 pr-9 text-left font-normal',
+                      'h-auto w-full justify-start gap-2 px-2.5 py-2 pr-9 text-left font-normal',
                       selected && 'bg-primary/10 hover:bg-primary/15',
                     )}
                     aria-current={selected ? 'true' : undefined}

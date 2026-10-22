@@ -22,7 +22,7 @@ export function AgentImagePreviewDialog({ image, onClose }: { image?: AgentImage
           <DialogDescription className="sr-only">{t('designer.agent.imagePreviewDescription')}</DialogDescription>
         </DialogHeader>
         {image && (
-          <div className="flex min-h-0 flex-1 items-center justify-center overflow-auto rounded-md bg-muted/60">
+          <div className="flex min-h-0 flex-1 items-center justify-center overflow-auto rounded-lg bg-muted/60">
             <img src={image.src} alt={image.name} className="max-h-[78vh] max-w-full object-contain" />
           </div>
         )}

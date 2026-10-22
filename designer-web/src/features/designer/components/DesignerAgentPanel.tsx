@@ -49,7 +49,7 @@ import { useDesignerActions, useDesignerStore, useDesignerStoreApi } from '../st
 import { useProject } from '@/features/projects/hooks'
 import { getErrorMessage } from '@/services/api'
 import { agentDraft, agentImage, agentSkills, clipboardImageFiles } from '../utils/agent-document.utils'
-import { quotaForModel, quotaTone } from '../utils/agent-usage.utils'
+import { quotaForModel, quotaTone, weeklyQuotaForModel } from '../utils/agent-usage.utils'
 import { designerAgentKeys } from '../designer.keys'
 import type { AgentProposal, AgentProposalResponse, AgentStoredMessage } from '@/features/designer/types'
 import type { SavedScreenDesign } from '@/features/screens/types'
@@ -144,6 +144,7 @@ export function DesignerAgentPanel({ screenId, onApplied }: DesignerAgentPanelPr
   /** The model requests use: the chosen one, or the server default when automatic. */
   const activeModel = model || settingsQuery.data?.defaultModel || ''
   const activeQuota = quotaForModel(usageQuery.data, activeModel)
+  const weeklyQuota = weeklyQuotaForModel(usageQuery.data, activeModel)
   const documentReady = state.documentReady
   const isApplying = applyProposalMutation.isPending
   const [prompt, setPrompt] = useState('')
@@ -617,7 +618,7 @@ export function DesignerAgentPanel({ screenId, onApplied }: DesignerAgentPanelPr
                               key={image.src}
                               type="button"
                               variant="ghost"
-                              className="h-14 w-14 overflow-hidden rounded-md border border-white/30 p-0 hover:opacity-90"
+                              className="h-14 w-14 overflow-hidden border border-white/30 p-0 hover:opacity-90"
                               onClick={() => setZoomedImage(image)}
                               aria-label={t('designer.agent.viewImage', { name: image.name })}
                               title={t('designer.agent.viewImage', { name: image.name })}
@@ -750,7 +751,7 @@ export function DesignerAgentPanel({ screenId, onApplied }: DesignerAgentPanelPr
       )}
 
       <div className="shrink-0 border-t border-slate-200/80 bg-slate-50/70 p-2 dark:border-slate-800/80 dark:bg-[#09101d]">
-        <div className="overflow-hidden rounded-xl border border-input bg-field shadow-xs transition-colors focus-within:border-primary">
+        <div className="overflow-hidden rounded-lg border border-input bg-field shadow-xs transition-colors focus-within:border-primary">
           {attachments.length > 0 && (
             <div className="flex gap-2 overflow-x-auto border-b border-slate-200 p-2 dark:border-slate-800">
               {attachments.map((attachment, index) => (
@@ -758,7 +759,7 @@ export function DesignerAgentPanel({ screenId, onApplied }: DesignerAgentPanelPr
                   <Button
                     type="button"
                     variant="ghost"
-                    className="h-full w-full overflow-hidden rounded-md border border-border p-0 hover:opacity-90"
+                    className="h-full w-full overflow-hidden border border-border p-0 hover:opacity-90"
                     onClick={() => setZoomedImage({ src: attachment.previewUrl, name: attachment.file.name })}
                     aria-label={t('designer.agent.viewImage', { name: attachment.file.name })}
                     title={t('designer.agent.viewImage', { name: attachment.file.name })}
@@ -817,7 +818,7 @@ export function DesignerAgentPanel({ screenId, onApplied }: DesignerAgentPanelPr
             <Button
               variant="ghost"
               size="sm"
-              className="min-w-0 max-w-36 px-2 text-[10px] font-normal text-muted-foreground"
+              className="min-w-0 max-w-48 px-2 text-[10px] font-normal text-muted-foreground"
               aria-label={t('designer.agent.openSettings')}
               title={[
                 model
@@ -829,6 +830,11 @@ export function DesignerAgentPanel({ screenId, onApplied }: DesignerAgentPanelPr
                   t('designer.agent.usage.remainingTitle', {
                     label: activeQuota.label,
                     percent: activeQuota.remainingPercent,
+                  }),
+                weeklyQuota &&
+                  t('designer.agent.usage.remainingTitle', {
+                    label: weeklyQuota.label,
+                    percent: weeklyQuota.remainingPercent,
                   }),
               ]
                 .filter(Boolean)
@@ -847,6 +853,11 @@ export function DesignerAgentPanel({ screenId, onApplied }: DesignerAgentPanelPr
               {activeQuota && (
                 <span className={cn('shrink-0 tabular-nums', quotaTone(activeQuota.remainingPercent))}>
                   {activeQuota.remainingPercent}%
+                </span>
+              )}
+              {weeklyQuota && (
+                <span className={cn('shrink-0 tabular-nums', quotaTone(weeklyQuota.remainingPercent))}>
+                  {t('designer.agent.usage.weeklyShort', { percent: weeklyQuota.remainingPercent })}
                 </span>
               )}
             </Button>

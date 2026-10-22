@@ -74,7 +74,7 @@ export function AgentSettingsDialog({
             <h3 id="agent-model-heading" className="text-sm font-semibold">
               {t('designer.agent.settings.modelHeading')}
             </h3>
-            <div className="overflow-hidden rounded-xl border border-border">
+            <div className="overflow-hidden rounded-lg border border-border">
               <Table className="table-fixed">
                 <TableBody>
                   <TableRow>
@@ -175,7 +175,7 @@ export function AgentSettingsDialog({
               ) : !usage.accounts.length ? (
                 <p className="text-xs leading-5 text-muted-foreground">{t('designer.agent.usage.noAccounts')}</p>
               ) : (
-                <div className="overflow-hidden rounded-xl border border-border">
+                <div className="overflow-hidden rounded-lg border border-border">
                   <Table className="table-fixed">
                     <TableHeader className="bg-muted/30">
                       <TableRow>
@@ -265,7 +265,7 @@ export function AgentSettingsDialog({
                 {t('designer.agent.settings.enabledCount', { enabled: enabledCount, total: skills.length })}
               </span>
             </div>
-            <div className="overflow-hidden rounded-xl border border-border">
+            <div className="overflow-hidden rounded-lg border border-border">
               <Table className="table-fixed">
                 <TableHeader className="bg-muted/30">
                   <TableRow>

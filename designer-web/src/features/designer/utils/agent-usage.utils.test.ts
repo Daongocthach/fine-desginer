@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { AgentUsage } from '../types'
-import { quotaForModel, quotaTone } from './agent-usage.utils'
+import { quotaForModel, quotaTone, weeklyQuotaForModel } from './agent-usage.utils'
 
 const window = (key: string, remainingPercent: number) => ({ key, label: key, remainingPercent, resetAt: null })
 const usage: AgentUsage = {
@@ -29,6 +29,12 @@ describe('quotaForModel', () => {
   it('ignores models of other providers and missing usage', () => {
     expect(quotaForModel(usage, 'gemini/gemini-3-flash')).toBeUndefined()
     expect(quotaForModel(undefined, 'ag/gemini-3.8-flash-low')).toBeUndefined()
+  })
+
+  it('reads the weekly window of the model family', () => {
+    expect(weeklyQuotaForModel(usage, 'ag/gemini-3.8-pro')?.remainingPercent).toBe(90)
+    expect(weeklyQuotaForModel(usage, 'ag/claude-sonnet-4-6')).toBeUndefined()
+    expect(weeklyQuotaForModel(usage, 'gemini/gemini-3-flash')).toBeUndefined()
   })
 
   it('colors low quota', () => {
