@@ -4,11 +4,15 @@ import { CODE_FRAME_CSP } from './script-host-document.utils'
 export const HTML_FRAME_CHANNEL = 'fine-code'
 
 /**
- * Frame of an HTML widget (opaque origin). It only renders the HTML: scripts
- * of the widget run in the screen's script host. The frame fills
- * `[data-value]` elements from the bound values, shows `ctx.setText` texts,
- * and reports clicks (`click {targetId}`) and input changes
- * (`input {value, checked, targetId}`) to the page.
+ * Frame of an HTML widget (opaque origin). The frame fills `[data-value]`
+ * elements from the bound values, shows `ctx.setText` texts, and reports clicks
+ * (`click {targetId}`) and input changes (`input {value, checked, targetId}`)
+ * to the page.
+ *
+ * Tags named in the HTML (`config.htmlTagRefs`) arrive as `tags {name: value}`:
+ * they fill `[data-tag]` elements and feed `window.fine` (`readTag`,
+ * `subscribe`, `writeTag`). A write goes to the page as `writeTag {id, name,
+ * value}` and is answered with `writeResult {id, ok}`.
  */
 export function htmlFrameDocument(html: string) {
   const json = (value: string) => JSON.stringify(value).replaceAll('<', '\\u003c')
@@ -35,6 +39,27 @@ export function htmlFrameDocument(html: string) {
     }
   }
   root.append(...parsed.body.childNodes);
+  const send = (type, value) => parent.postMessage({ channel: CHANNEL, type, value }, '*');
+  const tags = Object.create(null);
+  const listeners = new Set();
+  const writes = new Map();
+  let writeId = 0;
+  const pick = names => Object.fromEntries(names.map(name => [name, tags[name]]));
+  const fail = error => setTimeout(() => { throw error; });
+  window.fine = Object.freeze({
+    readTag: name => tags[String(name)],
+    subscribe(names, callback) {
+      const entry = { names: (Array.isArray(names) ? names : [names]).map(String), callback };
+      listeners.add(entry);
+      if (entry.names.some(name => name in tags)) try { callback(pick(entry.names)); } catch (error) { fail(error); }
+      return () => listeners.delete(entry);
+    },
+    writeTag: (name, value) => new Promise(resolve => {
+      const id = ++writeId;
+      writes.set(id, resolve);
+      send('writeTag', { id, name: String(name), value });
+    }),
+  });
   scripts.forEach(oldScript => {
     const newScript = document.createElement('script');
     Array.from(oldScript.attributes).forEach(attr => newScript.setAttribute(attr.name, attr.value));
@@ -42,12 +67,28 @@ export function htmlFrameDocument(html: string) {
     newScript.text = oldScript.innerHTML;
     document.body.appendChild(newScript);
   });
-  const send = (type, value) => parent.postMessage({ channel: CHANNEL, type, value }, '*');
   window.addEventListener('message', event => {
     if (event.source !== parent || event.data?.channel !== CHANNEL) return;
     if (event.data.type === 'values') {
       const values = event.data.value || {};
       root.querySelectorAll('[data-value]').forEach(node => { node.textContent = String(values[node.getAttribute('data-value')] ?? ''); });
+    }
+    if (event.data.type === 'tags') {
+      const next = event.data.value || {};
+      const changed = Object.keys(next).filter(name => !(name in tags) || !Object.is(tags[name], next[name]));
+      Object.assign(tags, next);
+      root.querySelectorAll('[data-tag]').forEach(node => {
+        const name = node.getAttribute('data-tag').trim();
+        if (name in tags) node.textContent = String(tags[name] ?? '');
+      });
+      listeners.forEach(entry => {
+        if (entry.names.some(name => changed.includes(name))) try { entry.callback(pick(entry.names)); } catch (error) { fail(error); }
+      });
+    }
+    if (event.data.type === 'writeResult') {
+      const resolve = writes.get(event.data.value?.id);
+      writes.delete(event.data.value?.id);
+      resolve?.(event.data.value?.ok === true);
     }
     if (event.data.type === 'text' && typeof event.data.value === 'string') root.textContent = event.data.value;
   });

@@ -5,6 +5,9 @@ import { inlineHtmlOf, sourceHash } from '../utils/inline-html.utils'
 import { HTML_FRAME_CHANNEL, htmlFrameDocument } from '../utils/sandbox-document.utils'
 import type { DesignerWidget } from '@/features/widgets/types'
 
+/** Writes a tag named in the HTML (`fine.writeTag`); resolves whether it was written. */
+export type HtmlTagWriter = (name: string, value: unknown) => Promise<boolean>
+
 /** Event of an HTML widget: a click, or a change of one of its inputs. */
 export type HtmlWidgetEvent =
   { type: 'CLICK'; targetId: string } | { type: 'INPUT_CHANGE'; value: unknown; checked?: boolean; targetId: string }
@@ -19,16 +22,22 @@ export function LinkedCodeWidget({
   projectId,
   runtime,
   values,
+  tags,
   text,
   onEvent,
+  onWriteTag,
 }: {
   widget: DesignerWidget
   projectId?: string
   runtime?: boolean
   values: Record<string, unknown>
+  /** Values of the tags the HTML names (`config.htmlTagRefs`), by name. */
+  tags?: Record<string, unknown>
   /** Text set by a script (`ctx.setText`). */
   text?: string
   onEvent?: (event: HtmlWidgetEvent) => void
+  /** Runtime only: a `fine.writeTag` call; resolves whether the tag was written. */
+  onWriteTag?: HtmlTagWriter
 }) {
   const { t } = useTranslation()
   const inlineHtml = inlineHtmlOf(widget.config)
@@ -65,9 +74,11 @@ export function LinkedCodeWidget({
       key={html.key}
       html={html.source}
       values={values}
+      tags={tags}
       text={text}
       runtime={runtime}
       onEvent={onEvent}
+      onWriteTag={onWriteTag}
       title={widget.name || t('codeWidget.frameTitle')}
     />
   )
@@ -76,24 +87,30 @@ export function LinkedCodeWidget({
 function HtmlFrame({
   html,
   values,
+  tags,
   text,
   runtime,
   onEvent,
+  onWriteTag,
   title,
 }: {
   html: string
   values: Record<string, unknown>
+  tags?: Record<string, unknown>
   text?: string
   runtime?: boolean
   onEvent?: (event: HtmlWidgetEvent) => void
+  onWriteTag?: HtmlTagWriter
   title: string
 }) {
   const ref = useRef<HTMLIFrameElement>(null)
   const [ready, setReady] = useState(false)
   const document = useMemo(() => htmlFrameDocument(html), [html])
   const onEventRef = useRef(onEvent)
+  const onWriteTagRef = useRef(onWriteTag)
   useEffect(() => {
     onEventRef.current = onEvent
+    onWriteTagRef.current = onWriteTag
   })
   useEffect(() => {
     function receive(event: MessageEvent) {
@@ -105,6 +122,22 @@ function HtmlFrame({
         return
       const { type, value } = event.data as { type: string; value?: Record<string, unknown> }
       if (type === 'ready') setReady(true)
+      if (type === 'writeTag') {
+        const id = value?.id
+        const reply = (ok: boolean) =>
+          ref.current?.contentWindow?.postMessage(
+            { channel: HTML_FRAME_CHANNEL, type: 'writeResult', value: { id, ok } },
+            '*',
+          )
+        // Outside the runtime there is no writer: the call resolves false.
+        const write = runtime ? onWriteTagRef.current : undefined
+        if (typeof value?.name !== 'string' || !write) reply(false)
+        else
+          void write(value.name.slice(0, 300), value.value).then(
+            (ok) => reply(ok),
+            () => reply(false),
+          )
+      }
       if (!runtime) return
       const targetId = typeof value?.targetId === 'string' ? value.targetId.slice(0, 200) : ''
       if (type === 'click') onEventRef.current?.({ type: 'CLICK', targetId })
@@ -123,6 +156,10 @@ function HtmlFrame({
     if (ready)
       ref.current?.contentWindow?.postMessage({ channel: HTML_FRAME_CHANNEL, type: 'values', value: values }, '*')
   }, [ready, values])
+  useEffect(() => {
+    if (ready && tags)
+      ref.current?.contentWindow?.postMessage({ channel: HTML_FRAME_CHANNEL, type: 'tags', value: tags }, '*')
+  }, [ready, tags])
   useEffect(() => {
     if (ready && text !== undefined)
       ref.current?.contentWindow?.postMessage({ channel: HTML_FRAME_CHANNEL, type: 'text', value: text }, '*')

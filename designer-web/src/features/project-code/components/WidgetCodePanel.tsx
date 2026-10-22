@@ -1,19 +1,17 @@
-import { lazy, Suspense, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Code2, Trash2 } from 'lucide-react'
 import { Badge } from '@/common/components/ui/badge'
 import { Button } from '@/common/components/ui/button'
 import { Label } from '@/common/components/ui/label'
+import { useProjectTags } from '@/features/tags/hooks'
 import { useProjectCode } from '../hooks/useProjectCode'
+import { resolveHtmlTagRefs, scanHtmlTagNames } from '../utils/html-tag-refs.utils'
+import { HtmlTagRefsList } from './HtmlTagRefsList'
+import { preloadCodeEditor } from '../utils/code-editor-loader.utils'
+import { CodeEditorDialog } from './CodeEditorDialog'
 import { inlineHtmlNameOf, inlineHtmlOf } from '../utils/inline-html.utils'
 import type { DesignerWidget, WidgetConfig } from '@/features/widgets/types'
-
-// Monaco is large, so the editor loads only when the HTML file is opened.
-const CodeEditorDialog = lazy(() =>
-  import('./CodeEditorDialog').then((module) => ({
-    default: module.CodeEditorDialog,
-  })),
-)
 
 export function WidgetCodePanel({
   projectId,
@@ -31,8 +29,10 @@ export function WidgetCodePanel({
 }) {
   const { t } = useTranslation()
   const query = useProjectCode(projectId)
+  const tagsQuery = useProjectTags(projectId)
   const [htmlEditorOpen, setHtmlEditorOpen] = useState(false)
   const config = widget.config
+  useEffect(preloadCodeEditor, [])
 
   const inlineHtml = inlineHtmlOf(config)
   const htmlName = inlineHtmlNameOf(config)
@@ -45,7 +45,7 @@ export function WidgetCodePanel({
 
   return (
     <section
-      className={embedded ? 'space-y-3' : 'space-y-3 rounded-xl border border-border p-3'}
+      className={embedded ? 'space-y-3' : 'space-y-3 rounded-lg border border-border p-3'}
       aria-label={embedded ? t('designer.properties.htmlAndScript') : undefined}
     >
       {!embedded && <h3 className="font-semibold">{t('designer.properties.htmlAndScript')}</h3>}
@@ -82,7 +82,7 @@ export function WidgetCodePanel({
               size="icon"
               aria-label={t('designer.properties.removeHtmlCode')}
               title={t('designer.properties.removeHtmlCode')}
-              onClick={() => onChange({ htmlSource: null, htmlFileName: null })}
+              onClick={() => onChange({ htmlSource: null, htmlFileName: null, htmlTagRefs: null })}
             >
               <Trash2 size={14} />
             </Button>
@@ -92,6 +92,8 @@ export function WidgetCodePanel({
           {linkedHtml ? t('designer.properties.htmlLinkedLegacyHint') : t('designer.properties.htmlCodeHint')}
         </p>
       </div>
+
+      {inlineHtml && <HtmlTagRefsList html={inlineHtml} config={config} tags={tagsQuery.data} onChange={onChange} />}
 
       <p className="text-xs text-muted-foreground">
         {t('scripts.codePanel.scriptsMoved')}{' '}
@@ -106,21 +108,26 @@ export function WidgetCodePanel({
         </Button>
       </p>
       {htmlEditorOpen && projectId && (
-        <Suspense fallback={null}>
-          <CodeEditorDialog
-            key={widget.id}
-            projectId={projectId}
-            kind="HTML"
-            inline={{
-              name: linkedHtml ? linkedHtml.name : htmlName,
-              source: inlineHtml || linkedHtml?.source || '',
-            }}
-            onInlineSave={({ name, source }) =>
-              onChange({ htmlSource: source, htmlFileName: name, ...(config.htmlAssetId ? { htmlAssetId: null } : {}) })
-            }
-            onClose={() => setHtmlEditorOpen(false)}
-          />
-        </Suspense>
+        <CodeEditorDialog
+          key={widget.id}
+          projectId={projectId}
+          kind="HTML"
+          inline={{
+            name: linkedHtml ? linkedHtml.name : htmlName,
+            source: inlineHtml || linkedHtml?.source || '',
+          }}
+          onInlineSave={({ name, source }) => {
+            // Tags named in the code are resolved now; kept as they were while the tags are not loaded.
+            const refs = tagsQuery.data ? resolveHtmlTagRefs(scanHtmlTagNames(source), tagsQuery.data) : undefined
+            onChange({
+              htmlSource: source,
+              htmlFileName: name,
+              ...(config.htmlAssetId ? { htmlAssetId: null } : {}),
+              ...(refs ? { htmlTagRefs: refs.length ? refs : null } : {}),
+            })
+          }}
+          onClose={() => setHtmlEditorOpen(false)}
+        />
       )}
     </section>
   )

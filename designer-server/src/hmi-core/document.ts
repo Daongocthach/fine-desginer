@@ -463,6 +463,26 @@ function collectAssets(value: unknown, into: Set<string>, depth = 0) {
   else if (value && typeof value === 'object') Object.values(value).forEach((item) => collectAssets(item, into, depth + 1));
 }
 
+/**
+ * Tags an HTML widget's code names (`config.htmlTagRefs`, resolved by the
+ * designer when the HTML is saved): all read, those with `write` written too.
+ */
+export function htmlTagReferences(props: unknown): { tagIds: string[]; writableTagIds: string[] } {
+  const refs = props && typeof props === 'object' ? (props as Record<string, unknown>).htmlTagRefs : undefined;
+  const tagIds = new Set<string>();
+  const writable = new Set<string>();
+  if (Array.isArray(refs)) {
+    for (const ref of refs.slice(0, 200)) {
+      if (!ref || typeof ref !== 'object') continue;
+      const { tagId, write } = ref as Record<string, unknown>;
+      if (!isUuid(tagId)) continue;
+      tagIds.add(tagId);
+      if (write === true) writable.add(tagId);
+    }
+  }
+  return { tagIds: [...tagIds], writableTagIds: [...writable] };
+}
+
 export function collectReferences(nodes: Readonly<Record<NodeId, DocNode>>): DocumentReferences {
   const components = new Map<string, { id: string; version: number }>();
   const tagIds = new Set<string>();
@@ -478,6 +498,10 @@ export function collectReferences(nodes: Readonly<Record<NodeId, DocNode>>): Doc
     }
     // Text templates only read their tags.
     for (const tagId of textTemplateTagIds(node.props)) tagIds.add(tagId);
+    // HTML widgets read and write the tags their code names.
+    const html = htmlTagReferences(node.props);
+    html.tagIds.forEach((id) => tagIds.add(id));
+    html.writableTagIds.forEach((id) => writable.add(id));
     // Binding formulas read their extra tags too.
     for (const tagId of formulaTagIdsOfMeta(node.meta)) tagIds.add(tagId);
     for (const action of node.actions ?? []) {
@@ -521,6 +545,7 @@ export function collectReadTagIds(nodes: Readonly<Record<NodeId, DocNode>>): str
   for (const node of Object.values(nodes)) {
     for (const binding of Object.values(node.bindings ?? {})) if (binding?.tagId && binding.mode !== 'write') ids.add(binding.tagId);
     for (const tagId of textTemplateTagIds(node.props)) ids.add(tagId);
+    for (const tagId of htmlTagReferences(node.props).tagIds) ids.add(tagId);
     for (const tagId of formulaTagIdsOfMeta(node.meta)) ids.add(tagId);
     for (const action of node.actions ?? []) {
       const mode = action.config?.mode;

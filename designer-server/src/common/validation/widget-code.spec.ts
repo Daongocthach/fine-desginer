@@ -27,6 +27,28 @@ describe('widget code references', () => {
       validateWidgetCode(db, 'project', { scriptAssetId: id }),
     ).rejects.toThrow(BadRequestException);
   });
+  it('accepts well-formed HTML tag references', async () => {
+    await validateWidgetCode(db, 'project', {
+      htmlTagRefs: [
+        { name: 'Tank1.Level', tagId: id },
+        { name: 'Pump1.Start', tagId: id, write: true },
+      ],
+    });
+    await validateWidgetCode(db, 'project', { htmlTagRefs: null });
+  });
+  it('rejects malformed HTML tag references', async () => {
+    for (const htmlTagRefs of [
+      'x',
+      [{ name: 'A', tagId: 'nope' }],
+      [{ name: '', tagId: id }],
+      [{ name: 'A', tagId: id, write: 'yes' }],
+      [{ name: 'A', tagId: id, extra: 1 }],
+      Array.from({ length: 201 }, () => ({ name: 'A', tagId: id })),
+    ])
+      await expect(
+        validateWidgetCode(db, 'project', { htmlTagRefs }),
+      ).rejects.toThrow(BadRequestException);
+  });
   it('accepts inline HTML without querying assets', async () => {
     await validateWidgetCode(db, 'project', {
       htmlSource: '<div>ok</div>',
