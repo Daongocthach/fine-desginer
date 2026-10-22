@@ -1,7 +1,7 @@
 import { useState, useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { WidgetComponentProps } from '../types'
-import { widgetText as text } from '../utils/widget-values.utils'
+import { widgetText as text, formatWidgetNumber } from '../utils/widget-values.utils'
 import { ChartNoData } from './SampleData'
 import { useWidgetSampleMode } from '../hooks/useWidgetSampleMode'
 import { chartLegendSettings, normalizeChartSeries, seriesLabel } from '../utils/chart-series.utils'
@@ -194,7 +194,10 @@ export function ScatterChartWidget({ widget, value, values, runtime }: WidgetCom
                 label: labels[s.id],
                 color: s.color,
                 hidden: hiddenSeries[s.id] || s.visible === false,
-                value: reading?.x !== undefined && reading?.y !== undefined ? `${reading.x}, ${reading.y}` : undefined,
+                value:
+                  reading?.x !== undefined && reading?.y !== undefined
+                    ? `${formatWidgetNumber(reading.x)}, ${formatWidgetNumber(reading.y)}`
+                    : undefined,
               }
             })}
           />

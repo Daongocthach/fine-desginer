@@ -2367,7 +2367,7 @@ export const vi = {
       },
       options: {
         label: 'Nhãn',
-      noLabel: 'Không có nhãn',
+        noLabel: 'Không có nhãn',
         value: 'Giá trị',
         labelOf: 'Nhãn tùy chọn {{index}}',
         valueOf: 'Giá trị tùy chọn {{index}}',
@@ -2488,6 +2488,7 @@ export const vi = {
         showLegend: 'Hiển thị chú giải',
         barMode: 'Chế độ',
         holeSize: 'Kích thước lỗ',
+        showValueAxis: 'Trục giá trị',
         showTimeAxis: 'Trục thời gian',
         increase: 'Tăng giá trị',
         textStyle: 'Định dạng',

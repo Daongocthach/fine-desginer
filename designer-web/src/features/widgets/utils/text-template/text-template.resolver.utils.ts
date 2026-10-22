@@ -17,6 +17,7 @@ import {
   TEXT_TEMPLATE_VERSION,
 } from './text-template.constants'
 import { getParsedTextTemplate } from './text-template.parser.utils'
+import { DEFAULT_VALUE_DECIMALS } from '@/features/widgets/utils/widget-values.utils'
 
 function isVariable(value: unknown): value is TextTemplateVariable {
   if (!value || typeof value !== 'object') return false
@@ -147,7 +148,10 @@ function applyFilters(placeholder: TextTemplatePlaceholderSegment, reading: TagV
       else available = false
     }
   }
-  if (available && (typeof value === 'string' || typeof value === 'boolean' || typeof value === 'number'))
+  // Numbers without a `fixed` filter show with the default decimals.
+  if (available && typeof value === 'number')
+    return { text: formatFixed(value, DEFAULT_VALUE_DECIMALS), available: true }
+  if (available && (typeof value === 'string' || typeof value === 'boolean'))
     return { text: String(value), available: true }
   return { text: fallback ?? TEXT_TEMPLATE_MISSING_TEXT, available: false }
 }

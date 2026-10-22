@@ -84,10 +84,13 @@ describe('chart data regressions', () => {
     expect(container.querySelectorAll('polyline')).toHaveLength(2)
   })
   it('resets history when a series is bound to another tag', () => {
-    const widget = chart('REALTIME_TREND')
+    const widget = chart('REALTIME_TREND', { valueAxis: false })
     const { container, rerender } = renderWithProviders(<LineChartWidget widget={widget} values={{ a: 20 }} runtime />)
     rerender(<LineChartWidget widget={widget} values={{ a: 40 }} runtime />)
-    const rebound = chart('REALTIME_TREND', { series: [{ id: 'a', name: 'A', color: '#ff0000', tagId: 'new-tag' }] })
+    const rebound = chart('REALTIME_TREND', {
+      valueAxis: false,
+      series: [{ id: 'a', name: 'A', color: '#ff0000', tagId: 'new-tag' }],
+    })
     rerender(<LineChartWidget widget={rebound} values={{ a: 40 }} runtime />)
     expect(container.querySelectorAll('circle')).toHaveLength(1)
   })
@@ -99,12 +102,12 @@ describe('chart data regressions', () => {
       expect(element.outerHTML).not.toMatch(/NaN|Infinity/)
   })
   it('fills each stacked area above the previous boundary', () => {
-    const widget = chart('AREA_CHART', { areaMode: 'stacked', autoScale: true })
+    const widget = chart('AREA_CHART', { areaMode: 'stacked', autoScale: true, valueAxis: false })
     const { container } = renderWithProviders(<LineChartWidget widget={widget} values={{ a: 20, b: 30 }} runtime />)
     expect(container.querySelectorAll('path')[1]).toHaveAttribute('d', 'M 200.0,30.0 L 200.0,84.0 Z')
   })
   it('preserves negative stacked area values', () => {
-    const widget = chart('AREA_CHART', { areaMode: 'stacked', autoScale: true })
+    const widget = chart('AREA_CHART', { areaMode: 'stacked', autoScale: true, valueAxis: false })
     const { container } = renderWithProviders(<LineChartWidget widget={widget} values={{ a: -20, b: -30 }} runtime />)
     expect(container.querySelectorAll('polyline')[0]).toHaveAttribute('points', '200.0,66.0')
     expect(container.querySelectorAll('polyline')[1]).toHaveAttribute('points', '200.0,120.0')

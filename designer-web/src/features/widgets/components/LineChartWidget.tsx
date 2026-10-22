@@ -2,7 +2,7 @@ import { useState, useMemo } from 'react'
 import { useTagHistory } from '@/features/monitoring/hooks/useMonitoring'
 import { useTranslation } from 'react-i18next'
 import type { WidgetComponentProps } from '../types'
-import { widgetText as text } from '../utils/widget-values.utils'
+import { widgetText as text, formatDisplayValue } from '../utils/widget-values.utils'
 import { ChartNoData, SampleDataBadge } from './SampleData'
 import { useWidgetSampleMode } from '../hooks/useWidgetSampleMode'
 import { chartLegendSettings, normalizeChartSeries, seriesLabel } from '../utils/chart-series.utils'
@@ -56,12 +56,17 @@ export function LineChartWidget({ widget, value, values, runtime, projectId }: W
         : 30
   const defaultLineWidth = typeof config.lineWidth === 'number' && config.lineWidth > 0 ? config.lineWidth : 2.5
   const unit = typeof config.unit === 'string' ? config.unit : ''
-  // Value axis (opt-in): tick labels on the left, grid lines on the ticks and a chart that fills its box.
-  const valueAxis = config.valueAxis === true
+  // Value axis (on unless turned off): tick labels on the left, grid lines on the ticks and a chart that fills its box.
+  const valueAxis = config.valueAxis !== false
   const valueTicks =
     typeof config.valueTicks === 'number' && config.valueTicks >= 2 ? Math.min(11, Math.floor(config.valueTicks)) : 5
+  // With the value axis the time axis gets evenly spaced ticks too.
   const timeTicks =
-    typeof config.timeTicks === 'number' && config.timeTicks >= 2 ? Math.min(13, Math.floor(config.timeTicks)) : 0
+    typeof config.timeTicks === 'number' && config.timeTicks >= 2
+      ? Math.min(13, Math.floor(config.timeTicks))
+      : valueAxis
+        ? 5
+        : 0
   const timeFormat: Intl.DateTimeFormatOptions =
     config.timeFormat === 'HH:mm' ? { hour: '2-digit', minute: '2-digit', hour12: false } : {}
   const formatTime = (ms: number) => new Date(ms).toLocaleTimeString(undefined, timeFormat)
@@ -399,7 +404,9 @@ export function LineChartWidget({ widget, value, values, runtime, projectId }: W
                     <div key={s.id} className="flex items-center gap-1.5">
                       <span className="h-1.5 w-1.5 rounded-full" style={{ backgroundColor: s.color }} />
                       <span className="text-slate-300">{labels[s.id]}:</span>
-                      <span className="font-mono font-bold">{val !== undefined ? `${val} ${unit}` : '—'}</span>
+                      <span className="font-mono font-bold">
+                        {val !== undefined ? `${formatDisplayValue(val)} ${unit}` : '—'}
+                      </span>
                     </div>
                   )
                 })}
@@ -414,7 +421,7 @@ export function LineChartWidget({ widget, value, values, runtime, projectId }: W
                       <span className="-rotate-90 whitespace-nowrap text-[10px] text-hmi-text-muted">{axisTitle}</span>
                     </span>
                   )}
-                  <div className="relative w-7 font-mono text-[10px] text-hmi-text-muted">
+                  <div className="relative w-7 font-mono text-[10px] text-hmi-text-muted" data-chart-value-axis>
                     {axisTicks.map((tick) => (
                       <span
                         key={tick.y}

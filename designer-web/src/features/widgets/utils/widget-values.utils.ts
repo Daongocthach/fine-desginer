@@ -71,9 +71,24 @@ export function basicFontStyle(config: Record<string, unknown>) {
   }
 }
 
-/** A number with a fixed count of decimals when `decimals` is a valid integer, else unchanged. */
-export function formatWidgetNumber(value: number, decimals: unknown): string {
+/** Decimals of displayed numbers when a widget sets none. */
+export const DEFAULT_VALUE_DECIMALS = 2
+
+/** Decimals a widget asked for (an integer 0–10), else `DEFAULT_VALUE_DECIMALS`. */
+export function valueDecimals(decimals: unknown): number {
   return typeof decimals === 'number' && Number.isInteger(decimals) && decimals >= 0 && decimals <= 10
-    ? value.toFixed(decimals)
-    : String(value)
+    ? decimals
+    : DEFAULT_VALUE_DECIMALS
+}
+
+/** A number with a fixed count of decimals (`decimals`, default 2); "-0.00" shows as "0.00". */
+export function formatWidgetNumber(value: number, decimals?: unknown): string {
+  if (!Number.isFinite(value)) return String(value)
+  const text = value.toFixed(valueDecimals(decimals))
+  return /^-0(\.0+)?$/.test(text) ? text.slice(1) : text
+}
+
+/** Display text of a value: numbers rounded like `formatWidgetNumber`, anything else as text. */
+export function formatDisplayValue(value: unknown, decimals?: unknown): string {
+  return typeof value === 'number' ? formatWidgetNumber(value, decimals) : String(value)
 }

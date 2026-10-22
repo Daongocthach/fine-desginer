@@ -30,6 +30,7 @@ export function TextBox({
 }
 
 import { useWidgetViewer } from '../hooks/useWidgetViewer'
+import { formatWidgetNumber } from '@/features/widgets/utils/widget-values.utils'
 
 export function TextWidget({ widget, value, runtime }: WidgetComponentProps) {
   const { t } = useTranslation()
@@ -46,7 +47,11 @@ export function TextWidget({ widget, value, runtime }: WidgetComponentProps) {
       textContent = t('widgets.viewer.placeholder', 'Người vận hành')
     }
   } else {
-    textContent = String(value ?? config.text ?? config.label ?? t('designer.palette.items.TEXT'))
+    // A bound number shows with the widget's decimals (default 2).
+    textContent =
+      typeof value === 'number'
+        ? formatWidgetNumber(value, config.decimals)
+        : String(value ?? config.text ?? config.label ?? t('designer.palette.items.TEXT'))
   }
 
   // The widget frame (WidgetRenderer) already paints `background`; the text box stays transparent.

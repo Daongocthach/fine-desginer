@@ -103,7 +103,7 @@ describe('text template bindings', () => {
       tb: reading(2),
       tcolor: reading('#f00'),
     })
-    expect(values).toEqual({ text: '1 / 2.0 / -- / 1', color: '#f00' })
+    expect(values).toEqual({ text: '1.00 / 2.0 / -- / 1.00', color: '#f00' })
   })
 
   it('ignores templates on other widget types and keeps legacy text', () => {

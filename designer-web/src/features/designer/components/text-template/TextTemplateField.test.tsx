@@ -213,7 +213,7 @@ describe('TextTemplateField', () => {
     const dialog = await screen.findByRole('dialog', { name: 'Biến: temp' })
     expect(within(dialog).getByText('Áp dụng cho tất cả vị trí dùng biến temp')).toBeInTheDocument()
     // The token menu shows the live value and data type before changing the tag.
-    expect(within(dialog).getByText('28')).toBeInTheDocument()
+    expect(within(dialog).getByText('28.00')).toBeInTheDocument()
     expect(within(dialog).getByText('Double')).toBeInTheDocument()
     await user.click(within(dialog).getByRole('button', { name: 'Đổi tag' }))
     const manager = await screen.findByRole('dialog', { name: 'Quản lý tag' })

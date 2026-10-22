@@ -1,7 +1,7 @@
 import type { CSSProperties, ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { ChartLegendSettings } from '../utils/chart-series.utils'
-import { widgetText as text } from '../utils/widget-values.utils'
+import { formatWidgetNumber, widgetText as text } from '../utils/widget-values.utils'
 import { cn } from '@/utils/cn'
 
 export interface ChartLegendItem {
@@ -89,7 +89,9 @@ export function ChartLegend({
             />
             <span className={cn('min-w-0 truncate', item.hidden && 'line-through')}>{item.label}</span>
             {settings.showValue && item.value !== undefined && item.value !== null && (
-              <span className="shrink-0 font-mono font-semibold tabular-nums text-hmi-text">{item.value}</span>
+              <span className="shrink-0 font-mono font-semibold tabular-nums text-hmi-text">
+                {typeof item.value === 'number' ? formatWidgetNumber(item.value) : item.value}
+              </span>
             )}
           </>
         )

@@ -54,7 +54,7 @@ describe('WidgetRenderer text templates', () => {
     const { rerender, container } = renderWithProviders(<WidgetRenderer widget={widget} values={values} />)
     expect(container.textContent).toBe('Nhiệt độ: 28.0 °C\nÁp suất: N/A')
     rerender(<WidgetRenderer widget={widget} values={{ ...values, 'tag-p': reading(6.2) }} />)
-    expect(container.textContent).toBe('Nhiệt độ: 28.0 °C\nÁp suất: 6.2')
+    expect(container.textContent).toBe('Nhiệt độ: 28.0 °C\nÁp suất: 6.20')
   })
 
   it('keeps color bindings working with a template', () => {

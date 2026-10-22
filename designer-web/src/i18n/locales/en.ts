@@ -1136,7 +1136,8 @@ export const en: TranslationResource = {
           tbl: 'Tee, branch left',
           lrtb: 'Cross',
         },
-        scadaHint: 'Pumps, motors, valves and tanks are equipment drawings with their own colors; pipes and gauges are drawn to the frame.',
+        scadaHint:
+          'Pumps, motors, valves and tanks are equipment drawings with their own colors; pipes and gauges are drawn to the frame.',
       },
       preview: {
         navigation: 'Go',
@@ -2491,6 +2492,7 @@ export const en: TranslationResource = {
         showLegend: 'Show legend',
         barMode: 'Mode',
         holeSize: 'Hole size',
+        showValueAxis: 'Value axis',
         showTimeAxis: 'Time axis',
         increase: 'Increase value',
         textStyle: 'Format',

@@ -54,16 +54,26 @@ describe('Chart Widget System Upgrades', () => {
       expect(container.textContent).toContain('Nhiệt độ 1')
       expect(container.textContent).toContain('Nhiệt độ 2')
       expect(container.textContent).toContain('Nhiệt độ 3')
-      expect(legendItem(container, 's1')?.textContent).toBe('Nhiệt độ 125')
-      expect(legendItem(container, 's2')?.textContent).toContain('30')
-      expect(legendItem(container, 's3')?.textContent).toContain('35')
+      // The legend shows names only by default.
+      expect(legendItem(container, 's1')?.textContent).toBe('Nhiệt độ 1')
+      expect(legendItem(container, 's2')?.textContent).toBe('Nhiệt độ 2')
+      expect(legendItem(container, 's3')?.textContent).toBe('Nhiệt độ 3')
+      // Line charts show the value (Y) axis by default.
+      expect(container.querySelector('[data-chart-value-axis]')?.children.length).toBe(5)
 
       const polylines = container.querySelectorAll('polyline')
       expect(polylines.length).toBeGreaterThanOrEqual(3)
     })
 
+    it('hides the value axis when it is turned off', () => {
+      const widget = widgetOf('REALTIME_TREND', { valueAxis: false })
+      const { container } = renderWithProviders(<LineChartWidget widget={widget} values={{ value: 1 }} runtime />)
+      expect(container.querySelector('[data-chart-value-axis]')).toBeNull()
+    })
+
     it('renders with legacy 2-series config (value and value2)', () => {
       const widget = widgetOf('REALTIME_TREND', {
+        legendShowValue: true,
         lines: [
           { label: 'Inlet', color: '#2563eb' },
           { label: 'Outlet', color: '#16a34a' },
@@ -79,8 +89,8 @@ describe('Chart Widget System Upgrades', () => {
 
       expect(container.textContent).toContain('Inlet')
       expect(container.textContent).toContain('Outlet')
-      expect(legendItem(container, 'series_1')?.textContent).toBe('Inlet40')
-      expect(legendItem(container, 'series_2')?.textContent).toBe('Outlet60')
+      expect(legendItem(container, 'series_1')?.textContent).toBe('Inlet40.00')
+      expect(legendItem(container, 'series_2')?.textContent).toBe('Outlet60.00')
     })
   })
 
@@ -299,6 +309,7 @@ describe('Chart Widget System Upgrades', () => {
 
     it('keeps a hidden pie slice in the legend so it can be shown again', () => {
       const widget = widgetOf('PIE_CHART', {
+        legendShowValue: true,
         series: [
           { id: 'x', name: 'X', color: '#ff0000', staticValue: 60 },
           { id: 'y', name: '', color: '#00ff00', staticValue: 40 },

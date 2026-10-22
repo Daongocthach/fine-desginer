@@ -1,6 +1,7 @@
 import { useId } from 'react'
 import type { FlowMeterProps } from '../../types/scada-components.types'
 import { cn } from '@/utils/cn'
+import { formatWidgetNumber } from '@/features/widgets/utils/widget-values.utils'
 
 export function FlowMeter({
   value,
@@ -67,14 +68,14 @@ export function FlowMeter({
             {tagCode}
           </text>
           <text x="55" y="52" fill="#38bdf8" fontSize="10" fontWeight="800" textAnchor="middle" fontFamily="monospace">
-            {valueText ?? clamped.toFixed(1)}
+            {valueText ?? formatWidgetNumber(clamped)}
           </text>
         </g>
 
         {/* Digital value label plate */}
         <rect x="18" y="112" width="74" height="16" rx="3" fill="#020617" stroke="#334155" strokeWidth="1" />
         <text x="55" y="124" fill="#f8fafc" fontSize="9" fontWeight="700" textAnchor="middle" fontFamily="monospace">
-          {valueText ?? clamped.toFixed(1)}{' '}
+          {valueText ?? formatWidgetNumber(clamped)}{' '}
           <tspan fontSize="7" fill="#94a3b8">
             {unit}
           </tspan>

@@ -99,6 +99,11 @@ function useDraft() {
 }
 
 /** One input control: `inputType: 'number'` is the numeric entry (limits, keypad), anything else free text. */
+/** Value of an operator input: the widget's decimals when set, else the number as typed (no default rounding). */
+function inputNumber(value: number, decimals: unknown) {
+  return typeof decimals === 'number' ? formatWidgetNumber(value, decimals) : String(value)
+}
+
 export function InputWidget(props: WidgetComponentProps) {
   return props.widget.config.inputType === 'number' ? <NumericInput {...props} /> : <TextInput {...props} />
 }
@@ -786,7 +791,7 @@ function NumericInput({ widget, value, onValueChange, writePending }: WidgetComp
               aria-label={name}
               aria-invalid={error ? true : undefined}
               aria-busy={writePending || undefined}
-              value={draft ?? (current === undefined ? '' : formatWidgetNumber(current, config.decimals))}
+              value={draft ?? (current === undefined ? '' : inputNumber(current, config.decimals))}
               placeholder={text(config.placeholder)}
               readOnly={keypad}
               onClick={keypad ? openKeypad : undefined}
@@ -869,7 +874,7 @@ function NumericInput({ widget, value, onValueChange, writePending }: WidgetComp
     >
       <input
         readOnly
-        value={current === undefined ? '' : formatWidgetNumber(current, config.decimals)}
+        value={current === undefined ? '' : inputNumber(current, config.decimals)}
         placeholder={text(config.placeholder)}
         className={`min-w-0 flex-1 bg-transparent px-3 text-right font-mono outline-hidden ${
           hasCustomTextColor ? '' : 'text-hmi-text '

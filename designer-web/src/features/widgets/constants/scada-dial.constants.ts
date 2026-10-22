@@ -43,7 +43,7 @@ export const DIAL_DEFAULTS = {
   min: 0,
   max: 10,
   value: 4,
-  decimals: 1,
+  decimals: 2,
   majorTicks: 5,
   lowColor: '#f59e0b',
   highColor: '#ef4444',

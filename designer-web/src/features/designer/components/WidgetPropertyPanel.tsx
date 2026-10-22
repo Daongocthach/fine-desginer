@@ -22,6 +22,7 @@ import { WidgetDesignPanel } from './inspector/WidgetDesignPanel'
 import { CONTEXTUAL_DESIGN_TYPES } from '../utils/inspector.utils'
 import { WidgetOperationPanel } from './WidgetOperationPanel'
 import type { DesignerWidget, WidgetConfig, WidgetPatch } from '@/features/widgets/types'
+import { DEFAULT_VALUE_DECIMALS } from '@/features/widgets/utils/widget-values.utils'
 
 interface WidgetPropertyPanelProps {
   /** Sidebar tab to show; the tab bar itself belongs to `DesignerRightSidebar`. */
@@ -194,7 +195,7 @@ function LegacyDesignPanel({ widget, widgets, onChange, onConfigChange, projectI
             {text('unit', t('designer.properties.unit'))}
           </PropPair>
           <PropPair>
-            {num('decimals', t('designer.properties.decimals'), 0, { min: 0, max: 6 })}
+            {num('decimals', t('designer.properties.decimals'), DEFAULT_VALUE_DECIMALS, { min: 0, max: 6 })}
             <IconControl
               label={t('designer.properties.iconName')}
               value={stringValue(config.icon, '')}

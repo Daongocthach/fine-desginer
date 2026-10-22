@@ -56,7 +56,7 @@ describe('ScadaTankLiquid', () => {
     expect(container.querySelector('svg')?.getAttribute('data-tank-status')).toBe('high')
     expect(container.querySelectorAll('[data-tank-threshold]')).toHaveLength(2)
     expect(container.querySelector('[data-tank-scale]')?.textContent).toContain('100')
-    expect(container.querySelector('[data-tank-badge]')?.textContent).toContain('95.0 m³')
+    expect(container.querySelector('[data-tank-badge]')?.textContent).toContain('95.00 m³')
   })
 
   it('shows a rising or falling arrow for a few seconds after a change', () => {
@@ -100,7 +100,7 @@ describe('ScadaTankLiquid', () => {
         scadaLevelTitle: 'LT-101',
       }),
     )
-    expect(readout()?.textContent).toBe('LT-1012.9 m')
+    expect(readout()?.textContent).toBe('LT-1012.85 m')
     expect(readout()?.querySelector('rect[stroke="#ef4444"]')).not.toBeNull()
   })
 })

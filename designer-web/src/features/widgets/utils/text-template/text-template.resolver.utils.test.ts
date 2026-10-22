@@ -31,8 +31,8 @@ describe('resolveTextTemplate', () => {
   it('renders one and several tags, repeating aliases', () => {
     const snapshot = { 'tag-temp': reading(28.5), 'tag-p': reading(6.2) }
     const variables = { temp: 'tag-temp', pressure: 'tag-p' }
-    expect(render('Nhiệt độ: {{temp}} °C', snapshot)).toBe('Nhiệt độ: 28.5 °C')
-    expect(render('{{temp}}/{{pressure | fixed:2}}\n{{temp}}', snapshot, variables)).toBe('28.5/6.20\n28.5')
+    expect(render('Nhiệt độ: {{temp}} °C', snapshot)).toBe('Nhiệt độ: 28.50 °C')
+    expect(render('{{temp}}/{{pressure | fixed:2}}\n{{temp}}', snapshot, variables)).toBe('28.50/6.20\n28.50')
   })
 
   it('keeps trailing zeros, negative numbers and the fixed limits', () => {
@@ -56,7 +56,7 @@ describe('resolveTextTemplate', () => {
   })
 
   it('treats 0 and false as values, not as missing', () => {
-    expect(render('{{temp | fallback:"N/A"}}', { 'tag-temp': reading(0) })).toBe('0')
+    expect(render('{{temp | fallback:"N/A"}}', { 'tag-temp': reading(0) })).toBe('0.00')
     expect(render('{{temp}}', { 'tag-temp': reading(false) })).toBe('false')
     expect(render('{{temp}}', { 'tag-temp': reading('') })).toBe('')
   })
@@ -72,16 +72,16 @@ describe('resolveTextTemplate', () => {
 
   it('accepts readings without quality and non-bad qualities', () => {
     const snapshot = { 'tag-temp': { value: 3, timestamp: 't', datasourceId: 'd' } } as unknown as TagValueSnapshot
-    expect(render('{{temp}}', snapshot)).toBe('3')
-    expect(render('{{temp}}', { 'tag-temp': reading(4, 'FORCED') })).toBe('4')
-    expect(render('{{temp}}', { 'tag-temp': reading(5, 'Uncertain') })).toBe('5')
+    expect(render('{{temp}}', snapshot)).toBe('3.00')
+    expect(render('{{temp}}', { 'tag-temp': reading(4, 'FORCED') })).toBe('4.00')
+    expect(render('{{temp}}', { 'tag-temp': reading(5, 'Uncertain') })).toBe('5.00')
   })
 
   it('renders unlinked aliases and broken placeholders deterministically', () => {
     expect(render('A {{other}} B', {})).toBe('A -- B')
     expect(render('A {{other | fallback:"?"}} B', {})).toBe('A ? B')
     expect(render('A {{temp | round}} B', { 'tag-temp': reading(1) })).toBe('A -- B')
-    expect(render('A {{temp | fixed:1\nB {{temp}}', { 'tag-temp': reading(1) })).toBe('A --\nB 1')
+    expect(render('A {{temp | fixed:1\nB {{temp}}', { 'tag-temp': reading(1) })).toBe('A --\nB 1.00')
     expect(render('Escaped \\{{temp}}', { 'tag-temp': reading(1) })).toBe('Escaped {{temp}}')
   })
 

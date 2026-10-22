@@ -1,6 +1,7 @@
 import type { TFunction } from 'i18next'
 import type { WidgetBinding, WidgetConfig } from '../types'
 import { pickTextStyle, resolveTextStyle, TEXT_STYLE_KEYS, type TextStyle } from './text-style.utils'
+import { DEFAULT_VALUE_DECIMALS, formatWidgetNumber } from '@/features/widgets/utils/widget-values.utils'
 
 /**
  * Data model of the TAG_TABLE (status table) widget.
@@ -274,13 +275,10 @@ export function tagListSettings(config: WidgetConfig): TagListSettings {
   }
 }
 
-/** Display text of a live reading: numbers with at most `decimals` decimals. */
-export function formatTagReading(value: unknown, decimals = 2): string {
+/** Display text of a live reading: numbers with `decimals` decimals (default 2). */
+export function formatTagReading(value: unknown, decimals = DEFAULT_VALUE_DECIMALS): string {
   if (value === undefined || value === null) return '—'
-  if (typeof value === 'number') {
-    if (!Number.isFinite(value)) return String(value)
-    return Number.isInteger(value) ? String(value) : String(Number(value.toFixed(decimals)))
-  }
+  if (typeof value === 'number') return formatWidgetNumber(value, decimals)
   if (typeof value === 'object') return JSON.stringify(value)
   return String(value)
 }

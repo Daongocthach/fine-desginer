@@ -12,6 +12,7 @@ import { scadaFillsFrame } from '../utils/scada-resize.utils'
 import {
   basicFontStyle,
   formatWidgetNumber,
+  valueDecimals,
   widgetNumber as number,
   widgetText as text,
 } from '../utils/widget-values.utils'
@@ -75,7 +76,7 @@ export function NumericValueWidget({ widget, value, tagSnapshot, runtime }: Widg
     rawValue = value ?? config.value ?? 0
   }
 
-  const decimals = typeof config.decimals === 'number' ? config.decimals : 0
+  const decimals = valueDecimals(config.decimals)
   const format = typeof config.format === 'string' ? config.format : 'number'
 
   // Apply valueMap if present
@@ -621,13 +622,7 @@ function IconGraphic({ widget, values, runtime, tagSnapshot }: WidgetComponentPr
   }
   // SVG code icons can no longer be created; saved ones keep drawing.
   if (iconSetOf(config) === 'svg') {
-    return (
-      <SvgCodeIcon
-        svg={config.svg}
-        color={config.color}
-        alt={text(config.alt, widget.name ?? '')}
-      />
-    )
+    return <SvgCodeIcon svg={config.svg} color={config.color} alt={text(config.alt, widget.name ?? '')} />
   }
   if (iconSetOf(config) === 'scada') {
     const symbol = scadaSymbol(config.symbol)

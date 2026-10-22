@@ -83,6 +83,7 @@ import type {
   BarChartMode,
   AreaChartMode,
 } from '@/features/widgets/types/chart.types'
+import { DEFAULT_VALUE_DECIMALS } from '@/features/widgets/utils/widget-values.utils'
 
 export interface WidgetDesignPanelProps {
   widget: DesignerWidget
@@ -1071,7 +1072,7 @@ function InputDesign({ widget, onConfigChange, onChange, projectId, layout, effe
           <Section id="number" title={t('designer.inspector.groups.number')}>
             <NumberControl
               label={t('designer.inspector.fields.decimals')}
-              value={configNumber(config, 'decimals', 0)}
+              value={configNumber(config, 'decimals', DEFAULT_VALUE_DECIMALS)}
               min={0}
               max={6}
               onChange={(decimals) => onConfigChange({ decimals })}
@@ -1342,7 +1343,7 @@ function ProgressDesign({ widget, onConfigChange, onChange, projectId, layout, e
           />
           <NumberControl
             label={t('designer.inspector.fields.decimals')}
-            value={configNumber(config, 'decimals', 0)}
+            value={configNumber(config, 'decimals', DEFAULT_VALUE_DECIMALS)}
             min={0}
             max={6}
             onChange={(decimals) => onConfigChange({ decimals })}
@@ -1604,6 +1605,11 @@ function ChartDesign({ widget, onConfigChange, onChange, projectId, layout, effe
               label={t('designer.inspector.fields.showTimeAxis')}
               value={configBoolean(config, 'showTimeAxis', true)}
               onChange={(showTimeAxis) => onConfigChange({ showTimeAxis })}
+            />
+            <ToggleControl
+              label={t('designer.inspector.fields.showValueAxis')}
+              value={configBoolean(config, 'valueAxis', true)}
+              onChange={(valueAxis) => onConfigChange({ valueAxis })}
             />
             <ToggleControl
               label={t('designer.inspector.fields.showPoints')}

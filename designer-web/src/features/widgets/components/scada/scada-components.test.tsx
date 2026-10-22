@@ -90,7 +90,7 @@ describe('SCADA RawWaterBasin, PressureGauge and FlowMeter', () => {
   it('renders flow meter with flow value', () => {
     render(<FlowMeter value={42.5} tagCode="FT-101" />)
     expect(screen.getByText('FT-101')).toBeInTheDocument()
-    expect(screen.getAllByText('42.5').length).toBeGreaterThan(0)
+    expect(screen.getAllByText('42.50').length).toBeGreaterThan(0)
   })
 })
 

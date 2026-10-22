@@ -69,7 +69,7 @@ describe('tank liquid settings', () => {
       scadaLevelDisplay: 'value',
       scadaLevelUnit: 'm',
     })
-    expect(tankLevelText(value, 'en')).toBe('2.3 m')
+    expect(tankLevelText(value, 'en')).toBe('2.35 m')
     const percent = readTankLiquid({ scadaLevel: 2.5, scadaLevelMax: 5, scadaLevelDisplay: 'percent' })
     expect(tankLevelText(percent, 'en')).toBe('50 %')
     expect(tankLevelText(readTankLiquid({ scadaLevelDisplay: 'value' }), 'en')).toBe('—')

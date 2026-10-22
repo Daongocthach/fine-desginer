@@ -2337,7 +2337,7 @@ export const zh: TranslationResource = {
       },
       options: {
         label: '标签',
-      noLabel: '无标签',
+        noLabel: '无标签',
         value: '值',
         labelOf: '选项 {{index}} 的标签',
         valueOf: '选项 {{index}} 的值',
@@ -2456,6 +2456,7 @@ export const zh: TranslationResource = {
         showLegend: '显示图例',
         barMode: '模式',
         holeSize: '中心孔大小',
+        showValueAxis: '数值轴',
         showTimeAxis: '时间轴',
         increase: '增大数值',
         textStyle: '格式',

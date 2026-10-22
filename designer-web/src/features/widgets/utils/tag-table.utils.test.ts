@@ -125,7 +125,7 @@ describe('tag list mode settings', () => {
 
   it('formats readings', () => {
     expect(formatTagReading(12.3456)).toBe('12.35')
-    expect(formatTagReading(7)).toBe('7')
+    expect(formatTagReading(7)).toBe('7.00')
     expect(formatTagReading(true)).toBe('true')
     expect(formatTagReading(undefined)).toBe('—')
   })

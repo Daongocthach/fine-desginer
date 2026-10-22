@@ -6,6 +6,7 @@ import { useWidgetSampleMode } from '../hooks/useWidgetSampleMode'
 import { chartLegendSettings, normalizeChartSeries, seriesLabel } from '../utils/chart-series.utils'
 import { ChartLegend, ChartWithLegend } from './ChartLegend'
 import { cn } from '@/utils/cn'
+import { formatWidgetNumber } from '@/features/widgets/utils/widget-values.utils'
 
 const SAMPLE_PIE_VALUES = [40, 25, 20, 15]
 
@@ -144,7 +145,7 @@ export function PieChartWidget({ widget, value, values, runtime }: WidgetCompone
                 label: labels[s.id],
                 color: s.color,
                 hidden: hiddenSeries[s.id] || s.visible === false,
-                value: slice ? `${slice.value} (${slice.percent.toFixed(0)}%)` : undefined,
+                value: slice ? `${formatWidgetNumber(slice.value)} (${slice.percent.toFixed(0)}%)` : undefined,
               }
             })}
           />
@@ -199,7 +200,7 @@ export function PieChartWidget({ widget, value, values, runtime }: WidgetCompone
                     onMouseEnter={() => setHoveredSliceId(slice.id)}
                     onMouseLeave={() => setHoveredSliceId(null)}
                   >
-                    <title>{`${slice.name}: ${slice.value} ${unit} (${slice.percent.toFixed(1)}%)`}</title>
+                    <title>{`${slice.name}: ${formatWidgetNumber(slice.value)} ${unit} (${slice.percent.toFixed(1)}%)`}</title>
                   </path>
                 )
               })}
@@ -211,7 +212,9 @@ export function PieChartWidget({ widget, value, values, runtime }: WidgetCompone
                   {hoveredSlice ? hoveredSlice.name : t('common.total', 'Tổng')}
                 </span>
                 <span className="font-mono font-bold text-xs">
-                  {hoveredSlice ? `${hoveredSlice.value}${unit ? ` ${unit}` : ''}` : total}
+                  {hoveredSlice
+                    ? `${formatWidgetNumber(hoveredSlice.value)}${unit ? ` ${unit}` : ''}`
+                    : formatWidgetNumber(total)}
                 </span>
                 {hoveredSlice && (
                   <span className="font-mono text-[9px] text-primary">{hoveredSlice.percent.toFixed(1)}%</span>

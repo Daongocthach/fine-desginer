@@ -2,7 +2,7 @@ import { HMI_COLORS } from '../constants/hmi-colors.constants'
 import { useState, useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { WidgetComponentProps } from '../types'
-import { widgetText as text } from '../utils/widget-values.utils'
+import { widgetText as text, formatDisplayValue } from '../utils/widget-values.utils'
 import { ChartNoData } from './SampleData'
 import { useWidgetSampleMode } from '../hooks/useWidgetSampleMode'
 import { chartLegendSettings, normalizeChartSeries, seriesLabel } from '../utils/chart-series.utils'
@@ -304,7 +304,7 @@ export function BarChartWidget({ widget, value, values, runtime }: WidgetCompone
                         fill={s.color}
                         rx="0.5"
                       >
-                        <title>{`${labels[s.id]}: ${val} ${unit}`}</title>
+                        <title>{`${labels[s.id]}: ${formatDisplayValue(val)} ${unit}`}</title>
                       </rect>
                     )
                   })
@@ -350,7 +350,7 @@ export function BarChartWidget({ widget, value, values, runtime }: WidgetCompone
                       fill={s.color}
                       rx="0.6"
                     >
-                      <title>{`${labels[s.id]}: ${val} ${unit}`}</title>
+                      <title>{`${labels[s.id]}: ${formatDisplayValue(val)} ${unit}`}</title>
                     </rect>
                   )
                 })

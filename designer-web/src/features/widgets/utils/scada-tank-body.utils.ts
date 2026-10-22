@@ -181,7 +181,7 @@ export function readTankLiquid(config: WidgetConfig): TankLiquidSettings {
         : 'none',
     title: typeof config[SCADA_TANK_KEYS.title] === 'string' ? (config[SCADA_TANK_KEYS.title] as string).trim() : '',
     unit: typeof config[SCADA_TANK_KEYS.unit] === 'string' ? (config[SCADA_TANK_KEYS.unit] as string) : '',
-    decimals: decimals === undefined ? 1 : Math.max(0, Math.min(4, Math.round(decimals))),
+    decimals: decimals === undefined ? 2 : Math.max(0, Math.min(4, Math.round(decimals))),
     scale:
       typeof config[SCADA_TANK_KEYS.scale] === 'boolean'
         ? config[SCADA_TANK_KEYS.scale] === true

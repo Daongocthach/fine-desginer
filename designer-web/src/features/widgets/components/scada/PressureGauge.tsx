@@ -1,6 +1,7 @@
 import { useId } from 'react'
 import type { PressureGaugeProps } from '../../types/scada-components.types'
 import { cn } from '@/utils/cn'
+import { formatWidgetNumber } from '@/features/widgets/utils/widget-values.utils'
 
 export function PressureGauge({
   value,
@@ -174,7 +175,7 @@ export function PressureGauge({
         {/* Digital value box */}
         <rect x="36" y="138" width="68" height="20" rx="3" fill="#020617" stroke="#475569" strokeWidth="1" />
         <text x="70" y="152" fill="#f8fafc" fontSize="11" fontWeight="700" textAnchor="middle" fontFamily="monospace">
-          {valueText ?? clamped.toFixed(1)}{' '}
+          {valueText ?? formatWidgetNumber(clamped)}{' '}
           <tspan fontSize="9" fill="#94a3b8">
             {unit}
           </tspan>

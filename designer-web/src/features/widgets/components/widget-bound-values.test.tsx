@@ -147,12 +147,12 @@ describe('display widgets read bound colors and decimals', () => {
 
   it('a saved LINEAR_GAUGE converts to a progress bar showing the bound value', () => {
     render(bound('LINEAR_GAUGE', ['value'], { unit: '%', min: 0, max: 100 }), { value: 40 })
-    expect(screen.getByText('40%', { exact: false })).toBeInTheDocument()
+    expect(screen.getByText('40.00%', { exact: false })).toBeInTheDocument()
   })
 
   it('NUMERIC_VALUE uses the bound color', () => {
     render(bound('NUMERIC_VALUE', ['value', 'color'], { label: 'Speed' }), { value: 7, color: '#00ff00' })
-    expect(screen.getByText('7').style.color).toBe('rgb(0, 255, 0)')
+    expect(screen.getByText('7,00').style.color).toBe('rgb(0, 255, 0)')
   })
 })
 

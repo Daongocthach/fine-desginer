@@ -242,8 +242,8 @@ export function chartLegendSettings(config: WidgetConfig, type: string, seriesCo
       ? Math.min(48, Math.max(8, config.legendFontSize))
       : 11
   const color = typeof config.legendColor === 'string' && config.legendColor ? config.legendColor : undefined
-  const showValue =
-    typeof config.legendShowValue === 'boolean' ? config.legendShowValue : type.toUpperCase() !== 'SCATTER_CHART'
+  // Names only unless the value is asked for.
+  const showValue = config.legendShowValue === true
   const showTitle = config.legendShowTitle === true
   const title = typeof config.legendTitle === 'string' ? config.legendTitle.trim() : ''
   return { visible, position, align, fontSize, color, showValue, showTitle, title }
