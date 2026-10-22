@@ -553,12 +553,12 @@ function DatabaseConnectionForm({
           </div>
 
           {/* Advanced settings */}
-          <div className="rounded-xl border">
+          <div className="rounded-lg border">
             <Button
               type="button"
               variant="ghost"
               onClick={() => setAdvancedOpen((v) => !v)}
-              className="w-full justify-between rounded-xl px-3 font-medium"
+              className="w-full justify-between px-3 font-medium"
               aria-expanded={advancedOpen}
               aria-controls="db-advanced-panel"
             >

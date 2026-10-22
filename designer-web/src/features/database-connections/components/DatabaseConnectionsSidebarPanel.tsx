@@ -1,4 +1,4 @@
-import { lazy, Suspense, useState } from 'react'
+import { useState } from 'react'
 import { Loader2, Plus, RefreshCw, Search, X } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { Button } from '@/common/components/ui/button'
@@ -11,10 +11,7 @@ import type { DatabaseConnection } from '../types'
 import { getDatabaseConnectionErrorMessage } from '../utils/database-connection-errors'
 import { DatabaseConnectionCard } from './DatabaseConnectionCard'
 import { DeleteDatabaseConnectionDialog } from './DeleteDatabaseConnectionDialog'
-
-const DatabaseConnectionFormDialog = lazy(() =>
-  import('./DatabaseConnectionFormDialog').then((module) => ({ default: module.DatabaseConnectionFormDialog })),
-)
+import { DatabaseConnectionFormDialog } from './DatabaseConnectionFormDialog'
 
 interface DatabaseConnectionsSidebarPanelProps {
   projectId: string
@@ -39,7 +36,7 @@ export function DatabaseConnectionsSidebarPanel({ projectId, canManage }: Databa
       {/* Header */}
       <div className="flex h-12 shrink-0 items-center justify-between gap-2 border-b border-border bg-muted/30 px-3.5">
         <div className="flex min-w-0 items-center gap-2">
-          <h2 className="truncate text-xs font-semibold">{t('databaseConnections.title')}</h2>
+          <h2 className="truncate text-sm font-semibold">{t('databaseConnections.title')}</h2>
           <span className="rounded-full bg-muted px-2 py-0.5 text-[10px] font-medium text-muted-foreground">
             {total}
           </span>
@@ -62,7 +59,7 @@ export function DatabaseConnectionsSidebarPanel({ projectId, canManage }: Databa
               type="button"
               size="sm"
               onClick={() => setFormState({ connection: null })}
-              className="h-7 gap-1 rounded-lg px-2 text-xs"
+              className="h-7 gap-1 px-2 text-xs"
             >
               <Plus className="size-3.5" />
               <span>{t('databaseConnections.add')}</span>
@@ -159,14 +156,12 @@ export function DatabaseConnectionsSidebarPanel({ projectId, canManage }: Databa
       </div>
 
       {formState && (
-        <Suspense fallback={null}>
-          <DatabaseConnectionFormDialog
-            open
-            onOpenChange={(open) => !open && setFormState(null)}
-            projectId={projectId}
-            connection={formState.connection}
-          />
-        </Suspense>
+        <DatabaseConnectionFormDialog
+          open
+          onOpenChange={(open) => !open && setFormState(null)}
+          projectId={projectId}
+          connection={formState.connection}
+        />
       )}
 
       <DeleteDatabaseConnectionDialog

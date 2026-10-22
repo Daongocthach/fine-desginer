@@ -105,7 +105,7 @@ export function DatabaseConnectionCard({
     !testing && connection.lastTestStatus === 'FAILED' ? t(databaseTestErrorKey(connection.lastTestErrorCode)) : null
 
   return (
-    <Card className="group overflow-hidden rounded-2xl shadow-xs transition-all hover:border-primary/40 hover:shadow-md">
+    <Card className="group overflow-hidden shadow-xs transition-all hover:border-primary/40 hover:shadow-md">
       <div className="space-y-3 p-3">
         {/* Identity + status */}
         <div className="flex items-start gap-2.5">
@@ -200,7 +200,7 @@ export function DatabaseConnectionCard({
             onClick={() => setSchemaOpen((open) => !open)}
             aria-expanded={schemaOpen}
             aria-controls={schemaPanelId}
-            className="h-7 w-full justify-start gap-1.5 rounded-lg px-1.5 text-[11px] font-medium text-muted-foreground hover:text-foreground"
+            className="h-7 w-full justify-start gap-1.5 px-1.5 text-[11px] font-medium text-muted-foreground hover:text-foreground"
           >
             {schemaOpen ? (
               <ChevronDown className="size-3" aria-hidden />

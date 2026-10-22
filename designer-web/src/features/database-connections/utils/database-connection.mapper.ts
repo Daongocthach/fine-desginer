@@ -9,9 +9,7 @@ import {
 } from '../types'
 import { DatabaseConnectionFormValues } from '../schemas'
 
-export function toFormValues(
-  connection: DatabaseConnection | null,
-): DatabaseConnectionFormValues {
+export function toFormValues(connection: DatabaseConnection | null): DatabaseConnectionFormValues {
   if (!connection) {
     return {
       name: '',
@@ -27,10 +25,7 @@ export function toFormValues(
     }
   }
 
-  const seconds = Math.min(
-    60,
-    Math.max(1, Math.round(connection.connectTimeoutMs / 1000)),
-  )
+  const seconds = Math.min(60, Math.max(1, Math.round(connection.connectTimeoutMs / 1000)))
 
   return {
     name: connection.name,
@@ -46,9 +41,7 @@ export function toFormValues(
   }
 }
 
-export function toConfigPayload(
-  values: DatabaseConnectionFormValues,
-): DatabaseConnectionConfigPayload {
+export function toConfigPayload(values: DatabaseConnectionFormValues): DatabaseConnectionConfigPayload {
   return {
     type: values.type,
     host: values.host.trim(),
@@ -61,9 +54,7 @@ export function toConfigPayload(
   }
 }
 
-export function toCreatePayload(
-  values: DatabaseConnectionFormValues,
-): CreateDatabaseConnectionPayload {
+export function toCreatePayload(values: DatabaseConnectionFormValues): CreateDatabaseConnectionPayload {
   return {
     name: values.name.trim(),
     ...toConfigPayload(values),
@@ -71,9 +62,7 @@ export function toCreatePayload(
   }
 }
 
-export function toUpdatePayload(
-  values: DatabaseConnectionFormValues,
-): UpdateDatabaseConnectionPayload {
+export function toUpdatePayload(values: DatabaseConnectionFormValues): UpdateDatabaseConnectionPayload {
   const config = toConfigPayload(values)
   const payload: UpdateDatabaseConnectionPayload = {
     name: values.name.trim(),
@@ -85,18 +74,14 @@ export function toUpdatePayload(
   return payload
 }
 
-export function toDraftTestPayload(
-  values: DatabaseConnectionFormValues,
-): DraftDatabaseConnectionTestPayload {
+export function toDraftTestPayload(values: DatabaseConnectionFormValues): DraftDatabaseConnectionTestPayload {
   return {
     ...toConfigPayload(values),
     password: values.password,
   }
 }
 
-export function toTestOverridePayload(
-  values: DatabaseConnectionFormValues,
-): SavedDatabaseConnectionTestPayload {
+export function toTestOverridePayload(values: DatabaseConnectionFormValues): SavedDatabaseConnectionTestPayload {
   const config = toConfigPayload(values)
   return {
     override: {
@@ -111,9 +96,7 @@ export function toTestOverridePayload(
  * empty password field (the server uses the saved one); the current database
  * name is sent so the server can log in to it first.
  */
-export function toDatabaseListPayload(
-  values: DatabaseConnectionFormValues,
-): DatabaseListPayload {
+export function toDatabaseListPayload(values: DatabaseConnectionFormValues): DatabaseListPayload {
   const { databaseName, ...config } = toConfigPayload(values)
   return {
     ...config,

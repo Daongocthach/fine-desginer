@@ -47,10 +47,7 @@ export function updateDatabaseConnection(
   return api.patch<DatabaseConnection>(`${base(projectId)}/${id}`, payload)
 }
 
-export function deleteDatabaseConnection(
-  projectId: string,
-  id: string,
-): Promise<{ id: string }> {
+export function deleteDatabaseConnection(projectId: string, id: string): Promise<{ id: string }> {
   return api.delete<{ id: string }>(`${base(projectId)}/${id}`)
 }
 
@@ -66,10 +63,7 @@ export function testSavedDatabaseConnection(
   id: string,
   payload: SavedDatabaseConnectionTestPayload = {},
 ): Promise<DatabaseConnectionTestResult> {
-  return api.post<DatabaseConnectionTestResult>(
-    `${base(projectId)}/${id}/test`,
-    payload,
-  )
+  return api.post<DatabaseConnectionTestResult>(`${base(projectId)}/${id}/test`, payload)
 }
 
 /** Runs a DATA_TABLE query on a saved connection (designer preview, EDIT permission). */
@@ -83,10 +77,7 @@ export function executeDatabaseQuery(
 }
 
 /** Lists the databases of a draft server configuration (connection form). */
-export function listDraftDatabases(
-  projectId: string,
-  payload: DatabaseListPayload,
-): Promise<DatabaseListResult> {
+export function listDraftDatabases(projectId: string, payload: DatabaseListPayload): Promise<DatabaseListResult> {
   return api.post<DatabaseListResult>(`${base(projectId)}/databases`, payload)
 }
 
@@ -100,10 +91,6 @@ export function listSavedDatabases(
 }
 
 /** Tables, views and columns of a saved connection (EDIT permission). */
-export function getDatabaseSchema(
-  projectId: string,
-  id: string,
-  signal?: AbortSignal,
-): Promise<DatabaseSchemaResult> {
+export function getDatabaseSchema(projectId: string, id: string, signal?: AbortSignal): Promise<DatabaseSchemaResult> {
   return api.get<DatabaseSchemaResult>(`${base(projectId)}/${id}/schema`, { signal })
 }

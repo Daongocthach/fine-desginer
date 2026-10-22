@@ -62,7 +62,7 @@ export function DatabaseSchemaBrowser({
 
   return (
     <>
-      <div className="space-y-2 rounded-xl border border-border bg-background p-2">
+      <div className="space-y-2 rounded-lg border border-border bg-background p-2">
         <div className="flex items-center gap-1.5">
           <Input
             value={search}
@@ -70,7 +70,7 @@ export function DatabaseSchemaBrowser({
             placeholder={t('databaseConnections.schema.searchPlaceholder')}
             aria-label={t('databaseConnections.schema.searchPlaceholder')}
             startIcon={<Search className="size-3.5" />}
-            className="h-7 rounded-lg text-xs"
+            className="h-7 text-xs"
             disabled={!result?.success}
           />
           <Button
@@ -202,7 +202,7 @@ function SchemaTableItem({
             aria-controls={panelId}
             aria-label={`${kindLabel} ${table.schema}.${table.name}, ${columnCount}`}
             title={`${table.schema}.${table.name}`}
-            className="h-7 w-full justify-start gap-1.5 rounded-lg px-1.5 text-xs font-normal"
+            className="h-7 w-full justify-start gap-1.5 px-1.5 text-xs font-normal"
           >
             {open ? (
               <ChevronDown className="size-3 shrink-0 text-muted-foreground" aria-hidden />

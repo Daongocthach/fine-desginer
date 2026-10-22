@@ -19,11 +19,7 @@ export function databaseTestErrorKey(code?: DatabaseTestErrorCode | null): strin
   }
 }
 
-export function getDatabaseConnectionErrorMessage(
-  t: TFunction,
-  error: unknown,
-  fallbackKey: string,
-): string {
+export function getDatabaseConnectionErrorMessage(t: TFunction, error: unknown, fallbackKey: string): string {
   if (error instanceof ApiError) {
     const code = extractErrorCode(error)
     if (

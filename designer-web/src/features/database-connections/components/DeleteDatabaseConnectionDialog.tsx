@@ -41,13 +41,7 @@ export function DeleteDatabaseConnectionDialog({
       toast.success(t('databaseConnections.toast.deleted'))
       onOpenChange(false)
     } catch (err) {
-      setErrorMsg(
-        getDatabaseConnectionErrorMessage(
-          t,
-          err,
-          'databaseConnections.loadError',
-        ),
-      )
+      setErrorMsg(getDatabaseConnectionErrorMessage(t, err, 'databaseConnections.loadError'))
     }
   }
 
@@ -55,9 +49,7 @@ export function DeleteDatabaseConnectionDialog({
     <AlertDialog open={open} onOpenChange={onOpenChange}>
       <AlertDialogContent>
         <AlertDialogHeader>
-          <AlertDialogTitle>
-            {t('databaseConnections.delete.title')}
-          </AlertDialogTitle>
+          <AlertDialogTitle>{t('databaseConnections.delete.title')}</AlertDialogTitle>
           <AlertDialogDescription>
             {t('databaseConnections.delete.description', {
               name: connection.name,
@@ -68,18 +60,10 @@ export function DeleteDatabaseConnectionDialog({
         {errorMsg && <FormErrorAlert message={errorMsg} />}
 
         <AlertDialogFooter>
-          <Button
-            variant="outline"
-            onClick={() => onOpenChange(false)}
-            disabled={deleteMutation.isPending}
-          >
+          <Button variant="outline" onClick={() => onOpenChange(false)} disabled={deleteMutation.isPending}>
             {t('databaseConnections.form.cancel')}
           </Button>
-          <Button
-            variant="destructive"
-            onClick={handleDelete}
-            disabled={deleteMutation.isPending}
-          >
+          <Button variant="destructive" onClick={handleDelete} disabled={deleteMutation.isPending}>
             {t('databaseConnections.delete.confirm')}
           </Button>
         </AlertDialogFooter>

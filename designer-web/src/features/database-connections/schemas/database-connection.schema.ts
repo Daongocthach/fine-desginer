@@ -17,9 +17,7 @@ export function createDatabaseConnectionSchema(mode: 'create' | 'edit') {
     password:
       mode === 'create'
         ? secretText(512)
-        : z
-            .string()
-            .max(512, validationMessage('validation.maxLength', { max: 512 })),
+        : z.string().max(512, validationMessage('validation.maxLength', { max: 512 })),
     tlsEnabled: z.boolean(),
     tlsVerifyCertificate: z.boolean(),
     connectTimeoutSeconds: integerInRange(1, 60),

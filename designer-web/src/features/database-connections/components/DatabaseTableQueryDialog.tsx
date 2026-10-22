@@ -98,7 +98,7 @@ export function DatabaseTableQueryDialog({
             {result.rows.length === 0 ? (
               <p className="text-sm text-muted-foreground">{t('databaseConnections.schema.queryEmpty')}</p>
             ) : (
-              <Table wrapperClassName="max-h-[45dvh] rounded-xl border border-border">
+              <Table wrapperClassName="max-h-[45dvh] rounded-lg border border-border">
                 <TableHeader className="sticky top-0 bg-muted">
                   <TableRow>
                     {result.columns.map((column) => (

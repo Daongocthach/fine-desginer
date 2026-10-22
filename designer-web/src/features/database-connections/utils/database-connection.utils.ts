@@ -4,15 +4,8 @@ import { DatabaseConnectionFormValues } from '../schemas'
 import { DatabaseType } from '../types'
 import { toConfigPayload } from './database-connection.mapper'
 
-export function nextPortForType(
-  previousType: DatabaseType,
-  nextType: DatabaseType,
-  currentPort: number,
-): number {
-  if (
-    !Number.isFinite(currentPort) ||
-    currentPort === DEFAULT_DATABASE_PORTS[previousType]
-  ) {
+export function nextPortForType(previousType: DatabaseType, nextType: DatabaseType, currentPort: number): number {
+  if (!Number.isFinite(currentPort) || currentPort === DEFAULT_DATABASE_PORTS[previousType]) {
     return DEFAULT_DATABASE_PORTS[nextType]
   }
   return currentPort
@@ -59,7 +52,6 @@ export function toServerPagination({
     nextPage: () => setPage((p) => Math.min(totalPages, p + 1)),
   }
 }
-
 
 /** Identifies the server settings a database list was loaded for (database name excluded). */
 export function serverFingerprint(values: DatabaseConnectionFormValues): string {

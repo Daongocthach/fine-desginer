@@ -23,8 +23,7 @@ import {
 export function useCreateDatabaseConnection(projectId: string) {
   const queryClient = useQueryClient()
   return useMutation({
-    mutationFn: (payload: CreateDatabaseConnectionPayload) =>
-      createDatabaseConnection(projectId, payload),
+    mutationFn: (payload: CreateDatabaseConnectionPayload) => createDatabaseConnection(projectId, payload),
     onSuccess: () => {
       queryClient.invalidateQueries({
         queryKey: databaseConnectionKeys.lists(projectId),
@@ -37,13 +36,8 @@ export function useCreateDatabaseConnection(projectId: string) {
 export function useUpdateDatabaseConnection(projectId: string) {
   const queryClient = useQueryClient()
   return useMutation({
-    mutationFn: ({
-      id,
-      payload,
-    }: {
-      id: string
-      payload: UpdateDatabaseConnectionPayload
-    }) => updateDatabaseConnection(projectId, id, payload),
+    mutationFn: ({ id, payload }: { id: string; payload: UpdateDatabaseConnectionPayload }) =>
+      updateDatabaseConnection(projectId, id, payload),
     onSuccess: (_data, variables) => {
       queryClient.invalidateQueries({
         queryKey: databaseConnectionKeys.lists(projectId),
@@ -79,8 +73,7 @@ export function useDeleteDatabaseConnection(projectId: string) {
 
 export function useTestDraftDatabaseConnection(projectId: string) {
   return useMutation({
-    mutationFn: (payload: DraftDatabaseConnectionTestPayload) =>
-      testDraftDatabaseConnection(projectId, payload),
+    mutationFn: (payload: DraftDatabaseConnectionTestPayload) => testDraftDatabaseConnection(projectId, payload),
     gcTime: 0,
   })
 }
@@ -88,13 +81,8 @@ export function useTestDraftDatabaseConnection(projectId: string) {
 export function useTestSavedDatabaseConnection(projectId: string) {
   const queryClient = useQueryClient()
   return useMutation({
-    mutationFn: ({
-      id,
-      payload = {},
-    }: {
-      id: string
-      payload?: SavedDatabaseConnectionTestPayload
-    }) => testSavedDatabaseConnection(projectId, id, payload),
+    mutationFn: ({ id, payload = {} }: { id: string; payload?: SavedDatabaseConnectionTestPayload }) =>
+      testSavedDatabaseConnection(projectId, id, payload),
     onSuccess: (_data, variables) => {
       if (!variables.payload?.override) {
         queryClient.invalidateQueries({
@@ -135,9 +123,7 @@ export function useExecuteDatabaseQuery(projectId: string) {
 export function useDatabaseConnectionFormDatabases(projectId: string) {
   return useMutation({
     mutationFn: ({ connectionId, payload }: { connectionId?: string; payload: DatabaseListPayload }) =>
-      connectionId
-        ? listSavedDatabases(projectId, connectionId, payload)
-        : listDraftDatabases(projectId, payload),
+      connectionId ? listSavedDatabases(projectId, connectionId, payload) : listDraftDatabases(projectId, payload),
     gcTime: 0,
   })
 }
