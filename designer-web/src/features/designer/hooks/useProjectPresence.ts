@@ -42,6 +42,7 @@ export function useProjectPresence(projectId?: string, currentUser?: User | null
         id: currentUser.id,
         username: currentUser.username,
         displayName: currentUser.displayName,
+        role: currentUser.role,
       }
       usersByPresence.set(currentPresence.presenceId, currentPresence)
     }

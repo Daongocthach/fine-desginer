@@ -4,4 +4,5 @@ export interface ProjectPresenceUser {
   id: string
   username: string
   displayName: string | null
+  role?: string
 }

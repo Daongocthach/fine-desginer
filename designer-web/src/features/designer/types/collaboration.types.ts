@@ -6,6 +6,7 @@ export interface CollaborationPeer {
   userId: string
   username: string
   displayName: string | null
+  role?: string
   /** Locale whose texts the peer edits; document changes only apply between equal locales. */
   locale: string | null
   canEdit: boolean

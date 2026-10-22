@@ -7,6 +7,7 @@ export interface ProjectPresenceUser {
   id: string;
   username: string;
   displayName: string | null;
+  role?: string;
 }
 
 interface PresenceConnection {
@@ -27,7 +28,7 @@ export class ProjectPresenceService {
   async connect(projectId: string, userId: string, presenceId: string) {
     const user = await this.prisma.user.findUniqueOrThrow({
       where: { id: userId },
-      select: { id: true, username: true, displayName: true },
+      select: { id: true, username: true, displayName: true, role: true },
     });
 
     return new Observable<MessageEvent>((subscriber) => {

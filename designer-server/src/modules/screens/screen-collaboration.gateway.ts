@@ -60,6 +60,7 @@ export interface CollaborationPeer {
   userId: string;
   username: string;
   displayName: string | null;
+  role?: string;
   /** Locale whose texts the peer's document holds; changes only apply between equal locales. */
   locale: string | null;
   canEdit: boolean;
@@ -504,6 +505,7 @@ export class ScreenCollaborationGateway
       userId: user.id,
       username: profile?.username ?? user.username,
       displayName: profile?.displayName ?? null,
+      role: user.role,
       locale,
       canEdit: access.canEdit,
     };

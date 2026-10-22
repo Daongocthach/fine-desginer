@@ -32,14 +32,20 @@ export async function subscribeProjectPresence(
     const frames = buffer.split('\n\n')
     buffer = frames.pop() ?? ''
     for (const frame of frames) {
-      const event = frame.match(/^event:\s*(.+)$/m)?.[1]
       const data = frame
         .split('\n')
         .filter((line) => line.startsWith('data:'))
-        .map((line) => line.slice(5).trimStart())
+        .map((line) => line.slice(5).trim())
         .join('\n')
-      if (event !== 'presence' || !data) continue
-      onPresence((JSON.parse(data) as PresenceEvent).users)
+      if (!data) continue
+      try {
+        const parsed = JSON.parse(data) as { users?: ProjectPresenceUser[] }
+        if (Array.isArray(parsed.users)) {
+          onPresence(parsed.users)
+        }
+      } catch {
+        // ignore malformed or heartbeat frame
+      }
     }
   }
 }
