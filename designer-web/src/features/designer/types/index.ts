@@ -19,6 +19,8 @@ export type {
   AgentSkill,
   AgentStep,
   AgentTagOperation,
+  AgentGlossaryOperation,
+  AgentScreenOperation,
   AgentTagResource,
   AgentWidgetDefinition,
   AppliedAgentDesign,

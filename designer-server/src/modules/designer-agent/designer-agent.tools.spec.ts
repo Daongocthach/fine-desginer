@@ -6,6 +6,7 @@ import type { PrismaService } from '../../database/prisma.service';
 import type { ScreensService } from '../screens/screens.service';
 import type { TagsService } from '../tags/tags.service';
 import type { ChatAgentDto } from './dto/chat-agent.dto';
+import type { ModuleRef } from '@nestjs/core';
 import { CATALOG, DATASOURCE_ID, tag } from './tools/testing/agent-fixtures';
 
 /** Chat and apply through the tool-using agent and the quick commands. */
@@ -392,6 +393,48 @@ describe('Designer agent with tools', () => {
       }),
     ).rejects.toThrow('db down');
     expect(tagsService.remove).toHaveBeenCalledWith('created-2');
+  });
+
+  it('merges glossary terms before saving and reverts them when saving fails', async () => {
+    const undo = { created: ['lich_su'], previous: [] };
+    const localization = {
+      mergeGlossary: jest.fn(async () => undo),
+      revertGlossaryMerge: jest.fn(async () => undefined),
+    };
+    const withLocalization = new DesignerAgentService(
+      prisma as unknown as PrismaService,
+      gateway as unknown as AgentGatewayService,
+      conversations as unknown as AgentConversationsService,
+      screens as unknown as ScreensService,
+      tagsService as unknown as TagsService,
+      { get: () => localization } as unknown as ModuleRef,
+    );
+    const glossaryOperations = [
+      { key: 'lich_su', texts: { vi: 'Lịch sử', en: 'History' }, isNew: true },
+    ];
+    const saved = (await withLocalization.apply(screenId, userId, {
+      baseVersion: 3,
+      operations: [],
+      glossaryOperations,
+    })) as unknown as { glossaryChanges: { created: number } };
+    expect(localization.mergeGlossary).toHaveBeenCalledWith(
+      projectId,
+      glossaryOperations,
+    );
+    expect(saved.glossaryChanges.created).toBe(1);
+
+    screens.saveDesign.mockRejectedValueOnce(new Error('db down'));
+    await expect(
+      withLocalization.apply(screenId, userId, {
+        baseVersion: 3,
+        operations: [],
+        glossaryOperations,
+      }),
+    ).rejects.toThrow('db down');
+    expect(localization.revertGlossaryMerge).toHaveBeenCalledWith(
+      projectId,
+      undo,
+    );
   });
 
   it('applies a proposal whose removed widget was deleted meanwhile', async () => {

@@ -418,6 +418,15 @@ export class McpToolsService {
       ...(proposal.screenOperations?.length
         ? { newScreens: proposal.screenOperations.map((item) => item.name) }
         : {}),
+      ...(proposal.glossaryOperations?.length
+        ? {
+            glossary: proposal.glossaryOperations.map((item) => ({
+              key: item.key,
+              isNew: item.isNew,
+              texts: item.texts,
+            })),
+          }
+        : {}),
       warnings: proposal.warnings,
       lint: proposal.lint && {
         score: proposal.lint.score,
@@ -441,17 +450,21 @@ export class McpToolsService {
     );
     const tagOperations = proposal.tagOperations ?? [];
     const screenOperations = proposal.screenOperations ?? [];
+    const glossaryOperations = proposal.glossaryOperations ?? [];
     const saved = await this.agent.apply(screenId, caller.user.id, {
       baseVersion: proposal.baseVersion,
       operations: proposal.operations,
       tagOperations,
       screenOperations,
+      glossaryOperations,
     } as ApplyAgentProposalDto);
     this.drafts.delete(caller.user.id, screenId);
     if (tagOperations.length)
       this.events?.emit({ projectId, scope: 'tags' });
     if (screenOperations.length)
       this.events?.emit({ projectId, scope: 'screens' });
+    if (glossaryOperations.length)
+      this.events?.emit({ projectId, scope: 'localization' });
     this.events?.emit({ projectId, scope: 'design', screenId });
     this.audit?.log({
       action: 'mcp.apply',

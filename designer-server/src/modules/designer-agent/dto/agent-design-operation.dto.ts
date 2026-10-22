@@ -2,6 +2,7 @@ import { Type } from 'class-transformer';
 import {
   ArrayMaxSize,
   IsArray,
+  IsBoolean,
   IsDefined,
   IsIn,
   IsInt,
@@ -21,6 +22,10 @@ import {
   ScreenDesignMetadataDto,
   ScreenDesignWidgetDto,
 } from '../../screens/dto/save-screen-design.dto';
+import {
+  GLOSSARY_KEY_PATTERN,
+  GLOSSARY_MAX_TERMS,
+} from '../../../common/localization/widget-localization';
 
 export const AGENT_DESIGN_OPERATION_TYPES = [
   'ADD_WIDGET',
@@ -129,6 +134,20 @@ export class AgentScreenOperationDto {
   name: string;
 }
 
+export class AgentGlossaryOperationDto {
+  @IsString()
+  @Matches(GLOSSARY_KEY_PATTERN)
+  key: string;
+
+  /** Text per project locale; only empty texts of an existing term are filled. */
+  @IsObject()
+  texts: Record<string, string>;
+
+  @IsOptional()
+  @IsBoolean()
+  isNew?: boolean;
+}
+
 export class ApplyAgentProposalDto {
   @IsInt()
   @Min(1)
@@ -157,6 +176,14 @@ export class ApplyAgentProposalDto {
   @ValidateNested({ each: true })
   @Type(() => AgentScreenOperationDto)
   screenOperations?: AgentScreenOperationDto[];
+
+  /** Glossary terms added or completed before the widgets that use them are saved. */
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(GLOSSARY_MAX_TERMS)
+  @ValidateNested({ each: true })
+  @Type(() => AgentGlossaryOperationDto)
+  glossaryOperations?: AgentGlossaryOperationDto[];
 
   /** Assistant message carrying the proposal; it is marked applied. */
   @IsOptional()

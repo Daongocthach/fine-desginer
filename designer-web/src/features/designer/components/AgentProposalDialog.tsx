@@ -1,5 +1,7 @@
 import { useTranslation } from 'react-i18next'
-import type { AgentProposal, AgentTagOperation } from '@/features/designer/types'
+import type { AgentGlossaryOperation, AgentProposal, AgentTagOperation } from '@/features/designer/types'
+import { useProjectGlossary, useProjectLanguages } from '@/features/projects/hooks/useProjectLocalization'
+import { applyGlossaryToWidgets } from '@/features/projects/utils/project-glossary.utils'
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/common/components/ui/dialog'
 import { Button } from '@/common/components/ui/button'
 import { WidgetRenderer } from '@/features/widgets/components/WidgetRenderer'
@@ -24,13 +26,26 @@ export function AgentProposalDialog({
 }) {
   const { t } = useTranslation()
   const design = proposal.normalizedProposal.design
-  const next = design.widgets.map((widget) =>
+  const glossaryOperations = proposal.glossaryOperations ?? []
+  const storedGlossary = useProjectGlossary(screen.projectId).data
+  const languages = useProjectLanguages(screen.projectId).data
+  const defaultLocale = languages?.find((language) => language.isDefault)?.locale ?? languages?.[0]?.locale
+  // `{t.key}` texts show their default-language text, new terms of the proposal included.
+  const glossary = [
+    ...(storedGlossary ?? []).map((term) => {
+      const added = glossaryOperations.find((operation) => operation.key === term.key)
+      return added ? { key: term.key, texts: { ...added.texts, ...term.texts } } : term
+    }),
+    ...glossaryOperations.filter((operation) => !storedGlossary?.some((term) => term.key === operation.key)),
+  ]
+  const rendered = design.widgets.map((widget) =>
     normalizeWidget({
       ...widget,
       bindings: widget.bindings?.map((binding) => ({ ...binding })),
       actions: widget.actions?.map((action) => ({ ...action })),
     }),
   )
+  const next = defaultLocale ? applyGlossaryToWidgets(rendered, glossary, defaultLocale, defaultLocale) : rendered
   const added = proposal.operations.filter((operation) => operation.type === 'ADD_WIDGET').length
   const updated = proposal.operations.filter((operation) => operation.type === 'UPDATE_WIDGET').length
   const removed = proposal.operations.filter((operation) => operation.type === 'REMOVE_WIDGET').length
@@ -43,7 +58,8 @@ export function AgentProposalDialog({
     deleted: tagOperations.filter((operation) => operation.type === 'DELETE_TAG').length,
   }
   const screenOperations = proposal.screenOperations ?? []
-  const changeCount = proposal.operations.length + tagOperations.length + screenOperations.length
+  const changeCount =
+    proposal.operations.length + tagOperations.length + screenOperations.length + glossaryOperations.length
   return (
     <Dialog
       open
@@ -111,6 +127,7 @@ export function AgentProposalDialog({
             </p>
           </section>
         )}
+        {glossaryOperations.length > 0 && <GlossaryOperationList operations={glossaryOperations} />}
         {tagOperations.length > 0 && <TagOperationList operations={tagOperations} counts={tagCounts} />}
         {proposal.steps && proposal.steps.length > 0 && (
           <details className="text-xs text-muted-foreground">
@@ -136,7 +153,7 @@ export function AgentProposalDialog({
               ? t('designer.agent.proposal.applied')
               : applying
                 ? t('designer.agent.proposal.applying')
-                : tagOperations.length > 0 || screenOperations.length > 0
+                : tagOperations.length > 0 || screenOperations.length > 0 || glossaryOperations.length > 0
                   ? t('designer.agent.proposal.applyWithTags', { count: changeCount })
                   : t('designer.agent.proposal.apply', { count: proposal.operations.length })}
           </Button>
@@ -147,6 +164,33 @@ export function AgentProposalDialog({
 }
 
 const TAG_PREVIEW_LIMIT = 200
+
+/** Glossary terms of a translation: counts, then the terms on demand. */
+function GlossaryOperationList({ operations }: { operations: AgentGlossaryOperation[] }) {
+  const { t } = useTranslation()
+  const added = operations.filter((operation) => operation.isNew).length
+  return (
+    <details className="rounded-md border border-border p-2 text-xs">
+      <summary className="cursor-pointer select-none font-medium">
+        {t('designer.agent.proposal.glossaryTitle')} ·{' '}
+        {t('designer.agent.proposal.glossarySummary', { added, completed: operations.length - added })}
+      </summary>
+      <ul className="mt-1 max-h-40 overflow-auto">
+        {operations.slice(0, TAG_PREVIEW_LIMIT).map((operation) => (
+          <li key={operation.key} className="truncate">
+            <span
+              className={operation.isNew ? 'text-emerald-700 dark:text-emerald-400' : 'text-muted-foreground'}
+            >{`{t.${operation.key}}`}</span>{' '}
+            {Object.entries(operation.texts)
+              .map(([locale, text]) => `${locale}: ${text}`)
+              .join(' · ')}
+          </li>
+        ))}
+        {operations.length > TAG_PREVIEW_LIMIT && <li>… +{operations.length - TAG_PREVIEW_LIMIT}</li>}
+      </ul>
+    </details>
+  )
+}
 
 /** Tag changes of a proposal, before → after. */
 function TagOperationList({

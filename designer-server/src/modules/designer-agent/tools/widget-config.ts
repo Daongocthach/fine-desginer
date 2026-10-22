@@ -245,7 +245,8 @@ export const WIDGET_PURPOSES: Record<string, string> = {
   ALARM_LIST: 'list of active/history alarms',
   ALARM_INFO: 'one alarm or event banner with severity',
   TAG_TABLE: 'table of tag names and live values',
-  DATA_TABLE: 'rows from a database SQL query; user sets the connection',
+  DATA_TABLE:
+    'rows of a database table or SELECT query; fill it with set_data_table',
   RECTANGLE: 'background block or frame',
   ELLIPSE: 'round shape or indicator lamp',
   TRIANGLE: 'arrow or direction mark',
@@ -257,7 +258,7 @@ export const WIDGET_PURPOSES: Record<string, string> = {
 
 /** Prompt lines mapping what the user needs to the widget to use. */
 export const WIDGET_CHOICE_GUIDE = [
-  '- Pick widgets by need, from the catalog only: live number/KPI → NUMERIC_VALUE; trend over time → REALTIME_TREND (never CHART) (AREA_CHART for stacked totals); compare values → CHART with config {"chartType":"bar"} (barMode "grouped"|"stacked"); share of total → PIE_CHART or DONUT_CHART; x/y correlation → SCATTER_CHART; tank level or % → PROGRESS_BAR (orientation "vertical"); pump/motor/valve/tank/basin → add_equipment when that tool exists, else ICON scada symbol; pipe → ICON iconSet "pipe"; meter/gauge → ICON iconSet "gauge"; running/fault state → ICON color or TEXT status pill; alarm list → ALARM_LIST; event log → ALARM_LIST with config {"listKind":"events"}; single alarm banner → ALARM_INFO; tag values table → TAG_TABLE; database rows → DATA_TABLE (only when asked: it needs a connection and SQL the user sets); date/time → DATETIME; titles and labels → TEXT; cards → PANEL; regions → GROUP or PANEL; screen menu/tabs → NAVIGATION_BUTTON; dialog → POPUP + POPUP_BUTTON; logo → IMAGE; dividers → LINE.',
+  '- Pick widgets by need, from the catalog only: live number/KPI → NUMERIC_VALUE; trend over time → REALTIME_TREND (never CHART) (AREA_CHART for stacked totals); compare values → CHART with config {"chartType":"bar"} (barMode "grouped"|"stacked"); share of total → PIE_CHART or DONUT_CHART; x/y correlation → SCATTER_CHART; tank level or % → PROGRESS_BAR (orientation "vertical"); pump/motor/valve/tank/basin → add_equipment when that tool exists, else ICON scada symbol; pipe → ICON iconSet "pipe"; meter/gauge → ICON iconSet "gauge"; running/fault state → ICON color or TEXT status pill; alarm list → ALARM_LIST; event log → ALARM_LIST with config {"listKind":"events"}; single alarm banner → ALARM_INFO; tag values table → TAG_TABLE; database table rows → DATA_TABLE filled with set_data_table, one DATA_TABLE per table (only when asked); date/time → DATETIME; titles and labels → TEXT; cards → PANEL; regions → GROUP or PANEL; screen menu/tabs → NAVIGATION_BUTTON; dialog → POPUP + POPUP_BUTTON; logo → IMAGE; dividers → LINE.',
   '- Operator input (BUTTON, PUSH_BUTTON, TOGGLE_BUTTON, SWITCH, SLIDER, INPUT, ROCKER_BUTTON, SELECT, CHECKBOX) only when the user asks for control; display widgets otherwise. Never draw a chart, table or gauge from TEXT/RECTANGLE pieces.',
 ].join('\n');
 

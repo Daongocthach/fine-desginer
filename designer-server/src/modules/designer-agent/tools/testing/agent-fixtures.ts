@@ -13,6 +13,7 @@ const resolves =
 export const PROJECT_ID = '00000000-0000-4000-8000-0000000000aa';
 export const SCREEN_ID = '00000000-0000-4000-8000-0000000000bb';
 export const DATASOURCE_ID = '00000000-0000-4000-8000-0000000000cc';
+export const DB_CONNECTION_ID = '00000000-0000-4000-8000-0000000000dd';
 
 export const CATALOG = [
   ['TEXT', 180, 40, ['text', 'visible', 'color']],
@@ -24,6 +25,7 @@ export const CATALOG = [
   ['NAVIGATION_BUTTON', 160, 48, undefined],
   ['PIE_CHART', 360, 260, undefined],
   ['SCATTER_CHART', 460, 260, undefined],
+  ['DATA_TABLE', 640, 320, undefined],
 ].map(([type, width, height, bindable]) => ({
   type: type as string,
   name: String(type),
@@ -92,6 +94,16 @@ export function fakePrisma(
     },
     screen: {
       findMany: resolves([{ id: SCREEN_ID, name: 'Main', type: 'PAGE' }]),
+    },
+    projectDatabaseConnection: {
+      findMany: resolves([
+        {
+          id: DB_CONNECTION_ID,
+          name: 'MES',
+          type: 'POSTGRESQL',
+          databaseName: 'mes',
+        },
+      ]),
     },
   };
 }

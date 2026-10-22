@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { screenKeys } from '@/features/screens/screens.keys'
 import { widgetKeys } from '@/features/widgets/widgets.keys'
 import { tagKeys } from '@/features/tags/tags.keys'
+import { projectKeys } from '@/features/projects/projects.keys'
 import { designerAgentKeys } from '../designer.keys'
 import {
   applyDesignerAgentProposal,
@@ -151,6 +152,9 @@ export function useApplyAgentProposal(screenId: string) {
       if (input.tagOperations?.length) void queryClient.invalidateQueries({ queryKey: tagKeys.all })
       // New screens show up in the screen list and the navigation pickers.
       if (input.screenOperations?.length) void queryClient.invalidateQueries({ queryKey: screenKeys.all })
+      // New `{t.key}` terms resolve on the canvas once the glossary is refetched.
+      if (input.glossaryOperations?.length)
+        void queryClient.invalidateQueries({ queryKey: projectKeys.glossary(screen.projectId) })
     },
   })
 }

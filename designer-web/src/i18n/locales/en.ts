@@ -2804,6 +2804,8 @@ export const en: TranslationResource = {
         applied: 'Applied',
         lint: 'Layout score: {{score}}/100',
         steps: 'Assistant steps ({{count}})',
+        glossaryTitle: 'Project glossary',
+        glossarySummary: 'Add {{added}} keys · Complete translations of {{completed}} keys',
         screenTitle: 'New screens ({{count}})',
         tagTitle: 'Tag changes',
         tagSummary: 'Create {{created}} · Update {{updated}} · Delete {{deleted}}',

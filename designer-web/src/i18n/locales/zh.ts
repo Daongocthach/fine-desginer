@@ -2764,6 +2764,8 @@ export const zh: TranslationResource = {
         applied: '已应用',
         lint: '布局评分：{{score}}/100',
         steps: '助手步骤（{{count}}）',
+        glossaryTitle: '项目词典',
+        glossarySummary: '新增 {{added}} 个键 · 补全 {{completed}} 个键的翻译',
         screenTitle: '新画面（{{count}}）',
         tagTitle: '标签变更',
         tagSummary: '新建 {{created}} · 修改 {{updated}} · 删除 {{deleted}}',

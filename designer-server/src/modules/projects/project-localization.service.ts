@@ -11,6 +11,8 @@ import { Prisma, TranslationStatus } from '@prisma/client';
 import {
   extractTranslatableValues,
   getStringAtPath,
+  GLOSSARY_KEY_PATTERN,
+  GLOSSARY_MAX_TERMS,
   GLOSSARY_TEXT_MAX_LENGTH,
   hasSamePlaceholders,
   isTranslatableProperty,
@@ -35,6 +37,12 @@ interface TranslationCandidate {
   property: string;
   locale: string;
   sourceValue: string;
+}
+
+/** Undo of `mergeGlossary`: keys it created and texts it changed. */
+export interface GlossaryMergeUndo {
+  created: string[];
+  previous: { key: string; texts: Record<string, string> }[];
 }
 
 const AI_CONCURRENCY = 4;
@@ -312,6 +320,96 @@ export class ProjectLocalizationService {
       failed: dto.items.length * targets.length - translated,
       model,
     };
+  }
+
+  /**
+   * Adds glossary terms and fills the empty texts of existing ones; texts
+   * already in the glossary are never overwritten. Returns what
+   * `revertGlossaryMerge` needs to undo it (designer agent proposals).
+   */
+  async mergeGlossary(
+    projectId: string,
+    terms: { key: string; texts: Record<string, string> }[],
+  ): Promise<GlossaryMergeUndo> {
+    return this.prisma.$transaction(async (tx) => {
+      await tx.project.findUniqueOrThrow({ where: { id: projectId } });
+      const locales = new Set(
+        (
+          await tx.projectLanguage.findMany({
+            where: { projectId },
+            select: { locale: true },
+          })
+        ).map((language) => language.locale),
+      );
+      const rows = await tx.projectGlossaryTerm.findMany({
+        where: { projectId },
+        select: { id: true, key: true, texts: true, sortOrder: true },
+      });
+      const byKey = new Map(rows.map((row) => [row.key, row]));
+      const added = new Set(
+        terms.map((term) => term.key).filter((key) => !byKey.has(key)),
+      );
+      if (rows.length + added.size > GLOSSARY_MAX_TERMS)
+        throw new BadRequestException(
+          `The glossary holds at most ${GLOSSARY_MAX_TERMS} terms`,
+        );
+      let sortOrder = Math.max(-1, ...rows.map((row) => row.sortOrder));
+      const undo: GlossaryMergeUndo = { created: [], previous: [] };
+      for (const term of terms) {
+        if (!GLOSSARY_KEY_PATTERN.test(term.key))
+          throw new BadRequestException(`Invalid glossary key: ${term.key}`);
+        const row = byKey.get(term.key);
+        const current = (row?.texts ?? {}) as Record<string, string>;
+        const texts = { ...current };
+        for (const [locale, value] of Object.entries(term.texts)) {
+          const text = typeof value === 'string' ? value.trim() : '';
+          if (
+            !locales.has(locale) ||
+            !text ||
+            text.length > GLOSSARY_TEXT_MAX_LENGTH ||
+            current[locale]?.trim()
+          )
+            continue;
+          texts[locale] = text;
+        }
+        if (!row) {
+          const created = await tx.projectGlossaryTerm.create({
+            data: {
+              projectId,
+              key: term.key,
+              texts: texts as Prisma.InputJsonObject,
+              sortOrder: ++sortOrder,
+            },
+            select: { id: true, key: true, texts: true, sortOrder: true },
+          });
+          byKey.set(term.key, created);
+          undo.created.push(term.key);
+        } else if (JSON.stringify(texts) !== JSON.stringify(current)) {
+          await tx.projectGlossaryTerm.update({
+            where: { id: row.id },
+            data: { texts: texts as Prisma.InputJsonObject },
+          });
+          if (!undo.created.includes(term.key))
+            undo.previous.push({ key: term.key, texts: current });
+          row.texts = texts;
+        }
+      }
+      return undo;
+    });
+  }
+
+  async revertGlossaryMerge(projectId: string, undo: GlossaryMergeUndo) {
+    await this.prisma.$transaction(async (tx) => {
+      if (undo.created.length)
+        await tx.projectGlossaryTerm.deleteMany({
+          where: { projectId, key: { in: undo.created } },
+        });
+      for (const item of undo.previous)
+        await tx.projectGlossaryTerm.updateMany({
+          where: { projectId, key: item.key },
+          data: { texts: item.texts as Prisma.InputJsonObject },
+        });
+    });
   }
 
   async getTranslations(projectId: string, query: GetTranslationsQueryDto) {

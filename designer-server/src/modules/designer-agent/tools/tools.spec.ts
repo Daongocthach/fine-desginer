@@ -538,7 +538,7 @@ describe('agent tools', () => {
       size: '160x64',
       bindable: ['value', 'visible', 'color'],
     });
-    expect(catalog).toHaveLength(9);
+    expect(catalog).toHaveLength(10);
   });
 
   it('adds SCADA symbols with their aspect ratio and rejects unknown ones', async () => {

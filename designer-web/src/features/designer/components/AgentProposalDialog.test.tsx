@@ -58,6 +58,21 @@ describe('AgentProposalDialog', () => {
     expect(onApply).toHaveBeenCalledOnce()
   })
 
+  it('summarizes glossary terms of a translation and applies them', () => {
+    const onApply = renderDialog(
+      proposal({
+        glossaryOperations: [
+          { key: 'lich_su', texts: { vi: 'Lịch sử', en: 'History' }, isNew: true },
+          { key: 'start', texts: { zh: '启动' }, isNew: false },
+        ],
+      }),
+    )
+    expect(view.getByText(/Thêm 1 khóa · Bổ sung bản dịch 1 khóa/)).toBeInTheDocument()
+    expect(view.getByText(/vi: Lịch sử · en: History/)).toBeInTheDocument()
+    fireEvent.click(view.getByRole('button', { name: 'Áp dụng 2 thay đổi' }))
+    expect(onApply).toHaveBeenCalledOnce()
+  })
+
   it('keeps apply disabled when nothing changes', () => {
     renderDialog(proposal())
     expect(view.getByRole('button', { name: /Áp dụng 0 thao tác/ })).toBeDisabled()

@@ -2800,6 +2800,8 @@ export const vi = {
         applied: 'Đã áp dụng',
         lint: 'Điểm bố cục: {{score}}/100',
         steps: 'Các bước của trợ lý ({{count}})',
+        glossaryTitle: 'Từ điển dự án',
+        glossarySummary: 'Thêm {{added}} khóa · Bổ sung bản dịch {{completed}} khóa',
         screenTitle: 'Màn hình mới ({{count}})',
         tagTitle: 'Thay đổi biến (tag)',
         tagSummary: 'Tạo {{created}} · Sửa {{updated}} · Xóa {{deleted}}',

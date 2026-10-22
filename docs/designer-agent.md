@@ -43,15 +43,23 @@ Ví dụ yêu cầu chat:
 | Gắn text widget A với tag B | `bind_tags` thuộc tính `text` |
 | Biểu đồ tròn theo dõi tag A, B, C | `set_chart_series`: 3 series (`series_1..3`), legend là tên tag |
 | Biểu đồ đường 3 tag A, B, C | `REALTIME_TREND` + `set_chart_series`: 3 đường |
+| Hiển thị dữ liệu bảng A, B, C | 3 `DATA_TABLE`, mỗi bảng `set_data_table` với `table` → `SELECT * FROM "schema"."A"` |
+| Bảng database chạy `SELECT ...` | `set_data_table` với `query` giữ nguyên câu của người dùng |
+| Dịch màn hình này (sang tiếng Anh) | `translate_screen`: chữ thành `{t.khoa}`, Từ điển dự án có thêm khóa/bản dịch |
+| Dịch phần đang chọn | `translate_screen` với `ids` = widget đang chọn |
+
+**Dịch qua Từ điển dự án:** chữ widget dạng `{t.khoa}` lấy nội dung từ Từ điển theo ngôn ngữ đang chọn. `translate_screen` (`tools/glossary.ts`) đổi chữ thường thành `{t.khoa}`: chữ trùng nội dung gốc (không phân biệt hoa thường) với một khóa có sẵn thì dùng lại, không thì tạo khóa mới từ chữ gốc (`Bắt đầu` → `bat_dau`, trùng thì `_2`). Khóa đang dùng mà thiếu ngôn ngữ nào thì AI dịch phần đó (`ProjectLocalizationService.translateGlossary`, mỗi ngôn ngữ một lượt, chia lô 80 chữ, 4 lượt song song). Không đụng: chữ có `{…}` (tag, template), chữ không có chữ cái, `unit`, widget đang khóa. Tối đa 500 khóa mới mỗi lần (Từ điển tối đa 2000 khóa); còn lại thì gọi tiếp. Chỉ dịch sang ngôn ngữ project đã có. Khi áp dụng, `glossaryOperations` được gộp **trước** khi lưu màn hình (`mergeGlossary`): khóa mới được thêm, khóa có sẵn chỉ điền ô trống, không ghi đè chữ đã có, không thay cả Từ điển; lưu lỗi thì hoàn tác (`revertGlossaryMerge`). Đề xuất có thay đổi Từ điển không tự áp dụng ở chế độ nhanh.
+
+**Bảng database:** tên bảng phải có trong schema của kết nối (`read_database_schema`; không phân biệt hoa thường, thiếu schema thì ưu tiên `public`/`dbo`); không thấy thì báo tên gần giống. SQL qua `checkReadOnlySql` (một câu `SELECT`/`WITH`, không từ khóa ghi), rồi chạy thử một lần để lấy `dataColumns` và 20 dòng `dataPreview`. Mỗi bảng tối đa 500 dòng (`dataMaxRows`). Câu SQL người dùng viết mà database báo lỗi thì không gán; `SELECT *` của bảng có thật mà không kết nối được thì vẫn gán, không có xem trước.
 | Lấy bể nước thô và gắn ống nước vào 2 bơm | `add_widgets`: 1 ICON `template-raw-water-basin`, 2 ICON `template-motor-pump`, ống ICON `iconSet: "pipe"` (thẳng `lr`/`tb`, tee `lrb` chia hai nhánh, cút ở chỗ rẽ) |
 
 Tiến trình hiển thị ở thanh trạng thái qua `GET /api/designer-agent/screens/:id/chat/:requestId/progress`.
 
 ## Danh mục công cụ
 
-Đọc: `get_screen_summary`, `read_widgets`, `search_widget_types`, `inspect_widget_type`, `list_screens`, `search_scada_symbols`, `list_datasources`, `search_tags`, `inspect_tags`, `match_tags`, `find_tag_issues`, `browse_datasource` (OPC UA), `lint_screen`, `list_templates`.
+Đọc: `get_screen_summary`, `read_widgets`, `search_widget_types`, `inspect_widget_type`, `list_screens`, `search_scada_symbols`, `list_datasources`, `search_tags`, `inspect_tags`, `match_tags`, `find_tag_issues`, `browse_datasource` (OPC UA), `list_database_connections`, `read_database_schema`, `lint_screen`, `list_templates`.
 
-Đề xuất: `add_widgets`, `update_widgets`, `remove_widgets`, `set_screen`, `arrange`, `bind_tags`, `unbind_tags`, `set_chart_series`, `set_navigation`, `create_screen`, `auto_bind`, `add_equipment`, `clone_and_remap`, `create_tags`, `import_from_datasource`, `update_tags`, `rename_tags`, `delete_tags`.
+Đề xuất: `add_widgets`, `update_widgets`, `remove_widgets`, `set_screen`, `arrange`, `bind_tags`, `unbind_tags`, `set_chart_series`, `set_navigation`, `create_screen`, `set_data_table`, `translate_screen`, `auto_bind`, `add_equipment`, `clone_and_remap`, `create_tags`, `import_from_datasource`, `update_tags`, `rename_tags`, `delete_tags`.
 
 ### Phân lớp và auto layout
 

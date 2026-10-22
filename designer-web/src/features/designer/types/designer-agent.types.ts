@@ -69,6 +69,16 @@ export type AgentDesignOperation =
 
 /** Project tag change proposed by the assistant. CREATE_TAG ids are placeholders until applied. */
 /** Screen a proposal adds to the project; `screenId` is a placeholder until applied. */
+/**
+ * Glossary change of a proposal: a new `{t.key}` term, or texts for the empty
+ * languages of an existing one (texts already in the glossary are kept).
+ */
+export interface AgentGlossaryOperation {
+  key: string
+  texts: Record<string, string>
+  isNew: boolean
+}
+
 export interface AgentScreenOperation {
   type: 'CREATE_SCREEN'
   screenId: string
@@ -137,6 +147,8 @@ export interface AgentProposal {
   tagOperations?: AgentTagOperation[]
   /** Screens created together with the widget operations. */
   screenOperations?: AgentScreenOperation[]
+  /** Glossary terms added or completed by a screen translation. */
+  glossaryOperations?: AgentGlossaryOperation[]
   steps?: AgentStep[]
   lint?: AgentLintReport
 }
@@ -146,6 +158,7 @@ export interface ApplyAgentProposalInput {
   operations: AgentDesignOperation[]
   tagOperations?: AgentTagOperation[]
   screenOperations?: AgentScreenOperation[]
+  glossaryOperations?: AgentGlossaryOperation[]
   /** Assistant message carrying the proposal; the server marks it applied. */
   messageId?: string
 }

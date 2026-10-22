@@ -417,6 +417,7 @@ export function DesignerAgentPanel({ screenId, onApplied }: DesignerAgentPanelPr
         operations: proposal.operations,
         tagOperations: proposal.tagOperations?.length ? proposal.tagOperations : undefined,
         screenOperations: proposal.screenOperations?.length ? proposal.screenOperations : undefined,
+        glossaryOperations: proposal.glossaryOperations?.length ? proposal.glossaryOperations : undefined,
         messageId,
       })
       onApplied(saved)
@@ -443,9 +444,10 @@ export function DesignerAgentPanel({ screenId, onApplied }: DesignerAgentPanelPr
       !canEdit ||
       !proposal.valid ||
       proposal.operations.length === 0 ||
-      // Project-wide tag and screen changes are always reviewed first.
+      // Project-wide tag, screen and glossary changes are always reviewed first.
       (proposal.tagOperations?.length ?? 0) > 0 ||
       (proposal.screenOperations?.length ?? 0) > 0 ||
+      (proposal.glossaryOperations?.length ?? 0) > 0 ||
       applyProposalMutation.isPending ||
       (saveState !== 'idle' && saveState !== 'saved')
     )

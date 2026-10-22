@@ -30,6 +30,7 @@ import { applyDesignOperations } from './tools/design-operations';
 import { TagsService } from '../tags/tags.service';
 import {
   AgentDraft,
+  type AgentGlossaryOperation,
   type AgentScreenOperation,
   type AgentTagOperation,
 } from './tools/agent-draft';
@@ -38,6 +39,9 @@ import {
   type AgentToolContext,
   type BrowsedNode,
 } from './tools/agent-tools';
+import type { AgentDatabase } from './tools/data-table';
+import type { AgentTranslator } from './tools/glossary';
+import type { GlossaryMergeUndo } from '../projects/project-localization.service';
 import { runAgentLoop, type AgentStep } from './tools/agent-loop';
 import { compact } from './tools/model-format';
 import { isQuickCommand, runQuickCommand } from './tools/quick-commands';
@@ -74,6 +78,7 @@ interface RunningRequest {
 interface ProposalExtras {
   tagOperations?: AgentTagOperation[];
   screenOperations?: AgentScreenOperation[];
+  glossaryOperations?: AgentGlossaryOperation[];
   steps?: AgentStep[];
   lint?: LintReport;
 }
@@ -523,6 +528,8 @@ export class DesignerAgentService {
     const tools = createToolContext(this.prisma, draft, {
       selection,
       browse: this.browser(context.screen.projectId),
+      database: this.database(context.screen.projectId),
+      translate: this.translator(context.screen.projectId),
       explicitTags,
     });
     return { context, base, draft, tools };
@@ -546,6 +553,49 @@ export class DesignerAgentService {
       workspace.draft,
       { message, model: 'mcp', revision: 0, appliedSkills: [] },
     );
+  }
+
+  /**
+   * Schema and read-only queries of the project database connections,
+   * resolved lazily like `browser`.
+   */
+  private database(projectId: string): AgentDatabase | undefined {
+    const moduleRef = this.moduleRef;
+    if (!moduleRef) return undefined;
+    const services = async () => {
+      const [{ DatabaseConnectionsService }, { DatabaseQueryService }] =
+        await Promise.all([
+          import('../database-connections/database-connections.service'),
+          import('../database-connections/query/database-query.service'),
+        ]);
+      return {
+        connections: moduleRef.get(DatabaseConnectionsService, {
+          strict: false,
+        }),
+        query: moduleRef.get(DatabaseQueryService, { strict: false }),
+      };
+    };
+    return {
+      schema: async (connectionId) => {
+        const result = await (
+          await services()
+        ).connections.readSchema(projectId, connectionId);
+        return {
+          success: result.success,
+          tables: result.tables,
+          truncated: result.truncated,
+          message: result.message,
+        };
+      },
+      query: async (connectionId, sql, maxRows) =>
+        (await services()).query.execute({
+          projectId,
+          connectionId,
+          sql,
+          maxRows,
+          includeDetail: true,
+        }),
+    };
   }
 
   /**
@@ -691,6 +741,9 @@ export class DesignerAgentService {
     );
     const extras: ProposalExtras = {
       tagOperations: draft.tagOperations,
+      ...(draft.glossaryOperations.length
+        ? { glossaryOperations: draft.glossaryOperations }
+        : {}),
       ...(draft.screenOperations.length
         ? { screenOperations: draft.screenOperations }
         : {}),
@@ -1068,28 +1121,54 @@ export class DesignerAgentService {
   async apply(screenId: string, userId: string, dto: ApplyAgentProposalDto) {
     const tagOperations = dto.tagOperations ?? [];
     const screenOperations = dto.screenOperations ?? [];
+    const glossaryOperations = dto.glossaryOperations ?? [];
     if (
       dto.operations.length === 0 &&
       tagOperations.length === 0 &&
-      screenOperations.length === 0
+      screenOperations.length === 0 &&
+      glossaryOperations.length === 0
     )
       throw new BadRequestException('Proposal must contain an operation');
     if (!this.screens)
       throw new ConflictException('Screen design service is unavailable');
     if (tagOperations.length && !this.tags)
       throw new ConflictException('Tag service is unavailable');
+    const localization = glossaryOperations.length
+      ? await this.localization()
+      : undefined;
+    if (glossaryOperations.length && !localization)
+      throw new ConflictException('Localization service is unavailable');
+    const projectId = glossaryOperations.length
+      ? (
+          await this.prisma.screen.findUnique({
+            where: { id: screenId },
+            select: { projectId: true },
+          })
+        )?.projectId
+      : undefined;
+    if (glossaryOperations.length && !projectId)
+      throw new NotFoundException('Screen not found');
 
     const screens = await this.createScreens(screenId, screenOperations);
-    let changes: Awaited<ReturnType<typeof this.applyTagOperations>> | undefined;
+    let glossary: GlossaryMergeUndo | undefined;
+    let changes:
+      Awaited<ReturnType<typeof this.applyTagOperations>> | undefined;
+    const undo = async () => {
+      if (changes) await this.rollbackTagChanges(changes);
+      if (glossary)
+        await localization!
+          .revertGlossaryMerge(projectId!, glossary)
+          .catch(() => undefined);
+      await this.removeScreens(screens.created);
+    };
     try {
+      // Terms first, so the saved `{t.key}` texts resolve at once.
+      glossary = glossaryOperations.length
+        ? await localization!.mergeGlossary(projectId!, glossaryOperations)
+        : undefined;
       changes = tagOperations.length
         ? await this.applyTagOperations(screenId, tagOperations)
         : undefined;
-    } catch (error) {
-      await this.removeScreens(screens.created);
-      throw error;
-    }
-    try {
       const operations = this.remapScreenIds(
         changes
           ? this.remapTagIds(dto.operations, changes.created)
@@ -1119,12 +1198,45 @@ export class DesignerAgentService {
         ...(screenOperations.length
           ? { screenChanges: { created: screens.created.length } }
           : {}),
+        ...(glossary
+          ? {
+              glossaryChanges: {
+                created: glossary.created.length,
+                updated: glossary.previous.length,
+              },
+            }
+          : {}),
       };
     } catch (error) {
-      if (changes) await this.rollbackTagChanges(changes);
-      await this.removeScreens(screens.created);
+      await undo();
       throw error;
     }
+  }
+
+  /** Project localization, resolved lazily (the projects module imports this one). */
+  private async localization() {
+    if (!this.moduleRef) return undefined;
+    const { ProjectLocalizationService } =
+      await import('../projects/project-localization.service');
+    return this.moduleRef.get(ProjectLocalizationService, { strict: false });
+  }
+
+  /** AI translation of glossary texts for the `translate_screen` tool. */
+  private translator(projectId: string): AgentTranslator | undefined {
+    if (!this.moduleRef) return undefined;
+    return async (items, locale) => {
+      const service = await this.localization();
+      if (!service) return new Map();
+      const result = await service.translateGlossary(projectId, {
+        items,
+        targetLocales: [locale],
+      });
+      return new Map(
+        result.items.flatMap((item) =>
+          item.texts[locale] ? [[item.key, item.texts[locale]] as const] : [],
+        ),
+      );
+    };
   }
 
   /**
@@ -1175,8 +1287,7 @@ export class DesignerAgentService {
   }
 
   private async removeScreens(ids: string[]) {
-    for (const id of ids)
-      await this.screens?.remove(id).catch(() => undefined);
+    for (const id of ids) await this.screens?.remove(id).catch(() => undefined);
   }
 
   /** Navigation that targets a placeholder screen uses the created one. */

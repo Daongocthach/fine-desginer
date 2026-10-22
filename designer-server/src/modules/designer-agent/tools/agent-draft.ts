@@ -45,6 +45,17 @@ export interface AgentScreenOperation {
   name: string;
 }
 
+/**
+ * Glossary change of a proposal: a new term or texts for empty languages of
+ * an existing one (texts already in the glossary are never overwritten).
+ */
+export interface AgentGlossaryOperation {
+  key: string;
+  texts: Record<string, string>;
+  /** The term does not exist yet. */
+  isNew: boolean;
+}
+
 export interface DraftTag {
   id: string;
   name: string;
@@ -67,6 +78,8 @@ export class AgentDraft {
   readonly tagOperations: AgentTagOperation[] = [];
   /** Screens the request creates; actions can target them before they exist. */
   readonly screenOperations: AgentScreenOperation[] = [];
+  /** Glossary terms the request adds or completes (`{t.key}` texts). */
+  readonly glossaryOperations: AgentGlossaryOperation[] = [];
   /** Tags the request creates; tools can bind them before they exist. */
   readonly pendingTags = new Map<string, DraftTag>();
   readonly notes: string[] = [];
@@ -268,6 +281,7 @@ export class AgentDraft {
     return (
       this.tagOperations.length > 0 ||
       this.screenOperations.length > 0 ||
+      this.glossaryOperations.length > 0 ||
       JSON.stringify(this.base) !== JSON.stringify(this.document)
     );
   }
