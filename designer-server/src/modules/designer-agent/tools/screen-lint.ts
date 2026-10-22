@@ -2,8 +2,8 @@ import { migrateRetiredEquipment } from '../../../hmi-core/retired-equipment';
 import type { SaveScreenDesignDto } from '../../screens/dto/save-screen-design.dto';
 
 /**
- * Rule-based review of a screen document: layout problems, misuse of alarm
- * colors, missing units and unbound equipment. The score gives "make it
+ * Rule-based review of a screen document: layout and layer problems, misuse
+ * of alarm colors, missing units and unbound equipment. The score gives "make it
  * better" requests a measurable target.
  */
 
@@ -37,6 +37,13 @@ export const CONTAINER_TYPES = new Set([
   'LINE',
   'POPUP',
 ]);
+
+/** Containers that group their content as children (layers). */
+const FRAME_TYPES = new Set(['PANEL', 'GROUP', 'FRAME', 'CONTAINER']);
+/** Share of a widget's area on a frame that makes it the frame's content. */
+const LAYER_COVER = 0.8;
+/** Loose screen-level widgets from which a screen counts as flat. */
+const FLAT_ROOT_LIMIT = 6;
 
 /** Widgets that only make sense with live data. */
 export const DATA_TYPES = new Set([
@@ -136,6 +143,66 @@ export function lintScreen(
           widgetIds: [left.id, right.id],
         });
     }
+
+  // Layers: content drawn on a card must be the card's child, so it moves,
+  // hides and lays out with it.
+  const byId = new Map(boxes.map((item) => [item.id, item]));
+  const isAncestor = (ancestor: Box, item: Box) => {
+    const seen = new Set<string>();
+    for (
+      let current = item.parent ? byId.get(item.parent) : undefined;
+      current && !seen.has(current.id);
+      current = current.parent ? byId.get(current.parent) : undefined
+    ) {
+      if (current.id === ancestor.id) return true;
+      seen.add(current.id);
+    }
+    return false;
+  };
+  const frames = boxes.filter(
+    (item) => FRAME_TYPES.has(item.type) && item.width > 0 && item.height > 0,
+  );
+  const strays = new Map<Box, Box[]>();
+  for (const item of boxes) {
+    const area = item.width * item.height;
+    if (item.type === 'POPUP' || area <= 0) continue;
+    // The smallest frame it sits on: the card rather than the region around it.
+    const frame = frames
+      .filter(
+        (candidate) =>
+          candidate !== item &&
+          candidate.width * candidate.height > area &&
+          overlapArea(candidate, item) / area >= LAYER_COVER &&
+          !isAncestor(candidate, item) &&
+          !isAncestor(item, candidate),
+      )
+      .sort((a, b) => a.width * a.height - b.width * b.height)[0];
+    if (frame) strays.set(frame, [...(strays.get(frame) ?? []), item]);
+  }
+  for (const [frame, items] of strays)
+    issues.push({
+      rule: 'not-in-container',
+      severity: 'warning',
+      message: `${items.length} widget nằm trên "${frame.name}" nhưng không phải con của nó (${items
+        .slice(0, 5)
+        .map((item) => `"${item.name}"`)
+        .join(
+          ', ',
+        )}${items.length > 5 ? ', …' : ''}). Đặt parentWidgetId = "${frame.name}".`,
+      widgetIds: [frame.id, ...items.map((item) => item.id)],
+    });
+
+  const loose = boxes.filter(
+    (item) =>
+      !item.parent && !FRAME_TYPES.has(item.type) && item.type !== 'POPUP',
+  );
+  if (loose.length >= FLAT_ROOT_LIMIT)
+    issues.push({
+      rule: 'flat-root',
+      severity: 'warning',
+      message: `${loose.length} widget nằm rời ở cấp màn hình. Gom vào vùng/thẻ (PANEL/GROUP, ưu tiên autoLayout).`,
+      widgetIds: loose.map((item) => item.id),
+    });
 
   const offGrid = boxes.filter((item) => item.x % 4 !== 0 || item.y % 4 !== 0);
   if (offGrid.length)

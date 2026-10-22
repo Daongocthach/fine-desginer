@@ -18,7 +18,7 @@ Gõ trong ô chat của Trợ lý. Widget đang chọn trên canvas (đã lưu) 
 | Lệnh | Việc làm |
 | --- | --- |
 | `/trogiup` (`/help`) | Danh sách lệnh |
-| `/kiemtra` | Chấm điểm màn hình 0–100: tràn khung, chồng nhau, lệch lưới, màu đỏ dùng trang trí, thiếu đơn vị, chưa gắn tag, ghi tag không xác nhận |
+| `/kiemtra` | Chấm điểm màn hình 0–100: tràn khung, chồng nhau, widget nằm trên thẻ mà không phải con của thẻ, quá nhiều widget rời ở cấp màn hình, lệch lưới, màu đỏ dùng trang trí, thiếu đơn vị, chưa gắn tag, ghi tag không xác nhận |
 | `/tagloi` | Rà soát biến: chưa dùng, trùng tên, trùng địa chỉ, số thiếu đơn vị, binding hỏng |
 | `/timtag <từ khóa>` | Tìm tag, không dấu cũng được |
 | `/gantag [thiết bị]` | Tự gắn tag cho widget thiết bị/giá trị chưa gắn |
@@ -39,6 +39,10 @@ Tiến trình hiển thị ở thanh trạng thái qua `GET /api/designer-agent/
 Đọc: `get_screen_summary`, `read_widgets`, `search_widget_types`, `inspect_widget_type`, `list_screens`, `list_datasources`, `search_tags`, `inspect_tags`, `match_tags`, `find_tag_issues`, `browse_datasource` (OPC UA), `lint_screen`, `list_templates`.
 
 Đề xuất: `add_widgets`, `update_widgets`, `remove_widgets`, `set_screen`, `arrange`, `bind_tags`, `unbind_tags`, `auto_bind`, `add_equipment`, `clone_and_remap`, `create_tags`, `import_from_datasource`, `update_tags`, `rename_tags`, `delete_tags`.
+
+### Phân lớp và auto layout
+
+Agent dựng màn hình theo cây: vùng (header, thân, sidebar) → thẻ (PANEL/GROUP) → widget con (`parentWidgetId`). Trong một lần gọi, `add_widgets` có thể tạo cả khung lẫn widget con: khung khai báo `ref`, widget con dùng `parentWidgetId` = `ref` đó. Khung khai báo `autoLayout` (flex/grid), widget con khai báo `layoutItem`. `update_widgets` đổi được cha và layout, nên gom được các widget đang rời rạc vào khung. Sau mỗi công cụ đề xuất, server chạy `tools/auto-layout.ts` (bản sao engine `designer-web/.../auto-layout.utils.ts`, phải sửa đồng bộ hai bản) để tính tọa độ tuyệt đối của widget con. Thẻ bồn và thẻ cảm biến của `add_equipment` cũng gắn widget con vào PANEL.
 
 ### Đoán tag
 

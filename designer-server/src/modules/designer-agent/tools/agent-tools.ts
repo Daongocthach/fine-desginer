@@ -14,6 +14,7 @@ import {
   buildEquipmentCard,
   type EquipmentKind,
 } from './equipment-templates';
+import { readAutoLayout } from './auto-layout';
 import { LAYOUT_MODES, arrange, findFreeArea, type LayoutMode } from './layout';
 import { lintScreen } from './screen-lint';
 import { normalizeWidgetConfig, widgetConfigKeys } from './widget-config';
@@ -288,6 +289,7 @@ async function usedTagIds(context: AgentToolContext, ids?: string[]) {
 
 function summarizeWidget(widget: ScreenDesignWidgetDto) {
   const position = widget.position ?? {};
+  const layout = readAutoLayout(widget.config);
   return {
     id: widget.id,
     name: widget.name,
@@ -297,12 +299,66 @@ function summarizeWidget(widget: ScreenDesignWidgetDto) {
     w: position.width,
     h: position.height,
     ...(widget.parentWidgetId ? { parent: widget.parentWidgetId } : {}),
+    ...(layout ? { layout: layout.mode } : {}),
     ...(widget.locked ? { locked: true } : {}),
     ...(widget.visible === false ? { hidden: true } : {}),
     ...(widget.bindings?.length
       ? { bound: widget.bindings.map((binding) => binding.property) }
       : {}),
   };
+}
+
+/** Types the editor shows as layers that hold children (layer-tree.utils.ts). */
+const CONTAINER_TYPES = new Set([
+  'GROUP',
+  'FRAME',
+  'PANEL',
+  'CONTAINER',
+  'POPUP',
+]);
+
+function isContainer(widget: ScreenDesignWidgetDto) {
+  return (
+    CONTAINER_TYPES.has(widget.type.toUpperCase()) ||
+    Boolean(widget.config?.layer) ||
+    Boolean(readAutoLayout(widget.config))
+  );
+}
+
+function assertContainer(parent: ScreenDesignWidgetDto, label: string) {
+  if (!isContainer(parent))
+    throw new BadRequestException(
+      `${label}: "${parent.name}" (${parent.type}) không chứa được widget con. Cha phải là PANEL, GROUP hoặc widget có autoLayout.`,
+    );
+}
+
+/**
+ * Checked `autoLayout`/`layoutItem` of a tool item, given at the top level or
+ * inside its config.
+ */
+function layoutConfig(
+  item: ToolArgs,
+  config: Record<string, unknown>,
+  label: string,
+): Record<string, unknown> {
+  const inConfig = (key: string) => {
+    const value = config[key];
+    return value && typeof value === 'object' && !Array.isArray(value)
+      ? (value as Record<string, unknown>)
+      : undefined;
+  };
+  const out: Record<string, unknown> = {};
+  const autoLayout = optRecord(item, 'autoLayout') ?? inConfig('autoLayout');
+  if (autoLayout) {
+    if (!readAutoLayout({ autoLayout }))
+      throw new BadRequestException(
+        `${label}.autoLayout: mode phải là "flex" hoặc "grid".`,
+      );
+    out.autoLayout = autoLayout;
+  }
+  const layoutItem = optRecord(item, 'layoutItem') ?? inConfig('layoutItem');
+  if (layoutItem) out.layoutItem = layoutItem;
+  return out;
 }
 
 function targetIds(args: ToolArgs, context: AgentToolContext, key = 'ids') {
@@ -746,8 +802,9 @@ const tools: AgentTool[] = [
   {
     name: 'add_widgets',
     kind: 'propose',
-    description: 'Add catalog widgets (absolute px). Returns new ids.',
-    args: '{widgets:[{type,name,x,y,width?,height?,config?,parentWidgetId?}]}',
+    description:
+      'Add catalog widgets as a layer tree (absolute px). A parent (PANEL/GROUP) comes before its children; children name it by parentWidgetId = an existing id or the ref of an earlier item. Containers with autoLayout place their children (x/y of those children are not needed). Returns new ids and ref→id.',
+    args: '{widgets:[{ref?,type,name,x?,y?,width?,height?,config?,parentWidgetId?,autoLayout?:{mode:"flex"|"grid",direction?:"row"|"column",gap?,padding?,align?:"start"|"center"|"end"|"stretch",justify?:"start"|"center"|"end"|"between",wrap?,columns?:["1fr","240px"],rows?},layoutItem?:{width?:"fixed"|"fill",height?:"fixed"|"fill",grow?,columnSpan?,rowSpan?}}]}',
     async run(args, context) {
       const items = objectList(args, 'widgets', 100);
       const catalog = new Map(
@@ -756,30 +813,40 @@ const tools: AgentTool[] = [
       if (context.draft.widgets.length + items.length > WIDGET_LIMIT)
         throw new BadRequestException(`Tối đa ${WIDGET_LIMIT} widget.`);
       const renamed = new Set<string>();
-      const widgets = items.map((item, index) => {
+      // Widgets of this call by ref, so children can name a parent added with them.
+      const byRef = new Map<string, ScreenDesignWidgetDto>();
+      const widgets: ScreenDesignWidgetDto[] = [];
+      items.forEach((item, index) => {
+        const label = `widgets[${index}]`;
         const type = reqString(item, 'type', 100).toUpperCase();
         const definition = catalog.get(type);
         if (!definition)
           throw new BadRequestException(
-            `widgets[${index}]: không có loại ${type}. Dùng search_widget_types.`,
+            `${label}: không có loại ${type}. Dùng search_widget_types.`,
           );
         const parentRef = optString(item, 'parentWidgetId', 200);
         const parent = parentRef
-          ? context.draft.widget(parentRef).id
+          ? (byRef.get(parentRef) ?? context.draft.widget(parentRef))
           : undefined;
         const normalized = normalizeWidgetConfig(
           type,
           optRecord(item, 'config') ?? {},
         );
         for (const change of normalized.renamed) renamed.add(change);
-        return {
+        const config = {
+          ...normalized.config,
+          ...layoutConfig(item, normalized.config, label),
+        };
+        if (parent) assertContainer(parent, label);
+        const widget = {
           id: randomUUID(),
           name: reqString(item, 'name', 200),
           type,
-          parentWidgetId: parent ?? null,
+          parentWidgetId: parent?.id ?? null,
           position: {
-            x: Math.round(optNumber(item, 'x') ?? 0),
-            y: Math.round(optNumber(item, 'y') ?? 0),
+            // A child placed by its parent's auto layout starts at the parent.
+            x: Math.round(optNumber(item, 'x') ?? parent?.position?.x ?? 0),
+            y: Math.round(optNumber(item, 'y') ?? parent?.position?.y ?? 0),
             width: Math.round(
               optNumber(item, 'width', { min: 1 }) ?? definition.defaultWidth,
             ),
@@ -790,13 +857,25 @@ const tools: AgentTool[] = [
           },
           visible: true,
           locked: false,
-          config: normalized.config,
+          config,
           bindings: [],
           actions: [],
         } as ScreenDesignWidgetDto;
+        const ref = optString(item, 'ref', 100);
+        if (ref) {
+          if (byRef.has(ref))
+            throw new BadRequestException(`${label}: ref "${ref}" bị trùng.`);
+          byRef.set(ref, widget);
+        }
+        widgets.push(widget);
       });
+      const ids = context.draft.addWidgets(widgets);
+      const refs = Object.fromEntries(
+        [...byRef].map(([ref, widget]) => [ref, widget.id]),
+      );
       return {
-        ids: context.draft.addWidgets(widgets),
+        ids,
+        ...(byRef.size ? { refs } : {}),
         ...(renamed.size ? { configKeysFixed: [...renamed] } : {}),
       };
     },
@@ -805,8 +884,8 @@ const tools: AgentTool[] = [
     name: 'update_widgets',
     kind: 'propose',
     description:
-      'Change name, position, size, zIndex, visible or config (merged).',
-    args: '{updates:[{id,name?,x?,y?,width?,height?,zIndex?,visible?,config?}]}',
+      'Change name, position, size, zIndex, visible, config (merged), parent (parentWidgetId, null = screen) or autoLayout/layoutItem (same shape as add_widgets). Move loose widgets into a PANEL/GROUP to give a screen layers.',
+    args: '{updates:[{id,name?,x?,y?,width?,height?,zIndex?,visible?,config?,parentWidgetId?,autoLayout?,layoutItem?}]}',
     async run(args, context) {
       const updates = objectList(args, 'updates', 200);
       const renamed = new Set<string>();
@@ -827,10 +906,41 @@ const tools: AgentTool[] = [
         const visible = optBoolean(update, 'visible');
         if (visible !== undefined) widget.visible = visible;
         const config = optRecord(update, 'config');
-        if (config) {
-          const normalized = normalizeWidgetConfig(widget.type, config);
-          for (const change of normalized.renamed) renamed.add(change);
-          widget.config = { ...(widget.config ?? {}), ...normalized.config };
+        const normalized = normalizeWidgetConfig(widget.type, config ?? {});
+        for (const change of normalized.renamed) renamed.add(change);
+        const layout = layoutConfig(
+          update,
+          normalized.config,
+          `${widget.name}`,
+        );
+        if (config || Object.keys(layout).length)
+          widget.config = {
+            ...(widget.config ?? {}),
+            ...normalized.config,
+            ...layout,
+          };
+        if ('parentWidgetId' in update) {
+          const parentRef = optString(update, 'parentWidgetId', 200);
+          const parent = parentRef ? context.draft.widget(parentRef) : null;
+          if (parent) {
+            assertContainer(parent, widget.name);
+            // A widget cannot go inside itself or one of its children.
+            const seen = new Set<string>();
+            for (
+              let current: ScreenDesignWidgetDto | undefined = parent;
+              current && !seen.has(current.id!);
+              current = context.draft.widgets.find(
+                (item) => item.id === current?.parentWidgetId,
+              )
+            ) {
+              if (current.id === widget.id)
+                throw new BadRequestException(
+                  `"${widget.name}" không thể nằm trong chính nó hoặc widget con của nó.`,
+                );
+              seen.add(current.id!);
+            }
+          }
+          widget.parentWidgetId = parent?.id ?? null;
         }
       }
       return {
@@ -1145,12 +1255,12 @@ const tools: AgentTool[] = [
         copy.name = widget.name.replace(pattern, to);
         if (copy.parentWidgetId && idMap.has(copy.parentWidgetId))
           copy.parentWidgetId = idMap.get(copy.parentWidgetId);
-        else
-          copy.position = {
-            ...copy.position,
-            x: (copy.position?.x ?? 0) + dx,
-            y: (copy.position?.y ?? 0) + dy,
-          };
+        // Positions are absolute: children move with their copied parent.
+        copy.position = {
+          ...copy.position,
+          x: (copy.position?.x ?? 0) + dx,
+          y: (copy.position?.y ?? 0) + dy,
+        };
         if (copy.config)
           copy.config = JSON.parse(
             JSON.stringify(copy.config).replace(
@@ -1479,7 +1589,11 @@ export async function runTool(
     throw new BadRequestException(
       `Không có công cụ "${name}". Công cụ có: ${[...AGENT_TOOLS.keys()].join(', ')}. "final", "answer" và "ask" là action, không phải công cụ.`,
     );
-  return tool.run(asArgs(rawArgs), context);
+  const result = await tool.run(asArgs(rawArgs), context);
+  // Containers with auto layout place their children, so the next tool and
+  // the proposal see the geometry the editor will show.
+  if (tool.kind === 'propose') context.draft.relayout();
+  return result;
 }
 
 export function createToolContext(

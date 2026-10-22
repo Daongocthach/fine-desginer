@@ -6,6 +6,7 @@ import type {
   ScreenDesignWidgetDto,
 } from '../../screens/dto/save-screen-design.dto';
 import type { AgentDesignOperationDto } from '../dto/agent-design-operation.dto';
+import { applyAutoLayout } from './auto-layout';
 import { applyDesignOperations } from './design-operations';
 
 /** Tag changes of a proposal. CREATE_TAG ids are placeholders until applied. */
@@ -105,6 +106,11 @@ export class AgentDraft {
     throw new BadRequestException(
       `Widget not found: ${name}. Dùng id từ get_screen_summary hoặc read_widgets.`,
     );
+  }
+
+  /** Lays out the auto layout containers after an edit, as the editor does. */
+  relayout() {
+    return applyAutoLayout(this.document.widgets, this.screen);
   }
 
   applyOperations(operations: AgentDesignOperationDto[]) {

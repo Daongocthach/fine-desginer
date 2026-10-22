@@ -5,7 +5,7 @@ export const DEFAULT_AGENT_SKILLS = [
     enabled: true,
     description: 'Tổ chức luồng vận hành rõ ràng, cân đối và dễ quét nhanh.',
     instructions:
-      'Prioritize industrial HMI layout and visual hierarchy. Use a consistent 8px spacing grid, clear process flow, aligned equipment groups, 24px outer margins and at least 16px between major sections. Keep every widget inside the supplied screen bounds and avoid overlap. Make primary operating values prominent, secondary context quieter, and preserve unrelated widgets by returning only the operations required for the request.',
+      'Prioritize industrial HMI layout and visual hierarchy. Structure every screen as layers: regions (header, main, sidebar) contain cards, cards contain their widgets as children, and containers arrange their children with auto layout instead of loose absolute positions. Use a consistent 8px spacing grid, clear process flow, aligned equipment groups, 24px outer margins and at least 16px between major sections. Keep every widget inside the supplied screen bounds and avoid overlap. Make primary operating values prominent, secondary context quieter, and preserve unrelated widgets by returning only the operations required for the request.',
   },
   {
     id: 'widget-config',

@@ -164,6 +164,72 @@ describe('screen lint', () => {
     ).toHaveLength(1);
     expect(report.score).toBeLessThan(90);
   });
+
+  const sized = (
+    id: string,
+    name: string,
+    type: string,
+    rect: [number, number, number, number],
+    parentWidgetId: string | null = null,
+  ) =>
+    widget(id, name, type, rect[0], rect[1], {
+      parentWidgetId,
+      position: {
+        x: rect[0],
+        y: rect[1],
+        width: rect[2],
+        height: rect[3],
+        rotation: 0,
+        zIndex: 0,
+      },
+    });
+
+  it('flags widgets drawn on the smallest card they are not children of', () => {
+    const report = lintScreen(
+      {
+        widgets: [
+          sized('r', 'Khu bơm', 'PANEL', [24, 24, 800, 600]),
+          sized('c', 'Thẻ P-101', 'PANEL', [40, 40, 300, 200], 'r'),
+          sized('v', 'Tốc độ', 'NUMERIC_VALUE', [56, 96, 160, 64]),
+          sized('ok', 'Dòng điện', 'NUMERIC_VALUE', [56, 168, 160, 64], 'c'),
+          sized('half', 'Nhãn', 'TEXT', [300, 220, 160, 40], 'r'),
+        ],
+      },
+      { width: 1280, height: 720 },
+    );
+    const strays = report.issues.filter(
+      (issue) => issue.rule === 'not-in-container',
+    );
+    expect(strays).toEqual([
+      expect.objectContaining({ severity: 'warning', widgetIds: ['c', 'v'] }),
+    ]);
+    expect(strays[0].message).toContain('Thẻ P-101');
+  });
+
+  it('flags a screen of loose widgets but not one built from cards', () => {
+    const loose = Array.from({ length: 6 }, (_, index) =>
+      sized(`t${index}`, `Text ${index}`, 'TEXT', [
+        24,
+        24 + index * 64,
+        160,
+        40,
+      ]),
+    );
+    const flat = lintScreen({ widgets: loose }, { width: 1280, height: 720 });
+    expect(flat.issues.map((issue) => issue.rule)).toContain('flat-root');
+    const layered = lintScreen(
+      {
+        widgets: [
+          sized('card', 'Card', 'PANEL', [16, 16, 400, 440]),
+          ...loose.map((item) => ({ ...item, parentWidgetId: 'card' })),
+        ],
+      },
+      { width: 1280, height: 720 },
+    );
+    const rules = layered.issues.map((issue) => issue.rule);
+    expect(rules).not.toContain('flat-root');
+    expect(rules).not.toContain('not-in-container');
+  });
 });
 
 describe('agent tools', () => {
@@ -554,5 +620,187 @@ describe('agent tools', () => {
     await expect(
       runTool('match_tags', { roles: ['speed', 'bad'] }, tools),
     ).rejects.toThrow('bad');
+  });
+});
+
+describe('layers and auto layout', () => {
+  it('puts the content of an equipment card inside its panel', async () => {
+    const { draft, tools } = workspace([], fakePrisma(TAGS));
+    const { ids } = (await runTool(
+      'add_equipment',
+      { kind: 'tank', label: 'TK01', x: 24, y: 24, autoBind: false },
+      tools,
+    )) as { ids: string[] };
+    const [panel, ...content] = ids.map((id) => draft.widget(id));
+    expect(panel.type).toBe('PANEL');
+    expect(panel.parentWidgetId ?? null).toBeNull();
+    expect(content.map((item) => item.parentWidgetId)).toEqual(
+      content.map(() => panel.id),
+    );
+  });
+
+  it('builds a tree in one call and lays out auto layout children', async () => {
+    const { draft, tools } = workspace([], fakePrisma(TAGS));
+    const result = (await runTool(
+      'add_widgets',
+      {
+        widgets: [
+          {
+            ref: 'card',
+            type: 'PANEL',
+            name: 'Thẻ P-101',
+            x: 24,
+            y: 24,
+            width: 300,
+            height: 200,
+            autoLayout: {
+              mode: 'flex',
+              direction: 'column',
+              gap: 8,
+              padding: 16,
+            },
+          },
+          {
+            type: 'TEXT',
+            name: 'Tiêu đề',
+            parentWidgetId: 'card',
+            height: 40,
+            layoutItem: { width: 'fill' },
+          },
+          {
+            type: 'NUMERIC_VALUE',
+            name: 'Tốc độ',
+            parentWidgetId: 'card',
+            height: 64,
+            layoutItem: { width: 'fill' },
+          },
+        ],
+      },
+      tools,
+    )) as { ids: string[]; refs: Record<string, string> };
+    const [card, title, speed] = result.ids.map((id) => draft.widget(id));
+    expect(result.refs).toEqual({ card: card.id });
+    expect(card.config?.autoLayout).toMatchObject({ mode: 'flex' });
+    expect([title.parentWidgetId, speed.parentWidgetId]).toEqual([
+      card.id,
+      card.id,
+    ]);
+    expect(title.position).toMatchObject({
+      x: 40,
+      y: 40,
+      width: 268,
+      height: 40,
+    });
+    expect(speed.position).toMatchObject({
+      x: 40,
+      y: 88,
+      width: 268,
+      height: 64,
+    });
+  });
+
+  it('lays out grid children again when the container is resized', async () => {
+    const { draft, tools } = workspace([], fakePrisma(TAGS));
+    const { ids } = (await runTool(
+      'add_widgets',
+      {
+        widgets: [
+          {
+            ref: 'kpi',
+            type: 'PANEL',
+            name: 'KPI',
+            x: 0,
+            y: 0,
+            width: 416,
+            height: 100,
+            config: {
+              autoLayout: { mode: 'grid', columns: ['1fr', '1fr'], gap: 16 },
+            },
+          },
+          { type: 'NUMERIC_VALUE', name: 'A', parentWidgetId: 'kpi' },
+          { type: 'NUMERIC_VALUE', name: 'B', parentWidgetId: 'kpi' },
+        ],
+      },
+      tools,
+    )) as { ids: string[] };
+    const [, a, b] = ids.map((id) => draft.widget(id));
+    expect(a.position).toMatchObject({ x: 0, width: 200 });
+    expect(b.position).toMatchObject({ x: 216, width: 200 });
+    await runTool(
+      'update_widgets',
+      { updates: [{ id: ids[0], width: 816 }] },
+      tools,
+    );
+    expect(b.position).toMatchObject({ x: 416, width: 400 });
+  });
+
+  it('rejects parents that cannot hold children and parent cycles', async () => {
+    const { draft, tools } = workspace(
+      [
+        widget('t1', 'Nhãn', 'TEXT'),
+        widget('p1', 'Khu bơm', 'PANEL'),
+        widget('p2', 'Thẻ P-101', 'PANEL', 0, 0, { parentWidgetId: 'p1' }),
+      ],
+      fakePrisma(TAGS),
+    );
+    await expect(
+      runTool(
+        'add_widgets',
+        { widgets: [{ type: 'TEXT', name: 'X', parentWidgetId: 't1' }] },
+        tools,
+      ),
+    ).rejects.toThrow('không chứa được widget con');
+    await expect(
+      runTool(
+        'update_widgets',
+        { updates: [{ id: 'p1', parentWidgetId: 'p2' }] },
+        tools,
+      ),
+    ).rejects.toThrow('không thể nằm trong chính nó');
+    await expect(
+      runTool(
+        'add_widgets',
+        {
+          widgets: [
+            { type: 'PANEL', name: 'Y', autoLayout: { mode: 'table' } },
+          ],
+        },
+        tools,
+      ),
+    ).rejects.toThrow('autoLayout');
+    await runTool(
+      'update_widgets',
+      { updates: [{ id: 't1', parentWidgetId: 'p2' }] },
+      tools,
+    );
+    expect(draft.widget('t1').parentWidgetId).toBe('p2');
+    await runTool(
+      'update_widgets',
+      { updates: [{ id: 't1', parentWidgetId: null }] },
+      tools,
+    );
+    expect(draft.widget('t1').parentWidgetId).toBeNull();
+  });
+
+  it('moves the children of a cloned card with it', async () => {
+    const { draft, tools } = workspace(
+      [
+        widget('c1', 'P101 card', 'PANEL', 10, 10),
+        widget('v1', 'P101 speed', 'NUMERIC_VALUE', 26, 58, {
+          parentWidgetId: 'c1',
+        }),
+      ],
+      fakePrisma(TAGS),
+      ['c1', 'v1'],
+    );
+    const { ids } = (await runTool(
+      'clone_and_remap',
+      { from: 'P101', to: 'P102', dx: 300 },
+      tools,
+    )) as { ids: string[] };
+    const [card, speed] = ids.map((id) => draft.widget(id));
+    expect(speed.parentWidgetId).toBe(card.id);
+    expect(card.position).toMatchObject({ x: 310, y: 10 });
+    expect(speed.position).toMatchObject({ x: 326, y: 58 });
   });
 });

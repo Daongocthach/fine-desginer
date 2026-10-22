@@ -126,7 +126,10 @@ const SYMBOLS: Partial<Record<EquipmentKind, string>> = {
   valve: 'horizontal-ball-valve',
 };
 
-/** Widgets of the equipment at (x, y) with the slots to bind. Positions are absolute. */
+/**
+ * Widgets of the equipment at (x, y) with the slots to bind. Positions are
+ * absolute; the content of a card is a child of its PANEL.
+ */
 export function buildEquipmentCard(
   kind: EquipmentKind,
   label: string,
@@ -222,6 +225,8 @@ export function buildEquipmentCard(
   }
   widgets.forEach((item, index) => {
     item.position = { ...item.position, zIndex: zIndex + index };
+    // The card is one layer: its content moves and is removed with the panel.
+    if (index > 0) item.parentWidgetId = panel.id;
   });
   return { widgets, slots };
 }
