@@ -31,7 +31,7 @@ export function UserMenu({ onLogout }: { onLogout: () => void }) {
         onClick={() => setOpen((current) => !current)}
         aria-haspopup="menu"
         aria-expanded={open}
-        className="w-full flex items-center justify-between p-2 rounded-md hover:bg-muted transition-colors text-left"
+        className="w-full flex items-center justify-between p-2 rounded-lg hover:bg-muted transition-colors text-left"
       >
         <div className="flex items-center gap-3">
           <div className="w-9 h-9 rounded-full bg-blue-600 border border-blue-700/50 dark:border-blue-500/50 text-white flex items-center justify-center font-semibold text-xs tracking-wider shadow-sm">

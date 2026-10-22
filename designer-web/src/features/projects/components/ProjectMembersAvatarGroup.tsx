@@ -1,7 +1,7 @@
 import { useMemo } from 'react'
 import { Crown, UserCog, Users } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
-import { getAvatarColor, getInitials, type AvatarColor } from '@/utils/avatar.utils'
+import { getAvatarColor, getSingleInitial, type AvatarColor } from '@/utils/avatar.utils'
 import type { Project } from '../types'
 import { Badge } from '@/common/components/ui/badge'
 import {
@@ -49,13 +49,15 @@ export function ProjectMembersAvatarGroup({
         const isOwner = m.userId === ownerId || m.user?.id === ownerId
         if (isOwner) hasOwner = true
         const name = m.user?.displayName || m.user?.username || t('projects.members.member')
-        const initials = getInitials(name)
+        const initials = getSingleInitial(name)
         list.push({
           id: m.id || m.userId,
           name,
           username: m.user?.username ? `@${m.user.username}` : '',
           initials,
-          avatarStyle: getAvatarColor(initials),
+          avatarStyle: isOwner
+            ? { bg: 'bg-purple-600', text: 'text-white', border: 'border-purple-700/50' }
+            : getAvatarColor(initials),
           isOwner,
           permission: m.permission,
         })
@@ -63,13 +65,13 @@ export function ProjectMembersAvatarGroup({
     }
 
     if (!hasOwner && project.owner) {
-      const initials = getInitials(ownerName)
+      const initials = getSingleInitial(ownerName)
       list.unshift({
         id: `owner-${ownerId}`,
         name: ownerName,
         username: project.owner.username ? `@${project.owner.username}` : '',
         initials,
-        avatarStyle: getAvatarColor(initials),
+        avatarStyle: { bg: 'bg-purple-600', text: 'text-white', border: 'border-purple-700/50' },
         isOwner: true,
         permission: 'ADMIN',
       })

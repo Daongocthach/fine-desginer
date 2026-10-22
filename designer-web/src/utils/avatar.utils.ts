@@ -6,6 +6,13 @@ export function getInitials(name: string | null | undefined, fallback = '?'): st
   return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase()
 }
 
+/** Single initial (e.g. 'N', 'C', 'P', 'M') for compact avatar circles. */
+export function getSingleInitial(name: string | null | undefined, fallback = '?'): string {
+  const trimmed = (name ?? '').trim()
+  if (!trimmed) return fallback
+  return trimmed[0].toUpperCase()
+}
+
 export interface AvatarColor {
   bg: string
   text: string
@@ -13,12 +20,12 @@ export interface AvatarColor {
 }
 
 const AVATAR_COLORS: readonly AvatarColor[] = [
-  { bg: 'bg-indigo-600', text: 'text-white', border: 'border-indigo-700/50 dark:border-indigo-500/50' },
-  { bg: 'bg-blue-600', text: 'text-white', border: 'border-blue-700/50 dark:border-blue-500/50' },
-  { bg: 'bg-sky-600', text: 'text-white', border: 'border-sky-700/50 dark:border-sky-500/50' },
   { bg: 'bg-purple-600', text: 'text-white', border: 'border-purple-700/50 dark:border-purple-500/50' },
-  { bg: 'bg-emerald-600', text: 'text-white', border: 'border-emerald-700/50 dark:border-emerald-500/50' },
+  { bg: 'bg-blue-600', text: 'text-white', border: 'border-blue-700/50 dark:border-blue-500/50' },
   { bg: 'bg-amber-600', text: 'text-white', border: 'border-amber-700/50 dark:border-amber-500/50' },
+  { bg: 'bg-sky-600', text: 'text-white', border: 'border-sky-700/50 dark:border-sky-500/50' },
+  { bg: 'bg-indigo-600', text: 'text-white', border: 'border-indigo-700/50 dark:border-indigo-500/50' },
+  { bg: 'bg-emerald-600', text: 'text-white', border: 'border-emerald-700/50 dark:border-emerald-500/50' },
 ]
 
 /** Stable avatar color derived from the initials. */

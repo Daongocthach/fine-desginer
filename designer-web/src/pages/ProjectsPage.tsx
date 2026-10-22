@@ -15,7 +15,6 @@ import { ProjectStatusDialog } from '@/features/projects/components/ProjectStatu
 import { PublishProjectDialog } from '@/features/projects/components/PublishProjectDialog'
 import type { ProjectAction } from '@/features/projects/components/list/project-actions'
 import { ProjectReleasesDialog } from '@/features/projects/components/releases/ProjectReleasesDialog'
-import { ProjectsGrid } from '@/features/projects/components/list/ProjectsGrid'
 import { ProjectsTable } from '@/features/projects/components/list/ProjectsTable'
 import { ProjectsToolbar } from '@/features/projects/components/list/ProjectsToolbar'
 import { DashboardLayout } from '@/layouts/DashboardLayout'
@@ -83,51 +82,54 @@ export default function ProjectsPage() {
 
   return (
     <DashboardLayout breadcrumb={t('projects.breadcrumb')}>
-      <div className="flex-1 flex flex-col space-y-5 min-h-0">
+      <div className="flex-1 flex flex-col min-h-0">
         {projectsQuery.isError && (
-          <ErrorBanner message={getErrorMessage(projectsQuery.error, t('projects.loadError'))} />
-        )}
-
-        <ProjectsToolbar
-          search={list.search}
-          onSearchChange={list.setSearch}
-          status={list.status}
-          onStatusChange={list.setStatus}
-          sort={list.sort}
-          onSortChange={list.setSort}
-          viewMode={list.viewMode}
-          onViewModeChange={list.setViewMode}
-          refreshing={projectsQuery.isLoading || refreshing}
-          onRefresh={() => void refresh()}
-          onCreate={openCreate}
-          onImport={openImport}
-        />
-
-        {projectsQuery.isLoading ? (
-          <LoadingState message={t('projects.loading')} />
-        ) : list.visible.length === 0 ? (
-          <EmptyState icon={Folder} title={t('projects.empty.title')} description={t('projects.empty.description')} />
-        ) : list.viewMode === 'table' ? (
-          <div className="flex-1 min-h-0 flex flex-col rounded-2xl border border-slate-200 bg-white dark:border-slate-800/80 dark:bg-[#0b1324] overflow-hidden shadow-sm">
-            <ProjectsTable
-              projects={list.pagination.pageItems}
-              canOpenDesigner={canOpenDesigner}
-              sort={list.sort}
-              onSort={list.toggleSort}
-              onAction={handleAction}
-            />
-            <ListPagination pagination={list.pagination} itemsLabel={t('pagination.projects')} />
-          </div>
-        ) : (
-          <div className="space-y-4">
-            <ProjectsGrid
-              projects={list.pagination.pageItems}
-              canOpenDesigner={canOpenDesigner}
-              onAction={handleAction}
-            />
-            <ListPagination pagination={list.pagination} itemsLabel={t('pagination.projects')} variant="card" />
+          <div className="mb-4">
+            <ErrorBanner message={getErrorMessage(projectsQuery.error, t('projects.loadError'))} />
           </div>
         )}
+
+        <div className="flex-1 min-h-0 flex flex-col rounded-2xl border border-slate-200/90 bg-white dark:border-slate-800/80 dark:bg-[#0b1324] overflow-hidden shadow-2xs">
+          <div className="p-4 sm:p-5 bg-white dark:bg-[#0b1324] border-b border-slate-100 dark:border-slate-800/70">
+            <ProjectsToolbar
+              search={list.search}
+              onSearchChange={list.setSearch}
+              status={list.status}
+              onStatusChange={list.setStatus}
+              refreshing={projectsQuery.isLoading || refreshing}
+              onRefresh={() => void refresh()}
+              onCreate={openCreate}
+              onImport={openImport}
+            />
+          </div>
+
+          {projectsQuery.isLoading ? (
+            <div className="flex-1 flex items-center justify-center p-12">
+              <LoadingState message={t('projects.loading')} />
+            </div>
+          ) : list.visible.length === 0 ? (
+            <div className="flex-1 flex items-center justify-center p-12">
+              <EmptyState
+                icon={Folder}
+                title={t('projects.empty.title')}
+                description={t('projects.empty.description')}
+              />
+            </div>
+          ) : (
+            <>
+              <ProjectsTable
+                projects={list.pagination.pageItems}
+                canOpenDesigner={canOpenDesigner}
+                sort={list.sort}
+                onSort={list.toggleSort}
+                onAction={handleAction}
+              />
+              <div className="border-t border-slate-100 dark:border-slate-800/80 bg-white dark:bg-[#0b1324]">
+                <ListPagination pagination={list.pagination} itemsLabel={t('pagination.projects')} />
+              </div>
+            </>
+          )}
+        </div>
       </div>
 
       <ProjectFormDialog

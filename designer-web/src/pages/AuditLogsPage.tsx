@@ -1,3 +1,4 @@
+import { LoadingState } from '@/common/components/feedback'
 import { useState } from 'react'
 import { useInfiniteQuery } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
@@ -71,7 +72,9 @@ export default function AuditLogsPage() {
             </SelectContent>
           </Select>
         </div>
-        {query.error ? (
+        {query.isLoading ? (
+          <LoadingState message={t('auditLogs.loading')} />
+        ) : query.error ? (
           <p role="alert" className="text-sm text-destructive">
             {getErrorMessage(query.error, t('auditLogs.loadError'))}
           </p>
@@ -92,7 +95,7 @@ export default function AuditLogsPage() {
                 {items.length === 0 && (
                   <tr>
                     <td colSpan={6} className="px-3 py-8 text-center text-muted-foreground">
-                      {query.isLoading ? t('auditLogs.loading') : t('auditLogs.empty.title')}
+                      {t('auditLogs.empty.title')}
                     </td>
                   </tr>
                 )}

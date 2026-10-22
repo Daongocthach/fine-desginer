@@ -1,3 +1,4 @@
+import { LoadingState } from '@/common/components/feedback'
 import { useState } from 'react'
 import { Plus } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
@@ -36,9 +37,7 @@ export default function RolesPage() {
 
         <div className="overflow-hidden rounded-md border border-border bg-card">
           {matrixQuery.isLoading ? (
-            <p className="p-6 text-sm text-muted-foreground" role="status">
-              {t('roles.loading')}
-            </p>
+            <LoadingState message={t('roles.loading')} className="rounded-none border-0" />
           ) : !matrix || matrix.permissions.length === 0 ? (
             <p className="p-6 text-sm text-muted-foreground">{t('roles.empty')}</p>
           ) : (

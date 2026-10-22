@@ -1,3 +1,4 @@
+import { LoadingState } from '@/common/components/feedback'
 import { useMemo, useState } from 'react'
 import { Plus, Search } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
@@ -56,9 +57,7 @@ export default function UsersPage() {
         />
         <div className="overflow-hidden rounded-xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-[#0b1424]">
           {usersQuery.isLoading ? (
-            <p className="p-6 text-sm text-slate-500 dark:text-slate-400" role="status">
-              {t('users.loading')}
-            </p>
+            <LoadingState message={t('users.loading')} className="rounded-none border-0" />
           ) : visibleUsers.length === 0 ? (
             <p className="p-6 text-sm text-slate-500 dark:text-slate-400">{t('users.empty')}</p>
           ) : (

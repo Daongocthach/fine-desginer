@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Factory } from 'lucide-react'
+import { Boxes, Building2, Cloud, Cpu, Factory, GitFork, Layers, Network, Waves } from 'lucide-react'
 import { resolveProjectThumbnailUrl } from '../utils/project-image.utils'
 
 interface ProjectThumbnailProps {
@@ -19,38 +19,67 @@ export function ProjectThumbnail({
   const imageUrl = resolveProjectThumbnailUrl(src)
   const failed = failedUrl === imageUrl
 
-  // Fallback gradient based on name
-  const isFurnace = presetName.toLowerCase().includes('furnace')
-  const isBoiler = presetName.toLowerCase().includes('boiler')
-  const isCooling = presetName.toLowerCase().includes('cooling')
-  const isPackaging = presetName.toLowerCase().includes('packaging')
-  const isWater = presetName.toLowerCase().includes('water')
-  const isPower = presetName.toLowerCase().includes('power')
-  const isCompressor = presetName.toLowerCase().includes('compressor')
+  const name = presetName.toLowerCase()
 
-  const fallbackBg = isFurnace
-    ? 'from-orange-950/80 via-amber-950/60 to-slate-900 text-amber-500'
-    : isBoiler
-      ? 'from-sky-950/80 via-cyan-950/60 to-slate-900 text-sky-400'
-      : isCooling
-        ? 'from-teal-950/80 via-emerald-950/60 to-slate-900 text-teal-400'
-        : isPackaging
-          ? 'from-purple-950/80 via-indigo-950/60 to-slate-900 text-purple-400'
-          : isWater
-            ? 'from-cyan-950/80 via-blue-950/60 to-slate-900 text-cyan-400'
-            : isPower
-              ? 'from-amber-950/80 via-yellow-950/60 to-slate-900 text-amber-400'
-              : isCompressor
-                ? 'from-blue-950/80 via-slate-900 to-slate-950 text-blue-400'
-                : 'from-slate-800 to-slate-900 text-slate-400'
+  // Match the specific thumbnails shown in the UI specification
+  const isPinmixer = name.includes('pinmixer') || name.includes('mixer')
+  const isWaterTest = name.includes('test') || name.includes('scania_water_test')
+  const isCloudWater = name.includes('scania_water_tank') && !name.includes('test') && !name.includes('...')
+  const isWaterTankSchematic = name.includes('water') && (name.includes('tank') || name.includes('scania'))
+  const isTrays = name.includes('tray') || name.includes('ifta') || name.includes('packaging')
+
+  const getFallback = () => {
+    if (isPinmixer) {
+      return {
+        bg: 'bg-[#093d3d] text-teal-300 border border-teal-800/60',
+        Icon: Building2,
+      }
+    }
+    if (isWaterTest) {
+      return {
+        bg: 'bg-[#7c3aed] text-white',
+        Icon: Network,
+      }
+    }
+    if (isCloudWater) {
+      return {
+        bg: 'bg-blue-600 text-white',
+        Icon: Cloud,
+      }
+    }
+    if (isWaterTankSchematic) {
+      return {
+        bg: 'bg-white text-blue-600 border border-slate-200/90 dark:bg-slate-900 dark:border-slate-800 dark:text-cyan-400',
+        Icon: Waves,
+      }
+    }
+    if (isTrays) {
+      return {
+        bg: 'bg-slate-800 text-amber-400 border border-slate-700/60',
+        Icon: Boxes,
+      }
+    }
+
+    // Deterministic fallback for other projects
+    const charCode = name.split('').reduce((acc, c) => acc + c.charCodeAt(0), 0)
+    const palettes = [
+      { bg: 'bg-[#093d3d] text-teal-300', Icon: Factory },
+      { bg: 'bg-blue-600 text-white', Icon: Cloud },
+      { bg: 'bg-[#7c3aed] text-white', Icon: GitFork },
+      { bg: 'bg-emerald-600 text-white', Icon: Cpu },
+      { bg: 'bg-amber-600 text-white', Icon: Layers },
+    ]
+    return palettes[charCode % palettes.length]
+  }
 
   if (!imageUrl || failed) {
+    const { bg, Icon } = getFallback()
     return (
       <div
-        className={`flex shrink-0 items-center justify-center bg-gradient-to-br ${fallbackBg} ${className} shadow-sm overflow-hidden`}
+        className={`flex shrink-0 items-center justify-center ${bg} ${className} shadow-2xs overflow-hidden select-none`}
         title={alt}
       >
-        <Factory size={22} className="opacity-80 drop-shadow" aria-hidden="true" />
+        <Icon size={22} className="opacity-90 drop-shadow-xs" aria-hidden="true" />
       </div>
     )
   }

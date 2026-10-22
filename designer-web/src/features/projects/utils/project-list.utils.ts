@@ -5,7 +5,8 @@ import type { User } from '@/types/user.types'
 import type { Project } from '../types'
 
 export type ProjectSortField = 'updatedAt' | 'name' | 'screens' | 'tags'
-export type ProjectStatusFilter = 'ALL' | 'RUNNING' | 'STOPPED'
+export type ProjectStatusFilter = 'ALL' | 'RUNNING' | 'STOPPED' | 'DRAFT'
+export type ProjectTypeFilter = 'ALL' | 'SCADA' | 'WATER' | 'CONVEYOR' | 'PACKAGING' | 'POWER'
 
 /** Opens the default screen in the designer, or the project page that picks/creates one. */
 export function projectEntryPath(project: Pick<Project, 'id' | 'defaultScreenId'>) {
@@ -34,19 +35,83 @@ export function filterAndSortProjects(
   {
     search,
     status,
+    projectType = 'ALL',
     field,
     order,
-  }: { search: string; status: ProjectStatusFilter; field: ProjectSortField; order: SortOrder },
+  }: {
+    search: string
+    status: ProjectStatusFilter
+    projectType?: string
+    field: ProjectSortField
+    order: SortOrder
+  },
 ): Project[] {
   const query = search.trim().toLowerCase()
   const result = projects.filter((project) => {
-    if (status !== 'ALL' && (project.status || '').toUpperCase() !== status) return false
+    const rawStatus = (project.status || '').toUpperCase()
+    const isDraft = !project.publishedAt && !project.publishedVersion
+
+    if (status === 'RUNNING' && rawStatus !== 'RUNNING') return false
+    if (status === 'STOPPED' && rawStatus !== 'STOPPED') return false
+    if (status === 'DRAFT' && !isDraft) return false
+
+    if (projectType && projectType !== 'ALL') {
+      const typeKey = projectType.toLowerCase()
+      const text = `${project.name} ${project.code ?? ''} ${project.description ?? ''}`.toLowerCase()
+      if (
+        typeKey === 'scada' &&
+        !text.includes('scada') &&
+        !text.includes('hmi') &&
+        !text.includes('scania') &&
+        !text.includes('mixer')
+      ) {
+        return false
+      }
+      if (
+        typeKey === 'water' &&
+        !text.includes('water') &&
+        !text.includes('tank') &&
+        !text.includes('nước') &&
+        !text.includes('bồn')
+      ) {
+        return false
+      }
+      if (
+        typeKey === 'conveyor' &&
+        !text.includes('conveyor') &&
+        !text.includes('băng tải') &&
+        !text.includes('rót') &&
+        !text.includes('tray')
+      ) {
+        return false
+      }
+      if (
+        typeKey === 'packaging' &&
+        !text.includes('pack') &&
+        !text.includes('khay') &&
+        !text.includes('tray') &&
+        !text.includes('đóng gói')
+      ) {
+        return false
+      }
+      if (
+        typeKey === 'power' &&
+        !text.includes('power') &&
+        !text.includes('điện') &&
+        !text.includes('năng lượng') &&
+        !text.includes('energy')
+      ) {
+        return false
+      }
+    }
+
     if (!query) return true
     return (
       project.name.toLowerCase().includes(query) ||
       Boolean(project.code?.toLowerCase().includes(query)) ||
       Boolean(project.description?.toLowerCase().includes(query)) ||
-      Boolean(project.owner?.displayName?.toLowerCase().includes(query))
+      Boolean(project.owner?.displayName?.toLowerCase().includes(query)) ||
+      Boolean(project.owner?.username?.toLowerCase().includes(query))
     )
   })
 

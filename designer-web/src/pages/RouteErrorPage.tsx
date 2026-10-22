@@ -30,7 +30,7 @@ export default function RouteErrorPage() {
         className="absolute bottom-0 right-0 h-72 w-72 translate-x-1/3 translate-y-1/3 rounded-full bg-primary/10 blur-3xl"
       />
 
-      <Card className="relative w-full max-w-xl overflow-hidden rounded-xl border-border/80 shadow-xl shadow-slate-950/5 dark:shadow-black/20">
+      <Card className="relative w-full max-w-xl overflow-hidden border-border/80 shadow-xl shadow-slate-950/5 dark:shadow-black/20">
         <div className="h-1 bg-gradient-to-r from-destructive via-orange-400 to-amber-400" />
 
         <CardContent className="px-6 pb-0 pt-8 text-center sm:px-10 sm:pt-10">

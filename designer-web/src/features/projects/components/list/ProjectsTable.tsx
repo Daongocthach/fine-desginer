@@ -28,7 +28,8 @@ interface ProjectsTableProps {
   onAction: ProjectActionHandler
 }
 
-const headClassName = 'py-3.5 px-4 font-semibold text-slate-600 dark:text-slate-400 whitespace-nowrap'
+const headClassName =
+  'py-3.5 px-4 font-semibold text-xs sm:text-[13px] text-slate-600 dark:text-slate-400 whitespace-nowrap'
 
 export function ProjectsTable({ projects, canOpenDesigner, sort, onSort, onAction }: ProjectsTableProps) {
   const { t, i18n } = useTranslation()
@@ -46,18 +47,18 @@ export function ProjectsTable({ projects, canOpenDesigner, sort, onSort, onActio
 
   return (
     <Table wrapperClassName="flex-1 overflow-auto min-h-[220px]" className="w-full min-w-[1050px] text-left">
-      <TableHeader className="sticky top-0 z-10 bg-slate-50 border-b border-slate-200 dark:bg-[#09101d] dark:border-slate-800/90 shadow-xs">
-        <TableRow className="border-b border-slate-200 dark:border-slate-800/90 hover:bg-transparent">
+      <TableHeader className="sticky top-0 z-10 bg-[#f8fafc] border-b border-slate-200/80 dark:bg-[#09101d] dark:border-slate-800/90 shadow-2xs">
+        <TableRow className="border-b border-slate-200/80 dark:border-slate-800/90 hover:bg-transparent">
           <TableHead className={cn(headClassName, 'min-w-[240px]')}>
             {sortable('name', t('projects.columns.name'))}
           </TableHead>
-          <TableHead className={cn(headClassName, 'min-w-[200px]')}>{t('projects.columns.description')}</TableHead>
+          <TableHead className={cn(headClassName, 'min-w-[220px]')}>{t('projects.columns.description')}</TableHead>
           <TableHead className={cn(headClassName, 'min-w-[120px]')}>{t('projects.columns.status')}</TableHead>
           <TableHead className={cn(headClassName, 'min-w-[90px]')}>
             {sortable('screens', t('projects.columns.screens'), true)}
           </TableHead>
           <TableHead className={cn(headClassName, 'min-w-[80px]')}>
-            {sortable('tags', t('projects.columns.tags'), true)}
+            {sortable('tags', t('projects.columns.devices'), true)}
           </TableHead>
           <TableHead className={cn(headClassName, 'min-w-[140px]')}>
             {sortable('updatedAt', t('projects.columns.lastUpdated'))}
@@ -72,19 +73,21 @@ export function ProjectsTable({ projects, canOpenDesigner, sort, onSort, onActio
         {projects.map((project) => {
           const dateInfo = formatDateParts(project.updatedAt || project.createdAt, i18n.language)
           const canManage = canManageProject(user, project)
+          const isDraft = !project.publishedAt && !project.publishedVersion
+
           return (
             <TableRow
               key={project.id}
               className={cn(
-                'transition-colors hover:bg-slate-50/80 dark:hover:bg-slate-800/30',
+                'border-b border-slate-100 dark:border-slate-800/60 transition-colors hover:bg-slate-50/70 dark:hover:bg-slate-800/30',
                 canOpenDesigner && 'cursor-pointer',
               )}
               onClick={(event) => open.onClick(event, project)}
               onKeyDown={(event) => open.onKeyDown(event, project)}
               tabIndex={canOpenDesigner ? 0 : undefined}
             >
-              <TableCell className="py-3 px-4">
-                <div className="flex items-center gap-3.5 min-w-[200px]">
+              <TableCell className="py-3.5 px-4">
+                <div className="flex items-center gap-3 min-w-[200px]">
                   <ProjectDesignerLink
                     project={project}
                     enabled={canOpenDesigner}
@@ -96,7 +99,7 @@ export function ProjectsTable({ projects, canOpenDesigner, sort, onSort, onActio
                       alt={project.name}
                       presetName={project.name}
                       className={cn(
-                        'w-12 h-12 rounded-xl shrink-0 transition-opacity',
+                        'w-11 h-11 rounded-lg shrink-0 transition-opacity shadow-2xs',
                         canOpenDesigner && 'cursor-pointer hover:opacity-90',
                       )}
                     />
@@ -106,37 +109,37 @@ export function ProjectsTable({ projects, canOpenDesigner, sort, onSort, onActio
                       project={project}
                       enabled={canOpenDesigner}
                       className={cn(
-                        'text-sm font-semibold text-slate-900 dark:text-white transition-colors block truncate max-w-[160px]',
+                        'text-sm font-bold text-slate-900 dark:text-white transition-colors block truncate max-w-[170px]',
                         canOpenDesigner && 'hover:text-blue-600 dark:hover:text-blue-400',
                       )}
                     >
                       {project.name}
                     </ProjectDesignerLink>
-                    <span className="text-[11px] text-slate-500 dark:text-slate-400 font-mono block mt-0.5 tracking-wide">
+                    <span className="text-xs text-slate-400 dark:text-slate-400 font-mono block mt-0.5 tracking-normal">
                       {project.code}
                     </span>
                   </div>
                 </div>
               </TableCell>
-              <TableCell className="py-3 px-4">
+              <TableCell className="py-3.5 px-4">
                 <div
-                  className="text-xs text-slate-600 dark:text-slate-400 max-w-[220px] line-clamp-2 leading-relaxed"
+                  className="text-xs text-slate-500 dark:text-slate-400 max-w-[240px] line-clamp-2 leading-relaxed"
                   title={project.description || ''}
                 >
                   {project.description || t('projects.noDescription')}
                 </div>
               </TableCell>
-              <TableCell className="py-3 px-4 whitespace-nowrap">
+              <TableCell className="py-3.5 px-4 whitespace-nowrap">
                 <div className="flex flex-wrap gap-1.5">
-                  <ProjectStatusBadge status={project.status} />
+                  <ProjectStatusBadge status={project.status} isDraft={isDraft} />
                 </div>
               </TableCell>
-              <TableCell className="py-3 px-4 whitespace-nowrap">
+              <TableCell className="py-3.5 px-4 whitespace-nowrap">
                 <ProjectDesignerLink
                   project={project}
                   enabled={canOpenDesigner}
                   className={cn(
-                    'text-xs font-semibold text-slate-700 dark:text-slate-300 transition-colors inline-flex items-center gap-1',
+                    'text-sm font-medium text-slate-700 dark:text-slate-300 transition-colors inline-flex items-center gap-1',
                     canOpenDesigner && 'hover:text-blue-600 dark:hover:text-blue-400',
                   )}
                   title={t('projects.actions.viewScreens')}
@@ -144,16 +147,16 @@ export function ProjectsTable({ projects, canOpenDesigner, sort, onSort, onActio
                   <span>{project._count?.screens ?? 0}</span>
                 </ProjectDesignerLink>
               </TableCell>
-              <TableCell className="py-3 px-4 whitespace-nowrap">
-                <span className="text-xs font-semibold text-slate-700 dark:text-slate-300">{project.tagsCount}</span>
+              <TableCell className="py-3.5 px-4 whitespace-nowrap">
+                <span className="text-sm font-medium text-slate-700 dark:text-slate-300">{project.tagsCount}</span>
               </TableCell>
-              <TableCell className="py-3 px-4 whitespace-nowrap">
+              <TableCell className="py-3.5 px-4 whitespace-nowrap">
                 <div>
-                  <div className="text-xs text-slate-700 dark:text-slate-300 font-medium">{dateInfo.date}</div>
-                  <div className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">{dateInfo.time}</div>
+                  <div className="text-xs font-semibold text-slate-800 dark:text-slate-200">{dateInfo.date}</div>
+                  <div className="text-xs text-slate-400 dark:text-slate-400 mt-0.5">{dateInfo.time}</div>
                 </div>
               </TableCell>
-              <TableCell className="py-3 px-4 whitespace-nowrap" onClick={(event) => event.stopPropagation()}>
+              <TableCell className="py-3.5 px-4 whitespace-nowrap" onClick={(event) => event.stopPropagation()}>
                 <ProjectMembersAvatarGroup
                   project={project}
                   canManage={canAddProjectMembers(user, project)}
@@ -161,7 +164,7 @@ export function ProjectsTable({ projects, canOpenDesigner, sort, onSort, onActio
                 />
               </TableCell>
               <TableCell
-                className="py-3 px-4 text-right whitespace-nowrap"
+                className="py-3.5 px-4 text-right whitespace-nowrap"
                 onClick={(event) => event.stopPropagation()}
               >
                 {isOperator(user) ? (

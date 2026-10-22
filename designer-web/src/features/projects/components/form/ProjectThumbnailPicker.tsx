@@ -43,7 +43,7 @@ export function ProjectThumbnailPicker({ value, onChange, image }: ProjectThumbn
             image.select(event.dataTransfer.files[0])
           }}
           className={cn(
-            'relative flex aspect-square cursor-pointer items-center justify-center overflow-hidden rounded-xl border-2 border-dashed transition-all',
+            'relative flex aspect-square cursor-pointer items-center justify-center overflow-hidden rounded-lg border-2 border-dashed transition-all',
             dragging
               ? 'border-blue-500 bg-blue-50 dark:bg-blue-500/15'
               : image.file
@@ -92,7 +92,7 @@ export function ProjectThumbnailPicker({ value, onChange, image }: ProjectThumbn
               }}
               aria-pressed={value === preset.thumb && !image.file}
               className={cn(
-                'relative rounded-xl overflow-hidden aspect-square border-2 transition-all group cursor-pointer',
+                'relative rounded-lg overflow-hidden aspect-square border-2 transition-all group cursor-pointer',
                 value === preset.thumb
                   ? 'border-blue-500 ring-2 ring-blue-500/30 scale-105'
                   : 'border-slate-200 hover:border-slate-400 dark:border-slate-800 dark:hover:border-slate-600 opacity-80 hover:opacity-100',

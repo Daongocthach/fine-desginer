@@ -10,11 +10,12 @@ export type ProjectViewMode = 'table' | 'grid'
 export function useProjectList(projects: readonly Project[]) {
   const [search, setSearchState] = useState('')
   const [status, setStatusState] = useState<ProjectStatusFilter>('ALL')
+  const [projectType, setProjectTypeState] = useState('ALL')
   const [viewMode, setViewMode] = useState<ProjectViewMode>('table')
   const { sort, setSort, toggleSort } = useSortState<ProjectSortField>('updatedAt', 'desc', 'desc')
   const visible = useMemo(
-    () => filterAndSortProjects(projects, { search, status, field: sort.field, order: sort.order }),
-    [projects, search, sort.field, sort.order, status],
+    () => filterAndSortProjects(projects, { search, status, projectType, field: sort.field, order: sort.order }),
+    [projects, search, sort.field, sort.order, status, projectType],
   )
   const pagination = usePagination(visible)
   const { resetPage } = pagination
@@ -22,6 +23,7 @@ export function useProjectList(projects: readonly Project[]) {
   return {
     search,
     status,
+    projectType,
     sort,
     viewMode,
     visible,
@@ -35,6 +37,10 @@ export function useProjectList(projects: readonly Project[]) {
     },
     setStatus: (value: ProjectStatusFilter) => {
       setStatusState(value)
+      resetPage()
+    },
+    setProjectType: (value: string) => {
+      setProjectTypeState(value)
       resetPage()
     },
   }

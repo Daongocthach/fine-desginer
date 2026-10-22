@@ -35,9 +35,7 @@ export function useOpenProjectDesigner(projectId?: string) {
     if (!project || !screens || started.current) return
     started.current = true
 
-    const designerState = intentRef.current
-      ? { projectPanel: intentRef.current }
-      : undefined
+    const designerState = intentRef.current ? { projectPanel: intentRef.current } : undefined
 
     const startup = screens.find((screen) => screen.isStartup) ?? screens[0]
     if (startup) {
