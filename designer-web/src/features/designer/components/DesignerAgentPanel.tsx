@@ -15,6 +15,7 @@ import {
   Bot,
   CheckCircle2,
   Clock3,
+  Copy,
   History,
   ImagePlus,
   Paperclip,
@@ -58,6 +59,7 @@ import { AgentProposalDialog } from './AgentProposalDialog'
 import { AgentConversationList } from './AgentConversationList'
 import { AgentImagePreviewDialog, type AgentImagePreview } from './AgentImagePreviewDialog'
 import { cn } from '@/utils/cn'
+import { copyText } from '@/features/settings/utils/clipboard'
 import { widgetDisplayName } from '../utils/widget-display.utils'
 
 interface Attachment {
@@ -625,7 +627,30 @@ export function DesignerAgentPanel({ screenId, onApplied }: DesignerAgentPanelPr
                         message.status === 'failed' && 'ring-1 ring-rose-400',
                       )}
                     >
-                      {message.content && <p className="whitespace-pre-wrap">{message.content}</p>}
+                      {message.content && (
+                        <div className="group/message relative">
+                          <p className="select-text whitespace-pre-wrap">{message.content}</p>
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="icon-xs"
+                            className={cn(
+                              'absolute -top-1.5 -right-2 h-5 w-5 opacity-0 transition-opacity group-hover/message:opacity-100 focus-visible:opacity-100',
+                              message.role === 'user'
+                                ? 'text-white hover:bg-white/15 hover:text-white'
+                                : 'bg-slate-50 text-slate-500 dark:bg-slate-900',
+                            )}
+                            onClick={async () => {
+                              if (await copyText(message.content)) toast.success(t('designer.agent.messageCopied'))
+                              else toast.error(t('designer.agent.messageCopyFailed'))
+                            }}
+                            aria-label={t('designer.agent.copyMessage')}
+                            title={t('designer.agent.copyMessage')}
+                          >
+                            <Copy size={11} />
+                          </Button>
+                        </div>
+                      )}
                       {sentImages[message.id] ? (
                         <div className="mt-1.5 flex flex-wrap gap-1.5">
                           {sentImages[message.id].map((image) => (

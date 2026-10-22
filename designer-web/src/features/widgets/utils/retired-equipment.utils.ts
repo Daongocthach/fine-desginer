@@ -83,7 +83,7 @@ export function isRetiredEquipmentType(type: string): boolean {
 /** IDs, geometry, actions, translations and every binding/transform are preserved verbatim. */
 export function migrateRetiredEquipment<T extends ConvertibleWidget>(widget: T): T {
   const type = widget.type.trim().toUpperCase()
-  if (!isRetiredEquipmentType(type)) return migrateLegacyScadaSymbol(widget)
+  if (!isRetiredEquipmentType(type)) return migrateLegacySvgPipe(migrateLegacyScadaSymbol(widget))
   const original = widget.config ?? widget.props ?? {}
   const basic = BASIC_WIDGETS[type]
   let targetType = 'ICON'
@@ -105,17 +105,12 @@ export function migrateRetiredEquipment<T extends ConvertibleWidget>(widget: T):
       ...(typeof original.label === 'string' && original.label ? { scadaTankTitle: original.label } : {}),
     }
   } else if (type === 'PIPE') {
-    const vertical = original.direction === 'vertical'
+    // A flexible pipe; a `flowing` binding keeps running the flow (condition mode).
     visual = {
-      iconSet: 'svg',
-      svg: vertical
-        ? '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 12 100" preserveAspectRatio="none"><rect x="1" y="0" width="10" height="100" rx="2" fill="currentColor"/></svg>'
-        : '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 12" preserveAspectRatio="none"><rect x="0" y="1" width="100" height="10" rx="2" fill="currentColor"/></svg>',
-      iconStatusEnabled: true,
-      iconStatusProperty: 'flowing',
-      iconShowStatus: false,
-      runningColor: original.flowColor ?? '#38bdf8',
-      stoppedColor: original.color ?? '#94a3b8',
+      iconSet: 'pipe',
+      pipeShape: original.direction === 'vertical' ? 'tb' : 'lr',
+      pipeColor: original.color ?? '#94a3b8',
+      flowColor: original.flowColor ?? '#38bdf8',
     }
   } else {
     visual = {
@@ -195,5 +190,42 @@ export function migrateLegacyScadaSymbol<T extends ConvertibleWidget>(widget: T)
     delete config.symbol
     for (const key of ZONE_KEYS) delete config[key]
   }
+  return widget.config ? { ...widget, config } : { ...widget, props: config }
+}
+
+/** SVG code that retired PIPE widgets were converted to before flexible pipes replaced it. */
+const LEGACY_SVG_PIPES: Record<string, string> = {
+  '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 12" preserveAspectRatio="none"><rect x="0" y="1" width="100" height="10" rx="2" fill="currentColor"/></svg>':
+    'lr',
+  '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 12 100" preserveAspectRatio="none"><rect x="1" y="0" width="10" height="100" rx="2" fill="currentColor"/></svg>':
+    'tb',
+}
+const SVG_PIPE_KEYS = [
+  'svg',
+  'iconStatusEnabled',
+  'iconStatusProperty',
+  'iconShowStatus',
+  'runningColor',
+  'stoppedColor',
+]
+/**
+ * One-way, read-time conversion of a pipe saved as an SVG code icon (the earlier conversion of
+ * retired PIPE widgets) into a flexible pipe. Other SVG code icons are kept as they are. The
+ * server applies the same mapping.
+ */
+export function migrateLegacySvgPipe<T extends ConvertibleWidget>(widget: T): T {
+  if (widget.type.trim().toUpperCase() !== 'ICON') return widget
+  const original = widget.config ?? widget.props
+  const shape =
+    original?.iconSet === 'svg' && typeof original.svg === 'string' ? LEGACY_SVG_PIPES[original.svg] : undefined
+  if (!original || !shape) return widget
+  const config: Config = {
+    ...original,
+    iconSet: 'pipe',
+    pipeShape: shape,
+    pipeColor: original.stoppedColor ?? '#94a3b8',
+    flowColor: original.runningColor ?? '#38bdf8',
+  }
+  for (const key of SVG_PIPE_KEYS) delete config[key]
   return widget.config ? { ...widget, config } : { ...widget, props: config }
 }

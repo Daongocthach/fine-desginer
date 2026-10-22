@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest'
-import { migrateLegacyScadaSymbol, migrateRetiredEquipment, RETIRED_EQUIPMENT_TYPES } from './retired-equipment.utils'
+import {
+  migrateLegacyScadaSymbol,
+  migrateLegacySvgPipe,
+  migrateRetiredEquipment,
+  RETIRED_EQUIPMENT_TYPES,
+} from './retired-equipment.utils'
 import { normalizeWidget } from './widget-model.utils'
 import { resolveIconConfig } from './icon-presentation.utils'
 import { scadaLevelFraction } from './scada-tank-level.utils'
@@ -237,5 +242,37 @@ describe('retired SCADA library symbols', () => {
     expect(normalizeWidget(widget('TANK')).config.symbol).toBe('template-water-tank')
     // The old label becomes the name drawn on the tank.
     expect(normalizeWidget(widget('TANK')).config.scadaTankTitle).toBe('LT201')
+  })
+})
+
+describe('pipes saved as SVG code', () => {
+  it('turns a retired PIPE and its earlier SVG conversion into a flexible pipe', () => {
+    expect(normalizeWidget(widget('PIPE', { direction: 'vertical', color: '#111111' })).config).toMatchObject({
+      iconSet: 'pipe',
+      pipeShape: 'tb',
+      pipeColor: '#111111',
+    })
+    const saved = widget('ICON', {
+      iconSet: 'svg',
+      svg: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 12" preserveAspectRatio="none"><rect x="0" y="1" width="100" height="10" rx="2" fill="currentColor"/></svg>',
+      iconStatusEnabled: true,
+      iconStatusProperty: 'flowing',
+      runningColor: '#22c55e',
+      stoppedColor: '#64748b',
+    })
+    const result = normalizeWidget(saved)
+    expect(result.config).toMatchObject({
+      iconSet: 'pipe',
+      pipeShape: 'lr',
+      pipeColor: '#64748b',
+      flowColor: '#22c55e',
+    })
+    for (const key of ['svg', 'iconStatusEnabled', 'runningColor']) expect(result.config).not.toHaveProperty(key)
+    expect(result.bindings).toEqual(saved.bindings)
+  })
+
+  it('keeps other SVG code icons', () => {
+    const custom = widget('ICON', { iconSet: 'svg', svg: '<svg viewBox="0 0 24 24"/>' })
+    expect(migrateLegacySvgPipe(custom)).toBe(custom)
   })
 })

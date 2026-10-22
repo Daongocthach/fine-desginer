@@ -22,7 +22,6 @@ import { ScadaDialView } from './ScadaDialView'
 import { ScadaAnimationLayer } from './ScadaAnimationLayer'
 import { isScadaAnimationRunning, readScadaAnimation, scadaAnimationModeOf } from '../utils/scada-animation.utils'
 import { pipeConditionUnavailable } from '../utils/flex-pipe.utils'
-import { svgIconPreset } from '../constants/svg-icons.constants'
 import { DEFAULT_DATE_TIME_FORMAT, formatDateTime, resolveDisplayDate } from '../utils/date-time-widget.utils'
 
 const icons: Record<string, LucideIcon> = {
@@ -620,12 +619,13 @@ function IconGraphic({ widget, values, runtime, tagSnapshot }: WidgetComponentPr
       />
     )
   }
+  // SVG code icons can no longer be created; saved ones keep drawing.
   if (iconSetOf(config) === 'svg') {
     return (
       <SvgCodeIcon
         svg={config.svg}
         color={config.color}
-        alt={text(config.alt, svgIconPreset(config.svgPreset)?.title ?? '')}
+        alt={text(config.alt, widget.name ?? '')}
       />
     )
   }

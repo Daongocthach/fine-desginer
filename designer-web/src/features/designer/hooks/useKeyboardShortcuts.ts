@@ -53,6 +53,11 @@ function isEditableTarget(target: EventTarget | null): boolean {
   return tagName === 'INPUT' || tagName === 'TEXTAREA' || tagName === 'SELECT'
 }
 
+function hasTextSelection(): boolean {
+  const selection = window.getSelection?.()
+  return Boolean(selection && !selection.isCollapsed && selection.toString().trim())
+}
+
 function handleShortcut(event: KeyboardEvent, handlers: KeyboardShortcutHandlers) {
   const modifier = event.ctrlKey || event.metaKey
   const key = event.key.toLowerCase()
@@ -83,7 +88,11 @@ function handleShortcut(event: KeyboardEvent, handlers: KeyboardShortcutHandlers
     return run(() => handlers.onAdjustFontSize?.(-2))
   }
 
-  if (modifier && key === 'c' && !event.shiftKey && !event.altKey) return run(handlers.onCopy)
+  // Selected page text (e.g. an assistant reply) is copied by the browser, not as widgets.
+  if (modifier && key === 'c' && !event.shiftKey && !event.altKey) {
+    if (hasTextSelection()) return
+    return run(handlers.onCopy)
+  }
   if (modifier && key === 'x' && !event.shiftKey && !event.altKey) return run(handlers.onCut)
   if (modifier && key === 'g') return run(event.shiftKey ? handlers.onUngroup : handlers.onGroup)
   if (modifier && key === 'l' && event.shiftKey) return run(handlers.onToggleLock)

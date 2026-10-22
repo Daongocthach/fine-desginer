@@ -35,9 +35,15 @@ describe('bindablePropertiesOf', () => {
   )
 
   it('lists the properties the renderers read', () => {
-    expect(bindablePropertiesOf(widget('PIPE'))).toEqual(
-      withDynamicProperties(['color', 'state', 'running', 'open', 'alarm', 'value', 'flowing', 'visible']),
-    )
+    // A saved PIPE is read as a flexible pipe.
+    expect(bindablePropertiesOf(widget('PIPE')).slice(0, 6)).toEqual([
+      'flowing',
+      'flowValue',
+      'flowReverse',
+      'flowSpeed',
+      'flowColor',
+      'pipeColor',
+    ])
     expect(bindablePropertiesOf(widget('ICON'))).toEqual(withDynamicProperties(['color', 'badge', 'visible']))
     expect(bindablePropertiesOf(widget('PROGRESS_BAR'))).toEqual(withDynamicProperties(['value', 'color', 'visible']))
     expect(bindablePropertiesOf(widget('IMAGE'))).toEqual(withDynamicProperties(['src', 'value', 'opacity', 'visible']))

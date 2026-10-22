@@ -26,8 +26,7 @@ import {
   scadaSymbolUrl,
   type IconSet,
 } from '@/features/widgets/utils/scada-symbols.utils'
-import { DEFAULT_SVG_ICON_COLOR, svgIconHeight, svgIconUrl } from '@/features/widgets/utils/svg-icon.utils'
-import { svgIconPreset } from '@/features/widgets/constants/svg-icons.constants'
+import { DEFAULT_SVG_ICON_COLOR, svgIconUrl } from '@/features/widgets/utils/svg-icon.utils'
 import { IconPickerDialog } from '../IconPickerDialog'
 import { ScadaColorControls, ScadaLevelControls, ScadaSizeControls } from './ScadaSymbolControls'
 import { PipeControls } from './PipeControls'
@@ -340,8 +339,8 @@ function IconDesign({ widget, widgets, onChange, onConfigChange, projectId }: Ty
   const config = widget.config
   const iconSet = iconSetOf(config)
   const [picker, setPicker] = useState<IconSet | null>(null)
-  const [svgView, setSvgView] = useState<'library' | 'code'>('library')
   const scada = iconSet === 'scada'
+  // SVG code icons can no longer be created; saved ones are still shown and can be replaced.
   const svg = iconSet === 'svg'
   const pipe = iconSet === 'pipe'
   const gauge = iconSet === 'gauge'
@@ -356,7 +355,7 @@ function IconDesign({ widget, widgets, onChange, onConfigChange, projectId }: Ty
       : scada
         ? configString(config, 'symbol')
         : svg
-          ? configString(config, 'svgPreset')
+          ? ''
           : configString(config, 'icon', 'activity')
   const currentLabel = gauge
     ? t(`designer.palette.iconDialog.dialStyles.${dialStyle.id}`)
@@ -365,24 +364,20 @@ function IconDesign({ widget, widgets, onChange, onConfigChange, projectId }: Ty
       : scada
         ? (symbol?.title ?? current)
         : svg
-          ? (svgIconPreset(current)?.title ?? t('designer.properties.svgCustom'))
+          ? 'SVG'
           : current
   const svgPreviewUrl = svg ? svgIconUrl(svgCode, config.color) : undefined
-  const openPicker = (source: IconSet, view: 'library' | 'code' = 'library') => {
-    setSvgView(view)
-    setPicker(source)
-  }
+  const openPicker = (source: IconSet) => setPicker(source === 'svg' ? 'scada' : source)
   return (
     <>
       <DesignGroup kind="content">
         <Section id="symbol" title={t('designer.inspector.groups.symbol')} defaultOpen>
           <SegmentedControl
             label={t('designer.properties.symbolSource')}
-            value={pipe || gauge ? 'scada' : iconSet}
+            value={pipe || gauge || svg ? 'scada' : iconSet}
             options={[
               { value: 'lucide', label: t('designer.palette.items.LUCIDE_ICONS') },
               { value: 'scada', label: t('designer.palette.items.SCADA_ICONS') },
-              { value: 'svg', label: t('designer.palette.items.SVG_ICONS') },
             ]}
             onChange={(next) => next !== iconSet && openPicker(next)}
           />
@@ -424,15 +419,6 @@ function IconDesign({ widget, widgets, onChange, onConfigChange, projectId }: Ty
             <PipeControls widget={widget} projectId={projectId} onChange={onChange} onConfigChange={onConfigChange} />
           ) : svg ? (
             <>
-              <Button
-                type="button"
-                variant="outline"
-                size="xs"
-                className="w-full"
-                onClick={() => openPicker('svg', 'code')}
-              >
-                {t('designer.properties.editSvgCode')}
-              </Button>
               <ColorControl
                 alpha
                 label={t('designer.properties.iconColor')}
@@ -440,16 +426,6 @@ function IconDesign({ widget, widgets, onChange, onConfigChange, projectId }: Ty
                 fallback={DEFAULT_SVG_ICON_COLOR}
                 onChange={(color) => onConfigChange({ color })}
               />
-              <Button
-                type="button"
-                variant="ghost"
-                size="xs"
-                className="w-full"
-                disabled={widget.locked === true}
-                onClick={() => onChange({ height: svgIconHeight(svgCode, widget.width) })}
-              >
-                {t('designer.properties.restoreAspectRatio')}
-              </Button>
             </>
           ) : scada ? (
             <>
@@ -520,8 +496,6 @@ function IconDesign({ widget, widgets, onChange, onConfigChange, projectId }: Ty
         source={picker ?? iconSet}
         mode="replace"
         current={picker === iconSet ? current : undefined}
-        initialSvg={svg ? svgCode : undefined}
-        initialView={svgView}
         initialPipe={
           pipe
             ? {
@@ -562,18 +536,6 @@ function IconDesign({ widget, widgets, onChange, onConfigChange, projectId }: Ty
                 config: { ...replacePipeShape(config, selection.shape), ...defaults.config, ...pipeLook(config, pipe) },
               })
             }
-          } else if (selection.iconSet === 'svg') {
-            // Same position and width; the height follows the new icon's proportions.
-            onChange({
-              height: svgIconHeight(selection.svg, widget.width),
-              config: {
-                ...config,
-                iconSet: 'svg',
-                svg: selection.svg,
-                svgPreset: selection.preset,
-                color: selection.color,
-              },
-            })
           } else if (selection.iconSet === 'scada') {
             // Colors and resize settings stay only where the new symbol supports them (see replaceScadaSymbol).
             const replaced = replaceScadaSymbol(widget, selection.symbol)

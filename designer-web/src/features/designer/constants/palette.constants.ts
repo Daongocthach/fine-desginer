@@ -14,7 +14,6 @@ import {
   PieChart,
   ScatterChart,
   Factory,
-  FileCode,
   Image as ImageIcon,
   Languages,
   Minus,
@@ -32,7 +31,6 @@ import {
   Type,
 } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
-import { DEFAULT_SVG_ICON_PRESET, svgIconPreset } from '@/features/widgets/constants/svg-icons.constants'
 import { DEFAULT_SERIES_COLORS } from '@/features/widgets/utils/chart-series.utils'
 import type { ChartSeriesConfig } from '@/features/widgets/types/chart.types'
 
@@ -183,23 +181,7 @@ const CORE_PALETTE_ITEMS: readonly DesignerPaletteItem[] = [
     category: 'Symbol',
     icon: Factory,
     defaultSize: { width: 120, height: 120 },
-    defaultConfig: { iconSet: 'scada', symbol: 'centrifugal-pump' },
-  },
-  {
-    paletteId: 'ICON_SVG',
-    type: 'ICON',
-    label: 'SVG Icons',
-    labelKey: 'designer.palette.items.SVG_ICONS',
-    descriptionKey: 'designer.palette.descriptions.SVG_ICONS',
-    category: 'Symbol',
-    icon: FileCode,
-    defaultSize: { width: 64, height: 64 },
-    defaultConfig: {
-      iconSet: 'svg',
-      svg: svgIconPreset(DEFAULT_SVG_ICON_PRESET)?.svg ?? '',
-      svgPreset: DEFAULT_SVG_ICON_PRESET,
-      color: '#2563eb',
-    },
+    defaultConfig: { iconSet: 'scada', symbol: 'template-motor-pump' },
   },
 
   // Controls

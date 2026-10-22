@@ -30,7 +30,7 @@ exports[`widget type snapshots > renders ICON_LUCIDE 1`] = `"<div class="hmi-the
 
 exports[`widget type snapshots > renders ICON_SCADA 1`] = `"<div class="hmi-theme h-full w-full" style="overflow: hidden;"><img alt="Motor pump" draggable="false" class="pointer-events-none h-full w-full select-none object-contain" src="/src/assets/scada-symbols/template-motor-pump.svg"></div>"`;
 
-exports[`widget type snapshots > renders ICON_SVG 1`] = `"<div class="hmi-theme h-full w-full" style="overflow: hidden;"><img alt="" draggable="false" class="pointer-events-none h-full w-full select-none object-contain" src="data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%3E%3Ccircle%20cx%3D%2212%22%20cy%3D%2212%22%20r%3D%2210%22%20fill%3D%22%232563eb%22%2F%3E%3C%2Fsvg%3E"></div>"`;
+exports[`widget type snapshots > renders ICON_SVG 1`] = `"<div class="hmi-theme h-full w-full" style="overflow: hidden;"><img alt="ICON_SVG" draggable="false" class="pointer-events-none h-full w-full select-none object-contain" src="data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%3E%3Ccircle%20cx%3D%2212%22%20cy%3D%2212%22%20r%3D%2210%22%20fill%3D%22%232563eb%22%2F%3E%3C%2Fsvg%3E"></div>"`;
 
 exports[`widget type snapshots > renders IMAGE 1`] = `"<div class="hmi-theme h-full w-full" style="overflow: hidden;"><div class="widget-placeholder flex h-full w-full items-center justify-center">Hình ảnh</div></div>"`;
 

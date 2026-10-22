@@ -121,17 +121,3 @@ export function svgIconUrl(code: unknown, color: unknown): string | undefined {
   const result = sanitizeSvgIcon(code)
   return result.ok ? svgIconDataUrl(result.svg, color) : undefined
 }
-
-/** Width/height ratio from the `viewBox` (or `width`/`height`) of the code; 1 when unknown. */
-export function svgIconAspectRatio(code: unknown): number {
-  if (typeof code !== 'string') return 1
-  const viewBox = /\sviewBox\s*=\s*["']\s*[-\d.e]+[\s,]+[-\d.e]+[\s,]+([\d.e]+)[\s,]+([\d.e]+)\s*["']/i.exec(code)
-  const width = Number(viewBox?.[1] ?? /\swidth\s*=\s*["']([\d.]+)/i.exec(code)?.[1])
-  const height = Number(viewBox?.[2] ?? /\sheight\s*=\s*["']([\d.]+)/i.exec(code)?.[1])
-  return width > 0 && height > 0 ? width / height : 1
-}
-
-/** Height that keeps the icon's aspect ratio for `width`. */
-export function svgIconHeight(code: unknown, width: number): number {
-  return Math.max(8, Math.round(width / svgIconAspectRatio(code)))
-}

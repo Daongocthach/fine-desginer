@@ -125,12 +125,13 @@ describe('TANK and PIPE read bound values', () => {
   })
 
   it('PIPE "0" is not flowing, 1 is flowing', () => {
+    // A saved PIPE is drawn as a flexible pipe whose flow follows the bound `flowing`.
     const pipe = bound('PIPE', ['flowing'], { color: '#94a3b8' })
     const idle = render(pipe, { flowing: '0' })
-    expect(decodeURIComponent(idle.container.querySelector('img')!.src)).toContain('#94a3b8')
+    expect(idle.container.querySelector<SVGElement>('[data-pipe-shape="lr"]')!.dataset.flowing).toBe('false')
     idle.unmount()
     const flowing = render(pipe, { flowing: 1 })
-    expect(decodeURIComponent(flowing.container.querySelector('img')!.src)).toContain('#38bdf8')
+    expect(flowing.container.querySelector<SVGElement>('[data-pipe-shape="lr"]')!.dataset.flowing).toBe('true')
   })
 })
 

@@ -1,6 +1,7 @@
 import { builtinComponent } from './builtins';
 import {
   migrateLegacyScadaSymbol,
+  migrateLegacySvgPipe,
   migrateRetiredEquipment,
   migrateEquipmentDocument,
   RETIRED_BASIC_TYPES,
@@ -267,5 +268,39 @@ describe('retired equipment migration', () => {
     });
     expect(source.widgets[0].config.symbol).toBe('horizontal-pipe');
     expect(migrateEquipmentDocument(next)).toBe(next);
+  });
+
+  it('turns a retired PIPE and a pipe saved as SVG code into a flexible pipe', () => {
+    const pipe = migrateRetiredEquipment({
+      type: 'PIPE',
+      config: { direction: 'vertical', color: '#111111', flowColor: '#00ff00' },
+    });
+    expect(pipe.config).toMatchObject({
+      iconSet: 'pipe',
+      pipeShape: 'tb',
+      pipeColor: '#111111',
+      flowColor: '#00ff00',
+    });
+    const saved = {
+      type: 'ICON',
+      config: {
+        iconSet: 'svg',
+        svg: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 12" preserveAspectRatio="none"><rect x="0" y="1" width="100" height="10" rx="2" fill="currentColor"/></svg>',
+        iconStatusEnabled: true,
+        iconStatusProperty: 'flowing',
+        runningColor: '#38bdf8',
+        stoppedColor: '#94a3b8',
+        flowing: true,
+      },
+    };
+    expect(migrateRetiredEquipment(saved).config).toEqual({
+      iconSet: 'pipe',
+      pipeShape: 'lr',
+      pipeColor: '#94a3b8',
+      flowColor: '#38bdf8',
+      flowing: true,
+    });
+    const custom = { type: 'ICON', config: { iconSet: 'svg', svg: '<svg/>' } };
+    expect(migrateLegacySvgPipe(custom)).toBe(custom);
   });
 });

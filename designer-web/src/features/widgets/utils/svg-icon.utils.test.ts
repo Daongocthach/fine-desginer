@@ -1,13 +1,10 @@
 import { describe, expect, it } from 'vitest'
-import { SVG_ICON_PRESETS } from '../constants/svg-icons.constants'
 import {
   DEFAULT_SVG_ICON_COLOR,
   SVG_ICON_MAX_LENGTH,
   sanitizeSvgIcon,
-  svgIconAspectRatio,
   svgIconColor,
   svgIconDataUrl,
-  svgIconHeight,
 } from './svg-icon.utils'
 
 const cleaned = (code: string) => {
@@ -54,22 +51,5 @@ describe('svg icon color and size', () => {
     expect(svgIconColor('red"/><script>')).toBe(DEFAULT_SVG_ICON_COLOR)
     expect(svgIconColor(undefined)).toBe(DEFAULT_SVG_ICON_COLOR)
     expect(svgIconColor('rgba(1, 2, 3, 0.5)')).toBe('rgba(1, 2, 3, 0.5)')
-  })
-
-  it('keeps the viewBox aspect ratio', () => {
-    expect(svgIconAspectRatio('<svg viewBox="0 0 200 100"/>')).toBe(2)
-    expect(svgIconAspectRatio('<svg width="30" height="60"/>')).toBe(0.5)
-    expect(svgIconHeight('<svg viewBox="0 0 200 100"/>', 120)).toBe(60)
-    expect(svgIconHeight('not svg', 64)).toBe(64)
-  })
-})
-
-describe('SVG_ICON_PRESETS', () => {
-  it('ships at least 100 valid icons with unique ids that follow the widget color', () => {
-    expect(SVG_ICON_PRESETS.length).toBeGreaterThanOrEqual(100)
-    expect(new Set(SVG_ICON_PRESETS.map((preset) => preset.id)).size).toBe(SVG_ICON_PRESETS.length)
-    for (const preset of SVG_ICON_PRESETS) {
-      expect(sanitizeSvgIcon(preset.svg), preset.id).toEqual({ ok: true, svg: expect.stringContaining('currentColor') })
-    }
   })
 })
