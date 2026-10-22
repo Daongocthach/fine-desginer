@@ -1,6 +1,11 @@
 import { describe, expect, it } from 'vitest'
 import type { DesignerWidget } from '@/features/widgets/types'
-import { applyGlossaryToWidgets, glossaryToken, resolveGlossaryTokens } from './project-glossary.utils'
+import {
+  applyGlossaryToWidgets,
+  findGlossaryTokens,
+  glossaryToken,
+  resolveGlossaryTokens,
+} from './project-glossary.utils'
 
 const terms = new Map<string, Record<string, string>>([
   ['start_pump', { vi: 'Khởi động bơm', en: 'Start pump' }],
@@ -51,5 +56,15 @@ describe('applyGlossaryToWidgets', () => {
   it('returns the widgets unchanged when there is no glossary', () => {
     const source = [widget('a', { text: '{t.tank}' })]
     expect(applyGlossaryToWidgets(source, [], 'en', 'vi')).toBe(source)
+  })
+})
+
+describe('findGlossaryTokens', () => {
+  it('returns each token with its key and range', () => {
+    expect(findGlossaryTokens('{t.alarm} {t.yes}!')).toEqual([
+      { key: 'alarm', from: 0, to: 9 },
+      { key: 'yes', from: 10, to: 17 },
+    ])
+    expect(findGlossaryTokens('no terms {t.} {x.alarm}')).toEqual([])
   })
 })

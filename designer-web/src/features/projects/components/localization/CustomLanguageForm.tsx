@@ -43,7 +43,7 @@ export function CustomLanguageForm({ existingLocales, pending, onSubmit, onBack 
           variant="ghost"
           size="xs"
           onClick={onBack}
-          className="h-6 rounded-md px-1.5 text-[11px] text-muted-foreground hover:text-foreground"
+          className="h-6 px-1.5 text-[11px] text-muted-foreground hover:text-foreground"
         >
           {t('common.back')}
         </Button>

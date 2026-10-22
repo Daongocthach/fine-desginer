@@ -7,7 +7,7 @@ import { useProjectLanguageActions } from '../../hooks/useProjectLanguageActions
 import { useProjectLanguages } from '../../hooks/useProjectLocalization'
 import type { ProjectLanguage } from '../../types'
 import { AddLanguageMenu } from './AddLanguageMenu'
-import { GlossaryPanel } from './GlossaryPanel'
+import { GlossaryPanel, type GlossaryFocusRequest } from './GlossaryPanel'
 
 const NO_LANGUAGES: ProjectLanguage[] = []
 
@@ -17,6 +17,10 @@ interface ProjectLocalizationPanelProps {
   onClose?: () => void
   /** Set to false while glossary terms are unsaved, so the owner can keep the panel open. */
   closeGuardRef?: MutableRefObject<boolean>
+  /** Term to show when the panel opens (a `{t.key}` clicked in a widget text). */
+  focusRequest?: GlossaryFocusRequest | null
+  onAttachKey?: (key: string, texts: Record<string, string>) => void
+  attachDisabledReason?: string
 }
 
 /**
@@ -28,6 +32,9 @@ export function ProjectLocalizationPanel({
   canEdit,
   onClose,
   closeGuardRef,
+  focusRequest,
+  onAttachKey,
+  attachDisabledReason,
 }: ProjectLocalizationPanelProps) {
   const { t } = useTranslation()
   const languagesQuery = useProjectLanguages(projectId)
@@ -71,6 +78,9 @@ export function ProjectLocalizationPanel({
       canEdit={canEdit}
       closeGuardRef={closeGuardRef}
       onClose={onClose}
+      focusRequest={focusRequest}
+      onAttachKey={onAttachKey}
+      attachDisabledReason={attachDisabledReason}
       toolbarEnd={
         <AddLanguageMenu
           existingLocales={existingLocales}

@@ -8,7 +8,7 @@ import {
   type MutableRefObject,
   type ReactNode,
 } from 'react'
-import { GripVertical, Languages, Loader2, Plus, Save, Search, Sparkles, Star, Trash2, X } from 'lucide-react'
+import { GripVertical, Languages, Link2, Loader2, Plus, Save, Search, Sparkles, Star, Trash2, X } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { Badge } from '@/common/components/ui/badge'
 import { Button } from '@/common/components/ui/button'
@@ -40,6 +40,15 @@ interface GlossaryRow {
 
 type DropTarget = { id: number; position: 'before' | 'after' }
 
+/** Asks the grid to show the term `key` (a new row when there is none); `id` makes each request distinct. */
+export interface GlossaryFocusRequest {
+  id: number
+  key: string
+}
+
+/** How long a row shown by a focus request stays highlighted. */
+const FOCUS_FLASH_MS = 2000
+
 interface GlossaryPanelProps {
   projectId: string
   languages: ProjectLanguage[]
@@ -52,12 +61,25 @@ interface GlossaryPanelProps {
   languagesPending?: boolean
   onSetDefaultLanguage?: (language: ProjectLanguage) => void
   onRemoveLanguage?: (language: ProjectLanguage) => void
+  focusRequest?: GlossaryFocusRequest | null
+  /** Attaches the term to the selected widget; the button is hidden without it. */
+  onAttachKey?: (key: string, texts: Record<string, string>) => void
+  /** Why attaching is not possible right now (no single widget selected…). */
+  attachDisabledReason?: string
 }
 
 /** Glossary of the project as a spreadsheet: `{t.key}` in a widget text shows the term in the language in use. */
-export function GlossaryPanel({ projectId, languages = NO_LANGUAGES, ...editorProps }: GlossaryPanelProps) {
+export function GlossaryPanel({
+  projectId,
+  languages = NO_LANGUAGES,
+  focusRequest,
+  ...editorProps
+}: GlossaryPanelProps) {
   const { t } = useTranslation()
   const query = useProjectGlossary(projectId)
+  // The editor remounts after each save; a request is only applied once.
+  const [handledFocusId, setHandledFocusId] = useState<number | null>(null)
+  const pendingFocus = focusRequest && focusRequest.id !== handledFocusId ? focusRequest : null
 
   if (query.isLoading) {
     return (
@@ -91,6 +113,8 @@ export function GlossaryPanel({ projectId, languages = NO_LANGUAGES, ...editorPr
       projectId={projectId}
       languages={languages}
       terms={query.data ?? []}
+      focusRequest={pendingFocus}
+      onFocusHandled={setHandledFocusId}
       {...editorProps}
     />
   )
@@ -130,14 +154,34 @@ function GlossaryEditor({
   languagesPending = false,
   onSetDefaultLanguage,
   onRemoveLanguage,
-}: Omit<GlossaryPanelProps, 'languages'> & { languages: ProjectLanguage[]; terms: ProjectGlossaryTerm[] }) {
+  focusRequest,
+  onFocusHandled,
+  onAttachKey,
+  attachDisabledReason,
+}: Omit<GlossaryPanelProps, 'languages'> & {
+  languages: ProjectLanguage[]
+  terms: ProjectGlossaryTerm[]
+  onFocusHandled?: (id: number) => void
+}) {
   const { t } = useTranslation()
   const putGlossary = usePutProjectGlossary(projectId)
   const translateGlossary = useTranslateGlossary(projectId)
   const gridRef = useRef<HTMLTableElement>(null)
-  const [rows, setRows] = useState<GlossaryRow[]>(() =>
-    withTrailingBlank(terms.map((term) => ({ id: newRowId(), key: term.key, texts: { ...term.texts } }))),
-  )
+  // A focus request is read once, when the grid is built: its row, or a new row holding its key.
+  const [initial] = useState(() => {
+    const stored = withTrailingBlank(terms.map((term) => ({ id: newRowId(), key: term.key, texts: { ...term.texts } })))
+    const key = focusRequest?.key
+    if (!key) return { rows: stored, focus: null }
+    const existing = stored.find((row) => row.key === key)
+    if (existing) return { rows: stored, focus: { id: existing.id, newTerm: false } }
+    if (!canEdit) return { rows: stored, focus: null }
+    const blank = stored[stored.length - 1]
+    return {
+      rows: withTrailingBlank([...stored.slice(0, -1), { ...blank, key }]),
+      focus: { id: blank.id, newTerm: true },
+    }
+  })
+  const [rows, setRows] = useState<GlossaryRow[]>(initial.rows)
   const [search, setSearch] = useState('')
   const [selected, setSelected] = useState<ReadonlySet<number>>(() => new Set())
   const [translatingIds, setTranslatingIds] = useState<ReadonlySet<number>>(() => new Set())
@@ -145,6 +189,7 @@ function GlossaryEditor({
   const [armedId, setArmedId] = useState<number | null>(null)
   const [dragId, setDragId] = useState<number | null>(null)
   const [dropTarget, setDropTarget] = useState<DropTarget | null>(null)
+  const [flashId, setFlashId] = useState<number | null>(initial.focus?.id ?? null)
 
   const defaultLocale = languages.find((language) => language.isDefault)?.locale ?? languages[0]?.locale
   const targetLocales = languages.filter((language) => language.locale !== defaultLocale).map((l) => l.locale)
@@ -192,6 +237,38 @@ function GlossaryEditor({
   useEffect(() => {
     if (closeGuardRef) closeGuardRef.current = !dirty
   }, [closeGuardRef, dirty])
+
+  // A `{t.key}` clicked in a widget text: scroll to its row (built above) and focus it.
+  useEffect(() => {
+    if (!focusRequest) return
+    onFocusHandled?.(focusRequest.id)
+    const focus = initial.focus
+    if (!focus) {
+      toast.info(t('localization.glossary.keyNotFound', { key: focusRequest.key }))
+      return
+    }
+    // A new term starts in the default-language text; an existing one at its key.
+    const column = focus.newTerm
+      ? Math.max(
+          0,
+          languages.findIndex((language) => language.locale === defaultLocale),
+        ) + 1
+      : 0
+    const frame = window.requestAnimationFrame(() => {
+      const input = gridRef.current?.querySelector<HTMLInputElement>(
+        `tr[data-row-id="${focus.id}"] input[data-cell$=":${column}"]`,
+      )
+      input?.scrollIntoView({ block: 'center' })
+      input?.focus()
+    })
+    const timer = window.setTimeout(() => setFlashId(null), FOCUS_FLASH_MS)
+    return () => {
+      window.cancelAnimationFrame(frame)
+      window.clearTimeout(timer)
+    }
+    // Once, on mount: the request was applied when the rows were built.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
 
   const changeRow = (id: number, change: (row: GlossaryRow) => GlossaryRow) => {
     setSaveError(null)
@@ -351,7 +428,7 @@ function GlossaryEditor({
               type="button"
               variant="ghost"
               size="icon-sm"
-              className="h-9 w-9 rounded-xl text-muted-foreground hover:bg-muted hover:text-foreground"
+              className="h-9 w-9 text-muted-foreground hover:bg-muted hover:text-foreground"
               onClick={onClose}
               aria-label={t('localization.close')}
               title={t('localization.closeHint')}
@@ -370,7 +447,7 @@ function GlossaryEditor({
             value={search}
             onChange={(event) => setSearch(event.target.value)}
             placeholder={t('localization.glossary.searchPlaceholder')}
-            className={cn('h-8 rounded-lg text-xs', search && 'pr-8')}
+            className={cn('h-8 text-xs', search && 'pr-8')}
           />
           {search && (
             <Button
@@ -396,7 +473,7 @@ function GlossaryEditor({
               type="button"
               variant="outline"
               size="sm"
-              className="h-7 gap-1.5 rounded-lg px-2.5 text-xs"
+              className="h-7 gap-1.5 px-2.5 text-xs"
               disabled={!canEdit || targetLocales.length === 0 || translatingSelection}
               onClick={() => void translateRows(visibleSelected)}
             >
@@ -415,7 +492,7 @@ function GlossaryEditor({
               type="button"
               variant="outline"
               size="sm"
-              className="h-7 gap-1.5 rounded-lg px-2.5 text-xs text-destructive hover:text-destructive"
+              className="h-7 gap-1.5 px-2.5 text-xs text-destructive hover:text-destructive"
               disabled={!canEdit}
               onClick={() => deleteRows(visibleSelected)}
             >
@@ -426,7 +503,7 @@ function GlossaryEditor({
               type="button"
               variant="ghost"
               size="sm"
-              className="h-7 rounded-lg px-2 text-xs text-muted-foreground"
+              className="h-7 px-2 text-xs text-muted-foreground"
               onClick={() => setSelected(new Set())}
             >
               {t('localization.glossary.clearSelection')}
@@ -493,7 +570,7 @@ function GlossaryEditor({
                             type="button"
                             variant="ghost"
                             size="icon-xs"
-                            className="h-6 w-6 rounded-md text-muted-foreground hover:bg-primary/10 hover:text-primary"
+                            className="h-6 w-6 text-muted-foreground hover:bg-primary/10 hover:text-primary"
                             disabled={languagesPending || dirty}
                             onClick={() => onSetDefaultLanguage(language)}
                             title={t('localization.setDefaultTitle', { name: language.displayName })}
@@ -507,7 +584,7 @@ function GlossaryEditor({
                             type="button"
                             variant="ghost"
                             size="icon-xs"
-                            className="h-6 w-6 rounded-md text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
+                            className="h-6 w-6 text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
                             disabled={languagesPending}
                             onClick={() => onRemoveLanguage(language)}
                             title={t('localization.removeLanguageTitle', { name: language.displayName })}
@@ -539,9 +616,11 @@ function GlossaryEditor({
               return (
                 <tr
                   key={row.id}
+                  data-row-id={row.id}
                   className={cn(
                     'group',
                     isSelected ? '[&>td]:bg-primary/5' : 'hover:[&>td]:bg-muted/40',
+                    flashId === row.id && '[&>td]:bg-sky-500/10',
                     dragId === row.id && 'opacity-40',
                     dropTarget?.id === row.id &&
                       (dropTarget.position === 'before'
@@ -613,8 +692,27 @@ function GlossaryEditor({
                       disabled={!canEdit}
                       onChange={(event) => changeRow(row.id, (current) => ({ ...current, key: event.target.value }))}
                       onKeyDown={(event) => moveFocus(event, rowIndex, 0)}
-                      className={cn(CELL_INPUT_CLASS, 'font-mono text-[12.5px]', error && 'text-destructive')}
+                      className={cn(
+                        CELL_INPUT_CLASS,
+                        'font-mono text-[12.5px]',
+                        error && 'text-destructive',
+                        onAttachKey && !blank && 'pr-9',
+                      )}
                     />
+                    {onAttachKey && !blank && !error && (
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="icon-xs"
+                        className="absolute right-1 top-1 h-7 w-7 text-muted-foreground opacity-0 transition-opacity hover:bg-sky-500/10 hover:text-sky-700 focus-visible:opacity-100 group-hover:opacity-100 disabled:pointer-events-auto dark:hover:text-sky-300"
+                        disabled={Boolean(attachDisabledReason)}
+                        aria-label={t('localization.glossary.attachAria', { key: row.key.trim() })}
+                        title={attachDisabledReason ?? t('localization.glossary.attachTitle', { key: row.key.trim() })}
+                        onClick={() => onAttachKey(row.key.trim(), row.texts)}
+                      >
+                        <Link2 size={13} />
+                      </Button>
+                    )}
                     {error && (
                       <span
                         className="pointer-events-none absolute right-0 top-0 size-0 border-l-[7px] border-t-[7px] border-l-transparent border-t-destructive"
@@ -647,7 +745,7 @@ function GlossaryEditor({
                           type="button"
                           variant="ghost"
                           size="icon-xs"
-                          className="h-7 w-7 rounded-md text-muted-foreground hover:text-primary"
+                          className="h-7 w-7 text-muted-foreground hover:text-primary"
                           disabled={!canEdit || targetLocales.length === 0 || translating}
                           aria-label={t('localization.glossary.translateRow', { key: label })}
                           title={t('localization.glossary.translateRow', { key: label })}
@@ -659,7 +757,7 @@ function GlossaryEditor({
                           type="button"
                           variant="ghost"
                           size="icon-xs"
-                          className="h-7 w-7 rounded-md text-muted-foreground hover:text-destructive"
+                          className="h-7 w-7 text-muted-foreground hover:text-destructive"
                           disabled={!canEdit}
                           aria-label={t('localization.glossary.deleteAria', { key: label })}
                           title={t('localization.glossary.deleteAria', { key: label })}

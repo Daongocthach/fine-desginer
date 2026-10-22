@@ -14,6 +14,22 @@ export function glossaryToken(key: string) {
   return `{t.${key}}`
 }
 
+export interface GlossaryTokenMatch {
+  key: string
+  from: number
+  to: number
+}
+
+/** Every `{t.key}` written in `text`, in order. */
+export function findGlossaryTokens(text: string): GlossaryTokenMatch[] {
+  if (!text.includes(TOKEN_MARKER)) return []
+  return [...text.matchAll(TOKEN_PATTERN)].map((match) => ({
+    key: match[1],
+    from: match.index,
+    to: match.index + match[0].length,
+  }))
+}
+
 /**
  * Replaces `{t.key}` with the term's text in `locale`, then in the default
  * language, then with the key itself. An unknown key stays as written so the

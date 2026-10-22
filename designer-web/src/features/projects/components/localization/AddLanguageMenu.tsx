@@ -108,7 +108,7 @@ export function AddLanguageMenu({ existingLocales, disabled, pending, onAdd }: A
                     disabled={alreadyAdded || pending}
                     onClick={() => void add(language.locale, language.displayName)}
                     className={cn(
-                      'h-auto w-full justify-between rounded-lg px-2.5 py-2 text-left text-xs font-normal transition-colors',
+                      'h-auto w-full justify-between px-2.5 py-2 text-left text-xs font-normal transition-colors',
                       alreadyAdded ? 'bg-muted/30 text-muted-foreground' : 'hover:bg-primary/10 hover:text-primary',
                     )}
                   >
@@ -142,7 +142,7 @@ export function AddLanguageMenu({ existingLocales, disabled, pending, onAdd }: A
                 variant="ghost"
                 size="xs"
                 onClick={() => setShowCustomForm(true)}
-                className="h-7 w-full rounded-lg text-xs font-medium text-primary hover:bg-primary/10 transition-colors"
+                className="h-7 w-full text-xs font-medium text-primary hover:bg-primary/10 transition-colors"
               >
                 {t('localization.customLanguage')}
               </Button>
