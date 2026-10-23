@@ -13,6 +13,7 @@ const resolves =
 export const PROJECT_ID = '00000000-0000-4000-8000-0000000000aa';
 export const SCREEN_ID = '00000000-0000-4000-8000-0000000000bb';
 export const DATASOURCE_ID = '00000000-0000-4000-8000-0000000000cc';
+export const OTHER_SCREEN_ID = '00000000-0000-4000-8000-0000000000ee';
 export const DB_CONNECTION_ID = '00000000-0000-4000-8000-0000000000dd';
 
 export const CATALOG = [
@@ -63,8 +64,10 @@ export function tag(
 export function fakePrisma(
   tags: ReturnType<typeof tag>[],
   usage: { tagId: string; screenName?: string }[] = [],
+  otherWidgets: unknown[] = [],
 ) {
   return {
+    widget: { findMany: resolves(otherWidgets) },
     widgetDefinition: { findMany: resolves(CATALOG) },
     tag: { findMany: resolves(tags) },
     widgetBinding: {
@@ -93,7 +96,10 @@ export function fakePrisma(
       ]),
     },
     screen: {
-      findMany: resolves([{ id: SCREEN_ID, name: 'Main', type: 'PAGE' }]),
+      findMany: resolves([
+        { id: SCREEN_ID, name: 'Main', type: 'PAGE' },
+        { id: OTHER_SCREEN_ID, name: 'Home', type: 'PAGE' },
+      ]),
     },
     projectDatabaseConnection: {
       findMany: resolves([

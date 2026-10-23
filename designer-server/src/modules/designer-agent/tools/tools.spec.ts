@@ -13,6 +13,7 @@ import {
   tag,
   workspace,
   DATASOURCE_ID,
+  SCREEN_ID,
 } from './testing/agent-fixtures';
 
 const P101_RUN = '10000000-0000-4000-8000-000000000001';
@@ -1159,6 +1160,96 @@ describe('layers and auto layout', () => {
     expect(speed.parentWidgetId).toBe(card.id);
     expect(card.position).toMatchObject({ x: 310, y: 10 });
     expect(speed.position).toMatchObject({ x: 326, y: 58 });
+  });
+
+  it('copies the header of another screen with its children and navigation', async () => {
+    const row = (
+      id: string,
+      name: string,
+      type: string,
+      extra: object = {},
+    ) => ({
+      id,
+      name,
+      type,
+      parentWidgetId: null,
+      x: 0,
+      y: 0,
+      width: 1280,
+      height: 64,
+      rotation: 0,
+      zIndex: 0,
+      visible: true,
+      locked: false,
+      config: {},
+      bindings: [],
+      actions: [],
+      ...extra,
+    });
+    const { draft, tools } = workspace(
+      [widget('w1', 'Machine card', 'PANEL', 300, 100)],
+      fakePrisma(
+        TAGS,
+        [],
+        [
+          row('h1', 'App header', 'PANEL'),
+          row('h2', 'Title', 'TEXT', {
+            parentWidgetId: 'h1',
+            bindings: [
+              {
+                id: 'b1',
+                tagId: TANK_LEVEL,
+                property: 'text',
+                bindingType: 'READ',
+                config: {},
+              },
+            ],
+          }),
+          row('n1', 'Go machines', 'BUTTON', {
+            parentWidgetId: 'h1',
+            actions: [
+              {
+                id: 'a1',
+                event: 'CLICK',
+                action: 'NAVIGATE_SCREEN',
+                target: SCREEN_ID,
+                config: {},
+                sortOrder: 0,
+              },
+            ],
+          }),
+          row('c1', 'Body chart', 'REALTIME_TREND', { y: 100 }),
+        ],
+      ),
+    );
+    const summary = (await runTool(
+      'get_screen_widgets',
+      { screen: 'Home' },
+      tools,
+    )) as { widgetCount: number };
+    expect(summary.widgetCount).toBe(4);
+    const result = (await runTool(
+      'copy_from_screen',
+      { screen: 'Home', ids: ['App header'] },
+      tools,
+    )) as { copied: number; ids: string[] };
+    expect(result.copied).toBe(3);
+    const [header, title, button] = result.ids.map((id) => draft.widget(id));
+    expect(header.id).not.toBe('h1');
+    expect(title.parentWidgetId).toBe(header.id);
+    expect(button.parentWidgetId).toBe(header.id);
+    expect(title.bindings?.[0]).toMatchObject({
+      tagId: TANK_LEVEL,
+      id: undefined,
+    });
+    expect(button.actions?.[0]).toMatchObject({
+      action: 'NAVIGATE_SCREEN',
+      target: SCREEN_ID,
+    });
+    expect(header.position?.zIndex).toBeGreaterThan(0);
+    await expect(
+      runTool('copy_from_screen', { screen: 'Main' }, tools),
+    ).rejects.toThrow('màn hình đang mở');
   });
 });
 

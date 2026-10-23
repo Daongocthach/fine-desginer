@@ -343,6 +343,66 @@ function findScreen(screens: ProjectScreen[], ref: string, label: string) {
   );
 }
 
+/** Saved widgets of another screen of the project, in draft shape. */
+async function otherScreenWidgets(context: AgentToolContext, ref: string) {
+  const screens = (await projectScreens(context)).filter(
+    (screen) => !screen.pending,
+  );
+  const screen = findScreen(screens, ref, 'screen');
+  if (screen.id === context.draft.screen.id)
+    throw new BadRequestException(
+      'Đó là màn hình đang mở; dùng get_screen_summary/clone_and_remap.',
+    );
+  const key = `screen-widgets:${screen.id}`;
+  if (!context.cache.has(key)) {
+    const rows = await context.prisma.widget.findMany({
+      where: { screenId: screen.id },
+      include: { bindings: true, actions: true },
+      orderBy: [{ zIndex: 'asc' }, { createdAt: 'asc' }],
+    });
+    context.cache.set(
+      key,
+      rows.map(
+        (widget) =>
+          ({
+            id: widget.id,
+            name: widget.name,
+            type: widget.type,
+            parentWidgetId: widget.parentWidgetId,
+            position: {
+              x: widget.x,
+              y: widget.y,
+              width: widget.width,
+              height: widget.height,
+              rotation: widget.rotation,
+              zIndex: widget.zIndex,
+            },
+            visible: widget.visible,
+            locked: widget.locked,
+            config: (widget.config ?? {}) as Record<string, unknown>,
+            bindings: widget.bindings.map((binding) => ({
+              tagId: binding.tagId,
+              property: binding.property,
+              bindingType: binding.bindingType as 'READ' | 'WRITE' | 'TWO_WAY',
+              config: (binding.config ?? {}) as Record<string, unknown>,
+            })),
+            actions: widget.actions.map((action) => ({
+              event: action.event,
+              action: action.action,
+              target: action.target ?? undefined,
+              config: (action.config ?? {}) as Record<string, unknown>,
+              sortOrder: action.sortOrder,
+            })),
+          }) as ScreenDesignWidgetDto,
+      ),
+    );
+  }
+  return {
+    screen,
+    widgets: context.cache.get(key) as ScreenDesignWidgetDto[],
+  };
+}
+
 interface DatabaseConnectionRow {
   id: string;
   name: string;
@@ -2205,6 +2265,104 @@ const tools: AgentTool[] = [
       return context.explicitTags
         ? { ids: newIds }
         : { ids: newIds, unmatchedBindings: unmatched };
+    },
+  },
+  {
+    name: 'get_screen_widgets',
+    kind: 'read',
+    description:
+      'Widgets of ANOTHER saved screen of the project in short form (screen = id or name from list_screens), to pick what copy_from_screen copies.',
+    args: '{screen,limit?}',
+    async run(args, context) {
+      const limit = optLimit(args, 'limit', 300) ?? 150;
+      const { screen, widgets } = await otherScreenWidgets(
+        context,
+        reqString(args, 'screen', 200),
+      );
+      return {
+        screen: screen.name,
+        widgetCount: widgets.length,
+        widgets: widgets.slice(0, limit).map(summarizeWidget),
+        ...(widgets.length > limit
+          ? { truncated: widgets.length - limit }
+          : {}),
+      };
+    },
+  },
+  {
+    name: 'copy_from_screen',
+    kind: 'propose',
+    description:
+      'Copy widgets of another saved screen (header, sidebar, menu...) into this one at the same position, with their children, bindings and actions (navigation included). ids = widget ids or exact names from get_screen_widgets; none = every widget.',
+    args: '{screen,ids?,dx?,dy?}',
+    async run(args, context) {
+      const { screen, widgets } = await otherScreenWidgets(
+        context,
+        reqString(args, 'screen', 200),
+      );
+      const refs = stringList(args, 'ids', 200);
+      const dx = optNumber(args, 'dx') ?? 0;
+      const dy = optNumber(args, 'dy') ?? 0;
+      const picked = new Set<string>();
+      for (const ref of refs) {
+        const matches = widgets.filter(
+          (widget) => widget.id === ref || widget.name === ref,
+        );
+        if (!matches.length)
+          throw new BadRequestException(
+            `Màn hình "${screen.name}" không có widget "${ref}". Dùng get_screen_widgets.`,
+          );
+        for (const widget of matches) picked.add(widget.id!);
+      }
+      // Children go with their parent.
+      let grew = true;
+      while (grew) {
+        grew = false;
+        for (const widget of widgets)
+          if (
+            (!refs.length ||
+              (widget.parentWidgetId && picked.has(widget.parentWidgetId))) &&
+            !picked.has(widget.id!)
+          ) {
+            picked.add(widget.id!);
+            grew = true;
+          }
+      }
+      const source = widgets.filter((widget) => picked.has(widget.id!));
+      if (context.draft.widgets.length + source.length > WIDGET_LIMIT)
+        throw new BadRequestException(`Tối đa ${WIDGET_LIMIT} widget.`);
+      const idMap = new Map(source.map((widget) => [widget.id!, randomUUID()]));
+      const copies = source.map((widget) => {
+        const copy = structuredClone(widget);
+        copy.id = idMap.get(widget.id!);
+        copy.parentWidgetId = copy.parentWidgetId
+          ? (idMap.get(copy.parentWidgetId) ?? null)
+          : null;
+        const { zIndex: _zIndex, ...position } = copy.position ?? {};
+        copy.position = {
+          ...position,
+          x: (position.x ?? 0) + dx,
+          y: (position.y ?? 0) + dy,
+        };
+        copy.bindings = (copy.bindings ?? []).map((binding) => ({
+          ...binding,
+          id: undefined,
+        }));
+        copy.actions = (copy.actions ?? []).map((action) => ({
+          ...action,
+          id: undefined,
+        }));
+        return copy;
+      });
+      const ids = context.draft.addWidgets(copies);
+      return {
+        from: screen.name,
+        copied: copies.length,
+        ids,
+        topLevel: copies
+          .filter((widget) => !widget.parentWidgetId)
+          .map((widget) => `${widget.name} (${widget.id})`),
+      };
     },
   },
   {
