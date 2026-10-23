@@ -3,6 +3,7 @@ import {
   Controller,
   Delete,
   Get,
+  HttpCode,
   Param,
   ParseUUIDPipe,
   Patch,
@@ -107,10 +108,7 @@ export class DesignerAgentController {
     @CurrentUser() user: AuthUser,
   ) {
     // Stop a request in progress so it does not write into a deleted conversation.
-    const running = this.service
-      .runningConversations(id, user.id)
-      .find((item) => item.conversationId === conversationId);
-    if (running) this.service.cancel(id, user.id, running.requestId);
+    this.service.cancelConversation(id, user.id, conversationId);
     return this.conversations.remove(
       { screenId: id, userId: user.id },
       conversationId,
@@ -137,6 +135,29 @@ export class DesignerAgentController {
     @Body() dto: ChatAgentDto,
   ) {
     return this.service.chat(id, user.id, dto);
+  }
+
+  @Post(':id/chat/jobs')
+  @HttpCode(202)
+  @ProjectAccess(ProjectPermission.EDIT, 'screen')
+  @UseGuards(UserThrottlerGuard)
+  @Throttle({ default: { limit: 20, ttl: 60_000 } })
+  submit(
+    @Param('id', ParseUUIDPipe) id: string,
+    @CurrentUser() user: AuthUser,
+    @Body() dto: ChatAgentDto,
+  ) {
+    return this.service.submit(id, user.id, dto);
+  }
+
+  @Get(':id/chat/:requestId/job')
+  @ProjectAccess(ProjectPermission.EDIT, 'screen')
+  job(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Param('requestId', ParseUUIDPipe) requestId: string,
+    @CurrentUser() user: AuthUser,
+  ) {
+    return this.service.job(id, user.id, requestId);
   }
 
   @Post(':id/chat/:requestId/cancel')

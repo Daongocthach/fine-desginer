@@ -108,6 +108,125 @@ function isAbortError(error: unknown) {
 export class DesignerAgentService {
   /** Requests in progress by conversation: one per conversation, conversations run in parallel. */
   private readonly running = new Map<string, RunningRequest>();
+  /** Accepted work belongs to the server, even after the HTTP client disconnects. */
+  private readonly jobs = new Map<
+    string,
+    {
+      screenId: string;
+      userId: string;
+      dto: ChatAgentDto;
+      status: 'SAVING' | 'QUEUED' | 'RUNNING' | 'DONE' | 'FAILED' | 'CANCELLED';
+      result?: Awaited<ReturnType<DesignerAgentService['chat']>>;
+      error?: string;
+    }
+  >();
+  private readonly workers = new Set<string>();
+
+  async submit(screenId: string, userId: string, dto: ChatAgentDto) {
+    await this.conversations.assertOwned(
+      { screenId, userId },
+      dto.conversationId,
+    );
+    const existing = this.jobs.get(dto.requestId);
+    if (existing) {
+      if (
+        existing.screenId !== screenId ||
+        existing.userId !== userId ||
+        existing.dto.conversationId !== dto.conversationId
+      )
+        throw new NotFoundException('Request not found');
+      if (existing.status === 'SAVING')
+        throw new ConflictException('Yêu cầu đang được lưu.');
+      return { requestId: dto.requestId };
+    }
+    const waiting = [...this.jobs.values()].filter(
+      (job) =>
+        job.dto.conversationId === dto.conversationId &&
+        (job.status === 'SAVING' ||
+          job.status === 'QUEUED' ||
+          job.status === 'RUNNING'),
+    );
+    if (waiting.length >= 20)
+      throw new BadRequestException('Tối đa 20 yêu cầu đang chờ.');
+    // Reserve synchronously before persistence so duplicate submissions cannot
+    // start a second model call. The worker starts only after the row is saved.
+    const job = {
+      screenId,
+      userId,
+      dto,
+      status: 'SAVING' as 'SAVING' | 'QUEUED',
+    };
+    this.jobs.set(dto.requestId, job);
+    try {
+      await this.conversations.startTurn(
+        { screenId, userId },
+        {
+          conversationId: dto.conversationId,
+          requestId: dto.requestId,
+          mode: dto.mode === 'auto' ? 'design' : dto.mode,
+          prompt: dto.prompt,
+          imageNames: dto.imageNames ?? [],
+        },
+      );
+    } catch (error) {
+      this.jobs.delete(dto.requestId);
+      void this.work(dto.conversationId);
+      throw error;
+    }
+    job.status = 'QUEUED';
+    void this.work(dto.conversationId);
+    return { requestId: dto.requestId };
+  }
+
+  job(screenId: string, userId: string, requestId: string) {
+    const job = this.jobs.get(requestId);
+    if (!job || job.screenId !== screenId || job.userId !== userId)
+      throw new NotFoundException('Request not found');
+    return { status: job.status, result: job.result, error: job.error };
+  }
+
+  private async work(conversationId: string) {
+    if (this.workers.has(conversationId)) return;
+    this.workers.add(conversationId);
+    try {
+      for (;;) {
+        const waiting = [...this.jobs.values()].filter(
+          (job) =>
+            job.dto.conversationId === conversationId &&
+            (job.status === 'QUEUED' || job.status === 'SAVING'),
+        );
+        const job =
+          waiting.find((job) => job.status === 'QUEUED' && job.dto.priority) ??
+          waiting[0];
+        if (!job || job.status === 'SAVING') break;
+        job.status = 'RUNNING';
+        try {
+          job.result = await this.chat(job.screenId, job.userId, job.dto, true);
+          job.status = 'DONE';
+        } catch (error) {
+          job.status = (['CANCELLED'] as string[]).includes(job.status)
+            ? 'CANCELLED'
+            : 'FAILED';
+          job.error =
+            error instanceof Error ? error.message : 'Yêu cầu AI thất bại.';
+          await this.conversations
+            .failTurn(job.dto.requestId, job.status, job.error)
+            .catch(() => undefined);
+        }
+        job.dto.images = undefined;
+        // History stays in PostgreSQL; only short-lived polling results stay in memory.
+        const requestId = job.dto.requestId;
+        const timer = setTimeout(
+          () => this.jobs.delete(requestId),
+          60 * 60 * 1000,
+        );
+        timer.unref();
+      }
+    } finally {
+      this.workers.delete(conversationId);
+    }
+  }
+
   constructor(
     private readonly prisma: PrismaService,
     private readonly gateway: AgentGatewayService,
@@ -139,7 +258,36 @@ export class DesignerAgentService {
     return this.gateway.usage();
   }
 
+  cancelConversation(screenId: string, userId: string, conversationId: string) {
+    for (const [requestId, job] of this.jobs) {
+      if (
+        job.dto.conversationId === conversationId &&
+        job.screenId === screenId &&
+        job.userId === userId
+      )
+        this.cancel(screenId, userId, requestId);
+    }
+    const current = this.running.get(conversationId);
+    if (current) this.cancel(screenId, userId, current.requestId);
+  }
+
   cancel(screenId: string, userId: string, requestId: string) {
+    const job = this.jobs.get(requestId);
+    if (
+      job &&
+      job.screenId === screenId &&
+      job.userId === userId &&
+      (job.status === 'QUEUED' || job.status === 'RUNNING')
+    ) {
+      const queued = job.status === 'QUEUED';
+      job.status = 'CANCELLED';
+      if (queued) {
+        void this.conversations
+          .failTurn(requestId, 'CANCELLED')
+          .catch(() => undefined);
+        return { cancelled: true };
+      }
+    }
     for (const [conversationId, current] of this.running) {
       if (
         current.requestId !== requestId ||
@@ -165,26 +313,47 @@ export class DesignerAgentService {
     );
     const active = this.running.get(conversationId)?.requestId;
     return rows.map((row) =>
-      row.status === 'RUNNING' && row.id !== active
-        ? { ...row, status: 'FAILED', error: 'Yêu cầu AI đã bị gián đoạn.' }
-        : row,
+      this.jobs.get(row.id)?.status === 'QUEUED'
+        ? { ...row, status: 'QUEUED' }
+        : row.status === 'RUNNING' && row.id !== active
+          ? { ...row, status: 'FAILED', error: 'Yêu cầu AI đã bị gián đoạn.' }
+          : row,
     );
   }
 
   /** Conversation ids of the user's requests in progress on a screen. */
   runningConversations(screenId: string, userId: string) {
-    return [...this.running.entries()]
-      .filter(
-        ([, request]) =>
-          request.screenId === screenId && request.userId === userId,
+    const requests = new Map<
+      string,
+      { conversationId: string; requestId: string }
+    >();
+    for (const [conversationId, request] of this.running) {
+      if (request.screenId === screenId && request.userId === userId)
+        requests.set(request.requestId, {
+          conversationId,
+          requestId: request.requestId,
+        });
+    }
+    for (const [requestId, job] of this.jobs) {
+      if (
+        job.screenId === screenId &&
+        job.userId === userId &&
+        (job.status === 'QUEUED' || job.status === 'RUNNING')
       )
-      .map(([conversationId, request]) => ({
-        conversationId,
-        requestId: request.requestId,
-      }));
+        requests.set(requestId, {
+          conversationId: job.dto.conversationId,
+          requestId,
+        });
+    }
+    return [...requests.values()];
   }
 
-  async chat(screenId: string, userId: string, dto: ChatAgentDto) {
+  async chat(
+    screenId: string,
+    userId: string,
+    dto: ChatAgentDto,
+    recorded = false,
+  ) {
     const owner = { screenId, userId };
     if (this.running.has(dto.conversationId))
       throw new ConflictException(
@@ -201,14 +370,15 @@ export class DesignerAgentService {
     let started = false;
     let planConsumed = false;
     try {
-      await this.conversations.startTurn(owner, {
-        conversationId: dto.conversationId,
-        requestId: dto.requestId,
-        // History stores the two message kinds; an auto request is a design request.
-        mode: dto.mode === 'auto' ? 'design' : dto.mode,
-        prompt: dto.prompt,
-        imageNames: dto.imageNames ?? [],
-      });
+      if (!recorded)
+        await this.conversations.startTurn(owner, {
+          conversationId: dto.conversationId,
+          requestId: dto.requestId,
+          // History stores the two message kinds; an auto request is a design request.
+          mode: dto.mode === 'auto' ? 'design' : dto.mode,
+          prompt: dto.prompt,
+          imageNames: dto.imageNames ?? [],
+        });
       started = true;
       const history = await this.conversations.history(
         dto.conversationId,
@@ -506,7 +676,16 @@ export class DesignerAgentService {
         request.userId === userId
       )
         return { running: true, steps: request.steps };
-    return { running: false, steps: [] as AgentStep[] };
+    const job = this.jobs.get(requestId);
+    return {
+      running: Boolean(
+        job &&
+        job.screenId === screenId &&
+        job.userId === userId &&
+        (job.status === 'QUEUED' || job.status === 'RUNNING'),
+      ),
+      steps: [] as AgentStep[],
+    };
   }
 
   /** Draft of the stored screen plus the tool context of one request. */

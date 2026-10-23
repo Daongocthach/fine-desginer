@@ -30,6 +30,7 @@ function createConversations() {
     turns,
     replies,
     plans,
+    assertOwned: jest.fn().mockResolvedValue({ id: 'owned' }),
     history: jest.fn().mockResolvedValue([]),
     startTurn: jest.fn(
       async (
@@ -512,6 +513,163 @@ describe('Designer agent', () => {
       background: '#fff',
     });
   });
+  it('acknowledges persisted jobs immediately and completes its queue without any connected client', async () => {
+    let completeFirst!: (value: { model: string; content: string }) => void;
+    gateway.complete.mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          completeFirst = resolve;
+        }),
+    );
+    gateway.complete.mockResolvedValueOnce({
+      model: 'test',
+      content: JSON.stringify({
+        message: 'second reply',
+        readyToDesign: false,
+      }),
+    });
+    const first = {
+      ...input,
+      mode: 'discuss' as const,
+      requestId: randomUUID(),
+      prompt: 'first question',
+    };
+    const second = {
+      ...first,
+      requestId: randomUUID(),
+      prompt: 'second question',
+    };
+    await expect(service.submit(id, userId, first)).resolves.toEqual({
+      requestId: first.requestId,
+    });
+    await new Promise((done) => setImmediate(done));
+    await service.submit(id, userId, second);
+    expect(conversations.turns.get(second.requestId)?.status).toBe('RUNNING');
+    expect(service.job(id, userId, first.requestId).status).toBe('RUNNING');
+    expect(service.job(id, userId, second.requestId).status).toBe('QUEUED');
+    const calls = gateway.complete.mock.calls.length;
+    // A retry after the acknowledgement was lost must not execute twice.
+    await service.submit(id, userId, first);
+    expect(gateway.complete).toHaveBeenCalledTimes(calls);
+    expect(() => service.job(id, randomUUID(), first.requestId)).toThrow(
+      'Request not found',
+    );
+    completeFirst({
+      model: 'test',
+      content: JSON.stringify({ message: 'first reply', readyToDesign: false }),
+    });
+    await new Promise((done) => setImmediate(done));
+    expect(service.job(id, userId, first.requestId)).toMatchObject({
+      status: 'DONE',
+      result: { kind: 'message' },
+    });
+    expect(service.job(id, userId, second.requestId)).toMatchObject({
+      status: 'DONE',
+      result: { kind: 'message' },
+    });
+    expect(
+      conversations.replies.slice(-2).map((reply) => reply.content),
+    ).toEqual(['first reply', 'second reply']);
+  });
+
+  it('cancels queued work without cancelling another user or leaving a forever-running message', async () => {
+    let completeFirst!: (value: { model: string; content: string }) => void;
+    gateway.complete.mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          completeFirst = resolve;
+        }),
+    );
+    const first = {
+      ...input,
+      mode: 'discuss' as const,
+      requestId: randomUUID(),
+      prompt: 'first question',
+    };
+    const second = { ...first, requestId: randomUUID() };
+    await service.submit(id, userId, first);
+    await new Promise((done) => setImmediate(done));
+    await service.submit(id, userId, second);
+    expect(service.cancel(id, randomUUID(), second.requestId)).toEqual({
+      cancelled: false,
+    });
+    expect(service.cancel(id, userId, second.requestId)).toEqual({
+      cancelled: true,
+    });
+    expect(conversations.turns.get(second.requestId)?.status).toBe('CANCELLED');
+    const calls = gateway.complete.mock.calls.length;
+    completeFirst({
+      model: 'test',
+      content: JSON.stringify({ message: 'done', readyToDesign: false }),
+    });
+    await new Promise((done) => setImmediate(done));
+    expect(gateway.complete).toHaveBeenCalledTimes(calls);
+    expect(service.job(id, userId, second.requestId).status).toBe('CANCELLED');
+  });
+
+  it('rejects jobs outside the owned conversation before persisting or starting work', async () => {
+    conversations.assertOwned.mockRejectedValueOnce(new Error('not owned'));
+    const calls = conversations.startTurn.mock.calls.length;
+    await expect(service.submit(id, randomUUID(), input)).rejects.toThrow(
+      'not owned',
+    );
+    expect(conversations.startTurn).toHaveBeenCalledTimes(calls);
+    expect(() => service.job(id, userId, input.requestId)).toThrow(
+      'Request not found',
+    );
+  });
+
+  it('runs interrupt requests before other waiting jobs', async () => {
+    let completeFirst!: (value: { model: string; content: string }) => void;
+    gateway.complete.mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          completeFirst = resolve;
+        }),
+    );
+    const first = {
+      ...input,
+      mode: 'discuss' as const,
+      requestId: randomUUID(),
+      prompt: 'first question',
+    };
+    await service.submit(id, userId, first);
+    await new Promise((done) => setImmediate(done));
+    await service.submit(id, userId, {
+      ...first,
+      requestId: randomUUID(),
+      prompt: 'ordinary question',
+    });
+    await service.submit(id, userId, {
+      ...first,
+      requestId: randomUUID(),
+      prompt: 'priority question',
+      priority: true,
+    });
+    gateway.complete.mockResolvedValueOnce({
+      model: 'test',
+      content: JSON.stringify({
+        message: 'priority reply',
+        readyToDesign: false,
+      }),
+    });
+    gateway.complete.mockResolvedValueOnce({
+      model: 'test',
+      content: JSON.stringify({
+        message: 'ordinary reply',
+        readyToDesign: false,
+      }),
+    });
+    completeFirst({
+      model: 'test',
+      content: JSON.stringify({ message: 'first reply', readyToDesign: false }),
+    });
+    await new Promise((done) => setImmediate(done));
+    expect(
+      conversations.replies.slice(-3).map((reply) => reply.content),
+    ).toEqual(['first reply', 'priority reply', 'ordinary reply']);
+  });
+
   it('prevents overlapping requests in one conversation', async () => {
     let resolve: (value: { model: string; content: string }) => void;
     gateway.complete.mockImplementationOnce(

@@ -34,6 +34,8 @@ export class ChatAgentDto {
   @IsUUID() conversationId: string;
   /** Becomes the id of the stored USER message. */
   @IsUUID() requestId: string;
+  /** Place an interrupt request ahead of waiting work (the active job is stopped separately). */
+  @IsOptional() @IsBoolean() priority?: boolean;
   /**
    * `auto` answers questions and designs UI requests in a single model call,
    * without a separate plan approval; `discuss` + `design` is the planned flow.
