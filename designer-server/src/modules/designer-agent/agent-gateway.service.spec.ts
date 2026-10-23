@@ -86,6 +86,29 @@ describe('9Router gateway', () => {
       reasoning_effort: 'low',
     });
   });
+  it('explains an empty malformed_function_call reply and passes content through', async () => {
+    const reply = (content: string) =>
+      new Response(
+        JSON.stringify({
+          choices: [
+            { message: { content }, finish_reason: 'malformed_function_call' },
+          ],
+        }),
+      );
+    fetchMock.mockResolvedValueOnce(models()).mockResolvedValueOnce(reply(''));
+    await expect(service.complete(undefined, [], false)).rejects.toThrow(
+      new BadGatewayException(
+        'Model test-model tạo JSON hỏng (malformed_function_call). Hãy thử lại, chia nhỏ yêu cầu hoặc chọn model khác (ví dụ Claude).',
+      ),
+    );
+    // Content that came back anyway is left to the bracket repair.
+    fetchMock.mockResolvedValueOnce(reply('{"a":1]}'));
+    await expect(service.complete(undefined, [], false)).resolves.toEqual({
+      model: 'test-model',
+      content: '{"a":1]}',
+    });
+  });
+
   it('rejects unknown models and images sent to a nonvision model', async () => {
     fetchMock.mockResolvedValueOnce(models());
     await expect(service.complete('unknown', [], false)).rejects.toThrow(

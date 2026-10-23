@@ -127,6 +127,46 @@ export function agentSystemPrompt(skills: AgentLoopInput['skills']) {
   ].join('\n');
 }
 
+/**
+ * Rebalances the brackets of a JSON object some models get wrong in long
+ * replies (e.g. `}}]}]` closing a big HTML widget): a closer of an outer
+ * container first closes the open ones inside it, a closer with no open
+ * container is dropped, missing closers are appended and text after the
+ * object is cut. Strings are kept as they are.
+ */
+export function repairJsonBrackets(text: string): string {
+  const start = text.indexOf('{');
+  if (start < 0) return text;
+  const closer: Record<string, string> = { '{': '}', '[': ']' };
+  const open: string[] = [];
+  let out = '';
+  let inString = false;
+  for (let index = start; index < text.length; index += 1) {
+    const char = text[index];
+    if (inString) {
+      out += char;
+      if (char === '\\') out += text[++index] ?? '';
+      else if (char === '"') inString = false;
+      continue;
+    }
+    if (char === '"') inString = true;
+    else if (char === '{' || char === '[') open.push(char);
+    else if (char === '}' || char === ']') {
+      const at = open.lastIndexOf(char === '}' ? '{' : '[');
+      if (at < 0) continue;
+      while (open.length - 1 > at) out += closer[open.pop()!];
+      open.pop();
+      out += char;
+      if (!open.length) return out;
+      continue;
+    }
+    out += char;
+  }
+  if (inString) out += '"';
+  while (open.length) out += closer[open.pop()!];
+  return out;
+}
+
 function parseReply(content: string): Record<string, unknown> {
   const text = content
     .trim()
@@ -139,12 +179,16 @@ function parseReply(content: string): Record<string, unknown> {
     // Some models add prose around the object.
     const start = text.indexOf('{');
     const end = text.lastIndexOf('}');
-    if (start < 0 || end <= start)
-      throw new BadGatewayException('AI trả JSON lỗi.');
+    if (start < 0) throw new BadGatewayException('AI trả JSON lỗi.');
     try {
       raw = JSON.parse(text.slice(start, end + 1));
     } catch {
-      throw new BadGatewayException('AI trả JSON lỗi.');
+      // ...or misplace brackets in long replies.
+      try {
+        raw = JSON.parse(repairJsonBrackets(text));
+      } catch {
+        throw new BadGatewayException('AI trả JSON lỗi.');
+      }
     }
   }
   if (!raw || typeof raw !== 'object' || Array.isArray(raw))

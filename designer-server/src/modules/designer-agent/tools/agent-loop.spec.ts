@@ -1,5 +1,9 @@
 import { BadRequestException } from '@nestjs/common';
-import { runAgentLoop, type CompleteFn } from './agent-loop';
+import {
+  repairJsonBrackets,
+  runAgentLoop,
+  type CompleteFn,
+} from './agent-loop';
 import { IdAliases, compact } from './model-format';
 import { runQuickCommand } from './quick-commands';
 import { fakePrisma, tag, workspace } from './testing/agent-fixtures';
@@ -212,6 +216,55 @@ describe('agent loop', () => {
     await expect(
       runAgentLoop(loopInput(recovering).input),
     ).resolves.toMatchObject({ message: 'ok' });
+  });
+
+  it('repairs misplaced brackets in long replies', () => {
+    // As Gemini writes a big HTML widget: "]" closes "calls" while a call is open.
+    const html = '<div class=\\"a\\">{x} [y]</div>';
+    const broken = `{"action":"tools","calls":[{"tool":"add_widgets","args":{"widgets":[{"type":"HTML","config":{"html":"${html}"}}]}],"message":""}`;
+    expect(() => JSON.parse(broken)).toThrow();
+    const repaired = JSON.parse(repairJsonBrackets(broken));
+    expect(repaired).toEqual({
+      action: 'tools',
+      calls: [
+        {
+          tool: 'add_widgets',
+          args: {
+            widgets: [
+              {
+                type: 'HTML',
+                config: { html: '<div class="a">{x} [y]</div>' },
+              },
+            ],
+          },
+        },
+      ],
+      message: '',
+    });
+    // Extra closers after the object, a stray closer and missing closers.
+    expect(JSON.parse(repairJsonBrackets('{"a":[1]}]}'))).toEqual({ a: [1] });
+    expect(JSON.parse(repairJsonBrackets('{"a":1]}'))).toEqual({ a: 1 });
+    expect(JSON.parse(repairJsonBrackets('ok: {"a":{"b":[1'))).toEqual({
+      a: { b: [1] },
+    });
+  });
+
+  it('runs a reply with misplaced brackets instead of asking again', async () => {
+    const replies = [
+      '{"action":"tools","calls":[{"tool":"add_widgets","args":{"widgets":[{"ref":"t","type":"TEXT","name":"Tiêu đề","x":0,"y":0,"width":200,"height":40,"config":{"text":"A]}"}}]}],"x":1}',
+      '{"action":"final","message":"Xong"}',
+    ];
+    const contents: string[] = [];
+    const complete: CompleteFn = async (messages) => {
+      contents.push(JSON.stringify(messages.at(-1)));
+      return { content: replies.shift()!, model: 'm' };
+    };
+    const { input, draft } = loopInput(complete);
+    await expect(runAgentLoop(input)).resolves.toMatchObject({
+      kind: 'proposal',
+    });
+    expect(draft.widgets.map((widget) => widget.name)).toContain('Tiêu đề');
+    expect(contents[1]).not.toContain('not one valid JSON');
   });
 
   it('accepts common protocol slips without an extra round trip', async () => {

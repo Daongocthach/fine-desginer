@@ -506,7 +506,12 @@ export class AgentGatewayService {
       );
     const content = choice?.message?.content;
     if (typeof content !== 'string' || !content.trim())
-      throw new BadGatewayException('Model không trả nội dung.');
+      throw new BadGatewayException(
+        // Gemini stops this way when it writes broken JSON (often a big HTML widget).
+        choice?.finish_reason === 'malformed_function_call'
+          ? `Model ${selected} tạo JSON hỏng (malformed_function_call). Hãy thử lại, chia nhỏ yêu cầu hoặc chọn model khác (ví dụ Claude).`
+          : 'Model không trả nội dung.',
+      );
     return { content, model: selected };
   }
 }
