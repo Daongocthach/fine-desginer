@@ -37,6 +37,7 @@ import {
   useAgentUsage,
   useApplyAgentProposal,
   useCreateAgentConversation,
+  useCancelAgentChat,
   useDeleteAgentConversation,
 } from '@/features/designer/hooks/useDesignerAgent'
 import {
@@ -101,6 +102,7 @@ export interface DesignerAgentPanelProps {
 
 const STORED_STATUS: Partial<Record<AgentStoredMessage['status'], MessageStatus>> = {
   RUNNING: 'running',
+  QUEUED: 'queued',
   FAILED: 'failed',
   CANCELLED: 'cancelled',
 }
@@ -136,6 +138,7 @@ export function DesignerAgentPanel({ screenId, onApplied }: DesignerAgentPanelPr
   const applyProposalMutation = useApplyAgentProposal(screenId)
   const createConversation = useCreateAgentConversation(screenId)
   const deleteConversation = useDeleteAgentConversation(screenId)
+  const recoveredCancel = useCancelAgentChat(screenId)
   const project = useProject(state.screen?.projectId)
   const canEdit = !!project.data && project.data.accessPermission !== 'VIEW'
   const conversationsQuery = useAgentConversations(screenId, canEdit)
@@ -188,7 +191,7 @@ export function DesignerAgentPanel({ screenId, onApplied }: DesignerAgentPanelPr
     ready: Boolean(state.screen) && canEdit && documentReady && !isApplying,
     fallbackError: t('designer.agent.errors.sendFailed'),
     buildInput: async (task, signal) => {
-      // The draft is the document as it is when the task starts.
+      // Capture the document when submitting; the server owns queued requests.
       const current = store.getState()
       const images = await Promise.all(task.files.map((file) => agentImage(file)))
       signal.throwIfAborted()
@@ -232,21 +235,41 @@ export function DesignerAgentPanel({ screenId, onApplied }: DesignerAgentPanelPr
 
   const run = conversationRun(runner.runs, activeId)
   const activeTask = run.active
-  const progressQuery = useAgentProgress(screenId, activeTask && run.phase === 'responding' ? activeTask.id : undefined)
-  const lastStep = activeTask ? progressQuery.data?.steps.at(-1) : undefined
+  // Recover server-owned work after reload or opening a new browser tab.
+  const messagesQuery = useAgentMessages(screenId, activeId, true)
+  const storedMessages = messagesQuery.data
+  const recoveredTask = storedMessages?.find((message) => message.status === 'RUNNING')
+  const requestId = activeTask?.id ?? recoveredTask?.id
+  const recoveredQueue = storedMessages?.filter((message) => message.status === 'QUEUED') ?? []
+  const queuedCount = Math.max(run.queue.length, recoveredQueue.length)
+  const progressQuery = useAgentProgress(screenId, requestId)
+  const lastStep = requestId ? progressQuery.data?.steps.at(-1) : undefined
   const runEntries = Object.entries(runner.runs)
-  const busyIds = new Set(runEntries.filter(([, item]) => isRunBusy(item)).map(([id]) => id))
+  const busyIds = new Set([
+    ...runEntries.filter(([, item]) => isRunBusy(item)).map(([id]) => id),
+    ...conversations.filter((conversation) => conversation.running).map((conversation) => conversation.id),
+  ])
   const unreadIds = new Set(runEntries.filter(([, item]) => item.unread).map(([id]) => id))
   const otherBusyCount = [...busyIds].filter((id) => id !== activeId).length
+  const cancelling = run.cancelling || recoveredCancel.isPending
+  const stopRequest = () => {
+    if (activeTask && activeId) runner.cancel(activeId)
+    else if (requestId)
+      recoveredCancel.mutate(
+        { requestId },
+        {
+          onSuccess: () => {
+            if (activeId) void refreshConversation(activeId)
+          },
+        },
+      )
+  }
 
-  // Poll only for requests this tab is not running itself (e.g. after a reload).
-  const messagesQuery = useAgentMessages(screenId, activeId, !activeTask)
-  const storedMessages = messagesQuery.data
   const messages = (storedMessages ?? []).map(storedMessage)
   const knownIds = new Set(messages.map((message) => message.id))
   if (activeTask && !knownIds.has(activeTask.id)) messages.push(localMessage(activeTask, 'running'))
   for (const task of run.failed) if (!knownIds.has(task.id)) messages.push(localMessage(task, 'failed'))
-  for (const task of run.queue) messages.push(localMessage(task, 'queued'))
+  for (const task of run.queue) if (!knownIds.has(task.id)) messages.push(localMessage(task, 'queued'))
   /** Plans already queued or running in this conversation. */
   const plansInUse = new Set(
     [activeTask, ...run.queue].flatMap((task) => (task?.approvedPlanId ? [task.approvedPlanId] : [])),
@@ -381,7 +404,7 @@ export function DesignerAgentPanel({ screenId, onApplied }: DesignerAgentPanelPr
     attachmentsRef.current = []
     setAttachments([])
     setPrompt('')
-    if (interrupt) runner.cancel(conversationId)
+    if (interrupt) stopRequest()
   }
 
   const startDesign = (message: AgentStoredMessage) => {
@@ -443,6 +466,7 @@ export function DesignerAgentPanel({ screenId, onApplied }: DesignerAgentPanelPr
     if (
       !canEdit ||
       !proposal.valid ||
+      proposal.revision !== store.getState().documentRevision ||
       proposal.operations.length === 0 ||
       // Project-wide tag, screen and glossary changes are always reviewed first.
       (proposal.tagOperations?.length ?? 0) > 0 ||
@@ -754,32 +778,32 @@ export function DesignerAgentPanel({ screenId, onApplied }: DesignerAgentPanelPr
         </div>
       )}
 
-      {view === 'chat' && (activeTask || run.queue.length > 0) && activeId && (
+      {view === 'chat' && (requestId || queuedCount > 0) && activeId && (
         <div className="flex items-center gap-2 border-t border-slate-200/70 px-3 py-2 text-[10px] text-muted-foreground dark:border-slate-800/70">
           <span role="status" className="min-w-0 flex-1 truncate">
-            {activeTask
-              ? run.cancelling
+            {requestId
+              ? cancelling
                 ? t('designer.agent.progress.stopping')
-                : run.phase === 'responding'
+                : recoveredTask || run.phase === 'responding'
                   ? lastStep
                     ? t('designer.agent.progress.step', { step: lastStep.summary })
                     : t('designer.agent.progress.responding')
                   : t('designer.agent.progress.preparing')
               : t('designer.agent.progress.waiting')}
           </span>
-          {run.queue.length > 0 && (
+          {queuedCount > 0 && (
             <span className="rounded-md bg-muted px-1.5 py-0.5">
-              {t('designer.agent.queueCount', { count: run.queue.length })}
+              {t('designer.agent.queueCount', { count: queuedCount })}
             </span>
           )}
-          {activeTask && (
+          {requestId && (
             <Button
               type="button"
               variant="outline"
               size="sm"
               className="h-7 gap-1 px-2 text-[10px] text-destructive hover:text-destructive"
-              onClick={() => runner.cancel(activeId)}
-              disabled={run.cancelling}
+              onClick={stopRequest}
+              disabled={cancelling}
             >
               <Square size={10} fill="currentColor" /> {t('designer.stop')}
             </Button>
@@ -884,7 +908,7 @@ export function DesignerAgentPanel({ screenId, onApplied }: DesignerAgentPanelPr
             onChange={(event) => setPrompt(event.target.value)}
             onKeyDown={handleKeyDown}
             onPaste={handlePaste}
-            placeholder={activeTask ? t('designer.agent.queuePlaceholder') : t('designer.agent.placeholder')}
+            placeholder={requestId ? t('designer.agent.queuePlaceholder') : t('designer.agent.placeholder')}
             aria-label={t('designer.agent.inputLabel')}
             className="min-h-14 max-h-[120px] resize-none rounded-none border-0 bg-transparent px-3 py-2 text-xs shadow-none hover:bg-transparent focus-visible:bg-transparent focus-visible:ring-0"
           />
@@ -957,13 +981,13 @@ export function DesignerAgentPanel({ screenId, onApplied }: DesignerAgentPanelPr
               )}
             </Button>
 
-            {activeTask && (
+            {requestId && (
               <Button
                 type="button"
                 variant="outline"
                 size="icon-xs"
                 className="ml-auto text-amber-600 hover:text-amber-700"
-                disabled={!composerReady || run.cancelling}
+                disabled={!composerReady || cancelling}
                 onClick={() => void submitComposer(true)}
                 aria-label={t('designer.agent.interruptAndSend')}
                 title={t('designer.agent.interruptAndSend')}
@@ -974,11 +998,11 @@ export function DesignerAgentPanel({ screenId, onApplied }: DesignerAgentPanelPr
             <Button
               type="button"
               size="icon-xs"
-              className={cn(!activeTask && 'ml-auto')}
+              className={cn(!requestId && 'ml-auto')}
               disabled={!composerReady}
               onClick={() => void submitComposer(false)}
-              aria-label={activeTask ? t('designer.agent.addRequestToQueue') : t('designer.agent.sendMessage')}
-              title={activeTask ? t('designer.agent.addToQueue') : t('designer.agent.sendMessage')}
+              aria-label={requestId ? t('designer.agent.addRequestToQueue') : t('designer.agent.sendMessage')}
+              title={requestId ? t('designer.agent.addToQueue') : t('designer.agent.sendMessage')}
             >
               <ArrowUp size={14} />
             </Button>

@@ -1,4 +1,6 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useSyncExternalStore } from 'react'
+import { useQueryClient, type QueryClient } from '@tanstack/react-query'
+import { useAuthStore } from '@/providers/auth/authStore'
 import { useStableCallback } from '@/hooks/useStableCallback'
 import type { AgentChatInput, AgentChatMode, AgentChatResponse } from '../types'
 import { useAgentChat, useCancelAgentChat } from './useDesignerAgent'
@@ -38,6 +40,35 @@ const EMPTY_RUN: ConversationRun = {
   unread: false,
 }
 
+interface ScreenRuns {
+  runs: Record<string, ConversationRun>
+  controllers: Map<string, AbortController>
+  cancellations: Map<string, Promise<unknown>>
+  acceptance: Map<string, Promise<void>>
+  submitted: Map<string, Promise<{ result: AgentChatResponse } | { error: unknown }>>
+  listeners: Set<() => void>
+}
+
+// Requests belong to a screen and login session, rather than its mounted panel.
+const sessions = new WeakMap<QueryClient, Map<string, ScreenRuns>>()
+function screenRuns(client: QueryClient, key: string): ScreenRuns {
+  let screens = sessions.get(client)
+  if (!screens) sessions.set(client, (screens = new Map()))
+  let session = screens.get(key)
+  if (!session) {
+    session = {
+      runs: {},
+      controllers: new Map(),
+      cancellations: new Map(),
+      submitted: new Map(),
+      acceptance: new Map(),
+      listeners: new Set(),
+    }
+    screens.set(key, session)
+  }
+  return session
+}
+
 function isAbortError(error: unknown) {
   return error instanceof DOMException
     ? error.name === 'AbortError'
@@ -48,7 +79,7 @@ interface UseAgentConversationRunsOptions {
   screenId: string
   /** Queued requests start only while this is true (editable, saved, not applying). */
   ready: boolean
-  /** Builds the request body when the task starts (current draft, images, settings). */
+  /** Captures the draft, images and settings when a request is enqueued. */
   buildInput: (task: AgentTask, signal: AbortSignal) => Promise<AgentChatInput>
   /** Called after the server answered, before the task stops showing as running. */
   onResult: (task: AgentTask, result: AgentChatResponse) => Promise<void> | void
@@ -66,35 +97,92 @@ export function useAgentConversationRuns({
   fallbackError,
 }: UseAgentConversationRunsOptions) {
   const chat = useAgentChat(screenId)
-  const { mutate: cancelRequest, mutateAsync: cancelRequestAsync } = useCancelAgentChat(screenId)
-  const [runs, setRuns] = useState<Record<string, ConversationRun>>({})
-  const runsRef = useRef(runs)
-  const controllersRef = useRef(new Map<string, AbortController>())
-  const cancelPromisesRef = useRef(new Map<string, Promise<unknown>>())
-  const cancelRequestRef = useRef(cancelRequest)
+  const { mutateAsync: cancelRequestAsync } = useCancelAgentChat(screenId)
+  const queryClient = useQueryClient()
+  const version = useAuthStore((state) => state.sessionVersion)
+  const session = screenRuns(queryClient, `${version}:${screenId}`)
+  const mounted = useRef(false)
+  const subscribe = useCallback(
+    (listener: () => void) => {
+      session.listeners.add(listener)
+      return () => {
+        session.listeners.delete(listener)
+      }
+    },
+    [session],
+  )
+  const runs = useSyncExternalStore(subscribe, () => session.runs)
 
   useEffect(() => {
-    cancelRequestRef.current = cancelRequest
-  }, [cancelRequest])
-
-  const update = useCallback((conversationId: string, change: (run: ConversationRun) => ConversationRun) => {
-    const next = { ...runsRef.current, [conversationId]: change(runsRef.current[conversationId] ?? EMPTY_RUN) }
-    runsRef.current = next
-    setRuns(next)
+    mounted.current = true
+    return () => {
+      mounted.current = false
+    }
   }, [])
+
+  const update = useCallback(
+    (conversationId: string, change: (run: ConversationRun) => ConversationRun) => {
+      session.runs = { ...session.runs, [conversationId]: change(session.runs[conversationId] ?? EMPTY_RUN) }
+      session.listeners.forEach((listener) => listener())
+    },
+    [session],
+  )
+
+  // Send queued work immediately so the server owns its execution even if
+  // this tab is closed. The local queue controls presentation of the replies.
+  const prepare = useStableCallback((task: AgentTask, priority: boolean = false) => {
+    const controller = new AbortController()
+    session.controllers.set(task.id, controller)
+    // Capture immediately, but submit in order even if an image takes longer
+    // to encode. Wait for acknowledgement, not for the previous model reply.
+    const inputPromise = buildInput(task, controller.signal).then(
+      (input) => ({ input }),
+      (error: unknown) => ({ error }),
+    )
+    const previous = session.acceptance.get(task.conversationId)
+    let accepted!: () => void
+    const acceptance = new Promise<void>((resolve) => {
+      accepted = resolve
+    })
+    session.acceptance.set(task.conversationId, acceptance)
+    const submitted = (async () => {
+      await previous
+      try {
+        const prepared = await inputPromise
+        if ('error' in prepared) throw prepared.error
+        controller.signal.throwIfAborted()
+        if (!useAuthStore.getState().isCurrentVersion(version)) throw new DOMException('Session changed', 'AbortError')
+        update(task.conversationId, (run) => (run.active?.id === task.id ? { ...run, phase: 'responding' } : run))
+        return await chat.mutateAsync({
+          input: { ...prepared.input, priority: priority || undefined },
+          signal: controller.signal,
+          onAccepted: accepted,
+        })
+      } finally {
+        accepted()
+        if (session.acceptance.get(task.conversationId) === acceptance) session.acceptance.delete(task.conversationId)
+      }
+    })().then(
+      (result) => ({ result }),
+      (error: unknown) => ({ error }),
+    )
+    session.submitted.set(task.id, submitted)
+  })
 
   const runTask = useStableCallback(async (task: AgentTask) => {
     const { conversationId } = task
-    const controller = new AbortController()
-    controllersRef.current.set(conversationId, controller)
-    update(conversationId, (run) => ({ ...run, active: task, phase: 'preparing', cancelling: false, error: '' }))
+    if (!session.submitted.has(task.id)) prepare(task)
+    const controller = session.controllers.get(task.id)!
+    update(conversationId, (run) => ({ ...run, active: task, phase: 'responding', cancelling: false, error: '' }))
     try {
-      const input = await buildInput(task, controller.signal)
+      const outcome = await session.submitted.get(task.id)!
+      if ('error' in outcome) throw outcome.error
+      const result = outcome.result
       controller.signal.throwIfAborted()
-      update(conversationId, (run) => ({ ...run, phase: 'responding' }))
-      const result = await chat.mutateAsync({ input, signal: controller.signal })
-      controller.signal.throwIfAborted()
-      await onResult(task, result)
+      // Detached panels must not apply proposals to an obsolete canvas.
+      // Replies remain stored on the server for review when returning.
+      if (mounted.current && useAuthStore.getState().isCurrentVersion(version)) await onResult(task, result)
+      else update(conversationId, (run) => ({ ...run, unread: true }))
     } catch (error) {
       if (!isAbortError(error) && !controller.signal.aborted) {
         update(conversationId, (run) => ({
@@ -105,13 +193,20 @@ export function useAgentConversationRuns({
       }
     } finally {
       await Promise.resolve(onSettled(task)).catch(() => undefined)
-      const cancellation = cancelPromisesRef.current.get(task.id)
+      const cancellation = session.cancellations.get(task.id)
       if (cancellation) await cancellation
-      cancelPromisesRef.current.delete(task.id)
-      if (controllersRef.current.get(conversationId) === controller) controllersRef.current.delete(conversationId)
+      session.cancellations.delete(task.id)
+      session.controllers.delete(task.id)
+      session.submitted.delete(task.id)
       update(conversationId, (run) =>
         run.active?.id === task.id ? { ...run, active: undefined, cancelling: false } : run,
       )
+      // No mounted effect is available to advance a background queue.
+      const next = session.runs[conversationId]?.queue[0]
+      if (session.listeners.size === 0 && next && useAuthStore.getState().sessionVersion === version) {
+        update(conversationId, (run) => ({ ...run, queue: run.queue.slice(1), active: next }))
+        void runTask(next)
+      }
     }
   })
 
@@ -122,7 +217,7 @@ export function useAgentConversationRuns({
     if (idle.length === 0) return
     const timer = window.setTimeout(() => {
       for (const [conversationId] of idle) {
-        const run = runsRef.current[conversationId]
+        const run = session.runs[conversationId]
         const next = run?.queue[0]
         if (!run || run.active || !next) continue
         update(conversationId, (current) => ({ ...current, queue: current.queue.slice(1), active: next }))
@@ -130,56 +225,49 @@ export function useAgentConversationRuns({
       }
     }, 0)
     return () => window.clearTimeout(timer)
-  }, [ready, runTask, runs, update])
+  }, [ready, runTask, runs, update, session])
 
-  // Leaving the screen stops every request still running.
-  useEffect(() => {
-    const controllers = controllersRef.current
-    return () => {
-      for (const [conversationId, controller] of controllers) {
-        controller.abort()
-        const task = runsRef.current[conversationId]?.active
-        if (task) cancelRequestRef.current({ requestId: task.id, signal: AbortSignal.timeout(5000) })
-      }
-    }
-  }, [])
-
-  const enqueue = useCallback(
-    (task: AgentTask, priority = false) =>
-      update(task.conversationId, (run) => ({
-        ...run,
-        error: '',
-        queue: priority ? [task, ...run.queue] : [...run.queue, task],
-      })),
-    [update],
-  )
+  const enqueue = useStableCallback((task: AgentTask, priority: boolean = false) => {
+    if (!ready) return
+    update(task.conversationId, (run) => ({
+      ...run,
+      error: '',
+      queue: priority ? [task, ...run.queue] : [...run.queue, task],
+    }))
+    prepare(task, priority)
+  })
 
   const cancel = useCallback(
     (conversationId: string) => {
-      const run = runsRef.current[conversationId]
+      const run = session.runs[conversationId]
       const task = run?.active
       if (!task || run.cancelling) return
       update(conversationId, (current) => ({ ...current, cancelling: true }))
-      cancelPromisesRef.current.set(
+      session.cancellations.set(
         task.id,
         cancelRequestAsync({ requestId: task.id, signal: AbortSignal.timeout(5000) }).catch(() => undefined),
       )
-      controllersRef.current.get(conversationId)?.abort()
+      session.controllers.get(task.id)?.abort()
     },
-    [cancelRequestAsync, update],
+    [cancelRequestAsync, update, session],
   )
 
   const removeQueued = useCallback(
-    (conversationId: string, taskId: string) =>
-      update(conversationId, (run) => ({ ...run, queue: run.queue.filter((task) => task.id !== taskId) })),
-    [update],
+    (conversationId: string, taskId: string) => {
+      session.controllers.get(taskId)?.abort()
+      session.controllers.delete(taskId)
+      session.submitted.delete(taskId)
+      void cancelRequestAsync({ requestId: taskId, signal: AbortSignal.timeout(5000) }).catch(() => undefined)
+      update(conversationId, (run) => ({ ...run, queue: run.queue.filter((task) => task.id !== taskId) }))
+    },
+    [session, cancelRequestAsync, update],
   )
 
   const markRead = useCallback(
     (conversationId: string) => {
-      if (runsRef.current[conversationId]?.unread) update(conversationId, (run) => ({ ...run, unread: false }))
+      if (session.runs[conversationId]?.unread) update(conversationId, (run) => ({ ...run, unread: false }))
     },
-    [update],
+    [update, session],
   )
 
   const markUnread = useCallback(
@@ -191,9 +279,10 @@ export function useAgentConversationRuns({
   const drop = useCallback(
     (conversationId: string) => {
       cancel(conversationId)
+      for (const task of session.runs[conversationId]?.queue ?? []) removeQueued(conversationId, task.id)
       update(conversationId, (run) => ({ ...EMPTY_RUN, active: run.active, cancelling: run.cancelling }))
     },
-    [cancel, update],
+    [cancel, update, removeQueued, session],
   )
 
   return { runs, enqueue, cancel, removeQueued, markRead, markUnread, drop }

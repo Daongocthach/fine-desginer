@@ -1,6 +1,6 @@
 import { act, waitFor } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { deferred, renderHookWithProviders } from '@/test/render'
+import { createTestQueryClient, deferred, renderHookWithProviders } from '@/test/render'
 import * as services from '../services'
 import type { AgentChatInput, AgentChatResponse } from '../types'
 import { useAgentConversationRuns, type AgentTask } from './useAgentConversationRuns'
@@ -21,18 +21,20 @@ function reply(messageId: string): AgentChatResponse {
   return { kind: 'message', messageId, message: 'ok', readyToDesign: false, revision: 1 }
 }
 
-function setup() {
+function setup(queryClient = createTestQueryClient(), screenId = 'screen-1') {
   const onResult = vi.fn()
   const onSettled = vi.fn()
-  const hook = renderHookWithProviders(() =>
-    useAgentConversationRuns({
-      screenId: 'screen-1',
-      ready: true,
-      fallbackError: 'failed',
-      buildInput: async (item) => ({ conversationId: item.conversationId, requestId: item.id }) as AgentChatInput,
-      onResult,
-      onSettled,
-    }),
+  const hook = renderHookWithProviders(
+    () =>
+      useAgentConversationRuns({
+        screenId,
+        ready: true,
+        fallbackError: 'failed',
+        buildInput: async (item) => ({ conversationId: item.conversationId, requestId: item.id }) as AgentChatInput,
+        onResult,
+        onSettled,
+      }),
+    { queryClient },
   )
   return { ...hook, onResult, onSettled }
 }
@@ -40,9 +42,10 @@ function setup() {
 describe('useAgentConversationRuns', () => {
   afterEach(() => vi.clearAllMocks())
 
-  it('runs different conversations in parallel and one request at a time per conversation', async () => {
+  it('hands the entire queue to the server immediately and presents replies in order', async () => {
     const pending = new Map<string, ReturnType<typeof deferred<AgentChatResponse>>>()
-    send.mockImplementation((_screenId, input) => {
+    send.mockImplementation((_screenId, input, _signal, accepted) => {
+      accepted?.()
       const next = deferred<AgentChatResponse>()
       pending.set(input.requestId, next)
       return next.promise
@@ -55,13 +58,14 @@ describe('useAgentConversationRuns', () => {
       result.current.enqueue(task('b', 'b1'))
     })
 
-    await waitFor(() => expect(send).toHaveBeenCalledTimes(2))
-    expect(send.mock.calls.map(([, input]) => input.requestId).sort()).toEqual(['a1', 'b1'])
+    await waitFor(() => expect(send).toHaveBeenCalledTimes(3))
+    await waitFor(() => expect(result.current.runs.a.active?.id).toBe('a1'))
+    expect(send.mock.calls.map(([, input]) => input.requestId).sort()).toEqual(['a1', 'a2', 'b1'])
     expect(result.current.runs.a.queue.map((item) => item.id)).toEqual(['a2'])
 
     await act(async () => pending.get('a1')!.resolve(reply('m1')))
     await waitFor(() => expect(send).toHaveBeenCalledTimes(3))
-    expect(send.mock.calls[2][1].requestId).toBe('a2')
+    await waitFor(() => expect(result.current.runs.a.active?.id).toBe('a2'))
     expect(onResult).toHaveBeenCalledWith(expect.objectContaining({ id: 'a1' }), reply('m1'))
     // b1 is still running while a moved on.
     expect(result.current.runs.b.active?.id).toBe('b1')
@@ -74,6 +78,46 @@ describe('useAgentConversationRuns', () => {
       expect(result.current.runs.a.active).toBeUndefined()
       expect(result.current.runs.b.active).toBeUndefined()
     })
+  })
+
+  it('keeps running and restores progress after switching screens, then advances the queue', async () => {
+    const client = createTestQueryClient()
+    const firstReply = deferred<AgentChatResponse>()
+    const secondReply = deferred<AgentChatResponse>()
+    send
+      .mockImplementationOnce((_screenId, _input, _signal, accepted) => {
+        accepted?.()
+        return firstReply.promise
+      })
+      .mockImplementationOnce((_screenId, _input, _signal, accepted) => {
+        accepted?.()
+        return secondReply.promise
+      })
+    const first = setup(client)
+    act(() => {
+      first.result.current.enqueue(task('a', 'a1'))
+      first.result.current.enqueue(task('a', 'a2'))
+    })
+    await waitFor(() => expect(send).toHaveBeenCalledTimes(2))
+    await waitFor(() => expect(first.result.current.runs.a.active?.id).toBe('a1'))
+    const signal = send.mock.calls[0][2]
+    first.unmount()
+    expect(signal?.aborted).toBe(false)
+    expect(cancelChat).not.toHaveBeenCalled()
+
+    const other = setup(client, 'screen-2')
+    expect(other.result.current.runs).toEqual({})
+    await act(async () => firstReply.resolve(reply('m1')))
+    await waitFor(() => expect(send).toHaveBeenCalledTimes(2))
+    expect(first.onResult).not.toHaveBeenCalled()
+    expect(first.onSettled).toHaveBeenCalled()
+
+    const returned = setup(client)
+    expect(returned.result.current.runs.a.active?.id).toBe('a2')
+    expect(returned.result.current.runs.a.unread).toBe(true)
+    await act(async () => secondReply.resolve(reply('m2')))
+    await waitFor(() => expect(returned.result.current.runs.a.active).toBeUndefined())
+    expect(cancelChat).not.toHaveBeenCalled()
   })
 
   it('keeps a request that failed before being stored and reports its error', async () => {
@@ -104,6 +148,7 @@ describe('useAgentConversationRuns', () => {
     })
     await waitFor(() => expect(send).toHaveBeenCalledTimes(2))
 
+    await waitFor(() => expect(result.current.runs.a.active?.id).toBe('a1'))
     act(() => result.current.cancel('a'))
 
     await waitFor(() => expect(cancelChat).toHaveBeenCalled())
