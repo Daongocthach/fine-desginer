@@ -120,6 +120,54 @@ describe('9Router gateway', () => {
     });
   });
 
+  it('turns native tool calls into the agent JSON protocol', async () => {
+    // As Gemini through 9Router answers now and then: tool_calls, no content.
+    fetchMock.mockResolvedValueOnce(models()).mockResolvedValueOnce(
+      new Response(
+        JSON.stringify({
+          choices: [
+            {
+              message: {
+                content: null,
+                tool_calls: [
+                  {
+                    id: 'call_1',
+                    type: 'function',
+                    function: { name: 'get_widget_catalog', arguments: '{}' },
+                  },
+                ],
+              },
+              finish_reason: 'tool_calls',
+            },
+          ],
+        }),
+      ),
+    );
+    const { content } = await service.complete(undefined, [], false);
+    expect(JSON.parse(content)).toEqual({
+      action: 'tools',
+      calls: [{ name: 'get_widget_catalog', arguments: '{}' }],
+    });
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
+
+  it('asks an empty reply again and names its finish reason', async () => {
+    const empty = () =>
+      new Response(
+        JSON.stringify({
+          choices: [{ message: { content: '' }, finish_reason: 'stop' }],
+        }),
+      );
+    fetchMock
+      .mockResolvedValueOnce(models())
+      .mockResolvedValueOnce(empty())
+      .mockResolvedValueOnce(empty());
+    await expect(service.complete(undefined, [], false)).rejects.toThrow(
+      new BadGatewayException('Model không trả nội dung (stop).'),
+    );
+    expect(fetchMock).toHaveBeenCalledTimes(3);
+  });
+
   it('reports a reply cut by max_tokens instead of repairing it', async () => {
     fetchMock.mockResolvedValueOnce(models()).mockResolvedValueOnce(
       new Response(

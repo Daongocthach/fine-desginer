@@ -498,41 +498,61 @@ export class AgentGatewayService {
             ...(reasoningEffort ? { reasoning_effort: reasoningEffort } : {}),
           },
           options.signal,
-        )) as {
-          choices?: {
-            message?: { content?: unknown };
-            finish_reason?: string;
-          }[];
-        }
+        )) as { choices?: GatewayChoice[] }
       )?.choices?.[0];
     let choice = await ask();
     // Gemini through 9Router often ends with "malformed_function_call" when the
     // prompt describes many tools; the content is usually fine, and an empty
     // one mostly comes back on a second try.
-    if (
-      choice?.finish_reason === 'malformed_function_call' &&
-      !(
-        typeof choice.message?.content === 'string' &&
-        choice.message.content.trim()
-      )
-    )
-      choice = await ask();
-    // Gemini through 9Router reports "max_tokens" instead of "length".
-    if (
-      choice?.finish_reason === 'length' ||
-      choice?.finish_reason === 'max_tokens'
-    )
+    if (!replyContent(choice) && !isCut(choice)) choice = await ask();
+    if (isCut(choice))
       throw new BadGatewayException(
         'Kết quả bị cắt do giới hạn token. Hãy chia yêu cầu thành các phần nhỏ.',
       );
-    const content = choice?.message?.content;
-    if (typeof content !== 'string' || !content.trim())
+    const content = replyContent(choice);
+    if (!content)
       throw new BadGatewayException(
         // Gemini stops this way when it writes broken JSON (often a big HTML widget).
         choice?.finish_reason === 'malformed_function_call'
           ? `Model ${selected} tạo JSON hỏng (malformed_function_call). Hãy thử lại, chia nhỏ yêu cầu hoặc chọn model khác (ví dụ Claude).`
-          : 'Model không trả nội dung.',
+          : `Model không trả nội dung${choice?.finish_reason ? ` (${choice.finish_reason})` : ''}.`,
       );
     return { content, model: selected };
   }
+}
+
+interface GatewayChoice {
+  message?: {
+    content?: unknown;
+    tool_calls?: { function?: { name?: unknown; arguments?: unknown } }[];
+  };
+  finish_reason?: string;
+}
+
+/** Gemini through 9Router reports "max_tokens" instead of "length". */
+function isCut(choice: GatewayChoice | undefined) {
+  return (
+    choice?.finish_reason === 'length' || choice?.finish_reason === 'max_tokens'
+  );
+}
+
+/**
+ * The reply text, or the JSON protocol for native tool calls: models such as
+ * Gemini through 9Router sometimes answer with `tool_calls` and no content.
+ */
+function replyContent(choice: GatewayChoice | undefined): string {
+  const content = choice?.message?.content;
+  if (typeof content === 'string' && content.trim()) return content;
+  const calls = (choice?.message?.tool_calls ?? [])
+    .map((call) => call.function)
+    .filter((call) => typeof call?.name === 'string' && call.name);
+  return calls.length
+    ? JSON.stringify({
+        action: 'tools',
+        calls: calls.map((call) => ({
+          name: call!.name,
+          arguments: call!.arguments,
+        })),
+      })
+    : '';
 }
