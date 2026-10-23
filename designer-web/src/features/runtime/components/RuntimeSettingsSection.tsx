@@ -7,13 +7,14 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { toast } from '@/common/components/ui/sonner'
 import { Switch } from '@/common/components/ui/switch'
 import { paths } from '@/constants/routes'
+import { useProjectScreens } from '@/features/screens/hooks'
 import { getErrorMessage } from '@/services/api'
 import { RUNTIME_ACCESS_TOKEN_TTL_MINUTES, RUNTIME_REFRESH_TOKEN_TTL_DAYS } from '../constants/runtime.constants'
 import { useRuntimeSettings, useUpdateRuntimeSettings } from '../hooks/useRuntimeAdmin'
-import type { RuntimeAuthMode, RuntimeRole, RuntimeSettingsPayload } from '../types/runtime.types'
+import type { RuntimeRole, RuntimeSettingsPayload } from '../types/runtime.types'
 
-const MODES: readonly RuntimeAuthMode[] = ['PROJECT', 'PUBLIC']
 const FIRST_ROLE = '__first__'
+const NO_LOGIN_SCREEN = '__none__'
 
 export interface RuntimeSettingsSectionProps {
   projectId: string
@@ -22,13 +23,15 @@ export interface RuntimeSettingsSectionProps {
 }
 
 /**
- * Runtime sign-in mode, self-registration, approval, the role of new accounts
- * and token lifetimes. Saved on change; the runtime applies them once published.
+ * The project's sign-in screen, self-registration, approval, the role of new
+ * accounts and token lifetimes. Saved on change; the runtime applies them once
+ * published. There is no built-in sign-in page: the project designs its own.
  */
 export function RuntimeSettingsSection({ projectId, roles, canManage }: RuntimeSettingsSectionProps) {
   const { t } = useTranslation()
   const settingsQuery = useRuntimeSettings(projectId)
   const update = useUpdateRuntimeSettings(projectId)
+  const screens = useProjectScreens(projectId).data ?? []
   const settings = settingsQuery.data
 
   const save = (payload: RuntimeSettingsPayload) =>
@@ -67,22 +70,23 @@ export function RuntimeSettingsSection({ projectId, roles, canManage }: RuntimeS
       </div>
 
       <Select
-        value={settings.mode}
-        onValueChange={(mode) => save({ mode: mode as RuntimeAuthMode })}
+        value={settings.loginScreenId ?? NO_LOGIN_SCREEN}
+        onValueChange={(value) => save({ loginScreenId: value === NO_LOGIN_SCREEN ? null : value })}
         disabled={disabled}
       >
-        <SelectTrigger label={t('runtime.access.mode')}>
+        <SelectTrigger label={t('runtime.access.loginScreen')}>
           <SelectValue />
         </SelectTrigger>
         <SelectContent>
-          {MODES.map((mode) => (
-            <SelectItem key={mode} value={mode}>
-              {t(`runtime.access.modes.${mode}`)}
+          <SelectItem value={NO_LOGIN_SCREEN}>{t('runtime.access.noLoginScreen')}</SelectItem>
+          {screens.map((screen) => (
+            <SelectItem key={screen.id} value={screen.id}>
+              {screen.name}
             </SelectItem>
           ))}
         </SelectContent>
       </Select>
-      <p className="text-xs leading-relaxed text-muted-foreground">{t(`runtime.access.modeHints.${settings.mode}`)}</p>
+      <p className="text-xs leading-relaxed text-muted-foreground">{t('runtime.access.loginScreenHint')}</p>
 
       <SwitchRow
         id="runtime-allow-register"

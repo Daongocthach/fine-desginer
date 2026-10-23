@@ -84,6 +84,10 @@ import type {
   AreaChartMode,
 } from '@/features/widgets/types/chart.types'
 import { DEFAULT_VALUE_DECIMALS } from '@/features/widgets/utils/widget-values.utils'
+import { AUTH_FIELDS } from '@/features/widgets/constants/runtime-auth.constants'
+
+/** INPUT widget that is not a sign-in field. */
+const NO_AUTH_FIELD = '__none__'
 
 export interface WidgetDesignPanelProps {
   widget: DesignerWidget
@@ -561,10 +565,18 @@ function TextDesign({ widget, widgets, onChange, onConfigChange, projectId }: Ty
           options={[
             { value: 'static', label: t('designer.properties.textSourceStatic') },
             { value: 'viewer', label: t('designer.properties.textSourceViewer') },
+            { value: 'authMessage', label: t('designer.properties.textSourceAuthMessage') },
           ]}
-          onChange={(textSource) => onConfigChange({ textSource: textSource === 'viewer' ? 'viewer' : undefined })}
+          onChange={(textSource) => onConfigChange({ textSource: textSource === 'static' ? undefined : textSource })}
         />
-        {widget.config.textSource !== 'viewer' && <TextTemplateField widget={widget} projectId={projectId} />}
+        {widget.config.textSource === 'authMessage' && (
+          <p className="text-[11px] leading-relaxed text-muted-foreground">
+            {t('designer.properties.textSourceAuthMessageHint')}
+          </p>
+        )}
+        {widget.config.textSource !== 'viewer' && widget.config.textSource !== 'authMessage' && (
+          <TextTemplateField widget={widget} projectId={projectId} />
+        )}
       </DesignGroup>
       <StandardLayoutGroup widget={widget} widgets={widgets} onChange={onChange} onConfigChange={onConfigChange} />
       <StandardStyleGroup
@@ -1013,8 +1025,9 @@ function InputDesign({ widget, onConfigChange, onChange, projectId, layout, effe
   const { t } = useTranslation()
   const config = widget.config
   const type = widget.type.toUpperCase()
-  const isNumber = type === 'INPUT' && config.inputType === 'number'
-  const isText = type === 'INPUT' && !isNumber
+  const isAuthField = type === 'INPUT' && typeof config.authField === 'string'
+  const isNumber = type === 'INPUT' && config.inputType === 'number' && !isAuthField
+  const isText = type === 'INPUT' && !isNumber && !isAuthField
   const bindingsChange = useBindingsChange(onChange)
   const options = readOptions(config.options)
   return (
@@ -1022,6 +1035,25 @@ function InputDesign({ widget, onConfigChange, onChange, projectId, layout, effe
       <DesignGroup kind="content">
         <Section id="content" title={t('designer.inspector.groups.content')}>
           {type === 'INPUT' && (
+            <SelectControl
+              label={t('designer.inspector.fields.authField')}
+              value={configString(config, 'authField', NO_AUTH_FIELD)}
+              options={[
+                { value: NO_AUTH_FIELD, label: t('designer.inspector.authField.none') },
+                ...AUTH_FIELDS.map((field) => ({ value: field, label: t(`widgets.authFields.${field}`) })),
+              ]}
+              // A sign-in field is never bound to a tag: it only feeds the screen's account actions.
+              onChange={(authField) =>
+                onConfigChange({ authField: authField === NO_AUTH_FIELD ? undefined : authField })
+              }
+            />
+          )}
+          {type === 'INPUT' && isAuthField && (
+            <p className="text-[11px] leading-relaxed text-muted-foreground">
+              {t('designer.inspector.authField.hint')}
+            </p>
+          )}
+          {type === 'INPUT' && !isAuthField && (
             <SegmentedControl
               label={t('designer.inspector.fields.inputType')}
               value={isNumber ? 'number' : 'text'}
@@ -1046,7 +1078,7 @@ function InputDesign({ widget, onConfigChange, onChange, projectId, layout, effe
               options={options.filter((option) => option.value !== '')}
               onChange={(value) => onConfigChange({ value })}
             />
-          ) : (
+          ) : isAuthField ? null : (
             <TextControl
               label={t('designer.properties.value')}
               value={configString(config, 'value')}
@@ -1059,7 +1091,7 @@ function InputDesign({ widget, onConfigChange, onChange, projectId, layout, effe
             value={configString(config, 'placeholder')}
             onChange={(placeholder) => onConfigChange({ placeholder })}
           />
-          {isText && (
+          {(isText || isAuthField) && (
             <TextControl
               enableSymbols
               label={t('designer.properties.label')}
@@ -1119,15 +1151,18 @@ function InputDesign({ widget, onConfigChange, onChange, projectId, layout, effe
           </Section>
         )}
         <Section id="data" title={t('designer.inspector.groups.designData')}>
-          <InlineTagBinding
-            widget={widget}
-            property="value"
-            label={t('designer.properties.bindingTag')}
-            projectId={projectId}
-            showMode
-            onBindingsChange={bindingsChange}
-          />
-          {isText && (
+          {/* Sign-in fields are not bound to tags and write nothing. */}
+          {!isAuthField && (
+            <InlineTagBinding
+              widget={widget}
+              property="value"
+              label={t('designer.properties.bindingTag')}
+              projectId={projectId}
+              showMode
+              onBindingsChange={bindingsChange}
+            />
+          )}
+          {(isText || isAuthField) && (
             <NumberControl
               label={t('designer.inspector.fields.maxLength')}
               value={configNumber(config, 'maxLength', 0)}
@@ -1136,7 +1171,7 @@ function InputDesign({ widget, onConfigChange, onChange, projectId, layout, effe
               onChange={(maxLength) => onConfigChange({ maxLength: maxLength || undefined })}
             />
           )}
-          <WriteConfirmFields config={config} onConfigChange={onConfigChange} />
+          {!isAuthField && <WriteConfirmFields config={config} onConfigChange={onConfigChange} />}
         </Section>
       </DesignGroup>
       <DesignGroup kind="layout">{layout}</DesignGroup>

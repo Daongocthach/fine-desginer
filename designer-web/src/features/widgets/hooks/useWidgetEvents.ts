@@ -5,6 +5,7 @@ import type { TagValueSnapshot } from '@/features/tags/types'
 import { createEventQueue, runActionChain } from '../utils/action-chain.utils'
 import { actionsForEvent, DEFAULT_VALUE_CHANGE_DEBOUNCE_MS, eventOptionsOf } from '../utils/event-actions.utils'
 import { executeEventAction } from '../utils/execute-action.utils'
+import { useRuntimeAuth } from './useRuntimeAuth'
 import type { DesignerWidget, TagWriter, WidgetAction } from '../types'
 
 export interface WidgetEventData {
@@ -50,11 +51,14 @@ export interface UseWidgetEventsOptions {
  */
 export function useWidgetEvents(options: UseWidgetEventsOptions) {
   const host = useScriptHost()
+  const auth = useRuntimeAuth()
   const latest = useRef(options)
   const hostRef = useRef(host)
+  const authRef = useRef(auth)
   useEffect(() => {
     latest.current = options
     hostRef.current = host
+    authRef.current = auth
   })
   const [queue] = useState(createEventQueue)
   const { widget, runtime } = options
@@ -77,6 +81,7 @@ export function useWidgetEvents(options: UseWidgetEventsOptions) {
       onOpenPopup: current.onOpenPopup,
       onClosePopup: current.onClosePopup,
       onWriteTag: current.onWriteTag,
+      auth: authRef.current,
       confirmWrite: (value, message) =>
         current.requestWrite({
           name: current.widgetName,

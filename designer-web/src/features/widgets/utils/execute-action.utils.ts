@@ -4,6 +4,8 @@ import type { TagValueSnapshot } from '@/features/tags/types'
 import { actionTypeOf, type RunScriptConfig } from './event-actions.utils'
 import { writeTagActionValue, type WriteTagActionConfig } from './widget-actions.utils'
 import type { TagWriter, WidgetAction } from '../types'
+import { AUTH_ACTION_TYPES, type AuthActionType } from '../constants/runtime-auth.constants'
+import type { RuntimeAuthControls } from '../hooks/useRuntimeAuth'
 
 export interface ActionEventData {
   targetId?: string
@@ -19,6 +21,8 @@ export interface ActionContext {
   onOpenPopup?: (id: string, tagMap?: PopupTagMap) => void
   onClosePopup?: () => void
   onWriteTag?: TagWriter
+  /** Runtime account actions (sign-in screens); absent on the design canvas. */
+  auth?: RuntimeAuthControls | null
   /** Asks the operator before a write; absent for unattended events (timers, tag changes). */
   confirmWrite?: (value: unknown, message?: string) => Promise<boolean>
   /** Every write asks first (a button's "require confirmation"). */
@@ -74,6 +78,12 @@ export async function executeEventAction(
     }
     // The writer reports its own failures; the chain just stops.
     if ((await context.onWriteTag(target, next)) === false) throw new ReportedActionError()
+    return
+  }
+  if ((AUTH_ACTION_TYPES as readonly string[]).includes(type)) {
+    if (!context.auth) return
+    // A failed sign-in stops the chain (e.g. no navigation after a wrong password).
+    if (!(await context.auth.run(type as AuthActionType))) return false
     return
   }
   if (type === 'RUN_SCRIPT') {

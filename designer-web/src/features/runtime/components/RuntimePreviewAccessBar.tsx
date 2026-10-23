@@ -26,6 +26,7 @@ import type { RuntimePreviewViewer, RuntimeRole, RuntimeUser } from '../types/ru
 import { runtimeAuthErrorMessage } from '../utils/runtime-auth.utils'
 
 const AS_DESIGNER = '__designer__'
+const AS_GUEST = '__guest__'
 
 export interface RuntimePreviewAccessBarProps {
   projectId: string
@@ -61,7 +62,7 @@ export function RuntimePreviewAccessBar({ projectId, roles, viewer, onChange }: 
             type="button"
             variant="ghost"
             size="icon-xs"
-            onClick={() => onChange({ kind: 'designer' })}
+            onClick={() => onChange({ kind: 'anonymous' })}
             aria-label={t('runtime.preview.signOut')}
             title={t('runtime.preview.signOut')}
           >
@@ -72,9 +73,15 @@ export function RuntimePreviewAccessBar({ projectId, roles, viewer, onChange }: 
         <>
           <div className="w-44">
             <Select
-              value={viewer.kind === 'role' ? viewer.roleId : AS_DESIGNER}
+              value={viewer.kind === 'role' ? viewer.roleId : viewer.kind === 'anonymous' ? AS_GUEST : AS_DESIGNER}
               onValueChange={(value) =>
-                onChange(value === AS_DESIGNER ? { kind: 'designer' } : { kind: 'role', roleId: value })
+                onChange(
+                  value === AS_DESIGNER
+                    ? { kind: 'designer' }
+                    : value === AS_GUEST
+                      ? { kind: 'anonymous' }
+                      : { kind: 'role', roleId: value },
+                )
               }
             >
               <SelectTrigger aria-label={t('runtime.preview.viewAs')} className="h-7 text-xs">
@@ -82,6 +89,7 @@ export function RuntimePreviewAccessBar({ projectId, roles, viewer, onChange }: 
               </SelectTrigger>
               <SelectContent className="text-xs">
                 <SelectItem value={AS_DESIGNER}>{t('runtime.preview.asDesigner')}</SelectItem>
+                <SelectItem value={AS_GUEST}>{t('runtime.preview.asGuest')}</SelectItem>
                 {roles.map((role) => (
                   <SelectItem key={role.id} value={role.id}>
                     {t('runtime.preview.asRole', { name: role.name })}

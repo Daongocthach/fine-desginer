@@ -30,15 +30,20 @@ export function TextBox({
 }
 
 import { useWidgetViewer } from '../hooks/useWidgetViewer'
+import { useRuntimeAuth } from '../hooks/useRuntimeAuth'
 import { formatWidgetNumber } from '@/features/widgets/utils/widget-values.utils'
 
 export function TextWidget({ widget, value, runtime }: WidgetComponentProps) {
   const { t } = useTranslation()
   const config = widget.config
   const viewerContext = useWidgetViewer()
+  const auth = useRuntimeAuth()
 
   let textContent: string
-  if (config.textSource === 'viewer') {
+  if (config.textSource === 'authMessage') {
+    // Outcome of the last sign-in / registration of the screen; empty until there is one.
+    textContent = auth || runtime ? (auth?.message?.text ?? '') : t('widgets.authMessage.placeholder')
+  } else if (config.textSource === 'viewer') {
     if (viewerContext) {
       textContent = viewerContext.name || '—'
     } else if (runtime) {

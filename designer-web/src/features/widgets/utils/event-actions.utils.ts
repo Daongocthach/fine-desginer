@@ -10,7 +10,18 @@ import type { DesignerWidget, WidgetAction } from '../types'
 export const WIDGET_EVENTS = ['CLICK', 'LOAD', 'VALUE_CHANGE', 'INPUT_CHANGE', 'TIMER'] as const
 export const SCREEN_EVENTS = ['SCREEN_OPEN', 'SCREEN_CLOSE', 'TIMER'] as const
 export const PROJECT_EVENTS = ['RUNTIME_START', 'TAG_CHANGE'] as const
-export const ACTION_TYPES = ['NAVIGATE_SCREEN', 'OPEN_POPUP', 'CLOSE_POPUP', 'WRITE_TAG', 'RUN_SCRIPT'] as const
+export const ACTION_TYPES = [
+  'NAVIGATE_SCREEN',
+  'OPEN_POPUP',
+  'CLOSE_POPUP',
+  'WRITE_TAG',
+  'RUN_SCRIPT',
+  // Runtime account actions of the project's own sign-in screens (runtime only).
+  'LOGIN',
+  'LOGOUT',
+  'REGISTER',
+  'MANAGE_ACCOUNTS',
+] as const
 
 export type WidgetEvent = (typeof WIDGET_EVENTS)[number]
 export type ScreenEvent = (typeof SCREEN_EVENTS)[number]
@@ -33,6 +44,9 @@ const ACTION_ALIASES: Record<string, EventActionType> = {
   CLOSEPOPUP: 'CLOSE_POPUP',
   WRITETAG: 'WRITE_TAG',
   RUNSCRIPT: 'RUN_SCRIPT',
+  SIGNIN: 'LOGIN',
+  SIGNOUT: 'LOGOUT',
+  MANAGEACCOUNTS: 'MANAGE_ACCOUNTS',
 }
 
 export function normalizeEventName(value: unknown): string {

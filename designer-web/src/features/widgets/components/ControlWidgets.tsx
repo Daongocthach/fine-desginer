@@ -15,6 +15,8 @@ import { Button } from '@/common/components/ui/button'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/common/components/ui/select'
 import { cn } from '@/utils/cn'
 import { RUNTIME_FOCUS_CLASS, RUNTIME_HIT_TARGET_CLASS } from '../constants/runtime-controls.constants'
+import { AUTH_FIELDS, SECRET_AUTH_FIELDS, type AuthField } from '../constants/runtime-auth.constants'
+import { useRuntimeAuth } from '../hooks/useRuntimeAuth'
 import type { DesignerWidget, WidgetComponentProps } from '../types'
 import { clampWriteValue, isWithinWriteLimits } from '../utils/binding-write.utils'
 import {
@@ -105,7 +107,59 @@ function inputNumber(value: number, decimals: unknown) {
 }
 
 export function InputWidget(props: WidgetComponentProps) {
+  if (isAuthField(props.widget.config.authField))
+    return <AuthFieldInput {...props} field={props.widget.config.authField} />
   return props.widget.config.inputType === 'number' ? <NumericInput {...props} /> : <TextInput {...props} />
+}
+
+function isAuthField(value: unknown): value is AuthField {
+  return (AUTH_FIELDS as readonly unknown[]).includes(value)
+}
+
+/**
+ * Field of the project's sign-in or registration form (`config.authField`):
+ * not bound to a tag, its text goes to the runtime account actions of the
+ * screen. Password fields are masked; the design canvas shows the empty field.
+ */
+function AuthFieldInput({ widget, field }: WidgetComponentProps & { field: AuthField }) {
+  const { t } = useTranslation()
+  const auth = useRuntimeAuth()
+  const config = widget.config
+  const padding = typeof config.padding === 'number' ? config.padding : undefined
+  const secret = SECRET_AUTH_FIELDS.includes(field)
+  return (
+    <label
+      className={cn(
+        'flex h-full w-full flex-col justify-center gap-1 text-xs text-hmi-text-secondary',
+        auth && RUNTIME_HIT_TARGET_CLASS,
+      )}
+    >
+      {config.label ? <span className="truncate">{text(config.label)}</span> : null}
+      <input
+        type={secret ? 'password' : 'text'}
+        readOnly={!auth}
+        value={auth?.fields[field] ?? ''}
+        autoComplete={
+          field === 'employeeCode'
+            ? 'username'
+            : field === 'password'
+              ? 'current-password'
+              : secret
+                ? 'new-password'
+                : 'off'
+        }
+        aria-label={config.label ? undefined : controlName(widget, t(`widgets.authFields.${field}`))}
+        maxLength={typeof config.maxLength === 'number' && config.maxLength > 0 ? config.maxLength : undefined}
+        placeholder={text(config.placeholder, t(`widgets.authFields.${field}`))}
+        onChange={(event) => auth?.setField(field, event.target.value)}
+        className={cn(
+          'h-full min-h-9 w-full rounded-md border border-hmi-border bg-hmi-surface px-3 text-sm text-hmi-text',
+          auth ? RUNTIME_FOCUS_CLASS : 'outline-hidden',
+        )}
+        style={{ ...fieldStyle(config), paddingLeft: padding, paddingRight: padding }}
+      />
+    </label>
+  )
 }
 
 function TextInput({ widget, value, onValueChange, writePending }: WidgetComponentProps) {

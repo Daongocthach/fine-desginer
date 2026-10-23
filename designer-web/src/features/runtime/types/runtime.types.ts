@@ -1,22 +1,21 @@
 import type { ProjectStatusType } from '@/features/projects/types'
 
-/**
- * How the runtime of a project is opened (designer accounts never open it):
- * - `PROJECT`: runtime accounts of the project only (default).
- * - `PUBLIC`: anyone; signing in with a runtime account shows role-restricted screens and widgets.
- */
-export type RuntimeAuthMode = 'PROJECT' | 'PUBLIC'
-
 /** `PENDING`: self-registered, waiting for approval. `LOCKED`: cannot sign in. */
 export type RuntimeUserStatus = 'PENDING' | 'ACTIVE' | 'LOCKED'
 
 /** What a runtime role may do besides seeing its screens and widgets (same codes as the server). */
 export type RuntimePermission = 'tags.write' | 'alarms.ack' | 'users.view' | 'users.manage'
 
+/**
+ * How the runtime of a project is opened. Anyone opens it and sees the
+ * screens open to every role; runtime accounts sign in from the project's own
+ * sign-in screen to see the screens of their role. Designer accounts never do.
+ */
 export interface RuntimeAccessInfo {
   projectId: string
   projectName: string
-  mode: RuntimeAuthMode
+  /** Screen of the project's sign-in design; null when it has none. */
+  loginScreenId: string | null
   allowRegister: boolean
   requireApproval: boolean
 }
@@ -94,7 +93,8 @@ export interface RuntimeRole extends RuntimeRoleSummary {
 }
 
 export interface RuntimeSettings {
-  mode: RuntimeAuthMode
+  /** Viewers who may not open a screen are sent to this screen (it must be open to every role). */
+  loginScreenId: string | null
   allowRegister: boolean
   requireApproval: boolean
   defaultRoleId: string | null
@@ -145,8 +145,12 @@ export interface RuntimeOrganization {
 }
 
 /**
- * Who the designer preview runs as: the designer (everything), a runtime role,
- * or a runtime test account (its role), always on the draft design.
+ * Who the designer preview runs as: the designer (everything), a viewer who is
+ * not signed in, a runtime role, or a runtime test account (its role), always
+ * on the draft design.
  */
 export type RuntimePreviewViewer =
-  { kind: 'designer' } | { kind: 'role'; roleId: string } | { kind: 'account'; user: RuntimeUser }
+  | { kind: 'designer' }
+  | { kind: 'anonymous' }
+  | { kind: 'role'; roleId: string }
+  | { kind: 'account'; user: RuntimeUser }

@@ -46,7 +46,10 @@ export interface ProjectPublication {
   version: string
   createdAt: string
   snapshot: {
-    project: Pick<Project, 'id' | 'name' | 'screenWidth' | 'screenHeight' | 'defaultScreenId'>
+    /** `loginScreenId`: the project's sign-in screen, when the viewer may open it (runtime only). */
+    project: Pick<Project, 'id' | 'name' | 'screenWidth' | 'screenHeight' | 'defaultScreenId'> & {
+      loginScreenId?: string | null
+    }
     screens: Screen[]
     widgetsByScreen: Record<string, DesignerWidget[]>
     languages: ProjectLanguage[]

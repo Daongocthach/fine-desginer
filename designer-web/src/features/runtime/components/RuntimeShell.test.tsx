@@ -14,7 +14,7 @@ vi.mock('react-router-dom', async (importOriginal) => {
 })
 
 const accessState = {
-  data: { projectId: 'p-1', projectName: 'Line 1', mode: 'PUBLIC', allowRegister: false, requireApproval: true },
+  data: { projectId: 'p-1', projectName: 'Line 1', loginScreenId: null, allowRegister: false, requireApproval: true },
   error: null,
 }
 
@@ -95,9 +95,12 @@ vi.mock('../stores/runtime-session.store', () => ({
     }),
 }))
 
+const login = vi.fn()
 vi.mock('../hooks/useRuntimeSession', () => ({
   useRestoreRuntimeSession: vi.fn(),
-  useRuntimeLogout: () => vi.fn(),
+  useRuntimeLogin: () => ({ mutateAsync: login }),
+  useRuntimeRegister: () => ({ mutateAsync: vi.fn() }),
+  useRuntimeLogout: () => ({ mutate: vi.fn(), mutateAsync: vi.fn(), isPending: false }),
 }))
 
 describe('RuntimeShell', () => {
@@ -129,17 +132,13 @@ describe('RuntimeShell', () => {
     expect(staleWidget).not.toBeNull()
   })
 
-  it('shows the employee code and role of the signed-in account', () => {
-    renderWithProviders(<RuntimeShell />)
-    expect(screen.getByText('NV001')).toBeInTheDocument()
-    expect(screen.getByText('· Vận hành')).toBeInTheDocument()
-  })
-
   it('tells the account when its role may open no screen', () => {
     const screens = publicationState.data.snapshot.screens
     publicationState.data.snapshot.screens = []
     renderWithProviders(<RuntimeShell />)
     expect(screen.getByRole('alert')).toHaveTextContent('Role của bạn không được mở màn hình nào')
+    // A signed-in account that reaches no screen can still sign out.
+    expect(screen.getByRole('button', { name: 'Đăng xuất' })).toBeInTheDocument()
     publicationState.data.snapshot.screens = screens
   })
 })

@@ -2283,6 +2283,9 @@ export const vi = {
       textSource: 'Nguồn nội dung',
       textSourceStatic: 'Tĩnh / Tag',
       textSourceViewer: 'Người dùng đang đăng nhập',
+      textSourceAuthMessage: 'Thông báo đăng nhập',
+      textSourceAuthMessageHint:
+        'Hiện lỗi hoặc kết quả của lần đăng nhập/đăng ký gần nhất trên màn hình; để trống khi chưa có.',
       layoutCard: 'Thẻ đầy đủ (Card)',
       layoutMetric: 'Chỉ số (Metric)',
       layoutRow: 'Dòng danh sách (Row)',
@@ -2342,6 +2345,10 @@ export const vi = {
         remove: 'Xóa trạng thái {{name}}',
         add: 'Thêm trạng thái',
       },
+      authField: {
+        none: 'Không (ô nhập ghi tag)',
+        hint: 'Ô này không gắn tag: nội dung dùng cho nút có hành động Đăng nhập / Đăng ký trên cùng màn hình.',
+      },
       inputType: {
         text: 'Văn bản',
         number: 'Số',
@@ -2379,6 +2386,7 @@ export const vi = {
       },
       fields: {
         inputType: 'Kiểu nhập',
+        authField: 'Trường đăng nhập',
         historyMinutes: 'Tải lịch sử (phút)',
         historyHint:
           '0 = chỉ giá trị trực tiếp. Khi mở, biểu đồ tải dữ liệu đã lưu của các biến (biến đã bật lưu lịch sử).',
@@ -4051,6 +4059,16 @@ export const vi = {
     },
   },
   widgets: {
+    authFields: {
+      employeeCode: 'Mã số nhân viên',
+      password: 'Mật khẩu',
+      confirmPassword: 'Nhập lại mật khẩu',
+      department: 'Bộ phận',
+      workshop: 'Xưởng',
+    },
+    authMessage: {
+      placeholder: 'Thông báo đăng nhập',
+    },
     serverAlarms: {
       title: 'Báo động đang có',
       historyTitle: 'Lịch sử báo động',
@@ -4356,26 +4374,17 @@ export const vi = {
       writeOutdated: 'Không ghi được: phiên bản trên màn hình đã cũ. Tải lại để tiếp tục.',
     },
     auth: {
-      loginTitle: 'Đăng nhập vận hành',
-      registerTitle: 'Đăng ký tài khoản vận hành',
-      projectFallback: 'Dự án HMI',
       registered: 'Đã gửi đăng ký. Tài khoản cần được quản trị dự án duyệt trước khi đăng nhập.',
-      toRegister: 'Chưa có tài khoản? Đăng ký',
-      toLogin: 'Đã có tài khoản? Đăng nhập',
-      continueAsGuest: 'Tiếp tục xem không đăng nhập',
       employeeCode: 'Mã số nhân viên (MSNV)',
-      employeeCodeHint: 'Chữ, số và các ký tự . _ -',
       department: 'Bộ phận',
       workshop: 'Xưởng',
       password: 'Mật khẩu',
-      confirmPassword: 'Nhập lại mật khẩu',
       signIn: 'Đăng nhập',
       signingIn: 'Đang đăng nhập…',
       signOut: 'Đăng xuất',
-      register: 'Đăng ký',
-      registering: 'Đang đăng ký…',
-      approvalNote: 'Tài khoản mới phải được quản trị dự án duyệt.',
       invalidCredentials: 'Mã số nhân viên hoặc mật khẩu không đúng.',
+      fillCredentials: 'Nhập mã số nhân viên và mật khẩu.',
+      fillRegistration: 'Nhập đủ mã số nhân viên, mật khẩu, bộ phận và xưởng.',
       pendingApproval: 'Tài khoản đang chờ quản trị dự án duyệt.',
       registrationDisabled: 'Dự án không cho phép tự đăng ký.',
       accountLocked: 'Tài khoản đã bị khóa.',
@@ -4435,15 +4444,16 @@ export const vi = {
       },
     },
     accounts: {
-      open: 'Tài khoản vận hành',
       title: 'Tài khoản vận hành',
       viewDescription: 'Danh sách tài khoản vận hành của dự án.',
       manageDescription: 'Duyệt, khóa, đổi role hoặc đặt lại mật khẩu tài khoản khác. Thay đổi có hiệu lực ngay.',
+      forbidden: 'Role của bạn không được xem danh sách tài khoản.',
     },
     preview: {
       draft: 'Bản nháp',
       viewAs: 'Xem như',
       asDesigner: 'Toàn quyền (thiết kế)',
+      asGuest: 'Khách (chưa đăng nhập)',
       asRole: 'Role: {{name}}',
       testAccount: 'Tài khoản thử',
       testAccountTitle: 'Đăng nhập tài khoản thử',
@@ -4452,6 +4462,8 @@ export const vi = {
       signOut: 'Thoát tài khoản thử',
       cannotWrite: 'Role đang xem thử không được ghi tag.',
       screenHidden: 'Role {{name}} không được mở màn hình này.',
+      screenHiddenGuest: 'Khách chưa đăng nhập không được mở màn hình này.',
+      runtimeOnly: 'Hành động này chỉ chạy ở runtime, không chạy trong xem thử.',
     },
 
     access: {
@@ -4464,21 +4476,13 @@ export const vi = {
       loadError: 'Không thể tải dữ liệu truy cập.',
       saveFailed: 'Không thể lưu thay đổi.',
       settingsSaved: 'Đã lưu cài đặt đăng nhập.',
-      settingsTitle: 'Chế độ đăng nhập',
-      settingsDescription:
-        'Ai được mở màn hình vận hành (runtime) của dự án. Runtime có tài khoản riêng, tách khỏi tài khoản thiết kế.',
+      settingsTitle: 'Đăng nhập',
+      settingsDescription: 'Màn hình đăng nhập của dự án. Runtime có tài khoản riêng, tách khỏi tài khoản thiết kế.',
       openRuntime: 'Mở runtime',
-      mode: 'Chế độ',
-      modes: {
-        PROJECT: 'Tài khoản riêng của dự án',
-        PUBLIC: 'Công khai',
-      },
-      modeHints: {
-        PROJECT:
-          'Chỉ tài khoản vận hành của dự án đăng nhập được; mỗi tài khoản thấy màn hình và widget theo role của mình. Tài khoản thiết kế không mở được runtime.',
-        PUBLIC:
-          'Ai cũng xem được màn hình và widget không giới hạn role; đăng nhập tài khoản vận hành để thấy thêm phần của role đó. Khách không ghi được tag.',
-      },
+      loginScreen: 'Màn hình đăng nhập',
+      noLoginScreen: 'Chưa chọn',
+      loginScreenHint:
+        'Ai cũng mở được runtime và thấy các màn hình không giới hạn role. Người chưa đăng nhập hoặc không đủ quyền mở một màn hình sẽ được chuyển tới màn hình này (bạn tự thiết kế: ô nhập "Trường đăng nhập" và nút có hành động Đăng nhập), đăng nhập xong quay lại màn hình đang muốn vào. Màn hình này phải để mọi role mở được.',
       allowRegister: 'Cho phép tự đăng ký',
       allowRegisterHint: 'Hiện nút đăng ký trên màn hình đăng nhập runtime.',
       requireApproval: 'Duyệt tài khoản tự đăng ký',
@@ -4490,7 +4494,7 @@ export const vi = {
       minutes: 'phút',
       days: 'ngày',
       appliesOnPublish:
-        'Chế độ đăng nhập, role và quyền có hiệu lực ở runtime sau khi xuất bản. Thay đổi tài khoản có hiệu lực ngay.',
+        'Màn hình đăng nhập, role và quyền có hiệu lực ở runtime sau khi xuất bản. Thay đổi tài khoản có hiệu lực ngay.',
       defaultRole: 'Role của tài khoản tự đăng ký',
       firstRole: 'Role đầu tiên trong danh sách',
       rolesTitle: 'Role',
@@ -5095,9 +5099,20 @@ export const vi = {
       CLOSE_POPUP: 'Đóng popup',
       WRITE_TAG: 'Ghi tag',
       RUN_SCRIPT: 'Chạy script',
+      LOGIN: 'Đăng nhập',
+      LOGOUT: 'Đăng xuất',
+      REGISTER: 'Đăng ký tài khoản',
+      MANAGE_ACCOUNTS: 'Quản lý tài khoản',
     },
     actions: {
       addAction: 'Thêm hành động',
+      authHints: {
+        LOGIN:
+          'Đăng nhập bằng các ô "Trường đăng nhập" (MSNV, mật khẩu) trên màn hình. Sai thì dừng chuỗi; đúng thì về màn hình đang muốn vào hoặc màn hình mở đầu của role.',
+        LOGOUT: 'Đăng xuất tài khoản vận hành rồi về màn hình mở đầu của khách.',
+        REGISTER: 'Đăng ký bằng các ô MSNV, mật khẩu, bộ phận, xưởng (và nhập lại mật khẩu nếu có) trên màn hình.',
+        MANAGE_ACCOUNTS: 'Mở danh sách tài khoản cho role có quyền xem hoặc quản lý tài khoản.',
+      },
       addEvent: 'Thêm sự kiện…',
       emptyChain: 'Chưa có hành động. Nhấn "Thêm hành động".',
       chainLabel: 'Các hành động {{event}}',

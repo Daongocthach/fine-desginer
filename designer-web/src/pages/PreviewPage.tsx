@@ -12,7 +12,7 @@ import { readProjectVariable } from '@/features/variables'
 import type { TagWriteValue } from '@/features/widgets/types'
 import { handlerTagIds } from '@/features/widgets/utils/event-actions.utils'
 import { useTranslation } from 'react-i18next'
-import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
+import { Navigate, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { paths } from '@/constants/routes'
 import { useProjectGlossary, useProjectLanguages, useProjectTranslations } from '@/features/projects/hooks'
 import type { ProjectGlossaryTerm, ProjectLanguage, WidgetTranslation } from '@/features/projects/types'
@@ -24,8 +24,9 @@ import { useDesignerVariableWriter, VariableWriterContext } from '@/features/var
 import type { TagValueSnapshot } from '@/features/tags/types'
 import { RuntimeLiveStatus } from '@/features/runtime/components/RuntimeLiveStatus'
 import { RuntimePreviewAccessBar } from '@/features/runtime/components/RuntimePreviewAccessBar'
-import { useRuntimeRoles } from '@/features/runtime/hooks/useRuntimeAdmin'
-import type { RuntimePreviewViewer } from '@/features/runtime/types/runtime.types'
+import { useRuntimeRoles, useRuntimeSettings } from '@/features/runtime/hooks/useRuntimeAdmin'
+import { usePreviewAuthControls } from '@/features/runtime/hooks/usePreviewAuthControls'
+import type { RuntimePreviewViewer, RuntimeUser } from '@/features/runtime/types/runtime.types'
 import { filterWidgetsForRole, isAllowedForRole } from '@/features/runtime/utils/widget-access.utils'
 import { toast } from '@/common/components/ui/sonner'
 import { RuntimeWidgetCanvas } from '@/features/widgets/components/RuntimeWidgetCanvas'
@@ -47,7 +48,7 @@ import { boundTagIds } from '@/features/widgets/utils/binding-values.utils'
 import { isPopupWidget } from '@/features/widgets/utils/widget-model.utils'
 import { getErrorMessage } from '@/services/api'
 import { selectCurrentUser, useAuthStore } from '@/providers/auth/authStore'
-import { WidgetSampleModeContext, WidgetViewerContext } from '@/features/widgets/hooks'
+import { RuntimeAuthContext, WidgetSampleModeContext, WidgetViewerContext } from '@/features/widgets/hooks'
 
 const NO_VALUES: TagValueSnapshot = {}
 const NO_WIDGETS: DesignerWidget[] = []
@@ -82,15 +83,19 @@ export default function PreviewPage() {
   const masterScreenId = masterScreenIdOf(screen?.config, screenId)
   const masterWidgetsQuery = useScreenWidgets(masterScreenId)
   const masterWidgets = masterScreenId ? (masterWidgetsQuery.data ?? NO_WIDGETS) : NO_WIDGETS
-  // Run as the designer (everything), a runtime role or a runtime test account (its role).
+  // Run as the designer (everything), a guest, a runtime role or a runtime test account (its role).
   const [previewViewer, setPreviewViewer] = useState<RuntimePreviewViewer>({ kind: 'designer' })
   const rolesQuery = useRuntimeRoles(screen?.projectId)
+  const runtimeSettingsQuery = useRuntimeSettings(screen?.projectId)
+  // undefined: the designer (no filtering); null: a guest.
   const previewRoleId =
     previewViewer.kind === 'role'
       ? previewViewer.roleId
       : previewViewer.kind === 'account'
         ? previewViewer.user.roleId
-        : undefined
+        : previewViewer.kind === 'anonymous'
+          ? null
+          : undefined
   const previewRole = rolesQuery.data?.find((role) => role.id === previewRoleId)
   const canonicalWidgets = useMemo(() => {
     const composed = composeMasterWidgets(screenWidgets, masterWidgets)
@@ -146,7 +151,8 @@ export default function PreviewPage() {
     [activeHandlers, activePopupIsWidget, liveWidgets, popupWidgetsQuery.data, popups.activeTagMap],
   )
   const designerWriteTag = useTagWriter(screen?.projectId, 'designer')
-  const roleCanWrite = previewRoleId === undefined || Boolean(previewRole?.permissions.includes('tags.write'))
+  const roleCanWrite =
+    previewRoleId === undefined || Boolean(previewRoleId && previewRole?.permissions.includes('tags.write'))
   const writeTag = useCallback(
     async (tagId: string, value: TagWriteValue) => {
       if (roleCanWrite) return designerWriteTag(tagId, value)
@@ -201,6 +207,21 @@ export default function PreviewPage() {
     [searchParams, setSearchParams],
   )
 
+  // Sign-in buttons of the screen: a test account runs the preview as that account, then back to `?next=`.
+  const nextScreenId = searchParams.get('next')
+  const authControls = usePreviewAuthControls({
+    projectId: screen?.projectId,
+    onSignedIn: useCallback(
+      (user: RuntimeUser) => {
+        setPreviewViewer({ kind: 'account', user })
+        if (nextScreenId) navigateToScreen(nextScreenId)
+      },
+      [navigateToScreen, nextScreenId],
+    ),
+    onSignedOut: useCallback(() => setPreviewViewer({ kind: 'anonymous' }), []),
+  })
+  const loginScreenId = runtimeSettingsQuery.data?.loginScreenId ?? null
+
   const currentUser = useAuthStore(selectCurrentUser)
   // Sample data stays available through `?demo=1`; the page itself has no chrome, like the runtime.
   const isDemo = searchParams.get('demo') === '1'
@@ -237,127 +258,143 @@ export default function PreviewPage() {
       onChange={setPreviewViewer}
     />
   )
-  if (previewRoleId !== undefined && !isAllowedForRole(screen.config, previewRoleId))
+  if (previewRoleId !== undefined && !isAllowedForRole(screen.config, previewRoleId)) {
+    // Like the runtime: sign in on the project's sign-in screen, then come back.
+    if (loginScreenId && loginScreenId !== screen.id)
+      return (
+        <Navigate
+          replace
+          to={`${paths.preview(loginScreenId)}?${new URLSearchParams({
+            next: screen.id,
+            ...(previewLocale ? { lang: previewLocale } : {}),
+          })}`}
+        />
+      )
     return (
       <>
         <main role="alert" className="grid h-screen place-items-center bg-background p-6 text-center text-destructive">
-          {t('runtime.preview.screenHidden', { name: previewRole?.name ?? '' })}
+          {previewRole
+            ? t('runtime.preview.screenHidden', { name: previewRole.name })
+            : t('runtime.preview.screenHiddenGuest')}
         </main>
         {accessBar}
       </>
     )
+  }
 
   return (
-    <TagListTableContext.Provider value={PREVIEW_TAG_LIST_DATA}>
-      <DataTableSourceContext.Provider value={PREVIEW_DATA_TABLE_SOURCE}>
-        <MonitoringSourceContext.Provider value={PREVIEW_MONITORING_SOURCE}>
-          <WidgetWriteGuardProvider>
-            <VariableWriterContext.Provider value={writeVariable}>
-              <WidgetViewerContext.Provider value={viewerContextValue}>
-                <WidgetSampleModeContext.Provider value={isDemo}>
-                  <LiveDataStaleProvider stale={stale}>
-                    <ScriptRuntime
-                      projectId={screen.projectId}
-                      projectName={projectQuery.data?.name ?? ''}
-                      screen={{ id: screen.id, name: screen.name }}
-                      handlers={activeHandlers}
-                      writers={scriptWriters}
-                      values={tagValues}
-                      onNavigate={navigateToScreen}
-                      onOpenPopup={popups.open}
-                      onClosePopup={popups.close}
-                      onWriteTag={writeTag}
-                      showErrors={!consoleOpen}
-                      onProjectHost={setProjectHost}
-                      onScreenHost={setScreenHost}
-                    >
-                      <main className="h-screen h-dvh max-h-dvh overflow-hidden bg-black text-foreground">
-                        <RuntimeLiveStatus
-                          showBadge={false}
-                          values={tagValues}
-                          error={tagValuesQuery.error}
-                          partialErrors={tagValuesQuery.data?.errors ?? []}
-                          fetching={tagValuesQuery.isFetching}
-                          updatedAt={tagValuesQuery.dataUpdatedAt}
-                          onStaleChange={setStale}
-                        />
-                        {isDemo && (
-                          <div
-                            role="status"
-                            className="pointer-events-none fixed bottom-2 left-1/2 z-50 -translate-x-1/2 rounded-md border border-amber-500/40 bg-amber-50/95 px-3 py-1 text-xs font-medium text-amber-800 shadow dark:bg-amber-950/90 dark:text-amber-200"
-                          >
-                            {t('preview.sampleNotice', 'Đang hiển thị dữ liệu mẫu — không phải dữ liệu thực')}
-                          </div>
-                        )}
-                        <ScaledStage
-                          width={screen.width}
-                          height={screen.height}
-                          background={screen.background}
-                          mode={scaleMode}
-                        >
-                          <RuntimeWidgetCanvas
-                            widgets={stageWidgets}
-                            screenId={screen.id}
+    <RuntimeAuthContext.Provider value={authControls}>
+      <TagListTableContext.Provider value={PREVIEW_TAG_LIST_DATA}>
+        <DataTableSourceContext.Provider value={PREVIEW_DATA_TABLE_SOURCE}>
+          <MonitoringSourceContext.Provider value={PREVIEW_MONITORING_SOURCE}>
+            <WidgetWriteGuardProvider>
+              <VariableWriterContext.Provider value={writeVariable}>
+                <WidgetViewerContext.Provider value={viewerContextValue}>
+                  <WidgetSampleModeContext.Provider value={isDemo}>
+                    <LiveDataStaleProvider stale={stale}>
+                      <ScriptRuntime
+                        projectId={screen.projectId}
+                        projectName={projectQuery.data?.name ?? ''}
+                        screen={{ id: screen.id, name: screen.name }}
+                        handlers={activeHandlers}
+                        writers={scriptWriters}
+                        values={tagValues}
+                        onNavigate={navigateToScreen}
+                        onOpenPopup={popups.open}
+                        onClosePopup={popups.close}
+                        onWriteTag={writeTag}
+                        showErrors={!consoleOpen}
+                        onProjectHost={setProjectHost}
+                        onScreenHost={setScreenHost}
+                      >
+                        <main className="h-screen h-dvh max-h-dvh overflow-hidden bg-black text-foreground">
+                          <RuntimeLiveStatus
+                            showBadge={false}
+                            values={tagValues}
+                            error={tagValuesQuery.error}
+                            partialErrors={tagValuesQuery.data?.errors ?? []}
+                            fetching={tagValuesQuery.isFetching}
+                            updatedAt={tagValuesQuery.dataUpdatedAt}
+                            onStaleChange={setStale}
+                          />
+                          {isDemo && (
+                            <div
+                              role="status"
+                              className="pointer-events-none fixed bottom-2 left-1/2 z-50 -translate-x-1/2 rounded-md border border-amber-500/40 bg-amber-50/95 px-3 py-1 text-xs font-medium text-amber-800 shadow dark:bg-amber-950/90 dark:text-amber-200"
+                            >
+                              {t('preview.sampleNotice', 'Đang hiển thị dữ liệu mẫu — không phải dữ liệu thực')}
+                            </div>
+                          )}
+                          <ScaledStage
                             width={screen.width}
                             height={screen.height}
-                            projectId={screen.projectId}
-                            locale={previewLocale}
-                            projectLanguages={languages}
-                            values={tagValues}
-                            popupStack={popups.stack}
-                            onLocaleChange={changeLocale}
-                            onNavigate={navigateToScreen}
-                            onOpenPopup={popups.open}
-                            onClosePopup={popups.close}
-                            onWriteTag={writeTag}
-                          />
-                        </ScaledStage>
-                        {!activePopupIsWidget && (
-                          <RuntimePopupDialog
-                            popupScreenId={popups.activeId}
-                            tagMap={popups.activeTagMap}
-                            projectId={screen.projectId}
-                            locale={previewLocale}
-                            languages={languages}
-                            translations={translations}
-                            glossary={glossary}
-                            values={tagValues}
-                            onLocaleChange={changeLocale}
-                            onNavigate={navigateToScreen}
-                            onOpenPopup={popups.open}
-                            onClose={popups.close}
-                            onWriteTag={writeTag}
-                          />
-                        )}
-                        {accessBar}
-                        <div className="fixed bottom-2 right-2 z-[20001] flex flex-col items-end gap-2">
-                          {consoleOpen && (
-                            <ScriptConsolePanel
-                              hosts={[screenHost, projectHost]}
-                              className="h-64 w-[min(720px,calc(100vw-1rem))] rounded-xl border shadow-xl"
+                            background={screen.background}
+                            mode={scaleMode}
+                          >
+                            <RuntimeWidgetCanvas
+                              widgets={stageWidgets}
+                              screenId={screen.id}
+                              width={screen.width}
+                              height={screen.height}
+                              projectId={screen.projectId}
+                              locale={previewLocale}
+                              projectLanguages={languages}
+                              values={tagValues}
+                              popupStack={popups.stack}
+                              onLocaleChange={changeLocale}
+                              onNavigate={navigateToScreen}
+                              onOpenPopup={popups.open}
+                              onClosePopup={popups.close}
+                              onWriteTag={writeTag}
+                            />
+                          </ScaledStage>
+                          {!activePopupIsWidget && (
+                            <RuntimePopupDialog
+                              popupScreenId={popups.activeId}
+                              tagMap={popups.activeTagMap}
+                              projectId={screen.projectId}
+                              locale={previewLocale}
+                              languages={languages}
+                              translations={translations}
+                              glossary={glossary}
+                              values={tagValues}
+                              onLocaleChange={changeLocale}
+                              onNavigate={navigateToScreen}
+                              onOpenPopup={popups.open}
+                              onClose={popups.close}
+                              onWriteTag={writeTag}
                             />
                           )}
-                          <Button
-                            type="button"
-                            size="sm"
-                            variant={consoleOpen ? 'secondary' : 'outline'}
-                            className="gap-1.5 shadow"
-                            aria-pressed={consoleOpen}
-                            onClick={() => setConsoleOpen((open) => !open)}
-                          >
-                            <Terminal size={14} aria-hidden="true" />
-                            {t('scripts.console.toggle')}
-                          </Button>
-                        </div>
-                      </main>
-                    </ScriptRuntime>
-                  </LiveDataStaleProvider>
-                </WidgetSampleModeContext.Provider>
-              </WidgetViewerContext.Provider>
-            </VariableWriterContext.Provider>
-          </WidgetWriteGuardProvider>
-        </MonitoringSourceContext.Provider>
-      </DataTableSourceContext.Provider>
-    </TagListTableContext.Provider>
+                          {accessBar}
+                          <div className="fixed bottom-2 right-2 z-[20001] flex flex-col items-end gap-2">
+                            {consoleOpen && (
+                              <ScriptConsolePanel
+                                hosts={[screenHost, projectHost]}
+                                className="h-64 w-[min(720px,calc(100vw-1rem))] rounded-xl border shadow-xl"
+                              />
+                            )}
+                            <Button
+                              type="button"
+                              size="sm"
+                              variant={consoleOpen ? 'secondary' : 'outline'}
+                              className="gap-1.5 shadow"
+                              aria-pressed={consoleOpen}
+                              onClick={() => setConsoleOpen((open) => !open)}
+                            >
+                              <Terminal size={14} aria-hidden="true" />
+                              {t('scripts.console.toggle')}
+                            </Button>
+                          </div>
+                        </main>
+                      </ScriptRuntime>
+                    </LiveDataStaleProvider>
+                  </WidgetSampleModeContext.Provider>
+                </WidgetViewerContext.Provider>
+              </VariableWriterContext.Provider>
+            </WidgetWriteGuardProvider>
+          </MonitoringSourceContext.Provider>
+        </DataTableSourceContext.Provider>
+      </TagListTableContext.Provider>
+    </RuntimeAuthContext.Provider>
   )
 }

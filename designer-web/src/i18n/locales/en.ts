@@ -2287,6 +2287,9 @@ export const en: TranslationResource = {
       textSource: 'Content source',
       textSourceStatic: 'Static / Tag',
       textSourceViewer: 'Signed-in user',
+      textSourceAuthMessage: 'Sign-in message',
+      textSourceAuthMessageHint:
+        'Shows the error or outcome of the last sign-in or registration on the screen; empty until there is one.',
       layoutCard: 'Full card',
       layoutMetric: 'Metric',
       layoutRow: 'List row',
@@ -2346,6 +2349,10 @@ export const en: TranslationResource = {
         remove: 'Remove state {{name}}',
         add: 'Add state',
       },
+      authField: {
+        none: 'None (input writes a tag)',
+        hint: 'Not bound to a tag: its text is used by buttons with a Sign in / Register action on the same screen.',
+      },
       inputType: {
         text: 'Text',
         number: 'Number',
@@ -2383,6 +2390,7 @@ export const en: TranslationResource = {
       },
       fields: {
         inputType: 'Input type',
+        authField: 'Sign-in field',
         historyMinutes: 'Load history (minutes)',
         historyHint:
           '0 = live values only. The trend loads stored values of its tags (tags with history enabled) when it opens.',
@@ -4063,6 +4071,16 @@ export const en: TranslationResource = {
     },
   },
   widgets: {
+    authFields: {
+      employeeCode: 'Employee code',
+      password: 'Password',
+      confirmPassword: 'Confirm password',
+      department: 'Department',
+      workshop: 'Workshop',
+    },
+    authMessage: {
+      placeholder: 'Sign-in message',
+    },
     serverAlarms: {
       title: 'Active alarms',
       historyTitle: 'Alarm history',
@@ -4368,26 +4386,17 @@ export const en: TranslationResource = {
       writeOutdated: 'Not written: the release on screen is outdated. Reload to continue.',
     },
     auth: {
-      loginTitle: 'Operator sign-in',
-      registerTitle: 'Register an operator account',
-      projectFallback: 'HMI project',
       registered: 'Registration sent. A project admin must approve the account before you can sign in.',
-      toRegister: 'No account yet? Register',
-      toLogin: 'Already have an account? Sign in',
-      continueAsGuest: 'Continue without signing in',
       employeeCode: 'Employee code',
-      employeeCodeHint: 'Letters, digits and . _ -',
       department: 'Department',
       workshop: 'Workshop',
       password: 'Password',
-      confirmPassword: 'Confirm password',
       signIn: 'Sign in',
       signingIn: 'Signing in…',
       signOut: 'Sign out',
-      register: 'Register',
-      registering: 'Registering…',
-      approvalNote: 'New accounts must be approved by a project admin.',
       invalidCredentials: 'Incorrect employee code or password.',
+      fillCredentials: 'Enter the employee code and password.',
+      fillRegistration: 'Enter the employee code, password, department and workshop.',
       pendingApproval: 'The account is waiting for approval by a project admin.',
       registrationDisabled: 'This project does not allow self-registration.',
       accountLocked: 'The account is locked.',
@@ -4447,16 +4456,17 @@ export const en: TranslationResource = {
       },
     },
     accounts: {
-      open: 'Operator accounts',
       title: 'Operator accounts',
       viewDescription: 'Operator accounts of the project.',
       manageDescription:
         'Approve, lock, change the role of or reset the password of other accounts. Changes apply at once.',
+      forbidden: 'Your role may not view the account list.',
     },
     preview: {
       draft: 'Draft',
       viewAs: 'View as',
       asDesigner: 'Everything (designer)',
+      asGuest: 'Guest (not signed in)',
       asRole: 'Role: {{name}}',
       testAccount: 'Test account',
       testAccountTitle: 'Sign in with a test account',
@@ -4464,6 +4474,8 @@ export const en: TranslationResource = {
       signOut: 'Leave the test account',
       cannotWrite: 'The previewed role cannot write tags.',
       screenHidden: 'Role {{name}} may not open this screen.',
+      screenHiddenGuest: 'Guests who are not signed in may not open this screen.',
+      runtimeOnly: 'This action only runs in the runtime, not in the preview.',
     },
 
     access: {
@@ -4476,21 +4488,14 @@ export const en: TranslationResource = {
       loadError: 'Could not load the access data.',
       saveFailed: 'Could not save the change.',
       settingsSaved: 'Sign-in settings saved.',
-      settingsTitle: 'Sign-in mode',
+      settingsTitle: 'Sign-in',
       settingsDescription:
-        'Who may open the runtime of the project. The runtime has its own accounts, separate from designer accounts.',
+        "The project's sign-in screen. The runtime has its own accounts, separate from designer accounts.",
       openRuntime: 'Open runtime',
-      mode: 'Mode',
-      modes: {
-        PROJECT: 'Project accounts',
-        PUBLIC: 'Public',
-      },
-      modeHints: {
-        PROJECT:
-          'Only operator accounts of the project can sign in; each sees the screens and widgets of its role. Designer accounts do not open the runtime.',
-        PUBLIC:
-          'Anyone sees the screens and widgets not restricted to roles; operators sign in to see those of their role. Guests cannot write tags.',
-      },
+      loginScreen: 'Sign-in screen',
+      noLoginScreen: 'None',
+      loginScreenHint:
+        'Anyone opens the runtime and sees the screens not restricted to roles. Viewers who are not signed in or may not open a screen are sent to this screen (your own design: "Sign-in field" inputs and a button with the Sign in action), then back to the screen they asked for. This screen must be open to every role.',
       allowRegister: 'Allow self-registration',
       allowRegisterHint: 'Show a register button on the runtime sign-in screen.',
       requireApproval: 'Approve self-registered accounts',
@@ -4502,7 +4507,7 @@ export const en: TranslationResource = {
       minutes: 'min',
       days: 'days',
       appliesOnPublish:
-        'Sign-in mode, roles and permissions apply to the runtime once published. Account changes apply at once.',
+        'Sign-in screen, roles and permissions apply to the runtime once published. Account changes apply at once.',
       defaultRole: 'Role of self-registered accounts',
       firstRole: 'First role in the list',
       rolesTitle: 'Roles',
@@ -5112,9 +5117,21 @@ export const en: TranslationResource = {
       CLOSE_POPUP: 'Close popup',
       WRITE_TAG: 'Write tag',
       RUN_SCRIPT: 'Run script',
+      LOGIN: 'Sign in',
+      LOGOUT: 'Sign out',
+      REGISTER: 'Register account',
+      MANAGE_ACCOUNTS: 'Manage accounts',
     },
     actions: {
       addAction: 'Add action',
+      authHints: {
+        LOGIN:
+          'Signs in with the "Sign-in field" inputs (employee code, password) of the screen. A failure stops the chain; on success the viewer goes to the screen it asked for or to the start screen of its role.',
+        LOGOUT: 'Signs the operator account out and goes to the start screen of guests.',
+        REGISTER:
+          'Registers with the employee code, password, department and workshop inputs (and the password confirmation when present) of the screen.',
+        MANAGE_ACCOUNTS: 'Opens the account list for roles that may view or manage accounts.',
+      },
       addEvent: 'Add event…',
       emptyChain: 'No actions yet. Click "Add action".',
       chainLabel: 'Actions of {{event}}',
