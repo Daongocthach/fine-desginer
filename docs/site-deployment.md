@@ -144,7 +144,8 @@ Vì các site nâng cấp lệch nhau và có cơ chế quay lại, migration n�
 
 - Runtime có tài khoản riêng của từng project (mã số nhân viên, mật khẩu, bộ phận, xưởng), lưu trong schema `proj_<id>`; tài khoản thiết kế không còn mở được runtime. Server tạo schema khi tạo/import project và tự nâng version schema khi khởi động; `backup.sh` (`pg_dump`) đã gồm các schema này.
 - Khi nâng cấp, project đang ở chế độ "tài khoản thiết kế" chuyển sang "tài khoản riêng của dự án". Nếu project chưa có tài khoản runtime, quản trị dự án tạo tài khoản trong Designer (Đăng nhập vận hành → Tài khoản vận hành) trước khi người vận hành đăng nhập. Tài khoản runtime cũ được chép sang (tên đăng nhập thành mã số nhân viên viết hoa); người đang đăng nhập không phải đăng nhập lại.
-- Role, quyền, chế độ đăng nhập và thời hạn token có hiệu lực ở runtime sau khi xuất bản (chép vào release); thay đổi tài khoản có hiệu lực ngay.
+- Role, quyền, màn hình đăng nhập và thời hạn token có hiệu lực ở runtime sau khi xuất bản (chép vào release); thay đổi tài khoản có hiệu lực ngay.
+- Từ migration 043, runtime không còn trang đăng nhập dựng sẵn: ai cũng mở được runtime và thấy các màn hình không giới hạn role. Dự án tự thiết kế màn hình đăng nhập (widget INPUT có "Trường đăng nhập", nút có hành động Đăng nhập / Đăng xuất / Đăng ký / Quản lý tài khoản, TEXT nguồn "Thông báo đăng nhập") và chọn nó trong Đăng nhập vận hành → Màn hình đăng nhập. Người chưa đăng nhập hoặc không đủ quyền mở một màn hình được chuyển tới đó, đăng nhập xong quay lại. Project chưa có màn hình đăng nhập thì cần thiết kế và xuất bản lại trước khi người vận hành đăng nhập được.
 - Các bảng `project_runtime_users/_sessions/_refresh_tokens` và cột `can_write` cũ được giữ để quay lại phiên bản trước; phiên bản sau sẽ xóa.
 
 ## Không phụ thuộc Internet
