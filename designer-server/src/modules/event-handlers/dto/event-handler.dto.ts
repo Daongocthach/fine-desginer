@@ -39,7 +39,7 @@ export class EventHandlerDto {
   @ApiProperty({
     example: 'RUN_SCRIPT',
     description:
-      'NAVIGATE_SCREEN, OPEN_POPUP, CLOSE_POPUP, WRITE_TAG, RUN_SCRIPT',
+      'NAVIGATE_SCREEN, OPEN_POPUP, CLOSE_POPUP, WRITE_TAG, RUN_SCRIPT, LOGIN, LOGOUT, REGISTER, MANAGE_ACCOUNTS',
   })
   @IsString()
   @MinLength(1)

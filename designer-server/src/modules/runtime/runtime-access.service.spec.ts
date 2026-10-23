@@ -467,3 +467,26 @@ describe('screen access', () => {
     expect(view.project.defaultScreenId).toBe('');
   });
 });
+
+describe('sign-in screen', () => {
+  const LOGIN = 'screen-login';
+  const PLANT = 'screen-plant';
+  const snapshot = {
+    project: { id: 'project', defaultScreenId: PLANT },
+    screens: [
+      { id: LOGIN, config: {} },
+      { id: PLANT, config: { access: { allowedRoleIds: [OPERATOR] } } },
+    ],
+    widgetsByScreen: { [LOGIN]: [], [PLANT]: [] },
+    runtimeAccess: { loginScreenId: LOGIN },
+  } as unknown as Prisma.JsonValue;
+  const project = (roleId: string | null) =>
+    (buildRoleView('release', snapshot, roleId).snapshot as unknown as {
+      project: { defaultScreenId: string; loginScreenId: string | null };
+    }).project;
+
+  it('opens the sign-in screen for viewers who may not open the startup screen', () => {
+    expect(project(null)).toMatchObject({ defaultScreenId: LOGIN, loginScreenId: LOGIN });
+    expect(project(OPERATOR)).toMatchObject({ defaultScreenId: PLANT, loginScreenId: LOGIN });
+  });
+});

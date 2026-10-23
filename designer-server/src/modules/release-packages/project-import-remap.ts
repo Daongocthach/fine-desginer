@@ -51,6 +51,7 @@ export interface RemappedProject {
   tags: PackageTag[];
   runtimeRoles: PackageRuntimeRole[];
   defaultRoleId: string | null;
+  loginScreenId: string | null;
   assets: PackageAsset[];
   warnings: ImportWarning[];
 }
@@ -224,6 +225,7 @@ export function remapProjectPackage(pkg: ProjectPackage, options: RemapOptions):
       startupScreenId: role.startupScreenId && ids.has(role.startupScreenId) ? mapId(role.startupScreenId) : null,
     })),
     defaultRoleId: pkg.project.runtime.defaultRoleId ? (ids.get(pkg.project.runtime.defaultRoleId) ?? null) : null,
+    loginScreenId: pkg.project.runtime.loginScreenId ? (ids.get(pkg.project.runtime.loginScreenId) ?? null) : null,
     assets: pkg.assets.map((asset) => ({ ...asset, id: mapId(asset.id), url: options.urls.get(asset.url) ?? asset.url })),
     warnings,
   };

@@ -91,6 +91,7 @@ export function parseProjectPackage(pkg: ReadPackage): ProjectPackage {
       authMode: typeof runtimeRaw.authMode === 'string' ? runtimeRaw.authMode.slice(0, 20) : 'PROJECT',
       allowRegister: bool(runtimeRaw.allowRegister),
       defaultRoleId: isUuid(runtimeRaw.defaultRoleId) ? runtimeRaw.defaultRoleId.toLowerCase() : null,
+      loginScreenId: isUuid(runtimeRaw.loginScreenId) ? runtimeRaw.loginScreenId.toLowerCase() : null,
     },
   };
 

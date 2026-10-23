@@ -303,6 +303,8 @@ export class ProjectImportService implements OnModuleInit, OnModuleDestroy {
               config: (screen.config ?? {}) as Prisma.InputJsonValue,
             })),
           });
+          if (remapped.loginScreenId)
+            await tx.project.update({ where: { id: projectId }, data: { runtimeLoginScreenId: remapped.loginScreenId } });
           // Startup screens of roles once the screens exist.
           for (const role of remapped.runtimeRoles)
             if (role.startupScreenId)

@@ -21,19 +21,23 @@ import {
 } from '../../runtime-store/runtime-accounts.store';
 import {
   RUNTIME_ACCESS_TOKEN_TTL_MINUTES,
-  RUNTIME_AUTH_MODES,
   RUNTIME_PERMISSIONS,
   RUNTIME_REFRESH_TOKEN_TTL_DAYS,
-  type RuntimeAuthMode,
   type RuntimePermission,
 } from '../runtime.constants';
 import { RUNTIME_EMPLOYEE_CODE_PATTERN } from './runtime-auth.dto';
 
 export class UpdateRuntimeSettingsDto {
-  @ApiPropertyOptional({ enum: RUNTIME_AUTH_MODES })
+  @ApiPropertyOptional({
+    format: 'uuid',
+    nullable: true,
+    description:
+      'Screen of the sign-in design: viewers who may not open a screen are sent there. Must be open to every role.',
+  })
   @IsOptional()
-  @IsIn(RUNTIME_AUTH_MODES)
-  mode?: RuntimeAuthMode;
+  @ValidateIf((_, value) => value !== null)
+  @IsUUID('all')
+  loginScreenId?: string | null;
 
   @ApiPropertyOptional()
   @IsOptional()

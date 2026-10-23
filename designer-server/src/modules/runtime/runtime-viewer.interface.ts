@@ -1,18 +1,17 @@
 import type { RuntimePolicyRole } from './runtime-policy';
-import type { RuntimeAuthMode, RuntimePermission } from './runtime.constants';
+import type { RuntimePermission } from './runtime.constants';
 
 /**
  * Who is looking at a project's runtime, resolved per request by
  * RuntimeViewerGuard. Designer accounts never open the runtime.
  *
  * - `runtime`: a runtime account of the project.
- * - `anonymous`: nobody signed in (mode PUBLIC only). Sees only screens and
- *   widgets that are not restricted to roles, and may not write.
+ * - `anonymous`: nobody signed in. Sees only screens and widgets that are not
+ *   restricted to roles (e.g. the project's sign-in screen), and may not write.
  */
 export interface RuntimeViewer {
   kind: 'runtime' | 'anonymous';
   projectId: string;
-  mode: RuntimeAuthMode;
   /** Role of the account; null for anonymous viewers. */
   roleId: string | null;
   /** The role as published with the active release; null when that release does not have it. */

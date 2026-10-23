@@ -14,7 +14,7 @@ import type {
   RuntimeViewer,
 } from './runtime-viewer.interface';
 
-/** Thrown when the runtime needs a sign-in; the client shows its login page. */
+/** Thrown for an invalid or expired runtime token; the client refreshes it or signs out. */
 export const RUNTIME_LOGIN_REQUIRED = 'Runtime login required';
 
 /**
@@ -22,9 +22,11 @@ export const RUNTIME_LOGIN_REQUIRED = 'Runtime login required';
  *
  * - a runtime access token of this project: the account and its role, with
  *   the permissions published with the active release;
- * - no token: anonymous, only in mode PUBLIC.
+ * - no token: anonymous (screens open to every role only).
  *
- * Designer tokens are not accepted: the runtime has its own accounts.
+ * Designer tokens are not accepted: the runtime has its own accounts. An
+ * invalid or expired token is refused (401) so the client refreshes it or
+ * continues signed out.
  */
 @Injectable()
 export class RuntimeViewerService {
@@ -43,15 +45,10 @@ export class RuntimeViewerService {
       select: { id: true },
     });
     if (!project) throw new NotFoundException('Project not found');
-    const policy = await this.policies.current(projectId);
-
-    if (!token) {
-      if (policy.mode === 'PUBLIC') return anonymousViewer(projectId, policy);
-      throw new UnauthorizedException(RUNTIME_LOGIN_REQUIRED);
-    }
+    if (!token) return anonymousViewer(projectId);
     const payload = await this.runtimeAuth.verifyAccessToken(token);
     const viewer = payload
-      ? await this.fromRuntimePayload(projectId, payload, policy)
+      ? await this.fromRuntimePayload(projectId, payload)
       : undefined;
     if (!viewer) throw new UnauthorizedException(RUNTIME_LOGIN_REQUIRED);
     return viewer;
@@ -72,7 +69,6 @@ export class RuntimeViewerService {
     return {
       kind: 'runtime',
       projectId,
-      mode: rules.mode,
       roleId: account.roleId,
       role,
       permissions,
@@ -83,14 +79,10 @@ export class RuntimeViewerService {
   }
 }
 
-function anonymousViewer(
-  projectId: string,
-  policy: RuntimeAccessPolicy,
-): RuntimeViewer {
+function anonymousViewer(projectId: string): RuntimeViewer {
   return {
     kind: 'anonymous',
     projectId,
-    mode: policy.mode,
     roleId: null,
     role: null,
     permissions: [],

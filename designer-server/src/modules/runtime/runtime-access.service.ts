@@ -41,6 +41,7 @@ interface SnapshotShape {
   translations?: Array<{ widgetId?: string }>;
   writableTagIds?: string[];
   eventHandlers?: Array<{ screenId?: string | null }>;
+  runtimeAccess?: { loginScreenId?: unknown };
   [key: string]: unknown;
 }
 
@@ -326,11 +327,13 @@ export function releaseOutdated(activeReleaseId: string | null) {
 }
 
 /**
- * The release as `roleId` sees it. Screens restricted to other roles
- * (`config.access.allowedRoleIds`, same rule as widgets) are removed with
- * their widgets and handlers. The role opens `startupScreenId` first when it
- * may, else the project's startup screen, else its first screen; with no
- * screen at all `defaultScreenId` is empty.
+ * The release as `roleId` sees it (null: not signed in). Screens restricted
+ * to other roles (`config.access.allowedRoleIds`, same rule as widgets) are
+ * removed with their widgets and handlers. The viewer opens `startupScreenId`
+ * first when it may, else the project's startup screen, else the project's
+ * sign-in screen, else its first screen; with no screen at all
+ * `defaultScreenId` is empty. `project.loginScreenId` tells the client where
+ * to send a viewer who asks for a screen it may not open.
  */
 export function buildRoleView(
   publicationId: string,
@@ -355,10 +358,19 @@ export function buildRoleView(
       (handler) => !handler.screenId || allowedScreenIds.has(handler.screenId),
     ),
   };
+  const loginScreenId =
+    typeof all.runtimeAccess?.loginScreenId === 'string' &&
+    allowedScreenIds.has(all.runtimeAccess.loginScreenId)
+      ? all.runtimeAccess.loginScreenId
+      : null;
   const defaultScreenId =
-    [startupScreenId, all.project?.defaultScreenId, allowedScreens[0]?.id].find(
-      (id): id is string => Boolean(id && allowedScreenIds.has(id)),
-    ) ?? '';
+    [
+      startupScreenId,
+      all.project?.defaultScreenId,
+      loginScreenId,
+      allowedScreens[0]?.id,
+    ].find((id): id is string => Boolean(id && allowedScreenIds.has(id))) ??
+    '';
   const screens = new Map(
     (source.screens ?? []).map((screen) => [screen.id, screen]),
   );
@@ -416,7 +428,7 @@ export function buildRoleView(
 
   const filtered: SnapshotShape = {
     ...source,
-    project: { ...all.project, defaultScreenId },
+    project: { ...all.project, defaultScreenId, loginScreenId },
     widgetsByScreen,
     translations: (source.translations ?? []).filter(
       (item) => !item.widgetId || visibleWidgetIds.has(item.widgetId),

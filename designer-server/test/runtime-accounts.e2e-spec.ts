@@ -98,7 +98,7 @@ maybe('Runtime accounts (e2e, real database)', () => {
     ]);
     await asAdmin(http().delete(admin(`/roles/${roles.VIEWER}`))).expect(409);
     expect((await asAdmin(http().get(admin('/settings'))).expect(200)).body).toMatchObject({
-      mode: 'PROJECT',
+      loginScreenId: null,
       allowRegister: false,
       requireApproval: true,
       accessTokenTtlMinutes: 15,
@@ -106,11 +106,22 @@ maybe('Runtime accounts (e2e, real database)', () => {
     });
   });
 
+  it('accepts a screen of the project as sign-in screen, and lets anonymous viewers in', async () => {
+    const screen = (await asAdmin(http().get(`/api/projects/${ids.project}`)).expect(200)).body.defaultScreenId as string;
+    await asAdmin(http().patch(admin('/settings')).send({ loginScreenId: randomUUID() })).expect(400);
+    const settings = await asAdmin(http().patch(admin('/settings')).send({ loginScreenId: screen })).expect(200);
+    expect(settings.body.loginScreenId).toBe(screen);
+    // Unpublished projects apply the draft rules; no token is anonymous, not refused.
+    expect((await http().get(runtime('/access')).expect(200)).body.loginScreenId).toBe(screen);
+    expect((await http().get(runtime('/viewer')).expect(200)).body).toMatchObject({ kind: 'anonymous', permissions: [] });
+    await asAdmin(http().patch(admin('/settings')).send({ loginScreenId: null })).expect(200);
+  });
+
   it('registers accounts that wait for approval, then signs them in', async () => {
     const registration = { employeeCode: ` nv-${suffix} `, password: PASSWORD, department: 'Sản xuất', workshop: 'Xưởng 1' };
     await http().post(runtime('/auth/register')).set('Origin', origin).send(registration).expect(403);
     await asAdmin(http().patch(admin('/settings')).send({ allowRegister: true, defaultRoleId: roles.VIEWER })).expect(200);
-    expect((await http().get(runtime('/access')).expect(200)).body).toMatchObject({ mode: 'PROJECT', allowRegister: true, requireApproval: true });
+    expect((await http().get(runtime('/access')).expect(200)).body).toMatchObject({ loginScreenId: null, allowRegister: true, requireApproval: true });
 
     const registered = await http().post(runtime('/auth/register')).set('Origin', origin).send(registration).expect(201);
     expect(registered.body).toMatchObject({

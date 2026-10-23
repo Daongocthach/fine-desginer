@@ -24,7 +24,6 @@ import {
   RUNTIME_JWT_ISSUER,
   RUNTIME_LOGIN_FAILURE_WINDOW_MS,
   RUNTIME_LOGIN_MAX_FAILURES,
-  type RuntimeAuthMode,
 } from './runtime.constants';
 import type { RuntimeJwtPayload } from './runtime-viewer.interface';
 
@@ -41,7 +40,8 @@ export interface RuntimeRequestMetadata {
 export interface RuntimeAccessInfo {
   projectId: string;
   projectName: string;
-  mode: RuntimeAuthMode;
+  /** Screen of the project's own sign-in design; null when it has none. */
+  loginScreenId: string | null;
   allowRegister: boolean;
   requireApproval: boolean;
 }
@@ -99,7 +99,7 @@ export class RuntimeAuthService {
     return {
       projectId: project.id,
       projectName: project.name,
-      mode: policy.mode,
+      loginScreenId: policy.loginScreenId,
       allowRegister: policy.registration.allowed,
       requireApproval: policy.registration.requireApproval,
     };

@@ -65,7 +65,7 @@ export class RuntimeAdminService {
     const project = await this.prisma.project.findUnique({
       where: { id: projectId },
       select: {
-        runtimeAuthMode: true,
+        runtimeLoginScreenId: true,
         runtimeAllowRegister: true,
         runtimeRequireApproval: true,
         runtimeDefaultRoleId: true,
@@ -75,7 +75,7 @@ export class RuntimeAdminService {
     });
     if (!project) throw new NotFoundException('Project not found');
     return {
-      mode: project.runtimeAuthMode,
+      loginScreenId: project.runtimeLoginScreenId,
       allowRegister: project.runtimeAllowRegister,
       requireApproval: project.runtimeRequireApproval,
       defaultRoleId: project.runtimeDefaultRoleId,
@@ -86,10 +86,11 @@ export class RuntimeAdminService {
 
   async updateSettings(projectId: string, dto: UpdateRuntimeSettingsDto) {
     if (dto.defaultRoleId) await this.findRole(projectId, dto.defaultRoleId);
+    if (dto.loginScreenId) await this.findScreen(projectId, dto.loginScreenId);
     await this.prisma.project.update({
       where: { id: projectId },
       data: {
-        runtimeAuthMode: dto.mode,
+        runtimeLoginScreenId: dto.loginScreenId,
         runtimeAllowRegister: dto.allowRegister,
         runtimeRequireApproval: dto.requireApproval,
         runtimeDefaultRoleId: dto.defaultRoleId,

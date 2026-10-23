@@ -1,10 +1,8 @@
 import { Prisma } from '@prisma/client';
 import {
   RUNTIME_ACCESS_TOKEN_TTL_MINUTES,
-  RUNTIME_AUTH_MODES,
   RUNTIME_PERMISSIONS,
   RUNTIME_REFRESH_TOKEN_TTL_DAYS,
-  type RuntimeAuthMode,
   type RuntimePermission,
 } from './runtime.constants';
 
@@ -20,10 +18,12 @@ export interface RuntimePolicyRole {
  * Runtime access rules of a project as published with a release
  * (`snapshot.runtimeAccess`). The runtime applies the rules of the active
  * release, so role and permission edits take effect when published and a
- * rollback restores the earlier rules.
+ * rollback restores the earlier rules. Anyone opens the runtime: viewers who
+ * are not signed in see the screens open to every role.
  */
 export interface RuntimeAccessPolicy {
-  mode: RuntimeAuthMode;
+  /** The project's own sign-in screen; viewers who may not open a screen are sent there. */
+  loginScreenId: string | null;
   registration: {
     allowed: boolean;
     /** Role of self-registered accounts (always one of `roles` when set). */
@@ -42,7 +42,7 @@ export async function buildRuntimeAccessPolicy(db: Db, projectId: string): Promi
     db.project.findUniqueOrThrow({
       where: { id: projectId },
       select: {
-        runtimeAuthMode: true,
+        runtimeLoginScreenId: true,
         runtimeAllowRegister: true,
         runtimeRequireApproval: true,
         runtimeDefaultRoleId: true,
@@ -58,7 +58,7 @@ export async function buildRuntimeAccessPolicy(db: Db, projectId: string): Promi
   ]);
   const policyRoles = roles.map((role) => ({ ...role, permissions: permissionList(role.permissions) }));
   return {
-    mode: authMode(project.runtimeAuthMode),
+    loginScreenId: project.runtimeLoginScreenId,
     registration: {
       allowed: project.runtimeAllowRegister,
       defaultRoleId: policyRoles.some((role) => role.id === project.runtimeDefaultRoleId)
@@ -80,7 +80,7 @@ export function policyFromSnapshot(value: unknown): RuntimeAccessPolicy | undefi
   const raw = value as Partial<RuntimeAccessPolicy>;
   if (!Array.isArray(raw.roles) || !raw.registration || !raw.tokens) return undefined;
   return {
-    mode: authMode(raw.mode),
+    loginScreenId: typeof raw.loginScreenId === 'string' ? raw.loginScreenId : null,
     registration: {
       allowed: raw.registration.allowed === true,
       defaultRoleId: typeof raw.registration.defaultRoleId === 'string' ? raw.registration.defaultRoleId : null,
@@ -100,10 +100,6 @@ export function policyFromSnapshot(value: unknown): RuntimeAccessPolicy | undefi
         startupScreenId: typeof role.startupScreenId === 'string' ? role.startupScreenId : null,
       })),
   };
-}
-
-function authMode(value: unknown): RuntimeAuthMode {
-  return (RUNTIME_AUTH_MODES as readonly unknown[]).includes(value) ? (value as RuntimeAuthMode) : 'PROJECT';
 }
 
 function permissionList(value: unknown): RuntimePermission[] {

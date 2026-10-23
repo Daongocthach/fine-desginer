@@ -3,13 +3,6 @@ export const RUNTIME_JWT_AUDIENCE = 'fine-runtime-api';
 export const RUNTIME_JWT_ISSUER = 'fine-designer-server';
 
 /**
- * Who may open the runtime: the project's runtime accounts only (`PROJECT`),
- * or anyone with optional sign-in (`PUBLIC`). Designer accounts never do.
- */
-export const RUNTIME_AUTH_MODES = ['PROJECT', 'PUBLIC'] as const;
-export type RuntimeAuthMode = (typeof RUNTIME_AUTH_MODES)[number];
-
-/**
  * What a runtime role may do besides seeing its screens and widgets:
  * - `tags.write`: write tags and variables from the widgets it sees;
  * - `alarms.ack`: acknowledge alarms;

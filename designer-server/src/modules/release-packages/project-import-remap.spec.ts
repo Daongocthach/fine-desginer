@@ -48,7 +48,7 @@ function pkg(): ProjectPackage {
     },
   };
   return {
-    project: { name: 'P', code: 'P', description: null, screenWidth: 100, screenHeight: 100, defaultScreenId: S1, runtime: { authMode: 'PUBLIC', allowRegister: true, defaultRoleId: ROLE } },
+    project: { name: 'P', code: 'P', description: null, screenWidth: 100, screenHeight: 100, defaultScreenId: S1, runtime: { authMode: 'PUBLIC', allowRegister: true, defaultRoleId: ROLE, loginScreenId: S1 } },
     screens: [
       { id: S1, name: 'Main', description: null, type: 'PAGE', width: 100, height: 100, isStartup: true, background: null, config: { image: '/uploads/screens/old/bg.png' } },
       { id: POPUP, name: 'Popup', description: null, type: 'POPUP', width: 50, height: 50, isStartup: false, background: null, config: {} },
@@ -122,6 +122,7 @@ describe('remapProjectPackage', () => {
     expect(result.components[0].versions[0].source).toEqual({ kind: 'template', manifest: { assets: [`asset:${NEW_ASSET}`] } });
     expect(result.assets[0]).toMatchObject({ id: NEW_ASSET, url: `/uploads/projects/new/assets/${NEW_ASSET}.webp` });
     expect(result.defaultRoleId).toBe(result.ids.get(ROLE));
+    expect(result.loginScreenId).toBe(result.ids.get(S1));
     expect(result.translations).toEqual([expect.objectContaining({ widgetId: n1, value: 'A' })]);
   });
 

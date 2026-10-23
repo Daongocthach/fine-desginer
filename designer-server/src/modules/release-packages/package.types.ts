@@ -65,7 +65,8 @@ export interface PackageProject {
   screenWidth: number;
   screenHeight: number;
   defaultScreenId: string;
-  runtime: { authMode: string; allowRegister: boolean; defaultRoleId: string | null };
+  /** `authMode` is no longer used; `loginScreenId` is absent in packages built before sign-in screens. */
+  runtime: { authMode: string; allowRegister: boolean; defaultRoleId: string | null; loginScreenId: string | null };
 }
 
 export interface PackageScreen {

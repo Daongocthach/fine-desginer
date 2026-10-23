@@ -9,7 +9,7 @@ function prisma(defaultRoleId: string | null) {
   return {
     project: {
       findUniqueOrThrow: jest.fn().mockResolvedValue({
-        runtimeAuthMode: 'PUBLIC',
+        runtimeLoginScreenId: 'login-screen',
         runtimeAllowRegister: true,
         runtimeRequireApproval: false,
         runtimeDefaultRoleId: defaultRoleId,
@@ -29,7 +29,7 @@ function prisma(defaultRoleId: string | null) {
 describe('runtime access policy', () => {
   it('captures the draft settings and roles of the project', async () => {
     await expect(buildRuntimeAccessPolicy(prisma(OPERATOR), PROJECT)).resolves.toEqual({
-      mode: 'PUBLIC',
+      loginScreenId: 'login-screen',
       registration: { allowed: true, defaultRoleId: OPERATOR, requireApproval: false },
       tokens: { accessTtlMinutes: 30, refreshTtlDays: 14 },
       roles: [
@@ -47,16 +47,16 @@ describe('runtime access policy', () => {
 
   it('reads published policies defensively and ignores releases without one', () => {
     expect(policyFromSnapshot(undefined)).toBeUndefined();
-    expect(policyFromSnapshot({ mode: 'PUBLIC' })).toBeUndefined();
+    expect(policyFromSnapshot({ loginScreenId: 'x' })).toBeUndefined();
     expect(
       policyFromSnapshot({
-        mode: 'DESIGNER',
+        loginScreenId: 42,
         registration: { allowed: 'yes', defaultRoleId: 5 },
         tokens: { accessTtlMinutes: 99_999, refreshTtlDays: 'x' },
         roles: [{ id: VIEWER, code: 'VIEWER', name: 'Viewer', permissions: ['users.view'] }, null],
       }),
     ).toEqual({
-      mode: 'PROJECT',
+      loginScreenId: null,
       registration: { allowed: false, defaultRoleId: null, requireApproval: true },
       tokens: { accessTtlMinutes: 1440, refreshTtlDays: 7 },
       roles: [{ id: VIEWER, code: 'VIEWER', name: 'Viewer', permissions: ['users.view'], startupScreenId: null }],

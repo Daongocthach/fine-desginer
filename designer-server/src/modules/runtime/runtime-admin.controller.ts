@@ -48,7 +48,7 @@ export class RuntimeAdminController {
   @ProjectAccess(ProjectPermission.ADMIN, 'project')
   @ApiOperation({
     summary:
-      'Runtime sign-in mode, self-registration and token lifetimes (applied when published)',
+      'Runtime sign-in screen, self-registration and token lifetimes (applied when published)',
   })
   updateSettings(
     @Param('projectId', ParseUUIDPipe) projectId: string,

@@ -46,7 +46,8 @@ export class RuntimeAuthController {
   @Get('access')
   @Header('Cache-Control', 'no-store')
   @ApiOperation({
-    summary: 'How the runtime of a project is accessed (mode, registration)',
+    summary:
+      'How the runtime of a project is accessed (sign-in screen, registration)',
   })
   access(@Param('projectId', ParseUUIDPipe) projectId: string) {
     return this.auth.accessInfo(projectId);
@@ -150,7 +151,6 @@ export class RuntimeAuthController {
   viewer(@CurrentRuntimeViewer() viewer: RuntimeViewer) {
     return {
       kind: viewer.kind,
-      mode: viewer.mode,
       roleId: viewer.roleId,
       role: viewer.role
         ? { id: viewer.role.id, code: viewer.role.code, name: viewer.role.name }

@@ -23,6 +23,11 @@ export const ACTION_TYPES = [
   'CLOSE_POPUP',
   'WRITE_TAG',
   'RUN_SCRIPT',
+  // Runtime account actions of the project's own sign-in screens (runtime only).
+  'LOGIN',
+  'LOGOUT',
+  'REGISTER',
+  'MANAGE_ACCOUNTS',
 ] as const;
 
 export type WidgetEvent = (typeof WIDGET_EVENTS)[number];
@@ -54,6 +59,9 @@ const ACTION_ALIASES: Record<string, EventActionType> = {
   CLOSEPOPUP: 'CLOSE_POPUP',
   WRITETAG: 'WRITE_TAG',
   RUNSCRIPT: 'RUN_SCRIPT',
+  SIGNIN: 'LOGIN',
+  SIGNOUT: 'LOGOUT',
+  MANAGEACCOUNTS: 'MANAGE_ACCOUNTS',
 };
 
 /** `click`, `onClick`, `value-change` → `CLICK`, `CLICK`, `VALUE_CHANGE`; unknown names keep their upper-case form. */

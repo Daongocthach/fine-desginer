@@ -16,7 +16,7 @@ type RuntimeRequest = Request & { runtimeViewer?: RuntimeViewer };
 /**
  * Guard of the runtime data routes (`/runtime/:projectId/...`). Those routes
  * are `@Public()` for the global designer guard; this guard decides access by
- * the project's runtime mode and sets `request.runtimeViewer`.
+ * the runtime token (or its absence) and sets `request.runtimeViewer`.
  */
 @Injectable()
 export class RuntimeViewerGuard implements CanActivate {

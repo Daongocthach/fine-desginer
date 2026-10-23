@@ -91,7 +91,8 @@ export function buildProjectPackage(
     screenWidth: snapshot.project?.screenWidth ?? project.screenWidth,
     screenHeight: snapshot.project?.screenHeight ?? project.screenHeight,
     defaultScreenId: snapshot.project?.defaultScreenId ?? startup?.id ?? '',
-    runtime: packageData.project.runtime,
+    // Package data captured before sign-in screens has no loginScreenId.
+    runtime: { ...packageData.project.runtime, loginScreenId: packageData.project.runtime.loginScreenId ?? null },
   };
 
   // Project components only (built-ins exist in every system), grouped by definition.

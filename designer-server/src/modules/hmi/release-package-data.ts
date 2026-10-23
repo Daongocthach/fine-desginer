@@ -21,7 +21,7 @@ export interface ReleasePackageData {
   project: {
     code: string;
     description: string | null;
-    runtime: { authMode: string; allowRegister: boolean; defaultRoleId: string | null };
+    runtime: { authMode: string; allowRegister: boolean; defaultRoleId: string | null; loginScreenId?: string | null };
   };
   screens: Record<string, { description: string | null }>;
   tags: Array<{
@@ -86,7 +86,7 @@ export async function collectPackageData(db: Db, projectId: string, snapshot: un
   const [project, screens, tags, roles, assets] = await Promise.all([
     db.project.findUniqueOrThrow({
       where: { id: projectId },
-      select: { code: true, description: true, runtimeAuthMode: true, runtimeAllowRegister: true, runtimeDefaultRoleId: true },
+      select: { code: true, description: true, runtimeAuthMode: true, runtimeAllowRegister: true, runtimeDefaultRoleId: true, runtimeLoginScreenId: true },
     }),
     db.screen.findMany({ where: { projectId }, select: { id: true, description: true } }),
     tagIds.length ? db.tag.findMany({ where: { projectId, id: { in: tagIds } }, orderBy: { name: 'asc' } }) : Promise.resolve([]),
@@ -103,7 +103,12 @@ export async function collectPackageData(db: Db, projectId: string, snapshot: un
     project: {
       code: project.code,
       description: project.description,
-      runtime: { authMode: project.runtimeAuthMode, allowRegister: project.runtimeAllowRegister, defaultRoleId: project.runtimeDefaultRoleId },
+      runtime: {
+        authMode: project.runtimeAuthMode,
+        allowRegister: project.runtimeAllowRegister,
+        defaultRoleId: project.runtimeDefaultRoleId,
+        loginScreenId: project.runtimeLoginScreenId,
+      },
     },
     screens: Object.fromEntries(screens.map((screen) => [screen.id, { description: screen.description }])),
     tags: tags.map((tag) => ({

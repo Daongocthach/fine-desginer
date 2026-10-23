@@ -11,6 +11,7 @@ import { invalid } from './hmi-errors';
 import { ReleaseBuildSignal } from './release-build-signal';
 import { collectPackageData } from './release-package-data';
 import { buildRuntimeAccessPolicy, type RuntimeAccessPolicy } from '../runtime/runtime-access-policy';
+import { allowedRoleIds } from '../runtime/widget-access';
 
 export const RELEASE_FORMAT = 2;
 
@@ -150,6 +151,14 @@ export class ReleasesService {
         }
         // Screen / project event handlers: scripts must exist and export the function.
         issues.push(...releaseHandlerIssues(project.eventHandlers, project.codeAssets, project.screens));
+        // Viewers who may not open a screen are sent to the sign-in screen: it must be open to everyone.
+        const loginScreen = project.screens.find((screen) => screen.id === project.runtimeLoginScreenId);
+        if (loginScreen && allowedRoleIds(loginScreen.config) !== undefined)
+          issues.push({
+            path: 'runtimeAccess.loginScreenId',
+            message: `Sign-in screen "${loginScreen.name}" must be open to every role`,
+            severity: 'error',
+          });
         const handlerReferences = actionTagReferences(project.eventHandlers);
         handlerReferences.writableTagIds.forEach((id) => writable.add(id));
         if (issues.length) throw invalid('The project cannot be published', issues);
