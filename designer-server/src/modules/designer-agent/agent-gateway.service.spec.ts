@@ -95,7 +95,18 @@ describe('9Router gateway', () => {
           ],
         }),
       );
-    fetchMock.mockResolvedValueOnce(models()).mockResolvedValueOnce(reply(''));
+    // An empty reply is asked once more.
+    fetchMock
+      .mockResolvedValueOnce(models())
+      .mockResolvedValueOnce(reply(''))
+      .mockResolvedValueOnce(reply('{"ok":true}'));
+    await expect(service.complete(undefined, [], false)).resolves.toEqual({
+      model: 'test-model',
+      content: '{"ok":true}',
+    });
+    expect(fetchMock).toHaveBeenCalledTimes(3);
+    // Two empty replies in a row explain what went wrong.
+    fetchMock.mockResolvedValueOnce(reply('')).mockResolvedValueOnce(reply(''));
     await expect(service.complete(undefined, [], false)).rejects.toThrow(
       new BadGatewayException(
         'Model test-model tạo JSON hỏng (malformed_function_call). Hãy thử lại, chia nhỏ yêu cầu hoặc chọn model khác (ví dụ Claude).',
@@ -107,6 +118,24 @@ describe('9Router gateway', () => {
       model: 'test-model',
       content: '{"a":1]}',
     });
+  });
+
+  it('reports a reply cut by max_tokens instead of repairing it', async () => {
+    fetchMock.mockResolvedValueOnce(models()).mockResolvedValueOnce(
+      new Response(
+        JSON.stringify({
+          choices: [
+            {
+              message: { content: '{"html":"<div' },
+              finish_reason: 'max_tokens',
+            },
+          ],
+        }),
+      ),
+    );
+    await expect(service.complete(undefined, [], false)).rejects.toThrow(
+      'Kết quả bị cắt do giới hạn token',
+    );
   });
 
   it('rejects unknown models and images sent to a nonvision model', async () => {

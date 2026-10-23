@@ -485,22 +485,43 @@ export class AgentGatewayService {
         'Model này chưa công bố hỗ trợ ảnh. Chọn model có Vision.',
       );
     const reasoningEffort = this.config.get<string>('AI_REASONING_EFFORT');
-    const result = (await this.request(
-      '/chat/completions',
-      {
-        model: selected,
-        messages,
-        stream: false,
-        max_tokens: options.maxTokens ?? 16000,
-        response_format: { type: 'json_object' },
-        ...(reasoningEffort ? { reasoning_effort: reasoningEffort } : {}),
-      },
-      options.signal,
-    )) as {
-      choices?: { message?: { content?: unknown }; finish_reason?: string }[];
-    };
-    const choice = result?.choices?.[0];
-    if (choice?.finish_reason === 'length')
+    const ask = async () =>
+      (
+        (await this.request(
+          '/chat/completions',
+          {
+            model: selected,
+            messages,
+            stream: false,
+            max_tokens: options.maxTokens ?? 16000,
+            response_format: { type: 'json_object' },
+            ...(reasoningEffort ? { reasoning_effort: reasoningEffort } : {}),
+          },
+          options.signal,
+        )) as {
+          choices?: {
+            message?: { content?: unknown };
+            finish_reason?: string;
+          }[];
+        }
+      )?.choices?.[0];
+    let choice = await ask();
+    // Gemini through 9Router often ends with "malformed_function_call" when the
+    // prompt describes many tools; the content is usually fine, and an empty
+    // one mostly comes back on a second try.
+    if (
+      choice?.finish_reason === 'malformed_function_call' &&
+      !(
+        typeof choice.message?.content === 'string' &&
+        choice.message.content.trim()
+      )
+    )
+      choice = await ask();
+    // Gemini through 9Router reports "max_tokens" instead of "length".
+    if (
+      choice?.finish_reason === 'length' ||
+      choice?.finish_reason === 'max_tokens'
+    )
       throw new BadGatewayException(
         'Kết quả bị cắt do giới hạn token. Hãy chia yêu cầu thành các phần nhỏ.',
       );
