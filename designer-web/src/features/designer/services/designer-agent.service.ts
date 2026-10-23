@@ -26,8 +26,39 @@ export function getDesignerAgentUsage(screenId: string, signal?: AbortSignal) {
   return api.get<AgentUsage>(`${base(screenId)}/usage`, { signal })
 }
 
-export function sendDesignerAgentChat(screenId: string, input: AgentChatInput, signal?: AbortSignal) {
-  return api.post<AgentChatResponse>(`${base(screenId)}/chat`, input, { signal })
+/** Submit once; polling can disappear without stopping the server-owned job. */
+export async function sendDesignerAgentChat(
+  screenId: string,
+  input: AgentChatInput,
+  signal?: AbortSignal,
+  onAccepted?: () => void,
+) {
+  await api.post<{ requestId: string }>(`${base(screenId)}/chat/jobs`, input, { signal })
+  onAccepted?.()
+  for (;;) {
+    signal?.throwIfAborted()
+    const job = await api.get<{
+      status: 'QUEUED' | 'RUNNING' | 'DONE' | 'FAILED' | 'CANCELLED'
+      result?: AgentChatResponse
+      error?: string
+    }>(`${base(screenId)}/chat/${input.requestId}/job`, { signal })
+    if (job.status === 'DONE' && job.result) return job.result
+    if (job.status === 'CANCELLED') throw new DOMException('Aborted', 'AbortError')
+    if (job.status === 'FAILED') throw new Error(job.error)
+    await new Promise<void>((resolve, reject) => {
+      const abort = () => {
+        window.clearTimeout(timer)
+        signal?.removeEventListener('abort', abort)
+        reject(new DOMException('Aborted', 'AbortError'))
+      }
+      const timer = window.setTimeout(() => {
+        signal?.removeEventListener('abort', abort)
+        resolve()
+      }, 1500)
+      signal?.addEventListener('abort', abort, { once: true })
+      if (signal?.aborted) abort()
+    })
+  }
 }
 
 export function cancelDesignerAgentChat(screenId: string, requestId: string, signal?: AbortSignal) {

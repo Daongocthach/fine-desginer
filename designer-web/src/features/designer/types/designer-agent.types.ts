@@ -42,6 +42,7 @@ export interface AgentUsage {
 export type AgentChatMode = 'discuss' | 'design' | 'auto'
 
 export interface AgentChatInput {
+  priority?: boolean
   /** Conversation the request belongs to; the server keeps its history. */
   conversationId: string
   /** Also the id of the stored user message. */
@@ -189,7 +190,7 @@ export interface AgentConversation {
   running: boolean
 }
 
-export type AgentStoredMessageStatus = 'RUNNING' | 'DONE' | 'FAILED' | 'CANCELLED'
+export type AgentStoredMessageStatus = 'QUEUED' | 'RUNNING' | 'DONE' | 'FAILED' | 'CANCELLED'
 export type AgentProposalState = 'PENDING' | 'APPLIED'
 
 /** A message stored in a conversation. User message ids are the request ids. */

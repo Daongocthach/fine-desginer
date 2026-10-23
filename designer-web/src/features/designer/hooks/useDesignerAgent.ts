@@ -72,6 +72,8 @@ export function useAgentConversations(screenId: string, enabled = true) {
     queryKey: designerAgentKeys.conversations(screenId),
     queryFn: ({ signal }) => listAgentConversations(screenId, signal),
     enabled,
+    refetchInterval: (query) =>
+      query.state.data?.some((conversation) => conversation.running) ? RUNNING_POLL_MS : false,
   })
 }
 
@@ -85,7 +87,10 @@ export function useAgentMessages(screenId: string, conversationId: string | null
     queryFn: ({ signal }) => listAgentMessages(screenId, conversationId ?? '', signal),
     enabled: Boolean(conversationId),
     refetchInterval: (query) =>
-      pollWhileRunning && query.state.data?.some((message) => message.status === 'RUNNING') ? RUNNING_POLL_MS : false,
+      pollWhileRunning &&
+      query.state.data?.some((message) => message.status === 'RUNNING' || message.status === 'QUEUED')
+        ? RUNNING_POLL_MS
+        : false,
   })
 }
 
@@ -118,8 +123,15 @@ export function useDeleteAgentConversation(screenId: string) {
 
 export function useAgentChat(screenId: string) {
   return useMutation({
-    mutationFn: ({ input, signal }: { input: AgentChatInput; signal?: AbortSignal }) =>
-      sendDesignerAgentChat(screenId, input, signal),
+    mutationFn: ({
+      input,
+      signal,
+      onAccepted,
+    }: {
+      input: AgentChatInput
+      signal?: AbortSignal
+      onAccepted?: () => void
+    }) => sendDesignerAgentChat(screenId, input, signal, onAccepted),
     retry: false,
   })
 }
