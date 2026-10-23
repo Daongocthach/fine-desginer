@@ -165,9 +165,12 @@ model Project {
   activePublication   ProjectPublication? @relation("ActivePublication", fields: [activePublicationId], references: [id], onDelete: SetNull, onUpdate: NoAction)
   components      ComponentDefinition[]
   assets          ProjectAsset[]
-  /// Who may open the runtime: PROJECT (runtime accounts of the project) or PUBLIC (anyone; runtime login optional).
-  /// Draft settings: the runtime applies the copy published with the active release.
+  /// No longer used: anyone opens the runtime and sees the screens open to every role (kept for rollback).
   runtimeAuthMode      String              @default("PROJECT") @map("runtime_auth_mode") @db.VarChar(20)
+  /// Screen of the project's own sign-in design: viewers who may not open a screen are sent there.
+  /// Draft settings: the runtime applies the copy published with the active release.
+  runtimeLoginScreenId String?             @map("runtime_login_screen_id") @db.Uuid
+  runtimeLoginScreen   Screen?             @relation("RuntimeLoginScreen", fields: [runtimeLoginScreenId], references: [id], onDelete: SetNull, onUpdate: NoAction)
   /// Runtime self-registration.
   runtimeAllowRegister Boolean             @default(false) @map("runtime_allow_register")
   /// Self-registered accounts wait for approval (PENDING) before they can sign in.
@@ -370,6 +373,7 @@ model Screen {
   eventHandlers EventHandler[]
   agentConversations AgentConversation[]
   runtimeStartupFor ProjectRuntimeRole[]
+  runtimeLoginFor   Project[] @relation("RuntimeLoginScreen")
   createdAt     DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt     DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
 

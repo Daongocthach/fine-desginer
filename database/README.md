@@ -74,6 +74,7 @@ Danh mục SQL hiện có:
 - `040_personal_access_tokens.sql`
 - `041_retire_basic_widgets.sql`
 - `042_runtime_independent_accounts.sql`
+- `043_runtime_login_screen.sql`
 
 ## Các nhóm dữ liệu
 

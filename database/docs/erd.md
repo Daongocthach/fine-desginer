@@ -72,6 +72,7 @@ Mỗi hàng mô tả phía chứa FK → model được tham chiếu. Nullable c
 | `agent_messages`                 | `conversationId` (conversation)             | `agent_conversations` → `id`              | Không    | Cascade           |
 | `project_runtime_roles`          | `projectId` (project)                       | `projects` → `id`                         | Không    | Cascade           |
 | `project_runtime_roles`          | `startupScreenId` (startupScreen)           | `screens` → `id`                          | Có       | SetNull           |
+| `projects`                       | `runtimeLoginScreenId` (runtimeLoginScreen) | `screens` → `id`                          | Có       | SetNull           |
 | `project_database_connections`   | `projectId` (project)                       | `projects` → `id`                         | Không    | Cascade           |
 
 ## Cardinality và liên kết không có FK
